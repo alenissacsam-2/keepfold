@@ -11,15 +11,17 @@ Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Un
 **The vault format.** Your vault is a folder of Markdown notes with YAML front matter, plus an event log. Keepfold stamps the vault with `.keepfold/format.json`, which holds `format: 1`. In 1.x the folders, note ids and front-matter keys you have today keep their meaning. A new optional key, folder or event kind may appear. When Keepfold edits a note, it keeps front-matter keys it does not know. The `format` number changes only in a major release.
 
 **The event log.** Evidence is written to `events/YYYY/MM/<session>.jsonl`, one JSON object per line, with `schema: 1`.
-- Keepfold fills in `id`, `ts`, `day`, `session`, `kind`, `mode`, `source`, `predicted_p`, `grader` and `schema` itself. An AI app cannot choose them.
+- Keepfold sets `id`, `ts`, `day`, `source`, `predicted_p` and `grader.client` itself. They are never taken from an AI app.
+- `grader.model` is whatever the AI app reports about itself.
 - `key` is an optional idempotency key.
-- `grader` is `{client, model}`. Keepfold fills in the client name. The model name is whatever the AI app says about itself.
 - Levels and ratings are worked out from the events each time. They are never stored.
-- Keepfold skips event kinds it does not know, so a new kind does not break an older 1.x.
+- The levels calculation skips event kinds it does not know, so a kind added later does not break it.
 
 **Settings.** `~/.keepfold/config.yaml` has these top-level keys: `vault:`, `exclude:`, `git:`, `browse:`, `chat:`, `localllm:` and `cloudllm:`. They keep their meaning, and so do the keys under them that the [guide](GUIDE.md) documents. New keys may be added. `keepfold doctor` warns about a key Keepfold does not read, such as a misspelt one.
 
 **Commands.** Every command that `keepfold --help` lists keeps its name, and its existing options keep working. New commands and options may be added. Not promised: commands that `--help` hides, and `keepfold eval` and `keepfold agent-text`, which measure and test Keepfold itself.
+
+**What other apps run.** Keepfold writes commands into other apps' settings: `keepfold mcp` (with `--vault`) starts the MCP server, and `keepfold prime-hook` and `keepfold taint` (some with `--client`) are hooks. The Claude Code plugin also runs `keepfold session sweep`. These names and options do not change in 1.x, because renaming them would break the apps you connected.
 
 **The rules-file block.** Keepfold writes one block into the rules files of some AI apps. It sits between these two lines, which do not change:
 
@@ -35,7 +37,7 @@ Keepfold finds its block by those lines when it updates or removes it. To remove
 - A tool or argument that is removed or renamed, a changed type, an optional argument made required, a dropped enum value or a changed default fails the tests.
 - Not frozen: tool descriptions, the server instructions and the `display` text.
 
-**The set of tools.** The 1.0 set of tools is not final. Some tools may be merged or renamed before 1.0. When that happens, the old names stay as aliases for all of 1.x. This page does not name individual tools. The snapshot is the list.
+**The set of tools.** The set of tools is not final: 1.0 may trim it. The plan is that when it does, the old tool names keep working as aliases for all of 1.x. That is not built yet. This page does not name individual tools. The snapshot is the list.
 
 ## Not promised
 
@@ -49,7 +51,7 @@ Keepfold finds its block by those lines when it updates or removes it. To remove
 
 Keepfold takes graded study results at face value. A result is recorded as it comes, from any source, and counts fully in your levels. `source` is kept for history only.
 
-That does not cover lines an AI app writes about you. They are saved at once, but as guesses. AI apps see them marked `(ask)`, which means check with you before relying on it, and the app shows them with a "guess" label. A line stays a guess until you confirm it in the Keepfold app. Lines you wrote yourself are served as they are.
+That does not cover lines an AI app writes about you. They are saved at once, but as guesses. AI apps see them marked `(ask)`, which means check with you before relying on it, and the app shows them with a "guess" label. A line stops being a guess when you confirm it in the Keepfold app. A yes that an AI app passes on for you does not count. A `//pref:` or `//fact:` line that you type yourself, where a Keepfold hook reads your message, is saved as yours. Lines you wrote yourself are served as they are.
 
 ## Upgrades
 
@@ -57,7 +59,9 @@ That does not cover lines an AI app writes about you. They are saved at once, bu
 - **A vault with no stamp** (made by an older Keepfold) still works. Keepfold adds the stamp the next time the app or `keepfold init` opens it.
 - **If your settings file cannot be read, privacy fails closed.** Every folder counts as excluded and the chat and browsing imports stay off until you fix it. `keepfold doctor` shows the problem and the fix. Keepfold keeps the last settings file that parsed as `config.yaml.bak`, and the app's Status page can restore it.
 - **A settings file with a `version:` newer than your Keepfold knows is not written to.** Update Keepfold.
-- **Going back to an older Keepfold.** Versions from before the stamp do not check it. Before you go back to one, make a copy of your vault. `keepfold backup` zips it.
+- **Update backs up first.** Before the app's **Update now** installs a new version, it zips your vault into `~/.keepfold/backups/<vault id>` (by default), unless the newest backup there is under a day old. If the backup cannot be made (for example, not enough free space), the update stops and says why. Keepfold keeps the newest 3 of these `update` backups.
+- **Backups and restore.** `keepfold backup` zips your vault into the same folder and keeps the newest 10 of its own. `keepfold restore ZIP [DEST]` unpacks a backup into a new or empty folder, never over a vault, and refuses a backup made by a newer Keepfold. The restored vault gets a new vault id.
+- **Going back to an older Keepfold.** Versions from before the stamp do not check it. To go back to one, restore the backup made before the update.
 
 ## Deprecation
 

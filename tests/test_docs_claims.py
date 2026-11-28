@@ -1,6 +1,8 @@
 """docs/STABILITY.md names only things that exist: every command, option, config key, tool,
 event field, file and link, read from the code (no list is kept here)."""
 
+import inspect
+import json
 import re
 from pathlib import Path
 
@@ -40,12 +42,33 @@ def _options(cmd) -> set[str]:
 def test_stability_names_only_real_surfaces(root):
     # commands: `keepfold <command>` is a visible command; `--option` belongs to some command
     cli = typer.main.get_command(app)
+    main_src = inspect.getsource(taint.main)  # the hooks run before the CLI loads (taint.main)
+    hooks = {"prime-hook", "taint"}
     for name in re.findall(r"^keepfold ([a-z][a-z-]*)", "\n".join(CODE), re.M):
+        if name in hooks:
+            assert f'["{name}"]' in main_src, f"taint.main does not run `keepfold {name}`"
+            continue
         assert name in cli.commands, f"no command `keepfold {name}`"
         assert not cli.commands[name].hidden, f"`keepfold {name}` is hidden from --help"
+    assert "sweep" in cli.commands["session"].commands  # `keepfold session sweep`
     options = _options(cli) | {"--help"}
     for opt in re.findall(r"(?<![\w-])--[a-z][a-z-]*", "\n".join(CODE)):
-        assert opt in options, f"no option {opt}"
+        assert opt in options or f'"{opt}"' in main_src, f"no option {opt}"
+    # every command the plugin's hooks run, and the MCP entry's, is named on the page
+    hooks_json = json.loads((ROOT / "plugin" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    for groups in hooks_json["hooks"].values():
+        for g in groups:
+            for h in g["hooks"]:
+                cmd = h["command"].split(";")[0]
+                assert f"`{cmd}`" in TEXT, f"the plugin runs `{cmd}`; the page does not name it"
+    assert "`keepfold mcp`" in TEXT and '"mcp"' in inspect.getsource(targets)
+    # backups: where, how many, and what the app's Update does first
+    assert backup.KEEP == {"manual": 10, "update": 3}
+    assert "newest 10" in TEXT and "newest 3" in TEXT
+    assert "~/.keepfold/backups/<vault id>" in TEXT
+    assert backup.folder(root) == (Path.home() / ".keepfold" / "backups").resolve()
+    update_src = (ROOT / "src" / "keepfold" / "app" / "routes" / "system.py").read_text("utf-8")
+    assert "def _backup_first" in update_src and 'reason="update"' in update_src
     # config keys, written as `key:`
     keys = [c[:-1] for c in CODE if re.fullmatch(r"[a-z_]+:", c)]
     assert len(keys) >= 7
@@ -53,8 +76,10 @@ def test_stability_names_only_real_surfaces(root):
     # tools: the page names none by name; if one is added, it must be served
     names = set(re.findall(r"keepfold_[a-z_]+", TEXT))
     assert names <= _tools(root), names - _tools(root)
-    # event fields: every one the server stamps is on the page
-    for field in events.SERVER_FIELDS:
+    # event fields the page says Keepfold sets are in the server-stamped set (CLAUDE.md's list)
+    stamped = {"id", "ts", "day", "source", "predicted_p", "grader"}
+    assert stamped <= events.SERVER_FIELDS
+    for field in (*stamped - {"grader"}, "grader.client", "grader.model"):
         assert f"`{field}`" in TEXT, f"event field `{field}` is not on the page"
     # rules-file markers, byte for byte
     assert targets.START in TEXT and targets.END in TEXT
