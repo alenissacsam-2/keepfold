@@ -187,10 +187,16 @@
     toastHeld = false;
     if (toastOn) toastRun(toastLeft);
   }
+  // the header badge: GET /api/egress, read again after a POST to a switch it names
+  const EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud'];
+  function egress() {
+    return api('/api/egress').then((d) => { localBadge(d); return d; }, () => { localBadge(null); return null; });
+  }
   async function post(path, body, done) {
     try {
       const r = await api(path, body || {});
       if (r && r.move) { moveScreen(); return null; }  // a translocated Mac app connects nothing
+      if (EGRESS_POSTS.includes(path)) egress();  // a switch the header badge names
       if (done) done(r);
       return r;
     } catch (e) {
@@ -647,7 +653,7 @@
     const say = (on) => (on ? 'checked every 6 hours, installed only when you click' : 'checked only when you click');
     const cb = h('input', { type: 'checkbox', id: 'update-check', checked: u.auto !== false });
     out.push(h('div', { class: 'field' }, h('label', { class: 'check', for: 'update-check' }, cb, h('span', { text: 'Check for updates automatically' })),
-      h('p', { class: 'help', text: 'Asks GitHub for a new version a minute after the app starts and every 6 hours, and downloads it in the background. Nothing is installed until you click.' })));
+      h('p', { class: 'help', text: 'Asks GitHub for a new version a minute after the app starts and every 6 hours. Nothing is installed until you click.' })));
     if (u.mode === 'app') {  // the Mac and Linux app only; Windows keeps Apps & Features
       out.push(h('div', { class: 'pad' }, btn('Uninstall Keepfold…', () => confirmDialog('Uninstall Keepfold?', 'Uninstall', [
         h('p', { class: 'ink-2', text: 'Keepfold is removed from every AI app it is connected to, stops starting at login, and the app itself is removed.' }),
@@ -2697,6 +2703,36 @@
   $('welcome-open').addEventListener('click', () => wgOpen(1));
 
   const RENDER = { tonight: renderTonight, setup: renderSetup, chat: renderChat, status: renderStatus, review: renderReview, xray: renderXray, connect: renderConnect, llm: renderLlm, browse: renderBrowse, vault: renderVault };
+
+  /* ---- Local only (PLAN 4.3, G19): the header badge and what can leave this PC ---- */
+  // [[...]]: placeholder words the brief did not give; the owner picks them (LOCAL run 1)
+  const EGRESS_WORDS = { title: '[[What can leave this PC]]', on: '[[On]]', click: '[[Only when you click]]', lastRun: '[[Last run]]' };
+  // what the amber badge names for each automatic call that is on (egress.REGISTRY's module)
+  const EGRESS_ON = { 'update.py': 'Update check on', 'cloudllm.py': '[[Cloud model on]]' };
+  const upper1 = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+  function egressRow(r) {
+    const auto = !r.loopback && r.switch !== 'click';  // a config switch: on or off, and stamped
+    const state = r.loopback ? null : auto ? (r.on ? EGRESS_WORDS.on : 'Off') : EGRESS_WORDS.click;
+    const last = auto ? ` ${EGRESS_WORDS.lastRun}: ${r.last_run ? daysAgo(r.last_run, true) : 'never'}.` : '';
+    return row(r.dest, state, `${upper1(r.what)}. ${upper1(r.when)}.${last}`);
+  }
+  function localBadge(d) {
+    const b = $('local-badge');
+    if (!d || !Array.isArray(d.rows)) { b.hidden = true; return; }  // an app without the route
+    const on = d.rows.filter((r) => r.on === true && !r.loopback);
+    b.className = 'local-badge' + (on.length ? ' egress-on' : '');  // amber is this one class
+    $('lb-net').textContent = on.length ? on.map((r) => EGRESS_ON[r.module] || r.dest).join(', ') : 'Local only';
+    $('lb-apps').textContent = `Connected AI apps: ${Number(d.apps) || 0}`;
+    b.hidden = false;
+  }
+  $('local-badge').addEventListener('click', pressable($('local-badge'), () => egress().then((d) => {
+    if (!d || !Array.isArray(d.rows)) return;
+    $('egress-title').textContent = EGRESS_WORDS.title;
+    $('egress-body').replaceChildren(h('div', { class: 'board' }, ...d.rows.map(egressRow)));
+    if (!$('egress').open) $('egress').showModal();
+  })));
+  $('egress-close').addEventListener('click', () => $('egress').close());
+  egress();
 
   /* ---- header: wordmark, theme, quit, nav ---- */
   $('wordmark').append(dm('KEEPFOLD', 3, 'Keepfold'));

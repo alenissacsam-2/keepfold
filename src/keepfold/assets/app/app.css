@@ -86,6 +86,15 @@ code, pre, .mono { font-family: ui-monospace, Consolas, "SF Mono", monospace; fo
   padding: 2px 10px; font-size: 12.5px; white-space: nowrap;
 }
 .section-select { display: none; }
+/* Local only (PLAN 4.3): green while no automatic outside call is on; .egress-on is the amber
+   state that names what is on (its colour is the owner's open question: change it here) */
+.local-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 2px;
+  border: 1px solid var(--ok-ink); background: none; color: var(--ok-ink); font-size: 12.5px;
+  white-space: nowrap;
+}
+.local-badge .lb-apps { padding-left: 8px; border-left: 1px solid currentColor; }
+.local-badge.egress-on { border-color: var(--band-ink); background: var(--band-ink); color: var(--band); }
 
 /* the progress line of a running job */
 .jobline {
