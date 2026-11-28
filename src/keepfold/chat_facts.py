@@ -35,7 +35,7 @@ SOURCES = ("notes", "chats", "journal", "browsing", "study")  # the order facts 
 NOUN = {"notes": "note", "chats": "saved AI chat", "journal": "journal line",
         "browsing": "visit", "study": "study event"}
 SHOWN = 3  # titles per row
-PAGE_KINDS = ("inventory", "schedule", "decisions")  # chat_pages answers them
+PAGE_KINDS = ("inventory", "schedule", "decisions", "between")  # chat_pages answers them
 ROWS = 31  # timeline buckets
 FIRST_DAY = "0001-01-01"  # every dated item; undated ones ("") stay out
 SYSTEM = (
@@ -709,13 +709,15 @@ STEP = {"count": "Counting {q}", "first": "Finding the first time {q} shows up",
         "about": "Gathering everything about {q}", "compare": "Comparing {q}",
         "gaps": "Looking for gaps in {q}", "inventory": "Counting your {t}",
         "schedule": "Reading your upcoming tests, interviews and calendar",
-        "decisions": "Finding your decisions about {q}"}
+        "decisions": "Finding your decisions about {q}",
+        "between": "Counting the days between {q}"}
 
 
 def step(q: dict, today: date) -> str:
     from keepfold import chat
 
-    s = STEP[q["kind"]].format(q=f'"{q["term"]}"' if q["term"] else
+    s = "Reading your decisions" if q["kind"] == "decisions" and not q["term"] else \
+        STEP[q["kind"]].format(q=f'"{q["term"]}"' if q["term"] else
                                f"your {q['focus'] or 'items'}", t=q["term"])
     if q["lo"] != FIRST_DAY:
         lo, hi = date.fromisoformat(q["lo"]), date.fromisoformat(q["hi"])
