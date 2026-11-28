@@ -1986,11 +1986,16 @@
     }
     const open = new Set(), state = cold;  // answer buttons of items not answered yet; this panel
     let left = COLD_S;
+    const nolimit = el('input'), nolimitLab = el('label', 'toggle');  // WCAG 2.2.1: the clock can be turned off
+    nolimit.type = 'checkbox';
+    nolimitLab.append(nolimit, ' No time limit');
+    clock.after(nolimitLab);
     const tick = () => { clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`; };
     const finish = (text) => {
       clearInterval(state.timer);  // the panel may be closed by now
       for (const btn of open) btn.disabled = true;
       open.clear();
+      nolimit.disabled = true;
       clock.textContent = text;
     };
     for (const it of items) {
@@ -2023,12 +2028,22 @@
       box.append(el('h3', null, it.title), el('p', null, 'Recall what you know, then reveal.'), reveal, sum, acts, said);
       b.body.append(box);
     }
-    tick();
-    state.timer = setInterval(() => {
-      left -= 1;
-      if (left > 0) tick();
-      else finish('Time is up. Unanswered ones are not recorded.');
-    }, 1000);
+    const run = () => {
+      state.timer = setInterval(() => {
+        left -= 1;
+        if (left > 0) tick();
+        else finish('Time is up. Unanswered ones are not recorded.');
+      }, 1000);
+    };
+    nolimit.addEventListener('change', () => {
+      clearInterval(state.timer);
+      if (nolimit.checked) clock.textContent = 'No time limit';
+      else { tick(); run(); }
+    });
+    if (REDUCED.matches) {  // on by default for anyone who asked for less motion
+      nolimit.checked = true;
+      clock.textContent = 'No time limit';
+    } else { tick(); run(); }
     b.body.querySelector('.cold-item .btn').focus();
   }
 

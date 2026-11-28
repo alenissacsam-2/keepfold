@@ -3,7 +3,7 @@
   --ground: #0b0b0a; --panel: #141412; --band: #1b1a17; --band-ink: #ffb000;
   --rule: rgba(255, 176, 0, .16); --lit: #ffb000; --unlit: #3a2c10;
   --ink: #efe7d6; --ink-2: #b9ab90; --ink-3: #958870;
-  --edge: rgba(255, 176, 0, .34); --stage: #0b0b0a; --scrim: rgba(0, 0, 0, .62);
+  --edge: rgba(255, 176, 0, .34); --field-edge: #8a7a55; --stage: #0b0b0a; --scrim: rgba(0, 0, 0, .62);
   --refresh: #d0607f;  /* #993556 is 2.6:1 on the night panel; this lighter wine is 4.7:1 */
   color-scheme: dark;
 }
@@ -12,7 +12,7 @@
     --ground: #ebe8e1; --panel: #f8f6f1; --band: #efe7d4; --band-ink: #7a4d00;
     --rule: rgba(70, 50, 10, .16); --lit: #8a5700; --unlit: #e3d6b4;
     --ink: #1f1c17; --ink-2: #4d473c; --ink-3: #6b6457;
-    --edge: rgba(70, 50, 10, .32); --stage: #0b0b0a; --scrim: rgba(31, 28, 23, .4);
+    --edge: rgba(70, 50, 10, .32); --field-edge: #7d7258; --solid: #127a5a; --learning: #8f5a10; --stage: #0b0b0a; --scrim: rgba(31, 28, 23, .4);
     --refresh: #993556; color-scheme: light;
   }
 }
@@ -20,7 +20,7 @@
   --ground: #ebe8e1; --panel: #f8f6f1; --band: #efe7d4; --band-ink: #7a4d00;
   --rule: rgba(70, 50, 10, .16); --lit: #8a5700; --unlit: #e3d6b4;
   --ink: #1f1c17; --ink-2: #4d473c; --ink-3: #6b6457;
-  --edge: rgba(70, 50, 10, .32); --stage: #0b0b0a; --scrim: rgba(31, 28, 23, .4);
+  --edge: rgba(70, 50, 10, .32); --field-edge: #7d7258; --solid: #127a5a; --learning: #8f5a10; --stage: #0b0b0a; --scrim: rgba(31, 28, 23, .4);
   --refresh: #993556; color-scheme: light;
 }
 :root {
@@ -65,7 +65,7 @@ a { color: var(--lit); text-underline-offset: 3px; }
 .empty { color: var(--ink-2); padding: 10px 12px; margin: 0; }
 code { font-family: ui-monospace, Consolas, "SF Mono", monospace; font-size: 12.5px; }
 input[type="search"], select {
-  background: var(--panel); border: 1px solid var(--edge); border-radius: 2px; padding: 6px 10px;
+  background: var(--panel); border: 1px solid var(--field-edge); border-radius: 2px; padding: 6px 10px;
   color: var(--ink);
 }
 input[type="search"]::placeholder { color: var(--ink-3); }
@@ -210,7 +210,7 @@ section:focus { outline: none; }
 .get-started .brow { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
 .gs-form { display: flex; flex: 1; gap: 6px; min-width: 0; }
 .gs-form input {
-  flex: 1 1 18em; min-width: 0; background: var(--panel); border: 1px solid var(--edge);
+  flex: 1 1 18em; min-width: 0; background: var(--panel); border: 1px solid var(--field-edge);
   border-radius: 2px; padding: 6px 10px; color: var(--ink);
 }
 .gs-form input::placeholder { color: var(--ink-3); }
@@ -239,7 +239,7 @@ a.icon-btn { color: inherit; }
 .qc-label { display: block; color: var(--ink-2); font-size: 12.5px; margin-bottom: 4px; }
 .qc-row { display: flex; gap: 6px; }
 .qc-row input {
-  flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 2px;
+  flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--field-edge); border-radius: 2px;
   padding: 6px 10px; color: var(--ink);
 }
 .qc-need { color: var(--ink-2); font-size: 12.5px; margin: 8px 0 0; }
@@ -253,7 +253,7 @@ a.icon-btn { color: inherit; }
 .date-form .df-what, .date-form .df-acts { grid-column: 1 / -1; }
 .df-field { display: flex; flex-direction: column; min-width: 0; }
 .df-field input {
-  min-width: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 2px;
+  min-width: 0; background: var(--panel); border: 1px solid var(--field-edge); border-radius: 2px;
   padding: 6px 10px; color: var(--ink);
 }
 .df-field input::placeholder { color: var(--ink-3); }

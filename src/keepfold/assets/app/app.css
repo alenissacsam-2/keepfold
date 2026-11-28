@@ -4,7 +4,7 @@
   --ground: #0b0b0a; --panel: #141412; --band: #1b1a17; --band-ink: #ffb000;
   --rule: rgba(255, 176, 0, .16); --lit: #ffb000; --unlit: #3a2c10;
   --ink: #efe7d6; --ink-2: #b9ab90; --ink-3: #958870;
-  --edge: rgba(255, 176, 0, .34); --scrim: rgba(0, 0, 0, .62);
+  --edge: rgba(255, 176, 0, .34); --field-edge: #8a7a55; --scrim: rgba(0, 0, 0, .62);
   --refresh: #d0607f; --ok-ink: #1D9E75;  /* success ink: 5.4:1 on the panel */
   color-scheme: dark;
 }
@@ -13,7 +13,7 @@
     --ground: #ebe8e1; --panel: #f8f6f1; --band: #efe7d4; --band-ink: #7a4d00;
     --rule: rgba(70, 50, 10, .16); --lit: #8a5700; --unlit: #e3d6b4;
     --ink: #1f1c17; --ink-2: #4d473c; --ink-3: #6b6457;
-    --edge: rgba(70, 50, 10, .32); --scrim: rgba(31, 28, 23, .4);
+    --edge: rgba(70, 50, 10, .32); --field-edge: #7d7258; --solid: #127a5a; --learning: #8f5a10; --scrim: rgba(31, 28, 23, .4);
     --refresh: #993556; --ok-ink: #08603f; color-scheme: light;
   }
 }
@@ -21,7 +21,7 @@
   --ground: #ebe8e1; --panel: #f8f6f1; --band: #efe7d4; --band-ink: #7a4d00;
   --rule: rgba(70, 50, 10, .16); --lit: #8a5700; --unlit: #e3d6b4;
   --ink: #1f1c17; --ink-2: #4d473c; --ink-3: #6b6457;
-  --edge: rgba(70, 50, 10, .32); --scrim: rgba(31, 28, 23, .4);
+  --edge: rgba(70, 50, 10, .32); --field-edge: #7d7258; --solid: #127a5a; --learning: #8f5a10; --scrim: rgba(31, 28, 23, .4);
   --refresh: #993556; --ok-ink: #08603f; color-scheme: light;
 }
 :root {
@@ -242,7 +242,7 @@ button[aria-busy="true"]::after {
 }
 .linkbtn:hover { text-decoration-color: var(--lit); }
 input[type="text"], input[type="number"], select, textarea {
-  background: var(--panel); border: 1px solid var(--edge); border-radius: 2px; padding: 6px 10px;
+  background: var(--panel); border: 1px solid var(--field-edge); border-radius: 2px; padding: 6px 10px;
   color: var(--ink); min-width: 0;
 }
 textarea { width: 100%; min-height: 84px; resize: vertical; font-family: ui-monospace, Consolas, "SF Mono", monospace; font-size: 12.5px; }
