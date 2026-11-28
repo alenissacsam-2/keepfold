@@ -1387,10 +1387,29 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
                     t["description"] = f"{t.get('description', '')}\n\n{add}"
         return out
 
+    # A29 (PLAN-0.7 §4.6): the same core in the server instructions too, whole lines within 500
+    # characters, for clients that defer tool definitions (tool search) and never read prime's
+    # shortcut: cuts _core_rules' 700-character pick, so a line over ~430 characters can drop
+    # out here though a shorter later one would fit; cut from rule_block if owners notice
+    def core_instructions(client: str) -> str:
+        try:
+            text = _core_rules(core, client or core.sessions.client or "")
+        except Exception:  # a broken vault keeps the plain instructions; never fail the handshake
+            logging.getLogger(__name__).exception("core rules for instructions failed")
+            return ""
+        out = []
+        for ln in text.splitlines():
+            if len("\n".join([*out, ln])) <= 500:
+                out.append(ln)
+        return "\n".join(out) if len(out) > 1 else ""
+
     if not excluded:
         add_middleware(server, warm)
         if role == "owner":
+            from keepfold.mcp_adapter import add_instructions
+
             add_middleware(server, core_rules)
+            add_instructions(server, core_instructions)
         _add_resources(server, core)
     add_contract(server)  # D7 §4.1: an unknown argument is refused, never dropped
     return server

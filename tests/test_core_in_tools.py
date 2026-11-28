@@ -105,6 +105,74 @@ def test_changed_core_shows_at_next_list(vroot):
     assert "- Always cite pages." in after
 
 
+def instructions(root, client, **kw):
+    server = mcp_server.build_server(Vault(root), **kw)
+
+    async def main():
+        async with Client(server, client_info=Implementation(name=client, version="1")) as c:
+            return c.instructions
+
+    return anyio.run(main)
+
+
+def test_core_in_instructions_per_client(vroot, monkeypatch):
+    """A29 (PLAN-0.7 §4.6): the client's core also rides in the server instructions, for apps
+    that defer tool definitions (tool search) and so never read keepfold_prime's description.
+    The same lines and scopes as tools/list, at most 500 characters; INSTRUCTIONS unchanged
+    above it. Relayed, agent, exposed, held and private lines never appear (D6 T6)."""
+    from keepfold import claims, review
+    from keepfold.events import EventLog
+
+    plain = mcp_server.INSTRUCTIONS
+    core = f"{HEAD}\n- Answer in short sentences.\n- Never use semicolons."
+    assert instructions(vroot, "claude-ai") == f"{plain}\n\n{core}"  # its profile: every scope
+    assert instructions(vroot, "claude-code") == plain  # the prime hook gives it the core
+    assert instructions(vroot, "claude-ai", role="reader") == plain
+    assert instructions(vroot, "claude-ai", excluded="D:/x") == mcp_server.EXCLUDED_INSTRUCTIONS
+
+    v = Vault(vroot)
+    profiles.save(v, {"profiles": [{"match": "gemini", "scopes": ["coding"]}],
+                      "unknown": ["core"]})
+    assert instructions(vroot, "some-other-app") == f"{plain}\n\n{core}"  # core-only scope
+    assert instructions(vroot, "gemini-cli-mcp-client") == plain  # no `core` in its profile
+    profiles.save(v, {"profiles": [], "unknown": []})
+    assert instructions(vroot, "some-other-app") == plain
+    profiles.save(v, profiles.DEFAULT)
+
+    # only the user's own lines are pinned: agent, exposed and late relayed ones never
+    monkeypatch.setattr(claims, "RELAYED_FROM", "2000-01-01")
+    note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE
+         + "- AGENT-LINE ^c-aaaaa\n- EXPOSED-LINE ^c-bbbbb\n- RELAYED-LINE ^c-ccccc\n"
+           "- CLICKED-LINE ^c-ddddd\n")
+    for cid, tier, how in (("c-aaaaa", "agent", None), ("c-bbbbb", "exposed", None),
+                           ("c-ccccc", "confirmed", "relayed"),
+                           ("c-ddddd", "confirmed", "clicked")):
+        change = {"id": "core", "kind": "me", "tier": tier, "claim": cid}
+        EventLog(v).append(session="cli", kind="change", source="tutor", fields={
+            "payload": {"change": change | ({"confirm": how} if how else {})}})
+    got = instructions(vroot, "claude-ai")
+    assert got == f"{plain}\n\n{core}\n- CLICKED-LINE"
+    assert not {"AGENT", "EXPOSED", "RELAYED"} & set(got.replace("-", " ").split())
+
+    many = "".join(f"- Rule {i}: " + "x" * 90 + "\n" for i in range(40))
+    note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + many)
+    got = instructions(vroot, "claude-ai")
+    added = got[len(plain) + 2:]
+    assert got.startswith(f"{plain}\n\n{HEAD}\n- Rule 0: ") and len(added) <= 500
+    assert all(ln == HEAD or ln.endswith("x" * 90) for ln in added.splitlines())
+
+    note(vroot, "me/core.md", "id: core\nprivate: true\n", "# Core\n\n## Core\n" + CORE)
+    assert instructions(vroot, "claude-ai") == plain
+
+    # held: a line written outside Keepfold after the baseline waits for the Review card's Keep
+    note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE)
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(vroot))
+    assert review.record_baseline(v)
+    p = vroot / "me" / "core.md"
+    p.write_text(p.read_text("utf-8") + "- HELD-LINE.\n", encoding="utf-8")
+    assert instructions(vroot, "claude-ai") == f"{plain}\n\n{core}"
+
+
 def _prefix(root, client, monkeypatch, now):
     """Everything a client caches in its prompt prefix from the server: the instructions and
     each tool's name, description and annotations, at server time `now`."""
@@ -141,10 +209,11 @@ def test_prefix_text_is_the_same_bytes_across_a_day_with_no_edits(vroot, monkeyp
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE + until + "\n")
     a, b = _prefix(vroot, "claude-ai", monkeypatch, day1), _prefix(vroot, "claude-ai",
                                                                      monkeypatch, day2)
-    assert a[0] == b[0] and [t for t in a[1] if t[0] != "keepfold_prime"] == [
+    assert [t for t in a[1] if t[0] != "keepfold_prime"] == [
         t for t in b[1] if t[0] != "keepfold_prime"]
     prime_a, prime_b = (dict((n, d) for n, d, _ in x[1])["keepfold_prime"] for x in (a, b))
     assert "Exam week" in prime_a and prime_b == prime_a.replace("\n" + until, "")
+    assert "Exam week" in a[0] and b[0] == a[0].replace("\n" + until, "")  # A29: core in both
     assert "Exam week" in packs.rule_block(v, day1)
     assert "Exam week" not in packs.rule_block(v, day2)
 
