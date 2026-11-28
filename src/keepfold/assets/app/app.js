@@ -2730,6 +2730,7 @@
     $('egress-title').textContent = EGRESS_WORDS.title;
     $('egress-body').replaceChildren(h('div', { class: 'board' }, ...d.rows.map(egressRow)));
     if (!$('egress').open) $('egress').showModal();
+    $('egress').scrollTop = 0;  // showModal focuses Close, the last row: start at the title
   })));
   $('egress-close').addEventListener('click', () => $('egress').close());
   egress();
