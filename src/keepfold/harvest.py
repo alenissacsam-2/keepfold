@@ -17,7 +17,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from keepfold import chats, claims, topics
+from keepfold import chats, claims, prime, topics
 from keepfold.chat_import import MINE
 from keepfold.events import live
 from keepfold.index import GLYPHS, _wrap, link_targets
@@ -86,11 +86,22 @@ def fold(events) -> tuple[set[str], set[str], dict[str, str]]:
     return done, skipped, dupes
 
 
+_QUIET: list = [None]  # D12 B3: (log view signature, quiet's weights) of the last view folded
+
+
 def quiet(events) -> dict[str, float]:
     """Recall weights for semantic's `quiet`: 0 hides a folded copy, QUIET_WEIGHT a harvested
-    (or empty) chat."""
+    (or empty) chat. Memoised (prime.MEMO) when `events` is the log's cached view, by its
+    signature (prime.view_sig, which names the vault's files); a copy each call."""
+    events = list(events)
+    sig = prime.view_sig(events) if prime.MEMO else None
+    if sig is not None and (hit := _QUIET[0]) is not None and hit[0] == sig:
+        return dict(hit[1])
     done, _, dupes = fold(events)
-    return {**dict.fromkeys(done, QUIET_WEIGHT), **dict.fromkeys(dupes, 0.0)}
+    out = {**dict.fromkeys(done, QUIET_WEIGHT), **dict.fromkeys(dupes, 0.0)}
+    if sig is not None:
+        _QUIET[0] = (sig, out)
+    return dict(out)
 
 
 def _hub_sims(index, t, hv) -> tuple[list[str], list[str], np.ndarray]:
