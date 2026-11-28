@@ -18,6 +18,7 @@ from keepfold import backup, chat_import, semantic
 from keepfold.browse import store, vectors
 from keepfold.cli import app
 from keepfold.events import EventLog
+from keepfold.night import ledger
 from keepfold.vault import Vault
 
 FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
@@ -81,7 +82,8 @@ def test_keeps_durable_browse_stores_and_leaves_out_secrets(tmp_path):
     for name in keep + drop:
         if not name.endswith(".db"):
             (b / name).write_text("x", encoding="utf-8")
-    assert set(backup.DBS) == {store.PATH, vectors.CACHE, semantic.CACHE, chat_import.STATE}
+    assert set(backup.DBS) == {store.PATH, vectors.CACHE, semantic.CACHE, chat_import.STATE,
+                               ledger.PATH}
     live = []
     for rel in backup.DBS:  # open, with rows in the WAL: the copy still holds them
         con = sqlite3.connect(root / rel)

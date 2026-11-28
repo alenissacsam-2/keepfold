@@ -25,8 +25,10 @@ Where a page's or line's text can sit, and how a forget clears it:
   (.keepfold/index-snapshot.json) is written again from the pages as they are now;
 - vectors (.keepfold/vectors.db): the rows of pages that went or changed (`semantic.prune`);
   the old .npz the store was read from is deleted when it holds such a row;
-- the SQLite stores (vectors.db, chat-import.sqlite; with a browse forget also the browse
-  store and its vectors): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
+- the night ledger (.keepfold/night.sqlite): a forgotten page's rows, and its chats' rows,
+  deleted (it holds ids and hashes, never text);
+- the SQLite stores (vectors.db, chat-import.sqlite, night.sqlite; with a browse forget also
+  the browse store and its vectors): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
 - damaged stores moved aside (`keepfold.quarantine`, `<store>.damaged-<stamp>` and sidecars):
   deleted, not pruned: a damaged file cannot be pruned reliably, and the live store is
   rebuilt from the pages (vectors) or the transcripts (chat import), so nothing else is lost;
@@ -73,7 +75,8 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # dropped key would read the file as new and bring a forgotten page back (`left` says so)
 UNSWEPT = ("index-snapshot.json", "watch-files.json")
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
-DBS = (".keepfold/vectors.db", STATE)
+NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
+DBS = (".keepfold/vectors.db", STATE, NIGHT)
 BROWSE_DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db")
 NOT_PAGES = {"concept": "its entry lives in catalog.yaml; edit or remove it there",
              "area": "its entry lives in catalog.yaml; edit or remove it there",
@@ -122,6 +125,7 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
         relink.apply(vault, relink.people_fixes(vault))  # drop it from the hub
     if chats:
         removed["chats"] = _drop_chats(vault, chats)
+    _drop_night(vault, [note.id, *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats)])
     removed.update(_sweep(vault, texts, refs=refs, names=names))
     removed.update(_finish(vault))
     raw = str(note.fields.get("source") or "")
@@ -496,6 +500,17 @@ def _drop_chats(vault: Vault, chats_: list[dict]) -> int:
                     n += 1
     _drop_state(vault, [f"{c.get('source')}:{c.get('chat_id')}" for c in chats_], mark=True)
     return n
+
+
+def _drop_night(vault: Vault, items: list[str]) -> int:
+    """The night ledger's rows of a forgotten page and its chats (any pass); none when the
+    ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text)."""
+    from keepfold.night import ledger
+
+    if not (vault.root / NIGHT).is_file():
+        return 0
+    with closing(ledger.Ledger(vault)) as led:
+        return led.forget(items)
 
 
 def _db(path: Path) -> sqlite3.Connection:
