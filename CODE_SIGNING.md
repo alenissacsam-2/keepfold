@@ -1,6 +1,6 @@
 # Code signing policy
 
-**The Keepfold installer is not signed yet.** Windows may say it "protected your PC" when you run `KeepfoldSetup.exe`, and Windows 11 with Smart App Control on blocks it. Signing is being applied for from SignPath Foundation, which offers free code signing to open-source projects. Until it is approved, this page describes the policy we will follow, not something already in effect. See [docs/INSTALL.md](docs/INSTALL.md) for what to do meanwhile.
+**The Keepfold installer is not signed yet.** Windows may say it "protected your PC" when you run `KeepfoldSetup.exe`, and Windows 11 with Smart App Control on blocks it. Keepfold plans to apply to SignPath Foundation, which offers free code signing to open-source projects. Until signing is approved, this page describes the policy Keepfold will follow, not something already in effect. See [docs/INSTALL.md](docs/INSTALL.md) for what to do meanwhile.
 
 If signing is approved, this notice will apply to the Windows releases:
 
@@ -26,11 +26,11 @@ Everyone with a role uses multi-factor authentication on GitHub and on SignPath.
 
 ## Privacy
 
-Keepfold sends nothing about you anywhere on its own. The only automatic connection is a check with GitHub for a new version, which you can turn off. See [docs/PRIVACY.md](docs/PRIVACY.md).
+Keepfold sends nothing about you anywhere on its own. The only automatic connection is the update check: the app asks GitHub for the latest release and, when there is a newer one, downloads the installer. The request carries nothing about you, and you can turn the automatic check off under **Status > Updates**. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Changes to your computer
 
-Keepfold changes other programs' settings (for example an AI app's configuration) only after you click Connect and see the change. It can be removed under **Settings > Apps > Installed apps**, and your vault is kept.
+The installer puts Keepfold in a folder you choose and adds its shortcuts, a `keepfold` entry on your PATH and Start at login ([docs/INSTALL.md](docs/INSTALL.md) lists the options to skip them). Keepfold changes an AI app's settings only after you click Connect and see the change; after that it keeps its own marked block in that app's rules file up to date. It can be removed under **Settings > Apps > Installed apps**, and your vault is kept.
 
 ## Reporting a problem
 

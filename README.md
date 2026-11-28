@@ -213,7 +213,7 @@ Without the app, or as a developer: see [Install on macOS and Linux](#install-on
 
 ## Code signing policy
 
-The Windows installer is not signed yet, and signing is being applied for from SignPath Foundation. The [code signing policy](CODE_SIGNING.md) says what will be signed and who approves it. Conduct rules for the project are in the [code of conduct](CODE_OF_CONDUCT.md).
+The Windows installer is not signed yet. Keepfold plans to apply to SignPath Foundation for free code signing. The [code signing policy](CODE_SIGNING.md) says what will be signed and who approves it. Conduct rules for the project are in the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## FAQ
 
