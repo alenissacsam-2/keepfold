@@ -2,7 +2,7 @@
 browse stores in .keepfold/browse (sites.json, state.json, browse.legacy's *.migrated backups,
 inbox-archive/, any not-yet-imported inbox-*.jsonl the capture extension left before 0.3.2,
 filtered like the archive), which hold browsing the browsers have already forgotten. The SQLite
-stores (DBS: the browsing store, the two vector stores, which take minutes to embed again, and
+stores (DBS: the browsing store, two vector stores (minutes to embed again), the night ledger and
 the chat import's state) are copied by SQLite's own backup, a consistent snapshot, never the
 live file and its WAL. .git and .gitignore are copied under the vault lock, which commits take
 too, so a ref never precedes its objects. Left out: old backups, the old extension's pairing
@@ -45,9 +45,10 @@ from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, sqlite_ro_uri
 # the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
 KEEP = {"manual": 10, "update": 3}
 CHAT_STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE
-# store.PATH, vectors.CACHE and semantic.CACHE (not imported: numpy is slow to load)
+# store.PATH, vectors.CACHE and semantic.CACHE (not imported: numpy is slow to load), and the
+# night ledger (night.ledger.PATH: ids, hashes and counts only, so --no-private keeps it)
 DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db", ".keepfold/vectors.db",
-       CHAT_STATE)
+       CHAT_STATE, ".keepfold/night.sqlite")
 ZIP_RE = re.compile(r"keepfold-(\d{8}-\d{6})(?:-([a-z]+))?\.zip")  # no reason: a 0.x manual zip
 ID_RE = re.compile(r"[0-9A-Za-z]{10,40}")  # a vault_id fit to name a folder
 # restore's limits against zip bombs: one member, all of them, and the compression ratio of a
