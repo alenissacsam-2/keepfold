@@ -605,6 +605,32 @@ def rows(root: Path | None) -> list[dict]:
                     "value": "off in System Settings", "action": None,
                     "detail": "Keepfold's reminders and update notices don't pop up. Turn them "
                               "on in System Settings, Notifications, Keepfold."})
+    return out + pass_rows(root if v["ok"] else None)
+
+
+def pass_rows(root: Path | None) -> list[dict]:
+    """PLAN 5.7: a row per failing background step (night.health): its error's type name from
+    the first failure, warn at 3 in a row, bad after a day; nothing while every step is fine."""
+    from keepfold.night import health
+    try:
+        ps = health.view(root)["passes"]
+    except Exception:  # noqa: BLE001  (a Status row must never cost the board)
+        log.exception("pass health read failed")
+        return []
+    out = []
+    for p in ps:
+        if not p["fails"]:
+            continue
+        n, since = p["fails"], ""
+        if n > 1 and p["first_fail"] is not None:
+            d = datetime.fromtimestamp(p["first_fail"])
+            since = f" since {d.day} {d:%b %H:%M}"
+        out.append({"id": f"pass-{p['name']}", "label": p["label"], "state": p["state"],
+                    "value": f"failed{f' {n} times' if n > 1 else ''}{since} ({p['last_error']})",
+                    "detail": "Failing for more than a day. Keepfold keeps trying; if it goes "
+                              "on, report it with Copy details." if p["state"] == "bad" else
+                              "Keepfold tries again on its next pass.",
+                    "action": None, **({"word": "Retrying"} if p["state"] == "ok" else {})})
     return out
 
 
@@ -828,7 +854,8 @@ def report(root: Path | None) -> str:
     lines = [f"Keepfold {update.current()} ({'KeepfoldSetup.exe' if doctor.installer() else 'uv'})",
              f"{platform.system()} {platform.release()} (build {platform.version()}), "
              f"Python {platform.python_version()}", "", "Status:"]
-    lines += [f"- {r['label']}: {state.get(r['state'], 'Needs attention')}" for r in rs]
+    lines += [f"- {r['label']}: {r.get('word') or state.get(r['state'], 'Needs attention')}"
+              for r in rs]
     lines += ["", "Optional parts:",
               f"- Search model: {'on' if embed.get('state') == 'ok' else 'off'}",
               f"- Local model: {(runner or 'on') if llm.get('state', 'off') != 'off' else 'off'}",

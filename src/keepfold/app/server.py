@@ -49,6 +49,7 @@ from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.B
 from keepfold.app.routes.chat import ChatRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
+from keepfold.app.routes.night import NightRoutes
 from keepfold.app.routes.review import ReviewRoutes
 from keepfold.app.routes.setup import SetupRoutes
 from keepfold.app.routes.system import SystemRoutes
@@ -278,7 +279,7 @@ class Jobs:
 
 
 class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes):
+          SystemRoutes, NightRoutes):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
@@ -453,10 +454,11 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
 
         def go():
             from keepfold import fact_harvest
+            from keepfold.night import health
             try:
                 if self.stop.wait(fact_harvest.PIGGY_WAIT_S) or self.chatting.locked():
                     return  # quitting, or the owner asked again: that turn's end tries again
-                c = fact_harvest.after_chat(self)
+                c = health.step("piggyback", lambda: fact_harvest.after_chat(self), self)
                 if c:  # counts only: never a page's text
                     self.echo("keepfold app: facts from chats after a Chat turn: " + ", ".join(
                         f"{k} {n}" for k, n in sorted(c.items()) if k != "session"))
@@ -1037,6 +1039,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             legacy.migrate(app._vault())  # the browse files from before the store, once
         except Exception:  # noqa: BLE001  (tried again at the next start or import)
             _log_exc()
+    from keepfold.night import health, passes
 
     def watch():
         while not app.stop.wait(WATCH_S):
@@ -1051,7 +1054,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         if app.read_only():  # D7 §2.6: no background pass writes a vault that refuses writes
             return
         try:
-            app.forget_due()
+            health.step("forget", app.forget_due, app)
         except Exception as e:  # noqa: BLE001  (the next pass tries again)
             echo(f"keepfold app: forgetting a //forget line failed ({type(e).__name__})")
 
@@ -1064,12 +1067,12 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             if app.read_only():
                 continue
             try:
-                app.auto_import()
+                health.step("live_import", app.auto_import, app)
             except Exception as e:  # noqa: BLE001  (the next check tries again)
                 echo(f"keepfold app: live import failed ({type(e).__name__}); retried in "
                      f"{browse_serve.AUTO_EVERY_S // 60} minutes")
             try:  # R18: the watched folders' new and changed files; stats only when none
-                app.watch_auto()
+                health.step("watched_folders", app.watch_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: watched folders failed ({type(e).__name__})")
             forget_due()
@@ -1077,7 +1080,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
                 if app.root is not None and (app.root / ".keepfold").is_dir() \
                         and not app.jobs.running():
                     from keepfold import rollups
-                    rollups.run(app._vault())
+                    health.step("rollups", lambda: rollups.run(app._vault()), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: rollup pages failed ({type(e).__name__})")
 
@@ -1085,7 +1088,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         if app.read_only():
             return
         try:
-            app.tidy_about_me()
+            health.step("tidy", app.tidy_about_me, app)
         except Exception as e:  # noqa: BLE001  (the next pass tries again)
             echo(f"keepfold app: tidying the about-me lines failed ({type(e).__name__})")
 
@@ -1101,30 +1104,31 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             # the safety net reads the pages the last import wrote; first, since the import
             # below starts a job and the net waits while any job runs
             try:
-                app.safety_net_auto()
+                health.step("safety_net", app.safety_net_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: the chat safety net failed ({type(e).__name__}); retried in "
                      f"{chat_import.EVERY_S // 60} minutes")
             try:  # facts the owner stated in those chats, saved as about-me guesses
                 from keepfold import fact_harvest
-                fact_harvest.auto(app)
+                health.step("fact_harvest", lambda: fact_harvest.auto(app), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: saving facts from chats failed ({type(e).__name__})")
             try:
-                app.chat_import_auto()
+                health.step("chat_import", app.chat_import_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: automatic chat import check failed ({type(e).__name__})")
             try:  # plan v9 item 8: the Keepfold block in agents' rules files follows the core
-                targets.refresh_rules(app.entry())
+                health.step("rules_refresh", lambda: targets.refresh_rules(app.entry()), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: rules block refresh failed ({type(e).__name__})")
+            passes.run_new(app)  # the night passes, while app.night is on (none yet)
 
     def updates():  # the quiet update check: a minute after start, then every 6 hours
         wait = UPDATE_FIRST_S
         while not app.stop.wait(wait):
             wait = UPDATE_EVERY_S
             try:
-                app.update_quietly()
+                health.step("updates", app.update_quietly, app, quiet=(update.UpdateError,))
             except Exception as e:  # noqa: BLE001  (offline, GitHub busy: the next check tries)
                 echo(f"keepfold app: the update check failed ({type(e).__name__})")
 

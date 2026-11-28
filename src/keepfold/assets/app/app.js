@@ -505,7 +505,7 @@
       // at: a time the row names where "{ago}" stands, in words, the exact time in a title
       const fill = (t) => (r.at ? String(t).replace('{ago}', daysAgo(r.at, true)) : t);
       const title = r.at ? new Date(r.at).toLocaleString() : r.value;
-      return h('div', { class: 'brow srow' }, stateCell(r.state),
+      return h('div', { class: 'brow srow' }, stateCell(r.state, r.word),
         h('div', { class: 't' },
           h('div', { class: 'line1' }, h('span', { class: 'ttl', text: r.label }), h('span', { class: 'val', text: fill(r.value), title })),
           h('span', { class: 'sub', text: fill(r.detail) }),
