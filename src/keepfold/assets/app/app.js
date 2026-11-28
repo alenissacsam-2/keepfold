@@ -2705,10 +2705,10 @@
   const RENDER = { tonight: renderTonight, setup: renderSetup, chat: renderChat, status: renderStatus, review: renderReview, xray: renderXray, connect: renderConnect, llm: renderLlm, browse: renderBrowse, vault: renderVault };
 
   /* ---- Local only (PLAN 4.3, G19): the header badge and what can leave this PC ---- */
-  // [[...]]: placeholder words the brief did not give; the owner picks them (LOCAL run 1)
-  const EGRESS_WORDS = { title: '[[What can leave this PC]]', on: '[[On]]', click: '[[Only when you click]]', lastRun: '[[Last run]]' };
+  // words the owner has yet to approve (LOCAL run 2's commit message lists them)
+  const EGRESS_WORDS = { title: 'What can leave this PC', on: 'On', click: 'Only when you click', lastRun: 'Last run' };
   // what the amber badge names for each automatic call that is on (egress.REGISTRY's module)
-  const EGRESS_ON = { 'update.py': 'Update check on', 'cloudllm.py': '[[Cloud model on]]' };
+  const EGRESS_ON = { 'update.py': 'Update check on', 'cloudllm.py': 'Cloud model on' };
   const upper1 = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   function egressRow(r) {
     const auto = !r.loopback && r.switch !== 'click';  // a config switch: on or off, and stamped

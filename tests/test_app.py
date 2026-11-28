@@ -2793,8 +2793,8 @@ def test_open_path_uses_os_opener(monkeypatch, tmp_path, plat, opener):
 
 def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         app, github, monkeypatch):
-    """The background check downloads a newer installer once, shows Restart to update (home
-    and Status) and notifies once per version, never applying it; the click reuses the file."""
+    """D-20/D22: on Windows too the background check only tells that a newer installer exists
+    (once per version), downloads nothing and never applies it; Update now downloads it."""
     from types import SimpleNamespace
 
     from keepfold import update
@@ -2808,27 +2808,25 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         return dest / update.EXE
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "install_dir", lambda: None)
-    monkeypatch.setattr(update, "download", download)
+    monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
     notes = []
     app.desktop = SimpleNamespace(notify=notes.append, win=None)
     app.update_quietly()
-    app.update_quietly()  # every 6 hours: the same version is not fetched or told again
-    assert got == [update.dest_dir(_release())] and github == [] and not app.stop.is_set()
-    assert notes == ["Keepfold 9.0.0 is ready: restart to update"]
-    assert call(app, "GET", "/api/home/version")[1]["update"] == {"version": "9.0.0",
-                                                                   "mode": "installer"}
-    assert call(app, "GET", "/api/update")[1]["ready"]["version"] == "9.0.0"
-    app.update_ready = None  # a restart: the same version is not notified again
-    app.update_quietly()
+    app.update_quietly()  # every 6 hours: the same version is not told again
+    assert github == [] and not app.stop.is_set() and app.update_ready is None
+    assert notes == ["Keepfold 9.0.0 is available"]
+    assert call(app, "GET", "/api/home/version")[1]["update"] is None  # nothing prepared
+    assert call(app, "GET", "/api/update")[1]["ready"] is None
+    app.update_quietly()  # a restart: the same version is not notified again
     assert len(notes) == 1
-    app.update_ready = None
     desktop.save_notify({"updates": False})
     desktop.save_state("update_notified", None)
     app.update_quietly()
     assert len(notes) == 1  # the setting is off
-    monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded it again"))
-    call(app, "POST", "/api/update/apply", {})  # Restart to update
+    monkeypatch.setattr(update, "download", download)
+    call(app, "POST", "/api/update/apply", {})  # Update now: the click downloads it
     assert wait_job(app)["result"]["launched"] is True
+    assert got == [update.dest_dir(_release())]
     assert github == [(got[0] / update.EXE, os.getpid(), None)]
     assert app.stop.wait(5)
 

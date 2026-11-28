@@ -22,7 +22,6 @@ from test_egress_runtime import offline  # noqa: F401  (fixture)
 
 from keepfold import cloudllm, egress, semantic, update, voice_memos
 from keepfold.app import server, status, targets, wizard
-from keepfold.app.routes.egress import EgressRoutes
 
 pytestmark = pytest.mark.usefixtures("home")
 CLOUD = "cloudllm:\n  provider: openai\n  model: gpt-x\n  api_key_env: TEST_CLOUD_KEY\n"
@@ -245,13 +244,9 @@ def test_last_run_is_kept_per_machine_atomically_never_in_the_vault(env, root):
 
 # ---- the panel ------------------------------------------------------------------------------
 
-class Mixed(EgressRoutes, server.App):
-    """`App` with the mixin (server.py lists it among App's bases once that is wired)."""
-
-
 @pytest.mark.gate("G19")
 def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeypatch):
-    app = Mixed(root)
+    app = server.App(root)
     view = app.get["/api/egress"]()
     assert [r["module"] for r in view["rows"]] == [e.module for e in egress.REGISTRY]
     by = {r["module"]: r for r in view["rows"]}
@@ -269,8 +264,31 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
     by = {r["module"]: r for r in view["rows"]}
     assert by["update.py"]["on"] is False and by["cloudllm.py"]["last_run"]
     assert json.dumps(view)  # plain JSON for the page
-    assert Mixed(None).get["/api/egress"]()["apps"] == 0  # no vault: nothing connected
+    assert server.App(None).get["/api/egress"]()["apps"] == 0  # no vault: nothing connected
     status.forget()
+
+
+@pytest.mark.gate("G19")
+def test_the_real_app_answers_get_api_egress(env, root):
+    import http.client
+    import threading
+    srv, app = server.make_server(root, 0)  # an OS-chosen port, never the owner's
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
+                     daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
+        c.request("GET", "/api/egress", headers={"Host": f"127.0.0.1:{app.port}",
+                                                 "X-Keepfold-Token": app.token})
+        r = c.getresponse()
+        body = json.loads(r.read())
+        c.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert r.status == 200
+    assert [x["module"] for x in body["rows"]] == [e.module for e in egress.REGISTRY]
+    assert body["apps"] == 0
+    assert env.attempts() == []
 
 
 # ---- D-20 / D22: the Windows quiet check only tells ------------------------------------------
@@ -369,13 +387,13 @@ def test_the_badge_says_local_only_or_names_what_is_on_and_counts_the_apps(tmp_p
     apps = "Connected AI apps: "
     assert badges[0] == [False, "local-badge", "Local only", apps + "2"]
     assert badges[1] == [False, "local-badge egress-on", "Update check on", apps + "0"]
-    assert badges[2] == [False, "local-badge egress-on", "Update check on, [[Cloud model on]]",
+    assert badges[2] == [False, "local-badge egress-on", "Update check on, Cloud model on",
                          apps + "1"]
     assert badges[3][0] is True and badges[4][0] is True  # no route yet: no badge
     by = {e.module: p for e, p in zip(egress.REGISTRY, panel, strict=True)}
-    assert by["update.py"][:2] == ["github.com", "[[On]]"]
-    assert by["update.py"][2].endswith("[[Last run]]: 2000-01-02.")
-    assert by["cloudllm.py"][1] == "Off" and by["cloudllm.py"][2].endswith("[[Last run]]: never.")
-    assert by["semantic.py"][1] == "[[Only when you click]]"
+    assert by["update.py"][:2] == ["github.com", "On"]
+    assert by["update.py"][2].endswith("Last run: 2000-01-02.")
+    assert by["cloudllm.py"][1] == "Off" and by["cloudllm.py"][2].endswith("Last run: never.")
+    assert by["semantic.py"][1] == "Only when you click"
     assert "Last run" not in by["semantic.py"][2]
     assert by["localllm.py"][:2] == ["localhost (Ollama or LM Studio)", None]

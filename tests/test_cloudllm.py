@@ -64,7 +64,8 @@ def deepen(monkeypatch, vault, settings, *, cloud=True, flip=None):  # noqa: F81
     monkeypatch.setattr(bs, "load_settings", lambda config=None: cur[0])
     monkeypatch.setattr(bs, "local_runner",
                         lambda budget_s=None: (local, localllm.Budget(100)))
-    monkeypatch.setattr("keepfold.taint.config", lambda: CONFIG if cloud else {})
+    monkeypatch.setattr("keepfold.taint.config",
+                        lambda: {**CONFIG, "browse": {"cloud_processing": True}} if cloud else {})
     monkeypatch.setattr("keepfold.browse.sites.update_vectors", lambda v, say=None, **kw: None)
     if flip:
         real = cloudllm.CloudRunner._post
