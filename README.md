@@ -70,6 +70,7 @@ OpenMemory: https://mem0.ai/blog/introducing-openmemory-mcp (2025 announcement: 
 - [Is my data safe?](#is-my-data-safe)
 - [A tour](#a-tour)
 - [Install](#install)
+- [Code signing policy](#code-signing-policy)
 - [FAQ](#faq)
 - [Words you will see](#words-you-will-see)
 - [For the curious and for developers](#for-the-curious-and-for-developers)
@@ -209,6 +210,10 @@ For Ubuntu 24.04 or later on a 64-bit Intel or AMD PC.
 **Updating on a Mac or Ubuntu:** click **Update now** under **Status** → **Updates** when a new version is out. The Mac and Ubuntu files are attached to a release about half an hour after it appears; until then Keepfold says to check again soon. **Uninstalling:** click **Uninstall Keepfold…** under **Status** → **Updates**. Your vault and `~/.keepfold` settings are kept. [docs/INSTALL.md](docs/INSTALL.md) has the details.
 
 Without the app, or as a developer: see [Install on macOS and Linux](#install-on-macos-and-linux).
+
+## Code signing policy
+
+The Windows installer is not signed yet, and signing is being applied for from SignPath Foundation. The [code signing policy](CODE_SIGNING.md) says what will be signed and who approves it. Conduct rules for the project are in the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## FAQ
 
