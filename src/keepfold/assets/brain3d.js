@@ -324,15 +324,17 @@ in float vA; uniform vec3 uTintC; out vec4 o;
 void main() { vec2 d = gl_PointCoord * 2.0 - 1.0; float r = dot(d, d); if (r > 1.0) discard; o = vec4(uTintC * vA * (1.0 - r), 0.0); }`;
   // Arrangement on the GPU: a page moves with its lobe, p' = p·s + o, where the lobe's
   // centre goes out by `spread` from the brain centre and s = 1 - tightness pulls pages toward it.
-  // uLobeC holds each lobe's centre (w = 1 when it has one); other lobes and no lobe stay put.
+  // uLobeC holds each lobe's centre (w = 0 without one, else the lobe's Growth scale g, 1 outside Growth,
+  // and s = (1 - tightness) * g); other lobes and no lobe stay put.
   const ARR = `
 uniform highp sampler2D uLobeC; uniform int uNL; uniform vec3 uCtr; uniform vec2 uArr;
 vec4 lobeT(float lobe) {
   int k = int(lobe + 0.5);
   if (k >= uNL) return vec4(0.0, 0.0, 0.0, 1.0);
   vec4 c = texelFetch(uLobeC, ivec2(k, 0), 0);
-  if (c.w < 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
-  return vec4(uCtr + (c.xyz - uCtr) * uArr.x - c.xyz * uArr.y, uArr.y);
+  if (c.w < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
+  float s = uArr.y * c.w;
+  return vec4(uCtr + (c.xyz - uCtr) * uArr.x - c.xyz * s, s);
 }`;
   const MESH_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aLobe;
@@ -993,6 +995,13 @@ void main() {
         gl.bindTexture(gl.TEXTURE_2D, tintTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, Math.max(1, n), 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, T);
       },
+      setLobes() {  // S.lobeC changed in place (a lobe's growth scale in w)
+        if (!S.L) return;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, lobeTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.L, 1, 0, gl.RGBA, gl.FLOAT, S.lobeC);
+        gl.activeTexture(gl.TEXTURE0);
+      },
       setLines(lines) {
         let segs = 0;
         for (const l of lines) segs += l.n - 1;
@@ -1438,6 +1447,25 @@ void main() {
     since(added, ms, skip) {
       return Object.keys(added || {}).filter((id) => Date.parse(added[id]) >= ms && !(skip && skip.has(id)));
     },
+    // A lobe's pages pull toward its centre by s = max(0.2, (shown/total)^(1/3)): 0 for a lobe with no
+    // page shown yet (absent), 1 once every page is.
+    scale(shown, total) {
+      if (!(shown > 0) || !(total > 0)) return 0;
+      return Math.max(0.2, Math.cbrt(Math.min(1, shown / total)));
+    },
+    // Every lobe's scale at scrub month `cut` ('YYYY-MM'): `lobeOf[i]` is page i's lobe (>= L: none),
+    // `months[i]` its month ('' = undated, always shown). A Float32Array of L scales.
+    scales(lobeOf, months, cut, L) {
+      const shown = new Float64Array(L), total = new Float64Array(L), out = new Float32Array(L);
+      for (let i = 0; i < months.length; i++) {
+        const k = lobeOf[i];
+        if (!(k < L)) continue;
+        total[k]++;
+        if (!(months[i] && months[i] > cut)) shown[k]++;
+      }
+      for (let k = 0; k < L; k++) out[k] = GROWTH.scale(shown[k], total[k]);
+      return out;
+    },
   };
 
   function mount(container, opts) {
@@ -1628,10 +1656,14 @@ void main() {
     // Dates: Growth reads the page's own date; Activity reads `updated` over the last 7 days.
     const todayIso = typeof opts.today === 'string' ? opts.today.slice(0, 10) : isoDay(new Date());
     const weekAgo = new Date(Date.parse(todayIso) - 7 * 864e5).toISOString().slice(0, 10);
+    // `born` (Python's, stamped once per page, u2 days from 2000-01-01 as 1) comes before the page's own
+    // date and its file's day: a rewritten page keeps its true month.
+    const BORN = view(bytes(ND.born), Uint16Array);
+    const bornDay = (i) => (i < BORN.length && BORN[i] ? new Date(Date.UTC(2000, 0, BORN[i])).toISOString().slice(0, 10) : '');
     const MONTH = new Array(N), RECENT = new Uint8Array(N);
     for (let i = 0; i < N; i++) {
       const p = PG[i];
-      MONTH[i] = String(p.date || p.updated || '').slice(0, 7);
+      MONTH[i] = String(p.born || bornDay(i) || p.date || p.updated || '').slice(0, 7);
       RECENT[i] = String(p.updated || '') >= weekAgo ? 1 : 0;
       if (p.kind !== 'site') continue;  // a site dims with the days since its last visit, never below 0.3
       const age = (Date.parse(todayIso) - Date.parse(p.updated)) / 864e5;
@@ -1937,18 +1969,28 @@ void main() {
     // Arrangement on the CPU too (labels, flights, glimmer, the Canvas path): per lobe [offset, scale];
     // row L is the identity for pages without a lobe centre.
     const LOFF = new Float32Array((L + 1) * 4);
-    let arrKey = '', sizeKey = '';
+    // Growth: each lobe's pages pull further toward its centre by GSC[k] (1 outside Growth; GROWTH.scales),
+    // so a lobe starts as a small seed and fills out as its pages are born; gKey names the set.
+    const GSC = new Float32Array(L).fill(1);
+    let arrKey = '', sizeKey = '', gKey = '';
+    function growScales() {
+      const sc = mode === 'growth' && growthMonth ? GROWTH.scales(LOBE, MONTH, growthMonth, L) : null;
+      for (let k = 0; k < L; k++) GSC[k] = sc && sc[k] > 0 ? sc[k] : 1;  // a lobe with no page yet draws nothing
+      gKey = sc ? Array.from(GSC, (g) => g.toFixed(3)).join() : '';
+    }
     function arrange() {
-      const key = SV.tightness.toFixed(4) + ',' + SV.spread.toFixed(4) + ',' + SV.bundle.toFixed(4);
+      const key = SV.tightness.toFixed(4) + ',' + SV.spread.toFixed(4) + ',' + SV.bundle.toFixed(4) + '|' + gKey;
       if (key !== arrKey) {
         arrKey = key;
-        const s = 1 - SV.tightness;
+        const s0 = 1 - SV.tightness;
         for (let k = 0; k <= L; k++) {
-          const c = k < L && S.arrange ? centreOf(k) : null;
+          const c = k < L && S.arrange ? centreOf(k) : null, s = c ? s0 * GSC[k] : 1;
           if (c) for (let d = 0; d < 3; d++) LOFF[k * 4 + d] = ctr[d] + (c[d] - ctr[d]) * SV.spread - c[d] * s;
           else LOFF[k * 4] = LOFF[k * 4 + 1] = LOFF[k * 4 + 2] = 0;
-          LOFF[k * 4 + 3] = c ? s : 1;
+          LOFF[k * 4 + 3] = s;
+          if (k < L) lobeC[k * 4 + 3] = c ? GSC[k] : 0;
         }
+        if (R && R.setLobes) R.setLobes();
         for (let i = 0; i < N; i++) {
           const k = Math.min(LOBE[i], L) * 4;
           for (let d = 0; d < 3; d++) TP[i * 3 + d] = P[i * 3 + d] * LOFF[k + 3] + LOFF[k + d];
@@ -2008,6 +2050,9 @@ void main() {
     function restyle() {
       const nb = hood(), spot = spotSet(), lit = growOn ? growSet : todaySet;
       fade = null;
+      const g0 = gKey;
+      growScales(); arrange();
+      const moved = gKey !== g0;
       visCount.fill(0);
       for (let i = 0; i < N; i++) {
         const p = PG[i], o = i * 4;
@@ -2039,6 +2084,7 @@ void main() {
       R.setPoints();
       if (NF) refibre();
       redendrites();
+      if (moved) relines();  // a chosen page's arcs follow the moved pages
       syncCrumbs();
       invalidate();
     }
