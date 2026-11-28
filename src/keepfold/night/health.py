@@ -89,12 +89,15 @@ def _write(app, name: str, t0: float, p: dict) -> None:
         log_exc()
 
 
-def step(name: str, fn, app):
+def step(name: str, fn, app, *, quiet=()):
     """`fn()`, its health recorded under `name` for `app`'s vault; an exception is re-raised
-    (the caller's except keeps today's log line)."""
+    (the caller's except keeps today's log line). One of the `quiet` types (being offline, for
+    the update check) is re-raised unrecorded: it is not a failing pass."""
     t0 = time.time()
     try:
         out = fn()
+    except quiet:
+        raise
     except Exception as e:
         _record(name, app, t0, type(e).__name__)
         raise

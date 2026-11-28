@@ -1128,7 +1128,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         while not app.stop.wait(wait):
             wait = UPDATE_EVERY_S
             try:
-                health.step("updates", app.update_quietly, app)
+                health.step("updates", app.update_quietly, app, quiet=(update.UpdateError,))
             except Exception as e:  # noqa: BLE001  (offline, GitHub busy: the next check tries)
                 echo(f"keepfold app: the update check failed ({type(e).__name__})")
 

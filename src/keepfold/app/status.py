@@ -630,7 +630,7 @@ def pass_rows(root: Path | None) -> list[dict]:
                     "detail": "Failing for more than a day. Keepfold keeps trying; if it goes "
                               "on, report it with Copy details." if p["state"] == "bad" else
                               "Keepfold tries again on its next pass.",
-                    "action": None})
+                    "action": None, **({"word": "Retrying"} if p["state"] == "ok" else {})})
     return out
 
 
@@ -854,7 +854,8 @@ def report(root: Path | None) -> str:
     lines = [f"Keepfold {update.current()} ({'KeepfoldSetup.exe' if doctor.installer() else 'uv'})",
              f"{platform.system()} {platform.release()} (build {platform.version()}), "
              f"Python {platform.python_version()}", "", "Status:"]
-    lines += [f"- {r['label']}: {state.get(r['state'], 'Needs attention')}" for r in rs]
+    lines += [f"- {r['label']}: {r.get('word') or state.get(r['state'], 'Needs attention')}"
+              for r in rs]
     lines += ["", "Optional parts:",
               f"- Search model: {'on' if embed.get('state') == 'ok' else 'off'}",
               f"- Local model: {(runner or 'on') if llm.get('state', 'off') != 'off' else 'off'}",

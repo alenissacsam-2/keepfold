@@ -8,6 +8,7 @@ import types
 from pathlib import Path
 
 import pytest
+from test_app import app as app  # noqa: F401 (fixture: a served App)
 from test_app import call
 from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
 from test_app import vault as vault  # noqa: F401 (fixture)
@@ -137,18 +138,54 @@ def test_the_row_turns_warn_at_3_in_a_row_and_bad_after_a_day(vault):  # noqa: F
     assert status.pass_rows(vault) == [{
         "id": "pass-chat_import", "label": "Chat import", "state": "ok",
         "value": "failed (RuntimeError)", "detail": "Keepfold tries again on its next pass.",
-        "action": None}]
+        "action": None, "word": "Retrying"}]
     _fail(app, 1)
     assert status.pass_rows(vault)[0]["state"] == "ok"
     _fail(app, 1)
     (row,) = status.pass_rows(vault)
     assert row["state"] == "warn" and row["value"].startswith("failed 3 times since ")
+    assert "word" not in row  # warn and bad keep their own words (Check, Failed)
     health._mem[str(vault)]["chat_import"]["first_fail"] -= health.BAD_S
     (row,) = status.pass_rows(vault)
-    assert row["state"] == "bad" and "more than a day" in row["detail"]
+    assert row["state"] == "bad" and "more than a day" in row["detail"] and "word" not in row
     assert health.step("chat_import", lambda: 7, app) == 7
     assert status.pass_rows(vault) == []
     assert SECRET not in repr(health.view(vault))
+
+
+@pytest.mark.gate("G21")
+def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):  # noqa: F811
+    _fail(app, 1, "live_import")
+    _, st, raw, _ = call(app, "GET", "/api/status")
+    (row,) = [r for r in st["rows"] if r["id"].startswith("pass-")]
+    assert (row["word"], row["state"], row["value"]) == ("Retrying", "ok",
+                                                         "failed (RuntimeError)")
+    report = call(app, "GET", "/api/status/report")[1]["text"]
+    assert "- Live import: Retrying" in report.splitlines()
+    assert SECRET.encode() not in raw and SECRET not in report
+
+
+def test_being_offline_is_not_a_failing_update_check(vault):  # noqa: F811
+    from keepfold import update
+    app = _app(vault)
+
+    def offline():
+        raise update.UpdateError("GitHub can't be reached")
+
+    for _ in range(5):
+        with pytest.raises(update.UpdateError):
+            health.step("updates", offline, app, quiet=(update.UpdateError,))
+    assert _pass(vault, "updates")["fails"] == 0 and status.pass_rows(vault) == []
+    assert not (vault / ledger.PATH).exists()  # no run row either
+    with pytest.raises(RuntimeError):
+        health.step("updates", _boom, app, quiet=(update.UpdateError,))
+    (row,) = status.pass_rows(vault)
+    assert row["id"] == "pass-updates" and row["value"] == "failed (RuntimeError)"
+    led = ledger.Ledger(Vault(vault))
+    try:
+        assert [r["outcome"] for r in led.runs("updates")] == ["RuntimeError"]
+    finally:
+        led.close()
 
 
 @pytest.mark.gate("G21")
