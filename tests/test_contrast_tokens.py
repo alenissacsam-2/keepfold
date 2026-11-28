@@ -48,3 +48,12 @@ def test_contrast(css, theme):
            for pairs, need in ((TEXT, 4.5), (EDGE, 3.0)) for fg, bg in pairs
            if ratio(t[fg], t[bg]) < need]
     assert not bad, bad
+
+
+@pytest.mark.parametrize("css", FILES, ids=lambda p: p.name)
+def test_the_system_light_block_matches_day(css):
+    """The prefers-light copy of the day tokens drifts silently if only one is edited."""
+    s = css.read_text(encoding="utf-8")
+    media = re.search(r"\{\n\s*:root:not\(\[data-theme\]\) \{(.*?)\n\s*\}", s, re.S).group(1)
+    day = re.search(BLOCK["day"], s, re.S).group(1)
+    assert dict(re.findall(HEX, media)) == dict(re.findall(HEX, day))
