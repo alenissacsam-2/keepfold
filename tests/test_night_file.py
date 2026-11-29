@@ -156,15 +156,53 @@ def test_a_latest_hand_entry_leaves_the_chat_alone(chats):
     void = {"kind": "void", "id": "e3", "ref": "e4"}
     gone = {"kind": "log", "id": "e4", "payload": {"kind": "filed", "items": [
         {"page": "d", "hubs": ["h"], "prev": [], "how": "sure"}]}}
+    day = night_file.RETRY_S
     led = types.SimpleNamespace(items=lambda p, s=None: [
-        {"item": "c", "state": "owner"}, {"item": "e", "state": "failed"},
-        {"item": "f", "state": "todo"}])
-    assert night_file.left_alone([one, hand, void, gone], led) == {"a", "c", "d", "e"}
+        {"item": "c", "state": "owner"}, {"item": "f", "state": "todo"},
+        {"item": "b", "state": "failed", "why": "VaultError", "at": 0.0},  # retried
+        {"item": "e", "state": "failed", "why": "VaultError", "at": day},  # within a day
+        {"item": "g", "state": "failed", "why": "KeyError", "at": 0.0}])  # not passing
+    evs = [one, hand, void, gone]
+    assert night_file.left_alone(evs, led, {"h"}, now=day + 1) == {"a", "c", "d", "e", "g"}
+    assert night_file.left_alone(evs, led, set(), now=day + 1) == {"a", "b", "c", "d", "e", "g"}
+
+
+def _age(r, id):
+    """The page's failed row, as if it failed more than a day ago."""
+    led = ledger.Ledger(Vault(r))
+    try:
+        row = led.get("file", id)
+        assert row["state"] == "failed" and row["why"] == "VaultError"
+        led.put("file", id, "failed", hash=row["hash"], why=row["why"],
+                at=row["at"] - night_file.RETRY_S - 1)
+    finally:
+        led.close()
+
+
+def test_a_lock_error_is_filed_on_a_later_tick_at_most_once_a_day(chats, monkeypatch):
+    from keepfold.night import record
+    from keepfold.vault import VaultError
+    apply, tries = record.APPLY["filed"], []
+
+    def locked(v, it):
+        tries.append(it["page"])
+        raise VaultError("vault_locked", "The vault is busy; try again in a moment.")
+
+    monkeypatch.setitem(record.APPLY, "filed", locked)
+    assert run(chats)["failed"] == 1 and tries == ["loose-0"]
+    monkeypatch.setitem(record.APPLY, "filed",
+                        lambda v, it: tries.append(it["page"]) or apply(v, it))
+    assert "done" not in run(chats) and tries == ["loose-0"]  # not again within the day
+    _age(chats, "loose-0")
+    assert run(chats)["done"] == 1 and tries == ["loose-0", "loose-0"]
+    assert hubs(chats, "loose-0") == ["a-x-1"]
+    assert len(filed(chats)) == 1  # the logged item, written: no second event
 
 
 def test_a_hub_deleted_mid_filing_is_settled_once(chats, monkeypatch):
     """The hub goes between the `filed` event and its write: the item is failed once and no
-    later tick redoes it (record would otherwise re-settle the logged item every tick)."""
+    later tick redoes it, a day later neither (record would re-settle the logged item, failing,
+    every time)."""
     from keepfold.night import record
     log_items = record.log_items
 
@@ -176,11 +214,7 @@ def test_a_hub_deleted_mid_filing_is_settled_once(chats, monkeypatch):
     monkeypatch.setattr(record, "log_items", then_delete)
     assert run(chats)["failed"] == 1
     monkeypatch.setattr(record, "log_items", log_items)
-    led = ledger.Ledger(Vault(chats))
-    try:
-        assert led.get("file", "loose-0")["state"] == "failed"
-    finally:
-        led.close()
+    _age(chats, "loose-0")
     hub(chats, "x-new", "X new", "my-topic-map")  # loose-0 is sure again, under another hub
     for k in range(3):
         page(chats, f"p-new-{k}", f"{BASE} d0", ["x-new"])

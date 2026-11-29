@@ -32,11 +32,13 @@ PASS = "file"
 LABEL = "File into topics"  # D8 §10's Status row
 UNSURE = 0.71  # D8 §5.2: the unsure band runs from here to topics.FLOOR
 CAP = 200  # chats filed per tick
-# ledger states the pass may still file. A failed item (its hub deleted between its event and
-# its write) is settled once: record would redo that same logged item on every tick.
-# shortcut: it stays unfiled, even after a transient vault_locked; refile it with fresh
-# centroids once record can drop a logged item that will never apply.
-RETRY = ("todo",)
+# A failed filing: record.settle keeps a VaultError from the write as its type name only, and a
+# missing hub or page records "VaultError" as do the vault lock's timeout and _mutate's "keeps
+# changing" (both code vault_locked). So it is tried again once its logged hubs all still
+# exist, at most once a RETRY_S (the row's `at` is its last failure). A hub gone stays settled:
+# record would redo that same logged item, failing, on every tick.
+PASSING = ("VaultError",)
+RETRY_S = 24 * 3600
 CODING = re.compile(r"^Coding session in ", re.M)  # chat_import's coding-session summary
 PROJECTS = "projects"  # the Projects topic: a hub with this title, any case
 
@@ -51,12 +53,14 @@ def band(a: topics.Attach) -> tuple[str, str | None]:
     return ("unsure" if a.score >= UNSURE else "below"), None
 
 
-def left_alone(events, ledger: Ledger) -> set[str]:
-    """Pages the night never files again (D8 §6.3 rule 4): the latest live `filed` entry is by
+def left_alone(events, ledger: Ledger, hubs, now: float | None = None) -> set[str]:
+    """Pages the night does not file now (D8 §6.3 rule 4): the latest live `filed` entry is by
     hand or an Undo, a filing of it was voided, or its ledger row is past todo (done: filed
-    once, so an unfiled page now was unfiled by the owner; failed: settled once, see RETRY)."""
+    once, so an unfiled page now was unfiled by the owner), save a failed row `retry` allows.
+    `hubs`: the hub ids that exist now."""
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     last: dict[str, object] = {}
+    logged: dict[str, dict] = {}  # page -> its latest live filing item
     out: set[str] = set()
     for e in events:
         for it in undo.items(e):
@@ -64,10 +68,21 @@ def left_alone(events, ledger: Ledger) -> set[str]:
                 continue
             if e.get("id") in voided:
                 out.add(it["page"])
-            else:
-                last[it["page"]] = it.get("how")
+                continue
+            last[it["page"]] = it.get("how")
+            if it.get("how") not in ("hand", "undo"):
+                logged[it["page"]] = it
     out |= {p for p, how in last.items() if how in ("hand", "undo")}
-    return out | {r["item"] for r in ledger.items(PASS) if r["state"] not in RETRY}
+    now = time.time() if now is None else now
+    return out | {r["item"] for r in ledger.items(PASS) if r["state"] != "todo"
+                  and not retry(r, logged.get(r["item"]), hubs, now)}
+
+
+def retry(row: dict, item: dict | None, hubs, now: float) -> bool:
+    """A failed row from a passing error: its logged hubs all exist and RETRY_S has gone by."""
+    return (row["state"] == "failed" and row.get("why") in PASSING
+            and all(h in hubs for h in (item or {}).get("hubs") or ())
+            and now - (row.get("at") or 0) >= RETRY_S)
 
 
 def projects_hub(t: topics.Tree) -> str | None:
@@ -93,7 +108,7 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
     ledger = ledger or Ledger(vault)
     out: Counter = Counter()
     try:
-        skip = left_alone(list(EventLog(vault).iter_events()), ledger)
+        skip = left_alone(list(EventLog(vault).iter_events()), ledger, t.parent)
         sure = []
         for p in topics.unfiled(idx, t):
             n = idx._notes[p]
