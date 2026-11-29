@@ -71,7 +71,8 @@ SHOWN_PAIRS = 3  # conflict pairs shown at a time (D2)
 INFERRED = ("agent", "exposed")  # D1/D2: the tiers of a line a chat inferred (claims.tiers)
 TIDY_MAX = 200  # D1/D2: automatic retires in one sweep
 TODAY_MAX = 5  # R3-4: Today's 5, cards a day
-TODAY_CARDS = ("pending", "conflict", "rule")  # the kinds of card Today's 5 offers
+GOAL = "goal"  # PLAN §13.2 1b: the Still your goal? card's kind in Today's 5
+TODAY_CARDS = ("pending", "conflict", "rule", GOAL)  # the kinds of card Today's 5 offers
 SIGHTINGS = 2  # chats that must propose the same line before it is offered in Today's 5
 SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days after its stamp
 # RR-10: what makes Review cards, as the Status line names them
@@ -1044,7 +1045,7 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     out.sort(key=lambda x: (x["since"], x["page"], x["id"]))
     out = [{**{k: v for k, v in g.items() if k != "members"},
             "ids": [m["id"] for m in g["members"]]} for g in collapse(out)]
-    goals = [{**x, "ask": GOAL_ASK} for x in out if x["page"] == "goals"][:1]
+    goals = [{**x, "ask": GOAL_ASK, "key": x["id"]} for x in out if x["page"] == "goals"][:1]
     return goals + [x for x in out if x["page"] != "goals"][:max(0, STALE_PER_MONTH - answered)]
 
 
@@ -1146,14 +1147,21 @@ def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -
     return out
 
 
-def answered_today(events, today: str) -> int:
+def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:
     """R3-4: the Today's 5 kinds of card (TODAY_CARDS) the user answered on `today`: one per
-    app click, each its own session stamped with the card's kind (app/server.py `_click`)."""
+    app click, each its own session stamped with the card's kind (app/server.py `_click`).
+    1b: a Still true clicked on a `goals` claim (the Still your goal? card) counts too: its
+    reconfirm is a log event, which the session's stamp does not reach."""
     voided, said = _voided(events), set()
     for e in events:
-        c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("card") in TODAY_CARDS and e.get("day") == today
-                and e.get("id") not in voided and not c.get("auto")):  # D1/D2: not a click
+        if e.get("day") != today or e.get("id") in voided:
+            continue
+        pl = _payload(e)
+        c = pl.get("change") if e.get("kind") == "change" else None
+        if ((isinstance(c, dict) and c.get("card") in TODAY_CARDS
+             and not c.get("auto"))  # D1/D2: not a click
+                or (e.get("kind") == "log" and pl.get("kind") == "reconfirm"
+                    and pl.get("confirm") == "clicked" and pl.get("claim") in goals)):
             said.add(e.get("session"))
     return len(said)
 
@@ -1249,10 +1257,12 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     marked = {x["id"] for x in (*old, *unsafe, *outside, *crowd, *pin) if x.get("guess")}
     marked |= {s["id"] for c in pairs for s in (c["left"], c["right"]) if s.get("guess")}
     marked |= {c["id"] for g in forget for c in g["candidates"] if c.get("guess")}
-    left = max(0, TODAY_MAX - answered_today(events, today))
+    left = max(0, TODAY_MAX - answered_today(events, today, {
+        r["id"] for r in rows if r["page"] == "goals"}))
     first = ([{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
              + [{"type": OUTSIDE, "key": x["key"]} for x in outside])  # R5a: likewise
-    today_ = first + _today(waiting, pairs, rules)[:max(0, left - len(first))]
+    goal = [{"type": GOAL, "key": x["key"]} for x in old if x.get("ask")]  # 1b: next, when room
+    today_ = first + (goal + _today(waiting, pairs, rules))[:max(0, left - len(first))]
     return {"pending": waiting, "expired": expired, "stale": old, "conflicts": pairs,
             "rules": rules, "decisions": decisions, "forget": forget, "imports": imports,
             "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unused": books, "promote": pin,

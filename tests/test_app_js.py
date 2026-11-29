@@ -2578,6 +2578,37 @@ def test_still_true_card_of_a_guess_says_saved(tmp_path):
     assert out["subs"] == ["Last confirmed 2025-10-01", "Saved 2026-10-20"]
 
 
+GOAL_JS = STILL_JS.replace(
+    "out.subs = $('review').querySelectorAll('.rcard').map((c) => "
+    "c.querySelector('.sub').textContent);",
+    "out.cards = $('review').querySelectorAll('.rcard').map((c) => ["
+    "c.querySelector('.ttl').textContent, c.querySelector('.val').textContent, "
+    "c.querySelector('.sub').textContent, "
+    "c.querySelectorAll('button').map((b) => b.textContent)]);")
+
+
+def test_goal_card_is_drawn_in_todays_5(tmp_path):
+    """PLAN §13.2 1b: the Still your goal? card in Today's 5, with the Still true? board's two
+    buttons; the board under More leaves it out."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    assert "out.cards" in GOAL_JS
+    view = {k: [] for k in ("pending", "expired", "conflicts", "rules", "decisions", "forget",
+                            "imports", "crowded", "unused", "outside", "unsafe")}
+    view.update(count=1, more=1, today=[{"type": "goal", "key": "c-aaaaa"}], stale=[
+        {"page": "goals", "id": "c-aaaaa", "key": "c-aaaaa", "text": "Land an internship",
+         "since": "2026-10-01", "ids": ["c-aaaaa"], "ask": "Still your goal?"}])
+    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+              "update": {"current": "0.1.0", "mode": "installer"}}
+    out = _run(node, tmp_path, "goal", GOAL_JS, {
+        "routes": {"/api/review": view, "/api/status": status}, "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    (only,) = out["cards"]  # drawn once: Today's 5, not again on the Still true? board
+    assert only[0] == "Land an internship" and only[1].startswith("Still your goal? ")
+    assert only[2] == "Last confirmed 2026-10-01" and only[3][:2] == ["Still true", "Retire"]
+
+
 GUESS_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
 const out = { errors };
 (async () => {

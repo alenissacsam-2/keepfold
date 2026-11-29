@@ -211,7 +211,8 @@ class ReviewRoutes:
 
     def review_still(self, body: dict) -> dict:
         """Still true: a reconfirm stamped `confirm: clicked` (claims.tiers: confirmed), for
-        the line and the near-copies its card stands for (D5)."""
+        the line and the near-copies its card stands for (D5). A log event takes no card
+        stamp: on a `goals` line (the Still your goal? card) review.answered_today counts it."""
         return self._clicks([("keepfold_log", "keepfold_log", {
             "kind": "reconfirm", "payload": {"claim": cid, "verdict": "yes"}}, None, None)
             for cid in self._line_group(self._live(body)["id"])])
@@ -219,7 +220,8 @@ class ReviewRoutes:
     def review_retire(self, body: dict) -> dict:
         """Retire: keepfold_patch's retire op moves the line to `## Past`. A //forget card's
         candidate is the forget producer's accept (RR-10); a crowded line's (G7) is stamped
-        `crowded`, so it counts in that card's monthly cap. D5: on a Still true? or unsafe card
+        `crowded`, so it counts in that card's monthly cap; one on the Still your goal? card is
+        stamped `goal` (review.GOAL), so it counts in Today's 5. D5: on a Still true? or unsafe card
         the near-copies it stands for are retired too."""
         from keepfold import claims, review, tags
         from keepfold.events import EventLog
@@ -231,10 +233,15 @@ class ReviewRoutes:
         forget = "forget" if cards else None
         card = forget or ("crowded" if any(x["id"] == r["id"] for x in review.crowded(
             v, review.live_rows(v, events, self._today()))[0]) else None)
+        # PLAN §13.2 1b: No on the Still your goal? card counts in Today's 5
+        goal = card is None and any(x.get("ask") and r["id"] in x["ids"] for x in review.stale(
+            review.live_rows(v, events, self._today()), events, self._today(),
+            review.known_texts(v)))
         live = {x["id"]: x for x in claims.rows(v) if x["status"] == "live"}
         view = self._clicks([("keepfold_patch", "keepfold_patch", {
             "id": f"me/{live[cid]['page']}", "op": "retire", "target": cid,
-            "user_confirmed": True}, card if n == 0 else None, forget)
+            "user_confirmed": True}, (card or (review.GOAL if goal else None)) if n == 0
+            else None, forget)
             for n, cid in enumerate(self._line_group(r["id"]) if card is None else [r["id"]])
             if cid in live])
         if not forget or r["id"] not in live:

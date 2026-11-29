@@ -219,6 +219,35 @@ def test_old_now_line_gets_one_card(root, app):
     assert [x for x in view["stale"] if x["page"] == "goals"] == []
 
 
+def test_goal_card_is_in_todays_5_and_counts_once(root, app):
+    """1b: the Still your goal? card is offered in Today's 5; each answer (Still true, or
+    Retire stamped `goal`) spends one of the day's 5 and clears the card."""
+    (root / "me" / "goals.md").write_text(
+        "# My goals\n\n## Now\n- Land a backend internship ^c-aaaaa\n"
+        "- Learn Rust this winter ^c-bbbbb\n", encoding="utf-8")
+    v, now = Vault(root), dt.datetime.now(dt.UTC)
+    for cid, n in (("c-aaaaa", 50), ("c-bbbbb", 40)):
+        EventLog(v).append(session="cli", kind="change", source="tutor",
+                           now=now - dt.timedelta(days=n), fields={"payload": {
+                               "note": "patched", "change": {"tool": "patch", "id": "goals",
+                                                             "kind": "me", "tier": "confirmed",
+                                                             "claim": cid}}})
+
+    def goal_cards(view):
+        return [t["key"] for t in view["today"] if t["type"] == review.GOAL]
+
+    view = app.review()
+    left = view["today_left"]
+    assert goal_cards(view) == ["c-aaaaa"] and left == review.TODAY_MAX
+    view = app.review_still({"id": "c-aaaaa"})  # yes: cleared, one answer spent
+    assert goal_cards(view) == ["c-bbbbb"] and view["today_left"] == left - 1
+    view = app.review_retire({"id": "c-bbbbb"})  # no: to ## Past, one more answer spent
+    assert goal_cards(view) == [] and view["today_left"] == left - 2
+    *_, c = changes(root, "goals")
+    assert (c["op"], c["card"], c["confirm"]) == ("retire", review.GOAL, "clicked")
+    assert review.answered_today(events(root), today()) == 1  # the retire; the yes is a log
+
+
 def test_api_counts_and_escapes_note_text(root, app):
     srv, a = _serve(root)
     try:
