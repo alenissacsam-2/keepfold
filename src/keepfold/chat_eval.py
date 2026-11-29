@@ -406,7 +406,9 @@ def _ask(vault: Vault, q: dict, runner) -> dict:
     read = (src.get("coverage") or {}).get("read", len(served))
     bad = next((n for n in sorted(ask.cites(answer)) if n > read or n < 1), None)
     return {"answer": answer.strip(), "model": start.get("model"), "seconds": secs,
-            "err": ev["err"][0]["code"] if ev["err"] else None,
+            # search results shown for want of a local model: as blocked as the old error
+            "err": ev["err"][0]["code"] if ev["err"] else
+            "no_local_model" if src.get("no_model") else None,
             "facts": ev["facts"][0]["facts"] if ev["facts"] else None,
             "computed": bool(ev["facts"]) or start.get("model") == "Keepfold",
             "served": served, "pool": sorted(pool), "cited": cited,

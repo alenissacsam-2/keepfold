@@ -1886,6 +1886,11 @@
     api('/api/chat').then((s) => {
       if ((s.missing || []).includes('llm')) {
         need.replaceChildren(setUp('llm', 'No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.'));
+      } else if (s.loads) {  // set up, not loaded: LM Studio loads it on the first question
+        const p = el('p', 'qc-need', `${s.loads} is set up; LM Studio loads it into memory when you ask. To turn it off: `), a = el('a', null, 'Local model');
+        a.href = '/manage#llm';
+        p.append(a, '.');
+        need.replaceChildren(p);
       }
     }, () => {});
     function sources(src) {

@@ -469,6 +469,231 @@ def site_list(vault: Vault, text: str, got, sources: dict,
     return "\n".join(lines + ([""] + notes if notes else []))
 
 
+# ---- what did I watch: the browsing store's visits to video sites, by code, no model ---------
+
+# a named service -> (its name, its sites); every site is a "video" one in browse.lists
+SERVICES = (
+    (r"you\s*tube|\byt\b", "YouTube", ("youtube.com", "youtu.be")),
+    (r"(?:jio\s*)?hotstar", "JioHotstar", ("jiohotstar.com", "hotstar.com")),
+    (r"netflix", "Netflix", ("netflix.com",)),
+    (r"prime\s*video|amazon\s+prime", "Prime Video", ("primevideo.com",)),
+    (r"jio\s*cinema", "JioCinema", ("jiocinema.com",)),
+    (r"sony\s*liv", "SonyLIV", ("sonyliv.com",)),
+    (r"zee\s*5", "ZEE5", ("zee5.com",)),
+    (r"vimeo", "Vimeo", ("vimeo.com",)),
+    (r"twitch", "Twitch", ("twitch.tv",)),
+    (r"dailymotion", "Dailymotion", ("dailymotion.com",)),
+    (r"crunchyroll", "Crunchyroll", ("crunchyroll.com",)),
+    (r"disney\s*(?:\+|plus)", "Disney+", ("disneyplus.com",)),
+    (r"hulu", "Hulu", ("hulu.com",)),
+    (r"apple\s*tv", "Apple TV", ("tv.apple.com",)),
+    (r"mx\s*player", "MX Player", ("mxplayer.in",)),
+    (r"sun\s*nxt", "Sun NXT", ("sunnxt.com",)),
+    (r"manorama\s*max", "ManoramaMAX", ("manoramamax.com",)),
+)
+_SERVICE_OF = {s: name for _, name, ss in SERVICES for s in ss}
+_WATCH_VERB = re.compile(r"\bwatch(?:ed|ing|es)?\b", re.I)
+_SAW = re.compile(r"\b(?:seen|saw|viewed)\b", re.I)  # with a video word or a service only
+_VIDEO_NOUN = re.compile(r"\b(?:videos?|movies?|films?|series|shows?|episodes?|shorts?)\b", re.I)
+_WATCH_ME = re.compile(r"\b(?:i|i've|ive|i'd|me|my)\b", re.I)
+_WATCH_ADVICE = re.compile(r"\b(?:should|could|good|best|better|suggest\w*|recommend\w*)\b",
+                           re.I)
+_EARLY = re.compile(r"\b(?:earliest|first|oldest)\b", re.I)
+_LATE = re.compile(r"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b", re.I)
+_PLURAL = re.compile(r"\b(?:videos|movies|films|shows|episodes|shorts|all|everything|list)\b",
+                     re.I)
+_HOW_MANY = re.compile(r"\bhow\s+many\b|\bnumber\s+of\b|\bcount\b", re.I)
+# words a plain "what did I watch" question holds besides its date: any other is a topic
+# ("which video about attention did I watch?"), for the passages
+_WATCH_WORDS = frozenset(
+    "watch watching watches seen saw viewed video videos movie movies film films series show "
+    "shows episode episodes short shorts youtube yt jiohotstar jio hotstar netflix prime amazon "
+    "jiocinema cinema sonyliv sony liv zee5 zee 5 vimeo twitch dailymotion crunchyroll disney "
+    "plus hulu apple tv mx player sun nxt sunnxt manorama max manoramamax earliest first oldest "
+    "latest last newest most recent recently ever all how many number count list every "
+    "everything online so far till until now lately ve".split())
+WATCH_SHOWN = 40  # items listed; the rest are counted
+# a page or a list of a video site, not something watched (after a 2-letter region: /in/...)
+_NOT_WATCHED = frozenset("search results browse explore home login signin signup account "
+                         "settings profiles profile mylist my-list my-space watchlist feed "
+                         "channel channels categories genre genres help".split())
+_TAIL = re.compile(r"\s*(?:[-|–—•]\s*)+(?:" + "|".join(
+    re.escape(n) for _, n, _ in SERVICES) + r"|Hotstar|Disney\+ Hotstar|Prime Video)\s*$", re.I)
+
+
+def asks_watch(text: str, today: date | None = None) -> dict | None:
+    """What a question about the person's own watching asks ("what did I watch on JioHotstar
+    last week?", "the latest video I watched", "how many YouTube videos did I watch?"):
+    {sites (a named service's, else None: every video site), old (earliest first), one (a
+    single earliest or latest), count}; None for any other question (advice, a topic)."""
+    dated = _when(text, today or _today())
+    rest = text[:dated[2][0]] + " " + text[dated[2][1]:] if dated else text
+    named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.I)]
+    if not _WATCH_ME.search(rest) or _WATCH_ADVICE.search(rest) or not (
+            _WATCH_VERB.search(rest) or (named and _VIDEO_NOUN.search(rest))
+            or (_SAW.search(rest) and (named or _VIDEO_NOUN.search(rest)))):
+        return None
+    words = {w for w in topic(rest, (0, 0)).split() if not w.isdigit()}
+    if words - _WATCH_WORDS:
+        return None
+    old = bool(_EARLY.search(rest))
+    return {"sites": {s for _, ss in named for s in ss} or None,
+            "names": [n for n, _ in named], "old": old,
+            "one": (old or bool(_LATE.search(rest))) and not _PLURAL.search(rest)
+            and not _HOW_MANY.search(rest),
+            "count": bool(_HOW_MANY.search(rest))}
+
+
+def _watched_item(site: str, url: str, vid) -> bool:
+    """A visit that watched something: a YouTube video or short; elsewhere any page but a
+    site's home, search, browse or account pages."""
+    from urllib.parse import urlsplit
+
+    path = urlsplit(url).path
+    if site in ("youtube.com", "youtu.be"):
+        return bool(vid) or path.startswith("/shorts/")
+    parts = [p for p in path.lower().split("/") if p]
+    if parts and len(parts[0]) == 2:  # a region: jiohotstar.com/in/shows/...
+        parts = parts[1:]
+    return bool(parts) and parts[0] not in _NOT_WATCHED
+
+
+def _watched(vault: Vault, lo: str, hi: str, sources: dict, want: set | None) -> list:
+    """[(day, ts, title, channel, service)] of the video visits in [lo, hi] (`want`: these
+    sites only), one per day and video (a browser visit, an extension record or a Takeout row
+    of the same video once), under Chat's `browsing` and `private` switches and the browsing
+    settings of now, as the site list and the pages decide them: the deny and allow lists
+    and a Don't-save category drop a visit (`store._kept`, `sites._sides`), a private domain,
+    a hidden category or the local model's verdict on its title (`build._apply`, kept local
+    when there is none; `sites._shown`) make it private."""
+    from collections import Counter as _C
+    from contextlib import closing
+
+    from keepfold.browse import build, lists, load_settings, privacy, sites, store
+
+    if not store.exists(vault):
+        return []
+    settings, llm = load_settings(), sites.load_cache(vault)["llm"]
+    side, scat = sites._sides(settings, llm, sites.lean_days(vault))
+    verdicts = sites.load_verdicts(vault)
+    shown = sites._shown(settings, verdicts)
+    video = {s for s, c in lists.SITE_HOSTS.items() if c == "video"} | {
+        s for s, e in llm.items() if isinstance(e, dict) and e.get("category") == "video"}
+    video = sorted(s for s in video if scat(s) == "video" and (want is None or s in want))
+    if not video:
+        return []
+    with closing(store.connect(vault)) as con:
+        rows = con.execute(
+            "SELECT source, ts, day, url, title, host, category, maybe, search, engine, video, "
+            f"channel, site FROM visits WHERE day BETWEEN ? AND ? AND site IN "
+            f"({', '.join('?' * len(video))}) ORDER BY ts", [lo, hi, *video]).fetchall()
+    out: dict = {}
+    for r in rows:
+        day, url, site, vid, channel = r[2], r[3], r[12], r[10], r[11]
+        if not _watched_item(site, url, vid) or (day, vid or url) in out:
+            continue
+        k = store._kept(r[:11], settings)
+        if k is None:
+            continue
+        it = build.Item(day, datetime.fromtimestamp(r[1], UTC), 0.0, k, "", channel or "")
+        if not (kept := build._apply([it], verdicts, settings, True, _C())):
+            continue
+        k = kept[0].k
+        h = side(day, sites._key(site, k.category,
+                                 privacy.in_domains(k.host, settings.private) or k.local))
+        if h is None:
+            continue
+        hidden = bool(h or k.private or not shown(k.title, None))
+        if not sources.get("private" if hidden else "browsing"):
+            continue
+        name = _SERVICE_OF.get(site, site)
+        title = " ".join(chat_study._title(_TAIL.sub("", k.title or "")).split()) \
+            or f"a {name} video"
+        out[day, vid or url] = (day, r[1], title, " ".join(chat_study._title(
+            channel or "").split()), name)
+    return [*out.values()]
+
+
+def _day_page(vault: Vault, day: str, sources: dict) -> dict | None:
+    """The browse day page that lists `day`'s visits Chat may read now: the private one (every
+    title) under `private`, else the public one (times and topics) under `browsing`."""
+    for on, rel, title in (("private", f"{PRIVATE_BROWSE_DIR}/browse-private-{day}.md",
+                            f"Browsing {day} (private)"),
+                           ("browsing", f"browse/browse-{day}.md", f"Browsing {day}")):
+        if sources.get(on) and (vault.root / rel).is_file():
+            return {"path": rel, "title": title, "kind": "browse", "at": 0, "len": 0,
+                    "day": day}
+    return None
+
+
+def watch_list(vault: Vault, text: str, got, sources: dict, today: date | None = None,
+               cite: list | None = None) -> str | None:
+    """The answer to a question about what the person watched (`asks_watch`), else None: the
+    videos of `got`'s days (None: all days) from the browsing store, newest first (earliest
+    first when asked), grouped by day, each with its title, YouTube channel and service, at
+    most WATCH_SHOWN; a count for "how many"; one for "the earliest/latest video". The day
+    pages it lists go into `cite` as sources, each cited [n] on its day."""
+    today = today or _today()
+    if (q := asks_watch(text, today)) is None:
+        return None
+    if not (sources.get("browsing") or sources.get("private")):
+        return "Browsing is switched off in Chat settings, so I cannot list what you watched."
+    lo, hi = (got[0].isoformat(), min(got[1], today).isoformat()) if got else ("",
+                                                                               today.isoformat())
+    items = sorted(_watched(vault, lo, hi, sources, q["sites"]), key=lambda x: x[1],
+                   reverse=not q["old"])
+    what = " or ".join(q["names"]) + " " if q["names"] else ""
+    a, b = (got[0], min(got[1], today)) if got else (None, None)
+    when = ("on " if a == b else "from ") + _span(a, b, today) if got else \
+        "in everything Keepfold has stored"
+    from keepfold.browse import sites
+
+    days = sites.lean_days(vault)
+    stored = min((d for d in days if isinstance(days[d], dict)), default=None)
+    # one note only when it explains a gap; the Don't-save categories are no video site
+    tail = ["", f"Keepfold has browsing from {stored} on; browsers keep about 90 days of "
+            "history, so older days are here only if they were imported then (or from a "
+            "Google Takeout of your YouTube history)."] \
+        if got and stored and lo < stored and not any(x[0] < stored for x in items) else []
+    if not items:
+        on = f" on {' or '.join(q['names'])}" if q["names"] else ""
+        return "\n".join([f"No videos you watched{on} are stored {when}.", *tail])
+    cite = cite if cite is not None else []
+    pages: dict = {}
+
+    def mark(day: str) -> str:
+        if day not in pages:
+            p = _day_page(vault, day, sources)
+            pages[day] = p and (cite.append(p) or len(cite))
+        return f" [{pages[day]}]" if pages[day] else ""
+
+    def line(x) -> str:
+        return f"**{x[2]}**" + (f" · {x[3]}" if x[3] else "") + f" · {x[4]}"
+    if q["one"]:
+        x = items[0]
+        d = date.fromisoformat(x[0])
+        return (f"The {'earliest' if q['old'] else 'latest'} {what}video you watched "
+                + (f"{when} " if got else "") + f"is {line(x)}, on {_span(d, d, today)}"
+                f"{mark(x[0])}." + ("\n".join(["", *tail]) if tail else ""))
+    n = len(items)
+    noun = f"{what}video{'s' * (n != 1)}"
+    if q["count"]:
+        by = Counter(x[4] for x in items)
+        split = f" ({', '.join(f'{s} {c}' for s, c in by.most_common())})" if len(by) > 1 else ""
+        head = f"You watched **{n} {noun}** {when}{split}:"
+    else:
+        head = f"**{n} {noun}** you watched {when}, {'oldest' if q['old'] else 'newest'} first:"
+    out, last = [head], None
+    for x in items[:WATCH_SHOWN]:
+        if x[0] != last:
+            last, d = x[0], date.fromisoformat(x[0])
+            out += ["", f"**{_span(d, d, today)}**{mark(x[0])}"]
+        out.append(f"- {line(x)}")
+    if n > WATCH_SHOWN:
+        out.append(f"- and {n - WATCH_SHOWN} more")
+    return "\n".join(out + tail)
+
+
 DIGEST_SHOWN = 10  # lines per digest section
 _plural = chat_study._plural
 _NOTE_KINDS = ("note", "resource", "decision", "project", "loop")  # resource: chats too
@@ -996,6 +1221,7 @@ class Route(NamedTuple):
     data: Callable[[], str] | None = None
     fq: dict | None = None
     facts: dict | None = None
+    pages: list | None = None  # the pages `data` cites [n] (a watch list's days), filled by it
 
 
 # D20 §2.3 (a): these answers, empty, fall through to the passage search ("what book did I
@@ -1056,6 +1282,10 @@ def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
     if asks_sites(text, today):
         return Route("Counting the sites you visited" + span,
                      lambda: site_list(vault, text, own, s["sources"], today))
+    if asks_watch(text, today):
+        cite: list = []
+        return Route("Listing what you watched" + span,
+                     lambda: watch_list(vault, text, own, s["sources"], today, cite), pages=cite)
     if (asked := chat_study.kind(text, own, today, first)) == "digest":
         lo, hi, unit = chat_study.digest_days(text, own, today)
         return Route("Putting together your " + ("day" if (unit, lo) == ("day", today) else
@@ -1113,6 +1343,7 @@ def halves(text: str, routes) -> list[str]:
 
 # a data answer that found nothing: site_list, digest and `_nothing`, the study answers
 _EMPTY = ("No sites are stored", "Browsing is switched off", "Keepfold has nothing", NOTES_OFF,
+          "No videos",
           chat_study.NO_STUDY, "No concepts yet")
 
 
@@ -1302,6 +1533,7 @@ def _route_stage(t: SimpleNamespace) -> bool:
                 f"Searching your notes and browsing from {_span(got[0], end, today)}",
                 lambda: none)], "", False
     blocked = None # with a routed half: why its other half gets no model answer
+    shown = None  # no local model: the search results are the answer (`ask.results`), and why
     if passages and not files and not read and semantic.load_embedder() is None:
         if front is None:
             emit({"t": "err", "code": "not_set_up", "message": NO_SEARCH_MODEL,
@@ -1314,22 +1546,21 @@ def _route_stage(t: SimpleNamespace) -> bool:
             runner = runner()
         except ValueError as e:  # a refused localllm setting (cloud model, non-loopback url)
             if not files and front is None:
-                emit({"t": "err", "code": "no_local_model", "message": str(e), "id": convo_id})
-                return False
-            runner, blocked = None, None if files else str(e)
-    if passages and not blocked and not _local(runner):
+                runner, shown = None, str(e)
+            else:
+                runner, blocked = None, None if files else str(e)
+    if passages and not blocked and shown is None and not _local(runner):
         if not files and front is None:
-            emit({"t": "err", "code": "no_local_model", "message": ask.NO_MODEL,
-                  "id": convo_id})
-            return False
-        # a file never reaches any other runner: its passages are shown instead
-        runner, blocked = None, None if files else ask.NO_MODEL
+            runner, shown = None, ""
+        else:  # a file never reaches any other runner: its passages are shown instead
+            runner, blocked = None, None if files else ask.NO_MODEL
     if blocked:  # the routed half by code, and why the rest has no answer
         codes, listed, passages = [front], "", False
     vars(t).update(asked=_picked_named(text, item),  # the model's question (D20 P1)
                    got=got, said=said, query=query, split=split, route=route, codes=codes,
                    front=front, searches=searches, fq=fq, listed=listed, passages=passages,
-                   searched_pages=searched_pages, days=days, blocked=blocked, runner=runner)
+                   searched_pages=searched_pages, days=days, blocked=blocked, runner=runner,
+                   shown=shown)
     return True
 
 
@@ -1356,6 +1587,11 @@ def _retrieve(t: SimpleNamespace) -> None:
             listed = _by_code(vault, r, s["sources"], today)
             if cancel is not None and cancel.is_set():  # Stop while counting: nothing shown
                 break
+            if r.pages:  # its [n] follow the pages an earlier part cited
+                at = len(found)
+                listed = ask._CITE.sub(lambda m, at=at: "[" + ", ".join(
+                    str(int(n) + at) for n in m[1].split(",")) + "]", listed)
+                found += r.pages
             piece = ("\n\n" if parts else "") + listed
             parts.append(piece)
             emit({"t": "tok", "s": piece})
@@ -1393,8 +1629,8 @@ def _retrieve(t: SimpleNamespace) -> None:
                 facts = front.facts or chat_facts.facts(vault, front.fq, s["sources"])
                 emit({"t": "facts", "facts": facts})
                 front_text = "\n".join(chat_facts._lines(facts, today))
-            else:
-                front_text = front.data()[:FRONT_MAX]
+            else:  # its own [n] (a watch list's days) are not the passages' numbers
+                front_text = ask._CITE.sub("", front.data())[:FRONT_MAX]
         # pages are dated by when they were written: a future range ("tomorrow's exam") keeps
         # no page, so it does not narrow the search; a range running past today stops at today
         past = got and got[0] <= today
@@ -1472,6 +1708,9 @@ def _prompt(t: SimpleNamespace) -> None:
         t.kept = "\n\n".join(head + (["\n".join(f"- {p['title']} [{n}]" for n, p in
                                                 enumerate(found, 1))] if found
                                      else [askfile.NO_MATCH]))
+    elif t.shown is not None:  # no local model: the search results, by code
+        parts.append(ask.results(found, text, today, t.shown))
+        emit({"t": "tok", "s": parts[0]})
     elif not found and not t.front_text:
         parts.append(NO_ANSWER)
         emit({"t": "tok", "s": NO_ANSWER})
@@ -1488,8 +1727,8 @@ def _prompt(t: SimpleNamespace) -> None:
         t.messages = [{"role": "system",
                        "content": SYSTEM.format(today=f"{today:%A}, {today.isoformat()}") + me},
                       *history(msgs[:-1], s["sources"], len(me)),
-                      {"role": "user", "content": head + ask.prompt(found, t.asked, between=then)
-                       + CITE}]
+                      {"role": "user", "content": head + ask.prompt(
+                          found, t.asked, between=then, today=today) + CITE}]
 
 
 def _stream(t: SimpleNamespace) -> None:
@@ -1594,6 +1833,7 @@ def _finish(t: SimpleNamespace, t0: float) -> None:
     hz = _horizon(days if days is not None else _horizon_days(vault, s["sources"])) \
         if t.searched_pages else None
     extra = {**({"certainty": sure} if sure else {}),
+             **({"no_model": True} if t.shown is not None else {}),  # search results shown
              **({"horizon": {"first": hz["first"], "last": hz["last"]}} if hz else {}),
              **({"conflicts": clash} if clash else {})}
     msgs.append({"role": "assistant", "text": t.kept or answer, "ts": _now(), "sources": sources,

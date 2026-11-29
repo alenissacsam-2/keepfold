@@ -40,10 +40,17 @@ class ChatRoutes:
             return {"vault": False}
         st = localllm.status()  # read-only: a GET never starts LM Studio or loads a model
         runner, why = st["runner"], st["error"]
+        # set up but not loaded: asking loads it (`localllm.find` -> `ensure_lmstudio`), so it
+        # is not missing; `loads` names it for the "loads when you ask" line
+        config, cfg = localllm._cfg(None)
+        wanted = localllm._wanted(cfg.get("model"))
+        loads = wanted if runner is None and why is None and wanted and localllm.enabled(
+            config) and (cfg.get("runner") == "lmstudio" or cfg.get("url")) and (
+            st["lmstudio"] or localllm.lmstudio_state(config)) is not None else None
         missing = [k for k, gone in (("embed", not status.embedding()["downloaded"]),
-                                     ("llm", runner is None)) if gone]
-        return {"vault": True, "missing": missing, "llm_error": why,
-                "model": runner.model if runner else None, "settings": chat.get_settings(),
+                                     ("llm", runner is None and not loads)) if gone]
+        return {"vault": True, "missing": missing, "llm_error": why, "loads": loads,
+                "model": runner.model if runner else loads, "settings": chat.get_settings(),
                 "chats": chat.list(self._vault()), "files": self.files.list()}
 
     def chat_list(self) -> dict:

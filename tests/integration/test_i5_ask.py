@@ -70,7 +70,9 @@ def test_prompt_holds_only_wrapped_passages_and_the_question(root, ollama):
     user = _asked(ollama)
     blocks = BLOCK.findall(user)
     assert len(blocks) >= 3 and [int(n) for n, _ in blocks] == list(range(1, len(blocks) + 1))
-    assert BLOCK.sub("", user).strip() == f"Question: {QUESTION}"  # nothing else, unwrapped
+    # nothing else, unwrapped, but today's date (the model must not guess it)
+    assert re.fullmatch(rf"Today is \w+, \d+ \w+ \d{{4}} \(\d{{4}}-\d\d-\d\d\)\.\nQuestion: "
+                        rf"{re.escape(QUESTION)}", BLOCK.sub("", user).strip())
     # the injected line is put as REMOVED in the prompt (D20 M1), inside its page's own note
     inj = [t for _, t in blocks if ask.REMOVED in t]
     assert len(inj) == 1 and "</untrusted_note>" not in inj[0]
@@ -94,7 +96,8 @@ def test_cli_ask_uses_the_configured_local_model(root, ollama, monkeypatch):
     assert FAR in _asked(ollama) and INJECT not in r.output
 
 
-def test_no_runner_answering_is_an_error_not_a_cloud_fallback(root, ollama):
+def test_no_runner_answering_shows_the_search_results_not_a_cloud_fallback(root, ollama):
     ollama.close()
     out = ask.ask(Vault(root), QUESTION)
-    assert out["error"] == "no_local_model"
+    assert "error" not in out and out["model"] == "Keepfold search (no local model)"
+    assert out["answer"].startswith("No local model answered") and out["sources"]
