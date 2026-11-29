@@ -993,10 +993,10 @@ def test_the_app_api_for_autostart_notify_and_window(served, win32, _no_real_run
     assert call(app, "POST", "/api/app/autostart", {"enabled": "yes"})[0] == 400
     assert call(app, "GET", "/api/app/notify")[1] == {"reviews": True, "exams": True,
                                                        "jobs": True, "updates": True,
-                                                       "system_off": False}
+                                                       "letter": False, "system_off": False}
     assert call(app, "POST", "/api/app/notify", {"jobs": False})[1]["jobs"] is False
     assert desktop.notify_settings() == {"reviews": True, "exams": True, "jobs": False,
-                                         "updates": True}
+                                         "updates": True, "letter": False}
     for bad in ({}, {"bogus": True}, {"jobs": "no"}):
         assert call(app, "POST", "/api/app/notify", bad)[0] == 400
     assert call(app, "POST", "/api/window/show", {})[1] == {"shown": False}  # browser app
