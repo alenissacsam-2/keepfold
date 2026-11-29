@@ -6,6 +6,7 @@ a title, URL or search never reaches the page."""
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import re
 import subprocess
@@ -290,7 +291,7 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
     srcs = [s for s in sources.discover() if s.key in keys]
     if not srcs and not takeout:
         raise ValueError("Tick at least one browser that is on this computer.")
-    embed = semantic.load_embedder()
+    embed = semantic.embedder_at(root)
     if embed is None:
         return {"ok": False, "need": "embed", "lines": [
             f"Download the search model first ({wizard.EMBED['size']}): without it every page "
@@ -314,6 +315,7 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
                 else f"{key}: {n} visits read, {new} new")
         check()
 
+    @functools.wraps(embed)  # keeps its `model`, which picks its store (semantic.model_of)
     def watched_embed(texts):
         check()
         return embed(texts)
@@ -490,7 +492,7 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
                          f"{rows[-1].start:%Y-%m-%d}: " + ", ".join(
                              f"{k.capitalize() if k != 'youtube' else 'YouTube'} {n:,}"
                              for k, n in sorted(kinds.items())) + "." + _skipped_rows(rows)]}
-        if semantic.load_embedder() is None:  # said here, not after Import (R3-3)
+        if semantic.embedder_at(root) is None:  # said here, not after Import (R3-3)
             from keepfold.app import wizard
             out.update(ok=False, need="embed", lines=[*out["lines"], (
                 f"Download the search model first ({wizard.EMBED['size']}): it sorts each page "

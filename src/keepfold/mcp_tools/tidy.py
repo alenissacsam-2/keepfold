@@ -81,7 +81,7 @@ class TidyTools:
         embedder). Titles and terms are note text, so they are fenced."""
         from keepfold import semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             return []
         rows: list[dict] = []
@@ -110,7 +110,7 @@ class TidyTools:
     def _split(self, hub: str, hash: str, children: list[dict[str, Any]]) -> dict[str, Any]:
         from keepfold import semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             raise invalid(semantic.NOT_SET_UP)
         res = topics.apply_split(self.vault, self.index, embed, hub, hash, children)

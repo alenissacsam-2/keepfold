@@ -129,7 +129,8 @@ def indexed(root: Path) -> str | None:
     """When the notes were last indexed: the vector cache "Index my notes" writes. The one
     answer Setup, Status and Dashboard and vault all show."""
     from keepfold import semantic
-    p = root / semantic.CACHE  # a save lands in its -wal first
+    # the store search uses (SEARCH4c); a save lands in its -wal first
+    p = root / semantic.store_rel(semantic.CACHE, semantic.active_model(root))
     return max(filter(None, (when(p), when(Path(f"{p}-wal")) if p.is_file() else None)),
                default=None)
 
@@ -137,7 +138,7 @@ def indexed(root: Path) -> str | None:
 def embedding(root: Path | None = None) -> dict:
     from keepfold import doctor, semantic
     d = semantic.models_dir()
-    out = {"downloaded": doctor.search_model_ready(), "dir": str(d)}
+    out = {"downloaded": doctor.search_model_ready(root=root), "dir": str(d)}
     if root is not None:
         out["indexed"] = indexed(root)
     return out

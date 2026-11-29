@@ -27,6 +27,14 @@ An optional cross-encoder (`RERANK_MODEL`, same cache dir, same download rule) r
 `RERANK_POOL` hits; it never changes a hit's `score` or `match`. It is off unless
 ~/.keepfold/config.yaml says `rerank: true`. The weighted sum's floor and weights are per model
 (`FUSION`, `fusion()`). `fuse="rrf"` is an eval-only alternative to the weighted sum.
+
+SEARCH4c, presets (`PRESETS`): `fast` (the default, bge-small) and `meaning` (EmbeddingGemma 2),
+picked by `search_model` in the config (`chosen`). Each model has its own stores: the fast one
+today's file names, any other one the same names with its tag (`store_rel`); a store's settings
+name its model and dims, so two models never mix. Search uses `active()`: the chosen preset once
+its stores for the vault are complete (`build` marks them), else the fast one, so a switch never
+leaves search without vectors and never re-embeds on its own. Queries carry QUERY_PREFIX as
+today; a model with other prefixes swaps it for its own (`_prefixed`).
 """
 
 from __future__ import annotations
@@ -42,6 +50,7 @@ import sys
 import threading
 import time
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -108,26 +117,29 @@ FUSION = {
 DEFAULT_FUSION = Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8)  # a model not measured
 
 
-def _model_name() -> str:
-    """The embedding model in use, the key of FUSION."""
-    return MODEL
+def _model_name(embed=None) -> str:
+    """The embedding model in use, the key of FUSION: `embed`'s (`model_of`), else the one this
+    process loaded (`load_embedder`), else the fast preset's."""
+    e = embed if embed is not None else _embedder
+    return model_of(e) if e is not None else MODEL
 
 
-def fusion() -> Fusion:
-    """The active model's FUSION entry (DEFAULT_FUSION for a model it does not list)."""
-    return FUSION.get(_model_name(), DEFAULT_FUSION)
+def fusion(embed=None) -> Fusion:
+    """The FUSION entry of `embed`'s model, else the loaded one's (`_model_name`);
+    DEFAULT_FUSION for a model it does not list."""
+    return FUSION.get(_model_name(embed), DEFAULT_FUSION)
 
 
-def min_cos() -> float:
-    """The active model's cosine floor: under it a page is not similar to the query."""
-    return fusion().floor
+def min_cos(embed=None) -> float:
+    """The model's cosine floor (`fusion`): under it a page is not similar to the query."""
+    return fusion(embed).floor
 
 
-def cosine_counts(text: str) -> bool:
-    """Whether the active model's cosine means anything for `text`: not for a question mostly
+def cosine_counts(text: str, embed=None) -> bool:
+    """Whether the model's cosine (`fusion`) means anything for `text`: not for a question mostly
     in a non-Latin script under an English-only model (bge-small), which recall then ranks by
     its keyword and phonetic arms alone."""
-    return not (fusion().english and mostly_non_latin(text))
+    return not (fusion(embed).english and mostly_non_latin(text))
 
 
 MIN_KW_COVER = 0.5  # under the floor, a keyword hit must match this share of the query's terms
@@ -141,6 +153,35 @@ QUESTION_WORDS = frozenset(
     "second third last different named called say says said kind type vault note notes "
     "mine".split())
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge, queries only
+# SEARCH4c: the search model presets. `tag` names the model's stores (`store_rel`; "" keeps
+# today's names); `batch` is fastembed's batch per model call (its peak RAM); `onnx`, how to
+# load an export fastembed does not list (as scripts/bench_search.py). Sizes and RAM: the
+# SEARCH4a bench (docs/design/v11/SEARCH-PLAN.md); licences: the Hugging Face cards, 29 Nov 2026.
+DEFAULT = "fast"
+PRESETS = {
+    "fast": {"model": MODEL, "hf": "Qdrant/bge-small-en-v1.5-onnx-Q",  # what fastembed fetches
+             "dim": 384, "query": QUERY_PREFIX, "passage": "", "tag": "",
+             "size": "about 65 MB", "ram": "about 0.5 GB", "languages": "English",
+             "licence": "MIT", "licence_url": "https://huggingface.co/BAAI/bge-small-en-v1.5"},
+    "meaning": {"model": "onnx-community/embeddinggemma-2-ONNX", "dim": 768,
+                "query": "task: search result | query: ", "passage": "title: none | text: ",
+                "tag": "embeddinggemma-2", "size": "about 200 MB", "ram": "about 1.3 GB",
+                "languages": "many languages, Hindi and Malayalam among them",
+                "licence": "Apache 2.0",
+                "licence_url": "https://ai.google.dev/gemma/docs/gemma_4_license",
+                # its base model's card (google/embeddinggemma-2): "Deployments must adhere to
+                # the Gemma Prohibited Use Policy"; neither card is gated or asks to accept terms
+                "policy": "the Gemma Prohibited Use Policy",
+                "policy_url": "https://ai.google.dev/gemma/prohibited_use_policy",
+                # peak RAM of a background build (29 Nov 2026): 150 short pages 518 MB at 8, 711
+                # at 16, 1128 at 32, 1967 at 64 (fastembed's default), all in 31-35 s; 40 long
+                # notes (218 full chunks) 1234 MB at 8, 2177 at 16, 142 vs 147 s
+                "batch": 8,
+                "onnx": {"file": "onnx/model_q4.onnx", "extra": ["onnx/model_q4.onnx_data"],
+                         "output": "sentence_embedding", "gb": 0.17, "max_len": 2048,
+                         "empty": ["image_features", "video_features", "audio_features"]}},
+}
+MARKER = ".complete"  # doctor.MODEL_READY: `keepfold model download` writes it when done
 DECAY = 0.5  # score factor per graph hop
 MAX_LIMIT = 20
 # a page whose status says it no longer holds, so an old decision never outranks its successor
@@ -172,33 +213,180 @@ def models_dir() -> Path:
     return Path.home() / ".keepfold" / "models"
 
 
+def chosen() -> str:
+    """The preset `search_model` in ~/.keepfold/config.yaml names; DEFAULT when it is missing or
+    unknown."""
+    from keepfold.taint import config
+
+    p = config().get("search_model")
+    return p if isinstance(p, str) and p in PRESETS else DEFAULT
+
+
+def marker(preset: str) -> str:
+    """The file in models_dir() a finished `keepfold model download` of `preset` leaves."""
+    return MARKER if preset == DEFAULT else f"{MARKER}-{PRESETS[preset]['tag']}"
+
+
+def _folder(model: str) -> str:
+    """fastembed's (Hugging Face's) cache folder of the repo `model` in models_dir()."""
+    return f"models--{model.replace('/', '--')}"
+
+
+def model_files(preset: str) -> list[Path]:
+    """`preset`'s files in models_dir() (its download and its marker), those that exist."""
+    s, d = PRESETS[preset], models_dir()
+    return [p for p in (d / _folder(s.get("hf", s["model"])), d / marker(preset)) if p.exists()]
+
+
+def downloaded(preset: str) -> bool:
+    """`preset`'s model is whole: its download finished (`marker`). The fast preset's older
+    downloads have no marker; they count when models_dir() holds files of it, none left
+    half-written (Hugging Face's `*.incomplete`); another preset's files do not count."""
+    d = models_dir()
+    if (d / marker(preset)).is_file():
+        return True
+    if preset != DEFAULT or not d.is_dir():
+        return False
+    others = {n for p, s in PRESETS.items() if p != DEFAULT
+              for n in (marker(p), _folder(s["model"]))}
+    mine = [x for x in d.iterdir() if x.name not in others]
+    return bool(mine) and not any(x.name.endswith(".incomplete") or (
+        x.is_dir() and next(x.rglob("*.incomplete"), None)) for x in mine)
+
+
+def store_rel(rel: str, model: str = MODEL) -> str:
+    """The store `rel` (a .db under .keepfold) of `model`: the fast preset's under `rel` itself,
+    so its users never rebuild; another model's with its tag (vectors-embeddinggemma-2.db)."""
+    tag = next((s["tag"] for s in PRESETS.values() if s["model"] == model),
+               re.sub(r"[^\w.-]+", "-", model.rsplit("/", 1)[-1]).lower())
+    return f"{rel[:-3]}-{tag}.db" if tag else rel
+
+
+def model_of(embed, dim: int | None = None) -> str:
+    """The model `embed` is (its `model`; a test's fake is the fast one).
+    A wrapper keeps it with functools.wraps (app.actions' watched_embed does).
+    shortcut: an embed without `model` is told by its dims; a new preset with the fast one's
+    dims would need its wrappers to carry `model`."""
+    if (m := getattr(embed, "model", None)) is not None:
+        return m
+    return next((s["model"] for p, s in PRESETS.items() if p != DEFAULT and s["dim"] == dim),
+                MODEL)
+
+
+_SERVED: ContextVar[Path | None] = ContextVar("keepfold_served_vault", default=None)
+
+
+def _vault_root(root: Path | None) -> Path | None:
+    """`root`, else the vault being served (`embedder_at`), else the vault KEEPFOLD_VAULT or the
+    config's pointer names (cli._vault's rule without --vault)."""
+    if root is not None:
+        return Path(root)
+    if (served := _SERVED.get()) is not None:
+        return served
+    from keepfold.taint import config
+
+    v = os.environ.get("KEEPFOLD_VAULT") or config().get("vault")
+    return Path(v) if isinstance(v, str) and v else None
+
+
+def complete(preset: str, root: Path | None = None) -> bool:
+    """`build` finished `preset`'s stores for the vault at `root` (`_vault_root`): its notes'
+    store says so (a store emptied for new settings, or made again, does not)."""
+    model = PRESETS[preset]["model"]
+    root = _vault_root(root)
+    p = root / store_rel(CACHE, model) if root is not None else None
+    if p is None or not p.is_file():
+        return False
+    try:
+        with closing(vecstore.connect(p, create=False)) as con:
+            return vecstore.get_meta(con, "complete") is True and (
+                vecstore.get_meta(con, "settings") or {}).get("model") == model
+    except sqlite3.Error:
+        return False
+
+
+def active(root: Path | None = None) -> str:
+    """The preset whose vectors search uses now: the chosen one once downloaded and (but for
+    DEFAULT) its stores for the vault complete; else DEFAULT when downloaded; else another
+    complete one; else DEFAULT (keyword only until a model is downloaded, as before presets).
+    `root` None: the vault of `_vault_root` (the one `embedder_at` serves, else the config's)."""
+    for p in dict.fromkeys([chosen(), DEFAULT, *PRESETS]):
+        if downloaded(p) and (p == DEFAULT or complete(p, root)):
+            return p
+    return DEFAULT
+
+
+def active_model(root: Path | None = None) -> str:
+    """The repo name of the model whose vectors search uses now (`active`)."""
+    return PRESETS[active(root)]["model"]
+
+
 def load_embedder(download: bool = False):
-    """The model as `embed(texts) -> array`, or None when it is not downloaded. Only
-    `download=True` (the `keepfold model download` command) may fetch it. The function stays;
-    the model behind it is dropped when idle and loaded again by its next call (`_Held`).
-    Inside `background()` it loads nothing: the function, when the download is whole
-    (doctor.search_model_ready), and its first embed loads the capped copy; files that do
-    not load raise `NotLoaded` there. `_embedder` (what prime and review take as "this
-    process has it") is set only by a load outside `background()`."""
+    """The active preset's model (`active`) as `embed(texts) -> array`, or None when it is not
+    downloaded; with `download=True` (the `keepfold model download` command, the only caller
+    that may fetch it) the chosen preset's. The function stays; the model behind it is dropped
+    when idle and loaded again by its next call (`_Held`). Inside `background()` it loads
+    nothing: the function, when the download is whole (`downloaded`), and its first embed
+    loads the capped copy; files that do not load raise `NotLoaded` there. `_embedder` (what
+    prime and review take as "this process has it") is set only by a load outside
+    `background()`; once `active()` moves to another preset, the next call loads that one.
+    Callers that serve a vault call `embedder_at(its root)`, which comes here."""
     global _embedder
     with _EMBED_LOCK:  # the server's warm-up thread and a first tool call may race
-        if _embedder is not None:
+        if _embedder is not None and getattr(_embedder, "preset", None) is None:
+            return _embedder  # a test's fake
+        p = chosen() if download else active()
+        if _embedder is not None and _embedder.preset == p:
             return _embedder
-        if not download and not models_dir().is_dir():
-            return None
-        if not download and getattr(_bg, "on", False):
-            from keepfold import doctor  # here: its imports cost 0.8 s (the app has it already)
+        embed = _embedder_for(p, download)
+        if embed is not None and not getattr(_bg, "on", False):
+            _embedder = embed
+        return embed
 
-            return _embed_real if doctor.search_model_ready() else None
+
+def embedder_at(root: Path | None):
+    """`load_embedder()` for the vault at `root`, the one this call serves (None: the config's):
+    the model `active(root)` names, whichever vault the config points at (`keepfold mcp
+    --vault`, a command's --vault, Chat's test vault). The vault rides in a context variable,
+    so `load_embedder` (which tests replace) keeps its arguments, and threads do not mix."""
+    with serving(root):
+        return load_embedder()
+
+
+@contextmanager
+def serving(root: Path | None):
+    """Inside it, `load_embedder()` (and `active()` without a root) answer for the vault at
+    `root` (None: the config's); for a helper that loads the embedder without a vault."""
+    token = _SERVED.set(Path(root) if root is not None else None)
+    try:
+        yield
+    finally:
+        _SERVED.reset(token)
+
+
+def embedder_for(preset: str, download: bool = False):
+    """`preset`'s model as `embed(texts) -> array`, or None when it is not downloaded (only
+    `download` may fetch it); as `load_embedder`, but `_embedder` stays as it is (the build of
+    a preset search does not use yet)."""
+    with _EMBED_LOCK:
+        return _embedder_for(preset, download)
+
+
+def _embedder_for(preset: str, download: bool):
+    if not download and not models_dir().is_dir():
+        return None
+    if not download and getattr(_bg, "on", False):
+        return _REAL[preset] if downloaded(preset) else None
+    main = _held(preset)[0]
+    if download or main.model is None:  # one copy of each model
         try:
-            model = _text_embedding(download)
+            model = _load_model(preset, download)
         except Exception:
             if download:
                 raise
             return None
-        _main.put(model)
-        _embedder = _embed_real
-        return _embedder
+        main.put(model)
+    return _REAL[preset]
 
 
 def _text_embedding(download: bool = False, threads: int | None = None):
@@ -206,6 +394,46 @@ def _text_embedding(download: bool = False, threads: int | None = None):
 
     return TextEmbedding(MODEL, cache_dir=str(models_dir()), local_files_only=not download,
                          threads=threads, enable_cpu_mem_arena=ARENA)
+
+
+def _load_model(preset: str, download: bool = False, threads: int | None = None):
+    """`preset`'s fastembed model from models_dir() (only `download` may fetch it); a model
+    fastembed does not list is registered first and loaded for its text only, as the bench
+    loads it (scripts/bench_search.py `embedder`)."""
+    if preset == DEFAULT:
+        return _text_embedding(download, threads)  # looked up here: tests replace it
+    from fastembed import TextEmbedding
+    from fastembed.common.model_description import ModelSource, PoolingType
+
+    spec = PRESETS[preset]
+    o = spec["onnx"]
+    if not any(m["model"] == spec["model"] for m in TextEmbedding.list_supported_models()):
+        TextEmbedding.add_custom_model(
+            spec["model"], pooling=PoolingType.DISABLED, normalization=True,
+            sources=ModelSource(hf=spec["model"]), dim=spec["dim"], model_file=o["file"],
+            size_in_gb=o["gb"], additional_files=o["extra"], output_name=o["output"])
+
+    def make():
+        return TextEmbedding(spec["model"], cache_dir=str(models_dir()),
+                             local_files_only=not download, threads=threads,
+                             enable_cpu_mem_arena=ARENA)
+    try:
+        m = make()
+    except ValueError:
+        # the export's tokenizer_config.json names no model_max_length, which fastembed needs
+        found = list(models_dir().glob(f"{_folder(spec['model'])}/snapshots/*/"
+                                       "tokenizer_config.json"))
+        if not found:
+            raise
+        for p in found:
+            p.write_text(json.dumps(json.loads(p.read_text("utf-8"))
+                                    | {"model_max_length": o["max_len"]}), encoding="utf-8")
+        m = make()
+    inner = m.model  # a multimodal graph: text only, so no image, video or audio rows
+    pre = inner._preprocess_onnx_input
+    inner._preprocess_onnx_input = lambda feed, **kw: pre(feed, **kw) | {
+        n: np.zeros((0, 512), np.float32) for n in o["empty"]}
+    return m
 
 
 class NotLoaded(VaultError):
@@ -216,38 +444,71 @@ class NotLoaded(VaultError):
         super().__init__("not_set_up", NOT_SET_UP)
 
 
-def _embed_real(texts) -> np.ndarray:
-    """The real model's embed: in `background()` the capped copy, when it loads."""
-    bg = getattr(_bg, "on", False)
-    if bg:
-        with _capped.use() as m:
-            if m:
-                return np.asarray(list(m.embed(list(texts))), dtype=np.float32)
-    try:
-        with _main.use(touch=not bg) as m:
-            return np.asarray(list(m.embed(list(texts))), dtype=np.float32)
-    except Exception as e:
-        if bg and _main.model is None:  # its load failed, not an embed
-            raise NotLoaded() from e
-        raise
+def _prefixed(spec: dict, texts) -> list[str]:
+    """`texts` with the model's own prefixes: a text starting with QUERY_PREFIX is a query (every
+    caller adds it to a query), anything else a passage."""
+    if spec["query"] == QUERY_PREFIX and not spec["passage"]:
+        return list(texts)
+    n = len(QUERY_PREFIX)
+    return [spec["query"] + t[n:] if t.startswith(QUERY_PREFIX) else spec["passage"] + t
+            for t in texts]
 
 
-def _embed_quiet(texts) -> np.ndarray:
+def _run(m, spec: dict, texts) -> np.ndarray:
+    kw = {"batch_size": spec["batch"]} if spec.get("batch") else {}
+    return np.asarray(list(m.embed(_prefixed(spec, texts), **kw)), dtype=np.float32)
+
+
+def _real(preset: str):
+    """The real embed of `preset`'s model: in `background()` the capped copy, when it loads."""
+    spec = PRESETS[preset]
+
+    def embed(texts) -> np.ndarray:
+        main, capped = _held(preset)
+        bg = getattr(_bg, "on", False)
+        if bg:
+            with capped.use() as m:
+                if m:
+                    return _run(m, spec, texts)
+        try:
+            with main.use(touch=not bg) as m:
+                return _run(m, spec, texts)
+        except Exception as e:
+            if bg and main.model is None:  # its load failed, not an embed
+                raise NotLoaded() from e
+            raise
+    embed.preset, embed.model = preset, spec["model"]
+    return embed
+
+
+def _quiet(preset: str):
     """The main model for background work that found it in memory (`loaded_embedder`): its use
     does not restart the idle clock, so only a person's own use keeps the model loaded."""
-    with _main.use(touch=False) as m:
-        return np.asarray(list(m.embed(list(texts))), dtype=np.float32)
+    spec = PRESETS[preset]
+
+    def embed(texts) -> np.ndarray:
+        with _held(preset)[0].use(touch=False) as m:
+            return _run(m, spec, texts)
+    embed.preset, embed.model = preset, spec["model"]
+    return embed
+
+
+_REAL = {p: _real(p) for p in PRESETS}
+_QUIET = {p: _quiet(p) for p in PRESETS}
+_embed_real, _embed_quiet = _REAL[DEFAULT], _QUIET[DEFAULT]
 
 
 def loaded_embedder():
     """For work that embeds only with a model already in memory (the safety net, review's
-    scorer): `_embed_quiet` while the main model is loaded, else None; never a load. An
-    `_embedder` other than the real model's (a test's) is returned as it is.
+    scorer): the quiet embed of `_embedder`'s preset (DEFAULT without one) while its main model
+    is loaded, else None; never a load. An `_embedder` other than a real model's (a test's) is
+    returned as it is.
     shortcut: a drop between this check and the embed loads it again for that call (dropped at
     the next idle check, as its clock was not restarted)."""
-    if _embedder is not None and _embedder is not _embed_real:
+    p = DEFAULT if _embedder is None else getattr(_embedder, "preset", None)
+    if p is None:
         return _embedder
-    return _embed_quiet if _main.model else None
+    return _QUIET[p] if _held(p)[0].model else None
 
 
 # ---- idle unload: a model unused for IDLE_UNLOAD seconds is dropped ---------------------------
@@ -308,7 +569,13 @@ def drop_idle(now: float | None = None) -> list[str]:
     IDLE_CHECK); the names of those dropped."""
     now = time.monotonic() if now is None else now
     return [name for name, h in (("embedder", _main), ("background copy", _capped),
-                                 ("reranker", _ranker)) if h.drop(now)]
+                                 ("reranker", _ranker), *_others()) if h.drop(now)]
+
+
+def _others() -> list[tuple[str, _Held]]:
+    """The other presets' models made so far, named for `drop_idle`."""
+    return [x for p, (m, c) in list(_OTHER.items())
+            for x in ((f"{p} embedder", m), (f"{p} background copy", c))]
 
 
 def idle_pass(now: float | None = None) -> list[str]:
@@ -322,7 +589,7 @@ def idle_pass(now: float | None = None) -> list[str]:
 
 def _trim_if_none() -> None:
     """`_trim` once no model is held (TRIM): after an idle drop or a background run's end."""
-    if TRIM and not any(h.model for h in (_main, _capped, _ranker)):
+    if TRIM and not any(h.model for h in (_main, _capped, _ranker, *(h for _, h in _others()))):
         _trim()
 
 
@@ -383,18 +650,18 @@ def background():
         yield
     finally:
         _bg.on = False
-        if _capped.drop(math.inf):
+        if any([h.drop(math.inf) for h in (_capped, *(c for _, c in list(_OTHER.values())))]):
             _trim_if_none()
         if old is not None:
             _priority(old)
 
 
-def _capped_load():
-    """The capped copy of the model (made on first background use, again after an idle
+def _capped_load(preset: str = DEFAULT):
+    """The capped copy of `preset`'s model (made on first background use, again after an idle
     drop), or False when it cannot be loaded: the full model does background work then."""
     before = _threads()
     try:
-        m = _text_embedding(threads=BG_THREADS)
+        m = _load_model(preset, threads=BG_THREADS)
         list(m.embed(["keepfold"]))  # onnxruntime has made its threads by now
     except Exception as e:
         log.warning("background embedding uses the full model: %s", type(e).__name__)
@@ -408,6 +675,17 @@ def _capped_load():
 # the lambdas look the loaders up at load time, so tests can replace them
 _main = _Held(lambda: _text_embedding())
 _capped = _Held(lambda: _capped_load())
+_OTHER: dict[str, tuple[_Held, _Held]] = {}  # another preset -> (its model, its capped copy)
+
+
+def _held(preset: str) -> tuple[_Held, _Held]:
+    """(the model, the capped copy) of `preset`; the fast one's are `_main` and `_capped`."""
+    if preset == DEFAULT:
+        return _main, _capped
+    if preset not in _OTHER:
+        _OTHER.setdefault(preset, (_Held(lambda: _load_model(preset)),
+                                   _Held(lambda: _capped_load(preset))))
+    return _OTHER[preset]
 
 
 _BELOW_NORMAL = -1  # THREAD_PRIORITY_BELOW_NORMAL
@@ -764,8 +1042,13 @@ def _pages(index: Index) -> dict[str, tuple]:
 # vectors are views of one float32 matrix (`vecstore.stack`); on disk, the rows of CACHE.
 
 
-def _want(dim: int) -> dict:
-    return {"model": MODEL, "text": TEXT_VERSION, "chunk": CHUNKING, "dim": dim}
+def _want(dim: int, model: str = MODEL) -> dict:
+    return {"model": model, "text": TEXT_VERSION, "chunk": CHUNKING, "dim": dim}
+
+
+def _mem_key(root: Path, model: str):
+    """`_MEM`'s key of `root`'s store of `model` (the fast one's is the root alone, as before)."""
+    return root if model == MODEL else (root, model)
 
 
 def _npz_read(root: Path) -> dict:
@@ -787,24 +1070,25 @@ def _npz_read(root: Path) -> dict:
     return {}
 
 
-def _connect(root: Path, dim: int, write: bool = True, vault=None):
-    """The store, its settings checked (other ones empty it; a damaged one is moved aside
-    through `vault` and made again) and the .npz read into it once (never written again:
-    `prune` deletes it). With `write` False (a dry run) nothing is made, moved or changed:
-    None when there is no store or it holds other settings."""
-    p = root / CACHE
+def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = MODEL):
+    """The store of `model`, its settings checked (other ones empty it; a damaged one is moved
+    aside through `vault` and made again) and, the fast one's, the .npz read into it once (never
+    written again: `prune` deletes it). With `write` False (a dry run) nothing is made, moved or
+    changed: None when there is no store or it holds other settings."""
+    p = root / store_rel(CACHE, model)
     if not write:
         if not p.is_file():
             return None
         con = vecstore.connect(p, create=False)
-        if vecstore.get_meta(con, "settings") != _want(dim):
+        if vecstore.get_meta(con, "settings") != _want(dim, model):
             con.close()
             return None
         return con
     con = vecstore.connect(p, vault=vault)
     try:
-        vecstore.prepare(con, _want(dim))
-        if not vecstore.get_meta(con, "migrated"):  # idempotent: a rerun upserts the same rows
+        vecstore.prepare(con, _want(dim, model))
+        # idempotent: a rerun upserts the same rows; the .npz was made by the fast model
+        if model == MODEL and not vecstore.get_meta(con, "migrated"):
             vecstore.put(con, {i: (json.dumps(list(e[0])), e[1], e[2], e[3])
                                for i, e in _npz_read(root).items() if e[3].shape[1] == dim})
             with vecstore.tx(con):
@@ -843,54 +1127,65 @@ def _save(con, cache: dict, changed: set, gone) -> None:
         log.warning("vector cache not saved: %s", e)
 
 
-def _read(root: Path) -> dict:
-    """Every stored row: {id: (manifest, full, starts, float32 vectors)}; {} without a store."""
-    if not (root / CACHE).is_file():
+def _read(root: Path, model: str = MODEL) -> dict:
+    """Every stored row of `model`'s store: {id: (manifest, full, starts, float32 vectors)}; {}
+    without a store."""
+    p = root / store_rel(CACHE, model)
+    if not p.is_file():
         return {}
-    with closing(vecstore.connect(root / CACHE, create=False)) as con:
+    with closing(vecstore.connect(p, create=False)) as con:
         dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
         return {i: (tuple(json.loads(m)), full, s, v.astype(np.float32))
                 for i, m, full, s, v in vecstore.rows(con, dim)} if dim else {}
 
 
-def stamp(root: Path) -> tuple | None:
-    """The store's change stamp, None when there is none or it is unreadable (the brain
-    map's cache key)."""
-    if not (root / CACHE).is_file():
+def stamp(root: Path, model: str | None = None) -> tuple | None:
+    """The change stamp of the store of `model` (None: the one search uses, `active_model`),
+    None when there is none or it is unreadable (the brain map's cache key)."""
+    p = root / store_rel(CACHE, model or active_model(root))
+    if not p.is_file():
         return None
     try:
-        with closing(vecstore.connect(root / CACHE, create=False)) as con:
+        with closing(vecstore.connect(p, create=False)) as con:
             return vecstore.stamp(con)
     except sqlite3.Error:
         return None
 
 
-def heads(root: Path) -> tuple[list[str], np.ndarray]:
-    """(ids, float32 chunk-0 vectors) of every stored page, read now (the brain map's input:
-    one row per page, not the whole matrix). FileNotFoundError without a store."""
-    if not (root / CACHE).is_file():
-        raise FileNotFoundError(root / CACHE)
-    with closing(vecstore.connect(root / CACHE, create=False)) as con:
+def heads(root: Path, model: str | None = None) -> tuple[list[str], np.ndarray]:
+    """(ids, float32 chunk-0 vectors) of every page in the store of `model` (None: the one
+    search uses), read now (the brain map's input: one row per page, not the whole matrix).
+    FileNotFoundError without a store."""
+    p = root / store_rel(CACHE, model or active_model(root))
+    if not p.is_file():
+        raise FileNotFoundError(p)
+    with closing(vecstore.connect(p, create=False)) as con:
         dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
         return vecstore.heads(con, dim) if dim else ([], np.zeros((0, 0), np.float32))
 
 
+def stores(root: Path, rel: str = CACHE) -> list[Path]:
+    """The stores `rel` of every preset's model that exist under `root`."""
+    return [p for s in PRESETS.values() if (p := root / store_rel(rel, s["model"])).is_file()]
+
+
 def prune(vault) -> int:
-    """Delete the rows of pages that went or changed, with no model needed (a forget or a
-    settings change must not leave a page's vectors behind; a changed page is embedded again
-    later). The old .npz is deleted when it holds such a row: the store read it in, so it only
-    kept forgotten pages (G-5-5). Rows deleted from the store."""
+    """Delete the rows of pages that went or changed from every model's store, with no model
+    needed (a forget or a settings change must not leave a page's vectors behind; a changed
+    page is embedded again later). The old .npz is deleted when it holds such a row: the store
+    read it in, so it only kept forgotten pages (G-5-5). Rows deleted from the stores."""
     from keepfold.catalog import Catalog
 
     root = vault.root
-    if not ((root / CACHE).is_file() or (root / NPZ).is_file()):
+    have = stores(root)
+    if not (have or (root / NPZ).is_file()):
         return 0
     pages = _pages(Index(vault, Catalog.load(vault)))
     n = 0
-    if (root / CACHE).is_file():
-        with closing(vecstore.connect(root / CACHE, vault=vault)) as con:
-            n = vecstore.delete(con, [i for i, m in vecstore.manifests(con).items()
-                                      if pages.get(i) != tuple(json.loads(m))])
+    for p in have:
+        with closing(vecstore.connect(p, vault=vault)) as con:
+            n += vecstore.delete(con, [i for i, m in vecstore.manifests(con).items()
+                                       if pages.get(i) != tuple(json.loads(m))])
     if any(pages.get(i) != e[0] for i, e in _npz_read(root).items()):
         vault.remove(root / NPZ)
     return n
@@ -923,9 +1218,10 @@ def embed_all(embed, texts: list[str], batch: int = BATCH, say=None,
 
 def vectors(index: Index, embed, dim: int, budget: float | None = None,
             save_every: float | None = None, progress=None, heads: float | None = None,
-            only: set[str] | None = None, save: bool = True):
-    """Bring the vault's cache up to date and return (page ids, row -> page index, row chunk
-    start, unit row vectors), rows grouped by page.
+            only: set[str] | None = None, save: bool = True, newest: bool = False):
+    """Bring the vault's cache of `embed`'s model (`model_of`: its own store) up to date and
+    return (page ids, row -> page index, row chunk start, unit row vectors), rows grouped by
+    page.
 
     Chunk 0 of new and changed pages gets at most `heads` seconds per call (None: all of
     them); a page without it is left out of the rows until a later call or `keepfold model
@@ -936,17 +1232,19 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
     `progress(done, total)` counts the chunks built in this call. With `only` (page ids) the
     missing chunk 0 of no other page is embedded in this call (the browse import needs the hub
     members only; recall and `keepfold model build` embed the rest). With `save=False` (a dry
-    run) nothing is written and the in-memory cache is left as it was.
+    run) nothing is written and the in-memory cache is left as it was. With `newest` (`build`)
+    chunk 0 goes newest page first (`_newest`) and, with `save_every`, is saved as it goes too.
 
     The store is read lazily: the whole of it on a process's first call, then only the rows
     other processes saved since (its change stamp); a save writes the changed pages only."""
     root = index.vault.root
+    model = model_of(embed, dim)
     pages = _pages(index)
-    st, cache, stack = _MEM.get(root, (None, {}, None))
+    st, cache, stack = _MEM.get(_mem_key(root, model), (None, {}, None))
     cache = dict(cache)
     con = None
     try:
-        con = _connect(root, dim, save, index.vault)
+        con = _connect(root, dim, save, index.vault, model)
         if save and con is not None:
             _code_heads_once(con, index)
         if con is None:  # a dry run with no usable store: nothing cached
@@ -960,34 +1258,49 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
             con.close()
         con = None
         if save and quarantine.torn(e):  # damaged past the first open: the next call starts over
-            vecstore.heal(root / CACHE, e, index.vault)
+            vecstore.heal(root / store_rel(CACHE, model), e, index.vault)
     try:
         return _vectors(index, embed, dim, pages, st, cache, stack, con, budget, save_every,
-                        progress, heads, only, save)
+                        progress, heads, only, save, newest, _mem_key(root, model))
     finally:
         if con is not None:
             con.close()
 
 
+def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
+    """A page's place in a newest-first build: its day (`page_date`), else its file's, then its
+    file's time."""
+    n, mtime = index._notes[i], pages[i][1]
+    day = page_date(i, n["fields"], n["body"]) or \
+        datetime.fromtimestamp(mtime / 1e9, UTC).date().isoformat()
+    return day, mtime
+
+
 def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack, con, budget,
-             save_every, progress, heads, only, save: bool):
-    root = index.vault.root
+             save_every, progress, heads, only, save: bool, newest: bool, key):
     save = save and con is not None
     gone = [i for i, e in cache.items() if pages.get(i) != e[0]]  # went, changed or private now
     for i in gone:
         del cache[i]
     dirty, changed = bool(gone), set()
     todo = [i for i in pages if i not in cache and (only is None or i in only)]
-    t0, step = time.monotonic(), (BATCH if heads is None else TAIL_BATCH)
+    if newest:
+        todo.sort(key=lambda i: _newest(index, pages, i), reverse=True)
+    t0 = last = time.monotonic()
+    step = BATCH if heads is None else TAIL_BATCH
     for s in range(0, len(todo), step):
         if heads is not None and time.monotonic() - t0 >= heads:
             break
         batch = todo[s:s + step]
-        vecs = _embed(embed, [_text(index._notes[i]) for i in batch])
+        vecs = _embed(embed, [_text(index._notes[i]) for i in batch])  # outside a transaction
         for i, v in zip(batch, vecs, strict=True):
             cache[i] = (pages[i], False, np.zeros(1, np.int32), v[None])
         changed.update(batch)
         dirty = True
+        if newest and save and save_every is not None and time.monotonic() - last >= save_every:
+            _save(con, cache, changed, gone)  # one short transaction: a stop resumes from here
+            changed, gone = set(), []
+            last = time.monotonic()
     pending = [i for i in pages if i in cache and not cache[i][1]]
     work = {}
     if progress:  # counted up front only for the CLI build
@@ -1028,8 +1341,77 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
     if dirty or stack is None:
         stack = vecstore.stack(cache, dim)
     if save:
-        _MEM[root] = (st, cache, stack)
+        _MEM[key] = (st, cache, stack)
     return stack
+
+
+# ---- building a preset's stores while search uses another (SEARCH4c) --------------------------
+
+BUILD_SAVE_S = 0.0  # seconds between saves of the notes' first chunks: every batch
+
+
+def build(vault, preset: str | None = None, say=None) -> dict:
+    """Build `preset`'s stores (default: the chosen one) as background work (`background()`:
+    half the cores, below-normal priority, never a download): the notes' chunk 0 newest first,
+    a short transaction per batch (`vectors(newest=True)`: search keeps reading the store it
+    uses, and a stopped build goes on from the saved rows), then the private browse vectors
+    and the visit items; then the notes' store is marked complete, so `active()` serves it
+    from its next call, and the notes' other chunks follow (as `keepfold model build`).
+    VaultError not_set_up when the model is not downloaded. Counts only: {preset, pages,
+    complete, chunks}."""
+    from keepfold.browse import items
+    from keepfold.browse import vectors as browse_vectors
+    from keepfold.catalog import Catalog
+
+    p = preset or chosen()
+    say = say or (lambda s: None)
+    with background():
+        embed = embedder_for(p)
+        if embed is None:
+            raise VaultError("not_set_up", NOT_SET_UP)
+        dim = _embed(embed, ["keepfold"]).shape[1]
+        idx = Index(vault, Catalog.load(vault))
+        say(f"{p}: the notes' first chunks, newest first")
+        ids = vectors(idx, embed, dim, budget=0.0, save_every=BUILD_SAVE_S, newest=True)[0]
+        browse_vectors.update(vault, say, embed=embed)
+        items.update_vectors(vault, say, embed=embed)
+        done = len(ids) >= len(_pages(idx))
+        if done:
+            with closing(_connect(vault.root, dim, vault=vault, model=model_of(embed, dim))) as con:
+                with vecstore.tx(con):
+                    vecstore.set_meta(con, "complete", True)
+            say(f"{p}: complete; search uses it from now on")
+        say(f"{p}: the notes' other chunks")
+        rows = vectors(idx, embed, dim, save_every=60.0)[1]
+    return {"preset": p, "pages": len(ids), "complete": done, "chunks": len(rows)}
+
+
+def progress(vault, preset: str) -> dict:
+    """How far `preset`'s stores for `vault` are built, read only: {pages: (with chunk 0,
+    notes), browse: (stored, browse pages), items: (stored, visit items), complete}."""
+    from keepfold.browse import items
+    from keepfold.browse import vectors as browse_vectors
+    from keepfold.catalog import Catalog
+
+    model, root = PRESETS[preset]["model"], vault.root
+
+    def stored(rel: str) -> dict:
+        p = root / store_rel(rel, model)
+        if not p.is_file():
+            return {}
+        with closing(vecstore.connect(p, create=False)) as con:
+            ok = (vecstore.get_meta(con, "settings") or {}).get("model") == model
+            return vecstore.manifests(con) if ok else {}
+
+    pages = _pages(Index(vault, Catalog.load(vault)))
+    have = stored(CACHE)
+    top = root / "browse"
+    return {"pages": (sum(pages.get(i) == tuple(json.loads(m)) for i, m in have.items()),
+                      len(pages)),
+            "browse": (len(stored(browse_vectors.CACHE)),
+                       sum(1 for _ in top.rglob("*.md")) if top.is_dir() else 0),
+            "items": (len(stored(items.CACHE)), len(items._texts(vault))),
+            "complete": complete(preset, root)}
 
 
 def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
@@ -1206,7 +1588,7 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     app's dry run) the vector cache is read, never written (`vectors`)."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    why = "off: no reranker (not downloaded, or rerank: false in config)" \
+    why = "off: no reranker (off unless rerank: true in config, and downloaded)" \
         if rerank_with is None else "off: the question is mostly not Latin letters (the " \
         "reranker is English)" if mostly_non_latin(query) else ""
     if not why:
@@ -1236,7 +1618,7 @@ def _close(hits: list[dict]) -> bool:
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
           explain: dict | None = None, save: bool = True) -> list[dict]:
-    fu = fusion()
+    fu = fusion(embed)
     kw = raw_kw = _keyword(index, query)
     ph = raw_ph = _phonetic(index, query)
     cos: dict[str, float] = {}
@@ -1244,7 +1626,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     cover: dict[str, float] = {}
     ph_cover: dict[str, float] = {}
     at: dict[str, int] = {}  # page -> start of its best chunk, for the rerank
-    use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query)
+    use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
     if use_cos:
         q = _unit(np.asarray(embed([QUERY_PREFIX + query])[0], dtype=np.float32))
         ids, page, start, m = vectors(index, embed, len(q), RECALL_BUDGET, heads=HEAD_BUDGET,
@@ -1325,7 +1707,7 @@ def search(index: Index, query: str, limit: int = 8, hops: int = 1,
            explain: dict | None = None, save: bool = True) -> tuple[list[dict], str]:
     """`recall` with the downloaded model (and the reranker when present, on and `rerank`);
     without the embedder, keyword + graph and the NOT_SET_UP notice (never a download)."""
-    embed = load_embedder()
+    embed = embedder_at(index.vault.root)
     ce = load_reranker() if rerank else None
     return recall(index, query, embed, limit, hops, ce, chats=chats, quiet=quiet,
                   explain=explain, save=save), \

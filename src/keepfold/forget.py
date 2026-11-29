@@ -23,12 +23,14 @@ Where a page's or line's text can sit, and how a forget clears it:
   re-import skips it);
 - the search index: in memory only (rebuilt per process); its snapshot
   (.keepfold/index-snapshot.json) is written again from the pages as they are now;
-- vectors (.keepfold/vectors.db): the rows of pages that went or changed (`semantic.prune`);
+- vectors (.keepfold/vectors.db, and each other search model's copy of it): the rows of pages
+  that went or changed (`semantic.prune`);
   the old .npz the store was read from is deleted when it holds such a row;
 - the night ledger (.keepfold/night.sqlite): a forgotten page's rows, and its chats' rows,
   deleted (it holds ids and hashes, never text);
 - the SQLite stores (vectors.db, chat-import.sqlite, night.sqlite; with a browse forget also
-  the browse store and its vectors): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
+  the browse store, its vectors and the visit items' vectors; a vector store as every search
+  model's copy of it): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
 - damaged stores moved aside (`keepfold.quarantine`, `<store>.damaged-<stamp>` and sidecars):
   deleted, not pruned: a damaged file cannot be pruned reliably, and the live store is
   rebuilt from the pages (vectors) or the transcripts (chat import), so nothing else is lost;
@@ -77,7 +79,11 @@ UNSWEPT = ("index-snapshot.json", "watch-files.json")
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
 NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
 DBS = (".keepfold/vectors.db", STATE, NIGHT)
-BROWSE_DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db")
+BROWSE_DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db",
+              ".keepfold/browse/vectors-items.db")
+# semantic.CACHE, browse vectors.CACHE and items.CACHE: each search model keeps its own copy
+VECTOR_DBS = (".keepfold/vectors.db", ".keepfold/browse/vectors-private.db",
+              ".keepfold/browse/vectors-items.db")
 NOT_PAGES = {"concept": "its entry lives in catalog.yaml; edit or remove it there",
              "area": "its entry lives in catalog.yaml; edit or remove it there",
              "domain": "its entry lives in catalog.yaml; edit or remove it there",
@@ -199,7 +205,7 @@ def browse(vault: Vault, rule, what: str) -> dict:
     removed = Counter(bf.purge(vault, rule))
     removed.update({k: n for k, n in _finish(vault).items() if k != "index"})  # adds
     with sites.busy(vault, bf.FORGET_WAIT_S):
-        removed["compacted"] += sum(_compact(vault.root / d) for d in BROWSE_DBS)
+        removed["compacted"] += sum(_compact(p) for p in _stores(vault.root, BROWSE_DBS))
     left = ["Your browsers still hold their recent history: add it to browse.deny_domains (or "
             "set the category to skip) so the next import leaves it out."]
     return _receipt(what, removed, vault, ["browse"], set(), extra=left)
@@ -566,8 +572,16 @@ def _finish(vault: Vault) -> dict:
     idx = Index(vault, Catalog.load(vault))
     idx.save_snapshot()
     return {"snapshot": 1, "vectors": semantic.prune(vault),  # VACUUM: its own DB lock only
-            "compacted": sum(_compact(vault.root / d) for d in DBS),
+            "compacted": sum(_compact(p) for p in _stores(vault.root, DBS)),
             "damaged": sum(vault.remove(p) for p in quarantine.found(vault.root)), "index": idx}
+
+
+def _stores(root: Path, rels) -> list[Path]:
+    """The stores `rels` under `root`, a vector store as every search model's copy of it
+    (`semantic.stores`: the fast model's under its own name, another's with its tag)."""
+    from keepfold import semantic
+
+    return [p for r in rels for p in (semantic.stores(root, r) if r in VECTOR_DBS else [root / r])]
 
 
 def _compact(path: Path) -> bool:

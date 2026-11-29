@@ -1238,7 +1238,7 @@ def _code_pages(vault: Vault, fq: dict, facts: dict, sources: dict, stats: dict)
     page = facts.get("page")
     found = _page_passages(vault, [page["id"]] if page and (
         page.get("day") or fq["lo"] == chat_facts.FIRST_DAY) else [])
-    if semantic.load_embedder() is not None:
+    if semantic.embedder_at(vault.root) is not None:
         seen = {p["path"] for p in found}
         found += [p for p in ask._passages(
             vault, fq["term"], 4, sources=sources, stats=stats,
@@ -1508,7 +1508,7 @@ def _route_stage(t: SimpleNamespace) -> bool:
                 lambda: none)], "", False
     blocked = None # with a routed half: why its other half gets no model answer
     shown = None  # no local model: the search results are the answer (`ask.results`), and why
-    if passages and not files and not read and semantic.load_embedder() is None:
+    if passages and not files and not read and semantic.embedder_at(vault.root) is None:
         if front is None:
             emit({"t": "err", "code": "not_set_up", "message": NO_SEARCH_MODEL,
                   "id": convo_id})
@@ -1619,7 +1619,7 @@ def _retrieve(t: SimpleNamespace) -> None:
             found = read + [askfile.passage(f, n, t) for _, ok, f, n, t in hits
                             if ok][:askfile.LEAD]
             k = s["passages"] - len(found)
-            if k > 0 and (not (files or read) or semantic.load_embedder() is not None):
+            if k > 0 and (not (files or read) or semantic.embedder_at(vault.root) is not None):
                 left = ask.BUDGET - sum(len(p["text"]) for p in found)
                 seen = {p.get("key", p["path"]) for p in found}  # a visit: by its item
                 # two halves: half the passages each, merged; a half leaning on the other

@@ -17,9 +17,10 @@ the settings, verdicts and site sides of that moment, exactly as SEARCH1's `chat
 decides a video (`_Judge`), then `access.may_see`.
 
 Vectors: `.keepfold/browse/vectors-items.db` (`keepfold.vecstore`), a row per item key, its
-manifest the embed text's hash, the model name in the store's settings (a switch empties it,
-SEARCH4). Embedded only by `update_vectors` (the browse vectors' background run, never a
-search); `prune` drops rows of items that went or changed, with no model. The embed text never
+manifest the embed text's hash, the model name in the store's settings; each search model has
+its own store (SEARCH4c, `semantic.store_rel`). Embedded only by `update_vectors` (the browse
+vectors' background run and `semantic.build`, never a search); `prune` drops rows of items
+that went or changed from every model's store, with no model. The embed text never
 holds a day or a URL: "{title} — {channel} ({service})" for a video, "{title} — {site}"
 otherwise; days stay in columns for filters."""
 
@@ -266,8 +267,8 @@ def current(con: sqlite3.Connection) -> bool:
 _MEM: dict = {}  # vault root -> (the vector store's stamp, {key: (manifest, ...)}, stack)
 
 
-def _want(dim: int) -> dict:
-    return {"model": semantic.MODEL, "version": VERSION, "dim": dim}
+def _want(dim: int, model: str = semantic.MODEL) -> dict:
+    return {"model": model, "version": VERSION, "dim": dim}
 
 
 def _hash(text: str) -> str:
@@ -282,20 +283,23 @@ def _texts(vault: Vault) -> dict[str, str]:
         return dict(con.execute("SELECT key, text FROM items ORDER BY last DESC, key"))
 
 
-def update_vectors(vault: Vault, progress=None, budget: float | None = None, gate=None) -> dict:
+def update_vectors(vault: Vault, progress=None, budget: float | None = None, gate=None,
+                   embed=None) -> dict:
     """Embed the items whose text is new or changed, newest first, GROUP between saves (a run
-    stopped by `budget` seconds or `gate()` goes on next time); drop the rows of items that
+    stopped by `budget` seconds or `gate()` goes on next time), into the store of `embed`'s
+    model (default: the one search uses, `semantic.embedder_at`); drop the rows of items that
     went. Counts only: {items, embedded, removed}, `left` when stopped. Raises VaultError
     `not_set_up` without the embedding model."""
-    embed = semantic.load_embedder()
+    embed = embed if embed is not None else semantic.embedder_at(vault.root)
     if embed is None:
         raise VaultError("not_set_up", semantic.NOT_SET_UP)
     say = progress or (lambda s: None)
     dim = semantic._embed(embed, ["keepfold"]).shape[1]
+    model = semantic.model_of(embed, dim)
     texts = _texts(vault)
-    con = vecstore.connect(vault.root / CACHE, vault=vault)
+    con = vecstore.connect(vault.root / semantic.store_rel(CACHE, model), vault=vault)
     with closing(con):
-        vecstore.prepare(con, _want(dim))
+        vecstore.prepare(con, _want(dim, model))
         old = vecstore.manifests(con)
         gone = vecstore.delete(con, [k for k in old if k not in texts])
         todo = [k for k, t in texts.items() if old.get(k) != _hash(t)]
@@ -316,29 +320,33 @@ def update_vectors(vault: Vault, progress=None, budget: float | None = None, gat
 
 
 def prune(vault: Vault) -> int:
-    """Drop the vector rows of items that went or whose text changed, with no model (a forget
-    must not leave an item's vector behind). Rows dropped."""
-    p = vault.root / CACHE
-    if not p.is_file():
+    """Drop the vector rows of items that went or whose text changed from every model's store,
+    with no model (a forget must not leave an item's vector behind). Rows dropped."""
+    have = semantic.stores(vault.root, CACHE)
+    if not have:
         return 0
-    texts = _texts(vault)
-    with closing(vecstore.connect(p, vault=vault)) as con:
-        return vecstore.delete(con, [k for k, h in vecstore.manifests(con).items()
-                                     if k not in texts or _hash(texts[k]) != h])
+    texts, n = _texts(vault), 0
+    for p in have:
+        with closing(vecstore.connect(p, vault=vault)) as con:
+            n += vecstore.delete(con, [k for k, h in vecstore.manifests(con).items()
+                                       if k not in texts or _hash(texts[k]) != h])
+    return n
 
 
-def _vectors(vault: Vault, dim: int) -> tuple[dict[str, int], np.ndarray]:
-    """({key: row}, float32 unit rows) as stored for `dim` by this model; this process keeps
+def _vectors(vault: Vault, dim: int,
+             model: str = semantic.MODEL) -> tuple[dict[str, int], np.ndarray]:
+    """({key: row}, float32 unit rows) as stored for `dim` by `model`; this process keeps
     them and reads only what other processes saved since."""
     none = ({}, np.zeros((0, dim), np.float32))
-    p = vault.root / CACHE
+    p = vault.root / semantic.store_rel(CACHE, model)
     if not p.is_file():
         return none
-    st, cache, stack = _MEM.get(vault.root, (None, {}, None))
+    key = semantic._mem_key(vault.root, model)
+    st, cache, stack = _MEM.get(key, (None, {}, None))
     cache = dict(cache)
     try:
         with closing(vecstore.connect(p, create=False)) as con:
-            if vecstore.get_meta(con, "settings") != _want(dim):
+            if vecstore.get_meta(con, "settings") != _want(dim, model):
                 return none
             st, moved = vecstore.sync(con, dim, st, cache, str)
     except sqlite3.DatabaseError as e:
@@ -347,7 +355,7 @@ def _vectors(vault: Vault, dim: int) -> tuple[dict[str, int], np.ndarray]:
     if moved or stack is None:
         ids, _, _, m = vecstore.stack(cache, dim)
         stack = ({k: n for n, k in enumerate(ids)}, m)
-    _MEM[vault.root] = (st, cache, stack)
+    _MEM[key] = (st, cache, stack)
     return stack
 
 
@@ -462,10 +470,11 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
         return []
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     want = {w for w in words(text) if not w.isdigit() and len(w) > 1} - _SKIP
-    q = None
-    if meaning and (text or "").strip() and semantic.cosine_counts(text) \
-            and (embed := semantic.load_embedder()) is not None:
+    q, model, embed = None, semantic.MODEL, None
+    if meaning and (embed := semantic.embedder_at(vault.root)) is not None and (
+            text or "").strip() and semantic.cosine_counts(text, embed):
         q = semantic._embed(embed, [semantic.QUERY_PREFIX + text.strip()])[0]
+        model = semantic.model_of(embed, len(q))
     if not want and q is None:
         return []
     with closing(store.connect(vault)) as con:
@@ -476,9 +485,9 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
                                   "GROUP BY key", between))
         at, cosines = {}, None
         if q is not None:
-            at, m = _vectors(vault, len(q))
+            at, m = _vectors(vault, len(q), model)
             cosines = m @ q
-        doms, fu = set(domains) if domains else None, semantic.fusion()
+        doms, fu = set(domains) if domains else None, semantic.fusion(embed)
         scored = []
         for i, r in enumerate(rows):
             if on is not None and r["key"] not in on or doms is not None and r["site"] not in doms:

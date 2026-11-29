@@ -164,7 +164,8 @@ class PrimeTools:
         left[0] -= room
         hits = semantic.search(self.index, prompt, PRIME_POOL, 1, quiet=self._quiet(),
                                save=save)[0]
-        hub = topics.prompt_hub(self.index, semantic.load_embedder(), prompt, hits, save)
+        hub = topics.prompt_hub(self.index, semantic.embedder_at(self.vault.root), prompt, hits,
+                                save)
         hub = None if hub in xs["mute"] else hub
         # _notes holds no private or hidden page, so neither a pin nor a hit can serve one
         notes = self.index._notes
