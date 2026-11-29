@@ -30,3 +30,6 @@ reports/
 spikes/
 # a maintainer's personal patterns for tests/test_privacy_scan.py
 tests/.private_patterns
+
+# search benchmark models and results (scripts/bench_search.py)
+.bench/
