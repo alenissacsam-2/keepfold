@@ -433,6 +433,29 @@ class ReviewRoutes:
             "page": "decisions", "section": x["project"], "text": f"{x['page']} {x['hash']}",
             "waiting": False}, "decision", "decisions")
 
+    POST = {"/api/review/night": "review_night"}
+
+    def review_night(self, body: dict) -> dict:
+        """D8 §6.2: {"pid", "answer": "create" | "dismiss"} on a waiting night proposal
+        (night.proposals.pending): Create writes its page, then a `decide` change; Not now a
+        `dismiss` change; both in one session `keepfold undo` can take back."""
+        from keepfold.events import EventLog
+        from keepfold.night import proposals
+        create = {"create": True, "dismiss": False}.get(body.get("answer"))
+        if create is None:
+            raise ValueError("answer must be create or dismiss")
+        v = self._vault()
+        item = next((p for p in proposals.pending(v, EventLog(v).iter_events())
+                     if p["pid"] == body.get("pid")), None)
+        if item is None:
+            raise NotFound
+        tool = "keepfold_add" if create else "keepfold_patch"
+        out = self._with_core(lambda core: core._call(
+            tool, lambda: proposals.answer(core, item, create), {}), "Review in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return self.review()
+
     def review_forget_dismiss(self, body: dict) -> dict:
         """A //forget card (keepfold.tags) dismissed: a `dismiss` change on page `forget` holds
         the hash of its event id, so the card closes; no line changes."""

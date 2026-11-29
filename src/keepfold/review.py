@@ -75,7 +75,8 @@ SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days a
 # RR-10: what makes Review cards, as the Status line names them
 PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported chats",
              "corrections": "Corrections you repeat", "decisions": "Decisions in your commits",
-             "forget": "//forget cards"}
+             "forget": "//forget cards", "night_facts": "Facts from your chats",
+             "night_pages": "Decisions and projects from your chats"}  # N7: the night's
 PAUSE_AFTER = 20  # decided cards before a producer whose rejects exceed its accepts pauses
 LEGACY_DISMISS = ("corrections", "decisions", "forget")  # a dismiss change's id: its producer
 PRIMES = ("keepfold_prime", "prime-hook")  # the X-ray rows that offer the Preferences lines

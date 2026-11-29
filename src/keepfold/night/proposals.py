@@ -1,0 +1,124 @@
+"""D8 §3.3 and §6.2 (cut by D30's N7): the night's proposals, the (b) changes that wait for the
+owner's click. Today these are TIER0's decision and project phrases (fact_harvest.tier0's
+`proposals`) from chats the extract pass reads (night.extract), producer PRODUCER.
+
+`make` logs one `proposed` event (night.record.propose: source `night`, keyed by its pid) with
+D8 §3.2's fields plus `producer` and `date` (the chat's day). Its `pid` is sha1(type, sorted
+sources, the normalised title)[:16], so a proposal is logged once and a dismissed one never
+comes back. A code check gates it first: each quote occurs verbatim (whitespace and case
+aside) in a user turn of every source, and no source is private; a title with an unsafe
+phrase, a command or a secret is never proposed.
+
+`pending` is what waits: live proposals made in the last OPEN_DAYS with no live decide or
+dismiss click on their pid and their quotes still in their sources. `answer` is the owner's
+click (POST /api/review/night): Create writes the page as keepfold_add does (a decision
+accepted, dated the chat's day; a project active; both linked to their chats), every change
+stamped with the pid (so "Undo last night" never takes it, undo._approved), then a `decide`
+change; Not now a `dismiss` change. Both clicks are RR-9's shape (more_sources:
+`tool` decide|dismiss, `confirm: clicked`) on id `night` with `hash: <pid>` and the producer,
+so review.ledger and night.extract.caps count them."""
+
+from __future__ import annotations
+
+import hashlib
+from datetime import UTC, datetime, timedelta
+
+from keepfold import claims, harvest, render
+from keepfold import safety_net as sn
+from keepfold.events import EventLog, local_day
+from keepfold.fact_harvest import QUOTE_CHARS, _norm
+from keepfold.night import record
+from keepfold.vault import Vault, VaultError, is_private, secret_pattern
+
+PASS = "propose"  # its ledger rows and event keys, apart from extract's: neither's ext bump
+EXT = "p0.1"  # re-offers the other's work
+PRODUCER = "night_pages"  # review.PRODUCERS
+TYPES = ("decision", "project")
+TITLE_CHARS = 120
+OPEN_DAYS = 30  # D8 §6.2: a card unanswered this long leaves the view; its key stays
+MIN_QUOTE = 8
+
+
+def pid(type_: str, sources, after: str) -> str:
+    return hashlib.sha1("\n".join([type_, *sorted(sources), _norm(after)]).encode()) \
+        .hexdigest()[:16]
+
+
+def verbatim(vault: Vault, quote: str, sources) -> bool:
+    """Is `quote` in a user turn of every source, each a readable chat page that is not
+    private?"""
+    q = _norm(quote)
+    if len(q) < MIN_QUOTE or not sources:
+        return False
+    for s in sources:
+        try:
+            note = vault.read("resource", s)
+        except VaultError:
+            return False
+        if is_private(note) or (chat := sn.chat_of(note)) is None:
+            return False
+        if not any(q in _norm(t) for t in harvest.user_turns(note.body) or chat.turns):
+            return False
+    return True
+
+
+def make(vault: Vault, type_: str, quote: str, sources, why: str, date: str | None = None,
+         now: datetime | None = None) -> dict | None:
+    """Log one proposal (the module docstring): the new `proposed` event, or None when it fails
+    the checks or its pid was logged before."""
+    title = render.plain(quote, TITLE_CHARS).strip(" .!,;:")
+    title = title[:1].upper() + title[1:]
+    sources = sorted(set(sources))
+    if (type_ not in TYPES or not title or claims.unsafe(title) or claims.command(title)
+            or secret_pattern(title) or not verbatim(vault, quote, sources)):
+        return None
+    p = pid(type_, sources, title)
+    if EventLog(vault).has_key(record.event_key(PASS, [p])):
+        return None
+    return record.propose(vault, PASS, {
+        "pid": p, "type": type_, "title": title, "before": None, "after": title,
+        "sources": sources, "why": why, "quotes": [quote[:QUOTE_CHARS]], "ext": EXT,
+        "producer": PRODUCER, **({"date": date} if date else {})}, now)
+
+
+def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
+    """The proposals that wait (the module docstring), newest first: their payload with `id`
+    (the event's) and `day`."""
+    events = list(events)
+    fresh = local_day((now or datetime.now(UTC)) - timedelta(days=OPEN_DAYS))
+    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    answered = {c.get("hash") for e in events if e.get("kind") == "change"
+                and e.get("id") not in voided and isinstance(
+                    c := (e.get("payload") or {}).get("change"), dict)
+                and c.get("tool") in ("decide", "dismiss") and c.get("id") == "night"}
+    out = []
+    for e in reversed(events):
+        p = e.get("payload")
+        if (e.get("kind") == "log" and e.get("source") == record.SOURCE and isinstance(p, dict)
+                and p.get("kind") == "proposed" and e.get("id") not in voided
+                and p.get("pid") not in answered and (e.get("day") or "") > fresh
+                and p.get("type") in TYPES
+                and all(verbatim(vault, q, p.get("sources") or ()) for q in p.get("quotes") or ())):
+            out.append({**p, "id": e["id"], "day": e.get("day")})
+    return out
+
+
+def answer(core, item: dict, create: bool) -> dict:
+    """The owner's click on `item` (one of `pending`'s) through `core`, an mcp_server.Keepfold
+    with app_clicks set and a session open: Create's page (keepfold_add's result) or {}."""
+    core.sessions.stamp = {"producer": item["producer"], "pid": item["pid"]}
+    try:
+        out: dict = {}
+        if create:
+            fields = {"status": "active", "related": item["sources"]}
+            if item["type"] == "decision":
+                fields = {**fields, "status": "accepted",
+                          **({"date": item["date"]} if item.get("date") else {})}
+            out = core.keepfold_add(item["type"], item["title"], fields=fields, force=True)
+        tool = "decide" if create else "dismiss"
+        core.sessions.note("patched", change={
+            "tool": tool, "id": "night", "kind": item["type"], "op": tool,
+            "target": out.get("id"), "hash": item["pid"], "confirm": "clicked"})
+    finally:
+        core.sessions.stamp = {}
+    return out
