@@ -448,6 +448,39 @@ class JsonTarget:
         return [_row(p, edit_json(p, self.key, None)) for p in self.all_paths()]
 
 
+def _devin_dir() -> Path:
+    """Devin Desktop's config folder: %APPDATA%\\devin on Windows, else $XDG_CONFIG_HOME/devin
+    or ~/.config/devin (docs.devin.ai/windsurf/plugins/cascade/mcp)."""
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", "devin")
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "devin")
+
+
+class Windsurf(JsonTarget):
+    """Windsurf, Devin Desktop since 2 June 2026: its agents (Cascade, Devin Local) read
+    <_devin_dir>/mcp_config.json (docs.devin.ai/windsurf/plugins/cascade/mcp and
+    /desktop/cascade/mcp; the Devin CLI reads it too); older Windsurf builds read
+    ~/.codeium/windsurf/mcp_config.json, now only the editor's MCP discovery source. Keepfold
+    writes the file of each one installed, the Devin one when neither is."""
+
+    def __init__(self):
+        super().__init__("windsurf", "Windsurf (Devin Desktop)",
+                         lambda: _devin_dir() / "mcp_config.json")
+
+    @staticmethod
+    def _legacy() -> Path:
+        return Path.home() / ".codeium" / "windsurf" / "mcp_config.json"
+
+    def paths(self) -> list[Path]:
+        return [p for p in (self._path(), self._legacy()) if p.parent.is_dir()] or [self._path()]
+
+    def all_paths(self) -> list[Path]:
+        return [self._path(), self._legacy()]
+
+    def detect(self) -> bool:
+        return any(p.parent.is_dir() for p in self.all_paths())
+
+
 class RuleJson(Rules, JsonTarget):
     """A JsonTarget with a rules file (`rule`: its path)."""
 
@@ -939,8 +972,7 @@ def targets() -> list:
                  key="servers", extra={"type": "stdio"},
                  rule=lambda: _vscode_user().joinpath(*VSCODE_RULE), head=VSCODE_HEAD,
                  client="Visual Studio Code"),
-        JsonTarget("windsurf", "Windsurf",
-                   lambda: h() / ".codeium" / "windsurf" / "mcp_config.json"),
+        Windsurf(),
         LMStudio(),
         Codex(),
         Zed(),

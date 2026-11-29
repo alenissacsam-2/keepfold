@@ -195,7 +195,7 @@ Keepfold also connects these. Each gets only Keepfold's MCP server, with the ful
 | App | What Keepfold writes |
 |---|---|
 | Antigravity | `keepfold` under `mcpServers` in `~/.gemini/config/mcp_config.json`, which the Antigravity editor, app and `agy` CLI all read. An entry an older Keepfold wrote to `~/.gemini/antigravity/mcp_config.json` shows **Out of date**: **Apply…** moves it |
-| Windsurf | `keepfold` under `mcpServers` in `~/.codeium/windsurf/mcp_config.json` |
+| Windsurf (Devin Desktop) | `keepfold` under `mcpServers` in Devin Desktop's `mcp_config.json`: `%APPDATA%\devin\` on Windows, `~/.config/devin/` (or `$XDG_CONFIG_HOME/devin/`) on macOS and Linux; Windsurf builds from before June 2026 read `~/.codeium/windsurf/mcp_config.json`, which Keepfold also writes when that folder exists |
 | LM Studio | `keepfold` under `mcpServers` in `~/.lmstudio/mcp.json` (private browsing search only if you turn it on under Browsing) |
 | Zed | `keepfold` under `context_servers` in `%APPDATA%\Zed\settings.json`. A settings file with comments is left alone: copy the entry from **What this changes** into it yourself |
 | Cline (VS Code) | `keepfold` under `mcpServers` in Cline's `cline_mcp_settings.json` in VS Code's `globalStorage` folder |
