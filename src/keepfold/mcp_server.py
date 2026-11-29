@@ -505,25 +505,22 @@ async def _ask_click(ctx: Context, id: str, op: str, text: str,
     claim page is written, ask the user in a form-elicitation dialog if the client offers one.
     None: no dialog (no capability, or an error or timeout), so the model's relayed yes stands
     as before. Claude Code shows the dialog; Claude Desktop and Chat support is unverified.
-    SEC8 (D6 fix 8): the dialog shows the whole line, so nothing hides past a cut, and a core
-    line over 300 characters is refused from any MCP client, dialog or not."""
+    SEC8 (D6 fix 8): the dialog shows the whole line, so nothing hides past a cut; a core line
+    over patch.CORE_LINE gets no dialog, since keepfold_patch refuses it."""
     core = ctx.mcp_server.keepfold
-    try:
-        kind, nid = core._note_ref(id)
-    except VaultError:
-        return None  # the call itself reports the bad id
-    if (kind == "me" and nid == "core" and op in ("append_to_section", "revise")
-            and core.role == "owner" and not core.excluded  # else _call's refusal says why
-            and len(line := text.strip().removeprefix("- ")) > 300):
-        from mcp.server.mcpserver.exceptions import ToolError  # a resolver's refusal, with its text
-        raise ToolError(f"invalid_argument: A core line holds at most 300 characters; this one "
-                        f"has {len(line)}. Nothing was written: shorten it.")
     cap = getattr(ctx.client_capabilities, "elicitation", None)
     if not (user_confirmed and op in ("append_to_section", "revise") and core.role == "owner"
             and not core.excluded and cap is not None
             and (cap.form is not None or cap.url is None)):  # a url-only client shows no form
         return None
+    try:
+        kind, nid = core._note_ref(id)
+    except VaultError:
+        return None  # the call itself reports the bad id
     if kind != "me" or nid not in claims.PAGES:
+        return None
+    from keepfold.mcp_tools.patch import CORE_LINE  # patch imports this module
+    if nid == "core" and len(text.strip().removeprefix("- ")) > CORE_LINE:
         return None
     ask = Elicit(f"Keepfold: save this line about you in me/{nid}.md?\n\n"
                  f"{render.plain(text, len(text) + 1)}\n\nAccept to save it; untick or decline "

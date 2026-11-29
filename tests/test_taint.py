@@ -41,9 +41,9 @@ def test_hooks_json_matcher():
     (post,) = cfg["hooks"]["PostToolUse"]
     assert post["hooks"][0]["command"] == "keepfold taint; exit 0"
     m = re.compile(post["matcher"])  # Claude Code tests it as an unanchored JS RegExp
-    assert all(m.search(t) for t in [*OUTSIDE, "Read", "Bash", "Task"])  # SEC8: run() decides
+    assert all(m.search(t) for t in [*OUTSIDE, "Read", "Bash", "Task", "Agent"])  # run decides
     assert not any(m.search(t) for t in [*LOCAL, "Edit", "Write", "Grep", "Glob", "Reader",
-                                         "BashOutput", "TaskStop"])
+                                         "BashOutput", "TaskStop", "AgentX"])
     assert not any(taint.EXCLUDED.match(t) for t in OUTSIDE)
     assert all(taint.EXCLUDED.match(t) for t in LOCAL)
     names = re.compile(r"mcp__\(([^)]*)\)__")  # review r4 M4: both lists name the same servers
@@ -81,8 +81,8 @@ LOCAL_BASH = ["uv run pytest tests/test_taint.py -n 3", "git status", "git commi
 @pytest.mark.gate("G8")
 def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
     """SEC8 (D6 fix 8): `Read` outside the session's project, a `Bash` command that can reach
-    the network, and any `Task` mark the vault; a `Read` in the project and a local command do
-    not, and Keepfold's own tools still never do."""
+    the network, and any `Task` or `Agent` (its current name) mark the vault; a `Read` in the
+    project and a local command do not, and Keepfold's own tools still never do."""
     vault, proj = tmp_path / "vault", tmp_path / "proj"
     (proj / "src").mkdir(parents=True), vault.mkdir()
     monkeypatch.setenv("KEEPFOLD_VAULT", str(vault))
@@ -114,6 +114,7 @@ def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
         assert not marks(call("Bash", proj, command=cmd)), cmd
     assert marks(call("Bash", proj))  # no command: counts
     assert marks(call("Task", proj, prompt="look into it"))
+    assert marks(call("Agent", proj, prompt="look into it"))
     assert marks(call("WebFetch", proj, url="https://example.test"))
     assert not marks(call(LOCAL[0], proj, id="me/preferences"))
 
@@ -125,6 +126,30 @@ def test_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
     taint.main()
     assert capsys.readouterr().out == ""
     assert taint.run(hook("WebFetch")) is False  # no vault folder: nothing to mark
+
+
+def test_a_quiet_payload_returns_before_the_home_is_read(tmp_path, monkeypatch):
+    """SEC8 return 1: after a Read in the project or a local Bash, `keepfold taint` stops before
+    cap_blas and migrate.at_start (the hook runs after every Read and Bash); an exposing payload
+    still goes through both."""
+    import io
+
+    from keepfold import migrate
+    seen = []
+    monkeypatch.setattr(migrate, "at_start", lambda argv: seen.append(argv[1]))
+    monkeypatch.setattr(taint, "cap_blas", lambda: seen.append("blas"))
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["keepfold", "taint"])
+    for raw, want in [(call("Read", tmp_path, file_path="a.py"), []),
+                      (call("Bash", tmp_path, command="uv run pytest"), []),
+                      ("not json {", []),
+                      (call("Bash", tmp_path, command="curl https://example.test"),
+                       ["blas", "taint"])]:
+        seen.clear()
+        monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw.encode())))
+        taint.main()
+        assert seen == want, raw
+    assert (tmp_path / taint.MARKER).exists()
 
 
 def test_entry_points_cap_blas_threads_before_numpy_unless_the_user_chose(monkeypatch):

@@ -48,7 +48,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^(?!mcp__(keepfold|plugin_keepfold_keepfold|ccd_[^_]*|visualize|scheduled-tasks|savvy-progress)__)(WebFetch|WebSearch|Read|Bash|Task|mcp__.+)$",
+        "matcher": "^(?!mcp__(keepfold|plugin_keepfold_keepfold|ccd_[^_]*|visualize|scheduled-tasks|savvy-progress)__)(WebFetch|WebSearch|Read|Bash|Task|Agent|mcp__.+)$",
         "hooks": [
           {
             "type": "command",

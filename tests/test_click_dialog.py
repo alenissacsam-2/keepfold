@@ -49,11 +49,13 @@ def test_a_core_line_over_300_characters_is_refused(root, mode, dialog):
             for args in ({**CORE, "text": "- " + "y" * 301},
                          {**CORE, "op": "revise", "target": "c-aaaaa", "text": "z" * 301}):
                 r = await c.call_tool("keepfold_patch", args)
-                assert r.is_error
-                errors.append(r.content[0].text)
+                assert not r.is_error, r.content
+                errors.append(r.structured_content)
 
     anyio.run(main)
     assert asked == [] and len(errors) == 2
-    assert all("at most 300 characters" in e and "has 301" in e for e in errors), errors
+    for e in errors:  # Keepfold's own error shape, for every client
+        assert e["error"] == "invalid_argument", e
+        assert "at most 300 characters" in e["message"] and "has 301" in e["message"]
     assert (root / "me" / "core.md").read_bytes() == EMPTY
     assert not [e for e in events(root) if e["kind"] == "change"]

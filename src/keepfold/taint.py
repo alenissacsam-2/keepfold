@@ -386,15 +386,24 @@ def _exposes(tool: str, hook: dict) -> bool:
     return True
 
 
+def _exposing(raw: str) -> tuple[str, dict] | None:
+    """(tool name, payload) when this hook payload brought outside text in, else None. Raises on
+    a payload that is not JSON."""
+    hook = json.loads(raw)
+    tool = hook.get("tool_name") if isinstance(hook, dict) else None
+    if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
+            tool) or not _exposes(tool, hook):
+        return None
+    return tool, hook
+
+
 def run(raw: str) -> bool:
     """Write the marker for one hook payload; True if written. Never raises: a hook must not
     fail the tool call it follows."""
     try:
-        hook = json.loads(raw)
-        tool = hook.get("tool_name")
-        if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
-                tool) or not _exposes(tool, hook):
+        if (got := _exposing(raw)) is None:
             return False
+        tool, hook = got
         root = _vault_root()
         if root is None or not root.is_dir():
             return False
@@ -428,14 +437,23 @@ def cap_blas() -> None:
 
 def main() -> None:
     """The `keepfold` console script."""
+    raw = None
+    if sys.argv[1:2] == ["taint"]:  # SEC8: after every Read and Bash, so the no is decided first
+        raw = read_stdin()
+        try:
+            quiet = _exposing(raw) is None
+        except Exception:  # noqa: BLE001  (garbage stdin: run() would write nothing either)
+            quiet = True
+        if quiet:  # it reads no home and writes nothing, so the ~/.cortex move (migrate below)
+            return  # waits for the next call that does more
     cap_blas()
     from keepfold import migrate  # first: ~/.cortex moves before anything reads the home
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
     # R7: `--client codex|gemini` (keepfold.app.targets writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
-    if sys.argv[1:2] == ["taint"]:
-        run(read_stdin())
+    if raw is not None:
+        run(raw)
         return  # exit 0, nothing on stdout
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
         from keepfold import brain_client

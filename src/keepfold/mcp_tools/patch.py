@@ -33,6 +33,8 @@ from keepfold.vault import ID_RE, VaultError, invalid, scan_secrets
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context, ElicitationResult, Resolve
 
+CORE_LINE = 300  # SEC8 (D6 fix 8): the longest me/core line, so a click dialog can show it whole
+
 
 class PatchTools:
     """keepfold_patch and the claim operations behind it."""
@@ -129,6 +131,9 @@ class PatchTools:
             text = "- " + text.strip()  # a bare line would be no claim at all
         if kind == "me" and op in ("append_to_section", "revise"):  # G6: before any write path
             claims.check(f"{target}\n{text}" if op == "append_to_section" else text, nid)
+            if nid == "core" and len(line := text.strip().removeprefix("- ")) > CORE_LINE:
+                raise invalid(f"A core line holds at most {CORE_LINE} characters; this one has "
+                              f"{len(line)}. Nothing was written: shorten it.")
         sup = None if supersedes is None else self._supersedes(supersedes, kind, nid, op, text)
         # CONSENSUS item 3: every prime serves these as instructions, so outside text may not
         if kind == "me" and self.session.exposed and not self.app_clicks and op in (
