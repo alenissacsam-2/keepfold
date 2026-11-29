@@ -206,7 +206,7 @@ def _stored_signature(vault: Vault, model: str = semantic.MODEL) -> str | None:
 
 def _read(vault: Vault, dim: int | None = None, model: str | None = None) -> dict:
     """{rel path: (hash, starts, unit vectors)} of `model`'s store (None: the one search uses,
-    as a query embedded by `semantic.load_embedder` is), or {} when missing or built otherwise."""
+    as a query embedded by `semantic.embedder_at` is), or {} when missing or built otherwise."""
     model = model or semantic.active_model(vault.root)
     return {p: (e[0], e[2], e[3]) for p, e in _load(vault, dim, model)[0].items()}
 
@@ -214,12 +214,12 @@ def _read(vault: Vault, dim: int | None = None, model: str | None = None) -> dic
 def update(vault: Vault, progress=None, budget: float | None = None, gate=None,
            embed=None) -> dict:
     """Bring the private browse vectors of `embed`'s model (default: the one search uses,
-    `semantic.load_embedder`) up to date. Returns counts only: {pages, embedded, removed,
+    `semantic.embedder_at`) up to date. Returns counts only: {pages, embedded, removed,
     chunks}, and `left` (pages still to embed) when `budget` (seconds) ran out or `gate()`
     turned False; what was embedded is saved, so the next run goes on.
     `progress(str)` gets counts-only lines. Raises VaultError `not_set_up` when the embedding
     model is not downloaded."""
-    embed = embed if embed is not None else semantic.load_embedder()
+    embed = embed if embed is not None else semantic.embedder_at(vault.root)
     if embed is None:
         raise VaultError("not_set_up", semantic.NOT_SET_UP)
     say = progress or (lambda s: None)
@@ -304,7 +304,7 @@ def search(vault: Vault, query: str, k: int = 8) -> list[dict]:
     model reads them."""
     if not isinstance(query, str) or not query.strip():
         return []
-    embed = semantic.load_embedder()  # the model search uses: its store, and the query by it
+    embed = semantic.embedder_at(vault.root)  # the model search uses here
     model = semantic.model_of(embed) if embed is not None else semantic.MODEL
     if _stored_signature(vault, model) != signature(vault):
         update(vault, embed=embed)

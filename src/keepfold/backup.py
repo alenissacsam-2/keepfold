@@ -2,13 +2,14 @@
 browse stores in .keepfold/browse (sites.json, state.json, browse.legacy's *.migrated backups,
 inbox-archive/, any not-yet-imported inbox-*.jsonl the capture extension left before 0.3.2,
 filtered like the archive), which hold browsing the browsers have already forgotten. The SQLite
-stores (DBS: the browsing store, two vector stores (minutes to embed again), the night ledger and
-the chat import's state) are copied by SQLite's own backup, a consistent snapshot, never the
-live file and its WAL. .git and .gitignore are copied under the vault lock, which commits take
-too, so a ref never precedes its objects. Left out: old backups, the old extension's pairing
-token (a leftover file), the local chat history (.keepfold/browse/chat), lock files, the rebuilt
-dashboard, stray *.tmp files and damaged stores moved aside (`quarantine.found`: no use
-restored, and the chat import's holds raw chat turns, private ones too). A zip holds private
+stores (DBS: the browsing store, two vector stores (minutes to embed again) and each other search
+model's copy of them, the night ledger and the chat import's state) are copied by SQLite's own
+backup, a consistent snapshot, never the live file and its WAL. .git and .gitignore are copied
+under the vault lock, which commits take too, so a ref never precedes its objects. Left out: old
+backups, the old extension's pairing token (a leftover file), the local chat history
+(.keepfold/browse/chat), lock files, the rebuilt dashboard, stray *.tmp files and damaged stores
+moved aside (`quarantine.found`: no use restored, and the chat import's holds raw chat turns,
+private ones too). A zip holds private
 browsing: keep it as private as the vault.
 
 Zips go to `folder(root)`: ~/.keepfold/backups/<vault_id>, or `backup.folder` in config.yaml
@@ -49,6 +50,14 @@ CHAT_STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE
 # night ledger (night.ledger.PATH: ids, hashes and counts only, so --no-private keeps it)
 DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db", ".keepfold/vectors.db",
        CHAT_STATE, ".keepfold/night.sqlite")
+VECTOR_DBS = (".keepfold/browse/vectors-private.db", ".keepfold/vectors.db")
+
+
+def _dbs(root: Path) -> list[str]:
+    """DBS with every search model's copy of a vector store that exists (semantic.store_rel's
+    `<name>-<tag>.db`, found by name: semantic loads numpy)."""
+    return [*DBS, *(p.relative_to(root).as_posix() for d in VECTOR_DBS
+                    for p in sorted(root.glob(f"{d[:-3]}-*.db")))]
 ZIP_RE = re.compile(r"keepfold-(\d{8}-\d{6})(?:-([a-z]+))?\.zip")  # no reason: a 0.x manual zip
 ID_RE = re.compile(r"[0-9A-Za-z]{10,40}")  # a vault_id fit to name a folder
 # restore's limits against zip bombs: one member, all of them, and the compression ratio of a
@@ -141,11 +150,12 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     git, gitignore = root / ".git", root / ".gitignore"
     skip_dirs = {root / ".keepfold" / "backups", browse / "chat",
                  *(() if private else (git, browse, root / PRIVATE_BROWSE_DIR))}
-    dbs = [root / d for d in DBS
+    every = _dbs(root)
+    dbs = [root / d for d in every
            if private or not ((root / d).is_relative_to(browse) or d == CHAT_STATE)]
     skip_files = {tmp, dest, root / ".keepfold" / "lock", root / ".keepfold" / "dashboard.html",
                   browse / "lock", browse / "token",
-                  *(Path(f"{root / db}{s}") for db in DBS for s in ("", "-wal", "-shm")),
+                  *(Path(f"{root / db}{s}") for db in every for s in ("", "-wal", "-shm")),
                   *(() if private else private_files(root)), *quarantine.found(root)}
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))
     need = 2 * sum(map(_size, [*files, gitignore, *dbs,

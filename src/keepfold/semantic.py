@@ -49,6 +49,7 @@ import sys
 import threading
 import time
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -213,19 +214,25 @@ def store_rel(rel: str, model: str = MODEL) -> str:
 
 def model_of(embed, dim: int | None = None) -> str:
     """The model `embed` is (its `model`; a test's fake is the fast one).
-    shortcut: a wrapper without `model` (app.actions' watched_embed) is told by its dims; give
-    such wrappers functools.wraps, which copies `model`."""
+    A wrapper keeps it with functools.wraps (app.actions' watched_embed does).
+    shortcut: an embed without `model` is told by its dims; a new preset with the fast one's
+    dims would need its wrappers to carry `model`."""
     if (m := getattr(embed, "model", None)) is not None:
         return m
     return next((s["model"] for p, s in PRESETS.items() if p != DEFAULT and s["dim"] == dim),
                 MODEL)
 
 
+_SERVED: ContextVar[Path | None] = ContextVar("keepfold_served_vault", default=None)
+
+
 def _vault_root(root: Path | None) -> Path | None:
-    """`root`, else the vault KEEPFOLD_VAULT or the config's pointer names (cli._vault's rule
-    without --vault)."""
+    """`root`, else the vault being served (`embedder_at`), else the vault KEEPFOLD_VAULT or the
+    config's pointer names (cli._vault's rule without --vault)."""
     if root is not None:
         return Path(root)
+    if (served := _SERVED.get()) is not None:
+        return served
     from keepfold.taint import config
 
     v = os.environ.get("KEEPFOLD_VAULT") or config().get("vault")
@@ -252,9 +259,7 @@ def active(root: Path | None = None) -> str:
     """The preset whose vectors search uses now: the chosen one once downloaded and (but for
     DEFAULT) its stores for the vault complete; else DEFAULT when downloaded; else another
     complete one; else DEFAULT (keyword only until a model is downloaded, as before presets).
-    `root` None: the vault of `_vault_root`.
-    shortcut: a process serving another vault (`keepfold mcp --vault`) decides by the pointer's
-    vault; its own store of a model the pointer's has complete fills on recall (HEAD_BUDGET)."""
+    `root` None: the vault of `_vault_root` (the one `embedder_at` serves, else the config's)."""
     for p in dict.fromkeys([chosen(), DEFAULT, *PRESETS]):
         if downloaded(p) and (p == DEFAULT or complete(p, root)):
             return p
@@ -274,13 +279,12 @@ def load_embedder(download: bool = False):
     nothing: the function, when the download is whole (`downloaded`), and its first embed
     loads the capped copy; files that do not load raise `NotLoaded` there. `_embedder` (what
     prime and review take as "this process has it") is set only by a load outside
-    `background()`; once `active()` moves to another preset, the next call loads that one."""
+    `background()`; once `active()` moves to another preset, the next call loads that one.
+    Callers that serve a vault call `embedder_at(its root)`, which comes here."""
     global _embedder
     with _EMBED_LOCK:  # the server's warm-up thread and a first tool call may race
         if _embedder is not None and getattr(_embedder, "preset", None) is None:
             return _embedder  # a test's fake
-        if _embedder is not None and _embedder.preset == chosen():
-            return _embedder
         p = chosen() if download else active()
         if _embedder is not None and _embedder.preset == p:
             return _embedder
@@ -288,6 +292,26 @@ def load_embedder(download: bool = False):
         if embed is not None and not getattr(_bg, "on", False):
             _embedder = embed
         return embed
+
+
+def embedder_at(root: Path | None):
+    """`load_embedder()` for the vault at `root`, the one this call serves (None: the config's):
+    the model `active(root)` names, whichever vault the config points at (`keepfold mcp
+    --vault`, a command's --vault, Chat's test vault). The vault rides in a context variable,
+    so `load_embedder` (which tests replace) keeps its arguments, and threads do not mix."""
+    with serving(root):
+        return load_embedder()
+
+
+@contextmanager
+def serving(root: Path | None):
+    """Inside it, `load_embedder()` (and `active()` without a root) answer for the vault at
+    `root` (None: the config's); for a helper that loads the embedder without a vault."""
+    token = _SERVED.set(Path(root) if root is not None else None)
+    try:
+        yield
+    finally:
+        _SERVED.reset(token)
 
 
 def embedder_for(preset: str, download: bool = False):
@@ -1630,7 +1654,7 @@ def search(index: Index, query: str, limit: int = 8, hops: int = 1,
            explain: dict | None = None, save: bool = True) -> tuple[list[dict], str]:
     """`recall` with the downloaded model (and the reranker when present, on and `rerank`);
     without the embedder, keyword + graph and the NOT_SET_UP notice (never a download)."""
-    embed = load_embedder()
+    embed = embedder_at(index.vault.root)
     ce = load_reranker() if rerank else None
     return recall(index, query, embed, limit, hops, ce, chats=chats, quiet=quiet,
                   explain=explain, save=save), \

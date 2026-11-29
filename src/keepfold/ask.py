@@ -86,7 +86,7 @@ def _dated(vault: Vault, idx: Index, between: tuple[str, str], topic: str) -> li
     notes = {i: d for i, n in idx._notes.items() if i in paths
              and lo <= (d := _note_day(vault, i, n, paths[i])) <= hi}
     score: dict[str, float] = {}
-    embed = semantic.load_embedder() if topic.strip() else None
+    embed = semantic.embedder_at(vault.root) if topic.strip() else None
     if embed is not None and (days or notes):
         q = semantic._embed(embed, [semantic.QUERY_PREFIX + topic.strip()])[0]
         for p, (_, _, vecs) in vectors._read(vault).items():
@@ -169,7 +169,7 @@ def _private_vectors(vault: Vault, idx: Index, embed, dim: int) -> dict:
 def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]:
     """Up to `k` private pages whose best chunk scores semantic.MIN_COS or more against
     `question`, best first, as passages. Only the hits are read: the rest is `_PRIVATE`."""
-    embed = semantic.load_embedder()
+    embed = semantic.embedder_at(vault.root)
     if embed is None or not question.strip() or not idx._private:
         return []
     q = semantic._embed(embed, [semantic.QUERY_PREFIX + question.strip()])[0]
@@ -711,7 +711,7 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     it understood, when it understood any of these."""
     from keepfold import query
 
-    if semantic.load_embedder() is None:
+    if semantic.embedder_at(vault.root) is None:
         return {"error": "not_set_up", "message": semantic.NOT_SET_UP}
     try:
         runner = runner or localllm.find()  # local only: never cloudllm

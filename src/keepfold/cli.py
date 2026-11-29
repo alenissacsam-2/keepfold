@@ -1022,7 +1022,7 @@ def lint_cmd(findability: Annotated[bool, typer.Option(
     if findability:
         from keepfold import semantic
 
-        embed = semantic.load_embedder()  # never downloads; None: keyword only
+        embed = semantic.embedder_at(v.root)  # never downloads; None: keyword only
         lost = lint_mod.findability(v, embed)
         for f in lost:
             typer.echo(render.term(f"{f['kind']}: {f['id']} - {f['detail']}"))
@@ -1245,14 +1245,15 @@ def safety_net_cmd(
     recent chat pages, and (with a local model already loaded) the concepts a chat explained,
     as taught. Private chats and hidden subjects are skipped; what a chat model logged is not
     repeated. The app runs it after each chat import."""
-    from keepfold import safety_net
+    from keepfold import safety_net, semantic
 
     v = _vault(vault)
     if undo:
         n = safety_net.undo(v, chat)
         typer.echo(f"voided {n} safety-net event{'s' * (n != 1)}")
         return
-    runner, embed = safety_net.cli_tools()
+    with semantic.serving(v.root):  # its embedder: this vault's search model
+        runner, embed = safety_net.cli_tools()
     out = safety_net.run(v, runner, embed, dry_run=dry_run)
     if runner is None:
         typer.echo("No local model is loaded: only topic touches (load the small model to "
@@ -1316,7 +1317,7 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
     if not rows:
         typer.echo("No new imported chats since your last digest.")
         return
-    idx, embed = Index(v, Catalog.load(v)), semantic.load_embedder()
+    idx, embed = Index(v, Catalog.load(v)), semantic.embedder_at(v.root)
     if embed is None:
         typer.echo(semantic.NOT_SET_UP, err=True)
     quiet = harvest.quiet(events)
@@ -1930,7 +1931,7 @@ def concept_duplicates(limit: Annotated[int, typer.Option(help="pairs to show")]
     from keepfold import duplicates, semantic
 
     v = _vault(vault)
-    typer.echo(duplicates.report(*duplicates.find(v, semantic.load_embedder(), limit)))
+    typer.echo(duplicates.report(*duplicates.find(v, semantic.embedder_at(v.root), limit)))
 
 
 # ---- replay, backup, undo, import -----------------------------------------------
@@ -2520,10 +2521,10 @@ def model_build(vault: VaultOpt = None) -> None:
     from keepfold import semantic
 
     semantic.ARENA = True  # a short-lived bulk build: the arena's speed, its memory ends with us
-    embed, p = semantic.load_embedder(), semantic.chosen()
+    v = _vault(vault)
+    embed, p = semantic.embedder_at(v.root), semantic.chosen()
     if embed is None and not semantic.downloaded(p):
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
-    v = _vault(vault)
     if embed is not None:
         _build(v, embed)
     if semantic.active(v.root) != p and semantic.downloaded(p):
@@ -2544,7 +2545,7 @@ def model_status(vault: VaultOpt = None) -> None:
         v = None
     root = v.root if v is not None else None
     used, p = semantic.active_model(root), semantic.chosen()
-    if semantic.load_embedder() is None:
+    if semantic.embedder_at(root) is None:
         typer.echo(f"model {used}: not downloaded; run `keepfold model download`")
     else:
         typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
@@ -2848,7 +2849,7 @@ def eval_recall(k: Annotated[int, typer.Option(help="Score the top k hits.")] = 
 
     v = _vault(vault)
     pairs = recall_log.eval_set(recall_log.rows(v))
-    embed, ce = semantic.load_embedder(), semantic.load_reranker(config=False)
+    embed, ce = semantic.embedder_at(v.root), semantic.load_reranker(config=False)
     typer.echo(f"queries: {len(pairs)}" + (
         f" (too few to trust; need about {recall_log.MIN_TRUST})"
         if len(pairs) < recall_log.MIN_TRUST else ""))
@@ -2959,7 +2960,7 @@ def eval_all(k: Annotated[int, typer.Option(help="Score the top k recall hits.")
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
     pairs = recall_log.eval_set(recall_log.rows(v))
-    embed, ce = semantic.load_embedder(), semantic.load_reranker(config=False)
+    embed, ce = semantic.embedder_at(v.root), semantic.load_reranker(config=False)
     if pairs and not embed:
         typer.echo(semantic.NOT_SET_UP + " (recall variants run keyword-only)", err=True)
     recall = recall_log.evaluate(idx, pairs, embed, ce, k) if pairs else {}
@@ -2977,10 +2978,10 @@ def _topics(vault: Path | None, embed: bool = False):
     from keepfold import semantic
     from keepfold.index import Index
 
-    model = semantic.load_embedder() if embed else None
+    v = _vault(vault)
+    model = semantic.embedder_at(v.root) if embed else None
     if embed and model is None:
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
-    v = _vault(vault)
     return v, Index(v, Catalog.load(v)), model
 
 
@@ -3170,7 +3171,7 @@ def harvest_status(since: Annotated[str | None, typer.Option(
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
-    embed = semantic.load_embedder()
+    embed = semantic.embedder_at(v.root)
     r = harvest.status(idx, topics.tree(idx), topics.head_stack(idx, embed) if embed else None,
                        EventLog(v).iter_events(), local_day(datetime.now(UTC)), since)
     if json_out:
@@ -3453,7 +3454,7 @@ def browse_import(since: Annotated[str | None, typer.Option(
     if not srcs:
         typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, "
                    "are read")
-    embed = semantic.load_embedder()
+    embed = semantic.embedder_at(v.root)
     if embed is None:
         typer.echo(NO_MODEL)
     from keepfold import localllm

@@ -1363,8 +1363,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     async def warm(ctx, call_next):
         out = await call_next(ctx)
         if WARM_EMBEDDER and core.warming is None and ctx.method != "initialize":
-            core.warming = threading.Thread(target=_warm_embedder, name="keepfold-embedder",
-                                            daemon=True)
+            core.warming = threading.Thread(target=_warm_embedder, args=(core.vault.root,),
+                                            name="keepfold-embedder", daemon=True)
             core.warming.start()
         # D7 §1.3: the owner's server stamps a vault with none, off the handshake's path
         if (vault_format.AUTO_STAMP and role == "owner" and core.stamping is None
@@ -1553,14 +1553,14 @@ def _add_resources(server: MCPServer, core: Keepfold) -> None:
     add_middleware(server, resources)
 
 
-def _warm_embedder() -> None:
-    """Load the embedding model off the first tool call's path. load_embedder never
-    downloads and returns None when the model is not set up; its lock makes a racing call
-    wait for this load instead of starting a second one."""
+def _warm_embedder(root: Path | None = None) -> None:
+    """Load the embedding model of the vault at `root` (the one served) off the first tool
+    call's path. load_embedder never downloads and returns None when the model is not set up;
+    its lock makes a racing call wait for this load instead of starting a second one."""
     from keepfold import semantic  # numpy and fastembed: imported here, off the start-up path
 
     try:
-        semantic.load_embedder()
+        semantic.embedder_at(root)
     except Exception:  # a broken model shows on the first recall; never crash the server
         logging.getLogger(__name__).exception("embedder warm-up failed")
 

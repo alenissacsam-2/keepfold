@@ -359,3 +359,30 @@ def test_model_prune_lists_then_deletes_only_what_is_not_chosen_or_in_use(root, 
     assert not [p for p in root.rglob("*embeddinggemma-2.db*")]
     assert (root / semantic.CACHE).is_file() and semantic.downloaded("fast")
     assert taint.config()["search_model"] == "fast"
+
+
+def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_path, fake_models):
+    """The config points at vault A (`root`, its meaning stores complete); a server or a recall
+    over vault B, whose meaning store is only partly built, embeds with fast for B."""
+    from keepfold import mcp_server
+
+    b = tmp_path / "b"
+    shutil.copytree(FIXTURE, b)
+    va, _ = vault_index(root)
+    _, idx_b = vault_index(b)
+    downloaded("fast", "meaning")
+    choose("meaning")
+    semantic.build(va, "meaning")
+    semantic.vectors(idx_b, semantic.embedder_for("meaning"), DIMS["meaning"])  # a partial one
+    assert (b / GEMMA_DB).exists() and not semantic.complete("meaning", b)
+    assert semantic.load_embedder().preset == "meaning"  # no vault named: the config's, A
+    assert semantic.active(b) == "fast" and semantic.embedder_at(b).preset == "fast"
+    Model.seen.clear()
+    semantic.search(idx_b, "car", rerank=False)  # keepfold_recall's path
+    assert ("fast", semantic.QUERY_PREFIX + "car") in Model.seen
+    assert not [t for _, t in Model.seen if t.endswith("query: car")]
+    mcp_server._warm_embedder(b)  # `keepfold mcp --vault B`'s warm-up
+    assert semantic._embedder.preset == "fast"
+    with semantic.serving(b):
+        assert semantic.load_embedder().preset == "fast"
+    assert semantic.embedder_at(root).preset == "meaning"

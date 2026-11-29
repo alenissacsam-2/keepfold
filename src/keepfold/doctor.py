@@ -222,14 +222,14 @@ def check_git_state(root: Path) -> list[tuple[str, str, str, str]]:
 MODEL_READY = ".complete"  # `keepfold model download` writes it into models_dir() when it is done
 
 
-def search_model_ready(preset: str | None = None) -> bool:
-    """The search model of `preset` (None: the one search uses, `semantic.active`) is whole:
-    its download finished (`semantic.downloaded`). The fast preset's older downloads have no
-    marker; they count when no file of it is left half-written (Hugging Face's
-    `*.incomplete`)."""
+def search_model_ready(preset: str | None = None, root: Path | None = None) -> bool:
+    """The search model of `preset` (None: the one search uses for the vault at `root`, the
+    config's when None, `semantic.active`) is whole: its download finished
+    (`semantic.downloaded`). The fast preset's older downloads have no marker; they count when
+    no file of it is left half-written (Hugging Face's `*.incomplete`)."""
     from keepfold import semantic
 
-    return semantic.downloaded(preset or semantic.active())
+    return semantic.downloaded(preset or semantic.active(root))
 
 
 def installer() -> bool:

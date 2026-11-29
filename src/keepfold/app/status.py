@@ -138,7 +138,7 @@ def indexed(root: Path) -> str | None:
 def embedding(root: Path | None = None) -> dict:
     from keepfold import doctor, semantic
     d = semantic.models_dir()
-    out = {"downloaded": doctor.search_model_ready(), "dir": str(d)}
+    out = {"downloaded": doctor.search_model_ready(root=root), "dir": str(d)}
     if root is not None:
         out["indexed"] = indexed(root)
     return out

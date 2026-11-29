@@ -109,6 +109,42 @@ def test_keeps_durable_browse_stores_and_leaves_out_secrets(tmp_path):
             assert con.execute("SELECT x FROM t").fetchall() == [("in the wal",)]
 
 
+def test_every_search_models_stores_are_snapshots_and_follow_no_private(tmp_path, home):
+    """SEARCH4c: another search model's vector stores (`semantic.store_rel`) are copied as the
+    fast ones are: SQLite's consistent snapshot (rows in the WAL kept, no -wal or -shm), and
+    the browse one left out with --no-private."""
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    (root / ".keepfold" / "browse").mkdir(parents=True)
+    model = semantic.PRESETS["meaning"]["model"]
+    mine = [semantic.store_rel(semantic.CACHE, model), semantic.store_rel(vectors.CACHE, model)]
+    assert mine == [".keepfold/vectors-embeddinggemma-2.db",
+                    ".keepfold/browse/vectors-private-embeddinggemma-2.db"]
+    live = []
+    for rel in mine:
+        con = sqlite3.connect(root / rel)
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("CREATE TABLE t(x)")
+        con.execute("INSERT INTO t VALUES ('in the wal')")
+        con.commit()
+        live.append(con)
+    try:
+        assert set(mine) <= set(backup._dbs(root.resolve()))
+        with zipfile.ZipFile(backup.backup(root, tmp_path / "full")) as z:
+            names = set(z.namelist())
+            z.extractall(tmp_path / "out")
+        with zipfile.ZipFile(backup.backup(root, tmp_path / "np", private=False)) as z:
+            public = set(z.namelist())
+    finally:
+        for con in live:
+            con.close()
+    assert set(mine) <= names and not [n for n in names if n.endswith(("-wal", "-shm"))]
+    for rel in mine:
+        with closing(sqlite3.connect(tmp_path / "out" / rel)) as con:
+            assert con.execute("SELECT x FROM t").fetchall() == [("in the wal",)]
+    assert mine[0] in public and mine[1] not in public
+
+
 def test_no_private_leaves_out_private_pages_and_stores(tmp_path, home):
     """`keepfold backup --no-private`: private pages, a mistake about a private concept (privacy
     by inheritance), a private resource's raw source, browse/private, the browse store and

@@ -578,7 +578,7 @@ class ReadTools:
             self._refresh_index()
             from keepfold import semantic  # numpy and the model load only when a topic is asked
 
-            embed = semantic.load_embedder()
+            embed = semantic.embedder_at(self.vault.root)
             q = self._query(topic)  # a date or an order in the topic filters and sorts
             keep = self._q_keep(q, None)
             pool = 5 if keep is None and not q.sort else semantic.MAX_LIMIT
@@ -680,7 +680,7 @@ class ReadTools:
         the user's own typed turns. Its ids arm the harvest guards (sessions.served)."""
         from keepfold import harvest, semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             raise invalid(semantic.NOT_SET_UP)
         self._refresh_index()

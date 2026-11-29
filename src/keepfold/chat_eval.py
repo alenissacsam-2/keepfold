@@ -433,11 +433,11 @@ def run(*, use_model: bool = True, keep: Path | None = None, progress=None,
         sp = spec()
         runner, why = (STUB_RUNNER, "") if retrieval else find_model() if use_model else (
             None, "model questions turned off")
-        embed = semantic.load_embedder() if runner else None
-        if runner and embed is None:
-            runner, why = None, "no search model (keepfold model download)"
         tmp = None if keep else Path(tempfile.mkdtemp(prefix="keepfold-chat-eval-"))
         root = (keep or tmp / "vault").resolve()
+        embed = semantic.embedder_at(root) if runner else None  # the made-up vault's model
+        if runner and embed is None:
+            runner, why = None, "no search model (keepfold model download)"
         rows = []
         t0 = time.monotonic()
         try:

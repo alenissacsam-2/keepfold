@@ -104,7 +104,7 @@ class AddTools:
         from keepfold import semantic, topics
 
         tags = fields.get("tags")
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None or (isinstance(tags, list) and "topic" in tags):
             return {}
         try:

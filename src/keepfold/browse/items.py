@@ -288,10 +288,10 @@ def update_vectors(vault: Vault, progress=None, budget: float | None = None, gat
                    embed=None) -> dict:
     """Embed the items whose text is new or changed, newest first, GROUP between saves (a run
     stopped by `budget` seconds or `gate()` goes on next time), into the store of `embed`'s
-    model (default: the one search uses, `semantic.load_embedder`); drop the rows of items that
+    model (default: the one search uses, `semantic.embedder_at`); drop the rows of items that
     went. Counts only: {items, embedded, removed}, `left` when stopped. Raises VaultError
     `not_set_up` without the embedding model."""
-    embed = embed if embed is not None else semantic.load_embedder()
+    embed = embed if embed is not None else semantic.embedder_at(vault.root)
     if embed is None:
         raise VaultError("not_set_up", semantic.NOT_SET_UP)
     say = progress or (lambda s: None)
@@ -471,7 +471,8 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     want = {w for w in words(text) if not w.isdigit() and len(w) > 1} - _SKIP
     q, model = None, semantic.MODEL
-    if meaning and (embed := semantic.load_embedder()) is not None and (text or "").strip():
+    if meaning and (embed := semantic.embedder_at(vault.root)) is not None and (
+            text or "").strip():
         q = semantic._embed(embed, [semantic.QUERY_PREFIX + text.strip()])[0]
         model = semantic.model_of(embed, len(q))
     if not want and q is None:
