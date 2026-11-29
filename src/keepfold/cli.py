@@ -3064,6 +3064,52 @@ def export_context_cmd(out: Annotated[Path | None, typer.Argument(
                    "/keepfold reflect to export them.", err=True)
 
 
+@export_app.command("notes")
+@_errors
+def export_notes_cmd(dest: Annotated[Path, typer.Argument(
+                         help="A new or empty folder outside the vault and the Keepfold "
+                              "repo.")],
+                     plain_links: Annotated[bool, typer.Option(
+                         "--plain-links", help="Write wiki links as relative Markdown links, "
+                         "for tools other than Obsidian.")] = False,
+                     include_private: Annotated[bool, typer.Option(
+                         "--include-private", help="Also export private pages: only in a real "
+                         "terminal, after Windows Hello (or your Mac's or Linux's own "
+                         "check).")] = False,
+                     vault: VaultOpt = None) -> None:
+    """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
+    read. Private pages stay out; a line an AI app guessed is marked (ask)."""
+    from keepfold import export_notes
+
+    _refuse_excluded("export")
+    v = _vault(vault)
+    export_notes.check_dest(dest, v)  # refuse before any prompt
+    if include_private:
+        if not _tty():
+            typer.echo("Refused: --include-private runs only in a real terminal, never in one "
+                       "an AI app reads. Run it yourself in a terminal window, or leave it "
+                       "out.", err=True)
+            raise typer.Exit(1)
+        from keepfold.app import hello
+        ok, why = hello.verify()
+        if not ok:
+            typer.echo(f"Refused: {why or 'not verified'}", err=True)
+            raise typer.Exit(1)
+    got = export_notes.export(v, dest, list(EventLog(v).iter_events()), datetime.now(UTC),
+                              include_private=include_private, plain_links=plain_links)
+    typer.echo(f"wrote {got['dest']}: {got['pages']} pages, {got['concepts']} concepts in "
+               f"levels.csv, {got['claims']} lines in claims.jsonl ({got['asks']} marked "
+               f"(ask)), {got['event_files']} event files")
+    if not include_private:
+        typer.echo(f"left out as private: {got['private']} pages and files, "
+                   f"{got['events_left_out']} events")
+    if got["unreadable"]:
+        typer.echo(f"could not be read, left out: {got['unreadable']} files", err=True)
+    if got["copies"]:
+        typer.echo(f"sync conflict copies left out: {got['copies']} (`keepfold doctor` names "
+                   "them)", err=True)
+
+
 # ---- the Keepfold app ----------------------------------------------
 
 @app.command("app")
