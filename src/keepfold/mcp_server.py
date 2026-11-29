@@ -1561,10 +1561,17 @@ def _warm_embedder() -> None:
 
 
 def _stamp(vault: Vault) -> None:
-    """write_stamp off the first message's path; a too_new, unreadable or busy vault is left
-    as it is (the next server start tries again)."""
+    """The format migrations (keepfold.migrations.ensure: a backup, the steps, the stamp) off
+    the first message's path; a source checkout only writes the stamp, so a dev run never
+    upgrades a real vault. A too_new, unreadable or busy vault is left as it is, and a step
+    that fails is recorded (the next server start tries again)."""
+    from keepfold import migrate, migrations
     try:
-        if vault_format.writable(vault.root):
+        if not migrate.source_checkout():
+            # its own Vault: the server's tool calls then get vault_upgrading at once instead
+            # of waiting on the server Vault's thread lock for vault_locked
+            migrations.ensure(Vault(vault.root), say=logging.getLogger(__name__).info)
+        elif vault_format.writable(vault.root):
             vault_format.write_stamp(vault)
     except Exception as e:  # noqa: BLE001  (never crash the server over the stamp)
         logging.getLogger(__name__).warning("format stamp skipped: %s", e)
