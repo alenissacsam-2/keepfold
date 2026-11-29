@@ -754,6 +754,20 @@ def test_fusion_is_the_active_models_entry_or_the_default(monkeypatch):
     assert semantic.min_cos() == semantic.DEFAULT_FUSION.floor
 
 
+def test_fusion_follows_the_model_that_embeds(idx):
+    """SEARCH4c merge: a real embedder carries its `model`, so recall over the meaning preset
+    uses that model's floor and keeps its cosine for another script, whatever MODEL says."""
+    gemma = FakeEmbed()
+    gemma.model = "onnx-community/embeddinggemma-2-ONNX"
+    assert semantic.fusion(gemma) == semantic.FUSION[gemma.model]
+    assert semantic.min_cos(gemma) == 0.66 and semantic.min_cos(FakeEmbed()) == 0.62
+    assert semantic.cosine_counts("भारत यात्रा", gemma)
+    assert not semantic.cosine_counts("भारत यात्रा", FakeEmbed())
+    ex = {}
+    semantic.recall(idx, "भारत यात्रा", gemma, hops=0, explain=ex)
+    assert ex["w"] != (0.0, 1.0)  # the cosine arm is on
+
+
 def test_recall_scores_with_the_active_models_fusion(idx, monkeypatch):
     plain = semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)
     assert ids(plain) == ["engines", "pasta"]  # pasta: cos ~0.2, under the floor

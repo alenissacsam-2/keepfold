@@ -117,17 +117,18 @@ FUSION = {
 DEFAULT_FUSION = Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8)  # a model not measured
 
 
-def _model_name(embed=None) -> str:
-    """The embedding model in use, the key of FUSION: `embed`'s (`model_of`), else the one this
-    process loaded (`load_embedder`), else the fast preset's."""
-    e = embed if embed is not None else _embedder
-    return model_of(e) if e is not None else MODEL
+def _model_name() -> str:
+    """The model this process embeds with, the key of FUSION: the loaded embedder's
+    (`load_embedder`), else the fast preset's. Tests and the bench replace it."""
+    m = getattr(_embedder, "model", None)
+    return m if isinstance(m, str) else MODEL
 
 
 def fusion(embed=None) -> Fusion:
-    """The FUSION entry of `embed`'s model, else the loaded one's (`_model_name`);
-    DEFAULT_FUSION for a model it does not list."""
-    return FUSION.get(_model_name(embed), DEFAULT_FUSION)
+    """The FUSION entry of `embed`'s model (a real embedder carries `model`), else of
+    `_model_name()`; DEFAULT_FUSION for a model it does not list."""
+    m = getattr(embed, "model", None)
+    return FUSION.get(m if isinstance(m, str) else _model_name(), DEFAULT_FUSION)
 
 
 def min_cos(embed=None) -> float:
