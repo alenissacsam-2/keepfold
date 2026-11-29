@@ -29,6 +29,8 @@ from keepfold.vault import ENUMS, VaultError, invalid, is_private, scan_secrets
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
+AREAS_LEFT = "Saved without the areas: only a concept takes areas. "
+
 
 class AddTools:
     """keepfold_add and the pages it writes."""
@@ -47,8 +49,9 @@ class AddTools:
             title = dates.pin(title, today)
             if isinstance(fields.get("summary"), str):
                 fields["summary"] = dates.pin(fields["summary"], today)
-        if areas and kind != "concept":
-            raise invalid("Only a concept takes areas.")
+        # 29 Nov: Chat models send areas with every kind; refusing cost a failed call each time
+        left = AREAS_LEFT if areas and kind != "concept" else ""
+        areas = areas if kind == "concept" else None
         if raw_text is not None and kind != "resource":
             raise invalid("raw_text is only for kind resource.")
         if kind == "note" and fields.get("note_type") == "fleeting":
@@ -57,12 +60,12 @@ class AddTools:
             hint = self.sessions.note("added", change={
                 "tool": "add", "id": nid, "kind": kind, "op": "create", "target": None,
                 "note_type": "fleeting"})
-            return {"id": nid, "path": "inbox.md", "next": self._next(MORE_NEXT) + hint}
+            return {"id": nid, "path": "inbox.md", "next": left + self._next(MORE_NEXT) + hint}
         if kind == "person":  # V4: private unless fields.private is false; id people/<slug>
             pid = people.add(self.vault, title, fields)
             hint = self.sessions.note("added", change={
                 "tool": "add", "id": pid, "kind": kind, "op": "create", "target": None})
-            return {"id": pid, "path": f"{pid}.md", "next": "Fill '## Who they are to me' and "
+            return {"id": pid, "path": f"{pid}.md", "next": left + "Fill '## Who they are to me' and "
                     f"'## How I write to them' with keepfold_patch(id='{pid}') from what the "
                     "user tells you." + hint}
         if kind in CATALOG_KINDS:
@@ -82,7 +85,7 @@ class AddTools:
             "tool": "add", "id": nid, "kind": kind, "op": "adopt" if adopted else "create",
             "target": None, **({"note_type": fields.get("note_type")} if kind == "note" else {})})
         path = self.vault.path_for(kind, nid).relative_to(self.vault.root).as_posix()
-        out = {"id": nid, "path": path, "next": self._next(MORE_NEXT) + hint}
+        out = {"id": nid, "path": path, "next": left + self._next(MORE_NEXT) + hint}
         if kind in ("resource", "note"):
             auto = self._auto_topic(kind, nid, fields)
             out["next"] = auto.pop("next", "") + out["next"]
