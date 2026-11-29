@@ -1,0 +1,281 @@
+"""`keepfold export notes DEST` (D15 §1.3): the vault as a folder other tools can read, for
+someone leaving Keepfold or opening their notes elsewhere. It writes nothing in the vault.
+
+- Pages: every kind folder plus archive/chats/, copied as they are (still an Obsidian vault).
+  A page is checked before it goes: unreadable or unparseable pages are counted, never copied
+  unchecked; sync conflict copies stay behind (the original goes).
+- me/ pages: a live line an AI app guessed (tier agent or exposed, or a late relay) gets
+  " (ask)" before its `^c-` id, the word prime serves it with; the vault itself stores no tier.
+- levels.csv: each concept's state as `keepfold replay` computes it; claims.jsonl: one object
+  per live me/ line, {page, id, text, status: yours|confirmed|guess, since, until}.
+- events/: the event log's .jsonl files, minus events that name a private page.
+- README.txt: what each file is, and how many private pages were left out.
+- Private pages are left out by default (`backup.private_files`: `private: true`, people
+  pages, pages under a private subject and private resources' raw files), as are browse/private/
+  and any page whose id `planner.hidden` hides. `include_private` keeps them; the CLI allows
+  it only in a real terminal after `hello.verify`.
+- Never exported: .git/, .keepfold/ and ~/.keepfold (only the folders above are walked).
+- `plain_links`: `[[id]]` and `[[id|label]]` become relative Markdown links to the exported
+  page (`[title](../concepts/id.md)`); a link to a page not exported becomes its label only.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import os
+import posixpath
+import re
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+from keepfold import atomic, claims, sync_copies
+from keepfold.events import local_day
+from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private
+
+FOLDERS = (*dict.fromkeys(Vault.KIND_DIRS.values()), CHAT_ARCHIVE)
+ASK = " (ask)"
+PEOPLE = Vault.KIND_DIRS["person"]  # its files are private as its pages are
+_LINK = re.compile(r"\[\[([^\[\]|#^]+)(?:[#^][^\[\]|]*)?(?:\|([^\[\]]*))?\]\]")
+_LABEL_DROP = re.compile(r'[\[\]"\\\r\n]')  # a label stays one line, valid inside YAML quotes
+_CSV_LEAD = ("=", "+", "-", "@", "\t", "\r")  # a spreadsheet would read these as a formula
+
+
+def check_dest(dest: Path, vault: Vault) -> Path:
+    """The resolved DEST: a new or empty folder outside the vault, the Keepfold repo and any
+    `exclude:` folder (export_context.check_target)."""
+    from keepfold import export_context
+
+    p = Path(dest).expanduser().resolve()
+    for base, what in ((vault.root, "the vault"), (export_context.REPO, "the Keepfold repo")):
+        if p.is_relative_to(base):
+            raise VaultError("invalid_argument", f"Refusing to export into {what}; pick a new "
+                             "or empty folder outside it.")
+    p = export_context.check_target(p, vault)
+    if p.exists() and (not p.is_dir() or any(p.iterdir())):
+        raise VaultError("invalid_argument", f"{p} is not empty; pick a new or empty folder.")
+    return p
+
+
+def _private(vault: Vault) -> tuple[set[str], set[str]]:
+    """(normcased vault-relative paths, ids) never exported without include_private."""
+    from keepfold import backup, planner
+    from keepfold.catalog import Catalog
+
+    rels, ids = set(), set(planner.hidden(vault, Catalog.load(vault)))
+    for p in backup.private_files(vault.root):
+        try:
+            rels.add(os.path.normcase(os.path.relpath(p, vault.root)))
+        except ValueError:  # a private resource's raw file on another drive: never walked
+            continue
+        if p.suffix == ".md":
+            ids.add(p.stem)
+    return rels, ids
+
+
+def _names(x, ids: set[str]) -> bool:
+    """Whether a decoded event names one of `ids`: a string equal to it or to `concept:<id>`
+    (any `<kind>:` prefix), a link to it, a path ending in it, or a dict key that does."""
+    if isinstance(x, str):
+        return (x in ids or x.rpartition(":")[2] in ids
+                or (x.endswith(".md") and posixpath.basename(x)[:-3] in ids)
+                or any(m[1].strip() in ids for m in _LINK.finditer(x)))
+    if isinstance(x, dict):
+        return any(_names(k, ids) or _names(v, ids) for k, v in x.items())
+    if isinstance(x, list):
+        return any(_names(v, ids) for v in x)
+    return False
+
+
+def _events(data: bytes, ids: set[str]) -> tuple[bytes, int]:
+    """An event file without the events that name a private id (or cannot be read to tell)."""
+    out, dropped = [], 0
+    for line in data.splitlines(keepends=True):
+        if line.strip():
+            try:
+                if _names(json.loads(line), ids):
+                    dropped += 1
+                    continue
+            except ValueError:
+                dropped += 1
+                continue
+        out.append(line)
+    return b"".join(out), dropped
+
+
+def _ask(r: dict) -> bool:
+    """Served as (ask) by prime.served_claims: a guess, not the user's own line."""
+    return claims.late_relay(r) or r["tier"] in ("agent", "exposed")
+
+
+def _mark(text: str, rows: list[dict]) -> str:
+    """me/ page `text` with ASK before the id of each guessed line in `rows` (claims.parse
+    line numbers; a line that no longer matches its row is left alone)."""
+    lines = text.splitlines(keepends=True)
+    for r in rows:
+        if r["line_no"] >= len(lines):
+            continue
+        ln = lines[r["line_no"]]
+        body = ln.rstrip("\r\n")
+        if claims.strip_id(body)[2:].strip() != r["text"]:
+            continue
+        m = claims.ID_TAIL.search(body)
+        body = body[:m.start()] + ASK + body[m.start():] if m else body.rstrip() + ASK
+        lines[r["line_no"]] = body + ln[len(ln.rstrip("\r\n")):]
+    return "".join(lines)
+
+
+def _plain(text: str, rel: str, pages: dict[str, tuple[str, str]]) -> str:
+    """`text` with wiki links as relative Markdown links (`pages`: id -> (rel, title))."""
+    here = posixpath.dirname(rel)
+
+    def link(m: re.Match) -> str:
+        target = m[1].strip()
+        to = pages.get(target)
+        label = _LABEL_DROP.sub("", m[2] if m[2] is not None else to[1] if to else target)
+        return f"[{label}]({posixpath.relpath(to[0], here)})" if to else label
+    return _LINK.sub(link, text)
+
+
+def _cell(v) -> str:
+    s = "" if v is None else str(v)
+    return "'" + s if s.startswith(_CSV_LEAD) else s
+
+
+def _write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic.replace(path, data, fsync=False)
+
+
+def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
+           include_private: bool = False, plain_links: bool = False) -> dict:
+    """Write the export into `dest` (check_dest); returns its counts: pages, private (pages and
+    files left out), unreadable, copies (conflict copies left), asks, claims, concepts,
+    event_files and events_left_out."""
+    root = vault.root
+    dest = check_dest(dest, vault)
+    hide_rels, ids = (set(), set()) if include_private else _private(vault)
+    hidden_browse = os.path.normcase(root / PRIVATE_BROWSE_DIR)
+    n = Counter()
+    plan: list[tuple[Path, str, bool]] = []  # (path, rel posix, is a page)
+    pages: dict[str, tuple[str, str]] = {}  # id -> (rel, title), the plain-links targets
+    for folder in FOLDERS:
+        for d, dirs, files in os.walk(root / folder):
+            dirs[:] = sorted(x for x in dirs if not x.startswith(".") and (
+                include_private or os.path.normcase(os.path.join(d, x)) != hidden_browse))
+            names = set(files)
+            for name in sorted(files):
+                p = Path(d) / name
+                rel = p.relative_to(root).as_posix()
+                if name.startswith(".") or name.endswith(".tmp") or p.is_symlink():
+                    continue  # a link may point out of the vault
+                if sync_copies.original(name, names) is not None:
+                    n["copies"] += 1
+                    continue
+                md = name.lower().endswith(".md")
+                if not include_private and (
+                        os.path.normcase(str(p.relative_to(root))) in hide_rels
+                        or (md and p.stem in ids) or (not md and folder == PEOPLE)):
+                    n["private"] += 1
+                    continue
+                if md:
+                    try:
+                        note = vault.read_path(p)
+                    except VaultError:  # unparseable or unreadable: never copied unchecked
+                        n["unreadable"] += 1
+                        continue
+                    if not include_private and is_private(note):
+                        n["private"] += 1
+                        continue
+                    pages.setdefault(p.stem, (rel, str(note.fields.get("title") or p.stem)))
+                plan.append((p, rel, md))
+    out = {rel for _, rel, _ in plan}
+    rows = [r for r in claims.tiers(vault, events) if f"me/{r['page']}.md" in out]
+    asks: dict[str, list[dict]] = {}
+    for r in rows:
+        if _ask(r):
+            asks.setdefault(f"me/{r['page']}.md", []).append(r)
+    for p, rel, md in plan:
+        try:
+            data = p.read_bytes()
+            if md and (rel in asks or plain_links):
+                text = data.decode("utf-8")
+                if rel in asks:
+                    text = _mark(text, asks[rel])
+                    n["asks"] += len(asks[rel])
+                data = (_plain(text, rel, pages) if plain_links else text).encode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            n["unreadable"] += 1
+            continue
+        _write(dest / rel, data)
+        n["pages" if md else "files"] += 1
+    for d, dirs, files in os.walk(root / "events"):
+        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+        for name in sorted(x for x in files if x.endswith(".jsonl") and not x.startswith(".")):
+            p = Path(d) / name
+            try:
+                data = p.read_bytes()
+            except OSError:
+                n["unreadable"] += 1
+                continue
+            if ids:
+                data, dropped = _events(data, ids)
+                n["events_left_out"] += dropped
+            _write(dest / p.relative_to(root), data)
+            n["event_files"] += 1
+    _write(dest / "claims.jsonl", "".join(json.dumps({
+        "page": r["page"], "id": r["id"], "text": claims.bare(r["text"]),
+        "status": "guess" if _ask(r) else "confirmed" if r["tier"] == "confirmed" else "yours",
+        "since": claims.since(r["text"]),
+        "until": m[1] if (m := claims._UNTIL.search(r["text"])) else None},
+        ensure_ascii=False) + "\n" for r in rows).encode("utf-8"))
+    n["claims"] = len(rows)
+    text, n["concepts"] = _levels(vault, events, now, out)
+    _write(dest / "levels.csv", text.encode("utf-8"))
+    _write(dest / "README.txt", _readme(now, n, include_private).encode("utf-8"))
+    return {"dest": str(dest), **{k: n[k] for k in (
+        "pages", "files", "private", "unreadable", "copies", "asks", "claims", "concepts",
+        "event_files", "events_left_out")}}
+
+
+def _levels(vault: Vault, events: list[dict], now: datetime, out: set[str]) -> tuple[str, int]:
+    """(levels.csv, its rows): the exported concepts' states, as `keepfold replay` computes."""
+    from keepfold import planner
+
+    states, _ = planner.current_states(vault, local_day(now), events=events)
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["concept", "title", "status", "next_review", "last_seen", "graded_answers"])
+    rows = 0
+    for note in vault.iter_notes("concept"):
+        if f"concepts/{note.path.name}" not in out:
+            continue
+        st = states.get(note.id)
+        w.writerow([_cell(x) for x in (
+            note.id, note.fields.get("title") or note.id, st.state if st else "not_started",
+            st.next_due if st else None, st.last_seen if st else None,
+            st.attempts if st else 0)])
+        rows += 1
+    return buf.getvalue(), rows
+
+
+def _readme(now: datetime, n: Counter, include_private: bool) -> str:
+    private = ("Private pages are included: keep this folder as private as your vault." if
+               include_private else f"Private pages were left out: {n['private']}, and "
+               f"{n['events_left_out']} events that name them.")
+    return "\n".join([
+        f"Keepfold export, made {local_day(now)}.",
+        "The folders (concepts/, me/, notes/, ...) are your pages as Markdown; open this "
+        "folder in Obsidian.",
+        "(ask) on a me/ line means an AI app guessed it and you never confirmed it.",
+        "claims.jsonl: one line per live me/ line, with status yours, confirmed or guess.",
+        "levels.csv: each concept's status, next review, last seen day and graded answers.",
+        "events/: the log Keepfold computes levels and history from, one JSON object a line.",
+        private,
+        f"Pages that could not be read, left out: {n['unreadable']}. Sync conflict copies left "
+        f"out: {n['copies']}.",
+        "Not here: .git, .keepfold (Keepfold's own stores) and ~/.keepfold (settings and chat "
+        "copies).",
+        "Browsing history stays in Keepfold for now.", ""])

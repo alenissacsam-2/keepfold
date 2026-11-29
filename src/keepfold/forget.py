@@ -83,8 +83,6 @@ NOT_PAGES = {"concept": "its entry lives in catalog.yaml; edit or remove it ther
              "domain": "its entry lives in catalog.yaml; edit or remove it there",
              "me": "forget one line with its id, me/<page>^c-xxxxx",
              "browse": "use `keepfold browse forget --site <domain>`"}
-SYNCED = ("OneDrive", "Dropbox", "Google Drive", "GoogleDrive", "My Drive", "iCloudDrive",
-          "iCloud Drive", "Box", "pCloud", "MEGA", "Nextcloud", "Syncthing")
 CLAIM_RE = re.compile(r"^(?:me/(?P<page>[a-z-]+))?\s*#?\^?(?P<id>c-[a-z2-7]{5})$")
 
 
@@ -648,7 +646,8 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         left.append("AI apps' rules files, or the backups Keepfold keeps beside each one it "
                     "changes (*.keepfold-<date>.bak), that still hold it; delete the backups (and "
                     f"check the rules files) yourself: {', '.join(held)}.")
-    if sync := next((s for s in SYNCED if s.lower() in str(root).lower()), None):
+    from keepfold import sync_copies  # its one list of sync services (SYNCED was merged in)
+    if sync := sync_copies.sync_service(root):
         left.append(f"The vault is in a {sync} folder: its version history and recycle bin may "
                     "keep old copies.")
 
