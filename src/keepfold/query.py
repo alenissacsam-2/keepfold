@@ -1,0 +1,199 @@
+"""One reading of a search question for every search path (the app's Chat and its "#" list,
+`keepfold ask`, keepfold_recall, keepfold_find, keepfold_context and prime's related pages): its
+topic, its date range, earliest or latest first, the services it is scoped to and what it asks
+for, and `explain`, one line of what was searched, so a misread shows at once. The dates are
+keepfold.dates' rules (English, Hindi and Malayalam): this module adds no date grammar."""
+
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+from typing import NamedTuple
+
+from keepfold import dates
+from keepfold.dates import _B, _E
+from keepfold.index import STOPWORDS
+
+# a named service -> (its name, its sites); every site is a "video" one in browse.lists
+SERVICES = (
+    (r"you\s*tube|\byt\b|यूट्यूब|യൂട്യൂബ്?", "YouTube", ("youtube.com", "youtu.be")),
+    (r"(?:jio\s*)?hotstar", "JioHotstar", ("jiohotstar.com", "hotstar.com")),
+    (r"netflix", "Netflix", ("netflix.com",)),
+    (r"prime\s*video|amazon\s+prime", "Prime Video", ("primevideo.com",)),
+    (r"jio\s*cinema", "JioCinema", ("jiocinema.com",)),
+    (r"sony\s*liv", "SonyLIV", ("sonyliv.com",)),
+    (r"zee\s*5", "ZEE5", ("zee5.com",)),
+    (r"vimeo", "Vimeo", ("vimeo.com",)),
+    (r"twitch", "Twitch", ("twitch.tv",)),
+    (r"dailymotion", "Dailymotion", ("dailymotion.com",)),
+    (r"crunchyroll", "Crunchyroll", ("crunchyroll.com",)),
+    (r"disney\s*(?:\+|plus)", "Disney+", ("disneyplus.com",)),
+    (r"hulu", "Hulu", ("hulu.com",)),
+    (r"apple\s*tv", "Apple TV", ("tv.apple.com",)),
+    (r"mx\s*player", "MX Player", ("mxplayer.in",)),
+    (r"sun\s*nxt", "Sun NXT", ("sunnxt.com",)),
+    (r"manorama\s*max", "ManoramaMAX", ("manoramamax.com",)),
+)
+# earliest and latest, read outside the date phrase ("last" in "last week" is a date)
+EARLY = re.compile(rf"\b(?:earliest|first|oldest)\b|{_B}(?:sabse\s+pe?h?le|sabse\s+pahle"
+                   rf"|pehli\s+baar|pahli\s+baar|सबसे\s+पहले|पहली\s+बार|aadyam|ആദ്യം|ആദ്യമായി){_E}",
+                   re.I)
+LATE = re.compile(rf"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b"
+                  rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|അവസാനം|അവസാനമായി){_E}", re.I)
+# the sort words that never name a topic ("first" and "last" can: "first-order logic")
+_SORT_ONLY = re.compile(rf"\b(?:earliest|oldest|latest|newest|most\s+recent(?:ly)?)\b|{_B}(?:"
+                        rf"sabse\s+pe?h?le|sabse\s+pahle|pehli\s+baar|pahli\s+baar|सबसे\s+पहले"
+                        rf"|पहली\s+बार|aadyam|ആദ്യം|ആദ്യമായി|aakhri|akhri|आखिरी|आख़िरी|avasanam"
+                        rf"|അവസാനം|അവസാനമായി){_E}", re.I)
+HOW_MANY = re.compile(rf"\bhow\s+many\b|\bnumber\s+of\b|\bcount\b"
+                      rf"|{_B}(?:kitne|kitni|kitna|कितने|कितनी|कितना|ethra|എത്ര){_E}", re.I)
+_LIST = re.compile(rf"\blist\b|\bwhat\s+(?:did|have)\s+i\s+(?:watch|see|seen|visit|read)\w*"
+                   rf"|{_B}(?:kya\s+dekha|क्या\s+देखा|entha\s+kandath|enthanu\s+kandath"
+                   rf"|എന്താണ്\s+കണ്ടത്){_E}", re.I)
+# a named service filters only when the question watches or is scoped to it: "on YouTube",
+# "youtube par", യൂട്യൂബിൽ, "YouTube videos I watched"; "notes about the YouTube API" is a topic
+_WATCHES = re.compile(rf"\b(?:watch(?:ed|ing|es)?|seen|saw|viewed|videos?|movies?|films?"
+                      rf"|shows?|episodes?|shorts?)\b|{_B}(?:dekha|dekhi|dekhe|देखा|देखी|देखे"
+                      rf"|kandath|kandathu|kandu|കണ്ടത്|കണ്ടു|കണ്ട){_E}", re.I)
+_ON = re.compile(r"\b(?:on|from|in|at|via)\s+(?:the\s+)?$", re.I)
+_PAR = re.compile(r"\s*(?:par|pe)\b|\s*(?:पर|पे)(?![ऀ-ॿ])|ി(?:ൽ|ലെ)|il\b", re.I)
+# conversational wrappers, out of the words searched by keyword and meaning
+_WRAPPERS = re.compile(
+    r"\b(?:what\s+(?:did|have)\s+i|show\s+me|can\s+you\s+(?:find|show(?:\s+me)?|tell\s+me"
+    r"(?:\s+about)?)|could\s+you\s+find|tell\s+me\s+about|do\s+you\s+remember|find\s+me)\b",
+    re.I)
+_EDGE = re.compile(r"^(?:\s*\b(?:from|in|on|during|since|of|at|for|ke|ka|ki|mein|me)\b)+|"
+                   r"(?:\b(?:from|in|on|during|since|of|at|for|ke|ka|ki|mein|me)\b\s*)+$", re.I)
+# words of a question that name nothing to search for: with only these the range is listed
+_GENERIC = frozenset(
+    "do did done doing anything something everything stuff thing things happened happen "
+    "note notes page pages read see saw seen watch watched visit visited work worked learn "
+    "learned learnt study studied write wrote kya kiya maine mujhe entha enthu what which "
+    "show list all every i me my ve".split())
+EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
+
+
+class Query(NamedTuple):
+    """`parse`'s reading. `lo`/`hi`: ISO days, a past range cut at today; `future`: a range
+    after today, kept for deadlines but no page search (pages are dated by when they were
+    written). `sort`: "old", "new" or None. `sites`: service names. `intent`: count, list or
+    search. `bare`: no words beyond the date, sort and wrappers ("what did I do yesterday"),
+    so a path lists the range instead of matching words. `span`: the date phrase in `text`."""
+    text: str
+    topic: str
+    lo: str | None = None
+    hi: str | None = None
+    sort: str | None = None
+    sites: tuple[str, ...] = ()
+    intent: str = "search"
+    future: bool = False
+    bare: bool = False
+    span: tuple[int, int] | None = None
+
+    @property
+    def between(self) -> tuple[str, str] | None:
+        """The range a page search keeps to, or None (none, or a future one)."""
+        return None if self.lo is None or self.future else (self.lo, self.hi)
+
+    @property
+    def understood(self) -> bool:
+        return bool(self.between or self.sort or self.sites)
+
+    def explain(self) -> str:
+        """One line of what was searched ("Searched: YouTube, 22-28 Nov 2026, newest first"),
+        or "" when the question named no date, order or service."""
+        parts = [" and ".join(self.sites)] if self.sites else []
+        if self.between:
+            parts.append(_range(*self.between))
+        if self.sort:
+            parts.append("oldest first" if self.sort == "old" else "newest first")
+        return "Searched: " + ", ".join(parts) if parts else ""
+
+    def keeps(self, day: str) -> bool:
+        """Whether a page dated `day` ("" undated) is inside the range: any with no range,
+        never an undated one with a range."""
+        return self.between is None or bool(day) and self.lo <= day <= self.hi
+
+    def order(self, rows: list, day=lambda r: r.get("day") or "") -> list:
+        """`rows` earliest or latest first by `day`, undated last, each tie in its rank."""
+        if not self.sort:
+            return list(rows)
+        return sorted((r for r in rows if day(r)), key=day, reverse=self.sort == "new") \
+            + [r for r in rows if not day(r)]
+
+    def domains(self) -> set[str]:
+        return {s for _, name, ss in SERVICES if name in self.sites for s in ss}
+
+    def mentions(self, text: str) -> bool:
+        """Whether `text` names one of the services (or its sites); True with none named."""
+        if not self.sites:
+            return True
+        low = (text or "").lower()
+        return any(d in low for d in self.domains()) or any(
+            re.search(rx, text or "", re.I) for rx, name, _ in SERVICES if name in self.sites)
+
+
+def _range(lo: str, hi: str) -> str:
+    a, b = date.fromisoformat(lo), date.fromisoformat(hi)
+    if a == EPOCH:
+        return f"up to {b.day} {b:%b %Y}"
+    if a == b:
+        return f"{a.day} {a:%b %Y}"
+    if (a.year, a.month) == (b.year, b.month):
+        if a.day == 1 and (b + timedelta(days=1)).day == 1:
+            return f"{a:%b %Y}"
+        return f"{a.day}-{b.day} {b:%b %Y}"
+    return f"{a.day} {a:%b}" + (f" {a.year}" if a.year != b.year else "") \
+        + f" - {b.day} {b:%b %Y}"
+
+
+def sites(text: str) -> tuple[str, ...]:
+    """The services `text` names as a filter: scoped to ("on YouTube", "youtube par",
+    യൂട്യൂബിൽ) or watched; first named first."""
+    return _scoped(text)[0]
+
+
+def _scoped(text: str) -> tuple[tuple[str, ...], list[tuple[int, int]]]:
+    """(`sites`, the spans of their scoping phrases: "on YouTube", "youtube par"), so the
+    topic keeps a service's name only where it is not a filter's."""
+    watch, out, spans = bool(_WATCHES.search(text)), [], []
+    for rx, name, _ in SERVICES:
+        hit = False
+        for m in re.finditer(rx, text, re.I):
+            on, par = _ON.search(text[:m.start()]), _PAR.match(text, m.end())
+            if on or par:
+                spans.append((on.start() if on else m.start(), par.end() if par else m.end()))
+            hit = hit or watch or bool(on or par)
+        if hit:
+            out.append(name)
+    return tuple(out), spans
+
+
+def parse(text: str, today: date, first: date | None = None) -> Query:
+    """`text` read once for every search path. `first`: where "before 3 Nov" starts (the
+    vault's first day, else EPOCH). The topic never comes back empty: with nothing left it is
+    `text` itself."""
+    text = text or ""
+    got = dates._when(text, today, first or EPOCH)
+    lo = hi = None
+    future = False
+    if got:
+        future = got[0] > today
+        lo, hi = got[0].isoformat(), (got[1] if future else min(got[1], today)).isoformat()
+    rest = text[:got[2][0]] + " " + text[got[2][1]:] if got else text
+    # the first sort word, a plain "first" or "last" only with no other ("newest first")
+    said = [(m.start(), "old", m[0]) for m in EARLY.finditer(rest)] + \
+        [(m.start(), "new", m[0]) for m in LATE.finditer(rest)]
+    strong = [s for s in said if s[2].lower() not in ("first", "last")]
+    sort = min(strong or said)[1] if said else None
+    intent = "count" if HOW_MANY.search(rest) else "list" if _LIST.search(rest) else "search"
+    named, spans = _scoped(rest)
+    for a, b in sorted(spans, reverse=True):  # "on YouTube" is a filter, not words to match
+        rest = rest[:a] + " " + rest[b:]
+    # wrappers, the order and the count are what is asked, not what it is about
+    words = HOW_MANY.sub(" ", _SORT_ONLY.sub(" ", _WRAPPERS.sub(" ", rest)))
+    words = _EDGE.sub("", " ".join(words.split()).strip(" ?.!,;:")).strip(" ?.!,;:")
+    bare = not {w for w in re.findall(r"\w+", words.lower())
+                if not w.isdigit()} - STOPWORDS - _GENERIC
+    return Query(text, words or text.strip(), lo, hi, sort, named, intent, future, bare,
+                 got[2] if got else None)

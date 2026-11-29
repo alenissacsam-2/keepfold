@@ -81,10 +81,15 @@ class ChatRoutes:
 
     def chat_pages(self, query: dict) -> dict:
         """The "#" list (?q=): pages Chat may read now whose title holds the words
-        (`chat.pick_list`); {pages: [{id, title, kind}]}."""
+        (`chat.pick_list`); {pages: [{id, title, kind}], searched?}: `searched`, what a date,
+        an order or a service in the words was read as (keepfold.query), for later UI use."""
         from keepfold import chat
+        from keepfold import query as qparse
         q = (query.get("q") or [""])[0][:200]
-        return {"pages": chat.pick_list(self._vault(), q, chat.get_settings()["sources"])}
+        today = chat._today()
+        said = qparse.parse(q, today).explain()
+        return {"pages": chat.pick_list(self._vault(), q, chat.get_settings()["sources"],
+                                        today), **({"searched": said} if said else {})}
 
     def chat_settings_get(self) -> dict:
         from keepfold import chat

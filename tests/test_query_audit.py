@@ -1,0 +1,174 @@
+"""SEARCH2's query audit: every search path reads a question's time the same way
+(keepfold.query). A matrix of question types x paths on one fixture vault: each cell asserts the
+right pages come back in the right order and none outside the range. keepfold_chats has no
+free-text argument, so it has no cell (its `since` is already a day)."""
+
+import re
+import threading
+from datetime import UTC, date, datetime
+from pathlib import PurePosixPath
+
+import pytest
+from conftest import FakeEmbed, note
+
+from keepfold import ask, chat, localllm, semantic
+from keepfold.catalog import Catalog
+from keepfold.index import Index
+from keepfold.mcp_server import Keepfold
+from keepfold.vault import Vault
+
+pytestmark = pytest.mark.usefixtures("home")
+
+TODAY = date(2026, 11, 29)  # a Sunday: last week is 16-22 Nov
+ON = {"notes": True, "chats": True, "browsing": True, "private": True}
+PAGES = {  # id: (day, title, body); "car motor" puts every page on FakeEmbed's car axis
+    "car-yesterday": ("2026-11-28", "Car motor parts may break", "Tuned the car motor."),
+    "car-gearbox": ("2026-11-17", "Car motor gearbox", "The car motor gearbox has five gears."),
+    "car-brakes": ("2026-11-20", "Car motor brakes", "Car motor brakes need new pads."),
+    "yt-review": ("2026-11-18", "Car motor review video",
+                  "A car motor review watched on youtube.com/watch?v=abc."),
+    "car-may": ("2026-05-12", "Car motor road trip", "A car motor road trip to the hills."),
+    "car-oil": ("2026-11-05", "Car motor oil change", "Changed the car motor oil."),
+    "car-first": ("2025-01-10", "Car motor first drive", "My first car motor drive. Parts may "
+                  "break."),
+    "youtube-api": ("2026-11-25", "Notes about the YouTube API", "Its quota and keys."),
+}
+LAST_WEEK = {"car-gearbox", "car-brakes", "yt-review"}
+CAR = set(PAGES) - {"youtube-api"}
+
+
+@pytest.fixture
+def vault(root, monkeypatch):
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)  # no local model
+    for i, (day, title, body) in PAGES.items():
+        note(root, f"notes/{i}.md", f"title: {title}\ndate: {day}\n", f"# {title}\n\n{body}")
+    note(root, "projects/car-plan.md", "title: Car motor plan\nkind: project\nstatus: active\n",
+          "# Car motor plan\n\nAn undated car motor project.")
+    return Vault(root)
+
+
+def _stem(path: str) -> str:
+    return PurePosixPath(path).stem
+
+
+def chat_no_model(v, text):
+    events: list = []
+    chat.reply(v, None, text, None, events.append, threading.Event(),
+               dict(chat.get_settings(), sources=ON), today=TODAY)
+    src = next((e for e in events if e["t"] == "src"), {})
+    return [_stem(p["path"]) for p in (src.get("sources") or src.get("searched") or [])]
+
+
+def ask_no_model(v, text):
+    return [_stem(s["path"]) for s in ask.ask(v, text, today=TODAY)["sources"]]
+
+
+def _server(v):
+    c = Keepfold(v)
+    c.sessions._now = lambda: datetime(2026, 11, 29, 12, tzinfo=UTC)
+    return c
+
+
+def recall(v, text):
+    return [h["id"] for h in _server(v).keepfold_recall(text)["hits"]]
+
+
+def find(v, text):
+    return [h["id"] for h in _server(v).keepfold_find(text)["hits"]]
+
+
+def context(v, text):
+    ctx = _server(v).keepfold_context(topic=text)["context"]
+    block = ctx.split("## Related", 1)[1] if "## Related" in ctx else ""
+    return re.findall(r"\[\[([^\]|#]+)", block)
+
+
+def prime_related(v, text):
+    return _server(v)._prime_select(text, related_only=True, save=False)[1]["served"]["related"]
+
+
+def app_search(v, text):  # the "#" list's /api/chat/pages
+    return [p["id"] for p in chat.pick_list(v, text, ON, TODAY)]
+
+
+PATHS = {"chat": chat_no_model, "ask": ask_no_model, "recall": recall, "find": find,
+         "context": context, "prime": prime_related, "app": app_search}
+
+
+def days(v) -> dict:
+    """Every index page's day as the paths date it (ask._note_day; "" undated)."""
+    idx = Index(v, Catalog.load(v))
+    paths = {i: e[0] for i, e in semantic._pages(idx).items() if i in idx._notes}
+    return {i: ask._note_day(v, i, idx._notes[i], p) for i, p in paths.items()}
+
+
+def only(want: set, lo: str, hi: str, strict: bool = False):
+    """Every page in `want` the path's cap leaves room for, and nothing dated outside [lo, hi]
+    (chat and ask may add the range's other pages when room is left: `ask._dated`); `strict`:
+    nothing but `want`."""
+    def check(got, path, day):
+        assert got and all(lo <= day[i] <= hi for i in got), got
+        assert len(want & set(got)) >= min(len(want), CAPS.get(path, 5)), got
+        assert not strict or set(got) <= want, got
+    return check
+
+
+def first(want: str):
+    """`want` first, the dated pages in day order, the undated last."""
+    def check(got, path, day):
+        assert got and got[0] == want, got
+        dated = [day[i] for i in got if day[i]]
+        assert dated == sorted(dated, reverse=want == "car-yesterday"), got
+        assert [i for i in got if day[i]] == got[:len(dated)], got
+    return check
+
+
+def unfiltered(got, path, day):
+    """No date read: pages from outside May 2026 come back."""
+    assert got and any(not day[i].startswith("2026-05") for i in got), got
+
+
+def has(want: str):
+    def check(got, path, day):
+        assert want in got, got
+    return check
+
+
+CAPS = {"prime": 3}  # PRIME_RECALLS; every other path reads 5 or more
+QUESTIONS = {  # question type: (question, check)
+    "plain topic": ("car motor", unfiltered),
+    "yesterday": ("car motor yesterday", only({"car-yesterday"}, "2026-11-28", "2026-11-28")),
+    "last week": ("car motor last week", only(LAST_WEEK, "2026-11-16", "2026-11-22")),
+    "in May": ("car motor in May", only({"car-may"}, "2026-05-01", "2026-05-31")),
+    "between X and Y": ("car motor between 3 and 10 Nov",
+                        only({"car-oil"}, "2026-11-03", "2026-11-10")),
+    "earliest": ("earliest car motor", first("car-first")),
+    "latest": ("latest car motor", first("car-yesterday")),
+    "how many": ("how many car motor in May", only({"car-may"}, "2026-05-01", "2026-05-31")),
+    "named service": ("car motor on YouTube last week",
+                      only({"yt-review"}, "2026-11-16", "2026-11-22", strict=True)),
+    "Hindi romanised": ("pichle hafte car motor", only(LAST_WEEK, "2026-11-16", "2026-11-22")),
+    "Hindi script": ("पिछले हफ्ते car motor", only(LAST_WEEK, "2026-11-16", "2026-11-22")),
+    "Malayalam romanised": ("innale car motor",
+                            only({"car-yesterday"}, "2026-11-28", "2026-11-28")),
+    "Malayalam script": ("ഇന്നലെ car motor", only({"car-yesterday"}, "2026-11-28", "2026-11-28")),
+    "what may break": ("car motor may break", unfiltered),
+    "YouTube API notes": ("notes about the YouTube API", has("youtube-api")),
+}
+
+
+@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("kind", QUESTIONS)
+def test_every_path_reads_time_the_same_way(vault, kind, path):
+    text, check = QUESTIONS[kind]
+    check(PATHS[path](vault, text), path, days(vault))
+
+
+def test_the_explain_line_says_what_was_searched(vault):
+    out = _server(vault).keepfold_recall("car motor notes on YouTube last week")
+    assert out["searched"] == "Searched: YouTube, 16-22 Nov 2026"
+    assert ask.ask(vault, "earliest car motor note", today=TODAY)["searched"] == \
+        "Searched: oldest first"
+    assert "searched" not in _server(vault).keepfold_find("car motor")  # nothing to say
+    assert ask.results([], "car motor yesterday", TODAY).endswith("Searched: 28 Nov 2026")

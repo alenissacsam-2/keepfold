@@ -40,6 +40,7 @@ from keepfold import (
     taint,
     xray,
 )
+from keepfold import query as qparse
 from keepfold.chat_study import study_answer  # noqa: F401  chat.study_answer, beside site_list
 
 # dates in a question: the rules live in keepfold.dates (`pin` shares them); chat._when and the
@@ -471,26 +472,8 @@ def site_list(vault: Vault, text: str, got, sources: dict,
 
 # ---- what did I watch: the browsing store's visits to video sites, by code, no model ---------
 
-# a named service -> (its name, its sites); every site is a "video" one in browse.lists
-SERVICES = (
-    (r"you\s*tube|\byt\b", "YouTube", ("youtube.com", "youtu.be")),
-    (r"(?:jio\s*)?hotstar", "JioHotstar", ("jiohotstar.com", "hotstar.com")),
-    (r"netflix", "Netflix", ("netflix.com",)),
-    (r"prime\s*video|amazon\s+prime", "Prime Video", ("primevideo.com",)),
-    (r"jio\s*cinema", "JioCinema", ("jiocinema.com",)),
-    (r"sony\s*liv", "SonyLIV", ("sonyliv.com",)),
-    (r"zee\s*5", "ZEE5", ("zee5.com",)),
-    (r"vimeo", "Vimeo", ("vimeo.com",)),
-    (r"twitch", "Twitch", ("twitch.tv",)),
-    (r"dailymotion", "Dailymotion", ("dailymotion.com",)),
-    (r"crunchyroll", "Crunchyroll", ("crunchyroll.com",)),
-    (r"disney\s*(?:\+|plus)", "Disney+", ("disneyplus.com",)),
-    (r"hulu", "Hulu", ("hulu.com",)),
-    (r"apple\s*tv", "Apple TV", ("tv.apple.com",)),
-    (r"mx\s*player", "MX Player", ("mxplayer.in",)),
-    (r"sun\s*nxt", "Sun NXT", ("sunnxt.com",)),
-    (r"manorama\s*max", "ManoramaMAX", ("manoramamax.com",)),
-)
+# a named service -> (its name, its sites): keepfold.query's, chat.SERVICES as before
+SERVICES = qparse.SERVICES
 _SERVICE_OF = {s: name for _, name, ss in SERVICES for s in ss}
 _WATCH_VERB = re.compile(r"\bwatch(?:ed|ing|es)?\b", re.I)
 _SAW = re.compile(r"\b(?:seen|saw|viewed)\b", re.I)  # with a video word or a service only
@@ -498,11 +481,9 @@ _VIDEO_NOUN = re.compile(r"\b(?:videos?|movies?|films?|series|shows?|episodes?|s
 _WATCH_ME = re.compile(r"\b(?:i|i've|ive|i'd|me|my)\b", re.I)
 _WATCH_ADVICE = re.compile(r"\b(?:should|could|good|best|better|suggest\w*|recommend\w*)\b",
                            re.I)
-_EARLY = re.compile(r"\b(?:earliest|first|oldest)\b", re.I)
-_LATE = re.compile(r"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b", re.I)
+_EARLY, _LATE, _HOW_MANY = qparse.EARLY, qparse.LATE, qparse.HOW_MANY  # one reading, every path
 _PLURAL = re.compile(r"\b(?:videos|movies|films|shows|episodes|shorts|all|everything|list)\b",
                      re.I)
-_HOW_MANY = re.compile(r"\bhow\s+many\b|\bnumber\s+of\b|\bcount\b", re.I)
 # words a plain "what did I watch" question holds besides its date: any other is a topic
 # ("which video about attention did I watch?"), for the passages
 _WATCH_WORDS = frozenset(
@@ -1098,26 +1079,35 @@ def _may_read(idx, i: str, paths: dict, sources: dict) -> bool:
     return bool(sources.get(ask._switch({"path": rel, "kind": kind})))
 
 
-def pick_list(vault: Vault, q: str, sources: dict) -> list[dict]:
+def pick_list(vault: Vault, q: str, sources: dict, today: date | None = None) -> list[dict]:
     """UX-B: the "#" list, [{id, title, kind}] of at most PICK pages Chat may read
     (`_may_read`): those whose title or aliases hold every word of `q` (the index's
     `title_matches`), or with no words the most recently changed. The shared index holds no
-    private page, so none is offered."""
+    private page, so none is offered. A date, an order or a service in `q` (keepfold.query)
+    keeps to the pages dated in that range (`ask._note_day`) that name the service, then
+    earliest or latest first; its other words are matched."""
     from keepfold.index import fts_query
+    qq = qparse.parse(q, today or _today())
+    words = "" if qq.bare else qq.topic
     with _INDEX_LOCK:
         idx = _index(vault, FRESH)
         paths = {i: p for p, i in idx._ids.items()}
-        ids = idx.title_matches(q, None, 10 * PICK) if fts_query(q) else (
+        # with a filter, every match is a candidate: the range is applied before the cut
+        ids = idx.title_matches(words, None, 10 * PICK if not qq.understood else len(paths))\
+            if fts_query(words) else (
             idx._ids[p] for p in sorted(idx._ids, key=lambda p: idx._stats[p], reverse=True))
         out = []
         for i in ids:
             if i in idx._notes and _may_read(idx, i, paths, sources):
                 n = idx._notes[i]
+                day = ask._note_day(vault, i, n, paths[i]) if qq.understood else ""
+                if not (qq.keeps(day) and qq.mentions(f"{n['title']}\n{n['body']}")):
+                    continue
                 out.append({"id": i, "title": chat_study._title(n["title"]) or i,
-                            "kind": n["kind"]})
-                if len(out) == PICK:
+                            "kind": n["kind"], "day": day})
+                if len(out) == PICK and not qq.sort:
                     break
-    return out
+    return [{k: v for k, v in p.items() if k != "day"} for p in qq.order(out)[:PICK]]
 
 
 def picked_pages(vault: Vault, ids, sources: dict) -> list[dict]:
@@ -1661,7 +1651,8 @@ def _retrieve(t: SimpleNamespace) -> None:
                                                     min(g[1], today).isoformat())
                                            if pg else None, sources=s["sources"],
                                            topic=topic(said if g is got else q, g[2])
-                                           if g else "", stats=st):
+                                           if g else "", stats=st,
+                                           reading=qparse.parse(q, today)):  # its services
                         if p["path"] in seen:
                             continue
                         if len(p["text"]) > left:  # the file's passages took their share
