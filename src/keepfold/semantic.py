@@ -49,7 +49,7 @@ import numpy as np
 from keepfold import quarantine, vecstore
 from keepfold.events import local_day
 from keepfold.index import BM25, STOPWORDS, Index, _one_line, aliases
-from keepfold.textnorm import MARKS, WORD_RE, mostly_indic, normalize_for_search
+from keepfold.textnorm import MARKS, WORD_RE, mostly_non_latin, normalize_for_search
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
 
@@ -1123,13 +1123,13 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     recent journal or chat page up to x(1 + RECENT_BOOST), or any recent dated page up to
     x(1 + CURRENT_BOOST) for an `is_current` query (`_factors`).
     With `rerank_with` (a `load_reranker` scorer) the top RERANK_POOL are reordered by it when
-    the top 3 are close (`_close`) and the query is not mostly Hindi or Malayalam script (the
-    cross-encoder is English: `mostly_indic`); otherwise they keep the first stage's order.
+    the top 3 are close (`_close`) and the query is not mostly non-Latin letters (the
+    cross-encoder is English: `mostly_non_latin`); otherwise they keep the first stage's order.
     `explain` (a dict) is filled with the score parts for `explained`. With `save` False (the
     app's dry run) the vector cache is read, never written (`vectors`)."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    if rerank_with is not None and not mostly_indic(query):  # an English cross-encoder
+    if rerank_with is not None and not mostly_non_latin(query):  # an English cross-encoder
         pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
                      explain, save)
         if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder

@@ -2,19 +2,27 @@ import unicodedata
 
 import pytest
 
-from keepfold.textnorm import MARKS, WORD_RE, mostly_indic
+from keepfold.textnorm import MARKS, WORD_RE, mostly_non_latin
 from keepfold.textnorm import normalize_for_search as norm
 
 ZWJ, ZWNJ = "\u200d", "\u200c"
 NTA = "\u0d28\u0d4d\u0d31"
+KATABA = "\u0643\u064e\u062a\u064e\u0628\u064e"  # Arabic with harakat
 
 
-def test_marks_are_the_two_blocks_vowel_signs_viramas_and_nukta():
-    assert len(MARKS) == 57
-    assert set("\u093e\u094d\u093c\u0d3e\u0d4d\u0d57") <= set(MARKS)
-    assert all(unicodedata.category(c) in ("Mn", "Mc") for c in MARKS)
+def test_marks_are_every_bmp_mark_but_the_latin_diacritics():
+    full = "".join(chr(c) for c in range(0x10000) if unicodedata.category(chr(c)) in ("Mn", "Mc")
+                   and not (0x0300 <= c <= 0x036F or 0x1DC0 <= c <= 0x1DFF))
+    assert MARKS == full  # the CJK, Hangul and private ranges the scan skips hold none
+    assert len(MARKS) > 1000 and not {"'", '"'} & set(MARKS)  # safe inside the tokenize quotes
+    assert set("\u093e\u094d\u093c\u0d3e\u0d4d\u0d57") <= set(MARKS)  # Hindi, Malayalam
+    # Tamil, Bengali, Arabic, Hebrew, Telugu, Thai, Tibetan, Myanmar, Khmer
+    assert set("\u0bcd\u0bbf\u09be\u064e\u05b8\u0c46\u0e34\u0f72\u102c\u17b6") \
+        <= set(MARKS)
+    assert not {"\u0301", "\u0308", "\u1dc0"} & set(MARKS)  # remove_diacritics folds these
     assert WORD_RE.findall("भारत का इतिहास") == ["भारत", "का", "इतिहास"]
     assert WORD_RE.findall("കോഴിക്കോട് ബിരിയാണി") == ["കോഴിക്കോട്", "ബിരിയാണി"]
+    assert WORD_RE.findall(f"தமிழ்நாடு বাংলাদেশ {KATABA}") == ["தமிழ்நாடு", "বাংলাদেশ", KATABA]
 
 
 @pytest.mark.parametrize("cons, chillu", [("\u0d23", "\u0d7a"), ("\u0d28", "\u0d7b"),
@@ -64,8 +72,10 @@ def test_idempotent(s):
     assert norm(norm(s)) == norm(s)
 
 
-def test_mostly_indic():
-    assert mostly_indic("भारत का इतिहास") and mostly_indic("കോഴിക്കോട് ബിരിയാണി 2024")
-    assert not mostly_indic("history of India") and not mostly_indic("bharat ka itihas")
-    assert not mostly_indic("") and not mostly_indic("123")
-    assert not mostly_indic("YouTube videos about भारत")
+def test_mostly_non_latin():
+    for q in ("भारत का इतिहास", "കോഴിക്കോട് ബിരിയാണി 2024", "தமிழ்நாடு", KATABA, "Москва",
+              "東京の天気", "বাংলাদেশ"):
+        assert mostly_non_latin(q), q
+    for q in ("history of India", "bharat ka itihas", "", "123", "YouTube videos about भारत",
+              "café crème brûlée"):
+        assert not mostly_non_latin(q), q

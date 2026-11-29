@@ -278,7 +278,7 @@ def test_reranker_skipped_when_the_top_is_clear(root, idx):
     assert calls == ["vehicle"]
 
 
-def test_english_reranker_skipped_for_hindi_and_malayalam_queries(root, monkeypatch):
+def test_english_reranker_skipped_for_non_latin_queries(root, monkeypatch):
     monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
     note(root, "notes/gaadi.md", "title: गाड़ी\n", "# गाड़ी\n\nगाड़ी का इंजन। വണ്ടി എഞ്ചിൻ")
     note(root, "notes/vandi.md", "title: വണ്ടി\n", "# വണ്ടി\n\nവണ്ടി. गाड़ी")

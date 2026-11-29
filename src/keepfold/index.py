@@ -60,8 +60,8 @@ FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # title (R13d), so it weighs the same
 BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1)"
 
-# SEARCH3a: Devanagari and Malayalam vowel signs, viramas and nukta are word characters, not
-# separators (textnorm.MARKS); remove_diacritics 2 still folds Latin accents (café -> cafe).
+# SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
+# word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).
 # The table lives in memory and is filled afresh each process (the snapshot keeps raw note
 # text), so a tokenizer change needs no on-disk rebuild.
 SCHEMA = f"""

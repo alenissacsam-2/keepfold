@@ -1,10 +1,12 @@
-"""Search text normalisation for Hindi (Devanagari) and Malayalam, shared by the full-text
-index and its queries, so both sides fold a word the same way. English passes through as is.
+"""Search text normalisation shared by the full-text index and its queries, so both sides
+fold a word the same way. English passes through as is.
 
-`MARKS` are the two scripts' vowel signs, viramas and nukta (Unicode Mn/Mc): FTS5's unicode61
-and Python's `\\w` treat them as separators, which shreds "भारत" into "भ", "रत". The index's
-`tokenchars` and `WORD_RE` keep them inside words. Code points, not literals, below: joiners
-and marks are invisible or hard to tell apart in source.
+`MARKS` are every script's vowel signs, viramas, nukta, harakat and other combining marks
+(Unicode Mn/Mc in the BMP): FTS5's unicode61 and Python's `\\w` treat them as separators,
+which shreds "भारत" into "भ", "रत" and "தமிழ்" into "த", "ம", "ழ". The index's `tokenchars`
+and `WORD_RE` keep them inside words. `normalize_for_search` adds Hindi and Malayalam
+spelling folds. Code points, not literals, below: joiners and marks are invisible or hard to
+tell apart in source.
 """
 
 from __future__ import annotations
@@ -12,9 +14,13 @@ from __future__ import annotations
 import re
 import unicodedata
 
-BLOCKS = ((0x0900, 0x097F), (0x0D00, 0x0D7F))  # Devanagari, Malayalam
-MARKS = "".join(chr(c) for lo, hi in BLOCKS for c in range(lo, hi + 1)
-                if unicodedata.category(chr(c)) in ("Mn", "Mc"))
+# The Combining Diacritical Marks (U+0300-036F) and their supplement (U+1DC0-1DFF) stay out:
+# remove_diacritics 2 already folds them for Latin (café -> cafe). CJK, Yi, Hangul syllables,
+# surrogates and private use (U+3400-A5FF, U+AC00-F8FF) hold no marks: skipping them makes
+# this import-time scan 4x faster (a test checks the set against the full BMP scan).
+_SCAN = (range(0x0370, 0x3400), range(0xA600, 0xAC00), range(0xF900, 0x10000))
+MARKS = "".join(chr(c) for r in _SCAN for c in r
+                if unicodedata.category(chr(c)) in ("Mn", "Mc") and not 0x1DC0 <= c <= 0x1DFF)
 WORD_RE = re.compile(f"[\\w{MARKS}]+")  # a query or name word, marks kept inside it
 
 ZWJ, ZWNJ, NUKTA = "\u200d", "\u200c", "\u093c"
@@ -63,7 +69,8 @@ def normalize_for_search(text: str) -> str:
     return text
 
 
-def mostly_indic(text: str) -> bool:
-    """More than half of the letters are Devanagari or Malayalam."""
+def mostly_non_latin(text: str) -> bool:
+    """More than half of the letters are of a script other than Latin."""
     letters = [c for c in text if c.isalpha()]
-    return sum(any(lo <= ord(c) <= hi for lo, hi in BLOCKS) for c in letters) * 2 > len(letters)
+    return sum(not unicodedata.name(c, "").startswith("LATIN ") for c in letters) * 2 \
+        > len(letters)

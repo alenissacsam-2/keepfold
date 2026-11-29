@@ -424,6 +424,21 @@ def test_hindi_and_malayalam_words_index_whole(vault):
     assert idx.find("भारत -इतिहास", syntax=True) == []
 
 
+def test_other_scripts_index_whole_and_latin_still_folds(vault):
+    kataba = "".join(map(chr, (0x0643, 0x064E, 0x062A, 0x064E, 0x0628, 0x064E)))  # with harakat
+    for id, body in (("tamil", "தமிழ்நாடு அரசு"), ("bangla", "বাংলাদেশ"),
+                     ("arabic", f"{kataba} الوَلَدُ"), ("cafe", "A café visit")):
+        vault.create_note("note", id, {"title": id}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("தமிழ்நாடு")) == ["tamil"] and ids(idx.find("அரசு")) == ["tamil"]
+    assert idx.find("தமுழு") == []  # same consonants, other vowels: matched when shredded
+    assert ids(idx.find("বাংলাদেশ")) == ["bangla"] and idx.find("বিল") == []
+    assert ids(idx.find(kataba)) == ["arabic"]
+    assert idx.find(kataba[4:] + kataba[2:4] + kataba[:2]) == []  # its letters reversed
+    assert ids(idx.find("cafe")) == ["cafe"] == ids(idx.find("café"))
+    assert ids(idx.find("cafe\u0301")) == ["cafe"]  # a combining accent still folds
+
+
 def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):
     """The FTS table is in memory and filled afresh in each process; the snapshot keeps raw note
     text (no tokens), so one written by the old tokenizer's build needs no rebuild or bump."""
