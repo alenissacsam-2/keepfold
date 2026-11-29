@@ -316,7 +316,7 @@ def _runs(text: str) -> set:
 
 def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] | None = None,
               sources: dict | None = None, topic: str = "",
-              stats: dict | None = None) -> list[dict]:
+              stats: dict | None = None, reading=None) -> list[dict]:
     """[{path, title, text, kind (note|chat|browse), day, at, len}]: the arms (browse pages,
     recalled notes, private notes (`_private_hits`, under the `private` switch), with
     `between` the pages that held then (`_held`), and the pages linked with the top page
@@ -331,9 +331,16 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     {"matched"}: how many pages the search found under the switches (and in the range), of
     which at most `k` are read (Chat's coverage line), and "more": True when a source returned
     its full `want` hits. shortcut: `_dated` lists no private note
-    (only a search hit dated in range comes back); add them there if dated questions miss them."""
+    (only a search hit dated in range comes back); add them there if dated questions miss them.
+    `reading` (keepfold.query.parse): with named services, only passages whose page names one;
+    with earliest or latest, the matches in that day order (a browse day only at
+    semantic.MIN_COS or more: its search has no floor), undated last, before the cut."""
     src = {**SOURCES, "private": False, **(sources or {})}
-    want = k if between is None else vectors.MAX_K  # the range filters after the search
+    sites = reading is not None and bool(reading.sites)
+    order = reading is not None and reading.sort is not None
+    # the range and the services filter after the search, and earliest or latest orders it:
+    # the widest pool, then the cut
+    want = k if between is None and not sites and not order else vectors.MAX_K
     browse = [{"path": h["path"], "title": h["title"], "text": h["text"], "kind": "browse",
                "day": _browse_day(h["path"]), "at": h.get("at", 0), "_cos": h["score"]}
               for h in (vectors.search(vault, question, want)
@@ -371,6 +378,9 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     arms.append(inside([note(i) for i in semantic.linked(idx, seeds, quiet, ex.get("score"))
                         if i in paths and paths[i] not in taken])[:LINKS])
     found = iter(_fuse(arms, (0, 0, 0, TIME_AT, LINK_AT)))
+    if order:  # earliest or latest of the pages that match: a browse day by meaning only
+        found = iter(reading.order([p for p in found if p["kind"] != "browse"
+                                    or p.get("_cos", 0.0) >= semantic.MIN_COS]))
     if between is not None:
         def listed():  # read only when the search left room
             yield from _dated(vault, idx, between, topic)
@@ -378,6 +388,8 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     out, seen, runs, left = [], set(), [], BUDGET
     for p in found:
         if p["path"] in seen or not src[_switch(p)]:
+            continue
+        if sites and not reading.mentions(f"{p['title']}\n{p.get('_body') or p['text']}"):
             continue
         if len(out) >= k or left < 200:
             break
@@ -630,27 +642,23 @@ def _attribute(sentence: str, nums: set[int], holds: list[set], asked: set) -> s
 SHOWN = "No local model answered, so these are the pages Keepfold's search found{why}:"
 SHOWN_NONE = "No local model answered, and Keepfold's search found nothing for this{why}."
 _KINDS = {"note": "note", "chat": "saved AI chat", "browse": "browsing", "file": "file"}
-_EARLIEST = re.compile(r"\b(?:earliest|first|oldest)\b", re.I)
-_LATEST = re.compile(r"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b", re.I)
 
 
 def results(found: list[dict], question: str, today: date, why: str = "") -> str:
     """The search results as the answer when no local model reads them: one plain line
-    (SHOWN), then a line per passage, its title, kind, day and first sentence, cited [n];
-    ordered by day when the question asks for the earliest or latest (outside its date
-    phrase), else by rank. `found` is sorted in place so its [n] stay its order."""
-    from keepfold import chat_pages, chat_study, dates
+    (SHOWN), what the search understood (`Query.explain`, when it understood a date, an
+    order or a service), then a line per passage, its title, kind, day and first sentence,
+    cited [n]; ordered by day when the question asks for the earliest or latest (outside its
+    date phrase), else by rank. `found` is sorted in place so its [n] stay its order."""
+    from keepfold import chat_pages, chat_study, query
 
-    dated = dates._when(question, today)
-    rest = question[:dated[2][0]] + " " + question[dated[2][1]:] if dated else question
-    old = bool(_EARLIEST.search(rest))
-    if old or _LATEST.search(rest):  # by day, undated last; a stable sort keeps rank in a day
-        found[:] = sorted((p for p in found if p.get("day")), key=lambda p: p["day"],
-                          reverse=not old) + [p for p in found if not p.get("day")]
+    q = query.parse(question, today)
+    found[:] = q.order(found)  # by day, undated last; a stable sort keeps rank in a day
     why = f" ({why})" if why else ""
+    said = [q.explain()] if q.explain() else []
     if not found:
-        return SHOWN_NONE.format(why=why)
-    out = [SHOWN.format(why=why), ""]
+        return "\n\n".join([SHOWN_NONE.format(why=why), *said])
+    out = [SHOWN.format(why=why), *said, ""]
     for n, p in enumerate(found, 1):
         first, _, after = p["text"].partition("\n")  # a page's passage opens with its title
         body = after if first.strip() == str(p["title"]).strip() else p["text"]
@@ -663,18 +671,27 @@ def results(found: list[dict], question: str, today: date, why: str = "") -> str
 
 
 def today_line(today: date) -> str:
-    """Today's local date for the model's prompt, beside the question (a small model weighs
-    the user message over the system one)."""
-    return f"Today is {today:%A}, {today.day} {today:%B %Y} ({today.isoformat()})."
+    """Today's and yesterday's local dates and this computer's time zone for the model's
+    prompt, beside the question (a small model weighs the user message over the system
+    one)."""
+    y = today - timedelta(days=1)
+    now = datetime.now().astimezone()
+    off = now.strftime("%z")
+    zone = f"UTC{off[:3]}:{off[3:]}" + (f" ({now.tzname()})" if now.tzname() else "")
+    return (f"Today is {today:%A}, {today.day} {today:%B %Y} ({today.isoformat()}). Yesterday "
+            f"was {y:%A}, {y.day} {y:%B %Y} ({y.isoformat()}). Time zone: {zone}.")
 
 
 def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = False,
         today: date | None = None) -> dict:
     """{answer, sources: [{n, path, title}] (the passages the answer cites), model}, or
     {error, message} when there is no search model or the local model setting is refused.
-    With no local model running, the answer is the search results (`results`). A date in the
-    question ("last week") keeps the passages to those days."""
-    from keepfold import dates
+    With no local model running, the answer is the search results (`results`). The question
+    is read by keepfold.query: a date ("last week") keeps the passages to those days, a named
+    service ("on YouTube") to pages that name it, earliest or latest orders them, and its
+    words without the date and the wrappers ("what did I") are searched; `explain` says what
+    it understood, when it understood any of these."""
+    from keepfold import query
 
     if semantic.load_embedder() is None:
         return {"error": "not_set_up", "message": semantic.NOT_SET_UP}
@@ -683,19 +700,19 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     except ValueError as e:  # a non-loopback url or a cloud model in the config
         return {"error": "no_local_model", "message": str(e)}
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
-    got = dates._when(question, today)
-    between = (got[0].isoformat(), min(got[1], today).isoformat()) \
-        if got and got[0] <= today else None
-    found = _passages(vault, question, k, sources={"private": private}, between=between,
-                      topic=question[:got[2][0]] + " " + question[got[2][1]:] if got else "")
+    q = query.parse(question, today)
+    found = _passages(vault, q.topic, k, sources={"private": private}, between=q.between,
+                      topic=q.topic if q.span and not q.bare else "", reading=q)
+    said = {"explain": q.explain()} if q.explain() else {}
     if runner is None:  # the search results, shown as found
         answer = results(found, question, today)
         return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}
                                               for n, p in enumerate(found, 1)],
-                "model": "Keepfold search (no local model)"}
+                "model": "Keepfold search (no local model)", **said}
+    found[:] = q.order(found)
     if not found:
         return {"answer": "I don't know from your archive.", "sources": [],
-                "model": runner.describe()}
+                "model": runner.describe(), **said}
     answer = runner.chat(SYSTEM, prompt(found, question, today=today), timeout=TIMEOUT)
     if answer is None:
         return {"error": "no_answer", "message": f"{runner.describe()} did not answer; try again."}
@@ -703,4 +720,4 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     return {"answer": answer,
             "sources": [{"n": n, "path": p["path"], "title": p["title"]}
                         for n, p in enumerate(found, 1) if n in cited],
-            "model": runner.describe()}
+            "model": runner.describe(), **said}

@@ -78,8 +78,8 @@ def test_passages_fit_the_budget(vault, monkeypatch):
              f"# Car {k}\n\n" + "car motor vehicle " * 300)
     r = Fake()
     ask.ask(vault, "car motor", private=True, runner=r)
-    # tags, titles, From lines, today's date and the question
-    assert len(r.asked[0][1]) < ask.BUDGET + 460
+    # tags, titles, From lines, today's and yesterday's dates, the time zone and the question
+    assert len(r.asked[0][1]) < ask.BUDGET + 600
 
 
 def test_browse_pages_reach_the_prompt_as_a_chunk_not_a_snippet(vault, monkeypatch):

@@ -304,5 +304,6 @@ def test_the_prompt_states_today(vault, stream):
     _turn(vault, "car motor", s.runner())
     system, *_, user = s.bodies[0]["messages"]
     assert "Today is Sunday, 2026-11-29." in system["content"]
-    assert "Today is Sunday, 29 November 2026 (2026-11-29).\nQuestion: car motor" \
-        in user["content"]
+    assert "Today is Sunday, 29 November 2026 (2026-11-29). Yesterday was Saturday, 28 " \
+        "November 2026 (2026-11-28). Time zone: UTC" in user["content"]  # SEARCH2: and the zone
+    assert re.search(r"Time zone: UTC[+-]\d\d:\d\d[^\n]*\.\nQuestion: car motor", user["content"])

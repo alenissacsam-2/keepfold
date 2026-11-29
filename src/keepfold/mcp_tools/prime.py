@@ -130,7 +130,8 @@ class PrimeTools:
                    else any(b.startswith(f"## {prime.ATTEMPT_HEAD}\n") for b in parts))
         offer = "" if attempt else self._offer(
             [h["id"] for h in hits if h.get("kind") == "concept" and h.get("match") != "linked"])
-        return {"context": context, "touch": touch, **({"chat": chat} if chat else {}),
+        return self._said(self._query(prompt), {  # what a date or an order was read as
+                "context": context, "touch": touch, **({"chat": chat} if chat else {}),
                 **({"tags": tagged} if tagged else {}),
                 "next": self._next(
             "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. "
@@ -139,7 +140,7 @@ class PrimeTools:
             + "Record everything durable at once, unasked; about them: their own words -> "
               "keepfold_patch with user_confirmed=true, your inference without it (saved as a "
               "guess); ask only when it clashes with a line they gave." + offer)
-            + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")}
+            + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")})
 
     def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True
                       ) -> tuple[list[str], dict, list[dict]]:
@@ -188,9 +189,14 @@ class PrimeTools:
         # Lately
         shown = set(books[0]) | {m for b in parts if b.startswith(f"## {prime.ATTEMPT_HEAD}\n")
                                  for m in re.findall(r"\[\[([^\]|#^]+)", b)}
+        # a date, an order or a service in the prompt filters and sorts the related pages
+        # (keepfold.query), topped up past the pool by keyword within the range
+        q = self._query(prompt)
+        keep = self._q_keep(q, None)
+        ranked = self._q_hits(q, hits, keep, PRIME_POOL) if keep is not None or q.sort else hits
         ids = list(dict.fromkeys(  # X-ray pins first, then the ranked hits
             [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])]
-            + [h["id"] for h in hits if (n := notes.get(h["id"])) and not topics.is_hub(n)
+            + [h["id"] for h in ranked if (n := notes.get(h["id"])) and not topics.is_hub(n)
                and n["kind"] != "me" and h["id"] not in xs["mute"] and h["id"] not in shown
                ][:PRIME_RECALLS]))
         ids = [i for i in ids if i not in shown and notes[i]["kind"] != "me"]  # pins too
