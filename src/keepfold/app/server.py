@@ -1034,7 +1034,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         _log_exc()
     try:  # D12 B1: the brain port, up while the app runs (nothing uses it yet)
         from keepfold.app import brain
-        app.brain = brain.Brain(app.token)
+        app.brain = brain.Brain(app.token, root=lambda: app.root)
     except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
         _log_exc()
     try:

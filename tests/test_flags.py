@@ -6,7 +6,7 @@ from conftest import events, run
 
 from keepfold import doctor, flags, taint
 
-DEFAULTS = {flags.night: False, flags.warm_hook: False, flags.prime_rank: "words",
+DEFAULTS = {flags.night: False, flags.warm_hook: True, flags.prime_rank: "words",
             flags.mcp_tools: "all"}
 
 

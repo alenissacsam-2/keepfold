@@ -605,7 +605,33 @@ def rows(root: Path | None) -> list[dict]:
                     "value": "off in System Settings", "action": None,
                     "detail": "Keepfold's reminders and update notices don't pop up. Turn them "
                               "on in System Settings, Notifications, Keepfold."})
+    if v["ok"] and (row := prompt_row(root)):
+        out.append(row)
     return out + pass_rows(root if v["ok"] else None)
+
+
+ON_TIME = 0.8  # the share of prompt hook outcomes on time below which the row warns
+
+
+def prompt_row(root: Path) -> dict | None:
+    """D12 B2: the prompt hook's last outcomes (app.brain.outcomes: the app's ring, else the
+    vault's file) as how many were on time and the p95; none while app.warm_hook is off or
+    nothing has run. A refused one (another vault) is not counted."""
+    from keepfold import flags
+    from keepfold.app import brain
+    if not flags.warm_hook():
+        return None
+    rows = [r for r in brain.outcomes(root) if r["c"] != "vault"]
+    if not rows:
+        return None
+    on = sum(r["c"] in ("warm", "cold") for r in rows)
+    ms = sorted(r["ms"] for r in rows)
+    p95 = ms[max(0, -(-len(ms) * 95 // 100) - 1)]  # nearest rank
+    ok = on >= ON_TIME * len(rows)
+    return {"id": "prompt", "label": "Prompt context", "state": "ok" if ok else "warn",
+            "value": f"{on} of the last {len(rows)} on time (p95 {p95 / 1000:.2f} s)",
+            "detail": None if ok else "Some AI apps got your context late; Keepfold keeps "
+                                      "trying.", "action": None}
 
 
 def pass_rows(root: Path | None) -> list[dict]:
