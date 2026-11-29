@@ -25,13 +25,13 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **Known issues in 0.7.0 (a fix is in progress).** Search does not do what you would expect yet, so check its answers:
-> - Dates in a question ("yesterday", "last week", "in May", "earliest", "latest") do not filter or sort the results.
-> - "What did I watch?" questions are not answered from your stored browsing; you may get old, unrelated notes instead. JioHotstar is not yet counted as a video site.
-> - The search model is English-only, so titles in Hindi, Malayalam and other languages match poorly.
-> - With no local model set up, Chat shows an error instead of your search results; and when a local model is configured in LM Studio, asking a question loads it, although the panel says no model is set up.
+> **New in 0.8.0: search, rebuilt.** Keepfold now reads the dates ("last week", "in May", "the first time"), sites ("on YouTube") and lists or counts in a question before it searches, in English, Hindi and Malayalam, typed in their own script or in English letters. You can also choose the search model in Setup: **Fast** (the default, English first) or **Best for meaning** (better at meaning and at Hindi and Malayalam, with a bigger download). The numbers are in [Search quality](#search-quality).
 >
-> The next release fixes these and adds a choice of search models for your computer, with a benchmark here in this README.
+> **Known issues in 0.8.0:**
+> - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो", but "radio" does not find "रेडियो", and when your notes have both spellings, each one finds only its own pages by sound.
+> - Thai, Lao, Khmer and Burmese words are not split, so a word inside a longer run of text may not be found.
+> - Best for meaning has been checked on Windows only so far.
+> - Keepfold's developer wrote the benchmark questions, so your own data will score differently.
 
 *Keepfold was called Cortex before 0.6.2. Version 0.6.2 moves your settings, your vault folder and your AI-app connections over by itself the first time it runs; see [Coming from Cortex](docs/INSTALL.md#coming-from-cortex).*
 
@@ -85,7 +85,7 @@ OpenMemory: https://mem0.ai/blog/introducing-openmemory-mcp (2025 announcement: 
   - [The app, section by section](#the-app-section-by-section)
   - [Using it](#using-it)
   - [Privacy](#privacy)
-  - [How well it works](#how-well-it-works)
+  - [How well it works](#how-well-it-works) (and [search quality](#search-quality))
   - [How Keepfold differs](#how-keepfold-differs)
   - [How it works](#how-it-works)
   - [Local models](#local-models)
@@ -224,7 +224,7 @@ Without the app, or as a developer: see [Install on macOS and Linux](#install-on
 
 **Does it cost anything?** Keepfold is free and open source (MIT). Your AI apps' own plans are separate. The optional local model is free; the optional cloud model is billed by whichever provider you use.
 
-**Which AI apps work with it?** Claude Desktop, Claude Code, Codex CLI, Gemini CLI, Cursor, VS Code (Copilot), Windsurf, Antigravity and LM Studio connect in one click; Zed, Cline, GitHub Copilot CLI and JetBrains Junie can be connected too. For ChatGPT and Gemini on the web, which can't plug in, the app gives you a short "context pack" to copy and paste. [Step-by-step for each app.](docs/CONNECT.md)
+**Which AI apps work with it?** Claude Desktop, Claude Code, Codex CLI, Gemini CLI, Cursor, VS Code (Copilot), Windsurf (now Devin Desktop), Antigravity and LM Studio connect in one click; Zed, Cline, GitHub Copilot CLI and JetBrains Junie can be connected too. For ChatGPT and Gemini on the web, which can't plug in, the app gives you a short "context pack" to copy and paste. [Step-by-step for each app.](docs/CONNECT.md)
 
 **Is my data private?** Yes, by default. Everything stays in your folder and in `~/.keepfold/` on your computer. An AI app you connect sees only what Keepfold hands it (for Claude, that goes to Anthropic like the rest of your chat). Notes you mark private stay out of it, except a person's page that an app asks for by name. [The details.](#privacy)
 
@@ -295,7 +295,7 @@ Keepfold is its own Windows app: a window and a tray icon. The window shows a pa
 
 - **Private switch** (header, Windows Hello): shows private notes and private browsing on the home page for 10 minutes; minimising the window locks it again. Chat answers from private notes without it, unless you turn off **Private notes and browsing** in Chat settings.
 - **Saved chats:** past and new Claude Code, Desktop Code and Cowork chats become pages every 5 minutes, with no model. In the Claude desktop app's Chat tab, Claude logs each chat as it goes, and a safety net records topics a chat forgot to log.
-- **Setup:** vault, connect AI apps, search model (a one-time download of about 150 MB; without it, search uses keywords only), add your history, local model, try it. Keepfold never changes notes already in the folder you pick.
+- **Setup:** vault, connect AI apps, search model (Fast, a one-time download of about 65 MB, or Best for meaning, about 200 MB; without one, search uses keywords only), add your history, local model, try it. Keepfold never changes notes already in the folder you pick.
 - **Add your history:** when a claude.ai, ChatGPT or Google Takeout export lands in your Downloads folder, Home offers to import it in one click.
 - **Browsing:** after your first import, new history comes in by itself every 10 minutes while the app runs, since browsers keep only about 90 days. The local model checks new page titles only while the computer is idle and the model is already loaded.
 - **Chat:** never uses a cloud model. **Attach a file** to ask about a PDF, Word or text file; **Save to your brain** imports it. Questions about your own record ("what's due?", "summarize my week", "which sites did I visit this month?") are answered from Keepfold's data, even with no model.
@@ -414,6 +414,41 @@ Search by meaning scores every chunk of every page against your question. Adding
 | 10,011 | 100,011 | 68 ms | 614 ms | 215 ms |
 <!-- /numbers:semantic -->
 
+### Search quality
+
+How often does search put the right pages first? The benchmark has 312 made-up notes, AI chats and YouTube visits, and 116 questions with graded answers: in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on 30 Nov 2026 on the laptop above, CPU only.
+
+| Search | All 116 | English (53) | Hindi (30) | Malayalam (31) | Time per question (median) |
+|---|---|---|---|---|---|
+| Keepfold 0.7.0 | 0.638 | 0.743 | 0.548 | 0.524 | 17 ms |
+| 0.8.0, **Fast** (the default) | **0.743** | 0.752 | 0.720 | 0.732 | 18 ms |
+| 0.8.0, **Best for meaning** | **0.855** | 0.869 | 0.856 | 0.821 | 58 ms |
+| 0.8.0, words only (no model downloaded) | 0.735 | 0.749 | 0.686 | 0.742 | 1 ms |
+
+What changed in 0.8.0:
+- A question is read once, before any search: its dates, sites, and whether it asks for a list, a count, or the first or latest time. Lists and counts are answered by code from your data.
+- Full-text search keeps the vowel signs of Indian scripts inside a word. Before, it split words at them, so "काल" matched "कुल केला".
+- Hindi and Malayalam typed in English letters match by sound: "veedu" finds "വീട്". Longer words also meet across spellings and scripts: "biriyani" finds "biryani" and "ബിരിയാണി", "video" finds "वीडियो".
+- Each model has its own score floor, measured on this benchmark. The English model leaves a question in Hindi or Malayalam script to the word and sound matches, where its scores were noise.
+- The English reranker is off by default. It added 0.002 to 0.005 to the score and about half a second to the slowest questions.
+
+To choose a search model, open the app's Setup → Search model and click **Use this model**, or in a terminal:
+
+| | Fast (`fast`) | Best for meaning (`meaning`) |
+|---|---|---|
+| Model | [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | EmbeddingGemma 2 ([onnx-community/embeddinggemma-2-ONNX](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX)) |
+| Download | about 65 MB | about 200 MB |
+| Peak memory in the benchmark | about 0.5 GB | about 2.2 GB |
+| Languages | English | many, Hindi and Malayalam among them |
+| Licence | MIT | [Apache 2.0](https://ai.google.dev/gemma/docs/gemma_4_license), with Gemma's prohibited use policy |
+
+```
+keepfold model use meaning
+keepfold model download
+```
+
+Either way, Keepfold downloads the model and builds its index at low priority. Search keeps using Fast until that index is complete, so it never stops working. `keepfold model status` shows where it stands, and `keepfold model prune` deletes the model you no longer use.
+
 ### Chat's answers from your own data
 
 Questions such as "which sites did I visit this week?", "summarize my day" or "what's due?" are answered from Keepfold's records, not by a model. The vault here is heavy on purpose: 90 days of browsing with 2,000 sites a day, 10,000 notes and 20,000 study events. The first call after an import also reads the data into memory; later calls reuse it. In this run "Summarize my day" is the first question that needs the notes, so its first call also builds the search index of all 10,000 notes from scratch, which Keepfold does once per vault (see [Start-up and indexing](#start-up-and-indexing)). Script: [scripts/bench_chat_data.py](scripts/bench_chat_data.py).
@@ -516,7 +551,7 @@ flowchart TB
         BS[("Browse store<br/>visits, one item per video or page")]
         SRCH["Search<br/>see the next diagram"]
         FOLD["Levels and FSRS states<br/>folded from events"]
-        NIGHT["Night pass, after each chat import<br/>files chats under your topics,<br/>proposes decisions for your OK"]
+        NIGHT["Night pass, off by default<br/>after each chat import, files chats<br/>under your topics, proposes decisions"]
         LLM["Local model, optional<br/>Ollama or LM Studio"]
     end
     CLOUD["Cloud model<br/>opt-in, off by default"]
