@@ -54,11 +54,42 @@ def test_unreadable_files_counted_without_names(vault, monkeypatch):
     assert CANARY not in repr(r) and CANARY not in repr(_rows(vault))
 
 
-def test_placeholder_counts_as_unreadable_without_opening(vault, monkeypatch):
+def test_placeholder_is_not_unreadable_and_never_opened(vault, monkeypatch):
     f = vault / "concepts" / f"{CANARY}.md"
     f.parent.mkdir(exist_ok=True)
     f.write_text("fine", encoding="utf-8")
     monkeypatch.setattr(sync_copies, "can_check_attributes", lambda: True)
     monkeypatch.setattr(sync_copies, "attributes", lambda e: sync_copies.OFFLINE_ATTRS)
     monkeypatch.setattr("builtins.open", lambda *a, **k: pytest.fail("a placeholder was opened"))
-    assert sync_copies.unreadable(vault) >= 1
+    assert sync_copies.unreadable(vault) == 0
+
+
+def test_second_probe_opens_nothing_and_a_change_is_reread(tmp_path, monkeypatch):
+    d = tmp_path / "v"
+    d.mkdir()
+    for i in range(20):
+        (d / f"p{i}.md").write_text("ok", encoding="utf-8")
+    (d / "bad.md").write_bytes(b"\xff\xfe")
+    opens = []
+    real = open
+    monkeypatch.setattr("builtins.open", lambda p, *a, **k: (opens.append(p), real(p, *a, **k))[1])
+    assert sync_copies.unreadable(d) == 1 and len(opens) == 21
+    opens.clear()
+    assert sync_copies.unreadable(d) == 1 and opens == []
+    (d / "bad.md").write_text("fixed now", encoding="utf-8")
+    assert sync_copies.unreadable(d) == 0 and len(opens) == 1
+
+
+def test_perf_note_two_probes_on_3000_files(tmp_path, capsys):
+    import time
+    for i in range(3000):
+        (tmp_path / f"p{i}.md").write_text("x" * 200, encoding="utf-8")
+    t = time.perf_counter()
+    sync_copies.unreadable(tmp_path)
+    t1 = time.perf_counter() - t
+    t = time.perf_counter()
+    sync_copies.unreadable(tmp_path)
+    t2 = time.perf_counter() - t
+    with capsys.disabled():
+        print(f"\nunreadable(): first probe {t1:.3f} s, second {t2:.3f} s (3000 files)")
+    assert t2 <= t1

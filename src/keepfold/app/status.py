@@ -738,8 +738,8 @@ def sync_rows(root: Path) -> list[dict]:
     if bad:
         out.append({"id": "unreadable", "label": "Unreadable files", "state": "warn",
                     "action": None, "count": bad, "value": str(bad),
-                    "detail": "Pages or event files Keepfold could not read: online-only files "
-                              "not downloaded yet, or a broken encoding."})
+                    "detail": "Pages or event files Keepfold could not read (broken "
+                              "encoding or a read error)."})
     return out
 
 

@@ -163,19 +163,34 @@ def offline(root: Path) -> int | None:
     return sum(bool(attributes(e) & OFFLINE_ATTRS) for e in _files(root))
 
 
+_READABLE: dict[str, dict[str, tuple]] = {}  # root -> path -> ((size, mtime_ns), readable)
+
+
 def unreadable(root: Path) -> int:
-    """How many pages and event files cannot be read as UTF-8 text: a placeholder (counted
-    without opening it, so nothing downloads), a read error or a broken encoding."""
-    n = 0
+    """How many pages and event files cannot be read as UTF-8 text (a read error or a broken
+    encoding). Placeholders are skipped, never opened (`offline` counts them). A stat-only walk:
+    only a file new or changed (size, mtime) since the last call in this process is decoded."""
+    old, new, n = _READABLE.get(str(root), {}), {}, 0
     for e in _files(root):
         if can_check_attributes() and attributes(e) & OFFLINE_ATTRS:
-            n += 1
             continue
         try:
-            with open(e.path, "rb") as f:
-                f.read().decode("utf-8")
-        except (OSError, UnicodeDecodeError):
+            st = e.stat()
+            sig = (st.st_size, st.st_mtime_ns)
+        except OSError:
             n += 1
+            continue
+        hit = old.get(e.path)
+        if hit is None or hit[0] != sig:
+            try:
+                with open(e.path, "rb") as f:
+                    f.read().decode("utf-8")
+                hit = (sig, True)
+            except (OSError, UnicodeDecodeError):
+                hit = (sig, False)
+        new[e.path] = hit
+        n += not hit[1]
+    _READABLE[str(root)] = new
     return n
 
 
