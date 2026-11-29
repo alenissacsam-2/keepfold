@@ -307,6 +307,9 @@ class Index:
         self._hidden: set[str] = set()  # planner.hidden as of the last refresh
         self._held: dict[str, Note] = {}  # id -> its note, private only by `_hidden`: lifting
         # that re-adds it from here, without a parse
+        # id -> (body, names, search columns, phonetic columns, phw words): a page re-added with
+        # the same body object (a withhold switch, as the X-ray's dry runs do) skips the folds
+        self._derived: dict[str, tuple] = {}
         # playbook id -> its own `scope:` (None: all), parsed even while hidden, so `withhold`
         # can keep out the ones a client's profile does not allow (access.scope_own)
         self.playbook_scopes: dict[str, object] = {}
@@ -358,6 +361,7 @@ class Index:
             warm(fresh)
         with self.db:
             for path in [p for p in self._stats if p not in seen]:
+                self._derived.pop(self._ids.get(path), None)
                 self._drop(self._ids.pop(path, None))
                 del self._stats[path]
                 self.dirty = True
@@ -511,11 +515,15 @@ class Index:
         domain = str(f.get("domain") or (entry.domain if entry else "") or "")
         self._notes[note.id] = {"kind": note.kind, "title": title, "fields": _plain(f),
                                 "body": note.body}
-        cols = [*map(normalize_for_search, (title, " ".join(aliases(f)), " ".join(headings),
-                                            note.body))]
+        names = (title, " ".join(aliases(f)))
+        if (hit := self._derived.get(note.id)) and hit[0] is note.body and hit[1] == names:
+            cols, phon, words = hit[2:]
+        else:
+            cols = [*map(normalize_for_search, (*names, " ".join(headings), note.body))]
+            *phon, words = translit.columns(f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
+            self._derived[note.id] = (note.body, names, cols, phon, words)
         rowid = self._rowid[note.id] = self.db.execute(
             "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)", (note.id, note.kind, *cols)).lastrowid
-        *phon, words = translit.columns(f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
         self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
                         (rowid, note.id, *phon))
         if words:
