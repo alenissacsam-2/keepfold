@@ -399,8 +399,8 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
 
 
 REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
-# config.yaml's top-level `vault:` value, block (`vault: D:/V`) or flow (`{exclude: [], vault:
-# D:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
+# config.yaml's top-level `vault:` value, block (`vault: X:/V`) or flow (`{exclude: [], vault:
+# X:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
 VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)",
                         re.M)
 
