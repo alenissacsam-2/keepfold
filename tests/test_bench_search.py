@@ -50,8 +50,8 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     assert {"lang en", "script en-latin", "type title", "latency"} <= set(s)
     md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
                     "ram_mb": 1, "base_mb": 1,
-                    "runs": [{"rerank": "none", "floor": floor, "summary": s}]}], 10)
-    assert "| fake | 0.62 | none |" in md and "| type title |" in md
+                    "runs": [{"rerank": "none", "mode": "weighted@0.62", "summary": s}]}], 10)
+    assert "| fake | weighted@0.62 | none |" in md and "| type title |" in md
 
 
 def test_metrics_and_prefixes():

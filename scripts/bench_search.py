@@ -6,8 +6,10 @@ browsing visits, English, Hindi and Malayalam, script and romanised, June 2025 t
 1 = related). Each model gets a fresh vault in a temp dir: notes go to notes/, chats to
 resources/ (an imported chat page: `Timeline:` with `Source:`), each visit to browse/ as one
 page (title, site, channel, day). Every question runs through `semantic.recall` itself (limit
-10, hops 1, as keepfold_recall), at the shipped MIN_COS floor and with no floor, with no
-reranker, the shipped English one, and a multilingual one. Date, earliest/latest and "what
+10, hops 1, as keepfold_recall) in each fusion mode: the shipped weighted sum at the shipped
+MIN_COS floor and with no floor, and recall's eval-only reciprocal rank fusion (which does not
+depend on a model's cosine scale); with no reranker, the shipped English one, and a
+multilingual one. Date, earliest/latest and "what
 did I watch" questions are path questions: chat routes them; here they only measure what
 retrieval alone finds.
 
@@ -18,7 +20,7 @@ official Hugging Face repos into .bench/models (git-ignored; never ~/.keepfold);
 stdout and .bench/results/.
 
     uv run python scripts/bench_search.py [--models bge-small,e5-small] [--rerank none,en,m3]
-                                          [--floors 0.62,0] [--questions 100]
+                                          [--modes weighted@0.62,rrf@0] [--questions 100]
 """
 
 from __future__ import annotations
@@ -124,14 +126,14 @@ def patched(floor: float):
 
 
 def run(idx: Index, questions: list[dict], embed, score=None,
-        floor: float = semantic.MIN_COS) -> list[dict]:
+        floor: float = semantic.MIN_COS, fuse: str = "weighted") -> list[dict]:
     """Each question through `semantic.recall`: {id, got (ranked ids), ms}."""
     out = []
     with patched(floor):
-        semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score)
+        semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score, fuse=fuse)
         for q in questions:
             t = time.perf_counter()
-            hits = semantic.recall(idx, q["q"], embed, LIMIT, rerank_with=score)
+            hits = semantic.recall(idx, q["q"], embed, LIMIT, rerank_with=score, fuse=fuse)
             out.append({"id": q["id"], "got": [h["id"] for h in hits],
                         "ms": (time.perf_counter() - t) * 1000})
     return out
@@ -237,7 +239,7 @@ def reranker(key: str):
     return lambda query, texts: [float(x) for x in model.rerank(query, list(texts))]
 
 
-def one_model(key: str, rerank: list[str], floors: list[float], questions: list[dict]) -> dict:
+def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dict]) -> dict:
     docs = load("docs.jsonl")
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
         idx = make_vault(Path(tmp) / "vault", docs)
@@ -251,9 +253,10 @@ def one_model(key: str, rerank: list[str], floors: list[float], questions: list[
         runs = []
         for rk in rerank:
             score = reranker(rk) if RERANKERS[rk] else None
-            for floor in floors:
-                rows = run(idx, questions, embed, score, floor)
-                runs.append({"rerank": rk, "floor": floor, "rows": rows,
+            for mode in modes:
+                fuse, floor = mode.split("@")
+                rows = run(idx, questions, embed, score, float(floor), fuse)
+                runs.append({"rerank": rk, "mode": mode, "rows": rows,
                              "summary": summarise(rows, questions)})
         return {"model": key, "name": MODELS[key]["name"], "dim": dim, "index_s": index_s,
                 "disk_mb": _folder_mb(BENCH / "models" / key), "ram_mb": ram,
@@ -273,14 +276,14 @@ def report(results: list[dict], n_questions: int) -> str:
            f"Retrieval = the questions without date routing; path = date, earliest/latest "
            f"and watch questions (chat routes them; here retrieval alone).", "",
            "## Overall", "",
-           "| model | floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all | nDCG path "
+           "| model | fusion@floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all | nDCG path "
            "| p50 ms | p95 ms | index s | disk MB | peak RAM MB |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         for run_ in r["runs"]:
             s = run_["summary"]
             ret = s.get("retrieval questions", s["all"])
-            out.append(f"| {r['model']} | {run_['floor']} | {run_['rerank']} | "
+            out.append(f"| {r['model']} | {run_['mode']} | {run_['rerank']} | "
                        + " | ".join(_f(ret[m]) for m in METRICS)
                        + f" | {_f(s['all']['nDCG@10'])} | "
                        f"{_f(s['path questions']['nDCG@10']) if 'path questions' in s else '-'}"
@@ -291,7 +294,7 @@ def report(results: list[dict], n_questions: int) -> str:
             ""]
     for r in results:
         out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): nDCG@10 / R@10 per slice", ""]
-        cols = [f"floor {x['floor']}, {x['rerank']}" for x in r["runs"]]
+        cols = [f"{x['mode']}, {x['rerank']}" for x in r["runs"]]
         out += ["| slice | n | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
         names = sorted(r["runs"][0]["summary"], key=lambda g: (g != "all", g))
         for g in names:
@@ -308,14 +311,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--models", default=",".join(MODELS))
     ap.add_argument("--rerank", default="none,en,m3")
-    ap.add_argument("--floors", default=f"{semantic.MIN_COS},0")
+    ap.add_argument("--modes", default=f"weighted@{semantic.MIN_COS},weighted@0,rrf@0",
+                    help="fusion@cosine floor, comma separated")
     ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
     questions = load("questions.jsonl")[:a.questions or None]
-    rerank, floors = a.rerank.split(","), [float(x) for x in a.floors.split(",")]
+    rerank, modes = a.rerank.split(","), a.modes.split(",")
     if a.one:
-        print(json.dumps(one_model(a.one, rerank, floors, questions)))
+        print(json.dumps(one_model(a.one, rerank, modes, questions)))
         return
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-home-") as home:
         # the child never sees the real home: no ~/.keepfold, no Hugging Face token or cache
@@ -324,7 +328,7 @@ def main() -> None:
         results = []
         for key in a.models.split(","):
             p = subprocess.run([sys.executable, __file__, "--one", key, "--rerank", a.rerank,
-                                "--floors", a.floors, "--questions", str(a.questions)],
+                                "--modes", a.modes, "--questions", str(a.questions)],
                                env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
             if p.returncode:
                 print(f"{key}: failed (exit {p.returncode}); left out", file=sys.stderr)
