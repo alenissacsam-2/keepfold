@@ -43,7 +43,7 @@ from keepfold import quarantine, vault_format
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, sqlite_ro_uri
 
 # the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
-KEEP = {"manual": 10, "update": 3}
+KEEP = {"manual": 10, "update": 3, "migrate": 3}  # migrate: keepfold.migrations, before a run
 CHAT_STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE
 # store.PATH, vectors.CACHE and semantic.CACHE (not imported: numpy is slow to load), and the
 # night ledger (night.ledger.PATH: ids, hashes and counts only, so --no-private keeps it)

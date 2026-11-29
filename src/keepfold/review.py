@@ -686,13 +686,30 @@ def _baseline(vault) -> dict | None:
                                                                    dict) else None
 
 
+def logged_baseline(events) -> dict | None:
+    """The baseline's copy in the log (format step 0006, keepfold.migrations): the newest
+    `change` event with payload note `guard_baseline`, its {page: line hashes}; else None."""
+    for e in reversed(list(events)):
+        p = _payload(e) if e.get("kind") == "change" else {}
+        if p.get("note") == "guard_baseline" and isinstance(p.get("lines"), dict):
+            return p["lines"]
+    return None
+
+
 def guard(vault, events) -> tuple[dict | None, set]:
     """R5a: ({page: line hashes Keepfold wrote or found at the baseline}, None before the
     baseline is taken; the hashes of the kept card keys). Written: an unvoided change on a
     GUARDED page listing its `lines` (keepfold_patch), or a retire's `kept` line it stamped with
-    `(since …)` (R13a); kept: a `dismiss` change on id OUTSIDE."""
-    base = _baseline(vault)
+    `(since …)` (R13a); kept: a `dismiss` change on id OUTSIDE. The baseline is GUARD_FILE, else
+    its copy in the log; with both gone from a vault whose format step 0006 ran, it is empty, so
+    every line Keepfold did not write counts as changed outside (D7 §2.7: fails closed)."""
     events = list(events)
+    base = _baseline(vault)
+    if base is None:
+        base = logged_baseline(events)
+    if base is None and "0006-baselines" in vault_format.applied_ids(
+            vault_format.state(vault.root).stamp):
+        base = {}
     voided, ok, kept = _voided(events), {p: set() for p in GUARDED}, set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
@@ -726,9 +743,9 @@ def outside_lines(vault, events) -> list[dict]:
 def record_baseline(vault) -> bool:
     """R5a, first run: with no GUARD_FILE yet, every guarded line present now is written there
     as Keepfold's own (through keepfold.vault, under its lock), so nothing the owner has on upgrade
-    is withheld. A cache file, as the X-ray's, never a note; True when it wrote one.
-    shortcut: a deleted file is taken again from the pages as they are then; an event in the
-    log if a program that deletes it ever matters (it could edit the log as well)."""
+    is withheld. A cache file, as the X-ray's, never a note; True when it wrote one. Run once by
+    format step 0006 (keepfold.migrations), which also copies it into the log; prime and Review
+    no longer take it lazily."""
     path = vault.root / GUARD_FILE
     if path.is_file() or not vault_format.writable(vault.root):  # D7 §2.6: taken when writable
         return False

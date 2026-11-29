@@ -545,7 +545,11 @@ class Vault:
         self._token = self._take(self._lock_path, timeout)
 
     def _take(self, path: Path, timeout: float) -> str:
-        vault_format.check_writable(self.root)  # D7 §2.1: every lock passes the format gate
+        # D7 §2.1: every lock passes the format gate, but for the thread migrating this Vault
+        # (vault_format.migrating): per Vault and thread, so the same Vault's other threads (an
+        # MCP server's tool calls) still get vault_upgrading instead of waiting on the lock
+        if getattr(self, "_migrating", None) != threading.get_ident():
+            vault_format.check_writable(self.root)
         path.parent.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
         while True:

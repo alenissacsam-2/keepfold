@@ -28,6 +28,7 @@ from keepfold import (
     ask,
     askfile,
     chat_facts,
+    chat_pages,
     chat_study,
     chats,
     dates,
@@ -989,10 +990,61 @@ def _inert(text: str) -> str:
 
 class Route(NamedTuple):
     """A question Keepfold answers from its own data: the step line, and either `data` (its
-    words, no model) or `fq` (a chat_facts query: counted by code, a model may word it)."""
+    words, no model) or `fq` (a chat_facts query: counted by code, a model may word it), with
+    its `facts` when routing already read them (`_route`, D20 rule a)."""
     step: str
     data: Callable[[], str] | None = None
     fq: dict | None = None
+    facts: dict | None = None
+
+
+# D20 §2.3 (a): these answers, empty, fall through to the passage search ("what book did I
+# choose for ...?" with no decision page); the others' "nothing" is itself the answer
+_FALLS_THROUGH = ("decisions", "between")
+# D20 §2.3 (b): these are written by Keepfold (`chat_facts.say`, an about's lead lines), no model
+_BY_CODE = (*chat_facts.PAGE_KINDS, "about")
+
+
+def _picked_named(text: str, item: str | None) -> str:
+    """D20 P1: `text` with the item its pick phrase ("the second one") picks named after it:
+    "... the second one (TinySQL (14 commits))?"; unchanged with no pick phrase."""
+    m = _PICK.search(text) if item else None
+    if not m:
+        return text
+    end = m.end() + len(o[0] if (o := re.match(r"\s+ones?\b", text[m.end():])) else "")
+    return f"{text[:end]} ({item}){text[end:]}"
+
+
+def _leads(found: list[dict]) -> str:
+    """D20 D4: a line per passage, its first 1 or 2 sentences (`chat_pages.lead`, page text as
+    plain text), cited by its number."""
+    out = []
+    for n, p in enumerate(found, 1):
+        first, _, rest = p["text"].partition("\n")  # a page's passage opens with its title
+        if s := chat_pages.lead(rest if first.strip() == p["title"].strip() else p["text"], 2,
+                                2 * chat_pages.LEAD_MAX):
+            out.append(f"- *{chat_study._title(p['title']) or p['path']}*: {s} [{n}]")
+    return "\n".join(out)
+
+
+def _code_pages(vault: Vault, fq: dict, facts: dict, sources: dict, stats: dict) -> list[dict]:
+    """The passages a code-written answer (`_BY_CODE`) is about: a page answer's pages (and the
+    decisions that replaced them), at most PAGES_READ; an about's topic page, then the passage
+    search's 4 (with the search model), the period its facts cover (a subject's page, undated,
+    only with no period)."""
+    if fq["kind"] != "about":
+        return _page_passages(vault, [*dict.fromkeys(
+            i for r in facts["rows"] for i in (r["id"], r.get("by")) if i)][:PAGES_READ])
+    page = facts.get("page")
+    found = _page_passages(vault, [page["id"]] if page and (
+        page.get("day") or fq["lo"] == chat_facts.FIRST_DAY) else [])
+    if semantic.load_embedder() is not None:
+        seen = {p["path"] for p in found}
+        found += [p for p in ask._passages(
+            vault, fq["term"], 4, sources=sources, stats=stats,
+            between=None if fq["lo"] == chat_facts.FIRST_DAY else (fq["lo"], fq["hi"]),
+            topic=fq["term"]) if p["path"] not in seen]
+    return found
 
 
 def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
@@ -1016,20 +1068,27 @@ def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
                                                      bool(s["sources"].get("private")))
                      if s["sources"].get("notes") else NOTES_OFF)
     if not leans and (fq := chat_facts.route(text, own, today)) is not None:
-        return Route(chat_facts.step(fq, today), fq=fq)  # a model, if any, only words it
+        if fq["kind"] not in _FALLS_THROUGH and not fq.get("named"):
+            return Route(chat_facts.step(fq, today), fq=fq)  # a model, if any, only words it
+        facts = chat_facts.facts(vault, fq, s["sources"])
+        if not chat_facts.empty(facts):
+            return Route(chat_facts.step(fq, today), fq=fq, facts=facts)
     return None
 
 
 def _by_code(vault: Vault, r: Route, sources: dict, today: date) -> str:
     """Route `r`'s answer in Keepfold's own words, no model."""
-    return r.data() if r.data else chat_facts.say(chat_facts.facts(vault, r.fq, sources), today)
+    return r.data() if r.data else chat_facts.say(
+        r.facts or chat_facts.facts(vault, r.fq, sources), today)
 
 
 _SPLIT = re.compile(r",?\s+and\s+|\s*;\s+", re.I)
 _WH = re.compile(r"\b(?:what|which|who|whom|whose|when|where|why|how)\b", re.I)
 _AUX = re.compile(r"\s*(?:is|are|was|were|do|does|did|can|could|should|would|will|have|has"
                   r"|had)\b", re.I)
-_NO_SPLIT = re.compile(r"^\s*compare\b|\bvs\.?(?!\w)|\bversus\b", re.I)
+# "..., and did I reverse it later?" asks about the first half's own answer (D20 D2)
+_NO_SPLIT = re.compile(r"^\s*compare\b|\bvs\.?(?!\w)|\bversus\b"
+                       r"|\band did i (?:reverse|change|undo|switch) (?:it|that)\b", re.I)
 HALF_WORDS = 3  # "where and when ...?" is one question
 
 
@@ -1208,8 +1267,9 @@ def _route_stage(t: SimpleNamespace) -> bool:
         return _route(vault, h, _when(h, today), today, not prev, s)
     split = [(h, half(h)) for h in halves(text, lambda h: half(h) is not None)] \
         if not files and not read and not (leans and prev) else []
+    # a chat's first question leans on nothing: its "it" is its own ("..., and did I reverse it?")
     route = None if files or read or any(r for _, r in split) else \
-        _route(vault, text, own, today, not prev, s, leans)
+        _route(vault, text, own, today, not prev, s, leans and bool(prev))
     split = split if route is None else []
     codes = [route] if route and route.fq is None else \
         [r for _, r in split] if split and all(r for _, r in split) else []
@@ -1259,7 +1319,8 @@ def _route_stage(t: SimpleNamespace) -> bool:
         runner, blocked = None, None if files else ask.NO_MODEL
     if blocked:  # the routed half by code, and why the rest has no answer
         codes, listed, passages = [front], "", False
-    vars(t).update(got=got, said=said, query=query, split=split, route=route, codes=codes,
+    vars(t).update(asked=_picked_named(text, item),  # the model's question (D20 P1)
+                   got=got, said=said, query=query, split=split, route=route, codes=codes,
                    front=front, searches=searches, fq=fq, listed=listed, passages=passages,
                    searched_pages=searched_pages, days=days, blocked=blocked, runner=runner)
     return True
@@ -1296,26 +1357,24 @@ def _retrieve(t: SimpleNamespace) -> None:
             emit({"t": "tok", "s": parts[-1]})
     elif fq is not None:
         emit({"t": "step", "s": route.step})
-        facts = chat_facts.facts(vault, fq, s["sources"])
+        facts = route.facts or chat_facts.facts(vault, fq, s["sources"])
+        code = fq["kind"] in _BY_CODE and not chat_facts.empty(facts)
         if cancel is not None and cancel.is_set():
             pass
-        elif chat_facts.empty(facts) or (runner := _facts_runner(runner)) is None:
+        elif code or chat_facts.empty(facts) or (runner := _facts_runner(runner)) is None:
             emit({"t": "facts", "facts": facts})  # before the words, for the facts box
-            parts.append(chat_facts.say(facts, today))
+            said = chat_facts.say(facts, today)
+            if code:  # D20 §2.3 (b): the pages it is about, read to be cited
+                found = _code_pages(vault, fq, facts, s["sources"], stats)
+                if fq["kind"] == "about" and (more := _leads(found)):
+                    said += "\n\n" + more  # D4: a line per page
+            parts.append(said)
             emit({"t": "tok", "s": parts[0]})
         else:
             emit({"t": "facts", "facts": facts})
-            if fq["kind"] == "about" and semantic.load_embedder() is not None:
-                found = ask._passages(vault, fq["term"], 4, sources=s["sources"], stats=stats,
-                                      between=None if fq["lo"] == chat_facts.FIRST_DAY
-                                      else (fq["lo"], fq["hi"]),  # the period the facts cover
-                                      topic=fq["term"])
-            elif fq["kind"] == "compare":  # each side's top page, read from its start
+            if fq["kind"] == "compare":  # each side's top page, read from its start
                 found = _page_passages(vault, [r["page"]["id"] for r in facts["rows"]
                                                if r["page"] and r["page"]["id"]])
-            elif fq["kind"] in chat_facts.PAGE_KINDS:  # the pages counted, read to be cited
-                found = _page_passages(vault, [*dict.fromkeys(
-                    r["id"] for r in facts["rows"])][:PAGES_READ])
             model, max_tokens = runner.model, LENGTH["short"]  # 1 to 3 sentences
             emit({"t": "step", "s": f"Wording the facts with {runner.model}" + (
                 f" and reading {len(found)} page{'s' * (len(found) != 1)}" if found else "")})
@@ -1324,7 +1383,7 @@ def _retrieve(t: SimpleNamespace) -> None:
         if front:
             emit({"t": "step", "s": front.step})
             if front.fq:
-                facts = chat_facts.facts(vault, front.fq, s["sources"])
+                facts = front.facts or chat_facts.facts(vault, front.fq, s["sources"])
                 emit({"t": "facts", "facts": facts})
                 front_text = "\n".join(chat_facts._lines(facts, today))
             else:
@@ -1419,7 +1478,7 @@ def _prompt(t: SimpleNamespace) -> None:
         t.messages = [{"role": "system",
                        "content": SYSTEM.format(today=f"{today:%A}, {today.isoformat()}") + me},
                       *history(msgs[:-1], s["sources"], len(me)),
-                      {"role": "user", "content": head + ask.prompt(found, text) + CITE}]
+                      {"role": "user", "content": head + ask.prompt(found, t.asked) + CITE}]
 
 
 def _stream(t: SimpleNamespace) -> None:
@@ -1486,6 +1545,8 @@ def _finish(t: SimpleNamespace, t0: float) -> None:
               "message": f"{runner.describe()} did not answer; try again."})
         return
     cited = ask.cites(answer)
+    if not by_model and t.fq is not None and found and not cited:
+        cited = set(range(1, len(found) + 1))  # D20 C2: a code page answer cites its pages
     if by_model:  # D20 C1-C3: the model's [n] checked against what it read, in code
         fixed, cited = ask.check_cites(answer, found, text, pages=t.fq is not None and t.fq[
             "kind"] in chat_facts.PAGE_KINDS)
