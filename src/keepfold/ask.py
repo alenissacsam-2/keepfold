@@ -689,7 +689,7 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     With no local model running, the answer is the search results (`results`). The question
     is read by keepfold.query: a date ("last week") keeps the passages to those days, a named
     service ("on YouTube") to pages that name it, earliest or latest orders them, and its
-    words without the date and the wrappers ("what did I") are searched; `searched` says what
+    words without the date and the wrappers ("what did I") are searched; `explain` says what
     it understood, when it understood any of these."""
     from keepfold import query
 
@@ -703,7 +703,7 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     q = query.parse(question, today)
     found = _passages(vault, q.topic, k, sources={"private": private}, between=q.between,
                       topic=q.topic if q.span and not q.bare else "", reading=q)
-    said = {"searched": q.explain()} if q.explain() else {}
+    said = {"explain": q.explain()} if q.explain() else {}
     if runner is None:  # the search results, shown as found
         answer = results(found, question, today)
         return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}

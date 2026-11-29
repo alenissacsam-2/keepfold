@@ -166,9 +166,27 @@ def test_every_path_reads_time_the_same_way(vault, kind, path):
 
 
 def test_the_explain_line_says_what_was_searched(vault):
-    out = _server(vault).keepfold_recall("car motor notes on YouTube last week")
-    assert out["searched"] == "Searched: YouTube, 16-22 Nov 2026"
-    assert ask.ask(vault, "earliest car motor note", today=TODAY)["searched"] == \
+    c = _server(vault)
+    assert c.keepfold_recall("car motor notes on YouTube last week")["explain"] == \
+        "Searched: YouTube, 16-22 Nov 2026"
+    assert c.keepfold_context(topic="car motor yesterday")["explain"] == "Searched: 28 Nov 2026"
+    assert ask.ask(vault, "earliest car motor note", today=TODAY)["explain"] == \
         "Searched: oldest first"
-    assert "searched" not in _server(vault).keepfold_find("car motor")  # nothing to say
+    assert "explain" not in c.keepfold_find("car motor")  # nothing to say
     assert ask.results([], "car motor yesterday", TODAY).endswith("Searched: 28 Nov 2026")
+    # an empty search keeps RR-14's `searched` dict as it was; `explain` is beside it
+    out = c.keepfold_find("zebra crossing in May")
+    assert out["explain"] == "Searched: May 2026" and isinstance(out["searched"], dict)
+    assert "query" not in out["searched"] and out["searched"]["by"] == "keyword"
+
+
+def test_the_app_list_explains_in_json(vault, monkeypatch):
+    from keepfold.app.routes.chat import ChatRoutes
+
+    r = ChatRoutes()
+    monkeypatch.setattr(r, "_vault", lambda: vault, raising=False)
+    monkeypatch.setattr(chat, "_today", lambda now=None: TODAY)
+    out = r.chat_pages({"q": ["car motor yesterday"]})
+    assert out["explain"] == "Searched: 28 Nov 2026"
+    assert [p["id"] for p in out["pages"]] == ["car-yesterday"]
+    assert "explain" not in r.chat_pages({"q": ["car motor"]})

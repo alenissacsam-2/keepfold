@@ -285,14 +285,10 @@ class ReadTools:
 
     @staticmethod
     def _said(q, out: dict) -> dict:
-        """`out` with what the search understood (`Query.explain`) as `searched`, when it
-        understood a date, an order or a service: in RR-14's `searched` as its `query` when
-        that is there."""
+        """`out` with `explain`, the line of what the search understood (`Query.explain`),
+        when it understood a date, a range, an order or a service; always a string."""
         if q is not None and (line := q.explain()):
-            if isinstance(out.get("searched"), dict):
-                out["searched"]["query"] = line
-            else:
-                out["searched"] = line
+            out["explain"] = line
         return out
 
     def _listing(self, kind: str | None, keep, limit: int) -> list[dict]:
