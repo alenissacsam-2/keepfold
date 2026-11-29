@@ -187,6 +187,38 @@ def test_expired_and_stale_lines_three_a_month(root, app):
         app.review_retire({"id": stale[0]["id"]})  # already retired: no longer live
 
 
+def test_old_now_line_gets_one_card(root, app):
+    """PLAN §13.2 1b: a `## Now` goal whose last change event is GOAL days old is one "Still
+    your goal?" card at a time (oldest first, outside the 3-a-month cap); No (Retire) moves it
+    to `## Past`, Still true makes it fresh. Ages are folds over events: nothing is stored."""
+    goals = root / "me" / "goals.md"
+    goals.write_text("# My goals\n\n## Now\n- Land a backend internship ^c-aaaaa\n"
+                     "- Learn Rust this winter ^c-bbbbb\n- Finish the thesis ^c-ccccc\n"
+                     "- Typed by hand, no event ^c-eeeee\n"
+                     "\n## Later\n- Climb a mountain ^c-ddddd\n", encoding="utf-8")
+    v, now = Vault(root), dt.datetime.now(dt.UTC)
+    days = review.STALE_DAYS["goals"]
+    for cid, n in (("c-aaaaa", days + 10), ("c-bbbbb", days + 5), ("c-ccccc", days - 5),
+                   ("c-ddddd", days + 60)):
+        EventLog(v).append(session="cli", kind="change", source="tutor",
+                           now=now - dt.timedelta(days=n), fields={"payload": {
+                               "note": "patched", "change": {"tool": "patch", "id": "goals",
+                                                             "kind": "me", "tier": "confirmed",
+                                                             "claim": cid}}})
+    before = goals.read_bytes()
+    cards = [x for x in app.review()["stale"] if x["page"] == "goals"]
+    assert goals.read_bytes() == before  # the view writes nothing
+    assert [(x["id"], x["ask"], x["since"]) for x in cards] == [
+        ("c-aaaaa", review.GOAL_ASK, ago(days + 10))]  # one card; ## Later never asks
+    assert review.GOAL_ASK == "Still your goal?"
+    view = app.review_retire({"id": "c-aaaaa"})  # No: the line moves to ## Past
+    past = goals.read_text("utf-8").split("## Past")[1]
+    assert "- Land a backend internship (until " in past
+    assert [x["id"] for x in view["stale"] if x["page"] == "goals"] == ["c-bbbbb"]
+    view = app.review_still({"id": "c-bbbbb"})  # yes: fresh again, no goal card left
+    assert [x for x in view["stale"] if x["page"] == "goals"] == []
+
+
 def test_api_counts_and_escapes_note_text(root, app):
     srv, a = _serve(root)
     try:

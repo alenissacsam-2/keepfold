@@ -56,8 +56,9 @@ from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 from keepfold.render import plain
 from keepfold.vault import VaultError, is_private
 
-STALE_DAYS = {"preferences": 180, "personality": 180, "profile": 365}
+STALE_DAYS = {"preferences": 180, "personality": 180, "profile": 365, "goals": 30}
 STALE_PER_MONTH = 3
+GOAL_ASK = "Still your goal?"  # PLAN §13.2 1b: the card on a stale me/goals `## Now` line
 QUOTED_DAYS = 30  # A21: mcp_server.GUESS_DAYS; a quoted guess this old asks Still true?
 # the pages a proposal may wait for: mcp_server.CONFIRM_PAGES and, while harvesting, every
 # claim page; the order is the guess for an old line with no `me/<page>` tag
@@ -1002,7 +1003,9 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     near-identical lines are one card, its `ids` every member's (Still true or Retire covers
     them all). A21: also each live guess the fact harvest quoted (`quoted`) written over
     QUOTED_DAYS ago, `since` its day and `guess` true (never confirmed), in place of G5b-2's
-    silent retire."""
+    silent retire. PLAN §13.2 1b: on me/goals only `## Now` lines count, aged from their last
+    change event whatever its tier; the oldest is one card asking GOAL_ASK (`ask`), outside
+    the monthly cap (Retire moves it to `## Past`)."""
     voided, said, answered = _voided(events), {}, 0
     for e in events:
         if e.get("id") in voided:
@@ -1021,7 +1024,9 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     guess_cut = (dt.date.fromisoformat(today) - dt.timedelta(days=QUOTED_DAYS)).isoformat()
     for r in rows:
         days = STALE_DAYS.get(r["page"])
-        if days is None or claims.expired(r["text"], today):
+        goal = r["page"] == "goals"
+        if days is None or claims.expired(r["text"], today) or (
+                goal and r["section"].lower() != "now"):
             continue
         if r["tier"] in INFERRED:  # A21: a quoted guess G5b-2 no longer retires
             if r["id"] in asked and str(r["day"] or "~") < guess_cut:
@@ -1031,7 +1036,7 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
         if r["tier"] not in ("confirmed", "legacy", "typed"):
             continue
         last = max([*_CONFIRMED.findall(r["text"]), said.get(r["id"], ""),
-                    str(r["day"] or "") if r["tier"] == "confirmed" else "",
+                    str(r["day"] or "") if r["tier"] == "confirmed" or goal else "",
                     back.get(r["id"], {}).get("last", "")])
         if last and last < (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat():
             out.append({"page": r["page"], "id": r["id"], "text": _shown(r["text"]),
@@ -1039,7 +1044,8 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     out.sort(key=lambda x: (x["since"], x["page"], x["id"]))
     out = [{**{k: v for k, v in g.items() if k != "members"},
             "ids": [m["id"] for m in g["members"]]} for g in collapse(out)]
-    return out[:max(0, STALE_PER_MONTH - answered)]
+    goals = [{**x, "ask": GOAL_ASK} for x in out if x["page"] == "goals"][:1]
+    return goals + [x for x in out if x["page"] != "goals"][:max(0, STALE_PER_MONTH - answered)]
 
 
 def live_rows(vault, events, today: str) -> list[dict]:
