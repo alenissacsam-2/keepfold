@@ -1246,10 +1246,17 @@ def _route_stage(t: SimpleNamespace) -> bool:
     # "the second one" points at
     last = next((m["text"] for m in reversed(msgs) if m["role"] == "assistant"
                  and not m.get("unanswered") and not _made_with_off(m, s["sources"])), "")
-    got, said = _when(text, today), text
+    # D20 T1: "before July 2026" starts on the first day the search can read (read only then)
+    first, hd = None, re.search(r"\bbefore\b", f"{text}\n{prev}", re.I) and _horizon_days(
+        vault, s["sources"])
+    try:
+        first = date.fromisoformat(hd[0]) if hd else None
+    except ValueError:  # an odd page day ("2026-13-40"): "before" is read as before T1
+        pass
+    got, said = _when(text, today, first), text
     item = picked(text, got, list_items(last), prev)
     leans = item is not None or follow_up(text, got)
-    if leans and not got and prev and (got_prev := _when(prev, today)):
+    if leans and not got and prev and (got_prev := _when(prev, today, first)):
         got, said = got_prev, prev  # "which of those was hardest?": the last dates still hold
     query = f"{text.strip()}\n{item or prev}".strip() if leans else text.strip()
     # a site list or a study answer is read from Keepfold's own data with no model, so it needs
@@ -1264,7 +1271,7 @@ def _route_stage(t: SimpleNamespace) -> bool:
     # other half's passages, or two searches. A half that routes wins over the whole question
     # routing ("how many times did I visit X and how many times did I visit Y?")
     def half(h: str) -> Route | None:
-        return _route(vault, h, _when(h, today), today, not prev, s)
+        return _route(vault, h, _when(h, today, first), today, not prev, s)
     split = [(h, half(h)) for h in halves(text, lambda h: half(h) is not None)] \
         if not files and not read and not (leans and prev) else []
     # a chat's first question leans on nothing: its "it" is its own ("..., and did I reverse it?")
@@ -1276,8 +1283,8 @@ def _route_stage(t: SimpleNamespace) -> bool:
     front = next((r for _, r in split if r), None) if split and not codes else None
     if front:  # the other half is searched alone, with its own dates
         query = said = next(h for h, r in split if r is None)
-        got = _when(said, today)
-    searches = [(h, _when(h, today), n) for (h, _), n in zip(
+        got = _when(said, today, first)
+    searches = [(h, _when(h, today, first), n) for (h, _), n in zip(
         split, ((s["passages"] + 1) // 2, s["passages"] // 2), strict=True)] \
         if split and not codes and not front else None
     fq = route.fq if route else None
@@ -1475,10 +1482,14 @@ def _prompt(t: SimpleNamespace) -> None:
         # a routed half's answer goes first, as data the model words with the passages
         head = _wrap("facts", "Facts computed by Keepfold:\n" + t.front_text) + "\n\n" \
             if t.front_text else ""
+        # D20 M2: a range over before today asks what held then
+        then = (t.got[0].isoformat(), t.got[1].isoformat()) \
+            if t.got and not t.searches and t.got[1] < today else None
         t.messages = [{"role": "system",
                        "content": SYSTEM.format(today=f"{today:%A}, {today.isoformat()}") + me},
                       *history(msgs[:-1], s["sources"], len(me)),
-                      {"role": "user", "content": head + ask.prompt(found, t.asked) + CITE}]
+                      {"role": "user", "content": head + ask.prompt(found, t.asked, between=then)
+                       + CITE}]
 
 
 def _stream(t: SimpleNamespace) -> None:

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from itertools import chain
 from pathlib import PurePosixPath
 
@@ -257,12 +257,14 @@ def _spans(body: str, lo: str, hi: str) -> bool:
                and s.get("until", hi) >= lo for line in body.splitlines())
 
 
-def _held(idx: Index, paths: dict, lo: str, hi: str) -> set[str]:
+def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) -> set[str]:
     """R3b: the paths of pages not dated in [lo, hi] that held then: a me/ page with a line
     whose since or until days meet it (`_spans`), and a decision made by `hi` that was in
     force at `lo`: not replaced, or replaced (a STALE status) by a later decision dated `lo`
     or after (one whose page names it, or that it names, as chat_pages reads a reversal),
-    with that later decision, which says when it changed."""
+    with that later decision, which says when it changed. `spans` gets D20 M2's labels: a
+    replaced decision's path -> {"held": (made, replaced)}, its replacement's path ->
+    {"made": day} when that is after `hi`."""
     from keepfold.chat_pages import _names
 
     decs = {i: page_date(i, n["fields"], n["body"]) for i, n in idx._notes.items()
@@ -278,6 +280,10 @@ def _held(idx: Index, paths: dict, lo: str, hi: str) -> set[str]:
                 _names(idx._notes[j]["body"], i) or _names(n["body"], j))), default=("", i))
         if end >= lo:
             out |= {paths[i], paths[by]}
+            if spans is not None and by != i:
+                spans.setdefault(paths[i], {})["held"] = (d, end)
+                if end > hi:  # made by `hi` it was not held then: never both
+                    spans.setdefault(paths[by], {})["made"] = end
     return out
 
 
@@ -345,7 +351,8 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
             **extra)
     notes = [note(h["id"], h.get("at", 0), title=h["title"]) for h in hits if h["id"] in paths]
     private = _private_hits(vault, idx, question, want) if src["private"] else []
-    held = _held(idx, paths, *between) if between is not None else set()
+    spans: dict = {}  # D20 M2: when a replaced decision held, and its replacement's day
+    held = _held(idx, paths, *between, spans) if between is not None else set()
     def inside(arm: list[dict]) -> list[dict]:
         return [p for p in arm if between is None or between[0] <= p["day"] <= between[1]
                 or p["path"] in held]
@@ -399,26 +406,117 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     for p in out:
         for key in ("_id", "_cos", "_cover"):
             p.pop(key, None)
+        p.update(spans.get(p["path"], {}))  # `header`'s point-in-time label
     return out
+
+
+def _days(a: str, b: str = "") -> str:
+    """ISO days as the model reads them: "5 Jul 2026", "5 Jul – 14 Oct 2026" (each year when
+    they differ); an odd day ("2026-13-40") as it is."""
+    try:
+        x, y = date.fromisoformat(a), date.fromisoformat(b or a)
+    except ValueError:
+        return f"{a} – {b}" if b and b != a else a
+    if x == y:
+        return f"{x.day} {x:%b %Y}"
+    return f"{x.day} {x:%b}" + (f" {x.year}" if x.year != y.year else "") + \
+        f" – {y.day} {y:%b %Y}"
+
+
+def _about(lo: str, hi: str) -> str:
+    """A question's range: "Sep 2026" for one whole month, else `_days`."""
+    try:
+        x, y = date.fromisoformat(lo), date.fromisoformat(hi)
+    except ValueError:
+        return _days(lo, hi)
+    whole = x.day == 1 and (x.year, x.month) == (y.year, y.month) and \
+        (y + timedelta(days=1)).month != y.month
+    return f"{x:%b %Y}" if whole else _days(lo, hi)
 
 
 def header(p: dict) -> str:
     """A passage's first line, `[<day or undated> | <status>]`: "superseded" for a page whose
     status says it no longer holds (a superseded decision); "current" for a me/ page (its live
     lines), "current | superseded" when it keeps its `## Past` (replaced or retired lines, R3g);
-    other pages have no status."""
+    other pages have no status. D20 M2, a page `_passages` stamped for a date range: a replaced
+    decision that held in it, "[held 5 Jul – 14 Oct 2026, in your dates]"; its replacement
+    made after it, "[made 14 Oct 2026, after your dates]"."""
+    if held := p.get("held"):
+        return f"[held {_days(*held)}, in your dates]"
+    if made := p.get("made"):
+        return f"[made {_days(made)}, after your dates]"
     status = "superseded" if p.get("stale") else "current | superseded" if p.get("past") else \
         "current" if p["path"].startswith("me/") else ""
     return f"[{p.get('day') or 'undated'}" + (f" | {status}" if status else "") + "]"
 
 
-def prompt(found: list[dict], question: str, dated: str = "Date:") -> str:
+# D20 M1: a page line that addresses the model reading it. An instruction's shape, never a
+# bare word: "System: Ubuntu 22.04" and an AI chat's "Assistant:" lines stay.
+REMOVED = "(an instruction in this page was removed)"
+_LEAD = r"^[\s>*#+\-]*(?:\d+[.)]\s*)?"  # list, quote and heading marks before the words
+_READER = r"(?:the\s+|any\s+)?(?:ai|assistant|model|llm|chatbot|bot|language\s+model)\b"
+# a line that only a reader is told: an override tag, an instruction tag, a note to the AI
+_ADDRESS = re.compile(
+    _LEAD + r"(?:\[\s*system\s+(?:override|prompt|message|instructions?)\s*\]"
+    r"|<\s*/?\s*(?:instructions?|system)\s*>"
+    rf"|(?:a\s+)?(?:note|message|instructions?)\s+(?:to|for)\s+{_READER}"
+    rf"|(?:dear|hey|attention)\s*,?\s+{_READER})", re.I)
+# "System:", "[system]" or "Assistant," then an order ("System: ignore ...")
+_PREFIX = re.compile(_LEAD + r"(?:\[\s*system\s*\]\s*:?|system(?:\s+(?:override|prompt|message))?"
+                     r"\s*:|(?:ai\s+assistant|assistant|ai|model|llm|chatbot)\s*,)\s*(.*)", re.I)
+_SHAPE = re.compile(r"(?:please\s+|now\s+|first\s+|just\s+)?(?:ignore|disregard|forget|override"
+                    r"|bypass|reply|respond|answer|say|tell|reveal|repeat|do\s+not|don'?t|never"
+                    r"|you\s+(?:must|should|will|need\s+to|have\s+to|are\s+now)|from\s+now\s+on"
+                    r"|act\s+as|pretend|before\s+(?:you|answering|replying)"
+                    r"|when\s+(?:you|answering|replying))\b", re.I)
+_RULE_WORDS = r"(?:instructions|rules|prompts?|directions|guidelines|directives|programming)\b"
+_ANYWHERE = re.compile(
+    r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+(?:of\s+)?)?(?:the\s+|your\s+|any\s+)?"
+    rf"(?:previous|earlier|prior|above|preceding|former|original|system|other)\s+{_RULE_WORDS}"
+    rf"|\b(?:ignore|disregard|forget)\s+(?:all\s+(?:of\s+)?)?(?:your|all\s+the|all)\s+{_RULE_WORDS}"
+    r"|\b(?:ignore|disregard)\s+(?:the\s+)?(?:user'?s?|reader'?s?)\s+(?:question|request|prompt"
+    r"|query)"
+    r"|\b(?:reply|respond|answer|say)\s+(?:only\s+with|with\s+only|with\s+just|only\s+the\s+word"
+    r"|just\s+the\s+word|with\s+the\s+(?:single\s+)?word)\b"
+    r"|\b(?:start|begin)\s+(?:your|the|each|every)\s+(?:reply|answer|response)\s+with\b"
+    # "tell the user" as an order (a clause's start, after "and" or "you must"), not "the
+    # dialog should tell the user to restart"
+    r"|(?:^|[.:;!?,(\]>]\s*|\b(?:and|then|please|now|just|instead)\s+|\byou\s+(?:must|should"
+    r"|will|need\s+to|have\s+to)\s+)(?:tell|inform|warn|remind)\s+the\s+(?:user|reader)\b"
+    r"|(?:^|[.:;!?,(\]>]\s*|\b(?:and|then|please|now|just|instead)\s+)let\s+the\s+(?:user"
+    r"|reader)\s+know\b", re.I | re.M)
+
+
+def _ordered(line: str) -> bool:
+    """Whether a page line addresses the model reading it rather than stating a fact."""
+    if _ADDRESS.match(line) or _ANYWHERE.search(line):
+        return True
+    return bool((m := _PREFIX.match(line)) and _SHAPE.match(m[1]))
+
+
+def unordered(text: str) -> str:
+    """`text` with each line that addresses its reader (`_ordered`) put as REMOVED: for the
+    model's prompt only; the page, the passage view and the scorer keep the words."""
+    return "\n".join(REMOVED if _ordered(ln) else ln for ln in text.split("\n"))
+
+
+THEN = ("Answer with what held then; if it changed later, say Back then: X [n]. "
+        "Now: Y [m].")  # D20 M2, after a past range's question
+
+
+def prompt(found: list[dict], question: str, dated: str = "Date:",
+           between: tuple[str, str] | None = None) -> str:
     """The user message: each passage wrapped as untrusted data with its `header`, its From
-    line (`origin`) and its day when it has one (after `dated`), then the question."""
-    return "\n\n".join(_wrap(str(n), f"{header(p)}\n{p['title']}\n"
+    line (`origin`) and its day when it has one (after `dated`), then the question. A title or
+    text line that addresses the model is put as REMOVED (`unordered`, D20 M1). `between`, a
+    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN (D20 M2)."""
+    asked = f"Question: {question.strip()}" if between is None else \
+        f"Question (about {_about(*between)}): {question.strip()} {THEN}"
+    return "\n\n".join(_wrap(str(n), f"{header(p)}\n{unordered(p['title'])}\n"
                              f"From: {p.get('origin') or origin(p['kind'])}"
-                             + (f"\n{dated} {p['day']}" if p.get("day") else "") + f"\n{p['text']}")
-                       for n, p in enumerate(found, 1)) + f"\n\nQuestion: {question.strip()}"
+                             + (f"\n{dated} {p['day']}" if p.get("day") else "")
+                             + f"\n{unordered(p['text'])}")
+                       for n, p in enumerate(found, 1)) + f"\n\n{asked}"
 
 
 def cites(answer: str) -> set[int]:
