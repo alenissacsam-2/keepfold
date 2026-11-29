@@ -2393,7 +2393,10 @@ def _download_setup() -> None:
 @_errors
 def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         "--voice", help="Instead: install faster-whisper and download the local speech model "
-                        "for voice memos (about 150 MB).")] = False) -> None:
+                        "for voice memos (about 150 MB).")] = False,
+        preset: Annotated[str | None, typer.Option(
+            "--preset", help="fast or meaning; default: the one chosen with `keepfold model "
+                             "use` (fast until then).")] = None) -> None:
     """Download the embedding and rerank models once, then build the vault's vector cache."""
     from keepfold import semantic
 
@@ -2409,6 +2412,7 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         typer.echo(f"speech model ready in {semantic.models_dir()}")
         return
 
+    p = _preset(preset or semantic.chosen())
     d = semantic.models_dir()
     seen: list[str] = []
     try:
@@ -2418,12 +2422,24 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         logger = sink = None
     try:
         _download_setup()
-        (d / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back only once this run finishes
-        typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
-        embed = semantic.load_embedder(download=True)
-        typer.echo(f"reranker {semantic.RERANK_MODEL}: downloading if missing ...")
-        semantic.load_reranker(download=True)
-        (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
+        if p == semantic.DEFAULT:
+            (d / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back once this run finishes
+            typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
+            embed = (semantic.load_embedder(download=True) if semantic.chosen() == p
+                     else semantic.embedder_for(p, download=True))  # --preset fast, meaning chosen
+            typer.echo(f"reranker {semantic.RERANK_MODEL}: downloading if missing ...")
+            semantic.load_reranker(download=True)
+            (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
+        else:
+            s = semantic.PRESETS[p]
+            typer.echo(f"model {s['model']} ({p}, {s['size']}): licence {s['licence']} "
+                       f"({s['licence_url']})" + (f"; use under {s['policy']} "
+                                                  f"({s['policy_url']})" if s.get("policy")
+                                                  else ""))
+            (d / semantic.marker(p)).unlink(missing_ok=True)
+            typer.echo(f"downloading if missing into {d} ...")
+            embed = semantic.embedder_for(p, download=True)
+            (d / semantic.marker(p)).write_text("downloaded\n", encoding="utf-8")
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
         sentence = _download_error(e, seen)
         try:
@@ -2442,7 +2458,36 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
     except VaultError as e:
         typer.echo(f"no vault indexed: {e}")
         return
-    _build(v, embed)
+    if p == semantic.DEFAULT:
+        _build(v, embed)
+    elif p == semantic.chosen():
+        _build_preset(v, p)
+    else:
+        typer.echo(f"search keeps using {semantic.active(v.root)}; run `keepfold model use {p}` "
+                   "to switch to it")
+
+
+def _preset(name: str) -> str:
+    """`name` when it is a search model preset, else VaultError invalid_argument."""
+    from keepfold import semantic
+
+    if name not in semantic.PRESETS:
+        raise VaultError("invalid_argument", f"No preset {name[:40]!r}: use "
+                         f"{' or '.join(semantic.PRESETS)}.")
+    return name
+
+
+def _build_preset(v: Vault, p: str) -> None:
+    """semantic.build of preset `p` for `v` (background work), lines as it goes."""
+    from keepfold import semantic
+
+    semantic.drop_idle(float("inf"))  # this process's copy of another model: not needed now
+    typer.echo(f"building the {p} index in the background; search keeps using "
+               f"{semantic.active(v.root)} until it is complete")
+    out = semantic.build(v, p, say=typer.echo)
+    typer.echo(f"{p}: {out['pages']} pages, {out['chunks']} chunks"
+               + ("" if out["complete"] else "; not complete yet: run `keepfold model build` "
+                  "again"))
 
 
 def _build(v: Vault, embed) -> None:
@@ -2457,48 +2502,146 @@ def _build(v: Vault, embed) -> None:
             shown[0] = time.perf_counter()
             typer.echo(f"  {done}/{total} chunks, {time.perf_counter() - t:.0f}s")
 
-    ids, _, start, _ = semantic.vectors(Index(v, Catalog.load(v)), embed,
-                                        len(embed(["keepfold"])[0]), save_every=60,
+    dim = len(embed(["keepfold"])[0])
+    ids, _, start, _ = semantic.vectors(Index(v, Catalog.load(v)), embed, dim, save_every=60,
                                         progress=progress)
+    cache = semantic.store_rel(semantic.CACHE, semantic.model_of(embed, dim))
     typer.echo(f"indexed {len(ids)} pages, {len(start)} chunks in "
-               f"{time.perf_counter() - t:.1f}s -> {v.root / semantic.CACHE}")
+               f"{time.perf_counter() - t:.1f}s -> {v.root / cache}")
 
 
 @model_app.command("build")
 @_errors
 def model_build(vault: VaultOpt = None) -> None:
     """Build every chunk of the vault's vector cache (a recall builds only a second's worth).
-    Saves each minute; run it again to resume. Never downloads."""
+    Saves each minute; run it again to resume. Never downloads. Then, when the chosen search
+    model (`keepfold model use`) is downloaded but not in use yet, build its index in the
+    background; search switches to it once it is complete."""
     from keepfold import semantic
 
     semantic.ARENA = True  # a short-lived bulk build: the arena's speed, its memory ends with us
-    embed = semantic.load_embedder()
-    if embed is None:
+    embed, p = semantic.load_embedder(), semantic.chosen()
+    if embed is None and not semantic.downloaded(p):
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
-    _build(_vault(vault), embed)
+    v = _vault(vault)
+    if embed is not None:
+        _build(v, embed)
+    if semantic.active(v.root) != p and semantic.downloaded(p):
+        _build_preset(v, p)
 
 
 @model_app.command("status")
 @_errors
 def model_status(vault: VaultOpt = None) -> None:
-    """Show whether the model is downloaded and the vault's vector cache size."""
+    """Show whether the model is downloaded and the vault's vector cache size. Also the chosen
+    search model, the one search uses now and how far the chosen one's index is built."""
     from keepfold import semantic
 
     d = semantic.models_dir()
+    try:
+        v = _vault(vault)
+    except VaultError:
+        v = None
+    root = v.root if v is not None else None
+    used, p = semantic.active_model(root), semantic.chosen()
     if semantic.load_embedder() is None:
-        typer.echo(f"model {semantic.MODEL}: not downloaded; run `keepfold model download`")
+        typer.echo(f"model {used}: not downloaded; run `keepfold model download`")
     else:
-        typer.echo(f"model {semantic.MODEL}: ready, {_dir_mb(d):.0f} MB in {d}")
+        typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
     on = semantic.rerank_on()
     typer.echo(f"reranker {semantic.RERANK_MODEL}: "
                + ("ready" if semantic.load_reranker(config=False) else "not downloaded")
                + ("" if on else " (off: rerank: false in ~/.keepfold/config.yaml)"))
-    try:
-        cache = _vault(vault).root / semantic.CACHE
-    except VaultError:
+    typer.echo(f"search model: {p} chosen, {semantic.active(root)} in use")
+    if v is None:
         return
+    if p != semantic.active(root):
+        if not semantic.downloaded(p):
+            typer.echo(f"{p}: not downloaded; run `keepfold model download`")
+        else:
+            g = semantic.progress(v, p)
+            typer.echo(f"{p} index: {g['pages'][0]} of {g['pages'][1]} pages, "
+                       f"{g['browse'][0]} of {g['browse'][1]} browse pages, {g['items'][0]} of "
+                       f"{g['items'][1]} visit items; run `keepfold model build` to go on")
+    cache = v.root / semantic.store_rel(semantic.CACHE, used)
     typer.echo(f"vectors: {cache} ({cache.stat().st_size / 1e6:.1f} MB)" if cache.exists()
                else "vectors: not built yet (built on the first recall)")
+
+
+@model_app.command("use")
+@_errors
+def model_use(preset: Annotated[str, typer.Argument(
+        help="fast (the default: English, small and quick) or meaning (better at meaning and "
+             "at Hindi and Malayalam; a bigger download and more memory).")],
+        vault: VaultOpt = None) -> None:
+    """Choose the search model. Never downloads and never rebuilds by itself: search switches
+    once the chosen model is downloaded and its index built, and keeps the one it uses until
+    then."""
+    from keepfold import semantic
+    from keepfold.app import wizard
+
+    p = _preset(preset)
+    _write_config(search_model=p)
+    s = semantic.PRESETS[p]
+    typer.echo(f"search model: {p} ({s['model']}; {s['languages']}; {s['size']} to download, "
+               f"{s['ram']} of memory)")
+    if p != semantic.DEFAULT and (gb := wizard._ram_gb()) is not None and gb < 8:
+        typer.echo(f"warning: this computer has {gb:g} GB of memory, under the 8 GB {p} is "
+                   "meant for; the PC may slow down while it builds its index")
+    try:
+        root = _vault(vault, upgrade=False).root
+    except VaultError:
+        root = None
+    now = semantic.active(root)
+    if now == p:
+        typer.echo(f"search uses {p} now")
+    elif not semantic.downloaded(p):
+        typer.echo(f"not downloaded yet: run `keepfold model download`; search keeps using {now}"
+                   " meanwhile")
+    else:
+        typer.echo(f"its index is not built yet: run `keepfold model build`; search keeps using "
+                   f"{now} until it is complete")
+
+
+@model_app.command("prune")
+@_errors
+def model_prune(yes: Annotated[bool, typer.Option(
+        "--yes", help="Delete them; without it, only say what would go.")] = False,
+        vault: VaultOpt = None) -> None:
+    """Delete the indexes and the downloaded files of the search models not chosen (never the
+    one search uses now)."""
+    from keepfold import semantic
+    from keepfold.browse import items
+    from keepfold.browse import vectors as browse_vectors
+
+    try:
+        v = _vault(vault, upgrade=False)
+    except VaultError:
+        v = None
+    keep = {semantic.chosen(), semantic.active(v.root if v else None)}
+    models, stores = [], []
+    for p in semantic.PRESETS:
+        if p in keep:
+            continue
+        models += semantic.model_files(p)
+        for rel in (semantic.CACHE, browse_vectors.CACHE, items.CACHE):
+            db = semantic.store_rel(rel, semantic.PRESETS[p]["model"])
+            stores += [f for s in ("", "-wal", "-shm")
+                       if v and (f := v.root / f"{db}{s}").is_file()]
+    if not models and not stores:
+        typer.echo("nothing to prune")
+        return
+    mb = sum(_dir_mb(f) if f.is_dir() else f.stat().st_size / 2**20 for f in models + stores)
+    for f in models + stores:
+        typer.echo(f"  {f}")
+    if not yes:
+        typer.echo(f"{mb:.0f} MB would be freed; run again with --yes to delete them")
+        return
+    for f in stores:
+        v.remove(f)  # under the vault's lock
+    for f in models:
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
+    typer.echo(f"freed {mb:.0f} MB")
 
 
 @app.command("recall")

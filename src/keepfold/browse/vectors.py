@@ -10,6 +10,7 @@ line-aligned chunks and scores by its best one; pages are re-embedded only when 
 hash changes, and removed pages drop out. An update saves every GROUP chunks, so one stopped by
 its budget (the background runs) goes on where it stopped. The older
 `.keepfold/browse/vectors-private.npz` is read into the store once by `keepfold.browse.legacy`.
+Each search model has its own store (SEARCH4c, `semantic.store_rel`: the fast one's is CACHE).
 """
 
 from __future__ import annotations
@@ -101,15 +102,19 @@ def signature(vault: Vault) -> str:
     return hashlib.sha256(json.dumps(rows).encode("utf-8")).hexdigest()[:20]
 
 
-def _want(dim: int) -> dict:
-    return {"model": semantic.MODEL, "version": VERSION, "dim": dim}
+def _want(dim: int, model: str = semantic.MODEL) -> dict:
+    return {"model": model, "version": VERSION, "dim": dim}
 
 
-def _ours(con, dim: int | None = None) -> int | None:
-    """The store's dim when its rows were made by this model and chunking (and `dim`)."""
+def _ours(con, dim: int | None = None, model: str = semantic.MODEL) -> int | None:
+    """The store's dim when its rows were made by `model` and this chunking (and `dim`)."""
     s = vecstore.get_meta(con, "settings") or {}
-    ok = [s.get("model"), s.get("version")] == [semantic.MODEL, VERSION]
+    ok = [s.get("model"), s.get("version")] == [model, VERSION]
     return s.get("dim") if ok and dim in (None, s.get("dim")) else None
+
+
+def _path(vault: Vault, model: str):
+    return vault.root / semantic.store_rel(CACHE, model)
 
 
 def _npz(vault: Vault, dim: int | None = None, rel: str = NPZ
@@ -150,11 +155,11 @@ def _npz_write(vault: Vault, cache: dict, dim: int, sig: str | None = None,
         vault._atomic_write(vault.root / rel, buf.getvalue())
 
 
-def _connect(vault: Vault, dim: int):
-    """The store for `dim` (other settings empty it and its signature)."""
-    con = vecstore.connect(vault.root / CACHE, vault=vault)
+def _connect(vault: Vault, dim: int, model: str = semantic.MODEL):
+    """The store of `model` for `dim` (other settings empty it and its signature)."""
+    con = vecstore.connect(_path(vault, model), vault=vault)
     try:
-        if vecstore.prepare(con, _want(dim)):
+        if vecstore.prepare(con, _want(dim, model)):
             with vecstore.tx(con):
                 vecstore.set_meta(con, "sig", None)
     except BaseException:
@@ -163,19 +168,21 @@ def _connect(vault: Vault, dim: int):
     return con
 
 
-def _load(vault: Vault, dim: int | None = None) -> tuple[dict, tuple | None]:
-    """({path: (hash, full, starts, vecs)}, stacked rows) as stored; this process keeps them
-    and reads only what other processes saved since. ({}, None) when there is no store or it
-    was built otherwise."""
-    root, p = vault.root, vault.root / CACHE
+def _load(vault: Vault, dim: int | None = None,
+          model: str = semantic.MODEL) -> tuple[dict, tuple | None]:
+    """({path: (hash, full, starts, vecs)}, stacked rows) of `model`'s store as stored; this
+    process keeps them and reads only what other processes saved since. ({}, None) when there
+    is no store or it was built otherwise."""
+    root, p = vault.root, _path(vault, model)
+    key = semantic._mem_key(root, model)
     if not p.is_file():
-        _MEM.pop(root, None)
+        _MEM.pop(key, None)
         return {}, None
-    st, cache, stack = _MEM.get(root, (None, {}, None))
+    st, cache, stack = _MEM.get(key, (None, {}, None))
     cache = dict(cache)
     try:
         with closing(vecstore.connect(p, create=False)) as con:
-            if (d := _ours(con, dim)) is None:
+            if (d := _ours(con, dim, model)) is None:
                 return {}, None
             st, moved = vecstore.sync(con, d, st, cache, str)
     except sqlite3.DatabaseError as e:
@@ -183,40 +190,45 @@ def _load(vault: Vault, dim: int | None = None) -> tuple[dict, tuple | None]:
         return {}, None
     if moved or stack is None:
         stack = vecstore.stack(cache, d)
-    _MEM[root] = (st, cache, stack)
+    _MEM[key] = (st, cache, stack)
     return cache, stack
 
 
-def _stored_signature(vault: Vault) -> str | None:
-    if not (vault.root / CACHE).is_file():
+def _stored_signature(vault: Vault, model: str = semantic.MODEL) -> str | None:
+    if not (p := _path(vault, model)).is_file():
         return None
     try:
-        with closing(vecstore.connect(vault.root / CACHE, create=False)) as con:
-            return vecstore.get_meta(con, "sig") if _ours(con) else None
+        with closing(vecstore.connect(p, create=False)) as con:
+            return vecstore.get_meta(con, "sig") if _ours(con, model=model) else None
     except sqlite3.DatabaseError:
         return None
 
 
-def _read(vault: Vault, dim: int | None = None) -> dict:
-    """{rel path: (hash, starts, unit vectors)}, or {} when missing or built otherwise."""
-    return {p: (e[0], e[2], e[3]) for p, e in _load(vault, dim)[0].items()}
+def _read(vault: Vault, dim: int | None = None, model: str | None = None) -> dict:
+    """{rel path: (hash, starts, unit vectors)} of `model`'s store (None: the one search uses,
+    as a query embedded by `semantic.load_embedder` is), or {} when missing or built otherwise."""
+    model = model or semantic.active_model(vault.root)
+    return {p: (e[0], e[2], e[3]) for p, e in _load(vault, dim, model)[0].items()}
 
 
-def update(vault: Vault, progress=None, budget: float | None = None, gate=None) -> dict:
-    """Bring the private browse vectors up to date. Returns counts only: {pages, embedded,
-    removed, chunks}, and `left` (pages still to embed) when `budget` (seconds) ran out or
-    `gate()` turned False; what was embedded is saved, so the next run goes on.
+def update(vault: Vault, progress=None, budget: float | None = None, gate=None,
+           embed=None) -> dict:
+    """Bring the private browse vectors of `embed`'s model (default: the one search uses,
+    `semantic.load_embedder`) up to date. Returns counts only: {pages, embedded, removed,
+    chunks}, and `left` (pages still to embed) when `budget` (seconds) ran out or `gate()`
+    turned False; what was embedded is saved, so the next run goes on.
     `progress(str)` gets counts-only lines. Raises VaultError `not_set_up` when the embedding
     model is not downloaded."""
-    embed = semantic.load_embedder()
+    embed = embed if embed is not None else semantic.load_embedder()
     if embed is None:
         raise VaultError("not_set_up", semantic.NOT_SET_UP)
     say = progress or (lambda s: None)
     say("private search: reading the browse pages")
     dim = semantic._embed(embed, ["keepfold"]).shape[1]  # a cache from another embedder is redone
+    model = semantic.model_of(embed, dim)
     sig = signature(vault)  # before reading: a page changed meanwhile is read again next time
     files = _files(vault, say)
-    with closing(_connect(vault, dim)) as con:
+    with closing(_connect(vault, dim, model)) as con:
         old = vecstore.manifests(con)
         gone = [p for p in old if p not in files]
         todo = [p for p in files if old.get(p) != files[p][0]]
@@ -264,18 +276,18 @@ def update(vault: Vault, progress=None, budget: float | None = None, gate=None) 
 
 
 def prune(vault: Vault) -> int:
-    """Drop the rows of pages that went or changed, with no model needed (a forget or a
-    settings change must not leave a page's vectors and path behind); the .npz backup
-    `legacy.migrate` left loses them too. Rows dropped from the store."""
+    """Drop the rows of pages that went or changed from every model's store, with no model
+    needed (a forget or a settings change must not leave a page's vectors and path behind);
+    the .npz backup `legacy.migrate` left loses them too. Rows dropped from the stores."""
     from keepfold.browse import legacy
 
     root, n, files, kept = vault.root, 0, None, NPZ + legacy.DONE
-    if (root / CACHE).is_file():
-        with closing(vecstore.connect(root / CACHE, vault=vault)) as con:
+    for db in semantic.stores(root, CACHE):
+        with closing(vecstore.connect(db, vault=vault)) as con:
             if have := vecstore.manifests(con):
-                files = _files(vault)
-                n = vecstore.delete(con, [p for p, h in have.items()
-                                          if p not in files or files[p][0] != h])
+                files = _files(vault) if files is None else files
+                n += vecstore.delete(con, [p for p, h in have.items()
+                                           if p not in files or files[p][0] != h])
     old, sig, dim = _npz(vault, rel=kept)
     if old:
         files = _files(vault) if files is None else files
@@ -292,12 +304,13 @@ def search(vault: Vault, query: str, k: int = 8) -> list[dict]:
     model reads them."""
     if not isinstance(query, str) or not query.strip():
         return []
-    if _stored_signature(vault) != signature(vault):
-        update(vault)
-    cache, stack = _load(vault)
+    embed = semantic.load_embedder()  # the model search uses: its store, and the query by it
+    model = semantic.model_of(embed) if embed is not None else semantic.MODEL
+    if _stored_signature(vault, model) != signature(vault):
+        update(vault, embed=embed)
+    cache, stack = _load(vault, model=model)
     if not cache:
         return []
-    embed = semantic.load_embedder()
     if embed is None:
         raise VaultError("not_set_up", semantic.NOT_SET_UP)
     q = semantic._embed(embed, [semantic.QUERY_PREFIX + query.strip()])[0]

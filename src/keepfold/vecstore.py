@@ -115,7 +115,8 @@ def _bump(con: sqlite3.Connection, k: str) -> int:
 
 
 def prepare(con: sqlite3.Connection, want: dict) -> bool:
-    """Empty the rows when they were made with settings other than `want`; True if it did."""
+    """Empty the rows when they were made with settings other than `want`, and drop the
+    `complete` mark a finished build left (semantic.build); True if it did."""
     if get_meta(con, "settings") == want:
         return False
     with tx(con):
@@ -123,6 +124,7 @@ def prepare(con: sqlite3.Connection, want: dict) -> bool:
             return False
         if con.execute("DELETE FROM vecs").rowcount:
             _bump(con, "dels")
+        con.execute("DELETE FROM meta WHERE k = 'complete'")
         set_meta(con, "settings", want)
     return True
 
