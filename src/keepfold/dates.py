@@ -75,9 +75,27 @@ def _last(n: int, unit: str, t: date) -> tuple[date, date]:
     return t - (n * _UNIT[unit.lower()] - 1) * _D, t
 
 
+def _before(m, t: date) -> tuple[None, date]:
+    """"before (in) July 2026": up to the day before that month; the start is the vault's
+    first day, which only `_when`'s caller knows (None here)."""
+    return None, _month(m[1], m[2], t)[0] - _D
+
+
+def _after(m, t: date) -> tuple[date, date]:
+    """"after (in) July 2026": from the day after that month to today; a month not over yet
+    names no past day (ValueError: the next rule is tried)."""
+    lo = _month(m[1], m[2], t)[1] + _D
+    if lo > t:
+        raise ValueError(lo)
+    return lo, t
+
+
 _D = timedelta(days=1)
 _RULES = [  # first match wins
     (rf"\bsince\s+({_DATE})", lambda m, t: (_day(m[1], t), t)),
+    # D20 T1: before or after a month, its year optional as "in July"'s
+    (rf"\bbefore\s+(?:in\s+)?({_M})(?:\s+(\d{{4}}))?(?![\w-])", _before),
+    (rf"\bafter\s+(?:in\s+)?({_M})(?:\s+(\d{{4}}))?(?![\w-])", _after),
     (r"\b(?:the\s+)?day\s+before\s+yesterday\b", lambda m, t: (t - 2 * _D, t - 2 * _D)),
     (r"\b(?:yesterday|last\s+night)\b", lambda m, t: (t - _D, t - _D)),
     (r"\btomorrow\b", lambda m, t: (t + _D, t + _D)),  # "what is due tomorrow?"
@@ -104,21 +122,29 @@ _RULES = [  # first match wins
 _RULES = [(re.compile(p, re.I), f) for p, f in _RULES]
 
 
-def _when(text: str, today: date) -> tuple[date, date, tuple[int, int]] | None:
+def _when(text: str, today: date, first: date | None = None
+          ) -> tuple[date, date, tuple[int, int]] | None:
+    """As `when`, with the matched span."""
     for rx, f in _RULES:
         if m := rx.search(text or ""):
             try:
                 lo, hi = f(m, today)
             except (ValueError, StopIteration):  # 31 Feb and the like: try the next rule
                 continue
+            if lo is None:  # "before MONTH": from the vault's first day, when the caller knows it
+                if first is None:
+                    continue
+                lo = min(first, hi)  # nothing that early: one day, which holds no page
             return lo, hi, m.span()
     return None
 
 
-def when(text: str, today: date) -> tuple[date, date] | None:
+def when(text: str, today: date, first: date | None = None) -> tuple[date, date] | None:
     """(first day, last day) named in `text` (today, yesterday, 3 days ago, last week, this
-    month, on 12 Nov, in October, since 2026-11-01, ...), or None."""
-    got = _when(text, today)
+    month, on 12 Nov, in October, since 2026-11-01, after July 2026, ...), or None. `first`:
+    the vault's first day, where "before July 2026" starts (D20 T1); without it that phrase
+    is read as the rules after it read it."""
+    got = _when(text, today, first)
     return got[:2] if got else None
 
 
