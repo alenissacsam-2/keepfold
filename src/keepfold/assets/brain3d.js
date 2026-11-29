@@ -1447,6 +1447,14 @@ void main() {
     since(added, ms, skip) {
       return Object.keys(added || {}).filter((id) => Date.parse(added[id]) >= ms && !(skip && skip.has(id)));
     },
+    // The pages' birth days, one ISO day per node ('' when none): `nodes.born` is Python's stamp, u2 days
+    // from 2000-01-01 as 1. The replay's months, the scrubber's bars and the lobes' growth all read it.
+    days(nodes) {
+      const b = view(bytes(nodes && nodes.born), Uint16Array), n = nodes && Array.isArray(nodes.ids) ? nodes.ids.length : 0;
+      return Array.from({ length: n }, (_, i) => (i < b.length && b[i] ? new Date(Date.UTC(2000, 0, b[i])).toISOString().slice(0, 10) : ''));
+    },
+    // a page's day in the replay: its stamp, else its own date, else its file's day
+    birth(p, born) { return String((p && p.born) || born || (p && (p.date || p.updated)) || ''); },
     // A lobe's pages pull toward its centre by s = max(0.2, (shown/total)^(1/3)): 0 for a lobe with no
     // page shown yet (absent), 1 once every page is.
     scale(shown, total) {
@@ -1658,12 +1666,11 @@ void main() {
     const weekAgo = new Date(Date.parse(todayIso) - 7 * 864e5).toISOString().slice(0, 10);
     // `born` (Python's, stamped once per page, u2 days from 2000-01-01 as 1) comes before the page's own
     // date and its file's day: a rewritten page keeps its true month.
-    const BORN = view(bytes(ND.born), Uint16Array);
-    const bornDay = (i) => (i < BORN.length && BORN[i] ? new Date(Date.UTC(2000, 0, BORN[i])).toISOString().slice(0, 10) : '');
+    const BORN = GROWTH.days(ND);
     const MONTH = new Array(N), RECENT = new Uint8Array(N);
     for (let i = 0; i < N; i++) {
       const p = PG[i];
-      MONTH[i] = String(p.born || bornDay(i) || p.date || p.updated || '').slice(0, 7);
+      MONTH[i] = GROWTH.birth(p, BORN[i]).slice(0, 7);
       RECENT[i] = String(p.updated || '') >= weekAgo ? 1 : 0;
       if (p.kind !== 'site') continue;  // a site dims with the days since its last visit, never below 0.3
       const age = (Date.parse(todayIso) - Date.parse(p.updated)) / 864e5;

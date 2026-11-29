@@ -6,6 +6,7 @@ test_dashboard_js.py. Skipped without node."""
 import json
 import shutil
 import subprocess
+from datetime import date, timedelta
 
 import pytest
 
@@ -51,6 +52,14 @@ out.jan = Array.from(G.scales(lobeOf, months, '2025-01', 3));
 out.grown = Array.from(G.scales(lobeOf, months, '2026-03', 3));
 out.rise = [];  // a lobe's scale never falls as the scrub moves on
 for (const m of ['2025-01', '2025-06', '2026-03']) out.rise.push(G.scales(lobeOf, months, m, 3)[0]);
+// G1: the birth day every reader of the replay shares (the brain, the scrubber's months and bars)
+const born = Buffer.from(new Uint16Array([1, 0, 9000]).buffer).toString('base64');
+out.days = G.days({ ids: ['a', 'b', 'c', 'd'], born });  // 'd' is past the stamps
+out.noDays = [G.days({ ids: ['a'] }), G.days(null)];
+const pg = { date: '2025-06-02', updated: '2026-11-29' };
+out.birth = [G.birth(pg, '2024-01-05'), G.birth(pg, ''),
+  G.birth({ updated: '2026-11-29' }, undefined), G.birth({}, undefined),
+  G.birth({ born: '2023-02-03', ...pg }, '2024-01-05')];
 console.log(JSON.stringify(out));
 """
 
@@ -91,3 +100,8 @@ def test_growth_rules(tmp_path):
     assert o["jan"] == pytest.approx([(2 / 3) ** (1 / 3), 0, 1])  # lobe 1 still has none
     assert o["grown"] == [1, 1, 1]  # the page without a lobe counts nowhere
     assert o["rise"] == sorted(o["rise"]) and o["rise"][-1] == 1
+    # G1: a stamp counts days from 2000-01-01 as 1; 0 or none is no stamp; then date, then updated
+    late = (date(2000, 1, 1) + timedelta(days=8999)).isoformat()
+    assert o["days"] == ["2000-01-01", "", late, ""]
+    assert o["noDays"] == [[""], []]
+    assert o["birth"] == ["2024-01-05", "2025-06-02", "2026-11-29", "", "2023-02-03"]
