@@ -162,7 +162,7 @@ def test_malformed_json_without_cortex_is_none_of_ours(home):
 def test_dry_run_writes_nothing(home):
     p = _path("windsurf")
     raw = _put(p, {"mcpServers": {"cortex": OLD}})
-    (row,) = _rows("Windsurf", dry_run=True)
+    (row,) = _rows("Windsurf (Devin Desktop)", dry_run=True)
     assert row["action"] == "moved" and not row["backup"]
     assert p.read_bytes() == raw and not _baks(p)
 
