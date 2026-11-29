@@ -33,6 +33,7 @@
     </optgroup>
   </select>
   <div class="hright">
+    <button class="local-badge" id="local-badge" type="button" aria-haspopup="dialog" hidden><span class="lb-dot" aria-hidden="true">●</span><span id="lb-net"></span><span class="lb-apps" id="lb-apps"></span></button>
     <button class="icon-btn" id="theme" type="button"></button>
     <button class="band-btn" id="quit" type="button">Quit</button>
   </div>
@@ -129,6 +130,11 @@
     <button class="btn lit" id="confirm-ok" type="button">Apply</button>
     <button class="btn" id="confirm-no" type="button">Cancel</button>
   </div>
+</dialog>
+<dialog class="confirm" id="egress" aria-labelledby="egress-title">
+  <h2 id="egress-title"></h2>
+  <div id="egress-body"></div>
+  <div class="ractions"><button class="btn" id="egress-close" type="button">Close</button></div>
 </dialog>
 <dialog class="welcome" id="welcome" aria-labelledby="wg-title" aria-describedby="wg-desc">
   <div class="wg-top">

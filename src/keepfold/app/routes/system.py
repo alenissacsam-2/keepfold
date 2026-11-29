@@ -59,10 +59,13 @@ class SystemRoutes:
             undone = fact_harvest.ledger(v, events)
         except Exception:  # noqa: BLE001  (a Status row must never cost the board)
             return []
+        night = {"night_facts", "night_pages"}  # their rejects are undos (review.ledger)
         rows = [{"id": f"review-{p}", "label": "Review", "state": "warn",
                  "value": f"{review.PRODUCERS[p]} paused",
-                 "detail": f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
-                           "of these cards, so Review stopped offering them.", "resume": p}
+                 "detail": (f"Keepfold stopped adding these after you undid {x['reject']} of the "
+                            f"last {x['accept'] + x['reject']}." if p in night else
+                            f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
+                            "of these cards, so Review stopped offering them."), "resume": p}
                 for p, x in led.items() if x["paused"]]
         if undone["paused"] and not led[fact_harvest.PRODUCER]["paused"]:
             n = undone["accept"] + undone["reject"]
@@ -99,13 +102,13 @@ class SystemRoutes:
                 "auto": desktop.update_check()}
 
     def update_quietly(self) -> None:
-        """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a
-        newer release is downloaded and checked (installer), or its command noted (dev), or
-        only notified (app: Mac/Linux never download unasked, D22), then
-        shown as Restart to update and notified once per version. Never applied here. Skipped
-        while `app.update_check` is off (read each pass); the buttons work either way."""
-        from keepfold.app import desktop
-        if not desktop.update_check():
+        """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a newer
+        release is only notified (installer and app: nothing downloads unasked, D22 and D-20;
+        Update now downloads it), or its command noted and shown (dev), once per version. Never
+        applied here. Skipped while `egress.allowed("update.py")` says no (`app.update_check`
+        off, read each pass); the buttons work either way. Each pass stamps its last run."""
+        from keepfold import egress
+        if not egress.allowed("update.py", stamp=True):
             return
         info, cur = update.latest(), update.current()
         if info.get("waiting") or not update.newer(info["version"], update.parse_version(cur)):
@@ -114,16 +117,10 @@ class SystemRoutes:
         if self.update_ready and self.update_ready["version"] == version:
             return
         ready = {"version": version, "mode": update.mode(), "notes_url": info["notes_url"]}
-        if ready["mode"] == "app":  # D22: Mac/Linux only tell; the download waits for a click
+        if ready["mode"] != "dev":  # D22, D-20: only tell; the download waits for Update now
             self._notify_update(version, f"Keepfold {version} is available")
             return
-        if ready["mode"] == "installer":
-            dest = update.dest_dir(info)
-            actions.sweep_updates(dest)
-            if update.download(info, dest, None, self.stop) is None:  # the app is stopping
-                return
-        else:
-            ready["command"] = update.command(info["tag"])
+        ready["command"] = update.command(info["tag"])
         self.update_ready = ready
         self._notify_update(version, f"Keepfold {version} is ready: restart to update")
 

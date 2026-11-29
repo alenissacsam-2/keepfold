@@ -47,6 +47,7 @@ from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.B
     skill_url,
 )
 from keepfold.app.routes.chat import ChatRoutes
+from keepfold.app.routes.egress import EgressRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
 from keepfold.app.routes.night import NightRoutes
@@ -279,7 +280,7 @@ class Jobs:
 
 
 class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes, NightRoutes):
+          SystemRoutes, NightRoutes, EgressRoutes):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
