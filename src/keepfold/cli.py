@@ -2508,7 +2508,11 @@ def recall_cmd(query: str,
                hops: Annotated[int, typer.Option(
                    help="Also follow links up to this many steps from each hit (0-2).")] = 1,
                vault: VaultOpt = None,
-               explain: bool = typer.Option(False, help="Print each hit's score parts."),
+               explain: bool = typer.Option(False, help=(
+                   "A search trace: how the question was read (topic, date range, order, "
+                   "services, intent), the rerank's state and why, and each hit's score parts "
+                   "(cosine, BM25, phonetic BM25, fused score, weight factors such as recency, "
+                   "rerank). Read-only.")),
                show_misses: bool = typer.Option(
                    False, help="Also list the next 5 pages that missed the cut, and why.")) -> None:
     """Pages similar in meaning or by keyword, plus their linked pages. Never logs a recall."""
@@ -2522,6 +2526,8 @@ def recall_cmd(query: str,
                                    quiet=harvest.quiet(EventLog(v).iter_events()), explain=ex)
     if notice:
         typer.echo(notice, err=True)
+    if explain:
+        _trace_head(query, ex)
     parts, misses = semantic.explained(idx, ex, hits, 5 if show_misses else 0) if ex is not None \
         else ([], [])
     for k, h in enumerate(hits):
@@ -2586,6 +2592,31 @@ def _tty() -> bool:
         return False
 
 
+def _trace_head(question: str, ex: dict) -> None:
+    """`recall --explain`'s first lines: keepfold.query's reading of the question (what
+    keepfold_recall, `ask` and Chat search) and the arms' weights and the rerank's state."""
+    from datetime import date
+
+    from keepfold import query
+
+    q = query.parse(question, date.fromisoformat(local_day(datetime.now(UTC))))
+    rng = f"{q.lo} to {q.hi}" + (" (future: no page filter)" if q.future else "") \
+        if q.lo else "none"
+    sort = {"old": "oldest first", "new": "newest first"}.get(q.sort, "none")
+    typer.echo(render.term(
+        f"read as: topic \"{q.topic}\"; range {rng}; order {sort}; services "
+        f"{', '.join(q.sites) or 'none'}; intent {q.intent}" + ("; no words of its own"
+                                                                if q.bare else "")))
+    if line := q.explain():
+        typer.echo(f"  {line}")
+    (w_cos, w_kw), w_ph = ex["w"], ex["w_ph"]
+    typer.echo("ranked: the question as typed (keepfold_recall ranks the topic, kept to the "
+               "range and services)")
+    typer.echo(f"arms: cosine x{w_cos:g}" + ("" if w_cos else " (no model)")
+               + f", BM25 x{w_kw:g}, phonetic BM25 x{w_ph:.2g}; rerank "
+               + ex.get("rerank_why", "off"))
+
+
 def _parts(p: dict) -> str:
     """One line of `semantic.explained` parts for `recall --explain`."""
     from keepfold import duplicates  # imported chat text is untrusted: no control chars, links
@@ -2593,6 +2624,10 @@ def _parts(p: dict) -> str:
            f"kw {p['kw']:.3f}"]
     if p["cover"] is not None:
         out.append(f"cover {p['cover']:.2f}")
+    out.append(f"ph {p['ph']:.3f}")
+    if p["ph_cover"] is not None:
+        out.append(f"ph-cover {p['ph_cover']:.2f}")
+    out.append(f"fused {p['fused']:.3f}")
     if p["weight"] != 1.0:
         out.append(f"weight {p['weight']:.3g} ("
                    + " ".join(f"{k} {v:g}" for k, v in p["factors"].items()) + ")")

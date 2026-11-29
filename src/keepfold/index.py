@@ -22,6 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from keepfold import translit
 from keepfold.levels import GLYPH
 from keepfold.textnorm import MARKS, WORD_RE, normalize_for_search
 from keepfold.vault import (
@@ -59,6 +60,11 @@ FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # BM25 column weights (id, kind, title, aliases, headings, body): an alias is a name like the
 # title (R13d), so it weighs the same
 BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1)"
+# SEARCH3b: the phonetic shadow of fts (translit.columns), its row sharing the fts rowid: the
+# Latin skeletons of a page's Devanagari and Malayalam words in its names and body, and of its
+# Latin names. A Latin query searches PHON_SCRIPT only, so English never counts twice.
+PHON_BM25 = "bm25(phon, 0, 10, 1, 10)"
+PHON_SCRIPT = "{names body}"
 
 # SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
 # word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).
@@ -68,6 +74,8 @@ SCHEMA = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
                                     body,
                                     tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
+CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
+                                     tokenize="unicode61 remove_diacritics 2");
 CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT, parent TEXT, domain TEXT);
 CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
 CREATE INDEX edges_src ON edges(src);
@@ -467,6 +475,7 @@ class Index:
         self._notes.pop(id, None)
         if (rowid := self._rowid.pop(id, None)) is not None:
             self.db.execute("DELETE FROM fts WHERE rowid = ?", (rowid,))
+            self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
 
@@ -497,10 +506,13 @@ class Index:
         domain = str(f.get("domain") or (entry.domain if entry else "") or "")
         self._notes[note.id] = {"kind": note.kind, "title": title, "fields": _plain(f),
                                 "body": note.body}
-        self._rowid[note.id] = self.db.execute(
-            "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)",
-            (note.id, note.kind, *map(normalize_for_search, (
-                title, " ".join(aliases(f)), " ".join(headings), note.body)))).lastrowid
+        cols = [*map(normalize_for_search, (title, " ".join(aliases(f)), " ".join(headings),
+                                            note.body))]
+        rowid = self._rowid[note.id] = self.db.execute(
+            "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)", (note.id, note.kind, *cols)).lastrowid
+        self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
+                        (rowid, note.id, *translit.columns(f"{cols[0]} {cols[1]}",
+                                                           f"{cols[2]} {cols[3]}")))
         self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
                         (note.id, note.kind, title, parent, domain))
         edges = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
