@@ -145,14 +145,16 @@ def patched(floor: float):
 
 
 def run(idx: Index, questions: list[dict], embed, score=None,
-        floor: float = semantic.MIN_COS, fuse: str = "weighted") -> list[dict]:
+        floor: float = semantic.MIN_COS, fuse: str = "weighted",
+        chats: bool = False) -> list[dict]:
     """Each question through `semantic.recall`: {id, got (ranked ids), ms}."""
     out = []
     with patched(floor):
-        semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score, fuse=fuse)
+        semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score, fuse=fuse, chats=chats)
         for q in questions:
             t = time.perf_counter()
-            hits = semantic.recall(idx, q["q"], embed, LIMIT, rerank_with=score, fuse=fuse)
+            hits = semantic.recall(idx, q["q"], embed, LIMIT, rerank_with=score, fuse=fuse,
+                                   chats=chats)
             out.append({"id": q["id"], "got": [h["id"] for h in hits],
                         "ms": (time.perf_counter() - t) * 1000})
     return out
@@ -208,8 +210,11 @@ def _cache(name: str) -> Path:
 
 
 def _folder_mb(p: Path) -> float:
-    return sum(f.stat().st_size for f in p.rglob("*")
-               if f.is_file() and not f.is_symlink()) / 2**20 if p.is_dir() else 0.0
+    """The model's files once: Hugging Face's cache can hold a file twice (a blob and a
+    snapshot copy where Windows has no symlinks).
+    shortcut: files over 1 MB of equal size count once; exact enough for model weights."""
+    sizes = [f.stat().st_size for f in p.rglob("*") if f.is_file() and not f.is_symlink()]
+    return (sum(s for s in sizes if s <= 2**20) + sum({s for s in sizes if s > 2**20})) / 2**20
 
 
 def peak_mb() -> float:
@@ -283,7 +288,8 @@ def reranker(key: str):
     return lambda query, texts: [float(x) for x in model.rerank(query, list(texts))]
 
 
-def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dict]) -> dict:
+def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dict],
+              chats: bool = False) -> dict:
     docs = load("docs.jsonl")
     name = MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
@@ -304,10 +310,10 @@ def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dic
             score = reranker(rk) if RERANKERS[rk] else None
             for mode in modes:
                 fuse, floor = mode.split("@")
-                rows = run(idx, questions, embed, score, float(floor), fuse)
+                rows = run(idx, questions, embed, score, float(floor), fuse, chats)
                 runs.append({"rerank": rk, "mode": mode, "rows": rows,
                              "summary": summarise(rows, questions)})
-        return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim,
+        return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim, "chats": chats,
                 "index_s": index_s, "per_1k_s": index_s * 1000 / len(docs), "chunks": chunks,
                 "disk_mb": _folder_mb(_cache(name)) if name else 0.0, "ram_mb": ram,
                 "base_mb": before, "runs": runs}
@@ -329,7 +335,9 @@ def report(results: list[dict], n_questions: int) -> str:
            f"{platform.platform()}, {os.cpu_count()} logical cores, CPU only. "
            f"Retrieval = the questions without date routing; path = date, earliest/latest "
            f"and watch questions (chat routes them; here retrieval alone). Empty = the share of "
-           f"zero-hit questions answered with no hits.", "",
+           f"zero-hit questions answered with no hits. Imported chat pages: "
+           + ("lifted (recall chats=True)." if results[0].get("chats") else
+              f"x{semantic.CHAT_WEIGHT} as shipped (recall chats=False)."), "",
            "## Overall (retrieval questions)", "",
            "| model | fusion@floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
            "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
@@ -382,12 +390,14 @@ def main() -> None:
     ap.add_argument("--modes", default=f"weighted@{semantic.MIN_COS},rrf@0",
                     help="fusion@cosine floor, comma separated")
     ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
+    ap.add_argument("--chats", action="store_true",
+                    help="recall with chats=True (no CHAT_WEIGHT on imported chat pages)")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
     questions = load("questions.jsonl")[:a.questions or None]
     rerank, modes = a.rerank.split(","), a.modes.split(",")
     if a.one:
-        print(json.dumps(one_model(a.one, rerank, modes, questions)))
+        print(json.dumps(one_model(a.one, rerank, modes, questions, a.chats)))
         return
     (BENCH / "results").mkdir(parents=True, exist_ok=True)
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
@@ -399,7 +409,8 @@ def main() -> None:
         results = []
         for key in a.models.split(","):
             p = subprocess.run([sys.executable, __file__, "--one", key, "--rerank", a.rerank,
-                                "--modes", a.modes, "--questions", str(a.questions)],
+                                "--modes", a.modes, "--questions", str(a.questions),
+                                *(["--chats"] if a.chats else [])],
                                env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
             if p.returncode:
                 print(f"{key}: failed (exit {p.returncode}); left out", file=sys.stderr)
