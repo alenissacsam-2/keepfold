@@ -516,7 +516,7 @@ flowchart TB
         BS[("Browse store<br/>visits, one item per video or page")]
         SRCH["Search<br/>see the next diagram"]
         FOLD["Levels and FSRS states<br/>folded from events"]
-        NIGHT["Night pass<br/>facts from recent chats, while idle"]
+        NIGHT["Night pass, after each chat import<br/>files chats under your topics,<br/>proposes decisions for your OK"]
         LLM["Local model, optional<br/>Ollama or LM Studio"]
     end
     CLOUD["Cloud model<br/>opt-in, off by default"]
@@ -531,7 +531,6 @@ flowchart TB
     VAULT --> SRCH & FOLD
     BS --> SRCH
     LLM -.->|Chat answers| APP
-    LLM -.-> NIGHT
     LLM -.->|sorts and summarises| BR
     BR -.->|"only 'cloud may read' categories"| CLOUD
 ```
