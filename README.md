@@ -25,6 +25,14 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
+> **Known issues in 0.7.0 (a fix is in progress).** Search does not do what you would expect yet, so check its answers:
+> - Dates in a question ("yesterday", "last week", "in May", "earliest", "latest") do not filter or sort the results.
+> - "What did I watch?" questions are not answered from your stored browsing; you may get old, unrelated notes instead. JioHotstar is not yet counted as a video site.
+> - The search model is English-only, so titles in Hindi, Malayalam and other languages match poorly.
+> - With no local model set up, Chat shows an error instead of your search results; and when a local model is configured in LM Studio, asking a question loads it, although the panel says no model is set up.
+>
+> The next release fixes these and adds a choice of search models for your computer, with a benchmark here in this README.
+
 *Keepfold was called Cortex before 0.6.2. Version 0.6.2 moves your settings, your vault folder and your AI-app connections over by itself the first time it runs; see [Coming from Cortex](docs/INSTALL.md#coming-from-cortex).*
 
 - **It remembers for you.** Your AI chats, notes, decisions and what you read are saved by themselves, as plain notes in a folder you pick (your *vault*).
