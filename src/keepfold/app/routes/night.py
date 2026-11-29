@@ -1,5 +1,6 @@
 """The night shift's routes: GET /api/night, the health of the background steps (night.health:
-names, counts, times and error type names only); POST /api/night/undo, Undo as a fold
+names, counts, times and error type names only); GET /api/night/letter, the morning letter
+(night.letter: counts and public hub titles); POST /api/night/undo, Undo as a fold
 (keepfold.undo); GET /api/page/from?id=, the same fold by page (ids, days and states only)."""
 
 from __future__ import annotations
@@ -8,12 +9,18 @@ from keepfold.vault import ID_RE
 
 
 class NightRoutes:
-    GET = {"/api/night": "night", "/api/page/from": "page_from"}
+    GET = {"/api/night": "night", "/api/page/from": "page_from",
+           "/api/night/letter": "night_letter"}
     POST = {"/api/night/undo": "night_undo"}
 
     def night(self) -> dict:
         from keepfold.night import health
         return health.view(self.root)
+
+    def night_letter(self) -> dict:
+        """D8 §7: the morning letter, folded now (night.letter): counts and public hub titles."""
+        from keepfold.night import letter
+        return letter.build(self._vault())
 
     def night_undo(self, body: dict) -> dict:
         """{} undoes last night; {"event": id} one event; {"event": id, "page": id} one item

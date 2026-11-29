@@ -55,7 +55,10 @@ ICON = Path(__file__).resolve().parent.parent / "assets" / "keepfold.ico"  # scr
 ICON_PNG = ICON.with_suffix(".png")
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
 AMBER, GROUND = "#ffb000", "#0b0b0a"  # app.css's night --lit and --ground
-NOTIFY = ("reviews", "exams", "jobs", "updates")  # app.notify in config.yaml, all on by default
+# app.notify in config.yaml: on by default, but OPT_IN ones only when explicitly true
+NOTIFY = ("reviews", "exams", "jobs", "updates", "letter")
+OPT_IN = ("letter",)  # D-6: the morning letter's notification is silent unless turned on
+LETTER_HOURS = (6, 12)  # D8 §7.3: after 06:00, while the letter's Morning card shows
 EXAM_DAYS = (3, 1)
 FIRST_S, EVERY_S = 60, 30 * 60  # the first daily check after start, then every 30 minutes
 KEEP_DAYS = 40  # a sent notification's key is remembered this long
@@ -261,7 +264,7 @@ def update_check() -> bool:
 def notify_settings() -> dict:
     n = _app_cfg().get("notify")
     n = n if isinstance(n, dict) else {}
-    return {k: n.get(k) is not False for k in NOTIFY}
+    return {k: n.get(k) is True if k in OPT_IN else n.get(k) is not False for k in NOTIFY}
 
 
 def save_notify(body: dict) -> dict:
@@ -564,7 +567,8 @@ class GnomeHotkey:
 
 def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
     """Today's (key, text) notes: reviews due and exams in 3 days or tomorrow, counted and named
-    from non-private concepts and assessments only. Each key is sent once (`Notifier.daily`)."""
+    from non-private concepts and assessments only; the morning letter's counts (opt-in, D-6).
+    Each key is sent once (`Notifier.daily`)."""
     from keepfold import planner
     from keepfold.catalog import Catalog
     from keepfold.events import local_day
@@ -584,6 +588,11 @@ def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
                 when = "tomorrow" if a["days"] == 1 else f"in {a['days']} days"
                 name = (a["company"] or a["id"])[:60]
                 out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", f"{name} test {when}"))
+    if on["letter"] and LETTER_HOURS[0] <= now.astimezone().hour < LETTER_HOURS[1]:
+        from keepfold.browse import titles
+        from keepfold.night import letter
+        if not titles.full_screen() and (text := letter.note(letter.build(vault, now))):
+            out.append((f"letter:{day}", text))  # once a letter; a full screen waits
     return out
 
 
