@@ -84,8 +84,8 @@ def test_each_method_is_defined_once():
     seen = {}
     for m, cls in _classes().items():
         for name in vars(cls):
-            if name.startswith("__"):
-                continue
+            if name.startswith("__") or name in ("GET", "POST"):
+                continue  # each mixin's own route table; App merges them per class
             assert name not in seen, f"{name} is in both {seen[name]} and {m}"
             assert name not in vars(server.App), f"{name} is in {m} and shadowed by server.App"
             seen[name] = m

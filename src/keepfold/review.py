@@ -51,6 +51,7 @@ import sys
 import unicodedata
 
 from keepfold import claims, vault_format
+from keepfold.events import local_day
 from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 from keepfold.render import plain
 from keepfold.vault import VaultError, is_private
@@ -75,8 +76,13 @@ SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days a
 # RR-10: what makes Review cards, as the Status line names them
 PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported chats",
              "corrections": "Corrections you repeat", "decisions": "Decisions in your commits",
-             "forget": "//forget cards"}
+             "forget": "//forget cards", "night_facts": "Facts from your chats",
+             "night_pages": "Decisions and projects from your chats"}  # N7: the night's
 PAUSE_AFTER = 20  # decided cards before a producer whose rejects exceed its accepts pauses
+NIGHT = ("night_facts", "night_pages")  # N7: the night's producers (night.extract, proposals)
+# PLAN §11's L1 pause for them: UNDO_RUN rejects in a row, or over REJECT_SHARE of the last
+# REJECT_OVER decided; a guess kept KEEP_DAYS without an Undo counts as accepted (D8 §6.4)
+UNDO_RUN, REJECT_OVER, REJECT_SHARE, KEEP_DAYS = 5, 10, 0.4, 3
 LEGACY_DISMISS = ("corrections", "decisions", "forget")  # a dismiss change's id: its producer
 PRIMES = ("keepfold_prime", "prime-hook")  # the X-ray rows that offer the Preferences lines
 WINDOW = 40  # G7: the latest primes a crowded line is judged over
@@ -893,7 +899,6 @@ def use(vault, events, before: str | None = None, known: dict | None = None,
     to the kept line, so either during the day can move a line across a bucket edge
     (prime.use_order); snapshot the fold per day if caches miss."""
     from keepfold import xray
-    from keepfold.events import local_day
 
     out: dict[str, dict] = {}
     events = list(events)
@@ -1069,21 +1074,49 @@ def producer_of(proposals: dict, page: str, text: str) -> str:
     return proposals.get((page, text_hash(text)), {}).get("producer", "chats")
 
 
-def ledger(events) -> dict:
-    """RR-10: {producer: {accept, reject, paused}} over the Review clicks on each producer's
-    cards since its latest `resume` change: a click's changes carry the `producer` the app
-    stamped (one verdict per click, its session); before that stamp, a commit decision's
-    `decide` and a `dismiss` of corrections, decisions or forget still count. A producer whose
-    rejects exceed its accepts over PAUSE_AFTER or more decided cards is `paused`."""
+def _guess(c: dict) -> bool:
+    """A change saving an inferred about-me line (undo.py's guess): kind me, an inferred tier,
+    a claim, not a retire."""
+    return (c.get("kind") == "me" and c.get("tier") in INFERRED and c.get("op") != "retire"
+            and bool(c.get("claim")))
+
+
+def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -> dict:
+    """RR-10, one fold for every producer: {producer: {accept, reject, paused}} since its
+    latest clicked `resume`. Votes, in log order:
+    - a Review click on its cards: the click's changes carry the `producer` the app stamped
+      (one verdict per click, its session); before that stamp, a commit decision's `decide`
+      and a `dismiss` of corrections, decisions or forget still count; a dismiss or a reject
+      is a reject;
+    - (NIGHT producers) a guess it saved: a reject when Undo voided it, an accept once it is
+      KEEP_DAYS old and not voided (D8 §6.4).
+    `legacy` ({producer: {accept, reject}}, night.ledger.legacy: meta.legacy_rr10) adds counts
+    to a producer that has not been resumed yet. Paused: PAUSE_AFTER or more decided and
+    rejects exceed accepts; for a NIGHT producer also PLAN §11's L1 rule (UNDO_RUN rejects in
+    a row, or over REJECT_SHARE of the last REJECT_OVER)."""
     events = list(events)
+    kept_day = local_day((now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=KEEP_DAYS))
     voided, said = _voided(events), {p: {} for p in PRODUCERS}
+    resumed, guess_of = set(), {}
     for e in events:
+        if e.get("kind") == "void":
+            if (p := guess_of.get(e.get("ref"))) and e.get("id") not in voided:
+                said[p][e.get("id")] = "reject"  # Undo of a night guess
+            continue
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if not isinstance(c, dict) or e.get("id") in voided or c.get("confirm") != "clicked":
+        if not isinstance(c, dict):
+            continue
+        if c.get("producer") in NIGHT and _guess(c):
+            guess_of[e.get("id")] = p = c["producer"]
+            if e.get("id") not in voided and (e.get("day") or "9") <= kept_day:
+                said[p][e.get("id")] = "accept"
+            continue
+        if e.get("id") in voided or c.get("confirm") != "clicked":
             continue
         if c.get("tool") == "resume":
             if c.get("producer") in PRODUCERS:
                 said[c["producer"]] = {}  # counting starts again
+                resumed.add(c["producer"])
             continue
         p = c.get("producer")
         if p not in PRODUCERS:  # a click from before the stamp
@@ -1095,9 +1128,15 @@ def ledger(events) -> dict:
         said[p][e.get("session") or e.get("id")] = "reject" if no else "accept"
     out = {}
     for p, votes in said.items():
-        n = {v: list(votes.values()).count(v) for v in ("accept", "reject")}
-        out[p] = {**n, "paused": n["accept"] + n["reject"] >= PAUSE_AFTER
-                  and n["reject"] > n["accept"]}
+        seq = [v == "reject" for v in votes.values()]
+        n = {"accept": seq.count(False), "reject": seq.count(True)}
+        if p not in resumed and isinstance(old := (legacy or {}).get(p), dict):
+            n = {k: n[k] + max(0, int(old.get(k) or 0)) for k in n}
+        paused = n["accept"] + n["reject"] >= PAUSE_AFTER and n["reject"] > n["accept"]
+        if p in NIGHT:
+            paused = paused or (len(seq) >= UNDO_RUN and all(seq[-UNDO_RUN:])) or (
+                len(seq) >= REJECT_OVER and sum(seq[-REJECT_OVER:]) > REJECT_SHARE * REJECT_OVER)
+        out[p] = {**n, "paused": paused}
     return out
 
 
@@ -1113,7 +1152,7 @@ def answered_today(events, today: str) -> int:
     return len(said)
 
 
-def view(vault, events, today: str) -> dict:
+def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     """The Review view: every text is shown text (`_shown`). D4: the badge `count` is the
     Today's 5 cards still unanswered; `more` counts every board's cards. R3-4: a
     single inference (a waiting line other than a teaching rule that fewer than SIGHTINGS
@@ -1122,7 +1161,7 @@ def view(vault, events, today: str) -> dict:
     cards (`ledger`) are not offered; `paused` lists them for the Status line. G5b-4: a claim
     line on a card that chats said again carries `said` {times, last} (`reinforced`)."""
     events = list(events)
-    led = ledger(events)
+    led = ledger(events, legacy)
     off = {p for p, x in led.items() if x["paused"]}
     hidden = _private(vault)
     rows = [r for r in claims.tiers(vault, events) if r["page"] not in hidden]  # writes nothing

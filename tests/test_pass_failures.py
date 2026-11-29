@@ -13,9 +13,9 @@ from test_app import call
 from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
 from test_app import vault as vault  # noqa: F401 (fixture)
 
-from keepfold import browse_serve, chat_import, fact_harvest, rollups
+from keepfold import browse_serve, chat_import, fact_harvest, flags, rollups
 from keepfold.app import server, status, targets
-from keepfold.night import health, ledger, passes
+from keepfold.night import extract, health, ledger, passes
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -28,7 +28,8 @@ CALLEES = {"live_import": (server.App, "auto_import"),
            "tidy": (server.App, "tidy_about_me"), "safety_net": (server.App, "safety_net_auto"),
            "fact_harvest": (fact_harvest, "auto"), "chat_import": (server.App, "chat_import_auto"),
            "rules_refresh": (targets, "refresh_rules"), "updates": (server.App, "update_quietly"),
-           "piggyback": (fact_harvest, "after_chat")}
+           "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick")}
+REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +57,8 @@ def failing(monkeypatch):
                       (fact_harvest, "PIGGY_WAIT_S")):
         monkeypatch.setattr(obj, attr, 0.02)
     monkeypatch.setattr(server, "PIGGYBACK", True)
+    monkeypatch.setattr(passes, "_passes", dict(REGISTERED))
+    monkeypatch.setattr(flags, "night", lambda: True)
     return names
 
 
