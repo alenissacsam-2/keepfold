@@ -92,7 +92,7 @@ STATIC = {"/": (None, "text/html; charset=utf-8"),
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
 QUERY_GETS = {"/api/chat/get", "/api/chat/passage", "/api/home",  # GETs that read the query
               "/api/home/delta", "/api/home/site", "/api/status", "/api/browse/private-chats",
-              "/api/chat/pages"}
+              "/api/chat/pages", "/api/page/from"}
 CSP = ("default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'")
 EXPIRED = (b"<!doctype html><meta charset=utf-8><title>Keepfold</title><p>This link has no valid "
