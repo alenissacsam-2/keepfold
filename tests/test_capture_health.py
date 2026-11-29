@@ -46,7 +46,7 @@ def test_each_count_on_a_seeded_vault(seeded):
     assert r["id"] == "capture" and r["state"] == "ok" and r["action"] is None
     parts = r["value"].split("; ")  # 2 guesses from the night's own read, 2 seeded above
     assert parts[:3] == ["2 chats read", "4 lines learned", "2 lines served this week"]
-    assert "1 lines retired" in parts and "1 chats waiting" in parts
+    assert "1 line retired" in parts and "1 chat waiting" in parts
     assert parts[-1] == "prompt hook 2 warm, 1 cold, 1 lost"
     assert "last chat archive" not in r["value"]
 

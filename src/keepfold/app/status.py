@@ -690,10 +690,10 @@ def capture_row(root: Path) -> dict | None:
 
     led, lr = _count("ledger", ledger_counts), _count("events", learned_retired)
     sv = _count("x-ray", served)
-    nums = [t.format(n) for n, t in (
-        (led and led[0], "{} chats read"), (lr and lr[0], "{} lines learned"),
-        (sv, "{} lines served this week"), (lr and lr[1], "{} lines retired"),
-        (led and led[1], "{} chats waiting")) if n is not None]
+    nums = [f"{n} {w}{'' if n == 1 else 's'} {rest}" for n, w, rest in (
+        (led and led[0], "chat", "read"), (lr and lr[0], "line", "learned"),
+        (sv, "line", "served this week"), (lr and lr[1], "line", "retired"),
+        (led and led[1], "chat", "waiting")) if n is not None]
     parts = nums
     if ring := _count("hook ring", lambda: [r["c"] for r in prime_hook.ring(root)]):
         parts.append("prompt hook " + ", ".join(f"{ring.count(c)} {c}" for c in
