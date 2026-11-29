@@ -494,7 +494,7 @@ class ReadTools:
         return out
 
     def _similar(self, id: str) -> list[dict]:
-        """RR-23: up to READ_SIMILAR pages whose head vector is within semantic.MIN_COS of
+        """RR-23: up to READ_SIMILAR pages whose head vector is within semantic.min_cos() of
         `id`'s, not linked to it either way, as {id, title (plain)}. Only vectors this process
         already holds: never loads or downloads the embedder, so [] until a recall built them.
         `_notes` holds no private, hidden or withheld page."""
@@ -515,7 +515,8 @@ class ReadTools:
         if not ids:
             return []
         cos = np.stack([heads[i][0] for i in ids]) @ mine[0]
-        best = [ids[k] for k in np.argsort(-cos, kind="stable") if cos[k] >= semantic.MIN_COS]
+        floor = semantic.min_cos()
+        best = [ids[k] for k in np.argsort(-cos, kind="stable") if cos[k] >= floor]
         return [{"id": i, "title": render.plain(notes[i]["title"], 120)}
                 for i in best[:READ_SIMILAR]]
 

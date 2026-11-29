@@ -7,9 +7,10 @@ browsing visits, English, Hindi and Malayalam, script and romanised, June 2025 t
 Each model gets a fresh vault in a temp dir: notes go to notes/, chats to resources/ (an
 imported chat page: `Timeline:` with `Source:`), each visit to browse/ as one page (title, site,
 channel, day). Every question runs through `semantic.recall` itself (limit 10, hops 1, as
-keepfold_recall) in each fusion mode: the shipped weighted sum at the shipped MIN_COS floor
-(`weighted@0.62`), with another floor (`weighted@0`), or recall's eval-only reciprocal rank
-fusion (`rrf@0`, which does not depend on a model's cosine scale); with no reranker, the
+keepfold_recall) in each fusion mode, the model being semantic's active one (its FUSION entry):
+the shipped weighted sum with the model's own floor and weights (`weighted`), with another floor
+(`weighted@0`), or recall's eval-only reciprocal rank fusion (`rrf@0`, which does not depend on
+a model's cosine scale); with no reranker, the
 shipped English one (`en`) or a multilingual one (`m3`). The `bm25` "model" is recall without
 an embedder: the FTS5/BM25 side alone. Date, earliest/latest and "what did I watch" questions
 are path questions: chat routes them; here they only measure what retrieval alone finds.
@@ -21,7 +22,7 @@ its peak RAM is its own. Models are fetched through fastembed from Hugging Face 
 .bench/models (git-ignored; never ~/.keepfold); results go to stdout and .bench/results/.
 
     uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small] [--rerank none,en]
-                                          [--modes weighted@0.62,rrf@0] [--questions 110]
+                                          [--modes weighted,rrf@0] [--questions 110]
 """
 
 from __future__ import annotations
@@ -134,22 +135,27 @@ def prefixed(embed, query: str = "", passage: str = "", mrl: int = 0):
 
 
 @contextlib.contextmanager
-def patched(floor: float):
-    """The cosine floor under test and the fixed "today" the recency boost counts from."""
-    old = semantic.MIN_COS, semantic._today
-    semantic.MIN_COS, semantic._today = floor, lambda: TODAY
+def patched(name: str | None, floor: float | None = None):
+    """Model `name` as semantic's active model (its FUSION entry; None: no embedder), with
+    `floor` as its cosine floor (None: its own), and the fixed "today" recency counts from."""
+    old = semantic._model_name, semantic._today, dict(semantic.FUSION)
+    semantic._model_name, semantic._today = (lambda: name), (lambda: TODAY)
+    if floor is not None:
+        semantic.FUSION[name] = semantic.fusion()._replace(floor=floor)
     try:
         yield
     finally:
-        semantic.MIN_COS, semantic._today = old
+        semantic._model_name, semantic._today = old[:2]
+        semantic.FUSION.clear()
+        semantic.FUSION.update(old[2])
 
 
 def run(idx: Index, questions: list[dict], embed, score=None,
-        floor: float = semantic.MIN_COS, fuse: str = "weighted",
-        chats: bool = False) -> list[dict]:
+        floor: float | None = None, fuse: str = "weighted",
+        chats: bool = False, name: str | None = None) -> list[dict]:
     """Each question through `semantic.recall`: {id, got (ranked ids), ms}."""
     out = []
-    with patched(floor):
+    with patched(name, floor):
         semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score, fuse=fuse, chats=chats)
         for q in questions:
             t = time.perf_counter()
@@ -176,9 +182,12 @@ def scores(got: list[str], rel: dict[str, int]) -> dict[str, float]:
 
 
 def slices(q: dict) -> list[str]:
-    """The groups a question counts in."""
+    """The groups a question counts in; even-numbered ids fit the fusion (semantic.FUSION),
+    odd ones are held out."""
     path = q["type"] in PATH_TYPES
-    return ["all", "path questions" if path else "retrieval questions", f"lang {q['lang']}",
+    half = "fit (even ids)" if int(q["id"].rsplit("-", 1)[1]) % 2 == 0 else "held out (odd ids)"
+    return ["all", half, "path questions" if path else "retrieval questions",
+            f"lang {q['lang']}", f"{half}, lang {q['lang']}",
             f"script {q['lang']}-{q['script']}", f"type {q['type']}" + (" (path)" if path else "")]
 
 
@@ -309,8 +318,9 @@ def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dic
         for rk in rerank:
             score = reranker(rk) if RERANKERS[rk] else None
             for mode in modes:
-                fuse, floor = mode.split("@")
-                rows = run(idx, questions, embed, score, float(floor), fuse, chats)
+                fuse, _, floor = mode.partition("@")
+                rows = run(idx, questions, embed, score, float(floor) if floor else None, fuse,
+                           chats, name)
                 runs.append({"rerank": rk, "mode": mode, "rows": rows,
                              "summary": summarise(rows, questions)})
         return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim, "chats": chats,
@@ -337,7 +347,7 @@ def report(results: list[dict], n_questions: int) -> str:
            f"and watch questions (chat routes them; here retrieval alone). Empty = the share of "
            f"zero-hit questions answered with no hits. Imported chat pages: "
            + ("lifted (recall chats=True)." if results[0].get("chats") else
-              f"x{semantic.CHAT_WEIGHT} as shipped (recall chats=False)."), "",
+              "x each model's FUSION chat weight, as shipped (recall chats=False)."), "",
            "## Overall (retrieval questions)", "",
            "| model | fusion@floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
            "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
@@ -387,11 +397,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--models", default=DEFAULT_MODELS)
     ap.add_argument("--rerank", default="none,en")
-    ap.add_argument("--modes", default=f"weighted@{semantic.MIN_COS},rrf@0",
-                    help="fusion@cosine floor, comma separated")
+    ap.add_argument("--modes", default="weighted,rrf@0",
+                    help="fusion[@cosine floor], comma separated (no floor: the model's own)")
     ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
     ap.add_argument("--chats", action="store_true",
-                    help="recall with chats=True (no CHAT_WEIGHT on imported chat pages)")
+                    help="recall with chats=True (no chat weight on imported chat pages)")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
     questions = load("questions.jsonl")[:a.questions or None]

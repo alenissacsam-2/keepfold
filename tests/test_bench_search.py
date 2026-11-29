@@ -40,9 +40,11 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
     assert len(idx._notes) == 308
     assert semantic.is_chat(idx._notes["c-en-001"]) and idx._notes["v-hs-001"]["kind"] == "browse"
-    floor = semantic.MIN_COS
-    rows = b.run(idx, qs, b.prefixed(FakeEmbed()))
-    assert semantic.MIN_COS == floor  # restored
+    before = dict(semantic.FUSION)
+    with b.patched("test/other-model", 0.3):  # a model's fusion, its floor under test
+        assert semantic.fusion() == semantic.DEFAULT_FUSION._replace(floor=0.3)
+    rows = b.run(idx, qs, b.prefixed(FakeEmbed()), name=semantic.MODEL)
+    assert semantic.FUSION == before and semantic.fusion() == before[semantic.MODEL]  # restored
     assert [r["id"] for r in rows] == [q["id"] for q in qs]
     assert all(len(r["got"]) <= b.LIMIT and r["ms"] >= 0 for r in rows)
     got = {r["id"]: r["got"] for r in rows}

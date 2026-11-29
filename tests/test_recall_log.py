@@ -53,8 +53,10 @@ def test_no_reranker_or_a_broken_one_keeps_the_current_order(idx, home, monkeypa
     assert REAL_LOAD() is None and not (home / ".keepfold/models").exists()  # never downloads
 
     monkeypatch.setattr(semantic, "_reranker", pasta_first)
-    assert ids(semantic.search(idx, "vehicle")[0])[:2] == ["engines", "pasta"]
+    assert semantic.search(idx, "vehicle")[0] == base  # SEARCH4b: off unless rerank: true
     (home / ".keepfold").mkdir()
+    (home / ".keepfold/config.yaml").write_text("vault: x\nrerank: true\n", "utf-8")
+    assert ids(semantic.search(idx, "vehicle")[0])[:2] == ["engines", "pasta"]
     (home / ".keepfold/config.yaml").write_text("vault: x\nrerank: false\n", "utf-8")
     assert REAL_LOAD() is None and REAL_LOAD(config=False) is pasta_first
     assert semantic.search(idx, "vehicle")[0] == base  # switched off
@@ -81,7 +83,7 @@ def test_two_threads_load_the_reranker_once(home, monkeypatch):
     (home / ".keepfold/models" / f"models--{semantic.RERANK_MODEL.replace('/', '--')}").mkdir(
         parents=True)
     got = []
-    ts = [threading.Thread(target=lambda: got.append(REAL_LOAD())) for _ in range(2)]
+    ts = [threading.Thread(target=lambda: got.append(REAL_LOAD(config=False))) for _ in range(2)]
     for t in ts:
         t.start()
     for t in ts:
@@ -106,10 +108,10 @@ def test_an_idle_reranker_is_dropped_and_loads_again(home, monkeypatch):
     monkeypatch.setattr(cross_encoder, "TextCrossEncoder", Fake)
     (home / ".keepfold/models" / f"models--{semantic.RERANK_MODEL.replace('/', '--')}").mkdir(
         parents=True)
-    score = REAL_LOAD()
+    score = REAL_LOAD(config=False)  # the switch is off by default (test_semantic)
     assert score("q", ["a", "b"]) == [1.0, 1.0]
     assert semantic.drop_idle(time.monotonic() + semantic.IDLE_UNLOAD + 1) == ["reranker"]
-    assert REAL_LOAD() is score and score("q", ["a"]) == [1.0]
+    assert REAL_LOAD(config=False) is score and score("q", ["a"]) == [1.0]
     assert built == [False, False]  # loaded again; never with onnxruntime's CPU arena
 
 

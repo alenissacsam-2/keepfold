@@ -29,7 +29,7 @@ from keepfold.vault import ID_RE, VaultError, is_private
 DUPE_COS = 0.97  # REVIEW-1005 §1.5: same-day re-logs, not cross-app copies
 CONCEPT_COS = 0.68  # above the everyday hubs' p90 (0.64) to their nearest concept head
 CONCEPTS_MAX = 5
-QUIET_WEIGHT = 0.4  # replaces semantic.CHAT_WEIGHT (0.6) for a harvested chat
+QUIET_WEIGHT = 0.4  # replaces the chat weight (semantic.fusion().chat, 0.8) for a harvested chat
 KNOW_CHARS = 1200
 CHATS_MAX, PAGES_MAX, FOUND_MAX = 80, 50, 50  # per bundle / harvested event
 OUTCOMES = ("harvested", "empty", "skipped")

@@ -255,7 +255,7 @@ def _bm25(f: File, terms: list[str], k1: float = 1.2, b: float = 0.75) -> list[f
 
 def rank(files: list[File], question: str) -> list[tuple[float, bool, File, int, str]]:
     """[(score, matches, file, page or part, text)] of every chunk scoring above 0, best first:
-    the search model's cosine (`matches` from semantic.MIN_COS up), else BM25 (`matches` when
+    the search model's cosine (`matches` from semantic.min_cos() up), else BM25 (`matches` when
     any word is shared)."""
     from keepfold import semantic
     embed = semantic.load_embedder()
@@ -267,7 +267,8 @@ def rank(files: list[File], question: str) -> list[tuple[float, bool, File, int,
         if q is not None:
             if f.vecs is None or f.vecs.shape[1] != len(q):  # attached before the model came
                 f.vecs = semantic.embed_all(embed, [t for _, t in f.chunks])
-            scores = [(float(s), bool(s >= semantic.MIN_COS)) for s in f.vecs @ q]
+            floor = semantic.min_cos()
+            scores = [(float(s), bool(s >= floor)) for s in f.vecs @ q]
         else:
             scores = [(s, s > 0) for s in _bm25(f, terms)]
         out += [(s, ok, f, n, t) for (s, ok), (n, t) in zip(scores, f.chunks, strict=True)

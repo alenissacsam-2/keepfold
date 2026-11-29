@@ -167,7 +167,7 @@ def _private_vectors(vault: Vault, idx: Index, embed, dim: int) -> dict:
 
 
 def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]:
-    """Up to `k` private pages whose best chunk scores semantic.MIN_COS or more against
+    """Up to `k` private pages whose best chunk scores semantic.min_cos() or more against
     `question`, best first, as passages. Only the hits are read: the rest is `_PRIVATE`."""
     embed = semantic.load_embedder()
     if embed is None or not question.strip() or not idx._private:
@@ -176,7 +176,7 @@ def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]
     scored = []
     for p, (_, starts, v, _) in _private_vectors(vault, idx, embed, len(q)).items():
         sims = v @ q
-        if sims[b := int(np.argmax(sims))] >= semantic.MIN_COS:
+        if sims[b := int(np.argmax(sims))] >= semantic.min_cos():
             scored.append((-float(sims[b]), p.relative_to(vault.root).as_posix(), p, starts[b]))
     out = []
     for _, rel, p, at in sorted(scored)[:k]:
@@ -292,7 +292,7 @@ def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) 
 SEEDS, LINKS = 1, 2  # R3a: LINKS pages linked with the top SEEDS pages found (eval-tuned)
 LINK_AT, TIME_AT = 2, 0  # R3c: the rank the links and time arms start at (links: after 2)
 NEAR = 0.6  # R3e: share of 3-word runs two passages share to be near-copies (eval max: 0.47)
-# R3f: no answer from a search whose best passage is under semantic.MIN_COS and holds under
+# R3f: no answer from a search whose best passage is under semantic.min_cos() and holds under
 # this share of the question's terms (the eval's answerable questions: 0.20 and up)
 ABSTAIN_COVER = 0.2
 
@@ -311,6 +311,14 @@ def _fuse(arms: list[list[dict]], start: tuple[int, ...] = ()) -> list[dict]:
             score[k] = score.get(k, 0.0) + 1 / (semantic.RRF_K + r + 1)
             first.setdefault(k, (r, a, p))
     return [first[k][2] for k in sorted(score, key=lambda k: (-score[k], *first[k][:2]))]
+
+
+def _matched(ex: dict, i: str) -> float:
+    """How well page `i` matched a search (`ex`, recall's explain dict): its raw arms weighed
+    as recall weighs them, the phonetic arm too; no floors and no page weights."""
+    (wc, wk), wp = ex.get("w", (0.0, 1.0)), ex.get("w_ph", 0.0)
+    return wc * ex.get("cos", {}).get(i, 0.0) + wk * ex.get("kw", {}).get(i, 0.0) \
+        + wp * ex.get("ph", {}).get(i, 0.0)
 
 
 def _runs(text: str) -> set:
@@ -340,7 +348,7 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     (only a search hit dated in range comes back); add them there if dated questions miss them.
     `reading` (keepfold.query.parse): with named services, only passages whose page names one;
     with earliest or latest, the matches in that day order (a browse day only at
-    semantic.MIN_COS or more: its search has no floor), undated last, before the cut."""
+    semantic.min_cos() or more: its search has no floor), undated last, before the cut."""
     src = {**SOURCES, "private": False, **(sources or {})}
     sites = reading is not None and bool(reading.sites)
     order = reading is not None and reading.sort is not None
@@ -376,10 +384,8 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     arms = [inside(arm) for arm in (browse, notes, private)]
     # R3b: the time arm, pages that held in the range by how well they match the question
     # (unweighted: a replaced decision is the answer to when it held)
-    (wc, wk), cos, kw = ex.get("w", (0.0, 1.0)), ex.get("cos", {}), ex.get("kw", {})
     arms.append([note(i) for i in sorted(
-        (i for i, p in paths.items() if p in held),
-        key=lambda i: (-wc * cos.get(i, 0.0) - wk * kw.get(i, 0.0), i))])
+        (i for i, p in paths.items() if p in held), key=lambda i: (-_matched(ex, i), i))])
     searched = [p for arm in arms for p in arm]
     # R3a: the links arm, pages linked with the top SEEDS found and not found themselves
     seeds = [p["_id"] for p in _fuse(arms, (0, 0, 0, TIME_AT))
@@ -397,7 +403,7 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
         found = iter(_fuse([*arms, visits], (0, 0, 0, TIME_AT, LINK_AT, 0)))
     if order:  # earliest or latest of the pages that match: a browse day by meaning only
         found = iter(reading.order([p for p in found if p["kind"] != "browse"
-                                    or p.get("_cos", 0.0) >= semantic.MIN_COS]))
+                                    or p.get("_cos", 0.0) >= semantic.min_cos()]))
     if between is not None:
         def listed():  # read only when the search left room
             yield from _dated(vault, idx, between, topic)
@@ -431,7 +437,7 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     # R3f: a search (no date range) whose every passage is under the cosine floor and holds
     # few of the question's terms found noise: no passage, so Chat says it found nothing
     if between is None and ex.get("cos") and out and max(p.get("_cos", 1.0) for p in out) \
-            < semantic.MIN_COS and max(p.get("_cover", 0.0) for p in out) < ABSTAIN_COVER:
+            < semantic.min_cos() and max(p.get("_cover", 0.0) for p in out) < ABSTAIN_COVER:
         out = []
     for p in out:
         for key in ("_id", "_cos", "_cover"):

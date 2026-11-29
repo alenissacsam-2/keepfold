@@ -115,6 +115,7 @@ def test_the_reranker_never_touches_the_check(root, monkeypatch):
         return list(range(len(texts)))  # the last hit first
 
     monkeypatch.setattr(semantic, "_reranker", reverse)
+    monkeypatch.setattr(semantic, "rerank_on", lambda: True)  # `rerank: true` (off by default)
     after = Keepfold(Vault(root)).keepfold_recall(TEXT, check=True)
     assert after["checks"] == before and before
     assert seen == [TEXT]  # the main search only, never a checked sentence
