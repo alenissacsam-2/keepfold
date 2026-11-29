@@ -499,10 +499,13 @@ def pending(vault: Vault) -> bool:
     return bool(sn._todo(vault, sn._load(vault, STATE), True))
 
 
-def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counter, str | None]:
+def _save(vault: Vault, found: list[tuple[str, str, str, bool]], *, producer: str = PRODUCER,
+          stamp: dict | None = None, since: dict | None = None) -> tuple[Counter, str | None]:
     """Write each (chat id, page, fact, review) as an inferred about-me line in one background
     session, or with `review` (G-Q9-14) as a line waiting in the Review, as tags.act proposes;
-    (counts saved / review / not_saved, the session id or None)."""
+    (counts saved / review / not_saved, the session id or None). The night's extract pass
+    passes its `producer`, `stamp` (more change fields: its `ext`) and `since` ({chat id: day}:
+    a saved line gets `(since day)`, claims.stamp_since)."""
     from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
 
     counts: Counter = Counter()
@@ -513,7 +516,7 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counte
     sid = core.session.id
     try:
         for chat, page, fact, held in found:
-            core.sessions.stamp = {"producer": PRODUCER, "chat": chat}
+            core.sessions.stamp = {"producer": producer, "chat": chat, **(stamp or {})}
             section = STYLE if page == "preferences" and _style(fact) else PAGES[page]
             try:
                 if held:
@@ -526,6 +529,8 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counte
                     continue
                 core._ensure_section(page, section)
                 out = core.keepfold_patch(f"me/{page}", "append_to_section", section, fact)
+                if (day := (since or {}).get(chat)) and isinstance(out.get("claim"), str):
+                    core._stamp_since({"page": page, "id": out["claim"]}, day)
             except VaultError:
                 out = {}
             counts["saved" if out.get("changed") else "not_saved"] += 1
