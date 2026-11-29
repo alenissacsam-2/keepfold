@@ -98,3 +98,13 @@
 {"id": "q-p-13", "q": "what did I ask ChatGPT on 28 November", "lang": "en", "script": "latin", "type": "date", "path": true, "rel": {"c-hi-015": 2}}
 {"id": "q-p-14", "q": "cricket highlights I watched this week", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-hs-005": 2, "v-yt-044": 2}}
 {"id": "q-p-15", "q": "the earliest thing I saved about Onam", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"n-ml-002": 2, "v-web-006": 1, "v-yt-003": 1}}
+{"id": "q-adv-01", "q": "what may cause memory leaks", "lang": "en", "script": "latin", "type": "adversarial", "rel": {"n-en-056": 2, "n-en-012": 1}}
+{"id": "q-adv-02", "q": "notes about the YouTube API", "lang": "en", "script": "latin", "type": "adversarial", "rel": {"n-en-057": 2}}
+{"id": "q-adv-03", "q": "currying in functional programming", "lang": "en", "script": "latin", "type": "adversarial", "rel": {"n-en-058": 2}}
+{"id": "q-adv-04", "q": "quantum embroidery", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "q-adv-05", "q": "bonsai pruning schedule", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "q-adv-06", "q": "घुड़सवारी सीखने की फ़ीस", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "q-adv-07", "q": "പിയാനോ ക്ലാസ് ഫീസ്", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {}}
+{"id": "q-adv-08", "q": "काल", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {"n-hi-029": 2}}
+{"id": "q-adv-09", "q": "മാല", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {"n-ml-028": 2}}
+{"id": "q-adv-10", "q": "swarna maala vaangiyathu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {"n-ml-028": 2}}

@@ -1,26 +1,27 @@
 """Search benchmark (SEARCH4): the shipped hybrid recall over a trilingual fixture corpus.
 
-The corpus is made up: tests/fixtures/bench/docs.jsonl (300 notes, saved AI-chat excerpts and
+The corpus is made up: tests/fixtures/bench/docs.jsonl (308 notes, saved AI-chat excerpts and
 browsing visits, English, Hindi and Malayalam, script and romanised, June 2025 to "today",
-2026-11-29) and questions.jsonl (100 questions with graded relevant ids: 2 = the answer,
-1 = related). Each model gets a fresh vault in a temp dir: notes go to notes/, chats to
-resources/ (an imported chat page: `Timeline:` with `Source:`), each visit to browse/ as one
-page (title, site, channel, day). Every question runs through `semantic.recall` itself (limit
-10, hops 1, as keepfold_recall) in each fusion mode: the shipped weighted sum at the shipped
-MIN_COS floor and with no floor, and recall's eval-only reciprocal rank fusion (which does not
-depend on a model's cosine scale); with no reranker, the shipped English one, and a
-multilingual one. Date, earliest/latest and "what
-did I watch" questions are path questions: chat routes them; here they only measure what
-retrieval alone finds.
+2026-11-29) and questions.jsonl (110 questions with graded relevant ids: 2 = the answer,
+1 = related; an adversarial slice includes zero-hit questions with no relevant id at all).
+Each model gets a fresh vault in a temp dir: notes go to notes/, chats to resources/ (an
+imported chat page: `Timeline:` with `Source:`), each visit to browse/ as one page (title, site,
+channel, day). Every question runs through `semantic.recall` itself (limit 10, hops 1, as
+keepfold_recall) in each fusion mode: the shipped weighted sum at the shipped MIN_COS floor
+(`weighted@0.62`), with another floor (`weighted@0`), or recall's eval-only reciprocal rank
+fusion (`rrf@0`, which does not depend on a model's cosine scale); with no reranker, the
+shipped English one (`en`) or a multilingual one (`m3`). The `bm25` "model" is recall without
+an embedder: the FTS5/BM25 side alone. Date, earliest/latest and "what did I watch" questions
+are path questions: chat routes them; here they only measure what retrieval alone finds.
 
-Reported: Recall@5, Recall@10, MRR@10, nDCG@10 overall and per lang/script/type, query p50/p95,
-index build time, the model's disk size and the process's peak RAM. Each model runs in its own
-child process so its peak RAM is its own. Models are fetched through fastembed from their
-official Hugging Face repos into .bench/models (git-ignored; never ~/.keepfold); results go to
-stdout and .bench/results/.
+Reported per slice (lang, script, type): Recall@5, Recall@10, MRR@10, nDCG@10 and, for the
+zero-hit questions, Empty (the share answered with no hits); per model: download size, peak
+RAM, index time per 1,000 documents, query p50/p95. Each model runs in its own child process so
+its peak RAM is its own. Models are fetched through fastembed from Hugging Face into
+.bench/models (git-ignored; never ~/.keepfold); results go to stdout and .bench/results/.
 
-    uv run python scripts/bench_search.py [--models bge-small,e5-small] [--rerank none,en,m3]
-                                          [--modes weighted@0.62,rrf@0] [--questions 100]
+    uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small] [--rerank none,en]
+                                          [--modes weighted@0.62,rrf@0] [--questions 110]
 """
 
 from __future__ import annotations
@@ -51,21 +52,37 @@ TODAY = "2026-11-29"
 LIMIT = 10
 MAX_GB = 2.5
 
-# key: fastembed name, the query and passage prefixes the model card asks for, and for a model
-# fastembed does not list, how to load its official ONNX export (add_custom_model)
+# key: the Hugging Face repo, the query and passage prefixes the model card asks for, and for a
+# model fastembed does not list, how to load its ONNX export (add_custom_model); `mrl` keeps
+# only the leading dimensions (Matryoshka). name None: no embedder, keyword search only.
 MODELS = {
+    "bm25": {"name": None},
     "bge-small": {"name": "BAAI/bge-small-en-v1.5", "query": semantic.QUERY_PREFIX},
     "e5-small": {"name": "intfloat/multilingual-e5-small", "query": "query: ",
                  "passage": "passage: ",
                  "custom": {"pooling": "MEAN", "dim": 384, "gb": 0.47}},
+    "potion-ml": {"name": "minishlab/potion-multilingual-128M"},
+    "arctic-m2": {"name": "Snowflake/snowflake-arctic-embed-m-v2.0", "query": "query: ",
+                  "custom": {"pooling": "CLS", "dim": 768, "gb": 0.31,
+                             "file": "onnx/model_int8.onnx"}},
+    "gemma2": {"name": "onnx-community/embeddinggemma-2-ONNX",
+               "query": "task: search result | query: ", "passage": "title: none | text: ",
+               "custom": {"pooling": "DISABLED", "dim": 768, "gb": 0.17,
+                          "file": "onnx/model_q4.onnx", "extra": ["onnx/model_q4.onnx_data"],
+                          "output": "sentence_embedding", "max_len": 2048,
+                          "empty": ["image_features", "video_features", "audio_features"]}},
+    "bge-m3": {"name": "BAAI/bge-m3",
+               "custom": {"pooling": "DISABLED", "dim": 1024, "gb": 2.27,
+                          "extra": ["onnx/model.onnx_data"], "output": "sentence_embedding"}},
+    # measured once (no Malayalam in their card); kept so the numbers can be redone
     "minilm-ml": {"name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"},
     "mpnet-ml": {"name": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"},
-    "bge-m3": {"name": "BAAI/bge-m3",
-               "custom": {"pooling": "CLS", "dim": 1024, "gb": 2.27,
-                          "extra": ["onnx/model.onnx_data"]}},
 }
+MODELS["gemma2-256"] = MODELS["gemma2"] | {"mrl": 256}
+DEFAULT_MODELS = "bm25,bge-small,e5-small,potion-ml,arctic-m2,gemma2,gemma2-256,bge-m3"
 RERANKERS = {"none": None, "en": semantic.RERANK_MODEL, "m3": "BAAI/bge-reranker-v2-m3-int8"}
 PATH_TYPES = ("date", "extreme", "watch")
+METRICS = ("R@5", "R@10", "MRR@10", "nDCG@10")
 
 
 def load(name: str) -> list[dict]:
@@ -104,13 +121,15 @@ def make_vault(root: Path, docs: list[dict]) -> Index:
 
 # ---- running and scoring ------------------------------------------------------------------
 
-def prefixed(embed, query: str = "", passage: str = ""):
+def prefixed(embed, query: str = "", passage: str = "", mrl: int = 0):
     """`embed` with the model's own prefixes: semantic adds the bge query prefix to every
-    query (`_rank`), so a text starting with it is a query and anything else a passage."""
+    query (`_rank`), so a text starting with it is a query and anything else a passage. With
+    `mrl`, only the leading dimensions (semantic normalises the rows again)."""
     q = semantic.QUERY_PREFIX
 
     def f(texts):
-        return embed([query + t[len(q):] if t.startswith(q) else passage + t for t in texts])
+        v = embed([query + t[len(q):] if t.startswith(q) else passage + t for t in texts])
+        return v[:, :mrl] if mrl else v
     return f
 
 
@@ -140,6 +159,9 @@ def run(idx: Index, questions: list[dict], embed, score=None,
 
 
 def scores(got: list[str], rel: dict[str, int]) -> dict[str, float]:
+    """The ranking metrics; a zero-hit question (no relevant id) scores only Empty."""
+    if not rel:
+        return {"Empty": float(not got)}
     hit = [rel.get(i, 0) for i in got[:LIMIT]]
     ideal = sorted(rel.values(), reverse=True)[:LIMIT]
 
@@ -151,19 +173,15 @@ def scores(got: list[str], rel: dict[str, int]) -> dict[str, float]:
             "MRR@10": 1 / first if first else 0.0, "nDCG@10": dcg(hit) / dcg(ideal)}
 
 
-METRICS = ("R@5", "R@10", "MRR@10", "nDCG@10")
-
-
 def slices(q: dict) -> list[str]:
     """The groups a question counts in."""
     path = q["type"] in PATH_TYPES
-    out = ["all", "path questions" if path else "retrieval questions", f"lang {q['lang']}",
-           f"script {q['lang']}-{q['script']}", f"type {q['type']}" + (" (path)" if path else "")]
-    return out
+    return ["all", "path questions" if path else "retrieval questions", f"lang {q['lang']}",
+            f"script {q['lang']}-{q['script']}", f"type {q['type']}" + (" (path)" if path else "")]
 
 
 def summarise(rows: list[dict], questions: list[dict]) -> dict:
-    """{slice: {metric: mean, "n": count}} plus latency."""
+    """{slice: {metric: mean over the questions that have it, "n": count}} plus latency."""
     by_id = {q["id"]: q for q in questions}
     groups: dict[str, list[dict]] = {}
     for r in rows:
@@ -171,8 +189,12 @@ def summarise(rows: list[dict], questions: list[dict]) -> dict:
         s = scores(r["got"], q["rel"])
         for g in slices(q):
             groups.setdefault(g, []).append(s)
-    out = {g: {m: statistics.fmean(x[m] for x in v) for m in METRICS} | {"n": len(v)}
-           for g, v in groups.items()}
+    out = {}
+    for g, v in groups.items():
+        out[g] = {"n": len(v)}
+        for m in (*METRICS, "Empty"):
+            if xs := [x[m] for x in v if m in x]:
+                out[g][m] = statistics.fmean(xs)
     ms = sorted(r["ms"] for r in rows)
     out["latency"] = {"p50": statistics.median(ms),
                       "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)]}
@@ -181,8 +203,13 @@ def summarise(rows: list[dict], questions: list[dict]) -> dict:
 
 # ---- one model (a child process) ----------------------------------------------------------
 
+def _cache(name: str) -> Path:
+    return BENCH / "models" / name.replace("/", "--")
+
+
 def _folder_mb(p: Path) -> float:
-    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file() and not f.is_symlink()) / 2**20
+    return sum(f.stat().st_size for f in p.rglob("*")
+               if f.is_file() and not f.is_symlink()) / 2**20 if p.is_dir() else 0.0
 
 
 def peak_mb() -> float:
@@ -206,7 +233,7 @@ def _gb(name: str) -> float | None:
 def _fetch_note(name: str, gb: float | None) -> None:
     if gb is not None and gb > MAX_GB:
         raise SystemExit(f"{name}: {gb} GB is over the {MAX_GB} GB cap; skipped")
-    print(f"loading {name} (~{gb} GB; fetched into {BENCH / 'models'} if missing)",
+    print(f"loading {name} (~{gb} GB; fetched into {_cache(name)} if missing)",
           file=sys.stderr, flush=True)
 
 
@@ -218,37 +245,59 @@ def embedder(key: str):
         if not any(m["model"] == spec["name"] for m in TextEmbedding.list_supported_models()):
             TextEmbedding.add_custom_model(
                 spec["name"], pooling=PoolingType[c["pooling"]], normalization=True,
-                sources=ModelSource(hf=spec["name"]), dim=c["dim"], size_in_gb=c["gb"],
-                additional_files=c.get("extra"))
+                sources=ModelSource(hf=spec["name"]), dim=c["dim"],
+                model_file=c.get("file", "onnx/model.onnx"), size_in_gb=c["gb"],
+                additional_files=c.get("extra"), output_name=c.get("output"))
     _fetch_note(spec["name"], c["gb"] if c else _gb(spec["name"]))
-    model = TextEmbedding(spec["name"], cache_dir=str(BENCH / "models" / key), cuda=False,
-                          enable_cpu_mem_arena=semantic.ARENA)
+    def load_model():
+        return TextEmbedding(spec["name"], cache_dir=str(_cache(spec["name"])), cuda=False,
+                             enable_cpu_mem_arena=semantic.ARENA)
+    try:
+        model = load_model()
+    except ValueError:
+        if not (c and c.get("max_len")):
+            raise
+        # the export's tokenizer_config.json names no model_max_length, which fastembed needs
+        for p in _cache(spec["name"]).glob("models--*/snapshots/*/tokenizer_config.json"):
+            p.write_text(json.dumps(json.loads(p.read_text("utf-8"))
+                                    | {"model_max_length": c["max_len"]}), encoding="utf-8")
+        model = load_model()
+    import numpy as np
+    if c and c.get("empty"):  # a multimodal graph: text only, so no image, video or audio rows
+        inner = model.model
+        pre = inner._preprocess_onnx_input
+        inner._preprocess_onnx_input = lambda feed, **kw: pre(feed, **kw) | {
+            n: np.zeros((0, 512), np.float32) for n in c["empty"]}
 
     def embed(texts):
-        import numpy as np
         return np.asarray(list(model.embed(list(texts))), dtype=np.float32)
-    return prefixed(embed, spec.get("query", ""), spec.get("passage", ""))
+    return prefixed(embed, spec.get("query", ""), spec.get("passage", ""), spec.get("mrl", 0))
 
 
 def reranker(key: str):
     from fastembed.rerank.cross_encoder import TextCrossEncoder
     name = RERANKERS[key]
     _fetch_note(name, _gb(name))
-    model = TextCrossEncoder(name, cache_dir=str(BENCH / "models" / f"rerank-{key}"),
-                             cuda=False, enable_cpu_mem_arena=semantic.ARENA)
+    model = TextCrossEncoder(name, cache_dir=str(_cache(name)), cuda=False,
+                             enable_cpu_mem_arena=semantic.ARENA)
     return lambda query, texts: [float(x) for x in model.rerank(query, list(texts))]
 
 
 def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dict]) -> dict:
     docs = load("docs.jsonl")
+    name = MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
         idx = make_vault(Path(tmp) / "vault", docs)
         before = peak_mb()
-        embed = embedder(key)
-        dim = len(embed(["x"])[0])
-        t = time.perf_counter()
-        semantic.vectors(idx, embed, dim)  # every chunk, as `keepfold model build`
-        index_s = time.perf_counter() - t
+        embed, dim, chunks, index_s = None, 0, 0, 0.0
+        if name:
+            embed = embedder(key)
+            dim = len(embed(["x"])[0])
+            t = time.perf_counter()
+            chunks = len(semantic.vectors(idx, embed, dim)[1])  # every chunk, as `model build`
+            index_s = time.perf_counter() - t
+        else:  # one mode is enough: with no embedder the floor and the fusion change nothing
+            modes = modes[:1]
         ram = peak_mb()  # the model and its index, before any reranker loads
         runs = []
         for rk in rerank:
@@ -258,15 +307,20 @@ def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dic
                 rows = run(idx, questions, embed, score, float(floor), fuse)
                 runs.append({"rerank": rk, "mode": mode, "rows": rows,
                              "summary": summarise(rows, questions)})
-        return {"model": key, "name": MODELS[key]["name"], "dim": dim, "index_s": index_s,
-                "disk_mb": _folder_mb(BENCH / "models" / key), "ram_mb": ram,
+        return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim,
+                "index_s": index_s, "per_1k_s": index_s * 1000 / len(docs), "chunks": chunks,
+                "disk_mb": _folder_mb(_cache(name)) if name else 0.0, "ram_mb": ram,
                 "base_mb": before, "runs": runs}
 
 
 # ---- the report ---------------------------------------------------------------------------
 
-def _f(x: float) -> str:
-    return f"{x:.3f}"
+def _f(x: float | None) -> str:
+    return "-" if x is None else f"{x:.3f}"
+
+
+def _slices(s: dict) -> list[str]:
+    return sorted((g for g in s if g != "latency"), key=lambda g: (g != "all", g))
 
 
 def report(results: list[dict], n_questions: int) -> str:
@@ -274,44 +328,58 @@ def report(results: list[dict], n_questions: int) -> str:
            f"{n_questions} questions over {len(load('docs.jsonl'))} documents; "
            f"{platform.platform()}, {os.cpu_count()} logical cores, CPU only. "
            f"Retrieval = the questions without date routing; path = date, earliest/latest "
-           f"and watch questions (chat routes them; here retrieval alone).", "",
-           "## Overall", "",
-           "| model | fusion@floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all | nDCG path "
-           "| p50 ms | p95 ms | index s | disk MB | peak RAM MB |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           f"and watch questions (chat routes them; here retrieval alone). Empty = the share of "
+           f"zero-hit questions answered with no hits.", "",
+           "## Overall (retrieval questions)", "",
+           "| model | fusion@floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
+           "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
-        for run_ in r["runs"]:
-            s = run_["summary"]
-            ret = s.get("retrieval questions", s["all"])
-            out.append(f"| {r['model']} | {run_['mode']} | {run_['rerank']} | "
-                       + " | ".join(_f(ret[m]) for m in METRICS)
-                       + f" | {_f(s['all']['nDCG@10'])} | "
-                       f"{_f(s['path questions']['nDCG@10']) if 'path questions' in s else '-'}"
-                       f" | {s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} | "
-                       f"{r['index_s']:.1f} | {r['disk_mb']:.0f} | {r['ram_mb']:.0f} |")
+        for x in r["runs"]:
+            s = x["summary"]
+            ret = s.get("retrieval questions", {})
+            out.append(f"| {r['model']} | {x['mode']} | {x['rerank']} | "
+                       + " | ".join(_f(ret.get(m)) for m in METRICS)
+                       + f" | {_f(s['all'].get('nDCG@10'))} | "
+                       f"{_f(s.get('path questions', {}).get('nDCG@10'))} | "
+                       f"{_f(s['all'].get('Empty'))} | "
+                       f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} | "
+                       f"{r['per_1k_s']:.1f} | {r['disk_mb']:.0f} | {r['ram_mb']:.0f} |")
+    chunks = max((r["chunks"] for r in results), default=0)
     out += ["", f"Peak RAM is the whole process (Python and Keepfold about "
-            f"{results[0]['base_mb']:.0f} MB before a model loads), with no reranker loaded.",
-            ""]
-    for r in results:
-        out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): nDCG@10 / R@10 per slice", ""]
-        cols = [f"{x['mode']}, {x['rerank']}" for x in r["runs"]]
-        out += ["| slice | n | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
-        names = sorted(r["runs"][0]["summary"], key=lambda g: (g != "all", g))
-        for g in names:
-            if g == "latency":
-                continue
-            cells = [f"{_f(x['summary'][g]['nDCG@10'])} / {_f(x['summary'][g]['R@10'])}"
-                     for x in r["runs"]]
-            out.append(f"| {g} | {r['runs'][0]['summary'][g]['n']} | " + " | ".join(cells) + " |")
+            f"{results[0]['base_mb']:.0f} MB before a model loads), with no reranker loaded. "
+            f"Index time embeds every chunk ({chunks} for the corpus).", ""]
+    configs = list(dict.fromkeys((x["mode"], x["rerank"]) for r in results for x in r["runs"]))
+    for mode, rk in configs:
+        have = [(r, x) for r in results for x in r["runs"]
+                if (x["mode"], x["rerank"]) == (mode, rk)]
+        out += [f"## nDCG@10 per slice: {mode}, rerank {rk}", "",
+                "| slice | n | " + " | ".join(r["model"] for r, _ in have) + " |",
+                "|---|---|" + "---|" * len(have)]
+        for g in _slices(have[0][1]["summary"]):
+            cells = [_f(x["summary"][g].get("nDCG@10", x["summary"][g].get("Empty")))
+                     for _, x in have]
+            out.append(f"| {g} | {have[0][1]['summary'][g]['n']} | " + " | ".join(cells) + " |")
         out.append("")
+    for r in results:
+        out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): every metric per slice", ""]
+        for x in r["runs"]:
+            s = x["summary"]
+            out += [f"{x['mode']}, rerank {x['rerank']}:", "",
+                    "| slice | n | R@5 | R@10 | MRR@10 | nDCG@10 | Empty |",
+                    "|---|---|---|---|---|---|---|"]
+            out += [f"| {g} | {s[g]['n']} | "
+                    + " | ".join(_f(s[g].get(m)) for m in (*METRICS, "Empty")) + " |"
+                    for g in _slices(s)]
+            out.append("")
     return "\n".join(out)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--models", default=",".join(MODELS))
-    ap.add_argument("--rerank", default="none,en,m3")
-    ap.add_argument("--modes", default=f"weighted@{semantic.MIN_COS},weighted@0,rrf@0",
+    ap.add_argument("--models", default=DEFAULT_MODELS)
+    ap.add_argument("--rerank", default="none,en")
+    ap.add_argument("--modes", default=f"weighted@{semantic.MIN_COS},rrf@0",
                     help="fusion@cosine floor, comma separated")
     ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
@@ -321,6 +389,9 @@ def main() -> None:
     if a.one:
         print(json.dumps(one_model(a.one, rerank, modes, questions)))
         return
+    (BENCH / "results").mkdir(parents=True, exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    raw = BENCH / "results" / f"search-{stamp}.json"
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-home-") as home:
         # the child never sees the real home: no ~/.keepfold, no Hugging Face token or cache
         env = os.environ | {"HOME": home, "USERPROFILE": home, "HF_HUB_DISABLE_TELEMETRY": "1",
@@ -334,15 +405,13 @@ def main() -> None:
                 print(f"{key}: failed (exit {p.returncode}); left out", file=sys.stderr)
                 continue
             results.append(json.loads(p.stdout.strip().splitlines()[-1]))
+            raw.write_text(json.dumps(results), encoding="utf-8")  # a late failure keeps these
     if not results:
         raise SystemExit("no model ran")
     md = report(results, len(questions))
     print(md)
-    (BENCH / "results").mkdir(parents=True, exist_ok=True)
-    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
-    (BENCH / "results" / f"search-{stamp}.md").write_text(md + "\n", encoding="utf-8")
-    (BENCH / "results" / f"search-{stamp}.json").write_text(json.dumps(results), encoding="utf-8")
-    print(f"\nwritten to {BENCH / 'results'}/search-{stamp}.md and .json", file=sys.stderr)
+    raw.with_suffix(".md").write_text(md + "\n", encoding="utf-8")
+    print(f"\nwritten to {raw.with_suffix('.md')} and .json", file=sys.stderr)
 
 
 if __name__ == "__main__":
