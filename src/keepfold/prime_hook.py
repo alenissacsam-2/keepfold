@@ -74,6 +74,9 @@ PRECOMPACT = ("Keepfold: record durable items now (keepfold_patch / keepfold_log
 # OFF/<session id> (no text in it), and this line is all its every prompt gets
 OFF = ".keepfold/off"
 OFF_LINE = "Memory is off for this chat"
+# D12 B2: the last RING_KEEP prompt hook outcomes, warm (the app) and cold (a hook process):
+# {"c": warm|late|lost|vault|cold|cold-late, "ms"}, nothing else
+RING, RING_KEEP = ".keepfold/hook-ring.json", 20
 # the prime thread `run` left running past its budget (`answer` returns it instead: the app
 # runs hooks on several threads at once)
 pending: threading.Thread | None = None
@@ -189,6 +192,32 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
                     else "\n\n".join([NUDGE, *note]))
     except Exception:  # noqa: BLE001  (garbage stdin, a busy vault lock, a broken vault)
         return ""
+
+
+def ring(root) -> list[dict]:
+    """RING's outcome rows, oldest first ([] when absent or not that shape)."""
+    try:
+        rows = json.loads((Path(root) / RING).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return []
+    ok = isinstance(rows, list) and all(isinstance(r, dict) and isinstance(r.get("c"), str)
+                                        and type(r.get("ms")) is int for r in rows)
+    return rows if ok else []
+
+
+def ring_add(root, row: dict, wait: float = 0.0) -> None:
+    """Add one outcome row ({"c": its class, "ms"}: never prompt text, ids or paths) to RING,
+    keeping the last RING_KEEP; a vault busy past `wait` seconds, broken or not there skips it."""
+    from keepfold.vault import Vault
+
+    if root is None or not Path(root).is_dir():
+        return
+    try:
+        vault = Vault(root)
+        with vault.lock(wait):
+            vault.write_text(vault.root / RING, json.dumps([*ring(root), row][-RING_KEEP:]))
+    except Exception:  # noqa: BLE001  (a busy lock, a read-only vault: the row is only a count)
+        pass
 
 
 def _mark(vault, sid: str) -> None:

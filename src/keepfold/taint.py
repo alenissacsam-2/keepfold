@@ -403,12 +403,19 @@ def main() -> None:
         raw, pending = read_stdin(), None
         start = time.monotonic()
         out = brain_client.prime(raw, client or "claude-code")  # D12 B2: the running app first
-        if out is None:  # no app to ask, or it refused before acting: the cold path
+        cold = out is None  # no app to ask, or it refused before acting: the cold path
+        if cold:
             from keepfold import prime_hook
             out, pending = prime_hook.answer(raw, *([client] if client else []), budget=max(
                 prime_hook.BUDGET - (time.monotonic() - start), 0.5))
         if out:
             sys.stdout.write(out)
+        if cold:
+            sys.stdout.flush()  # the answer first: the ring row never delays it
+            late = pending is not None and pending.is_alive()
+            prime_hook.ring_add(prime_hook.root_for(), {
+                "c": "cold-late" if late else "cold",
+                "ms": round((time.monotonic() - start) * 1000)})
         if pending is not None and pending.is_alive():
             sys.stdout.flush()  # a prime still running past its budget must not hold the exit
             os._exit(0)

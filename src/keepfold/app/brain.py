@@ -21,8 +21,8 @@ D12 B2, `prime` (keepfold.brain_client sends it for `keepfold prime-hook`):
    {"ok": false, "why": "not_ready" (no vault getter), "hook" (app.warm_hook off), "vault" (the
    hook's vault is not app.root) or "op" (a malformed request)}.
    Each answer adds an outcome row {"c": warm|late|lost|vault, "ms"} to `ring` (RING rows) and
-   its last RING_FILE rows to the vault's HOOK_RING (through keepfold.vault): no prompt text,
-   no ids, no paths.
+   to the vault's prime_hook.RING (through keepfold.vault), where cold hooks add theirs: no
+   prompt text, no ids, no paths. `outcomes` gives Status the rows.
 
 ~/.keepfold/brain.json {port, v, pid, hook} is discovery only and never holds the key; `hook` is
 true when this app can prime (a vault getter) and app.warm_hook is on. Frames, payloads and the
@@ -64,8 +64,8 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 PRIME_LANES = 2  # hook primes at once
 BUDGET_MAX_MS = 3000  # prime_hook.BUDGET: no hook asks for more
 SLACK_MS = 1800  # brain_client.SLACK_S: past budget + this, the hook stopped waiting
-RING, RING_FILE = 50, 20
-HOOK_RING = ".keepfold/hook-ring.json"
+RING = 50
+LIVE: Brain | None = None  # the newest running Brain, for Status's ring (`outcomes`)
 _QUIET = (anyio.EndOfStream, anyio.IncompleteRead, anyio.DelimiterNotFound,
           anyio.BrokenResourceError, anyio.ClosedResourceError, OSError, TimeoutError)
 
@@ -123,6 +123,8 @@ class Brain:
         self._thread = threading.Thread(target=self._run, daemon=True, name="keepfold-brain")
         self._thread.start()
         self._ready.wait(10)
+        global LIVE
+        LIVE = self
         try:
             if self._thread.is_alive():  # never point hooks at a listener that died at start
                 self._save()
@@ -171,6 +173,9 @@ class Brain:
 
     def close(self) -> None:
         """Stop listening, cut every connection and remove brain.json."""
+        global LIVE
+        if LIVE is self:
+            LIVE = None
         self._drop()
         if self._scope is not None and self._thread.is_alive():
             try:
@@ -234,8 +239,7 @@ class Brain:
                 finally:  # a hook gone by now still leaves its row
                     if row is not None:
                         self.ring.append(row)
-                        rows = list(self.ring)[-RING_FILE:]
-                        await anyio.to_thread.run_sync(keep, root, rows)
+                        await anyio.to_thread.run_sync(keep, root, row)
         except _QUIET:
             pass
         except Exception as e:  # noqa: BLE001  (one connection's bug never stops the listener)
@@ -271,13 +275,19 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
     return {"ok": True, "out": out, "ms": ms, "late": late is not None}, {"c": c, "ms": ms}
 
 
-def keep(root: Path, rows: list[dict]) -> None:
-    """The last outcome rows into the vault's HOOK_RING; a busy or broken vault skips them."""
-    from keepfold.vault import Vault, VaultError
+def keep(root: Path, row: dict) -> None:
+    """One outcome row into the vault's ring file; a vault busy past 1 s skips it."""
+    from keepfold import prime_hook
+    prime_hook.ring_add(root, row, 1.0)
 
-    vault = Vault(root)
-    try:
-        with vault.lock(1.0):
-            vault.write_text(root / HOOK_RING, json.dumps(rows))
-    except (VaultError, OSError):
-        pass
+
+def outcomes(root: Path) -> list[dict]:
+    """The prompt hook's outcome rows for the vault `root`, oldest first: the running app's
+    when it serves `root` and holds any, else the vault's ring file."""
+    from keepfold import prime_hook, taint
+
+    b = LIVE
+    if b is not None and b.ring and b.root is not None and (r := b.root()) is not None and \
+            taint._same_dir(r, root):
+        return list(b.ring)
+    return prime_hook.ring(root)

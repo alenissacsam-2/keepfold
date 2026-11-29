@@ -15,8 +15,8 @@ import time
 
 import pytest
 
-from keepfold import brain_client, pids, prime, prime_hook, taint
-from keepfold.app import brain
+from keepfold import brain_client, flags, pids, prime, prime_hook, taint
+from keepfold.app import brain, status
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -78,9 +78,9 @@ def hook(monkeypatch, capsys, raw: str, vault) -> str:
 def ring(root, b=None) -> list[dict]:
     """The vault's ring file, once `b` (the Brain) kept its row: it lands after the answer."""
     deadline = time.monotonic() + 10
-    while b is not None and not (root / brain.HOOK_RING).is_file() and time.monotonic() < deadline:
+    while b is not None and not (root / prime_hook.RING).is_file() and time.monotonic() < deadline:
         time.sleep(0.02)
-    return json.loads((root / brain.HOOK_RING).read_text(encoding="utf-8"))
+    return json.loads((root / prime_hook.RING).read_text(encoding="utf-8"))
 
 
 def rows(b, n=1) -> list[str]:
@@ -110,8 +110,10 @@ def test_warm_equals_cold(two, up, calls, monkeypatch, capsys, prompt):
     assert warm == cold
     kept = ring(warm_root, b)
     assert [r["c"] for r in kept] == ["warm"] and set(kept[0]) == {"c", "ms"}
-    text = (warm_root / brain.HOOK_RING).read_text(encoding="utf-8")
-    assert "heaps" not in text and "week" not in text and SID not in text
+    assert [r["c"] for r in ring(cold_root)] == ["cold"]  # the cold hook's own row
+    for r in (cold_root, warm_root):
+        text = (r / prime_hook.RING).read_text(encoding="utf-8")
+        assert "heaps" not in text and "week" not in text and SID not in text
     if "//pref" in prompt:
         assert "Keepfold saved" in warm
     if "//off" not in prompt:  # marked primed: a later prompt gets only what is new
@@ -165,9 +167,11 @@ def test_each_fallback_runs_cold(root, home, up, calls, monkeypatch, capsys, cas
     assert calls == [True] and out.startswith('{"hookSpecificOutput"')
     if case != "no brain.json":
         assert not live.ring  # the app never saw the prompt
+    assert [r["c"] for r in ring(root)] == ["cold"]
     monkeypatch.setattr(brain_client, "logging_off", lambda: True)
     assert brain_client.prime(payload(sid="chat-2")) == ""  # during logoff: nothing at all
     assert hook(monkeypatch, capsys, payload(sid="chat-2"), root) == "" and calls == [True]
+    assert len(ring(root)) == 1
 
 
 def test_the_hook_off_in_the_app_writes_hook_false(root, home, up, calls, monkeypatch, capsys):
@@ -296,3 +300,60 @@ def test_brain_client_imports_no_ruamel(home):
                                         "USERPROFILE": str(home)})
     got = json.loads(r.stdout)
     assert got == {"out": None, "mods": ["keepfold", "keepfold.brain_client", "keepfold.pids"]}
+
+
+# -- on by default; the cold row; the Status row ----------------------------------------------
+
+def test_the_warm_hook_is_on_by_default(root, home):
+    assert flags.warm_hook() is True
+    b = brain.Brain(TOKEN, root=lambda: root)
+    try:
+        assert json.loads(brain.brain_file().read_text(encoding="utf-8"))["hook"] is True
+    finally:
+        b.close()
+    cfg(home, "app: {warm_hook: false}\n")
+    assert flags.warm_hook() is False
+
+
+def test_a_cold_row_skips_a_busy_lock_and_keeps_20(root):
+    lock = root / ".keepfold" / "lock"  # another live process's write, as the hook sees it
+    lock.parent.mkdir(exist_ok=True)
+    lock.write_text(f"{os.getppid()} {time.time():.3f} {socket.gethostname()}")
+    start = time.monotonic()
+    try:
+        prime_hook.ring_add(root, {"c": "cold", "ms": 5})
+    finally:
+        lock.unlink()
+    assert time.monotonic() - start < 0.5 and not (root / prime_hook.RING).exists()
+    for i in range(25):
+        prime_hook.ring_add(root, {"c": "cold", "ms": i})
+    assert [r["ms"] for r in prime_hook.ring(root)] == list(range(5, 25))
+    prime_hook.ring_add(root.parent / "nowhere", {"c": "cold", "ms": 1})  # no vault: no row
+    assert not (root.parent / "nowhere").exists()
+
+
+def put(root, classes, ms=100):
+    (root / prime_hook.RING).write_text(json.dumps([{"c": c, "ms": ms} for c in classes]),
+                                        encoding="utf-8")
+
+
+def test_the_status_row(root, home, up):
+    assert status.prompt_row(root) is None  # nothing has run
+    (root / ".keepfold").mkdir(exist_ok=True)
+    ms = list(range(100, 1100, 100))  # 8 of 10 on time: still ok; p95 is the slowest of 10
+    rows = [{"c": "warm", "ms": m} for m in ms[:7]] + [{"c": "cold", "ms": 800}] + [
+        {"c": "lost", "ms": m} for m in ms[8:]] + [{"c": "vault", "ms": 0}]
+    (root / prime_hook.RING).write_text(json.dumps(rows), encoding="utf-8")
+    assert status.prompt_row(root) == {
+        "id": "prompt", "label": "Prompt context", "state": "ok", "action": None,
+        "value": "8 of the last 10 on time (p95 1.00 s)", "detail": None}
+    put(root, ["warm", "cold", "late", "cold-late", "lost", "vault"])
+    got = status.prompt_row(root)
+    assert got["state"] == "warn" and got["value"] == "2 of the last 5 on time (p95 0.10 s)"
+    assert got["detail"] == "Some AI apps got your context late; Keepfold keeps trying."
+    b = up(root)  # the running app's ring wins once it holds rows
+    assert status.prompt_row(root)["state"] == "warn"
+    b.ring.append({"c": "warm", "ms": 610})
+    assert status.prompt_row(root)["value"] == "1 of the last 1 on time (p95 0.61 s)"
+    cfg(home, "app: {warm_hook: false}\n")
+    assert status.prompt_row(root) is None
