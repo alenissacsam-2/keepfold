@@ -46,9 +46,9 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import quarantine, vecstore
+from keepfold import quarantine, translit, vecstore
 from keepfold.events import local_day
-from keepfold.index import BM25, STOPWORDS, Index, _one_line, aliases
+from keepfold.index import BM25, PHON_BM25, PHON_SCRIPT, STOPWORDS, Index, _one_line, aliases
 from keepfold.textnorm import MARKS, WORD_RE, mostly_non_latin, normalize_for_search
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
@@ -74,6 +74,7 @@ RECALL_BUDGET = 1.0  # seconds of extra-chunk embedding per recall; `keepfold mo
 HEAD_BUDGET = 1.0  # seconds of missing chunk-0 embedding per recall (a lost cache, an import)
 TAIL_BATCH = 8  # chunks per embed call under a budget, so it overshoots by about one second
 W_COS, W_KW = 0.7, 0.3
+W_PHON = 0.6  # SEARCH3b: the phonetic arm's weight, as a share of the keyword arm's (W_KW)
 # With the query prefix, bge-small scores unrelated pages ~0.45-0.56 (median ~0.5) and real
 # matches >= 0.7 (measured on a real vault): below this a page is not similar at all.
 # One constant on purpose: tune it on real queries (RETR-1), never per call.
@@ -995,33 +996,59 @@ def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
     return best, start[rows[first]]
 
 
-def _terms(query: str) -> list[str]:
-    """Distinct FTS terms without stopwords and, unless nothing else is left, QUESTION_WORDS;
-    short words match exactly: a prefix like "i"* would hit most of the vault."""
+def _words(query: str) -> list[str]:
+    """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS."""
     words = [t for t in WORD_RE.findall(normalize_for_search((query or "").lower()))
              if t not in STOPWORDS]
-    words = [t for t in words if t not in QUESTION_WORDS] or words
+    return [t for t in words if t not in QUESTION_WORDS] or words
+
+
+def _quoted(words) -> list[str]:
+    """Distinct FTS terms; short words match exactly: a prefix like "i"* would hit most of
+    the vault."""
     return list(dict.fromkeys(f'"{t}"' + ("*" if len(t) > 3 else "") for t in words))
 
 
-def _cover(index: Index, query: str) -> dict[str, float]:
-    """Page id -> share of the query's terms it matches (pages matching none are absent)."""
-    terms = _terms(query)
+def _terms(query: str) -> list[str]:
+    return _quoted(_words(query))
+
+
+def _phon_terms(query: str) -> tuple[list[str], str]:
+    """The phonetic arm's terms (the skeletons of `_words`) and the `phon` columns they
+    search: a Latin query only the Devanagari and Malayalam words' (index.PHON_SCRIPT), a query
+    in script the Latin names' too."""
+    terms = _quoted(s for w in _words(query) for s in WORD_RE.findall(translit.skeleton(w)))
+    return terms, "" if translit.INDIC.search(query or "") else PHON_SCRIPT + " : "
+
+
+def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
+    """Page id -> share of the query's terms it matches (pages matching none are absent);
+    `phon`: of its phonetic terms, in the phonetic arm."""
+    terms, cols = _phon_terms(query) if phon else (_terms(query), "")
     n: dict[str, int] = {}
     for t in terms:
-        for (i,) in index.db.execute("SELECT id FROM fts WHERE fts MATCH ?", (t,)):
+        for (i,) in index.db.execute(f"SELECT id FROM {'phon' if phon else 'fts'} WHERE "
+                                     f"{'phon' if phon else 'fts'} MATCH ?", (cols + t,)):
             n[i] = n.get(i, 0) + 1
     return {i: c / len(terms) for i, c in n.items()}
 
 
 def _keyword(index: Index, query: str) -> dict[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1."""
-    terms = _terms(query)
+    return _scaled(index, f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?", _terms(query))
+
+
+def _phonetic(index: Index, query: str) -> dict[str, float]:
+    """SEARCH3b: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
+    "भारत" and "भारत" finds a page named "Bharat"."""
+    terms, cols = _phon_terms(query)
+    return _scaled(index, f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", terms, cols)
+
+
+def _scaled(index: Index, sql: str, terms: list[str], cols: str = "") -> dict[str, float]:
     if not terms:
         return {}
-    rows = index.db.execute(f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?",
-                            (" OR ".join(terms),)).fetchall()
-    s = {i: -b for i, b in rows}
+    s = {i: -b for i, b in index.db.execute(sql, (f"{cols}({' OR '.join(terms)})",))}
     top = max(s.values(), default=0.0)
     return {i: v / top for i, v in s.items()} if top > 0 else {}
 
@@ -1109,9 +1136,10 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
            rerank_with=None, fuse: str = "weighted", chats: bool = False,
            quiet: dict[str, float] | None = None, explain: dict | None = None,
            save: bool = True) -> list[dict]:
-    """Hybrid hits (0.7 cosine + 0.3 BM25; keyword only when `embed` is None; a cosine under
-    MIN_COS counts as 0, and such a page is a hit only through a keyword match of at least
-    MIN_KW_COVER of the query's terms), plus graph
+    """Hybrid hits (0.7 cosine + 0.3 BM25 + 0.18 phonetic BM25 (`_phonetic`, W_PHON of the
+    keyword weight); keyword only when `embed` is None; a cosine under MIN_COS counts as 0,
+    and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
+    query's terms, or phonetic terms), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
     quarter of the `limit` slots go to linked pages. Returns
     [{id, kind, title, summary, score, match: similar|keyword|linked, via?, at?}], best first;
@@ -1129,13 +1157,22 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     app's dry run) the vector cache is read, never written (`vectors`)."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    if rerank_with is not None and not mostly_non_latin(query):  # an English cross-encoder
+    why = "off: no reranker (not downloaded, or rerank: false in config)" \
+        if rerank_with is None else "off: the question is mostly not Latin letters (the " \
+        "reranker is English)" if mostly_non_latin(query) else ""
+    if not why:
         pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
                      explain, save)
         if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder
+            if explain is not None:
+                explain["rerank_why"] = "skipped: the top hits are not close"
             return pool[:limit]
         out = None if explain is None else explain.setdefault("rerank", {})
+        if explain is not None:
+            explain["rerank_why"] = "on: the top hits are close"
         return rerank(index, query, pool, rerank_with, chats, quiet, out)[:limit]
+    if explain is not None:
+        explain["rerank_why"] = why
     return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save)
 
 
@@ -1151,9 +1188,11 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
           explain: dict | None = None, save: bool = True) -> list[dict]:
     kw = raw_kw = _keyword(index, query)
+    ph = raw_ph = _phonetic(index, query)
     cos: dict[str, float] = {}
     raw_cos: dict[str, float] = {}
     cover: dict[str, float] = {}
+    ph_cover: dict[str, float] = {}
     at: dict[str, int] = {}  # page -> start of its best chunk, for the rerank
     use_cos = embed is not None and bool((query or "").strip())
     if use_cos:
@@ -1168,25 +1207,31 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         cos = {i: c for i, c in raw_cos.items() if c >= MIN_COS}
         cover = _cover(index, query) if kw else {}
         kw = {i: v for i, v in kw.items() if i in cos or cover.get(i, 0.0) >= MIN_KW_COVER}
+        ph_cover = _cover(index, query, phon=True) if ph else {}
+        ph = {i: v for i, v in ph.items() if i in cos or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
     w_cos, w_kw = (W_COS, W_KW) if use_cos else (0.0, 1.0)
-    score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0)
-             for i in set(cos) | set(kw) if i in index._notes}
-    if fuse == "rrf":  # reciprocal rank fusion of the two lists (eval only)
+    w_ph = W_PHON * w_kw
+    score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
+             for i in set(cos) | set(kw) | set(ph) if i in index._notes}
+    if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
         score = dict.fromkeys(score, 0.0)
-        for d in (cos, kw):
+        for d in (cos, kw, ph):
             for r, i in enumerate(sorted(d, key=lambda i: (-d[i], i))):
                 if i in score:
                     score[i] += 1 / (RRF_K + r + 1)
+    fused = score
     # after the floors, so a chat page that is the only match still shows
     now, older = is_current(query), older_versions(index)
     score = {i: sc * w for i, sc in score.items()
              if (w := _weight(index, i, chats, quiet, now, older))}
     if explain is not None:
-        explain.update(cos=raw_cos, kw=raw_kw, cover=cover, at=at, score=score, chats=chats,
-                       quiet=quiet, current=now, w=(w_cos, w_kw), older=older)
+        explain.update(cos=raw_cos, kw=raw_kw, ph=raw_ph, cover=cover, ph_cover=ph_cover,
+                       at=at, fused=fused, score=score, chats=chats, quiet=quiet, current=now,
+                       w=(w_cos, w_kw), w_ph=w_ph, older=older)
 
     def match(i):
-        return "keyword" if w_kw * kw.get(i, 0.0) > w_cos * cos.get(i, 0.0) else "similar"
+        return "keyword" if w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0) \
+            > w_cos * cos.get(i, 0.0) else "similar"
 
     ranked = sorted((i for i in score if score[i] > 0), key=lambda i: (-score[i], i))[:limit]
     n_linked = min(max(1, limit // 4), limit - 1) if hops else 0
@@ -1241,11 +1286,14 @@ def explained(index: Index, explain: dict, hits: list[dict],
               misses: int = 0) -> tuple[list[dict], list[dict]]:
     """The score parts of each hit, and of the `misses` best pages that missed the cut, from a
     `recall(explain=...)` dict: {id, cos (raw best-chunk cosine, None without the model), kw
-    (BM25 scaled to the best hit), cover (share of query terms), weight, factors (`_factors`,
-    whose product is the weight), score, rerank?, at,
+    (BM25 scaled to the best hit), cover (share of query terms), ph and ph_cover (the same
+    for the phonetic arm, `_phonetic`), fused (the arms' weighted sum after the floors),
+    weight, factors (`_factors`, whose product is the weight), score, rerank?, at,
     chunk (its text without the title line), via?, reason (misses only)}. Read-only."""
     raw_cos, kw, cover = explain["cos"], explain["kw"], explain["cover"]
+    ph, ph_cover, fused = explain["ph"], explain["ph_cover"], explain["fused"]
     score, (w_cos, w_kw), rr = explain["score"], explain["w"], explain.get("rerank", {})
+    w_ph = explain["w_ph"]
 
     def weight(i: str) -> float:
         return _weight(index, i, explain["chats"], explain["quiet"],
@@ -1257,6 +1305,8 @@ def explained(index: Index, explain: dict, hits: list[dict],
         f = _factors(index, i, explain["chats"], explain["quiet"], explain.get("current", False),
                      explain.get("older", frozenset()))
         return {"id": i, "cos": raw_cos.get(i), "kw": kw.get(i, 0.0), "cover": cover.get(i),
+                "ph": ph.get(i, 0.0), "ph_cover": ph_cover.get(i),
+                "fused": round(fused.get(i, 0.0), 3),
                 "weight": weight(i), "factors": {k: round(v, 3) for k, v in f.items()},
                 "score": h["score"] if h else round(score.get(i, 0.0), 3),
                 **({"rerank": round(rr[i], 3)} if i in rr else {}), "at": at,
@@ -1270,13 +1320,18 @@ def explained(index: Index, explain: dict, hits: list[dict],
         why = [] if p["cos"] is None else [f"cosine {p['cos']:.3f} < MIN_COS {MIN_COS}"]
         if p["kw"]:
             why.append(f"keyword cover {p['cover'] or 0.0:.2f} < MIN_KW_COVER {MIN_KW_COVER}")
+        if p["ph"]:
+            why.append(f"phonetic cover {p['ph_cover'] or 0.0:.2f} < MIN_KW_COVER "
+                       f"{MIN_KW_COVER}")
         return ", ".join(why) or "no signal"
 
     def would(i: str) -> float:  # the fused score without the floors: the order of the misses
-        return (w_cos * raw_cos.get(i, 0.0) + w_kw * kw.get(i, 0.0)) * weight(i)
+        return (w_cos * raw_cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)) \
+            * weight(i)
 
     shown = {h["id"] for h in hits}
-    cand = sorted((i for i in set(raw_cos) | set(kw) if i in index._notes and i not in shown),
+    cand = sorted((i for i in set(raw_cos) | set(kw) | set(ph)
+                   if i in index._notes and i not in shown),
                   key=lambda i: (-would(i), i))[:misses]
     return ([parts(h["id"], h) for h in hits],
             [{**(p := parts(i)), "reason": reason(p)} for i in cand])
