@@ -10,11 +10,23 @@ Frames are one UTF-8 JSON object per line:
    "app": <version>}, or {"ok": false, "why": "auth" | "version"} and close. A line that is not
    a JSON object (an HTTP request, say) is closed with no answer.
 4. client checks the mac, then sends one op line (at most OP_MAX bytes, within OP_S of the
-   server's ok, or a silent close); `prime` answers
-   {"ok": false, "why": "not_ready"} until it is wired, any other op {"ok": false, "why": "op"}.
+   server's ok, or a silent close); any op but `prime` gets {"ok": false, "why": "op"}.
 
-~/.keepfold/brain.json {port, v, pid, hook} is discovery only and never holds the key. Frames,
-payloads and the key are never logged: errors log their type name only."""
+D12 B2, `prime` (keepfold.brain_client sends it for `keepfold prime-hook`):
+   {"op": "prime", "client", "raw": the hook's stdin, "cwd", "project", "vault_env" (the hook
+   process's cwd, CLAUDE_PROJECT_DIR and KEEPFOLD_VAULT), "budget_ms"} is answered
+   {"ok": true, "out": prime_hook.run's stdout, "ms", "late"}, run here on PRIME_LANES threads
+   (so it gets this process's warm folds), the chat marked primed only once it is served. Before
+   anything runs it may be refused, and the hook then takes the cold path:
+   {"ok": false, "why": "not_ready" (no vault getter), "hook" (app.warm_hook off), "vault" (the
+   hook's vault is not app.root) or "op" (a malformed request)}.
+   Each answer adds an outcome row {"c": warm|late|lost|vault, "ms"} to `ring` (RING rows) and
+   its last RING_FILE rows to the vault's HOOK_RING (through keepfold.vault): no prompt text,
+   no ids, no paths.
+
+~/.keepfold/brain.json {port, v, pid, hook} is discovery only and never holds the key; `hook` is
+true when this app can prime (a vault getter) and app.warm_hook is on. Frames, payloads and the
+key are never logged: errors log their type name only."""
 
 from __future__ import annotations
 
@@ -27,12 +39,16 @@ import secrets
 import socket
 import sys
 import threading
+import time
+from collections import deque
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 
 import anyio
 import anyio.from_thread
 import anyio.lowlevel
+import anyio.to_thread
 from anyio.abc import SocketListener, SocketStream
 from anyio.streams.buffered import BufferedByteReceiveStream
 
@@ -45,6 +61,11 @@ HELLO_MAX = 1024  # the client's challenge line
 OP_MAX = 1 << 20  # an op line
 OP_S = 5.0  # from the server's ok to the end of the op line
 _HEX64 = re.compile(r"[0-9a-f]{64}")
+PRIME_LANES = 2  # hook primes at once
+BUDGET_MAX_MS = 3000  # prime_hook.BUDGET: no hook asks for more
+SLACK_MS = 1800  # brain_client.SLACK_S: past budget + this, the hook stopped waiting
+RING, RING_FILE = 50, 20
+HOOK_RING = ".keepfold/hook-ring.json"
 _QUIET = (anyio.EndOfStream, anyio.IncompleteRead, anyio.DelimiterNotFound,
           anyio.BrokenResourceError, anyio.ClosedResourceError, OSError, TimeoutError)
 
@@ -72,8 +93,13 @@ def _parse(raw: bytes) -> dict | None:
 class Brain:
     """The listener, serving on its own thread from construction until `close`."""
 
-    def __init__(self, token: str, *, challenge_s: float = CHALLENGE_S, op_s: float = OP_S):
+    def __init__(self, token: str, *, root: Callable[[], Path | None] | None = None,
+                 challenge_s: float = CHALLENGE_S, op_s: float = OP_S):
+        """`root` gives the app's vault (app.root) at each prime; without it `prime` is not
+        ready and brain.json says `hook: false`."""
         self.key = token.encode()
+        self.root = root
+        self.ring: deque[dict] = deque(maxlen=RING)  # outcome rows, newest last
         self.challenge_s = challenge_s
         self.op_s = op_s
         self.app_version = version("keepfold")
@@ -92,6 +118,7 @@ class Brain:
         self._pre = self._all = 0  # touched on the loop thread only
         self._scope: anyio.CancelScope | None = None
         self._token: anyio.lowlevel.EventLoopToken | None = None
+        self._lane: anyio.CapacityLimiter | None = None
         self._ready = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True, name="keepfold-brain")
         self._thread.start()
@@ -105,13 +132,14 @@ class Brain:
     # -- discovery -------------------------------------------------------------------------
 
     def _save(self) -> None:
-        from keepfold import atomic
+        from keepfold import atomic, flags
         p = brain_file()
         p.parent.mkdir(parents=True, exist_ok=True)
         # owner-only: atomic.replace's temp file is created 0600 (POSIX); on Windows the
         # profile's inherited ACL guards it, as it does app.json
         atomic.replace(p, json.dumps({"port": self.port, "v": [V], "pid": os.getpid(),
-                                      "hook": False}), newline=None)
+                                      "hook": self.root is not None and flags.warm_hook()}),
+                       newline=None)
 
     def _drop(self) -> None:
         try:
@@ -134,6 +162,7 @@ class Brain:
 
     async def _main(self) -> None:
         self._token = anyio.lowlevel.current_token()
+        self._lane = anyio.CapacityLimiter(PRIME_LANES)
         listener = await SocketListener.from_socket(self._sock)
         with anyio.CancelScope() as self._scope:
             self._ready.set()
@@ -192,8 +221,21 @@ class Brain:
                 req = _parse(raw)
                 if req is None:
                     return
-                why = "not_ready" if req.get("op") == "prime" else "op"  # WB2 wires prime
-                await stream.send(_line({"ok": False, "why": why}))
+                if req.get("op") != "prime":
+                    await stream.send(_line({"ok": False, "why": "op"}))
+                    return
+                root = self.root() if self.root is not None else None
+                if root is None:
+                    await stream.send(_line({"ok": False, "why": "not_ready"}))
+                    return
+                got, row = await anyio.to_thread.run_sync(prime, root, req, limiter=self._lane)
+                try:
+                    await stream.send(_line(got))
+                finally:  # a hook gone by now still leaves its row
+                    if row is not None:
+                        self.ring.append(row)
+                        rows = list(self.ring)[-RING_FILE:]
+                        await anyio.to_thread.run_sync(keep, root, rows)
         except _QUIET:
             pass
         except Exception as e:  # noqa: BLE001  (one connection's bug never stops the listener)
@@ -202,3 +244,40 @@ class Brain:
             if pre:
                 self._pre -= 1
             self._all -= 1
+
+
+def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
+    """The answer to one `prime` request for the app's vault `root`, and its outcome row (None
+    when nothing ran)."""
+    from keepfold import flags, prime_hook, taint
+
+    raw, client, budget = req.get("raw"), req.get("client"), req.get("budget_ms")
+    env = [req.get(k) for k in ("cwd", "project", "vault_env")]
+    if not (isinstance(raw, str) and isinstance(client, str)
+            and all(v is None or isinstance(v, str) for v in env)):
+        return {"ok": False, "why": "op"}, None
+    if not flags.warm_hook():
+        return {"ok": False, "why": "hook"}, None
+    cwd, project, vault_env = env
+    if not ((r := prime_hook.root_for(vault_env or "")) and taint._same_dir(r, root)):
+        return {"ok": False, "why": "vault"}, {"c": "vault", "ms": 0}
+    if type(budget) is not int or not 0 < budget <= BUDGET_MAX_MS:
+        budget = BUDGET_MAX_MS
+    start = time.monotonic()
+    out, late = prime_hook.answer(raw, client, dirs=(cwd, project), vault_env=vault_env or "",
+                                  budget=budget / 1000, mark_first=False)
+    ms = round((time.monotonic() - start) * 1000)
+    c = "lost" if ms > budget + SLACK_MS else "late" if late is not None else "warm"
+    return {"ok": True, "out": out, "ms": ms, "late": late is not None}, {"c": c, "ms": ms}
+
+
+def keep(root: Path, rows: list[dict]) -> None:
+    """The last outcome rows into the vault's HOOK_RING; a busy or broken vault skips them."""
+    from keepfold.vault import Vault, VaultError
+
+    vault = Vault(root)
+    try:
+        with vault.lock(1.0):
+            vault.write_text(root / HOOK_RING, json.dumps(rows))
+    except (VaultError, OSError):
+        pass

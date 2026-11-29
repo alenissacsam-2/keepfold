@@ -31,6 +31,8 @@ ALLOWED = {
                   "PC in the old lock (socket.gethostname()); nothing leaves the PC",
     "app/brain.py": "the brain port (D12 B1): listens on 127.0.0.1 only, for this user's "
                     "hooks after a mutual HMAC challenge; it connects nowhere",
+    "brain_client.py": "the warm prime hook (D12 B2): connects to the app's brain port on "
+                       "127.0.0.1 only; nothing leaves the PC",
 }
 
 
