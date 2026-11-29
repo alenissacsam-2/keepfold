@@ -355,3 +355,29 @@ def test_prime_no_longer_takes_the_baseline(old):
 
     run(old, body)
     assert not (old / review.GUARD_FILE).exists()
+
+
+def test_the_app_runs_the_upgrade_as_its_first_job_only_when_needed(old, stamping, monkeypatch):
+    """MIGa: the app's start (server.start_migrations) runs ensure as a job, once, when steps are
+    left; a current vault starts no job; a source checkout only stamps."""
+    from types import SimpleNamespace
+
+    from keepfold.app import server
+
+    def fake_app(root):
+        return SimpleNamespace(root=root, jobs=server.Jobs(), _vault=lambda: Vault(root))
+
+    dev = fake_app(old)
+    assert server.start_migrations(dev) is None and dev.jobs.cur is None  # a source checkout
+    assert vault_format.applied_ids(stamp(old)) == [] and not migrate_zips(old)
+    monkeypatch.setattr(migrate, "_dev", False)
+    a = fake_app(old)
+    assert server.start_migrations(a)["job"] == "Upgrading the notes"
+    for _ in range(600):
+        if not a.jobs.running():
+            break
+        time.sleep(0.05)
+    assert a.jobs.cur.error is None and a.jobs.cur.result == {"ok": True}
+    migrated_ok(old)
+    again = fake_app(old)
+    assert server.start_migrations(again) is None and again.jobs.cur is None

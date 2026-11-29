@@ -990,6 +990,29 @@ def start_url(app: App, now=None) -> str:
                                            else f"?t={app.token}")
 
 
+def start_migrations(app: App) -> dict | None:
+    """MIGa: `migrations.ensure` as a job when the vault's stamp has steps left (or none yet,
+    or a stopped run's marker); nothing when it is current, too new or unreadable. Background
+    writes during the run get vault_upgrading and retry at their next pass."""
+    from keepfold import migrate, migrations, vault_format
+    from keepfold.vault import Vault
+    if migrate.source_checkout():
+        if vault_format.AUTO_STAMP and vault_format.writable(app.root):
+            vault_format.write_stamp(app._vault())
+        return None
+    st = vault_format.state(app.root)
+    if st.status in ("too_new", "unreadable", "upgrading") or (
+            st.status == "current" and not st.pending and "migrating" not in st.stamp):
+        return None
+    root = app.root
+
+    def run(job) -> dict:  # a stopped step leaves steps pending: the job says failed
+        after = migrations.ensure(Vault(root), say=job.say)
+        return {"ok": after.status == "current" and not after.pending}
+
+    return app.jobs.start("Upgrading the notes", "status", run)
+
+
 def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
           ) -> tuple[ThreadingHTTPServer, App, str]:
     """The app's server, app.json and its watch and auto-import threads, not yet serving: the
@@ -1023,21 +1046,11 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
     except Exception:  # noqa: BLE001  (Start at login stays as it was; the app still opens)
         _log_exc()
     if app.entry() is not None:
-        try:  # D7 §1.3: a vault with no format stamp gets one (Vault() moved a .cortex/ first)
-            from keepfold import vault_format
-            if vault_format.AUTO_STAMP and vault_format.writable(app.root):
-                vault_format.write_stamp(app._vault())
-        except Exception:  # noqa: BLE001  (a too_new or busy vault: stamped at the next start)
-            _log_exc()
-        try:
-            from keepfold import dashboard
-            dashboard.retire_old(app._vault())  # the old .keepfold/dashboard.html, once
-        except Exception:  # noqa: BLE001  (it is moved at the next start; the app still opens)
-            _log_exc()
-        try:
-            from keepfold.browse import legacy
-            legacy.migrate(app._vault())  # the browse files from before the store, once
-        except Exception:  # noqa: BLE001  (tried again at the next start or import)
+        try:  # D7 §2.5 (MIGa): the format migrations are the app's first job (a backup, the
+            # steps, the stamp last), only when the vault needs them; a source checkout only
+            # stamps, so a dev run never upgrades a real vault
+            start_migrations(app)
+        except Exception:  # noqa: BLE001  (a too_new or busy vault: tried at the next start)
             _log_exc()
     from keepfold.night import health, passes
 
