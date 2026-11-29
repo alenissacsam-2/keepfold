@@ -177,7 +177,19 @@ def _write_config(**keys) -> Path:
     return taint.write_config(keys)
 
 
-def _vault(path: Path | Vault | None) -> Vault:
+def _upgrade(v: Vault) -> None:
+    """D7 §2.3: a CLI command runs the vault format migrations in the foreground, progress on
+    stderr. Not in a source checkout (a dev run never upgrades a real vault; `keepfold migrate`
+    does it there) and not while stamps are off (tests)."""
+    from keepfold import migrate as migrate_mod
+    from keepfold import migrations
+    if vault_format.AUTO_STAMP and not migrate_mod.source_checkout():
+        migrations.ensure(v, say=lambda line: typer.echo(line, err=True))
+
+
+def _vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
+    """The command's vault; `upgrade` False for the commands that never migrate (the hooks'
+    `session sweep`, `mcp`, whose server does it in a thread, and `doctor`)."""
     if isinstance(path, Vault):  # undo reruns commands on its locked Vault (the lock is per Vault)
         return path
     if path is None and (v := taint.config().get("vault")):
@@ -190,6 +202,8 @@ def _vault(path: Path | Vault | None) -> Vault:
         raise VaultError("invalid_argument", f"The vault folder {path} does not exist; "
                          "run `keepfold init <path>`.")
     _opened.append(Vault(Path(path)))
+    if upgrade:
+        _upgrade(_opened[-1])
     return _opened[-1]
 
 
@@ -329,6 +343,7 @@ def init(
     """Create or adopt a vault (idempotent; never touches notes); point ~/.keepfold at it when no
     default vault is set yet, or with --default."""
     _report(*_init(path.resolve(), default=default))
+    _upgrade(Vault(path.resolve()))  # a new vault takes every format step (D7 §2.3)
     typer.echo("Next: run `keepfold app`")
 
 
@@ -475,7 +490,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
     if report:
         from keepfold.app import status
         try:
-            root = _vault(vault).root
+            root = _vault(vault, upgrade=False).root
         except VaultError:
             root = None
         typer.echo(status.report(root))
@@ -500,7 +515,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
                doctor_mod.check_on_path(), doctor_mod.check_local_model(),
                doctor_mod.check_ai_apps()]
     try:
-        root = _vault(vault).root
+        root = _vault(vault, upgrade=False).root
         results += [doctor_mod.check_onedrive(root), doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
                     doctor_mod.check_id_clashes(root),
@@ -536,12 +551,40 @@ def migrate(vaults: Annotated[list[Path] | None, typer.Option(
         "--vault", help="A vault to move (repeatable); else the configured one.")] = None,
         as_json: Annotated[bool, typer.Option(
             "--json", help="One JSON object (state, exit, home, vaults, apps) for the "
-            "installer.")] = False) -> None:
+            "installer.")] = False,
+        dry_run: Annotated[bool, typer.Option(
+            "--dry-run", help="List the vault format steps each vault still needs; change "
+            "nothing.")] = False) -> None:
     """Move what Cortex (0.6.1 and older) left: ~/.cortex to ~/.keepfold, a vault's .cortex/ to
-    .keepfold/ with its ignore lines and note keys, and the AI-app connections. Exit 0 done or
-    nothing to do, 2 blocked (an old Cortex still runs), 1 error."""
+    .keepfold/ with its ignore lines and note keys, and the AI-app connections; then bring each
+    vault to this Keepfold's format (a backup first; keepfold.migrations), also in a source
+    checkout. Exit 0 done or nothing to do, 2 blocked (an old Cortex still runs), 1 error: the
+    Cortex part's; a format upgrade that stops is reported per vault and retried at next open."""
     from keepfold import migrate as migrate_mod
+    from keepfold import migrations
+    if dry_run:
+        roots = vaults or ([r] if (r := taint._vault_root()) else [])
+        rows = [{"path": str(Path(p).resolve()), "state": vault_format.state(p).status,
+                 "steps": [s.id for s in migrations.plan(p)],
+                 "cortex": (Path(p) / migrate_mod.OLD).is_dir()} for p in roots
+                if Path(p).is_dir()]
+        if as_json:
+            typer.echo(json.dumps({"vaults": rows}))
+        for row in [] if as_json else rows:
+            typer.echo(f"Vault {row['path']}: format {row['state']}; " + (
+                f"would run {', '.join(row['steps'])}" if row["steps"] else "nothing to run")
+                + (" (after moving its .cortex/ folder)" if row["cortex"] else ""))
+        raise typer.Exit(0)
     r = migrate_mod.everything(vaults or None)
+    say = (lambda line: typer.echo(line, err=True)) if as_json else typer.echo
+    for x in r["vaults"]:
+        if x["state"] in ("blocked", "error") or not Path(x["path"]).is_dir():
+            continue
+        try:
+            st = migrations.ensure(Vault(Path(x["path"])), say=say)
+            x["format"] = {"state": st.status, "detail": st.detail, "pending": list(st.pending)}
+        except Exception as e:  # noqa: BLE001  (the installer reads the JSON: never a crash)
+            x["format"] = {"state": "error", "detail": type(e).__name__, "pending": []}
     if as_json:
         typer.echo(json.dumps(r, default=str))  # the installer reads it: never a crash
     else:
@@ -554,6 +597,9 @@ def migrate(vaults: Annotated[list[Path] | None, typer.Option(
             if part.get("skipped"):
                 typer.echo(f"  {part['skipped']} pages kept their old keys: their front matter "
                            "could not be read.")
+            if f := part.get("format"):
+                typer.echo("  " + ("Vault format up to date." if f["state"] == "current"
+                                   and not f["pending"] else f["detail"]))
         for row in (r["apps"] or {}).get("rows", []):
             if row["action"] != "nothing":
                 typer.echo(f"AI app {row['app']}: {row['action']}"
@@ -2129,7 +2175,7 @@ def _closed(ids: list[str]) -> None:
 @_errors
 def session_sweep(vault: VaultOpt = None) -> None:
     """Close sessions with no close event whose server has exited or that have idled 2 h."""
-    _closed(session_mod.sweep(_vault(vault)))
+    _closed(session_mod.sweep(_vault(vault, upgrade=False)))
 
 
 @session_app.command("close")
@@ -2162,7 +2208,7 @@ def mcp(vault: VaultOpt = None,
                              "`keepfold app` (browse.private_mcp: true) first.")
     if folder := taint.excluded(*taint.session_dirs()):
         typer.echo(f"keepfold: {folder} is excluded; refusing every tool.", err=True)
-    mcp_server.serve(_vault(vault), role, folder, private=private)
+    mcp_server.serve(_vault(vault, upgrade=False), role, folder, private=private)
 
 
 # ---- v5 PHASE4 V4-V5: forget, kill switch, access log ----------------------------

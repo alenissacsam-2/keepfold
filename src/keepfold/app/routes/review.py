@@ -23,9 +23,7 @@ class ReviewRoutes:
         root = self.root
         if root is None or not (root / ".keepfold").is_dir():
             return {"moved": 0, "retired": 0}
-        from keepfold import review
-        with self.reviewing:  # never beside a Review click
-            review.record_baseline(Vault(root))  # R5a, first run: the guard's baseline
+        with self.reviewing:  # never beside a Review click (R5a's baseline: format step 0006)
             return Keepfold(Vault(root), build=False).tidy()  # tidy reads me/ pages only
 
     def review(self) -> dict:

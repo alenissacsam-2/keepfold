@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from keepfold import claims, delta, people, prime, render, review, share, tags, voice, xray
+from keepfold import claims, delta, people, prime, render, share, tags, voice, xray
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.mcp_server import (
@@ -116,10 +116,7 @@ class PrimeTools:
             self.session = None
             self._reset()
         tagged = self._tags(prompt, hooked=related_only)
-        if self.role == "owner" and not getattr(self, "_guard_taken", False):
-            # R5a, first run: the guarded lines present at the upgrade are the baseline
-            review.record_baseline(self.vault)
-            self._guard_taken = True
+        # R5a's baseline is format step 0006's (keepfold.migrations), no longer taken here
         parts, xr, hits = self._prime_select(prompt, related_only)
         context = "\n\n".join(parts)
         if chat and not related_only:  # G3: a later turn's delta never repeats these

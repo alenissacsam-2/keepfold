@@ -175,15 +175,24 @@ def test_the_private_npz_is_migrated_once_and_renamed(root, monkeypatch):
     assert gone not in vectors._npz(v, rel=vectors.NPZ + legacy.DONE)[0]
 
 
-def test_the_app_start_migrates_the_old_browse_files(root):
-    """F3: the app's start reads a legacy file in and renames it, before any import."""
+def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
+    """F3: the app's start reads a legacy file in and renames it: since MIGa through the
+    format migrations' step 0003, the installed app's first job (a source checkout skips it)."""
+    from keepfold import migrate, vault_format
     from keepfold.app import server
+    monkeypatch.setattr(migrate, "_dev", False)
+    monkeypatch.setattr(vault_format, "AUTO_STAMP", True)
     (root / ".keepfold").mkdir(exist_ok=True)
     p = root / sites.DAYS
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(DAYS), encoding="utf-8")
     srv, app, _ = server.start(root, idle=False, echo=lambda s: None)
     try:
+        for _ in range(600):
+            if not app.jobs.running():
+                break
+            time.sleep(0.05)
+        assert app.jobs.cur is not None and app.jobs.cur.name == "Upgrading the notes"
         assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).is_file()
         assert sites.load_days(Vault(root))[0] == DAYS
     finally:

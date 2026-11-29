@@ -30,8 +30,9 @@ from __future__ import annotations
 import json
 import re
 import threading
+from pathlib import Path
 
-from keepfold.taint import _vault_root, excluded, session_dirs
+from keepfold.taint import _same_dir, _vault_root, config, excluded, session_dirs
 
 STATE = ".keepfold/primed"  # session ids already primed, newest last
 # G3/G5: {session id: {"n": prompts seen, "ids": [served `^c-…` and playbook ids]}}, newest
@@ -73,18 +74,54 @@ PRECOMPACT = ("Keepfold: record durable items now (keepfold_patch / keepfold_log
 # OFF/<session id> (no text in it), and this line is all its every prompt gets
 OFF = ".keepfold/off"
 OFF_LINE = "Memory is off for this chat"
-pending: threading.Thread | None = None  # the prime thread, left running past BUDGET
+# D12 B2: the last RING_KEEP prompt hook outcomes, warm (the app) and cold (a hook process):
+# {"c": warm|late|lost|vault|cold|cold-late, "ms"}, nothing else
+RING, RING_KEEP = ".keepfold/hook-ring.json", 20
+# the prime thread `run` left running past its budget (`answer` returns it instead: the app
+# runs hooks on several threads at once)
+pending: threading.Thread | None = None
 # R7: `--client` -> (the name the app gives itself over MCP, its prompt event's name)
 CLIENTS = {"claude-code": ("claude-code", "UserPromptSubmit"),
            "codex": ("codex-mcp-client", "UserPromptSubmit"),
            "gemini": ("gemini-cli-mcp-client", "BeforeAgent")}
 
 
-def run(raw: str, client: str = "claude-code") -> str:
+def run(raw: str, client: str = "claude-code", *, dirs=None, vault_env=None, budget=None,
+        mark_first=True) -> str:
     """The hook's stdout for one payload from `client` (a CLIENTS key): a hookSpecificOutput
-    JSON object, a PreCompact line, or ""."""
+    JSON object, a PreCompact line, or "". `answer`'s, with its prime thread left in
+    `pending`."""
     global pending
-    pending = None
+    out, pending = answer(raw, client, dirs=dirs, vault_env=vault_env, budget=budget,
+                          mark_first=mark_first)
+    return out
+
+
+def root_for(vault_env: str | None = None) -> Path | None:
+    """The hooks' vault (taint._vault_root's rule) for a hook process whose KEEPFOLD_VAULT was
+    `vault_env` ("" when unset); None: this process's own environment."""
+    if vault_env is None:
+        return _vault_root()
+    v = config().get("vault")
+    if vault_env and (not v or _same_dir(vault_env, v)):
+        return Path(vault_env)
+    return Path(v) if v else None
+
+
+def answer(raw: str, client: str = "claude-code", *, dirs=None, vault_env=None, budget=None,
+           mark_first=True) -> tuple[str, threading.Thread | None]:
+    """`run`'s stdout and the prime thread left running past `budget` seconds (BUDGET when
+    None), else None. D12 B2: the warm hook runs this in the app for another process, so
+    `dirs` (its cwd, its CLAUDE_PROJECT_DIR) and `vault_env` (its KEEPFOLD_VAULT, "" when
+    unset; see root_for) stand in for this process's own; with `mark_first` False the chat is
+    marked primed only once its prime is served, so a late one is retried on the next prompt."""
+    late: list[threading.Thread] = []
+    budget = BUDGET if budget is None else budget
+    out = _answer(raw, client, dirs, vault_env, budget, mark_first, late)
+    return out, late[-1] if late else None
+
+
+def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
     try:
         name, ask = CLIENTS[client]
         hook = json.loads(raw)
@@ -92,9 +129,10 @@ def run(raw: str, client: str = "claude-code") -> str:
         sid, cwd = hook.get("session_id"), hook.get("cwd")
         if not (isinstance(sid, str) and SID_RE.fullmatch(sid)):
             return ""
-        if excluded(*session_dirs(cwd if isinstance(cwd, str) else None)):
+        cwd = cwd if isinstance(cwd, str) else None
+        if excluded(*(session_dirs(cwd) if dirs is None else (cwd or dirs[0], dirs[1]))):
             return ""  # an excluded folder (a client's repo): no profile in this chat
-        root = _vault_root()
+        root = root_for(vault_env)
         if root is None or not root.is_dir():
             return ""
         off = (root / OFF / sid).is_file()  # SID_RE: the id is already a safe file name
@@ -106,7 +144,8 @@ def run(raw: str, client: str = "claude-code") -> str:
                 return ""
             if off:
                 return _out("SessionStart", OFF_LINE)
-            got, done = _light(root, "", None, name, cwd), AGAIN_SOURCES[source]
+            got = _light(root, "", None, name, cwd, budget, late)
+            done = AGAIN_SOURCES[source]
             out = got[0] if got else None
             return _out("SessionStart", "\n\n".join([AGAIN.format(source=done), out,
                                                      AGAIN_NEXT])
@@ -120,24 +159,22 @@ def run(raw: str, client: str = "claude-code") -> str:
         note = ([TAGGED.format(lines="; ".join(saved))] if saved else []) + (
             [REFUSED.format(lines=" ".join(refused))] if refused else [])
         if sid in _primed(root):
-            extra = [*_later(root, sid, prompt, name), *note]
+            extra = [*_later(root, sid, prompt, name, budget, late), *note]
             return _out(ask, "\n\n".join(extra)) if extra else ""
         from keepfold import delta
 
         if delta.trivial(prompt):  # a greeting or an ack is not the chat's first prime
             return _out(ask, "\n\n".join(note)) if note else ""
-        from keepfold.vault import Vault, VaultError
+        from keepfold.vault import Vault
 
         vault = Vault(root)
-        # marked before priming, so a slow or failing prime is never retried on every prompt;
-        # read again under the lock, so two chats opened together both stay marked
-        try:
-            with vault.lock(LOCK_WAIT):
-                seen = _primed(root)
-                vault.write_text(root / STATE, "\n".join([*seen[-(KEEP - 1):], sid]) + "\n")
-        except (VaultError, OSError):  # a busy vault: prime unmarked rather than wait
-            pass
-        got = _light(root, prompt, None, name, cwd)
+        # the cold hook marks before priming, so a slow or failing prime is never retried on
+        # every prompt (a cold retry costs seconds); the warm one only once it is served
+        if mark_first:
+            _mark(vault, sid)
+        got = _light(root, prompt, None, name, cwd, budget, late)
+        if got is not None and not mark_first:
+            _mark(vault, sid)
         out = got[0] if got else None
         try:  # G3: the delta never repeats what this prime served
             with vault.lock(LOCK_WAIT):
@@ -155,6 +192,45 @@ def run(raw: str, client: str = "claude-code") -> str:
                     else "\n\n".join([NUDGE, *note]))
     except Exception:  # noqa: BLE001  (garbage stdin, a busy vault lock, a broken vault)
         return ""
+
+
+def ring(root) -> list[dict]:
+    """RING's outcome rows, oldest first ([] when absent or not that shape)."""
+    try:
+        rows = json.loads((Path(root) / RING).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return []
+    ok = isinstance(rows, list) and all(isinstance(r, dict) and isinstance(r.get("c"), str)
+                                        and type(r.get("ms")) is int for r in rows)
+    return rows if ok else []
+
+
+def ring_add(root, row: dict, wait: float = 0.0) -> None:
+    """Add one outcome row ({"c": its class, "ms"}: never prompt text, ids or paths) to RING,
+    keeping the last RING_KEEP; a vault busy past `wait` seconds, broken or not there skips it."""
+    from keepfold.vault import Vault
+
+    if root is None or not Path(root).is_dir():
+        return
+    try:
+        vault = Vault(root)
+        with vault.lock(wait):
+            vault.write_text(vault.root / RING, json.dumps([*ring(root), row][-RING_KEEP:]))
+    except Exception:  # noqa: BLE001  (a busy lock, a read-only vault: the row is only a count)
+        pass
+
+
+def _mark(vault, sid: str) -> None:
+    """Add `sid` to STATE, read again under the lock so two chats opened together both stay
+    marked; a busy vault leaves it unmarked rather than wait."""
+    from keepfold.vault import VaultError
+
+    try:
+        with vault.lock(LOCK_WAIT):
+            seen = _primed(vault.root)
+            vault.write_text(vault.root / STATE, "\n".join([*seen[-(KEEP - 1):], sid]) + "\n")
+    except (VaultError, OSError):
+        pass
 
 
 def _off(root, sid: str, prompt: str) -> bool:
@@ -221,7 +297,8 @@ def _save(vault, sessions: dict) -> None:
     vault.write_text(vault.root / SERVED, json.dumps(dict(list(sessions.items())[-KEEP:])))
 
 
-def _later(root, sid: str, prompt: str, client: str = "claude-code") -> list[str]:
+def _later(root, sid: str, prompt: str, client: str = "claude-code", budget=None,
+           late=None) -> list[str]:
     """G3 and G5 for a later prompt of a primed chat: the new matching lines (delta.lines,
     within BUDGET, not for a trivial prompt) and, every delta.EVERY-th prompt, the save nudge;
     SERVED counts the prompt and keeps the ids. [] on any error or a corrupt sidecar."""
@@ -231,7 +308,7 @@ def _later(root, sid: str, prompt: str, client: str = "claude-code") -> list[str
 
         mine = _sessions(root).get(sid) or {"ids": []}
         got = None if delta.trivial(prompt) else _light(root, prompt, set(mine["ids"]),
-                                                         client)
+                                                         client, None, budget, late)
         text, ids = got or ("", [])
         vault = Vault(root)
         with vault.lock(LOCK_WAIT):  # read again: another chat may have written meanwhile
@@ -246,13 +323,13 @@ def _later(root, sid: str, prompt: str, client: str = "claude-code") -> list[str
 
 
 def _light(root, prompt: str, seen: set[str] | None = None,
-           client: str = "claude-code", cwd=None) -> tuple[str, list[str]] | None:
+           client: str = "claude-code", cwd=None, budget=None,
+           late: list | None = None) -> tuple[str, list[str]] | None:
     """prime.core's context for `prompt` and the `^c-…` ids of the claim lines it serves,
-    within BUDGET seconds, else None (left running in `pending`, so the caller can exit without
-    waiting). Without `seen` a short Related block follows (`_related`, L9; `cwd`: the app's
-    folder). With `seen` (a primed chat's served ids, G3) the context is only delta.lines:
-    "" when nothing new matches."""
-    global pending
+    within `budget` seconds (BUDGET when None), else None (its thread left running and added
+    to `late`, so the caller can exit without waiting). Without `seen` a short Related block
+    follows (`_related`, L9; `cwd`: the app's folder). With `seen` (a primed chat's served
+    ids, G3) the context is only delta.lines: "" when nothing new matches."""
     from datetime import UTC, datetime
 
     from keepfold import access, delta, prime, profiles, xray
@@ -296,9 +373,11 @@ def _light(root, prompt: str, seen: set[str] | None = None,
         except Exception:  # noqa: BLE001  (no traceback on the hook's stderr; nudge instead)
             pass
 
-    pending = threading.Thread(target=work, daemon=True)
-    pending.start()
-    pending.join(BUDGET)
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(BUDGET if budget is None else budget)
+    if t.is_alive() and late is not None:
+        late.append(t)
     return box.get("out")
 
 

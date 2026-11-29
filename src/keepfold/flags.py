@@ -15,8 +15,8 @@ def night() -> bool:
 
 
 def warm_hook() -> bool:
-    """`app.warm_hook`: the warm hook, off unless set to true."""
-    return _get(taint.config().get("app"), "warm_hook") is True
+    """`app.warm_hook`: the warm hook, on unless set to false."""
+    return _get(taint.config().get("app"), "warm_hook") is not False
 
 
 def prime_rank() -> str:

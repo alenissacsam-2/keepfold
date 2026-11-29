@@ -605,6 +605,58 @@ def rows(root: Path | None) -> list[dict]:
                     "value": "off in System Settings", "action": None,
                     "detail": "Keepfold's reminders and update notices don't pop up. Turn them "
                               "on in System Settings, Notifications, Keepfold."})
+    if v["ok"] and (row := prompt_row(root)):
+        out.append(row)
+    return out + pass_rows(root if v["ok"] else None)
+
+
+ON_TIME = 0.8  # the share of prompt hook outcomes on time below which the row warns
+
+
+def prompt_row(root: Path) -> dict | None:
+    """D12 B2: the prompt hook's last outcomes (app.brain.outcomes: the app's ring, else the
+    vault's file) as how many were on time and the p95; none while app.warm_hook is off or
+    nothing has run. A refused one (another vault) is not counted."""
+    from keepfold import flags
+    from keepfold.app import brain
+    if not flags.warm_hook():
+        return None
+    rows = [r for r in brain.outcomes(root) if r["c"] != "vault"]
+    if not rows:
+        return None
+    on = sum(r["c"] in ("warm", "cold") for r in rows)
+    ms = sorted(r["ms"] for r in rows)
+    p95 = ms[max(0, -(-len(ms) * 95 // 100) - 1)]  # nearest rank
+    ok = on >= ON_TIME * len(rows)
+    return {"id": "prompt", "label": "Prompt context", "state": "ok" if ok else "warn",
+            "value": f"{on} of the last {len(rows)} on time (p95 {p95 / 1000:.2f} s)",
+            "detail": None if ok else "Some AI apps got your context late; Keepfold keeps "
+                                      "trying.", "action": None}
+
+
+def pass_rows(root: Path | None) -> list[dict]:
+    """PLAN 5.7: a row per failing background step (night.health): its error's type name from
+    the first failure, warn at 3 in a row, bad after a day; nothing while every step is fine."""
+    from keepfold.night import health
+    try:
+        ps = health.view(root)["passes"]
+    except Exception:  # noqa: BLE001  (a Status row must never cost the board)
+        log.exception("pass health read failed")
+        return []
+    out = []
+    for p in ps:
+        if not p["fails"]:
+            continue
+        n, since = p["fails"], ""
+        if n > 1 and p["first_fail"] is not None:
+            d = datetime.fromtimestamp(p["first_fail"])
+            since = f" since {d.day} {d:%b %H:%M}"
+        out.append({"id": f"pass-{p['name']}", "label": p["label"], "state": p["state"],
+                    "value": f"failed{f' {n} times' if n > 1 else ''}{since} ({p['last_error']})",
+                    "detail": "Failing for more than a day. Keepfold keeps trying; if it goes "
+                              "on, report it with Copy details." if p["state"] == "bad" else
+                              "Keepfold tries again on its next pass.",
+                    "action": None, **({"word": "Retrying"} if p["state"] == "ok" else {})})
     return out
 
 
@@ -828,7 +880,8 @@ def report(root: Path | None) -> str:
     lines = [f"Keepfold {update.current()} ({'KeepfoldSetup.exe' if doctor.installer() else 'uv'})",
              f"{platform.system()} {platform.release()} (build {platform.version()}), "
              f"Python {platform.python_version()}", "", "Status:"]
-    lines += [f"- {r['label']}: {state.get(r['state'], 'Needs attention')}" for r in rs]
+    lines += [f"- {r['label']}: {r.get('word') or state.get(r['state'], 'Needs attention')}"
+              for r in rs]
     lines += ["", "Optional parts:",
               f"- Search model: {'on' if embed.get('state') == 'ok' else 'off'}",
               f"- Local model: {(runner or 'on') if llm.get('state', 'off') != 'off' else 'off'}",

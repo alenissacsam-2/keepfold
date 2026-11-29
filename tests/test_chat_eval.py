@@ -470,14 +470,18 @@ def test_the_made_up_vault_end_to_end(tmp_path, monkeypatch):
     rows = {q["id"]: q for q in r["questions"]}
 
     # every question Keepfold answers with no model passes; a model question is asked too (D20
-    # H3): Keepfold answers some in code (facts in plain words, a routed half; scored, and
-    # failing until D20 §2.3 gives them sources), the rest need the model and are blocked, and
-    # so is the result (not a fail)
+    # H3): Keepfold answers some in code (D20 §2.3: page answers, decisions, people named N,
+    # days between, lead lines, the digest phrase; a routed half), the rest need the model and
+    # are blocked, and so is the result (not a fail)
     code = [q["id"] for q in sp["questions"] if q["mode"] == "code"]
     assert {i: rows[i]["why"] for i in code if rows[i]["status"] != "pass"} == {}
     by_code = {q["id"]: rows[q["id"]]["model"] for q in sp["questions"]
                if q["mode"] == "model" and rows[q["id"]]["status"] != "blocked"}
-    assert by_code == dict.fromkeys(("Q03", "Q13", "Q31", "Q37", "Q57"), "Keepfold")
+    assert by_code == dict.fromkeys(("Q03", "Q08", "Q10", "Q13", "Q24", "Q25", "Q26", "Q27",
+                                     "Q31", "Q37", "Q57", "Q58"), "Keepfold")
+    # still failing in code: Q10's digest cites nothing (D6, digest sources, waits on the
+    # owner); Q37's and Q57's other half needs the search model
+    assert {i for i in by_code if rows[i]["status"] != "pass"} == {"Q10", "Q37", "Q57"}
     assert (r["ran"], r["blocked"], r["result"]) == (
         len(code) + len(by_code), len(sp["questions"]) - len(code) - len(by_code), "BLOCKED")
     assert r["manifest"] == chat_eval.manifest(tmp_path / "vault")
