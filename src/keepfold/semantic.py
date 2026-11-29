@@ -24,8 +24,9 @@ clock (`_Held.use(touch=False)`, `loaded_embedder`). When the last model goes (a
 a background run's end), the process empties its working set (TRIM, `_trim_if_none`).
 
 An optional cross-encoder (`RERANK_MODEL`, same cache dir, same download rule) reorders the top
-`RERANK_POOL` hits; it never changes a hit's `score` or `match`. `rerank: false` in
-~/.keepfold/config.yaml turns it off. `fuse="rrf"` is an eval-only alternative to the weighted sum.
+`RERANK_POOL` hits; it never changes a hit's `score` or `match`. It is off unless
+~/.keepfold/config.yaml says `rerank: true`. The weighted sum's floor and weights are per model
+(`FUSION`, `fusion()`). `fuse="rrf"` is an eval-only alternative to the weighted sum.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ import time
 from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -73,16 +75,62 @@ CHUNKING = [BODY_CHARS, CHUNK_CHARS, CHUNK_OVERLAP]  # in the cache meta: a chan
 RECALL_BUDGET = 1.0  # seconds of extra-chunk embedding per recall; `keepfold model build` the rest
 HEAD_BUDGET = 1.0  # seconds of missing chunk-0 embedding per recall (a lost cache, an import)
 TAIL_BATCH = 8  # chunks per embed call under a budget, so it overshoots by about one second
-W_COS, W_KW = 0.7, 0.3
-W_PHON = 0.6  # SEARCH3b: the phonetic arm's weight, as a share of the keyword arm's (W_KW)
-# With the query prefix, bge-small scores unrelated pages ~0.45-0.56 (median ~0.5) and real
-# matches >= 0.7 (measured on a real vault): below this a page is not similar at all.
-# One constant on purpose: tune it on real queries (RETR-1), never per call.
-# A page's best of ~6 chunks sits higher than one head vector, so the floor went from 0.6 to
-# 0.62: the quantile where the same share of (page, query) pairs passes as heads did at 0.6
-# (3.6%, measured over 30 queries on a 5,214-page vault; labels unused).
-MIN_COS = 0.62
-MIN_KW_COVER = 0.5  # under MIN_COS, a keyword hit must match this share of the query's terms
+W_PHON = 0.6  # SEARCH3b: the phonetic arm's weight, as a share of the keyword arm's (w_kw)
+
+
+class Fusion(NamedTuple):
+    """How `recall` fuses its arms for one embedding model (`fusion`): `floor`, the cosine
+    under which a page is not similar at all (each model has its own cosine scale); `w_cos`
+    and `w_kw`, the weights of the cosine and of BM25 scaled to the query's best hit;
+    `chat`, an imported chat page's score factor (`_factors`) unless `chats`; `english`, an
+    English-only model, whose cosine for a question mostly in another script is noise
+    (`cosine_counts`)."""
+    floor: float
+    w_cos: float
+    w_kw: float
+    chat: float
+    english: bool = False
+
+
+# SEARCH4b, on scripts/bench_search.py (fitted on its even-numbered questions, the odd ones held
+# out). Only the floor differs per model: w_cos 0.4-0.7 fitted within 0.01 on both, so the
+# weights stay 0.7/0.3. bge-small: with the query prefix it scores unrelated pages ~0.45-0.56 and
+# real matches >= 0.7 (a real vault); 0.62 is the quantile where the same share of (page, query)
+# pairs passes as heads did at 0.6 (3.6%, 30 queries on a 5,214-page vault), and the bench's
+# English zero-hit questions need it (at 0.58 one of them gets a hit). EmbeddingGemma 2
+# sits higher (unrelated ~0.52-0.62, answers ~0.63-0.86): 0.66. Chat pages x0.8, not 0.6: the
+# old weight cost 0.03-0.04 nDCG@10 on both models; 1.0 scored higher still, but the made-up
+# fixture often has the chat as the answer, so they keep a light down-rank.
+FUSION = {
+    "BAAI/bge-small-en-v1.5": Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True),
+    "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.8),
+}
+DEFAULT_FUSION = Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8)  # a model not measured
+
+
+def _model_name() -> str:
+    """The embedding model in use, the key of FUSION."""
+    return MODEL
+
+
+def fusion() -> Fusion:
+    """The active model's FUSION entry (DEFAULT_FUSION for a model it does not list)."""
+    return FUSION.get(_model_name(), DEFAULT_FUSION)
+
+
+def min_cos() -> float:
+    """The active model's cosine floor: under it a page is not similar to the query."""
+    return fusion().floor
+
+
+def cosine_counts(text: str) -> bool:
+    """Whether the active model's cosine means anything for `text`: not for a question mostly
+    in a non-Latin script under an English-only model (bge-small), which recall then ranks by
+    its keyword and phonetic arms alone."""
+    return not (fusion().english and mostly_non_latin(text))
+
+
+MIN_KW_COVER = 0.5  # under the floor, a keyword hit must match this share of the query's terms
 # PLAN-0.7 §5.0 fix 2: a question's frame ("how many", "did I", "remember") is in almost no
 # answer page, so it held the right page's keyword cover under MIN_KW_COVER; these words leave
 # the cover and the BM25 (`_terms`) unless the query is nothing else (D20 F2's frame list).
@@ -95,7 +143,6 @@ QUESTION_WORDS = frozenset(
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge, queries only
 DECAY = 0.5  # score factor per graph hop
 MAX_LIMIT = 20
-CHAT_WEIGHT = 0.6  # imported chat transcripts are long and noisy: the user's own pages win ties
 # a page whose status says it no longer holds, so an old decision never outranks its successor
 STALE_WEIGHT = 0.5
 STALE = {("decision", "superseded"), ("decision", "retired"), ("project", "archived"),
@@ -434,10 +481,11 @@ def _lower(tids) -> None:
 
 
 def rerank_on() -> bool:
-    """The `rerank` switch in ~/.keepfold/config.yaml (default on)."""
+    """The `rerank` switch in ~/.keepfold/config.yaml: off unless `rerank: true` (SEARCH4b:
+    the English cross-encoder was flat on English, hurt Hindi and added ~1.8 s at p95)."""
     from keepfold.taint import config
 
-    return config().get("rerank") is not False
+    return config().get("rerank") is True
 
 
 def load_reranker(download: bool = False, config: bool = True):
@@ -508,7 +556,7 @@ def older_versions(index: Index) -> frozenset[str]:
 def _factors(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
              current: bool = False, older: frozenset[str] = frozenset()) -> dict:
     """A page's score factors other than 1 after the floors: `quiet`, its harvest.quiet weight
-    (0 hides a folded copy even with `chats`), else `chat`, CHAT_WEIGHT for a chat page (`chats`
+    (0 hides a folded copy even with `chats`), else `chat`, `fusion().chat` for a chat page (`chats`
     lifts both but 0); `status`, STALE_WEIGHT for a STALE status; `older_version`, STALE_WEIGHT
     for a page in `older` (`older_versions`); `recency`, up to
     1 + RECENT_BOOST for a journal or chat page dated in the last months, or with `current`
@@ -523,7 +571,7 @@ def _factors(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
         if not chats:
             f["quiet"] = q
     elif chat and not chats:
-        f["chat"] = CHAT_WEIGHT
+        f["chat"] = fusion().chat
     if (n["kind"], str(n["fields"].get("status"))) in STALE:  # str: a YAML list is unhashable
         f["status"] = STALE_WEIGHT
     if id in older:
@@ -1136,15 +1184,16 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
            rerank_with=None, fuse: str = "weighted", chats: bool = False,
            quiet: dict[str, float] | None = None, explain: dict | None = None,
            save: bool = True) -> list[dict]:
-    """Hybrid hits (0.7 cosine + 0.3 BM25 + 0.18 phonetic BM25 (`_phonetic`, W_PHON of the
-    keyword weight); keyword only when `embed` is None; a cosine under MIN_COS counts as 0,
+    """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
+    phonetic BM25 (`_phonetic`); keyword only when `embed` is None or the cosine does not
+    count for the query (`cosine_counts`); a cosine under the model's floor counts as 0,
     and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
     query's terms, or phonetic terms), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
     quarter of the `limit` slots go to linked pages. Returns
     [{id, kind, title, summary, score, match: similar|keyword|linked, via?, at?}], best first;
     `at` is the start of the page's best chunk in its filled body (absent for chunk 0).
-    Imported chat pages (`is_chat`) score x CHAT_WEIGHT after the floors, unless `chats`;
+    Imported chat pages (`is_chat`) score x the fusion's `chat` after the floors, unless `chats`;
     `quiet` ({id: weight}, harvest.quiet) overrides that weight, and weight 0 drops the page,
     from the graph neighbours too, even with `chats`. A STALE page or an older version of an
     imported file (`older_versions`) scores x STALE_WEIGHT and a
@@ -1187,6 +1236,7 @@ def _close(hits: list[dict]) -> bool:
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
           explain: dict | None = None, save: bool = True) -> list[dict]:
+    fu = fusion()
     kw = raw_kw = _keyword(index, query)
     ph = raw_ph = _phonetic(index, query)
     cos: dict[str, float] = {}
@@ -1194,7 +1244,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     cover: dict[str, float] = {}
     ph_cover: dict[str, float] = {}
     at: dict[str, int] = {}  # page -> start of its best chunk, for the rerank
-    use_cos = embed is not None and bool((query or "").strip())
+    use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query)
     if use_cos:
         q = _unit(np.asarray(embed([QUERY_PREFIX + query])[0], dtype=np.float32))
         ids, page, start, m = vectors(index, embed, len(q), RECALL_BUDGET, heads=HEAD_BUDGET,
@@ -1204,12 +1254,12 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # under the floor a page is only a hit through a keyword match of most query terms,
         # so one shared common word ("best") is no hit, while an exact id or title still is
         raw_cos = dict(zip(ids, best.tolist(), strict=True))
-        cos = {i: c for i, c in raw_cos.items() if c >= MIN_COS}
+        cos = {i: c for i, c in raw_cos.items() if c >= fu.floor}
         cover = _cover(index, query) if kw else {}
         kw = {i: v for i, v in kw.items() if i in cos or cover.get(i, 0.0) >= MIN_KW_COVER}
         ph_cover = _cover(index, query, phon=True) if ph else {}
         ph = {i: v for i, v in ph.items() if i in cos or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
-    w_cos, w_kw = (W_COS, W_KW) if use_cos else (0.0, 1.0)
+    w_cos, w_kw = (fu.w_cos, fu.w_kw) if use_cos else (0.0, 1.0)
     w_ph = W_PHON * w_kw
     score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
              for i in set(cos) | set(kw) | set(ph) if i in index._notes}
@@ -1317,7 +1367,7 @@ def explained(index: Index, explain: dict, hits: list[dict],
             return "hidden (harvest quiet weight 0)"
         if p["id"] in score:
             return "below limit" + (" after rerank" if rr else "")
-        why = [] if p["cos"] is None else [f"cosine {p['cos']:.3f} < MIN_COS {MIN_COS}"]
+        why = [] if p["cos"] is None else [f"cosine {p['cos']:.3f} < MIN_COS {min_cos()}"]
         if p["kw"]:
             why.append(f"keyword cover {p['cover'] or 0.0:.2f} < MIN_KW_COVER {MIN_KW_COVER}")
         if p["ph"]:

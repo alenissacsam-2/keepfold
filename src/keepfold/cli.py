@@ -2516,18 +2516,32 @@ def recall_cmd(query: str,
                show_misses: bool = typer.Option(
                    False, help="Also list the next 5 pages that missed the cut, and why.")) -> None:
     """Pages similar in meaning or by keyword, plus their linked pages. Never logs a recall."""
+    from datetime import date
+
     from keepfold import harvest, semantic
+    from keepfold import query as query_mod
     from keepfold.index import Index
 
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
     ex = {} if explain or show_misses else None
-    hits, notice = semantic.search(idx, query, limit, hops,
+    # as keepfold_recall: the topic ranked, kept to the range and services, in the asked order
+    q = query_mod.parse(query, date.fromisoformat(local_day(datetime.now(UTC))))
+    tools = keep = None
+    if q.between is not None or q.sites or q.sort:
+        from keepfold.mcp_tools.read import ReadTools  # its filters need only an index
+        tools = ReadTools.__new__(ReadTools)
+        tools.index = idx
+        keep = tools._q_keep(q, None)
+    hits, notice = semantic.search(idx, q.topic, semantic.MAX_LIMIT if tools else limit, hops,
                                    quiet=harvest.quiet(EventLog(v).iter_events()), explain=ex)
+    if tools:  # index.find's top-ups carry no score
+        hits = [{"score": 0.0, **h} for h in tools._q_hits(
+            q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))]
     if notice:
         typer.echo(notice, err=True)
     if explain:
-        _trace_head(query, ex)
+        _trace_head(q, ex, keep is not None)
     parts, misses = semantic.explained(idx, ex, hits, 5 if show_misses else 0) if ex is not None \
         else ([], [])
     for k, h in enumerate(hits):
@@ -2592,15 +2606,13 @@ def _tty() -> bool:
         return False
 
 
-def _trace_head(question: str, ex: dict) -> None:
-    """`recall --explain`'s first lines: keepfold.query's reading of the question (what
-    keepfold_recall, `ask` and Chat search) and the arms' weights and the rerank's state."""
-    from datetime import date
+def _trace_head(q, ex: dict, kept: bool) -> None:
+    """`recall --explain`'s first lines: keepfold.query's reading of the question `q` (what
+    keepfold_recall, `ask` and Chat search), what was ranked (`kept`: filtered to its range
+    and services) and the arms' weights and the rerank's state."""
+    from keepfold import semantic
 
-    from keepfold import query
-
-    q = query.parse(question, date.fromisoformat(local_day(datetime.now(UTC))))
-    rng = f"{q.lo} to {q.hi}" + (" (future: no page filter)" if q.future else "") \
+    rng =f"{q.lo} to {q.hi}" + (" (future: no page filter)" if q.future else "") \
         if q.lo else "none"
     sort = {"old": "oldest first", "new": "newest first"}.get(q.sort, "none")
     typer.echo(render.term(
@@ -2610,9 +2622,12 @@ def _trace_head(question: str, ex: dict) -> None:
     if line := q.explain():
         typer.echo(f"  {line}")
     (w_cos, w_kw), w_ph = ex["w"], ex["w_ph"]
-    typer.echo("ranked: the question as typed (keepfold_recall ranks the topic, kept to the "
-               "range and services)")
-    typer.echo(f"arms: cosine x{w_cos:g}" + ("" if w_cos else " (no model)")
+    typer.echo(render.term(f"ranked: the topic \"{q.topic}\""
+                           + (", kept to the range and services" if kept else "")
+                           + (f", {sort}" if q.sort else "") + " (as keepfold_recall)"))
+    off =" (no model)" if semantic.cosine_counts(q.topic) else \
+        " (an English model; the question is not in Latin script)"
+    typer.echo(f"arms: cosine x{w_cos:g}" + ("" if w_cos else off)
                + f", BM25 x{w_kw:g}, phonetic BM25 x{w_ph:.2g}; rerank "
                + ex.get("rerank_why", "off"))
 

@@ -184,3 +184,17 @@ def test_a_line_since_after_the_range_did_not_hold_then():
     body = "## Coding\n- Writes code in Helix (since 2026-11-01)\n"
     assert not ask._spans(body, "2026-07-01", "2026-07-31")
     assert ask._spans(body, "2026-11-10", "2026-11-20")
+
+
+def test_the_time_arm_weighs_the_phonetic_arm_as_recall_does(vault):
+    """SEARCH4b: R3b's time arm orders the pages that held by recall's arms, the phonetic one
+    (w_ph) too, so a page that matches only by sound is not ranked as no match."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    note(vault.root, "notes/yatra.md", 'title: "भारत यात्रा"\n', "# भारत यात्रा\n\nभारत.")
+    ex = {}
+    semantic.recall(Index(vault, Catalog.load(vault)), "bharat", None, hops=0, explain=ex)
+    assert ex["ph"]["yatra"] > 0 and "yatra" not in ex["kw"]  # by sound only
+    assert ask._matched(ex, "yatra") == pytest.approx(ex["w_ph"] * ex["ph"]["yatra"])
+    assert ask._matched(ex, "yatra") > ask._matched(ex, "engines") == 0.0

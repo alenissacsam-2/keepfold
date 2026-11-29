@@ -76,7 +76,8 @@ def eval_set(rows: list[dict]) -> list[tuple[str, set[str]]]:
 
 def evaluate(index, pairs, embed, ce, k: int = 8) -> dict[str, tuple[float, float] | None]:
     """Variant -> (mean recall@k, mean MRR@k); None for a rerank variant without `ce`.
-    `no-downrank` is `current` without the CHAT_WEIGHT down-rank of imported chat pages."""
+    `no-downrank` is `current` without the chat weight (`semantic.fusion().chat`) of imported
+    chat pages."""
     out: dict[str, tuple[float, float] | None] = {}
     for v in VARIANTS:
         if "rerank" in v and ce is None:

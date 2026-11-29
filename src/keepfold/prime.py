@@ -565,9 +565,9 @@ def pref_rows(vault: Vault, prompt: str, served: dict, today: str, pinned: list[
                              name.lower() not in GENERAL_SECTIONS, -score,
                              f"- [{name}] {line[2:]}", lab, f"{name}: {bare}", cid])
     # by meaning when this process's embedder is warm: cosine times the tier weight, a line
-    # under semantic.MIN_COS counting as no match; else by the prompt words a line shares
+    # under semantic.min_cos() counting as no match; else by the prompt words a line shares
     if rows and (sims := similarity(prompt, [r[5] for r in rows])) is not None:
-        floor = sys.modules["keepfold.semantic"].MIN_COS
+        floor = sys.modules["keepfold.semantic"].min_cos()
         for r, s in zip(rows, sims, strict=True):
             r[0] = s * r[2] / 0.5 if s >= floor else 0  # r[2] / 0.5: -1, or -ASK_WEIGHT
     for r in rows:  # the owner's X-ray pins lead, still within the preferences cap

@@ -53,7 +53,6 @@ MIN_SECS = 5.0  # a hover preview, when the time on the page is known
 REPEAT_S = 600  # a repeat of one item this soon after counts as the same visit
 HALF_LIFE = 45.0  # days: recency of an undated activity question
 RECENCY = 0.15  # its share of a visit's score (0.85 relevance)
-W_COS, W_KW = 0.7, 0.3  # meaning and words, as semantic's hybrid score
 GROUP, BATCH = 256, 64  # items embedded between saves; per model call
 _CHUNK = 500  # keys per SQL IN list
 _TRACK = re.compile(r"utm_\w*|si|feature|pp", re.I)
@@ -451,10 +450,11 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
     "visit", `key` "visit:<item>", `private` when only the private side may show it), each
     one `viewer` may see now (`access.may_see`; `switches`, Chat's, for "chat_local"). Filters
     before the cut: `between` (first and last ISO day) keeps items visited in it and dates a
-    hit by its last visit there; `domains` keeps those sites. Score: W_COS x cosine (with
-    `meaning`, the embedding model and the item embedded) + W_KW x the share of the question's
-    words in the item's text; an item with neither a word nor semantic.MIN_COS is noise. With
-    no range, 0.85 x that + RECENCY x exp(-ln2 x age / HALF_LIFE) by its last visit. Titles are
+    hit by its last visit there; `domains` keeps those sites. Score: w_cos x cosine (with
+    `meaning`, the embedding model, the item embedded and `semantic.cosine_counts`) + w_kw x
+    the share of the question's words in the item's text, as semantic.fusion() weighs recall;
+    an item with neither a word nor a cosine of semantic.min_cos() is noise. With no range,
+    0.85 x that + RECENCY x exp(-ln2 x age / HALF_LIFE) by its last visit. Titles are
     untrusted page text: wrap them before a model reads them."""
     switches = switches or {}
     if k <= 0 or not store.exists(vault) or (viewer == "chat_local" and not (
@@ -463,7 +463,8 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     want = {w for w in words(text) if not w.isdigit() and len(w) > 1} - _SKIP
     q = None
-    if meaning and (embed := semantic.load_embedder()) is not None and (text or "").strip():
+    if meaning and (text or "").strip() and semantic.cosine_counts(text) \
+            and (embed := semantic.load_embedder()) is not None:
         q = semantic._embed(embed, [semantic.QUERY_PREFIX + text.strip()])[0]
     if not want and q is None:
         return []
@@ -477,7 +478,7 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
         if q is not None:
             at, m = _vectors(vault, len(q))
             cosines = m @ q
-        doms = set(domains) if domains else None
+        doms, fu = set(domains) if domains else None, semantic.fusion()
         scored = []
         for i, r in enumerate(rows):
             if on is not None and r["key"] not in on or doms is not None and r["site"] not in doms:
@@ -485,9 +486,9 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
             kw = len(want & toks[i]) / len(want) if want else 0.0
             j = at.get(r["key"])
             cos = float(cosines[j]) if j is not None else 0.0
-            if kw <= 0 and cos < semantic.MIN_COS:
+            if kw <= 0 and cos < fu.floor:
                 continue
-            rel = W_COS * cos + W_KW * kw
+            rel = fu.w_cos * cos + fu.w_kw * kw
             score = rel if between is not None else \
                 (1 - RECENCY) * rel + RECENCY * recency(r["last"], today)
             scored.append((-score, r["key"], i, cos, kw))
