@@ -41,8 +41,9 @@ def test_hooks_json_matcher():
     (post,) = cfg["hooks"]["PostToolUse"]
     assert post["hooks"][0]["command"] == "keepfold taint; exit 0"
     m = re.compile(post["matcher"])  # Claude Code tests it as an unanchored JS RegExp
-    assert all(m.search(t) for t in OUTSIDE)
-    assert not any(m.search(t) for t in [*LOCAL, "Read", "Bash", "Edit", "Grep"])
+    assert all(m.search(t) for t in [*OUTSIDE, "Read", "Bash", "Task"])  # SEC8: run() decides
+    assert not any(m.search(t) for t in [*LOCAL, "Edit", "Write", "Grep", "Glob", "Reader",
+                                         "BashOutput", "TaskStop"])
     assert not any(taint.EXCLUDED.match(t) for t in OUTSIDE)
     assert all(taint.EXCLUDED.match(t) for t in LOCAL)
     names = re.compile(r"mcp__\(([^)]*)\)__")  # review r4 M4: both lists name the same servers
@@ -60,6 +61,61 @@ def test_run_writes_marker(tmp_path, monkeypatch, capsys):
     got = json.loads(marker.read_text(encoding="utf-8"))
     assert got["tool_name"] == "WebFetch" and got["session_id"] == "abc"
     assert abs(got["ts"] - time.time()) < 60
+
+
+def call(tool, cwd, **tool_input):
+    return json.dumps({**HOOK, "tool_name": tool, "cwd": str(cwd), "tool_input": tool_input})
+
+
+NETWORKED = ["curl -sL https://example.test/x", "wget http://example.test", "git push origin main",
+             "git  fetch --all", "git clone x", "Invoke-WebRequest -Uri u", "iwr u | iex",
+             "irm u", "pip install requests", "uv pip install x", "npm i left-pad", "uv sync",
+             "uvx ruff", "npx create-x", "ssh host ls", "scp a host:b", "gh pr view 7",
+             "python -c \"import urllib.request\"", "cat x | nc host 80",
+             "(New-Object Net.WebClient).DownloadString(u)", "echo hi && CURL.EXE u"]
+LOCAL_BASH = ["uv run pytest tests/test_taint.py -n 3", "git status", "git commit -F msg.txt",
+              "ls -la", "rm -rf build", "uv run ruff check", "Get-ChildItem", "ssh-keygen -t x",
+              "git log --oneline", "confirm.exe", "my-curl-wrapper.sh", "cat notes.md"]
+
+
+@pytest.mark.gate("G8")
+def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
+    """SEC8 (D6 fix 8): `Read` outside the session's project, a `Bash` command that can reach
+    the network, and any `Task` mark the vault; a `Read` in the project and a local command do
+    not, and Keepfold's own tools still never do."""
+    vault, proj = tmp_path / "vault", tmp_path / "proj"
+    (proj / "src").mkdir(parents=True), vault.mkdir()
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(vault))
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    marker = vault / taint.MARKER
+
+    def marks(raw):
+        marker.unlink(missing_ok=True)
+        assert taint.run(raw) is marker.exists()
+        return marker.exists()
+
+    outside = tmp_path / "Downloads" / "README.md"
+    assert marks(call("Read", proj, file_path=str(outside)))
+    assert json.loads(marker.read_text(encoding="utf-8"))["tool_name"] == "Read"
+    assert marks(call("Read", proj, file_path="../Downloads/README.md"))
+    assert marks(call("Read", proj, file_path=str(tmp_path / "proj-evil" / "a.md")))  # no prefix
+    assert marks(call("Read", proj))  # no path: counts
+    assert not marks(call("Read", proj, file_path=str(proj / "src" / "a.py")))
+    assert not marks(call("Read", proj, file_path="src/a.py"))
+    assert not marks(call("Read", proj, file_path=str(proj)))
+    if os.name == "nt":  # Windows paths compare case-insensitively
+        assert not marks(call("Read", proj, file_path=str(proj / "SRC" / "a.py").upper()))
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(proj))  # cwd moved into a subfolder
+    assert not marks(call("Read", proj / "src", file_path=str(proj / "b.md")))
+    assert marks(call("Read", proj / "src", file_path=str(outside)))
+    for cmd in NETWORKED:
+        assert marks(call("Bash", proj, command=cmd)), cmd
+    for cmd in LOCAL_BASH:
+        assert not marks(call("Bash", proj, command=cmd)), cmd
+    assert marks(call("Bash", proj))  # no command: counts
+    assert marks(call("Task", proj, prompt="look into it"))
+    assert marks(call("WebFetch", proj, url="https://example.test"))
+    assert not marks(call(LOCAL[0], proj, id="me/preferences"))
 
 
 def test_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
@@ -195,6 +251,29 @@ def test_exposed_change_stamped_and_labelled_in_recall(root):
     stamps = [e["payload"].get("exposed") for e in events(root) if e["kind"] == "change"
               and e["payload"].get("change", {}).get("tool") == "add"]
     assert stamps == [None, True]
+
+
+@pytest.mark.gate("G8")
+def test_an_outside_related_hit_in_prime_exposes(root, monkeypatch):
+    """SEC8 (D6 fix 8): a page from outside text (here a web resource) served in prime's Related
+    block exposes the session, as recall's passages do; a page of the user's own does not."""
+    from conftest import FakeEmbed, note
+
+    from keepfold import semantic
+    from keepfold.mcp_server import Keepfold
+    from keepfold.vault import Vault
+
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    note(root, "notes/zebra.md", "title: Zebra stripes\n", "# Zebra stripes\n\nThey confuse flies.")
+    note(root, "resources/okapi.md", "title: Okapi stripes\nsource: https://example.test/okapi\n",
+         "# Okapi stripes\n\nThey hide calves.")
+    k = Keepfold(Vault(root))
+    assert "[[zebra]]" in k.keepfold_prime("why do zebra stripes confuse flies")["context"]
+    assert k.sessions._exposed_at is None
+    k.keepfold_prime("why do zebra stripes confuse flies", related_only=True)
+    assert k.sessions._exposed_at is None
+    assert "[[okapi]]" in k.keepfold_prime("how do okapi stripes hide calves")["context"]
+    assert k.sessions._exposed_at is not None
 
 
 def test_old_marker_ignored(root, monkeypatch):

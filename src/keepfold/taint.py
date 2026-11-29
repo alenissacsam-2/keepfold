@@ -347,6 +347,45 @@ def session_dirs(cwd=None) -> tuple:
     return cwd or os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR")
 
 
+# SEC8 (D6 fix 8): a Bash command that can reach the network, judged from its text alone.
+# shortcut: a word list, not a shell parser. It misses a script or program that fetches by itself
+# (`uv run x.py`, `python -c` without these words, `make`), aliases, functions and commands built
+# from variables or encodings, and UNC paths; it also fires on these words inside quoted text
+# (a commit message). Upgrade to a parser if either side bites.
+NETWORK = re.compile(
+    r"(?<![\w-])(curl|wget|aria2c|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|"
+    r"Start-BitsTransfer|bitsadmin|certutil|ssh|scp|sftp|ftp|rsync|telnet|nc|ncat|netcat|gh|"
+    r"uvx|npx|pnpx|bunx|winget|choco|scoop|brew|apt|apt-get|dnf|yum|pacman|docker|podman|"
+    r"git\s+(push|pull|fetch|clone|ls-remote|submodule)|"
+    r"(pip3?|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba)\s+(install|add|i|get|update|upgrade)|"
+    r"uv\s+(add|sync|lock|tool\s+install)|urllib|httpx|requests\.(get|post|head)|Net\.WebClient|"
+    r"HttpClient)(?![\w-])|(https?|ftp)://", re.I)
+
+
+def _inside(path: str, dirs: tuple) -> bool:
+    """`path` (relative to the first of `dirs`) lies in one of `dirs`, by whole components and
+    case-insensitively on Windows; symlinks resolved."""
+    def norm(p) -> Path:
+        return Path(os.path.normcase(str(Path(p).expanduser().resolve())))
+    p = norm(Path(dirs[0]) / path)  # an absolute `path` ignores the base
+    return any(d and (p == (n := norm(d)) or n in p.parents) for d in dirs)
+
+
+def _exposes(tool: str, hook: dict) -> bool:
+    """SEC8: whether this tool call brought outside text in. A `Read` outside the session's
+    project and a `Bash` command that can reach the network do; so does anything else the
+    matcher let through (`Task`, web tools, other MCP servers). Unreadable input counts."""
+    args = hook.get("tool_input") if isinstance(hook.get("tool_input"), dict) else {}
+    if tool == "Read":
+        path, cwd = args.get("file_path"), hook.get("cwd")
+        return not (isinstance(path, str) and path.strip() and _inside(
+            path, session_dirs(cwd if isinstance(cwd, str) and cwd else None)))
+    if tool == "Bash":
+        cmd = args.get("command")
+        return not isinstance(cmd, str) or NETWORK.search(cmd) is not None
+    return True
+
+
 def run(raw: str) -> bool:
     """Write the marker for one hook payload; True if written. Never raises: a hook must not
     fail the tool call it follows."""
@@ -354,7 +393,7 @@ def run(raw: str) -> bool:
         hook = json.loads(raw)
         tool = hook.get("tool_name")
         if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
-                tool):
+                tool) or not _exposes(tool, hook):
             return False
         root = _vault_root()
         if root is None or not root.is_dir():
