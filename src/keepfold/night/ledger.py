@@ -33,6 +33,7 @@ RUNS_MAX = 5_000
 IMPORT = "import"  # the pass a chat_saved event marks done (the chat's transcript key)
 KIND_PASS = {"filed": "file", "linked": "extract"}  # a hand or undo entry outside a night: key
 TIER_R = -1  # D8 §5.3's tier R (the safety net) as an `items.tier`: below tier 0
+LEGACY_TO = "night_facts"  # the producer meta.legacy_rr10's counts carry over to
 COLS = {"meta": ["k", "v"],
         "runs": ["id", "pass", "day", "started", "ended", "outcome", "counts", "device"],
         "items": ["pass", "item", "sig", "hash", "tier", "ext", "state", "why", "tries",
@@ -201,7 +202,9 @@ class Ledger:
         and the fact harvest's JSON stores, which are only read, never rewritten. A page either
         read (`what: done`) gets a `done` row with its sig and body hash: tier TIER_R from the
         safety net alone, tier 0 from the fact harvest (tier 2 when its model read it too), ext
-        `legacy`. Rows already there are kept. Rows added."""
+        `legacy`. Rows already there are kept. Also `meta.legacy_rr10`: the fact harvest's RR-10
+        counts (fact_harvest.ledger, today's rule over its `_passes`), which the night's guesses
+        (LEGACY_TO) start from (`legacy`). Rows added."""
         if self.meta("seeded") is not None:
             return 0
         from keepfold import fact_harvest, safety_net  # heavy imports: once a ledger
@@ -216,6 +219,8 @@ class Ledger:
                 rows[page] = (_token("pass", pass_, False), page, sig if sig and SIG.fullmatch(
                     sig) else None, h if isinstance(h, str) and HASH.fullmatch(h) else None,
                     tier(r), "legacy", "done")
+        old = fact_harvest.ledger(vault)
+        self.set_meta("legacy_rr10", {k: int(old[k]) for k in ("accept", "reject")})
         with self.db:
             n = self.db.executemany("INSERT OR IGNORE INTO items (pass, item, sig, hash, tier, "
                                     "ext, state) VALUES (?,?,?,?,?,?,?)", rows.values()).rowcount
@@ -267,3 +272,19 @@ class Ledger:
                 "INSERT OR REPLACE INTO items (pass, item, hash, state, at) VALUES (?,?,?,?,?)",
                 [(ps, it, h, st, at) for (ps, it), (h, st, at) in rows.items()])
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema', ?)", (str(SCHEMA),))
+
+
+def legacy(src) -> dict:
+    """`meta.legacy_rr10` as review.ledger's `legacy`: {LEGACY_TO: {accept, reject}}, or {}.
+    `src`: a Ledger, or a Vault whose ledger is only read (never created)."""
+    if isinstance(src, Ledger):
+        v = src.meta("legacy_rr10")
+    elif not (src.root / PATH).is_file():
+        return {}
+    else:
+        led = Ledger(src)
+        try:
+            v = led.meta("legacy_rr10")
+        finally:
+            led.close()
+    return {LEGACY_TO: v} if isinstance(v, dict) else {}

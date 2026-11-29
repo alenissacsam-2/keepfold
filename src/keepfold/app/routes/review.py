@@ -31,9 +31,10 @@ class ReviewRoutes:
         card about a page carries `related` (`_related`)."""
         from keepfold import review
         from keepfold.events import EventLog
+        from keepfold.night.ledger import legacy
         v = self._vault()
         evs = list(EventLog(v).iter_events())
-        return self._related(v, review.view(v, evs, self._today()), evs)
+        return self._related(v, review.view(v, evs, self._today(), legacy(v)), evs)
 
     # ---- UX-B: "#" pages in Chat, related pages beside Review cards ----
     RELATED = 3
@@ -316,11 +317,14 @@ class ReviewRoutes:
                                   p["text"])
 
     def review_resume(self, body: dict) -> dict:
-        """RR-10: Resume a paused Review producer (a `resume` change; Status names it)."""
+        """RR-10: Resume a paused Review producer (a `resume` change; Status names it), the
+        night's too, whichever rule paused it (review.ledger)."""
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
+        from keepfold.night.ledger import legacy
         p, v = body.get("producer"), self._vault()
-        if not review.ledger(EventLog(v).iter_events()).get(p, {}).get("paused") and not (
+        if not review.ledger(EventLog(v).iter_events(), legacy(v)).get(p, {}).get(
+                "paused") and not (
                 p == fact_harvest.PRODUCER and fact_harvest.ledger(v)["paused"]):
             raise NotFound
         return self._click("keepfold_patch", "_resume", {"producer": p})

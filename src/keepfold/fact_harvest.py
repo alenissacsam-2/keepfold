@@ -74,7 +74,7 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, claims, harvest, localllm, planner, review, tags
+from keepfold import chat_import, claims, flags, harvest, localllm, planner, review, tags
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day, parse_ts
@@ -626,8 +626,10 @@ def run(vault: Vault, runner=None, *, now: datetime | None = None, guard=None,
 def auto(app) -> dict | None:
     """The app's pass (server.py's chats loop, after the safety net): only with the chat import
     on, a vault set up and no job running; Tier 0 always, the model pass only with a model
-    already loaded and the PC idle. Its counts, or None when it did not run."""
-    if not chat_import.enabled() or not app.entry() or app.jobs.running():
+    already loaded and the PC idle. Its counts, or None when it did not run. With `app.night`
+    on the night's extract pass reads the chats instead (night.extract), so this does not."""
+    if (flags.night() or not chat_import.enabled() or not app.entry()
+            or app.jobs.running()):
         return None
     v = Vault(app.root)
     if not pending(v) or paused(v):  # stats first: no model probe when nothing changed
@@ -642,10 +644,11 @@ def after_chat(app) -> dict | None:
     """C8: the app's piggyback pass right after a local Chat turn ended (server.py
     App.piggyback, PIGGY_WAIT_S later): only with the chat import on, a vault set up, no job
     running, no Chat turn in flight, something pending, the producer not paused and the local
-    model enabled and already loaded. Its counts, or None when it did not run."""
+    model enabled and already loaded. Its counts, or None when it did not run; never with
+    `app.night` on (`auto`)."""
     # `auto`'s idle check is replaced: the owner just finished a Chat turn and none is in
     # flight, so the model is warm and nobody waits on it
-    if (not chat_import.enabled() or not app.entry() or app.jobs.running()
+    if (flags.night() or not chat_import.enabled() or not app.entry() or app.jobs.running()
             or app.chatting.locked()):
         return None
     v = Vault(app.root)

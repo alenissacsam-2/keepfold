@@ -15,8 +15,8 @@ A chat is skipped, with a row saying why and no text kept, when it is private (c
 a private page's body is never hashed or read), not a chat, memory was off, its category is
 not cloud, it names a hidden concept (safety_net.skip_reason, whose own 7-day rule this pass
 replaces), an AI app harvested it (harvest.fold: tier 2 done) or it is a folded copy.
-A coding page is read only through its "In my words" lines (harvest.user_turns gives None
-for it, so the `**Me:**` lines safety_net.chat_of finds).
+A coding page is read only through its "In my words" lines, and no page's assistant text is
+ever read (night.proposals.user_turns).
 
 - A chat whose last turn is at most RECENT_DAYS old: fact_harvest.tier0's lines become
   guesses through fact_harvest._save (an inferred about-me line: tier agent, served "(ask)"),
@@ -42,12 +42,12 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, fact_harvest, harvest, planner, tags, undo
+from keepfold import chat_import, fact_harvest, harvest, planner, review, tags, undo
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.night import proposals
-from keepfold.night.ledger import DAY, Ledger, key
+from keepfold.night.ledger import DAY, Ledger, key, legacy
 from keepfold.vault import Vault, VaultError, is_private
 
 PASS = "extract"
@@ -59,71 +59,57 @@ RETRY_S = 3600  # a capped chat waits this long before it is read again
 LOCK, BUSY = ".keepfold/night-extract.lock", "A night extract pass is already running."
 FACTS, PAGES = "night_facts", proposals.PRODUCER  # the night's review producers (D8 §6.2)
 # PLAN §11's L1: guesses a Keepfold day and unconfirmed live; proposals a day (PLAN says 3-5:
-# L1 takes the low end) and waiting; the pause after `undo_run` undos in a row, or over
-# `reject_share` rejects across the last `reject_over` decided cards
-L1 = {"guesses_day": 5, "unconfirmed": 10, "proposals_day": 3, "open_max": 10, "undo_run": 5,
-      "reject_share": 0.4, "reject_over": 10}
-KEEP_DAYS = 3  # D8 §6.4: a guess not undone this long is kept
+# L1 takes the low end) and waiting; the pause rule's numbers are review.ledger's (RR-10)
+L1 = {"guesses_day": 5, "unconfirmed": 10, "proposals_day": 3, "open_max": 10,
+      "undo_run": review.UNDO_RUN, "reject_share": review.REJECT_SHARE,
+      "reject_over": review.REJECT_OVER}
 _ID_DAY = re.compile(r"chat-(\d{4}-\d{2}-\d{2})-")
 _NO_AGE = datetime(1970, 1, 8, tzinfo=UTC)  # skip_reason's 7-day rule never fires at this "now"
 
 
 # ---- caps ---------------------------------------------------------------------------------
 
-def caps(producer: str, events, vault: Vault, now: datetime | None = None) -> dict:
+def caps(producer: str, events, vault: Vault, now: datetime | None = None,
+         legacy: dict | None = None) -> dict:
     """PLAN §11's numbers (L1) for `producer`, and its standing as a fold over `events`:
     `guesses` saved today and `unconfirmed` still in effect (its guess changes, undo.Fold),
     `proposals` made today and `open` (its `proposed` events with no decide or dismiss click
-    on their pid, made in the last proposals.OPEN_DAYS), `accept` and `reject` (since its
-    latest clicked `resume`: a voided guess or a dismiss click rejects, a guess kept KEEP_DAYS
-    or a decide click accepts), `paused`, and `guesses_left` and `proposals_left` (0 while
-    paused)."""
+    on their pid, made in the last proposals.OPEN_DAYS); `accept`, `reject` and `paused` are
+    RR-10's (review.ledger, with `legacy`: night.ledger.legacy); `guesses_left` and
+    `proposals_left` are 0 while paused."""
     now = now or datetime.now(UTC)
     events = list(events)
     today = local_day(now)
-    kept = local_day(now - timedelta(days=KEEP_DAYS))
     fresh = local_day(now - timedelta(days=proposals.OPEN_DAYS))
-    voids = {e.get("ref"): e.get("ts") or "" for e in events if e.get("kind") == "void"}
+    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     fold = undo.Fold(vault, events)
     n: Counter = Counter()
-    votes: list[tuple[str, bool]] = []  # (when, rejected)
-    asked, answered, since = {}, set(), ""
+    asked, answered = {}, set()
     for e in events:
-        c, p, eid, ts = undo._change(e), undo._payload(e), e.get("id"), e.get("ts") or ""
+        c, p, eid = undo._change(e), undo._payload(e), e.get("id")
         if producer not in (c.get("producer"), p.get("producer")):
             continue
         if undo._guess(e):
             n["guesses"] += e.get("day") == today  # an undone one counts too: no save-undo loop
-            if eid in voids:
-                votes.append((voids[eid], True))
-            else:
-                n["unconfirmed"] += fold.in_effect(e)
-                if e.get("day") and e["day"] <= kept:
-                    votes.append((ts, False))
-        elif eid in voids:
+            n["unconfirmed"] += eid not in voided and fold.in_effect(e)
+        elif eid in voided:
             continue
         elif e.get("kind") == "log" and p.get("kind") == "proposed" and isinstance(
                 p.get("pid"), str):
             n["proposals"] += e.get("day") == today
             asked[p["pid"]] = e.get("day") or ""
-        elif c.get("confirm") == "clicked" and c.get("tool") == "resume":
-            since = max(since, ts)
         elif c.get("confirm") == "clicked" and c.get("tool") in ("decide", "dismiss") \
                 and c.get("id") == "night":
             answered.add(c.get("hash"))
-            votes.append((ts, c["tool"] == "dismiss"))
-    said = [no for when, no in sorted(votes) if when > since]
-    run, over = L1["undo_run"], L1["reject_over"]
-    paused = (len(said) >= run and all(said[-run:])) or (
-        len(said) >= over and sum(said[-over:]) > L1["reject_share"] * over)
+    rr10 = review.ledger(events, legacy, now).get(producer) or {
+        "accept": 0, "reject": 0, "paused": False}
     n["open"] = sum(pid not in answered and day > fresh for pid, day in asked.items())
     left = {"guesses_left": min(L1["guesses_day"] - n["guesses"],
                                 L1["unconfirmed"] - n["unconfirmed"]),
             "proposals_left": min(L1["proposals_day"] - n["proposals"],
                                   L1["open_max"] - n["open"])}
-    return {**L1, **{k: n[k] for k in ("guesses", "unconfirmed", "proposals", "open")},
-            "accept": said.count(False), "reject": said.count(True), "paused": paused,
-            **{k: 0 if paused else max(0, v) for k, v in left.items()}}
+    return {**L1, **{k: n[k] for k in ("guesses", "unconfirmed", "proposals", "open")}, **rr10,
+            **{k: 0 if rr10["paused"] else max(0, v) for k, v in left.items()}}
 
 
 # ---- the pass -----------------------------------------------------------------------------
@@ -171,8 +157,9 @@ def _tags(body: str, turns: list[str]) -> list[tuple[str, str, str]]:
 
 
 def _wants(r: dict | None) -> bool:
-    """Does a page whose `extract` row is `r` (tier 0 done) also need its proposals row?"""
-    return r is not None and r["state"] == "done" and r["ext"] == EXT
+    """Does a page whose `extract` row is `r` (tier 0 done, here or by the fact harvest before
+    the night took over: `legacy`) also need its proposals row?"""
+    return r is not None and r["state"] == "done" and r["ext"] in (EXT, "legacy")
 
 
 def _resig(led: Ledger, pass_: str, page: str, r: dict | None, sig: str, h: str, now: float,
@@ -225,8 +212,9 @@ def _run(vault, now, until, guard, ledger, batch) -> Counter:
             return out
         todo.sort(key=lambda x: _newest(*x[:2]), reverse=True)
         events = list(EventLog(vault).iter_events())
-        left = caps(FACTS, events, vault, now)["guesses_left"]
-        pleft = caps(PAGES, events, vault, now)["proposals_left"]
+        old = legacy(led)
+        left = caps(FACTS, events, vault, now, old)["guesses_left"]
+        pleft = caps(PAGES, events, vault, now, old)["proposals_left"]
         attended, _, copies = harvest.fold(events)
         ctx, cat = chat_import.Ctx(vault), Catalog.load(vault)
         hidden = sn.hidden_pattern(cat, planner.hidden(vault, cat))
@@ -259,7 +247,7 @@ def _run(vault, now, until, guard, ledger, batch) -> Counter:
                 led.put(PASS, note.id, "skip", sig=sig, hash=h, why=why, at=at)
                 out[f"skipped_{why}"] += 1
                 continue
-            turns = harvest.user_turns(note.body) or chat.turns
+            turns = proposals.user_turns(note, chat)
             if chat.last_day() < cut:
                 if facts_due:
                     tagged += _tags(note.body, turns)

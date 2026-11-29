@@ -1,7 +1,9 @@
 """The night's extract pass (keepfold.night.extract, N7 run 1): tier 0 over the chat backlog on
 vault_mini with synthetic chat pages. D8 §12.3's extract list without tier 2: tier 0, no touch
 for old chats, PLAN §11's 14-day rule, the caps, the attended skip and a private canary that is
-never read; a second run adds nothing; the ledger seed; the per-tick batch; perf."""
+never read; a second run adds nothing; the ledger seed; the per-tick batch; perf. Run 3:
+RR-10 as one fold (review.ledger) with the night's pause, Resume and meta.legacy_rr10; the
+fact harvest's hand-over while app.night is on."""
 
 import json
 import time
@@ -9,13 +11,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import events, note
+from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import call
+from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
+from test_app import vault as vault  # noqa: F401 (fixture)
 from test_safety_net import AT, DAY, NOW, chat
 
-from keepfold import chat_import, claims, fact_harvest
+from keepfold import chat_import, claims, fact_harvest, review, undo
 from keepfold import safety_net as sn
 from keepfold.events import EventLog, local_day
-from keepfold.night import extract
-from keepfold.night.ledger import Ledger
+from keepfold.night import extract, proposals
+from keepfold.night.ledger import Ledger, legacy
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -189,8 +195,15 @@ def test_the_ledger_is_seeded_once_from_the_old_stores_which_stay_as_they_were(r
     real = fact_harvest.tier0
     monkeypatch.setattr(fact_harvest, "tier0", lambda t, p=None: read.append(t) or real(t, p))
     out = go(root)
-    assert read == [["I play chess."]] and out["saved"] == 1  # c1: the fact harvest read it
+    # c1: the fact harvest read it, so it is read for proposals only and gives no guess again
+    assert sorted(read) == [["I moved to Pune last month."], ["I play chess."]]
+    assert out["saved"] == 1 and out["facts"] == 1
     assert row(root, "c1")["ext"] == "legacy" and row(root, "c1")["tier"] == 0
+    led = Ledger(v)
+    try:
+        assert led.get(proposals.PASS, "c1")["ext"] == proposals.EXT
+    finally:
+        led.close()
     assert row(root, "c2")["ext"] == extract.EXT
     assert {p: p.read_bytes() for p in olds} == olds
     led = Ledger(v)
@@ -307,3 +320,83 @@ def test_at_most_60_events_per_1000_chats(root):
     print(f"1000 chats: {ticks} ticks, {took:.1f} s, {added} events")
     assert ticks == 5 and added <= 60
     assert datetime.now(UTC) - NOW < timedelta(hours=1)  # the chats' ages held
+
+
+# ---- RR-10 as one fold (run 3) ------------------------------------------------------------
+
+def log(root):
+    """The event log in time order (conftest.events goes file by file)."""
+    return list(EventLog(Vault(root)).iter_events())
+
+
+def _guesses(root):
+    return [e for e in events(root) if e["kind"] == "change"
+            and e["payload"]["change"].get("producer") == extract.FACTS
+            and e["payload"]["change"].get("claim")]
+
+
+def test_five_undone_guesses_pause_the_night_on_status_and_resume_clears_it(
+        app, vault):  # noqa: F811
+    for k in range(5):
+        chat(vault, f"c{k}", f"I play {PLAYS[k]}.")
+    assert go(vault)["saved"] == 5
+    for e in _guesses(vault):
+        undo.undo_event(Vault(vault), e["id"])
+    assert review.ledger(log(vault))[extract.FACTS] == {"accept": 0, "reject": 5,
+                                                          "paused": True}
+    assert extract.caps(extract.FACTS, log(vault), Vault(vault))["guesses_left"] == 0
+    _, st, _, _ = call(app, "GET", "/api/status")
+    row = next(r for r in st["rows"] if r["id"] == f"review-{extract.FACTS}")
+    assert row["resume"] == extract.FACTS
+    assert call(app, "POST", "/api/review/resume", {"producer": extract.FACTS})[0] == 200
+    c = extract.caps(extract.FACTS, log(vault), Vault(vault))
+    assert not c["paused"] and (c["accept"], c["reject"]) == (0, 0)
+    assert call(app, "POST", "/api/review/resume", {"producer": extract.FACTS})[0] == 404
+
+
+def test_the_fact_harvests_undone_passes_carry_over_once_as_legacy_rr10(root):
+    (root / ".keepfold").mkdir(exist_ok=True)
+    fh = root / fact_harvest.STATE
+    fh.write_text(json.dumps({"_passes": [{"session": "s_gone", "ts": NOW.isoformat(),
+                                           "day": DAY, "saved": 25}]}), encoding="utf-8")
+    before = fh.read_bytes()
+    v = Vault(root)
+    led = Ledger(v)
+    try:
+        led.seed(v)
+        assert led.meta("legacy_rr10") == {"accept": 0, "reject": 25}
+    finally:
+        led.close()
+    assert fh.read_bytes() == before
+    assert legacy(v) == {extract.FACTS: {"accept": 0, "reject": 25}}
+    evs = log(root)
+    assert review.ledger(evs, legacy(v))[extract.FACTS]["paused"]
+    assert extract.caps(extract.FACTS, evs, v, legacy=legacy(v))["guesses_left"] == 0
+    chat(root, "c1", "I play chess.")
+    assert go(root)["capped"] == 1  # paused: the guess waits
+    resumed = evs + [{"id": "r", "kind": "change", "payload": {"change": {
+        "tool": "resume", "producer": extract.FACTS, "confirm": "clicked"}}}]
+    assert not review.ledger(resumed, legacy(v))[extract.FACTS]["paused"]
+
+
+# ---- the hand-over (run 3) ----------------------------------------------------------------
+
+def test_with_app_night_on_the_fact_harvest_leaves_the_chats_to_the_night(
+        vault, monkeypatch):  # noqa: F811
+    from keepfold import flags
+    from keepfold.app import server
+    app_ = server.App(vault)
+    ran = []
+    monkeypatch.setattr(chat_import, "enabled", lambda: True)
+    monkeypatch.setattr(fact_harvest, "run", lambda *a, **k: ran.append(1) or {})
+    monkeypatch.setattr(fact_harvest, "pending", lambda v: True)
+    monkeypatch.setattr(fact_harvest, "paused", lambda v: False)
+    monkeypatch.setattr(fact_harvest.localllm, "enabled", lambda: True)
+    monkeypatch.setattr(fact_harvest, "cli_runner", lambda: object())
+    monkeypatch.setattr(fact_harvest.sn, "background_tools", lambda: (None, None))
+    monkeypatch.setattr(flags, "night", lambda: True)
+    assert fact_harvest.auto(app_) is None and fact_harvest.after_chat(app_) is None
+    assert ran == []
+    monkeypatch.setattr(flags, "night", lambda: False)  # off: today's behaviour
+    assert fact_harvest.auto(app_) == {} and fact_harvest.after_chat(app_) == {}
+    assert ran == [1, 1]

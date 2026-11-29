@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, datetime, timedelta
 
-from keepfold import claims, harvest, render
+from keepfold import claims, harvest, render, topics
 from keepfold import safety_net as sn
 from keepfold.events import EventLog, local_day
 from keepfold.fact_harvest import QUOTE_CHARS, _norm
@@ -44,6 +44,18 @@ def pid(type_: str, sources, after: str) -> str:
         .hexdigest()[:16]
 
 
+def user_turns(note, chat) -> list[str]:
+    """The owner's own turns of chat page `note` (`chat`: safety_net.chat_of's): what
+    harvest.user_turns splits; on a page it cannot split (a coding summary's "In my words", an
+    odd export) the `**Me:**` lines, but only when no assistant speaker line (`**<app>:**`) is
+    on the page, so an AI's words are never taken for the owner's."""
+    turns = harvest.user_turns(note.body)
+    if turns is not None:
+        return turns
+    app = topics.page_source(note.body)
+    return [] if app and f"**{app}:**" in note.body else chat.turns
+
+
 def verbatim(vault: Vault, quote: str, sources) -> bool:
     """Is `quote` in a user turn of every source, each a readable chat page that is not
     private?"""
@@ -57,7 +69,7 @@ def verbatim(vault: Vault, quote: str, sources) -> bool:
             return False
         if is_private(note) or (chat := sn.chat_of(note)) is None:
             return False
-        if not any(q in _norm(t) for t in harvest.user_turns(note.body) or chat.turns):
+        if not any(q in _norm(t) for t in user_turns(note, chat)):
             return False
     return True
 
