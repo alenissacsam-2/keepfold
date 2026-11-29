@@ -110,6 +110,14 @@ def tools_of(data: dict, client: str) -> str | None:
     return None if i is None else data["profiles"][i].get("tools")
 
 
+def tools(vault: Vault, client: str) -> str:
+    """TOOLS5: "five" or "all", the MCP tools `client` gets: its profile's `tools`, else the
+    `mcp.tools` config (flags.mcp_tools; any value but "five" is "all")."""
+    from keepfold import flags
+
+    return "five" if (tools_of(load(vault), client) or flags.mcp_tools()) == "five" else "all"
+
+
 def scopes_for(data: dict, client: str) -> frozenset[str] | None:
     """The scopes of the first profile matching `client`, else `unknown`; None for all."""
     scopes = scopes_of(data, client)

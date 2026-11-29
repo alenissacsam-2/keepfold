@@ -3,7 +3,11 @@
 _recall, _read, _write and _log; every old name stays callable; keepfold_write runs keepfold_add
 or keepfold_patch with the arguments unchanged; recall and read take over keepfold_chats."""
 
+import importlib.util
+import json
+import re
 import shutil
+import zipfile
 from pathlib import Path
 
 import anyio
@@ -11,7 +15,7 @@ import pytest
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import profiles
+from keepfold import packs, prime_hook, profiles
 from keepfold.mcp_adapter import input_schemas
 from keepfold.mcp_server import (
     DESCRIPTIONS,
@@ -21,10 +25,11 @@ from keepfold.mcp_server import (
     Keepfold,
     build_server,
 )
-from keepfold.mcp_tools.write import FIVE, route
+from keepfold.mcp_tools.write import FIVE, five_next, five_text, route
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def set_tools(home: Path, value: str | None) -> None:
@@ -122,7 +127,9 @@ def test_old_names_give_the_same_result(root, home):
     before = session(root, calls)
     set_tools(home, "five")
     after = session(root, calls)
-    assert after == before and not any("error" in r for r in after)
+    # the same result, but a `next` naming a tool "five" does not list names its five call
+    assert after == [{**r, "next": five_next(r["next"])} for r in before]
+    assert not any("error" in r for r in after)
 
 
 def twin(root: Path, tmp_path: Path) -> Path:
@@ -220,3 +227,73 @@ def test_write_from_python_dispatches(root):
     assert calls == [("add", {"kind": "note", "title": "T"}),
                      ("patch", {"op": "set_field", "id": "n", "target": "status",
                                 "text": "done"})]
+
+
+# ---- run 2: the "five" variants of text that names tools --------------------------------
+
+
+def test_five_text_rewrites_old_calls():
+    assert five_text('keepfold_add(kind="note", title)') == (
+        'keepfold_write(op="create", kind="note", title)')
+    assert five_text("then keepfold_patch(id, op)") == "then keepfold_write(id, op)"
+    assert five_text('keepfold_chats(action="list", since?)') == (
+        'keepfold_recall(action="chats", since?)')
+    assert five_text("keepfold_chats(action='harvest')") == "keepfold_recall(action='harvest')"
+    assert five_text('keepfold_chats(action="read", id, part)') == (
+        'keepfold_read(id="chat:<id>", part)')
+    assert five_text("keepfold_chats(unlearned=true, limit=5)") == (
+        'keepfold_recall(action="chats", unlearned=true, limit=5)')
+    assert five_text("keepfold_start(mode='mock')") == "keepfold_start(mode='mock')"  # stays
+    assert five_next("keepfold_context(topic=x) or keepfold_find") == (
+        "keepfold_recall(query=x) or keepfold_recall")
+
+
+def test_next_names_the_five_call_under_five_only(root, home):
+    before = session(root, lambda c: result(c, "keepfold_context", {}))
+    set_tools(home, "five")
+    after = session(root, lambda c: result(c, "keepfold_context", {}))
+    assert "keepfold_patch" in before["next"] and "keepfold_write" in after["next"]
+    assert after == {**before, "next": five_next(before["next"])}
+    assert five_next("Pick a chat not yet saved and read it with action=read.") == (
+        'Pick a chat not yet saved and read it with keepfold_read(id="chat:<id>").')
+
+
+def test_hook_lines_follow_the_profile(root, home, monkeypatch):
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
+
+    def hook(event, sid, **kw):
+        return prime_hook.run(json.dumps({"session_id": sid, "hook_event_name": event, **kw}))
+
+    prompt = {"prompt": "How does a two pointers search work?"}
+    assert hook("PreCompact", "a") == prime_hook.PRECOMPACT
+    first = json.loads(hook("UserPromptSubmit", "a", **prompt))["hookSpecificOutput"]
+    assert first["additionalContext"].endswith(prime_hook.NEXT)
+    set_tools(home, "five")
+    assert hook("PreCompact", "b") == prime_hook.PRECOMPACT_FIVE
+    first = json.loads(hook("UserPromptSubmit", "b", **prompt))["hookSpecificOutput"]
+    assert first["additionalContext"].endswith(prime_hook.NEXT_FIVE)
+    assert "keepfold_patch" not in prime_hook.NEXT_FIVE + prime_hook.PRECOMPACT_FIVE
+
+
+def test_use_text_follows_the_config(home):
+    assert packs.use_text() == packs.USE_TEXT
+    set_tools(home, "five")
+    assert packs.use_text() == packs.USE_TEXT_FIVE != packs.USE_TEXT
+    assert "keepfold_context" not in packs.USE_TEXT_FIVE
+    assert len(packs.USE_TEXT_FIVE.splitlines()) == len(packs.USE_TEXT.splitlines())
+
+
+def test_build_skills_five(tmp_path):
+    spec = importlib.util.spec_from_file_location("build_skills",
+                                                  ROOT / "scripts" / "build_skills.py")
+    bs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bs)
+    src = ROOT / "skills" / "keepfold" / "SKILL.md"
+    code, zpath = bs.build(src, tmp_path, five=True)
+    texts = [code.read_text(encoding="utf-8"),
+             *(p.read_text(encoding="utf-8") for p in (code.parent / "modes").glob("*.md"))]
+    with zipfile.ZipFile(zpath) as z:
+        texts += [z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".md")]
+    assert len(texts) == 2 * (1 + len(list((src.parent / "modes").glob("*.md"))))
+    assert not [t for t in texts if re.search(r"\bkeepfold_(add|patch|chats)\b", t)]
+    assert 'keepfold_write(op="create"' in "".join(texts)

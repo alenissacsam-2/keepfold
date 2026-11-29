@@ -17,7 +17,7 @@ import anyio
 import pytest
 from mcp import Client
 
-from keepfold import mcp_server
+from keepfold import mcp_server, packs, prime_hook
 from keepfold.mcp_server import build_server
 from keepfold.mcp_tools.write import FIVE
 from keepfold.vault import Vault
@@ -150,8 +150,12 @@ def five_tools(root, home):
 
 
 def five_sources() -> list[tuple[str, str]]:
-    return ([("INSTRUCTIONS_FIVE", mcp_server.INSTRUCTIONS_FIVE)]
-            + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_server.FIVE_DESCRIPTIONS.items()])
+    hook = [prime_hook.NEXT_FIVE, prime_hook.PRECOMPACT_FIVE, prime_hook.NUDGE,
+            prime_hook.AGAIN_NEXT, prime_hook.AGAIN_NUDGE, prime_hook.HEAD, prime_hook.AGAIN]
+    return ([("INSTRUCTIONS_FIVE", mcp_server.INSTRUCTIONS_FIVE),
+             ("packs.USE_TEXT_FIVE", packs.USE_TEXT_FIVE)]
+            + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_server.FIVE_DESCRIPTIONS.items()]
+            + [("prime_hook", s) for s in hook])
 
 
 def test_doc_calls_match_schemas(tools, five_tools):
@@ -174,6 +178,23 @@ def test_five_texts_name_only_the_five(five_tools):
     words = re.compile(r"\bkeepfold_[a-z_]+")
     named = {w for _, text in five_sources() for w in words.findall(text)}
     assert named <= set(FIVE), named - set(FIVE)  # prose mentions too, not only calls
+
+
+# the skill's tools "five" has no equivalent for (the study sessions, the reflect pack, find's
+# kinds, context's overview, as_me): an open owner question, so its five variant keeps them
+SKILL_ONLY = {"keepfold_start", "keepfold_end", "keepfold_ask", "keepfold_grade",
+              "keepfold_reflect", "keepfold_find", "keepfold_context", "keepfold_as_me"}
+
+
+def test_five_skill_calls_match_the_five(tools, five_tools):
+    from keepfold.mcp_tools.write import five_text
+
+    srcs = [(f"five:{src}", five_text(text)) for src, text in sources()
+            if src.startswith("skills")]
+    bad, seen = lint({**{k: tools[k] for k in SKILL_ONLY}, **five_tools}, srcs)
+    assert seen > 40 and not bad, "\n".join(bad)
+    named = {w for _, text in srcs for w in re.findall(r"\bkeepfold_[a-z_]+\b", text)}
+    assert named <= set(FIVE) | SKILL_ONLY, named - set(FIVE) - SKILL_ONLY
 
 
 def test_lint_catches_the_dogfood_mistakes(tools):

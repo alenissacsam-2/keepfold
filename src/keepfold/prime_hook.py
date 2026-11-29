@@ -70,6 +70,10 @@ AGAIN_NUDGE = ("Keepfold (the user's second brain) could not serve its context a
                "chat was {source}: call keepfold_prime(prompt=<the user's next message>).")
 PRECOMPACT = ("Keepfold: record durable items now (keepfold_patch / keepfold_log) before "
               "context is compacted.")
+# TOOLS5: NEXT and PRECOMPACT for an app on the "five" tools (profiles.tools); the other lines
+# name only keepfold_prime and keepfold_log, which "five" lists
+NEXT_FIVE = NEXT.replace("keepfold_patch", "keepfold_write")
+PRECOMPACT_FIVE = PRECOMPACT.replace("keepfold_patch", "keepfold_write")
 # A24: a line-start `//off` (keepfold.tags.OFF) turns memory off for one chat: the marker
 # OFF/<session id> (no text in it), and this line is all its every prompt gets
 OFF = ".keepfold/off"
@@ -137,7 +141,7 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
             return ""
         off = (root / OFF / sid).is_file()  # SID_RE: the id is already a safe file name
         if event == "PreCompact":
-            return OFF_LINE if off else PRECOMPACT
+            return OFF_LINE if off else PRECOMPACT_FIVE if _five(root, name) else PRECOMPACT
         if event == "SessionStart":
             source = hook.get("source")
             if source not in AGAIN_SOURCES:
@@ -188,10 +192,19 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
         except Exception:  # noqa: BLE001  (a busy vault: the delta may repeat a line)
             pass
         return _out(ask,
-                    "\n\n".join([HEAD, out, NEXT, *note]) if out is not None
+                    "\n\n".join([HEAD, out, NEXT_FIVE if _five(root, name) else NEXT, *note])
+                    if out is not None
                     else "\n\n".join([NUDGE, *note]))
     except Exception:  # noqa: BLE001  (garbage stdin, a busy vault lock, a broken vault)
         return ""
+
+
+def _five(root, name: str) -> bool:
+    """TOOLS5: does the app that names itself `name` over MCP get the "five" tools?"""
+    from keepfold import profiles
+    from keepfold.vault import Vault
+
+    return profiles.tools(Vault(root), name) == "five"
 
 
 def ring(root) -> list[dict]:

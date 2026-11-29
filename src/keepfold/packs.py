@@ -60,6 +60,16 @@ USE_TEXT = "\n".join([
     f"- {SAFE_LINE}",
     "- Only the user starts a study session (/keepfold).",
 ]) + "\n"
+# TOOLS5: USE_TEXT for the "five" tools (its topic line names no keepfold_context)
+USE_TEXT_FIVE = USE_TEXT.replace(f"- {TOPIC_LINE}\n", f"- {TOPIC_LINE_FIVE}\n")
+
+
+def use_text() -> str:
+    """USE_TEXT, or USE_TEXT_FIVE when `mcp.tools` is "five" (pasted text is for any app, so
+    the config decides, not a profile)."""
+    from keepfold import flags
+
+    return USE_TEXT_FIVE if flags.mcp_tools() == "five" else USE_TEXT
 
 
 def _hidden_words(vault: Vault) -> list[re.Pattern]:

@@ -30,7 +30,6 @@ from keepfold import (
     access,
     chats,
     claims,
-    flags,
     levels,
     loops,
     packs,
@@ -568,7 +567,7 @@ from keepfold.mcp_tools.prime import PrimeTools  # noqa: E402
 from keepfold.mcp_tools.read import ReadTools  # noqa: E402
 from keepfold.mcp_tools.study import StudyTools  # noqa: E402
 from keepfold.mcp_tools.tidy import TidyTools  # noqa: E402
-from keepfold.mcp_tools.write import FIVE, WriteTools, route  # noqa: E402
+from keepfold.mcp_tools.write import FIVE, OLD_NAME, WriteTools, five_next, route  # noqa: E402
 
 
 class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTools, AddTools,
@@ -1392,7 +1391,14 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             if not await _until_ready(core):
                 return {"error": "vault_locked", "message": "Keepfold is still indexing the "
                         "vault; try again in a minute.", "next": ERROR_NEXT["vault_locked"]}
-            return core._call(_name, _fn, kwargs)
+            client = client_name(kwargs.get("ctx"))
+            out = core._call(_name, _fn, kwargs)
+            # TOOLS5: under "five", a `next` naming a tool it does not list names the five call
+            if isinstance(out, dict) and isinstance(nxt := out.get("next"), str) and \
+                    OLD_NAME.search(nxt) and profiles.tools(vault, client or core.sessions.client
+                                                            or "") == "five":
+                out = {**out, "next": five_next(nxt)}  # a copy: _call keeps `out` for retries
+            return out
 
         functools.update_wrapper(tool, fn)  # MCPServer reads the signature from __wrapped__
         server.add_tool(tool, name=name, description=desc, annotations=ToolAnnotations(
@@ -1464,17 +1470,10 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             add_middleware(server, core_rules)
         _add_resources(server, core)
     # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
-    add_profile(server, lambda client: _tools_profile(vault, client), _shape,
+    add_profile(server, lambda client: profiles.tools(vault, client), _shape,
                 lambda pick, name, args: route(name, args, lambda: pick() == "five"))
     add_contract(server)  # D7 §4.1: an unknown argument is refused, never dropped
     return server
-
-
-def _tools_profile(vault: Vault, client: str) -> str:
-    """TOOLS5: "five" or "all", the tools MCP `client` lists: its profile's `tools`, else the
-    `mcp.tools` config (flags.mcp_tools; any value but "five" is "all")."""
-    return "five" if (profiles.tools_of(profiles.load(vault), client)
-                      or flags.mcp_tools()) == "five" else "all"
 
 
 # the keepfold_chats arguments recall and read take over in the "five" profile (write.route)
