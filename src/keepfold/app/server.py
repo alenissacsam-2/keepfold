@@ -51,6 +51,7 @@ from keepfold.app.routes.egress import EgressRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
 from keepfold.app.routes.night import NightRoutes
+from keepfold.app.routes.playbooks import PlaybooksRoutes
 from keepfold.app.routes.review import ReviewRoutes
 from keepfold.app.routes.setup import SetupRoutes
 from keepfold.app.routes.system import SystemRoutes
@@ -280,7 +281,7 @@ class Jobs:
 
 
 class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes, NightRoutes, EgressRoutes):
+          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
