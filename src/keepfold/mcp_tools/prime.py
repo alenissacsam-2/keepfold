@@ -38,6 +38,8 @@ from keepfold.prime import (
 from keepfold.prime_hook import OFF_LINE
 from keepfold.vault import VaultError, invalid, scan_secrets
 
+PRIME_VISITS = 3  # SEARCH3: visit items a prime adds
+
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
@@ -219,6 +221,11 @@ class PrimeTools:
             put("Related", "\n".join(rel), "related", PRIME_CAPS["related"] - cost,
                 prime.more(len(ids) - len(rel), "related"))
         xr["served"]["related"], xr["trimmed"]["related"] = ids[:len(rel)], ids[len(rel):]
+        # SEARCH3: the videos and pages visited the prompt is about (public titles only)
+        vis = prime.fit(self._visits(prompt, q, limit=PRIME_VISITS, expose=save), "visits",
+                        PRIME_CAPS["related"] // 2, left[0])
+        if vis:
+            put("Visits", "\n".join(vis), "visits", PRIME_CAPS["related"] // 2)
         for i in ids[:len(rel)] if save else []:  # SEC8: an outside page served exposes; no dry run
             self._expose_on(i, notes[i]["kind"], notes[i]["fields"])
         # open mistakes on the hit concepts, as keepfold_context lists them

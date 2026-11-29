@@ -14,7 +14,7 @@ from pathlib import PurePosixPath
 import numpy as np
 
 from keepfold import harvest, localllm, semantic
-from keepfold.browse import vectors
+from keepfold.browse import items, vectors
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.index import STOPWORDS, Index, _wrap
@@ -47,9 +47,11 @@ _PRIVATE: dict = {}
 
 def _switch(p: dict) -> str:
     """The source switch a passage falls under: notes, chats, browsing or private (private
-    browsing and private notes)."""
+    browsing and private notes); a visit item (`browse.items`) is browsing unless private."""
     if p.get("private"):
         return "private"
+    if p["kind"] == "visit":
+        return "browsing"
     if p["kind"] != "browse":
         return "notes" if p["kind"] == "note" else "chats"
     return "private" if p["path"].startswith(PRIVATE_BROWSE_DIR + "/") else "browsing"
@@ -298,14 +300,16 @@ ABSTAIN_COVER = 0.2
 def _fuse(arms: list[list[dict]], start: tuple[int, ...] = ()) -> list[dict]:
     """R3c: the arms' passages by reciprocal rank fusion (the sum of 1 / (RRF_K + rank) over
     the arms a page is in; arm a's ranks start at start[a], else 0), one per path (its first
-    arm's); ties by rank, then arm order, so pages found once are taken in turn as before and
-    a page two arms found moves up."""
+    arm's; a visit item one per `key`, as many cite one day page); ties by rank, then arm
+    order, so pages found once are taken in turn as before and a page two arms found moves
+    up."""
     score: dict[str, float] = {}
     first: dict[str, tuple] = {}
     for a, arm in enumerate(arms):
         for r, p in enumerate(arm, start[a] if a < len(start) else 0):
-            score[p["path"]] = score.get(p["path"], 0.0) + 1 / (semantic.RRF_K + r + 1)
-            first.setdefault(p["path"], (r, a, p))
+            k = p.get("key", p["path"])
+            score[k] = score.get(k, 0.0) + 1 / (semantic.RRF_K + r + 1)
+            first.setdefault(k, (r, a, p))
     return [first[k][2] for k in sorted(score, key=lambda k: (-score[k], *first[k][:2]))]
 
 
@@ -317,10 +321,12 @@ def _runs(text: str) -> set:
 def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] | None = None,
               sources: dict | None = None, topic: str = "",
               stats: dict | None = None, reading=None) -> list[dict]:
-    """[{path, title, text, kind (note|chat|browse), day, at, len}]: the arms (browse pages,
-    recalled notes, private notes (`_private_hits`, under the `private` switch), with
-    `between` the pages that held then (`_held`), and the pages linked with the top page
-    found (`semantic.linked`)) fused by `_fuse`, deduped by path, no
+    """[{path, title, text, kind (note|chat|browse|visit), day, at, len}]: the arms (browse
+    pages, recalled notes, private notes (`_private_hits`, under the `private` switch), with
+    `between` the pages that held then (`_held`), the pages linked with the top page found
+    (`semantic.linked`), and the visit items (`browse.items.search`: a video or page visited,
+    citing its day page, with its `key`; first for an activity question, with the range and
+    the services before its cut)) fused by `_fuse`, deduped by path (a visit by key), no
     near-copy of a passage already taken (NEAR), at most `k`, cut to BUDGET characters in
     all; none when the search found only noise (ABSTAIN_COVER). `sources` turns SOURCES off
     one by one; `private` is off unless the caller turns it on (Chat's switch, ask's
@@ -345,6 +351,10 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
                "day": _browse_day(h["path"]), "at": h.get("at", 0), "_cos": h["score"]}
               for h in (vectors.search(vault, question, want)
                         if src["browsing"] or src["private"] else [])]
+    # SEARCH3: one passage per video or page visited, under the switches as its title shows
+    visits = items.search(vault, reading.topic if reading is not None else question, want,
+                          switches=src, between=between,
+                          domains=reading.domains() if sites else None)
     idx = Index(vault, Catalog.load(vault))
     quiet, ex = harvest.quiet(EventLog(vault).iter_events()), {}
     hits = semantic.search(idx, question, want, quiet=quiet, explain=ex)[0]
@@ -377,7 +387,14 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     taken = {p["path"] for p in searched}
     arms.append(inside([note(i) for i in semantic.linked(idx, seeds, quiet, ex.get("score"))
                         if i in paths and paths[i] not in taken])[:LINKS])
-    found = iter(_fuse(arms, (0, 0, 0, TIME_AT, LINK_AT)))
+    # the visits arm leads an activity question ("that video about ..."), else follows the
+    # page arms at equal rank
+    visits = inside(visits)
+    searched += visits
+    if items.activity(question, reading):
+        found = iter(_fuse([visits, *arms], (0, 0, 0, 0, TIME_AT, LINK_AT)))
+    else:
+        found = iter(_fuse([*arms, visits], (0, 0, 0, TIME_AT, LINK_AT, 0)))
     if order:  # earliest or latest of the pages that match: a browse day by meaning only
         found = iter(reading.order([p for p in found if p["kind"] != "browse"
                                     or p.get("_cos", 0.0) >= semantic.MIN_COS]))
@@ -387,13 +404,13 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
         found = chain(found, listed())
     out, seen, runs, left = [], set(), [], BUDGET
     for p in found:
-        if p["path"] in seen or not src[_switch(p)]:
+        if p.get("key", p["path"]) in seen or not src[_switch(p)]:
             continue
         if sites and not reading.mentions(f"{p['title']}\n{p.get('_body') or p['text']}"):
             continue
         if len(out) >= k or left < 200:
             break
-        seen.add(p["path"])
+        seen.add(p.get("key", p["path"]))
         _past(p, question, p["path"] in held)
         pr = _runs(p["text"][:PASSAGE])
         if any(len(r & pr) >= NEAR * len(r | pr) for r in runs):
@@ -407,8 +424,9 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
         left -= len(p["text"])
         out.append(p)
     if stats is not None:
-        stats["matched"] = len(seen | {p["path"] for p in searched if src[_switch(p)]})
-        if any(len(got) >= want for got in (browse, hits, private)):
+        stats["matched"] = len(seen | {p.get("key", p["path"]) for p in searched
+                                       if src[_switch(p)]})
+        if any(len(got) >= want for got in (browse, hits, private, visits)):
             stats["more"] = True  # a full source may have had more: "matched" is a floor
     # R3f: a search (no date range) whose every passage is under the cosine floor and holds
     # few of the question's terms found noise: no passage, so Chat says it found nothing
