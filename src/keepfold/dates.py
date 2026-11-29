@@ -285,7 +285,11 @@ def _when(text: str, today: date, first: date | None = None
                 continue
             if lo is None:  # "before MONTH": from the vault's first day, when the caller knows it
                 if first is None:
-                    continue
+                    # no start to give: no range, not the month itself (a month with a year
+                    # matches a later rule); "before in July" still reads as "in July"
+                    if re.match(r"before\s+in\b", m[0], re.I):
+                        continue
+                    return None
                 lo = min(first, hi)  # nothing that early: one day, which holds no page
             return lo, hi, m.span()
     return None

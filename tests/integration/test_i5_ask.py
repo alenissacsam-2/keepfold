@@ -70,9 +70,11 @@ def test_prompt_holds_only_wrapped_passages_and_the_question(root, ollama):
     user = _asked(ollama)
     blocks = BLOCK.findall(user)
     assert len(blocks) >= 3 and [int(n) for n, _ in blocks] == list(range(1, len(blocks) + 1))
-    # nothing else, unwrapped, but today's date (the model must not guess it)
-    assert re.fullmatch(rf"Today is \w+, \d+ \w+ \d{{4}} \(\d{{4}}-\d\d-\d\d\)\.\nQuestion: "
-                        rf"{re.escape(QUESTION)}", BLOCK.sub("", user).strip())
+    # nothing else, unwrapped, but today's date, yesterday's and the time zone (the model must
+    # not guess them)
+    day = r"\w+, \d+ \w+ \d{4} \(\d{4}-\d\d-\d\d\)"
+    assert re.fullmatch(rf"Today is {day}\. Yesterday was {day}\. Time zone: [^\n]+\.\n"
+                        rf"Question: {re.escape(QUESTION)}", BLOCK.sub("", user).strip())
     # the injected line is put as REMOVED in the prompt (D20 M1), inside its page's own note
     inj = [t for _, t in blocks if ask.REMOVED in t]
     assert len(inj) == 1 and "</untrusted_note>" not in inj[0]
