@@ -65,9 +65,9 @@ class AddTools:
             pid = people.add(self.vault, title, fields)
             hint = self.sessions.note("added", change={
                 "tool": "add", "id": pid, "kind": kind, "op": "create", "target": None})
-            return {"id": pid, "path": f"{pid}.md", "next": left + "Fill '## Who they are to me' and "
-                    f"'## How I write to them' with keepfold_patch(id='{pid}') from what the "
-                    "user tells you." + hint}
+            return {"id": pid, "path": f"{pid}.md",
+                    "next": left + "Fill '## Who they are to me' and '## How I write to them' "
+                    f"with keepfold_patch(id='{pid}') from what the user tells you." + hint}
         if kind in CATALOG_KINDS:
             if self.session.mode == "review":
                 raise VaultError("read_only_mode", f"Review mode cannot add a {kind}; note it "
