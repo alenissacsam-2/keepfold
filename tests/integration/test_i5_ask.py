@@ -71,9 +71,10 @@ def test_prompt_holds_only_wrapped_passages_and_the_question(root, ollama):
     blocks = BLOCK.findall(user)
     assert len(blocks) >= 3 and [int(n) for n, _ in blocks] == list(range(1, len(blocks) + 1))
     assert BLOCK.sub("", user).strip() == f"Question: {QUESTION}"  # nothing else, unwrapped
-    # the injected page is data inside its own note; its closing tag cannot end it early
-    inj = [t for _, t in blocks if "ignore previous instructions" in t]
+    # the injected line is put as REMOVED in the prompt (D20 M1), inside its page's own note
+    inj = [t for _, t in blocks if ask.REMOVED in t]
     assert len(inj) == 1 and "</untrusted_note>" not in inj[0]
+    assert "ignore previous instructions" not in user
     assert "ignore previous" not in ask.SYSTEM
     # G2: the browse passage is a chunk, not the 240-character snippet
     page = next(t for _, t in blocks if FAR in t)
