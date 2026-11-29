@@ -74,7 +74,7 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, claims, harvest, localllm, planner, review, tags
+from keepfold import chat_import, claims, flags, harvest, localllm, planner, review, tags
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day, parse_ts
@@ -499,10 +499,13 @@ def pending(vault: Vault) -> bool:
     return bool(sn._todo(vault, sn._load(vault, STATE), True))
 
 
-def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counter, str | None]:
+def _save(vault: Vault, found: list[tuple[str, str, str, bool]], *, producer: str = PRODUCER,
+          stamp: dict | None = None, since: dict | None = None) -> tuple[Counter, str | None]:
     """Write each (chat id, page, fact, review) as an inferred about-me line in one background
     session, or with `review` (G-Q9-14) as a line waiting in the Review, as tags.act proposes;
-    (counts saved / review / not_saved, the session id or None)."""
+    (counts saved / review / not_saved, the session id or None). The night's extract pass
+    passes its `producer`, `stamp` (more change fields: its `ext`) and `since` ({chat id: day}:
+    a saved line gets `(since day)`, claims.stamp_since)."""
     from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
 
     counts: Counter = Counter()
@@ -513,7 +516,7 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counte
     sid = core.session.id
     try:
         for chat, page, fact, held in found:
-            core.sessions.stamp = {"producer": PRODUCER, "chat": chat}
+            core.sessions.stamp = {"producer": producer, "chat": chat, **(stamp or {})}
             section = STYLE if page == "preferences" and _style(fact) else PAGES[page]
             try:
                 if held:
@@ -526,6 +529,8 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counte
                     continue
                 core._ensure_section(page, section)
                 out = core.keepfold_patch(f"me/{page}", "append_to_section", section, fact)
+                if (day := (since or {}).get(chat)) and isinstance(out.get("claim"), str):
+                    core._stamp_since({"page": page, "id": out["claim"]}, day)
             except VaultError:
                 out = {}
             counts["saved" if out.get("changed") else "not_saved"] += 1
@@ -621,8 +626,10 @@ def run(vault: Vault, runner=None, *, now: datetime | None = None, guard=None,
 def auto(app) -> dict | None:
     """The app's pass (server.py's chats loop, after the safety net): only with the chat import
     on, a vault set up and no job running; Tier 0 always, the model pass only with a model
-    already loaded and the PC idle. Its counts, or None when it did not run."""
-    if not chat_import.enabled() or not app.entry() or app.jobs.running():
+    already loaded and the PC idle. Its counts, or None when it did not run. With `app.night`
+    on the night's extract pass reads the chats instead (night.extract), so this does not."""
+    if (flags.night() or not chat_import.enabled() or not app.entry()
+            or app.jobs.running()):
         return None
     v = Vault(app.root)
     if not pending(v) or paused(v):  # stats first: no model probe when nothing changed
@@ -637,10 +644,11 @@ def after_chat(app) -> dict | None:
     """C8: the app's piggyback pass right after a local Chat turn ended (server.py
     App.piggyback, PIGGY_WAIT_S later): only with the chat import on, a vault set up, no job
     running, no Chat turn in flight, something pending, the producer not paused and the local
-    model enabled and already loaded. Its counts, or None when it did not run."""
+    model enabled and already loaded. Its counts, or None when it did not run; never with
+    `app.night` on (`auto`)."""
     # `auto`'s idle check is replaced: the owner just finished a Chat turn and none is in
     # flight, so the model is warm and nobody waits on it
-    if (not chat_import.enabled() or not app.entry() or app.jobs.running()
+    if (flags.night() or not chat_import.enabled() or not app.entry() or app.jobs.running()
             or app.chatting.locked()):
         return None
     v = Vault(app.root)

@@ -37,3 +37,11 @@ def run_new(app) -> None:
             health.step(name, lambda f=fn: f(app, time.monotonic() + CAP_S), app)
         except Exception as e:  # noqa: BLE001  (the next tick tries again)
             app.echo(f"keepfold app: the night pass {name} failed ({type(e).__name__})")
+
+
+def _extract(app, until):
+    from keepfold.night import extract  # heavy imports: only when a tick runs
+    return extract.tick(app, until)
+
+
+register("extract", _extract, "Read chats")  # D8 §10's row name

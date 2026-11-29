@@ -31,9 +31,10 @@ class ReviewRoutes:
         card about a page carries `related` (`_related`)."""
         from keepfold import review
         from keepfold.events import EventLog
+        from keepfold.night.ledger import legacy
         v = self._vault()
         evs = list(EventLog(v).iter_events())
-        return self._related(v, review.view(v, evs, self._today()), evs)
+        return self._related(v, review.view(v, evs, self._today(), legacy(v)), evs)
 
     # ---- UX-B: "#" pages in Chat, related pages beside Review cards ----
     RELATED = 3
@@ -316,11 +317,14 @@ class ReviewRoutes:
                                   p["text"])
 
     def review_resume(self, body: dict) -> dict:
-        """RR-10: Resume a paused Review producer (a `resume` change; Status names it)."""
+        """RR-10: Resume a paused Review producer (a `resume` change; Status names it), the
+        night's too, whichever rule paused it (review.ledger)."""
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
+        from keepfold.night.ledger import legacy
         p, v = body.get("producer"), self._vault()
-        if not review.ledger(EventLog(v).iter_events()).get(p, {}).get("paused") and not (
+        if not review.ledger(EventLog(v).iter_events(), legacy(v)).get(p, {}).get(
+                "paused") and not (
                 p == fact_harvest.PRODUCER and fact_harvest.ledger(v)["paused"]):
             raise NotFound
         return self._click("keepfold_patch", "_resume", {"producer": p})
@@ -432,6 +436,29 @@ class ReviewRoutes:
         return self._click("keepfold_patch", "_dismiss", {
             "page": "decisions", "section": x["project"], "text": f"{x['page']} {x['hash']}",
             "waiting": False}, "decision", "decisions")
+
+    POST = {"/api/review/night": "review_night"}
+
+    def review_night(self, body: dict) -> dict:
+        """D8 §6.2: {"pid", "answer": "create" | "dismiss"} on a waiting night proposal
+        (night.proposals.pending): Create writes its page, then a `decide` change; Not now a
+        `dismiss` change; both in one session `keepfold undo` can take back."""
+        from keepfold.events import EventLog
+        from keepfold.night import proposals
+        create = {"create": True, "dismiss": False}.get(body.get("answer"))
+        if create is None:
+            raise ValueError("answer must be create or dismiss")
+        v = self._vault()
+        item = next((p for p in proposals.pending(v, EventLog(v).iter_events())
+                     if p["pid"] == body.get("pid")), None)
+        if item is None:
+            raise NotFound
+        tool = "keepfold_add" if create else "keepfold_patch"
+        out = self._with_core(lambda core: core._call(
+            tool, lambda: proposals.answer(core, item, create), {}), "Review in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return self.review()
 
     def review_forget_dismiss(self, body: dict) -> dict:
         """A //forget card (keepfold.tags) dismissed: a `dismiss` change on page `forget` holds

@@ -51,10 +51,11 @@ class SystemRoutes:
         when the owner undid most of the lines fact_harvest saved (fact_harvest.ledger)."""
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
+        from keepfold.night.ledger import legacy
         try:
             v = self._vault()
             events = list(EventLog(v).iter_events())
-            led = review.ledger(events)
+            led = review.ledger(events, legacy(v))
             undone = fact_harvest.ledger(v, events)
         except Exception:  # noqa: BLE001  (a Status row must never cost the board)
             return []
