@@ -12,7 +12,15 @@ hands them to the model as its other facts are):
   page names its id, or that its own page names); a proposed one says "proposed, not confirmed".
   With no decision page, the user's own sentences in saved AI chats that hold the words and a
   decision phrase ("I've decided", "I'll go with", "switched from ... to", "instead of") are
-  quoted, with the chat's title and day
+  quoted, with the chat's title and day. Also (D20 §2.3): "what was my most recent decision?"
+  (D1, the newest one), "which of my past decisions were superseded?" (D1, the replaced ones),
+  "what storage engine did I choose for VeloxKV?" and "why did I choose Rust over Go?" (D2);
+  each row carries its reason (`why`), the first body sentence holding "because", "so that",
+  "to get", "to avoid", "since" or "due to"
+- people named N (D3): "who are the people named Arjun?": person pages whose title holds the
+  name, each with its first body sentence (`lead`)
+- between (T2): "how many days are there between my Apex OA and my Nimbus interview?": each side
+  is the dated page its words title, the days between counted here
 
 Pages come under Chat's source switches: a saved AI chat under `chats`, any other page under
 `notes`, a private page (its own `private: true` or under a private subject) only under
@@ -23,7 +31,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-from keepfold import chat_study
+from keepfold import chat_study, render
 
 _LEAD = chat_study._LEAD
 _TAIL = chat_study._TAIL
@@ -79,6 +87,38 @@ _DECIDE = re.compile(
     r"|(?:what (?:is|was|are|were) )?my (?:decisions?|choices?)"
     r"|(?:what|which) decisions? (?:did|have) i (?:make|made|take|taken)"
     r"|did i decide anything) (?:about|on|for|regarding) (?:the )?(?P<x>.+)")
+# D1: the newest decision; the ones a later decision replaced
+_LATEST = re.compile(
+    _LEAD + r"(?:what (?:is|was) |(?:show|tell)(?: me)? )?(?:my|the) (?:most recent|latest|last"
+    r"|newest) decision(?: (?:that )?i (?:recorded|made|took|logged|wrote down|wrote))?" + _TAIL)
+_REPLACED = re.compile(
+    _LEAD + r"(?:(?:which|what)(?: of)?(?: my)?(?: (?:past|old|earlier|previous))? decisions? "
+    r"(?:were|was|have been|has been|got|did i) (?:superseded|reversed|replaced|changed|overturned"
+    r"|reverse|replace|change)|(?:list|show)(?: me)? my (?:superseded|reversed|replaced) "
+    r"decisions)(?: later| since| afterwards)?" + _TAIL)
+# D2: "what storage engine did I choose for VeloxKV(, and did I reverse it later)?", "why did I
+# choose Rust instead of Go (for VeloxKV)?"
+_CHOOSE = (r"(?:choose|chose|pick|picked|go with|went with|decide on|decided on|settle on"
+           r"|settled on)")
+_CHOSE = re.compile(
+    _LEAD + rf"(?:what|which) (?P<x>[\w' ]+?) did i {_CHOOSE} (?:for|in) (?:the |my )?"
+    r"(?P<y>[\w' ]+?)(?: and did i (?:reverse|change|undo|switch|replace) (?:it|that)"
+    r"(?: later| since| afterwards)?)?" + _TAIL)
+_WHY = re.compile(
+    _LEAD + rf"why did i {_CHOOSE} (?:the )?(?P<x>[\w' ]+?) (?:instead of|over|rather than|vs"
+    r"|versus) (?:the )?(?P<y>[\w' ]+?)(?: (?:for|in|on) (?:the |my )?(?P<z>[\w' ]+?))?" + _TAIL)
+# D3: "who are the (two) people named Arjun (in my vault)?"
+_NAMED = re.compile(
+    _LEAD + r"(?:(?:who|which) (?:are|is) (?:the |my |all )?(?:\w+ ){0,2}?|(?:which|what) "
+    r"(?:of my )?|(?:list|show)(?: me)?(?: all)? (?:of )?my )(?:people|persons|contacts)"
+    r"(?: are)? (?:named|called) (?P<n>[a-z][\w'-]*(?: [a-z][\w'-]*)?)"
+    r"(?: (?:in|from) (?:my vault|keepfold|my notes|my contacts))?" + _TAIL)
+# T2: "how many days are there between my Apex Systems OA and my Nimbus Tech interview?"
+_BETWEEN = re.compile(
+    _LEAD + r"(?:how many days|how long)(?: are there| is there| is it| will it be| were there)?"
+    r" between (?:the |my )?(?P<a>.+?) and (?:the |my )?(?P<b>.+?)" + _TAIL)
+_REASON = re.compile(r"\b(?:because|so that|to get|to avoid|since|due to)\b", re.I)
+LEAD_MAX = 160  # characters of a person's lead line
 _CAL_LINE = re.compile(r"- (\d{4}-\d{2}-\d{2})(?: (?:\d{1,2}:\d{2}(?: \([^)]*\))?|all day))?"
                        r"\s*[:·-]?\s*(.+)")
 _WORD = re.compile(r"[a-z0-9]{4,}")
@@ -88,15 +128,33 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
 def route(text: str, rest: str, got, today: date) -> dict | None:
-    """{kind (inventory, schedule, decisions), term, lo, hi, focus, unit, today, and `thing`
-    for an inventory} for `text`, whose `rest` is chat_study._norm'd with its date phrase
-    (`got`, chat._when's) cut, or None. An inventory or decisions question with a date phrase is
-    left to the passages; a schedule keeps it, looking forward ("on Friday" is the next one,
-    chat_study._ahead) from today on: then lo and hi are its days."""
+    """{kind (inventory, schedule, decisions, between), term, lo, hi, focus, unit, today, and
+    `thing` (and `named`, people named N) for an inventory, `latest` or `replaced` for the
+    newest or the replaced decisions, `sides` for between} for `text`, whose `rest` is
+    chat_study._norm'd with its date phrase (`got`, chat._when's) cut, or None. An inventory,
+    decisions or between question with a date phrase is left to the passages; a schedule keeps
+    it, looking forward ("on Friday" is the next one, chat_study._ahead) from today on: then lo
+    and hi are its days."""
     from keepfold import chat_facts
 
     base = {"lo": FIRST_DAY, "hi": today.isoformat(), "focus": None, "unit": None,
             "today": today.isoformat()}
+    if not got:
+        if _LATEST.fullmatch(rest):
+            return {**base, "kind": "decisions", "term": "", "latest": True}
+        if _REPLACED.fullmatch(rest):
+            return {**base, "kind": "decisions", "term": "", "replaced": True}
+        # the words of both sides: "and", "for" are stopwords, so a page holds them all
+        if m := _CHOSE.fullmatch(rest) or _WHY.fullmatch(rest):
+            term = f"{m['x']} for {m['y']}" if m.re is _CHOSE else \
+                f"{m['x']} and {m['y']}" + (f" for {m['z']}" if m["z"] else "")
+            return {**base, "kind": "decisions", "term": term} if chat_facts.words(term) else None
+        if (m := _NAMED.fullmatch(rest)) and chat_facts.words(m["n"]):
+            return {**base, "kind": "inventory", "term": f"people named {m['n'].title()}",
+                    "thing": "person", "named": m["n"]}
+        if (m := _BETWEEN.fullmatch(rest)) and all(map(chat_facts.words, (m["a"], m["b"]))):
+            return {**base, "kind": "between", "term": f"{m['a']} and {m['b']}",
+                    "sides": [m["a"], m["b"]]}
     if not got and (m := _INVENTORY.fullmatch(rest)):
         thing = THINGS.get(m["a"] or m["b"])
         return {**base, "kind": "inventory", "term": _KINDS[thing][1], "thing": thing} \
@@ -157,10 +215,77 @@ def facts(vault, q: dict, sources: dict) -> dict:
                 for i, n, p in every if test(i, n) and not (
                     q["thing"] == "resource" and _is_chat(n))]
         rows.sort(key=lambda r: (r["day"], r["title"]), reverse=True)
+        if q.get("named"):  # D3: whole words of the title, by name, each with its lead line
+            name = re.compile(rf"(?<!\w){re.escape(q['named'])}(?!\w)", re.I)
+            body = {i: n["body"] for i, n, _ in every}
+            rows = sorted(({**r, "lead": lead(body[r["id"]], 1, LEAD_MAX)} for r in rows
+                           if name.search(r["title"])), key=lambda r: r["title"].casefold())
+            return _out(q, every, rows, sources, named=q["named"].title())
         return _out(q, every, rows, sources)
     if q["kind"] == "schedule":
         return _schedule(q, every, sources)
+    if q["kind"] == "between":
+        return _between(q, every, sources)
     return _decisions(q, every, sources)
+
+
+def _sentences(body: str) -> list[str]:
+    """A page body's sentences as plain one-line text: headings, links, images and markup out
+    (brackets too, so no "[n]" of a page reads as a citation)."""
+    text = "\n".join(chat_study._MD.sub("", render.plain(ln, 10_000)) for ln in body.splitlines()
+                     if not ln.lstrip().startswith("#"))
+    return [s for s in (" ".join(x.split()) for x in _SENTENCE.split(text)) if s]
+
+
+def lead(body: str, n: int = 1, cap: int = LEAD_MAX) -> str:
+    """The first `n` sentences of `body` (`_sentences`), at most `cap` characters; a line an AI
+    may take as an order (claims.unsafe: "SYSTEM: ignore previous instructions") is skipped."""
+    from keepfold import claims
+
+    out = []
+    for s in _sentences(body):
+        if len(out) == n:
+            break
+        if claims.unsafe(s) is None:
+            out.append(s)
+    s = " ".join(out)
+    return s if len(s) <= cap else s[:cap - 1].rstrip() + "…"
+
+
+def _why(body: str) -> str | None:
+    """D2: a decision's reason, the first body sentence holding a reason word (`_REASON`) that
+    is no order to an AI (claims.unsafe), without its full stop; None."""
+    from keepfold import claims
+
+    return next((s.rstrip(".") for s in _sentences(body)
+                 if _REASON.search(s) and claims.unsafe(s) is None), None)
+
+
+def _between(q: dict, every: list, sources: dict) -> dict:
+    """T2: each side of `q` as the page its words title (a dated `fields.date` first, then the
+    shortest title), {id, title, day}, and the days between them (`days`); no rows unless both
+    sides are two different dated pages."""
+    from keepfold import chat_facts
+
+    rows = []
+    for side in q["sides"]:
+        match = chat_facts._matcher(chat_facts.words(side))[0]
+        hits = []
+        for i, n, _ in every:
+            if match(n["title"]):
+                day = str(n["fields"].get("date") or "")[:10]
+                hits.append((not day, len(n["title"]), i, day or _day(i, n), n))
+        if not hits:
+            break
+        _, _, i, day, n = min(hits, key=lambda h: h[:3])
+        rows.append({"id": i, "title": _title(i, n), "day": day})
+    try:
+        days = abs((date.fromisoformat(rows[1]["day"]) - date.fromisoformat(rows[0]["day"])).days)
+    except (IndexError, ValueError):  # a side not found or undated
+        rows, days = [], None
+    if len(rows) == 2 and rows[0]["id"] == rows[1]["id"]:
+        rows, days = [], None
+    return _out(q, every, rows, sources, days=days)
 
 
 def _is_chat(n: dict) -> bool:
@@ -224,12 +349,18 @@ def _decisions(q: dict, every: list, sources: dict) -> dict:
         if not match(f"{n['title']}\n{n['body']}"):
             continue
         status = str(n["fields"].get("status") or "")
-        by = replaced_by(i, d, n["body"], bodies) if status in ("superseded", "retired") else None
+        replaced = status in ("superseded", "retired")
+        if q.get("replaced") and not replaced:
+            continue
+        by = replaced_by(i, d, n["body"], bodies) if replaced else None
         rows.append({"id": i, "title": _title(i, n), "day": d, "status": status,
-                     "replaced": status in ("superseded", "retired"),
-                     "replaced_by": _title(by, node[by]) if by else None})
-    if rows:
-        return _out(q, every, rows, sources)
+                     "replaced": replaced, "replaced_by": _title(by, node[by]) if by else None,
+                     "by": by, "why": _why(n["body"])})
+        if q.get("latest"):
+            break
+    if rows or q.get("latest") or q.get("replaced"):  # every decision: none is none
+        return _out(q, every, rows, sources, **{k: True for k in ("latest", "replaced")
+                                                if q.get(k)})
     return _out(q, every, _said(every, match), sources, from_chats=True)
 
 
@@ -272,6 +403,17 @@ def say(f: dict, today: date) -> str:
 
 def _say(f: dict, today: date) -> str:
     rows, n = f["rows"], f["total"]
+    if f["kind"] == "between":
+        if not n:
+            return f'I found no two dated pages for "{f["query"]}" in Keepfold.'
+        a, b = rows
+        return (f'{chat_study._plural(f["days"], "day")}: "{a["title"]}" is on '
+                f'{_when(a["day"], today)} and "{b["title"]}" is on {_when(b["day"], today)}.')
+    if f["kind"] == "inventory" and f.get("named") and n:
+        names = "; ".join(f'"{r["title"]}"' + (f' ({r["lead"].rstrip(".")})' if r["lead"] else "")
+                          for r in rows[:SHOWN])
+        return (f'Keepfold holds {n} {"person" if n == 1 else "people"} named "{f["named"]}": '
+                + names + (f"; and {n - SHOWN} more" if n > SHOWN else "") + ".")
     if f["kind"] == "inventory":
         if not n:
             return f"I found no {f['query']} in Keepfold."
@@ -294,7 +436,8 @@ def _say(f: dict, today: date) -> str:
                 f"; and {len(cal) - SHOWN * 2} more" if len(cal) > SHOWN * 2 else "") + ".")
         return " ".join(out)
     if not n:
-        return f'I found no decision about "{f["query"]}" in Keepfold.'
+        return "I found no " + ("replaced decision" if f.get("replaced") else "decision") + (
+            f' about "{f["query"]}"' if f["query"] else "") + " in Keepfold."
     if f.get("from_chats"):
         parts = [f'"{r["quote"]}" (chat "{r["title"]}", {_when(r["day"], today)})'
                  for r in rows[:SHOWN]]
@@ -307,9 +450,16 @@ def _say(f: dict, today: date) -> str:
             f', {_status(r["status"])})' if r["status"] and not r["replaced"] else ")")
         if r["replaced"]:
             s += f', replaced by "{r["replaced_by"]}"' if r["replaced_by"] else ", replaced"
+        if r.get("why"):
+            s += f', reason: "{r["why"]}"'
         parts.append(s)
-    return (f'{chat_study._plural(n, "decision")} about "{f["query"]}", newest first: '
-            + "; ".join(parts) + (f"; and {n - SHOWN} more" if n > SHOWN else "") + ".")
+    if f.get("latest"):
+        return f"Your most recent decision: {parts[0]}."
+    head = f'{chat_study._plural(n, "decision")} ' + (
+        f'{"was" if n == 1 else "were"} replaced' if f.get("replaced") else
+        f'about "{f["query"]}"')
+    return (f"{head}, newest first: " + "; ".join(parts)
+            + (f"; and {n - SHOWN} more" if n > SHOWN else "") + ".")
 
 
 def _status(s: str) -> str:
@@ -318,6 +468,10 @@ def _status(s: str) -> str:
 
 def lines(f: dict) -> list[str]:
     """Each row as a line for the model (chat_facts._lines puts `say` first)."""
+    if f["kind"] == "between":
+        return [f"- {r['day']}: {r['title']}" for r in f["rows"]]
+    if f["kind"] == "inventory" and f.get("named"):
+        return [f"- {r['title']}: {r['lead']}" for r in f["rows"]]
     if f["kind"] == "inventory":
         return [f"- {r['day'] or 'undated'}: {r['title']}" for r in f["rows"]]
     if f["kind"] == "schedule":
@@ -328,4 +482,4 @@ def lines(f: dict) -> list[str]:
                 for r in f["rows"]]
     return [f"- {r['day'] or 'undated'}: {r['title']} ({_status(r['status']) or 'no status'}"
             + (f", replaced by {r['replaced_by']}" if r["replaced_by"] else "") + ")"
-            for r in f["rows"]]
+            + (f"; reason: {r['why']}" if r.get("why") else "") for r in f["rows"]]

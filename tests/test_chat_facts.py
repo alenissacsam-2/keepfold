@@ -421,28 +421,33 @@ def test_no_runner_or_search_model_words_the_facts_in_code(vault, monkeypatch):
     assert "".join(e["s"] for e in ev if e["t"] == "tok").startswith("7 items from 9 Nov")
 
 
-def test_everything_about_adds_cited_passages(vault, fake):
+def test_everything_about_adds_a_cited_lead_line_per_page(vault, fake):
+    """D20 D4: the facts in plain words, then the topic page and the search's passages, a line
+    each with its first sentences, cited; written by Keepfold, no model asked."""
     s = Stream("ollama", ["Kubernetes runs pods [1]."])
     try:
         _, ev = _turn(vault, "tell me everything about kubernetes", s.runner())
     finally:
         s.close()
-    user = s.bodies[0]["messages"][1]["content"]
-    assert user.index('<untrusted_note id="facts">') < user.index('<untrusted_note id="1">')
+    assert s.bodies == [] and ev[0]["model"] == "Keepfold"
+    said = "".join(e["s"] for e in ev if e["t"] == "tok")
+    assert "\n\n- *Kubernetes*: Containers, pods and Kubernetes services. Kubernetes again. [1]" \
+        in said
     src = next(e for e in ev if e["t"] == "src")["sources"]
-    assert [x["n"] for x in src] == [1]
+    assert src[0]["path"] == "notes/kubernetes.md"  # the topic page first
+    assert [x["n"] for x in src] == list(range(1, len(src) + 1)) and len(src) > 1
 
 
 def test_everything_about_in_a_period_reads_passages_from_it(vault):
     """Audit 21 Nov C12: "about X last week" reads no page written outside that week."""
     s = Stream("ollama", ["Helm deploys it [1]."])
     try:
-        _turn(vault, "tell me everything about kubernetes last week", s.runner())
+        _, ev = _turn(vault, "tell me everything about kubernetes last week", s.runner())
     finally:
         s.close()
-    user = s.bodies[0]["messages"][1]["content"]
-    assert "Date: 2026-11-12" in user  # Helm charts, in the week
-    assert "Date: 2026-09-01" not in user and "Date: 2026-11-03" not in user
+    paths = [x["path"] for x in next(e for e in ev if e["t"] == "src")["sources"]]
+    assert "notes/helm.md" in paths  # Helm charts, in the week
+    assert not {"notes/kubernetes.md", "resources/chat-kube.md"} & set(paths)
 
 
 def test_a_follow_up_and_the_older_answers_keep_their_routes(vault, fake):

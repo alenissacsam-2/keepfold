@@ -1634,8 +1634,8 @@ Q37 = ("With Private ON, what microcontroller does Project Kestrel use and how m
            "how many times did I visit synthdiy.example?"]),
     ("Who is Arjun Kulkarni and when do we sync?", ["Who is Arjun Kulkarni",
                                                      "when do we sync?"]),
-    ("What storage engine did I choose for VeloxKV, and did I reverse it later?",
-     ["What storage engine did I choose for VeloxKV", "did I reverse it later?"]),
+    # D20 D2: "and did I reverse it" asks about the first half's answer: one question
+    ("What storage engine did I choose for VeloxKV, and did I reverse it later?", []),
     ("What are the pros and cons of B-trees?", []),
     ("compare heaps and stacks", []),
     ("Compare my notes on rust and what go does", []),
