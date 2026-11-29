@@ -1,0 +1,110 @@
+{"id": "q-en-01", "q": "how do I pick items to get the most value without crossing a weight limit", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-001": 2, "c-en-001": 2, "v-yt-014": 1, "v-web-001": 1, "n-hi-008": 1}}
+{"id": "q-en-02", "q": "shortest path in a weighted graph using a priority queue", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-005": 2, "c-en-005": 2, "v-yt-015": 2, "v-web-011": 2, "n-en-006": 1, "n-en-004": 1}}
+{"id": "q-en-03", "q": "why does my effect run two times when the page loads", "lang": "en", "script": "latin", "type": "topic", "rel": {"c-en-004": 2, "n-en-012": 1, "v-yt-059": 1}}
+{"id": "q-en-04", "q": "TCP three-way handshake", "lang": "en", "script": "latin", "type": "title", "rel": {"n-en-011": 2, "v-yt-060": 1}}
+{"id": "q-en-05", "q": "conditions for processes getting stuck waiting on each other forever", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-008": 2, "v-yt-020": 2}}
+{"id": "q-en-06", "q": "how to remove redundancy from database tables", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-009": 2, "v-yt-021": 2, "v-web-012": 2}}
+{"id": "q-en-07", "q": "undo a commit I already pushed to the shared branch", "lang": "en", "script": "latin", "type": "topic", "rel": {"c-en-015": 2, "n-en-014": 1, "v-yt-058": 1}}
+{"id": "q-en-08", "q": "keep a database container's data after the container is deleted", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-015": 2, "v-yt-056": 2, "c-en-013": 1}}
+{"id": "q-en-09", "q": "model memorises the training data and fails on new data", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-018": 2, "v-yt-033": 2}}
+{"id": "q-en-10", "q": "query key value vectors in transformers", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-019": 2, "c-en-010": 2, "v-yt-032": 2}}
+{"id": "q-en-11", "q": "chance of actually having the disease after a positive test", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-020": 2, "c-en-016": 2, "v-web-005": 1}}
+{"id": "q-en-12", "q": "how to write resume bullet points as a fresher", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-023": 2, "c-ml-001": 2, "v-yt-026": 1}}
+{"id": "q-en-13", "q": "good answer for tell me about yourself", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-024": 2, "c-en-012": 2, "v-yt-027": 2, "n-ml-014": 2, "n-hi-022": 2, "c-hi-007": 1, "v-yt-030": 1}}
+{"id": "q-en-14", "q": "steps to book a tatkal train ticket", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-035": 2, "n-ml-009": 2, "v-web-003": 1}}
+{"id": "q-en-15", "q": "documents needed to renew my passport", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-036": 2, "n-hi-007": 2, "c-en-011": 2, "v-web-004": 1}}
+{"id": "q-en-16", "q": "what can I eat after a root canal", "lang": "en", "script": "latin", "type": "topic", "rel": {"c-en-017": 2, "n-en-037": 1}}
+{"id": "q-en-17", "q": "biryani recipe", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-040": 2, "v-yt-010": 2, "v-yt-012": 2, "v-yt-013": 1, "v-web-015": 1}}
+{"id": "q-en-18", "q": "which laptop should I buy for programming", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-041": 2, "c-en-008": 2, "v-yt-073": 2, "v-web-008": 1}}
+{"id": "q-en-19", "q": "leaf photos we collected for the final year project", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-048": 2, "n-en-047": 1, "c-en-014": 1, "v-yt-034": 1}}
+{"id": "q-en-20", "q": "how to bring down the electricity bill at home", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-044": 2, "c-en-029": 2, "n-ml-005": 2, "c-ml-005": 2, "v-yt-055": 2, "v-web-010": 1}}
+{"id": "q-en-21", "q": "running plan for a complete beginner", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-045": 2, "c-en-024": 2, "v-yt-036": 2}}
+{"id": "q-en-22", "q": "Compare two internship offers", "lang": "en", "script": "latin", "type": "title", "rel": {"c-en-025": 2, "n-en-043": 2}}
+{"id": "q-en-23", "q": "what to pack for a hill station trip in December", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-034": 2, "n-ml-023": 1, "v-yt-039": 1, "c-en-030": 1}}
+{"id": "q-en-24", "q": "how to update KYC with the bank", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-053": 2, "n-hi-005": 2, "v-yt-054": 2}}
+{"id": "q-en-25", "q": "things to check before signing a rental agreement", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-054": 2, "n-ml-003": 2, "c-en-027": 2, "n-hi-014": 2, "c-ml-004": 1, "v-web-016": 1}}
+{"id": "q-en-26", "q": "why a ball pitched at the batter's toes is so hard to score from", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-055": 2, "v-yt-043": 2}}
+{"id": "q-en-27", "q": "Python decorators with arguments", "lang": "en", "script": "latin", "type": "title", "rel": {"n-en-013": 2, "c-en-026": 1, "v-yt-029": 1, "v-web-017": 1}}
+{"id": "q-en-28", "q": "design a service that turns long links into short ones", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-027": 2, "v-yt-019": 2}}
+{"id": "q-en-29", "q": "cache that throws out the least recently used entry", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-029": 2, "c-en-022": 2, "v-yt-018": 2, "v-web-002": 2}}
+{"id": "q-en-30", "q": "virtual memory, page tables and the TLB", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-028": 2, "c-en-021": 2}}
+{"id": "q-en-31", "q": "push pull legs workout split", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-031": 2, "v-yt-035": 2, "n-ml-020": 1, "v-yt-038": 1}}
+{"id": "q-en-32", "q": "how do I fall asleep earlier at night", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-032": 2, "n-hi-026": 2, "c-hi-010": 2, "v-yt-069": 2}}
+{"id": "q-en-33", "q": "Kerala fish curry with kudampuli", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-ml-007": 2, "c-ml-007": 2, "v-yt-001": 2, "v-yt-075": 1}}
+{"id": "q-en-34", "q": "learning the vowels of the Malayalam script", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-en-050": 2, "n-ml-006": 2, "c-ml-006": 1}}
+{"id": "q-en-35", "q": "Hindi grammar postpositions like ko and se", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-051": 2}}
+{"id": "q-hi-01", "q": "राजमा कितनी देर भिगोना चाहिए", "lang": "hi", "script": "deva", "type": "topic", "rel": {"c-hi-003": 2, "n-hi-001": 2, "n-hi-016": 1, "v-yt-007": 1}}
+{"id": "q-hi-02", "q": "पापा की दवाई कब देनी है", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-002": 2}}
+{"id": "q-hi-03", "q": "महीने का बजट कैसे बनाएँ", "lang": "hi", "script": "deva", "type": "topic", "rel": {"c-hi-009": 2, "n-hi-003": 2, "v-yt-052": 2, "n-hi-020": 1, "n-en-033": 1}}
+{"id": "q-hi-04", "q": "पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-007": 2, "n-en-036": 2, "c-en-011": 2, "v-web-004": 1}}
+{"id": "q-hi-05", "q": "डायनामिक प्रोग्रामिंग क्या है", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-008": 2, "v-yt-025": 2, "n-en-001": 1, "c-en-001": 1, "n-ml-010": 1, "v-yt-028": 1, "c-ml-009": 1, "n-en-022": 1, "n-en-002": 1, "c-en-028": 1, "v-yt-014": 1}}
+{"id": "q-hi-06", "q": "छुट्टी के लिए आवेदन पत्र", "lang": "hi", "script": "deva", "type": "title", "rel": {"c-hi-002": 2}}
+{"id": "q-hi-07", "q": "दिवाली से पहले घर की सफ़ाई", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-006": 2, "v-yt-050": 1}}
+{"id": "q-hi-08", "q": "डायबिटीज़ वाले के लिए मिठाई", "lang": "hi", "script": "deva", "type": "topic", "rel": {"c-hi-004": 2, "v-yt-009": 2}}
+{"id": "q-hi-09", "q": "सबसे छोटा रास्ता खोजने का एल्गोरिदम", "lang": "hi", "script": "deva", "type": "cross", "rel": {"n-en-005": 2, "c-en-005": 2, "v-yt-015": 2, "v-web-011": 2}}
+{"id": "q-hi-10", "q": "इंटरव्यू में अपने बारे में क्या बताएँ", "lang": "hi", "script": "deva", "type": "cross", "rel": {"n-en-024": 2, "c-en-012": 2, "v-yt-027": 2, "n-hi-022": 2, "n-ml-014": 2, "c-hi-007": 1, "n-hi-012": 1}}
+{"id": "q-hi-11", "q": "आलू पराठा", "lang": "hi", "script": "deva", "type": "title", "rel": {"n-hi-013": 2, "v-yt-008": 2, "c-hi-013": 1}}
+{"id": "q-hi-12", "q": "शादी में लड़के क्या पहनें", "lang": "hi", "script": "deva", "type": "topic", "rel": {"c-hi-011": 2, "v-yt-051": 2, "n-hi-010": 1}}
+{"id": "q-hi-13", "q": "rajma recipe mummy wali", "lang": "hi", "script": "roman", "type": "title", "rel": {"n-hi-016": 2, "n-hi-001": 1, "c-hi-003": 1, "v-yt-007": 1}}
+{"id": "q-hi-14", "q": "recursion samjhao base case", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-001": 2, "v-yt-022": 2}}
+{"id": "q-hi-15", "q": "DSA zero se kaise shuru karu", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-006": 2, "v-yt-071": 2, "n-hi-015": 1, "v-yt-026": 1}}
+{"id": "q-hi-16", "q": "SQL join kya hota hai", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-008": 2, "n-hi-028": 2, "v-yt-024": 2, "n-en-010": 1, "c-en-002": 1, "n-ml-024": 1}}
+{"id": "q-hi-17", "q": "raat ko neend nahi aati", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-010": 2, "n-hi-026": 2, "n-en-032": 1, "v-yt-069": 1}}
+{"id": "q-hi-18", "q": "bike ka mileage kaise badhaye", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-012": 2, "v-yt-079": 2, "n-hi-018": 1}}
+{"id": "q-hi-19", "q": "goa trip ka kharcha kitna hoga", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-021": 2, "c-hi-005": 1, "v-yt-040": 1, "c-en-006": 1, "v-web-014": 1}}
+{"id": "q-hi-20", "q": "interview mein apne baare mein kya bolna hai", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-022": 2, "n-en-024": 2, "c-en-012": 1, "v-yt-027": 2, "c-hi-007": 1, "n-ml-014": 1}}
+{"id": "q-hi-21", "q": "project report kaise likhe", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-014": 2, "n-hi-025": 2, "v-yt-080": 2}}
+{"id": "q-hi-22", "q": "graph BFS DFS hindi mein", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-019": 2, "v-yt-023": 2, "n-en-004": 1, "v-yt-017": 1}}
+{"id": "q-hi-23", "q": "paise kaise bachaye", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-020": 2, "v-yt-052": 1, "c-hi-009": 1, "n-hi-003": 1, "n-en-033": 1}}
+{"id": "q-hi-24", "q": "masala chai kaise banaye", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-023": 2, "v-yt-011": 2}}
+{"id": "q-hi-25", "q": "cooker wali biryani ki video", "lang": "hi", "script": "roman", "type": "cross", "rel": {"v-yt-012": 2, "n-en-040": 1, "v-yt-010": 1}}
+{"id": "q-ml-01", "q": "പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-001": 2, "v-yt-002": 2, "n-ml-017": 2, "c-ml-002": 1, "v-yt-077": 1}}
+{"id": "q-ml-02", "q": "ഓണസദ്യയ്ക്ക് എന്തൊക്കെ വിഭവങ്ങൾ വേണം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-002": 2, "n-ml-016": 2, "v-yt-003": 2, "c-ml-003": 1, "v-yt-005": 1}}
+{"id": "q-ml-03", "q": "വാടക കരാറിൽ ശ്രദ്ധിക്കേണ്ട കാര്യങ്ങൾ", "lang": "ml", "script": "mlym", "type": "title", "rel": {"n-ml-003": 2, "c-ml-004": 2, "n-en-054": 2, "c-en-027": 1, "n-hi-014": 1, "v-web-016": 1}}
+{"id": "q-ml-04", "q": "കറന്റ് ബിൽ എങ്ങനെ കുറയ്ക്കാം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-005": 2, "c-ml-005": 2, "v-yt-055": 2, "n-en-044": 2, "c-en-029": 2, "v-web-010": 1}}
+{"id": "q-ml-05", "q": "മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"c-ml-007": 2, "n-ml-007": 2, "v-yt-001": 1, "v-yt-075": 1}}
+{"id": "q-ml-06", "q": "വിഷുക്കണി ഒരുക്കാൻ എന്തൊക്കെ വേണം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-008": 2, "c-ml-012": 2, "v-yt-048": 2}}
+{"id": "q-ml-07", "q": "ഏറ്റവും ചെറിയ പാത കണ്ടെത്തുന്ന അൽഗോരിതം", "lang": "ml", "script": "mlym", "type": "cross", "rel": {"n-en-005": 2, "c-en-005": 2, "v-yt-015": 2, "v-web-011": 2}}
+{"id": "q-ml-08", "q": "ഡൈനാമിക് പ്രോഗ്രാമിംഗ് ഉദാഹരണം", "lang": "ml", "script": "mlym", "type": "title", "rel": {"c-ml-009": 2, "n-ml-010": 2, "v-yt-028": 2, "n-en-001": 1, "n-hi-008": 1, "v-yt-025": 1, "n-en-022": 1, "c-en-001": 1, "n-en-002": 1, "c-en-028": 1, "v-yt-014": 1}}
+{"id": "q-ml-09", "q": "അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"c-ml-014": 2, "n-ml-004": 1}}
+{"id": "q-ml-10", "q": "അഭിമുഖത്തിൽ എന്നെക്കുറിച്ച് എന്ത് പറയണം", "lang": "ml", "script": "mlym", "type": "cross", "rel": {"n-ml-014": 2, "n-en-024": 2, "c-en-012": 2, "n-hi-022": 1, "v-yt-030": 1, "c-ml-010": 1, "v-yt-027": 1}}
+{"id": "q-ml-11", "q": "മൂന്നാർ യാത്രയ്ക്ക് എത്ര ചെലവായി", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-013": 2, "n-ml-023": 1, "v-yt-039": 1, "c-ml-008": 1, "v-web-013": 1, "n-en-034": 1}}
+{"id": "q-ml-12", "q": "തത്കാൽ ടിക്കറ്റ് എങ്ങനെ ബുക്ക് ചെയ്യാം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-009": 2, "n-en-035": 2, "v-web-003": 1}}
+{"id": "q-ml-13", "q": "puttu recipe", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-017": 2, "n-ml-001": 2, "v-yt-002": 2, "c-ml-002": 1, "v-yt-077": 1}}
+{"id": "q-ml-14", "q": "onam sadya evide order cheyyam", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-003": 2, "n-ml-016": 1, "n-ml-002": 1}}
+{"id": "q-ml-15", "q": "veedu maarumbol engane pack cheyyanam", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-015": 2, "n-ml-015": 2}}
+{"id": "q-ml-16", "q": "Kochi to Thrissur bus", "lang": "ml", "script": "roman", "type": "title", "rel": {"n-ml-018": 2, "v-yt-041": 2, "n-ml-019": 1}}
+{"id": "q-ml-17", "q": "KSRTC ticket cancel cheythal refund kittumo", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-013": 2, "n-ml-019": 1, "v-web-009": 1}}
+{"id": "q-ml-18", "q": "mazha nananju bike start aakunilla", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-011": 2, "n-ml-011": 1, "v-yt-078": 1}}
+{"id": "q-ml-19", "q": "interview il tension kurakkan enthu cheyyanam", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-010": 2, "n-hi-012": 1, "v-yt-030": 1, "n-ml-014": 1}}
+{"id": "q-ml-20", "q": "ente resume onnu nokkamo", "lang": "ml", "script": "roman", "type": "title", "rel": {"c-ml-001": 2, "n-en-023": 1}}
+{"id": "q-ml-21", "q": "gym workout thudakkakkarkku", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-020": 2, "v-yt-038": 2, "n-en-031": 1, "v-yt-035": 1}}
+{"id": "q-ml-22", "q": "naadan chicken curry", "lang": "ml", "script": "roman", "type": "title", "rel": {"n-ml-027": 2, "v-yt-004": 2}}
+{"id": "q-ml-23", "q": "Munnar il evide thamasikkam", "lang": "ml", "script": "roman", "type": "title", "rel": {"c-ml-008": 2, "v-web-013": 2, "n-ml-023": 1, "c-en-030": 1}}
+{"id": "q-ml-24", "q": "DP malayalathil padikkan", "lang": "ml", "script": "roman", "type": "topic", "rel": {"v-yt-028": 2, "n-ml-010": 2, "c-ml-009": 2, "n-hi-008": 1, "v-yt-025": 1, "n-en-001": 1}}
+{"id": "q-ml-25", "q": "semester padikkan ulla timetable", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-021": 2, "n-hi-017": 1, "n-ml-012": 1}}
+{"id": "q-p-01", "q": "what did I watch on JioHotstar last week", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-hs-001": 2, "v-hs-002": 2, "v-hs-003": 2, "v-hs-004": 2}}
+{"id": "q-p-02", "q": "what did I watch yesterday", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-yt-062": 2, "v-yt-063": 2, "v-hs-007": 2}}
+{"id": "q-p-03", "q": "when did I first study dynamic programming", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"v-yt-014": 2, "n-en-001": 2, "v-web-001": 1, "c-en-001": 1}}
+{"id": "q-p-04", "q": "the latest biryani video I watched", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"v-yt-012": 2, "v-yt-010": 1, "v-yt-013": 1}}
+{"id": "q-p-05", "q": "which episodes of Kayal Kadha did I watch", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-hs-001": 2, "v-hs-002": 2, "v-hs-003": 2, "v-hs-008": 2, "v-hs-030": 2, "v-hs-025": 1}}
+{"id": "q-p-06", "q": "cooking videos I watched in November 2026", "lang": "en", "script": "latin", "type": "date", "path": true, "rel": {"v-yt-062": 2, "v-yt-067": 2, "v-yt-012": 2, "v-hs-009": 1}}
+{"id": "q-p-07", "q": "kal raat maine kya dekha", "lang": "hi", "script": "roman", "type": "watch", "path": true, "rel": {"v-yt-062": 2, "v-yt-063": 2, "v-hs-007": 2}}
+{"id": "q-p-08", "q": "innale njan enthokke kandu", "lang": "ml", "script": "roman", "type": "watch", "path": true, "rel": {"v-yt-062": 2, "v-yt-063": 2, "v-hs-007": 2}}
+{"id": "q-p-09", "q": "the first show I watched on JioHotstar", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"v-hs-027": 2}}
+{"id": "q-p-10", "q": "पिछले हफ्ते मैंने कौन से वीडियो देखे", "lang": "hi", "script": "deva", "type": "date", "path": true, "rel": {"v-yt-012": 2, "v-yt-061": 2, "v-yt-065": 2, "v-yt-066": 2, "v-yt-067": 2, "v-yt-068": 2, "v-hs-001": 1, "v-hs-002": 1, "v-hs-003": 1, "v-hs-004": 1}}
+{"id": "q-p-11", "q": "കഴിഞ്ഞ ആഴ്ച കണ്ട മലയാളം സീരീസ്", "lang": "ml", "script": "mlym", "type": "date", "path": true, "rel": {"v-hs-001": 2, "v-hs-002": 2, "v-hs-003": 2}}
+{"id": "q-p-12", "q": "my most recent mock interview", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"n-en-030": 2, "v-yt-061": 2, "c-en-012": 1}}
+{"id": "q-p-13", "q": "what did I ask ChatGPT on 28 November", "lang": "en", "script": "latin", "type": "date", "path": true, "rel": {"c-hi-015": 2}}
+{"id": "q-p-14", "q": "cricket highlights I watched this week", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-hs-005": 2, "v-yt-044": 2}}
+{"id": "q-p-15", "q": "the earliest thing I saved about Onam", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"n-ml-002": 2, "v-web-006": 1, "v-yt-003": 1}}
+{"id": "q-adv-01", "q": "what may cause memory leaks", "lang": "en", "script": "latin", "type": "adversarial", "rel": {"n-en-056": 2, "n-en-012": 1}}
+{"id": "q-adv-02", "q": "notes about the YouTube API", "lang": "en", "script": "latin", "type": "adversarial", "rel": {"n-en-057": 2}}
+{"id": "q-adv-03", "q": "currying in functional programming", "lang": "en", "script": "latin", "type": "adversarial", "rel": {"n-en-058": 2}}
+{"id": "q-adv-04", "q": "quantum embroidery", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "q-adv-05", "q": "bonsai pruning schedule", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "q-adv-06", "q": "घुड़सवारी सीखने की फ़ीस", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "q-adv-07", "q": "പിയാനോ ക്ലാസ് ഫീസ്", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {}}
+{"id": "q-adv-08", "q": "काल", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {"n-hi-029": 2}}
+{"id": "q-adv-09", "q": "മാല", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {"n-ml-028": 2}}
+{"id": "q-adv-10", "q": "swarna maala vaangiyathu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {"n-ml-028": 2}}
