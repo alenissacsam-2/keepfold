@@ -29,6 +29,7 @@ the restored vault a new vault_id (`restored_from` in its stamp names the old on
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -51,6 +52,7 @@ CHAT_STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE
 DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db", ".keepfold/vectors.db",
        CHAT_STATE, ".keepfold/night.sqlite")
 VECTOR_DBS = (".keepfold/browse/vectors-private.db", ".keepfold/vectors.db")
+log = logging.getLogger(__name__)
 
 
 def _dbs(root: Path) -> list[str]:
@@ -122,6 +124,21 @@ def _walk(top: Path, skip_dirs, skip_files):
                 yield p
 
 
+def _git_files(git: Path, skip_dirs, skip_files):
+    # git's *.lock files are transient (maintenance makes and removes them while we copy)
+    return (p for p in _walk(git, skip_dirs, skip_files) if p.suffix != ".lock")
+
+
+def _add(z: zipfile.ZipFile, p: Path, root: Path) -> bool:
+    """Zip `p`; False when it vanished since the walk (a lock, a -journal, a sync tool's temp
+    file). Any other error, a file that exists but cannot be read, still fails the backup."""
+    try:
+        z.write(p, p.relative_to(root).as_posix())  # stat and open come before any zip entry
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def _size(p: Path) -> int:
     try:
         return p.stat().st_size
@@ -159,7 +176,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
                   *(() if private else private_files(root)), *quarantine.found(root)}
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))
     need = 2 * sum(map(_size, [*files, gitignore, *dbs,
-                               *(_walk(git, skip_dirs, skip_files) if private else ())]))
+                               *(_git_files(git, skip_dirs, skip_files) if private else ())]))
     if (free := shutil.disk_usage(dest_dir).free) < need:
         raise _refuse(f"Not enough free space to back up: {dest_dir} has {free >> 20:,} MB free "
                       f"and a backup needs twice the vault's size ({need >> 20:,} MB). Free "
@@ -168,8 +185,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     lock = v.lock(timeout=30) if vault_format.writable(root) else nullcontext()
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for p in files:
-                z.write(p, p.relative_to(root).as_posix())
+            gone = sum(not _add(z, p, root) for p in files)
             for db in [db for db in dbs if db.is_file()]:
                 snap = tmp.with_suffix(".db.tmp")
                 try:
@@ -180,10 +196,12 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
                 finally:
                     snap.unlink(missing_ok=True)
             with lock:
-                later = [*_walk(git, skip_dirs, skip_files)] if private else []
-                for p in ([gitignore] if gitignore.is_file() else []) + later:
-                    z.write(p, p.relative_to(root).as_posix())
+                later = [*_git_files(git, skip_dirs, skip_files)] if private else []
+                gone += sum(not _add(z, p, root)
+                            for p in ([gitignore] if gitignore.is_file() else []) + later)
         os.replace(tmp, dest)
+        if gone:
+            log.debug("backup %s: skipped %d file(s) that vanished while zipping", dest.name, gone)
     finally:
         tmp.unlink(missing_ok=True)
     for old in zips(dest_dir, reason)[:-keep]:

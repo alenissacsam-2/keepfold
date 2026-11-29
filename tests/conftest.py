@@ -18,6 +18,14 @@ import pytest
 for _name in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
     os.environ.pop(_name, None)
 
+# newer git starts maintenance in the background after a commit, which creates and removes
+# .git/objects/maintenance.lock while a test copies or snapshots a vault; off for the whole
+# session, in the env so the git every subprocess runs sees it too
+_n = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+for _i, (_key, _value) in enumerate((("maintenance.auto", "false"), ("gc.auto", "0")), _n):
+    os.environ[f"GIT_CONFIG_KEY_{_i}"], os.environ[f"GIT_CONFIG_VALUE_{_i}"] = _key, _value
+os.environ["GIT_CONFIG_COUNT"] = str(_n + 2)
+
 FIXTURES = Path(__file__).parent / "fixtures"
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short — ✓\n"
 

@@ -297,3 +297,47 @@ def test_update_backs_up_first_unless_a_day_old(tmp_path, home):
     first.rename(first.with_name("keepfold-20000101-000000-update.zip"))  # a new name this second
     SystemRoutes._backup_first(me, job)
     assert len(backup.zips(backup.folder(root), "update")) == 2
+
+
+def _vanishing(monkeypatch, root: Path, rel: str, error: type[OSError] | None = None):
+    """ZipFile.write that deletes `rel` just before zipping it (git maintenance removing its
+    lock mid-backup), or raises `error` for it while the file stays."""
+    real = zipfile.ZipFile.write
+
+    def write(self, filename, arcname=None, *a, **k):
+        if Path(filename).resolve() == (root / rel).resolve():
+            if error:
+                raise error(13, "denied", str(filename))
+            Path(filename).unlink()
+        return real(self, filename, arcname, *a, **k)
+
+    monkeypatch.setattr(zipfile.ZipFile, "write", write)
+
+
+def test_a_file_that_vanishes_mid_backup_is_skipped(tmp_path, monkeypatch):
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    (root / "notes").mkdir(exist_ok=True)
+    (root / "notes" / "gone.md").write_text("synced away", encoding="utf-8")
+    (root / ".git" / "objects").mkdir(parents=True)
+    (root / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (root / ".git" / "objects" / "maintenance.lock").write_text("", encoding="utf-8")
+    want = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()} - {
+        "notes/gone.md", ".git/objects/maintenance.lock"}
+    _vanishing(monkeypatch, root, "notes/gone.md")
+    zp = backup.backup(root, tmp_path / "bk")
+    with zipfile.ZipFile(zp) as z:
+        names = set(z.namelist())
+        assert z.testzip() is None
+    assert want <= names and ".git/HEAD" in names
+    assert "notes/gone.md" not in names and ".git/objects/maintenance.lock" not in names
+
+
+def test_a_file_that_exists_but_cannot_be_read_fails_the_backup(tmp_path, monkeypatch):
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    rel = next(p.relative_to(root).as_posix() for p in sorted(root.rglob("*.md")))
+    _vanishing(monkeypatch, root, rel, PermissionError)
+    with pytest.raises(PermissionError):
+        backup.backup(root, tmp_path / "bk")
+    assert not list((tmp_path / "bk").glob("keepfold-*"))  # no zip and no temp file left
