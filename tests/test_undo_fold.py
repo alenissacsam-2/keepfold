@@ -150,6 +150,55 @@ def test_a_retired_copy_comes_back_and_a_re_added_one_stays(tmp_path):
     assert undo.undo_event(v, c["id"], now=MORNING) == {"kept": 1}
 
 
+@pytest.mark.parametrize("op", ["guess", "retire"])
+def test_a_crash_between_the_page_edit_and_the_void_is_finished_on_redo(tmp_path, monkeypatch,
+                                                                        op):
+    v = build(tmp_path)
+    if op == "guess":
+        me(tmp_path, "## Style\n- Likes dark mode ^c-aaaaa\n")
+        a = change(v, op="append_to_section", target="Style", claim="c-aaaaa", tier="agent")
+    else:
+        me(tmp_path, "## Style\n- Uses tabs ^c-bbbbb\n\n## Past\n"
+           "- Likes dark mode (until 2026-11-20) ^c-aaaaa\n")
+        a = change(v, op="retire", target="c-aaaaa", claim="c-aaaaa")
+    real = undo.void_event
+
+    def crash(*args, **kw):
+        raise KeyboardInterrupt  # the process dies after the page edit, before the void
+
+    monkeypatch.setattr(undo, "void_event", crash)
+    with pytest.raises(KeyboardInterrupt):
+        undo.undo_event(v, a["id"], now=MORNING)
+    p = tmp_path / "me/preferences.md"
+    edited = p.read_bytes()
+    assert b"^c-aaaaa" not in edited if op == "guess" else b"(until" not in edited
+    assert not undo.in_effect(a, v)  # the page shows the inverse; the event is still live
+    monkeypatch.setattr(undo, "void_event", real)
+    assert undo.undo_event(v, a["id"], now=MORNING + timedelta(days=1)) == {"undone": 1}
+    assert p.read_bytes() == edited  # no second edit (nor a second Not me line)
+    assert [e["ref"] for e in events(tmp_path) if e["kind"] == "void"] == [a["id"]]
+    n = len(events(tmp_path))
+    assert undo.undo_event(v, a["id"], now=MORNING) == {} and len(events(tmp_path)) == n
+
+
+def test_pages_without_related_covers_or_a_timeline_come_back_to_their_bytes(tmp_path):
+    v = build(tmp_path)
+    note(tmp_path, "notes/loose.md", 'title: "Loose"\nkind: note\n', "# Loose\n\nSome text.")
+    note(tmp_path, "resources/bare.md", 'title: "Bare"\nkind: resource\n',
+         "# Bare\nTimeline: [[2026-03-01]] · Date: 2026-03-03\n\nWords.")
+    note(tmp_path, "notes/top.md", 'title: "Top"\nkind: note\n', "No heading here.")
+    s0 = snap(tmp_path)
+    record.file(v, "file", [("loose", ["hub-a"]), ("bare", ["hub-b", "hub-c"]),
+                            ("top", ["hub-a"])], now=NIGHT)
+    record.link(v, "extract", [("loose", ["two-pointers"]), ("bare", ["arrays"])], now=NIGHT)
+    record.link(v, "extract", [("loose", ["graphs"])], now=NIGHT + timedelta(minutes=1))
+    filed, link1, link2 = night_ids(tmp_path)
+    assert "related:" in (tmp_path / "notes/loose.md").read_text("utf-8")
+    for eid in (filed, link1, link2):  # oldest first, against the usual order
+        undo.undo_event(v, eid, now=MORNING)
+    assert snap(tmp_path) == s0
+
+
 def test_a_touch_is_voided(tmp_path):
     v = build(tmp_path)
     t = EventLog(v).append(session="import", kind="log", source="night", fields={
@@ -176,13 +225,16 @@ def test_the_routes_undo_last_night_and_fold_by_page(app, vault):  # noqa: F811
     v = build(vault)
     yesterday = datetime.now(UTC) - timedelta(days=1)
     record.file(v, "file", [("chat-0", ["hub-a"])], now=yesterday)
-    assert app.page_from({"id": ["chat-0"]})["rows"][0]["in_effect"] is True
-    assert app.page_from() == {"id": None, "rows": []}
+    st, js, _, _ = call(app, "GET", "/api/page/from?id=chat-0")
+    assert st == 200 and js["id"] == "chat-0"
+    assert [(r["kind"], r["hubs"], r["in_effect"]) for r in js["rows"]] == [
+        ("filed", ["hub-a"], True)]
+    assert call(app, "GET", "/api/page/from")[1] == {"id": None, "rows": []}
     st, js, _, _ = call(app, "POST", "/api/night/undo", {})
     assert st == 200 and js == {"ok": True, "undone": 1, "kept": 0}
     st, js, _, _ = call(app, "POST", "/api/night/undo", {})
     assert js == {"ok": True, "undone": 0, "kept": 0}
-    assert app.page_from({"id": ["chat-0"]})["rows"] == []  # voided
+    assert call(app, "GET", "/api/page/from?id=chat-0")[1]["rows"] == []  # voided
     st, _, _, _ = call(app, "POST", "/api/night/undo", {"page": "chat-0"})
     assert st == 400
 
@@ -222,8 +274,13 @@ def _items_of(r):
 def test_seeded_interleavings_undo_to_the_bytes(tmp_path, seed):
     rnd = random.Random(seed)
     v = build(tmp_path, n=3)
+    # with no related or covers key: a note with no Timeline, a resource with one
+    note(tmp_path, "notes/loose.md", 'title: "Loose"\nkind: note\n', "# Loose\n\nSome text.")
+    note(tmp_path, "resources/bare.md", 'title: "Bare"\nkind: resource\n',
+         "# Bare\nTimeline: [[2026-03-01]] · Date: 2026-03-03\n\nWords.")
     pages = {"chat-0": "archive/chats/chat-0.md", "chat-1": "archive/chats/chat-1.md",
-             "chat-2": "archive/chats/chat-2.md", "res-0": "resources/res-0.md"}
+             "chat-2": "archive/chats/chat-2.md", "res-0": "resources/res-0.md",
+             "loose": "notes/loose.md", "bare": "resources/bare.md"}
     git_on = seed % 2 == 0
     if git_on:
         (tmp_path / ".gitignore").write_text(".keepfold/*\n")

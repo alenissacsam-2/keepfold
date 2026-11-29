@@ -9,13 +9,22 @@ still in its covers. Any other change to the page counts as a hand edit: Undo sk
 its ledger row turns `owner`.
 
 The inverses (D8 §6.3):
-- `filed`: an undo entry (`filed`, `how: undo`, hubs = prev), then `topics.place(prev)`;
-- `linked`: an undo entry (`linked`, `op: undo`), then the added ids still in covers removed;
+- `filed`: an undo entry (`filed`, `how: undo`, hubs = prev), then topics.place's writes back
+  to prev; the page comes back to its bytes (the Topics line with its blank lines, and a
+  `related` key the filing added, go again: the item's `at`/`ins` and `had`);
+- `linked`: an undo entry (`linked`, `op: undo`), then the added ids still in covers removed
+  (and a `covers` key the linking added);
 - a guess (a `change` writing an agent or exposed claim): the line goes to `## Not me`;
 - a retired copy (a `change` with op retire): `claims.restore_from_past`;
 - touch or taught: the event is voided.
-A whole event is voided after its inverse writes; one item of an event (`page`) is not. Nothing
-needs git, and pages in archive/chats/ undo like any other."""
+A whole event is voided after its inverse writes; one item of an event (`page`) is not. A guess
+or a retired copy first logs a keyed intent (`not_me` or `restore`, with the page hash the
+inverse leaves), so a redo after a crash between the page edit and the void appends the void.
+Nothing needs git, and pages in archive/chats/ undo like any other.
+
+For N5, N7 and every later pass: an undone or hand-changed item's ledger row is `owner`. A pass
+must skip ledger `owner` rows before it files, links or proposes for that page again; record.py
+does not check (a page whose hash no longer matches any logged item is new work to it)."""
 
 from __future__ import annotations
 
@@ -95,10 +104,13 @@ class Fold:
         self.expect: dict[str, str] = {}  # page -> the hash its latest live entry left
         self.undone: set[tuple[str, str]] = set()  # (event id, page) an undo entry reversed
         self.started: set[str] = set()  # hubs whose conversation list a night filing started
+        self.bare: set[tuple[str, str]] = set()  # (kind, page): a night item added the key
         for e in self.events:
             for it in items(e):
                 if not _is_undo(it):
                     self.started.update(it.get("new") or ())
+                    if it.get("had") is False:
+                        self.bare.add((_payload(e)["kind"], it["page"]))
             if e.get("id") in self.voided:
                 continue
             for it in items(e):
@@ -153,11 +165,16 @@ def in_effect(event: dict, vault, events=None) -> bool:
 
 
 def _restorable(vault, page, cid: str) -> bool:
-    """The retired line is still in `## Past`, and no live line has its id or its words."""
     try:
-        rows = claims.parse(page, vault.path_for("me", page).read_bytes().decode("utf-8"))
+        text = vault.path_for("me", page).read_bytes().decode("utf-8")
     except (VaultError, OSError, UnicodeDecodeError):
         return False
+    return _restorable_in(page, text, cid)
+
+
+def _restorable_in(page: str, text: str, cid: str) -> bool:
+    """The retired line is still in `## Past`, and no live line has its id or its words."""
+    rows = claims.parse(page, text)
     past = next((r for r in rows if r["id"] == cid and r["status"] == "past"), None)
     return past is not None and not any(
         r["status"] == "live" and (r["id"] == cid or claims.norm(claims.bare(r["text"]))
@@ -173,16 +190,20 @@ def _inverse(vault, fold: Fold, e: dict, it: dict) -> dict:
     note = vault.read(record.topics.page_kind(vault, page), page)
     text = record.page_text(vault, page)
     base = {"page": page, "of": e["id"], "was": record.text_hash(text)}
+    keep = {k: it[k] for k in ("at", "ins") if k in it}  # what the exact inverse needs
+    if (_payload(e)["kind"], page) in fold.bare:  # a night item added the key: Undo drops it
+        keep["had"] = False
     if _payload(e)["kind"] == "filed":
         now, prev = record.hubs_of(vault, note), list(it.get("prev") or [])
-        out = {"hubs": prev, "prev": now, "how": "undo", **base,
-               "hash": record.text_hash(record.topics._page_change(now, prev)(text))}
+        out = {"hubs": prev, "prev": now, "how": "undo", **base, **keep}
+        out["hash"] = record.text_hash(record.unfile_change(now, prev, out)(text))
         if new := [h for h in now if h not in prev and h in fold.started]:
             out["new"] = new
         return out
     add = [i for i in it.get("add") or () if i in record.covers_of(note)]
-    return {"add": add, "prev": record.covers_of(note), "op": "undo", **base,
-            "hash": record.text_hash(record.covers_change(drop=add)(text))}
+    out = {"add": add, "prev": record.covers_of(note), "op": "undo", **base, **keep}
+    out["hash"] = record.text_hash(record.uncover_change(out)(text))
+    return out
 
 
 def _undo_items(vault, fold: Fold, e: dict, page: str | None, ledger: Ledger, now) -> Counter:
@@ -211,26 +232,52 @@ def _undo_items(vault, fold: Fold, e: dict, page: str | None, ledger: Ledger, no
     return out
 
 
-def _not_me(vault, page: str, cids: list[str], day: str) -> None:
+def _claim_change(page: str, cids: list[str], guess: bool, day: str):
+    """The page change undoing a guess (its lines to `## Not me`, dated `day`) or a retirement
+    (its lines back from `## Past`)."""
     def edit(t: str) -> str:
         for cid in cids:
-            r = next((r for r in claims.parse(page, t) if r["id"] == cid
-                      and r["status"] == "live"), None)
-            if r is not None:
-                t = claims.add_not_me(claims.drop(t, page, cid)[0], claims.bare(r["text"]), day)
-        return t
-
-    vault._mutate(vault.path_for("me", page), edit)
-
-
-def _restore(vault, page: str, cids: list[str]) -> None:
-    def edit(t: str) -> str:
-        for cid in cids:
-            if _restorable(vault, page, cid):
+            if guess:
+                r = next((r for r in claims.parse(page, t) if r["id"] == cid
+                          and r["status"] == "live"), None)
+                if r is not None:
+                    t = claims.add_not_me(claims.drop(t, page, cid)[0], claims.bare(r["text"]),
+                                          day)
+            elif _restorable_in(page, t, cid):
                 t = claims.restore_from_past(t, page, cid, None)
         return t
 
-    vault._mutate(vault.path_for("me", page), edit)
+    return edit
+
+
+def _undo_claim(vault, fold: Fold, e: dict, log: EventLog, now: datetime) -> Counter:
+    """A guess's or a retirement's Undo: a keyed intent holding the page hash the inverse
+    leaves, the page edit, then the void. A redo whose page already shows the inverse only
+    appends the missing void."""
+    c, out = _change(e), Counter()
+    page, cids, guess = c["id"], _claims(c), _guess(e)
+    path, key = vault.path_for("me", page), f"undo:{e['id']}"
+    with vault.lock():
+        intent = next((x for x in fold.events if x.get("key") == key), None)
+        if intent is None:
+            if not fold.in_effect(e):  # the owner confirmed it, or edited the line: leave it
+                out["kept"] += 1
+                return out
+            day = local_day(now)
+            after = _claim_change(page, cids, guess, day)(path.read_bytes().decode("utf-8"))
+            intent = log.append(session=SESSION, kind="log", source=SOURCE, key=key, now=now,
+                                fields={"payload": {"kind": "not_me" if guess else "restore",
+                                                    "of": e["id"], "page": page, "day": day,
+                                                    "hash": record.text_hash(after)}})
+        p = intent["payload"]
+        if record.text_hash(path.read_bytes().decode("utf-8")) != p["hash"]:
+            if not fold.in_effect(e):  # changed since the intent: left as the owner made it
+                out["kept"] += 1
+                return out
+            vault._mutate(path, _claim_change(page, cids, guess, p["day"]))
+    void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
+    out["undone"] += 1
+    return out
 
 
 def undo_event(vault, event_id: str, page: str | None = None, *, events=None,
@@ -262,17 +309,9 @@ def undo_event(vault, event_id: str, page: str | None = None, *, events=None,
         return out
     if page is not None:
         raise VaultError("invalid_argument", "Only a filing or a linking is undone per page.")
-    c = _change(e)
     if _guess(e) or _retire(e):
-        if not fold.in_effect(e):  # the owner confirmed it, or edited the line: leave it
-            out["kept"] += 1
-            return out
-        with vault.lock():
-            if _guess(e):
-                _not_me(vault, c["id"], _claims(c), local_day(now))
-            else:
-                _restore(vault, c["id"], _claims(c))
-    elif not _learning(e):
+        return _undo_claim(vault, fold, e, log, now)
+    if not _learning(e):
         return out  # not an (a) action Undo knows
     void_event(log, session=SESSION, event_id=event_id, reason=REASON, source=SOURCE, now=now)
     out["undone"] += 1

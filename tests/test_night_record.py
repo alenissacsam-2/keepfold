@@ -8,7 +8,6 @@ from datetime import datetime
 import pytest
 from conftest import events, note
 
-from keepfold import topics
 from keepfold.night import ledger, record
 from keepfold.vault import Vault, VaultError
 
@@ -98,20 +97,20 @@ def test_at_most_50_items_an_event(tmp_path, monkeypatch):
 
 def test_a_crash_after_the_event_redoes_only_the_writes(tmp_path, monkeypatch):
     v = build(tmp_path)
-    place, calls = topics.place, []
+    apply, calls = record.APPLY["filed"], []
 
-    def crash(vault, page, hubs, kind=None):
-        calls.append(page)
-        if page == "chat-1":
+    def crash(vault, it):
+        calls.append(it["page"])
+        if it["page"] == "chat-1":
             raise KeyboardInterrupt  # the process dies between step 1 and step 2
-        return place(vault, page, hubs, kind)
+        return apply(vault, it)
 
-    monkeypatch.setattr(topics, "place", crash)
+    monkeypatch.setitem(record.APPLY, "filed", crash)
     todo = [("chat-0", ["hub-a"]), ("chat-1", ["hub-b"])]
     with pytest.raises(KeyboardInterrupt):
         record.file(v, "file", todo, now=NIGHT)
     assert len(events(tmp_path)) == 1  # the event came first
-    monkeypatch.setattr(topics, "place", place)
+    monkeypatch.setitem(record.APPLY, "filed", apply)
     assert record.file(v, "file", todo, now=NIGHT) == {"done": 2}  # the same event, settled
     assert calls == ["chat-0", "chat-1"]  # chat-0 was not placed again
     evs = events(tmp_path)

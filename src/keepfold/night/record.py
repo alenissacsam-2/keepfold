@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import time
 from collections import Counter
 
@@ -114,11 +115,51 @@ def filed_item(vault, page: str, hubs, how: str) -> dict | None:
     if prev == hubs:
         return None
     text = page_text(vault, page)
+    after = topics._page_change(prev, hubs)(text)
     item = {"page": page, "hubs": hubs, "prev": prev, "how": how, "was": text_hash(text),
-            "hash": text_hash(topics._page_change(prev, hubs)(text))}
+            "hash": text_hash(after)}
     if new := [h for h in hubs if h not in prev and _conv_missing(vault, h)]:
         item["new"] = new  # hubs whose conversation list this filing starts (Undo drops it)
+    if "related" not in note.fields:
+        item["had"] = False  # Undo drops the key again rather than leave `related: []`
+    if cut := _insertion(_split(text)[3], _split(after)[3]):
+        item["at"], item["ins"] = cut  # the Topics line and the blank lines placed with it
     return item
+
+
+def _insertion(before: str, after: str) -> tuple[int, str] | None:
+    """(offset, text) when `after` is `before` with one text inserted, else None."""
+    n = len(after) - len(before)
+    p = len(os.path.commonprefix([before, after]))
+    return (p, after[p:p + n]) if n > 0 and after[:p] + after[p + n:] == before else None
+
+
+def _drop_key(key: str):
+    """A page change: an empty `key` list taken out of the front matter."""
+    def change(text: str) -> str:
+        head, fm, close, body = _split(text)
+        data = _load_fm(fm)
+        if key not in data or data[key]:
+            return text
+        data.pop(key)
+        return head + _dump_fm(data, _newline(text)) + close + body
+
+    return change
+
+
+def unfile_change(now: list[str], hubs: list[str], it: dict):
+    """An Undo's page change from hubs `now` back to `hubs` (the filing's prev): its exact
+    inverse when the filing logged `at`/`ins` and `had`, else what topics.place would write."""
+    def change(text: str) -> str:
+        head, fm, close, body = _split(text)
+        ins, at = it.get("ins"), it.get("at")
+        if not hubs and isinstance(ins, str) and isinstance(at, int) \
+                and body[at:at + len(ins)] == ins:
+            text = head + fm + close + body[:at] + body[at + len(ins):]
+        text = topics._page_change(now, hubs)(text)
+        return _drop_key("related")(text) if it.get("had") is False else text
+
+    return change
 
 
 def linked_item(vault, page: str, ids) -> dict | None:
@@ -134,19 +175,43 @@ def linked_item(vault, page: str, ids) -> dict | None:
     if not add:
         return None
     text = page_text(vault, page)
-    return {"page": page, "add": add, "prev": prev, "op": "add", "was": text_hash(text),
+    item = {"page": page, "add": add, "prev": prev, "op": "add", "was": text_hash(text),
             "hash": text_hash(covers_change(add)(text))}
+    if "covers" not in note.fields:
+        item["had"] = False  # Undo drops the key again rather than leave `covers: []`
+    return item
+
+
+def uncover_change(it: dict):
+    """An Undo's page change: its ids out of covers (and the key, when the linking added it)."""
+    drop = covers_change(drop=it["add"])
+    return (lambda t: _drop_key("covers")(drop(t))) if it.get("had") is False else drop
 
 
 def apply_filed(vault, it: dict) -> None:
-    topics.place(vault, it["page"], it["hubs"])
-    if it.get("how") == "undo":  # the filing started these hubs' conversation lists, and
-        for h in it.get("new") or ():  # place leaves an emptied list's heading behind
-            vault._mutate(vault.path_for("note", h), _drop_empty_conv)
+    """topics.place's writes, hubs first and the page last: the page's hash marks the item
+    written, so a crash in between redoes the (idempotent) hub writes. An Undo's page change
+    is `unfile_change`, and it drops a conversation list the filing started once it is empty."""
+    page, hubs, prev = it["page"], it["hubs"], it["prev"]
+    path = page_path(vault, page)
+    note = vault.read(topics.page_kind(vault, page), page)
+    line = topics.conv_line(page, str(note.fields.get("title") or page),
+                            topics.page_date(page, note.fields, note.body),
+                            topics.page_source(note.body))
+    undo = it.get("how") == "undo"
+    for h in hubs:
+        vault._mutate(vault.path_for("note", h), topics._hub_add(page, line))
+    for h in prev:
+        if h not in hubs:
+            vault._mutate(vault.path_for("note", h), topics._hub_drop(page))
+    for h in (it.get("new") or ()) if undo else ():
+        vault._mutate(vault.path_for("note", h), _drop_empty_conv)
+    vault._mutate(path, unfile_change(prev, hubs, it) if undo
+                  else topics._page_change(prev, hubs))
 
 
 def apply_linked(vault, it: dict) -> None:
-    change = covers_change(drop=it["add"]) if it.get("op") == "undo" else covers_change(it["add"])
+    change = uncover_change(it) if it.get("op") == "undo" else covers_change(it["add"])
     vault._mutate(page_path(vault, it["page"]), change)
 
 
@@ -214,36 +279,40 @@ def log_items(vault, pass_: str, kind: str, items: list[dict], *, source: str = 
         fields={"payload": {"kind": kind, "items": items, **(extra or {})}})
 
 
-def _logged(vault, kind: str) -> dict:
-    """(page, hash) -> the live night `kind` event whose item saw (`was`) or left (`hash`) the
-    page with that hash: a redo finds its event there whatever the rest of its batch did."""
+def _logged(vault, kind: str) -> tuple[dict, dict]:
+    """Two maps (page, hash) -> the live night `kind` event whose item saw (`was`) or left
+    (`hash`) the page with that hash: a redo finds its event there whatever the rest of its
+    batch did."""
     evs = list(EventLog(vault).iter_events())
     voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
-    out = {}
+    was, left = {}, {}
     for e in evs:
         p = e.get("payload")
         if (e.get("source") == SOURCE and e.get("kind") == "log" and isinstance(p, dict)
                 and p.get("kind") == kind and e.get("id") not in voided):
             for it in p.get("items") or ():
-                for h in (it.get("was"), it.get("hash")):
-                    out[(it.get("page"), h)] = e
-    return out
+                was[(it.get("page"), it.get("was"))] = e
+                left[(it.get("page"), it.get("hash"))] = e
+    return was, left
 
 
 def _write(vault, pass_, kind, make, pairs, ext, ledger, now) -> Counter:
     own = ledger is None
     ledger = ledger or Ledger(vault)
     out: Counter = Counter()
-    logged = _logged(vault, kind)
+    was, left = _logged(vault, kind)
     try:
         for i in range(0, len(pairs), BATCH):
             items, redo = [], {}
             with vault.lock():  # reads only: the items as the pages are now
                 for page, x in pairs[i:i + BATCH]:
-                    if (ev := logged.get((page, page_hash(vault, page)))) is not None:
-                        redo.setdefault(ev["id"], (ev, set()))[1].add(page)
-                    elif it := make(page, x):
+                    h = page_hash(vault, page)
+                    # logged and not written yet; or written, with nothing new to do (its
+                    # ledger row may be missing): steps 2 and 3 of that event's item
+                    if (ev := was.get((page, h))) is None and (it := make(page, x)):
                         items.append(it)
+                    elif ev is not None or (ev := left.get((page, h))) is not None:
+                        redo.setdefault(ev["id"], (ev, set()))[1].add(page)
             for ev, pages in redo.values():  # logged before a crash: only steps 2 and 3
                 out += settle(vault, ledger, pass_, ev, ext=ext, only=pages)
             if items:
