@@ -2,7 +2,8 @@
 client may get. Owner settings in `.keepfold/profiles.json`, written only by the Keepfold app
 (`/api/profiles`), never from MCP input; mcp_server.Keepfold._scopes reads them and the gate in
 keepfold.access enforces them. A client matches the first profile whose `match` is in its name
-(letters and digits only, any case); a client no profile matches gets `unknown`.
+(letters and digits only, any case); a client no profile matches gets `unknown`. A profile's
+optional `tools` (TOOLS) picks the MCP tools that client lists, over the `mcp.tools` config.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ DEFAULT = {
     "unknown": ["core"],  # fail closed: an app no profile names gets the pinned core only
 }
 MAX_PROFILES = 30
+TOOLS = ("all", "five")  # D-10: every tool, or keepfold_prime, _recall, _read, _write, _log
 
 
 def norm(name: str) -> str:
@@ -53,8 +55,8 @@ def _scopes(v, where: str) -> list[str]:
 
 
 def check(data) -> dict:
-    """`data` as stored: {"profiles": [{"match", "scopes"}], "unknown": scopes}; ValueError
-    when it is not that shape."""
+    """`data` as stored: {"profiles": [{"match", "scopes", "tools"?}], "unknown": scopes};
+    ValueError when it is not that shape."""
     if not isinstance(data, dict) or not isinstance(data.get("profiles"), list) \
             or len(data["profiles"]) > MAX_PROFILES:
         raise ValueError(f"profiles must be a list of at most {MAX_PROFILES}")
@@ -64,6 +66,10 @@ def check(data) -> dict:
         if not isinstance(m, str) or not norm(m) or len(m) > 60:
             raise ValueError("each profile needs a client name to match (letters or digits)")
         out.append({"match": m.strip(), "scopes": _scopes(p.get("scopes"), m)})
+        if "tools" in p:
+            if p["tools"] not in TOOLS:
+                raise ValueError(f"{m}: tools must be one of {', '.join(TOOLS)}")
+            out[-1]["tools"] = p["tools"]
     return {"profiles": out, "unknown": _scopes(data.get("unknown"), "unknown")}
 
 
@@ -96,6 +102,12 @@ def scopes_of(data: dict, client: str) -> list[str]:
     """The scopes as stored for `client`: its first matching profile's, else `unknown`."""
     i = match(data, client)
     return data["unknown"] if i is None else data["profiles"][i]["scopes"]
+
+
+def tools_of(data: dict, client: str) -> str | None:
+    """The `tools` of the first profile matching `client`; None when it sets none."""
+    i = match(data, client)
+    return None if i is None else data["profiles"][i].get("tools")
 
 
 def scopes_for(data: dict, client: str) -> frozenset[str] | None:

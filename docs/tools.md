@@ -2,9 +2,9 @@
 
 This file is the contract between the MCP server, the CLI and the skill. Change it only together with the code it describes.
 
-**Guarded MCP contract (D7 §4.1).** `tests/test_mcp_contract.py` checks the served tools against `tests/fixtures/contract/mcp-1.json` (each tool's `inputSchema` and annotations for an owner, a reader and a `--private` server; the resource URIs; the `keepfold` prompt; the error codes below) and each tool's top-level result keys against `results-1.json`. The contract may only grow: a new tool, a new optional argument, a new enum value, a relaxed `required` or a new result key. A removed or renamed tool or argument, a type change, an optional argument made required, a dropped enum value or a changed default fails the test. Descriptions and `display` text are not frozen. The snapshots are rewritten only with `KEEPFOLD_WRITE_CONTRACT=1`, and this line must then name the new `mcp-1.json`'s sha256. The `mcp` SDK is pinned exactly, and every use of its internals lives in `keepfold/mcp_adapter.py`.
+**Guarded MCP contract (D7 §4.1).** `tests/test_mcp_contract.py` checks the served tools against `tests/fixtures/contract/mcp-1.json` (each tool's `inputSchema` and annotations as tools/list serves them to an owner, a reader, a `--private` server and an owner's client under the "five" profile (`mcp.tools: five`); the resource URIs; the `keepfold` prompt; the error codes below) and each tool's top-level result keys against `results-1.json`. The contract may only grow: a new tool, a new optional argument, a new enum value, a relaxed `required` or a new result key. A removed or renamed tool or argument, a type change, an optional argument made required, a dropped enum value or a changed default fails the test. Descriptions and `display` text are not frozen. The snapshots are rewritten only with `KEEPFOLD_WRITE_CONTRACT=1`, and this line must then name the new `mcp-1.json`'s sha256. The `mcp` SDK is pinned exactly, and every use of its internals lives in `keepfold/mcp_adapter.py`.
 
-contract-sha: b691e431ce752f2054db725d08a77694c323ce8375f9d28ba9f4376734a327fb
+contract-sha: c42b3cb6602850b372c83a84e5245e2a3bcdcc08fec560c367bb67637e28fffb
 
 ## Conventions
 - **Names.** Tools are named `keepfold_*`, all arguments are snake_case, and dates are local ISO dates.
