@@ -132,15 +132,12 @@ def _in_icloud_documents(root: Path) -> bool:
             and any(root.is_relative_to((home / d).resolve()) for d in ("Documents", "Desktop")))
 
 
-def offline(root: Path) -> int | None:
-    """How many pages and event files (.md, .jsonl) under `root` are cloud placeholders not on
-    this PC now (OFFLINE_ATTRS: reading one downloads it, or fails offline); None where the
-    attributes cannot be checked. Walked as `find` walks: no dot folders, no browse/private/."""
-    if not can_check_attributes():
-        return None
+def _files(root: Path):
+    """Entries of the pages and event files (.md, .jsonl) under `root`, walked as `find` walks:
+    no dot folders, no browse/private/."""
     root = Path(root)
     private = os.path.normcase(os.path.join(root, *PRIVATE_BROWSE_DIR.split("/")))
-    n, todo = 0, [str(root)]
+    todo = [str(root)]
     while todo:
         try:
             with os.scandir(todo.pop()) as it:
@@ -153,8 +150,32 @@ def offline(root: Path) -> int | None:
             if e.is_dir(follow_symlinks=False):
                 if os.path.normcase(e.path) != private:
                     todo.append(e.path)
-            elif e.name.endswith((".md", ".jsonl")) and attributes(e) & OFFLINE_ATTRS:
-                n += 1
+            elif e.name.endswith((".md", ".jsonl")):
+                yield e
+
+
+def offline(root: Path) -> int | None:
+    """How many pages and event files (.md, .jsonl) under `root` are cloud placeholders not on
+    this PC now (OFFLINE_ATTRS: reading one downloads it, or fails offline); None where the
+    attributes cannot be checked."""
+    if not can_check_attributes():
+        return None
+    return sum(bool(attributes(e) & OFFLINE_ATTRS) for e in _files(root))
+
+
+def unreadable(root: Path) -> int:
+    """How many pages and event files cannot be read as UTF-8 text: a placeholder (counted
+    without opening it, so nothing downloads), a read error or a broken encoding."""
+    n = 0
+    for e in _files(root):
+        if can_check_attributes() and attributes(e) & OFFLINE_ATTRS:
+            n += 1
+            continue
+        try:
+            with open(e.path, "rb") as f:
+                f.read().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            n += 1
     return n
 
 
