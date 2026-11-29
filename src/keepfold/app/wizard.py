@@ -41,7 +41,7 @@ MODELS = [
      "lms": "qwen/qwen3.5-9b", "size": "about 6 GB", "bytes": 6 * 10**9,
      "tradeoff": "The best answers; slow without 10 GB or more."},
 ]
-EMBED = {"size": "about 150 MB", "source": "huggingface.co"}
+EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
 # council 18 Nov: connect first (the first useful result; recall falls back to keywords until
 # the search model is in), then the search model; the multi-GB local model is optional
 ORDER = ("vault", "connect", "embed", "history", "llm")

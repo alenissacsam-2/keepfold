@@ -270,7 +270,7 @@ def check_search_model() -> tuple[str, str, str, str]:
             if installer() else f"Open Keepfold from {p}, then Setup → Search model → Use "
             "this model."
             if (p := app_place()) else
-            "Run `keepfold model download` (about 150 MB, once) or use `keepfold app` → Setup.")
+            "Run `keepfold model download` (about 65 MB, once) or use `keepfold app` → Setup.")
 
 
 def check_on_path() -> tuple[str, str, str, str]:
