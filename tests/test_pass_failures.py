@@ -16,6 +16,7 @@ from test_app import vault as vault  # noqa: F401 (fixture)
 from keepfold import browse_serve, chat_import, fact_harvest, flags, rollups
 from keepfold.app import server, status, targets
 from keepfold.night import extract, health, ledger, passes
+from keepfold.night import file as night_file
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -28,7 +29,8 @@ CALLEES = {"live_import": (server.App, "auto_import"),
            "tidy": (server.App, "tidy_about_me"), "safety_net": (server.App, "safety_net_auto"),
            "fact_harvest": (fact_harvest, "auto"), "chat_import": (server.App, "chat_import_auto"),
            "rules_refresh": (targets, "refresh_rules"), "updates": (server.App, "update_quietly"),
-           "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick")}
+           "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick"),
+           "file": (night_file, "run")}
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
 

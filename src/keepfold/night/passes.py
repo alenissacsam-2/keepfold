@@ -45,3 +45,11 @@ def _extract(app, until):
 
 
 register("extract", _extract, "Read chats")  # D8 §10's row name
+
+
+def _file(app, until):
+    from keepfold.night import file  # heavy imports: only when a tick runs
+    return file.run(app, until)
+
+
+register("file", _file, "File into topics")  # N5; D8 §10's row name
