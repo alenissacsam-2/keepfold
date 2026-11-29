@@ -41,6 +41,7 @@ from keepfold import (
     xray,
 )
 from keepfold import query as qparse
+from keepfold.browse import items as visit_items
 from keepfold.chat_study import study_answer  # noqa: F401  chat.study_answer, beside site_list
 
 # dates in a question: the rules live in keepfold.dates (`pin` shares them); chat._when and the
@@ -494,12 +495,9 @@ _WATCH_WORDS = frozenset(
     "latest last newest most recent recently ever all how many number count list every "
     "everything online so far till until now lately ve".split())
 WATCH_SHOWN = 40  # items listed; the rest are counted
-# a page or a list of a video site, not something watched (after a 2-letter region: /in/...)
-_NOT_WATCHED = frozenset("search results browse explore home login signin signup account "
-                         "settings profiles profile mylist my-list my-space watchlist feed "
-                         "channel channels categories genre genres help".split())
-_TAIL = re.compile(r"\s*(?:[-|–—•]\s*)+(?:" + "|".join(
-    re.escape(n) for _, n, _ in SERVICES) + r"|Hotstar|Disney\+ Hotstar|Prime Video)\s*$", re.I)
+# what counts as watched and a title's service tail: the visit items' rules (one place)
+_NOT_WATCHED, _TAIL = visit_items.NOT_WATCHED, visit_items.TAIL
+_watched_item = visit_items.watched_item
 
 
 def asks_watch(text: str, today: date | None = None) -> dict | None:
@@ -523,20 +521,6 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
             "one": (old or bool(_LATE.search(rest))) and not _PLURAL.search(rest)
             and not _HOW_MANY.search(rest),
             "count": bool(_HOW_MANY.search(rest))}
-
-
-def _watched_item(site: str, url: str, vid) -> bool:
-    """A visit that watched something: a YouTube video or short; elsewhere any page but a
-    site's home, search, browse or account pages."""
-    from urllib.parse import urlsplit
-
-    path = urlsplit(url).path
-    if site in ("youtube.com", "youtu.be"):
-        return bool(vid) or path.startswith("/shorts/")
-    parts = [p for p in path.lower().split("/") if p]
-    if parts and len(parts[0]) == 2:  # a region: jiohotstar.com/in/shows/...
-        parts = parts[1:]
-    return bool(parts) and parts[0] not in _NOT_WATCHED
 
 
 def _watched(vault: Vault, lo: str, hi: str, sources: dict, want: set | None) -> list:
@@ -1637,7 +1621,7 @@ def _retrieve(t: SimpleNamespace) -> None:
             k = s["passages"] - len(found)
             if k > 0 and (not (files or read) or semantic.load_embedder() is not None):
                 left = ask.BUDGET - sum(len(p["text"]) for p in found)
-                seen = {p["path"] for p in found}
+                seen = {p.get("key", p["path"]) for p in found}  # a visit: by its item
                 # two halves: half the passages each, merged; a half leaning on the other
                 # ("... and what course does he teach?") is searched with it
                 for q, g, n in searches or [(query, got, k)]:
@@ -1653,11 +1637,11 @@ def _retrieve(t: SimpleNamespace) -> None:
                                            topic=topic(said if g is got else q, g[2])
                                            if g else "", stats=st,
                                            reading=qparse.parse(q, today)):  # its services
-                        if p["path"] in seen:
+                        if p.get("key", p["path"]) in seen:
                             continue
                         if len(p["text"]) > left:  # the file's passages took their share
                             break
-                        seen.add(p["path"])
+                        seen.add(p.get("key", p["path"]))
                         left -= len(p["text"])
                         found.append(p)
                     if "matched" in st:

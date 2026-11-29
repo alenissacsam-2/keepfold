@@ -132,6 +132,8 @@ def _visit(e, de: bool = False) -> Visit | None:
     url = e.get("titleUrl")
     if kind is None or not isinstance(url, str) or not url.startswith("http"):
         return None
+    if _ad(e) or _post(url):  # an ad shown, or a channel's community post: nothing watched
+        return None
     try:
         start = datetime.fromisoformat(str(e.get("time")).replace("Z", "+00:00")).astimezone(UTC)
     except ValueError:
@@ -147,6 +149,21 @@ def _visit(e, de: bool = False) -> Visit | None:
         title = _DE_VERB.sub("", title)
     return Visit(start, url, title, 0.0,
                  source=f"takeout/{kind}", channel=channel if isinstance(channel, str) else "")
+
+
+ADS = "From Google Ads"  # a row's details when YouTube showed it as an ad (English exports)
+
+
+def _ad(e: dict) -> bool:
+    d = e.get("details")
+    return isinstance(d, list) and any(isinstance(x, dict) and x.get("name") == ADS for x in d)
+
+
+def _post(url: str) -> bool:
+    """A YouTube community post (youtube.com/post/...), not a video."""
+    u = urlsplit(url)
+    return (u.hostname or "").removeprefix("www.").removeprefix("m.") == "youtube.com" \
+        and u.path.startswith("/post/")
 
 
 # Takeout's HTML: one div.outer-cell per row, holding a header-cell (the product), a
@@ -223,8 +240,8 @@ def when(text: str) -> datetime | None:
 
 
 class _Cells(HTMLParser):
-    """Each outer cell as [header, content lines, product, "Products:" label]; a line is
-    [(text, href or None)]."""
+    """Each outer cell as [header, content lines, product, "Products:" label, an ad's "From
+    Google Ads" detail]; a line is [(text, href or None)]."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -236,7 +253,7 @@ class _Cells(HTMLParser):
             cls = a.get("class") or ""
             self.divs.append(cls)
             if "outer-cell" in cls:
-                self.cells.append(["", [[]], "", ""])
+                self.cells.append(["", [[]], "", "", False])
                 self.mode = None
             elif self.cells and "header-cell" in cls:
                 self.mode = "header"
@@ -264,7 +281,9 @@ class _Cells(HTMLParser):
         elif self.mode == "content":
             cell[1][-1].append((data, self.href))
         elif self.mode == "caption" and data.strip():
-            if cell[2] == "?":  # the text right after <b>Products:</b>
+            if data.strip() == ADS:  # under "Details:"
+                cell[4] = True
+            elif cell[2] == "?":  # the text right after <b>Products:</b>
                 cell[2] = data.strip()
             elif data.strip() in _PRODUCTS_LABEL:
                 cell[2], cell[3] = "?", data.strip()
@@ -272,7 +291,8 @@ class _Cells(HTMLParser):
 
 def html_rows(data: bytes, name: str = "MyActivity.html") -> tuple[list[dict], int]:
     """An HTML My Activity file as the JSON export's rows (header, title, titleUrl,
-    subtitles, time, products, safeHtmlItem for a Gemini answer), and how many rows were
+    subtitles, time, products, details for an ad, safeHtmlItem for a Gemini answer), and how
+    many rows were
     skipped because their time could not be read."""
     p = _Cells()
     p.feed(data.decode("utf-8", errors="replace"))
@@ -281,7 +301,7 @@ def html_rows(data: bytes, name: str = "MyActivity.html") -> tuple[list[dict], i
         raise VaultError("invalid_argument", f"{name} is HTML that Keepfold cannot read as Takeout "
                          f"My Activity. {READ_HINT}")
     rows, skipped = [], 0
-    for header, lines, product, label in p.cells:
+    for header, lines, product, label, ad in p.cells:
         text = [" ".join("".join(t for t, _ in line).split()) for line in lines]
         # the first line that reads as a time: a title such as "notes 2024 v1.12.03" may match
         i, t = next(((i, w) for i, s in enumerate(text) if _TIME.search(s) and (w := when(s))),
@@ -298,6 +318,8 @@ def html_rows(data: bytes, name: str = "MyActivity.html") -> tuple[list[dict], i
                "time": t.isoformat().replace("+00:00", "Z"), "products": [product or header]}
         if label == "Produkte:":
             row["de"] = True
+        if ad:
+            row["details"] = [{"name": ADS}]
         url = next((h for _, h in lines[0] if h), None)
         if url:
             row["titleUrl"] = url

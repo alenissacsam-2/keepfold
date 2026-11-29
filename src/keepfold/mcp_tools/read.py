@@ -3,6 +3,8 @@ vault holds, read back. A mixin of `keepfold.mcp_server.Keepfold`."""
 
 from __future__ import annotations
 
+import logging
+import sqlite3
 import time
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
@@ -49,6 +51,9 @@ from keepfold.vault import VaultError, check_day, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
+
+log = logging.getLogger(__name__)
+VISITS_MAX = 5  # SEARCH3: visit items a recall, find or context adds
 
 
 class ReadTools:
@@ -268,13 +273,16 @@ class ReadTools:
                                        MAX_HITS if q and q.sort else limit, keep=keep,
                                        syntax=True)
                 hits = self._q_hits(q, hits, None, limit) if q else hits
+        # SEARCH3: a plain search also finds the visit items, by their words
+        seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
+        more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
-            return self._said(q, {**_find_out(hits), "next": self._next(
+            return self._said(q, {**_find_out(hits), **more, "next": self._next(
                 "Call keepfold_read on an id for details.")})
         s = self._searched(("concept",) if kind in ("due", "ready", "weak") else
                            (kind,) if kind else (), keep, "where filter" if listing else "keyword")
-        return self._said(q, {**_find_out(hits), "searched": s, "next": self._next(self._absent(
-            s, False, "Loosen the where filter." if listing else "Try other words or "
+        return self._said(q, {**_find_out(hits), **more, "searched": s, "next": self._next(
+            self._absent(s, False, "Loosen the where filter." if listing else "Try other words or "
             "keepfold_recall (by meaning); if the user says it is new, keepfold_add it."))})
 
     def _hit_day(self):
@@ -282,6 +290,35 @@ class ReadTools:
         notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
         return lambda h: self._day_of(h["id"], notes[h["id"]], paths.get(h["id"])) \
             if h["id"] in notes else ""
+
+    def _visits(self, text: str, q, meaning: bool = True, limit: int = VISITS_MAX,
+                expose: bool = True) -> list[str]:
+        """SEARCH3: the visit items (a video or page visited) for `text` that a public day page
+        may show now (`browse.items.search` as viewer "mcp": never a private or local-only
+        title), within `q`'s range and services, earliest or latest first when it asks, as
+        plain lines (wrap them); [] for a client that gets no page (core only). Each line cites
+        its public day page when one is on disk. A title served is outside text: with
+        `expose` (not a dry prime) the session is exposed, as by a browse page (SEC8)."""
+        if not (text or "").strip() or self._core_only():
+            return []
+        from keepfold.browse import items
+
+        try:
+            found = items.search(self.vault, q.topic if q else text, limit, viewer="mcp",
+                                 between=q.between if q else None,
+                                 domains=q.domains() if q and q.sites else None,
+                                 today=date.fromisoformat(local_day(self._now())),
+                                 meaning=meaning)
+        except (OSError, sqlite3.Error) as e:  # the browsing store is optional
+            log.warning("visit items not searched: %s", type(e).__name__)
+            return []
+        found = q.order(found) if q is not None else found
+        if found and expose:
+            self.sessions.expose()
+        return [items.line(p) + (f" · [[{p['path'][len('browse/'):-3]}]]"
+                                 if p["path"].startswith("browse/browse-")
+                                 and (self.vault.root / p["path"]).is_file() else "")
+                for p in found]
 
     @staticmethod
     def _said(q, out: dict) -> dict:
@@ -357,6 +394,8 @@ class ReadTools:
                                              "keyword + meaning", chats)
             out["next"] = self._next(self._absent(out["searched"], weak, "Try other words"
                                                   + ("." if chats else " or chats=true.")))
+        if not check and (seen := self._visits(q.topic if q else query, q)):
+            out["visits"] = _wrap("visits", "\n".join(seen))  # SEARCH3: no page ids
         if check:
             out["checks"] = self._checks(sentences)
             out["next"] = CHECK_NEXT
@@ -577,6 +616,8 @@ class ReadTools:
                 put("Related", "\n".join(rel), "related", CONTEXT_CAPS["related"])
             ids = [h["id"] for h in hits]
             served["related"], trimmed["related"] = ids[:len(rel)], ids[len(rel):]
+            if seen := self._visits(topic, q):  # SEARCH3: the videos and pages visited
+                put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
         if scope in ("all", "projects") and access.scope_kind(self._scopes(), "project"):
             lines = [f"- {n.fields.get('title') or n.id}"
                      + (f" — {n.fields['summary']}" if n.fields.get("summary") else "")

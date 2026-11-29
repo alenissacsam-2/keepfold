@@ -23,8 +23,9 @@ once `migrate` moved them out of the vault: the per-site numbers the brain and C
 no reader ever scans the visits; `prof` holds what the CSVs and profiles need, so they are
 made from rows); site_days (`sites.record`'s counts per day and site key, with a lean copy
 for Chat; site-days.json is read in once by `legacy.migrate` through `migrate_days`); judged
-(`ingest`'s privacy memo). Indexes: visits by day and by text hash; a first import into an
-empty store makes them after its rows (`bulk`).
+(`ingest`'s privacy memo); item_days and items (`keepfold.browse.items`: one searchable row per
+video or page visited, made with each day's pages). Indexes: visits by day and by text hash;
+a first import into an empty store makes them after its rows (`bulk`).
 
 Not built yet (SPEC-browse-events): the tombstone ledger (a forget deletes rows, it is not a
 remembered rule) and the source manager (sources are the browsers found, "extension" and
@@ -86,6 +87,15 @@ CREATE TABLE IF NOT EXISTS site_days(day TEXT NOT NULL, key TEXT NOT NULL, site 
     lean TEXT NOT NULL, counts TEXT NOT NULL, PRIMARY KEY(day, key));
 CREATE INDEX IF NOT EXISTS site_days_site ON site_days(site);
 CREATE TABLE IF NOT EXISTS judged(h TEXT PRIMARY KEY, kept TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS item_days(day TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL,
+    secs REAL NOT NULL, ts REAL NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
+    host TEXT NOT NULL, site TEXT NOT NULL, category TEXT, maybe INTEGER NOT NULL, video TEXT,
+    channel TEXT NOT NULL, PRIMARY KEY(day, key));
+CREATE INDEX IF NOT EXISTS item_days_key ON item_days(key);
+CREATE TABLE IF NOT EXISTS items(key TEXT PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL,
+    host TEXT NOT NULL, site TEXT NOT NULL, category TEXT, maybe INTEGER NOT NULL, video TEXT,
+    channel TEXT NOT NULL, first TEXT NOT NULL, last TEXT NOT NULL, n INTEGER NOT NULL,
+    secs REAL NOT NULL, ts REAL NOT NULL, text TEXT NOT NULL);
 """
 _INDEXES = (("visits_day", "visits(day, ts)"), ("visits_tkey", "visits(tkey)"))
 _COLS = ("source", "native", "ts", "day", "url", "title", "host", "site", "category", "maybe",
@@ -904,18 +914,21 @@ def forget_rows(vault: Vault, rule, gone: dict, text_sig) -> Counter:
     c: Counter = Counter()
     if not exists(vault):
         return c
+    from keepfold.browse import items
+
     llm = rule.llm or {}
     with closing(connect(vault)) as con:
-        drop, blank, days_ = [], [], set()
-        for (rid, day, url, title, host, site, cat, search, channel,
-             excerpt) in con.execute("SELECT rowid, day, url, title, host, site, category, "
-                                     "search, channel, excerpt FROM visits"):
+        drop, blank, days_, pairs = [], [], set(), set()
+        for (rid, day, url, title, host, site, cat, search, channel, excerpt,
+             video) in con.execute("SELECT rowid, day, url, title, host, site, category, "
+                                   "search, channel, excerpt, video FROM visits"):
             goes, k = _goes(rule, llm, url, title, host, site, cat, search, channel)
             if k is not None and k.private and excerpt:
                 blank.append(rid)
             if goes:
                 drop.append(rid)
                 days_.add(day)
+                pairs.add((day, items.key_of(url, video)))
                 for t in (title, search):
                     if t:
                         gone[day].add(text_sig(t))
@@ -936,6 +949,7 @@ def forget_rows(vault: Vault, rule, gone: dict, text_sig) -> Counter:
             con.executemany("UPDATE visits SET excerpt = '' WHERE rowid = ?",
                             [(r,) for r in blank])
             con.executemany("DELETE FROM judged WHERE h = ?", memo)
+            c["store_items"] = items.drop(con, pairs)  # their items' titles go now too
             mark(con, days_)
             sites_gone = [(s, h) for s, h, cat in con.execute(
                 "SELECT site, hidden, category FROM site_pages") if rule.site(s, cat or "", llm)]
