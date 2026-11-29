@@ -32,7 +32,11 @@ PASS = "file"
 LABEL = "File into topics"  # D8 §10's Status row
 UNSURE = 0.71  # D8 §5.2: the unsure band runs from here to topics.FLOOR
 CAP = 200  # chats filed per tick
-RETRY = ("todo", "failed")  # ledger states the pass may still file
+# ledger states the pass may still file. A failed item (its hub deleted between its event and
+# its write) is settled once: record would redo that same logged item on every tick.
+# shortcut: it stays unfiled, even after a transient vault_locked; refile it with fresh
+# centroids once record can drop a logged item that will never apply.
+RETRY = ("todo",)
 CODING = re.compile(r"^Coding session in ", re.M)  # chat_import's coding-session summary
 PROJECTS = "projects"  # the Projects topic: a hub with this title, any case
 
@@ -49,8 +53,8 @@ def band(a: topics.Attach) -> tuple[str, str | None]:
 
 def left_alone(events, ledger: Ledger) -> set[str]:
     """Pages the night never files again (D8 §6.3 rule 4): the latest live `filed` entry is by
-    hand or an Undo, a filing of it was voided, or its ledger row is past todo or failed (done:
-    filed once, so an unfiled page now was unfiled by the owner)."""
+    hand or an Undo, a filing of it was voided, or its ledger row is past todo (done: filed
+    once, so an unfiled page now was unfiled by the owner; failed: settled once, see RETRY)."""
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     last: dict[str, object] = {}
     out: set[str] = set()

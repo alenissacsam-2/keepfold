@@ -157,8 +157,43 @@ def test_a_latest_hand_entry_leaves_the_chat_alone(chats):
     gone = {"kind": "log", "id": "e4", "payload": {"kind": "filed", "items": [
         {"page": "d", "hubs": ["h"], "prev": [], "how": "sure"}]}}
     led = types.SimpleNamespace(items=lambda p, s=None: [
-        {"item": "c", "state": "owner"}, {"item": "e", "state": "failed"}])
-    assert night_file.left_alone([one, hand, void, gone], led) == {"a", "c", "d"}
+        {"item": "c", "state": "owner"}, {"item": "e", "state": "failed"},
+        {"item": "f", "state": "todo"}])
+    assert night_file.left_alone([one, hand, void, gone], led) == {"a", "c", "d", "e"}
+
+
+def test_a_hub_deleted_mid_filing_is_settled_once(chats, monkeypatch):
+    """The hub goes between the `filed` event and its write: the item is failed once and no
+    later tick redoes it (record would otherwise re-settle the logged item every tick)."""
+    from keepfold.night import record
+    log_items = record.log_items
+
+    def then_delete(*a, **k):
+        out = log_items(*a, **k)
+        (chats / "notes/a-x-1.md").unlink()
+        return out
+
+    monkeypatch.setattr(record, "log_items", then_delete)
+    assert run(chats)["failed"] == 1
+    monkeypatch.setattr(record, "log_items", log_items)
+    led = ledger.Ledger(Vault(chats))
+    try:
+        assert led.get("file", "loose-0")["state"] == "failed"
+    finally:
+        led.close()
+    hub(chats, "x-new", "X new", "my-topic-map")  # loose-0 is sure again, under another hub
+    for k in range(3):
+        page(chats, f"p-new-{k}", f"{BASE} d0", ["x-new"])
+    tries = []
+    apply = record.APPLY["filed"]
+    monkeypatch.setitem(record.APPLY, "filed",
+                        lambda v, it: tries.append(it["page"]) or apply(v, it))
+    page0 = (chats / "resources/loose-0.md").read_bytes()
+    for _ in range(2):  # (a-x-1's old pages now file under x-new: not this test's)
+        assert "failed" not in run(chats)
+    assert "loose-0" not in tries and (chats / "resources/loose-0.md").read_bytes() == page0
+    assert [it["page"] for e in filed(chats) for it in e["payload"]["items"]
+            ].count("loose-0") == 1
 
 
 # ---- coding sessions ----------------------------------------------------------------------
