@@ -347,15 +347,95 @@ def session_dirs(cwd=None) -> tuple:
     return cwd or os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR")
 
 
+# SEC8 (D6 fix 8): a Bash command that can reach the network, judged from its text alone.
+# shortcut: a word list, not a shell parser. It misses a script or program that fetches by itself
+# (`uv run x.py`, `python -c` without these words, `make`), aliases, functions and commands built
+# from variables or encodings, and UNC paths; it also fires on these words inside quoted text
+# (a commit message). Upgrade to a parser if either side bites.
+NETWORK = re.compile(
+    r"(?<![\w-])(curl|wget|aria2c|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|"
+    r"Start-BitsTransfer|bitsadmin|certutil|ssh|scp|sftp|ftp|rsync|telnet|nc|ncat|netcat|gh|"
+    r"uvx|npx|pnpx|bunx|winget|choco|scoop|brew|apt|apt-get|dnf|yum|pacman|docker|podman|"
+    r"git\s+(push|pull|fetch|clone|ls-remote|submodule)|"
+    r"(pip3?|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba)\s+(install|add|i|get|update|upgrade)|"
+    r"uv\s+(add|sync|lock|tool\s+install)|urllib|httpx|requests\.(get|post|head)|Net\.WebClient|"
+    r"HttpClient)(?![\w-])|(https?|ftp)://", re.I)
+
+
+def _inside(path: str, dirs: tuple) -> bool:
+    """`path` (relative to the first of `dirs`) lies in one of `dirs`, by whole components and
+    case-insensitively on Windows; symlinks resolved."""
+    def norm(p) -> Path:
+        return Path(os.path.normcase(str(Path(p).expanduser().resolve())))
+    p = norm(Path(dirs[0]) / path)  # an absolute `path` ignores the base
+    return any(d and (p == (n := norm(d)) or n in p.parents) for d in dirs)
+
+
+def _exposes(tool: str, hook: dict) -> bool:
+    """SEC8: whether this tool call brought outside text in. A `Read` outside the session's
+    project and a `Bash` command that can reach the network do; so does anything else the
+    matcher let through (`Task`, web tools, other MCP servers). Unreadable input counts."""
+    args = hook.get("tool_input") if isinstance(hook.get("tool_input"), dict) else {}
+    if tool == "Read":
+        path, cwd = args.get("file_path"), hook.get("cwd")
+        return not (isinstance(path, str) and path.strip() and _inside(
+            path, session_dirs(cwd if isinstance(cwd, str) and cwd else None)))
+    if tool in ("Bash", "PowerShell"):
+        cmd = args.get("command")
+        return not isinstance(cmd, str) or NETWORK.search(cmd) is not None
+    return True
+
+
+def _exposing(raw: str) -> tuple[str, dict] | None:
+    """(tool name, payload) when this hook payload brought outside text in and the vault does
+    not already hold this session's fresh marker, else None. Raises on a payload that is not
+    JSON."""
+    hook = json.loads(raw)
+    tool = hook.get("tool_name") if isinstance(hook, dict) else None
+    if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
+            tool) or not _exposes(tool, hook) or _marked(hook.get("session_id")):
+        return None
+    return tool, hook
+
+
+REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
+# config.yaml's top-level `vault:` value, block (`vault: D:/V`) or flow (`{exclude: [], vault:
+# D:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
+VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)",
+                        re.M)
+
+
+def _marked(sid) -> bool:
+    """True when the vault's marker is this session's and under REFRESH_S old, so the call has
+    nothing to add. Read-only and cheap (no YAML, no keepfold.vault, both ~0.3 s cold): the
+    vault is config.yaml's `vault:` line found by a regex, else KEEPFOLD_VAULT, as in
+    `_vault_root`; a misread only means the full path runs. shortcut: a Keepfold server that
+    starts within REFRESH_S after the last write misses this session's exposure until the next
+    rewrite; key the marker by server start if that bites."""
+    if not isinstance(sid, str) or not sid:
+        return False
+    try:
+        m = VAULT_LINE.search(_config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        m = None
+    root = m[2] if m else os.environ.get("KEEPFOLD_VAULT")
+    if not root:
+        return False
+    p = Path(root) / MARKER
+    try:
+        return (time.time() - p.stat().st_mtime < REFRESH_S
+                and json.loads(p.read_text(encoding="utf-8")).get("session_id") == sid[:200])
+    except (OSError, ValueError, AttributeError):  # missing, half-written or not a dict
+        return False
+
+
 def run(raw: str) -> bool:
     """Write the marker for one hook payload; True if written. Never raises: a hook must not
     fail the tool call it follows."""
     try:
-        hook = json.loads(raw)
-        tool = hook.get("tool_name")
-        if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
-                tool):
+        if (got := _exposing(raw)) is None:
             return False
+        tool, hook = got
         root = _vault_root()
         if root is None or not root.is_dir():
             return False
@@ -389,14 +469,23 @@ def cap_blas() -> None:
 
 def main() -> None:
     """The `keepfold` console script."""
+    raw = None
+    if sys.argv[1:2] == ["taint"]:  # SEC8: after every Read and Bash, so the no is decided first
+        raw = read_stdin()
+        try:
+            quiet = _exposing(raw) is None
+        except Exception:  # noqa: BLE001  (garbage stdin: run() would write nothing either)
+            quiet = True
+        if quiet:  # it reads no home and writes nothing, so the ~/.cortex move (migrate below)
+            return  # waits for the next call that does more
     cap_blas()
     from keepfold import migrate  # first: ~/.cortex moves before anything reads the home
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
     # R7: `--client codex|gemini` (keepfold.app.targets writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
-    if sys.argv[1:2] == ["taint"]:
-        run(read_stdin())
+    if raw is not None:
+        run(raw)
         return  # exit 0, nothing on stdout
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
         from keepfold import brain_client

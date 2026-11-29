@@ -213,6 +213,8 @@ class PrimeTools:
             put("Related", "\n".join(rel), "related", PRIME_CAPS["related"] - cost,
                 prime.more(len(ids) - len(rel), "related"))
         xr["served"]["related"], xr["trimmed"]["related"] = ids[:len(rel)], ids[len(rel):]
+        for i in ids[:len(rel)] if save else []:  # SEC8: an outside page served exposes; no dry run
+            self._expose_on(i, notes[i]["kind"], notes[i]["fields"])
         # open mistakes on the hit concepts, as keepfold_context lists them
         ids = list(dict.fromkeys(
             m for h in hits if h.get("kind") == "concept" and h.get("match") != "linked"

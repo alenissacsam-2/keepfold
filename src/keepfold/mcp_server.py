@@ -504,7 +504,9 @@ async def _ask_click(ctx: Context, id: str, op: str, text: str,
     """Idea 11, the resolver of keepfold_patch's `click`: before a `user_confirmed` line on a
     claim page is written, ask the user in a form-elicitation dialog if the client offers one.
     None: no dialog (no capability, or an error or timeout), so the model's relayed yes stands
-    as before. Claude Code shows the dialog; Claude Desktop and Chat support is unverified."""
+    as before. Claude Code shows the dialog; Claude Desktop and Chat support is unverified.
+    SEC8 (D6 fix 8): the dialog shows the whole line, so nothing hides past a cut; a core line
+    over patch.CORE_LINE gets no dialog, since keepfold_patch refuses it."""
     core = ctx.mcp_server.keepfold
     cap = getattr(ctx.client_capabilities, "elicitation", None)
     if not (user_confirmed and op in ("append_to_section", "revise") and core.role == "owner"
@@ -517,9 +519,12 @@ async def _ask_click(ctx: Context, id: str, op: str, text: str,
         return None  # the call itself reports the bad id
     if kind != "me" or nid not in claims.PAGES:
         return None
+    from keepfold.mcp_tools.patch import CORE_LINE  # patch imports this module
+    if nid == "core" and len(text.strip().removeprefix("- ")) > CORE_LINE:
+        return None
     ask = Elicit(f"Keepfold: save this line about you in me/{nid}.md?\n\n"
-                 f"{render.plain(text, 300)}\n\nAccept to save it; untick or decline to skip.",
-                 _Yes)
+                 f"{render.plain(text, len(text) + 1)}\n\nAccept to save it; untick or decline "
+                 "to skip.", _Yes)
     if not ctx.session.can_send_request:
         return ask  # 2026-07-28: the SDK asks through input_required and resumes the call
     try:  # the handshake era asks mid-call; on an error or timeout the relayed yes stands
