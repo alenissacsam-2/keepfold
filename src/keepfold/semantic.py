@@ -49,6 +49,7 @@ import numpy as np
 from keepfold import quarantine, vecstore
 from keepfold.events import local_day
 from keepfold.index import BM25, STOPWORDS, Index, _one_line, aliases
+from keepfold.textnorm import MARKS, WORD_RE, mostly_non_latin, normalize_for_search
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
 
@@ -997,7 +998,8 @@ def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
 def _terms(query: str) -> list[str]:
     """Distinct FTS terms without stopwords and, unless nothing else is left, QUESTION_WORDS;
     short words match exactly: a prefix like "i"* would hit most of the vault."""
-    words = [t for t in re.findall(r"\w+", (query or "").lower()) if t not in STOPWORDS]
+    words = [t for t in WORD_RE.findall(normalize_for_search((query or "").lower()))
+             if t not in STOPWORDS]
     words = [t for t in words if t not in QUESTION_WORDS] or words
     return list(dict.fromkeys(f'"{t}"' + ("*" if len(t) > 3 else "") for t in words))
 
@@ -1030,7 +1032,8 @@ def _neighbours(index: Index, id: str):
 
 
 MENTIONED_BY = 8  # R3a: the pages saying a page's name that count as linked, best BM25 first
-_WORD = re.compile(r"[\w-]+")  # a hyphenated id is one word: "dec-x" is not in "dec-x-v2"
+# a hyphenated id is one word ("dec-x" is not in "dec-x-v2"); Indic marks stay inside a word
+_WORD = re.compile(rf"[\w{MARKS}-]+")
 
 
 def _names(id: str, title: str, also: list[str] = ()) -> list[tuple[str, ...]]:
@@ -1057,7 +1060,8 @@ def _holds(words: list[str], name: tuple[str, ...]) -> bool:
 
 def _says(index: Index, name: tuple[str, ...]) -> list[str]:
     """The MENTIONED_BY pages whose body says `name` most (an FTS phrase, BM25 order)."""
-    phrase = " ".join(re.findall(r"\w+", " ".join(name)))  # word characters only: no FTS syntax
+    # word characters only: no FTS syntax
+    phrase = " ".join(WORD_RE.findall(normalize_for_search(" ".join(name))))
     return [] if not phrase else [i for (i,) in index.db.execute(
         "SELECT id FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ?",
         (f'body : "{phrase}"', MENTIONED_BY))]
@@ -1119,12 +1123,13 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     recent journal or chat page up to x(1 + RECENT_BOOST), or any recent dated page up to
     x(1 + CURRENT_BOOST) for an `is_current` query (`_factors`).
     With `rerank_with` (a `load_reranker` scorer) the top RERANK_POOL are reordered by it when
-    the top 3 are close (`_close`); otherwise they keep the first stage's order.
+    the top 3 are close (`_close`) and the query is not mostly non-Latin letters (the
+    cross-encoder is English: `mostly_non_latin`); otherwise they keep the first stage's order.
     `explain` (a dict) is filled with the score parts for `explained`. With `save` False (the
     app's dry run) the vector cache is read, never written (`vectors`)."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    if rerank_with is not None:
+    if rerank_with is not None and not mostly_non_latin(query):  # an English cross-encoder
         pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
                      explain, save)
         if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder

@@ -278,6 +278,27 @@ def test_reranker_skipped_when_the_top_is_clear(root, idx):
     assert calls == ["vehicle"]
 
 
+def test_english_reranker_skipped_for_non_latin_queries(root, monkeypatch):
+    monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
+    note(root, "notes/gaadi.md", "title: गाड़ी\n", "# गाड़ी\n\nगाड़ी का इंजन। വണ്ടി എഞ്ചിൻ")
+    note(root, "notes/vandi.md", "title: വണ്ടി\n", "# വണ്ടി\n\nവണ്ടി. गाड़ी")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    calls = []
+
+    def spy(query, texts):
+        calls.append(query)
+        return [0.0] * len(texts)
+
+    for q in ("गाड़ी", "വണ്ടി", "गाड़ी വണ്ടി car"):
+        assert len(semantic.recall(idx, q, FakeEmbed(), hops=0)) >= 2  # a rerank would run
+        assert ids(semantic.recall(idx, q, FakeEmbed(), hops=0, rerank_with=spy)) \
+            == ids(semantic.recall(idx, q, FakeEmbed(), hops=0))
+    assert calls == []
+    semantic.recall(idx, "vehicle गाड़ी", FakeEmbed(), hops=0, rerank_with=spy)
+    assert calls == ["vehicle गाड़ी"]  # mostly Latin letters: English and romanised keep it
+
+
 DEEP = "The vehicle broke down, so the car motor got fixed."
 
 

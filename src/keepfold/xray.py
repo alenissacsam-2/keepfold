@@ -25,6 +25,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
+from keepfold.textnorm import MARKS, normalize_for_search
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
 
 log = logging.getLogger(__name__)
@@ -323,7 +324,7 @@ TRACE_HITS = 5
 TRACE_WORDS = 8  # shared words shown per item
 TRACE_BODY = 1500  # characters of a page's body matched, after its title and summary
 TRACE_MAX = 4000  # characters of a pasted reply
-_WORD = re.compile(r"[^\W_]+")
+_WORD = re.compile(rf"(?:[^\W_]|[{MARKS}])+")  # the index's words (SEARCH3a)
 
 
 def _fold(w: str) -> str:
@@ -336,7 +337,8 @@ def _fold(w: str) -> str:
 def _words(text: str) -> list[str]:
     """Content words in order: lowercase, 3 or more characters, not an index.STOPWORDS one."""
     from keepfold.index import STOPWORDS
-    return [w for w in _WORD.findall(text.lower()) if len(w) >= 3 and w not in STOPWORDS]
+    return [w for w in _WORD.findall(normalize_for_search(text.lower()))
+            if len(w) >= 3 and w not in STOPWORDS]
 
 
 def _rarity(idx, words: list[str]) -> dict[str, float]:
