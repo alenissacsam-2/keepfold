@@ -166,7 +166,7 @@ PRESETS = {
              "licence": "MIT", "licence_url": "https://huggingface.co/BAAI/bge-small-en-v1.5"},
     "meaning": {"model": "onnx-community/embeddinggemma-2-ONNX", "dim": 768,
                 "query": "task: search result | query: ", "passage": "title: none | text: ",
-                "tag": "embeddinggemma-2", "size": "about 200 MB", "ram": "about 1.3 GB",
+                "tag": "embeddinggemma-2", "size": "about 200 MB", "ram": "about 2 GB",
                 "languages": "many languages, Hindi and Malayalam among them",
                 "licence": "Apache 2.0",
                 "licence_url": "https://ai.google.dev/gemma/docs/gemma_4_license",
