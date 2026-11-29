@@ -2398,7 +2398,8 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         preset: Annotated[str | None, typer.Option(
             "--preset", help="fast or meaning; default: the one chosen with `keepfold model "
                              "use` (fast until then).")] = None) -> None:
-    """Download the embedding and rerank models once, then build the vault's vector cache."""
+    """Download the embedding model once (the rerank model too when `rerank: true`), then build
+    the vault's vector cache."""
     from keepfold import semantic
 
     if voice:
@@ -2428,8 +2429,12 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
             typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
             embed = (semantic.load_embedder(download=True) if semantic.chosen() == p
                      else semantic.embedder_for(p, download=True))  # --preset fast, meaning chosen
-            typer.echo(f"reranker {semantic.RERANK_MODEL}: downloading if missing ...")
-            semantic.load_reranker(download=True)
+            if semantic.rerank_on():  # off by default since 0.8.0: no download for nothing
+                typer.echo(f"reranker {semantic.RERANK_MODEL}: downloading if missing ...")
+                semantic.load_reranker(download=True)
+            else:
+                typer.echo(f"reranker {semantic.RERANK_MODEL}: skipped (off; rerank: true in "
+                           "~/.keepfold/config.yaml turns it on)")
             (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
         else:
             s = semantic.PRESETS[p]

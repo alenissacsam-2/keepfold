@@ -266,8 +266,9 @@ def check_search_model() -> tuple[str, str, str, str]:
         return "PASS", "Search model", str(d), ""
     return ("WARN", "Search model", "not downloaded: recall uses keywords only and a history "
             "import files every page under Other",
-            "In the Keepfold app (Start menu), Setup → Download search model." if installer() else
-            f"Open Keepfold from {p}, then Setup → Download search model."
+            "In the Keepfold app (Start menu), Setup → Search model → Use this model."
+            if installer() else f"Open Keepfold from {p}, then Setup → Search model → Use "
+            "this model."
             if (p := app_place()) else
             "Run `keepfold model download` (about 150 MB, once) or use `keepfold app` → Setup.")
 

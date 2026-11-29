@@ -135,10 +135,18 @@ def indexed(root: Path) -> str | None:
                default=None)
 
 
+# the search model presets (semantic.PRESETS) as the app names them (SEARCH4d)
+SEARCH_NAMES = {"fast": "Fast", "meaning": "Best for meaning"}
+
+
 def embedding(root: Path | None = None) -> dict:
+    """`active`: the preset search uses; `pending`: the chosen one when it is downloaded but its
+    index not built yet (semantic.active waits for it)."""
     from keepfold import doctor, semantic
     d = semantic.models_dir()
-    out = {"downloaded": doctor.search_model_ready(root=root), "dir": str(d)}
+    now, chosen = semantic.active(root), semantic.chosen()
+    out = {"downloaded": doctor.search_model_ready(root=root), "dir": str(d), "active": now,
+           "pending": chosen if chosen != now and semantic.downloaded(chosen) else None}
     if root is not None:
         out["indexed"] = indexed(root)
     return out
@@ -564,10 +572,13 @@ def rows(root: Path | None) -> list[dict]:
         out.append(row)
     out.append(git_row())
     e = embedding(root if v["ok"] else None)
+    building = (f" {SEARCH_NAMES[e['pending']]} is building its index." if e["pending"]
+                else "")
     out.append({"id": "embed", "label": "Search model", "state": "ok" if e["downloaded"] else "off",
-                "value": "downloaded" if e["downloaded"] else "not downloaded",
-                "detail": "Finds notes by meaning, not just matching words." if e["downloaded"]
-                else "Without it, search matches words only.",
+                "value": f"downloaded, {SEARCH_NAMES[e['active']]} in use" if e["downloaded"]
+                else "not downloaded",
+                "detail": ("Finds notes by meaning, not just matching words." if e["downloaded"]
+                           else "Without it, search matches words only.") + building,
                 "action": None if e["downloaded"] else _go("setup", "Download")})
     from keepfold import clients
     from keepfold.app import targets

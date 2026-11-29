@@ -320,6 +320,7 @@
         if (!j || (initial && !j.running)) break;  // on open: only a job still running
         initial = false;
         showJob(j);
+        searchTick(j);
         const wl = wg.mine && $('wg-job');  // the welcome guide's own job: its line in the dialog too
         if (wl) { wg.job = j; const n = wgJobLine(); wl.className = n.className; wl.textContent = n.textContent; }
         if (!j.running) { finish(j); break; }
@@ -2418,6 +2419,30 @@
   const STEP_DESC = { vault: 'The folder where your notes live.', connect: 'Let Claude, Cursor and others read and add to it.',
     history: 'Old AI chats, notes and calendars.', llm: 'A small AI on this computer for Chat.', finish: 'Ask a first question and see what Keepfold knows.' };
   let stepIds = [];  // Setup's steps in order, for the numbers
+  // the Search model card's choices (SEARCH4d): fixed words; size and memory from the server's table
+  const SEARCH_WORDS = { fast: ['English first.', 'Licence: MIT.'],
+    meaning: ['Better at meaning, and at Hindi, Malayalam and many other languages.', 'Licence: Apache 2.0, with Gemma\'s prohibited use policy.'] };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function searchChoice(p, e) {
+    const [what, lic] = SEARCH_WORDS[p.id] || ['', ''];
+    const go = () => job('/api/setup/embed', { preset: p.id });
+    const use = () => (p.id === 'meaning' && e.ram_gb != null && e.ram_gb < 8
+      ? confirmDialog(p.name, 'Use it anyway', [h('p', { class: 'ink-2', text: `This computer has ${e.ram_gb} GB of memory. Best for meaning is meant for 8 GB or more and may slow the computer while it builds its index.` })], go)
+      : go());
+    const r = row(p.name, null, `${what} ${cap(p.size)} to download and ${p.ram} of memory.`,
+      [e.in_use === p.id ? h('span', { class: 'done-mark', text: 'In use' })
+        : btn('Use this model', use, 'btn lit', { 'aria-label': `Use this model: ${p.name}` })]);
+    if (p.id === 'fast') r.querySelector('.line1').append(h('span', { class: 'rec', text: 'default' }));
+    r.querySelector('.t').append(h('span', { class: 'sub' }, p.id === 'meaning' ? ext(p.licence_url, lic) : lic));
+    return r;
+  }
+  // while a search model job runs, Setup reads its state again every few seconds (the card's status line)
+  let searchLook = 0;
+  function searchTick(j) {
+    if (!(j.running && j.name === 'Downloading the search model' && current === 'setup') || Date.now() - searchLook < 4000) return;
+    searchLook = Date.now();
+    api('/api/setup').then((d) => { if (current === 'setup') renderSetup(d); }, () => {});
+  }
   function step(id, name, done, body, first, desc) {
     const cur = id === first;
     const title = name.replace(' (optional)', ''), optional = title !== name;
@@ -2461,9 +2486,11 @@
 
     const e = d.embed;
     const sEmbed = step('embed', 'Search model', e.done, [
-      row('Find notes by meaning', e.done ? 'downloaded' : 'not downloaded',
-        'Without it, search matches words only. It downloads once, works offline, then indexes your notes.',
-        [e.done ? null : btn(`Download search model (${e.size}, from ${e.source})`, () => job('/api/setup/embed', {}), 'btn lit')]),
+      note('Keepfold finds your notes by meaning with a model that runs on this computer. Pick the one that suits it.'),
+      e.line ? h('div', { class: 'pad', role: 'status' }, h('p', { class: 'ink-2', text: e.line }),
+        e.retry ? btn('Try again', () => job('/api/setup/embed', { preset: e.retry }), 'btn') : null) : null,
+      ...(e.busy ? [] : [...e.presets.map((p) => searchChoice(p, e)),
+        h('p', { class: 'pad ink-3 small', text: 'Writing in Hindi or Malayalam? Best for meaning finds those notes much better.' })]),
       row('Index my notes', e.indexed ? `indexed ${e.indexed}` : 'not yet', 'Reads every note once so search by meaning can find it. Safe to stop and run again.',
         [btn('Index my notes', () => job('/api/setup/index', {}), 'btn', { disabled: !(e.done && d.vault.done) })])], first,
       `Find notes by meaning. A download of ${e.size}, once.`);

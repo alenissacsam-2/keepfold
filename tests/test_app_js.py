@@ -838,7 +838,102 @@ def test_setup_shows_numbered_steps_with_progress(root_committed, tmp_path, monk
     assert five["marks"][5] == "6" and five["current"] == ["Try it"]
 
 
-WELCOME = HARNESS[:HARNESS.index("const out = {};")] + r"""
+SEARCH_CARD = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors, runs: [] };
+const card = () => $('setup').querySelectorAll('.step').find((b) => b.querySelector('h2').textContent === 'Search model');
+const useBtn = (name) => card().querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Use this model: ' + name);
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    for (const v of DATA.variants) {
+      DATA.routes['/api/setup'] = v;
+      nav.querySelectorAll('button').find((b) => b.dataset.s === 'status').fire('click');
+      await tick();
+      nav.querySelectorAll('button').find((b) => b.dataset.s === 'setup').fire('click');
+      await tick();
+      const c = card();
+      out.runs.push({ paras: c.querySelectorAll('p').map((p) => p.textContent),
+        rows: c.querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelectorAll('.rec').map((x) => x.textContent),
+          r.querySelectorAll('.sub').map((s) => s.textContent), r.querySelector('.acts') ? r.querySelector('.acts').textContent : null]),
+        links: c.querySelectorAll('a').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]),
+        buttons: c.querySelectorAll('button').map((b) => b.getAttribute('aria-label') || b.textContent) });
+    }
+    // the last variant: 4 GB of memory. Best for meaning asks first; Cancel starts nothing
+    const posts = () => fetched.filter((f) => f.path === '/api/setup/embed').map((f) => f.body);
+    useBtn('Best for meaning').fire('click');
+    await tick();
+    out.dialog = [$('confirm').open, $('confirm-title').textContent, $('confirm-ok').textContent, $('confirm-body').textContent];
+    $('confirm-no').onclick();
+    await tick();
+    out.afterCancel = [$('confirm').open, posts()];
+    useBtn('Best for meaning').fire('click');
+    await tick();
+    $('confirm-ok').onclick();
+    await tick();
+    useBtn('Fast').fire('click');  // Fast never asks
+    await tick();
+    out.posts = posts();
+    card().querySelectorAll('button').find((b) => b.textContent === 'Try again').fire('click');
+    await tick();
+    out.retry = posts().slice(-1);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_setup_search_model_card_offers_both_models_and_warns_on_low_memory(
+        root_committed, tmp_path, monkeypatch):
+    """SEARCH4d: the card's fixed words with the table's sizes, In use or Use this model per
+    choice, the licence link, the status line alone while its job runs, Try again after a
+    failure, and under 8 GB a confirm before Best for meaning starts (Cancel starts nothing)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    routes = _sweep_routes(root_committed, monkeypatch)
+    base = routes["/api/setup"]
+    assert base["embed"]["in_use"] is None and base["embed"]["line"] is None
+
+    def variant(**kw):
+        v = json.loads(json.dumps(base))
+        v["embed"].update(kw)
+        return v
+
+    building = ("Building its index: 3 of 10 pages. Search keeps using Fast until it is done.")
+    stopped = "It stopped: Could not reach huggingface.co. Search keeps using Fast."
+    out = _run(node, tmp_path, "search", SEARCH_CARD, {"routes": routes, "stream": [], "variants": [
+        variant(in_use="fast"), variant(in_use="fast", busy=True, line=building),
+        variant(ram_gb=4.0, line=stopped, retry="meaning")]})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    idle, busy, low = out["runs"]
+    intro = ("Keepfold finds your notes by meaning with a model that runs on this computer. Pick "
+             "the one that suits it.")
+    hint = "Writing in Hindi or Malayalam? Best for meaning finds those notes much better."
+    licence = "Licence: Apache 2.0, with Gemma's prohibited use policy."
+    assert idle["paras"][1:] == [intro, hint]  # [0]: the step's own line
+    assert idle["rows"][:2] == [
+        ["Fast", ["default"], ["English first. About 65 MB to download and about 0.5 GB of memory.",
+                               "Licence: MIT."], "In use"],
+        ["Best for meaning", [], ["Better at meaning, and at Hindi, Malayalam and many other "
+                                  "languages. About 200 MB to download and about 2 GB of "
+                                  "memory.", licence], "Use this model"]]
+    from keepfold import semantic
+    assert idle["links"] == [[licence, semantic.PRESETS["meaning"]["licence_url"], "_blank"]]
+    assert "Use this model: Fast" not in idle["buttons"]
+    assert busy["paras"][1:] == [intro, building]  # the line alone: no choice while it runs
+    assert not [b for b in busy["buttons"] if b.startswith("Use this model")]
+    assert low["paras"][1:] == [intro, stopped, hint] and "Try again" in low["buttons"]
+    assert out["dialog"] == [True, "Best for meaning", "Use it anyway",
+                             "This computer has 4 GB of memory. Best for meaning is meant for 8 "
+                             "GB or more and may slow the computer while it builds its index."]
+    assert out["afterCancel"] == [False, []]
+    assert out["posts"] == [{"preset": "meaning"}, {"preset": "fast"}]
+    assert out["retry"] == [{"preset": "meaning"}]
+
+
+WELCOME =HARNESS[:HARNESS.index("const out = {};")] + r"""
 const out = { errors };
 const S = () => DATA.routes['/api/setup'];
 const wgBtn = (text) => $('wg-body').querySelectorAll('button').find((b) => b.textContent === text);
@@ -1452,6 +1547,7 @@ def _sweep_routes(root, monkeypatch):
         {"key": "qwen/qwen3.5-2b", "name": "Qwen 3.5 2B", "size": 2 * 10**9, "params": "2B"}])
     monkeypatch.setattr(wizard, "hardware", lambda: {
         "kind": "gpu", "gb": 8.0, "label": "8 GB of graphics memory (NVIDIA)"})
+    monkeypatch.setattr(wizard, "_ram_gb", lambda: 16.0)  # Best for meaning: no memory warning
     (root / ".keepfold").mkdir(exist_ok=True)
     app = server.App(root)
     chat_id = "01KA0000000000000000000000"
@@ -1543,7 +1639,8 @@ SENDS = {
     "setup": {
         "Use this folder": [["/api/setup/vault", {"path": "<vault>"}]],
         "Skip: Connect AI apps": [["/api/setup/skip", {"skipped": True}]],
-        "Download search model (about 150 MB, from huggingface.co)": [["/api/setup/embed", {}]],
+        "Use this model: Fast": [["/api/setup/embed", {"preset": "fast"}]],
+        "Use this model: Best for meaning": [["/api/setup/embed", {"preset": "meaning"}]],
         "Index my notes": [["/api/setup/index", {}]],
         "Set up Qwen 3.5 4B (downloaded)": [["/api/setup/model",
                                              {"model": "4b", "runner": "ollama"}]],

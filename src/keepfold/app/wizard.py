@@ -392,6 +392,55 @@ def embed(job, root: Path | None) -> dict:
                                   *(["--vault", str(root)] if root else [])], env=proxy_env())
 
 
+def use_model(job, root: Path | None, preset: str) -> dict:
+    """Setup's Use this model (SEARCH4d), the owner's consent: `search_model` set as `keepfold
+    model use` sets it, then `keepfold model download --preset` (the CLI's download, then its
+    low-priority build of the preset's stores). A stop or failure that left search on its old
+    model puts the old choice back."""
+    from keepfold import cli, semantic
+    was = semantic.chosen()
+    cli._write_config(search_model=preset)
+    out = actions.run_proc(job, [_keepfold(), "model", "download", "--preset", preset,
+                                 *(["--vault", str(root)] if root else [])], env=proxy_env())
+    if not out["ok"] and semantic.active(root) != preset:
+        cli._write_config(search_model=was)
+    return out
+
+
+def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
+    """Setup's Search model card (SEARCH4d): each preset's size and memory (semantic.PRESETS),
+    the one search uses (None until one is downloaded), this computer's memory, and the status
+    line of the last Use this model job (`job`, of `preset`), None when there is none to show;
+    `retry`: the preset Try again starts again."""
+    from keepfold import semantic
+    from keepfold.vault import Vault
+    names, now = status.SEARCH_NAMES, semantic.active(root)
+    use = now if semantic.downloaded(now) else None
+    busy = bool(job is not None and job.running)
+    line = retry = None
+    if job is not None:
+        r = job.result if isinstance(job.result, dict) else {}
+        keeps = f"Search keeps using {names[now]}"
+        if busy and not semantic.downloaded(preset):
+            line = "Downloading…"
+        elif use == preset:
+            line = f"Ready. Search now uses {names[preset]}."
+        elif busy:
+            pages = None
+            try:  # read while the build writes: a busy store gives no counts, never an error
+                pages = semantic.progress(Vault(root), preset)["pages"] if root else None
+            except Exception:  # noqa: BLE001
+                pass
+            line = (f"Building its index: {pages[0]} of {pages[1]} pages. {keeps} until it is "
+                    "done." if pages else f"Building its index. {keeps} until it is done.")
+        elif job.error or (r.get("ok") is False and not r.get("cancelled")):
+            reason = str(job.error or (r.get("lines") or ["it failed"])[-1]).rstrip(". ")
+            line, retry = f"It stopped: {reason}. {keeps}.", preset
+    return {"presets": [{"id": p, "name": names[p], "size": s["size"], "ram": s["ram"],
+                         "licence_url": s["licence_url"]} for p, s in semantic.PRESETS.items()],
+            "in_use": use, "ram_gb": _ram_gb(), "line": line, "retry": retry, "busy": busy}
+
+
 def voice(job) -> dict:
     """`keepfold model download --voice` (the only path that installs faster-whisper and fetches
     the speech model), on the owner's click."""

@@ -2,8 +2,12 @@
 background build of a chosen one. Nothing is downloaded: the model loader is a fake that records
 each load; the HOME is the temp `home` fixture."""
 
+import contextlib
+import io
 import os
 import shutil
+import threading
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -386,3 +390,197 @@ def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_pa
     with semantic.serving(b):
         assert semantic.load_embedder().preset == "fast"
     assert semantic.embedder_at(root).preset == "meaning"
+
+
+# ---- the app's Setup card and the reranker (SEARCH4d) ------------------------------------------
+
+class CliProc:
+    """What the app's job starts (`keepfold model download --preset P --vault V`), run here with
+    the fake models; Cancel (`terminate`) stops it where `hold` waits."""
+
+    def __init__(self, args):
+        self.args, self.stdout, self.rc = args, self, None
+        self.stopped = threading.Event()
+
+    def read1(self, n):
+        if self.rc is not None:
+            return b""
+        from keepfold import cli
+        a, said = self.args, io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            try:
+                cli.model_download(vault=Path(a[a.index("--vault") + 1]),
+                                   preset=a[a.index("--preset") + 1])
+                self.rc = 0
+            except Exception:  # noqa: BLE001  (typer.Exit, or stopped by `terminate`)
+                self.rc = 1
+        return said.getvalue().encode() or b"\n"
+
+    def wait(self):
+        return 1 if self.stopped.is_set() else self.rc
+
+    def terminate(self):
+        self.stopped.set()
+
+
+@pytest.fixture
+def app_job(root, fake_models, monkeypatch):
+    """The app on `root` with no runner probe; the job's process is a CliProc (`procs`)."""
+    import sys
+
+    from keepfold import _proc, localllm
+    from keepfold.app import actions, server, targets
+
+    def no_runner(*a, **k):
+        raise OSError("no runner in tests")
+
+    monkeypatch.setattr(localllm, "_request", no_runner)
+    monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
+    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setitem(sys.modules, "truststore", None)
+    monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")
+    procs = []
+    monkeypatch.setattr(actions, "_popen", lambda args, **k: (procs.append(CliProc(args)),
+                                                               procs[-1])[1])
+    (root / ".keepfold").mkdir(exist_ok=True)
+    a = server.App(root)
+    a.procs = procs
+    return a
+
+
+def until(fn, s=20.0):
+    end = time.monotonic() + s
+    while time.monotonic() < end:
+        if fn():
+            return
+        time.sleep(0.05)
+    raise AssertionError("never happened")
+
+
+def hold(monkeypatch, app_job):
+    """semantic.build waits for `go` (then builds), or stops when the job is cancelled."""
+    go, real = threading.Event(), semantic.build
+
+    def build(v, p=None, say=None):
+        while not go.wait(0.05):
+            if app_job.procs and app_job.procs[-1].stopped.is_set():
+                raise RuntimeError("stopped")
+        return real(v, p, say)
+    monkeypatch.setattr(semantic, "build", build)
+    return go
+
+
+def card(app_job):
+    return app_job.setup()["embed"]
+
+
+def test_setup_card_shows_both_models_their_sizes_and_the_one_in_use(app_job, monkeypatch):
+    from keepfold.app import wizard
+
+    monkeypatch.setattr(wizard, "_ram_gb", lambda: 4.0)
+    e = card(app_job)
+    assert [(p["id"], p["name"], p["size"], p["ram"]) for p in e["presets"]] == [
+        ("fast", "Fast", "about 65 MB", "about 0.5 GB"),
+        ("meaning", "Best for meaning", "about 200 MB", "about 2 GB")]
+    assert e["presets"][1]["licence_url"] == semantic.PRESETS["meaning"]["licence_url"]
+    assert (e["in_use"], e["line"], e["busy"], e["ram_gb"]) == (None, None, False, 4.0)
+    downloaded("fast")
+    assert card(app_job)["in_use"] == "fast"
+    with pytest.raises(ValueError):
+        app_job.setup_embed({"preset": "huge"})
+    assert app_job.jobs.cur is None
+
+
+def test_use_this_model_writes_the_choice_downloads_builds_then_switches(app_job, monkeypatch):
+    downloaded("fast")
+    go = hold(monkeypatch, app_job)
+    app_job.setup_embed({"preset": "meaning"})
+    assert app_job.jobs.cur.cancellable
+    until(lambda: semantic.downloaded("meaning"))
+    assert taint.config()["search_model"] == "meaning"  # as `keepfold model use meaning`
+    assert app_job.procs[0].args[1:5] == ["model", "download", "--preset", "meaning"]
+    n = len(semantic._pages(vault_index(app_job.root)[1]))
+    e = card(app_job)
+    assert e["busy"] and e["in_use"] == "fast" and semantic.active(app_job.root) == "fast"
+    assert e["line"] == (f"Building its index: 0 of {n} pages. Search keeps using Fast until it "
+                         "is done.")
+    go.set()
+    until(lambda: not app_job.jobs.cur.running)
+    assert app_job.jobs.cur.result["ok"], app_job.jobs.cur.view()
+    assert semantic.active(app_job.root) == "meaning"
+    e = card(app_job)
+    assert (e["line"], e["in_use"], e["busy"]) == ("Ready. Search now uses Best for meaning.",
+                                                  "meaning", False)
+
+
+def test_cancel_leaves_search_on_its_model_and_the_card_on_the_choices(app_job, monkeypatch):
+    downloaded("fast")
+    hold(monkeypatch, app_job)
+    app_job.setup_embed({"preset": "meaning"})
+    until(lambda: semantic.downloaded("meaning"))
+    app_job.jobs.cur.cancel()
+    until(lambda: not app_job.jobs.cur.running)
+    assert app_job.jobs.cur.result["cancelled"]
+    assert semantic.active(app_job.root) == "fast" and semantic.chosen() == "fast"
+    e = card(app_job)
+    assert (e["line"], e["busy"], e["in_use"], e["retry"]) == (None, False, "fast", None)
+
+
+def test_a_failed_download_says_why_and_offers_try_again(app_job, monkeypatch):
+    downloaded("fast")
+
+    def fail(preset, download=False):
+        raise ConnectionError("[Errno 11001] getaddrinfo failed")
+    monkeypatch.setattr(semantic, "embedder_for", fail)
+    app_job.setup_embed({"preset": "meaning"})
+    until(lambda: not app_job.jobs.cur.running)
+    e = card(app_job)
+    assert e["line"].startswith("It stopped: Could not reach huggingface.co"), e["line"]
+    assert e["line"].endswith(". Search keeps using Fast.") and e["retry"] == "meaning"
+    assert semantic.chosen() == "fast"  # the old choice is back
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_the_reranker_downloads_only_when_rerank_is_on(root, fake_models, monkeypatch, on):
+    """`keepfold model download` (the app's job runs the same command)."""
+    import sys
+
+    from keepfold import _proc
+    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setitem(sys.modules, "truststore", None)
+    monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")
+    fetched = []
+    monkeypatch.setattr(semantic, "load_reranker", lambda download=False, config=True:
+                        fetched.append(download))
+    taint.write_config({"rerank": on})
+    r = CliRunner().invoke(app, ["model", "download"])
+    assert r.exit_code == 0, r.output
+    assert fetched == ([True] if on else [])
+    said = next(x for x in r.output.splitlines() if x.startswith("reranker "))
+    assert ("downloading if missing" if on else "skipped (off") in said
+
+
+def test_the_apps_fast_job_never_fetches_the_reranker_while_it_is_off(app_job, monkeypatch):
+    fetched = []
+    monkeypatch.setattr(semantic, "load_reranker", lambda download=False, config=True:
+                        fetched.append(download))
+    app_job.setup_embed({"preset": "fast"})
+    until(lambda: not app_job.jobs.cur.running)
+    assert app_job.jobs.cur.result["ok"] and semantic.downloaded("fast")
+    assert True not in fetched
+    assert card(app_job)["line"] == "Ready. Search now uses Fast."
+
+
+def test_status_names_the_model_in_use_and_the_one_building(app_job):
+    from keepfold.app import status
+
+    root = app_job.root
+    downloaded("fast")
+    row = next(r for r in status.rows(root) if r["id"] == "embed")
+    assert row["value"] == "downloaded, Fast in use" and "building" not in row["detail"]
+    downloaded("meaning")
+    choose("meaning")
+    row = next(r for r in status.rows(root) if r["id"] == "embed")
+    assert row["value"] == "downloaded, Fast in use"
+    assert row["detail"].endswith(" Best for meaning is building its index.")
