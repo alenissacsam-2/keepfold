@@ -380,21 +380,53 @@ def _exposes(tool: str, hook: dict) -> bool:
         path, cwd = args.get("file_path"), hook.get("cwd")
         return not (isinstance(path, str) and path.strip() and _inside(
             path, session_dirs(cwd if isinstance(cwd, str) and cwd else None)))
-    if tool == "Bash":
+    if tool in ("Bash", "PowerShell"):
         cmd = args.get("command")
         return not isinstance(cmd, str) or NETWORK.search(cmd) is not None
     return True
 
 
 def _exposing(raw: str) -> tuple[str, dict] | None:
-    """(tool name, payload) when this hook payload brought outside text in, else None. Raises on
-    a payload that is not JSON."""
+    """(tool name, payload) when this hook payload brought outside text in and the vault does
+    not already hold this session's fresh marker, else None. Raises on a payload that is not
+    JSON."""
     hook = json.loads(raw)
     tool = hook.get("tool_name") if isinstance(hook, dict) else None
     if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
-            tool) or not _exposes(tool, hook):
+            tool) or not _exposes(tool, hook) or _marked(hook.get("session_id")):
         return None
     return tool, hook
+
+
+REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
+# config.yaml's top-level `vault:` value, block (`vault: D:/V`) or flow (`{exclude: [], vault:
+# D:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
+VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)",
+                        re.M)
+
+
+def _marked(sid) -> bool:
+    """True when the vault's marker is this session's and under REFRESH_S old, so the call has
+    nothing to add. Read-only and cheap (no YAML, no keepfold.vault, both ~0.3 s cold): the
+    vault is config.yaml's `vault:` line found by a regex, else KEEPFOLD_VAULT, as in
+    `_vault_root`; a misread only means the full path runs. shortcut: a Keepfold server that
+    starts within REFRESH_S after the last write misses this session's exposure until the next
+    rewrite; key the marker by server start if that bites."""
+    if not isinstance(sid, str) or not sid:
+        return False
+    try:
+        m = VAULT_LINE.search(_config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        m = None
+    root = m[2] if m else os.environ.get("KEEPFOLD_VAULT")
+    if not root:
+        return False
+    p = Path(root) / MARKER
+    try:
+        return (time.time() - p.stat().st_mtime < REFRESH_S
+                and json.loads(p.read_text(encoding="utf-8")).get("session_id") == sid[:200])
+    except (OSError, ValueError, AttributeError):  # missing, half-written or not a dict
+        return False
 
 
 def run(raw: str) -> bool:
