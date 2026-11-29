@@ -78,7 +78,8 @@ def test_passages_fit_the_budget(vault, monkeypatch):
              f"# Car {k}\n\n" + "car motor vehicle " * 300)
     r = Fake()
     ask.ask(vault, "car motor", private=True, runner=r)
-    assert len(r.asked[0][1]) < ask.BUDGET + 400  # tags, titles, From lines and the question
+    # tags, titles, From lines, today's date and the question
+    assert len(r.asked[0][1]) < ask.BUDGET + 460
 
 
 def test_browse_pages_reach_the_prompt_as_a_chunk_not_a_snippet(vault, monkeypatch):
@@ -95,11 +96,14 @@ def test_browse_pages_reach_the_prompt_as_a_chunk_not_a_snippet(vault, monkeypat
     assert "w0045" not in r.asked[1][1] and len(r.asked[1][1]) < 300 + 300
 
 
-def test_no_local_runner_is_an_error(vault, monkeypatch):
+def test_no_local_runner_shows_the_search_results(vault, monkeypatch):
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)
     out = ask.ask(vault, "car motor")
-    assert out == {"error": "no_local_model",
-                   "message": "Start Ollama (recommended) or LM Studio: keepfold app → Setup."}
+    assert "error" not in out and out["model"] == "Keepfold search (no local model)"
+    lines = out["answer"].splitlines()
+    assert lines[0] == ask.SHOWN.format(why="") and lines[1] == ""
+    assert len(lines) - 2 == len(out["sources"]) > 0
+    assert all(ln.endswith(f"[{n}]") for n, ln in enumerate(lines[2:], 1))
 
 
 def test_no_search_model_is_an_error(vault, monkeypatch):

@@ -505,13 +505,16 @@ THEN = ("Answer with what held then; if it changed later, say Back then: X [n]. 
 
 
 def prompt(found: list[dict], question: str, dated: str = "Date:",
-           between: tuple[str, str] | None = None) -> str:
+           between: tuple[str, str] | None = None, today: date | None = None) -> str:
     """The user message: each passage wrapped as untrusted data with its `header`, its From
     line (`origin`) and its day when it has one (after `dated`), then the question. A title or
     text line that addresses the model is put as REMOVED (`unordered`, D20 M1). `between`, a
-    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN (D20 M2)."""
+    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN (D20 M2).
+    `today`: `today_line` before the question."""
     asked = f"Question: {question.strip()}" if between is None else \
         f"Question (about {_about(*between)}): {question.strip()} {THEN}"
+    if today is not None:
+        asked = f"{today_line(today)}\n{asked}"
     return "\n\n".join(_wrap(str(n), f"{header(p)}\n{unordered(p['title'])}\n"
                              f"From: {p.get('origin') or origin(p['kind'])}"
                              + (f"\n{dated} {p['day']}" if p.get("day") else "")
@@ -624,22 +627,76 @@ def _attribute(sentence: str, nums: set[int], holds: list[set], asked: set) -> s
     return nums
 
 
-def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = False) -> dict:
+SHOWN = "No local model answered, so these are the pages Keepfold's search found{why}:"
+SHOWN_NONE = "No local model answered, and Keepfold's search found nothing for this{why}."
+_KINDS = {"note": "note", "chat": "saved AI chat", "browse": "browsing", "file": "file"}
+_EARLIEST = re.compile(r"\b(?:earliest|first|oldest)\b", re.I)
+_LATEST = re.compile(r"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b", re.I)
+
+
+def results(found: list[dict], question: str, today: date, why: str = "") -> str:
+    """The search results as the answer when no local model reads them: one plain line
+    (SHOWN), then a line per passage, its title, kind, day and first sentence, cited [n];
+    ordered by day when the question asks for the earliest or latest (outside its date
+    phrase), else by rank. `found` is sorted in place so its [n] stay its order."""
+    from keepfold import chat_pages, chat_study, dates
+
+    dated = dates._when(question, today)
+    rest = question[:dated[2][0]] + " " + question[dated[2][1]:] if dated else question
+    old = bool(_EARLIEST.search(rest))
+    if old or _LATEST.search(rest):  # by day, undated last; a stable sort keeps rank in a day
+        found[:] = sorted((p for p in found if p.get("day")), key=lambda p: p["day"],
+                          reverse=not old) + [p for p in found if not p.get("day")]
+    why = f" ({why})" if why else ""
+    if not found:
+        return SHOWN_NONE.format(why=why)
+    out = [SHOWN.format(why=why), ""]
+    for n, p in enumerate(found, 1):
+        first, _, after = p["text"].partition("\n")  # a page's passage opens with its title
+        body = after if first.strip() == str(p["title"]).strip() else p["text"]
+        lead = chat_study._title(chat_pages.lead(body, 1, chat_pages.LEAD_MAX))
+        day = f" · {_days(p['day'])}" if p.get("day") else ""
+        out.append(f"- **{chat_study._title(p['title']) or p['path']}** · "
+                   f"{_KINDS.get(p['kind'], p['kind'])}{day}" + (f": {lead}" if lead else "")
+                   + f" [{n}]")
+    return "\n".join(out)
+
+
+def today_line(today: date) -> str:
+    """Today's local date for the model's prompt, beside the question (a small model weighs
+    the user message over the system one)."""
+    return f"Today is {today:%A}, {today.day} {today:%B %Y} ({today.isoformat()})."
+
+
+def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = False,
+        today: date | None = None) -> dict:
     """{answer, sources: [{n, path, title}] (the passages the answer cites), model}, or
-    {error, message} when there is no local model or no search model."""
+    {error, message} when there is no search model or the local model setting is refused.
+    With no local model running, the answer is the search results (`results`). A date in the
+    question ("last week") keeps the passages to those days."""
+    from keepfold import dates
+
     if semantic.load_embedder() is None:
         return {"error": "not_set_up", "message": semantic.NOT_SET_UP}
     try:
         runner = runner or localllm.find()  # local only: never cloudllm
     except ValueError as e:  # a non-loopback url or a cloud model in the config
         return {"error": "no_local_model", "message": str(e)}
-    if runner is None:
-        return {"error": "no_local_model", "message": NO_MODEL}
-    found = _passages(vault, question, k, sources={"private": private})  # private: opt-in
+    today = today or date.fromisoformat(local_day(datetime.now(UTC)))
+    got = dates._when(question, today)
+    between = (got[0].isoformat(), min(got[1], today).isoformat()) \
+        if got and got[0] <= today else None
+    found = _passages(vault, question, k, sources={"private": private}, between=between,
+                      topic=question[:got[2][0]] + " " + question[got[2][1]:] if got else "")
+    if runner is None:  # the search results, shown as found
+        answer = results(found, question, today)
+        return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}
+                                              for n, p in enumerate(found, 1)],
+                "model": "Keepfold search (no local model)"}
     if not found:
         return {"answer": "I don't know from your archive.", "sources": [],
                 "model": runner.describe()}
-    answer = runner.chat(SYSTEM, prompt(found, question), timeout=TIMEOUT)
+    answer = runner.chat(SYSTEM, prompt(found, question, today=today), timeout=TIMEOUT)
     if answer is None:
         return {"error": "no_answer", "message": f"{runner.describe()} did not answer; try again."}
     cited = cites(answer)

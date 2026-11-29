@@ -913,9 +913,9 @@ def test_off_topic_without_passages_says_i_dont_know(vault, stream, monkeypatch)
 
 
 def test_errors_are_events(vault, stream, monkeypatch):
-    _, ev = _turn(vault, None, "car motor", None)
-    assert ev == [{"t": "err", "code": "no_local_model", "message": ask.NO_MODEL,
-                   "id": ev[0]["id"]}]
+    _, ev = _turn(vault, None, "car motor", None)  # no local model: the search results shown
+    assert [e["t"] for e in ev][0] == "start" and "err" not in [e["t"] for e in ev]
+    assert ev[-2]["no_model"] is True and ev[-2]["sources"]
     dead = localllm.Runner("ollama", "http://127.0.0.1:9", "m")  # nothing listens
     _, ev = _turn(vault, None, "car motor", dead)  # asked twice, then the pages searched
     assert ev[-1]["t"] == "done" and ev[-2]["searched"] and not ev[-2]["sources"]
@@ -976,10 +976,10 @@ def test_a_cloud_runner_never_hears_private_passages(vault, monkeypatch):
     cloud = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "gpt-x")
     monkeypatch.setattr(cloudllm.CloudRunner, "stream",
                         lambda *a, **k: pytest.fail("the cloud runner was asked"), raising=False)
-    _, ev = _turn(vault, None, "car motor", cloud)
-    assert ev[0]["code"] == "no_local_model"
+    _, ev = _turn(vault, None, "car motor", cloud)  # never asked: the search results instead
+    assert ev[0]["model"] == "Keepfold" and ev[-2]["no_model"] is True
     far = localllm.Runner("ollama", "http://10.1.2.3:11434", "m")
-    assert _turn(vault, None, "car motor", far)[1][0]["code"] == "no_local_model"
+    assert _turn(vault, None, "car motor", far)[1][-2]["no_model"] is True
 
 
 def test_bad_text_is_refused(vault, stream):
@@ -1374,9 +1374,9 @@ def test_the_runner_is_only_looked_up_when_the_model_is_needed(vault):
     _, events = _turn(vault, None, "which sites did I visit yesterday?", find)
     assert not asked and [e["model"] for e in events if e["t"] == "start"] == ["Keepfold"]
     _, events = _turn(vault, None, "what is Dijkstra's algorithm?", find)
-    assert asked == [1]
-    assert [(e["code"], e["message"]) for e in events if e["t"] == "err"] == [
-        ("no_local_model", "only a loopback runner")]
+    assert asked == [1] and not [e for e in events if e["t"] == "err"]
+    assert "".join(e["s"] for e in events if e["t"] == "tok") == ask.SHOWN_NONE.format(
+        why=" (only a loopback runner)")  # no page on Dijkstra: the search found nothing
 
 
 def test_a_site_the_model_filed_under_a_dont_save_category_is_never_listed(vault):

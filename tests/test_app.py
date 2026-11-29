@@ -1813,6 +1813,25 @@ def test_chat_state_names_every_missing_piece(app, monkeypatch):
     assert "llm" in js["missing"] and "cloud model" in js["llm_error"]
 
 
+def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, home,
+                                                                         monkeypatch):
+    from keepfold import localllm
+    monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)  # not loaded now
+    monkeypatch.setattr(localllm, "lmstudio_state", lambda config=None: {"port": None,
+                                                                         "loaded": []})
+    cfg = home / ".keepfold" / "config.yaml"
+    cfg.parent.mkdir(exist_ok=True)
+    keep = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
+    cfg.write_text(keep + "localllm:\n  enabled: true\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+                   encoding="utf-8")
+    js = call(app, "GET", "/api/chat")[1]
+    assert "llm" not in js["missing"] and js["loads"] == js["model"] == "qwen3.5-2b"
+    cfg.write_text(keep + "localllm:\n  enabled: false\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+                   encoding="utf-8")
+    js = call(app, "GET", "/api/chat")[1]  # off: not set up, as before
+    assert "llm" in js["missing"] and js["loads"] is None
+
+
 def test_chat_streams_ndjson_and_keeps_the_chat(app, embed, llm, vault):
     code, r, ev = chat_stream(app, {"text": "two pointers"})
     assert code == 200 and r.getheader("Content-Type") == "application/x-ndjson"

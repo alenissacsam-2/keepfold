@@ -1138,7 +1138,9 @@
       foot = h('div', { class: 'composer' }, chatS.pill, h('div', { id: 'chat-files' }),
         h('div', { class: 'crow' }, ta, btn('Attach a file', () => pickF.click()), go, pickF,
           h('ul', { id: 'chat-pk', class: 'pk-list', role: 'listbox', 'aria-label': 'Pages to attach', hidden: true })),
-        h('p', { class: 'help', text: missing.length ? 'Runs on this computer. Nothing leaves it.' : `Runs on this computer with ${d.model || 'your local model'}. Nothing leaves it.` }));
+        h('p', { class: 'help', text: missing.length ? 'Runs on this computer. Nothing leaves it.'
+          : d.loads ? `Runs on this computer with ${d.loads}: LM Studio loads it into memory when you ask (turn it off on the Local model page). Nothing leaves it.`
+            : `Runs on this computer with ${d.model || 'your local model'}. Nothing leaves it.` }));
     }
     const main = h('div', { class: 'chat-main' }, h('div', { class: 'chat-bar' }, pick, settingsPanel(d.settings)), need, log, foot);
     $('chat').replaceChildren(h('div', { class: 'chat' }, side, main));
