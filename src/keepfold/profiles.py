@@ -21,6 +21,9 @@ CODING = ["core", "coding", "projects", "environment"]  # SCOPES order, as check
 DEFAULT = {
     "profiles": [
         {"match": "claude", "scopes": ["all"]},  # Claude Desktop, Claude Code: as before
+        # the Claude desktop app's agent mode names its MCP client after the config's server key
+        # (local-agent-mode-keepfold), with no "claude" in it
+        {"match": "local-agent-mode", "scopes": ["all"]},
         {"match": "lmstudio", "scopes": ["all"]},  # a local model may see everything
         {"match": "cursor", "scopes": CODING},
         {"match": "visualstudiocode", "scopes": CODING},  # VS Code (Copilot)'s client name
@@ -71,10 +74,25 @@ def load(vault: Vault) -> dict:
     """The owner's profiles, else DEFAULT (no file yet, or one Keepfold cannot read)."""
     p = vault.root / PATH
     try:
-        return check(json.loads(p.read_bytes())) if p.is_file() else copy.deepcopy(DEFAULT)
+        return _renamed(check(json.loads(p.read_bytes()))) if p.is_file() \
+            else copy.deepcopy(DEFAULT)
     except (OSError, ValueError) as e:
         logging.getLogger(__name__).warning("%s ignored, using the defaults: %s", PATH, e)
         return copy.deepcopy(DEFAULT)
+
+
+# A rule made for the agent-mode client while the server key was still `cortex` (0.6.1 and older)
+# reads as the rule for every agent-mode client: after the rename the client is named
+# local-agent-mode-keepfold and matched nothing (29 Nov). Read-side only, as events.py's renames;
+# the app's next save stores the new name.
+_OLD_MATCH = "localagentmodecortex"
+
+
+def _renamed(data: dict) -> dict:
+    for p in data["profiles"]:
+        if norm(p["match"]) == _OLD_MATCH:
+            p["match"] = "local-agent-mode"
+    return data
 
 
 def save(vault: Vault, data) -> dict:
