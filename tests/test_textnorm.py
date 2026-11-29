@@ -79,3 +79,20 @@ def test_mostly_non_latin():
     for q in ("history of India", "bharat ka itihas", "", "123", "YouTube videos about भारत",
               "café crème brûlée"):
         assert not mostly_non_latin(q), q
+
+
+KTB = "\u0643\u062a\u0628"
+SHALOM, SHALOM_POINTED = "\u05e9\u05dc\u05d5\u05dd", "\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd"
+
+
+def test_arabic_and_hebrew_points_dropped():
+    assert norm(KATABA) == norm(KTB) == KTB
+    assert norm("\u0643\u0640\u062a\u0640\u0628") == KTB  # tatweel
+    assert norm("\u0643\u0651\u064f\u062a\u0670\u0628\u06e1") == KTB  # shadda, dagger alef, sukun
+    assert norm(SHALOM_POINTED) == norm(SHALOM) == SHALOM
+    assert norm("\u05e9\u0591\u05dc\u05bf\u05d5\u05c4\u05dd\u05c7") == SHALOM  # cantillation
+    assert norm("\ufb2a") == "\u05e9"  # a presentation form: NFC decomposes, the point drops
+    assert norm("\u05d0\u05be\u05d1") == "\u05d0\u05be\u05d1"  # the maqaf is punctuation
+    assert norm("\u0627\u0654") == norm("\u0623") == "\u0623"  # hamza: NFC composes it first
+    for s in (KATABA, SHALOM_POINTED, f"{KATABA} café भारत", "\ufb2a"):
+        assert norm(norm(s)) == norm(s)

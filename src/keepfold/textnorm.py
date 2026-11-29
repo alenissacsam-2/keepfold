@@ -5,8 +5,10 @@ fold a word the same way. English passes through as is.
 (Unicode Mn/Mc in the BMP): FTS5's unicode61 and Python's `\\w` treat them as separators,
 which shreds "भारत" into "भ", "रत" and "தமிழ்" into "த", "ம", "ழ". The index's `tokenchars`
 and `WORD_RE` keep them inside words. `normalize_for_search` adds Hindi and Malayalam
-spelling folds. Code points, not literals, below: joiners and marks are invisible or hard to
-tell apart in source.
+spelling folds and drops Arabic and Hebrew points. shortcut: Thai, Lao, Khmer and Myanmar put
+no spaces between words, so a token is a whole space-separated run and a prefix search finds
+only its start; ICU word breaking would fix it. Code points, not literals, below: joiners and
+marks are invisible or hard to tell apart in source.
 """
 
 from __future__ import annotations
@@ -45,6 +47,19 @@ _DROP = str.maketrans({NUKTA: None, ZWJ: None, ZWNJ: None, "\u0929": "\u0928",
                        **{chr(0x0958 + i): b for i, b in enumerate(
                            "\u0915\u0916\u0917\u091c\u0921\u0922\u092b\u092f")}})
 _DROPPED = tuple(chr(c) for c in _DROP)  # `in` per char: 5x faster than a regex search
+# Arabic harakat, Quranic marks and the tatweel, and Hebrew points and cantillation: dropped,
+# so an unpointed word finds a pointed one and back ("كتب" and "كَتَبَ", "שלום" and "שָׁלוֹם")
+_POINT_CODES = [*range(0x064B, 0x0660), 0x0670, *range(0x06D6, 0x06EE), 0x0640,
+                *range(0x0591, 0x05BE), 0x05BF, 0x05C1, 0x05C2, 0x05C4, 0x05C5, 0x05C7]
+_HAMZA = tuple(map(chr, (0x0653, 0x0654, 0x0655)))  # madda, hamza: NFC may join to alef
+_POINTS = dict.fromkeys(c for c in _POINT_CODES if chr(c) not in _HAMZA)
+# Hebrew presentation forms (U+FB1D-FB4F, NFC decomposes them): straight to the bare letter
+_POINTS.update({c: "".join(x for x in unicodedata.normalize("NFD", chr(c))
+                           if ord(x) not in _POINTS)
+                for c in range(0xFB1D, 0xFB50) if unicodedata.decomposition(chr(c))[:1] != "<"
+                and unicodedata.decomposition(chr(c))})
+# a regex search finds whether to translate (~10 ns a char; translate costs ~60 on non-ASCII)
+_POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB1D, 0xFB50)]))))
 # Malayalam's NFC compositions: the two-part vowel signs
 _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"),
             ("\u0d46\u0d57", "\u0d4c"))
@@ -52,11 +67,17 @@ _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"),
 
 def normalize_for_search(text: str) -> str:
     """NFC; legacy Malayalam chillus -> atomic; both nta spellings -> one; the Devanagari nukta
-    and ZWJ/ZWNJ dropped. Pure and idempotent; ASCII text is returned unchanged."""
+    and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped. Pure and idempotent; ASCII text is
+    returned unchanged."""
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text
-    if not _NFC_FREE.fullmatch(text):
+    if not _NFC_FREE.fullmatch(text):  # Arabic and Hebrew are never NFC-free: checked only here
+        pointed = _POINTED.search(text)
+        if pointed:  # before NFC: pointed text costs it ~6x more
+            text = text.translate(_POINTS)
         text = unicodedata.normalize("NFC", text)
+        if pointed and any(h in text for h in _HAMZA):  # NFC left unjoined (alef+hamza: U+0623)
+            text = text.translate(dict.fromkeys(map(ord, _HAMZA)))
     if ZWJ in text:
         text = _CHILLU_RE.sub(lambda m: _CHILLU[m[1]], text)
     if any(c in text for c in _DROPPED):

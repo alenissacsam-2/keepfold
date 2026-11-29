@@ -433,10 +433,26 @@ def test_other_scripts_index_whole_and_latin_still_folds(vault):
     assert ids(idx.find("தமிழ்நாடு")) == ["tamil"] and ids(idx.find("அரசு")) == ["tamil"]
     assert idx.find("தமுழு") == []  # same consonants, other vowels: matched when shredded
     assert ids(idx.find("বাংলাদেশ")) == ["bangla"] and idx.find("বিল") == []
-    assert ids(idx.find(kataba)) == ["arabic"]
+    assert ids(idx.find(kataba)) == ["arabic"] == ids(idx.find(kataba[::2]))  # unpointed too
     assert idx.find(kataba[4:] + kataba[2:4] + kataba[:2]) == []  # its letters reversed
     assert ids(idx.find("cafe")) == ["cafe"] == ids(idx.find("café"))
     assert ids(idx.find("cafe\u0301")) == ["cafe"]  # a combining accent still folds
+
+
+def test_pointed_and_unpointed_arabic_and_hebrew_find_each_other(vault):
+    pointed = {"ktb": (0x0643, 0x064E, 0x062A, 0x064E, 0x0628, 0x064E),
+               "shalom": (0x05E9, 0x05C1, 0x05B8, 0x05DC, 0x05D5, 0x05B9, 0x05DD)}
+    plain = {"ktb": (0x0643, 0x062A, 0x0628), "shalom": (0x05E9, 0x05DC, 0x05D5, 0x05DD)}
+    for word in pointed:
+        vault.create_note("note", f"{word}-pointed", {"title": "p"},
+                          "# x\n" + "".join(map(chr, pointed[word])) + "\n")
+        vault.create_note("note", f"{word}-plain", {"title": "q"},
+                          "# x\n" + "".join(map(chr, plain[word])) + "\n")
+    idx = Index(vault, Catalog.load(vault))
+    for word in pointed:
+        both = {f"{word}-pointed", f"{word}-plain"}
+        assert set(ids(idx.find("".join(map(chr, plain[word]))))) == both
+        assert set(ids(idx.find("".join(map(chr, pointed[word]))))) == both
 
 
 def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):
