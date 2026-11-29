@@ -609,6 +609,8 @@ def rows(root: Path | None) -> list[dict]:
         out.append(row)
     if v["ok"] and (row := capture_row(root)):
         out.append(row)
+    if v["ok"]:
+        out += sync_rows(root)
     return out + pass_rows(root if v["ok"] else None)
 
 
@@ -706,6 +708,39 @@ def capture_row(root: Path) -> dict | None:
     return {"id": "capture", "label": "Capture health", "state": state, "action": None,
             "value": "; ".join(parts),
             "detail": "What Keepfold read, learned and served; counts only."}
+
+
+def sync_rows(root: Path) -> list[dict]:
+    """D15 §3.3: a "Sync" row when the vault folder sits in a sync service or holds online-only
+    placeholders (Windows), an "Unreadable files" row when pages or event files cannot be read;
+    counts only, never a file name. Kept for KEEP_S: the unreadable count reads every file."""
+    from keepfold import sync_copies as sc
+
+    def probe():
+        return sc.sync_service(root), sc.offline(root), sc.unreadable(root)
+
+    try:
+        svc, off, bad = kept(("sync", str(root)), probe)
+    except Exception:  # noqa: BLE001  (a Status row must never cost the board)
+        log.exception("sync check failed")
+        return []
+    out = []
+    if svc or off:
+        files = f", {off} online-only file{'' if off == 1 else 's'}" if off else ""
+        out.append({
+            "id": "sync", "label": "Sync", "state": "warn", "action": _go("vault", "Change folder"),
+            "value": (svc or "cloud sync") + files,
+            "detail": ("Right-click the vault folder in File Explorer and choose Always keep on "
+                       "this device: Keepfold reads a page or event only once the sync app has "
+                       "downloaded it. " if off else "")
+            + (f"Your notes folder is in {svc}. Keepfold works best outside synced folders."
+               if svc else "")})
+    if bad:
+        out.append({"id": "unreadable", "label": "Unreadable files", "state": "warn",
+                    "action": None, "count": bad, "value": str(bad),
+                    "detail": "Pages or event files Keepfold could not read (broken "
+                              "encoding or a read error)."})
+    return out
 
 
 def pass_rows(root: Path | None) -> list[dict]:
