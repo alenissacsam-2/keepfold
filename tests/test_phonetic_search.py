@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from keepfold import semantic
 from keepfold.catalog import Catalog
 from keepfold.cli import app
-from keepfold.index import Index
+from keepfold.index import PHON_BM25, PHW_BM25, Index
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -64,14 +64,107 @@ def test_romanised_query_finds_the_script_page(mixed, query, want, embed):
     assert ids(hits)[0] == want or embed is None and want in ids(hits)
 
 
-def test_a_latin_query_never_meets_latin_text_through_the_arm(mixed):
-    assert semantic._phonetic(index(mixed), "bhaarat") == {"itihas": 1.0}
+def test_a_latin_word_the_vault_has_never_meets_latin_text_through_the_arm(mixed):
+    assert semantic._phonetic(index(mixed), "bharat") == {"itihas": 1.0}
+    # SEARCH5: a spelling no page has ("bhaarat") meets the Latin name by its skeleton too
+    assert set(semantic._phonetic(index(mixed), "bhaarat")) == {"itihas", "bharat-trip"}
 
 
 def test_script_query_finds_the_romanised_name_after_the_exact_page(mixed):
     hits = semantic.recall(index(mixed), "भारत", hops=0)
     assert ids(hits)[:2] == ["itihas", "bharat-trip"]
-    assert semantic.recall(index(mixed), "बिरयानी", hops=0) == []  # biryani != biriyani
+    assert ids(semantic.recall(index(mixed), "बिरयानी", hops=0)) == ["biriyani"]  # SEARCH5
+
+
+@pytest.fixture
+def variants(root):
+    """SEARCH5's known misses (an English loanword in script, Arabic alef forms) and pages
+    that must not match them."""
+    for name, title, body in (
+            ("video-hi", "वीडियो", "शाम को एक वीडियो देखा।"),
+            ("video-ml", "അമ്മയെ പഠിപ്പിച്ചു", "അമ്മയ്ക്ക് വീഡിയോ കോൾ."),
+            ("lecture", "Lecture notes", "Watched the video at double speed."),
+            ("ahmad", "أحمد", "إسلام آباد"), ("ahmad-plain", "صديقي", "احمد من اسلام اباد."),
+            ("biryani", "Biryani", "Chicken biryani in the pressure cooker."),
+            ("card", "Card", "A birthday card."), ("cart", "Shopping", "The cart is full."),
+            ("that", "Notes", "That data on that date.")):
+        note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
+    return root
+
+
+def hit_ids(root, query, embed=None):
+    return set(ids(semantic.recall(index(root), query, embed, hops=0)))
+
+
+@pytest.mark.parametrize("embed", [None, FakeEmbed])
+@pytest.mark.parametrize("says, query", [("biryani", "biriyani"), ("biriyani", "biryani"),
+                                         ("biryani", "biriyaani"), ("tayyari", "taiyari")])
+def test_a_romanised_spelling_finds_the_other(root, says, query, embed):
+    """Case 1 both ways: the page says one spelling, the question another (no page has it)."""
+    note(root, "notes/dinner.md", 'title: "Dinner"\n', f"# Dinner\n\nKozhikode {says}, again.")
+    assert "dinner" in hit_ids(root, query, embed and embed())
+
+
+@pytest.mark.parametrize("query, want", [
+    ("video", {"lecture", "video-hi", "video-ml"}),  # an English loanword in script
+    ("वीडियो", {"lecture", "video-hi", "video-ml"}),  # and back, from either script
+    ("വീഡിയോ", {"lecture", "video-hi", "video-ml"}),
+    ("احمد", {"ahmad", "ahmad-plain"}), ("أحمد", {"ahmad", "ahmad-plain"}),  # alef forms
+    ("اسلام", {"ahmad", "ahmad-plain"}), ("إسلام", {"ahmad", "ahmad-plain"}),
+    ("اباد", {"ahmad", "ahmad-plain"}), ("آباد", {"ahmad", "ahmad-plain"}),
+])
+def test_loanword_and_alef_variants_meet(variants, query, want):
+    assert hit_ids(variants, query) == want
+
+
+def test_variants_match_by_sound_never_as_keywords(variants):
+    ex = {}
+    semantic.recall(index(variants), "biriyani", None, hops=0, explain=ex)
+    assert "biryani" not in ex["kw"] and ex["ph"]["biryani"] > 0
+    assert ex["score"]["biryani"] == pytest.approx(semantic.W_PHON * ex["ph"]["biryani"])
+
+
+def test_a_page_meets_each_skeleton_once(variants):
+    """"Biryani" in a page's title (phon) and its body (phw) counts once, so a script question
+    ranks it as before SEARCH5; a page with the word in its body alone is found by phw."""
+    note(variants, "notes/dinner.md", 'title: "Dinner"\n', "# Dinner\n\nKozhikode biryani.")
+    idx = index(variants)
+    [(p, w)] = semantic._phon_terms(idx, "बिरयानी")
+    phon = dict(idx.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", (p,)))
+    phw = dict(idx.db.execute(f"SELECT id, {PHW_BM25} FROM phw WHERE phw MATCH ?", (w,)))
+    assert set(phon) == {"biryani"} and set(phw) == {"biryani", "dinner"}
+    ph = semantic._phonetic(idx, "बिरयानी")
+    assert ph["dinner"] / ph["biryani"] == pytest.approx(phw["dinner"] / phon["biryani"])
+
+
+@pytest.mark.parametrize("query, not_wanted", [
+    # a word some page has never meets its sound-alikes ("cart"), so English stays as it was.
+    # shortcut: so with both "biryani" and "biriyani" in a vault, each finds only its own
+    # spelling by words (the other by meaning); matching per page would, at the cost of
+    # English sound-alikes (card and cart, sleep and slip)
+    ("card", "cart"),
+    ("dat", "that"),  # a skeleton under VARIANT_MIN letters ("tat") never meets Latin words
+    ("biriya", "biryani"),  # a skeleton matches Latin words whole, never as a prefix ("biri")
+    ("इन", "biryani"),  # a short word in script does not fan out over English ("in")
+])
+def test_variants_keep_precision(variants, query, not_wanted):
+    assert not_wanted not in hit_ids(variants, query)
+
+
+def test_a_refresh_replaces_the_page_words(variants):
+    import os
+    idx = index(variants)
+    assert "biryani" in semantic._phonetic(idx, "biriyani")
+    p = variants / "notes" / "biryani.md"
+    p.write_text('---\ntitle: "Pasta"\n---\nPenne arrabbiata.\n', encoding="utf-8")
+    st = p.stat()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    assert idx.refresh() == 1
+    assert "biryani" not in semantic._phonetic(idx, "biriyani")
+    assert "biryani" in semantic._phonetic(idx, "arrabiata")  # its new words, by sound
+    p.unlink()
+    idx.refresh()
+    assert idx.db.execute("SELECT count(*) FROM phw WHERE id = 'biryani'").fetchone()[0] == 0
 
 
 def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch):
@@ -84,7 +177,7 @@ def test_english_rankings_are_unchanged(root, mixed, monkeypatch, embed):
     idx = index(root)
     got = {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
     assert idx.db.execute("SELECT count(*) FROM phon WHERE phon MATCH '{names body} : "
-                          "barat OR biriyani'").fetchone()[0] == 2  # the arm has script pages
+                          "barat OR biriani'").fetchone()[0] == 2  # the arm has script pages
     monkeypatch.setattr(semantic, "_phonetic", lambda index, query: {})
     assert got == {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
 

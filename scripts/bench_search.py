@@ -1,8 +1,8 @@
 """Search benchmark (SEARCH4): the shipped hybrid recall over a trilingual fixture corpus.
 
-The corpus is made up: tests/fixtures/bench/docs.jsonl (308 notes, saved AI-chat excerpts and
-browsing visits, English, Hindi and Malayalam, script and romanised, June 2025 to "today",
-2026-11-29) and questions.jsonl (110 questions with graded relevant ids: 2 = the answer,
+The corpus is made up: tests/fixtures/bench/docs.jsonl (312 notes, saved AI-chat excerpts and
+browsing visits, English, Hindi and Malayalam, script and romanised, two in Arabic, June 2025 to
+"today", 2026-11-29) and questions.jsonl (116 questions with graded relevant ids: 2 = the answer,
 1 = related; an adversarial slice includes zero-hit questions with no relevant id at all).
 Each model gets a fresh vault in a temp dir: notes go to notes/, chats to resources/ (an
 imported chat page: `Timeline:` with `Source:`), each visit to browse/ as one page (title, site,

@@ -59,7 +59,16 @@ import numpy as np
 
 from keepfold import quarantine, translit, vecstore
 from keepfold.events import local_day
-from keepfold.index import BM25, PHON_BM25, PHON_SCRIPT, STOPWORDS, Index, _one_line, aliases
+from keepfold.index import (
+    BM25,
+    PHON_BM25,
+    PHON_SCRIPT,
+    PHW_BM25,
+    STOPWORDS,
+    Index,
+    _one_line,
+    aliases,
+)
 from keepfold.textnorm import MARKS, WORD_RE, mostly_non_latin, normalize_for_search
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
@@ -1444,24 +1453,42 @@ def _terms(query: str) -> list[str]:
     return _quoted(_words(query))
 
 
-def _phon_terms(query: str) -> tuple[list[str], str]:
-    """The phonetic arm's terms (the skeletons of `_words`) and the `phon` columns they
-    search: a Latin query only the Devanagari and Malayalam words' (index.PHON_SCRIPT), a query
-    in script the Latin names' too."""
-    terms = _quoted(s for w in _words(query) for s in WORD_RE.findall(translit.skeleton(w)))
-    return terms, "" if translit.INDIC.search(query or "") else PHON_SCRIPT + " : "
+def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
+    """The phonetic arm's terms: per skeleton of `_words`, its `phon` match and its `phw`
+    match ("" for none). A word in script searches every phon column, and phw (the other Latin
+    words' skeletons) exactly; a Latin word the Devanagari and Malayalam words'
+    (index.PHON_SCRIPT), and the Latin names' and phw exactly only when the keyword arm finds
+    no page for it ("biriyani" meets "biryani"), so English never counts twice. A skeleton
+    under VARIANT_MIN letters never meets Latin words. shortcut: so with "biryani" and
+    "biriyani" both in a vault, each finds only its own spelling by sound (the other by
+    meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the cost of
+    English sound-alikes (card and cart, sleep and slip)."""
+    out = []
+    for w in _words(query):
+        script = translit.INDIC.search(w)
+        for s in WORD_RE.findall(translit.skeleton(w)):
+            t = f"{'{names body latin}' if script else PHON_SCRIPT} : {_quoted([s])[0]}"
+            variant = len(s) >= translit.VARIANT_MIN and (script or not index.db.execute(
+                "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1", _quoted([w])).fetchone())
+            out.append((f"({t} OR latin : \"{s}\")" if variant and not script else f"({t})",
+                        f'"{s}"' if variant else ""))
+    return list(dict.fromkeys(out))
 
 
 def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
     """Page id -> share of the query's terms it matches (pages matching none are absent);
     `phon`: of its phonetic terms, in the phonetic arm."""
-    terms, cols = _phon_terms(query) if phon else (_terms(query), "")
+    def ids(table: str, match: str) -> set[str]:
+        return {i for (i,) in index.db.execute(
+            f"SELECT id FROM {table} WHERE {table} MATCH ?", (match,))} if match else set()
+
+    hits = [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query)] if phon \
+        else [ids("fts", t) for t in _terms(query)]
     n: dict[str, int] = {}
-    for t in terms:
-        for (i,) in index.db.execute(f"SELECT id FROM {'phon' if phon else 'fts'} WHERE "
-                                     f"{'phon' if phon else 'fts'} MATCH ?", (cols + t,)):
+    for h in hits:
+        for i in h:
             n[i] = n.get(i, 0) + 1
-    return {i: c / len(terms) for i, c in n.items()}
+    return {i: c / len(hits) for i, c in n.items()}
 
 
 def _keyword(index: Index, query: str) -> dict[str, float]:
@@ -1471,15 +1498,27 @@ def _keyword(index: Index, query: str) -> dict[str, float]:
 
 def _phonetic(index: Index, query: str) -> dict[str, float]:
     """SEARCH3b: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
-    "भारत" and "भारत" finds a page named "Bharat"."""
-    terms, cols = _phon_terms(query)
-    return _scaled(index, f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", terms, cols)
+    "भारत" and "भारत" finds a page named "Bharat". SEARCH5: a page meets each skeleton once,
+    by phon or else by its Latin words (phw, index.PHW_BM25), so a name a page has in its title
+    and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)"""
+    s: dict[str, float] = {}
+    for p, w in _phon_terms(index, query):
+        hit = dict(index.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", (p,)))
+        for i, b in index.db.execute(
+                f"SELECT id, {PHW_BM25} FROM phw WHERE phw MATCH ?", (w,)) if w else ():
+            hit.setdefault(i, b)
+        for i, b in hit.items():
+            s[i] = s.get(i, 0.0) - b
+    return _top_one(s)
 
 
-def _scaled(index: Index, sql: str, terms: list[str], cols: str = "") -> dict[str, float]:
+def _scaled(index: Index, sql: str, terms: list[str]) -> dict[str, float]:
     if not terms:
         return {}
-    s = {i: -b for i, b in index.db.execute(sql, (f"{cols}({' OR '.join(terms)})",))}
+    return _top_one({i: -b for i, b in index.db.execute(sql, (f"({' OR '.join(terms)})",))})
+
+
+def _top_one(s: dict[str, float]) -> dict[str, float]:
     top = max(s.values(), default=0.0)
     return {i: v / top for i, v in s.items()} if top > 0 else {}
 
