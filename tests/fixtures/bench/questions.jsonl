@@ -108,3 +108,9 @@
 {"id": "q-adv-08", "q": "काल", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {"n-hi-029": 2}}
 {"id": "q-adv-09", "q": "മാല", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {"n-ml-028": 2}}
 {"id": "q-adv-10", "q": "swarna maala vaangiyathu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {"n-ml-028": 2}}
+{"id": "q-var-01", "q": "biriyani recipe", "lang": "en", "script": "latin", "type": "variant", "rel": {"n-en-040": 2, "v-yt-010": 2, "v-yt-012": 2, "v-yt-013": 1, "v-web-015": 1}}
+{"id": "q-var-02", "q": "paalada paayasam", "lang": "ml", "script": "roman", "type": "variant", "rel": {"v-yt-005": 2, "n-ml-016": 1, "n-ml-002": 1}}
+{"id": "q-var-03", "q": "teaching amma to video call", "lang": "en", "script": "latin", "type": "variant", "rel": {"n-ml-030": 2}}
+{"id": "q-var-04", "q": "वीडियो लेक्चर जल्दी कैसे देखें", "lang": "hi", "script": "deva", "type": "variant", "rel": {"n-en-060": 2}}
+{"id": "q-var-05", "q": "أسماء الأكلات", "lang": "ar", "script": "arab", "type": "variant", "rel": {"n-ar-002": 2}}
+{"id": "q-var-06", "q": "انا اسف اتكلم الانجليزية", "lang": "ar", "script": "arab", "type": "variant", "rel": {"n-ar-001": 2}}

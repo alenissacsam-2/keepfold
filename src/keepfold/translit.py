@@ -107,15 +107,23 @@ def to_latin(text: str) -> str:
 _H = re.compile("(?<=[b-df-gj-np-tv-z])h+")  # h after a consonant (kh, bh, th, sh, ch...)
 _TWICE = re.compile(r"([a-z])\1+")
 _TAIL = re.compile(r"(?<=[a-z])[aeu]+\b")  # Hindi's lost schwa, Malayalam's final u and e
+# SEARCH5: in a word of 5+ letters once repeats are one, a y between letters and an e before a
+# vowel (or such a y) are an i: biryani, biriyani and ബിരിയാണി meet as "biriani", video and
+# वीडियो as "vitio". Not in shorter ones: क्या (kya), किया (kiya) and की (ki) would meet
+_I = re.compile("(?<=[a-z])y(?=[a-z])|e(?=[aeiou]|y[a-z])")
+_LONG = re.compile("[a-z]{5,}")
+VARIANT_MIN = 4  # a shorter skeleton ("tat": that, data, date) is too common to match Latin words
 
 
 def fold(text: str) -> str:
     """Latin text to its loose skeleton: lowercase; ksh x, ph f, zh l, ee i, oo u, h after a
-    consonant dropped, w v, z j, d t; repeated letters once; a word's final a, e and u
-    dropped ("kozhikode" and "kozhikkot" are both "kolikot"). Pure and idempotent."""
+    consonant dropped, w v, z j, d t; repeated letters once; in a word of 5+ letters, y
+    between letters and e before a vowel i; a word's final a, e and u dropped ("kozhikode"
+    and "kozhikkot" are both "kolikot"). Pure and idempotent."""
     s = text.lower().replace("ksh", "x").replace("ph", "f").replace("zh", "l") \
         .replace("ee", "i").replace("oo", "u")
     s = _H.sub("", s).replace("w", "v").replace("z", "j").replace("d", "t")
+    s = _LONG.sub(lambda m: _I.sub("i", m[0]), _TWICE.sub(r"\1", s))
     return _TAIL.sub("", _TWICE.sub(r"\1", s))
 
 
@@ -124,11 +132,28 @@ def skeleton(text: str) -> str:
     return fold(to_latin(text))
 
 
-def columns(names: str, body: str) -> tuple[str, str, str]:
+# an ASCII letter run is a word, any other character a space: as bytes, translated and split,
+# each word folded once (a vault repeats its words), ~0.03 us a character, 1/14 of folding the
+# whole text. shortcut: an accented word splits ("Ångström": "ngstr"); harmless, as a stray
+# skeleton matches only an absent word's identical one
+_LETTERS = bytes(c if c < 128 and chr(c).isalpha() else 32 for c in range(256))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _word_key(w: bytes) -> str:
+    s = fold(w.decode())
+    return s if len(s) >= VARIANT_MIN else ""
+
+
+def columns(names: str, body: str) -> tuple[str, str, str, str]:
     """A page's phonetic row (`index.PHON`) from its normalised names (title, aliases) and
     body (headings, text): the skeletons of its Devanagari and Malayalam words in the names
-    and in the body, and of its Latin names (for a query in script). English text adds only
-    its folded names: it never meets a Latin query's arm twice."""
+    and in the body, of its Latin names, and (SEARCH5, for `index.phw`) each distinct skeleton
+    of VARIANT_MIN+ letters of its body's ASCII words. The last two meet a query in script, and
+    a Latin word only when the keyword arm finds no page for it (`semantic._phon_terms`)."""
     names_s, body_s = (" ".join(map(_skeleton, _WORD.findall(s)))
                        if not s.isascii() and INDIC.search(s) else "" for s in (names, body))
-    return names_s, body_s, fold(_WORD.sub(" ", names))
+    words = dict.fromkeys(map(_word_key, dict.fromkeys(
+        body.encode("ascii", "replace").translate(_LETTERS).split())))
+    words.pop("", None)
+    return names_s, body_s, fold(_WORD.sub(" ", names)), " ".join(words)

@@ -68,7 +68,8 @@ def test_fold_keeps_what_tells_words_apart():
 
 
 @pytest.mark.parametrize("s", ["bharat ka itihas", "kozhikode biryani", "the quick brown fox",
-                               "kssh pph zhh ooo eee aue dd", "भारत का इतिहास",
+                               "kssh pph zhh ooo eee aue dd", "yyy eye aye yea eeo iyo",
+                               "idea video stereo they", "भारत का इतिहास",
                                "എന്റെ കുറിപ്പുകൾ", "Two Pointers 42"])
 def test_idempotent(s):
     once = skeleton(normalize_for_search(s))
@@ -76,6 +77,37 @@ def test_idempotent(s):
 
 
 def test_columns_hold_script_skeletons_and_latin_names():
-    names, body, latin = columns("भारत notes", "## इतिहास\nEnglish text here")
+    names, body, latin, words = columns("भारत notes", "## इतिहास\nEnglish text here")
     assert (names, body) == ("barat", "itihas") and latin == fold("  notes")
-    assert columns("Two Pointers", "plain English body") == ("", "", fold("Two Pointers"))
+    assert words == "englis text" and fold("here") == "her"  # "her": under VARIANT_MIN
+    assert columns("Two Pointers", "plain English body") == (
+        "", "", fold("Two Pointers"), "plain englis boty")
+
+
+def test_words_column_keeps_each_long_latin_skeleton_once():
+    """SEARCH5: the Latin words' skeletons, each once, of VARIANT_MIN+ letters, ASCII only
+    (no numbers, no Arabic or accented words, no Hindi or Malayalam: those have their own)."""
+    words = columns("", "Biryani and biriyani, the BIRYANI! 2026 cafés كتاب वीडियो video")[3]
+    assert words == "biriani vitio"
+
+
+@pytest.mark.parametrize("a, b", [
+    ("biriyani", "biryani"),  # y against i, and a vowel run
+    ("biryani", "बिरयानी"), ("biriyani", "ബിരിയാണി"), ("बिरयानी", "ബിരിയാണി"),
+    ("video", "वीडियो"), ("video", "വീഡിയോ"), ("वीडियो", "വീഡിയോ"),  # an English loanword
+    ("tayyari", "taiyari"), ("tayyari", "तैयारी"),  # doubled letters
+    ("paayasam", "payasam"), ("paayasam", "പായസം"),
+])
+def test_spelling_and_script_variants_share_a_skeleton(a, b):
+    assert sk(a) == sk(b)
+
+
+@pytest.mark.parametrize("a, b", [
+    ("क्या", "किया"), ("क्या", "की"), ("किया", "की"),  # under 5 letters a y stays: kya, kiya, ki
+    ("key", "की"), ("tea", "थी"), ("they", "थी"),  # nor do short English words become Hindi's
+    ("yellow", "ellow"),  # a y starting a word stays a y
+    ("kiyaa", "kaayaa"), ("video", "vidaa"), ("bread", "breed"),  # other vowels stay apart
+    ("radio", "रेडियो"),  # shortcut: a loanword whose vowels differ (a, e) does not meet
+])
+def test_variants_keep_their_vowels_apart(a, b):
+    assert sk(a) != sk(b)

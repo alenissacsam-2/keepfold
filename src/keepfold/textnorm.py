@@ -5,10 +5,10 @@ fold a word the same way. English passes through as is.
 (Unicode Mn/Mc in the BMP): FTS5's unicode61 and Python's `\\w` treat them as separators,
 which shreds "भारत" into "भ", "रत" and "தமிழ்" into "த", "ம", "ழ". The index's `tokenchars`
 and `WORD_RE` keep them inside words. `normalize_for_search` adds Hindi and Malayalam
-spelling folds and drops Arabic and Hebrew points. shortcut: Thai, Lao, Khmer and Myanmar put
-no spaces between words, so a token is a whole space-separated run and a prefix search finds
-only its start; ICU word breaking would fix it. Code points, not literals, below: joiners and
-marks are invisible or hard to tell apart in source.
+spelling folds, drops Arabic and Hebrew points and folds Arabic's alef forms. shortcut: Thai,
+Lao, Khmer and Myanmar put no spaces between words, so a token is a whole space-separated run
+and a prefix search finds only its start; ICU word breaking would fix it. Code points, not
+literals, below: joiners and marks are invisible or hard to tell apart in source.
 """
 
 from __future__ import annotations
@@ -60,6 +60,10 @@ _POINTS.update({c: "".join(x for x in unicodedata.normalize("NFD", chr(c))
                 and unicodedata.decomposition(chr(c))})
 # a regex search finds whether to translate (~10 ns a char; translate costs ~60 on non-ASCII)
 _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB1D, 0xFB50)]))))
+# SEARCH5: an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, as
+# people type it, so "احمد" finds "أحمد" and back; after NFC, which composes alef + hamza
+_ALEFS = "".join(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)))
+_ALEF, _ALEFED = str.maketrans(dict.fromkeys(_ALEFS, chr(0x0627))), re.compile(f"[{_ALEFS}]")
 # Malayalam's NFC compositions: the two-part vowel signs
 _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"),
             ("\u0d46\u0d57", "\u0d4c"))
@@ -67,8 +71,8 @@ _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"),
 
 def normalize_for_search(text: str) -> str:
     """NFC; legacy Malayalam chillus -> atomic; both nta spellings -> one; the Devanagari nukta
-    and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped. Pure and idempotent; ASCII text is
-    returned unchanged."""
+    and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped; Arabic alef forms -> the bare alef.
+    Pure and idempotent; ASCII text is returned unchanged."""
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text
     if not _NFC_FREE.fullmatch(text):  # Arabic and Hebrew are never NFC-free: checked only here
@@ -78,6 +82,8 @@ def normalize_for_search(text: str) -> str:
         text = unicodedata.normalize("NFC", text)
         if pointed and any(h in text for h in _HAMZA):  # NFC left unjoined (alef+hamza: U+0623)
             text = text.translate(dict.fromkeys(map(ord, _HAMZA)))
+        if _ALEFED.search(text):
+            text = text.translate(_ALEF)
     if ZWJ in text:
         text = _CHILLU_RE.sub(lambda m: _CHILLU[m[1]], text)
     if any(c in text for c in _DROPPED):

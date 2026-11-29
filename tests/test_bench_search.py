@@ -25,12 +25,12 @@ def test_the_fixture_is_whole():
     docs = [json.loads(x) for x in (FIXTURE / "docs.jsonl").read_text("utf-8").splitlines()]
     qs = [json.loads(x) for x in (FIXTURE / "questions.jsonl").read_text("utf-8").splitlines()]
     ids = {d["id"] for d in docs}
-    assert len(ids) == len(docs) == 308 and len({q["id"] for q in qs}) == len(qs) == 110
+    assert len(ids) == len(docs) == 312 and len({q["id"] for q in qs}) == len(qs) == 116
     assert all(r in ids and g in (1, 2) for q in qs for r, g in q["rel"].items())
     # every question has an answer, but the zero-hit ones
     assert sum(2 not in q["rel"].values() for q in qs) == sum(not q["rel"] for q in qs) == 4
-    assert {q["lang"] for q in qs} == {"en", "hi", "ml"}
-    assert {q["script"] for q in qs} == {"latin", "deva", "roman", "mlym"}
+    assert {q["lang"] for q in qs} == {"en", "hi", "ml", "ar"}
+    assert {q["script"] for q in qs} == {"latin", "deva", "roman", "mlym", "arab"}
 
 
 def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
@@ -38,7 +38,7 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     qs = b.load("questions.jsonl")[:9] + [q for q in b.load("questions.jsonl")
                                           if q["id"] == "q-adv-04"]  # quantum embroidery
     idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
-    assert len(idx._notes) == 308
+    assert len(idx._notes) == 312
     assert semantic.is_chat(idx._notes["c-en-001"]) and idx._notes["v-hs-001"]["kind"] == "browse"
     before = dict(semantic.FUSION)
     with b.patched("test/other-model", 0.3):  # a model's fusion, its floor under test

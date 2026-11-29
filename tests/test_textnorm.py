@@ -93,6 +93,21 @@ def test_arabic_and_hebrew_points_dropped():
     assert norm("\u05e9\u0591\u05dc\u05bf\u05d5\u05c4\u05dd\u05c7") == SHALOM  # cantillation
     assert norm("\ufb2a") == "\u05e9"  # a presentation form: NFC decomposes, the point drops
     assert norm("\u05d0\u05be\u05d1") == "\u05d0\u05be\u05d1"  # the maqaf is punctuation
-    assert norm("\u0627\u0654") == norm("\u0623") == "\u0623"  # hamza: NFC composes it first
+    # hamza: NFC composes it first, then the alef form folds (SEARCH5)
+    assert norm("\u0627\u0654") == norm("\u0623") == "\u0627"
     for s in (KATABA, SHALOM_POINTED, f"{KATABA} café भारत", "\ufb2a"):
         assert norm(norm(s)) == norm(s)
+
+
+@pytest.mark.parametrize("variant", ["أ", "إ", "آ", "ٱ", "أ",
+                                     "إ", "آ", "أَ"])
+def test_arabic_alef_forms_fold_to_the_bare_alef(variant):
+    """SEARCH5: أ إ آ ٱ (composed, decomposed or pointed) are ا, as people type them."""
+    word = f"{variant}حمد"
+    assert norm(word) == "احمد" == norm(norm(word))  # احمد
+
+
+def test_other_hamza_letters_stay():
+    # waw and yeh with hamza, alef maqsura, yeh and the lone hamza are letters of their own
+    for s in ("ؤ", "ئ", "ى", "ي", "ء"):
+        assert norm(s) == s

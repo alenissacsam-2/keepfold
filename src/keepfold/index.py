@@ -63,7 +63,10 @@ BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1)"
 # SEARCH3b: the phonetic shadow of fts (translit.columns), its row sharing the fts rowid: the
 # Latin skeletons of a page's Devanagari and Malayalam words in its names and body, and of its
 # Latin names. A Latin query searches PHON_SCRIPT only, so English never counts twice.
+# SEARCH5: `phw` holds the skeletons of its other Latin words, in a table of its own so phon's
+# BM25 lengths stay as they were; a Latin word searches it (and `latin`) only when fts lacks it.
 PHON_BM25 = "bm25(phon, 0, 10, 1, 10)"
+PHW_BM25 = "bm25(phw)"
 PHON_SCRIPT = "{names body}"
 
 # SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
@@ -76,6 +79,7 @@ CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases
                                     tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
 CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
                                      tokenize="unicode61 remove_diacritics 2");
+CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words, tokenize="unicode61");
 CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT, parent TEXT, domain TEXT);
 CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
 CREATE INDEX edges_src ON edges(src);
@@ -476,6 +480,7 @@ class Index:
         if (rowid := self._rowid.pop(id, None)) is not None:
             self.db.execute("DELETE FROM fts WHERE rowid = ?", (rowid,))
             self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
+            self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
 
@@ -510,9 +515,12 @@ class Index:
                                             note.body))]
         rowid = self._rowid[note.id] = self.db.execute(
             "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)", (note.id, note.kind, *cols)).lastrowid
+        *phon, words = translit.columns(f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
         self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
-                        (rowid, note.id, *translit.columns(f"{cols[0]} {cols[1]}",
-                                                           f"{cols[2]} {cols[3]}")))
+                        (rowid, note.id, *phon))
+        if words:
+            self.db.execute("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
+                            (rowid, note.id, words))
         self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
                         (note.id, note.kind, title, parent, domain))
         edges = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
