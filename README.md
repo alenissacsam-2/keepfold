@@ -498,45 +498,72 @@ Licenses are from each repository's license as GitHub reports it; the rest is fr
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph apps["AI apps"]
-        CC["Claude Code"]
-        CD["Claude desktop"]
-        OT["Gemini CLI, Cursor, VS Code, Windsurf, Codex, LM Studio"]
+        CC["Claude Code<br/>plugin + prime hook"]
+        CD["Claude desktop<br/>Chat and agent mode"]
+        OT["Gemini CLI, Cursor, VS Code, Windsurf,<br/>Codex, Cline, JetBrains, LM Studio"]
     end
     subgraph pc["Your computer"]
         MCP["MCP server<br/>keepfold mcp (stdio)"]
+        GATE["Access gate<br/>agent profiles, privacy audiences,<br/>untrusted_note wrapping"]
         CLI["CLI<br/>keepfold ..."]
-        APP["Keepfold app<br/>127.0.0.1 + key"]
+        APP["Keepfold app<br/>127.0.0.1 + key<br/>Home, Chat, Setup, X-ray, Review"]
         VW["keepfold.vault<br/>lock, temp file, atomic replace, secret scan"]
         VAULT[("Vault in git<br/>Markdown notes + JSONL events")]
-        IDX["Search<br/>SQLite FTS5 + local embeddings"]
-        FOLD["Levels and FSRS states<br/>folded from events"]
-        DASH["Home and dashboard<br/>3D brain, Review, X-ray"]
-        IMP["Importers<br/>chats, notes, calendar, Takeout, documents, more"]
+        IMP["Importers<br/>AI chats, notes, calendar, Takeout, documents"]
         BR["Browse brain<br/>history import + receiver"]
-        LLM["Local model<br/>Ollama or LM Studio"]
+        BS[("Browse store<br/>visits, one item per video or page")]
+        SRCH["Search<br/>see the next diagram"]
+        FOLD["Levels and FSRS states<br/>folded from events"]
+        NIGHT["Night pass<br/>facts from recent chats, while idle"]
+        LLM["Local model, optional<br/>Ollama or LM Studio"]
     end
     CLOUD["Cloud model<br/>opt-in, off by default"]
     CC & CD & OT -->|MCP| MCP
-    MCP --> VW
-    CLI --> VW
-    APP --> VW
-    IMP --> VW
-    BR --> VW
+    MCP & APP -->|reads| GATE
+    GATE --> SRCH & FOLD
+    MCP & CLI & APP & IMP -->|writes| VW
+    NIGHT --> VW
+    BR --> BS
+    BS -->|day pages| VW
     VW --> VAULT
-    VAULT --> IDX
-    VAULT --> FOLD
-    FOLD --> DASH
-    IDX --> MCP
-    LLM -.->|summaries, Chat| APP
-    LLM -.-> BR
+    VAULT --> SRCH & FOLD
+    BS --> SRCH
+    LLM -.->|Chat answers| APP
+    LLM -.-> NIGHT
+    LLM -.->|sorts and summarises| BR
     BR -.->|"only 'cloud may read' categories"| CLOUD
+```
+
+### How a question is searched
+
+```mermaid
+flowchart LR
+    Q["A question<br/>'what did I watch on YouTube last week?'"]
+    P["Read once for every path<br/>dates and ranges in English, Hindi and Malayalam,<br/>earliest or latest, how many, named sites"]
+    CODE["Answered by code<br/>lists, counts, earliest, latest,<br/>what you watched"]
+    subgraph arms["Search, filtered by date and site first"]
+        FTS["Full text<br/>whole words in every script"]
+        PH["Sound match<br/>romanised Hindi and Malayalam"]
+        VEC["Meaning<br/>small local embedding model"]
+        VIS["Visits<br/>each video or page you opened"]
+    end
+    FUSE["Ranked together<br/>recency for activity questions,<br/>optional reranker for English"]
+    OUT["Results with an explain line<br/>in Chat, keepfold ask and the MCP tools"]
+    ANS["A local model writes the answer<br/>citing the results"]
+    Q --> P
+    P -->|lists and counts| CODE
+    P -->|topic + filters| arms
+    arms --> FUSE --> OUT
+    CODE --> OUT
+    OUT -.->|if a local model is on| ANS
 ```
 
 - **The vault is the source of truth.** Notes are Markdown with YAML front matter; learning evidence is JSONL events under `events/`. Every write goes through one module that takes a lock, writes a temp file and replaces the old one atomically, and refuses text that looks like a secret. With git on, each chat's changes are one git commit.
 - **Everything else is derived and disposable**: the search index, the vector cache, levels, the plan and the dashboard. Delete them and Keepfold rebuilds them.
-- **Search** combines SQLite full-text search with a small embedding model that runs locally (about 150 MB, downloaded once).
+- **Search reads a question once for every path** (Chat, `keepfold ask` and the MCP tools). Dates and ranges in English, Hindi and Malayalam, "earliest" and "latest", "how many" and named sites such as YouTube or JioHotstar become filters before anything is ranked. Lists and counts are answered by code, so they work with no chat model. Everything else combines whole-word full-text search in every script, a sound match for romanised Hindi and Malayalam, meaning from a small embedding model that runs locally (downloaded once), and each video or page you visited as its own result. `keepfold recall --explain "<question>"` shows how a question was read and why each result ranked where it did.
+- **Each AI app sees what its profile allows.** Agent profiles in the app give each app its scopes; private notes and private browsing never reach Claude or other cloud apps.
 - **Note text is treated as untrusted.** Over MCP it is wrapped in `<untrusted_note>` tags so the model can tell your notes from instructions; in cards and the dashboard it is escaped and stripped of links and images.
 
 ### A study session, step by step
