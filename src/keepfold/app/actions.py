@@ -134,7 +134,7 @@ def run_proc(job, args: list[str], env: dict | None = None) -> dict:
 
 
 # the doctor's fixes that say to open the app, as the app says them (the CLI is unchanged)
-APP_FIX = {"Search model": "Setup → Search model → Download search model.",
+APP_FIX = {"Search model": "Setup → Search model → Use this model.",
            "AI app connected": "Setup → Connect AI apps.",
            "Local model": "Setup → Local model → Start.",
            "Vault": "Setup → Vault."}

@@ -2183,7 +2183,7 @@ def test_doctor_in_the_app_points_at_setup_not_at_keepfold_app(app, vault):
 
     lines = actions.doctor(Job(), vault)["lines"]
     assert not any("keepfold app" in x or "Start menu" in x for x in lines), lines
-    assert "      fix: in this app, Setup → Search model → Download search model." in lines
+    assert "      fix: in this app, Setup → Search model → Use this model." in lines
     assert "keepfold app" in doctor.check_search_model()[3]
 
 

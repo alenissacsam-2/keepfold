@@ -29,7 +29,11 @@ class SetupRoutes:
         from keepfold.app import desktop
         if self.warming not in (None, threading.current_thread()):
             self.warming.join()  # the warm-up is asking the same probes: wait, not ask twice
-        return {**wizard.state(self.root, self.scanned),
+        st = wizard.state(self.root, self.scanned)
+        sw = getattr(self, "search_switch", None)  # (job, preset) of the last Use this model
+        job, preset = sw if sw is not None and sw[0] is self.jobs.cur else (None, None)
+        st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
+        return {**st,
                 "connect": [{k: t[k] for k in ("id", "label", "detected", "connected")}
                             for t in targets.describe(self.entry())],
                 "first_prompts": list(cli.FIRST_PROMPTS), "connect_skipped": _connect_skipped(),
@@ -423,6 +427,15 @@ class SetupRoutes:
 
     def setup_embed(self, body: dict) -> dict:
         root = self.entry() and self.root
+        if (preset := body.get("preset")) is not None:  # Setup's Use this model (SEARCH4d)
+            from keepfold import semantic
+            if not isinstance(preset, str) or preset not in semantic.PRESETS:
+                raise ValueError(f"preset must be one of: {', '.join(semantic.PRESETS)}")
+            out = self.jobs.start("Downloading the search model", "setup",
+                                  lambda job: wizard.use_model(job, root, preset),
+                                  cancellable=True)
+            self.search_switch = (self.jobs.cur, preset)
+            return out
 
         def run(job):  # a successful download goes straight on to indexing the notes
             out = wizard.embed(job, root)
