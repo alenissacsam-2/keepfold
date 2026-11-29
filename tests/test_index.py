@@ -393,3 +393,44 @@ def test_aliases_are_read_as_a_list_or_one_string():
     assert aliases({"aliases": ["Keepfold", " ", None, "KG "]}) == ["Keepfold", "KG"]
     assert aliases({"aliases": "NWTU"}) == ["NWTU"]
     assert aliases({}) == [] and aliases({"aliases": None}) == []
+
+
+def _indic(vault):
+    for id, title, body in (
+            ("bharat", "भारत का इतिहास", "# x\nभारत का इतिहास पुराना है\n"),
+            ("kela", "Fruit", "# x\nकुल केला\n"),
+            ("kitab", "Book", "# x\nएक क़िताब\n"),
+            ("biriyani", "Food", "# x\nകോഴിക്കോട് ബിരിയാണി\n"),
+            ("mela", "Top", "# x\nമേല\n"),
+            ("phone", "Phone", "# x\nഎന്\u200dറെ ഫോണ്\u200d\n"),  # legacy chillus, nta
+            ("cafe", "Coffee", "# x\nA café visit\n")):
+        vault.create_note("note", id, {"title": title}, body)
+    return Index(vault, Catalog.load(vault))
+
+
+def test_hindi_and_malayalam_words_index_whole(vault):
+    idx = _indic(vault)
+    assert fts_query("काल") == '"काल"*' and fts_query("मेरी क़िताब") == '"मेरी"* "किताब"*'
+    assert ids(idx.find("इतिहास")) == ["bharat"] and ids(idx.find("भारत")) == ["bharat"]
+    assert idx.find("काल") == [] and idx.find("रत") == []  # no consonant shreds
+    assert ids(idx.find("केला")) == ["kela"]
+    assert ids(idx.find("ബിരിയാണി")) == ["biriyani"] == ids(idx.find("കോഴിക്കോട്"))
+    assert idx.find("മാല") == [] and ids(idx.find("മേല")) == ["mela"]
+    assert ids(idx.find("किताब")) == ["kitab"] == ids(idx.find("क़िताब"))  # nukta
+    assert ids(idx.find("ഫോൺ")) == ["phone"] == ids(idx.find("എന്റെ"))  # atomic chillu, nta
+    assert ids(idx.find("ഫോണ്\u200d")) == ["phone"] == ids(idx.find("എൻറെ"))
+    assert ids(idx.find("cafe")) == ["cafe"] == ids(idx.find("café"))  # Latin still folds
+    assert ids(idx.find('"भारत का"', syntax=True)) == ["bharat"]
+    assert idx.find("भारत -इतिहास", syntax=True) == []
+
+
+def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):
+    """The FTS table is in memory and filled afresh in each process; the snapshot keeps raw note
+    text (no tokens), so one written by the old tokenizer's build needs no rebuild or bump."""
+    _indic(vault).save_snapshot()
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0  # every page came from the snapshot
+    sql = idx.db.execute("SELECT sql FROM sqlite_master WHERE name = 'fts'").fetchone()[0]
+    assert "tokenchars" in sql
+    assert idx.find("काल") == [] and ids(idx.find("इतिहास")) == ["bharat"]
+    assert ids(idx.find("എന്റെ")) == ["phone"]

@@ -23,6 +23,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from keepfold.levels import GLYPH
+from keepfold.textnorm import MARKS, WORD_RE, normalize_for_search
 from keepfold.vault import (
     HEADING_RE,
     ID_RE,
@@ -59,9 +60,14 @@ FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # title (R13d), so it weighs the same
 BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1)"
 
-SCHEMA = """
+# SEARCH3a: Devanagari and Malayalam vowel signs, viramas and nukta are word characters, not
+# separators (textnorm.MARKS); remove_diacritics 2 still folds Latin accents (café -> cafe).
+# The table lives in memory and is filled afresh each process (the snapshot keeps raw note
+# text), so a tokenizer change needs no on-disk rebuild.
+SCHEMA = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
-                                    body, tokenize='unicode61 remove_diacritics 2');
+                                    body,
+                                    tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
 CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT, parent TEXT, domain TEXT);
 CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
 CREATE INDEX edges_src ON edges(src);
@@ -121,7 +127,8 @@ STOPWORDS = frozenset(
     "that the this to was what when where which who why will with you your".split())
 
 
-_SYNTAX = re.compile(r'"([^"]*)"|(?<!\S)-(\w+)|(\w+)')
+_W = WORD_RE.pattern
+_SYNTAX = re.compile(rf'"([^"]*)"|(?<!\S)-({_W})|({_W})')
 
 
 def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
@@ -129,10 +136,11 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     the words and drops stopwords instead. '' if none. With `syntax` (agent search, RR-33) a
     "quoted span" is an exact phrase and a leading -word excludes that word; a query with no
     positive term left, or one FTS5 refuses, falls back to the literal form."""
-    words = re.findall(r"\w+", text or "")
+    text = normalize_for_search(text or "")
+    words = WORD_RE.findall(text)
     literal = " OR ".join(f'"{t}"*' for t in words if t.lower() not in STOPWORDS) if any_word \
         else " ".join(f'"{t}"*' for t in words)
-    if not syntax or not any(c in (text or "") for c in '"-'):
+    if not syntax or not any(c in text for c in '"-'):
         return literal
     pos, neg = [], []
     for phrase, excl, word in _SYNTAX.findall(text):
@@ -140,7 +148,7 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
             neg.append(f'"{excl}"')
         elif word and not (any_word and word.lower() in STOPWORDS):
             pos.append(f'"{word}"*')
-        elif toks := re.findall(r"\w+", phrase):
+        elif toks := WORD_RE.findall(phrase):
             pos.append(f'"{" ".join(toks)}"')
     if not pos:
         return literal
@@ -491,8 +499,8 @@ class Index:
                                 "body": note.body}
         self._rowid[note.id] = self.db.execute(
             "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)",
-            (note.id, note.kind, title, " ".join(aliases(f)), " ".join(headings),
-             note.body)).lastrowid
+            (note.id, note.kind, *map(normalize_for_search, (
+                title, " ".join(aliases(f)), " ".join(headings), note.body)))).lastrowid
         self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
                         (note.id, note.kind, title, parent, domain))
         edges = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
