@@ -17,6 +17,7 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
@@ -90,6 +91,8 @@ CREATE INDEX edges_dst ON edges(dst);
 
 def _plain(v):
     """ruamel values to JSON-safe Python values."""
+    if type(v) is str:  # most leaves, and every one of a snapshot's: skip the ABC checks
+        return v
     if isinstance(v, Mapping):
         return {str(k): _plain(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -331,6 +334,10 @@ class Index:
         # both for the first refresh only (~0.2 s of folds a 1,000 pages)
         self._phon_rows: dict = {}
         self._pre: dict[str, tuple] = {}
+        # rowid -> (id, its phw words) not yet in `phw`: `phw()` inserts them on its first query
+        # (SEARCH5 reads phw only for a Latin word fts lacks), so a start skips them
+        self._phw_todo: dict[int, tuple[str, str]] = {}
+        self._phw_lock = threading.Lock()
         # playbook id -> its own `scope:` (None: all), parsed even while hidden, so `withhold`
         # can keep out the ones a client's profile does not allow (access.scope_own)
         self.playbook_scopes: dict[str, object] = {}
@@ -518,7 +525,9 @@ class Index:
         if (rowid := self._rowid.pop(id, None)) is not None:
             self.db.execute("DELETE FROM fts WHERE rowid = ?", (rowid,))
             self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
-            self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
+            with self._phw_lock:
+                if self._phw_todo.pop(rowid, None) is None:
+                    self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
 
@@ -541,7 +550,7 @@ class Index:
             return
         f = note.fields
         headings = [m.group(2) for line in note.body.splitlines()
-                    if (m := HEADING_RE.match(line))]
+                    if line[:1] == "#" and (m := HEADING_RE.match(line))]
         title = str(f.get("title") or (headings[0] if headings else note.id))
         entry = getattr(self.catalog, "entries", {}).get(note.id)
         parent = (_edge_targets(f["parent"]) or [None])[0] if f.get("parent") else \
@@ -563,20 +572,38 @@ class Index:
         self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
                         (rowid, note.id, *phon))
         if words:
-            self.db.execute("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
-                            (rowid, note.id, words))
+            with self._phw_lock:
+                self._phw_todo[rowid] = (note.id, words)
         self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
                         (note.id, note.kind, title, parent, domain))
         edges = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
                  for t in _edge_targets(f[key])}
         # Body [[links]] are `mentions` edges for every kind (RETR-6). Journals keep their old
         # rule exactly; other kinds skip code fences and targets a frontmatter edge already has.
-        journal = note.kind == "journal"
-        body = note.body if journal else FENCE_RE.sub("", note.body)
+        journal, body = note.kind == "journal", note.body
+        if not journal and "[[" in body and ("```" in body or "~~~" in body):  # else a no-op
+            body = FENCE_RE.sub("", body)
         typed = set() if journal else {t for t, _ in edges}
         edges |= {(t, "mentions") for t in link_targets(body) if t not in typed}
-        self.db.executemany("INSERT INTO edges VALUES (?, ?, ?)",
-                            [(note.id, t, key) for t, key in sorted(edges)])
+        if edges:
+            self.db.executemany("INSERT INTO edges VALUES (?, ?, ?)",
+                                [(note.id, t, key) for t, key in sorted(edges)])
+
+    def phw(self, match: str) -> list[tuple[str, float]]:
+        """(id, PHW_BM25) of the `phw` rows matching `match`, after inserting the pending ones
+        (under the lock, so a query never sees part of them)."""
+        with self._phw_lock:
+            self._fill_phw()
+            return self.db.execute(f"SELECT id, {PHW_BM25} FROM phw WHERE phw MATCH ?",
+                                   (match,)).fetchall()
+
+    def _fill_phw(self) -> None:
+        """Insert the pending `phw` rows; the caller holds `_phw_lock`. No commit of its own:
+        a refresh on another thread may have its transaction open on this connection."""
+        if self._phw_todo:
+            self.db.executemany("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
+                                [(r, *x) for r, x in self._phw_todo.items()])
+            self._phw_todo.clear()
 
     # ---- states -----------------------------------------------------------
 
