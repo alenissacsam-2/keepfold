@@ -1,9 +1,10 @@
 """Regenerate the plugin skill and Chat skill zip from skills/keepfold/ (SKILL.md, modes/).
 
-Run: uv run python scripts/build_skills.py
+Run: uv run python scripts/build_skills.py (add --five for TOOLS5's "five" tools variant)
 """
 
 import shutil
+import sys
 import zipfile
 from pathlib import Path
 
@@ -25,17 +26,25 @@ def render(fields: list[str], body: str) -> str:
     return "---\n" + "\n".join(fields) + "\n---\n" + body
 
 
-def build(src: Path, out: Path) -> tuple[Path, Path]:
+def build(src: Path, out: Path, five: bool = False) -> tuple[Path, Path]:
     """Write <out>/plugin/skills/keepfold/ (SKILL.md + modes/) and <out>/dist/keepfold-skill.zip
-    (the skill inside keeps its name, keepfold)."""
+    (the skill inside keeps its name, keepfold). `five`: TOOLS5's variant for the "five" MCP
+    tools, each old add, patch and chats call rewritten (keepfold.mcp_tools.write.five_text),
+    at the same paths: built when `mcp.tools` flips to "five"."""
     fields, body = split(src.read_text(encoding="utf-8"))
     modes = sorted((src.parent / "modes").glob("*.md"))
+    if five:
+        from keepfold.mcp_tools.write import five_text
+        body = five_text(body)
+        texts = {m: five_text(m.read_text(encoding="utf-8")).encode() for m in modes}
+    else:
+        texts = {m: m.read_bytes() for m in modes}
     code = out / "plugin" / "skills" / "keepfold" / "SKILL.md"
     shutil.rmtree(code.parent / "modes", ignore_errors=True)  # drop modes removed from the source
     (code.parent / "modes").mkdir(parents=True, exist_ok=True)
     code.write_text(render(fields + CODE_EXTRA, body), encoding="utf-8", newline="\n")
     for m in modes:
-        shutil.copyfile(m, code.parent / "modes" / m.name)
+        (code.parent / "modes" / m.name).write_bytes(texts[m])
 
     portable = [f for f in fields if f.split(":", 1)[0].strip() in PORTABLE]
     zpath = out / "dist" / "keepfold-skill.zip"
@@ -45,10 +54,10 @@ def build(src: Path, out: Path) -> tuple[Path, Path]:
         z.writestr("keepfold/SKILL.md", render(portable, body))
         z.writestr("keepfold/modes/", "")
         for m in modes:
-            z.writestr(f"keepfold/modes/{m.name}", m.read_bytes())
+            z.writestr(f"keepfold/modes/{m.name}", texts[m])
     return code, zpath
 
 
 if __name__ == "__main__":
-    for p in build(ROOT / "skills" / "keepfold" / "SKILL.md", ROOT):
+    for p in build(ROOT / "skills" / "keepfold" / "SKILL.md", ROOT, five="--five" in sys.argv):
         print(p)

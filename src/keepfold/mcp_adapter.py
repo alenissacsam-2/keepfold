@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 SDK_NAMES = ("Context", "Elicit", "ElicitationResult", "MCPServer", "Resolve")
@@ -47,6 +48,32 @@ def input_schemas(server: Any) -> dict[str, dict]:
 def add_middleware(server: Any, fn) -> None:
     """Append `fn(ctx, call_next)` to the server's middleware chain (innermost last)."""
     server.middleware.append(fn)
+
+
+def add_profile(server: Any, pick, shape, route) -> None:
+    """TOOLS5 (D-10) tool profiles. `pick(client name)` names the client's profile;
+    `shape(profile, out)` edits the wire dict of `initialize` or 2026-07-28's `server/discover`
+    (the instructions) and `tools/list` in place; `route(pick, name, args)` gives the (name,
+    args) a `tools/call` runs, calling `pick` only when it needs the profile. Add it before
+    add_contract, which checks the routed call."""
+    async def profile(ctx, call_next):
+        p = ctx.params
+        if ctx.method == "tools/call" and isinstance(p, Mapping) and isinstance(
+                p.get("name"), str) and isinstance(p.get("arguments") or {}, Mapping):
+            sent = dict(p.get("arguments") or {})
+            name, args = route(lambda: pick(client_name(ctx)), p["name"], sent)
+            if (name, args) != (p["name"], sent):
+                ctx = replace(ctx, params={**p, "name": name, "arguments": args})
+            return await call_next(ctx)
+        out = await call_next(ctx)
+        if ctx.method in ("initialize", "server/discover", "tools/list") and isinstance(out, dict):
+            info = p.get("clientInfo") if isinstance(p, Mapping) else None
+            name = (str(info.get("name") or "") if isinstance(info, Mapping) else "") \
+                if ctx.method == "initialize" else client_name(ctx)  # no session params yet
+            shape(pick(name), out)
+        return out
+
+    add_middleware(server, profile)
 
 
 def add_contract(server: Any) -> None:

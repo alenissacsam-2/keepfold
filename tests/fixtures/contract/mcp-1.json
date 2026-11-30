@@ -45,6 +45,272 @@
   "keepfold://pack/writing/5000"
  ],
  "servers": {
+  "five": {
+   "keepfold_log": {
+    "annotations": {
+     "openWorldHint": false,
+     "readOnlyHint": false
+    },
+    "inputSchema": {
+     "properties": {
+      "key": {
+       "type": "string"
+      },
+      "kind": {
+       "enum": [
+        "assessment_result",
+        "self_report",
+        "taught",
+        "problem_status",
+        "capture",
+        "journal",
+        "chat_saved",
+        "resurfaced",
+        "need",
+        "need_skip",
+        "chat_learned",
+        "reconfirm",
+        "voice_sample",
+        "touch",
+        "harvested",
+        "void",
+        "spot_check",
+        "chat_turn"
+       ],
+       "type": "string"
+      },
+      "payload": {
+       "additionalProperties": true,
+       "type": "object"
+      }
+     },
+     "required": [
+      "kind",
+      "payload"
+     ],
+     "type": "object"
+    }
+   },
+   "keepfold_prime": {
+    "annotations": {
+     "openWorldHint": false,
+     "readOnlyHint": false
+    },
+    "inputSchema": {
+     "properties": {
+      "prompt": {
+       "type": "string"
+      },
+      "related_only": {
+       "default": false,
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "prompt"
+     ],
+     "type": "object"
+    }
+   },
+   "keepfold_read": {
+    "annotations": {
+     "openWorldHint": false,
+     "readOnlyHint": true
+    },
+    "inputSchema": {
+     "properties": {
+      "at": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "id": {
+       "type": "string"
+      },
+      "part": {
+       "default": 1,
+       "type": "integer"
+      },
+      "sections": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "who": {
+       "default": "all",
+       "enum": [
+        "all",
+        "user"
+       ],
+       "type": "string"
+      },
+      "window": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "keepfold_recall": {
+    "annotations": {
+     "openWorldHint": false,
+     "readOnlyHint": true
+    },
+    "inputSchema": {
+     "properties": {
+      "action": {
+       "default": "search",
+       "enum": [
+        "search",
+        "chats",
+        "harvest"
+       ],
+       "type": "string"
+      },
+      "chats": {
+       "default": false,
+       "type": "boolean"
+      },
+      "check": {
+       "default": false,
+       "type": "boolean"
+      },
+      "hops": {
+       "default": 1,
+       "type": "integer"
+      },
+      "id": {
+       "type": "string"
+      },
+      "limit": {
+       "default": 8,
+       "type": "integer"
+      },
+      "query": {
+       "type": "string"
+      },
+      "since": {
+       "type": "string"
+      },
+      "source": {
+       "type": "string"
+      },
+      "unlearned": {
+       "default": false,
+       "type": "boolean"
+      },
+      "until": {
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "keepfold_write": {
+    "annotations": {
+     "openWorldHint": false,
+     "readOnlyHint": false
+    },
+    "inputSchema": {
+     "properties": {
+      "areas": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "fields": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "force": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "string"
+      },
+      "key": {
+       "type": "string"
+      },
+      "kind": {
+       "enum": [
+        "domain",
+        "area",
+        "concept",
+        "problem",
+        "assessment",
+        "application",
+        "mistake",
+        "resource",
+        "note",
+        "project",
+        "decision",
+        "loop",
+        "person"
+       ],
+       "type": "string"
+      },
+      "op": {
+       "enum": [
+        "create",
+        "append_to_section",
+        "set_field",
+        "check_item",
+        "revise",
+        "retire",
+        "reject",
+        "set_topics"
+       ],
+       "type": "string"
+      },
+      "parent": {
+       "type": "string"
+      },
+      "raw_text": {
+       "type": "string"
+      },
+      "supersedes": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "target": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "title": {
+       "type": "string"
+      },
+      "until": {
+       "type": "string"
+      },
+      "user_confirmed": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "op"
+     ],
+     "type": "object"
+    }
+   }
+  },
   "owner": {
    "keepfold_add": {
     "annotations": {
