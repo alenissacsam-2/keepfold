@@ -387,7 +387,8 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 out, ids = "\n\n".join(x for x in (out, books) if x), ids + bids
             # before `out` is handed over: the process may exit as soon as it is
             if seen is None or ids:
-                xray.record(vault, "prime-hook", client, served, trimmed, len(out), xr["rank"])
+                xray.record(vault, "prime-hook", client, served, trimmed, len(out),
+                            xr.get("rank"))
             if out and profiles.tools(vault, client) == "five":  # TOOLS5: prime's own lines
                 from keepfold import tools5
                 out = tools5.prose(out)  # the hook sees no MCP study session

@@ -303,6 +303,8 @@ THREADS = {
     ("app/desktop.py", "d.end"): "quits off the window toolkit's thread",
     ("app/desktop.py", "d.smoke"): "the release workflow's GUI smoke check",
     ("app/desktop.py", "d.watch_first_load"): "watches that the first page loads",
+    ("app/brain.py", "_warm_up"): "loads the embedder for the warm hook's meaning rank, off "
+    "the prime (WB4)",
     ("app/hello.py", "_front"): "brings the Windows Hello prompt to the front while it waits",
     ("app/routes/system.py", "warm"): "Status and Setup's slow probes, once at start",
     ("app/server.py", "body"): "a Job, one at a time (Jobs.start)",

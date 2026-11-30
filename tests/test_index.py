@@ -204,7 +204,7 @@ def test_due_weak_ready(vault):
         vault.create_note("concept", cid, {"title": cid.upper(), "requires": req}, "# x\n")
     S = SimpleNamespace
     states = {
-        "arrays-basics": S(state="solid", next_due="2026-12-01", open_mistakes=[]),
+        "arrays-basics": S(state="solid", next_due="2099-12-01", open_mistakes=[]),  # not due
         "two-pointers": S(state="needs_refresh", next_due="2026-11-20", open_mistakes=[]),
         "c-a": S(state="needs_refresh", next_due="2026-11-10", open_mistakes=[]),
         "c-b": S(state="unverified", next_due=None, open_mistakes=["dsa.off-by-one"]),
