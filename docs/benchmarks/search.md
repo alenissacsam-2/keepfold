@@ -54,4 +54,6 @@ uv run python scripts/bench_search.py --models bm25,bge-small --rerank none --mo
 
 It downloads the models it needs into `.bench/models` (bge-small is about 65 MB, EmbeddingGemma about 200 MB) and writes a full report, every slice and metric, to `.bench/results/`. Add `gemma2` to `--models` for Best for meaning.
 
+The manual GitHub Actions workflow "Meaning check" (`.github/workflows/meaning-check.yml`) runs Fast and Best for meaning on macOS and Ubuntu: it downloads both models with `keepfold model download`, runs the benchmark on them, fails if nDCG@10 over all questions is below 0.70 (Fast) or 0.80 (Best for meaning), and uploads the report.
+
 If you build a memory or search tool for AI apps, you are welcome to run your tool on the same questions and open an issue with the numbers. The questions are in a simple JSONL format: `q`, `lang`, `script`, `type`, and `rel` (page id to grade).
