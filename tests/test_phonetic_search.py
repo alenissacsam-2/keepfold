@@ -231,3 +231,29 @@ def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypat
     run = CliRunner().invoke(app, ["recall", "भारत", "--explain", "--vault", str(mixed)])
     assert "cosine x0 (an English model; the question is not in Latin script), BM25 x1, " \
            "phonetic BM25 x0.6; rerank off" in run.output
+
+
+@pytest.fixture
+def loans(root):
+    for name, title, body in (
+            ("radio-hi", "रेडियो", "सुबह रेडियो सुना।"), ("radio-ml", "റേഡിയോ", "റേഡിയോ കേട്ടു."),
+            ("bus-hi", "बस", "कल बस छूट गई।"), ("phone-hi", "फ़ोन", "नया फोन लिया।"),
+            ("phone-ml", "ഫോൺ", "പുതിയ ഫോൺ വാങ്ങി."), ("cam-ml", "ക്യാമറ", "ക്യാമറ ടെസ്റ്റ്."),
+            ("other", "रेडार", "रेडार का काम।")):
+        note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
+    return root
+
+
+@pytest.mark.parametrize("query, want", [
+    ("radio", {"radio-hi", "radio-ml"}), ("रेडियो", {"radio-hi", "radio-ml"}),
+    ("റേഡിയോ", {"radio-hi", "radio-ml"}), ("phone", {"phone-hi", "phone-ml"}),
+    ("फोन", {"phone-hi", "phone-ml"}), ("bus", {"bus-hi"}), ("camera", {"cam-ml"}),
+    ("bas", {"bus-hi"}),  # the romanised Hindi word still finds it
+])
+def test_listed_loanwords_meet_in_both_scripts(loans, query, want):
+    assert hit_ids(loans, query) == want
+
+
+@pytest.mark.parametrize("query", ["radar", "rate", "rad"])
+def test_an_unlisted_short_word_matches_no_loanword_page(loans, query):
+    assert not hit_ids(loans, query) & {"radio-hi", "radio-ml"}
