@@ -1,0 +1,56 @@
+name: Meaning check
+
+# Manual only. Proves that Fast (bge-small) and Best for meaning (EmbeddingGemma 2) download,
+# load and search on macOS and Ubuntu: `keepfold model download` fetches both into a temp HOME,
+# the search benchmark runs on them, and the job fails if either "all" nDCG@10 is clearly broken
+# (Windows: Fast .764, Best .869). No secrets, free runners.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  meaning:
+    name: meaning (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --locked
+      - name: Download both search models (the only way Keepfold fetches them)
+        env:
+          HOME: ${{ runner.temp }}/kf-home
+        run: |
+          mkdir -p "$HOME"
+          uv run --no-sync keepfold model download --preset fast
+          uv run --no-sync keepfold model download --preset meaning
+      - name: Benchmark on the downloaded models
+        env:
+          KEEPFOLD_BENCH_MODELS: ${{ runner.temp }}/kf-home/.keepfold/models
+        run: uv run --no-sync python scripts/bench_search.py --models bm25,bge-small,gemma2 --rerank none --modes weighted
+      - name: Check the floors (nDCG@10, all questions)
+        run: |
+          f=$(ls -t .bench/results/*.md | head -1)
+          check() {  # model, floor: the "nDCG all" cell of the model's weighted row
+            v=$(awk -F'|' -v m="$1" '{gsub(/ /,"",$2); gsub(/ /,"",$9)} $2==m {print $9; exit}' "$f")
+            echo "$1 nDCG@10 all = ${v:-missing} (floor $2)"
+            awk -v v="${v:-0}" -v min="$2" 'BEGIN{exit !(v+0 >= min)}'
+          }
+          ok=0
+          check bge-small 0.70 || ok=1
+          check gemma2 0.80 || ok=1
+          exit $ok
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: meaning-check-${{ matrix.os }}
+          path: .bench/results/*.md
+          if-no-files-found: warn

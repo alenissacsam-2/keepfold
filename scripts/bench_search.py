@@ -33,7 +33,9 @@ Reported per slice (lang, script, type): Recall@5, Recall@10, MRR@10, nDCG@10 an
 zero-hit questions, Empty (the share answered with no hits); per model: download size, peak
 RAM, index time per 1,000 documents, query p50/p95. Each model runs in its own child process so
 its peak RAM is its own. Models are fetched through fastembed from Hugging Face into
-.bench/models (git-ignored; never ~/.keepfold); results go to stdout and .bench/results/.
+.bench/models (git-ignored; never ~/.keepfold), or from the folder KEEPFOLD_BENCH_MODELS names
+(the meaning-check workflow points it at the models `keepfold model download` fetched);
+results go to stdout and .bench/results/.
 
     uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small] [--rerank none,en]
                                           [--modes weighted,rrf@0] [--questions 110]
@@ -280,6 +282,8 @@ def summarise(rows: list[dict], questions: list[dict]) -> dict:
 # ---- one model (a child process) ----------------------------------------------------------
 
 def _cache(name: str) -> Path:
+    if shared := os.environ.get("KEEPFOLD_BENCH_MODELS"):  # filled by `keepfold model download`
+        return Path(shared)
     return BENCH / "models" / name.replace("/", "--")
 
 
