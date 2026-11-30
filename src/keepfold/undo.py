@@ -40,6 +40,7 @@ from keepfold.vault import VaultError
 ITEM_KINDS = ("filed", "linked")
 SESSION, SOURCE = "cli", "self"  # an Undo is the owner's own act
 REASON = "night undo"
+NIGHT_FACTS = "night_facts"  # night.extract.FACTS (its imports are heavy)
 
 
 def _payload(e: dict) -> dict:
@@ -323,11 +324,17 @@ def last_night(now: datetime, tz=None) -> str:
     return (date.fromisoformat(local_day(now, tz)) - timedelta(days=1)).isoformat()
 
 
+def _night(e: dict) -> bool:
+    """A night event: the night's own source, or a guess its extract pass saved through
+    fact_harvest's session (a `change` stamped with its producer; the letter counts those too)."""
+    return e.get("source") == record.SOURCE or _change(e).get("producer") == NIGHT_FACTS
+
+
 def night_events(events, day: str) -> list[dict]:
     """Day `day`'s live night events, newest first."""
     evs = list(events)
     voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
-    return [e for e in reversed(evs) if e.get("source") == record.SOURCE and e.get("day") == day
+    return [e for e in reversed(evs) if _night(e) and e.get("day") == day
             and e.get("kind") != "void" and e.get("id") not in voided]
 
 
