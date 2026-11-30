@@ -431,13 +431,6 @@ dialog.welcome h2 { margin: 20px 18px 8px; font-size: 18px; }
 .wg-job { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
 .wg-job:empty { display: none; }
 .wg-job.bad { color: var(--refresh); }
-.wg-tour h3 { margin: 14px 0 2px; font-size: 12.5px; color: var(--ink-3); }
-.wg-tour h3:first-child { margin-top: 0; }
-.wg-tour ul { list-style: none; margin: 0; padding: 0; }
-.wg-tour li { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: baseline;
-  padding: 2px 0; color: var(--ink-2); font-size: 13px; }
-.wg-tour .linkbtn { justify-self: start; text-align: left; font-size: 13px; }
-@media (max-width: 480px) { .wg-tour li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 4px 0; } }
 .wg-nav { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 12px 18px 14px;
   border-top: 1px solid var(--rule); }
 .wg-nav .linkbtn { margin-right: auto; }

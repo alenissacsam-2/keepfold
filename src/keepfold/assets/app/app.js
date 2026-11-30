@@ -1280,6 +1280,17 @@
   }
 
   /* Connect AI apps */
+  const SKILL_HOW = 'Skills cannot be installed by file. In Claude Desktop, open Settings → Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.';
+  // WAVE-B 19: once Claude Desktop is connected, the two steps Keepfold cannot do for it, and the
+  // tip (the guide's Connect step and Setup's Connect and Try it steps; /api/setup's `claude`)
+  function claudeSteps(d) {
+    const c = d.claude;
+    if (!c || !d.connect.some((t) => t.id === 'claude-desktop' && t.connected)) return [];
+    return [row('Claude Desktop instructions', null, c.paste, [copyBtn(() => c.instructions,
+      'Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.', null, true, null, null, 'Copy instructions')]),
+    row('Claude Desktop skill', null, SKILL_HOW, [ext(c.skill_url, 'Download keepfold-skill.zip')]),
+    h('p', { class: 'help', text: 'When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt.' })];
+  }
   function renderConnect(d) {
     const boxes = [];
     const here = (t) => (t.detected || t.connected ? 0 : 1);  // apps on this computer first
@@ -1329,7 +1340,7 @@
       });
     };
     const skill = board('Claude Desktop skill', {},
-      row('keepfold-skill.zip', d.skill_zip_found ? d.skill_zip : null, 'Skills cannot be installed by file. In Claude Desktop, open Settings → Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.',
+      row('keepfold-skill.zip', d.skill_zip_found ? d.skill_zip : null, SKILL_HOW,
         d.skill_zip_found ? [btn('Open folder', () => post('/api/open', { what: 'skill_zip' }), null, { 'aria-label': 'Open folder: Claude Desktop skill' }),
           copyBtn(() => d.skill_zip, 'Copy failed; select the path and copy it.')] : [ext(d.skill_url, 'Download keepfold-skill.zip')]));
     put('connect', board('AI apps', { note: `${found} found · ${on} connected`, btn: ['Apply…', apply] }, ...rows,
@@ -2557,7 +2568,8 @@
         'This is what lets Claude and your other AI apps know you. Keepfold adds itself to each app’s settings; you see the exact files first, and each one is backed up.',
         todo.length ? [btn(`Connect ${names(todo)}`, connectFound, 'btn lit', { disabled: !d.vault.done })]
           : on.length ? null : [ext('https://claude.ai/download', 'Get Claude Desktop')]),
-      row('Choose apps one by one', null, 'Add or remove single apps, and see what each change does.', [btn('Open Connect AI apps', () => show('connect', true))])], first);
+      row('Choose apps one by one', null, 'Add or remove single apps, and see what each change does.', [btn('Open Connect AI apps', () => show('connect', true))]),
+      ...claudeSteps(d)], first);
 
     const sHistory = step('history', 'Add your history (optional)', done.history,
       d.vault.done ? historyBoard(d) : [note('Set up the vault first.')], first);
@@ -2566,6 +2578,7 @@
       h('div', { class: 'pad' }, h('p', { class: 'ink-2', text: on.length ? `Restart ${names(on)} first, so it loads Keepfold.${on.some((t) => t.id === 'claude-desktop') ? ' ' + RESTART_DESKTOP : ''} Then try these in Claude:` : 'Connect an AI app first (above) and restart it. Then try these in Claude:' }),
         h('ol', { class: 'how' }, d.first_prompts.map((x) => h('li', {}, h('code', { text: x })))),
         h('p', { class: 'help', text: 'This step never gets a check mark: Keepfold cannot see your chats in Claude. When Claude answers one of these using Keepfold, you are set.' })),
+      ...claudeSteps(d),
       row('Chat', null, 'Or ask about your notes here, with a model on this computer.', [btn('Open Chat', () => show('chat', true))]),
       row('Browsing', null, 'Bring in your browser history, privately.', [btn('Open', () => show('browse', true))])], first);
     const steps = { vault: sVault, embed: sEmbed, connect: sConnect, history: sHistory, llm: sLlm };
@@ -2586,12 +2599,15 @@
 
   /* ---- the welcome guide, the first run (D11 §5): a dialog, one screen at a time. Every action
      is Setup's or Connect's own route and job; every state comes from /api/setup (`wg.d`) ---- */
-  const WG_N = 5;
+  const WG_N = 4, WG_POLL_MS = 3000;
   // mine: a job this guide started is running, from step `at` (only that step shows its line);
-  // after: what runs once that job ends well (screen 1 saves its answers after the vault is made)
+  // after: what runs once that job ends well (screen 1 saves its answers after the vault is made);
+  // since, ticks: the last screen's start and the X-ray calls seen after it; autostart, updates:
+  // its two boxes (null until Setup's answer gives their defaults)
   const wg = { step: 1, d: null, open: false, done: false, mine: false, job: null, at: 0, path: null,
     picks: [], touched: false, answers: {}, saved: false, embed: false, embedded: false, embedWait: false, after: null,
-    unticked: [], running: [], later: [], restarted: [], cn: null, pickup: null };
+    unticked: [], running: [], later: [], restarted: [], cn: null, pickup: null,
+    since: null, ticks: { a: null, b: null }, timer: 0, gen: 0, autostart: null, updates: null };
   async function wgJob(path, body) {
     Object.assign(wg, { mine: true, job: null, at: wg.step });
     const r = await job(path, body);
@@ -2665,15 +2681,26 @@
   const wgConnected = (d) => d.connect.some((t) => t.connected);
   // D11 §5 screen 2: the apps found, pre-ticked; one Connect; then a Restart helper that asks
   // before closing an app (Windows first: the server lists the running ones it can restart)
+  // Connect's own plan, confirm and apply, for these apps only: the others stay as they are
+  function wgApply(ids) {
+    const want = Object.fromEntries(ids.map((id) => [id, true]));
+    return post('/api/connect/plan', { want }, (p) => {
+      if (!p.rows.length) { toast('Nothing to change.'); return; }
+      confirmChanges(p.rows, () => wgJob('/api/connect/apply', { want }));
+    });
+  }
+  // D11 §4's fallback for web chats with no MCP: the general context pack (/api/connect's), to paste
+  function wgProfile() {
+    const pack = wg.cn && (wg.cn.packs || []).find((p) => p.id === 'general');
+    const text = pack && pack.sizes[0] && pack.sizes[0].text;
+    return text ? row('Using ChatGPT or Gemini in a browser?', null, 'Paste this at the start of a ChatGPT chat or into its custom instructions.',
+      [copyBtn(() => text, 'Copy failed; the same text is on Connect AI apps, under Context packs.', null, true, null, null, 'Copy your profile')]) : null;
+  }
   function wgConnect(d) {
     const apps = d.connect.filter((t) => t.detected || t.connected);
     if (!apps.length) {
-      const pack = wg.cn && (wg.cn.packs || []).find((p) => p.id === 'general');
-      const text = pack && pack.sizes[0].text;
       return [row('No AI app found yet', null, 'Open one you use once, then Check again.', [btn('Check again', wgLoad)]),
-        text ? row('Using ChatGPT or Gemini in a browser?', null, 'Paste this at the start of a ChatGPT chat or into its custom instructions.',
-          [copyBtn(() => text, 'Copy failed; the same text is on Connect AI apps, under Context packs.', null, true, null, null, 'Copy your profile')]) : null,
-        wgJobLine()];
+        wgProfile(), wgJobLine()];
     }
     const todo = apps.filter((t) => !t.connected && !wg.unticked.includes(t.id));
     const rows = apps.map((t) => {
@@ -2682,16 +2709,9 @@
       cb.addEventListener('change', () => { wg.unticked = cb.checked ? wg.unticked.filter((x) => x !== t.id) : [...wg.unticked, t.id]; wgDraw(); });
       return row(t.label, null, 'Found on this computer; not connected.', [cb]);
     });
-    const go = () => {
-      const want = Object.fromEntries(todo.map((t) => [t.id, true]));  // the ticked ones only: the others stay as they are
-      return post('/api/connect/plan', { want }, (p) => {
-        if (!p.rows.length) { toast('Nothing to change.'); return; }
-        confirmChanges(p.rows, () => wgJob('/api/connect/apply', { want }));
-      });
-    };
     return [...rows, apps.some((t) => !t.connected)
-      ? h('div', { class: 'inline' }, btn(todo.length === 1 ? 'Connect 1 app' : `Connect ${todo.length} apps`, go, 'btn lit', { disabled: !todo.length || !d.vault.done }))
-      : null, wgJobLine()];
+      ? h('div', { class: 'inline' }, btn(todo.length === 1 ? 'Connect 1 app' : `Connect ${todo.length} apps`, () => wgApply(todo.map((t) => t.id)), 'btn lit', { disabled: !todo.length || !d.vault.done }))
+      : null, ...claudeSteps(d), wgJobLine()];
   }
   // a connected app's line: open and waiting for a restart, restarted, or how to do it yourself
   function wgRestart(t) {
@@ -2717,16 +2737,81 @@
     return [h('div', { class: 'inline' }, ext(g.chatgpt.link, 'Get my ChatGPT chats'), ext(g.claude.link, 'Get my Claude chats'), ext(g.gemini.link, 'Get my Google data')),
       h('p', { class: 'help', text: 'We will watch your Downloads folder and offer it on Home when it lands. You can close this.' }), wgJobLine()];
   }
-  const WG_TOUR = [
-    ['Every day', [['home', 'Home', 'What is due and your brain.'], ['tonight', 'Tonight', 'Close the day and see what comes tomorrow.'],
-      ['chat', 'Chat', 'Ask about your notes.'], ['review', 'Review', 'What Keepfold wants you to check.']]],
-    ['Your setup', [['setup', 'Setup', 'These steps, any time.'], ['connect', 'Connect AI apps', 'Which apps use Keepfold.'],
-      ['llm', 'Local model', 'The small AI for Chat.'], ['browse', 'Browsing', 'Your browser history, kept on this computer.']]],
-    ['Check', [['status', 'Status', 'Each part of Keepfold, and what needs you.'], ['xray', 'Agent X-ray', 'What each AI app was given.'],
-      ['vault', 'Dashboard and vault', 'Your notes folder, backups and checks.']]]];
+  // D11 §4 screen 4: two prompts in app A, then one in app B; PLAN §13.1: they match the first pick
+  const WG_TRY = {
+    any: ['What do you know about me?', 'Remember that I prefer short answers.', 'What do you know about how I like answers?'],
+    student: ['Quiz me on one topic I am studying.', 'Remember that I prefer short answers.', 'What do you know about how I like answers?'],
+    working: ['What do you know about me?', 'Remember that I like code reviews short and direct.', 'What do you know about how I like code reviewed?'] };
+  const wgHM = (ts) => { const t = new Date(ts); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+  const wgLines = (n) => `${n} line${n === 1 ? '' : 's'}`;
+  // app A: Claude Desktop when connected, else the first connected app; app B: another connected one
+  function wgAB(d) {
+    const on = d.connect.filter((t) => t.connected);
+    const a = on.find((t) => t.id === 'claude-desktop') || on[0], b = on.find((t) => t !== a);
+    return [a ? a.label : 'app A', b ? b.label : 'app B', a, b];
+  }
+  function wgTry(d) {
+    const [A, B, a, b] = wgAB(d), k = wg.ticks;
+    const where = [`${A}, a new chat`, A, `${B}, a new chat`];
+    const said = [k.a && `${k.a.client} asked Keepfold about you at ${wgHM(k.a.ts)} and got ${wgLines(k.a.n)}.`, null,
+      k.b && `${k.b.client} asked Keepfold and got ${wgLines(k.b.n)}. A second app knows you.`];
+    const rows = (WG_TRY[wg.picks[0]] || WG_TRY.any).map((q, i) => row(q, where[i], said[i], [
+      copyBtn(() => q, 'Copy failed; select the prompt and copy it.', null, true),
+      said[i] ? h('span', { class: 'done-mark', text: '✓' }) : null]));
+    const sw = d.switches, boxes = [];
+    if (sw && sw.autostart.supported) {
+      const as = h('input', { type: 'checkbox', id: 'wg-autostart', checked: wg.autostart });
+      as.addEventListener('change', () => { wg.autostart = as.checked; });
+      boxes.push(h('label', { class: 'check', for: 'wg-autostart' }, as,
+        h('span', { text: `Keep Keepfold running when you sign in${sw.autostart.label === 'Start with Windows' ? ' to Windows' : ''} (it saves chats as you go).` })));
+    }
+    if (sw) {
+      const up = h('input', { type: 'checkbox', id: 'wg-updates', checked: wg.updates });
+      up.addEventListener('change', () => { wg.updates = up.checked; });
+      boxes.push(h('label', { class: 'check', for: 'wg-updates' }, up, h('span', { text: 'Check github.com for new Keepfold versions (it sends nothing about you).' })));
+    }
+    return [k.b ? h('p', { class: 'wg-ok' }, h('span', { class: 'done-mark', text: '✓' }), ' A second app already knows you. Your notes: ',
+      btn('Open folder', () => post('/api/open', { what: 'folder' }), 'linkbtn'), ' Everything else is in Setup.') : null,
+    rows[0], k.a ? btn(`Show what ${k.a.client} got`, () => wgGo('xray'), 'linkbtn') : null, rows[1], rows[2],
+    // only one app connected: a second one from this screen; none: the copy for a web chat
+    a && !b ? h('div', { class: 'inline' }, d.connect.filter((t) => t.detected && !t.connected).map((t) =>
+      btn(`Connect ${t.label}`, () => wgApply([t.id]), 'btn', { disabled: !d.vault.done }))) : null,
+    a ? null : wgProfile(), a ? null : h('p', { class: 'help', text: 'This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.' }),
+    h('p', { class: 'help', text: 'Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.' }),
+    ...claudeSteps(d), ...boxes, wgJobLine()];
+  }
+  // the ticks: per AI app, its first X-ray call since the last screen opened (`wg.since`); app B is
+  // the next app to call after app A
+  async function wgTicks() {
+    let x;
+    try { x = await api('/api/xray'); } catch (e) { return; }
+    const seen = (x.clients || []).map((c) => {
+      const calls = (c.calls || []).filter((k) => k.ts >= wg.since);  // newest first
+      const k = calls[calls.length - 1];
+      return k && { client: c.client, ts: k.ts, n: (k.served || []).reduce((s, b) => s + b.items.length, 0) };
+    }).filter(Boolean).sort((p, q) => (p.ts < q.ts ? -1 : p.ts > q.ts ? 1 : 0));
+    const a = wg.ticks.a || seen[0] || null;
+    const b = wg.ticks.b || (a && seen.find((s) => s.client !== a.client)) || null;
+    if (a === wg.ticks.a && b === wg.ticks.b) return;
+    wg.ticks = { a, b };
+    if (wg.open && wg.step === WG_N) wgDraw();
+  }
+  function wgPoll() {
+    clearTimeout(wg.timer);
+    const g = ++wg.gen;
+    if (!wg.open || wg.step !== WG_N || wg.ticks.b || !wg.d || !wg.d.vault.done) return;
+    wgTicks().then(() => { if (g === wg.gen && wg.open && wg.step === WG_N && !wg.ticks.b) wg.timer = setTimeout(wgPoll, WG_POLL_MS); });
+  }
+  // Finish: the two boxes, only now and only as the user left them (D-11: nothing starts at login without this click)
+  function wgFinish() {
+    const sw = wg.d && wg.d.switches;
+    if (sw && sw.autostart.supported && (wg.autostart !== sw.autostart.enabled || !sw.autostart.asked)) post('/api/app/autostart', { enabled: wg.autostart });
+    if (sw && wg.updates !== sw.update_check) post('/api/app/update-check', { enabled: wg.updates });
+    wgClose();
+  }
   function wgOpen(at, d) {
     const dlg = $('welcome');
-    Object.assign(wg, { step: at || 1, open: true });
+    Object.assign(wg, { step: at || 1, open: true, since: null, ticks: { a: null, b: null }, autostart: null, updates: null });
     if (d) wgSet(d);
     if (!dlg.open) dlg.showModal();
     dlg.append($('toast'));  // in the top layer with the guide, so a message shows above its backdrop
@@ -2737,15 +2822,18 @@
   function wgSet(d) {
     wg.d = d;
     if (!wg.touched && d.intent) wg.picks = [...d.intent.picks];  // the stored picks, until the user picks
+    const sw = d.switches;
+    if (sw && wg.autostart === null) wg.autostart = sw.autostart.asked ? sw.autostart.enabled : true;  // D-11: ticked until chosen
+    if (sw && wg.updates === null) wg.updates = sw.update_check;
   }
   async function wgLoad() {
     try {
       const d = await api('/api/setup');
       wgSet(d);
-      // screen 2: the connected apps still open (for Restart), or the web-chat profile when none is found;
-      // screen 3: an export already in Downloads
+      // screen 2: the connected apps still open (for Restart), or the web-chat profile when none is
+      // found (screen 4: none connected); screen 3: an export already in Downloads
       if (wg.step === 2 && wgConnected(d)) wg.running = (await api('/api/connect/running')).running || [];
-      if (wg.step === 2 && d.vault.done && !d.connect.some((t) => t.detected || t.connected)) wg.cn = await api('/api/connect');
+      if (d.vault.done && (wg.step === 2 ? !d.connect.some((t) => t.detected || t.connected) : wg.step === WG_N && !wgConnected(d))) wg.cn = await api('/api/connect');
       if (wg.step === 3 && d.vault.done) wg.pickup = await api('/api/import/pickup');
     } catch (e) { /* api() said why; the step keeps what it had */ }
     if (wg.open) wgDraw();
@@ -2754,6 +2842,8 @@
   function wgClosed() {
     if (!wg.open) return;
     wg.open = false;
+    clearTimeout(wg.timer);
+    wg.gen++;  // a poll in flight stops there
     wgEmbed();
     document.body.append($('toast'));  // back to the page
     if (!wg.done) { wg.done = true; post('/api/app/welcome', { welcome_done: true }); }
@@ -2791,24 +2881,8 @@
         !!d && wgConnected(d), !d ? wait : wgConnect(d)],
       ['Bring in what you already have', 'This gives Keepfold your past. It can wait.',
         !!d && Object.values(d.imports).some((x) => x.count), !d ? wait : wgHistory(d)],
-      ['Where things are', 'Every page is in the sidebar on the left, in three groups.', false,
-        [h('div', { class: 'wg-tour' }, WG_TOUR.flatMap(([group, items]) => [h('h3', { text: group }),
-          h('ul', {}, items.map(([s, name, what]) => h('li', {}, btn(name, () => wgGo(s), 'linkbtn', { 'aria-label': `Open ${name}` }), h('span', { text: what }))))]))]],
-      ['Try it', 'Ask Keepfold something about your notes. Chat answers on this computer and shows the pages it used.', false, (() => {
-        // a new vault has the About you pages, so the example gets a real answer; empty sends it
-        const q = h('input', { type: 'text', id: 'wg-q', spellcheck: 'true', placeholder: 'For example: what do you know about me?' });
-        const ask = () => {
-          const text = q.value.trim() || 'What do you know about me?';
-          q.value = '';  // sent: the field is empty if the guide is seen again
-          wgClose();
-          // a new chat with the question sent, as a Chat example fills the box and Enter sends it
-          if (!chatS.busy) { dropFiles(); Object.assign(chatS, { id: null, msgs: [], remembers: 0, pages: [], draft: text, focus: true, ask: true }); }
-          show('chat', true);
-        };
-        q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(); } });
-        return [h('div', { class: 'field' }, h('label', { for: 'wg-q', text: 'Ask Keepfold something about your notes' }),
-          h('div', { class: 'inline' }, q, btn('Ask', ask, 'btn lit')))];
-      })()]];
+      ['Try it: three prompts', d ? `Two prompts in ${wgAB(d)[0]}, then one in ${wgAB(d)[1]}.` : '',
+        !!wg.ticks.b, !d ? wait : wgTry(d)]];
   }
   function wgDraw() {
     const n = wg.step, a = document.activeElement, body = $('wg-body');
@@ -2830,11 +2904,13 @@
   function wgMove(by) {
     wg.step = Math.min(WG_N, Math.max(1, wg.step + by));
     if (!wg.mine) wg.job = null;  // a finished job's line belongs to the step that ran it
+    // the X-ray's calls count from the first time the last screen shows (D11 §4: what Keepfold saw)
+    if (wg.step === WG_N && !wg.since) wg.since = new Date().toISOString().slice(0, 19) + 'Z';
     wgDraw();
-    if (wg.step <= 3) wgLoad();  // a step done elsewhere meanwhile shows Done
-    if (wg.step === WG_N) wgEmbed();
+    wgLoad();  // a step done elsewhere meanwhile shows Done
+    if (wg.step === WG_N) { wgEmbed(); wgPoll(); }
   }
-  const wgNext = () => (wg.step === 1 ? wgYouNext() : wg.step === WG_N ? wgClose() : wgMove(1));
+  const wgNext = () => (wg.step === 1 ? wgYouNext() : wg.step === WG_N ? wgFinish() : wgMove(1));
   $('wg-x').append(icon('x'));
   $('wg-x').addEventListener('click', wgClose);
   $('wg-skip').addEventListener('click', wgClose);

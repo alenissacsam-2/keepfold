@@ -33,14 +33,22 @@ class SetupRoutes:
         sw = getattr(self, "search_switch", None)  # (job, preset) of the last Use this model
         job, preset = sw if sw is not None and sw[0] is self.jobs.cur else (None, None)
         st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
-        from keepfold import intent
+        from keepfold import intent, packs
         from keepfold.vault import Vault
+        cfg = desktop._app_cfg()
         return {**st, "intent": {"picks": intent.load(Vault(self.root)) if self.entry() else [],
                                  "follow": list(intent.FOLLOW)},
+                # the guide's last screen: its two boxes (D-11, D-20), applied on Finish only
+                "switches": {"autostart": {**desktop.autostart_state(),
+                                           "asked": cfg.get("autostart_asked") is True},
+                             "update_check": desktop.update_check()},
+                # WAVE-B 19: Claude Desktop's two steps Keepfold cannot do itself
+                "claude": {"instructions": packs.use_text(), "paste": targets.PASTE_DESKTOP,
+                           "skill_url": skill_url()},
                 "connect": [{k: t[k] for k in ("id", "label", "detected", "connected")}
                             for t in targets.describe(self.entry())],
                 "first_prompts": list(cli.FIRST_PROMPTS), "connect_skipped": _connect_skipped(),
-                "welcome_done": desktop._app_cfg().get("welcome_done") is True,
+                "welcome_done": cfg.get("welcome_done") is True,
                 "guides": {**chats.GUIDES, **importers.GUIDES},
                 "imports": status.imports(self.root if self.entry() else None),
                 "watched": self._watched()}

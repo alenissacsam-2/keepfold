@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 
 import pytest
 
@@ -973,17 +974,15 @@ const posted = (p) => fetched.filter((f) => f.path === p && f.method === 'POST')
       out.you.posts = posted('/api/setup/intent');
       out.you.embedNow = posted('/api/setup/embed').length;  // not before the last screen
       out.walk = [state()];
-      for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); out.walk.push(state()); }
+      for (let i = 0; i < 2; i++) { $('wg-next').fire('click'); await tick(); out.walk.push(state()); }
       out.embedAtLast = posted('/api/setup/embed');
       $('wg-back').fire('click');
       await tick();
       out.walk.push(state());
-      out.tour = [$('wg-body').querySelectorAll('h3').map((x) => x.textContent),
-        $('wg-body').querySelectorAll('button').map((b) => b.getAttribute('aria-label'))];
       // screen 1, no vault yet: the field holds Setup's default; Next runs Setup's own vault job,
       // then saves the picks
       S().vault.done = false;
-      for (let i = 0; i < 3; i++) { $('wg-back').fire('click'); await tick(); }
+      for (let i = 0; i < 2; i++) { $('wg-back').fire('click'); await tick(); }
       out.vault = { state: state(), value: $('wg-path').value, label: labels().includes('Notes folder') };
       $('wg-path').value = 'D:\\My notes';
       $('wg-path').fire('input');
@@ -1046,34 +1045,45 @@ const posted = (p) => fetched.filter((f) => f.path === p && f.method === 'POST')
       wgBtn('Add').fire('click');
       await tick();
       out.history.posts = posted('/api/import/pickup/add');
-      // step 5: the question goes to Chat
+      // step 4: the first pick's prompts; app A's first X-ray call since the screen opened ticks
+      // prompt 1 (an older call does not), a second app's ticks prompt 3 and the screen is done
+      const brows = () => $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent,
+        (r.querySelector('.val') || { textContent: null }).textContent, (r.querySelector('.sub') || { textContent: null }).textContent]);
+      const call = (ts, n) => ({ ts, tool: 'keepfold_prime', chars: 10, trimmed: [], served: [{ block: 'profile', items: Array(n).fill({ title: 'a line' }) }] });
+      DATA.routes['/api/xray'] = { clients: [{ client: 'Claude Desktop', calls: [call(DATA.later, 2), call('2020-01-01T00:00:00Z', 5)] }] };
       $('wg-next').fire('click'); await tick();
+      out.try = { state: state(), lead: $('wg-desc').textContent, rows: brows(),
+        show: !!wgBtn('Show what Claude Desktop got'), boxes: [$('wg-autostart').checked, $('wg-updates').checked],
+        labels: $('wg-body').querySelectorAll('label').map((l) => l.textContent), text: $('wg-body').textContent };
+      DATA.routes['/api/xray'].clients.push({ client: 'Cursor', calls: [call(DATA.later, 1)] });
+      $('wg-back').fire('click'); await tick();
       $('wg-next').fire('click'); await tick();
-      $('wg-q').value = 'What did I learn about heaps?';
-      wgBtn('Ask').fire('click');
-      await tick();
-      out.ask = { open: state().open, chat: !$('s-chat').hidden, toastBack: !$('welcome').contains($('toast')) && $('toast').parentNode === document.body,
-        sent: fetched.filter((f) => f.path === '/api/chat' && f.method === 'POST').map((f) => f.body.text), welcomes: welcomes() };
-      // a page named in step 4 closes the guide and opens that page
-      $('welcome-open').fire('click'); await tick();
-      for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
-      $('wg-body').querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Open Status').fire('click');
-      await tick();
-      out.toured = [state().open, !$('s-status').hidden];
+      out.try.done = [state().done, brows()[2][2], $('wg-body').textContent.includes('A second app already knows you.')];
+      // Finish: the boxes as left, only now
+      const before = [posted('/api/app/autostart').length, posted('/api/app/update-check').length];
+      $('wg-updates').checked = false;
+      $('wg-updates').fire('change');
+      out.try.early = [...before, posted('/api/app/autostart').length, posted('/api/app/update-check').length];
+      $('wg-next').fire('click'); await tick();
+      out.try.finish = [state().open, posted('/api/app/autostart'), posted('/api/app/update-check'), welcomes(),
+        $('toast').parentNode === document.body];
       out.embedOnce = posted('/api/setup/embed').length;
     }
     if (DATA.finish) {
-      for (let i = 0; i < 4; i++) { $('wg-next').fire('click'); await tick(); }
+      for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
       out.last = state();
       $('wg-next').fire('click');  // Finish
       await tick();
-      out.finished = [state().open, welcomes()];
+      out.finished = [state().open, welcomes(), posted('/api/app/autostart'), posted('/api/app/update-check')];
     }
   } catch (e) { errors.push(String(e && e.stack || e)); }
   out.sinks = sinks;
   process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
 })();
 """  # noqa: E501  (JavaScript)
+
+
+LATER = "2099-01-01T10:02:00Z"  # an X-ray call after Try it opened (the page's clock)
 
 
 def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
@@ -1083,8 +1093,10 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     /api/setup/vault with the typed path, then saves the picks and answers; the search model
     box is unticked and its download starts only at the last screen; Next and Back move
     through the screens; Skip and Finish record welcome_done; Setup's header and Home's Help
-    link (#welcome) reopen it; Connect connects one app through Connect's plan, confirm and
-    apply; a done step shows Done; Try it sends the question in a new Chat."""
+    link (#welcome) reopen it; Connect connects the ticked apps through Connect's plan, confirm
+    and apply, and Restart asks first; a done step shows Done; Try it's prompts match the first
+    pick and tick from X-ray calls made after it opened; its Start with Windows and update boxes
+    apply on Finish only."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -1093,15 +1105,19 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     assert setup["welcome_done"] is False and setup["vault"]["done"] is True
     setup["connect"] = [{"id": "x", "label": "X", "detected": True, "connected": False}]
     setup["embed"]["done"] = False
+    # Start with Windows never chosen yet (the box starts ticked); the update check on
+    setup["switches"] = {"update_check": True, "autostart": {
+        "supported": True, "enabled": False, "label": "Start with Windows", "asked": False}}
     routes["/api/chat"]["chats"] = []
     routes["/api/chat/list"] = {"chats": []}
     welcome = routes["/api/app/welcome"] = server.App(root_committed).welcome()
     assert welcome == {"welcome_done": False, "vault": True}  # a vault, no app: Setup decides
-    out = _run(node, tmp_path, "welcome", WELCOME, {"routes": routes, "walk": True, "stream": [
+    out = _run(node, tmp_path, "welcome", WELCOME, {
+        "routes": routes, "walk": True, "later": LATER, "stream": [
         json.dumps({"t": "start", "id": CHAT_ID, "model": "m"}) + "\n"
         + json.dumps({"t": "done", "id": CHAT_ID, "model": "m", "seconds": 1}) + "\n"]})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    step1 = {"open": True, "count": "Step 1 of 5", "current": "step",
+    step1 = {"open": True, "count": "Step 1 of 4", "current": "step",
              "title": "What brings you to Keepfold?", "next": "Next", "back": True,
              "done": True, "now": "1"}  # done: the notes folder is set up
     assert out["boot"] == step1
@@ -1122,20 +1138,15 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
         "embedNow": 0}
     assert out["embedAtLast"] == [{}] and out["embedOnce"] == 1  # the ticked model, once
     assert [(s["count"], s["title"], s["next"], s["back"]) for s in out["walk"]] == [
-        ("Step 2 of 5", "Connect your AI apps", "Next", False),
-        ("Step 3 of 5", "Bring in what you already have", "Next", False),
-        ("Step 4 of 5", "Where things are", "Next", False),
-        ("Step 5 of 5", "Try it", "Finish", False),
-        ("Step 4 of 5", "Where things are", "Next", False)]
-    assert out["tour"] == [["Every day", "Your setup", "Check"], [
-        "Open Home", "Open Tonight", "Open Chat", "Open Review", "Open Setup",
-        "Open Connect AI apps", "Open Local model", "Open Browsing", "Open Status",
-        "Open Agent X-ray", "Open Dashboard and vault"]]
+        ("Step 2 of 4", "Connect your AI apps", "Next", False),
+        ("Step 3 of 4", "Bring in what you already have", "Next", False),
+        ("Step 4 of 4", "Try it: three prompts", "Finish", False),
+        ("Step 3 of 4", "Bring in what you already have", "Next", False)]
     assert out["vault"]["state"]["done"] is False and out["vault"]["label"] is True
     assert out["vault"]["value"] == str(root_committed)  # what Setup's vault step offers
     assert out["vault"]["posts"] == [{"path": "D:\\My notes"}]
-    assert out["vault"]["saved"] == [1, "Step 2 of 5"]  # then the picks, then screen 2
-    assert out["toast"] == [True, "boom /api/setup/vault", "Step 1 of 5"]
+    assert out["vault"]["saved"] == [1, "Step 2 of 4"]  # then the picks, then screen 2
+    assert out["toast"] == [True, "boom /api/setup/vault", "Step 1 of 4"]
     assert out["vaultDone"]["state"]["done"] is True
     assert f"Your notes are in {root_committed}" in out["vaultDone"]["text"]
     assert "Keepfold found these. Pick the ones you want to know you." in out["connect"]["text"]
@@ -1152,17 +1163,36 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     assert out["restart"]["early"] == 0 and out["restart"]["posts"] == [{"id": "x"}]
     assert out["restart"]["after"] == [["X restarted.", "✓ Connected"]]
     g = setup["guides"]
-    assert out["history"]["count"] == "Step 3 of 5"
+    assert out["history"]["count"] == "Step 3 of 4"
     assert out["history"]["links"] == [["Get my ChatGPT chats", g["chatgpt"]["link"]],
                                        ["Get my Claude chats", g["claude"]["link"]],
                                        ["Get my Google data", g["gemini"]["link"]]]
     assert "We will watch your Downloads folder" in out["history"]["text"]
     assert out["history"]["found"] == [["ChatGPT export in Downloads", "chatgpt-export.zip"]]
     assert out["history"]["posts"] == [{"path": "C:\\Users\\me\\Downloads\\chatgpt-export.zip"}]
-    assert out["ask"] == {"open": False, "chat": True, "toastBack": True,
-                          "sent": ["What did I learn about heaps?"],
-                          "welcomes": [{"welcome_done": True}]}  # recorded once, at the Skip
-    assert out["toured"] == [False, True]
+    # Try it: the first pick's (Working) prompts, ticked by the X-ray calls after the screen opened
+    t = out["try"]
+    hm = datetime.fromisoformat(LATER).astimezone().strftime("%H:%M")
+    assert t["state"]["count"] == "Step 4 of 4" and t["state"]["next"] == "Finish"
+    assert t["state"]["title"] == "Try it: three prompts" and t["state"]["done"] is False
+    assert t["lead"] == "Two prompts in X, then one in app B."
+    assert t["rows"] == [
+        ["What do you know about me?", "X, a new chat",
+         f"Claude Desktop asked Keepfold about you at {hm} and got 2 lines."],
+        ["Remember that I like code reviews short and direct.", "X", None],
+        ["What do you know about how I like code reviewed?", "app B, a new chat", None]]
+    assert t["show"] is True
+    assert "Keepfold cannot see the chat’s text, only its own calls" in t["text"]
+    # D-11 and D-20: both boxes visible and ticked
+    assert t["boxes"] == [True, True]
+    assert t["labels"] == [
+        "Keep Keepfold running when you sign in to Windows (it saves chats as you go).",
+        "Check github.com for new Keepfold versions (it sends nothing about you)."]
+    assert t["done"] == [True, "Cursor asked Keepfold and got 1 line. A second app knows you.",
+                         True]
+    assert t["early"] == [0, 0, 0, 0]  # nothing changes before Finish
+    assert t["finish"] == [False, [{"enabled": True}], [{"enabled": False}],
+                           [{"welcome_done": True}], True]  # welcome_done: once, at the Skip
 
     welcome["welcome_done"] = True  # finished or skipped before: never by itself again
     out = _run(node, tmp_path, "welcome2", WELCOME, {"routes": routes, "stream": []})
@@ -1178,7 +1208,14 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
                                                      "hash": "#welcome", "finish": True})
     assert out["errors"] == [] and out["boot"] == step1
     assert out["last"]["next"] == "Finish"
-    assert out["finished"] == [False, [{"welcome_done": True}]]
+    # Finish with the boxes as shown: the ticked Start with Windows is set; the update check
+    # is as it was, so nothing is sent for it
+    assert out["finished"] == [False, [{"welcome_done": True}], [{"enabled": True}], []]
+    # Start with Windows turned off before (asked): the box shows that, and Finish sends nothing
+    setup["switches"]["autostart"]["asked"] = True
+    out = _run(node, tmp_path, "welcome4b", WELCOME, {"routes": routes, "stream": [],
+                                                      "hash": "#welcome", "finish": True})
+    assert out["errors"] == [] and out["finished"] == [False, [{"welcome_done": True}], [], []]
     # no vault: at once from the quick look, never waiting on Setup's answer (here it says done)
     welcome["vault"] = False
     out = _run(node, tmp_path, "welcome5", WELCOME, {"routes": routes, "stream": []})
@@ -1235,20 +1272,21 @@ const line = () => ($('wg-job') || { textContent: null }).textContent;
     release();
     await tick();
     out.step2 = [$('wg-count').textContent, line()];
-    // the last screen: the example is the placeholder, and an empty Ask sends it
-    for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
-    out.placeholder = $('wg-q').getAttribute('placeholder');
-    wgBtn('Ask').fire('click');
-    await tick();
-    // a typed question: sent, then the field is empty
+    // the last screen with no AI app connected: the copy for a web chat, which cannot tick
     S().vault.done = true;
-    $('welcome-open').fire('click'); await tick();
-    for (let i = 0; i < 4; i++) { $('wg-next').fire('click'); await tick(); }
-    $('wg-q').value = 'what do I know?';
-    wgBtn('Ask').fire('click');
-    await tick();
-    out.sent = fetched.filter((f) => f.path === '/api/chat' && f.method === 'POST').map((f) => f.body.text);
-    out.cleared = $('wg-q').value;
+    for (let i = 0; i < 2; i++) { $('wg-next').fire('click'); await tick(); }
+    out.last = [$('wg-count').textContent, $('wg-desc').textContent, $('wg-body').textContent,
+      $('wg-body').querySelectorAll('button').map((b) => b.textContent)];
+    // Claude Desktop connected and open: "I'll do it" says how; its two steps and the tip show
+    S().connect = [{ id: 'claude-desktop', label: 'Claude Desktop', detected: true, connected: true }];
+    DATA.routes['/api/connect/running'] = { running: ['claude-desktop'] };
+    for (let i = 0; i < 2; i++) { $('wg-back').fire('click'); await tick(); }
+    out.claude = { open: $('wg-body').textContent };
+    wgBtn('I’ll do it').fire('click'); await tick();
+    Object.assign(out.claude, { text: $('wg-body').textContent, buttons: $('wg-body').querySelectorAll('button').map((b) => b.textContent),
+      links: $('wg-body').querySelectorAll('a').map((a) => [a.textContent, a.getAttribute('href')]) });
+    for (let i = 0; i < 2; i++) { $('wg-next').fire('click'); await tick(); }
+    out.claude.lead = $('wg-desc').textContent;
     // no AI app found: Check again asks Setup again, and a web chat gets the profile to paste
     S().connect = [];
     $('welcome-open').fire('click'); await tick();
@@ -1269,10 +1307,10 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
         root_committed, tmp_path, monkeypatch):
     """FX1 2, 4, 7, 8: the guide does not open over another dialog (it opens once that one
     closes); a refused vault POST leaves no guide job, so an unrelated job never writes into
-    it; screen 1's job line is not shown on screen 2; Try it's placeholder holds an example
-    that an empty Ask sends. FX3 2, 3: a failed job's message shows once (the toast; the job
-    line and the guide's line say only "failed"), and the picks wait; Ask empties the field it
-    sent."""
+    it; screen 1's job line is not shown on screen 2. FX3 2, 3: a failed job's message shows
+    once (the toast; the job line and the guide's line say only "failed"), and the picks wait.
+    FIRST: with no app connected Try it offers the web-chat copy; Claude Desktop connected shows
+    its instructions, skill and tip (WAVE-B 19)."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -1290,13 +1328,23 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["overConfirm"] is False and out["afterConfirm"] is True
     assert out["refused"] == ""
-    assert out["step1"] == "Setting up the vault: done." and out["step2"] == ["Step 2 of 5", ""]
+    assert out["step1"] == "Setting up the vault: done." and out["step2"] == ["Step 2 of 4", ""]
     msg = "That folder is inside Windows' temporary folder. Pick another."
     assert out["refusal"] == {"times": 1, "saved": 0, "shown": [
         msg, "Setting up the vault: failed", "", "Setting up the vault: failed."]}
-    assert out["placeholder"] == "For example: what do you know about me?"
-    assert out["sent"] == ["What do you know about me?", "what do I know?"]
-    assert out["cleared"] == ""
+    count, lead, text, buttons = out["last"]
+    assert (count, lead) == ("Step 4 of 4", "Two prompts in app A, then one in app B.")
+    assert "Paste this at the start of a ChatGPT chat" in text and "Copy your profile" in buttons
+    assert "This is a static copy and cannot tick." in text
+    # WAVE-B 19: Claude Desktop's instructions, skill and tip, once it is connected
+    c, claude = out["claude"], routes["/api/setup"]["claude"]
+    assert "Claude Desktop is open. It needs to restart to see Keepfold." in c["open"]
+    assert "Claude Desktop loads Keepfold only when it starts" in c["text"]  # I'll do it: how
+    assert targets.PASTE_DESKTOP in c["text"] and "Copy instructions" in c["buttons"]
+    assert ["Download keepfold-skill.zip", claude["skill_url"]] in c["links"]
+    assert ("When Claude asks before a Keepfold tool call, choose Always allow, or saving stops "
+            "at every prompt.") in c["text"]
+    assert c["lead"] == "Two prompts in Claude Desktop, then one in app B."
     assert out["noApp"]["title"] == "Connect your AI apps" and out["noApp"]["again"] == 1
     assert "Open one you use once, then Check again." in out["noApp"]["text"]
     assert "Paste this at the start of a ChatGPT chat" in out["noApp"]["text"]

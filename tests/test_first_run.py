@@ -122,6 +122,23 @@ def test_follow_up_lines_keep_prime_under_2000_characters(fresh):
     assert len(ctx) <= 2000, len(ctx)
 
 
+def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch):
+    """Screen 4's two boxes start from the stored choices (Start with Windows: ticked until
+    chosen, D-11; the update check as set, D-20); WAVE-B 19's Claude Desktop steps."""
+    from keepfold import packs
+    from keepfold.app.routes._common import skill_url
+    monkeypatch.setattr(desktop, "autostart_state", lambda: {
+        "supported": True, "enabled": False, "label": "Start with Windows"})
+    app = server.App(fresh)
+    assert app.setup()["switches"] == {"update_check": True, "autostart": {
+        "supported": True, "enabled": False, "label": "Start with Windows", "asked": False}}
+    desktop._merge_app(lambda a: {**a, "autostart_asked": True, "update_check": False})
+    s = app.setup()
+    assert s["switches"]["autostart"]["asked"] is True and s["switches"]["update_check"] is False
+    assert s["claude"] == {"instructions": packs.use_text(), "paste": targets.PASTE_DESKTOP,
+                           "skill_url": skill_url()}
+
+
 def test_nothing_starts_at_login_without_a_click():
     """D-11: the silent first-start switch is gone; the desktop run never sets Start with
     Windows (the guide's ticked box does, on the user's click)."""
