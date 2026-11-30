@@ -60,12 +60,68 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     assert "| type adversarial | 1 | - | - | - | - | 1.000 |" in md
 
 
+def test_the_heldout_split_is_whole_and_apart():
+    b = _bench()
+    ids = {d["id"] for d in b.load("docs.jsonl")}
+    held, qs = b.load("heldout.jsonl"), b.load("questions.jsonl")
+    assert 30 <= len(held) <= 40 and len({q["id"] for q in held}) == len(held)
+    assert all(q["id"].startswith(b.HELD) for q in held)
+    assert not {q["id"] for q in held} & {q["id"] for q in qs}  # never mixed into the 116
+    assert not {q["q"].lower() for q in held} & {q["q"].lower() for q in qs}
+    assert all(r in ids and g in (1, 2) for q in held for r, g in q["rel"].items())
+    assert sum(not q["rel"] for q in held) >= 2  # a few zero-hit questions
+    assert all(2 in q["rel"].values() for q in held if q["rel"])
+    assert {(q["lang"], q["script"]) for q in held} >= {
+        ("en", "latin"), ("hi", "deva"), ("hi", "roman"), ("ml", "mlym"), ("ml", "roman")}
+    assert {q["type"] for q in held} >= {"topic", "adversarial", *b.PATH_TYPES}
+    assert "never used to choose a setting" in (FIXTURE / "README.md").read_text("utf-8")
+    s = b.summarise([{"id": q["id"], "got": [], "ms": 1.0} for q in held], held)
+    assert s["all"]["n"] == len(held) and not any(g.startswith(("fit", "held out")) for g in s)
+
+
+def test_the_end_to_end_paths_run(tmp_path):
+    b = _bench()
+    want = ("q-en-04", "q-p-01", "q-p-06", "h-08")  # a title, a watch, a date, a held-out one
+    qs = [q for q in b.load("questions.jsonl") + b.load("heldout.jsonl") if q["id"] in want]
+    idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
+    search = b.summarise(b.run(idx, qs, b.prefixed(FakeEmbed()), name=semantic.MODEL), qs)
+    before, lookup = dict(semantic.FUSION), semantic.load_embedder
+    got = b.run_paths(tmp_path / "vault", qs, b.prefixed(FakeEmbed()), semantic.MODEL)
+    assert semantic.FUSION == before and semantic.load_embedder is lookup  # restored
+    assert set(got) == set(b.PATHS)
+    for rows in got.values():
+        assert [r["id"] for r in rows] == [q["id"] for q in qs] and all(r["ms"] >= 0
+                                                                        for r in rows)
+    ids = {p: {r["id"]: r["got"] for r in rows} for p, rows in got.items()}
+    assert "n-en-011" in ids["recall"]["q-en-04"][:2] and "n-en-058" in ids["recall"]["h-08"]
+    assert all(len(g) <= 3 for g in ids["prime"].values())  # Related's slice
+    assert all(len(g) <= b.LIMIT for g in ids["recall"].values())
+    # "cooking videos I watched in November 2026": the date filter keeps November's pages
+    day = {d["id"]: d["day"] for d in b.load("docs.jsonl")}
+    assert ids["recall"]["q-p-06"] and all(day[i] >= "2026-11-01"
+                                           for i in ids["recall"]["q-p-06"])
+    assert [r["watch"] for r in got["chat"]] == [False, True, False, False]
+    # no embedder: keyword search for the MCP paths, and no Chat (it needs the search model)
+    assert set(b.run_paths(tmp_path / "vault", qs[:1], None)) == {"recall", "prime"}
+    s = {p: b.summarise(rows, qs) for p, rows in got.items()}
+    run = {"rerank": "none", "mode": "weighted", "summary": search,
+           "heldout": {"summary": s["recall"]}}
+    md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
+                    "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0, "runs": [run],
+                    "paths": [{"path": p, "summary": x, "heldout": x, "watch": 1}
+                              for p, x in s.items()]}], len(qs))
+    assert "| slice | n | fake search | fake recall | fake prime | fake chat |" in md
+    assert "## End to end: Gold per slice" in md and "(fake: 1)" in md
+    assert "## Held-out split (4 questions): nDCG@10 per slice, weighted, rerank none" in md
+
+
 def test_metrics_and_prefixes():
     b = _bench()
     s = b.scores(["x", "a", "y", "b"], {"a": 2, "b": 1, "c": 1})
     assert s["R@5"] == pytest.approx(2 / 3) and s["MRR@10"] == 0.5
     assert 0 < s["nDCG@10"] < 1
     assert b.scores(["a"], {"a": 2})["nDCG@10"] == 1.0
+    assert s["Gold"] == 1.0 and b.scores(["c", "x"], {"a": 2, "c": 1})["Gold"] == 0.0
     seen = []
     f = b.prefixed(lambda t: seen.extend(t) or t, "query: ", "passage: ")
     f([semantic.QUERY_PREFIX + "dp", "a page"])
