@@ -509,5 +509,46 @@ def main() -> None:
             sys.stdout.flush()  # a prime still running past its budget must not hold the exit
             os._exit(0)
         return
+    if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
+        utf8_stdio()  # as the CLI's callback does
+        from keepfold import mcp_server
+        from keepfold.vault import VaultError
+        try:
+            mcp_server.main(**opts)
+        except VaultError as e:  # as cli._errors prints it
+            print(f"error ({e.code}): {e}", file=sys.stderr)
+            raise SystemExit(1) from None
+        except KeyboardInterrupt:  # as typer exits on Ctrl+C
+            raise SystemExit(130) from None
+        return
     from keepfold.cli import app
     app()
+
+
+def utf8_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
+        except (AttributeError, ValueError):
+            pass
+
+
+def _mcp_options(args: list[str]) -> dict | None:
+    """`keepfold mcp`'s options in the forms AI apps' entries use (`--vault PATH`, `--role R`,
+    `--private`), so the server starts without importing the CLI (typer and every command's
+    modules: about half a second of each connect). None runs the CLI: anything else (--help,
+    `--x=y`, a repeat, a value typer would expand on Windows: ~ $ % * ? [) or shell completion."""
+    if any(k.upper().startswith("_KEEPFOLD") for k in os.environ):  # typer's _KEEPFOLD_COMPLETE
+        return None
+    got, rest = {}, iter(args)
+    for a in rest:
+        if a == "--private" and "private" not in got:
+            got["private"] = True
+        elif a in ("--vault", "--role") and a[2:] not in got and (v := next(rest, "")) and \
+                v[0] != "-" and not set(v) & set("~$%*?["):
+            got[a[2:]] = v
+        else:
+            return None
+    vault = got.get("vault") or os.environ.get("KEEPFOLD_VAULT")  # typer: an empty one is unset
+    return {"vault": Path(vault) if vault else None, "role": got.get("role", "owner"),
+            "private": got.get("private", False)}
