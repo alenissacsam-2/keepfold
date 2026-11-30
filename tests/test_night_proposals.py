@@ -33,6 +33,19 @@ def waiting(root):
 
 # ---- make ---------------------------------------------------------------------------------
 
+def test_a_project_name_may_run_longer_and_its_that_clause_is_cut(root):
+    """g07: tier 0 proposes a project with a long name and a "that ..." clause; any other
+    object keeps MAX_WORDS, and a project pointing at the chat stays out."""
+    said = ("I'm building a Flutter app called MessMate that shows my hostel's mess menu and "
+            "lets students rate meals")
+    assert fact_harvest._proposal(said) == ("project", "building", said)
+    long = "I'm building a small Chrome extension for tracking my daily LeetCode streak"
+    assert fact_harvest._proposal(long)[0] == "project"
+    assert fact_harvest._proposal("I'm building " + " ".join(["word"] * 13)) is None
+    assert fact_harvest._proposal("I'm working on that") is None
+    assert fact_harvest._proposal("I'm building the second version you suggested") is None
+    assert fact_harvest._object("a quiet flat near the old bus stand in town") is None  # 10
+
 def test_a_proposal_is_logged_once_with_its_pid_when_its_quote_is_verbatim(root):
     chat(root, "c1", "Hi. " + SAID)
     v = Vault(root)
