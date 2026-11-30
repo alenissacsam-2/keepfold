@@ -8,6 +8,9 @@ import re
 
 # TOOLS5 option A: what "five" also lists while a study session (keepfold_start's) is open
 STUDY = ("keepfold_start", "keepfold_ask", "keepfold_grade", "keepfold_end", "keepfold_reflect")
+# listed by "five" at all times (owner, 30 Nov): an app that refuses unlisted tools (Claude Code)
+# could not start a session otherwise (G24 item 12)
+START = "keepfold_start"
 
 # Text naming an old tool, rewritten for the "five" profile (in order): the skill's five variant
 # (scripts/build_skills.py) and the text tools return under "five" (build_server).

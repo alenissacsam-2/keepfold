@@ -219,6 +219,46 @@
      "type": "object"
     }
    },
+   "keepfold_start": {
+    "annotations": {
+     "openWorldHint": false,
+     "readOnlyHint": false
+    },
+    "inputSchema": {
+     "properties": {
+      "minutes": {
+       "type": "integer"
+      },
+      "mode": {
+       "default": "home",
+       "enum": [
+        "home",
+        "learn",
+        "review",
+        "log",
+        "short",
+        "about",
+        "week",
+        "capture",
+        "reflect",
+        "project",
+        "save",
+        "history",
+        "sweep",
+        "mock"
+       ],
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "topic": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
    "keepfold_write": {
     "annotations": {
      "openWorldHint": false,

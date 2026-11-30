@@ -1508,8 +1508,8 @@ def _shape(profile: str, out: dict, study: bool = False) -> None:
     "all": as before TOOLS5 (keepfold_write unlisted). "five": write.FIVE (and a --private
     server's browse search), with FIVE_DESCRIPTIONS, recall and read taking keepfold_chats'
     arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and INSTRUCTIONS_FIVE;
-    while a study session is open (`study`), also tools5.STUDY, which tools/list_changed
-    announces (the `tools.listChanged` capability, "five" only)."""
+    always tools5.START; while a study session is open (`study`), also tools5.STUDY, which
+    tools/list_changed announces (the `tools.listChanged` capability, "five" only)."""
     if "tools" not in out:
         if profile == "five":
             if out.get("instructions") == INSTRUCTIONS:
@@ -1525,7 +1525,7 @@ def _shape(profile: str, out: dict, study: bool = False) -> None:
     keep = []
     for t in out["tools"]:
         name = t.get("name")
-        if name not in FIVE and name != "keepfold_browse_search" and not (
+        if name not in FIVE and name not in ("keepfold_browse_search", tools5.START) and not (
                 study and name in tools5.STUDY):
             continue
         t["description"] = FIVE_DESCRIPTIONS.get(name, t.get("description"))

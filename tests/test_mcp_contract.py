@@ -22,6 +22,7 @@ import pytest
 from conftest import events
 from mcp import Client
 
+from keepfold import tools5
 from keepfold.mcp_server import DESCRIPTIONS, build_server
 from keepfold.mcp_tools.write import FIVE
 from keepfold.vault import Vault
@@ -216,7 +217,7 @@ def test_snapshot_covers_the_servers():
     snap = json.loads(MCP_SNAP.read_text(encoding="utf-8"))
     assert set(snap["servers"]["owner"]) == set(DESCRIPTIONS)
     assert set(snap["servers"]["private"]) == {*DESCRIPTIONS, "keepfold_browse_search"}
-    assert set(snap["servers"]["five"]) == set(FIVE)
+    assert set(snap["servers"]["five"]) == set(FIVE) | {tools5.START}
     log = snap["servers"]["owner"]["keepfold_log"]["inputSchema"]["properties"]["kind"]["enum"]
     assert {"need", "need_skip"} <= set(log)  # refused at run time, kept in the schema (A7)
 

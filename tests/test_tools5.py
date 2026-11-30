@@ -78,7 +78,7 @@ async def _both(c):
 def test_five_lists_the_five(root, home):
     set_tools(home, "five")
     tools, instr = session(root, lambda c: _with_instr(c))
-    assert list(tools) == [n for n in tools if n in FIVE] and set(tools) == set(FIVE)
+    assert set(tools) == set(FIVE) | {tools5.START}  # keepfold_start: always (owner, 30 Nov)
     assert instr == INSTRUCTIONS_FIVE
     for name in ("keepfold_recall", "keepfold_read", "keepfold_write"):
         assert tools[name].description == FIVE_DESCRIPTIONS[name]
@@ -97,12 +97,12 @@ async def _with_instr(c):
 
 def test_a_profile_overrides_the_config(root, home):
     set_profile(root, "cursor", "five")
-    assert set(session(root, listed, client="cursor-vscode")) == set(FIVE)
+    assert set(session(root, listed, client="cursor-vscode")) == set(FIVE) | {tools5.START}
     assert set(session(root, listed, client="claude-code")) == set(DESCRIPTIONS)
     set_tools(home, "five")
     set_profile(root, "claude", "all")
     assert set(session(root, listed, client="claude-code")) == set(DESCRIPTIONS)
-    assert set(session(root, listed, client="other")) == set(FIVE)
+    assert set(session(root, listed, client="other")) == set(FIVE) | {tools5.START}
 
 
 def test_profiles_check_the_tools_field():
@@ -391,7 +391,7 @@ def test_five_lists_the_study_tools_while_a_session_is_open(root, home):
     set_tools(home, "five")
     changed, (before, started, during, asked, after_ask, after), notes = _legacy(root, _study)
     assert changed is True  # tools.listChanged: declared under "five"
-    assert before == after == set(FIVE)
+    assert before == after == set(FIVE) | {tools5.START}  # start: listed with no session too
     assert during == set(FIVE) | set(tools5.STUDY) and "session" in started
     assert "item_id" in asked and after_ask == 1  # a call inside the session sends nothing
     assert notes == ["notifications/tools/list_changed"] * 2  # opened, then closed
@@ -411,7 +411,7 @@ def test_an_ambient_session_is_not_a_study_session(root, home):
         return set(await listed(c))
 
     _, names, notes = _legacy(root, steps)
-    assert names == set(FIVE) and notes == []
+    assert names == set(FIVE) | {tools5.START} and notes == []
 
 
 def test_a_listen_stream_hears_the_change(root, home):

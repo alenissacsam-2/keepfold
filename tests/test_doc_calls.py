@@ -17,7 +17,7 @@ import anyio
 import pytest
 from mcp import Client
 
-from keepfold import mcp_server, packs, prime_hook
+from keepfold import mcp_server, packs, prime_hook, tools5
 from keepfold.mcp_server import build_server
 from keepfold.mcp_tools.write import FIVE
 from keepfold.vault import Vault
@@ -171,7 +171,7 @@ def test_doc_calls_match_schemas(tools, five_tools):
 
 
 def test_five_texts_name_only_the_five(five_tools):
-    assert set(five_tools) == set(FIVE)
+    assert set(five_tools) == set(FIVE) | {tools5.START}  # keepfold_start: listed always
     bad, seen = lint(five_tools, five_sources())
     assert seen >= 5  # INSTRUCTIONS_FIVE's and the descriptions' calls
     assert not bad, "\n".join(bad)
