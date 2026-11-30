@@ -15,8 +15,11 @@ Frames are one UTF-8 JSON object per line:
 D12 B2, `prime` (keepfold.brain_client sends it for `keepfold prime-hook`):
    {"op": "prime", "client", "raw": the hook's stdin, "cwd", "project", "vault_env" (the hook
    process's cwd, CLAUDE_PROJECT_DIR and KEEPFOLD_VAULT), "budget_ms"} is answered
-   {"ok": true, "out": prime_hook.run's stdout, "ms", "late"}, run here on PRIME_LANES threads
-   (so it gets this process's warm folds), the chat marked primed only once it is served. Before
+   {"ok": true, "out": prime_hook.run's stdout, "ms", "late", "rank"}, run here on PRIME_LANES
+   threads (so it gets this process's warm folds), the chat marked primed only once it is
+   served. D12 B4: `rank` is "meaning" when `prime.rank` says so and this app's embedder is
+   loaded; else "words" (a cold hook's order, byte for byte), and a first "meaning" prompt
+   starts the warm-up for the next one. Before
    anything runs it may be refused, and the hook then takes the cold path:
    {"ok": false, "why": "not_ready" (no vault getter), "hook" (app.warm_hook off), "vault" (the
    hook's vault is not app.root) or "op" (a malformed request)}.
@@ -267,12 +270,44 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
         return {"ok": False, "why": "vault"}, {"c": "vault", "ms": 0}
     if type(budget) is not int or not 0 < budget <= BUDGET_MAX_MS:
         budget = BUDGET_MAX_MS
+    rank = flags.prime_rank()
+    if rank != "words" and not _warm(root):  # D12 B4: by words this once; the next by meaning
+        rank = "words"
     start = time.monotonic()
     out, late = prime_hook.answer(raw, client, dirs=(cwd, project), vault_env=vault_env or "",
-                                  budget=budget / 1000, mark_first=False)
+                                  budget=budget / 1000, mark_first=False, rank=rank)
     ms = round((time.monotonic() - start) * 1000)
     c = "lost" if ms > budget + SLACK_MS else "late" if late is not None else "warm"
-    return {"ok": True, "out": out, "ms": ms, "late": late is not None}, {"c": c, "ms": ms}
+    return ({"ok": True, "out": out, "ms": ms, "late": late is not None, "rank": rank},
+            {"c": c, "ms": ms})
+
+
+_WARMING = threading.Lock()  # one warm-up thread at a time
+
+
+def _warm(root: Path) -> bool:
+    """D12 B4: has this app loaded the embedder (prime.warm)? If not, start loading the one of
+    the vault at `root` on a thread (never a download: semantic.load_embedder fetches nothing)
+    and say no, so this prompt ranks by words and does not wait."""
+    from keepfold import prime
+
+    if prime.warm():
+        return True
+    if _WARMING.acquire(blocking=False):
+        threading.Thread(target=_warm_up, args=(root,), daemon=True,
+                         name="keepfold-brain-warm").start()
+    return False
+
+
+def _warm_up(root: Path) -> None:
+    try:
+        from keepfold import semantic  # numpy and fastembed: off the prime's path
+
+        semantic.embedder_at(root)
+    except Exception as e:  # noqa: BLE001  (a broken model shows in search; prime ranks by words)
+        print(f"keepfold brain: warm-up failed ({type(e).__name__})", file=sys.stderr)
+    finally:
+        _WARMING.release()
 
 
 def keep(root: Path, row: dict) -> None:

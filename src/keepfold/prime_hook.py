@@ -113,19 +113,24 @@ def root_for(vault_env: str | None = None) -> Path | None:
 
 
 def answer(raw: str, client: str = "claude-code", *, dirs=None, vault_env=None, budget=None,
-           mark_first=True) -> tuple[str, threading.Thread | None]:
+           mark_first=True, rank=None) -> tuple[str, threading.Thread | None]:
     """`run`'s stdout and the prime thread left running past `budget` seconds (BUDGET when
     None), else None. D12 B2: the warm hook runs this in the app for another process, so
     `dirs` (its cwd, its CLAUDE_PROJECT_DIR) and `vault_env` (its KEEPFOLD_VAULT, "" when
     unset; see root_for) stand in for this process's own; with `mark_first` False the chat is
-    marked primed only once its prime is served, so a late one is retried on the next prompt."""
+    marked primed only once its prime is served, so a late one is retried on the next prompt.
+    `rank` (D12 B4, prime.core's): None reads `prime.rank` (flags.prime_rank); a cold hook
+    has no embedder, so it ranks by words either way."""
+    from keepfold import flags
+
     late: list[threading.Thread] = []
     budget = BUDGET if budget is None else budget
-    out = _answer(raw, client, dirs, vault_env, budget, mark_first, late)
+    rank = flags.prime_rank() if rank is None else rank
+    out = _answer(raw, client, dirs, vault_env, budget, mark_first, late, rank)
     return out, late[-1] if late else None
 
 
-def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
+def _answer(raw, client, dirs, vault_env, budget, mark_first, late, rank) -> str:
     try:
         name, ask = CLIENTS[client]
         hook = json.loads(raw)
@@ -148,7 +153,7 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
                 return ""
             if off:
                 return _out("SessionStart", OFF_LINE)
-            got = _light(root, "", None, name, cwd, budget, late)
+            got = _light(root, "", None, name, cwd, budget, late, rank)
             done = AGAIN_SOURCES[source]
             out = got[0] if got else None
             return _out("SessionStart", "\n\n".join([AGAIN.format(source=done), out,
@@ -163,7 +168,7 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
         note = ([TAGGED.format(lines="; ".join(saved))] if saved else []) + (
             [REFUSED.format(lines=" ".join(refused))] if refused else [])
         if sid in _primed(root):
-            extra = [*_later(root, sid, prompt, name, budget, late), *note]
+            extra = [*_later(root, sid, prompt, name, budget, late, rank), *note]
             return _out(ask, "\n\n".join(extra)) if extra else ""
         from keepfold import delta
 
@@ -176,7 +181,7 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late) -> str:
         # every prompt (a cold retry costs seconds); the warm one only once it is served
         if mark_first:
             _mark(vault, sid)
-        got = _light(root, prompt, None, name, cwd, budget, late)
+        got = _light(root, prompt, None, name, cwd, budget, late, rank)
         if got is not None and not mark_first:
             _mark(vault, sid)
         out = got[0] if got else None
@@ -311,7 +316,7 @@ def _save(vault, sessions: dict) -> None:
 
 
 def _later(root, sid: str, prompt: str, client: str = "claude-code", budget=None,
-           late=None) -> list[str]:
+           late=None, rank=None) -> list[str]:
     """G3 and G5 for a later prompt of a primed chat: the new matching lines (delta.lines,
     within BUDGET, not for a trivial prompt) and, every delta.EVERY-th prompt, the save nudge;
     SERVED counts the prompt and keeps the ids. [] on any error or a corrupt sidecar."""
@@ -321,7 +326,7 @@ def _later(root, sid: str, prompt: str, client: str = "claude-code", budget=None
 
         mine = _sessions(root).get(sid) or {"ids": []}
         got = None if delta.trivial(prompt) else _light(root, prompt, set(mine["ids"]),
-                                                         client, None, budget, late)
+                                                         client, None, budget, late, rank)
         text, ids = got or ("", [])
         vault = Vault(root)
         with vault.lock(LOCK_WAIT):  # read again: another chat may have written meanwhile
@@ -337,12 +342,13 @@ def _later(root, sid: str, prompt: str, client: str = "claude-code", budget=None
 
 def _light(root, prompt: str, seen: set[str] | None = None,
            client: str = "claude-code", cwd=None, budget=None,
-           late: list | None = None) -> tuple[str, list[str]] | None:
+           late: list | None = None, rank: str | None = None) -> tuple[str, list[str]] | None:
     """prime.core's context for `prompt` and the `^c-…` ids of the claim lines it serves,
     within `budget` seconds (BUDGET when None), else None (its thread left running and added
     to `late`, so the caller can exit without waiting). Without `seen` a short Related block
     follows (`_related`, L9; `cwd`: the app's folder). With `seen` (a primed chat's served
-    ids, G3) the context is only delta.lines: "" when nothing new matches."""
+    ids, G3) the context is only delta.lines: "" when nothing new matches. `rank`: prime.core's
+    (None: by meaning when this process's embedder is warm, as `keepfold eval loop` measures)."""
     from datetime import UTC, datetime
 
     from keepfold import access, delta, prime, profiles, xray
@@ -362,7 +368,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
             evs = list(EventLog(vault).iter_events())
             held = profiles.withheld(vault, scopes)
             parts, left = prime.core(vault, prompt, evs, datetime.now(UTC), held, xr, allow,
-                                     client)
+                                     client, rank)
             if seen is None:
                 ids = [c for c, _ in delta.claim_lines(vault, parts)]
                 served, trimmed = xr["served"], xr["trimmed"]
@@ -381,7 +387,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 out, ids = "\n\n".join(x for x in (out, books) if x), ids + bids
             # before `out` is handed over: the process may exit as soon as it is
             if seen is None or ids:
-                xray.record(vault, "prime-hook", client, served, trimmed, len(out))
+                xray.record(vault, "prime-hook", client, served, trimmed, len(out), xr["rank"])
             if out and profiles.tools(vault, client) == "five":  # TOOLS5: prime's own lines
                 from keepfold import tools5
                 out = tools5.prose(out)  # the hook sees no MCP study session

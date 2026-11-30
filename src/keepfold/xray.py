@@ -4,7 +4,8 @@ returned, a broad-read flag, a pasted reply traced to the served items, two apps
 
 `.keepfold/xray.jsonl` (tool-private, gitignored, never an event): the last CAP calls, and apart
 the last READ_CAP find, recall and read calls, one row each `{ts, tool, client, served:
-{block: [ids]}, trimmed: {block: [ids]}, chars}`. Ids and counts only, never text, the prompt,
+{block: [ids]}, trimmed: {block: [ids]}, chars}` (a prime hook's row adds `rank`, "meaning" or
+"words"; `served.always` is D19 §4.3's tier). Ids and counts only, never text, the prompt,
 the query or a pasted reply. A page is its bare id (`me/profile` for a me/ page), a me/ claim
 is `^c-…`.
 
@@ -55,13 +56,16 @@ def claim(cid: str) -> str:
 
 
 def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: dict,
-           chars: int) -> None:
-    """Append one call row, best effort: any error is logged and swallowed."""
+           chars: int, rank: str | None = None) -> None:
+    """Append one call row, best effort: any error is logged and swallowed. `rank` (D12 B4):
+    how prime ranked Preferences, "meaning" or "words", kept when given."""
     try:
         row = {"ts": datetime.now(UTC).strftime(TS), "tool": tool,
                "client": client or "unknown",
                "served": {k: list(v) for k, v in served.items() if v},
                "trimmed": {k: list(v) for k, v in trimmed.items() if v}, "chars": int(chars)}
+        if rank:
+            row["rank"] = rank
         path = vault.root / RING
         with vault.lock(LOCK_S):  # the lock creates .keepfold/
             old = path.read_text("utf-8").splitlines() if path.is_file() else []
