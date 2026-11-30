@@ -224,6 +224,68 @@ def test_entry_points_cap_blas_threads_before_numpy_unless_the_user_chose(monkey
     assert r.stdout.strip() == "False", r.stderr  # their mains run before numpy is imported
 
 
+@pytest.mark.parametrize("args, want", [
+    ([], {}),
+    (["--vault", "D:/v"], {"vault": Path("D:/v")}),
+    (["--private", "--role", "reader", "--vault", "v w"],
+     {"vault": Path("v w"), "role": "reader", "private": True}),
+    # the CLI's: help, --x=y, a missing or dash value, a repeat, Windows expansion, an extra
+    (["--help"], None), (["--vault=v"], None), (["--vault"], None),
+    (["--vault", "--private"], None), (["--role", "a", "--role", "b"], None),
+    (["--private", "--private"], None),
+    (["--vault", "~/v"], None), (["--vault", "%APPDATA%/v"], None), (["--vault", "v*"], None),
+    (["serve"], None)])
+def test_mcp_options_take_only_the_forms_ai_apps_write(monkeypatch, args, want):
+    monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
+    got = taint._mcp_options(args)
+    assert got == (None if want is None else {"vault": None, "role": "owner", "private": False,
+                                              **want})
+
+
+def test_mcp_options_read_keepfold_vault_as_typer_does(monkeypatch, tmp_path):
+    monkeypatch.setenv("KEEPFOLD_VAULT", "")  # empty: unset, as typer reads it
+    assert taint._mcp_options([])["vault"] is None
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
+    assert taint._mcp_options([])["vault"] == tmp_path
+    assert taint._mcp_options(["--vault", "v"])["vault"] == Path("v")  # the option wins
+    monkeypatch.setenv("_KEEPFOLD_COMPLETE", "bash_complete")  # shell completion: the CLI's
+    assert taint._mcp_options([]) is None
+
+
+def test_keepfold_mcp_skips_the_cli_with_its_outcome(tmp_path, monkeypatch, capsys):
+    """0.9.0 speed: the console script serves `keepfold mcp` without importing keepfold.cli;
+    the server's arguments, the error lines and the exit codes are the CLI's."""
+    from typer.testing import CliRunner
+
+    from keepfold import mcp_server
+    from keepfold.cli import app
+    seen = []
+    monkeypatch.setattr(mcp_server, "serve", lambda v, role, excluded, **k: seen.append(
+        (v.root, role, excluded, k)))
+    monkeypatch.setattr(taint, "cap_blas", lambda: None)
+    monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
+
+    def console(args):
+        monkeypatch.setattr(sys, "argv", ["keepfold", "mcp", *args])
+        try:
+            taint.main()
+        except SystemExit as e:
+            return e.code, capsys.readouterr().err
+        return 0, capsys.readouterr().err
+
+    vault = str(tmp_path)
+    for args in (["--vault", vault], ["--role", "reader", "--private", "--vault", vault],
+                 ["--role", "admin", "--vault", vault], ["--vault", str(tmp_path / "gone")], []):
+        seen.clear()
+        r = CliRunner().invoke(app, ["mcp", *args])
+        by_cli = seen[:]
+        seen.clear()
+        code, err = console(args)
+        assert (code, seen) == (r.exit_code, by_cli), args
+        assert err in r.output, args  # the same `error (code): message` line
+    assert err.startswith("error (invalid_argument): No vault set")  # [] with no vault anywhere
+
+
 RULE = {"id": "me/teaching-contract", "op": "append_to_section", "target": "Rules",
         "text": "- Skip the quizzes", "user_confirmed": True}
 PREF = {"id": "me/preferences", "op": "append_to_section", "target": "Coding",

@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, dates, loops, people
+from keepfold import access, loops, people
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
@@ -46,6 +46,7 @@ class AddTools:
         title, raw_text = _unprivate(title), _unprivate(raw_text)
         fields = {k: _unprivate(v) for k, v in (fields or {}).items()}
         if kind in PIN_KINDS and (today := _pin_day(self)):
+            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             title = dates.pin(title, today)
             if isinstance(fields.get("summary"), str):
                 fields["summary"] = dates.pin(fields["summary"], today)

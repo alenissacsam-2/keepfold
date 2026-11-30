@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from keepfold import (
     chats,
     claims,
-    dates,
     delta,
     learning_eval,
     levels,
@@ -483,6 +482,7 @@ class LogTools:
                 text, hhmm = f"{text} (added {day})", "—"
                 day = d
         if _pin_day(self):  # L1: as of the line's own day (a backdated line's, not today's)
+            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             text = dates.pin(text, date.fromisoformat(day))
         self.vault.append_journal(day, hhmm, text)
         hint = self.sessions.note("journal", change={"tool": "journal"})

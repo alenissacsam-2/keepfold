@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import time
 from datetime import date, datetime
@@ -576,7 +577,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
                WriteTools):
     """The tool implementations; `build_server` registers each `keepfold_*` method as a tool."""
 
-    def __init__(self, vault: Vault, role: str = "owner", build: bool = True):
+    def __init__(self, vault: Vault, role: str = "owner", build: bool | None = True):
         if role not in ROLES:
             raise invalid(f"role must be one of {', '.join(ROLES)}.")
         self.vault = vault
@@ -596,6 +597,8 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._index: Index | None = None
         self._index_error: BaseException | None = None
         self._ready = threading.Event()
+        self._start_lock = threading.Lock()
+        self._build_later = build is None  # build_server's: see start_index
         if build:  # dry_prime builds its own, read-only index
             threading.Thread(target=self._build_index, name="keepfold-index", daemon=True).start()
         # (tool, key) -> (first result, whether an event holds the key)
@@ -662,8 +665,19 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         scopes = self._scopes()
         return scopes is not None and scopes <= {"core"}
 
+    def start_index(self) -> None:
+        """build_server's core (build=None): start the index build once, at the first message
+        after `initialize` or the first wait for the index. Started with the server, the build
+        shared the GIL with the handshake and slowed the `initialize` reply by about a third."""
+        with self._start_lock:
+            if self._build_later:
+                self._build_later = False
+                threading.Thread(target=self._build_index, name="keepfold-index",
+                                 daemon=True).start()
+
     @property
     def index(self) -> Index:
+        self.start_index()
         self._ready.wait()
         if self._index is None:
             raise self._index_error or RuntimeError("the index build failed")
@@ -1362,9 +1376,9 @@ def _browse_search(vault: Vault):
 
 def build_server(vault: Vault, role: str = "owner", excluded: str | None = None, *,
                  private: bool = False) -> MCPServer:
-    """Build the server with one core. The owner's start-up work (the format stamp, then the
-    orphan sweep and catalog sync: `_start_work`) runs on a thread once `initialize` is
-    answered; a reader writes nothing at start-up.
+    """Build the server with one core. The index build and the owner's start-up work (the
+    format stamp, then the orphan sweep and catalog sync: `_start_work`) run on threads once
+    `initialize` is answered; a reader writes nothing at start-up.
     `excluded`: the `exclude:` folder it runs in; a reader that refuses every tool.
     `private` (`keepfold mcp --private`, local models only) adds `keepfold_browse_search`."""
     if excluded:
@@ -1373,7 +1387,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     from mcp.types import ToolAnnotations
 
     inject_sdk_names(Keepfold)
-    core = Keepfold(vault, role)
+    core = Keepfold(vault, role, build=None)  # the index build waits for the handshake
     core.excluded = excluded
     server = sdk.MCPServer("keepfold", version=_version("keepfold"),
                            instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS)
@@ -1466,6 +1480,12 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
                     t["description"] = f"{t.get('description', '')}\n\n{add}"
         return out
 
+    async def index_after_handshake(ctx, call_next):  # Keepfold.start_index
+        if ctx.method != "initialize":
+            core.start_index()
+        return await call_next(ctx)
+
+    add_middleware(server, index_after_handshake)
     if not excluded:
         add_middleware(server, warm)
         if role == "owner":
@@ -1574,6 +1594,7 @@ async def _until_ready(core: Keepfold) -> bool:
     Polled on the event loop, not waited in a worker thread: when stdin closes, the SDK
     cancels a call waiting here at once, while an AnyIO worker thread (not a daemon) stuck
     in `_ready.wait` kept `keepfold mcp` alive for up to READY_WAIT."""
+    core.start_index()
     end = anyio.current_time() + READY_WAIT
     while not core._ready.is_set():
         if anyio.current_time() >= end:
@@ -1750,6 +1771,25 @@ def _start_work(vault: Vault) -> None:
         except Exception as e:  # noqa: BLE001  (step recorded it; a busy lock is another sweeper)
             logging.getLogger(__name__).warning("start-up %s skipped: %s", name,
                                                 type(e).__name__)
+
+
+def main(vault: Path | None, role: str = "owner", private: bool = False) -> None:
+    """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
+    the CLI (keepfold.taint.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's."""
+    from keepfold import taint
+    from keepfold.vault import vault_dir
+
+    if role not in ROLES:
+        raise VaultError("invalid_argument", f"--role must be one of {', '.join(ROLES)}.")
+    if private:
+        from keepfold.browse.privacy import load_settings
+        if not load_settings().private_mcp:
+            raise VaultError("invalid_argument", "--private is off: it serves your private "
+                             "browsing, so turn on 'Local AI access (LM Studio only)' in "
+                             "`keepfold app` (browse.private_mcp: true) first.")
+    if folder := taint.excluded(*taint.session_dirs()):
+        print(f"keepfold: {folder} is excluded; refusing every tool.", file=sys.stderr)
+    serve(Vault(vault_dir(vault)), role, folder, private=private)
 
 
 def serve(vault: Vault, role: str = "owner", excluded: str | None = None, *,

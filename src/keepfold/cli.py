@@ -30,7 +30,14 @@ from keepfold.catalog import sync as catalog_sync
 from keepfold.events import EventLog, local_day, log_assessment, parse_ts, void_event
 from keepfold.session import _git
 from keepfold.update import CHECKOUT, REPO  # stdlib-only; update must not import cli (a cycle)
-from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, in_temp_folder
+from keepfold.vault import (
+    CHAT_ARCHIVE,
+    PRIVATE_BROWSE_DIR,
+    Vault,
+    VaultError,
+    in_temp_folder,
+    vault_dir,
+)
 
 EPILOG = ("About you: claims [--unasked|--summary], voice, export context · "
           "Study: today, brief, reflect, recall, log, eval · "
@@ -189,19 +196,10 @@ def _upgrade(v: Vault) -> None:
 
 def _vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
     """The command's vault; `upgrade` False for the commands that never migrate (the hooks'
-    `session sweep`, `mcp`, whose server does it in a thread, and `doctor`)."""
+    `session sweep` and `doctor`; `mcp`'s server does it in a thread)."""
     if isinstance(path, Vault):  # undo reruns commands on its locked Vault (the lock is per Vault)
         return path
-    if path is None and (v := taint.config().get("vault")):
-        path = Path(v)
-    if path is None:
-        raise VaultError("invalid_argument", "No vault set; run `keepfold app` (or `keepfold "
-                         "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
-                         "KEEPFOLD_VAULT.")
-    if not Path(path).is_dir():
-        raise VaultError("invalid_argument", f"The vault folder {path} does not exist; "
-                         "run `keepfold init <path>`.")
-    _opened.append(Vault(Path(path)))
+    _opened.append(Vault(vault_dir(path)))
     if upgrade:
         _upgrade(_opened[-1])
     return _opened[-1]
@@ -259,11 +257,7 @@ def main(
     _v: bool = typer.Option(False, "--version", callback=_version, is_eager=True),
 ) -> None:
     """Keepfold, your local second brain. New here? Run `keepfold app`."""
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
-        except (AttributeError, ValueError):
-            pass
+    taint.utf8_stdio()
 
 
 def _obsidian(vault: Vault, did: list, skipped: list) -> None:
@@ -2198,18 +2192,7 @@ def mcp(vault: VaultOpt = None,
     """Serve the Keepfold MCP tools over stdio."""
     from keepfold import mcp_server  # the mcp SDK is only needed here
 
-    if role not in mcp_server.ROLES:
-        raise VaultError("invalid_argument", f"--role must be one of "
-                         f"{', '.join(mcp_server.ROLES)}.")
-    if private:
-        from keepfold.browse.privacy import load_settings
-        if not load_settings().private_mcp:
-            raise VaultError("invalid_argument", "--private is off: it serves your private "
-                             "browsing, so turn on 'Local AI access (LM Studio only)' in "
-                             "`keepfold app` (browse.private_mcp: true) first.")
-    if folder := taint.excluded(*taint.session_dirs()):
-        typer.echo(f"keepfold: {folder} is excluded; refusing every tool.", err=True)
-    mcp_server.serve(_vault(vault, upgrade=False), role, folder, private=private)
+    mcp_server.main(vault, role, private)  # the console script runs it without this CLI too
 
 
 # ---- v5 PHASE4 V4-V5: forget, kill switch, access log ----------------------------

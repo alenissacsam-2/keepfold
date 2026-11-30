@@ -36,9 +36,45 @@ HEAVY = {"mcp", "numpy", "fastembed", "onnxruntime", "typer", "tokenizers"}
 HEAVY_KEEPFOLD = {"keepfold.mcp_server", "keepfold.semantic", "keepfold.cli"}
 
 
+# `keepfold mcp` as the console script runs it, stopped where serve() would start stdio: what it
+# imported and whether the index build is running yet.
+MCP_PROBE = """
+import json, sys, threading
+from keepfold import mcp_server
+def serve(vault, role, excluded, **kw):
+    mcp_server.build_server(vault, role, excluded, **kw)
+    third = sorted({m.split('.')[0] for m in sys.modules} - set(sys.stdlib_module_names))
+    mine = sorted(m for m in sys.modules if m.startswith('keepfold'))
+    indexing = any(t.name == 'keepfold-index' for t in threading.enumerate())
+    sys.stderr.write('IMPORTS ' + json.dumps({'third': third, 'keepfold': mine,
+                                              'indexing': indexing}) + '\\n')
+mcp_server.serve = serve
+sys.argv = ['keepfold', 'mcp', '--vault', sys.argv[1]]
+from keepfold import taint
+taint.main()
+"""
+
+
 @pytest.fixture
 def root(root_committed):
     return root_committed
+
+
+def test_mcp_start_import_budget(root):
+    """0.9.0 speed gate (PLAN-0.9 §5): AI apps wait on `keepfold mcp`'s `initialize` reply. Up
+    to it the server skips the CLI (typer and every command's modules), loads no model stack
+    and no date rules, and has not started the index build, whose Python work would share the
+    GIL with the reply (Keepfold.start_index)."""
+    r = subprocess.run([sys.executable, "-c", MCP_PROBE, str(root)], capture_output=True,
+                       text=True, encoding="utf-8", timeout=120)
+    line = next((x for x in r.stderr.splitlines() if x.startswith("IMPORTS ")), None)
+    assert line, r.stderr
+    got = json.loads(line.removeprefix("IMPORTS "))
+    assert "mcp" in got["third"] and "keepfold.mcp_server" in got["keepfold"]  # the path ran
+    assert not {"numpy", "fastembed", "onnxruntime", "tokenizers", "typer"} & set(got["third"])
+    assert not {"keepfold.cli", "keepfold.app", "keepfold.semantic", "keepfold.dates"} & set(
+        got["keepfold"]), got["keepfold"]
+    assert got["indexing"] is False
 
 
 @pytest.mark.parametrize("cmd, payload", [

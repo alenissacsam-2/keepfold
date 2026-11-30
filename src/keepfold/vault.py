@@ -122,6 +122,23 @@ def invalid(msg: str) -> VaultError:
     return VaultError("invalid_argument", msg)
 
 
+def vault_dir(path: Path | None) -> Path:
+    """A command's vault folder: `path` (--vault, KEEPFOLD_VAULT), else config.yaml's `vault:`.
+    The CLI and `keepfold mcp` (which skips the CLI) share it."""
+    from keepfold import taint  # stdlib only at import; it imports this module lazily
+
+    if path is None and (v := taint.config().get("vault")):
+        path = Path(v)
+    if path is None:
+        raise VaultError("invalid_argument", "No vault set; run `keepfold app` (or `keepfold "
+                         "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
+                         "KEEPFOLD_VAULT.")
+    if not Path(path).is_dir():
+        raise VaultError("invalid_argument", f"The vault folder {path} does not exist; "
+                         "run `keepfold init <path>`.")
+    return Path(path)
+
+
 def check_day(name: str, value) -> None:
     """B10: YYYY-MM-DD and a real day, or the exam clock silently skips the note."""
     try:
