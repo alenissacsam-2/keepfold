@@ -168,15 +168,17 @@ def _private_vectors(vault: Vault, idx: Index, embed, dim: int) -> dict:
 
 def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]:
     """Up to `k` private pages whose best chunk scores semantic.min_cos() or more against
-    `question`, best first, as passages. Only the hits are read: the rest is `_PRIVATE`."""
+    `question`, best first, as passages; none where the model's cosine does not count
+    (`semantic.cosine_counts`: recall's rule). Only the hits are read: the rest is `_PRIVATE`."""
     embed = semantic.embedder_at(vault.root)
-    if embed is None or not question.strip() or not idx._private:
+    if embed is None or not question.strip() or not idx._private \
+            or not semantic.cosine_counts(question, embed):
         return []
     q = semantic._embed(embed, [semantic.QUERY_PREFIX + question.strip()])[0]
     scored = []
     for p, (_, starts, v, _) in _private_vectors(vault, idx, embed, len(q)).items():
         sims = v @ q
-        if sims[b := int(np.argmax(sims))] >= semantic.min_cos():
+        if sims[b := int(np.argmax(sims))] >= semantic.min_cos(embed):
             scored.append((-float(sims[b]), p.relative_to(vault.root).as_posix(), p, starts[b]))
     out = []
     for _, rel, p, at in sorted(scored)[:k]:
@@ -328,54 +330,65 @@ def _runs(text: str) -> set:
 
 def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] | None = None,
               sources: dict | None = None, topic: str = "",
-              stats: dict | None = None, reading=None) -> list[dict]:
-    """[{path, title, text, kind (note|chat|browse|visit), day, at, len}]: the arms (browse
-    pages, recalled notes, private notes (`_private_hits`, under the `private` switch), with
+              stats: dict | None = None, reading=None, budget: int | None = None) -> list[dict]:
+    """[{path, title, text, kind (note|chat|browse|visit), day, at, len}]: the arms (private
+    browse pages recall cannot see, at the model's floor; recalled notes, browse pages among
+    them, ranked as keepfold_recall ranks them; private notes (`_private_hits`, under the
+    `private` switch), with
     `between` the pages that held then (`_held`), the pages linked with the top page found
     (`semantic.linked`), and the visit items (`browse.items.search`: a video or page visited,
     citing its day page, with its `key`; first for an activity question, with the range and
     the services before its cut)) fused by `_fuse`, deduped by path (a visit by key), no
-    near-copy of a passage already taken (NEAR), at most `k`, cut to BUDGET characters in
-    all; none when the search found only noise (ABSTAIN_COVER). `sources` turns SOURCES off
-    one by one; `private` is off unless the caller turns it on (Chat's switch, ask's
-    `private`). With `between` (first and last ISO day) only pages dated inside it or that
-    held then, then the pages of those days by `topic`
+    near-copy of a passage already taken (NEAR), at most `k`, cut to `budget` characters in
+    all (None: BUDGET, what a 2B model reads); none when the search found only noise
+    (ABSTAIN_COVER). `sources` turns SOURCES off one by one; `private` is off unless the
+    caller turns it on (Chat's switch, ask's `private`). With `between` (first and last ISO
+    day) only pages dated inside it or that held then, then the pages of those days by `topic`
     (`_dated`); other undated pages drop out. `at` and `len`: the
     passage's span in its page's body, for Chat's passage view (`chat.passage`). `stats` gets
     {"matched"}: how many pages the search found under the switches (and in the range), of
     which at most `k` are read (Chat's coverage line), and "more": True when a source returned
     its full `want` hits. shortcut: `_dated` lists no private note
     (only a search hit dated in range comes back); add them there if dated questions miss them.
-    `reading` (keepfold.query.parse): with named services, only passages whose page names one;
-    with earliest or latest, the matches in that day order (a browse day only at
-    semantic.min_cos() or more: its search has no floor), undated last, before the cut."""
+    `reading` (keepfold.query.parse of the question's first part): its topic is searched in
+    place of those words (recall's words: no date, order or service words); with named
+    services, only passages whose page names one; with earliest or latest, the matches in that
+    day order, undated last, before the cut."""
     src = {**SOURCES, "private": False, **(sources or {})}
     sites = reading is not None and bool(reading.sites)
     order = reading is not None and reading.sort is not None
     # the range and the services filter after the search, and earliest or latest orders it:
     # the widest pool, then the cut
     want = k if between is None and not sites and not order else vectors.MAX_K
+    # CHATQ: searched by recall's words, the topic without the date, order and service words
+    seek = question.replace(reading.text, reading.topic, 1) if reading is not None else question
+    idx = Index(vault, Catalog.load(vault))
+    quiet, ex = harvest.quiet(EventLog(vault).iter_events()), {}
+    hits = semantic.search(idx, seek, want, quiet=quiet, explain=ex)[0]
+    paths = {i: v[0] for i, v in semantic._pages(idx).items()}
+    # CHATQ: the browse store is cosine only, so it adds just the pages recall cannot see
+    # (private browsing), under recall's floor and its English-only-model rule; a page recall
+    # sees is ranked by recall's fusion in the notes arm (else noise led every non-Latin answer)
+    public, embed = set(paths.values()), semantic.embedder_at(vault.root)
     browse = [{"path": h["path"], "title": h["title"], "text": h["text"], "kind": "browse",
                "day": _browse_day(h["path"]), "at": h.get("at", 0), "_cos": h["score"]}
-              for h in (vectors.search(vault, question, want)
-                        if src["browsing"] or src["private"] else [])]
+              for h in (vectors.search(vault, seek, want)
+                        if (src["browsing"] or src["private"])
+                        and semantic.cosine_counts(seek, embed) else [])
+              if h["path"] not in public and h["score"] >= semantic.min_cos(embed)]
     # SEARCH3: one passage per video or page visited, under the switches as its title shows
     visits = items.search(vault, reading.topic if reading is not None else question, want,
                           switches=src, between=between,
                           domains=reading.domains() if sites else None)
-    idx = Index(vault, Catalog.load(vault))
-    quiet, ex = harvest.quiet(EventLog(vault).iter_events()), {}
-    hits = semantic.search(idx, question, want, quiet=quiet, explain=ex)[0]
-    paths = {i: v[0] for i, v in semantic._pages(idx).items()}
 
     def note(i: str, at: int = 0, **extra) -> dict:
         n, p = idx._notes[i], paths[i]
         return _note(vault, i, n, p, semantic._chunk_text(n, at), "browse" if p.startswith(
             "browse/") else "chat" if semantic.is_chat(n) else "note", _at=at,
-            _id=i, _cos=ex.get("cos", {}).get(i, 0.0), _cover=ex.get("cover", {}).get(i, 0.0),
-            **extra)
+            _id=i, _cos=ex.get("cos", {}).get(i, 0.0), _cover=max(  # words or their sound
+                ex.get("cover", {}).get(i, 0.0), ex.get("ph_cover", {}).get(i, 0.0)), **extra)
     notes = [note(h["id"], h.get("at", 0), title=h["title"]) for h in hits if h["id"] in paths]
-    private = _private_hits(vault, idx, question, want) if src["private"] else []
+    private = _private_hits(vault, idx, seek, want) if src["private"] else []
     spans: dict = {}  # D20 M2: when a replaced decision held, and its replacement's day
     held = _held(idx, paths, *between, spans) if between is not None else set()
     def inside(arm: list[dict]) -> list[dict]:
@@ -401,14 +414,13 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
         found = iter(_fuse([visits, *arms], (0, 0, 0, 0, TIME_AT, LINK_AT)))
     else:
         found = iter(_fuse([*arms, visits], (0, 0, 0, TIME_AT, LINK_AT, 0)))
-    if order:  # earliest or latest of the pages that match: a browse day by meaning only
-        found = iter(reading.order([p for p in found if p["kind"] != "browse"
-                                    or p.get("_cos", 0.0) >= semantic.min_cos()]))
+    if order:  # earliest or latest of the pages that match (every arm is floored now)
+        found = iter(reading.order(list(found)))
     if between is not None:
         def listed():  # read only when the search left room
             yield from _dated(vault, idx, between, topic)
         found = chain(found, listed())
-    out, seen, runs, left = [], set(), [], BUDGET
+    out, seen, runs, left = [], set(), [], BUDGET if budget is None else budget
     for p in found:
         if p.get("key", p["path"]) in seen or not src[_switch(p)]:
             continue

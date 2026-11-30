@@ -926,6 +926,19 @@ def test_errors_are_events(vault, stream, monkeypatch):
     assert "keepfold model download" not in ev[0]["message"]
 
 
+def test_no_model_lists_as_many_as_recall_a_model_reads_the_setting(vault, stream):
+    """CHATQ: with no local model the search results are the answer, RESULTS of them (as
+    keepfold_recall lists); a local model still reads only the passages setting."""
+    for k in range(12):
+        note(vault.root, f"notes/car{k}.md", f"title: Car {k}\n",
+             f"# Car {k}\n\ncar motor " + " ".join(f"x{k}y{j}" for j in range(12)))
+    _, ev = _turn(vault, None, "car motor", None)
+    assert len(ev[-2]["sources"]) == chat.RESULTS > chat.DEFAULTS["passages"]
+    s = stream("ollama", ["Car notes [1]."])
+    _, ev = _turn(vault, None, "car motor", s.runner())
+    assert ev[-2]["coverage"]["read"] == chat.DEFAULTS["passages"]
+
+
 class Silent(Stream):
     """Streams `first` to the first request and `then` to every later one."""
 

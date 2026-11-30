@@ -198,3 +198,26 @@ def test_the_time_arm_weighs_the_phonetic_arm_as_recall_does(vault):
     assert ex["ph"]["yatra"] > 0 and "yatra" not in ex["kw"]  # by sound only
     assert ask._matched(ex, "yatra") == pytest.approx(ex["w_ph"] * ex["ph"]["yatra"])
     assert ask._matched(ex, "yatra") > ask._matched(ex, "engines") == 0.0
+
+
+def test_chat_ranks_a_browse_page_as_recall_does(vault):
+    """CHATQ: the browse store (cosine only, no floor) adds only the pages recall cannot see,
+    so a public browse page is ranked by recall's fusion: a question mostly in another script
+    under the English-only model (its cosine is noise) is not led by a cosine-only match, and
+    the passages come in recall's order. A private browse page still comes from the store."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    note(vault.root, "browse/browse-2026-11-10.md", 'title: "Browsing 2026-11-10"\n',
+         "# Browsing 2026-11-10\n\n## Pages\n- Automobile vehicle review\n")  # no word "car"
+    assert semantic.fusion().english  # the fast model, as Chat runs it
+    q = "मेरी गाड़ी का इंजन खराब है car"  # mostly Devanagari: no cosine for bge-small
+    idx = Index(vault, Catalog.load(vault))
+    recalled = [h["id"] for h in semantic.search(idx, q, 8)[0]]
+    got = [p["path"] for p in ask._passages(vault, q, 8, sources={"private": True})]
+    assert got and "browse/browse-2026-11-10.md" not in got  # its cosine of 1 is noise here
+    paths = {i: p for p, i in idx._ids.items()}
+    assert got == [idx._rel(paths[i]) for i in recalled]
+    english = [p["path"] for p in ask._passages(vault, "car motor", 8, sources={"private": True})]
+    assert PRIV in english and "browse/browse-2026-11-10.md" in english  # each found once
+    assert len(english) == len(set(english))

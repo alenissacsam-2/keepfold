@@ -20,9 +20,10 @@ shipped fusion and no reranker (the product's default), the bench model found by
 own lookup (`semantic.load_embedder`): keepfold_recall over MCP (limit 10; keepfold.query's date,
 earliest/latest and service filter), keepfold_prime's Related slice (the pages it served, at
 most 3: Gold says whether an answer page made it) and Chat with no local model (`chat.reply`:
-its routes, else the passages its date range and query reading keep, 5 by default, the search
-results it shows). Chat needs the search model, so bm25 has no Chat column; its watch list reads
-only the browsing store, which this fixture has none of, so a question it routes there scores 0.
+its routes, else the passages its date range and query reading keep: the search results it
+shows, 10 as recall lists (chat.RESULTS; a local model reads 5 by default)). Chat needs the
+search model, so bm25 has no Chat column; its watch list reads only the browsing store, which
+this fixture has none of, so a question it routes there scores 0.
 
 The held-out split (heldout.jsonl, 38 questions over the same documents, written after 0.8.0's
 tuning by an AI agent; see the fixture's README) runs every time and is reported in its own
@@ -501,9 +502,10 @@ def _ends(results: list[dict]) -> list[str]:
     note = ["End to end: search = semantic.recall alone (the tables above); recall = "
             "keepfold_recall over MCP (limit 10, with keepfold.query's date, order and service "
             "filter); prime = keepfold_prime's Related slice (at most 3 pages); chat = Chat with "
-            "no local model (its routes, else the search results it shows: 5 passages, its "
-            "default). Shipped fusion, no reranker. Gold = the share of questions with an "
-            "answer page in the list. Chat needs the search model (no bm25 column)"
+            "no local model (its routes, else the search results it shows: 10, as recall "
+            "lists; a local model reads 5). Shipped fusion, no reranker. Gold = the share of "
+            "questions with an answer page in the list. Chat needs the search model "
+            "(no bm25 column)"
             + ("; its watch list reads only the browsing store, which the fixture has none "
                "of, so the questions it routes there score 0 ("
                + ", ".join(f"{m}: {n}" for m, n in watch.items()) + ")." if watch else "."),
