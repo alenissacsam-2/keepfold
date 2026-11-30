@@ -426,6 +426,8 @@ How often does search put the right pages first? The benchmark has 312 made-up n
 | 0.8.0, **Best for meaning** | **0.855** | 0.869 | 0.856 | 0.821 | 58 ms |
 | 0.8.0, words only (no model downloaded) | 0.735 | 0.749 | 0.686 | 0.742 | 1 ms |
 
+38 held-out questions, written after this tuning, score about the same (Fast 0.735, Best for meaning 0.884). [docs/benchmarks/search.md](docs/benchmarks/search.md) has them, the scores as an AI app and Chat get them, what the benchmark does not show, and how to run it on your own tool.
+
 What changed in 0.8.0:
 - A question is read once, before any search: its dates, sites, and whether it asks for a list, a count, or the first or latest time. Lists and counts are answered by code from your data.
 - Full-text search keeps the vowel signs of Indian scripts inside a word. Before, it split words at them, so "काल" matched "कुल केला".
