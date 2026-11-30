@@ -173,7 +173,7 @@ def apps(monkeypatch):
     def run(args, timeout=300):
         if args[0] == "taskkill":
             st["kill"].append(args)
-            if st["closes"]:
+            if st["closes"] is True or st["closes"] == "forced" and "/F" in args:
                 for p in [int(a) for a in args if a.isdigit()]:
                     st["up"].pop(p, None)
             return True, ""
@@ -195,13 +195,22 @@ def test_restart_closes_only_that_app_and_opens_it_again(apps):
     assert wizard.running(["claude-desktop", "vscode"]) == ["claude-desktop"]
     job = _Job()
     assert wizard.restart(job, "claude-desktop") == {"ok": True, "lines": ["Claude restarted."]}
-    assert apps["kill"] == [["taskkill", "/T", "/F", "/PID", "4242"]]  # never 17 or the CLI's 99
+    assert apps["kill"] == [["taskkill", "/T", "/PID", "4242"]]  # asked; never 17 or the CLI's 99
     assert apps["open"] == [["explorer.exe", "shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude"]]
     assert job.said == ["closing Claude", "opening Claude"]
 
 
+def test_restart_ends_an_app_that_stays_open_when_asked(apps, monkeypatch):
+    monkeypatch.setattr(wizard, "CLOSE_ASK_S", 0)
+    apps["closes"] = "forced"  # closes to the tray, as Claude Desktop does
+    assert wizard.restart(_Job(), "claude-desktop")["ok"] is True
+    assert apps["kill"] == [["taskkill", "/T", "/PID", "4242"],
+                            ["taskkill", "/T", "/F", "/PID", "4242"]]
+
+
 def test_restart_says_what_to_do_when_it_cannot_finish(apps, monkeypatch):
     monkeypatch.setattr(wizard, "RESTART_WAIT_S", 0)
+    monkeypatch.setattr(wizard, "CLOSE_ASK_S", 0)
     apps["closes"] = False
     out = wizard.restart(_Job(), "claude-desktop")
     assert out["ok"] is False and "did not close" in out["lines"][0] and apps["open"] == []

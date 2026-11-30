@@ -2722,7 +2722,7 @@
   }
   function wgRestartActs(t) {
     if (wg.restarted.includes(t.id) || !wg.running.includes(t.id) || wg.later.includes(t.id)) return [h('span', { class: 'done-mark', text: '✓ Connected' })];
-    const go = () => confirmDialog(`Restart ${t.label}?`, 'Restart', [h('p', { class: 'ink-2', text: `${t.label} closes and opens again, so it sees Keepfold.` })], () => {
+    const go = () => confirmDialog(`Restart ${t.label}?`, 'Restart', [h('p', { class: 'ink-2', text: `${t.label} closes and opens again, so it sees Keepfold. ${t.id === 'claude-desktop' ? 'Any chat or task running in it stops.' : 'Save your work in it first.'}` })], () => {
       wg.after = () => { wg.restarted = [...wg.restarted, t.id]; };
       return wgJob('/api/connect/restart', { id: t.id });
     });

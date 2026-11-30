@@ -833,6 +833,7 @@ RESTART = {"claude-desktop": ("Claude", ("\\AnthropicClaude\\", "\\WindowsApps\\
            "cursor": ("Cursor", ("\\Programs\\cursor\\",)),
            "vscode": ("Visual Studio Code", ("\\Microsoft VS Code\\",))}
 RESTART_WAIT_S = 15
+CLOSE_ASK_S = 5  # how long an app asked to close gets before it is ended
 _PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
 
 
@@ -889,8 +890,8 @@ def running(ids) -> list[str]:
     return [i for i in ids if any(a == i for _, a in procs)]
 
 
-def _wait(id: str, up: bool) -> bool:
-    deadline = time.monotonic() + RESTART_WAIT_S
+def _wait(id: str, up: bool, secs: float | None = None) -> bool:
+    deadline = time.monotonic() + (RESTART_WAIT_S if secs is None else secs)
     while (id in running([id])) != up:
         if time.monotonic() > deadline:
             return False
@@ -906,8 +907,12 @@ def restart(job, id: str) -> dict:
     name = RESTART[id][0]
     if pids := [p for p, a in _apps_running() if a == id]:
         job.say(f"closing {name}")
-        targets._run(["taskkill", "/T", "/F", *[x for p in pids for x in ("/PID", str(p))]],
-                     timeout=30)
+        which = [x for p in pids for x in ("/PID", str(p))]
+        # asked first, so an editor can keep unsaved work; forced only if it is still open (an
+        # app that closes to the tray, as Claude Desktop does)
+        targets._run(["taskkill", "/T", *which], timeout=30)
+        if not _wait(id, False, CLOSE_ASK_S):
+            targets._run(["taskkill", "/T", "/F", *which], timeout=30)
         if not _wait(id, False):
             return {"ok": False, "lines": [f"{name} did not close. Quit it yourself, then open "
                                            "it again."]}

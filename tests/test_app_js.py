@@ -1159,7 +1159,8 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     # Restart: asks first, nothing before the click, then the server's job
     assert "X is open. It needs to restart to see Keepfold." in out["restart"]["text"]
     assert out["restart"]["dialog"] == [
-        "Restart X?", "Restart", "X closes and opens again, so it sees Keepfold."]
+        "Restart X?", "Restart",
+        "X closes and opens again, so it sees Keepfold. Save your work in it first."]
     assert out["restart"]["early"] == 0 and out["restart"]["posts"] == [{"id": "x"}]
     assert out["restart"]["after"] == [["X restarted.", "✓ Connected"]]
     g = setup["guides"]
