@@ -2063,13 +2063,18 @@
       const r = kb('Remove', () => act('/api/review/outside/remove', { key: x.key }, 'Removed. AI apps do not get it.'), null, `Remove: ${x.text}`);
       return rel(card(x.text, `Changed outside Keepfold: keep? me/${x.page}` + (x.section ? ` · ${x.section}` : ''), 'AI apps do not get this line until you keep it.', [y[0], r[0]], { y, r }, id), x);
     };
-    return { where, two, kb, rel, guessed, pendingCard, conflictCard, ruleCard, retire, unsafeCard, outsideCard };
+    // PLAN §13.2 1b: a goal unchanged for a month, asked in Today's 5 with the Still true? board's buttons
+    const goalCard = (x, id) => {
+      const y = kb('Still true', () => act('/api/review/still', { id: x.id }, 'Kept.'), 'btn lit', `Still true: ${x.text}`), r = retire(x);
+      return rel(card(x.text, `Still your goal? ${where(x)}`, `${x.guess ? 'Saved' : 'Last confirmed'} ${x.since}`, [y[0], r[0]], { y, r }, id), x);
+    };
+    return { where, two, kb, rel, guessed, pendingCard, conflictCard, ruleCard, retire, unsafeCard, outsideCard, goalCard };
   }
   // R3-4's Today's 5 board (Review and Tonight): the view's `today` keys as cards, skips left out;
   // D4: once none is left, the board says Done for today
   function todayBoard(d, m) {
-    const find = { pending: d.pending || [], conflict: d.conflicts || [], rule: d.rules || [], unsafe: d.unsafe || [], outside: d.outside || [] };
-    const make = { pending: m.pendingCard, conflict: m.conflictCard, rule: m.ruleCard, unsafe: m.unsafeCard, outside: m.outsideCard };
+    const find = { pending: d.pending || [], conflict: d.conflicts || [], rule: d.rules || [], unsafe: d.unsafe || [], outside: d.outside || [], goal: d.stale || [] };
+    const make = { pending: m.pendingCard, conflict: m.conflictCard, rule: m.ruleCard, unsafe: m.unsafeCard, outside: m.outsideCard, goal: m.goalCard };
     const today = (d.today || []).filter((t) => !reviewSkipped.has(`${t.type}:${t.key}`)).map((t) => {
       const x = (find[t.type] || []).find((y) => y.key === t.key);
       return x ? make[t.type](x, `${t.type}:${t.key}`) : null;
@@ -2094,13 +2099,13 @@
     badge(d.count);
     const act = (path, body, said) => post(path, body, (r) => { renderReview(r); toast.ok(said); });
     const m = reviewCards(act);
-    const { where, two, kb, rel, pendingCard, conflictCard, ruleCard, retire, unsafeCard, outsideCard } = m;
+    const { where, two, kb, rel, pendingCard, conflictCard, ruleCard, retire, unsafeCard, outsideCard, goalCard } = m;
     // D4: every board but Today's 5 sits folded under one section, closed until opened; the fold
     // leaves out the cards Today's 5 shows above and counts only what it holds
     const above = new Set((d.today || []).map((t) => `${t.type}:${t.key}`).filter((k) => !reviewSkipped.has(k)));
     const rest = (type, rows) => (rows || []).filter((x) => !above.has(`${type}:${x.key}`));
-    const pending = rest('pending', d.pending), pairs = rest('conflict', d.conflicts), rules = rest('rule', d.rules), unsafe = rest('unsafe', d.unsafe), outside = rest('outside', d.outside);
-    const folded = (d.more || 0) - [[d.pending, pending], [d.conflicts, pairs], [d.rules, rules], [d.unsafe, unsafe], [d.outside, outside]]
+    const pending = rest('pending', d.pending), pairs = rest('conflict', d.conflicts), rules = rest('rule', d.rules), unsafe = rest('unsafe', d.unsafe), outside = rest('outside', d.outside), stale = rest('goal', d.stale);
+    const folded = (d.more || 0) - [[d.pending, pending], [d.conflicts, pairs], [d.rules, rules], [d.unsafe, unsafe], [d.outside, outside], [d.stale, stale]]
       .reduce((n, [all, left]) => n + (all || []).length - left.length, 0);
     const allRules = rules.length > 1 ? ['Approve all', () => act('/api/review/rule/approve-all', { keys: rules.map((x) => x.key) }, 'Added to your lines.'),
       { 'aria-label': `Approve all ${rules.length} repeated corrections` }] : null;
@@ -2114,7 +2119,8 @@
         const r = retire(x);
         return rel(card(x.text, where(x), `Ended ${x.until}`, [r[0]], { r }), x);
       }), 'No line is past its end date.')),
-      board('Still true?', { note: String(d.stale.length) }, ...list(d.stale.map((x) => {
+      board('Still true?', { note: String(stale.length) }, ...list(stale.map((x) => {
+        if (x.ask) return goalCard(x);  // 1b: when Today's 5 had no room for it
         const y = kb('Still true', () => act('/api/review/still', { id: x.id }, 'Kept.'), 'btn lit', `Still true: ${x.text}`), r = retire(x);
         return rel(card(x.text, where(x), `${x.guess ? 'Saved' : 'Last confirmed'} ${x.since}`, [y[0], r[0]], { y, r }), x);
       }), 'Nothing to check this month.')),

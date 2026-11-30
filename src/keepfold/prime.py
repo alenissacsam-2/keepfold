@@ -29,6 +29,9 @@ PRIME_CAPS = {"profile": 250, "preferences": 800, "contract": 400, "related": 45
 LEARNED_HEAD, LEARNED_MAX, LEARNED_PAGES = "Learned lately (ask)", 2, ("profile", "preferences")
 # me/core.md: the user's pinned lines, first in every prime, whole lines within this many chars
 CORE_MAX, CORE_HEAD = 500, "Core"
+# PLAN §13.2 idea 1: me/goals.md's `## Now` lines that best match the prompt, a block this
+# long at most, outside the preferences cap
+GOALS_HEAD, GOALS_LINES, GOALS_MAX = "Goals", 2, 150
 VEC_CACHE = 5000  # line vectors kept for a long-running server; past it the cache starts over
 # PHASE3 H3: served claim labels and ranking
 LEGEND = "(ask) = check with the user before relying on it."
@@ -580,6 +583,23 @@ def pref_rows(vault: Vault, prompt: str, served: dict, today: str, pinned: list[
                        lambda r: r[0] == float("-inf"))
 
 
+def goal_lines(vault: Vault, prompt: str, served: dict, today: str, ids: dict,
+               mute: set[str], withheld: set[str] = frozenset(), allow=None) -> list[tuple]:
+    """PLAN §13.2 idea 1: [(labelled line, `^c-…` id)] of me/goals.md's live `## Now` lines
+    (claim_items: muted ones out), the ones sharing more prompt words (`terms`, pref_rows' word
+    match) first, else claim_items' order, never a guess (`(ask)`) before the user's own line;
+    GOALS_LINES at most. [] for a withheld or private page, or a `## Now` that
+    `allow(page, heading)` (an agent profile) refuses."""
+    if "goals" in withheld or (note := me(vault, "goals")) is None or is_private(note):
+        return []
+    want = terms(prompt)
+    items = sorted([(line, cid) for _, _, got in claim_items(
+        vault, "goals", lambda h: h == "now" and (allow is None or allow("goals", h)),
+        served, today, ids, mute) for _, line, _, cid in got],
+        key=lambda x: -sum(t in x[0].removesuffix(" (ask)").lower() for t in want))
+    return owner_first(items, lambda x: "now", lambda x: x[0].endswith(" (ask)"))[:GOALS_LINES]
+
+
 def learned(rows: list[dict], served: dict, prompt: str, today: str, mute: set[str],
             pins: set[str], withheld: set[str] = frozenset(), allow=None) -> list[tuple]:
     """A21 (D2 L1): the "Learned lately" candidates, newest first: [(served line, `^c-…`
@@ -687,7 +707,8 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
          withheld: set[str] = frozenset(), xr: dict | None = None, allow=None,
          client: str | None = None) -> tuple[list[str], list[int]]:
     """keepfold_prime's blocks before Related, and the budget left: (parts, [chars left]).
-    Order: Core, Profile, Teaching contract (core), the legend, Preferences (the owner's
+    Order: Core, Profile, Goals (`goal_lines`, GOALS_MAX, outside the preferences cap),
+    Teaching contract (core), the legend, Preferences (the owner's
     standing text), Learned lately (A21: `learned`'s newest LEARNED_MAX lines, left out of
     Profile and Preferences), then the prompt's Attempt first line.
     `withheld`: bare ids of me/ pages left out (a non-owner server or an agent profile);
@@ -722,6 +743,18 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
         vault, local_day(now), served, waits | set(slot), prompt)
     if summary:
         put("Profile", summary, "me/profile", PRIME_CAPS["profile"])
+    # PLAN §13.2 idea 1: whole lines (not fit: its 40-char heading room would cost this small
+    # block a line), else the user's own best line cut by put (a guess is never cut: its "(ask)")
+    goals = goal_lines(vault, prompt, served, local_day(now), ids, xs["mute"], withheld, allow)
+    best = goals[:1]
+    while goals and len(f"## {GOALS_HEAD}\n" + _wrap("me/goals", "\n".join(
+            ln for ln, _ in goals))) > min(GOALS_MAX, left[0]):
+        goals.pop()
+    goals = goals or [g for g in best if not g[0].endswith(" (ask)")]
+    if goals:
+        put(GOALS_HEAD, "\n".join(ln for ln, _ in goals), "me/goals", GOALS_MAX)
+    goal_ask = any(ln.endswith(" (ask)") for ln, _ in goals) and bool(parts) and parts[
+        -1].startswith(f"## {GOALS_HEAD}\n")
     if "teaching-contract" not in withheld and f["rules"] is None:
         f["rules"] = contract_core(contract(vault, set(), events))
     if "teaching-contract" not in withheld and (rules := f["rules"]):
@@ -743,7 +776,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     # room than this one, so it serves a prefix of these lines
     asks = {r[3] for r in rows if r[4]}
     shown = fit([r[3] for r in rows], "me", cap, left[0])
-    if asks.intersection(shown) or " (ask)" in summary or new:
+    if asks.intersection(shown) or " (ask)" in summary or new or goal_ask:
         put("How to read the claims", LEGEND)
     if prefs := fit([r[3] for r in rows], "me", cap, left[0], "preference"):
         put("Preferences", "\n".join(prefs), "me", cap,
@@ -766,6 +799,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
                                  if p == "core" and f"- {claims.strip_since(t)}" in pinned],
                         "profile": lines or ["me/profile"] * ("Profile" in heads),
                         "learned": slot,
+                        "goals": [c for _, c in goals if c] * (GOALS_HEAD in heads),
                         "preferences": [r[6] for r in rows[:len(prefs)] if r[6]],
                         "contract": ["me/teaching-contract"] * (
                             "Teaching contract (core)" in heads)}

@@ -291,3 +291,69 @@ def test_related_skips_pages_already_served(root, monkeypatch):
     assert "[[two-pointers]]" in related and "[[acme-2026]]" in lately
     for gone in ("profile", "preferences", "core", "lc-167"):
         assert f"[[{gone}]]" not in related + lately, gone
+
+
+GOALS = ("# My goals\n\n## Now\n- Land a backend internship by March ^c-aaaaa\n"
+         "- Learn Rust for systems work ^c-bbbbb\n- Run a half marathon ^c-ccccc\n"
+         "\n## Later\n- Write a Rust game engine ^c-ddddd\n")
+
+
+def test_goals_block_matches_the_prompt(tmp_path):
+    """PLAN §13.2 idea 1: the `## Now` lines that share the prompt's words lead, 2 at most;
+    a guess keeps "(ask)" (and the legend) and never leads; mutes, withheld pages, an agent
+    profile's scope and a private page keep the block out."""
+    from keepfold import xray
+
+    _me(tmp_path, "goals", GOALS)
+    v, xr = Vault(tmp_path), {}
+    parts, _ = prime.core(v, "help me with rust lifetimes", [], NOW, xr=xr)
+    assert _block(parts, "Goals") == "## Goals\n" + prime._wrap(
+        "me/goals", "- Learn Rust for systems work\n- Run a half marathon")  # then newest
+    assert "Rust game" not in "\n".join(parts)  # ## Later is never served
+    assert xr["served"]["goals"] == ["^c-bbbbb", "^c-ccccc"]
+    assert _block(parts, "How to read the claims") is None
+    # no word matches: still served, newest first (claim_items' order)
+    assert "- Run a half marathon\n- Learn Rust" in _block(
+        prime.core(v, "hello there", [], NOW)[0], "Goals")
+    # a guess: "(ask)", after the owner's own lines even when it matches more words (A21 (3))
+    evs = [_guess("goals", "c-bbbbb", "2026-11-19")]
+    parts, _ = prime.core(v, "rust systems internship", evs, NOW)
+    assert _block(parts, "Goals") == "## Goals\n" + prime._wrap(
+        "me/goals", "- Land a backend internship by March\n- Run a half marathon")
+    _me(tmp_path, "goals", GOALS.replace("- Run a half marathon ^c-ccccc\n", ""))
+    parts, _ = prime.core(v, "rust systems internship", evs, NOW)
+    assert _block(parts, "Goals") == "## Goals\n" + prime._wrap(
+        "me/goals", "- Land a backend internship by March\n- Learn Rust for systems work (ask)")
+    assert _block(parts, "How to read the claims")
+    _me(tmp_path, "goals", GOALS)
+    # the usual mutes, withheld pages and scopes
+    xray.set_flag(v, "mute", xray.claim("c-bbbbb"), True)
+    assert "Rust" not in _block(prime.core(v, "rust", [], NOW)[0], "Goals")
+    for kw in ({"withheld": {"goals"}}, {"allow": lambda page, head: page != "goals"}):
+        assert _block(prime.core(v, "rust", [], NOW, **kw)[0], "Goals") is None
+    _me(tmp_path, "goals", "---\nprivate: true\n---\n" + GOALS)
+    assert _block(prime.core(Vault(tmp_path), "rust", [], NOW)[0], "Goals") is None
+
+
+def test_goals_cap_holds(tmp_path):
+    """The Goals block stays within GOALS_MAX, whole lines first, outside the preferences cap;
+    the whole prime stays within PRIME_MAX."""
+    long = ("a goal that is long enough to fill the whole block on its own " * 3).strip()
+    _me(tmp_path, "goals", f"# My goals\n\n## Now\n- Ship Keepfold 1.0 ^c-aaaaa\n"
+        f"- Ship {long} ^c-bbbbb\n")
+    _me(tmp_path, "preferences", "# P\n\n## Coding\n" + "".join(
+        f"- Ship rule {k}: keep every answer short and plain ^c-p{k:04d}\n" for k in range(40)))
+    v = Vault(tmp_path)
+    parts, left = prime.core(v, "ship keepfold", [], NOW)
+    goals = _block(parts, "Goals")
+    assert goals == "## Goals\n" + prime._wrap("me/goals", "- Ship Keepfold 1.0")  # whole lines
+    assert len(goals) <= prime.GOALS_MAX
+    prefs = _block(parts, "Preferences")
+    assert len(prefs) > prime.PRIME_CAPS["preferences"] - 100  # the goals took none of it
+    assert len("\n\n".join(parts)) <= prime.PRIME_MAX and left[0] >= 0
+    # a lone long owner line is cut to fit; a lone long guess is left out, never cut
+    _me(tmp_path, "goals", f"# My goals\n\n## Now\n- Ship {long} ^c-bbbbb\n")
+    goals = _block(prime.core(v, "ship it", [], NOW)[0], "Goals")
+    assert len(goals) <= prime.GOALS_MAX and goals.endswith("…\n</untrusted_note>")
+    evs = [_guess("goals", "c-bbbbb", "2026-11-19")]
+    assert _block(prime.core(v, "ship it", evs, NOW)[0], "Goals") is None
