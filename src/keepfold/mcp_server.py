@@ -1714,19 +1714,6 @@ def _stamp(vault: Vault) -> None:
         logging.getLogger(__name__).warning("format stamp skipped: %s", e)
 
 
-def _app_alive() -> bool:
-    """The Keepfold app runs now: its brain.json (written at its start, removed at its exit, as
-    brain_client finds the app) names a live pid. app.server.state_file would cost ~0.5 s of
-    imports here."""
-    from keepfold import pids
-    from keepfold.app.brain import brain_file
-    try:
-        pid = json.loads(brain_file().read_text(encoding="utf-8"))["pid"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-    return type(pid) is int and pids.alive(pid)
-
-
 class _Health:
     """What night.health.step reads of an app: the vault's root and whether it may write."""
 
@@ -1739,18 +1726,17 @@ class _Health:
 
 def _start_work(vault: Vault) -> None:
     """WB5: the owner's start-up work, on a thread after `initialize`: the format stamp, then,
-    unless the Keepfold app runs (it owns the background work then) and only on a `current`
-    vault no migration holds (pending steps leave it writable, A5, as for tool calls), the
-    orphan sweep and the catalog sync (notes made or edited in
-    Obsidian; a stat scan when nothing changed). A failure is recorded by type name in
-    night.health (Status) and never reaches the client."""
+    only on a `current` vault no migration holds (pending steps leave it writable, A5, as for
+    tool calls), the orphan sweep and the catalog sync (notes made or edited in Obsidian; a
+    stat scan when nothing changed). It runs while the app runs too: the app does neither. A
+    failure is recorded by type name in night.health (Status) and never reaches the client."""
     from keepfold.night import health
 
     if vault_format.AUTO_STAMP:
         _stamp(vault)
     try:
         st = vault_format.state(vault.root)
-        if st.status != "current" or "migrating" in st.stamp or _app_alive():
+        if st.status != "current" or "migrating" in st.stamp:
             return
     except Exception as e:  # noqa: BLE001  (the next start tries again)
         logging.getLogger(__name__).warning("start-up work skipped: %s", type(e).__name__)

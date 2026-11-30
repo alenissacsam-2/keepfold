@@ -1,13 +1,11 @@
 """WB5: `keepfold mcp` does no background work before it answers `initialize`. The owner's
-start-up work (sweep, catalog sync) runs on a thread after it, only on a `current` vault and
-only while the Keepfold app is not running; a failure there is a night.health row, never an
-error the client sees. `session.sweep` folds the levels once for every orphan."""
+start-up work (sweep, catalog sync) runs on a thread after it, only on a `current` vault (the
+app does neither, so it runs while the app runs too); a failure there is a night.health row,
+never an error the client sees. `session.sweep` folds the levels once for every orphan."""
 
 import json
-import os
 import threading
 from datetime import timedelta
-from pathlib import Path
 
 import anyio
 from mcp import Client
@@ -54,19 +52,6 @@ def _serve(root, during=None):
         core.stamping.join(15)
         assert not core.stamping.is_alive()
     return core
-
-
-def test_no_start_up_work_while_the_app_runs(root, monkeypatch):
-    vault_format.write_stamp(Vault(root))
-    calls = _spy(monkeypatch)
-    brain = Path.home() / ".keepfold" / "brain.json"  # conftest's temp home
-    brain.parent.mkdir(parents=True, exist_ok=True)
-    brain.write_text(json.dumps({"port": 1, "v": [1], "pid": os.getpid(), "hook": False}))
-    _serve(root)
-    assert calls == []
-    brain.write_text(json.dumps({"port": 1, "v": [1], "pid": 0, "hook": False}))  # a dead app
-    _serve(root)
-    assert [c[0] for c in calls] == ["sweep", "catalog_sync"]
 
 
 def test_initialize_answers_before_the_sweep_runs(root, monkeypatch):
