@@ -22,22 +22,26 @@ Measured on 30 Nov 2026 on one Windows laptop, CPU only.
 | Words only (BM25, no model) | 0.735 | 0.732 |
 | 0.8.0 **Fast** (the default, bge-small-en-v1.5) | **0.743** | 0.735 |
 | 0.8.0 **Best for meaning** (EmbeddingGemma) | **0.855** | 0.884 |
+| On main, coming in 0.9.0: Fast | 0.764 | 0.766 |
+| On main, coming in 0.9.0: Best for meaning | 0.868 | 0.885 |
 
-The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116.
+The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing.
 
 ## As an AI app or Chat gets it
 
 Search alone scores the 15 date, first/latest and "what did I watch" questions without the date filter that reads them first in real use. `--paths` runs each question the way the product does: through `keepfold_recall` over MCP (10 results, with the date and site filters), through the Related pages of `keepfold_prime` (at most 3 pages, so its score is lower by design), and through Chat with no local chat model.
 
+On main (coming in 0.9.0, not released yet):
+
 | All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
 |---|---|---|---|---|
-| Words only | 0.735 | 0.756 | 0.676 | |
-| Fast | 0.743 | 0.760 | 0.700 | 0.759 |
-| Best for meaning | 0.855 | 0.874 | 0.781 | 0.865 |
+| Words only | 0.736 | 0.757 | 0.677 | |
+| Fast | 0.764 | 0.777 | 0.700 | 0.759 |
+| Best for meaning | 0.868 | 0.887 | 0.792 | 0.878 |
 
-On the held-out questions, `keepfold_recall` scores 0.776 with Fast and 0.888 with Best for meaning; Chat scores 0.778 and 0.874.
+On the held-out questions, `keepfold_recall` scores 0.791 with Fast and 0.884 with Best for meaning; Chat scores 0.778 and 0.870. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast. Best for meaning's held-out `keepfold_recall` score is 0.004 lower on main.
 
-On main (coming in 0.9.0, not released yet), Chat ranks pages the way `keepfold_recall` does, and on the questions with no date or "what did I watch" in them it now gets the same pages in the same order. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
+Chat now ranks pages the way `keepfold_recall` does, with one difference: with Fast, `keepfold_recall`'s own list also takes near misses (pages a little under the meaning floor, once some page clears it), while Chat keeps the floor, because near misses cost Chat on the tuning questions. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
 
 ## What this does not show
 
