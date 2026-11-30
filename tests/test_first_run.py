@@ -240,6 +240,8 @@ def test_the_restart_route_takes_a_known_app_id_only(fresh, apps, body):
 
 def test_the_restart_routes_list_running_apps_and_start_one_job(fresh, apps, monkeypatch):
     app = server.App(fresh)
+    # the server entry calls shutil.which, which breaks on Linux with sys.platform faked
+    monkeypatch.setattr(app, "entry", lambda: None)
     monkeypatch.setattr(targets, "describe", lambda entry: [
         {"id": "claude-desktop", "label": "Claude Desktop", "connected": True},
         {"id": "cursor", "label": "Cursor", "connected": False}])
