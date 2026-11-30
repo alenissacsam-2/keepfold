@@ -778,6 +778,20 @@ def test_recall_scores_with_the_active_models_fusion(idx, monkeypatch):
     assert hits[1]["score"] == pytest.approx(0.5)  # engines: 0.5 x cosine 1
 
 
+def test_the_low_floor_counts_only_once_a_page_reaches_the_floor(idx, monkeypatch):
+    """SQ2: with `near` (keepfold_recall's ranked list), `low` lets a near miss in beside a
+    real match; with no page at the floor the question still gets no cosine hit (Empty stays
+    empty); without `near` (every other caller) the floor holds."""
+    monkeypatch.setattr(semantic, "_model_name", lambda: "test/gate")
+    monkeypatch.setitem(semantic.FUSION, "test/gate", semantic.Fusion(0.9, 0.5, 0.5, 1.0, low=0.1))
+    assert "pasta" in ids(semantic.recall(idx, "motor", FakeEmbed(), hops=0, near=True))
+    assert "pasta" not in ids(semantic.recall(idx, "motor", FakeEmbed(), hops=0))  # cos ~0.2
+    monkeypatch.setitem(semantic.FUSION, "test/gate", semantic.Fusion(1.5, 0.5, 0.5, 1.0, low=0.1))
+    ex = {}
+    hits = semantic.recall(idx, "motor", FakeEmbed(), hops=0, explain=ex, near=True)
+    assert "pasta" not in ids(hits) and ex["floor"] == 1.5  # nothing at 1.5: no low floor
+
+
 def test_the_reranker_is_off_unless_the_config_says_rerank_true(home):
     assert semantic.rerank_on() is False  # no config at all
     cfg = home / ".keepfold" / "config.yaml"

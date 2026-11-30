@@ -101,12 +101,15 @@ class Fusion(NamedTuple):
     and `w_kw`, the weights of the cosine and of BM25 scaled to the query's best hit;
     `chat`, an imported chat page's score factor (`_factors`) unless `chats`; `english`, an
     English-only model, whose cosine for a question mostly in another script is noise
-    (`cosine_counts`)."""
+    (`cosine_counts`); `low`, `recall(near=True)`'s floor once some page reaches `floor`
+    (None: `floor`), so a question with a real match also gets its near misses, and one with
+    none still gets nothing. Every other caller and floor reader (`min_cos`) keeps `floor`."""
     floor: float
     w_cos: float
     w_kw: float
     chat: float
     english: bool = False
+    low: float | None = None
 
 
 # SEARCH4b, on scripts/bench_search.py (fitted on its even-numbered questions, the odd ones held
@@ -118,9 +121,21 @@ class Fusion(NamedTuple):
 # sits higher (unrelated ~0.52-0.62, answers ~0.63-0.86): 0.66. Chat pages x0.8, not 0.6: the
 # old weight cost 0.03-0.04 nDCG@10 on both models; 1.0 scored higher still, but the made-up
 # fixture often has the chat as the answer, so they keep a light down-rank.
+# SQ2 (0.9.0), same fit split, the 38 held-out questions read only after choosing:
+# bge-small low 0.56 (the gate stays 0.62, so zero-hit questions keep Empty .50; a plain floor
+# under 0.61 drops it to .25): fit .749 -> .769, all .743 -> .764; lows 0.50-0.56 all score
+# .764-.766, 0.56 is the plateau's top, the edge of the real-vault unrelated range. Only
+# keepfold_recall's own ranked list reads it (`near`): a date filter or sort over the wider pool
+# picked near misses as "the first" (recall's path questions .521 -> .480), and Chat lost on the
+# fit split (.554 -> .545), so they and every other caller keep `floor`. Gemma: a low floor costs
+# it (0.60-0.64 all under 0.66 at every chat weight), chat 0.9 wins: fit .851 -> .872, all .855
+# -> .869. Tried and not taken: w_cos 0.5-0.8 for bge, W_PHON 0.3-1.0 (within .005), a floor of the
+# query's median + 0.06-0.14 (bge all .742-.750, Malayalam down .02-.05), gemma w_cos 0.8-0.9
+# (fit +.003-.006, the grid's edge).
 FUSION = {
-    "BAAI/bge-small-en-v1.5": Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True),
-    "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.8),
+    "BAAI/bge-small-en-v1.5": Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True,
+                                     low=0.56),
+    "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.9),
 }
 DEFAULT_FUSION = Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8)  # a model not measured
 
@@ -1605,10 +1620,12 @@ def linked(index: Index, ids: list[str], quiet: dict[str, float] | None = None,
 def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
            rerank_with=None, fuse: str = "weighted", chats: bool = False,
            quiet: dict[str, float] | None = None, explain: dict | None = None,
-           save: bool = True) -> list[dict]:
+           save: bool = True, near: bool = False) -> list[dict]:
     """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
     phonetic BM25 (`_phonetic`); keyword only when `embed` is None or the cosine does not
-    count for the query (`cosine_counts`); a cosine under the model's floor counts as 0,
+    count for the query (`cosine_counts`); a cosine under the model's floor (with `near`, its
+    `low` once some page reaches the floor: keepfold_recall's ranked list, never a pool a date
+    filter or sort reads as a set of matches) counts as 0,
     and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
     query's terms, or phonetic terms), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
@@ -1633,7 +1650,7 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
         "reranker is English)" if mostly_non_latin(query) else ""
     if not why:
         pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
-                     explain, save)
+                     explain, save, near)
         if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder
             if explain is not None:
                 explain["rerank_why"] = "skipped: the top hits are not close"
@@ -1644,7 +1661,7 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
         return rerank(index, query, pool, rerank_with, chats, quiet, out)[:limit]
     if explain is not None:
         explain["rerank_why"] = why
-    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save)
+    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near)
 
 
 def _close(hits: list[dict]) -> bool:
@@ -1657,8 +1674,9 @@ def _close(hits: list[dict]) -> bool:
 
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
-          explain: dict | None = None, save: bool = True) -> list[dict]:
+          explain: dict | None = None, save: bool = True, near: bool = False) -> list[dict]:
     fu = fusion(embed)
+    floor = fu.floor
     kw = raw_kw = _keyword(index, query)
     ph = raw_ph = _phonetic(index, query)
     cos: dict[str, float] = {}
@@ -1676,7 +1694,9 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # under the floor a page is only a hit through a keyword match of most query terms,
         # so one shared common word ("best") is no hit, while an exact id or title still is
         raw_cos = dict(zip(ids, best.tolist(), strict=True))
-        cos = {i: c for i, c in raw_cos.items() if c >= fu.floor}
+        if fu.low is not None and near and max(raw_cos.values(), default=0.0) >= fu.floor:
+            floor = min(fu.low, fu.floor)  # a floor set under `low` (tests, the bench) wins
+        cos = {i: c for i, c in raw_cos.items() if c >= floor}
         cover = _cover(index, query) if kw else {}
         kw = {i: v for i, v in kw.items() if i in cos or cover.get(i, 0.0) >= MIN_KW_COVER}
         ph_cover = _cover(index, query, phon=True) if ph else {}
@@ -1699,7 +1719,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     if explain is not None:
         explain.update(cos=raw_cos, kw=raw_kw, ph=raw_ph, cover=cover, ph_cover=ph_cover,
                        at=at, fused=fused, score=score, chats=chats, quiet=quiet, current=now,
-                       w=(w_cos, w_kw), w_ph=w_ph, older=older)
+                       w=(w_cos, w_kw), w_ph=w_ph, older=older, floor=floor)
 
     def match(i):
         return "keyword" if w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0) \
@@ -1744,13 +1764,14 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
 def search(index: Index, query: str, limit: int = 8, hops: int = 1,
            rerank: bool = True, chats: bool = False,
            quiet: dict[str, float] | None = None,
-           explain: dict | None = None, save: bool = True) -> tuple[list[dict], str]:
+           explain: dict | None = None, save: bool = True,
+           near: bool = False) -> tuple[list[dict], str]:
     """`recall` with the downloaded model (and the reranker when present, on and `rerank`);
     without the embedder, keyword + graph and the NOT_SET_UP notice (never a download)."""
     embed = embedder_at(index.vault.root)
     ce = load_reranker() if rerank else None
     return recall(index, query, embed, limit, hops, ce, chats=chats, quiet=quiet,
-                  explain=explain, save=save), \
+                  explain=explain, save=save, near=near), \
         "" if embed else NOT_SET_UP
 
 
@@ -1789,7 +1810,8 @@ def explained(index: Index, explain: dict, hits: list[dict],
             return "hidden (harvest quiet weight 0)"
         if p["id"] in score:
             return "below limit" + (" after rerank" if rr else "")
-        why = [] if p["cos"] is None else [f"cosine {p['cos']:.3f} < MIN_COS {min_cos()}"]
+        why = [] if p["cos"] is None else \
+            [f"cosine {p['cos']:.3f} < MIN_COS {explain.get('floor', min_cos())}"]
         if p["kw"]:
             why.append(f"keyword cover {p['cover'] or 0.0:.2f} < MIN_KW_COVER {MIN_KW_COVER}")
         if p["ph"]:
