@@ -455,6 +455,45 @@ def test_pointed_and_unpointed_arabic_and_hebrew_find_each_other(vault):
         assert set(ids(idx.find("".join(map(chr, pointed[word]))))) == both
 
 
+def _phon(idx):
+    return [idx.db.execute(f"SELECT id, {c} FROM {t} ORDER BY id").fetchall()
+            for t, c in (("phon", "names, body, latin"), ("phw", "words"))]
+
+
+def test_a_snapshot_load_reuses_its_folds_until_the_fold_code_changes(vault, monkeypatch):
+    """The snapshot keeps each page's translit.columns under a stamp of the code that folds
+    them: a load from it skips the folds (most of a start's time) and fills phon and phw as a
+    parse does; another stamp, or a snapshot without them, folds again."""
+    from keepfold import index, translit
+    parsed = _indic(vault)
+    parsed.save_snapshot()
+    want = _phon(parsed)
+    assert want[1] and json.loads((vault.root / index.SNAPSHOT).read_text("utf-8"))["phon"][
+        "stamp"] == index._folds()
+    real, calls = translit.columns, []
+    monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0 and calls == [] and _phon(idx) == want
+    assert ids(idx.find("इतिहास")) == ["bharat"]
+    monkeypatch.setattr(index, "_folds", lambda: "other code")
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0 and len(calls) == len(idx._notes) and _phon(idx) == want
+    snap = json.loads((vault.root / index.SNAPSHOT).read_text("utf-8"))
+    del snap["phon"]  # as 0.8.0 wrote it
+    (vault.root / index.SNAPSHOT).write_text(json.dumps(snap), "utf-8")
+    calls.clear()
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0 and len(calls) == len(idx._notes) and _phon(idx) == want
+    # an edited page folds its new text; the others keep theirs
+    monkeypatch.undo()
+    Index(vault, Catalog.load(vault)).save_snapshot()
+    vault.create_note("note", "kela2", {"title": "Fruit 2"}, "# x\nकेले\n")
+    monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
+    calls.clear()
+    idx = Index(vault, Catalog.load(vault))
+    assert len(calls) == 1 and idx._parsed == 1
+
+
 def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):
     """The FTS table is in memory and filled afresh in each process; the snapshot keeps raw note
     text (no tokens), so one written by the old tokenizer's build needs no rebuild or bump."""
