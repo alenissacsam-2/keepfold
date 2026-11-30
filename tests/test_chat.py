@@ -1700,19 +1700,45 @@ def test_a_routed_half_goes_in_front_of_the_other_halfs_passages(vault, stream, 
     assert chat.load(vault, cid)[-1]["facts"]["query"] == "github"
 
 
-def test_without_a_model_the_routed_half_is_shown_and_the_rest_says_why(vault, monkeypatch):
+def _split_no_model(vault, text, settings=None):
     events = []
-    chat.reply(vault, None, "what is a car motor and how many times did I visit github?",
-               None, events.append, threading.Event(), chat.get_settings(), today=TODAY)
+    cid = chat.reply(vault, None, text, None, events.append, threading.Event(),
+                     settings or chat.get_settings(), today=TODAY)
     assert events[0]["model"] == "Keepfold" and "err" not in [e["t"] for e in events]
-    assert "".join(e["s"] for e in events if e["t"] == "tok") == (
-        f'I found nothing about "github" in your archive.\n\n{ask.NO_MODEL}')
+    return "".join(e["s"] for e in events if e["t"] == "tok"), chat.load(vault, cid)[-1], events
+
+
+def test_without_a_runner_the_other_half_is_its_best_pages_lead(vault):
+    # SQ4: the search model but no local model: the passage search's top page, cited
+    off = dict(chat.get_settings(), sources=dict(ask.SOURCES, private=False))
+    answer, saved, _ = _split_no_model(
+        vault, "what is a car motor and how many times did I visit github?", off)
+    assert answer == ('I found nothing about "github" in your archive.\n\n'
+                      '- *Engines*: Automobile car motor basics. [1]\n\n'
+                      + chat.PARTIAL[ask.NO_MODEL])
+    assert [(s["n"], s["path"]) for s in saved["sources"]] == [(1, "notes/engines.md")]
+    # nothing found: today's line alone
+    answer, saved, _ = _split_no_model(
+        vault, "what is zzqx plorb and how many times did I visit github?", off)
+    assert answer == f'I found nothing about "github" in your archive.\n\n{ask.NO_MODEL}'
+    assert saved["sources"] == []
+
+
+def test_without_the_search_model_the_other_half_is_found_by_words(vault, monkeypatch):
+    _secret(vault)
     monkeypatch.setattr(semantic, "_embedder", None)
     monkeypatch.setattr(semantic, "load_embedder", lambda: None)
-    events = []
-    chat.reply(vault, None, "what is a car motor and how many times did I visit github?",
-               None, events.append, threading.Event(), chat.get_settings(), today=TODAY)
-    assert "".join(e["s"] for e in events if e["t"] == "tok").endswith(chat.NO_SEARCH_MODEL)
+    text = "what is my car motor stash and how many times did I visit github?"
+    answer, saved, _ = _split_no_model(vault, text)  # Private on: the private note, by words
+    assert answer == ('I found nothing about "github" in your archive.\n\n'
+                      '- *Secret garage*: Car motor zanzibarquux stash. [1]\n\n'
+                      + chat.PARTIAL[chat.NO_SEARCH_MODEL])
+    assert [s["path"] for s in saved["sources"]] == [SECRET]
+    off = dict(chat.get_settings(), sources=dict(ask.SOURCES, private=False))
+    answer, saved, events = _split_no_model(vault, text, off)  # Private off: never read
+    assert "zanzibarquux" not in json.dumps(events) and "zanzibarquux" not in json.dumps(saved)
+    assert answer.endswith("- *Engines*: Automobile car motor basics. [1]\n\n"
+                           + chat.PARTIAL[chat.NO_SEARCH_MODEL])
 
 
 def test_unrouted_halves_take_half_the_passages_each(vault, stream, monkeypatch):

@@ -91,6 +91,10 @@ FRONT_MAX = 2000  # characters of a routed half's data answer (a site list) the 
 # the app's Chat only: semantic.NOT_SET_UP names a CLI command (fine for agents, not here)
 NO_SEARCH_MODEL = ("Search by meaning is off: download the search model in Setup to find notes by "
                    "meaning.")
+# SQ4: under a split question's other half, answered from its best page with no model
+PARTIAL = {NO_SEARCH_MODEL: "Found by words only: the search model and a local model would "
+                            "answer this part in full (Setup).",
+           ask.NO_MODEL: "A local model would answer this part in full (Setup)."}
 SAID_NOTHING = ("{model} gave no answer, twice. These are the pages it searched; open one to "
                 "read it, or ask again in other words.")
 CITE = "\n\n(Answer from the passages above and cite each one you use as [n].)"  # 2B models forget
@@ -1230,16 +1234,45 @@ def _picked_named(text: str, item: str | None) -> str:
     return f"{text[:end]} ({item}){text[end:]}"
 
 
-def _leads(found: list[dict]) -> str:
+def _leads(found: list[dict], first: int = 1) -> str:
     """D20 D4: a line per passage, its first 1 or 2 sentences (`chat_pages.lead`, page text as
-    plain text), cited by its number."""
+    plain text), cited by its number (from `first`)."""
     out = []
-    for n, p in enumerate(found, 1):
+    for n, p in enumerate(found, first):
         first, _, rest = p["text"].partition("\n")  # a page's passage opens with its title
         if s := chat_pages.lead(rest if first.strip() == p["title"].strip() else p["text"], 2,
                                 2 * chat_pages.LEAD_MAX):
             out.append(f"- *{chat_study._title(p['title']) or p['path']}*: {s} [{n}]")
     return "\n".join(out)
+
+
+def _best_page(vault: Vault, q: str, got, sources: dict, today: date) -> list[dict]:
+    """SQ4: the page that best answers `q` (a split question's other half no model reads), as
+    a passage: the passage search's top one with the search model; else words only, the
+    index's keyword hits (BM25) and, under `private`, the private pages, by how many of `q`'s
+    words each holds. Under Chat's switches (`_may_read`)."""
+    if semantic.embedder_at(vault.root) is not None:
+        past = got and got[0] <= today
+        return ask._passages(vault, q, 1, sources=sources, between=(
+            got[0].isoformat(), min(got[1], today).isoformat()) if past else None,
+            topic=topic(q, got[2]) if got else "")
+    # shortcut: words only ignores the half's dates; filter by ask._note_day if one misleads
+    words = {w for w in re.findall(r"\w+", q.lower()) if len(w) > 2
+             and w not in semantic.STOPWORDS}
+    with _INDEX_LOCK:
+        idx = _index(vault)
+        paths = {i: p for p, i in idx._ids.items()}
+        pages = {h["id"]: idx._notes.get(h["id"]) for h in semantic.search(
+            idx, q, 8, rerank=False, save=False)[0]}
+        if sources.get("private"):  # the shared index holds no private page
+            pages |= {i: n for i, (_, n) in ask.private_pages(vault, idx).items()}
+        ok = [i for i, n in pages.items() if n and _may_read(idx, i, paths, sources)]
+
+    def held(i: str) -> int:
+        have = set(re.findall(r"\w+", f"{pages[i]['title']}\n{pages[i]['body']}".lower()))
+        return len(words & have)
+    best = sorted(ok, key=held, reverse=True)[:1]  # stable: BM25's order breaks a tie
+    return _page_passages(vault, [i for i in best if held(i)])
 
 
 def _code_pages(vault: Vault, fq: dict, facts: dict, sources: dict, stats: dict) -> list[dict]:
@@ -1587,7 +1620,13 @@ def _retrieve(t: SimpleNamespace) -> None:
             parts.append(piece)
             emit({"t": "tok", "s": piece})
         if blocked and parts:
-            parts.append("\n\n" + blocked)
+            # SQ4: the other half from its best page's lead lines, cited after the routed half's
+            lead = "" if cancel is not None and cancel.is_set() else _leads(
+                top := _best_page(vault, said, got, s["sources"], today), len(found) + 1)
+            if lead:
+                found += top
+            parts.append("\n\n" + (f"{lead}\n\n{PARTIAL.get(blocked, blocked)}" if lead
+                                   else blocked))
             emit({"t": "tok", "s": parts[-1]})
     elif fq is not None:
         emit({"t": "step", "s": route.step})
