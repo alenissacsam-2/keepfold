@@ -5,13 +5,14 @@ starts at login without a click (D-11)."""
 import ast
 import inspect
 import json
+import sys
 from pathlib import Path
 
 import pytest
 from conftest import tiers
 
 from keepfold import cli, intent
-from keepfold.app import desktop, server
+from keepfold.app import actions, desktop, server, targets, wizard
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
@@ -104,7 +105,7 @@ def test_picks_never_reach_prime_context_or_the_xray(fresh):
     path.unlink()
     assert served() == with_picks
     path.write_bytes(saved)
-    xr =(fresh / ".keepfold" / "xray.jsonl").read_text(encoding="utf-8")
+    xr = (fresh / ".keepfold" / "xray.jsonl").read_text(encoding="utf-8")
     assert "picks" not in xr and "intent" not in xr
     readers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")
                      if "intent.json" in p.read_text(encoding="utf-8") or any(
@@ -126,3 +127,100 @@ def test_nothing_starts_at_login_without_a_click():
     Windows (the guide's ticked box does, on the user's click)."""
     assert not hasattr(desktop, "first_run")
     assert "set_autostart" not in inspect.getsource(desktop.run)
+
+
+# ---- screen 2's Restart helper (D11 §5): it closes an app only after the page asked ----------
+
+class _Job:
+    def __init__(self):
+        self.said = []
+
+    def say(self, line):
+        self.said.append(line)
+
+
+EXE = {"claude-desktop": r"C:\Users\me\AppData\Local\AnthropicClaude\app-1.0.0\claude.exe",
+       "cursor": r"C:\Users\me\AppData\Local\Programs\cursor\Cursor.exe",
+       "cli": r"C:\Users\me\.local\bin\claude.exe"}  # Claude Code: never Claude Desktop
+
+
+@pytest.fixture
+def apps(monkeypatch):
+    """Claude Desktop (pid 4242), Cursor (17) and the Claude Code CLI (99) running; the process
+    list, taskkill and the Start menu faked."""
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(wizard.time, "sleep", lambda s: None)
+    st = {"up": {4242: "claude-desktop", 17: "cursor", 99: "cli"}, "kill": [], "open": [],
+          "closes": True, "app": "Claude_pzs8sxrjxfjjc!Claude"}
+
+    def run(args, timeout=300):
+        if args[0] == "taskkill":
+            st["kill"].append(args)
+            if st["closes"]:
+                for p in [int(a) for a in args if a.isdigit()]:
+                    st["up"].pop(p, None)
+            return True, ""
+        if "Get-StartApps" in args[-1]:
+            return bool(st["app"]), st["app"]
+        pytest.fail(f"ran {args}")
+
+    def popen(args, **kw):
+        st["open"].append(args)
+        st["up"][5151] = "claude-desktop"
+
+    monkeypatch.setattr(wizard, "_image_paths", lambda: [(p, EXE[i]) for p, i in st["up"].items()])
+    monkeypatch.setattr(targets, "_run", run)
+    monkeypatch.setattr(actions, "_popen", popen)
+    return st
+
+
+def test_restart_closes_only_that_app_and_opens_it_again(apps):
+    assert wizard.running(["claude-desktop", "vscode"]) == ["claude-desktop"]
+    job = _Job()
+    assert wizard.restart(job, "claude-desktop") == {"ok": True, "lines": ["Claude restarted."]}
+    assert apps["kill"] == [["taskkill", "/T", "/F", "/PID", "4242"]]  # never 17 or the CLI's 99
+    assert apps["open"] == [["explorer.exe", "shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude"]]
+    assert job.said == ["closing Claude", "opening Claude"]
+
+
+def test_restart_says_what_to_do_when_it_cannot_finish(apps, monkeypatch):
+    monkeypatch.setattr(wizard, "RESTART_WAIT_S", 0)
+    apps["closes"] = False
+    out = wizard.restart(_Job(), "claude-desktop")
+    assert out["ok"] is False and "did not close" in out["lines"][0] and apps["open"] == []
+    apps["closes"], apps["app"] = True, ""
+    out = wizard.restart(_Job(), "claude-desktop")
+    assert out == {"ok": False, "lines": ["Claude is closed. Open it again from the Start menu."]}
+
+
+def test_restart_is_windows_only_and_for_the_known_apps(apps, monkeypatch):
+    with pytest.raises(ValueError):
+        wizard.restart(_Job(), "windsurf")
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert wizard.running(["claude-desktop"]) == []
+    with pytest.raises(ValueError):
+        wizard.restart(_Job(), "claude-desktop")
+    assert apps["kill"] == [] and apps["open"] == []
+
+
+@pytest.mark.parametrize("body", [{}, {"id": "windsurf"}, {"id": "claude-desktop", "x": 1},
+                                  ["claude-desktop"]])
+def test_the_restart_route_takes_a_known_app_id_only(fresh, apps, body):
+    app = server.App(fresh)
+    with pytest.raises(ValueError):
+        app.connect_restart(body)
+    assert apps["kill"] == []
+
+
+def test_the_restart_routes_list_running_apps_and_start_one_job(fresh, apps, monkeypatch):
+    app = server.App(fresh)
+    monkeypatch.setattr(targets, "describe", lambda entry: [
+        {"id": "claude-desktop", "label": "Claude Desktop", "connected": True},
+        {"id": "cursor", "label": "Cursor", "connected": False}])
+    assert app.connect_running() == {"running": ["claude-desktop"]}  # Cursor: not connected
+    started = []
+    monkeypatch.setattr(app.jobs, "start", lambda name, section, fn: started.append(
+        (name, section, fn(_Job()))) or {"job": name})
+    assert app.connect_restart({"id": "claude-desktop"}) == {"job": "Restarting Claude Desktop"}
+    assert started == [("Restarting Claude Desktop", "setup",
+                        {"ok": True, "lines": ["Claude restarted."]})]

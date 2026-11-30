@@ -306,7 +306,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.core = None  # (vault root, mcp_server.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
         self.get = {"/api/status": self.status, "/api/status/report": self.status_report,
-                    "/api/connect": self.connect,
+                    "/api/connect": self.connect, "/api/connect/running": self.connect_running,
                     "/api/app/autostart": self.autostart, "/api/app/notify": self.notify,
                     "/api/app/hotkey": self.hotkey, "/api/app/welcome": self.welcome,
                     "/api/home": self.home, "/api/home/version": self.home_version,
@@ -324,7 +324,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
                     "/api/browse/private-chats": self.private_chats}
         self.post = {
             "/api/connect/plan": self.connect_plan, "/api/connect/apply": self.connect_apply,
-            "/api/connect/undo": self.connect_undo,
+            "/api/connect/undo": self.connect_undo, "/api/connect/restart": self.connect_restart,
             "/api/app/move": self.app_move, "/api/app/uninstall": self.app_uninstall,
             "/api/connect/path": self.connect_path,
             "/api/connect/copied": self.pack_copied,

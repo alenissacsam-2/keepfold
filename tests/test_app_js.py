@@ -1003,22 +1003,49 @@ const posted = (p) => fetched.filter((f) => f.path === p && f.method === 'POST')
       S().vault.done = true;
       $('welcome-open').fire('click'); await tick();
       out.vaultDone = { state: state(), text: $('wg-body').textContent };
-      // step 2: one app found; Connect asks with Connect's own plan and confirm, then applies it alone
+      // step 2: the app found is ticked; one Connect asks with Connect's own plan and confirm,
+      // then applies the ticked ones
       $('wg-next').fire('click');
       await tick();
-      out.connect = { text: $('wg-body').textContent };
-      $('wg-body').querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Connect X').fire('click');
+      out.connect = { text: $('wg-body').textContent, ticked: $('wg-cb-x').checked };
+      $('wg-cb-x').checked = false;
+      $('wg-cb-x').fire('change'); await tick();
+      out.connect.none = wgBtn('Connect 0 apps').disabled;
+      $('wg-cb-x').checked = true;
+      $('wg-cb-x').fire('change'); await tick();
+      wgBtn('Connect 1 app').fire('click');
       await tick();
       out.connect.dialog = $('confirm').open ? $('confirm-title').textContent : null;
       out.connect.applied = fetched.some((f) => f.path === '/api/connect/apply');
+      S().connect[0].connected = true;  // what the apply did; the app is still open
+      DATA.routes['/api/connect/running'] = { running: ['x'] };
       $('confirm-ok').onclick();
       await tick();
-      out.connect.posts = fetched.filter((f) => f.path.startsWith('/api/connect/')).map((f) => [f.path, f.body]);
-      // step 3: a done extra says Done; the others open their Setup step
+      out.connect.posts = fetched.filter((f) => f.path.startsWith('/api/connect/') && f.method === 'POST').map((f) => [f.path, f.body]);
+      // connected and open: Restart asks first, then runs the server's restart job
+      out.restart = { text: $('wg-body').textContent };
+      wgBtn('Restart X').fire('click');
+      await tick();
+      out.restart.dialog = $('confirm').open ? [$('confirm-title').textContent, $('confirm-ok').textContent, $('confirm-body').textContent] : null;
+      out.restart.early = posted('/api/connect/restart').length;
+      $('confirm-ok').onclick();
+      await tick();
+      out.restart.posts = posted('/api/connect/restart');
+      out.restart.after = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.sub').textContent, r.querySelector('.acts').textContent]);
+      // step 3: no export in Downloads: the pages that make one; one there: Add runs the pickup's job
       S().embed.done = true;
       $('wg-next').fire('click');
       await tick();
-      out.extras = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.acts').textContent]);
+      out.history = { count: state().count, title: state().title, text: $('wg-body').textContent,
+        links: $('wg-body').querySelectorAll('a').map((a) => [a.textContent, a.getAttribute('href')]) };
+      DATA.routes['/api/import/pickup'] = { remind: false, found: { path: 'C:\\Users\\me\\Downloads\\chatgpt-export.zip',
+        file: 'chatgpt-export.zip', source: 'chatgpt', name: 'ChatGPT', host: 'chatgpt.com', day: '2026-11-30' } };
+      $('wg-back').fire('click'); await tick();
+      $('wg-next').fire('click'); await tick();
+      out.history.found = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.sub').textContent]);
+      wgBtn('Add').fire('click');
+      await tick();
+      out.history.posts = posted('/api/import/pickup/add');
       // step 5: the question goes to Chat
       $('wg-next').fire('click'); await tick();
       $('wg-next').fire('click'); await tick();
@@ -1096,7 +1123,7 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     assert out["embedAtLast"] == [{}] and out["embedOnce"] == 1  # the ticked model, once
     assert [(s["count"], s["title"], s["next"], s["back"]) for s in out["walk"]] == [
         ("Step 2 of 5", "Connect your AI apps", "Next", False),
-        ("Step 3 of 5", "Optional extras", "Next", False),
+        ("Step 3 of 5", "Bring in what you already have", "Next", False),
         ("Step 4 of 5", "Where things are", "Next", False),
         ("Step 5 of 5", "Try it", "Finish", False),
         ("Step 4 of 5", "Where things are", "Next", False)]
@@ -1111,13 +1138,27 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     assert out["toast"] == [True, "boom /api/setup/vault", "Step 1 of 5"]
     assert out["vaultDone"]["state"]["done"] is True
     assert f"Your notes are in {root_committed}" in out["vaultDone"]["text"]
-    assert "Restart an app after connecting it." in out["connect"]["text"]
+    assert "Keepfold found these. Pick the ones you want to know you." in out["connect"]["text"]
+    assert "Found on this computer; not connected." in out["connect"]["text"]
+    assert out["connect"]["ticked"] is True and out["connect"]["none"] is True
     assert out["connect"]["dialog"] == "Apply these changes?"
     assert out["connect"]["applied"] is False  # nothing written before the confirm
     assert out["connect"]["posts"] == [["/api/connect/plan", {"want": {"x": True}}],
                                        ["/api/connect/apply", {"want": {"x": True}}]]
-    assert out["extras"] == [["Search model", "✓ Done"], ["Your history", "Open in Setup"],
-                             ["Local model", "Open in Setup"]]
+    # Restart: asks first, nothing before the click, then the server's job
+    assert "X is open. It needs to restart to see Keepfold." in out["restart"]["text"]
+    assert out["restart"]["dialog"] == [
+        "Restart X?", "Restart", "X closes and opens again, so it sees Keepfold."]
+    assert out["restart"]["early"] == 0 and out["restart"]["posts"] == [{"id": "x"}]
+    assert out["restart"]["after"] == [["X restarted.", "✓ Connected"]]
+    g = setup["guides"]
+    assert out["history"]["count"] == "Step 3 of 5"
+    assert out["history"]["links"] == [["Get my ChatGPT chats", g["chatgpt"]["link"]],
+                                       ["Get my Claude chats", g["claude"]["link"]],
+                                       ["Get my Google data", g["gemini"]["link"]]]
+    assert "We will watch your Downloads folder" in out["history"]["text"]
+    assert out["history"]["found"] == [["ChatGPT export in Downloads", "chatgpt-export.zip"]]
+    assert out["history"]["posts"] == [{"path": "C:\\Users\\me\\Downloads\\chatgpt-export.zip"}]
     assert out["ask"] == {"open": False, "chat": True, "toastBack": True,
                           "sent": ["What did I learn about heaps?"],
                           "welcomes": [{"welcome_done": True}]}  # recorded once, at the Skip
@@ -1208,6 +1249,15 @@ const line = () => ($('wg-job') || { textContent: null }).textContent;
     await tick();
     out.sent = fetched.filter((f) => f.path === '/api/chat' && f.method === 'POST').map((f) => f.body.text);
     out.cleared = $('wg-q').value;
+    // no AI app found: Check again asks Setup again, and a web chat gets the profile to paste
+    S().connect = [];
+    $('welcome-open').fire('click'); await tick();
+    $('wg-next').fire('click'); await tick();
+    out.noApp = { title: $('wg-title').textContent, text: $('wg-body').textContent,
+      buttons: $('wg-body').querySelectorAll('button').map((b) => b.textContent) };
+    const asked = fetched.filter((f) => f.path === '/api/setup').length;
+    wgBtn('Check again').fire('click'); await tick();
+    out.noApp.again = fetched.filter((f) => f.path === '/api/setup').length - asked;
   } catch (e) { errors.push(String(e && e.stack || e)); }
   out.sinks = sinks;
   process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
@@ -1232,6 +1282,8 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
     routes["/api/chat"]["chats"] = []
     routes["/api/chat/list"] = {"chats": []}
     routes["/api/app/welcome"] = {"welcome_done": False, "vault": True}
+    general = next(p for p in routes["/api/connect"]["packs"] if p["id"] == "general")
+    general["sizes"][0]["text"] = "About me: a student."  # this fixture's profile is empty
     out = _run(node, tmp_path, "wgfix", WG_FIX, {"routes": routes, "stream": [
         json.dumps({"t": "start", "id": CHAT_ID, "model": "m"}) + "\n"
         + json.dumps({"t": "done", "id": CHAT_ID, "model": "m", "seconds": 1}) + "\n"]})
@@ -1245,6 +1297,10 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
     assert out["placeholder"] == "For example: what do you know about me?"
     assert out["sent"] == ["What do you know about me?", "what do I know?"]
     assert out["cleared"] == ""
+    assert out["noApp"]["title"] == "Connect your AI apps" and out["noApp"]["again"] == 1
+    assert "Open one you use once, then Check again." in out["noApp"]["text"]
+    assert "Paste this at the start of a ChatGPT chat" in out["noApp"]["text"]
+    assert {"Check again", "Copy your profile"} <= set(out["noApp"]["buttons"])
 
 
 def test_a_stepped_job_shows_its_step_percent_and_time_left(tmp_path):

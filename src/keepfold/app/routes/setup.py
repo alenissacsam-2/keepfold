@@ -123,6 +123,21 @@ class SetupRoutes:
             raise ValueError("send the app id only.")
         return {"ok": True, "rows": targets.undo_last(body["id"])}
 
+    def connect_running(self) -> dict:
+        """FIRST's Restart helper: which connected AI apps run now (Windows first)."""
+        return {"running": wizard.running(
+            [t["id"] for t in targets.describe(self.entry()) if t["connected"]])}
+
+    def connect_restart(self, body: dict) -> dict:
+        """The Restart helper's click, after the page asked first: close one AI app and open it
+        again (wizard.restart). The page sends an id only."""
+        if not isinstance(body, dict) or set(body) != {"id"} or body["id"] not in wizard.RESTART:
+            raise ValueError("send the app id only.")
+        label = next((t["label"] for t in targets.describe(self.entry())
+                      if t["id"] == body["id"]), body["id"])
+        return self.jobs.start(f"Restarting {label}", "setup",
+                               lambda job: wizard.restart(job, body["id"]))
+
     def app_move(self, body: dict) -> dict:
         """Move Keepfold to Applications: copy the translocated Mac app there and quit; the copy
         opens once this app has ended."""

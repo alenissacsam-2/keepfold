@@ -2590,7 +2590,8 @@
   // mine: a job this guide started is running, from step `at` (only that step shows its line);
   // after: what runs once that job ends well (screen 1 saves its answers after the vault is made)
   const wg = { step: 1, d: null, open: false, done: false, mine: false, job: null, at: 0, path: null,
-    picks: [], touched: false, answers: {}, saved: false, embed: false, embedded: false, embedWait: false, after: null };
+    picks: [], touched: false, answers: {}, saved: false, embed: false, embedded: false, embedWait: false, after: null,
+    unticked: [], running: [], later: [], restarted: [], cn: null, pickup: null };
   async function wgJob(path, body) {
     Object.assign(wg, { mine: true, job: null, at: wg.step });
     const r = await job(path, body);
@@ -2662,9 +2663,60 @@
     job('/api/setup/embed', {});
   }
   const wgConnected = (d) => d.connect.some((t) => t.connected);
-  const WG_EXTRAS = [['embed', 'Search model', (d) => `Finds notes by meaning; ${d.embed.size}, once.`, (d) => d.embed.done],
-    ['history', 'Your history', () => 'Old AI chats, notes and calendars.', (d) => d.history.done || Object.values(d.imports).some((x) => x.count)],
-    ['llm', 'Local model', () => 'A small AI on this computer for Chat.', (d) => d.test.done]];
+  // D11 §5 screen 2: the apps found, pre-ticked; one Connect; then a Restart helper that asks
+  // before closing an app (Windows first: the server lists the running ones it can restart)
+  function wgConnect(d) {
+    const apps = d.connect.filter((t) => t.detected || t.connected);
+    if (!apps.length) {
+      const pack = wg.cn && (wg.cn.packs || []).find((p) => p.id === 'general');
+      const text = pack && pack.sizes[0].text;
+      return [row('No AI app found yet', null, 'Open one you use once, then Check again.', [btn('Check again', wgLoad)]),
+        text ? row('Using ChatGPT or Gemini in a browser?', null, 'Paste this at the start of a ChatGPT chat or into its custom instructions.',
+          [copyBtn(() => text, 'Copy failed; the same text is on Connect AI apps, under Context packs.', null, true, null, null, 'Copy your profile')]) : null,
+        wgJobLine()];
+    }
+    const todo = apps.filter((t) => !t.connected && !wg.unticked.includes(t.id));
+    const rows = apps.map((t) => {
+      if (t.connected) return row(t.label, null, wgRestart(t), wgRestartActs(t));
+      const cb = h('input', { type: 'checkbox', id: 'wg-cb-' + t.id, checked: !wg.unticked.includes(t.id), 'aria-label': `Connect ${t.label}` });
+      cb.addEventListener('change', () => { wg.unticked = cb.checked ? wg.unticked.filter((x) => x !== t.id) : [...wg.unticked, t.id]; wgDraw(); });
+      return row(t.label, null, 'Found on this computer; not connected.', [cb]);
+    });
+    const go = () => {
+      const want = Object.fromEntries(todo.map((t) => [t.id, true]));  // the ticked ones only: the others stay as they are
+      return post('/api/connect/plan', { want }, (p) => {
+        if (!p.rows.length) { toast('Nothing to change.'); return; }
+        confirmChanges(p.rows, () => wgJob('/api/connect/apply', { want }));
+      });
+    };
+    return [...rows, apps.some((t) => !t.connected)
+      ? h('div', { class: 'inline' }, btn(todo.length === 1 ? 'Connect 1 app' : `Connect ${todo.length} apps`, go, 'btn lit', { disabled: !todo.length || !d.vault.done }))
+      : null, wgJobLine()];
+  }
+  // a connected app's line: open and waiting for a restart, restarted, or how to do it yourself
+  function wgRestart(t) {
+    if (wg.restarted.includes(t.id)) return `${t.label} restarted.`;
+    if (!wg.running.includes(t.id)) return 'Connected.';
+    if (wg.later.includes(t.id)) return t.id === 'claude-desktop' ? RESTART_DESKTOP : 'Restart it after connecting it.';
+    return `${t.label} is open. It needs to restart to see Keepfold.`;
+  }
+  function wgRestartActs(t) {
+    if (wg.restarted.includes(t.id) || !wg.running.includes(t.id) || wg.later.includes(t.id)) return [h('span', { class: 'done-mark', text: '✓ Connected' })];
+    const go = () => confirmDialog(`Restart ${t.label}?`, 'Restart', [h('p', { class: 'ink-2', text: `${t.label} closes and opens again, so it sees Keepfold.` })], () => {
+      wg.after = () => { wg.restarted = [...wg.restarted, t.id]; };
+      return wgJob('/api/connect/restart', { id: t.id });
+    });
+    return [btn(`Restart ${t.label}`, go, 'btn lit'), btn('I’ll do it', () => { wg.later = [...wg.later, t.id]; wgDraw(); })];
+  }
+  // D11 §5 screen 3: an export already in Downloads, else the pages that make one (Home offers it
+  // once it lands in Downloads: app/exports.py)
+  function wgHistory(d) {
+    const f = wg.pickup && wg.pickup.found;
+    if (f) return [row(`${f.name} export in Downloads`, f.day, f.file, [btn('Add', () => wgJob('/api/import/pickup/add', { path: f.path }), 'btn lit', { 'aria-label': `Add ${f.file}` })]), wgJobLine()];
+    const g = d.guides;
+    return [h('div', { class: 'inline' }, ext(g.chatgpt.link, 'Get my ChatGPT chats'), ext(g.claude.link, 'Get my Claude chats'), ext(g.gemini.link, 'Get my Google data')),
+      h('p', { class: 'help', text: 'We will watch your Downloads folder and offer it on Home when it lands. You can close this.' }), wgJobLine()];
+  }
   const WG_TOUR = [
     ['Every day', [['home', 'Home', 'What is due and your brain.'], ['tonight', 'Tonight', 'Close the day and see what comes tomorrow.'],
       ['chat', 'Chat', 'Ask about your notes.'], ['review', 'Review', 'What Keepfold wants you to check.']]],
@@ -2687,7 +2739,15 @@
     if (!wg.touched && d.intent) wg.picks = [...d.intent.picks];  // the stored picks, until the user picks
   }
   async function wgLoad() {
-    try { wgSet(await api('/api/setup')); } catch (e) { /* api() said why; the step keeps what it had */ }
+    try {
+      const d = await api('/api/setup');
+      wgSet(d);
+      // screen 2: the connected apps still open (for Restart), or the web-chat profile when none is found;
+      // screen 3: an export already in Downloads
+      if (wg.step === 2 && wgConnected(d)) wg.running = (await api('/api/connect/running')).running || [];
+      if (wg.step === 2 && d.vault.done && !d.connect.some((t) => t.detected || t.connected)) wg.cn = await api('/api/connect');
+      if (wg.step === 3 && d.vault.done) wg.pickup = await api('/api/import/pickup');
+    } catch (e) { /* api() said why; the step keeps what it had */ }
     if (wg.open) wgDraw();
   }
   // Finish, Skip for now, Esc, the corner button, or a page opened from the guide: never by itself again
@@ -2727,27 +2787,10 @@
           h('div', { class: 'wg-picks', role: 'group', 'aria-label': 'What brings you to Keepfold?' }, WG_PICKS.map(([id, label]) =>
             btn(label, () => wgPick(id), 'chip', { id: 'wg-pick-' + id, 'aria-pressed': String(wg.picks.includes(id)) }))),
           ...wgYou(d)]],
-      ['Connect your AI apps', 'Connecting lets an AI app read what Keepfold knows about you and save what you teach it. You see the exact files first, and each one is backed up.',
-        !!d && wgConnected(d), !d ? wait : (() => {
-          const apps = d.connect.filter((t) => t.detected || t.connected);
-          const one = (t) => {
-            const want = { [t.id]: true };  // this app only: the others stay as they are
-            return post('/api/connect/plan', { want }, (p) => {
-              if (!p.rows.length) { toast('Nothing to change.'); return; }
-              confirmChanges(p.rows, () => wgJob('/api/connect/apply', { want }));
-            });
-          };
-          return [...(apps.length ? apps.map((t) => row(t.label, null, t.connected ? 'Connected.' : 'Found on this computer; not connected.',
-            [t.connected ? h('span', { class: 'done-mark', text: '✓ Connected' })
-              : btn('Connect', () => one(t), 'btn lit', { 'aria-label': `Connect ${t.label}`, disabled: !d.vault.done })]))
-            : [row('No AI app found on this computer', null, 'Install one, then come back to this step.', [ext('https://claude.ai/download', 'Get Claude Desktop')])]),
-          !d.vault.done && apps.length ? h('p', { class: 'help', text: 'Set up your vault first (step 2): each app is pointed at it.' }) : null,
-          h('p', { class: 'help', text: 'Restart an app after connecting it.' }), wgJobLine()];
-        })()],
-      ['Optional extras', 'Each of these is optional. Add them now or any time later from Setup.',
-        !!d && WG_EXTRAS.every((x) => x[3](d)), !d ? wait : WG_EXTRAS.map(([id, title, why, done]) => row(title, null, why(d),
-          [done(d) ? h('span', { class: 'done-mark', text: '✓ Done' })
-            : btn('Open in Setup', () => { opened.add(id); wgGo('setup'); }, 'btn', { 'aria-label': `Open in Setup: ${title}` })]))],
+      ['Connect your AI apps', 'Keepfold found these. Pick the ones you want to know you.',
+        !!d && wgConnected(d), !d ? wait : wgConnect(d)],
+      ['Bring in what you already have', 'This gives Keepfold your past. It can wait.',
+        !!d && Object.values(d.imports).some((x) => x.count), !d ? wait : wgHistory(d)],
       ['Where things are', 'Every page is in the sidebar on the left, in three groups.', false,
         [h('div', { class: 'wg-tour' }, WG_TOUR.flatMap(([group, items]) => [h('h3', { text: group }),
           h('ul', {}, items.map(([s, name, what]) => h('li', {}, btn(name, () => wgGo(s), 'linkbtn', { 'aria-label': `Open ${name}` }), h('span', { text: what }))))]))]],
