@@ -86,6 +86,9 @@ DEFAULTS = {"length": "normal", "temperature": 0.2, "passages": 5,  # of ask.PAS
             "sources": dict(ask.SOURCES), "history": True}
 NO_ANSWER = "I don't know from your archive."
 SEARCHED = 5  # pages listed as "searched, not cited" when the answer cites none
+# CHATQ: with no local model the search results are the answer, as many as keepfold_recall
+# lists; a model reads only the "passages" setting (5 by default: a 2B model's context)
+RESULTS = 10
 PAGES_READ = 4  # pages of an inventory, schedule or decisions answer the model reads
 FRONT_MAX = 2000  # characters of a routed half's data answer (a site list) the model gets
 # the app's Chat only: semantic.NOT_SET_UP names a CLI command (fine for agents, not here)
@@ -1674,9 +1677,11 @@ def _retrieve(t: SimpleNamespace) -> None:
         else:
             found = read + [askfile.passage(f, n, t) for _, ok, f, n, t in hits
                             if ok][:askfile.LEAD]
-            k = s["passages"] - len(found)
+            shown = t.shown is not None  # the results are listed, not read
+            k = (RESULTS if shown else s["passages"]) - len(found)
+            budget = RESULTS * ask.PASSAGE if shown else ask.BUDGET
             if k > 0 and (not (files or read) or semantic.embedder_at(vault.root) is not None):
-                left = ask.BUDGET - sum(len(p["text"]) for p in found)
+                left = budget - sum(len(p["text"]) for p in found)
                 seen = {p.get("key", p["path"]) for p in found}  # a visit: by its item
                 # two halves: half the passages each, merged; a half leaning on the other
                 # ("... and what course does he teach?") is searched with it
@@ -1692,7 +1697,8 @@ def _retrieve(t: SimpleNamespace) -> None:
                                            if pg else None, sources=s["sources"],
                                            topic=topic(said if g is got else q, g[2])
                                            if g else "", stats=st,
-                                           reading=qparse.parse(q, today)):  # its services
+                                           reading=qparse.parse(q, today),  # its services
+                                           budget=budget):
                         if p.get("key", p["path"]) in seen:
                             continue
                         if len(p["text"]) > left:  # the file's passages took their share
