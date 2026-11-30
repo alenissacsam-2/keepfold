@@ -427,6 +427,7 @@ dialog.welcome h2 { margin: 20px 18px 8px; font-size: 18px; }
 .wg-body > .help { color: var(--ink-3); font-size: 12.5px; margin: 10px 0 0; }
 .wg-ok { margin: 0; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
 .wg-ok .mono { overflow-wrap: anywhere; }
+.wg-picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
 .wg-job { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
 .wg-job:empty { display: none; }
 .wg-job.bad { color: var(--refresh); }

@@ -3035,9 +3035,9 @@ def test_a_test_copy_never_changes_windows_start_up_settings(monkeypatch):
     with pytest.raises(OSError, match="test home folder"):
         status.run_delete(desktop.AUTOSTART)
     assert actions.drop_old_task() is False
-    lines = []
-    desktop.first_run(lines.append)
-    assert writes == [] and "stays off" in lines[0]
+    with pytest.raises((OSError, ValueError)):  # the test home folder, or no keepfold-app
+        desktop.set_autostart(True)
+    assert writes == []
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Volatile Environment") as k:
         real = Path(winreg.QueryValueEx(k, "USERPROFILE")[0])
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: real))

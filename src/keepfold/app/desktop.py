@@ -210,8 +210,9 @@ def autostart_state() -> dict:
 
 
 def set_autostart(enabled: bool) -> dict:
-    """Start with Windows (Start at login on Mac and Linux) on or off. Either choice counts as
-    made, so the first-run default (`first_run`) never overrides it."""
+    """Start with Windows (Start at login on Mac and Linux) on or off, only on the user's click
+    (D-11: the first-run guide's ticked box, the tray, Settings). Either choice counts as made
+    (`autostart_asked`), so the guide's box shows it next time instead of its default."""
     from keepfold.app import bundle
     if bundle._mac_app():
         svc = _smapp()
@@ -240,17 +241,6 @@ def set_autostart(enabled: bool) -> dict:
         f.unlink(missing_ok=True)
     _merge_app(lambda a: {**a, "autostart_asked": True})
     return autostart_state()
-
-
-def first_run(echo=print) -> None:
-    """The desktop app's first start turns Start with Windows (Start at login) on, once: the
-    owner's choice. Off Windows only the Keepfold app has it."""
-    if not _autostart_supported() or _app_cfg().get("autostart_asked") is True:
-        return
-    try:
-        set_autostart(True)
-    except (OSError, ValueError) as e:  # tried again at the next start
-        echo(f"Keepfold app: {autostart_label()} stays off ({e})")
 
 
 # ---- notifications ----------------------------------------------------------------------------
@@ -1227,8 +1217,6 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     notes = Notifier(app, d.notify)
     app.jobs.on_end = notes.job_ended
     threading.Thread(target=notes.loop, args=(echo,), daemon=True, name="keepfold-notify").start()
-    if not smoke:  # a CI check never turns Start at login on
-        first_run(echo)
     echo(f"Keepfold app: {url.split('?')[0]}")  # never the key (?t=): stdout may be a shared log
     echo("Closing the window keeps Keepfold in the tray; Quit there stops it.")
     try:

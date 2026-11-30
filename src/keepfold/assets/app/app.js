@@ -360,9 +360,12 @@
     else if (j.section === 'connect' && !jobFailed(j)) vaultChange.reconnect = false;
     else if (j.name === 'Start at login') toast.ok('The receiver now starts at login.');  // server.login's job name
     if (wg.mine) {  // the welcome guide's job ended: the step reads the new state
-      Object.assign(wg, { mine: false, job: j });
+      const after = wg.after;
+      Object.assign(wg, { mine: false, job: j, after: null });
       if (wg.open) wgLoad();
+      if (after && !jobFailed(j)) after();
     }
+    if (wg.embedWait && !wg.mine) { wg.embedWait = false; wgEmbed(); }
     if (guide && guide.wait && j.section === 'setup') {  // a guided import's own job: shown in its panel
       const w = guide.wait;
       guide.wait = null;
@@ -2581,16 +2584,82 @@
   }
   let setupWas = null;  // the last Setup progress drawn: its fill value and its text
 
-  /* ---- the welcome guide: a first-run dialog, one step at a time. Every action is Setup's or
-     Connect's own route and job; every state comes from /api/setup (`wg.d`) ---- */
-  const WG_N = 6;
-  // mine: a job this guide started is running, from step `at` (only that step shows its line)
-  const wg = { step: 1, d: null, open: false, done: false, mine: false, job: null, at: 0, path: null };
+  /* ---- the welcome guide, the first run (D11 §5): a dialog, one screen at a time. Every action
+     is Setup's or Connect's own route and job; every state comes from /api/setup (`wg.d`) ---- */
+  const WG_N = 5;
+  // mine: a job this guide started is running, from step `at` (only that step shows its line);
+  // after: what runs once that job ends well (screen 1 saves its answers after the vault is made)
+  const wg = { step: 1, d: null, open: false, done: false, mine: false, job: null, at: 0, path: null,
+    picks: [], touched: false, answers: {}, saved: false, embed: false, embedded: false, embedWait: false, after: null };
   async function wgJob(path, body) {
     Object.assign(wg, { mine: true, job: null, at: wg.step });
     const r = await job(path, body);
-    if (!r) wg.mine = false;  // refused (an empty path, say): no job of the guide's
+    if (!r) Object.assign(wg, { mine: false, after: null });  // refused (an empty path, say): no job of the guide's
     return r;
+  }
+  // PLAN §13.1, screen 1: the six picks, and each follow-up box's question and example
+  const WG_PICKS = [['student', 'I’m a student'], ['learning', 'Learning something new'], ['working', 'Working on something'],
+    ['research', 'Researching'], ['goals', 'I have goals to reach'], ['remember', 'I want my AI apps to remember me']];
+  const WG_ASK = { goals: ['One goal, with a date if it has one', 'Clear the GATE exam by Feb 2027'],
+    student: ['What are you studying?', 'B.Tech biotech, 3rd year'], working: ['What are you working on?', null],
+    learning: ['What are you learning?', null], research: ['What are you researching?', null],
+    remember: ['Tell Keepfold one thing about you', 'Where you work or study, or what you are into'] };
+  // at most two boxes, in the server's order (intent.FOLLOW); "remember" alone asks the one line
+  function wgAsks(d) {
+    const a = (d ? d.intent.follow : []).filter((p) => wg.picks.includes(p)).slice(0, 2);
+    return a.length ? a : wg.picks.length === 1 && wg.picks[0] === 'remember' ? ['remember'] : [];
+  }
+  function wgPick(id) {
+    wg.touched = true;
+    wg.picks = wg.picks.includes(id) ? wg.picks.filter((p) => p !== id) : [...wg.picks, id];
+    wgDraw();
+  }
+  const wgEnter = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); wgNext(); } };
+  function wgYou(d) {
+    if (!d) return [note('Loading…')];
+    const e = d.embed, moved = d.vault.moved;
+    const boxes = wgAsks(d).map((p) => {
+      const [q, eg] = WG_ASK[p];
+      const i = h('input', { type: 'text', id: 'wg-a-' + p, value: wg.answers[p] || '', placeholder: eg, maxlength: '300', spellcheck: 'true' });
+      i.addEventListener('input', () => { wg.answers[p] = i.value; });
+      i.addEventListener('keydown', wgEnter);
+      return h('div', { class: 'field' }, h('label', { for: i.id, text: q }), i);
+    });
+    let folder;
+    if (d.vault.done) folder = h('p', { class: 'wg-ok' }, h('span', { class: 'done-mark', text: '✓' }), ' Your notes are in ', h('span', { class: 'mono', text: d.vault.path }));
+    else {
+      const path = h('input', { type: 'text', id: 'wg-path', value: wg.path ?? (moved ? '' : d.vault.path || d.vault.default),
+        placeholder: moved ? 'The folder’s new location' : null, spellcheck: 'false' });
+      path.addEventListener('input', () => { wg.path = path.value; });
+      path.addEventListener('keydown', wgEnter);
+      folder = h('div', { class: 'field' }, h('label', { for: 'wg-path', text: 'Notes folder' }), path,
+        moved ? h('p', { class: 'help', text: `Keepfold used ${d.vault.path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty vault.` }) : null,
+        h('p', { class: 'help', text: 'Keepfold adds its own folders and a history there, and never changes notes you already have.' }));
+    }
+    // the owner's rule: nothing downloads without a tick naming its size and source; unticked (FIRST)
+    const box = e.done ? null : h('input', { type: 'checkbox', id: 'wg-embed', checked: wg.embed });
+    if (box) box.addEventListener('change', () => { wg.embed = box.checked; });
+    return [...boxes, boxes.length ? h('p', { class: 'help', text: '(more questions later, on Home)' }) : null, folder,
+      box ? h('label', { class: 'check', for: 'wg-embed' }, box, h('span', { text: `Also download the search model (${e.size}, from ${e.source}). It lets AI apps find notes by meaning. It downloads in the background.` })) : null,
+      wgJobLine()];
+  }
+  // screen 1's Next: the notes folder first (Setup's own job), then the picks and answers
+  function wgYouNext() {
+    const d = wg.d;
+    if (!d) return null;
+    const answers = Object.fromEntries(wgAsks(d).map((p) => [p, (wg.answers[p] || '').trim()]).filter((x) => x[1]));
+    const save = () => post('/api/setup/intent', { picks: wg.picks, answers }, () => { wg.saved = true; wgMove(1); });
+    if (d.vault.done) return save();
+    wg.after = save;
+    return wgJob('/api/setup/vault', { path: wg.path ?? (d.vault.moved ? '' : d.vault.path || d.vault.default) });
+  }
+  // the search model ticked on screen 1 (once Next saved it), when the guide runs no job of its
+  // own: a running job would refuse it
+  function wgEmbed() {
+    if (!wg.saved || !wg.embed || wg.embedded || (wg.d && wg.d.embed.done)) return;
+    if ($('jobline').classList.contains('running')) { wg.embedWait = true; return; }
+    wg.embedded = true;
+    job('/api/setup/embed', {});
   }
   const wgConnected = (d) => d.connect.some((t) => t.connected);
   const WG_EXTRAS = [['embed', 'Search model', (d) => `Finds notes by meaning; ${d.embed.size}, once.`, (d) => d.embed.done],
@@ -2606,21 +2675,26 @@
   function wgOpen(at, d) {
     const dlg = $('welcome');
     Object.assign(wg, { step: at || 1, open: true });
-    if (d) wg.d = d;
+    if (d) wgSet(d);
     if (!dlg.open) dlg.showModal();
     dlg.append($('toast'));  // in the top layer with the guide, so a message shows above its backdrop
     wgDraw();
     $('wg-next').focus();
     return d ? null : wgLoad();
   }
+  function wgSet(d) {
+    wg.d = d;
+    if (!wg.touched && d.intent) wg.picks = [...d.intent.picks];  // the stored picks, until the user picks
+  }
   async function wgLoad() {
-    try { wg.d = await api('/api/setup'); } catch (e) { /* api() said why; the step keeps what it had */ }
+    try { wgSet(await api('/api/setup')); } catch (e) { /* api() said why; the step keeps what it had */ }
     if (wg.open) wgDraw();
   }
   // Finish, Skip for now, Esc, the corner button, or a page opened from the guide: never by itself again
   function wgClosed() {
     if (!wg.open) return;
     wg.open = false;
+    wgEmbed();
     document.body.append($('toast'));  // back to the page
     if (!wg.done) { wg.done = true; post('/api/app/welcome', { welcome_done: true }); }
   }
@@ -2647,25 +2721,12 @@
   function wgSteps(d) {
     const wait = [note('Loading…')];
     return [
-      ['Welcome to Keepfold', 'Keepfold is your second brain on this computer. It keeps what you learn, decide and read as notes in one folder, and gives your AI apps (Claude, Cursor, Codex, Gemini CLI and others) what they need to know about you, so you stop repeating yourself. Your notes stay on this computer; the AI apps you connect see what Keepfold hands them.',
-        false, [h('p', { class: 'wg-sub', text: 'What happens next:' }),
-          h('ol', { class: 'how' }, ['Pick a folder for your notes.', 'Connect your AI apps.', 'Ask Keepfold a question.'].map((t) => h('li', { text: t })))]],
-      ['Your vault', 'Your vault is one folder on this computer where Keepfold keeps your notes, as plain text files that Obsidian can open too.',
-        !!d && d.vault.done, !d ? wait : d.vault.done
-          ? [h('p', { class: 'wg-ok' }, h('span', { class: 'done-mark', text: '✓' }), ' Your notes are in ', h('span', { class: 'mono', text: d.vault.path })), wgJobLine()]
-          : (() => {
-            const moved = d.vault.moved;
-            const path = h('input', { type: 'text', id: 'wg-path', value: wg.path ?? (moved ? '' : d.vault.path || d.vault.default),
-              placeholder: moved ? 'The folder’s new location' : null, spellcheck: 'false' });
-            path.addEventListener('input', () => { wg.path = path.value; });
-            const use = () => wgJob('/api/setup/vault', { path: path.value });
-            path.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); use(); } });
-            return [moved ? h('p', { class: 'help', text: `Keepfold used ${d.vault.path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty vault.` }) : null,
-              h('div', { class: 'field' }, h('label', { for: 'wg-path', text: 'The folder for your notes' }),
-                h('div', { class: 'inline' }, path, btn('Use this folder', use, 'btn lit')),
-                h('p', { class: 'help', text: 'Keepfold adds its own folders and a history there, and never changes notes you already have.' })),
-              wgJobLine()];
-          })()],
+      // PLAN §13.1: the picks, at most two follow-ups, the notes folder and the search model box
+      ['What brings you to Keepfold?', 'Keepfold keeps what you tell it in a folder on this computer. You own it. Nothing is sent anywhere.',
+        !!d && d.vault.done, [h('p', { class: 'help', text: '(pick any)' }),
+          h('div', { class: 'wg-picks', role: 'group', 'aria-label': 'What brings you to Keepfold?' }, WG_PICKS.map(([id, label]) =>
+            btn(label, () => wgPick(id), 'chip', { id: 'wg-pick-' + id, 'aria-pressed': String(wg.picks.includes(id)) }))),
+          ...wgYou(d)]],
       ['Connect your AI apps', 'Connecting lets an AI app read what Keepfold knows about you and save what you teach it. You see the exact files first, and each one is backed up.',
         !!d && wgConnected(d), !d ? wait : (() => {
           const apps = d.connect.filter((t) => t.detected || t.connected);
@@ -2719,7 +2780,7 @@
     body.replaceChildren(h('p', { class: 'wg-lead', id: 'wg-desc', text: lead }), ...kids.filter(Boolean));
     const lost = a === $('wg-back') && n === 1;
     $('wg-back').hidden = n === 1;
-    $('wg-next').textContent = n === 1 ? 'Let’s start' : n === WG_N ? 'Finish' : 'Next';
+    $('wg-next').textContent = n === WG_N ? 'Finish' : 'Next';
     if (keep && $(keep)) $(keep).focus();
     else if (lost || (a && body.contains(a))) $('wg-next').focus();
   }
@@ -2727,13 +2788,15 @@
     wg.step = Math.min(WG_N, Math.max(1, wg.step + by));
     if (!wg.mine) wg.job = null;  // a finished job's line belongs to the step that ran it
     wgDraw();
-    if (wg.step >= 2 && wg.step <= 4) wgLoad();  // a step done elsewhere meanwhile shows Done
+    if (wg.step <= 3) wgLoad();  // a step done elsewhere meanwhile shows Done
+    if (wg.step === WG_N) wgEmbed();
   }
+  const wgNext = () => (wg.step === 1 ? wgYouNext() : wg.step === WG_N ? wgClose() : wgMove(1));
   $('wg-x').append(icon('x'));
   $('wg-x').addEventListener('click', wgClose);
   $('wg-skip').addEventListener('click', wgClose);
   $('wg-back').addEventListener('click', () => wgMove(-1));
-  $('wg-next').addEventListener('click', () => (wg.step === WG_N ? wgClose() : wgMove(1)));
+  $('wg-next').addEventListener('click', pressable($('wg-next'), wgNext));
   $('welcome').addEventListener('close', wgClosed);  // Esc closes it as Skip does
   $('welcome-open').addEventListener('click', () => wgOpen(1));
 

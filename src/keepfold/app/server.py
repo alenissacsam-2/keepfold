@@ -351,6 +351,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/config/restore": self.config_restore,
             "/api/open": self.open,
             "/api/setup/vault": self.setup_vault, "/api/setup/embed": self.setup_embed,
+            "/api/setup/intent": self.setup_intent,
             "/api/setup/voice": self.setup_voice,
             "/api/setup/index": self.setup_index, "/api/setup/install": self.setup_install,
             "/api/setup/git": self.setup_git,

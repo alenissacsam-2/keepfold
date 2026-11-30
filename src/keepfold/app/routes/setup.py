@@ -33,7 +33,10 @@ class SetupRoutes:
         sw = getattr(self, "search_switch", None)  # (job, preset) of the last Use this model
         job, preset = sw if sw is not None and sw[0] is self.jobs.cur else (None, None)
         st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
-        return {**st,
+        from keepfold import intent
+        from keepfold.vault import Vault
+        return {**st, "intent": {"picks": intent.load(Vault(self.root)) if self.entry() else [],
+                                 "follow": list(intent.FOLLOW)},
                 "connect": [{k: t[k] for k in ("id", "label", "detected", "connected")}
                             for t in targets.describe(self.entry())],
                 "first_prompts": list(cli.FIRST_PROMPTS), "connect_skipped": _connect_skipped(),
@@ -400,6 +403,30 @@ class SetupRoutes:
             return {"app": {**app, "connect_skipped": True} if skip else app}
         taint.write_config(merge)
         return {"ok": True}
+
+    def setup_intent(self, body: dict) -> dict:
+        """First-run screen 1 (PLAN §13.1): the picks to .keepfold/intent.json, and each answered
+        follow-up as a user-confirmed me/ line in the user's own words, through the app's shared
+        core (`keepfold undo` takes them back). Nothing is written when a line is refused."""
+        from keepfold import intent
+        from keepfold.vault import Vault
+        if not isinstance(body, dict) or set(body) - {"picks", "answers"}:
+            raise ValueError("send picks and answers only.")
+        picks = intent.check(body.get("picks", []))
+        todo = intent.lines(picks, body.get("answers", {}))
+        intent.save(Vault(self.need_root()), picks)
+
+        def write(core) -> None:
+            for page, section, line in todo:
+                core._ensure_section(page, section)
+                out = core._call("keepfold_patch", core.keepfold_patch, {
+                    "id": f"me/{page}", "op": "append_to_section", "target": section,
+                    "text": line, "user_confirmed": True, "key": intent.key(page, line)})
+                if "error" in out:
+                    raise ValueError(out.get("message") or out["error"])
+        if todo:
+            self._with_core(write, "First run in the Keepfold app")
+        return {"picks": picks, "saved": len(todo)}
 
     def setup_vault(self, body: dict) -> dict:
         path = body.get("path")

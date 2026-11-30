@@ -941,6 +941,7 @@ const state = () => ({ open: !!$('welcome').open, count: $('wg-count').textConte
   title: $('wg-title').textContent, next: $('wg-next').textContent, back: $('wg-back').hidden, done: !$('wg-state').hidden,
   now: $('wg-bar').getAttribute('aria-valuenow') });
 const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.method === 'POST').map((f) => f.body);
+const posted = (p) => fetched.filter((f) => f.path === p && f.method === 'POST').map((f) => f.body);
 (async () => {
   try {
     location.hash = DATA.hash || '';
@@ -955,36 +956,54 @@ const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.
       $('welcome-open').fire('click');  // Setup's header (Home's Help opens #welcome) reopens it at step 1
       await tick();
       out.reopened = state();
-      out.walk = [];
-      for (let i = 0; i < 5; i++) { $('wg-next').fire('click'); await tick(); out.walk.push(state()); }
+      // screen 1: the picks choose at most two boxes, in the plan's order; the model box is unticked
+      const labels = () => $('wg-body').querySelectorAll('label').map((l) => l.textContent);
+      out.you = { picks: $('wg-body').querySelectorAll('.chip').map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+        labels: labels(), embed: $('wg-embed').checked };
+      for (const p of ['working', 'remember', 'goals', 'student', 'remember']) { $('wg-pick-' + p).fire('click'); await tick(); }
+      out.you.asked = labels();
+      out.you.examples = ['goals', 'student'].map((p) => $('wg-a-' + p).getAttribute('placeholder'));
+      out.you.pressed = $('wg-body').querySelectorAll('.chip').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+      $('wg-a-goals').value = ' Clear the GATE exam by Feb 2027 ';
+      $('wg-a-goals').fire('input');
+      $('wg-embed').checked = true;
+      $('wg-embed').fire('change');
+      $('wg-next').fire('click');
+      await tick();
+      out.you.posts = posted('/api/setup/intent');
+      out.you.embedNow = posted('/api/setup/embed').length;  // not before the last screen
+      out.walk = [state()];
+      for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); out.walk.push(state()); }
+      out.embedAtLast = posted('/api/setup/embed');
       $('wg-back').fire('click');
       await tick();
       out.walk.push(state());
       out.tour = [$('wg-body').querySelectorAll('h3').map((x) => x.textContent),
         $('wg-body').querySelectorAll('button').map((b) => b.getAttribute('aria-label'))];
-      for (let i = 0; i < 4; i++) { $('wg-back').fire('click'); await tick(); }
-      // step 2, no vault yet: the field holds Setup's default; Use this folder runs Setup's own job
+      // screen 1, no vault yet: the field holds Setup's default; Next runs Setup's own vault job,
+      // then saves the picks
       S().vault.done = false;
-      $('wg-next').fire('click');
-      await tick();
-      out.vault = { state: state(), value: $('wg-path').value };
+      for (let i = 0; i < 3; i++) { $('wg-back').fire('click'); await tick(); }
+      out.vault = { state: state(), value: $('wg-path').value, label: labels().includes('Notes folder') };
       $('wg-path').value = 'D:\\My notes';
       $('wg-path').fire('input');
-      wgBtn('Use this folder').fire('click');
+      const saves = posted('/api/setup/intent').length;
+      $('wg-next').fire('click');
       await tick();
-      out.vault.posts = fetched.filter((f) => f.path === '/api/setup/vault').map((f) => f.body);
+      out.vault.posts = posted('/api/setup/vault');
+      out.vault.saved = [posted('/api/setup/intent').length - saves, state().count];
       // a message while the guide is open shows inside it (the top layer), above its backdrop
+      $('wg-back').fire('click'); await tick();
       DATA.fail = true;
-      wgBtn('Use this folder').fire('click');
+      $('wg-next').fire('click');
       await tick();
       DATA.fail = false;
-      out.toast = [$('welcome').contains($('toast')), $('toast-msg').textContent];
-      // the vault set up elsewhere: the step reads it and counts as done
+      out.toast = [$('welcome').contains($('toast')), $('toast-msg').textContent, state().count];
+      // the vault set up elsewhere: the screen reads it and counts as done
       S().vault.done = true;
-      $('wg-next').fire('click'); await tick();
-      $('wg-back').fire('click'); await tick();
+      $('welcome-open').fire('click'); await tick();
       out.vaultDone = { state: state(), text: $('wg-body').textContent };
-      // step 3: one app found; Connect asks with Connect's own plan and confirm, then applies it alone
+      // step 2: one app found; Connect asks with Connect's own plan and confirm, then applies it alone
       $('wg-next').fire('click');
       await tick();
       out.connect = { text: $('wg-body').textContent };
@@ -995,12 +1014,12 @@ const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.
       $('confirm-ok').onclick();
       await tick();
       out.connect.posts = fetched.filter((f) => f.path.startsWith('/api/connect/')).map((f) => [f.path, f.body]);
-      // step 4: a done extra says Done; the others open their Setup step
+      // step 3: a done extra says Done; the others open their Setup step
       S().embed.done = true;
       $('wg-next').fire('click');
       await tick();
       out.extras = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.acts').textContent]);
-      // step 6: the question goes to Chat
+      // step 5: the question goes to Chat
       $('wg-next').fire('click'); await tick();
       $('wg-next').fire('click'); await tick();
       $('wg-q').value = 'What did I learn about heaps?';
@@ -1008,15 +1027,16 @@ const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.
       await tick();
       out.ask = { open: state().open, chat: !$('s-chat').hidden, toastBack: !$('welcome').contains($('toast')) && $('toast').parentNode === document.body,
         sent: fetched.filter((f) => f.path === '/api/chat' && f.method === 'POST').map((f) => f.body.text), welcomes: welcomes() };
-      // a page named in step 5 closes the guide and opens that page
+      // a page named in step 4 closes the guide and opens that page
       $('welcome-open').fire('click'); await tick();
-      for (let i = 0; i < 4; i++) { $('wg-next').fire('click'); await tick(); }
+      for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
       $('wg-body').querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Open Status').fire('click');
       await tick();
       out.toured = [state().open, !$('s-status').hidden];
+      out.embedOnce = posted('/api/setup/embed').length;
     }
     if (DATA.finish) {
-      for (let i = 0; i < 5; i++) { $('wg-next').fire('click'); await tick(); }
+      for (let i = 0; i < 4; i++) { $('wg-next').fire('click'); await tick(); }
       out.last = state();
       $('wg-next').fire('click');  // Finish
       await tick();
@@ -1029,13 +1049,15 @@ const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.
 """  # noqa: E501  (JavaScript)
 
 
-def test_the_welcome_guide_opens_once_walks_six_steps_and_uses_setups_routes(
+def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
         root_committed, tmp_path, monkeypatch):
-    """WG: on a first run the guide opens by itself at step 1 (not once welcome_done is set);
-    Next and Back move through six steps; Skip and Finish record welcome_done; Setup's header
-    and Home's Help link (#welcome) reopen it; step 2 runs /api/setup/vault with the typed path;
-    step 3 connects one app through Connect's plan, confirm and apply; a done step shows Done;
-    step 6 sends the question in a new Chat."""
+    """WG, FIRST: on a first run the guide opens by itself at step 1 (not once welcome_done is
+    set); screen 1's picks choose at most two follow-up boxes (PLAN §13.1) and its Next runs
+    /api/setup/vault with the typed path, then saves the picks and answers; the search model
+    box is unticked and its download starts only at the last screen; Next and Back move
+    through the screens; Skip and Finish record welcome_done; Setup's header and Home's Help
+    link (#welcome) reopen it; Connect connects one app through Connect's plan, confirm and
+    apply; a done step shows Done; Try it sends the question in a new Chat."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -1052,27 +1074,41 @@ def test_the_welcome_guide_opens_once_walks_six_steps_and_uses_setups_routes(
         json.dumps({"t": "start", "id": CHAT_ID, "model": "m"}) + "\n"
         + json.dumps({"t": "done", "id": CHAT_ID, "model": "m", "seconds": 1}) + "\n"]})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    step1 = {"open": True, "count": "Step 1 of 6", "current": "step",
-             "title": "Welcome to Keepfold", "next": "Let’s start", "back": True,
-             "done": False, "now": "1"}
+    step1 = {"open": True, "count": "Step 1 of 5", "current": "step",
+             "title": "What brings you to Keepfold?", "next": "Next", "back": True,
+             "done": True, "now": "1"}  # done: the notes folder is set up
     assert out["boot"] == step1
     assert out["skipped"] == [False, [{"welcome_done": True}]]
     assert out["reopened"] == step1
+    model = (f"Also download the search model ({setup['embed']['size']}, from "
+             f"{setup['embed']['source']}). It lets AI apps find notes by meaning. It downloads "
+             "in the background.")
+    picks = ["I’m a student", "Learning something new", "Working on something", "Researching",
+             "I have goals to reach", "I want my AI apps to remember me"]
+    assert out["you"] == {
+        "picks": [[p, "false"] for p in picks], "labels": [model], "embed": False,
+        "asked": ["One goal, with a date if it has one", "What are you studying?", model],
+        "examples": ["Clear the GATE exam by Feb 2027", "B.Tech biotech, 3rd year"],
+        "pressed": ["I’m a student", "Working on something", "I have goals to reach"],
+        "posts": [{"picks": ["working", "goals", "student"],
+                   "answers": {"goals": "Clear the GATE exam by Feb 2027"}}],
+        "embedNow": 0}
+    assert out["embedAtLast"] == [{}] and out["embedOnce"] == 1  # the ticked model, once
     assert [(s["count"], s["title"], s["next"], s["back"]) for s in out["walk"]] == [
-        ("Step 2 of 6", "Your vault", "Next", False),
-        ("Step 3 of 6", "Connect your AI apps", "Next", False),
-        ("Step 4 of 6", "Optional extras", "Next", False),
-        ("Step 5 of 6", "Where things are", "Next", False),
-        ("Step 6 of 6", "Try it", "Finish", False),
-        ("Step 5 of 6", "Where things are", "Next", False)]
+        ("Step 2 of 5", "Connect your AI apps", "Next", False),
+        ("Step 3 of 5", "Optional extras", "Next", False),
+        ("Step 4 of 5", "Where things are", "Next", False),
+        ("Step 5 of 5", "Try it", "Finish", False),
+        ("Step 4 of 5", "Where things are", "Next", False)]
     assert out["tour"] == [["Every day", "Your setup", "Check"], [
         "Open Home", "Open Tonight", "Open Chat", "Open Review", "Open Setup",
         "Open Connect AI apps", "Open Local model", "Open Browsing", "Open Status",
         "Open Agent X-ray", "Open Dashboard and vault"]]
-    assert out["vault"]["state"]["done"] is False
+    assert out["vault"]["state"]["done"] is False and out["vault"]["label"] is True
     assert out["vault"]["value"] == str(root_committed)  # what Setup's vault step offers
     assert out["vault"]["posts"] == [{"path": "D:\\My notes"}]
-    assert out["toast"] == [True, "boom /api/setup/vault"]
+    assert out["vault"]["saved"] == [1, "Step 2 of 5"]  # then the picks, then screen 2
+    assert out["toast"] == [True, "boom /api/setup/vault", "Step 1 of 5"]
     assert out["vaultDone"]["state"]["done"] is True
     assert f"Your notes are in {root_committed}" in out["vaultDone"]["text"]
     assert "Restart an app after connecting it." in out["connect"]["text"]
@@ -1124,41 +1160,49 @@ const line = () => ($('wg-job') || { textContent: null }).textContent;
     $('confirm').fire('close');
     await tick();
     out.afterConfirm = !!$('welcome').open;
-    // step 2: a refused POST leaves no job of the guide's; the next unrelated job stays out
+    // screen 1: a refused POST leaves no job of the guide's; the next unrelated job stays out
     S().vault.done = false;
-    $('wg-next').fire('click'); await tick();
+    $('welcome-open').fire('click'); await tick();
     DATA.fail = true;
-    wgBtn('Use this folder').fire('click');
+    $('wg-next').fire('click');
     await tick();
     DATA.fail = false;
     DATA.routes['/api/job'] = { seq: 2, job: { name: 'Indexing your notes', section: 'setup', running: true, line: 'note 3', seconds: 1, error: null, result: null } };
     docL.visibilitychange.forEach((fn) => fn());
     await tick();
     out.refused = line();
-    // its own job: the line on step 2 only, never on step 3
-    DATA.routes['/api/job'] = { seq: 3, job: { name: 'Setting up the vault', section: 'setup', running: false, seconds: 1, error: null,
-      result: { ok: true, vault: 'D:\\Notes', lines: [] } } };
-    wgBtn('Use this folder').fire('click');
-    await new Promise((r) => setTimeout(r, 1000));  // the running job's poll sleeps 600 ms first
-    await tick();
-    out.step2 = line();
-    // a refused job (a temp folder): the server's message once, in the toast; the lines say failed
+    // a refused job (a temp folder): the server's message once, in the toast; the lines say
+    // failed, and the picks are not saved
     const msg = 'That folder is inside Windows\' temporary folder. Pick another.';
     DATA.routes['/api/job'] = { seq: 4, job: { name: 'Setting up the vault', section: 'setup', running: false, seconds: 1, error: msg, result: null } };
-    wgBtn('Use this folder').fire('click');
+    $('wg-next').fire('click');
+    await new Promise((r) => setTimeout(r, 1000));  // the running job's poll sleeps 600 ms first
     await tick();
     const shown = [$('toast-msg').textContent, $('job-name').textContent, $('job-line').textContent, line()];
-    out.refusal = { shown, times: shown.filter((t) => t.includes(msg)).length };
-    $('wg-next').fire('click'); await tick();
-    out.step3 = line();
-    // step 6: the example is the placeholder, and an empty Ask sends it
+    out.refusal = { shown, times: shown.filter((t) => t.includes(msg)).length,
+      saved: fetched.filter((f) => f.path === '/api/setup/intent').length };
+    // its own job: the line on screen 1 while the picks save, never on screen 2
+    DATA.routes['/api/job'] = { seq: 3, job: { name: 'Setting up the vault', section: 'setup', running: false, seconds: 1, error: null,
+      result: { ok: true, vault: 'D:\\Notes', lines: [] } } };
+    DATA.hold = true;
+    $('wg-next').fire('click');
+    await tick();
+    release();  // the vault POST; the picks' POST then waits
+    await tick();
+    out.step1 = line();
+    DATA.hold = false;
+    release();
+    await tick();
+    out.step2 = [$('wg-count').textContent, line()];
+    // the last screen: the example is the placeholder, and an empty Ask sends it
     for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
     out.placeholder = $('wg-q').getAttribute('placeholder');
     wgBtn('Ask').fire('click');
     await tick();
     // a typed question: sent, then the field is empty
+    S().vault.done = true;
     $('welcome-open').fire('click'); await tick();
-    for (let i = 0; i < 5; i++) { $('wg-next').fire('click'); await tick(); }
+    for (let i = 0; i < 4; i++) { $('wg-next').fire('click'); await tick(); }
     $('wg-q').value = 'what do I know?';
     wgBtn('Ask').fire('click');
     await tick();
@@ -1175,9 +1219,10 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
         root_committed, tmp_path, monkeypatch):
     """FX1 2, 4, 7, 8: the guide does not open over another dialog (it opens once that one
     closes); a refused vault POST leaves no guide job, so an unrelated job never writes into
-    it; step 2's job line is not shown on step 3; step 6's placeholder holds an example that
-    an empty Ask sends. FX3 2, 3: a failed job's message shows once (the toast; the job line
-    and the guide's line say only "failed"); Ask empties the field it sent."""
+    it; screen 1's job line is not shown on screen 2; Try it's placeholder holds an example
+    that an empty Ask sends. FX3 2, 3: a failed job's message shows once (the toast; the job
+    line and the guide's line say only "failed"), and the picks wait; Ask empties the field it
+    sent."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -1193,10 +1238,10 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["overConfirm"] is False and out["afterConfirm"] is True
     assert out["refused"] == ""
-    assert out["step2"] == "Setting up the vault: done." and out["step3"] == ""
+    assert out["step1"] == "Setting up the vault: done." and out["step2"] == ["Step 2 of 5", ""]
     msg = "That folder is inside Windows' temporary folder. Pick another."
-    assert out["refusal"] == {"times": 1, "shown": [msg, "Setting up the vault: failed", "",
-                                                    "Setting up the vault: failed."]}
+    assert out["refusal"] == {"times": 1, "saved": 0, "shown": [
+        msg, "Setting up the vault: failed", "", "Setting up the vault: failed."]}
     assert out["placeholder"] == "For example: what do you know about me?"
     assert out["sent"] == ["What do you know about me?", "what do I know?"]
     assert out["cleared"] == ""
