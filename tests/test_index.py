@@ -456,6 +456,8 @@ def test_pointed_and_unpointed_arabic_and_hebrew_find_each_other(vault):
 
 
 def _phon(idx):
+    with idx._phw_lock:
+        idx._fill_phw()
     return [idx.db.execute(f"SELECT id, {c} FROM {t} ORDER BY id").fetchall()
             for t, c in (("phon", "names, body, latin"), ("phw", "words"))]
 
@@ -492,6 +494,36 @@ def test_a_snapshot_load_reuses_its_folds_until_the_fold_code_changes(vault, mon
     calls.clear()
     idx = Index(vault, Catalog.load(vault))
     assert len(calls) == 1 and idx._parsed == 1
+
+
+def test_phw_fills_on_the_first_query_that_needs_it_and_finds_the_same_pages(vault):
+    """A start leaves `phw` empty until a phonetic query needs it (a Latin word fts lacks);
+    that query and the next find what an index with phw filled up front finds, from a parse
+    or the snapshot, and a page dropped before the fill never gets its row."""
+    from keepfold import semantic
+    vault.create_note("note", "dinner", {"title": "Dinner"}, "# x\nKozhikode biryani.\n")
+    eager = _indic(vault)
+    parsed = Index(vault, Catalog.load(vault))
+    eager.save_snapshot()
+    snap = Index(vault, Catalog.load(vault))
+    assert parsed._parsed and not snap._parsed
+    with eager._phw_lock:
+        eager._fill_phw()
+    want = [semantic._phonetic(eager, "biriyani"), semantic._cover(eager, "biriyani", True)]
+    assert {"dinner", "biriyani"} <= set(want[0])  # by phw and by phon
+    for idx in (parsed, snap):
+        rows = idx.db.execute("SELECT count(*) FROM phw").fetchone()[0]
+        assert rows == 0 and idx._phw_todo
+        assert semantic._phonetic(idx, "visit") == semantic._phonetic(eager, "visit")
+        assert idx._phw_todo  # a Latin word fts has never reads phw, so never fills it
+        got = [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)]
+        assert got == want and not idx._phw_todo
+        assert [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)
+                ] == want and _phon(idx) == _phon(eager)
+    idx = Index(vault, Catalog.load(vault))
+    (vault.root / "notes" / "dinner.md").unlink()
+    assert idx.refresh() == 1 and "dinner" not in semantic._phonetic(idx, "biriyani")
+    assert idx.db.execute("SELECT count(*) FROM phw WHERE id = 'dinner'").fetchone()[0] == 0
 
 
 def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):

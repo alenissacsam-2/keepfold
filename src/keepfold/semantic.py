@@ -63,7 +63,6 @@ from keepfold.index import (
     BM25,
     PHON_BM25,
     PHON_SCRIPT,
-    PHW_BM25,
     STOPWORDS,
     Index,
     _one_line,
@@ -1479,8 +1478,10 @@ def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
     """Page id -> share of the query's terms it matches (pages matching none are absent);
     `phon`: of its phonetic terms, in the phonetic arm."""
     def ids(table: str, match: str) -> set[str]:
-        return {i for (i,) in index.db.execute(
-            f"SELECT id FROM {table} WHERE {table} MATCH ?", (match,))} if match else set()
+        if not match:
+            return set()
+        return {r[0] for r in (index.phw(match) if table == "phw" else index.db.execute(
+            f"SELECT id FROM {table} WHERE {table} MATCH ?", (match,)))}
 
     hits = [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query)] if phon \
         else [ids("fts", t) for t in _terms(query)]
@@ -1504,8 +1505,7 @@ def _phonetic(index: Index, query: str) -> dict[str, float]:
     s: dict[str, float] = {}
     for p, w in _phon_terms(index, query):
         hit = dict(index.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", (p,)))
-        for i, b in index.db.execute(
-                f"SELECT id, {PHW_BM25} FROM phw WHERE phw MATCH ?", (w,)) if w else ():
+        for i, b in index.phw(w) if w else ():
             hit.setdefault(i, b)
         for i, b in hit.items():
             s[i] = s.get(i, 0.0) - b
