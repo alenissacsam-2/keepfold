@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import hashlib
 import html
 import itertools
 import json
@@ -280,6 +281,21 @@ def _one_line(text: str, n: int = SNIPPET) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+@functools.cache
+def _folds() -> str | None:
+    """The stamp of the snapshot's `phon` rows (each page's translit.columns): a hash of the
+    code that makes them (translit, textnorm's normalize_for_search, this module's call), so
+    a fold change computes them again. None when a source cannot be read: then never kept."""
+    from keepfold import textnorm
+    h = hashlib.sha256()
+    try:
+        for f in (translit.__file__, textnorm.__file__, __file__):
+            h.update(Path(f).read_bytes())
+    except (OSError, TypeError):
+        return None
+    return h.hexdigest()[:16]
+
+
 class Index:
     def __init__(self, vault: Vault, catalog, states: Mapping[str, Any] | None = None,
                  withhold=None, save: bool = True):
@@ -310,6 +326,11 @@ class Index:
         # id -> (body, names, search columns, phonetic columns, phw words): a page re-added with
         # the same body object (a withhold switch, as the X-ray's dry runs do) skips the folds
         self._derived: dict[str, tuple] = {}
+        # relpath -> a page's translit.columns as the snapshot kept them (its `phon` rows, when
+        # their stamp is `_folds()`'s); id -> (the body they fold, them) once its entry loads:
+        # both for the first refresh only (~0.2 s of folds a 1,000 pages)
+        self._phon_rows: dict = {}
+        self._pre: dict[str, tuple] = {}
         # playbook id -> its own `scope:` (None: all), parsed even while hidden, so `withhold`
         # can keep out the ones a client's profile does not allow (access.scope_own)
         self.playbook_scopes: dict[str, object] = {}
@@ -345,7 +366,7 @@ class Index:
         n = self._refresh()
         if self._snap:  # entries for files that are gone
             self.dirty = True
-        self._snap = {}
+        self._snap, self._phon_rows, self._pre = {}, {}, {}
         if self._parsed >= SNAPSHOT_MIN:
             self.save_snapshot()
         return n
@@ -420,6 +441,10 @@ class Index:
             data = json.loads(p.read_bytes())  # JSON, never pickle: loading runs no vault code
             if data.get("schema") != SNAPSHOT_SCHEMA or not isinstance(data.get("files"), dict):
                 raise ValueError(f"schema {data.get('schema')!r}, want {SNAPSHOT_SCHEMA}")
+            ph = data.get("phon")  # an older Keepfold's snapshot has none: it folds again
+            if isinstance(ph, dict) and isinstance(ph.get("rows"), dict) and (
+                    stamp := _folds()) and ph.get("stamp") == stamp:
+                self._phon_rows = ph["rows"]
             return data["files"]
         except (OSError, ValueError, AttributeError) as e:
             log.warning("index snapshot ignored, rebuilding it: %s", e)
@@ -429,18 +454,23 @@ class Index:
     def _from_snapshot(self, path, kind: str, stat) -> Note | None:
         """The note as the snapshot holds it when its (mtime_ns, size) still match; else None.
         A private entry has no fields or body: it only marks the id private (and flagged)."""
-        e = self._snap.pop(self._rel(path), None)
+        rel = self._rel(path)
+        e, row = self._snap.pop(rel, None), self._phon_rows.pop(rel, None)
         if not (isinstance(e, list) and len(e) in (5, 6) and e[:2] == list(stat)
                 and e[2] == kind and e[3] == path.stem and isinstance(e[4], dict)):
             return None
         if len(e) == 5:
             return Note(path, kind, path.stem, {"private": True}, "") \
                 if e[4].get("private") is True else None
-        return Note(path, kind, path.stem, e[4], e[5]) if isinstance(e[5], str) else None
+        if not isinstance(e[5], str):
+            return None
+        if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row):
+            self._pre[path.stem] = (e[5], row)  # `_add` takes them for this very body only
+        return Note(path, kind, path.stem, e[4], e[5])
 
     def _snapshot_data(self) -> dict:
         kinds = {d: k for k, d in self.vault.KIND_DIRS.items()}
-        files = {}
+        files, rows = {}, {}
         for path, id in self._ids.items():
             stat, n = self._stats.get(path), self._notes.get(id)
             # a browse site page sits in browse/sites/<category>/: its kind is the parsed one
@@ -449,12 +479,16 @@ class Index:
                 continue
             if n is not None and n["kind"] == kind:
                 files[self._rel(path)] = [*stat, kind, id, n["fields"], n["body"]]
+                if (d := self._derived.get(id)) and d[0] is n["body"]:
+                    rows[self._rel(path)] = [*d[3], d[4]]
             # Own private: true only. Pages private by inheritance (planner.hidden) are left
             # out and reparsed, so lifting the parent's flag brings them back in full.
             elif id in self._private and (id not in self._hidden or id in self._flagged):
                 files[self._rel(path)] = [*stat, kind, id,
                                           {"private": True, "flagged": id in self._flagged}]
-        return {"schema": SNAPSHOT_SCHEMA, "files": files}
+        stamp = _folds()
+        return {"schema": SNAPSHOT_SCHEMA, "files": files,
+                **({"phon": {"stamp": stamp, "rows": rows}} if stamp else {})}
 
     def save_snapshot(self) -> None:
         """Write the snapshot under the vault lock; a failure only logs (the next build redoes
@@ -520,7 +554,9 @@ class Index:
             cols, phon, words = hit[2:]
         else:
             cols = [*map(normalize_for_search, (*names, " ".join(headings), note.body))]
-            *phon, words = translit.columns(f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
+            pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
+            *phon, words = pre[1] if pre and pre[0] is note.body else translit.columns(
+                f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
             self._derived[note.id] = (note.body, names, cols, phon, words)
         rowid = self._rowid[note.id] = self.db.execute(
             "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)", (note.id, note.kind, *cols)).lastrowid
