@@ -302,6 +302,35 @@ def wide(rs: list[dict], after: str = "", now: datetime | None = None) -> dict |
     return {"n": best, "day": local_day(end), "end": end.strftime(TS)}
 
 
+PRIMES = ("keepfold_prime", "prime-hook")
+MISS_MINUTES = 10  # as recall_log.WINDOW_S: a read this soon after a prime is the chat's
+
+
+def slice_misses(rs: list[dict]) -> dict[str, int]:
+    """How often prime's slice left out a page the chat then read, from the ring's ids:
+    {primes: prime and prime-hook rows, reads: keepfold_read rows of a page within
+    MISS_MINUTES after a prime of the same app, missed: those reading a page none of that app's
+    primes in the window served}.
+    shortcut: an app's rows stand for one chat, so two chats of one app inside the window share
+    their primes; split by chat if the ring ever records one."""
+    window = timedelta(minutes=MISS_MINUTES)
+    seen: dict[str, list[tuple[datetime, set[str]]]] = {}
+    out = {"primes": 0, "reads": 0, "missed": 0}
+    for t, r in sorted(((t, r) for r in rs if isinstance(r.get("served"), dict)
+                        and (t := _when(r))), key=lambda x: x[0]):
+        ids = {i for v in r["served"].values() if isinstance(v, list)
+               for i in v if isinstance(i, str)}
+        app = str(r.get("client"))
+        primes = [p for p in seen.get(app, []) if t - p[0] <= window]
+        if r.get("tool") in PRIMES:
+            out["primes"] += 1
+            seen[app] = [*primes, (t, ids)]
+        elif r.get("tool") == "keepfold_read" and ids and primes:
+            out["reads"] += 1
+            out["missed"] += not ids <= set().union(*(s for _, s in primes))
+    return out
+
+
 def ack(vault: Vault, client: str, end: str) -> None:
     """Got it on an app's broad-read warning (the app's own click only; `client` as the view's
     `name`): `end`, the shown window's, is kept as its `ack`, so only later calls raise it

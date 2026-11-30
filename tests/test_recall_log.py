@@ -167,6 +167,7 @@ def test_eval_cli_prints_each_variant(root, monkeypatch):  # noqa: F811
     assert out.exit_code == 0, out.output
     assert "queries: 1 (too few to trust" in out.output
     assert "current" in out.output and "skipped: reranker not downloaded" in out.output
+    assert "prime slices: 0; pages read within 10 min after one: 0, 0 not in" in out.output
     monkeypatch.setattr(semantic, "_reranker", pasta_first)
     out = run(app, ["eval", "recall", "--vault", str(root)])
     rows = {ln.split()[0]: ln.split()[1:] for ln in out.output.splitlines()[2:]}

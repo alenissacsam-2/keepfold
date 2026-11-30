@@ -2863,8 +2863,9 @@ def eval_main(ctx: typer.Context, k: int = 8, vault: VaultOpt = None) -> None:
 def eval_recall(k: Annotated[int, typer.Option(help="Score the top k hits.")] = 8,
                 vault: VaultOpt = None) -> None:
     """Replay logged recall queries (relevant = pages opened after them) through each ranking
-    variant: recall@k and MRR."""
-    from keepfold import recall_log, semantic
+    variant: recall@k and MRR. Then prime's slice misses from the X-ray ring (xray.slice_misses):
+    pages read soon after a prime that it had not served."""
+    from keepfold import recall_log, semantic, xray
     from keepfold.index import Index
 
     v = _vault(vault)
@@ -2879,6 +2880,10 @@ def eval_recall(k: Annotated[int, typer.Option(help="Score the top k hits.")] = 
     for name, m in recall_log.evaluate(Index(v, Catalog.load(v)), pairs, embed, ce, k).items():
         typer.echo(f"{name:<12} " + (f"{m[0]:>9.3f} {m[1]:>6.3f}" if m
                                      else "skipped: reranker not downloaded"))
+    s = xray.slice_misses(xray.rows(v))
+    typer.echo(f"prime slices: {s['primes']}; pages read within {xray.MISS_MINUTES} min after one: "
+               f"{s['reads']}, {s['missed']} not in what it served"
+               + (f" ({s['missed'] / s['reads']:.0%})" if s["reads"] else ""))
 
 
 @eval_app.command("learning")
