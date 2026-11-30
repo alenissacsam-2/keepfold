@@ -28,6 +28,7 @@ pytestmark = pytest.mark.usefixtures("home")
 
 OLD = AT - timedelta(days=30)
 OLD_WHEN, OLD_DAY = OLD.astimezone().strftime("%Y-%m-%d %H:%M"), local_day(OLD)
+TODAY = local_day(NOW)  # the day caps counts; DAY (AT's) is a day earlier from 04:00 to 06:00
 CANARY = "Zanzibarquux"
 PLAYS = ("chess", "tennis", "cricket", "guitar", "piano", "violin", "badminton", "football",
          "hockey", "golf", "poker", "drums")
@@ -270,7 +271,7 @@ def test_the_pause_after_five_undos_in_a_row_or_over_40_percent_rejects(root):
     assert caps(_cards([True, False] * 5))["paused"]  # 5 of 10
     four = caps(_cards([True, False, False] * 3 + [True]))  # 4 of 10
     assert not four["paused"] and (four["accept"], four["reject"]) == (6, 4)
-    resumed = _cards([True] * 5) + [{"id": "r", "kind": "change", "ts": _ts(NOW), "day": DAY,
+    resumed = _cards([True] * 5) + [{"id": "r", "kind": "change", "ts": _ts(NOW), "day": TODAY,
                                     "payload": {"change": {"tool": "resume", "producer":
                                                            extract.FACTS, "confirm": "clicked"}}}]
     assert not caps(resumed)["paused"] and caps(resumed)["reject"] == 0
@@ -281,12 +282,12 @@ def test_the_pause_after_five_undos_in_a_row_or_over_40_percent_rejects(root):
 
 def test_proposals_a_day_and_open_max(root):
     v = Vault(root)
-    evs = [{"id": f"p{i}", "kind": "log", "ts": _ts(NOW), "day": DAY, "source": "night",
+    evs = [{"id": f"p{i}", "kind": "log", "ts": _ts(NOW), "day": TODAY, "source": "night",
             "payload": {"kind": "proposed", "pid": f"pid{i}", "producer": extract.PAGES}}
            for i in range(3)]
     c = extract.caps(extract.PAGES, evs, v, NOW)
     assert (c["proposals"], c["open"], c["proposals_left"]) == (3, 3, 0)
-    evs.append({"id": "d", "kind": "change", "ts": _ts(NOW), "day": DAY, "payload": {"change": {
+    evs.append({"id": "d", "kind": "change", "ts": _ts(NOW), "day": TODAY, "payload": {"change": {
         "tool": "dismiss", "id": "night", "hash": "pid0", "producer": extract.PAGES,
         "confirm": "clicked"}}})
     c = extract.caps(extract.PAGES, evs, v, NOW)
