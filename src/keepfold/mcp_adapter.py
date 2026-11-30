@@ -6,6 +6,7 @@ the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers."""
 
 from __future__ import annotations
 
+import logging
 import sys
 from collections.abc import Mapping
 from dataclasses import replace
@@ -43,6 +44,20 @@ def client_name(ctx: Any) -> str:
 def input_schemas(server: Any) -> dict[str, dict]:
     """{tool name: its input JSON schema}, the live dicts tools/list serves (edit them in place)."""
     return {t.name: t.parameters for t in server._tool_manager.list_tools()}
+
+
+async def tools_changed(ctx: Any) -> None:
+    """Tell the client of the tool call `ctx` that its tools/list changed: a
+    `notifications/tools/list_changed` on a handshake-era session, and an event on the server's
+    bus for 2026-07-28's `subscriptions/listen` streams (each a no-op on the other era).
+    Best effort: a client gone or a call from Python (no ctx) changes nothing."""
+    if ctx is None:
+        return
+    for send in (lambda: ctx.session.send_tool_list_changed(), ctx.notify_tools_changed):
+        try:
+            await send()
+        except Exception:  # noqa: BLE001  (no request context, or the stream is closed)
+            logging.getLogger(__name__).debug("tools/list_changed not sent", exc_info=True)
 
 
 def add_middleware(server: Any, fn) -> None:

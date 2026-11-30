@@ -2,13 +2,13 @@
 
 `mcp-1.json` holds each tool's inputSchema and annotations as tools/list serves them to an
 owner, a reader and a `--private` server, and to an owner's client under the "five" profile
-(TOOLS5, `mcp.tools: five`), the resource URIs, the prompt's arguments and the error codes
-docs/tools.md lists; `results-1.json` holds each tool's top-level result keys on canonical
-calls. Both are rewritten only under KEEPFOLD_WRITE_CONTRACT=1, and docs/tools.md's
-`contract-sha:` line must name mcp-1.json's sha256, so a regenerated snapshot also touches the
-docs. The checker lets the
-contract grow (a new optional property, a new enum value, a relaxed `required`) and fails a
-removal, a rename, a type change, optional→required, a dropped enum value or a changed default.
+(TOOLS5, `mcp.tools: five`), also with a study session open (`five_study`), the resource
+URIs, the prompt's arguments and the error codes docs/tools.md lists; `results-1.json` holds
+each tool's top-level result keys on canonical calls. Both are rewritten only under
+KEEPFOLD_WRITE_CONTRACT=1, and docs/tools.md's `contract-sha:` line must name mcp-1.json's
+sha256, so a regenerated snapshot also touches the docs. The checker lets the contract grow
+(a new optional property, a new enum value, a relaxed `required`) and fails a removal, a
+rename, a type change, optional→required, a dropped enum value or a changed default.
 Descriptions, instructions and `display` text are soft and not snapshotted."""
 
 import hashlib
@@ -49,14 +49,18 @@ def error_codes() -> list[str]:
 def snapshot(root) -> dict:
     """The contract as the servers serve it now, over the SDK's in-memory client (tools/list
     passes the profile middleware)."""
-    async def tools(server, five=False):
+    async def tools(server, five=False, study=False):
         cfg = Path.home() / ".keepfold" / "config.yaml"
         if five:
             cfg.parent.mkdir(exist_ok=True)
             cfg.write_text("mcp: {tools: five}\n", encoding="utf-8")
         try:
             async with Client(server) as c:
+                if study:  # TOOLS5 option A: a study session lists the study tools too
+                    await c.call_tool("keepfold_start", {"mode": "learn"})
                 listed = (await c.list_tools()).tools
+                if study:
+                    await c.call_tool("keepfold_end", {})
         finally:
             if five:
                 cfg.unlink(missing_ok=True)
@@ -77,7 +81,9 @@ def snapshot(root) -> dict:
         return {"servers": {"owner": await tools(owner),
                             "reader": await tools(build_server(Vault(root), "reader")),
                             "private": await tools(build_server(Vault(root), private=True)),
-                            "five": await tools(build_server(Vault(root)), five=True)},
+                            "five": await tools(build_server(Vault(root)), five=True),
+                            "five_study": await tools(build_server(Vault(root)), five=True,
+                                                      study=True)},
                 "resources": sorted(str(r.uri) for r in await owner.list_resources()),
                 "prompts": prompts,
                 "errors": error_codes()}

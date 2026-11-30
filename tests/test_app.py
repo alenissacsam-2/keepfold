@@ -652,6 +652,13 @@ def test_claude_code_without_cli_edits_claude_json(home):
     assert "keepfold" not in json.loads(p.read_text())["mcpServers"]
 
 
+def test_connect_copies_the_five_text_under_five(app, home):
+    from keepfold import packs  # TOOLS5: Copy instructions follows `mcp.tools`
+    (home / ".keepfold").mkdir(exist_ok=True)
+    (home / ".keepfold" / "config.yaml").write_text("mcp: {tools: five}\n", encoding="utf-8")
+    assert call(app, "GET", "/api/connect")[1]["instructions"] == packs.USE_TEXT_FIVE
+
+
 def test_connect_over_the_api(app, home, vault):
     (home / ".cursor").mkdir()
     _, js, _, _ = call(app, "GET", "/api/connect")

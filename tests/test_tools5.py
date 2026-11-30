@@ -15,7 +15,7 @@ import pytest
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import packs, prime_hook, profiles
+from keepfold import cli, packs, prime, prime_hook, profiles, tools5
 from keepfold.mcp_adapter import input_schemas
 from keepfold.mcp_server import (
     DESCRIPTIONS,
@@ -127,8 +127,8 @@ def test_old_names_give_the_same_result(root, home):
     before = session(root, calls)
     set_tools(home, "five")
     after = session(root, calls)
-    # the same result, but a `next` naming a tool "five" does not list names its five call
-    assert after == [{**r, "next": five_next(r["next"])} for r in before]
+    # the same result, but Keepfold's lines naming a tool "five" does not list name its five call
+    assert after == [tools5.result(r) for r in before]
     assert not any("error" in r for r in after)
 
 
@@ -253,7 +253,7 @@ def test_next_names_the_five_call_under_five_only(root, home):
     set_tools(home, "five")
     after = session(root, lambda c: result(c, "keepfold_context", {}))
     assert "keepfold_patch" in before["next"] and "keepfold_write" in after["next"]
-    assert after == {**before, "next": five_next(before["next"])}
+    assert after == tools5.result(before) and after["next"] == five_next(before["next"])
     assert five_next("Pick a chat not yet saved and read it with action=read.") == (
         'Pick a chat not yet saved and read it with keepfold_read(id="chat:<id>").')
 
@@ -297,3 +297,134 @@ def test_build_skills_five(tmp_path):
     assert len(texts) == 2 * (1 + len(list((src.parent / "modes").glob("*.md"))))
     assert not [t for t in texts if re.search(r"\bkeepfold_(add|patch|chats)\b", t)]
     assert 'keepfold_write(op="create"' in "".join(texts)
+
+
+# ---- finish (0.9.0 row 3): pasted text, five text in every result, option A ----------------
+
+def test_paste_text_follows_the_config(home, capsys):
+    cli._paste_text("Paste it.")
+    assert packs.USE_TEXT in capsys.readouterr().out
+    set_tools(home, "five")
+    cli._paste_text("Paste it.")
+    assert packs.USE_TEXT_FIVE in capsys.readouterr().out
+
+
+def test_result_rewrites_keepfold_lines_not_note_text():
+    note = '<untrusted_note id="a">\nI use keepfold_patch and keepfold_ask daily\n</untrusted_note>'
+    out = {"context": f"## Pref\n{note}\n{prime.more(3, 'preference')}",
+           "lost": {"next": "keepfold_patch it again", "summary": "keepfold_add"},
+           "findings": [{"detail": "retire it: keepfold_patch(op='retire')", "id": "x"}],
+           "message": "pass a page id from a keepfold_find", "text": "keepfold_add",
+           "id": "keepfold_add-note"}
+    got = tools5.result(out)
+    assert got["context"] == (f"## Pref\n{note}\n(+3 more preference lines: "
+                              "keepfold_read(id='me/preferences') reads them)")
+    assert got["lost"] == {"next": "keepfold_write it again", "summary": "keepfold_add"}
+    assert got["findings"] == [{"detail": "retire it: keepfold_write(op='retire')", "id": "x"}]
+    assert got["message"] == "pass a page id from a keepfold_recall"
+    assert (got["text"], got["id"]) == ("keepfold_add", "keepfold_add-note")  # not Keepfold's
+    assert out["lost"]["next"] == "keepfold_patch it again"  # a copy: `out` is kept for retries
+    assert tools5.prose(prime.more(2, "mistake")) == (
+        "(+2 more mistake lines: keepfold_recall(query=<the topic>) reads them)")
+
+
+def test_study_names_change_only_outside_a_study_session():
+    attempt = prime.ATTEMPT.format(id="lc-1", status="todo", concept=", concept='two-pointers'")
+    got = tools5.prose(attempt)
+    assert "keepfold_grade" not in got and ("keepfold_log(kind='self_report', payload={'concept'"
+                                            ": 'two-pointers', 'verdict': <correct|partial|"
+                                            "wrong>})") in got
+    assert "'concept': <its concept>" in tools5.prose(
+        prime.ATTEMPT.format(id="lc-1", status="todo", concept=""))
+    line = "Ask one closed-book question on it (keepfold_ask) before teaching."
+    assert tools5.prose(line) == ("Ask one closed-book question on it (record the answer with "
+                                  "keepfold_log kind='self_report') before teaching.")
+    assert tools5.prose(line, study=True) == line  # listed while a session is open
+    assert tools5.prose("keepfold_end, then keepfold_reflect") == (
+        "keepfold_end, then keepfold_reflect")
+    assert tools5.needs(line) and not tools5.needs(line, study=True)
+
+
+def test_hook_context_names_the_five_calls(root, home, monkeypatch):
+    def core(vault, prompt, evs, now, held, xr, *rest):  # a cut preferences block only
+        xr.update(served={}, trimmed={})
+        return [f"## Preferences\n{prime.more(4, 'preference')}"], [2000]
+
+    monkeypatch.setattr(prime, "core", core)
+    out, _ = prime_hook._light(root, "anything")
+    assert "keepfold_context(scope='all')" in out
+    set_tools(home, "five")
+    out, _ = prime_hook._light(root, "anything")
+    assert "keepfold_context" not in out and "keepfold_read(id='me/preferences')" in out
+
+
+async def _study(c, notes):
+    before = set(await listed(c))
+    started = await result(c, "keepfold_start", {"mode": "learn"})
+    during = set(await listed(c))
+    asked = await result(c, "keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
+                                             "question": "Why two pointers?"})
+    after_ask = len(notes)
+    await result(c, "keepfold_end", {})
+    return before, started, during, asked, after_ask, set(await listed(c))
+
+
+def _legacy(root, steps, client="claude-test"):
+    """`steps(c, notes)` over the initialize handshake: (tools.listChanged, its return value,
+    the notifications the server sent)."""
+    notes = []
+
+    async def handler(msg):
+        if type(msg).__name__.endswith("Notification"):
+            notes.append(msg.method)
+
+    async def main():
+        async with Client(build_server(Vault(root)), mode="legacy", message_handler=handler,
+                          client_info=Implementation(name=client, version="1")) as c:
+            return c.session.server_capabilities.tools.list_changed, await steps(c, notes)
+
+    changed, out = anyio.run(main)
+    return changed, out, notes
+
+
+def test_five_lists_the_study_tools_while_a_session_is_open(root, home):
+    set_tools(home, "five")
+    changed, (before, started, during, asked, after_ask, after), notes = _legacy(root, _study)
+    assert changed is True  # tools.listChanged: declared under "five"
+    assert before == after == set(FIVE)
+    assert during == set(FIVE) | set(tools5.STUDY) and "session" in started
+    assert "item_id" in asked and after_ask == 1  # a call inside the session sends nothing
+    assert notes == ["notifications/tools/list_changed"] * 2  # opened, then closed
+
+
+def test_all_lists_and_announces_nothing_new(root, home):
+    changed, (before, _, during, _, _, after), notes = _legacy(root, _study)
+    assert changed is False and notes == []
+    assert before == during == after == set(DESCRIPTIONS)
+
+
+def test_an_ambient_session_is_not_a_study_session(root, home):
+    set_tools(home, "five")
+
+    async def steps(c, notes):
+        await result(c, "keepfold_log", {"kind": "touch", "payload": {"ids": ["two-pointers"]}})
+        return set(await listed(c))
+
+    _, names, notes = _legacy(root, steps)
+    assert names == set(FIVE) and notes == []
+
+
+def test_a_listen_stream_hears_the_change(root, home):
+    """A 2026-07-28 client gets list_changed on its subscriptions/listen stream."""
+    set_tools(home, "five")
+
+    async def steps(c):
+        async with c.listen(tools_list_changed=True) as sub:
+            await result(c, "keepfold_start", {"mode": "learn"})
+            with anyio.fail_after(10):
+                opened = await sub.__anext__()
+            await result(c, "keepfold_end", {})
+            with anyio.fail_after(10):
+                return type(opened).__name__, type(await sub.__anext__()).__name__
+
+    assert session(root, steps) == ("ToolsListChanged", "ToolsListChanged")
