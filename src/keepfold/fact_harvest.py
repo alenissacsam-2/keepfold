@@ -269,6 +269,9 @@ _DEICTIC = frozenset("this that these those it its it's your you yours them they
                      "what when where why which who so very really too not bit little lot tad "
                      "while few couple total complete huge mess wreck idiot fool".split())
 MAX_WORDS = 8  # an object's words
+PROJECT_WORDS = 12  # a project's name runs longer ("a small Chrome extension for my daily LeetCode
+#                    streak"); only ever proposed, never saved
+_THAT = re.compile(r"\s+that\s.*", re.I | re.S)  # a project's "that ..." says what it does (g07)
 # a reaction to the assistant's own output, not a fact ("I like the second option better"):
 # a word pointing at the chat anywhere, "the [word] <chat noun>" (lower case, so "the Design
 # Museum" stays), a labelled option ("option B") or a closing comparative
@@ -283,13 +286,13 @@ _REACTION = re.compile(rf"\b(?i:the|both|either|neither)\s+(?:[\w-]+\s+)?(?:{_CH
                        r"\b(?i:better|more|most|best|less|instead)$")
 
 
-def _object(raw: str) -> str | None:
+def _object(raw: str, most: int = MAX_WORDS) -> str | None:
     """A template's object, cut and trimmed, or None when it is not one (`_DEICTIC`, too long,
     an "or", a reaction to the chat: `_POINT`, `_REACTION`)."""
     end = " .!,;:-…'\""
     x = _TRAIL.sub("", _CUT.sub("", raw).rstrip(end)).rstrip(end)
     words = x.split()
-    if (not words or len(words) > MAX_WORDS or words[0].casefold() in _DEICTIC
+    if (not words or len(words) > most or words[0].casefold() in _DEICTIC
             or " or " in f" {x.casefold()} " or not any(c.isalnum() for c in x)
             or _POINT & set(re.findall(r"[\w']+", x.casefold())) or _REACTION.search(x)):
         return None
@@ -352,7 +355,7 @@ def _proposal(clause: str) -> tuple[str, str, str] | None:
         return None
     if w := decision_word(clause) or ((m := _DECIDE_MORE.search(clause)) and m[1].lower()):
         return "decision", w, clause
-    if (m := _PROJECT.match(clause)) and _object(m["x"]):
+    if (m := _PROJECT.match(clause)) and _object(_THAT.sub("", m["x"]), PROJECT_WORDS):
         return "project", m["w"].lower(), clause
     return None
 

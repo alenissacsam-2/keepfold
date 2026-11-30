@@ -355,6 +355,20 @@ def test_five_undone_guesses_pause_the_night_on_status_and_resume_clears_it(
     assert call(app, "POST", "/api/review/resume", {"producer": extract.FACTS})[0] == 404
 
 
+def test_undo_last_night_takes_back_the_guesses_the_night_saved(root):
+    chat(root, "c1", "I moved to Pune last month. Any good cafes near the station?")
+    assert go(root)["saved"] == 1
+    (g,) = _guesses(root)  # a `change` from fact_harvest's session, not source night
+    assert g["source"] != "night" and g in undo.night_events(log(root), g["day"])
+    v = Vault(root)
+    assert undo.undo_night(v, g["day"]) == {"undone": 1}
+    assert not any(t.startswith("Moved to Pune") for t in live(root))
+    page = g["payload"]["change"]["id"]
+    text = (root / f"me/{page}.md").read_text("utf-8").replace("\r\n", "\n")
+    assert "## Not me\n- Moved to Pune" in text
+    assert undo.undo_night(v, g["day"]) == {}  # a second Undo does nothing
+
+
 def test_the_fact_harvests_undone_passes_carry_over_once_as_legacy_rr10(root):
     (root / ".keepfold").mkdir(exist_ok=True)
     fh = root / fact_harvest.STATE
