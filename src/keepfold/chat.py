@@ -813,12 +813,14 @@ def _nothing(lo: date, hi: date, days: list[str], today: date) -> str | None:
 
 
 def digest(vault: Vault, lo: date, hi: date, sources: dict, today: date,
-           unit: str | None = None) -> str:
+           unit: str | None = None, cite: list | None = None) -> str:
     """What Keepfold holds about the days `lo` to `hi`, read from its own data with no model: what
     was studied (chat_study's range answer), the most visited sites (`_site_counts`), notes,
     saved AI chats and private notes written or changed, and journal lines, each section capped
     and only when it has something, then one line on what is left out. `unit`: "day", "week" or
-    "days" for the heading (chat_study.digest_days), else by the range."""
+    "days" for the heading (chat_study.digest_days), else by the range. `cite` (Chat's route,
+    D20 D6): the notes, saved AI chats and private notes it shows go into it as sources, each
+    cited [n], as watch_list's days."""
     when = f"on {_span(lo, hi, today)}" if lo == hi else f"from {_span(lo, hi, today)}"
     unit = unit or ("day" if lo == hi else "days")
     if unit == "week" and (lo, hi) == (_monday(today), today):
@@ -842,13 +844,26 @@ def digest(vault: Vault, lo: date, hi: date, sources: dict, today: date,
                 [f"**{s}**" + ("" if e["cat"] in ("", "other") else f" · {e['cat']}")
                  + f" · {_plural(e['n'], 'visit')}" for s, e in order], "more sites"))
     pages = _pages_in(vault, lo.isoformat(), hi.isoformat(), sources)
-    notes = [p[3] for p in reversed(pages) if p[1] != "journal" and not p[5] and not p[6]]
+    notes = [p for p in reversed(pages) if p[1] != "journal" and not p[5] and not p[6]]
+    chats = [p for p in reversed(pages) if p[5] and not p[6]]
+    private = [p for p in reversed(pages) if p[6]]  # any kind: under the private switch only
+    shown = {}  # id -> its passage, read once for the pages the sections show
+    if cite is not None:
+        ids = [p[2] for g in (notes, chats, private) for p in g[:DIGEST_SHOWN]]
+        shown = {q["path"].rsplit("/", 1)[-1].removesuffix(".md"): q  # a page's id is its stem
+                 for q in _page_passages(vault, ids)}
+    n: dict = {}
+
+    def mark(p) -> str:
+        if (q := shown.get(p[2])) is not None and p[2] not in n:
+            cite.append(q)
+            n[p[2]] = len(cite)
+        return p[3] + (f" [{n[p[2]]}]" if p[2] in n else "")
+    notes, chats, private = [[mark(p) for p in g] for g in (notes, chats, private)]
     if notes:
         sections.append(_capped(f"**{_plural(len(notes), 'note')}** written or changed:", notes))
-    chats = [p[3] for p in reversed(pages) if p[5] and not p[6]]
     if chats:
         sections.append(_capped(f"**{_plural(len(chats), 'saved AI chat')}**:", chats))
-    private = [p[3] for p in reversed(pages) if p[6]]  # any kind: under the private switch only
     if private:
         sections.append(_capped(f"**{_plural(len(private), 'private note')}** written or "
                                 "changed:", private))
@@ -1262,10 +1277,12 @@ def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
                      lambda: watch_list(vault, text, own, s["sources"], today, cite), pages=cite)
     if (asked := chat_study.kind(text, own, today, first)) == "digest":
         lo, hi, unit = chat_study.digest_days(text, own, today)
+        listed: list = []
         return Route("Putting together your " + ("day" if (unit, lo) == ("day", today) else
                                                  f"{unit} {'on' if lo == hi else 'from'} "
                                                  f"{_span(lo, hi, today)}"),
-                     lambda: digest(vault, lo, hi, s["sources"], today, unit))
+                     lambda: digest(vault, lo, hi, s["sources"], today, unit, listed),
+                     pages=listed)
     if asked is not None:
         return Route(chat_study.STEP[asked] + (span if asked == "range" else ""),
                      lambda: chat_study.study_answer(vault, text, own, today, first,

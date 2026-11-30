@@ -1318,6 +1318,21 @@ def test_reply_answers_a_digest_without_a_runner_or_embedder(vault, monkeypatch)
         "Putting together your week from 16 Nov to 18 Nov"]
 
 
+def test_a_digest_in_chat_cites_the_pages_it_lists(vault, monkeypatch):
+    """D20 D6 (the Chat test's Q10): a summary names its notes; each is cited [n] as a source."""
+    _digest_vault(vault)
+    monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
+    _, events = _turn(vault, None, "What did I do yesterday?", None,
+                      dict(chat.get_settings(), sources=ALL_ON))
+    text = "".join(e["s"] for e in events if e["t"] == "tok")
+    assert "- Rust ownership [1]" in text and "- Heaps chat [2]" in text
+    assert "- Diary entry [3]" in text
+    src = next(e for e in events if e["t"] == "src")
+    assert [(s["n"], s["title"]) for s in src["sources"]] == [
+        (1, "Rust ownership"), (2, "Heaps chat"), (3, "Diary entry")]
+    assert "[1]" not in chat.digest(vault, date(2026, 11, 17), date(2026, 11, 17), ALL_ON, TODAY)
+
+
 def test_keepfolds_own_answer_gets_no_quote_check(vault, monkeypatch):
     """Audit 21 Nov C7: a quoted title in the digest is not flagged "Quote not found"."""
     note(vault.root, "notes/ddia.md",
