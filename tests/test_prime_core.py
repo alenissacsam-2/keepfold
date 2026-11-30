@@ -357,3 +357,31 @@ def test_goals_cap_holds(tmp_path):
     assert len(goals) <= prime.GOALS_MAX and goals.endswith("…\n</untrusted_note>")
     evs = [_guess("goals", "c-bbbbb", "2026-11-19")]
     assert _block(prime.core(v, "ship it", evs, NOW)[0], "Goals") is None
+
+
+def test_meaning_counts_the_best_lines_under_the_floor(tmp_path, monkeypatch):
+    """Q4b: a short preference line scores under the cosine floor tuned on pages. With a warm
+    embedder the prompt's best lines (within PREF_NEAR of the best, at most PREF_DROP under the
+    floor) and a line sharing a prompt word still rank before the standing ones."""
+    _me(tmp_path, "preferences", "# P\n\n## Communication\n- Be blunt ^c-aaaaa\n## Coding\n"
+        "- Uses C++ for DSA practice ^c-bbbbb\n- Small commits ^c-ccccc\n"
+        "- VS Code is my editor ^c-ddddd\n- Two-pointer drills on Sundays ^c-eeeee\n")
+    cos = {"Be blunt": 0.30, "C++": 0.60, "Small commits": 0.57, "VS Code": 0.50,
+           "Two-pointer": 0.10}
+
+    def embed(texts):  # the query on axis 0, so a line's cosine is its first coordinate
+        rows = [(1.0, 0.0) if t.startswith(semantic.QUERY_PREFIX) else
+                (c := next(v for k, v in cos.items() if k in t), (1 - c * c) ** 0.5)
+                for t in texts]
+        return np.array(rows, dtype=np.float32)
+
+    monkeypatch.setattr(semantic, "_embedder", embed)
+    monkeypatch.setattr(semantic, "min_cos", lambda embed=None: 0.62)
+    v = Vault(tmp_path)
+    rows = prime.pref_rows(v, "Give me a two-pointer problem to practise",
+                           prime.served_claims(v, []), "2026-11-20", [])
+    # .60 and .57 are near the best; "pointer" is a shared word; .50 is neither
+    assert [r[6] for r in rows] == ["^c-bbbbb", "^c-ccccc", "^c-eeeee", "^c-aaaaa", "^c-ddddd"]
+    rows = prime.pref_rows(v, "Give me a two-pointer problem to practise",
+                           prime.served_claims(v, []), "2026-11-20", [], meaning=False)
+    assert [r[6] for r in rows][0] == "^c-eeeee"  # by words: only the shared word matches
