@@ -9,8 +9,10 @@ from Python."""
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING, Any, Literal
+
+# the text rules live in keepfold.tools5 (light: the prime hook imports them)
+from keepfold.tools5 import OLD_NAME, five_next, five_text  # noqa: F401
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -21,41 +23,6 @@ CREATE = "create"  # keepfold_write's op for keepfold_add; every other op is kee
 CHAT_ID = "chat:"  # keepfold_read(id="chat:<id>") reads a past chat (keepfold_chats read)
 # keepfold_recall's `action` in the "five" profile: search is recall itself
 RECALL_CHATS = {"chats": "list", "harvest": "harvest"}
-
-
-# Text naming an old tool, rewritten for the "five" profile (in order): the skill's five variant
-# (scripts/build_skills.py) and the `next` lines tools return under "five" (build_server).
-# Each old call becomes the five call route() turns back into it. The study tools (start, end,
-# ask, grade), find, context, reflect and as_me have no five equivalent in the skill and stay.
-FIVE_TEXT = [
-    (re.compile(r"\bkeepfold_add\("), 'keepfold_write(op="create", '),
-    (re.compile(r"\bkeepfold_(add|patch)\b"), "keepfold_write"),
-    (re.compile(r"\bkeepfold_chats\(action=([\"']?)read\1, id\b"), 'keepfold_read(id="chat:<id>"'),
-    (re.compile(r"\bkeepfold_chats\(action=([\"']?)list\1"), r"keepfold_recall(action=\1chats\1"),
-    (re.compile(r"\bkeepfold_chats\(action="), "keepfold_recall(action="),  # harvest
-    (re.compile(r"\bkeepfold_chats\("), 'keepfold_recall(action="chats", '),
-    (re.compile(r"\bkeepfold_chats\b"), 'keepfold_recall(action="chats")'),
-]
-# `next` lines only: a pointer to the tool "five" lists in place of a read tool it does not
-NEXT_TEXT = [
-    (re.compile(r"\bkeepfold_context\(topic="), "keepfold_recall(query="),
-    (re.compile(r"\bkeepfold_(find|context)\b"), "keepfold_recall"),
-    (re.compile(r"\bkeepfold_as_me\b"), "keepfold_recall(query=<the draft>, check=true)"),
-    (re.compile(r"\bread it with action=read\b"), 'read it with keepfold_read(id="chat:<id>")'),
-]
-OLD_NAME = re.compile(r"\bkeepfold_(add|patch|chats|find|context|as_me)\b|action=read\b")
-
-
-def five_text(text: str, rules=FIVE_TEXT) -> str:
-    """`text` with each old tool call that "five" does not list rewritten as its five call."""
-    for pat, new in rules:
-        text = pat.sub(new, text)
-    return text
-
-
-def five_next(text: str) -> str:
-    """A tool's `next` line for a client of the "five" profile."""
-    return five_text(text, FIVE_TEXT + NEXT_TEXT)
 
 
 def route(name: str, args: dict, five) -> tuple[str, dict]:

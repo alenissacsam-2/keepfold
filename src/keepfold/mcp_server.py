@@ -39,6 +39,7 @@ from keepfold import (
     profiles,
     render,
     share,
+    tools5,
     vault_format,
     xray,
 )
@@ -54,6 +55,7 @@ from keepfold.mcp_adapter import (
     client_name,
     inject_sdk_names,
     input_schemas,
+    tools_changed,
 )
 from keepfold.prime import (
     LEGEND,
@@ -567,7 +569,7 @@ from keepfold.mcp_tools.prime import PrimeTools  # noqa: E402
 from keepfold.mcp_tools.read import ReadTools  # noqa: E402
 from keepfold.mcp_tools.study import StudyTools  # noqa: E402
 from keepfold.mcp_tools.tidy import TidyTools  # noqa: E402
-from keepfold.mcp_tools.write import FIVE, OLD_NAME, WriteTools, five_next, route  # noqa: E402
+from keepfold.mcp_tools.write import FIVE, WriteTools, route  # noqa: E402
 
 
 class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTools, AddTools,
@@ -1391,13 +1393,19 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             if not await _until_ready(core):
                 return {"error": "vault_locked", "message": "Keepfold is still indexing the "
                         "vault; try again in a minute.", "next": ERROR_NEXT["vault_locked"]}
-            client = client_name(kwargs.get("ctx"))
+            ctx = kwargs.get("ctx")  # _call pops it
+            client = client_name(ctx)
+            was = _study_open(core)
             out = core._call(_name, _fn, kwargs)
-            # TOOLS5: under "five", a `next` naming a tool it does not list names the five call
-            if isinstance(out, dict) and isinstance(nxt := out.get("next"), str) and \
-                    OLD_NAME.search(nxt) and profiles.tools(vault, client or core.sessions.client
-                                                            or "") == "five":
-                out = {**out, "next": five_next(nxt)}  # a copy: _call keeps `out` for retries
+            study = _study_open(core)
+            # TOOLS5: under "five", Keepfold's lines naming a tool it does not list name the five
+            # call (tools5.result); option A: a study session opened or closed changes the list
+            if (was != study or isinstance(out, dict) and tools5.needs(str(out), study)) and \
+                    profiles.tools(vault, client or core.sessions.client or "") == "five":
+                if isinstance(out, dict):
+                    out = tools5.result(out, study)  # a copy: _call keeps `out` for retries
+                if was != study:
+                    await tools_changed(ctx)
             return out
 
         functools.update_wrapper(tool, fn)  # MCPServer reads the signature from __wrapped__
@@ -1470,7 +1478,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             add_middleware(server, core_rules)
         _add_resources(server, core)
     # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
-    add_profile(server, lambda client: profiles.tools(vault, client), _shape,
+    add_profile(server, lambda client: profiles.tools(vault, client),
+                lambda profile, out: _shape(profile, out, _study_open(core)),
                 lambda pick, name, args: route(name, args, lambda: pick() == "five"))
     add_contract(server)  # D7 §4.1: an unknown argument is refused, never dropped
     return server
@@ -1484,14 +1493,29 @@ FIVE_TAKES = {"keepfold_recall": {"action": {"type": "string", "enum": ["search"
               "keepfold_read": {"part": None, "who": None}}
 
 
-def _shape(profile: str, out: dict) -> None:
+def _study_open(core: Keepfold) -> bool:
+    """TOOLS5 option A: is a study session (keepfold_start's, or a harvest's; not an ambient
+    one) open? One idle past session.IDLE_CLOSE counts as closed, as its next call closes it.
+    shortcut: no list_changed is sent when it idles out, only at that next call; a timer if
+    apps keep listing the study tools."""
+    s = core.sessions.current
+    return (s is not None and s.mode != "ambient"
+            and core._now() - s.last_activity <= session_mod.IDLE_CLOSE)
+
+
+def _shape(profile: str, out: dict, study: bool = False) -> None:
     """The wire `initialize` or `tools/list` result `out` for a client of `profile`, in place.
     "all": as before TOOLS5 (keepfold_write unlisted). "five": write.FIVE (and a --private
     server's browse search), with FIVE_DESCRIPTIONS, recall and read taking keepfold_chats'
-    arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and INSTRUCTIONS_FIVE."""
+    arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and INSTRUCTIONS_FIVE;
+    while a study session is open (`study`), also tools5.STUDY, which tools/list_changed
+    announces (the `tools.listChanged` capability, "five" only)."""
     if "tools" not in out:
-        if profile == "five" and out.get("instructions") == INSTRUCTIONS:
-            out["instructions"] = INSTRUCTIONS_FIVE
+        if profile == "five":
+            if out.get("instructions") == INSTRUCTIONS:
+                out["instructions"] = INSTRUCTIONS_FIVE
+            if isinstance(tools := (out.get("capabilities") or {}).get("tools"), dict):
+                tools["listChanged"] = True
         return
     if profile != "five":
         out["tools"] = [t for t in out["tools"] if t.get("name") != "keepfold_write"]
@@ -1501,7 +1525,8 @@ def _shape(profile: str, out: dict) -> None:
     keep = []
     for t in out["tools"]:
         name = t.get("name")
-        if name not in FIVE and name != "keepfold_browse_search":
+        if name not in FIVE and name != "keepfold_browse_search" and not (
+                study and name in tools5.STUDY):
             continue
         t["description"] = FIVE_DESCRIPTIONS.get(name, t.get("description"))
         if takes := FIVE_TAKES.get(name):

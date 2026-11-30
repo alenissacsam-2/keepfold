@@ -853,10 +853,10 @@ def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
 
 
 def _paste_text(where: str) -> None:
-    """Print packs.USE_TEXT (the app's Copy instructions) with where to paste it."""
+    """Print packs.use_text() (the app's Copy instructions) with where to paste it."""
     from keepfold import packs
     typer.echo(f"\n{where} The text:\n")
-    typer.echo(packs.USE_TEXT)
+    typer.echo(packs.use_text())
 
 
 @app.command(hidden=True)  # the uninstaller's step; people use Connect AI apps in the app
