@@ -43,6 +43,10 @@ _ALWAYS = re.compile(
 # long at most, outside the preferences cap
 GOALS_HEAD, GOALS_LINES, GOALS_MAX = "Goals", 2, 150
 VEC_CACHE = 5000  # line vectors kept for a long-running server; past it the cache starts over
+# Q4b: a preference line under semantic.min_cos() still counts as a match by meaning when its
+# cosine is within PREF_NEAR of the prompt's best line and at most PREF_DROP under the floor
+# (loop eval, must-serve of 37: bge-small 25 -> 30, EmbeddingGemma 29 -> 33)
+PREF_NEAR, PREF_DROP = 0.05, 0.12
 # PHASE3 H3: served claim labels and ranking
 LEGEND = "(ask) = check with the user before relying on it."
 ASK_WEIGHT = 0.3
@@ -622,8 +626,11 @@ def pref_rows(vault: Vault, prompt: str, served: dict, today: str, pinned: list[
     # under semantic.min_cos() counting as no match; else by the prompt words a line shares
     if meaning and rows and (sims := similarity(prompt, [r[5] for r in rows])) is not None:
         floor = sys.modules["keepfold.semantic"].min_cos()
-        for r, s in zip(rows, sims, strict=True):
-            r[0] = s * r[2] / 0.5 if s >= floor else 0  # r[2] / 0.5: -1, or -ASK_WEIGHT
+        # a short line scores under the floor tuned on pages, so the best lines count too
+        near = max(floor - PREF_DROP, max(sims) - PREF_NEAR)
+        for r, s in zip(rows, sims, strict=True):  # r[0] < 0: it shares a prompt word
+            hit = s >= floor or s >= near or r[0] < 0
+            r[0] = s * r[2] / 0.5 if hit else 0  # r[2] / 0.5: -1, or -ASK_WEIGHT
     for r in rows:  # the owner's X-ray pins lead, still within the preferences cap
         if r[6] in xs["pin"]:
             r[0] = float("-inf")
