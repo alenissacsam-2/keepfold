@@ -316,7 +316,8 @@ THREADS = {
     ("app/status.py", "_refresh"): "refreshes a stale kept Status probe in the background",
     ("mcp_server.py", "self._build_index"): "the search index build, off the handshake",
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
-    ("mcp_server.py", "_stamp"): "stamps the vault format, off the handshake",
+    ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
+    "handshake; its steps through night.health (WB5)",
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
     ("prime_hook.py", "work"): "the prime hook's work, joined with a time budget",
     ("semantic.py", "loop"): "unloads an idle model",

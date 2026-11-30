@@ -1362,18 +1362,13 @@ def _browse_search(vault: Vault):
 
 def build_server(vault: Vault, role: str = "owner", excluded: str | None = None, *,
                  private: bool = False) -> MCPServer:
-    """Sweep orphan sessions and sync the catalog (owner only: both can write and commit, and
-    a reader writes nothing at start-up), then build the server with one core.
+    """Build the server with one core. The owner's start-up work (the format stamp, then the
+    orphan sweep and catalog sync: `_start_work`) runs on a thread once `initialize` is
+    answered; a reader writes nothing at start-up.
     `excluded`: the `exclude:` folder it runs in; a reader that refuses every tool.
     `private` (`keepfold mcp --private`, local models only) adds `keepfold_browse_search`."""
     if excluded:
         role = "reader"
-    if role == "owner":
-        session_mod.sweep(vault)
-        try:  # take in notes made or edited in Obsidian; a stat scan when nothing changed
-            catalog_sync(vault, if_changed=True)
-        except VaultError as e:
-            logging.getLogger(__name__).warning("catalog sync skipped: %s", e)
     from mcp.server import mcpserver as sdk
     from mcp.types import ToolAnnotations
 
@@ -1446,11 +1441,10 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             core.warming = threading.Thread(target=_warm_embedder, args=(core.vault.root,),
                                             name="keepfold-embedder", daemon=True)
             core.warming.start()
-        # D7 §1.3: the owner's server stamps a vault with none, off the handshake's path
-        if (vault_format.AUTO_STAMP and role == "owner" and core.stamping is None
-                and ctx.method != "initialize"):
-            core.stamping = threading.Thread(target=_stamp, args=(vault,), daemon=True,
-                                             name="keepfold-format-stamp")
+        # D7 §1.3 and WB5: the owner's start-up work, off the handshake's path
+        if role == "owner" and core.stamping is None and ctx.method != "initialize":
+            core.stamping = threading.Thread(target=_start_work, args=(vault,), daemon=True,
+                                             name="keepfold-start-work")
             core.stamping.start()
         return out
 
@@ -1718,6 +1712,58 @@ def _stamp(vault: Vault) -> None:
             vault_format.write_stamp(vault)
     except Exception as e:  # noqa: BLE001  (never crash the server over the stamp)
         logging.getLogger(__name__).warning("format stamp skipped: %s", e)
+
+
+def _app_alive() -> bool:
+    """The Keepfold app runs now: its brain.json (written at its start, removed at its exit, as
+    brain_client finds the app) names a live pid. app.server.state_file would cost ~0.5 s of
+    imports here."""
+    from keepfold import pids
+    from keepfold.app.brain import brain_file
+    try:
+        pid = json.loads(brain_file().read_text(encoding="utf-8"))["pid"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return type(pid) is int and pids.alive(pid)
+
+
+class _Health:
+    """What night.health.step reads of an app: the vault's root and whether it may write."""
+
+    def __init__(self, root: Path):
+        self.root = root
+
+    def read_only(self) -> bool:
+        return not vault_format.writable(self.root)
+
+
+def _start_work(vault: Vault) -> None:
+    """WB5: the owner's start-up work, on a thread after `initialize`: the format stamp, then,
+    unless the Keepfold app runs (it owns the background work then) and only on a `current`
+    vault no migration holds (pending steps leave it writable, A5, as for tool calls), the
+    orphan sweep and the catalog sync (notes made or edited in
+    Obsidian; a stat scan when nothing changed). A failure is recorded by type name in
+    night.health (Status) and never reaches the client."""
+    from keepfold.night import health
+
+    if vault_format.AUTO_STAMP:
+        _stamp(vault)
+    try:
+        st = vault_format.state(vault.root)
+        if st.status != "current" or "migrating" in st.stamp or _app_alive():
+            return
+    except Exception as e:  # noqa: BLE001  (the next start tries again)
+        logging.getLogger(__name__).warning("start-up work skipped: %s", type(e).__name__)
+        return
+    # its own Vault, as _stamp's: the sweep commits only what it wrote, not a tool call's files
+    v, app = Vault(vault.root), _Health(vault.root)
+    for name, fn in (("sweep", lambda: session_mod.sweep(v)),
+                     ("catalog_sync", lambda: catalog_sync(v, if_changed=True))):
+        try:
+            health.step(name, fn, app)
+        except Exception as e:  # noqa: BLE001  (step recorded it; a busy lock is another sweeper)
+            logging.getLogger(__name__).warning("start-up %s skipped: %s", name,
+                                                type(e).__name__)
 
 
 def serve(vault: Vault, role: str = "owner", excluded: str | None = None, *,
