@@ -598,11 +598,11 @@ class Index:
                                    (match,)).fetchall()
 
     def _fill_phw(self) -> None:
-        """Insert the pending `phw` rows; the caller holds `_phw_lock`."""
+        """Insert the pending `phw` rows; the caller holds `_phw_lock`. No commit of its own:
+        a refresh on another thread may have its transaction open on this connection."""
         if self._phw_todo:
-            with self.db:
-                self.db.executemany("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
-                                    [(r, *x) for r, x in self._phw_todo.items()])
+            self.db.executemany("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
+                                [(r, *x) for r, x in self._phw_todo.items()])
             self._phw_todo.clear()
 
     # ---- states -----------------------------------------------------------
