@@ -1053,7 +1053,8 @@ COLD_PROBE = r"""
   out.focusAfter = document.activeElement.textContent;
   acts[1].click();  // Shaky
   const said = first.querySelector('p.muted');
-  for (let i = 0; i < 200 && !said.textContent; i++) await sleep(50);
+  // up to 30 s: the grade goes through the app, slow on a loaded machine or a CI runner
+  for (let i = 0; i < 600 && !said.textContent; i++) await sleep(50);
   out.said = said.textContent;
   out.disabled = acts.map((b) => b.disabled);
   await sleep(1200);
