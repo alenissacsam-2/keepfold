@@ -107,7 +107,6 @@ def test_spelling_and_script_variants_share_a_skeleton(a, b):
     ("key", "की"), ("tea", "थी"), ("they", "थी"),  # nor do short English words become Hindi's
     ("yellow", "ellow"),  # a y starting a word stays a y
     ("kiyaa", "kaayaa"), ("video", "vidaa"), ("bread", "breed"),  # other vowels stay apart
-    ("radio", "रेडियो"),  # shortcut: a loanword whose vowels differ (a, e) does not meet
-])
+])  # ("radio", "रेडियो") now meet through the loanword list: see test_phonetic_search
 def test_variants_keep_their_vowels_apart(a, b):
     assert sk(a) != sk(b)

@@ -250,7 +250,6 @@ def loans(root):
     ("फोन", {"phone-hi", "phone-ml"}), ("bus", {"bus-hi"}), ("camera", {"cam-ml"}),
     ("bas", {"bus-hi"}),  # the romanised Hindi word still finds it
 ])
-@pytest.mark.xfail(reason="SQ3: list held back, bench held out .726 -> .723", strict=False)
 def test_listed_loanwords_meet_in_both_scripts(loans, query, want):
     assert hit_ids(loans, query) == want
 

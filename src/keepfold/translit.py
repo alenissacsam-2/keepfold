@@ -10,6 +10,8 @@ from __future__ import annotations
 import functools
 import re
 
+from keepfold.loanwords import LOAN
+
 _DEVA, _MLYM = 0x0900, 0x0D00
 # consonants by their offset in the block (the two blocks share the Brahmic layout), each
 # with an inherent a. Malayalam's own: ഴ zh (U+0D34), റ r (U+0D31), ഺ tt (U+0D3A).
@@ -90,7 +92,9 @@ def _latin(w: str) -> str:
     base = _MLYM if ord(w[0]) >= _MLYM else _DEVA
     u = _units(w, base)
     u = _hindi_schwa(u) if base == _DEVA else u
-    return "".join(u).replace(SCHWA, "a") or " "
+    latin = "".join(u).replace(SCHWA, "a") or " "
+    # SQ3: a listed loanword also gets its English word (the sound alone says "retio" for radio)
+    return f"{LOAN[w]} {latin}" if w in LOAN and fold(LOAN[w]) != fold(latin) else latin
 
 
 @functools.lru_cache(maxsize=1 << 16)
