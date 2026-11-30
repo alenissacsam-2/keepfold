@@ -29,6 +29,16 @@ PRIME_CAPS = {"profile": 250, "preferences": 800, "contract": 400, "related": 45
 LEARNED_HEAD, LEARNED_MAX, LEARNED_PAGES = "Learned lately (ask)", 2, ("profile", "preferences")
 # me/core.md: the user's pinned lines, first in every prime, whole lines within this many chars
 CORE_MAX, CORE_HEAD = 500, "Core"
+# D19 §4.3: the owner's own safety lines, right after Core in every prime, whole lines within
+# this many chars, out of the preferences cap; never ranked, so no prompt pushes them out
+ALWAYS_HEAD, ALWAYS_LINES, ALWAYS_MAX = "Always", 3, 240
+ALWAYS_PAGES = ("profile", "preferences", "setup")
+_ALWAYS = re.compile(
+    r"\b(?:allerg\w*|anaphyla\w*|epipen|intoleran\w*|coeliac|celiac|gluten|lactose"
+    r"|diet\w*|vegan|vegetarian|pescatarian|halal|kosher|accessibility|screen[- ]?reader"
+    r"|wheelchair|dyslexi\w*|colou?r[- ]?blind\w*|deaf|hard of hearing|low vision"
+    r"|visually impaired|medical|medications?|diabet\w*|insulin|epilep\w*|seizures?"
+    r"|asthma\w*|inhaler)\b", re.I)
 # PLAN §13.2 idea 1: me/goals.md's `## Now` lines that best match the prompt, a block this
 # long at most, outside the preferences cap
 GOALS_HEAD, GOALS_LINES, GOALS_MAX = "Goals", 2, 150
@@ -511,6 +521,47 @@ def core_lines(vault: Vault, served: dict, today: str,
     return out
 
 
+def always_match(line: str) -> bool:
+    """D19 §4.3: does `line` name a safety need (an allergy, an intolerance, a diet,
+    accessibility, a medical matter)? N8 asks it of a guess before its "Keep in every chat?"."""
+    return bool(_ALWAYS.search(line))
+
+
+def always_lines(vault: Vault, served: dict, today: str, ids: dict, mute: set[str],
+                 withheld: set[str] = frozenset(), allow=None,
+                 pinned: list[str] = ()) -> list[tuple[str, str | None, str]]:
+    """D19 §4.3, the always tier: [(served line, `^c-…` id or None, bare text)] of the user's
+    own lines (served plain: never a guess) on ALWAYS_PAGES that `always_match` (section name
+    included), ALWAYS_LINES whole lines within ALWAYS_MAX at most, page order, newest first in a
+    section. Computed per call after `mute` (X-ray mutes, held and cross-app lines), `withheld`
+    and private pages and `allow` (an agent profile's sections; the profile page as `learned`);
+    never a `pinned` (Core) line again."""
+    seen = {claims.norm(ln) for ln in pinned}
+    out, size = [], 0
+    for page in ALWAYS_PAGES:
+        if page in withheld or (note := me(vault, page)) is None or is_private(note):
+            continue
+        ok = (lambda h: True) if allow is None or page == "profile" else (
+            lambda h, p=page: allow(p, h))
+        for head, _, items in claim_items(vault, page, ok, served, today, ids, mute):
+            name = head[3:].strip()
+            for _, line, lab, cid in items:
+                bare = line[2:]
+                text = f"- [{name}] {bare}"
+                if lab or claims.norm(bare) in seen or not always_match(f"{name}: {bare}"):
+                    continue
+                if len(out) < ALWAYS_LINES and size + bool(out) + len(text) <= ALWAYS_MAX:
+                    size += bool(out) + len(text)
+                    out.append((text, cid, bare))
+                    seen.add(claims.norm(bare))
+    return out
+
+
+def warm() -> bool:
+    """Has this process loaded the embedder (`similarity` can rank by meaning)?"""
+    return getattr(sys.modules.get("keepfold.semantic"), "_embedder", None) is not None
+
+
 _VECS: dict = {}  # line text -> unit vector, from the embedder in _VECS_OF[0]
 _VECS_OF: list = [None]
 
@@ -538,7 +589,7 @@ def similarity(prompt: str, texts: list[str]) -> list[float] | None:
 def pref_rows(vault: Vault, prompt: str, served: dict, today: str, pinned: list[str],
               withheld: set[str] = frozenset(), allow=None, ids: dict | None = None,
               xs: dict | None = None, back: dict | None = None,
-              use: dict | None = None) -> list[list]:
+              use: dict | None = None, meaning: bool = True) -> list[list]:
     """The preference, setup and personality lines as prime ranks them for `prompt`, best first:
     [-match, situational?, -served score, "- [Section] line", labelled?, "Section: text", id].
     Never a `pinned` line again, a `withheld` page, a section `allow(page, heading)` (an
@@ -546,7 +597,7 @@ def pref_rows(vault: Vault, prompt: str, served: dict, today: str, pinned: list[
     `ids` (claim_ids) and `xs` (xray.settings) are read when not given. R13b: of lines that
     rank equal, the one that came back latest (`back`: `^c-…` id -> review.reinforced's last
     day) goes first, and one that never came back after it; G5b-4: then, inside a section, the
-    more used (`use`: `use_order`)."""
+    more used (`use`: `use_order`). `meaning` False: by words even with a warm embedder."""
     ids = claim_ids(vault) if ids is None else ids
     xs = xray.settings(vault) if xs is None else xs
     want = terms(prompt)
@@ -569,7 +620,7 @@ def pref_rows(vault: Vault, prompt: str, served: dict, today: str, pinned: list[
                              f"- [{name}] {line[2:]}", lab, f"{name}: {bare}", cid])
     # by meaning when this process's embedder is warm: cosine times the tier weight, a line
     # under semantic.min_cos() counting as no match; else by the prompt words a line shares
-    if rows and (sims := similarity(prompt, [r[5] for r in rows])) is not None:
+    if meaning and rows and (sims := similarity(prompt, [r[5] for r in rows])) is not None:
         floor = sys.modules["keepfold.semantic"].min_cos()
         for r, s in zip(rows, sims, strict=True):
             r[0] = s * r[2] / 0.5 if s >= floor else 0  # r[2] / 0.5: -1, or -ASK_WEIGHT
@@ -705,9 +756,10 @@ def _use(vault: Vault, f: dict, events: list[dict], day: str) -> dict[str, int]:
 
 def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
          withheld: set[str] = frozenset(), xr: dict | None = None, allow=None,
-         client: str | None = None) -> tuple[list[str], list[int]]:
+         client: str | None = None, rank: str | None = None) -> tuple[list[str], list[int]]:
     """keepfold_prime's blocks before Related, and the budget left: (parts, [chars left]).
-    Order: Core, Profile, Goals (`goal_lines`, GOALS_MAX, outside the preferences cap),
+    Order: Core, Always (D19 §4.3, `always_lines`, out of the preferences cap), Profile, Goals
+    (`goal_lines`, GOALS_MAX, outside the preferences cap),
     Teaching contract (core), the legend, Preferences (the owner's
     standing text), Learned lately (A21: `learned`'s newest LEARNED_MAX lines, left out of
     Profile and Preferences), then the prompt's Attempt first line.
@@ -715,7 +767,9 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     `allow(page, heading)`: the preference and personality sections an agent profile allows
     (None: all). The X-ray's pinned claims lead Preferences and muted ones are left out; `xr`,
     if given, gets the `served` and `trimmed` ids by block (keepfold.xray). `client`: the AI app
-    asking (R5d, `cross_app`; None: not known)."""
+    asking (R5d, `cross_app`; None: not known). `rank` (D12 B4): "words" ranks Preferences by
+    words even with a warm embedder; else (None, "meaning") by meaning when this process has
+    it (`similarity`). `xr` also gets the `rank` used."""
     prompt = prompt[:PRIME_PROMPT]
     parts: list[str] = []
     left = [PRIME_MAX]
@@ -729,7 +783,11 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     xs = {**xs, "mute": xs["mute"] | waits}
     if pinned := core_lines(vault, served, local_day(now), withheld, ids, xs["mute"]):
         put(CORE_HEAD, "\n".join(pinned), "me/core", PRIME_MAX)  # first and whole, never shrunk
-    # the core is the user's own pick of preferences, so it comes out of their cap
+    always = always_lines(vault, served, local_day(now), ids, xs["mute"], withheld, allow, pinned)
+    if always:  # whole lines within ALWAYS_MAX already, so never shrunk either
+        put(ALWAYS_HEAD, "\n".join(ln for ln, _, _ in always), "me", PRIME_MAX)
+    kept = {c for _, c, _ in always if c}  # served once: out of Profile and Preferences
+    # the core and the always lines are the user's own preferences, so they come out of their cap
     pref_cap = max(0, PRIME_CAPS["preferences"] - (PRIME_MAX - left[0]))
     # A21: the slot's lines leave Profile and Preferences (one place each); its room is kept
     # from the start, outside the preferences cap
@@ -740,7 +798,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     room = len(f"## {LEARNED_HEAD}\n{_wrap('me', chr(10).join(new))}") + 2 if new else 0
     left[0] -= room
     summary = "" if "profile" in withheld else profile_summary(
-        vault, local_day(now), served, waits | set(slot), prompt)
+        vault, local_day(now), served, waits | set(slot) | kept, prompt)
     if summary:
         put("Profile", summary, "me/profile", PRIME_CAPS["profile"])
     # PLAN §13.2 idea 1: whole lines (not fit: its 40-char heading room would cost this small
@@ -764,9 +822,11 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
         put("Teaching contract (core)", "\n".join(lines), "me/teaching-contract",
             PRIME_CAPS["contract"], more(len(rules) - len(lines), "contract"))
     # R13b's `back` and the use order: review.reinforced once (_folds)
-    rows = pref_rows(vault, prompt, served, local_day(now), pinned, withheld, allow, ids,
-                     {**xs, "mute": xs["mute"] | set(slot)}, f["back"],
-                     _use(vault, f, events, local_day(now)))
+    meaning = rank != "words"
+    rows = pref_rows(vault, prompt, served, local_day(now),
+                     [*pinned, *(f"- {b}" for _, _, b in always)], withheld, allow, ids,
+                     {**xs, "mute": xs["mute"] | set(slot) | kept}, f["back"],
+                     _use(vault, f, events, local_day(now)), meaning)
     # the prompt's Attempt first line follows Preferences (the owner's standing text first, so
     # it stays the same from chat to chat) and still comes out of the preferences cap
     problem = named_problem(vault, prompt)
@@ -797,6 +857,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
                  if (k := ln.removesuffix(" (ask)")) in prof and _neutralise(ln) in body]
         xr["served"] = {"core": [c for (p, _, t), c in ids.items()
                                  if p == "core" and f"- {claims.strip_since(t)}" in pinned],
+                        "always": [c for _, c, _ in always if c] * (ALWAYS_HEAD in heads),
                         "profile": lines or ["me/profile"] * ("Profile" in heads),
                         "learned": slot,
                         "goals": [c for _, c in goals if c] * (GOALS_HEAD in heads),
@@ -804,4 +865,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
                         "contract": ["me/teaching-contract"] * (
                             "Teaching contract (core)" in heads)}
         xr["trimmed"] = {"preferences": [r[6] for r in rows[len(prefs):] if r[6]]}
+        # shortcut: a model error inside similarity still says "meaning" here; it falls back
+        # to words quietly, as before WB4
+        xr["rank"] = "meaning" if meaning and warm() and rows else "words"
     return parts, left
