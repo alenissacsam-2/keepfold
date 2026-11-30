@@ -836,7 +836,7 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
         if isinstance(sid, str) and sid.startswith("s_") and SESSION_RE.fullmatch(sid):
             by_session.setdefault(sid, []).append(ev)
     now = _utc(clock())
-    closed = []
+    due = []
     for sid, evs in by_session.items():
         if any(e.get("kind") == "close" for e in evs):
             continue
@@ -849,6 +849,18 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
         # itself when idle, so a sweep waits a day for it (pid reuse aside)
         if not force and not gone and now - last <= (LIVE_CLOSE if alive else IDLE_CLOSE):
             continue
+        due.append((sid, evs, last))
+    if not due:
+        return []
+    # WB5: one fold for every orphan. A session cannot be subtracted from a finished fold (each
+    # concept's FSRS steps run in day order, a grade settles an ask from any session, a void can
+    # cross sessions), so the fold leaves out every orphan closed here: each `before` excludes
+    # its own session, and differs from a fold without only it where two orphans share a concept
+    closing = {sid for sid, _, _ in due}
+    before, _ = planner.current_states(
+        vault, local_day(now), events=[e for e in events if e.get("session") not in closing])
+    closed = []
+    for sid, evs, last in due:
         kinds = [e.get("kind") for e in evs]
         counts = dict.fromkeys(COUNT_KINDS, 0)
         counts.update(asked=kinds.count("ask"), graded=kinds.count("grade"),
@@ -870,8 +882,6 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
             if isinstance(p.get("change"), dict):
                 changes.append(p["change"])
         mode = next((e["mode"] for e in evs if e.get("mode") in MODES), "learn")
-        before, _ = planner.current_states(
-            vault, local_day(now), events=[e for e in events if e.get("session") != sid])
         if any(e.get("kind") == "close" for e in evlog.iter_events(session=sid)):
             continue  # another process closed it since the scan; _end re-checks under the lock
         # B15: an idle or orphaned session ended at its last event (+1 s, so the close sorts

@@ -5,9 +5,9 @@ import pytest
 from conftest import events, git, run
 from typer.testing import CliRunner
 
-from keepfold import doctor, people, share
+from keepfold import doctor, people, share, vault_format
 from keepfold.cli import app
-from keepfold.mcp_server import Keepfold, build_server
+from keepfold.mcp_server import Keepfold, _start_work
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -196,6 +196,7 @@ def test_non_owner_start_up_writes_nothing(root, role):
 
     run(root, body, role)
     assert git(root, "status", "--porcelain") == "" and git(root, "rev-parse", "HEAD") == head
-    build_server(Vault(root), "owner")  # control: the owner's start-up does write
+    vault_format.write_stamp(Vault(root))  # control: the owner's start-up work does write
+    _start_work(Vault(root))
     assert "catalog.yaml" in (git(root, "status", "--porcelain")
                               + git(root, "log", "-1", "--stat"))
