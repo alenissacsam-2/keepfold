@@ -1308,7 +1308,11 @@
     const months = [], counts = {};
     // a typo like 0001-01-01 or 9999-12-31 must not make the slider thousands of months long
     const latest = String(+TODAY.slice(0, 4) + 1) + TODAY.slice(4);
-    const dates = D.pages.map((p) => p.date).filter((d) => isDay(d) && d >= '1990' && d <= latest).sort();
+    // each page's birth day, as the brain reads it (its stamp in brain-layout.json, else date, else updated)
+    const born = new Map(), days = GROWTH && D.brain && D.brain.nodes ? GROWTH.days(D.brain.nodes) : [];
+    if (D.brain && D.brain.nodes && Array.isArray(D.brain.nodes.ids)) D.brain.nodes.ids.forEach((id, i) => born.set(id, days[i]));
+    const dates = D.pages.map((p) => (GROWTH ? GROWTH.birth(p, born.get(p.id)) : p.date))
+      .filter((d) => isDay(d) && d >= '1990' && d <= latest).sort();
     if (dates.length) {
       let y = +dates[0].slice(0, 4), m = +dates[0].slice(5, 7);
       const end = dates[dates.length - 1].slice(0, 7);

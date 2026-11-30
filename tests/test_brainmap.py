@@ -5,7 +5,7 @@ import base64
 import hashlib
 import json
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +14,7 @@ from typer.testing import CliRunner
 
 from keepfold import brainmap, dashboard, vecstore
 from keepfold.cli import app
+from keepfold.events import EventLog
 from keepfold.semantic import CACHE
 from keepfold.vault import Vault
 
@@ -526,3 +527,55 @@ def test_cli_relayout(made, monkeypatch):
         assert r.exit_code == 0, r.output
     assert len(seen) == 1
     assert seen[0]["stats"]["relayout"] is True and seen[0]["nodes"] == plain["nodes"]
+
+
+# ---- G1: a page's true birth day ------------------------------------------------------------
+
+def _born(blob: dict) -> dict:
+    """page id -> its `born` day as an ISO date (the blob counts days from 2000-01-01 as 1)."""
+    days = np.frombuffer(base64.b64decode(blob["nodes"]["born"]), "<u2").tolist()
+    return {i: (date(2000, 1, 1) + timedelta(days=d - 1)).isoformat()
+            for i, d in zip(blob["nodes"]["ids"], days, strict=True)}
+
+
+def _touch(root: Path, page: str, when: datetime) -> None:
+    EventLog(Vault(root)).append(session="cli", kind="log", source="external", now=when,
+                                 fields={"payload": {"kind": "touch", "ids": [page]}})
+
+
+def test_born_is_the_earliest_day_not_the_files(made):
+    root, _ = made
+    _note(root, "notes", "by-event", {"kind": "note"})  # rewritten today, first named last year
+    _note(root, "notes", "by-date", {"kind": "note", "date": "2025-06-02"})
+    _note(root, "notes", "plain", {"kind": "note"})
+    _touch(root, "by-event", datetime(2025, 3, 10, 12, tzinfo=UTC))
+    _touch(root, "by-event", datetime(2025, 9, 1, 12, tzinfo=UTC))  # only the first counts
+    data = dashboard.build_data(Vault(root), now=NOW)
+    born = _born(data["brain"])
+    row = {p["id"]: p for p in data["pages"]}
+    assert row["by-event"]["updated"] > "2026" and born["by-event"] == "2025-03-10"
+    assert born["by-date"] == "2025-06-02"
+    assert born["plain"] == row["plain"]["updated"]  # nothing older to go by: its file's day
+    assert born["chat-00"] == "2026-03-05"  # a chat's start, from its Timeline line
+
+
+def test_born_is_stamped_once_in_the_layout_and_never_in_a_note(made):
+    root, _ = made
+    _note(root, "notes", "reborn", {"kind": "note"})
+    _touch(root, "reborn", datetime(2025, 3, 10, 12, tzinfo=UTC))
+    notes = {f: f.read_bytes() for f in root.glob("*/*.md")}
+    first = _born(_brain(root))
+    st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))
+    assert set(st["born"]) == set(first) and first["reborn"] == "2025-03-10"
+    assert {f: f.read_bytes() for f in root.glob("*/*.md")} == notes  # no note gained a field
+    # a rewrite, a later event, a new date and a relayout all leave it
+    _note(root, "notes", "reborn", {"kind": "note", "date": "2026-11-01"}, "rewritten\n")
+    _touch(root, "reborn", datetime(2026, 11, 10, 12, tzinfo=UTC))
+    assert _born(_brain(root))["reborn"] == "2025-03-10"
+    assert _born(_brain(root, relayout=True)) == first
+    # an old layout without `born` is stamped in place, with no relayout
+    st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))
+    del st["born"]
+    (root / brainmap.LAYOUT).write_text(json.dumps(st), encoding="utf-8")
+    b = _brain(root)
+    assert not b["stats"]["relayout"] and _born(b)["reborn"] == "2025-03-10"

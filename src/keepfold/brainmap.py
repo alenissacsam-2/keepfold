@@ -68,6 +68,7 @@ import numpy as np
 
 from keepfold import semantic
 from keepfold.browse import lists
+from keepfold.events import EventLog
 from keepfold.vault import VaultError
 
 log = logging.getLogger(__name__)
@@ -862,6 +863,47 @@ def _day(s) -> int:
         return 0
 
 
+BORN0 = date(2000, 1, 1).toordinal() - 1  # `born` counts days from 2000-01-01 as 1; u2 holds it
+
+
+def _born_days(raw) -> dict[str, int]:
+    """The valid stamped `born` days of a layout's `born` map."""
+    return {i: v for i, v in raw.items() if type(v) is int and 1 <= v <= 65535} \
+        if isinstance(raw, dict) else {}
+
+
+def _first_seen(vault, want: set[str]) -> dict[str, int]:
+    """The day number of the first event naming each of `want`: its object, or a page a payload
+    lists (`note`, `concept`, `problem`, `resource`, `ids`, `pages`, `chats`). One pass."""
+    out: dict[str, int] = {}
+    for ev in EventLog(vault).iter_events():  # in time order: a page's first sighting is its day
+        day = _day(ev.get("day") or ev.get("ts"))
+        pay = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+        names = [str(ev.get("object") or "").partition(":")[2],
+                 *(pay.get(k) for k in ("note", "concept", "problem", "resource"))]
+        for k in ("ids", "pages", "chats"):
+            names += pay[k] if isinstance(pay.get(k), list) else []
+        for n in names:
+            if day and isinstance(n, str) and n in want and n not in out:
+                out[n] = day
+        if len(out) == len(want):
+            break
+    return out
+
+
+def _stamp_born(vault, pages: list[dict], had: dict[str, int]) -> dict[str, int]:
+    """Each page's `born` day: the one stamped before, else the earliest of its date (a chat's
+    start is its date), the first event naming it and its file's day. Never changes once stamped;
+    a page that left the vault drops out."""
+    born = {p["id"]: had[p["id"]] for p in pages if p["id"] in had}
+    new = [p for p in pages if p["id"] not in born]
+    seen = _first_seen(vault, {p["id"] for p in new}) if new else {}
+    for p in new:
+        days = [d for d in (_day(p.get("date")), seen.get(p["id"], 0), _day(p.get("updated"))) if d]
+        born[p["id"]] = max(1, min(65535, min(days, default=date.today().toordinal()) - BORN0))
+    return born
+
+
 def _b64(a, dtype: str) -> str:
     return base64.b64encode(np.ascontiguousarray(a, dtype=dtype).tobytes()).decode("ascii")
 
@@ -1043,6 +1085,11 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     if not isinstance(was_added, dict):
         was_added = {}
     was_added = {i: v for i, v in was_added.items() if isinstance(v, str)}
+    # `born` outlives a relayout and a parameter change: it is read from the old text too
+    try:
+        was_born = _born_days((st if st is not None else json.loads(old_text or "{}")).get("born"))
+    except (ValueError, AttributeError):
+        was_born = {}
     plid = [lid[k] for k in pl.tolist()]  # each page's lobe id
     hasl = has.tolist()
     changed = n if st is None else sum(
@@ -1204,7 +1251,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     now = _now() if had is not None and any(i not in had for i in ids) else None
     st["added"] = {i: v for i in ids if (v := was_added.get(i) or (
         now if had is not None and i not in had else None))}
-    text = json.dumps(st, sort_keys=True, separators=(",", ":"))
+    born = st["born"] = _stamp_born(vault, pages, was_born)
+    text =json.dumps(st, sort_keys=True, separators=(",", ":"))
     if text != old_text:
         try:
             vault.write_text(root / LAYOUT, text)
@@ -1271,7 +1319,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         "nodes": {"ids": ids, "xyz": _b64(pos, "<f4"), "lobe": _b64(pl, "<u2"),
                   "depth": _b64(dep, "<f4"), "embedded": _b64(has, "u1"),
                   "weight": _b64(np.clip(weight, 0, 1), "<f4"),
-                  "added": _recent(st["added"])},
+                  "added": _recent(st["added"]), "born": _b64([born[i] for i in ids], "<u2")},
         "lobes": [{"id": c["id"], "title": c["title"], "kind": c["kind"], "count": c["count"],
                    "anchor": _r(anchor[k]), "normal": _r(normal[k]), "centre": _r(centre[k]),
                    "color": color[k], "archive": bool(ring_k[k]),
@@ -1443,7 +1491,8 @@ def with_stem(brain: dict, sites: list[dict], placed: dict, total: int) -> dict:
                                            np.maximum(-_field(xyz), 0) if m else []]), "<f4"),
              "embedded": _b64(np.concatenate([col("embedded", "u1")[:, 0], np.zeros(m)]), "u1"),
              "weight": _b64(np.concatenate([col("weight", "<f4")[:, 0], weight]), "<f4"),
-             "added": nd.get("added", {})}  # pages only: a site is never a growth
+             "added": nd.get("added", {}),  # pages only: a site is never a growth
+             "born": nd.get("born", "")}  # likewise: shorter than ids, a site has no birth day
     old_none, none = (0xFFFFFFFF if n0 >= 65535 else 65535), (0xFFFFFFFF if n >= 65535 else 65535)
     near = np.frombuffer(base64.b64decode(brain["near"]["ids"]),
                          "<u4" if n0 >= 65535 else "<u2").astype(np.int64).reshape(-1, N_NEAR)
