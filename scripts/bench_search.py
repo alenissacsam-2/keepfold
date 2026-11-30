@@ -171,14 +171,15 @@ def patched(name: str | None, floor: float | None = None):
 def run(idx: Index, questions: list[dict], embed, score=None,
         floor: float | None = None, fuse: str = "weighted",
         chats: bool = False, name: str | None = None) -> list[dict]:
-    """Each question through `semantic.recall`: {id, got (ranked ids), ms}."""
+    """Each question through `semantic.recall` as keepfold_recall ranks an unfiltered question
+    (`near`): {id, got (ranked ids), ms}."""
     out = []
     with patched(name, floor):
         semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score, fuse=fuse, chats=chats)
         for q in questions:
             t = time.perf_counter()
             hits = semantic.recall(idx, q["q"], embed, LIMIT, rerank_with=score, fuse=fuse,
-                                   chats=chats)
+                                   chats=chats, near=True)
             out.append({"id": q["id"], "got": [h["id"] for h in hits],
                         "ms": (time.perf_counter() - t) * 1000})
     return out

@@ -359,10 +359,10 @@ class ReadTools:
         # shortcut: a filter picks from recall's widest pool (MAX_LIMIT), so a match ranked
         # past it is missed; filter inside semantic._rank if that shows up (`_q_hits` tops a
         # query's range up by keyword, which filters before its cut)
+        picks = keep is not None or bool(q and q.sort)  # the filter or sort reads the pool
         hits, notice = semantic.search(self.index, q.topic if q else query,
-                                       limit if keep is None and not (q and q.sort)
-                                       else semantic.MAX_LIMIT, hops,
-                                       chats=chats, quiet=self._quiet())
+                                       semantic.MAX_LIMIT if picks else limit, hops,
+                                       chats=chats, quiet=self._quiet(), near=not picks)
         if keep is not None or q is not None and q.sort:
             hits = self._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))
         if not check:  # a check is a draft to vet, not a search: no eval row
