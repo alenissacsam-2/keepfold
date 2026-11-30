@@ -479,9 +479,9 @@ def test_the_made_up_vault_end_to_end(tmp_path, monkeypatch):
                if q["mode"] == "model" and rows[q["id"]]["status"] != "blocked"}
     assert by_code == dict.fromkeys(("Q03", "Q08", "Q10", "Q13", "Q24", "Q25", "Q26", "Q27",
                                      "Q31", "Q37", "Q57", "Q58"), "Keepfold")
-    # still failing in code: Q37's and Q57's other half needs the search model (Q10's digest
-    # cites its notes since D6)
-    assert {i for i in by_code if rows[i]["status"] != "pass"} == {"Q37", "Q57"}
+    # every one passes: Q37's and Q57's other half is its best page's lead lines, found by
+    # words only (SQ4); Q10's digest cites its notes since D6
+    assert {i for i in by_code if rows[i]["status"] != "pass"} == set()
     assert (r["ran"], r["blocked"], r["result"]) == (
         len(code) + len(by_code), len(sp["questions"]) - len(code) - len(by_code), "BLOCKED")
     assert r["manifest"] == chat_eval.manifest(tmp_path / "vault")
