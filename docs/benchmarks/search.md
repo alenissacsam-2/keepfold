@@ -37,7 +37,7 @@ Search alone scores the 15 date, first/latest and "what did I watch" questions w
 
 On the held-out questions, `keepfold_recall` scores 0.776 with Fast and 0.888 with Best for meaning; Chat scores 0.778 and 0.874.
 
-Since 0.9.0 Chat ranks pages the way `keepfold_recall` does, and on the questions with no date or "what did I watch" in them it now gets the same pages in the same order. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
+On main (coming in 0.9.0, not released yet), Chat ranks pages the way `keepfold_recall` does, and on the questions with no date or "what did I watch" in them it now gets the same pages in the same order. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
 
 ## What this does not show
 
