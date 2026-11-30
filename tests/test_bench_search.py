@@ -79,7 +79,11 @@ def test_the_heldout_split_is_whole_and_apart():
     assert s["all"]["n"] == len(held) and not any(g.startswith(("fit", "held out")) for g in s)
 
 
-def test_the_end_to_end_paths_run(tmp_path):
+def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
+    from keepfold import chat
+
+    # Chat's history is off here, so its chats stay in chat._live: keep them out of later tests
+    monkeypatch.setattr(chat, "_live", {})
     b = _bench()
     want = ("q-en-04", "q-p-01", "q-p-06", "h-08")  # a title, a watch, a date, a held-out one
     qs = [q for q in b.load("questions.jsonl") + b.load("heldout.jsonl") if q["id"] in want]
