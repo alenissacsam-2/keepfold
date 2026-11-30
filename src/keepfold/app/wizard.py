@@ -922,9 +922,11 @@ def restart(job, id: str) -> dict:
     if not app:
         return {"ok": False, "lines": [f"{name} is closed. Open it again from the Start menu."]}
     job.say(f"opening {name}")
+    from keepfold._proc import NO_WINDOW
     try:
         actions._popen(["explorer.exe", f"shell:AppsFolder\\{app}"], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                       creationflags=NO_WINDOW)
     except OSError as e:
         return {"ok": False, "lines": [f"{name} is closed and did not open again ({e}). Open "
                                        "it from the Start menu."]}
