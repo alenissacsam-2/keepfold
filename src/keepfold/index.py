@@ -324,6 +324,7 @@ class Index:
         self._private: set[str] = set()
         self._flagged: set[str] = set()  # domains, areas, concepts with their own private: true
         self._hidden: set[str] = set()  # planner.hidden as of the last refresh
+        self._mistakes: dict[str, Note] = {}  # id -> mistake note, private ones too
         self._held: dict[str, Note] = {}  # id -> its note, private only by `_hidden`: lifting
         # that re-adds it from here, without a parse
         # id -> (body, names, search columns, phonetic columns, phw words): a page re-added with
@@ -412,7 +413,8 @@ class Index:
                 self._ids[path] = note.id
                 self._add(note)
         # From the flags just indexed, not a second vault walk: that would cost ~3x per refresh.
-        hidden = planner.hidden(self.vault, self.catalog, self._flagged) | (
+        hidden = planner.hidden(self.vault, self.catalog, self._flagged,
+                                self._mistakes.values()) | (
             self.withhold(self) if self.withhold else set())
         if hidden != self._hidden:  # privacy inherited or lifted: re-add those pages once
             changed = hidden ^ self._hidden
@@ -518,6 +520,7 @@ class Index:
         if id is None:
             return
         self._private.discard(id)
+        self._mistakes.pop(id, None)
         self._held.pop(id, None)
         self._flagged.discard(id)
         self.playbook_scopes.pop(id, None)
@@ -538,6 +541,8 @@ class Index:
             self._drop(note.id)
         if is_private(note) and note.kind in ("domain", "area", "concept"):
             self._flagged.add(note.id)
+        if note.kind == "mistake":  # planner.hidden reads these, not a second walk of mistakes/
+            self._mistakes[note.id] = note
         tags = note.fields.get("tags")  # prime.PLAYBOOK_TAG; kept for hidden pages too
         if note.kind == "note" and "playbook" in (tags if isinstance(tags, list) else [tags]):
             self.playbook_scopes[note.id] = note.fields.get("scope")
