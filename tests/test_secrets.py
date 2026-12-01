@@ -155,6 +155,7 @@ def test_logs_hold_no_canary(home, capsys):
     assert canary not in err and str(home) not in err and "Traceback" not in err
 
 
+@pytest.mark.perf  # its time bound needs the machine alone: 1.3 s alone, over 5 s beside 7 workers
 def test_rules_stay_linear_on_keyword_runs():
     """A long run of keywords with no space must not make a scan quadratic."""
     runs = ["token==" * 50000, "secret" * 40000, "a1" * 100000, "SERVICE_KEY" * 20000,
