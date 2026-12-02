@@ -45,25 +45,31 @@ class PatchTools:
         least SAID of its content words, review._bag). None: the yes stands (no log: as before)."""
         if self.session.exposed:
             return "this chat read outside text"
-        if not self._chat:
+        turns = [review._bag(t) for t in self._user_turns()]
+        want = review._bag(line)
+        if not turns or not want or any(len(want & t) >= SAID * len(want) for t in turns):
             return None
+        return "the user's messages in this chat do not say it"
+
+    def _user_turns(self) -> list[str]:
+        """This chat's logged user turns (its live log: prime prompts, chat_turn); [] when it
+        keeps none here (Claude Code and other apps with their own transcripts)."""
+        if not self._chat:
+            return []
         try:
             rows = (chats.export_root() / chats.LIVE / f"{self._chat[0]}.jsonl").read_text(
                 "utf-8").splitlines()
         except OSError:
-            return None
+            return []
         turns = []
         for x in rows:
             try:
                 r = json.loads(x)
                 if r.get("type") == "user":
-                    turns.append(review._bag(str(r["message"]["content"])))
+                    turns.append(str(r["message"]["content"]))
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
-        want = review._bag(line)
-        if not turns or not want or any(len(want & t) >= SAID * len(want) for t in turns):
-            return None
-        return "the user's messages in this chat do not say it"
+        return turns
 
     def _note_ref(self, ref: str) -> tuple[str, str]:
         """'me/profile', 'concepts/x' or a bare id or concept name -> (kind, id)."""

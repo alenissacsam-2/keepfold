@@ -34,7 +34,7 @@ from keepfold.mcp_server import (
     VERDICTS,
     _pin_day,
 )
-from keepfold.prime_hook import OFF, OFF_LINE
+from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, REFLECT_ASK
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -167,15 +167,29 @@ class LogTools:
         if p.get("verdict") not in ("yes", "no"):
             raise invalid("reconfirm needs payload.verdict: yes or no.")
         cid = claims.resolve(self.vault, p.get("claim"), local_day(self._now()))
-        promote = (p["verdict"] == "yes" and self.session.mode == "reflect"
-                   and not self.session.exposed)
+        reflect = p["verdict"] == "yes" and self.session.mode == "reflect"
+        promote = reflect and not self.session.exposed and self._asked_reflect()
         self._append("log", {"payload": {"kind": "reconfirm", "claim": cid,
                                          "verdict": p["verdict"],
                                          **({"promote": True} if promote else {}),
                                          # plan 5a: Still true in the Keepfold app
                                          **({"confirm": "clicked"} if self.app_clicks
                                             else {})}}, key)
-        return f"Still true: {p['verdict']} (^{cid})"
+        return f"Still true: {p['verdict']} (^{cid})" + (
+            "; still marked (ask): no sign the user asked for this reflect, so Still true in the "
+            "Keepfold app confirms it" if reflect and not promote and not self.session.exposed
+            else "")
+
+    def _asked_reflect(self) -> bool:
+        """Did the user ask for this reflect? A logged user turn says so, or the prompt hook saw
+        the user ask within ASK_FRESH (prime_hook.ASKED). The atlas's Keepfold report, 2 Dec: a
+        model that starts a reflect itself must not promote its own guess."""
+        if any(REFLECT_ASK.search(t) for t in self._user_turns()):
+            return True
+        try:
+            return time.time() - (self.vault.root / ASKED).stat().st_mtime < ASK_FRESH
+        except OSError:
+            return False
 
     def _log_spot_check(self, p: dict, key: str | None) -> str:
         """v6 idea 10: the user's verdict on a model-graded answer from the reflect pack. A
