@@ -1,7 +1,7 @@
 # Keepfold
 
 - **Purpose:** a local-first learner model for students, made of a Markdown + JSONL vault, an MCP server, a CLI and a `/keepfold` skill.
-- **Stack:** Python 3.12 via uv, mcp (FastMCP), ruamel.yaml, typer, python-ulid, stdlib sqlite3 FTS5, fsrs, fastembed (semantic recall).
+- **Stack:** Python 3.14 via uv, mcp (FastMCP), ruamel.yaml, typer, python-ulid, stdlib sqlite3 FTS5, fsrs, fastembed (semantic recall).
 - **Commands:**
   - `uv sync`
   - `uv run keepfold --help`

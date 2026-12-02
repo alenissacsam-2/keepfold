@@ -126,7 +126,7 @@ With `where` and no query, find lists the pages that pass (of `kind` when given;
 | hops | int 0–2 | default 1; graph hops around the seeds |
 | check | bool | default false; the Honest Double, below |
 | chats | bool | default false; true searches imported chat pages at full weight |
-| since | YYYY-MM-DD? | only pages dated on or after it (RR-31; picked from the best 20 hits, so a match ranked past them is missed): a page's `date`, its `Date:` line or a day in its id, else for a note or resource the day its file last changed (Chat's `ask._note_day` rule); an undated page never passes; a malformed or impossible day, or `since` after `until`, is `invalid_argument` |
+| since | YYYY-MM-DD? | only pages dated on or after it (RR-31; filtered inside the ranking, so it picks from every matching page): a page's `date`, its `Date:` line or a day in its id, else for a note or resource the day its file last changed (Chat's `ask._note_day` rule); an undated page never passes; a malformed or impossible day, or `since` after `until`, is `invalid_argument` |
 | until | YYYY-MM-DD? | only pages dated on or before it, as `since` |
 | source | string? | only pages whose import `Source:` line (near the top) names this label, any case: `Git`, `Notes`, `Obsidian`, `Highlights`, `Calendar`, `ChatGPT`…; `mine` keeps the pages no import wrote; blank is `invalid_argument` |
 
