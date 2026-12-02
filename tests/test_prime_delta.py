@@ -82,6 +82,13 @@ def test_greetings_acks_and_slash_commands_add_nothing(vault, prompt):
     assert delta.trivial(prompt) and not delta.trivial("email my professor")
 
 
+def test_a_hindi_or_malayalam_ack_is_trivial_too():
+    for ack in ("ठीक है", "हाँ, धन्यवाद!", "ശരി നന്ദി", "ഓക്കെ"):
+        assert delta.trivial(ack), ack
+    for ask in ("प्रोफेसर को ईमेल लिखो", "എന്റെ പ്രൊഫസർക്ക് ഇമെയിൽ"):
+        assert not delta.trivial(ask), ask
+
+
 def test_the_save_nudge_comes_every_8th_prompt(vault):
     outs = [hook("Revise DBMS normalisation")] + [hook(f"more on joins {i}")
                                                   for i in range(2, 17)]
