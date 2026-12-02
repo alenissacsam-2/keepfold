@@ -758,13 +758,14 @@ class Index:
             if m not in mistakes]
 
     def read(self, id: str, sections: list[str] | None = None, at: int | str | None = None,
-             window: int | None = None) -> dict:
+             window: int | None = None, drop=None) -> dict:
         """A note within READ_CAP_CHARS. `at` (an offset in the body, or a heading) and
         `window` (characters) read a part of it (RR-12). A read cut short ends with the rest's
-        headings and gives `next_at`, the offset to read on from (not for `sections`)."""
+        headings and gives `next_at`, the offset to read on from (not for `sections`). `drop`
+        (body -> body) takes lines out first, so offsets, windows and sections see the rest."""
         id = self._resolve(str(id))
         n = self._notes[id]
-        body = n["body"]
+        body = drop(n["body"]) if drop else n["body"]
         end = len(body.rstrip())
         lo = None  # where the shown text starts in the body; None for sections
         if sections:

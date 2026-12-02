@@ -9,7 +9,7 @@ import time
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, chats, levels, loops, people, prime, render, xray
+from keepfold import access, chats, claims, levels, loops, people, prime, render, review, xray
 from keepfold import session as session_mod
 from keepfold import where as where_mod
 from keepfold.events import live, local_day
@@ -393,6 +393,8 @@ class ReadTools:
         if not check:  # RR-12: the evidence of the top hits, where in the page and what
             for h, row in zip(hits[:EVIDENCE], out["hits"], strict=False):
                 n = self.index._notes[h["id"]]
+                if drop := self._unheld(h["id"]):  # R5a: no held line in a me/ page's passage
+                    n = {**n, "body": drop(n["body"])}
                 row["at"], text = semantic.passage(n, h.get("at", 0), query)
                 row["passage"] = _wrap(h["id"], text)
                 self._expose_on(h["id"], n["kind"], n["fields"])
@@ -486,7 +488,7 @@ class ReadTools:
                     "next": "Private: use it for this task only; never quote it elsewhere."
                     if private else "Cite it as [[" + p["id"] + "]] where it helps."}
         self._refresh_index()
-        out = self.index.read(id, sections, at, window)
+        out = self.index.read(id, sections, at, window, self._unheld(str(id)))
         self._note_open(out["id"])
         objs = {f"{k}:{out['id']}" for k in ("concept", "problem", "mistake", "assessment",
                                               "application", "area", "domain")}
@@ -508,6 +510,21 @@ class ReadTools:
         xray.record(self.vault, "keepfold_read", self.sessions.client,  # R27b: ids only
                     {"read": _hit_ids([out])}, {}, len(str(out.get("text") or "")))
         return out
+
+    def _unheld(self, id: str):
+        """R5a, R5d: for a me/ page, a body filter that drops the lines every serving path holds
+        back (self._held: prime.held and prime.cross_app), by claim id or card key; None else."""
+        if self.index._notes.get(id, {}).get("kind") != "me":  # a me/ page's id is bare
+            return None
+        mute = self._held()
+
+        def drop(body: str) -> str:
+            def held(ln: str) -> bool:
+                m = claims.ID_TAIL.search(ln.rstrip("\r\n"))
+                return bool(m and xray.claim(m.group(1)) in mute) or review.line_key(
+                    id, ln) in mute
+            return "".join(ln for ln in body.splitlines(keepends=True) if not held(ln))
+        return drop
 
     def _similar(self, id: str) -> list[dict]:
         """RR-23: up to READ_SIMILAR pages whose head vector is within semantic.min_cos() of
