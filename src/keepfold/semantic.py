@@ -1633,7 +1633,7 @@ def linked(index: Index, ids: list[str], quiet: dict[str, float] | None = None,
 def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
            rerank_with=None, fuse: str = "weighted", chats: bool = False,
            quiet: dict[str, float] | None = None, explain: dict | None = None,
-           save: bool = True, near: bool = False) -> list[dict]:
+           save: bool = True, near: bool = False, keep=None) -> list[dict]:
     """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
     phonetic BM25 (`_phonetic`); keyword only when `embed` is None or the cosine does not
     count for the query (`cosine_counts`); a cosine under the model's floor (with `near`, its
@@ -1655,7 +1655,9 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     the top 3 are close (`_close`) and the query is not mostly non-Latin letters (the
     cross-encoder is English: `mostly_non_latin`); otherwise they keep the first stage's order.
     `explain` (a dict) is filled with the score parts for `explained`. With `save` False (the
-    app's dry run) the vector cache is read, never written (`vectors`)."""
+    app's dry run) the vector cache is read, never written (`vectors`). With `keep` (page id ->
+    bool) only pages it accepts are scored or linked in, so a filter picks from every match,
+    not from the top `limit` overall."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
     why = "off: no reranker (off unless rerank: true in config, and downloaded)" \
@@ -1663,7 +1665,7 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
         "reranker is English)" if mostly_non_latin(query) else ""
     if not why:
         pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
-                     explain, save, near)
+                     explain, save, near, keep)
         if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder
             if explain is not None:
                 explain["rerank_why"] = "skipped: the top hits are not close"
@@ -1674,7 +1676,8 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
         return rerank(index, query, pool, rerank_with, chats, quiet, out)[:limit]
     if explain is not None:
         explain["rerank_why"] = why
-    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near)
+    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near,
+                 keep)
 
 
 def _close(hits: list[dict]) -> bool:
@@ -1687,7 +1690,8 @@ def _close(hits: list[dict]) -> bool:
 
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
-          explain: dict | None = None, save: bool = True, near: bool = False) -> list[dict]:
+          explain: dict | None = None, save: bool = True, near: bool = False,
+          keep=None) -> list[dict]:
     fu = fusion(embed)
     floor = fu.floor
     kw = raw_kw = _keyword(index, query)
@@ -1728,7 +1732,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     # after the floors, so a chat page that is the only match still shows
     now, older = is_current(query), older_versions(index)
     score = {i: sc * w for i, sc in score.items()
-             if (w := _weight(index, i, chats, quiet, now, older))}
+             if (keep is None or keep(i)) and (w := _weight(index, i, chats, quiet, now, older))}
     if explain is not None:
         explain.update(cos=raw_cos, kw=raw_kw, ph=raw_ph, cover=cover, ph_cover=ph_cover,
                        at=at, fused=fused, score=score, chats=chats, quiet=quiet, current=now,
@@ -1749,7 +1753,8 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
             nxt = []
             for f in frontier:
                 for n, typ in _neighbours(index, f):
-                    if n in seen or n not in index._notes or (quiet or {}).get(n) == 0:
+                    if n in seen or n not in index._notes or (quiet or {}).get(n) == 0 \
+                            or keep is not None and not keep(n):
                         continue
                     seen.add(n)
                     nxt.append(n)
@@ -1778,13 +1783,13 @@ def search(index: Index, query: str, limit: int = 8, hops: int = 1,
            rerank: bool = True, chats: bool = False,
            quiet: dict[str, float] | None = None,
            explain: dict | None = None, save: bool = True,
-           near: bool = False) -> tuple[list[dict], str]:
+           near: bool = False, keep=None) -> tuple[list[dict], str]:
     """`recall` with the downloaded model (and the reranker when present, on and `rerank`);
     without the embedder, keyword + graph and the NOT_SET_UP notice (never a download)."""
     embed = embedder_at(index.vault.root)
     ce = load_reranker() if rerank else None
     return recall(index, query, embed, limit, hops, ce, chats=chats, quiet=quiet,
-                  explain=explain, save=save, near=near), \
+                  explain=explain, save=save, near=near, keep=keep), \
         "" if embed else NOT_SET_UP
 
 

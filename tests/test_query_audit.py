@@ -257,3 +257,16 @@ def test_the_oldest_of_a_range_comes_first_past_the_newest_few(vault, root):
     _episodes(root)
     assert find(Vault(root), "earliest in January")[:2] == ["ep-0", "ep-1"]
     assert find(Vault(root), "latest in January")[0] == "ep-9"
+
+
+def test_a_range_picks_from_every_match_not_the_top_twenty(vault, root):
+    for k in range(25):  # words and meaning: they outrank the one page in the range
+        note(root, f"notes/may-{k}.md", f"title: Automobile {k}\ndate: 2026-05-{k % 28 + 1:02d}\n",
+             f"# Automobile {k}\n\nAn automobile note.")
+    note(root, "notes/october.md", "title: Vehicle diary\ndate: 2026-10-12\n",
+         "# Vehicle diary\n\nA vehicle by meaning only.")  # no word of the question
+    v = Vault(root)
+    assert "october" in recall(v, "what did I learn about automobile last month")
+    c = _server(v)
+    assert [h["id"] for h in c.keepfold_recall("automobile", since="2026-10-01",
+                                               until="2026-10-31")["hits"]] == ["october"]

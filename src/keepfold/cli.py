@@ -2667,7 +2667,7 @@ def recall_cmd(query: str,
         keep = tools._q_keep(q, None)
     hits, notice = semantic.search(idx, q.topic, semantic.MAX_LIMIT if tools else limit, hops,
                                    quiet=harvest.quiet(EventLog(v).iter_events()), explain=ex,
-                                   near=tools is None)  # as keepfold_recall
+                                   near=tools is None, keep=keep)  # as keepfold_recall
     if tools:  # index.find's top-ups carry no score
         hits = [{"score": 0.0, **h} for h in tools._q_hits(
             q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))]
