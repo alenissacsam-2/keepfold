@@ -9,6 +9,7 @@ view: `keepfold dashboard` rewrites index.md, and the app's live home is the das
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -115,6 +116,19 @@ class SessionManager:
         # R3-4: fields the Keepfold app's Review click adds to each change it writes ({card}),
         # set by app/server.py around one click; never tool input
         self.stamp: dict = {}
+        self._leased = -1  # vault.writes at the last lease
+
+    def lease(self) -> None:
+        """#53: lease the files the current session wrote so far to it (`lease`), after any
+        new write; the MCP server calls it after each tool call."""
+        s = self.current
+        if s is not None and self.vault.writes != self._leased:
+            try:  # it must never fail the call whose writes it leases
+                lease(self.vault, s.id, self.vault.wrote_since(s.mark))
+            except (VaultError, OSError) as e:
+                log.warning("session lease not written: %s", e)
+                return
+            self._leased = self.vault.writes
 
     def serve(self, ids) -> None:
         """A harvest bundle's chat ids, served in the current session (which must be open)."""
@@ -615,12 +629,53 @@ def _commit_session(vault: Vault, evlog: EventLog, sid: str, mode: str, mark: in
     sessions own are left for those sessions' own commits."""
     events = list(evlog.iter_events())
     owned = _owned(vault, events)
+    for s, ps in leases(vault).items():  # #53: what their processes wrote with no change event
+        owned.setdefault(s, set()).update(vault.root / p for p in ps)
     closed = {e.get("session") for e in events if e.get("kind") == "close"}
     others = set().union(*(ps for s, ps in owned.items() if s != sid and s not in closed))
-    return _commit(vault, f"keepfold: session {sid} {mode}",
-                   owned.get(sid, set()) | vault.wrote_since(mark),
-                   before=f"keepfold: other changes before session {sid}", exclude=others,
-                   withheld=withheld)
+    commit = _commit(vault, f"keepfold: session {sid} {mode}",
+                     owned.get(sid, set()) | vault.wrote_since(mark),
+                     before=f"keepfold: other changes before session {sid}", exclude=others,
+                     withheld=withheld)
+    try:  # closed sessions leave the lease file; a failure here never fails the close
+        with vault.lock():
+            if (held := leases(vault)).keys() & (closed | {sid}):
+                _write_leases(vault, {s: p for s, p in held.items() if s not in closed | {sid}})
+    except (VaultError, OSError) as e:
+        log.warning("session lease not cleared: %s", e)
+    return commit
+
+
+LEASES = ".keepfold/open-sessions.json"
+
+
+def leases(vault: Vault) -> dict[str, list[str]]:
+    """#53: open session id -> the vault files (relative, posix) its process wrote, as that
+    process last leased them ({} when there is no readable file)."""
+    try:
+        data = json.loads((vault.root / LEASES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {s: [p for p in ps if isinstance(p, str)] for s, ps in data.items()
+            if isinstance(ps, list)} if isinstance(data, dict) else {}
+
+
+def _write_leases(vault: Vault, data: dict[str, list[str]]) -> None:
+    vault.write_text(vault.root / LEASES, json.dumps(data, sort_keys=True))
+
+
+def lease(vault: Vault, sid: str, paths) -> None:
+    """#53: lease `paths` (files open session `sid` wrote in this process) to `sid`. Events
+    name only the pages a change record names, not a journal line or inbox.md, so without it
+    another process's close swept those into its `other changes` commit and `undo sid` missed
+    them; a sweep close of `sid` commits them as its own."""
+    root = vault.root
+    rels = sorted(p.relative_to(root).as_posix() for p in map(Path, paths)
+                  if p.is_relative_to(root) and not p.is_relative_to(root / ".keepfold"))
+    with vault.lock():
+        data = leases(vault)
+        if data.get(sid, []) != rels:
+            _write_leases(vault, {**data, sid: rels})
 
 
 def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetime,

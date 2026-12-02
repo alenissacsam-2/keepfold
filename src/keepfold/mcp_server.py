@@ -728,6 +728,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             if ((name, kwargs.get("kind")) == ("keepfold_log", "capture")
                     or (name == "keepfold_add" and kwargs.get("raw_text"))):
                 self.sessions.expose()  # v5 F3: a capture brought external text in
+            self.sessions.lease()  # #53: another process's close leaves this session's files
         except VaultError as e:
             out = {"error": e.code, "message": str(e)}
             if e.code == "unknown_concept":  # where a new concept can go (dogfood r4 #10)

@@ -676,6 +676,34 @@ def test_two_open_sessions_each_commit_only_their_own_notes(tmp_path, clock):
     assert git(root, "status", "--porcelain") == ""
 
 
+def test_an_open_sessions_unlogged_writes_stay_out_of_another_close(tmp_path, clock):
+    """#53: b, in another server, writes inbox.md (no change event names it) and leases it.
+    a's close leaves it out of its `other changes` commit, which still takes an Obsidian
+    edit; b's close (a sweep's, as if b's server had gone) commits it as b's, and the lease
+    file empties."""
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    (root / ".gitignore").write_text(".keepfold/*\n")
+    git(root, "init", "-q")
+    a, b = (SessionManager(Vault(root), clock=clock) for _ in range(2))
+    a.start()
+    sb = b.start().id
+    b.vault.write_text(root / "inbox.md", "- from b\n")
+    b.lease()
+    assert "inbox.md" in sm_mod.leases(a.vault)[sb]
+    (root / "notes").mkdir(exist_ok=True)
+    (root / "notes/hand.md").write_text("# Written in Obsidian\n", encoding="utf-8")
+    clock.tick(minutes=5)
+    a.close()
+    assert "notes/hand.md" in files_in(root, "HEAD~1")
+    assert "inbox.md" not in files_in(root, "HEAD") | files_in(root, "HEAD~1")
+    clock.tick(hours=3)
+    assert sweep(Vault(root), clock, force=True) == [sb]
+    assert subjects(root)[0] == f"keepfold: session {sb} learn"
+    assert "inbox.md" in files_in(root, "HEAD")
+    assert sm_mod.leases(a.vault) == {} and git(root, "status", "--porcelain") == ""
+
+
 def test_a_new_file_deleted_before_the_commit_does_not_fail_it(tmp_path):
     import subprocess
 
