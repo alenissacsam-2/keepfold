@@ -93,6 +93,7 @@ OpenMemory: https://mem0.ai/blog/introducing-openmemory-mcp (2025 announcement: 
   - [Install on macOS and Linux](#install-on-macos-and-linux)
   - [Development](#development)
 - [Found a problem?](#found-a-problem)
+- [Thanks](#thanks)
 - [License](#license)
 
 ## Made for vibe coding
@@ -696,6 +697,14 @@ Layout in brief: `src/keepfold/` is the Python package (`vault.py` for every wri
 ## Found a problem?
 
 In the app, open Status, then Something not working?, and press Copy details: it copies versions and what is on or off, never your notes, chats, browsing or file paths. Paste it into a new report on the [Issues page](https://github.com/alenissacsam-2/keepfold/issues/new/choose); see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Thanks
+
+Keepfold learned from other open-source memory projects. These are the ones an idea in Keepfold came from. We took ideas, not code, and wrote our own version of each.
+
+- [Agent Memory Atlas](https://github.com/neoneye/agent-memory-atlas): a code-grounded guide to over 900 memory systems. It is how we found the projects below.
+- [QMD](https://github.com/tobi/qmd): how the optional reranker's order is blended with the first search's order, so the top few results stay put unless the reranker is sure.
+- [Graft](https://github.com/AEndrix03/Graft) and [eidetic](https://github.com/LARIkoz/eidetic): labelling thin matches as weak instead of passing them on as answers. When a search runs on words alone, `keepfold_recall` now marks such hits as weak and names the missing word.
 
 ## License
 
