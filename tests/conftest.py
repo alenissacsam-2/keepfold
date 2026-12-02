@@ -2,11 +2,13 @@
 `FakeEmbed`) are imported with `from conftest import ...`; a file whose tests all need the
 isolated `home` sets `pytestmark = pytest.mark.usefixtures("home")`."""
 
+import ctypes
 import json
 import os
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import anyio
@@ -25,6 +27,15 @@ _n = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
 for _i, (_key, _value) in enumerate((("maintenance.auto", "false"), ("gc.auto", "0")), _n):
     os.environ[f"GIT_CONFIG_KEY_{_i}"], os.environ[f"GIT_CONFIG_VALUE_{_i}"] = _key, _value
 os.environ["GIT_CONFIG_COUNT"] = str(_n + 2)
+
+# the expected days assume a zone at or east of UTC (a day rolls over at 04:00 local): pin UTC,
+# as CI runs, so a machine in the Americas gets the same days (issue 2: a Mac in Los Angeles
+# failed 11 date tests). Subprocesses inherit TZ; this process reads it again here
+os.environ["TZ"] = "UTC0"
+if hasattr(time, "tzset"):
+    time.tzset()
+else:  # Windows: the C runtime read TZ at start-up
+    ctypes.cdll.ucrtbase._tzset()
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short — ✓\n"
