@@ -14,6 +14,11 @@ from keepfold import dates
 from keepfold.dates import _B, _E
 from keepfold.index import STOPWORDS
 
+# "my latest X": a search hit scoring under this share of the best is weak, and `order` puts
+# weak rows after the rest, so a weak match never comes before the pages clearly about X
+# (bench, 2 Dec 2026: first/latest questions through keepfold_recall .366 -> .681 with Fast,
+# .710 -> .872 with Best for meaning; .70 to .80 score the same)
+SORT_SURE = 0.75
 # a named service -> (its name, its sites); every site is a "video" one in browse.lists
 SERVICES = (
     (r"you\s*tube|\byt\b|यूट्यूब|യൂട്യൂബ്?", "YouTube", ("youtube.com", "youtu.be")),
@@ -114,10 +119,15 @@ class Query(NamedTuple):
         never an undated one with a range."""
         return self.between is None or bool(day) and self.lo <= day <= self.hi
 
-    def order(self, rows: list, day=lambda r: r.get("day") or "") -> list:
-        """`rows` earliest or latest first by `day`, undated last, each tie in its rank."""
+    def order(self, rows: list, day=lambda r: r.get("day") or "", weak=None) -> list:
+        """`rows` earliest or latest first by `day`, undated last, each tie in its rank; the
+        rows `weak` says yes to (a match under SORT_SURE of the best) after the rest, in the
+        same order."""
         if not self.sort:
             return list(rows)
+        if weak is not None:
+            return self.order([r for r in rows if not weak(r)], day) \
+                + self.order([r for r in rows if weak(r)], day)
         return sorted((r for r in rows if day(r)), key=day, reverse=self.sort == "new") \
             + [r for r in rows if not day(r)]
 

@@ -193,12 +193,16 @@ def test_the_app_list_explains_in_json(vault, monkeypatch):
 
 
 def test_a_weak_match_never_comes_before_the_pages_clearly_about_it(vault, root):
-    # newer than every car page and about cooking: it shares only "car" with the question
-    note(root, "notes/pasta.md", "title: Pasta night\ndate: 2026-11-29\n",
-         "# Pasta night\n\nCooking pasta in the kitchen; the recipe came by car.")
+    # newer than every car page and half about cooking: over the meaning floor (cosine .71 on
+    # FakeEmbed's axes), yet only "car" of the question's words, so under 0.75 of the best
+    note(root, "notes/pasta.md", "title: Night out\ndate: 2026-11-29\n",
+         "# Night out\n\nA car and pasta.")
     got = [h["id"] for h in _server(Vault(root)).keepfold_recall("latest car motor",
                                                                   limit=12)["hits"]]
     assert got[0] == "car-yesterday" and got[-1] == "pasta", got  # still listed, after them
+    for path in (chat_no_model, ask_no_model):  # Chat's search and `keepfold ask` too
+        got = path(Vault(root), "latest car motor")
+        assert got[0] == "car-yesterday" and "pasta" not in got[:got.index("car-first")], got
 
 
 def _episodes(root):

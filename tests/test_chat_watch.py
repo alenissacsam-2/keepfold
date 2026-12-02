@@ -90,7 +90,7 @@ def vault(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor basics.")
     note(root, "notes/kitchen-day.md", "title: Kitchen day\ndate: 2026-11-28\n",
-         "# Kitchen day\n\nCooking pasta at home. A car motor video too.")
+         "# Kitchen day\n\nFixed the car motor at home; the car motor runs now.")
     note(root, "notes/old-motor.md", "title: Old motor\ndate: 2026-05-02\n",
          "# Old motor\n\nThe first car motor I took apart.")
     day = "kind: browse\nprivate: true\ndate: {}\n"

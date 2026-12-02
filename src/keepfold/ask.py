@@ -315,6 +315,11 @@ def _fuse(arms: list[list[dict]], start: tuple[int, ...] = ()) -> list[dict]:
     return [first[k][2] for k in sorted(score, key=lambda k: (-score[k], *first[k][:2]))]
 
 
+def _weak(p: dict) -> bool:
+    """A passage `_passages` found under SORT_SURE of its search's best (for `Query.order`)."""
+    return p.get("_weak", False)
+
+
 def _matched(ex: dict, i: str) -> float:
     """How well page `i` matched a search (`ex`, recall's explain dict): its raw arms weighed
     as recall weighs them, the phonetic arm too; no floors and no page weights."""
@@ -414,8 +419,18 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
         found = iter(_fuse([visits, *arms], (0, 0, 0, 0, TIME_AT, LINK_AT)))
     else:
         found = iter(_fuse([*arms, visits], (0, 0, 0, TIME_AT, LINK_AT, 0)))
-    if order:  # earliest or latest of the pages that match (every arm is floored now)
-        found = iter(reading.order(list(found)))
+    if order:  # earliest or latest of the pages that match (every arm is floored now), the
+        # ones the search scored under SORT_SURE of its best after the rest (_weak, which the
+        # re-sorts in `results` and `ask` keep), as keepfold_recall
+        from keepfold.query import SORT_SURE  # lazy, as `results` imports it
+
+        cut = SORT_SURE * max((h["score"] for h in hits), default=0)
+        weak = {h["id"] for h in hits if h["score"] < cut}
+        found = list(found)
+        for p in found:
+            if p.get("_id") in weak:
+                p["_weak"] = True
+        found = iter(reading.order(found, weak=_weak))
     if between is not None:
         def listed():  # read only when the search left room
             yield from _dated(vault, idx, between, topic)
@@ -689,7 +704,7 @@ def results(found: list[dict], question: str, today: date, why: str = "") -> str
     from keepfold import chat_pages, chat_study, query
 
     q = query.parse(question, today)
-    found[:] = q.order(found)  # by day, undated last; a stable sort keeps rank in a day
+    found[:] = q.order(found, weak=_weak)  # by day, undated last; stable: rank in a day
     why = f" ({why})" if why else ""
     said = [q.explain()] if q.explain() else []
     if not found:
@@ -745,7 +760,7 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
         return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}
                                               for n, p in enumerate(found, 1)],
                 "model": "Keepfold search (no local model)", **said}
-    found[:] = q.order(found)
+    found[:] = q.order(found, weak=_weak)
     if not found:
         return {"answer": "I don't know from your archive.", "sources": [],
                 "model": runner.describe(), **said}

@@ -54,11 +54,6 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
 
 log = logging.getLogger(__name__)
 VISITS_MAX = 5  # SEARCH3: visit items a recall, find or context adds
-# "my latest X": the hits scoring at least this share of the best come first, each part earliest
-# or latest first, so a weak match never comes before the pages clearly about X (bench, 2 Dec
-# 2026: first/latest questions through keepfold_recall .366 -> .681 with Fast, .710 -> .872
-# with Best for meaning; .70 to .80 score the same)
-SORT_SURE = 0.75
 
 
 class ReadTools:
@@ -146,11 +141,12 @@ class ReadTools:
             hits += [{"summary": "", **h, "match": h.get("match", "keyword")} for h in more
                      if h["id"] not in have]
         if q is not None and q.sort:
-            day = self._hit_day()
-            top = 0 if q.bare else SORT_SURE * max((h.get("score") or 0 for h in hits),
+            from keepfold.query import SORT_SURE  # keepfold.dates stays out of MCP start-up
+
+            cut = 0 if q.bare else SORT_SURE * max((h.get("score") or 0 for h in hits),
                                                    default=0)
-            hits = q.order([h for h in hits if (h.get("score") or 0) >= top], day=day) \
-                + q.order([h for h in hits if (h.get("score") or 0) < top], day=day)
+            hits = q.order(hits, day=self._hit_day(),
+                           weak=lambda h: (h.get("score") or 0) < cut)
         return hits[:cap]
 
     def _searched(self, kinds: tuple, keep, by: str, chats: bool | None = None) -> dict:
