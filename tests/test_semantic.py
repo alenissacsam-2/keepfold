@@ -259,6 +259,21 @@ def test_question_words_do_not_hold_the_cover(root):
     assert semantic._keyword(idx, "what is the") == {}  # stopwords still match nothing
 
 
+def test_hindi_and_malayalam_function_words_do_not_hold_the_cover(root, monkeypatch):
+    # a multilingual model: its cosine counts for Devanagari, so the cover rule applies
+    monkeypatch.setattr(semantic, "_model_name", lambda: "onnx-community/embeddinggemma-2-ONNX")
+    note(root, "notes/passport.md", "title: पासपोर्ट\n",
+         "# पासपोर्ट\n\nपासपोर्ट के लिए कागज़। फ़ीस ऑनलाइन भरनी है।")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    # "riding lessons' fee": "की" (of) and "फ़ीस" held 2 of 4 terms, the cover, so the passport
+    # page was a hit; with "की" out it is 1 of 3
+    assert semantic._words("घुड़सवारी सीखने की फ़ीस") == ["घुडसवारी", "सीखने", "फीस"]
+    assert "passport" not in ids(semantic.recall(idx, "घुड़सवारी सीखने की फ़ीस", FakeEmbed(), hops=0))
+    assert semantic._words("ഓണസദ്യയ്ക്ക് എന്തൊക്കെ വിഭവങ്ങൾ വേണം") == ["ഓണസദ്യയ്ക്ക്", "വിഭവങ്ങൾ"]
+    assert semantic._words("kya hai") == ["kya", "hai"]  # romanised words stay
+
+
 def test_reranker_skipped_when_the_top_is_clear(root, idx):
     calls = []
 
