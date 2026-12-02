@@ -514,6 +514,11 @@ _WATCH_WORDS = frozenset(
     "ഞാൻ എന്റെ എനിക്ക് എന്തൊക്കെ എന്ത് എന്താണ് ഏത് ഏതൊക്കെ എത്ര കണ്ടു കണ്ടത് കണ്ട ആദ്യം "
     "ആദ്യമായി അവസാനം അവസാനമായി വീഡിയോ വീഡിയോകൾ രാത്രി സിനിമ സിനിമകൾ ഷോ എപ്പിസോഡ് "
     "എപ്പിസോഡുകൾ സീരീസ്".split())
+# a language the question names filters what was watched by its title, in that script or
+# naming it ("Malayalam series I watched last week"). shortcut: a Devanagari title counts as
+# Hindi, and a Hindi song titled in English letters does not; tell more apart if users ask
+_LANGS = (("Malayalam", re.compile(r"\bmalayala\w*|മലയാള\S*|मलयालम", re.I), re.compile("[ഀ-ൿ]")),
+          ("Hindi", re.compile(r"\bhindi\w*|हिंदी|हिन्दी|ഹിന്ദി", re.I), re.compile("[ऀ-ॿ]")))
 WATCH_SHOWN = 40  # items listed; the rest are counted
 # what counts as watched and a title's service tail: the visit items' rules (one place)
 _NOT_WATCHED, _TAIL = visit_items.NOT_WATCHED, visit_items.TAIL
@@ -534,7 +539,10 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
             said or _WATCH_VERB.search(rest) or (named and _VIDEO_NOUN.search(rest))
             or (_SAW.search(rest) and (named or _VIDEO_NOUN.search(rest)))):
         return None
+    langs = [name for name, rx, _ in _LANGS if rx.search(rest)]
     bare = rest
+    for _, rx, _ in _LANGS:  # a language named filters by the title, no topic either
+        bare = rx.sub(" ", bare)
     for rx, _, _ in SERVICES:  # a service's name, with Malayalam's "on" (യൂട്യൂബിൽ), is no topic
         bare = re.sub(rf"(?:{rx})(?:ി(?:ൽ|ലെ))?", " ", bare, flags=re.I)
     words = {w for w in topic(bare, (0, 0)).split() if not w.isdigit()}
@@ -542,7 +550,7 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
         return None
     old = bool(_EARLY.search(rest))
     return {"sites": {s for _, ss in named for s in ss} or None,
-            "names": [n for n, _ in named], "old": old,
+            "names": [n for n, _ in named], "langs": langs, "old": old,
             "one": (old or bool(_LATE.search(rest))) and not _PLURAL.search(rest)
             and not _HOW_MANY.search(rest),
             "count": bool(_HOW_MANY.search(rest))}
@@ -632,7 +640,11 @@ def watch_list(vault: Vault, text: str, got, sources: dict, today: date | None =
                                                                                today.isoformat())
     items = sorted(_watched(vault, lo, hi, sources, q["sites"]), key=lambda x: x[1],
                    reverse=not q["old"])
-    what = " or ".join(q["names"]) + " " if q["names"] else ""
+    if q["langs"]:  # its script in the title, or its name in the title or channel
+        items = [x for x in items if any(name.search(f"{x[2]} {x[3]}") or script.search(x[2])
+                                         for n, name, script in _LANGS if n in q["langs"])]
+    what = " ".join(" or ".join(q[k]) for k in ("langs", "names") if q[k])
+    what += " " if what else ""
     a, b = (got[0], min(got[1], today)) if got else (None, None)
     when = ("on " if a == b else "from ") + _span(a, b, today) if got else \
         "in everything Keepfold has stored"
@@ -647,7 +659,10 @@ def watch_list(vault: Vault, text: str, got, sources: dict, today: date | None =
         if got and stored and lo < stored and not any(x[0] < stored for x in items) else []
     if not items:
         on = f" on {' or '.join(q['names'])}" if q["names"] else ""
-        return "\n".join([f"No videos you watched{on} are stored {when}.", *tail])
+        lang = " or ".join(q["langs"])
+        return "\n".join([f"No {lang + ' ' if lang else ''}videos you watched{on} are stored "
+                          f"{when}.", *([f"A video counts as {lang} by a title in its script "
+                                         "or one that names it."] if lang else []), *tail])
     cite = cite if cite is not None else []
     pages: dict = {}
 

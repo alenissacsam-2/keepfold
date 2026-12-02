@@ -186,6 +186,33 @@ def test_the_i_may_be_left_out(q):  # and "which videos", "which film" in both
     assert chat.asks_watch(q, TODAY) is not None
 
 
+MALAYALAM = ["**2 Malayalam videos** you watched from 23 Nov to 29 Nov, newest first:",
+             "- **Bigg Boss Malayalam Day 90** · JioHotstar",
+             "- **മലയാളം സിനിമ ട്രെയിലർ Official Trailer** · Goodwill · YouTube"]
+LANG = {"Malayalam videos I watched this week": MALAYALAM,
+        "ഈ ആഴ്ച ഞാൻ കണ്ട മലയാളം വീഡിയോകൾ": MALAYALAM,
+        "is hafte maine kaun se Hindi videos dekhe": [
+            "**1 Hindi video** you watched from 23 Nov to 29 Nov, newest first:",
+            "- **तुम ही हो - पूरा गाना** · T-Series · YouTube"]}
+
+
+@pytest.mark.parametrize("q", LANG)
+def test_a_language_named_filters_by_the_title(vault, q):
+    # the title's script or the language's name; "Kal Ho Naa Ho", a Hindi song titled in
+    # English letters, is not told apart
+    said = _said(_turn(vault, q, None)[1])
+    for line in LANG[q]:
+        assert line in said.splitlines(), (line, said)
+    assert "Kal Ho" not in said and "Attention" not in said
+
+
+def test_no_match_says_how_a_language_is_told(vault):
+    said = _said(_turn(vault, "Hindi videos I watched yesterday", None)[1])
+    assert said.splitlines() == ["No Hindi videos you watched are stored on 28 Nov.",
+                                 "A video counts as Hindi by a title in its script or one that "
+                                 "names it."]
+
+
 def test_a_topic_keeps_script_words_whole():  # not split at their vowel signs
     assert chat.topic("मैंने गाना सुना", (0, 0)).split() == ["मैंने", "गाना", "सुना"]
 
