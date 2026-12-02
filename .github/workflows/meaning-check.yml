@@ -3,7 +3,7 @@ name: Meaning check
 # Manual only. Proves that Fast (bge-small) and Best for meaning (EmbeddingGemma 2) download,
 # load and search on macOS and Ubuntu: `keepfold model download` fetches both into a temp HOME,
 # the search benchmark runs on them, and the job fails if either "all" nDCG@10 is clearly broken
-# (Windows: Fast .764, Best .869). No secrets, free runners.
+# (Windows, macOS and Ubuntu on 2 Dec 2026: Fast .780, Best .873). No secrets, free runners.
 on:
   workflow_dispatch:
 
