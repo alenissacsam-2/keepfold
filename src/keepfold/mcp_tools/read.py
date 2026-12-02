@@ -401,17 +401,28 @@ class ReadTools:
         if notice:
             out["notice"] = notice
         # RR-14: weak when, with the model, no hit cleared the meaning floor (keyword or
-        # linked hits only); a range's own pages, listed for a question with no words, are not
-        weak = bool(hits) and not notice and all(h["match"] not in ("similar", "dated")
-                                                 for h in hits)
+        # linked hits only); a range's own pages, listed for a question with no words, are not.
+        # When the cosine does not count (no model, or Fast on a Hindi question), every hit is
+        # a keyword one, so a word in no page and a thin top decide it (semantic.weak_word).
+        words = q.topic if q else query
+        embed = semantic.embedder_at(self.vault.root)
+        # a sort or a range listing ("dated") answers by the filter, not by the words
+        listed = bool(q and q.sort) or any(h["match"] == "dated" for h in hits)
+        gap = "" if check or listed else semantic.weak_word(self.index, words, hits, embed)
+        if embed is not None and semantic.cosine_counts(words, embed):
+            weak = bool(hits) and not notice and all(h["match"] not in ("similar", "dated")
+                                                     for h in hits)
+        else:
+            weak = bool(gap)
         if hits and not weak:
             out["next"] = self._next("Call keepfold_read on an id for details (with a hit's at= "
                                      "to read around its passage); cite pages as [[id]].")
         else:
             out["searched"] = self._searched((), keep, "keyword" if notice else
                                              "keyword + meaning", chats)
-            out["next"] = self._next(self._absent(out["searched"], weak, "Try other words"
-                                                  + ("." if chats else " or chats=true.")))
+            out["next"] = self._next(self._absent(out["searched"], weak, (
+                f'No page has "{gap}"; these hits share only other words. ' if gap else "")
+                + "Try other words" + ("." if chats else " or chats=true.")))
         if not check and (seen := self._visits(q.topic if q else query, q)):
             out["visits"] = _wrap("visits", "\n".join(seen))  # SEARCH3: no page ids
         if check:

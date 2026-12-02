@@ -1520,6 +1520,42 @@ def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
     return {i: c / len(hits) for i, c in n.items()}
 
 
+WEAK_COVER = 0.45  # the share of the query's IDF weight a top hit needs to not be weak
+# what a request asks an AI app to do, not what it is about: "review my SQL query" is about SQL
+# (keepfold_prime gets requests; loop_eval's Related lost a page to "review", 2 Dec)
+INSTRUCTION_WORDS = frozenset((
+    "write", "make", "help", "explain", "review", "recommend", "suggest", "plan", "create",
+    "build", "draft", "check", "debug", "find", "list", "summarise", "summarize", "compare",
+    "convert", "translate", "generate", "prepare", "improve", "update", "quiz", "teach",
+    "solve", "revise", "practise", "practice", "study", "learn", "please", "need", "want",
+    "give", "tell", "show", "using", "setup"))
+
+
+def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
+    """For words alone (no model, or one whose cosine does not count for `query`): a query word
+    of 4+ letters that no page has, by letters or sound, when none of the top 3 `hits` holds
+    WEAK_COVER of the query's IDF weight or a query word in its title ("" otherwise, and always
+    with a counting cosine). Measured on the bench (2 Dec): it flags 3 of the 5 no-answer
+    questions that get hits ("piano class fees" in Malayalam) and 3 of 135 answered ones,
+    where "any word in no page" alone flagged 48. A label only: the hits stay."""
+    if not hits or embed is not None and cosine_counts(query, embed):
+        return ""
+    words = list(dict.fromkeys(w for w in _words(query) if w not in INSTRUCTION_WORDS))
+    has = {w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
+    gap = next((w for w in words if len(w) >= 4 and not has[w]), "")
+    if not gap:
+        return ""
+    n = len(index._notes)
+    idf = {w: math.log((n + 1) / (1 + len(p))) for w, p in has.items()}
+    total = sum(idf.values()) or 1.0
+    for h in hits[:3]:
+        got = [w for w in words if h["id"] in has[w]]
+        title = normalize_for_search(index._notes.get(h["id"], {}).get("title", "").lower())
+        if sum(idf[w] for w in got) / total >= WEAK_COVER or any(w in title for w in got):
+            return ""
+    return gap
+
+
 def _keyword(index: Index, query: str) -> dict[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1."""
     return _scaled(index, f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?", _terms(query))
