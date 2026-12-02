@@ -137,13 +137,13 @@ class AddTools:
     def _add_note(self, kind: str, title: str, parent: str | None, fields: dict,
                   force: bool, raw_text: str | None = None, exposed: bool = False) -> str:
         extra = set(fields) - ADD_FIELDS[kind]
-        if extra:
-            raise invalid(f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
-                       f"{', '.join(sorted(ADD_FIELDS[kind]))}.")
-        for name, value in fields.items():
-            allowed = ENUMS.get((kind, name))
-            if allowed and (not isinstance(value, str) or value not in allowed):
-                raise invalid(f"{name} must be one of {', '.join(sorted(allowed))}.")
+        problems = [f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
+                    f"{', '.join(sorted(ADD_FIELDS[kind]))}."] if extra else []
+        problems += [f"{name} must be one of {', '.join(sorted(allowed))}."
+                     for name, value in fields.items() if (allowed := ENUMS.get((kind, name)))
+                     and (not isinstance(value, str) or value not in allowed)]
+        if problems:  # all at once: a client fixes its call in one retry, not one per field
+            raise invalid(" ".join(problems))
         if kind == "note" and "scope" in fields and fields["scope"] not in access.SCOPES:
             raise invalid(f"scope must be one of {', '.join(access.SCOPES)}.")  # G4 playbooks
         if kind == "assessment":
