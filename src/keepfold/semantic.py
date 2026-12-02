@@ -1529,6 +1529,13 @@ INSTRUCTION_WORDS = frozenset((
     "convert", "translate", "generate", "prepare", "improve", "update", "quiz", "teach",
     "solve", "revise", "practise", "practice", "study", "learn", "please", "need", "want",
     "give", "tell", "show", "using", "setup"))
+# the chat around a request: greetings, politeness, request framing, connectives, time adverbs.
+# Chosen by category before measuring (G1b, 2 Dec): a lead-in such as "sorry to bother you
+# again, ..." flagged 16 of 147 answerable bench questions weak on "sorry"; without these, 0
+CHAT_WORDS = frozenset("""hey hello thanks thank sorry kindly okay quick quickly short brief
+briefly simple simply question questions asking ask asked wondering curious bother again also
+just really because since though although while before after during until unless whether today
+tomorrow yesterday tonight now later soon already still yet morning evening night week""".split())
 
 
 def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
@@ -1541,7 +1548,8 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     if not hits or embed is not None and cosine_counts(query, embed):
         return ""
     words = list(dict.fromkeys(w for w in _words(query) if w not in INSTRUCTION_WORDS))
-    has = {w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
+    words = [w for w in words if w not in CHAT_WORDS] or words
+    has ={w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
     gap = next((w for w in words if len(w) >= 4 and not has[w]), "")
     if not gap:
         return ""

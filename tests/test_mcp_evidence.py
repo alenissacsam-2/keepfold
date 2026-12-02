@@ -85,6 +85,9 @@ def test_words_alone_label_a_thin_match_weak(vault):
         assert "searched" not in c.keepfold_recall(q), q
     # an instruction verb is what the request asks, not what it is about
     assert "searched" not in c.keepfold_recall("review the automobile motor")
+    # nor is the chat around it: "sorry" and "bother" are in no page
+    assert "searched" not in c.keepfold_recall("sorry to bother you again, the car motor? thanks")
+    assert 'No page has "zebra"' in c.keepfold_recall("okay so, zebra giraffe automobile")["next"]
 
 
 def test_prime_names_its_sources_and_their_dates(vault, monkeypatch):
