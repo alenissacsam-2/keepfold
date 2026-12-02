@@ -1528,7 +1528,14 @@ INSTRUCTION_WORDS = frozenset((
     "build", "draft", "check", "debug", "find", "list", "summarise", "summarize", "compare",
     "convert", "translate", "generate", "prepare", "improve", "update", "quiz", "teach",
     "solve", "revise", "practise", "practice", "study", "learn", "please", "need", "want",
-    "give", "tell", "show", "using", "setup"))
+    "give", "tell", "show", "using", "setup")) | frozenset(normalize_for_search(w) for w in (
+    # the same request verbs in Hindi and Malayalam, in their common forms (search, find, tell,
+    # explain, show, write, make, remember), from the grammar
+    "खोज खोजो खोजें खोजना खोजने खोजिए ढूंढ ढूंढो ढूंढें ढूंढना ढूंढने ढूंढिए ढूँढो बताओ बताएं "
+    "बताइए बताना समझाओ समझाइए समझाना दिखाओ दिखाइए लिखो लिखिए बनाओ बनाइए याद "
+    "കണ്ടെത്തുക കണ്ടെത്തൂ കണ്ടെത്തുന്ന കണ്ടെത്തി തിരയുക തിരയൂ പറയൂ പറയുക പറഞ്ഞു തരൂ "
+    "കാണിക്കൂ കാണിക്കുക വിശദീകരിക്കുക വിശദീകരിക്കൂ എഴുതൂ എഴുതുക ഓർമ്മ"
+    ).split())
 # the chat around a request: greetings, politeness, request framing, connectives, time adverbs.
 # Chosen by category before measuring (G1b, 2 Dec): a lead-in such as "sorry to bother you
 # again, ..." flagged 16 of 147 answerable bench questions weak on "sorry"; without these, 0
