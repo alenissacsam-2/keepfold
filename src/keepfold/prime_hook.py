@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from pathlib import Path
 
 from keepfold.taint import _same_dir, _vault_root, config, excluded, session_dirs
@@ -42,6 +43,7 @@ KEEP = 200
 BUDGET = 3.0  # seconds: a safety net; the light prime takes well under 1 s
 # L9: the hook's own Related block (keepfold_prime's PRIME_RECALLS): project and decision pages
 RELATED_MAX, RELATED_DIRS = 3, ("projects/", "decisions/")
+RELATED_LATER, RELATED_FLOOR = 2, 2  # a later prompt: pages, and the score (a body word is 1)
 # seconds to wait for the vault lock around STATE and SERVED; busy past it, the bookkeeping is
 # skipped, so the hook stays within BUDGET + 2 * LOCK_WAIT
 LOCK_WAIT = 1.0
@@ -419,11 +421,15 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 served["related"] = [i for i, _ in rel[:len(lines)]] if parts and parts[
                     -1].startswith("## Related\n") else []
                 out = "\n\n".join(parts)
+                ids += served["related"]  # a later prompt never serves them again
             else:
                 out, ids = delta.lines(vault, prompt, parts, seen)
                 books, bids = delta.playbooks(vault, prompt, seen, scopes, evs)
-                served, trimmed = {"preferences": ids, "playbooks": bids}, {}
-                out, ids = "\n\n".join(x for x in (out, books) if x), ids + bids
+                pages, rids = delta.related(_related(vault, prompt, None, scopes, held, seen))
+                served = {"preferences": ids, "playbooks": bids, "related": rids}
+                trimmed = {}
+                out = "\n\n".join(x for x in (out, books, pages) if x)
+                ids = ids + bids + rids
             # before `out` is handed over: the process may exit as soon as it is
             if seen is None or ids:
                 xray.record(vault, "prime-hook", client, served, trimmed, len(out),
@@ -436,21 +442,28 @@ def _light(root, prompt: str, seen: set[str] | None = None,
             pass
 
     t = threading.Thread(target=work, daemon=True)
+    start = time.monotonic()
     t.start()
     t.join(BUDGET if budget is None else budget)
-    if t.is_alive() and late is not None:
-        late.append(t)
+    if t.is_alive():
+        if late is not None:
+            late.append(t)
+        # a slow hook leaves a row, so it is not invisible (readers ignore the extra keys)
+        xray.record(vault, "prime-hook", client, {}, {}, 0,
+                    extra={"ms": round((time.monotonic() - start) * 1000), "late": True})
     return box.get("out")
 
 
-def _related(vault, prompt: str, cwd, scopes, held=frozenset()) -> list[tuple[str, str]]:
+def _related(vault, prompt: str, cwd, scopes, held=frozenset(),
+             seen=None) -> list[tuple[str, str]]:
     """L9: up to RELATED_MAX (id, summary or title) of project and decision pages, no model:
     the project page of the repo `cwd` is in first, then keyword hits on prime.terms (title or
     alias 3, body 1). Searched in the Index's snapshot, read only and never built ([] without
     one); what is served is read from the page itself, so a page made private or muted since
     is left out. `held` (profiles.withheld: project pages too for a profile without the
     `projects` scope) is left out, as the server's index does. [] for a core-only profile, as
-    its Index keeps every page out."""
+    its Index keeps every page out. With `seen` (a later prompt's served ids): at most
+    RELATED_LATER pages scoring RELATED_FLOOR or more, none served yet."""
     from pathlib import Path
 
     from keepfold import prime, xray
@@ -459,7 +472,9 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset()) -> list[tuple[st
 
     if scopes is not None and scopes <= {"core"}:
         return []
-    try:  # JSON, never pickle; ~80 ms at 5k pages, so only the first prime pays it
+    # JSON, never pickle; ~80 ms at 5k pages, paid on every non-trivial prompt (delta._books
+    # reads it too; shortcut: one shared read if the hook's X-ray `ms` shows later prompts slow)
+    try:
         files = json.loads((vault.root / SNAPSHOT).read_bytes())["files"]
         pages = {e[3]: e for k, e in files.items() if k.startswith(RELATED_DIRS)
                  and isinstance(e, list) and len(e) == 6 and e[2] in ("project", "decision")
@@ -484,12 +499,13 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset()) -> list[tuple[st
         body = e[5].casefold()
         return sum(3 if w in head else w in body for w in words)
 
-    ranked = sorted((-s, i) for i, e in pages.items() if i != here and (s := score(e)))
+    floor, cap = (1, RELATED_MAX) if seen is None else (RELATED_FLOOR, RELATED_LATER)
+    ranked = sorted((-s, i) for i, e in pages.items() if i != here and (s := score(e)) >= floor)
     mute, out = xray.settings(vault)["mute"], []
     for i in [here] * (here is not None) + [i for _, i in ranked]:
-        if len(out) == RELATED_MAX:
+        if len(out) == cap:
             break
-        if i in mute or i in held:
+        if i in mute or i in held or i in (seen or ()):
             continue
         try:
             n = vault.read(pages[i][2], i)

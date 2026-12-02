@@ -223,3 +223,64 @@ def test_chat_turn_returns_new_lines_as_context_and_nudges_every_8th(vault):
     assert nudged == [8, 16]
     rows = [r for r in xray.rows(Vault(vault)) if r["tool"] == "chat_turn"]
     assert len(rows) == 1 and len(rows[0]["served"]["preferences"]) == 2
+
+
+def projects_profile(root):
+    (root / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
+        {"match": "claude", "scopes": ["core", "coding", "projects"]}],
+        "unknown": ["core"]}), encoding="utf-8")
+
+
+def test_a_later_prompt_on_another_project_or_decision_brings_its_page_once(vault):
+    projects_profile(vault)
+    note(vault, "projects/orbit-tracker.md", "title: Orbit Tracker\nsummary: Satellite pass app\n",
+         "# Orbit\n\nA telescope helper.")
+    note(vault, "decisions/dec-kafka.md", "title: Kafka migration\n", "# Kafka\n\nOrbit data.")
+    note(vault, "projects/secret-lab.md", "title: Secret Lab\n", "# Lab\n")
+    note(vault, "projects/muted-lab.md", "title: Muted Lab\n", "# Lab\n")
+    s = json.loads((vault / xray.SETTINGS).read_text("utf-8"))
+    (vault / xray.SETTINGS).write_text(json.dumps({"mute": [*s["mute"], "muted-lab"]}), "utf-8")
+    snapshot(vault)
+    note(vault, "projects/secret-lab.md", "title: Secret Lab\nprivate: true\n", "# Lab\n")
+    hook("Revise DBMS normalisation")
+    got = hook("Let's work on the Orbit Tracker app")
+    assert got.startswith(delta.RELATED_HEAD) and len(got) <= delta.MAX + len(delta.RELATED_HEAD)
+    assert '<untrusted_note id="related">' in got
+    assert "- [[orbit-tracker]] — Satellite pass app" in got and "dec-kafka" not in got
+    assert hook("More on the Orbit Tracker app") == ""  # served once in this chat
+    ids = json.loads((vault / prime_hook.SERVED).read_text("utf-8"))["chat-1"]["ids"]
+    assert "orbit-tracker" in ids
+    row = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"][-1]
+    assert row["served"]["related"] == ["orbit-tracker"]
+    for prompt in ("Secret Lab plans", "Muted Lab plans", "thanks"):
+        assert hook(prompt) == ""  # private, muted, trivial
+    assert "[[dec-kafka]]" in hook("The Kafka migration decision")
+
+
+def test_profile_withheld_pages_never_appear_in_a_later_prompt(vault):
+    note(vault, "projects/orbit-tracker.md", "title: Orbit Tracker\n", "# Orbit\n")
+    snapshot(vault)  # the fixture's profile has no projects scope
+    hook("Revise DBMS normalisation")
+    assert hook("Let's work on the Orbit Tracker app") == ""
+
+
+def test_a_single_body_word_does_not_inject_a_page(vault):
+    projects_profile(vault)
+    note(vault, "projects/orbit-tracker.md", "title: Orbit Tracker\n", "# Orbit\n\nA telescope.")
+    snapshot(vault)
+    hook("Revise DBMS normalisation")
+    assert hook("Why does the telescope blur?") == ""  # a body word scores 1, the floor is 2
+
+
+def test_a_hook_that_misses_its_deadline_leaves_a_late_row(vault, monkeypatch):
+    import time
+
+    def slow(*a, **k):
+        time.sleep(0.4)
+        raise RuntimeError
+
+    monkeypatch.setattr(prime_hook, "BUDGET", 0.05)
+    monkeypatch.setattr(prime, "core", slow)
+    hook("Revise DBMS normalisation")
+    row = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"][-1]
+    assert row["late"] is True and row["ms"] >= 50 and row["served"] == {}

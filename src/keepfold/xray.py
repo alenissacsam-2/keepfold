@@ -56,7 +56,7 @@ def claim(cid: str) -> str:
 
 
 def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: dict,
-           chars: int, rank: str | None = None) -> None:
+           chars: int, rank: str | None = None, extra: dict | None = None) -> None:
     """Append one call row, best effort: any error is logged and swallowed. `rank` (D12 B4):
     how prime ranked Preferences, "meaning" or "words", kept when given."""
     try:
@@ -66,6 +66,7 @@ def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: d
                "trimmed": {k: list(v) for k, v in trimmed.items() if v}, "chars": int(chars)}
         if rank:
             row["rank"] = rank
+        row.update(extra or {})  # the prime hook's `ms` and `late`
         path = vault.root / RING
         with vault.lock(LOCK_S):  # the lock creates .keepfold/
             old = path.read_text("utf-8").splitlines() if path.is_file() else []
