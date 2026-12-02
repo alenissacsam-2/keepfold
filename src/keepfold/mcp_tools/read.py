@@ -147,7 +147,18 @@ class ReadTools:
                                                    default=0)
             hits = q.order(hits, day=self._hit_day(),
                            weak=lambda h: (h.get("score") or 0) < cut)
-        return hits[:cap]
+        return self._watched_first(q, hits, lambda h: h["id"])[:cap]
+
+    def _watched_first(self, q, rows: list, key=lambda i: i) -> list:
+        """A bare watch question's (`q.watches`) pages on a video site first, each group in its
+        order: "what did I watch yesterday" leads with the day's videos, not its notes."""
+        if q is None or not (q.bare and q.watches):
+            return rows
+        from keepfold.query import on_video_site
+
+        notes = self.index._notes
+        return sorted(rows, key=lambda r: not on_video_site(
+            f"{notes[key(r)]['title']}\n{notes[key(r)]['body']}"))
 
     def _searched(self, kinds: tuple, keep, by: str, chats: bool | None = None) -> dict:
         """RR-14: what an empty or weak search covered, so no answer reads as "no record":
@@ -342,7 +353,7 @@ class ReadTools:
         day = {i: self._day_of(i, idx._notes[i], paths.get(i)) for i in rows}
         rows.sort(key=day.__getitem__, reverse=True)  # stable: ties stay in id order
         if q is not None:
-            rows = q.order(rows, day=day.__getitem__)
+            rows = self._watched_first(q, q.order(rows, day=day.__getitem__))
         cap = max(1, min(MAX_HITS, int(limit)))
         return [idx._hit(i, n["kind"], n["title"], _preview(n["body"]))
                 for i in rows[:cap] for n in (idx._notes[i],)]

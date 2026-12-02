@@ -87,14 +87,21 @@ _GENERIC = frozenset(
 # kandu"), so such a question lists its range as its English twin does
 _GENERIC_IN = frozenset(normalize_for_search(w) for w in (
     "maine mainne main humne hamne mujhe mera meri mere kya kiya kiye kaun kaunsa kaunsi kaunse "
-    "konsa konsi konse se ne dekha dekhi dekhe padha padhi padhe likha likhi seekha sikha suna "
-    "raat "
-    "मैंने मैं हमने मुझे मेरा मेरी मेरे क्या किया किए कौन कौनसा कौनसी कौनसे से ने देखा देखी देखे "
+    "konsa konsi konse se si sa ne dekha dekhi dekhe padha padhi padhe likha likhi seekha sikha "
+    "suna raat "
+    "मैंने मैं हमने मुझे मेरा मेरी मेरे क्या किया किए कौन कौनसा कौनसी कौनसे से सी सा ने देखा देखी देखे "
     "पढ़ा पढ़ी पढ़े लिखा लिखी सीखा सुना रात "
     "njan njaan ente enikku enthokke entha enthanu enthu ethu ethokke kandu kandath kandathu "
     "kanda cheythu vaayichu ezhuthi padichu kettu raathri "
     "ഞാൻ എന്റെ എനിക്ക് എന്തൊക്കെ എന്ത് എന്താണ് ഏത് ഏതൊക്കെ കണ്ടു കണ്ടത് കണ്ട ചെയ്തു വായിച്ചു "
     "എഴുതി പഠിച്ചു കേട്ടു രാത്രി").split())
+# with a watch verb, what was watched is what is asked, not a topic: "which videos did I watch
+# last week", "कौन से वीडियो देखे", "കണ്ട സിനിമകൾ" list the week; "cooking videos" keeps cooking
+_KINDS = frozenset(normalize_for_search(w) for w in (
+    "video videos movie movies film films show shows episode episodes series shorts "
+    "वीडियो फिल्म फिल्में मूवी मूवीज शो एपिसोड सीरीज "
+    "വീഡിയോ വീഡിയോകൾ സിനിമ സിനിമകൾ ഷോ എപ്പിസോഡ് എപ്പിസോഡുകൾ സീരീസ്").split())
+_SAW = re.compile(rf"\b(?:watch(?:ed|ing)?|seen|saw|viewed)\b|{WATCHED_IN.pattern}", re.I)
 EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
 
 
@@ -123,6 +130,12 @@ class Query(NamedTuple):
     @property
     def understood(self) -> bool:
         return bool(self.between or self.sort or self.sites)
+
+    @property
+    def watches(self) -> bool:
+        """A question about what was watched that names no service ("what did I watch
+        yesterday", "कौन से वीडियो देखे"): its listing puts the pages on a video site first."""
+        return not self.sites and bool(_SAW.search(self.text))
 
     def explain(self) -> str:
         """One line of what was searched ("Searched: YouTube, 22-28 Nov 2026, newest first"),
@@ -161,6 +174,12 @@ class Query(NamedTuple):
         low = (text or "").lower()
         return any(d in low for d in self.domains()) or any(
             re.search(rx, text or "", re.I) for rx, name, _ in SERVICES if name in self.sites)
+
+
+def on_video_site(text: str) -> bool:
+    """Whether `text` names a video service's site, as a visit's page or a day's browsing does."""
+    low = (text or "").lower()
+    return any(d in low for _, _, ds in SERVICES for d in ds)
 
 
 def _range(lo: str, hi: str) -> str:
@@ -225,7 +244,8 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     words = _EDGE.sub("", " ".join(words.split()).strip(" ?.!,;:")).strip(" ?.!,;:")
     # a plain "first" or "last" that set the order stays in the words, yet names no topic
     plain = {min(said)[2].lower()} if said and not strong else set()
+    kinds = _KINDS if _SAW.search(rest) else frozenset()
     bare = not {w for w in WORD_RE.findall(normalize_for_search(words.lower()))  # words whole
-                if not w.isdigit()} - STOPWORDS - _GENERIC - _GENERIC_IN - plain
+                if not w.isdigit()} - STOPWORDS - _GENERIC - _GENERIC_IN - kinds - plain
     return Query(text, words or text.strip(), lo, hi, sort, named, intent, future, bare,
                  got[2] if got else None)

@@ -229,8 +229,26 @@ def test_a_plain_hindi_or_malayalam_question_lists_its_day(vault, q):
     assert recall(vault, q) == ["car-yesterday"] == recall(vault, "what did I do yesterday")
 
 
+@pytest.mark.parametrize("q", ["which videos did I watch last week",
+                               "पिछले हफ्ते मैंने कौन से वीडियो देखे", "കഴിഞ്ഞ ആഴ്ച കണ്ട സിനിമകൾ",
+                               "pichle hafte kaun si movies dekhi"])
+def test_watched_videos_list_their_range(vault, q):
+    # "videos" with a watch verb is what is asked for, not a topic: the week's pages
+    assert query.parse(q, TODAY).bare
+    assert set(recall(vault, q)) == set(recall(vault, "what did I do last week")) >= LAST_WEEK
+
+
+@pytest.mark.parametrize("path", [recall, find, context, prime_related])
+@pytest.mark.parametrize("q", ["which videos did I watch last week",
+                               "पिछले हफ्ते मैंने कौन से वीडियो देखे"])
+def test_a_watch_question_lists_the_videos_first(vault, path, q):
+    # the week's newest pages are notes; the YouTube page leads only when the question watches
+    assert path(vault, q)[0] == "yt-review" != path(vault, "what did I do last week")[0]
+
+
 @pytest.mark.parametrize("q", ["kal maine Python ke baare mein kya dekha", "innale car motor",
-                               "कल मैंने गाना सुना"])
+                               "कल मैंने गाना सुना", "cooking videos I watched last week",
+                               "my latest video", "last week's movies"])
 def test_a_topic_in_hindi_or_malayalam_is_still_searched(q):
     assert not query.parse(q, TODAY).bare
 

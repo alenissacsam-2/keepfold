@@ -36,9 +36,9 @@ On main (coming in 0.9.0, not released yet):
 
 | All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
 |---|---|---|---|---|
-| Words only | 0.752 | 0.797 | 0.715 | |
-| Fast | 0.780 | 0.820 | 0.744 | 0.820 |
-| Best for meaning | 0.873 | 0.914 | 0.825 | 0.924 |
+| Words only | 0.752 | 0.812 | 0.732 | |
+| Fast | 0.780 | 0.835 | 0.761 | 0.820 |
+| Best for meaning | 0.873 | 0.925 | 0.839 | 0.924 |
 
 On the held-out questions, `keepfold_recall` scores 0.822 with Fast and 0.928 with Best for meaning; Chat scores 0.839 and 0.947. Chat scores higher than `keepfold_recall` on the held-out questions because it answers "what did I watch" and "when did I first..." from your browsing history by code, while an AI app gets search results for them. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast.
 
@@ -47,6 +47,8 @@ On the held-out questions, `keepfold_recall` scores 0.822 with Fast and 0.928 wi
 **What did I watch, in Hindi and Malayalam.** Chat answers "what did I watch yesterday" by listing the videos in your browsing history, with no model. It understood that question only in English, so "kal raat maine kya dekha" and "innale njan enthokke kandu" got a page search instead. Now it reads both languages, romanised or in script, and the "I" can be left out, as people often do in both. "Which videos did I watch last week" typed in Devanagari is one of them. On the 3 such questions, Chat went from 0.733, 0.733 and 0.573 to 1.000, 1.000 and 0.931 with Fast (with Best for meaning, 0.733, 1.000 and 0.832 to 1.000, 1.000 and 0.931). Questions typed in Devanagari or Malayalam script also searched for broken pieces of their words in Chat, such as "म" and "न" for मैंने. They now search whole words, and two held-out date questions in script went up on both models. "Malayalam series I watched last week" still gets a page search, because the watch list can't filter by language.
 
 AI apps had the same gap. `keepfold_recall` lists a date range's pages when a question names nothing else ("what did I watch yesterday"), but it knew only the English words such a question holds, and it split script words the same way. So "kal raat maine kya dekha" found one chat, and "innale njan enthokke kandu" found nothing. Both now list the day's pages, as the English question does: 0 to 0.733 each, on every model. That took `keepfold_recall` on all 116 from 0.784 to 0.797 with words only, 0.807 to 0.820 with Fast and 0.901 to 0.914 with Best for meaning, and prime's Related up by about 0.01. A question that names a topic is still searched by its words.
+
+**Videos first.** Such a list put the range's pages newest first, so "what did I watch yesterday" led with a chat from that day and the videos came after it. Now a question that says watched, and names no service, lists the pages on a video site first, then the rest. "Videos", "movies" and "episodes" in such a question are what is asked, in all three languages, so "which videos did I watch last week" in Devanagari lists that week instead of searching for the word "video" and finding nothing. "Cooking videos I watched" still searches for cooking. On the 4 such questions, `keepfold_recall` went from 0.733 to 1.000 on three and from 0 to 0.824 on the Devanagari one (0.439 to 0.866 with Best for meaning). That took it on all 116 from 0.797 to 0.812 with words only, 0.820 to 0.835 with Fast and 0.914 to 0.925 with Best for meaning, and prime's Related up by about 0.015. No question went down. The 38 held-out questions have none like these, so they did not move and do not confirm this change.
 
 Until now the benchmark had no browsing history, so Chat's answers from it scored 0 there. It now builds one from the same 130 visits. Those answers cite whole days or nothing, so they are scored by the videos and pages they name. Most of Chat's rise in the table above comes from that change in measuring, not from a change in Chat.
 

@@ -78,6 +78,12 @@ password: पासवर्ड പാസ്‌വേഡ്
 scooter: स्कूटर സ്കൂട്ടർ
 taxi: टैक्सी ടാക്സി
 petrol: पेट्रोल പെട്രോൾ
+series: सीरीज സീരീസ്
+serial: सीरियल സീരിയൽ
+season: सीजन സീസൺ
+film: फिल्म ഫിലിം
+show: शो ഷോ
+malayalam: मलयालम മലയാളം
 """
 
 # normalised script spelling -> its English word
