@@ -176,6 +176,19 @@ QUESTION_WORDS = frozenset(
     "everything please many much long one two three four five six seven eight nine ten first "
     "second third last different named called say says said kind type vault note notes "
     "mine".split())
+# The same in Devanagari and Malayalam script: postpositions, pronouns, helper verbs and
+# question words, chosen from the grammar and not from the bench's questions. Few pages share
+# a script, so BM25 weighed "की" or "എന്തൊക്കെ" like a rare word (bench, 2 Dec 2026: nDCG all
+# bge .764 -> .780, Gemma .868 -> .873, Gemma Empty .50 -> .75, held-out up on both; the same
+# words romanised, "kya", "mein", went nowhere or down, so they stay).
+QUESTION_WORDS |= frozenset(normalize_for_search(w) for w in (
+    "का की के को में मे से पर ने है हैं था थी थे हो हूँ हूं और या भी तो ही एक यह वह ये वे इस उस "
+    "इन उन क्या कैसे कैसा कैसी कौन कब कहाँ कहां क्यों लिए लिये अपने अपना अपनी मैं मेरा मेरी मेरे "
+    "मुझे हम हमें हमारा तुम आप कि जो कुछ वाला वाले वाली करना करें करने करते चाहिए होता होती होते "
+    "बारे "
+    "എന്ത് എന്താണ് എന്തൊക്കെ എങ്ങനെ എവിടെ എപ്പോൾ എന്തിന് എന്തുകൊണ്ട് ആര് ഏത് ഏതാണ് ഒരു ഈ ആ "
+    "ആണ് ഉണ്ട് ഇല്ല വേണം എന്ന് എന്നാൽ അത് ഇത് എന്റെ എനിക്ക് ഞാൻ നമ്മുടെ നിങ്ങൾ കൂടെ പോലെ മാത്രം"
+    ).split())
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge, queries only
 # SEARCH4c: the search model presets. `tag` names the model's stores (`store_rel`; "" keeps
 # today's names); `batch` is fastembed's batch per model call (its peak RAM); `onnx`, how to
