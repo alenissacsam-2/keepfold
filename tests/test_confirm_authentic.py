@@ -218,6 +218,8 @@ def test_a_logged_turn_asking_for_the_reflect_lets_its_yes_promote(vault):
     ("can we review my week?", True), ("a reflection session please", True),
     ("let's reflect", True), ("Lets do a reflection", True), ("reflect mode", True),
     ("Update the docs to reflect the new flag", False), ("review this PR", False),
-    ("I reflect on my day in my journal", False)])
+    ("I reflect on my day in my journal", False),
+    ("<command-name>/keepfold</command-name>\n<command-message>keepfold</command-message>\n"
+     "<command-args>reflect</command-args>", True)])
 def test_what_counts_as_asking_for_a_reflect(text, asks):
-    assert bool(prime_hook.REFLECT_ASK.search(text)) is asks
+    assert prime_hook.asks_reflect(text) is asks

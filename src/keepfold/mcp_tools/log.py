@@ -34,7 +34,7 @@ from keepfold.mcp_server import (
     VERDICTS,
     _pin_day,
 )
-from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, REFLECT_ASK
+from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -184,7 +184,7 @@ class LogTools:
         """Did the user ask for this reflect? A logged user turn says so, or the prompt hook saw
         the user ask within ASK_FRESH (prime_hook.ASKED). The atlas's Keepfold report, 2 Dec: a
         model that starts a reflect itself must not promote its own guess."""
-        if any(REFLECT_ASK.search(t) for t in self._user_turns()):
+        if any(asks_reflect(t) for t in self._user_turns()):
             return True
         try:
             return time.time() - (self.vault.root / ASKED).stat().st_mtime < ASK_FRESH
