@@ -74,7 +74,8 @@ def test_the_heldout_split_is_whole_and_apart():
     assert {(q["lang"], q["script"]) for q in held} >= {
         ("en", "latin"), ("hi", "deva"), ("hi", "roman"), ("ml", "mlym"), ("ml", "roman")}
     assert {q["type"] for q in held} >= {"topic", "adversarial", *b.PATH_TYPES}
-    assert "never used to choose a setting" in (FIXTURE / "README.md").read_text("utf-8")
+    # its provenance is stated: read once, for 0.9.0's word list (2 Dec 2026)
+    assert "not used to choose a setting until 0.9.0" in (FIXTURE / "README.md").read_text("utf-8")
     s = b.summarise([{"id": q["id"], "got": [], "ms": 1.0} for q in held], held)
     assert s["all"]["n"] == len(held) and not any(g.startswith(("fit", "held out")) for g in s)
 
