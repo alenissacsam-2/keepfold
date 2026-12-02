@@ -54,6 +54,11 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
 
 log = logging.getLogger(__name__)
 VISITS_MAX = 5  # SEARCH3: visit items a recall, find or context adds
+# "my latest X": the hits scoring at least this share of the best come first, each part earliest
+# or latest first, so a weak match never comes before the pages clearly about X (bench, 2 Dec
+# 2026: first/latest questions through keepfold_recall .366 -> .681 with Fast, .710 -> .872
+# with Best for meaning; .70 to .80 score the same)
+SORT_SURE = 0.75
 
 
 class ReadTools:
@@ -126,22 +131,26 @@ class ReadTools:
     def _q_hits(self, q, hits: list[dict], keep, cap: int) -> list[dict]:
         """`hits` (best first) past `keep` (`_q_keep`), topped up past the search's own pool
         when a range or service cut it: keyword hits that pass (index.find filters before its
-        cut), then for a question with no words of its own (`q.bare`) the pages that pass,
-        newest first (match "dated"); then earliest or latest first (`q.order`, undated
-        last), at most `cap`."""
+        cut), or for a question with no words of its own (`q.bare`) the pages that pass,
+        in its order (match "dated"; with an order, even past a full pool); then earliest or
+        latest first (`q.order`, undated last), the hits scoring at least SORT_SURE of the best
+        before the rest (not for a bare question, where no words rank them; find's hits carry
+        no score), at most `cap`."""
         if keep is not None:
             hits = [h for h in hits if keep(h["id"])]
-        if q is not None and keep is not None and len(hits) < cap \
+        if q is not None and keep is not None and (len(hits) < cap or q.bare and q.sort) \
                 and (q.between is not None or q.sites):
             have = {h["id"] for h in hits}
-            more = [] if q.bare else self.index.find(q.topic, None, cap, keep=keep,
-                                                     any_word=True)
-            if q.bare and q.between is not None:
-                more = [{**h, "match": "dated"} for h in self._listing(None, keep, cap)]
+            more = [{**h, "match": "dated"} for h in self._listing(None, keep, cap, q)] \
+                if q.bare else self.index.find(q.topic, None, cap, keep=keep, any_word=True)
             hits += [{"summary": "", **h, "match": h.get("match", "keyword")} for h in more
                      if h["id"] not in have]
         if q is not None and q.sort:
-            hits = q.order(hits, day=self._hit_day())
+            day = self._hit_day()
+            top = 0 if q.bare else SORT_SURE * max((h.get("score") or 0 for h in hits),
+                                                   default=0)
+            hits = q.order([h for h in hits if (h.get("score") or 0) >= top], day=day) \
+                + q.order([h for h in hits if (h.get("score") or 0) < top], day=day)
         return hits[:cap]
 
     def _searched(self, kinds: tuple, keep, by: str, chats: bool | None = None) -> dict:
@@ -266,8 +275,7 @@ class ReadTools:
             keep = self._q_keep(q, keep)
             if q is not None and q.bare and q.between is not None \
                     and kind not in ("due", "ready", "weak"):
-                hits = q.order(self._listing(kind, keep, MAX_HITS) if q.sort else
-                               self._listing(kind, keep, limit), day=self._hit_day())[:limit]
+                hits = self._listing(kind, keep, limit, q)
             else:
                 hits = self.index.find(q.topic if q else query, kind,
                                        MAX_HITS if q and q.sort else limit, keep=keep,
@@ -328,15 +336,17 @@ class ReadTools:
             out["explain"] = line
         return out
 
-    def _listing(self, kind: str | None, keep, limit: int) -> list[dict]:
+    def _listing(self, kind: str | None, keep, limit: int, q=None) -> list[dict]:
         """FW: with `where` and no query, the index pages (of `kind`) past `keep`, newest first
-        by `_day_of` (undated last), then by id."""
+        by `_day_of` (undated last), then by id; `q`'s order, if it has one, before the cut."""
         idx = self.index
         paths = {i: p for p, i in idx._ids.items()}
         rows = sorted(i for i, n in idx._notes.items()
                       if (kind is None or n["kind"] == kind) and keep(i))
         day = {i: self._day_of(i, idx._notes[i], paths.get(i)) for i in rows}
         rows.sort(key=day.__getitem__, reverse=True)  # stable: ties stay in id order
+        if q is not None:
+            rows = q.order(rows, day=day.__getitem__)
         cap = max(1, min(MAX_HITS, int(limit)))
         return [idx._hit(i, n["kind"], n["title"], _preview(n["body"]))
                 for i in rows[:cap] for n in (idx._notes[i],)]

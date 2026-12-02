@@ -26,7 +26,7 @@ Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026 (ba1bda
 | On main, coming in 0.9.0: Fast | 0.780 | 0.771 |
 | On main, coming in 0.9.0: Best for meaning | 0.873 | 0.891 |
 
-The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out.
+The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out. They were read again for the first-and-latest order below, whose cut was chosen on the 116.
 
 ## As an AI app or Chat gets it
 
@@ -36,11 +36,13 @@ On main (coming in 0.9.0, not released yet):
 
 | All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
 |---|---|---|---|---|
-| Words only | 0.752 | 0.772 | 0.695 | |
-| Fast | 0.780 | 0.793 | 0.718 | 0.775 |
-| Best for meaning | 0.873 | 0.894 | 0.799 | 0.884 |
+| Words only | 0.752 | 0.784 | 0.706 | |
+| Fast | 0.780 | 0.807 | 0.735 | 0.775 |
+| Best for meaning | 0.873 | 0.901 | 0.815 | 0.884 |
 
-On the held-out questions, `keepfold_recall` scores 0.796 with Fast and 0.890 with Best for meaning; Chat scores 0.783 and 0.876. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast.
+On the held-out questions, `keepfold_recall` scores 0.822 with Fast and 0.928 with Best for meaning; Chat scores 0.783 and 0.876. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast.
+
+**First and latest.** "My most recent mock interview" used to sort every page the search found by its date, so a weak match from last week came before the answer from the week before. Now the pages scoring at least 0.75 of the best match come first, then the rest, each in date order. "The first show I watched on JioHotstar" now lists that service's pages oldest first, as a question with a date range already did. On the 5 first-or-latest questions, `keepfold_recall` went from 0.469 to 0.732 with words only, 0.366 to 0.681 with Fast and 0.710 to 0.872 with Best for meaning, and prime's Related went up on each model too. Any cut from 0.70 to 0.80 scores the same; 0.75 scores best on the 116 alone. One limit: when the answer is written in another script than the question, such as an English question about Onam whose answer is a Malayalam-script note, it can score under the cut and come after the other pages. Two questions went down for that reason. Chat still sorts the old way, and on these questions it scores 0.263 with Fast and 0.404 with Best for meaning.
 
 Chat now ranks pages the way `keepfold_recall` does, with one difference: with Fast, `keepfold_recall`'s own list also takes near misses (pages a little under the meaning floor, once some page clears it), while Chat keeps the floor, because near misses cost Chat on the tuning questions. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
 

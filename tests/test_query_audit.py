@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 import pytest
 from conftest import FakeEmbed, note
 
-from keepfold import ask, chat, localllm, semantic
+from keepfold import ask, chat, localllm, query, semantic
 from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.mcp_server import Keepfold
@@ -190,3 +190,33 @@ def test_the_app_list_explains_in_json(vault, monkeypatch):
     assert out["explain"] == "Searched: 28 Nov 2026"
     assert [p["id"] for p in out["pages"]] == ["car-yesterday"]
     assert "explain" not in r.chat_pages({"q": ["car motor"]})
+
+
+def test_a_weak_match_never_comes_before_the_pages_clearly_about_it(vault, root):
+    # newer than every car page and about cooking: it shares only "car" with the question
+    note(root, "notes/pasta.md", "title: Pasta night\ndate: 2026-11-29\n",
+         "# Pasta night\n\nCooking pasta in the kitchen; the recipe came by car.")
+    got = [h["id"] for h in _server(Vault(root)).keepfold_recall("latest car motor",
+                                                                  limit=12)["hits"]]
+    assert got[0] == "car-yesterday" and got[-1] == "pasta", got  # still listed, after them
+
+
+def _episodes(root):
+    # ten YouTube visits in January, more than any cap, none naming what the question says
+    for n in range(10):
+        note(root, f"notes/ep-{n}.md", f"title: Episode {n}\ndate: 2026-01-{n + 1:02d}\n",
+             f"# Episode {n}\n\nyoutube.com/watch?v=ep{n}")
+
+
+def test_the_first_show_on_a_service_is_its_oldest_page(vault, root):
+    _episodes(root)
+    assert query.parse("the first show I watched on YouTube", TODAY).bare
+    assert not query.parse("first-order logic notes", TODAY).bare  # "first" names a topic
+    assert recall(Vault(root), "the first show I watched on YouTube")[0] == "ep-0"
+    assert recall(Vault(root), "the latest show I watched on YouTube")[0] == "youtube-api"
+
+
+def test_the_oldest_of_a_range_comes_first_past_the_newest_few(vault, root):
+    _episodes(root)
+    assert find(Vault(root), "earliest in January")[:2] == ["ep-0", "ep-1"]
+    assert find(Vault(root), "latest in January")[0] == "ep-9"

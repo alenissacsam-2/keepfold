@@ -193,7 +193,9 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     # wrappers, the order and the count are what is asked, not what it is about
     words = HOW_MANY.sub(" ", _SORT_ONLY.sub(" ", _WRAPPERS.sub(" ", rest)))
     words = _EDGE.sub("", " ".join(words.split()).strip(" ?.!,;:")).strip(" ?.!,;:")
+    # a plain "first" or "last" that set the order stays in the words, yet names no topic
+    plain = {min(said)[2].lower()} if said and not strong else set()
     bare = not {w for w in re.findall(r"\w+", words.lower())
-                if not w.isdigit()} - STOPWORDS - _GENERIC
+                if not w.isdigit()} - STOPWORDS - _GENERIC - plain
     return Query(text, words or text.strip(), lo, hi, sort, named, intent, future, bare,
                  got[2] if got else None)
