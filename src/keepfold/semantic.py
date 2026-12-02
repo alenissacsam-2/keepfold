@@ -1520,22 +1520,6 @@ def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
     return {i: c / len(hits) for i, c in n.items()}
 
 
-def _no_answer(index: Index, query: str) -> str:
-    """For words alone (no cosine): a query word that no page has, by its letters or its sound,
-    when no page has half the query's words either ("" otherwise). Then nothing answers it, and
-    a page with one of its other words is no hit: "piano class fees" in a vault without piano
-    finds nothing, not "Cricket Classics" and an exam fee."""
-    words = list(dict.fromkeys(_words(query)))
-    n: dict[str, int] = {}
-    missing = ""
-    for w in words:
-        pages = _cover(index, w).keys() | _cover(index, w, phon=True).keys()
-        missing = missing or ("" if pages else w)
-        for i in pages:
-            n[i] = n.get(i, 0) + 1
-    return missing if max(n.values(), default=0) < MIN_KW_COVER * len(words) else ""
-
-
 def _keyword(index: Index, query: str) -> dict[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1."""
     return _scaled(index, f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?", _terms(query))
@@ -1656,8 +1640,7 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     `low` once some page reaches the floor: keepfold_recall's ranked list, never a pool a date
     filter or sort reads as a set of matches) counts as 0,
     and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
-    query's terms, or phonetic terms; on words alone, a query with a word no page has and no
-    page holding half its words has no hit, `_no_answer`), plus graph
+    query's terms, or phonetic terms), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
     quarter of the `limit` slots go to linked pages. Returns
     [{id, kind, title, summary, score, match: similar|keyword|linked, via?, at?}], best first;
@@ -1735,10 +1718,6 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         kw = {i: v for i, v in kw.items() if i in cos or cover.get(i, 0.0) >= MIN_KW_COVER}
         ph_cover = _cover(index, query, phon=True) if ph else {}
         ph = {i: v for i, v in ph.items() if i in cos or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
-    elif (kw or ph) and (missing := _no_answer(index, query)):
-        kw, ph = {}, {}
-        if explain is not None:
-            explain["no_answer"] = missing
     w_cos, w_kw = (fu.w_cos, fu.w_kw) if use_cos else (0.0, 1.0)
     w_ph = W_PHON * w_kw
     score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
@@ -1849,9 +1828,6 @@ def explained(index: Index, explain: dict, hits: list[dict],
             return "hidden (harvest quiet weight 0)"
         if p["id"] in score:
             return "below limit" + (" after rerank" if rr else "")
-        if explain.get("no_answer"):
-            return f'no answer: "{explain["no_answer"]}" is in no page, and no page has half ' \
-                "the words"
         why = [] if p["cos"] is None else \
             [f"cosine {p['cos']:.3f} < MIN_COS {explain.get('floor', min_cos())}"]
         if p["kw"]:

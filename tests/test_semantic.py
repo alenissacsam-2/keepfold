@@ -242,34 +242,8 @@ def test_under_the_floor_a_keyword_hit_needs_half_the_query_terms(root):
     idx = Index(v, Catalog.load(v))
     query = "best pizza in naples"  # "best" is 1 of 3 terms: no hit with the model
     assert "tips" not in ids(semantic.recall(idx, query, FakeEmbed(), hops=0))
-    # keyword-only: pizza and naples are in no page, so "best" alone is no answer either
-    assert semantic.recall(idx, query, None, hops=0) == []
-    assert "tips" in ids(semantic.recall(idx, "best tips", None, hops=0))
+    assert "tips" in ids(semantic.recall(idx, query, None, hops=0))  # keyword-only as before
     assert ids(semantic.recall(idx, "LC 1293", FakeEmbed(), hops=0))[0] == "lc-1293"
-
-
-@pytest.mark.parametrize("query, embed", [("piano class fees", None),
-                                          ("പിയാനോ ക്ലാസ് ഫീസ്", FakeEmbed)])
-def test_words_alone_answer_nothing_when_a_word_is_in_no_page(root, query, embed):
-    """q-adv-07: with no cosine (no model, or Fast on a Malayalam question), a word no page has
-    and no page with half the words is no answer, not every page with one of the words."""
-    note(root, "notes/cricket.md", "title: Cricket Classics\n",
-         "# Cricket Classics\n\nA class act.")
-    note(root, "notes/exam.md", "title: Exam\n", "# Exam\n\nExam fees are due. പരീക്ഷ ഫീസ് നാളെ.")
-    note(root, "notes/yoga.md", "title: Yoga\n", "# Yoga\n\nയോഗ ക്ലാസ് രാവിലെ.")
-    v = Vault(root)
-    idx = Index(v, Catalog.load(v))
-    ex = {}
-    assert semantic.recall(idx, query, embed and embed(), hops=0, explain=ex) == []
-    assert ex["no_answer"] in {"piano", "പിയാനോ"}
-    misses = semantic.explained(idx, ex, [], 3)[1]
-    assert misses and all(m["reason"].startswith("no answer:") for m in misses)
-    # every word in some page, or a page with half of them: hits as before
-    assert {"cricket", "exam"} <= set(ids(semantic.recall(idx, "class fees", None, hops=0)))
-    note(root, "notes/music.md", "title: Music\n",
-         "# Music\n\nClass fees for the term. ക്ലാസ് ഫീസ് അടച്ചു.")
-    idx = Index(v, Catalog.load(v))
-    assert ids(semantic.recall(idx, query, embed and embed(), hops=0))[0] == "music"
 
 
 def test_question_words_do_not_hold_the_cover(root):
