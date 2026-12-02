@@ -281,7 +281,13 @@ def _rest(body: str, cut: int) -> str:
 
 def _one_line(text: str, n: int = SNIPPET) -> str:
     s = " ".join(text.split())
-    return s if len(s) <= n else s[: n - 1] + "…"
+    if len(s) <= n:
+        return s
+    k = n - 1  # never inside a letter: dropping a vowel sign or a virama's partner shows another
+    while k and (unicodedata.category(s[k])[0] == "M" or unicodedata.combining(s[k - 1]) == 9
+                 or "‌" <= s[k] <= "‍" or "‌" <= s[k - 1] <= "‍"):
+        k -= 1
+    return s[:k] + "…"
 
 
 @functools.cache

@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import time
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -536,3 +537,19 @@ def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(va
     assert "tokenchars" in sql
     assert idx.find("काल") == [] and ids(idx.find("इतिहास")) == ["bharat"]
     assert ids(idx.find("എന്റെ")) == ["phone"]
+
+
+def test_a_snippet_never_ends_inside_a_hindi_or_malayalam_letter():
+    """A cut between a consonant and its vowel sign, or after a virama, shows another letter."""
+    from keepfold.index import _one_line
+    for word in ("नमस्ते", "പ്രൊഫസർ"):
+        text = (word + " ") * 40
+        for n in range(8, 40):
+            cut = _one_line(text, n)
+            assert cut.endswith("…") and len(cut) <= n, (word, n)
+            kept = cut[:-1].rstrip().split(" ")
+            assert word.startswith(kept[-1]), (word, n, cut)
+            rest = word[len(kept[-1]):]
+            assert not rest or (unicodedata.category(rest[0])[0] != "M"
+                                and unicodedata.combining(kept[-1][-1:] or " ") != 9), (word, n)
+    assert _one_line("plain words " * 20, 30) == "plain words plain words plain…"  # as before
