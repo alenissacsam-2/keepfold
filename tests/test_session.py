@@ -742,6 +742,8 @@ def test_git_stub_is_not_git(monkeypatch):
 def test_git_missing_tool(monkeypatch):
     """No xcode-select at all: the Command Line Tools count as absent, nothing raises."""
     monkeypatch.setattr(sys, "platform", "darwin")
+    # a real Mac with the tools: an earlier test in this worker may have cached True
+    monkeypatch.setattr(sm_mod, "_clt_found", False)
     ran = []
 
     def missing(args, **k):
