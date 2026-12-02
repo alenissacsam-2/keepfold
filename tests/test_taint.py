@@ -487,7 +487,7 @@ def test_write_config_refuses_an_unreadable_config(raw):
     _cfg().parent.mkdir(parents=True)
     _cfg().write_bytes(raw)
     with pytest.raises(VaultError) as e:
-        taint.write_config({"rerank": True})
+        taint.write_config({"vault": "X"})
     assert str(_cfg()) in str(e.value) and "fix" in str(e.value).lower()
     assert "[1," not in str(e.value)  # the error's type and line, never the file's text
     assert _cfg().read_bytes() == raw

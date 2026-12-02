@@ -180,7 +180,7 @@ def _pointer() -> Path:
 
 
 def _write_config(**keys) -> Path:
-    """Set `keys` in ~/.keepfold/config.yaml, keeping its other keys (exclude, rerank)."""
+    """Set `keys` in ~/.keepfold/config.yaml, keeping its other keys (exclude)."""
     return taint.write_config(keys)
 
 
@@ -1002,7 +1002,7 @@ def sample_remove(vault: VaultOpt = None) -> None:
 @_errors
 def lint_cmd(findability: Annotated[bool, typer.Option(
         "--findability", help="Also check that each long page's own deep text finds it "
-        "(top 3, no rerank; keyword only without the model). Report only.")] = False,
+        "(top 3; keyword only without the model). Report only.")] = False,
         vault: VaultOpt = None) -> None:
     """List vault problems to fix and add a line to log.md."""
     from keepfold import lint as lint_mod
@@ -2381,8 +2381,7 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         preset: Annotated[str | None, typer.Option(
             "--preset", help="fast or meaning; default: the one chosen with `keepfold model "
                              "use` (fast until then).")] = None) -> None:
-    """Download the embedding model once (the rerank model too when `rerank: true`), then build
-    the vault's vector cache."""
+    """Download the embedding model once, then build the vault's vector cache."""
     from keepfold import semantic
 
     if voice:
@@ -2412,12 +2411,6 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
             typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
             embed = (semantic.load_embedder(download=True) if semantic.chosen() == p
                      else semantic.embedder_for(p, download=True))  # --preset fast, meaning chosen
-            if semantic.rerank_on():  # off by default since 0.8.0: no download for nothing
-                typer.echo(f"reranker {semantic.RERANK_MODEL}: downloading if missing ...")
-                semantic.load_reranker(download=True)
-            else:
-                typer.echo(f"reranker {semantic.RERANK_MODEL}: skipped (off; rerank: true in "
-                           "~/.keepfold/config.yaml turns it on)")
             (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
         else:
             s = semantic.PRESETS[p]
@@ -2537,10 +2530,6 @@ def model_status(vault: VaultOpt = None) -> None:
         typer.echo(f"model {used}: not downloaded; run `keepfold model download`")
     else:
         typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
-    on = semantic.rerank_on()
-    typer.echo(f"reranker {semantic.RERANK_MODEL}: "
-               + ("ready" if semantic.load_reranker(config=False) else "not downloaded")
-               + ("" if on else " (off; rerank: true in ~/.keepfold/config.yaml turns it on)"))
     typer.echo(f"search model: {p} chosen, {semantic.active(root)} in use")
     if v is None:
         return
@@ -2608,7 +2597,9 @@ def model_prune(yes: Annotated[bool, typer.Option(
     except VaultError:
         v = None
     keep = {semantic.chosen(), semantic.active(v.root if v else None)}
-    models, stores = [], []
+    # the English reranker removed in 0.9.0 (no gain by benchmark): its old download goes too
+    old = semantic.models_dir() / semantic._folder("Xenova/ms-marco-MiniLM-L-6-v2")
+    models, stores = [old] if old.is_dir() else [], []
     for p in semantic.PRESETS:
         if p in keep:
             continue
@@ -2642,9 +2633,9 @@ def recall_cmd(query: str,
                vault: VaultOpt = None,
                explain: bool = typer.Option(False, help=(
                    "A search trace: how the question was read (topic, date range, order, "
-                   "services, intent), the rerank's state and why, and each hit's score parts "
-                   "(cosine, BM25, phonetic BM25, fused score, weight factors such as recency, "
-                   "rerank). Read-only.")),
+                   "services, intent) and each hit's score parts "
+                   "(cosine, BM25, phonetic BM25, fused score, weight factors such as recency). "
+                   "Read-only.")),
                show_misses: bool = typer.Option(
                    False, help="Also list the next 5 pages that missed the cut, and why.")) -> None:
     """Pages similar in meaning or by keyword, plus their linked pages. Never logs a recall."""
@@ -2742,7 +2733,7 @@ def _tty() -> bool:
 def _trace_head(q, ex: dict, kept: bool) -> None:
     """`recall --explain`'s first lines: keepfold.query's reading of the question `q` (what
     keepfold_recall, `ask` and Chat search), what was ranked (`kept`: filtered to its range
-    and services) and the arms' weights and the rerank's state."""
+    and services) and the arms' weights."""
     from keepfold import semantic
 
     rng =f"{q.lo} to {q.hi}" + (" (future: no page filter)" if q.future else "") \
@@ -2761,8 +2752,7 @@ def _trace_head(q, ex: dict, kept: bool) -> None:
     off =" (no model)" if semantic.cosine_counts(q.topic) else \
         " (an English model; the question is not in Latin script)"
     typer.echo(f"arms: cosine x{w_cos:g}" + ("" if w_cos else off)
-               + f", BM25 x{w_kw:g}, phonetic BM25 x{w_ph:.2g}; rerank "
-               + ex.get("rerank_why", "off"))
+               + f", BM25 x{w_kw:g}, phonetic BM25 x{w_ph:.2g}")
 
 
 def _parts(p: dict) -> str:
@@ -2779,8 +2769,6 @@ def _parts(p: dict) -> str:
     if p["weight"] != 1.0:
         out.append(f"weight {p['weight']:.3g} ("
                    + " ".join(f"{k} {v:g}" for k, v in p["factors"].items()) + ")")
-    if "rerank" in p:
-        out.append(f"rerank {p['rerank']:.3f}")
     if p["chunk"]:
         out.append(f"chunk@{p['at']} \"{duplicates.safe(p['chunk'], 80)}\"")
     return "  ".join(out)
@@ -2854,16 +2842,15 @@ def eval_recall(k: Annotated[int, typer.Option(help="Score the top k hits.")] = 
 
     v = _vault(vault)
     pairs = recall_log.eval_set(recall_log.rows(v))
-    embed, ce = semantic.embedder_at(v.root), semantic.load_reranker(config=False)
+    embed = semantic.embedder_at(v.root)
     typer.echo(f"queries: {len(pairs)}" + (
         f" (too few to trust; need about {recall_log.MIN_TRUST})"
         if len(pairs) < recall_log.MIN_TRUST else ""))
     if not embed:
         typer.echo(semantic.NOT_SET_UP + " (variants run keyword-only)", err=True)
     typer.echo(f"{'variant':<12} {'recall@' + str(k):>9} {'MRR':>6}")
-    for name, m in recall_log.evaluate(Index(v, Catalog.load(v)), pairs, embed, ce, k).items():
-        typer.echo(f"{name:<12} " + (f"{m[0]:>9.3f} {m[1]:>6.3f}" if m
-                                     else "skipped: reranker not downloaded"))
+    for name, m in recall_log.evaluate(Index(v, Catalog.load(v)), pairs, embed, k).items():
+        typer.echo(f"{name:<12} {m[0]:>9.3f} {m[1]:>6.3f}")
     s = xray.slice_misses(xray.rows(v))
     typer.echo(f"prime slices: {s['primes']}; pages read within {xray.MISS_MINUTES} min after one: "
                f"{s['reads']}, {s['missed']} not in what it served"
@@ -2969,10 +2956,10 @@ def eval_all(k: Annotated[int, typer.Option(help="Score the top k recall hits.")
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
     pairs = recall_log.eval_set(recall_log.rows(v))
-    embed, ce = semantic.embedder_at(v.root), semantic.load_reranker(config=False)
+    embed = semantic.embedder_at(v.root)
     if pairs and not embed:
         typer.echo(semantic.NOT_SET_UP + " (recall variants run keyword-only)", err=True)
-    recall = recall_log.evaluate(idx, pairs, embed, ce, k) if pairs else {}
+    recall = recall_log.evaluate(idx, pairs, embed, k) if pairs else {}
     learning = learning_eval.report(EventLog(v).iter_events(), levels.problem_concepts(v))
     run = eval_history.rows(recall, len(pairs), k, learning, date=local_day(datetime.now(UTC)),
                             sha=eval_history.git_sha(),

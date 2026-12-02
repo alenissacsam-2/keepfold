@@ -356,18 +356,6 @@ def _mcp_client_sees_all(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_real_reranker(monkeypatch):
-    """Tests never load a real cross-encoder from ~/.keepfold/models; they inject a fake one."""
-    from keepfold import semantic
-
-    monkeypatch.setattr(semantic, "_reranker", None)
-    monkeypatch.setattr(semantic, "_ranker", semantic._Held(semantic._ranker.load))
-    real = semantic.load_reranker
-    monkeypatch.setattr(semantic, "load_reranker", lambda download=False, config=True: (
-        real(download, config) if semantic._reranker is not None else None))
-
-
-@pytest.fixture(autouse=True)
 def _no_real_embedder(monkeypatch):
     """Tests never load the real embedding model (keepfold_add now embeds new pages to file them
     under a topic); they inject a FakeEmbed as semantic._embedder. No build_server warm-up

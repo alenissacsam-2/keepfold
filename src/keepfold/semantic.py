@@ -16,17 +16,15 @@ other missing chunks for at most RECALL_BUDGET; `keepfold model build` builds th
 Private pages and raw/ never enter the index, so they are never embedded. Background work (the
 browse import) runs inside `background()`: a copy of the model capped at half the cores, at
 below-normal priority; a query never waits on the cap. Each model (the embedder, the capped
-copy, the reranker) is dropped after IDLE_UNLOAD seconds unused and loaded again on its next
+copy) is dropped after IDLE_UNLOAD seconds unused and loaded again on its next
 use, and runs without onnxruntime's CPU arena (ARENA), so an idle process gives its memory back
 (docs/benchmarks/memory.md). Only a person's use keeps a model: background work loads nothing
 until it embeds, drops the capped copy when it ends and never restarts the main model's idle
 clock (`_Held.use(touch=False)`, `loaded_embedder`). When the last model goes (an idle drop or
 a background run's end), the process empties its working set (TRIM, `_trim_if_none`).
 
-An optional cross-encoder (`RERANK_MODEL`, same cache dir, same download rule) reorders the top
-`RERANK_POOL` hits; it never changes a hit's `score` or `match`. It is off unless
-~/.keepfold/config.yaml says `rerank: true`. The weighted sum's floor and weights are per model
-(`FUSION`, `fusion()`). `fuse="rrf"` is an eval-only alternative to the weighted sum.
+The weighted sum's floor and weights are per model (`FUSION`, `fusion()`). `fuse="rrf"` is an
+eval-only alternative to the weighted sum.
 
 SEARCH4c, presets (`PRESETS`): `fast` (the default, bge-small) and `meaning` (EmbeddingGemma 2),
 picked by `search_model` in the config (`chosen`). Each model has its own stores: the fast one
@@ -75,11 +73,6 @@ from keepfold.vault import VaultError
 log = logging.getLogger(__name__)
 
 MODEL = "BAAI/bge-small-en-v1.5"
-RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
-RERANK_POOL = 30
-# PLAN-0.7 §5.0 fix 3: the rerank costs ~2 s a search; it runs only when the third fused score
-# is within this share of the top one; the blend (`_blend`) rarely moves a clear top hit
-RERANK_MARGIN = 0.2
 RRF_K = 60
 NOT_SET_UP = "semantic search not set up; run `keepfold model download`"
 CACHE = ".keepfold/vectors.db"  # the vector store (keepfold.vecstore)
@@ -241,8 +234,6 @@ PROGRESS_S = 5.0  # a long embedding pass says how far it got
 _MEM: dict[Path, tuple] = {}
 _embedder = None
 _EMBED_LOCK = threading.Lock()
-_reranker = None
-_RERANK_LOCK = threading.Lock()  # not _EMBED_LOCK: a query embedding never waits for this load
 
 
 def models_dir() -> Path:
@@ -606,7 +597,7 @@ def drop_idle(now: float | None = None) -> list[str]:
     IDLE_CHECK); the names of those dropped."""
     now = time.monotonic() if now is None else now
     return [name for name, h in (("embedder", _main), ("background copy", _capped),
-                                 ("reranker", _ranker), *_others()) if h.drop(now)]
+                                 *_others()) if h.drop(now)]
 
 
 def _others() -> list[tuple[str, _Held]]:
@@ -626,7 +617,7 @@ def idle_pass(now: float | None = None) -> list[str]:
 
 def _trim_if_none() -> None:
     """`_trim` once no model is held (TRIM): after an idle drop or a background run's end."""
-    if TRIM and not any(h.model for h in (_main, _capped, _ranker, *(h for _, h in _others()))):
+    if TRIM and not any(h.model for h in (_main, _capped, *(h for _, h in _others()))):
         _trim()
 
 
@@ -795,56 +786,6 @@ def _lower(tids) -> None:
             k.CloseHandle(h)
 
 
-def rerank_on() -> bool:
-    """The `rerank` switch in ~/.keepfold/config.yaml: off unless `rerank: true` (SEARCH4b:
-    the English cross-encoder was flat on English, hurt Hindi and added ~1.8 s at p95)."""
-    from keepfold.taint import config
-
-    return config().get("rerank") is True
-
-
-def load_reranker(download: bool = False, config: bool = True):
-    """The cross-encoder as `score(query, texts) -> list[float]`, or None when it is not
-    downloaded, fails to load, or is switched off (`config=False` ignores the switch). Only
-    `download=True` may fetch it."""
-    global _reranker
-    if config and not download and not rerank_on():
-        return None
-    if _reranker is not None:
-        return _reranker
-    with _RERANK_LOCK:  # warm-up and a first Chat turn may race: one load, not two
-        if _reranker is not None:
-            return _reranker
-        # fastembed's HF cache folder; checked first so an absent model logs no fastembed ERROR
-        if not download and not (models_dir()
-                                 / f"models--{RERANK_MODEL.replace('/', '--')}").is_dir():
-            return None
-        try:
-            model = _cross_encoder(download)
-        except Exception:
-            if download:
-                raise
-            return None
-        _ranker.put(model)
-        _reranker = _score_real
-        return _reranker
-
-
-def _cross_encoder(download: bool = False):
-    from fastembed.rerank.cross_encoder import TextCrossEncoder
-
-    return TextCrossEncoder(RERANK_MODEL, cache_dir=str(models_dir()),
-                            local_files_only=not download, enable_cpu_mem_arena=ARENA)
-
-
-def _score_real(query, texts) -> list[float]:
-    with _ranker.use() as m:
-        return [float(x) for x in m.rerank(query, list(texts))]
-
-
-_ranker = _Held(lambda: _cross_encoder())
-
-
 def is_chat(n: dict) -> bool:
     """An imported chat page: a resource whose `Timeline:` line names its `Source:` app."""
     return n["kind"] == "resource" and bool(page_source(n["body"]))
@@ -906,35 +847,6 @@ def _weight(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
             current: bool = False, older: frozenset[str] = frozenset()) -> float:
     """The product of the page's `_factors`; 0 drops it."""
     return math.prod(_factors(index, id, chats, quiet, current, older).values(), start=1.0)
-
-
-def rerank(index: Index, query: str, hits: list[dict], score, chats: bool = False,
-           quiet: dict[str, float] | None = None, out: dict | None = None) -> list[dict]:
-    """`hits` reordered by the cross-encoder over each hit's best chunk (`at`; chunk 0 without
-    one), its sigmoid times the page's `_weight`, blended with the first-stage rank r (R3d,
-    QMD's rule: _blend(r) / r + (1 - _blend(r)) x that, so the top few stay unless the
-    cross-encoder is clearly surer); on any failure, as they were. Each hit's `score` and
-    `match` are untouched (the Honest Double check reads them)."""
-    if len(hits) < 2:
-        return hits
-    try:
-        s = score(query, [_chunk_text(index._notes[h["id"]], h.get("at", 0)) for h in hits])
-    except Exception as e:  # a broken model must never break recall
-        log.warning("rerank skipped: %s", e)
-        return hits
-    # logits can be negative, so weight their sigmoid (same order) rather than the logit
-    now, older = is_current(query), older_versions(index)
-    s = [1 / (1 + np.exp(-x)) * _weight(index, h["id"], chats, quiet, now, older)
-         for x, h in zip(s, hits, strict=True)]
-    if out is not None:  # `--explain` shows the weighted rerank score per page
-        out.update({h["id"]: float(x) for x, h in zip(s, hits, strict=True)})
-    b = [_blend(r) / r + (1 - _blend(r)) * x for r, x in enumerate(s, 1)]
-    return [h for _, h in sorted(zip(b, hits, strict=True), key=lambda p: -p[0])]
-
-
-def _blend(r: int) -> float:
-    """The first stage's weight at rank r in the rerank blend (QMD's numbers)."""
-    return 0.75 if r <= 3 else 0.60 if r <= 10 else 0.40
 
 
 def _unit(v: np.ndarray) -> np.ndarray:
@@ -1682,7 +1594,7 @@ def linked(index: Index, ids: list[str], quiet: dict[str, float] | None = None,
 
 
 def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
-           rerank_with=None, fuse: str = "weighted", chats: bool = False,
+           fuse: str = "weighted", chats: bool = False,
            quiet: dict[str, float] | None = None, explain: dict | None = None,
            save: bool = True, near: bool = False, keep=None) -> list[dict]:
     """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
@@ -1702,41 +1614,14 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     imported file (`older_versions`) scores x STALE_WEIGHT and a
     recent journal or chat page up to x(1 + RECENT_BOOST), or any recent dated page up to
     x(1 + CURRENT_BOOST) for an `is_current` query (`_factors`).
-    With `rerank_with` (a `load_reranker` scorer) the top RERANK_POOL are reordered by it when
-    the top 3 are close (`_close`) and the query is not mostly non-Latin letters (the
-    cross-encoder is English: `mostly_non_latin`); otherwise they keep the first stage's order.
     `explain` (a dict) is filled with the score parts for `explained`. With `save` False (the
     app's dry run) the vector cache is read, never written (`vectors`). With `keep` (page id ->
     bool) only pages it accepts are scored or linked in, so a filter picks from every match,
     not from the top `limit` overall."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    why = "off: no reranker (off unless rerank: true in config, and downloaded)" \
-        if rerank_with is None else "off: the question is mostly not Latin letters (the " \
-        "reranker is English)" if mostly_non_latin(query) else ""
-    if not why:
-        pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
-                     explain, save, near, keep)
-        if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder
-            if explain is not None:
-                explain["rerank_why"] = "skipped: the top hits are not close"
-            return pool[:limit]
-        out = None if explain is None else explain.setdefault("rerank", {})
-        if explain is not None:
-            explain["rerank_why"] = "on: the top hits are close"
-        return rerank(index, query, pool, rerank_with, chats, quiet, out)[:limit]
-    if explain is not None:
-        explain["rerank_why"] = why
     return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near,
                  keep)
-
-
-def _close(hits: list[dict]) -> bool:
-    """Whether the first stage's top 3 (or 2) are within RERANK_MARGIN of the top score (as a
-    share of it), the only case where the rerank is worth its cost."""
-    if len(hits) < 2:
-        return False
-    return hits[min(2, len(hits) - 1)]["score"] >= (1 - RERANK_MARGIN) * hits[0]["score"]
 
 
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
@@ -1751,7 +1636,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     raw_cos: dict[str, float] = {}
     cover: dict[str, float] = {}
     ph_cover: dict[str, float] = {}
-    at: dict[str, int] = {}  # page -> start of its best chunk, for the rerank
+    at: dict[str, int] = {}  # page -> start of its best chunk
     use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
     if use_cos:
         q = _unit(np.asarray(embed([QUERY_PREFIX + query])[0], dtype=np.float32))
@@ -1831,15 +1716,14 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
 
 
 def search(index: Index, query: str, limit: int = 8, hops: int = 1,
-           rerank: bool = True, chats: bool = False,
+           chats: bool = False,
            quiet: dict[str, float] | None = None,
            explain: dict | None = None, save: bool = True,
            near: bool = False, keep=None) -> tuple[list[dict], str]:
-    """`recall` with the downloaded model (and the reranker when present, on and `rerank`);
-    without the embedder, keyword + graph and the NOT_SET_UP notice (never a download)."""
+    """`recall` with the downloaded model; without the embedder, keyword + graph and the
+    NOT_SET_UP notice (never a download)."""
     embed = embedder_at(index.vault.root)
-    ce = load_reranker() if rerank else None
-    return recall(index, query, embed, limit, hops, ce, chats=chats, quiet=quiet,
+    return recall(index, query, embed, limit, hops, chats=chats, quiet=quiet,
                   explain=explain, save=save, near=near, keep=keep), \
         "" if embed else NOT_SET_UP
 
@@ -1850,11 +1734,11 @@ def explained(index: Index, explain: dict, hits: list[dict],
     `recall(explain=...)` dict: {id, cos (raw best-chunk cosine, None without the model), kw
     (BM25 scaled to the best hit), cover (share of query terms), ph and ph_cover (the same
     for the phonetic arm, `_phonetic`), fused (the arms' weighted sum after the floors),
-    weight, factors (`_factors`, whose product is the weight), score, rerank?, at,
+    weight, factors (`_factors`, whose product is the weight), score, at,
     chunk (its text without the title line), via?, reason (misses only)}. Read-only."""
     raw_cos, kw, cover = explain["cos"], explain["kw"], explain["cover"]
     ph, ph_cover, fused = explain["ph"], explain["ph_cover"], explain["fused"]
-    score, (w_cos, w_kw), rr = explain["score"], explain["w"], explain.get("rerank", {})
+    score, (w_cos, w_kw) = explain["score"], explain["w"]
     w_ph = explain["w_ph"]
 
     def weight(i: str) -> float:
@@ -1871,14 +1755,14 @@ def explained(index: Index, explain: dict, hits: list[dict],
                 "fused": round(fused.get(i, 0.0), 3),
                 "weight": weight(i), "factors": {k: round(v, 3) for k, v in f.items()},
                 "score": h["score"] if h else round(score.get(i, 0.0), 3),
-                **({"rerank": round(rr[i], 3)} if i in rr else {}), "at": at,
+                "at": at,
                 "chunk": _one_line(chunk)[:80], **({"via": h["via"]} if h and "via" in h else {})}
 
     def reason(p: dict) -> str:
         if not p["weight"]:
             return "hidden (harvest quiet weight 0)"
         if p["id"] in score:
-            return "below limit" + (" after rerank" if rr else "")
+            return "below limit"
         why = [] if p["cos"] is None else \
             [f"cosine {p['cos']:.3f} < MIN_COS {explain.get('floor', min_cos())}"]
         if p["kw"]:

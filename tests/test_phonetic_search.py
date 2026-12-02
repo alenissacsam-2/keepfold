@@ -215,7 +215,7 @@ def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypat
     out = run.output
     assert 'read as: topic "bharat ka itihas"; range none; order none; services none; ' \
            "intent search" in out
-    assert "arms: cosine x0 (no model), BM25 x1, phonetic BM25 x0.6; rerank off:" in out
+    assert "arms: cosine x0 (no model), BM25 x1, phonetic BM25 x0.6\n" in out
     line = out.splitlines()[out.splitlines().index(next(
         s for s in out.splitlines() if "itihas — " in s)) + 1]
     assert "cos -  kw 0.000  ph 1.000  fused 0.600" in line
@@ -226,11 +226,11 @@ def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypat
     assert "services YouTube; intent list" in run.output and "Searched: YouTube, " in run.output
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     run = CliRunner().invoke(app, ["recall", "bharat", "--explain", "--vault", str(mixed)])
-    assert "cosine x0.7, BM25 x0.3, phonetic BM25 x0.18; rerank off" in run.output
+    assert "cosine x0.7, BM25 x0.3, phonetic BM25 x0.18\n" in run.output
     # SEARCH4b: bge-small is English-only, so a question in script ranks by its words alone
     run = CliRunner().invoke(app, ["recall", "भारत", "--explain", "--vault", str(mixed)])
     assert "cosine x0 (an English model; the question is not in Latin script), BM25 x1, " \
-           "phonetic BM25 x0.6; rerank off" in run.output
+           "phonetic BM25 x0.6\n" in run.output
 
 
 @pytest.fixture

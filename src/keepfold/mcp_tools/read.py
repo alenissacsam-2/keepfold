@@ -442,7 +442,7 @@ class ReadTools:
                    for c in _edge_targets(n.fields.get("applies") or [])}
         out = []
         for s in sentences:
-            hits = semantic.search(self.index, s, semantic.MAX_LIMIT, 0, rerank=False)[0]
+            hits = semantic.search(self.index, s, semantic.MAX_LIMIT, 0)[0]
             hit = next((h for h in hits if h["kind"] == "concept" and h["match"] == "similar"
                         and h["score"] >= CHECK_MIN), None)
             if hit is None:
@@ -627,7 +627,7 @@ class ReadTools:
             q = self._query(topic)  # a date or an order in the topic filters and sorts
             keep = self._q_keep(q, None)
             pool = 5 if keep is None and not q.sort else semantic.MAX_LIMIT
-            hits = semantic.recall(self.index, q.topic, embed, pool, 1, semantic.load_reranker(),
+            hits = semantic.recall(self.index, q.topic, embed, pool, 1,
                                    quiet=self._quiet()) if embed else \
                 self.index.related(q.topic, pool)
             if pool != 5:

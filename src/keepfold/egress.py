@@ -45,8 +45,7 @@ REGISTRY: tuple[Egress, ...] = (
            switch="click"),
     Egress("semantic.py", "huggingface.co",
            "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
-           "once, into ~/.keepfold/models), and the reranker only if you turn it on "
-           "(rerank: true)",
+           "once, into ~/.keepfold/models)",
            "only when you run `keepfold model download` or click Use this model in Setup; "
            "searches never download", switch="click"),
     Egress("cloudllm.py", "your cloud model's address",

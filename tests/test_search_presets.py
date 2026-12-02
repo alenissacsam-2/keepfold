@@ -363,6 +363,10 @@ def test_model_prune_lists_then_deletes_only_what_is_not_chosen_or_in_use(root, 
     assert not [p for p in root.rglob("*embeddinggemma-2.db*")]
     assert (root / semantic.CACHE).is_file() and semantic.downloaded("fast")
     assert taint.config()["search_model"] == "fast"
+    old = semantic.models_dir() / "models--Xenova--ms-marco-MiniLM-L-6-v2"  # the removed reranker
+    old.mkdir()
+    r = CliRunner().invoke(app, ["model", "prune", "--yes"])
+    assert r.exit_code == 0 and str(old) in r.output and not old.exists()
 
 
 def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_path, fake_models):
@@ -382,7 +386,7 @@ def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_pa
     assert semantic.load_embedder().preset == "meaning"  # no vault named: the config's, A
     assert semantic.active(b) == "fast" and semantic.embedder_at(b).preset == "fast"
     Model.seen.clear()
-    semantic.search(idx_b, "car", rerank=False)  # keepfold_recall's path
+    semantic.search(idx_b, "car")  # keepfold_recall's path
     assert ("fast", semantic.QUERY_PREFIX + "car") in Model.seen
     assert not [t for _, t in Model.seen if t.endswith("query: car")]
     mcp_server._warm_embedder(b)  # `keepfold mcp --vault B`'s warm-up
@@ -392,7 +396,7 @@ def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_pa
     assert semantic.embedder_at(root).preset == "meaning"
 
 
-# ---- the app's Setup card and the reranker (SEARCH4d) ------------------------------------------
+# ---- the app's Setup card (SEARCH4d) -----------------------------------------------------------
 
 class CliProc:
     """What the app's job starts (`keepfold model download --preset P --vault V`), run here with
@@ -541,34 +545,10 @@ def test_a_failed_download_says_why_and_offers_try_again(app_job, monkeypatch):
     assert semantic.chosen() == "fast"  # the old choice is back
 
 
-@pytest.mark.parametrize("on", [False, True])
-def test_the_reranker_downloads_only_when_rerank_is_on(root, fake_models, monkeypatch, on):
-    """`keepfold model download` (the app's job runs the same command)."""
-    import sys
-
-    from keepfold import _proc
-    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
-    monkeypatch.setitem(sys.modules, "truststore", None)
-    monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")
-    fetched = []
-    monkeypatch.setattr(semantic, "load_reranker", lambda download=False, config=True:
-                        fetched.append(download))
-    taint.write_config({"rerank": on})
-    r = CliRunner().invoke(app, ["model", "download"])
-    assert r.exit_code == 0, r.output
-    assert fetched == ([True] if on else [])
-    said = next(x for x in r.output.splitlines() if x.startswith("reranker "))
-    assert ("downloading if missing" if on else "skipped (off") in said
-
-
-def test_the_apps_fast_job_never_fetches_the_reranker_while_it_is_off(app_job, monkeypatch):
-    fetched = []
-    monkeypatch.setattr(semantic, "load_reranker", lambda download=False, config=True:
-                        fetched.append(download))
+def test_the_apps_fast_job_downloads_fast(app_job):
     app_job.setup_embed({"preset": "fast"})
     until(lambda: not app_job.jobs.cur.running)
     assert app_job.jobs.cur.result["ok"] and semantic.downloaded("fast")
-    assert True not in fetched
     assert card(app_job)["line"] == "Ready. Search now uses Fast."
 
 

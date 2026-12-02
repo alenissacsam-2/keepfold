@@ -100,22 +100,3 @@ def test_check_limits(root):
         assert kw["hits"] and kw["checks"] == []
 
     run(root, body)
-
-
-def test_the_reranker_never_touches_the_check(root, monkeypatch):
-    """Rerank reorders plain recall only; the per-sentence check keeps recall's own order."""
-    from keepfold.mcp_server import Keepfold
-    from keepfold.vault import Vault
-
-    before = Keepfold(Vault(root)).keepfold_recall(TEXT, check=True)["checks"]
-    seen = []
-
-    def reverse(query, texts):
-        seen.append(query)
-        return list(range(len(texts)))  # the last hit first
-
-    monkeypatch.setattr(semantic, "_reranker", reverse)
-    monkeypatch.setattr(semantic, "rerank_on", lambda: True)  # `rerank: true` (off by default)
-    after = Keepfold(Vault(root)).keepfold_recall(TEXT, check=True)
-    assert after["checks"] == before and before
-    assert seen == [TEXT]  # the main search only, never a checked sentence

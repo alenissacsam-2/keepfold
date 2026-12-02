@@ -28,6 +28,8 @@ Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026, the ot
 
 The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out. They were read again for the first-and-latest order below, whose cut was chosen on the 116.
 
+2 Dec 2026: the opt-in English reranker (ms-marco-MiniLM-L-6-v2, off by default since 0.8.0) was removed by this benchmark. On all 154 questions it moved nDCG@10 by about ±0.003 with Fast and with Best for meaning, ran on only 37 of them (the others had a clear top hit), skipped every question in Hindi or Malayalam script, and cost about 130 ms a question on average and 830 ms at p95.
+
 ## As an AI app or Chat gets it
 
 Search alone scores the 15 date, first/latest and "what did I watch" questions without the date filter that reads them first in real use. `--paths` runs each question the way the product does: through `keepfold_recall` over MCP (10 results, with the date and site filters), through the Related pages of `keepfold_prime` (at most 3 pages, so its score is lower by design), and through Chat with no local chat model.
@@ -68,7 +70,7 @@ Chat now ranks pages the way `keepfold_recall` does, with one difference: with F
 ## Run it yourself
 
 ```
-uv run python scripts/bench_search.py --models bm25,bge-small --rerank none --modes weighted --paths
+uv run python scripts/bench_search.py --models bm25,bge-small --modes weighted --paths
 ```
 
 It downloads the models it needs into `.bench/models` (bge-small is about 65 MB, EmbeddingGemma about 200 MB) and writes a full report, every slice and metric, to `.bench/results/`. Add `gemma2` to `--models` for Best for meaning.

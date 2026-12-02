@@ -1299,7 +1299,7 @@ def _best_page(vault: Vault, q: str, got, sources: dict, today: date) -> list[di
         idx = _index(vault)
         paths = {i: p for p, i in idx._ids.items()}
         pages = {h["id"]: idx._notes.get(h["id"]) for h in semantic.search(
-            idx, q, 8, rerank=False, save=False)[0]}
+            idx, q, 8, save=False)[0]}
         if sources.get("private"):  # the shared index holds no private page
             pages |= {i: n for i, (_, n) in ask.private_pages(vault, idx).items()}
         ok = [i for i, n in pages.items() if n and _may_read(idx, i, paths, sources)]

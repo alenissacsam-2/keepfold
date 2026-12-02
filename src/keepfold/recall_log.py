@@ -23,7 +23,7 @@ FILE = ".keepfold/recall-log.jsonl"
 CAP = 5000  # rows kept
 WINDOW_S = 600  # a read this soon after a recall counts as opening its result
 MIN_TRUST = 10  # fewer queries than this: the numbers are noise
-VARIANTS = ("current", "rrf", "rerank", "rrf+rerank", "no-downrank")  # last: current, chats=True
+VARIANTS = ("current", "rrf", "no-downrank")  # last: current, chats=True
 
 
 def _append(vault: Vault, row: dict) -> None:
@@ -74,20 +74,16 @@ def eval_set(rows: list[dict]) -> list[tuple[str, set[str]]]:
             if r.get("rid") and (rel := opened.get(r["rid"])) and rel & set(r.get("ids") or [])]
 
 
-def evaluate(index, pairs, embed, ce, k: int = 8) -> dict[str, tuple[float, float] | None]:
-    """Variant -> (mean recall@k, mean MRR@k); None for a rerank variant without `ce`.
-    `no-downrank` is `current` without the chat weight (`semantic.fusion().chat`) of imported
-    chat pages."""
-    out: dict[str, tuple[float, float] | None] = {}
+def evaluate(index, pairs, embed, k: int = 8) -> dict[str, tuple[float, float]]:
+    """Variant -> (mean recall@k, mean MRR@k). `no-downrank` is `current` without the chat
+    weight (`semantic.fusion().chat`) of imported chat pages."""
+    out: dict[str, tuple[float, float]] = {}
     for v in VARIANTS:
-        if "rerank" in v and ce is None:
-            out[v] = None
-            continue
         rec = mrr = 0.0
         for query, rel in pairs:
             got = [h["id"] for h in semantic.recall(
-                index, query, embed, k, 1, ce if "rerank" in v else None,
-                "rrf" if v.startswith("rrf") else "weighted", chats=v == "no-downrank")][:k]
+                index, query, embed, k, 1, "rrf" if v == "rrf" else "weighted",
+                chats=v == "no-downrank")][:k]
             rec += len(rel & set(got)) / len(rel)
             mrr += next((1 / (n + 1) for n, i in enumerate(got) if i in rel), 0.0)
         out[v] = (rec / len(pairs), mrr / len(pairs)) if pairs else (0.0, 0.0)

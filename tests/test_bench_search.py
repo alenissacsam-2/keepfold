@@ -55,8 +55,8 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     assert got["q-adv-04"] == [] and s["type adversarial"] == {"n": 1, "Empty": 1.0}
     md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
                     "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0,
-                    "runs": [{"rerank": "none", "mode": "weighted@0.62", "summary": s}]}], 10)
-    assert "| fake | weighted@0.62 | none |" in md and "| type title | 1 |" in md
+                    "runs": [{"mode": "weighted@0.62", "summary": s}]}], 10)
+    assert "| fake | weighted@0.62 |" in md and "| type title | 1 |" in md
     assert "| type adversarial | 1 | - | - | - | - | 1.000 |" in md
 
 
@@ -113,7 +113,7 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     # no embedder: keyword search for the MCP paths, and no Chat (it needs the search model)
     assert set(b.run_paths(tmp_path / "vault", qs[:1], None)) == {"recall", "prime"}
     s = {p: b.summarise(rows, qs) for p, rows in got.items()}
-    run = {"rerank": "none", "mode": "weighted", "summary": search,
+    run = {"mode": "weighted", "summary": search,
            "heldout": {"summary": s["recall"]}}
     md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
                     "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0, "runs": [run],
@@ -121,7 +121,7 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
                               for p, x in s.items()]}], len(qs))
     assert "| slice | n | fake search | fake recall | fake prime | fake chat |" in md
     assert "## End to end: Gold per slice" in md and "(fake: 1)" in md
-    assert "## Held-out split (5 questions): nDCG@10 per slice, weighted, rerank none" in md
+    assert "## Held-out split (5 questions): nDCG@10 per slice, weighted" in md
 
 
 def test_metrics_and_prefixes():

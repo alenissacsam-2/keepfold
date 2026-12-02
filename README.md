@@ -434,7 +434,7 @@ What changed in 0.8.0:
 - Full-text search keeps the vowel signs of Indian scripts inside a word. Before, it split words at them, so "काल" matched "कुल केला".
 - Hindi and Malayalam typed in English letters match by sound: "veedu" finds "വീട്". Longer words also meet across spellings and scripts: "biriyani" finds "biryani" and "ബിരിയാണി", "video" finds "वीडियो".
 - Each model has its own score floor, measured on this benchmark. The English model leaves a question in Hindi or Malayalam script to the word and sound matches, where its scores were noise.
-- The English reranker is off by default. It added 0.002 to 0.005 to the score and about half a second to the slowest questions.
+- The English reranker is off by default. It added 0.002 to 0.005 to the score and about half a second to the slowest questions, so 0.9.0 removes it.
 
 To choose a search model, open the app's Setup → Search model and click **Use this model**, or in a terminal:
 
@@ -589,7 +589,7 @@ flowchart LR
         VEC["Meaning<br/>small local embedding model"]
         VIS["Visits<br/>each video or page you opened"]
     end
-    FUSE["Ranked together<br/>recency for activity questions,<br/>optional reranker for English"]
+    FUSE["Ranked together<br/>recency for activity questions"]
     OUT["Results with an explain line<br/>in Chat, keepfold ask and the MCP tools"]
     ANS["A local model writes the answer<br/>citing the results"]
     Q --> P
@@ -703,7 +703,6 @@ In the app, open Status, then Something not working?, and press Copy details: it
 Keepfold learned from other open-source memory projects. These are the ones an idea in Keepfold came from. We took ideas, not code, and wrote our own version of each.
 
 - [Agent Memory Atlas](https://github.com/neoneye/agent-memory-atlas): a code-grounded guide to over 900 memory systems. It is how we found the projects below.
-- [QMD](https://github.com/tobi/qmd): how the optional reranker's order is blended with the first search's order, so the top few results stay put unless the reranker is sure.
 - [Graft](https://github.com/AEndrix03/Graft) and [eidetic](https://github.com/LARIkoz/eidetic): labelling thin matches as weak instead of passing them on as answers. When a search runs on words alone, `keepfold_recall` now marks such hits as weak and names the missing word.
 
 ## License

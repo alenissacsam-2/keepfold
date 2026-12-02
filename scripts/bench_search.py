@@ -10,13 +10,12 @@ channel, day). Every question runs through `semantic.recall` itself (limit 10, h
 keepfold_recall) in each fusion mode, the model being semantic's active one (its FUSION entry):
 the shipped weighted sum with the model's own floor and weights (`weighted`), with another floor
 (`weighted@0`), or recall's eval-only reciprocal rank fusion (`rrf@0`, which does not depend on
-a model's cosine scale); with no reranker, the
-shipped English one (`en`) or a multilingual one (`m3`). The `bm25` "model" is recall without
+a model's cosine scale). The `bm25` "model" is recall without
 an embedder: the FTS5/BM25 side alone. Date, earliest/latest and "what did I watch" questions
 are path questions: chat routes them; here they only measure what retrieval alone finds.
 
 `--paths` adds the end-to-end table: every question as an AI app and Chat get it, with the
-shipped fusion and no reranker (the product's default), the bench model found by the product's
+shipped fusion (the product's default), the bench model found by the product's
 own lookup (`semantic.load_embedder`): keepfold_recall over MCP (limit 10; keepfold.query's date,
 earliest/latest and service filter), keepfold_prime's Related slice (the pages it served, at
 most 3: Gold says whether an answer page made it) and Chat with no local model (`chat.reply`:
@@ -38,7 +37,7 @@ its peak RAM is its own. Models are fetched through fastembed from Hugging Face 
 (the meaning-check workflow points it at the models `keepfold model download` fetched);
 results go to stdout and .bench/results/.
 
-    uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small] [--rerank none,en]
+    uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small]
                                           [--modes weighted,rrf@0] [--questions 110]
                                           [--paths]
 """
@@ -101,7 +100,6 @@ MODELS = {
 }
 MODELS["gemma2-256"] = MODELS["gemma2"] | {"mrl": 256}
 DEFAULT_MODELS = "bm25,bge-small,e5-small,potion-ml,arctic-m2,gemma2,gemma2-256,bge-m3"
-RERANKERS = {"none": None, "en": semantic.RERANK_MODEL, "m3": "BAAI/bge-reranker-v2-m3-int8"}
 PATH_TYPES = ("date", "extreme", "watch")
 METRICS = ("R@5", "R@10", "MRR@10", "nDCG@10")
 PATHS = ("recall", "prime", "chat")  # --paths: keepfold_recall, prime's Related, Chat
@@ -204,18 +202,18 @@ def patched(name: str | None, floor: float | None = None):
         semantic.FUSION.update(old[2])
 
 
-def run(idx: Index, questions: list[dict], embed, score=None,
+def run(idx: Index, questions: list[dict], embed,
         floor: float | None = None, fuse: str = "weighted",
         chats: bool = False, name: str | None = None) -> list[dict]:
     """Each question through `semantic.recall` as keepfold_recall ranks an unfiltered question
     (`near`): {id, got (ranked ids), ms}."""
     out = []
     with patched(name, floor):
-        semantic.recall(idx, "warm up", embed, LIMIT, rerank_with=score, fuse=fuse, chats=chats)
+        semantic.recall(idx, "warm up", embed, LIMIT, fuse=fuse, chats=chats)
         for q in questions:
             t = time.perf_counter()
-            hits = semantic.recall(idx, q["q"], embed, LIMIT, rerank_with=score, fuse=fuse,
-                                   chats=chats, near=True)
+            hits = semantic.recall(idx, q["q"], embed, LIMIT, fuse=fuse, chats=chats,
+                                   near=True)
             out.append({"id": q["id"], "got": [h["id"] for h in hits],
                         "ms": (time.perf_counter() - t) * 1000})
     return out
@@ -352,8 +350,7 @@ def peak_mb() -> float:
 
 def _gb(name: str) -> float | None:
     from fastembed import TextEmbedding
-    from fastembed.rerank.cross_encoder import TextCrossEncoder
-    for m in TextEmbedding.list_supported_models() + TextCrossEncoder.list_supported_models():
+    for m in TextEmbedding.list_supported_models():
         if m["model"] == name:
             return m.get("size_in_GB")
     return None
@@ -403,16 +400,7 @@ def embedder(key: str):
     return prefixed(embed, spec.get("query", ""), spec.get("passage", ""), spec.get("mrl", 0))
 
 
-def reranker(key: str):
-    from fastembed.rerank.cross_encoder import TextCrossEncoder
-    name = RERANKERS[key]
-    _fetch_note(name, _gb(name))
-    model = TextCrossEncoder(name, cache_dir=str(_cache(name)), cuda=False,
-                             enable_cpu_mem_arena=semantic.ARENA)
-    return lambda query, texts: [float(x) for x in model.rerank(query, list(texts))]
-
-
-def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dict],
+def one_model(key: str, modes: list[str], questions: list[dict],
               chats: bool = False, paths: bool = False) -> dict:
     docs, held = load("docs.jsonl"), load("heldout.jsonl")
     name = MODELS[key]["name"]
@@ -428,19 +416,14 @@ def one_model(key: str, rerank: list[str], modes: list[str], questions: list[dic
             index_s = time.perf_counter() - t
         else:  # one mode is enough: with no embedder the floor and the fusion change nothing
             modes = modes[:1]
-        ram = peak_mb()  # the model and its index, before any reranker loads
+        ram = peak_mb()  # the model and its index
         runs = []
-        for rk in rerank:
-            score = reranker(rk) if RERANKERS[rk] else None
-            for mode in modes:
-                fuse, _, floor = mode.partition("@")
-                rows = run(idx, questions, embed, score, float(floor) if floor else None, fuse,
-                           chats, name)
-                h = run(idx, held, embed, score, float(floor) if floor else None, fuse, chats,
-                        name)
-                runs.append({"rerank": rk, "mode": mode, "rows": rows,
-                             "summary": summarise(rows, questions),
-                             "heldout": {"rows": h, "summary": summarise(h, held)}})
+        for mode in modes:
+            fuse, _, floor = mode.partition("@")
+            rows = run(idx, questions, embed, float(floor) if floor else None, fuse, chats, name)
+            h = run(idx, held, embed, float(floor) if floor else None, fuse, chats, name)
+            runs.append({"mode": mode, "rows": rows, "summary": summarise(rows, questions),
+                         "heldout": {"rows": h, "summary": summarise(h, held)}})
         ends = []  # after every search-only run: these paths write events into the vault
         for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name)
                         if paths else {}).items():
@@ -475,14 +458,14 @@ def report(results: list[dict], n_questions: int) -> str:
            + ("lifted (recall chats=True)." if results[0].get("chats") else
               "x each model's FUSION chat weight, as shipped (recall chats=False)."), "",
            "## Overall (retrieval questions)", "",
-           "| model | fusion@floor | rerank | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
+           "| model | fusion@floor | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
            "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         for x in r["runs"]:
             s = x["summary"]
             ret = s.get("retrieval questions", {})
-            out.append(f"| {r['model']} | {x['mode']} | {x['rerank']} | "
+            out.append(f"| {r['model']} | {x['mode']} | "
                        + " | ".join(_f(ret.get(m)) for m in METRICS)
                        + f" | {_f(s['all'].get('nDCG@10'))} | "
                        f"{_f(s.get('path questions', {}).get('nDCG@10'))} | "
@@ -491,13 +474,12 @@ def report(results: list[dict], n_questions: int) -> str:
                        f"{r['per_1k_s']:.1f} | {r['disk_mb']:.0f} | {r['ram_mb']:.0f} |")
     chunks = max((r["chunks"] for r in results), default=0)
     out += ["", f"Peak RAM is the whole process (Python and Keepfold about "
-            f"{results[0]['base_mb']:.0f} MB before a model loads), with no reranker loaded. "
+            f"{results[0]['base_mb']:.0f} MB before a model loads). "
             f"Index time embeds every chunk ({chunks} for the corpus).", ""]
-    configs = list(dict.fromkeys((x["mode"], x["rerank"]) for r in results for x in r["runs"]))
-    for mode, rk in configs:
-        have = [(r, x) for r in results for x in r["runs"]
-                if (x["mode"], x["rerank"]) == (mode, rk)]
-        out += [f"## nDCG@10 per slice: {mode}, rerank {rk}", "",
+    modes = list(dict.fromkeys(x["mode"] for r in results for x in r["runs"]))
+    for mode in modes:
+        have = [(r, x) for r in results for x in r["runs"] if x["mode"] == mode]
+        out += [f"## nDCG@10 per slice: {mode}", "",
                 "| slice | n | " + " | ".join(r["model"] for r, _ in have) + " |",
                 "|---|---|" + "---|" * len(have)]
         for g in _slices(have[0][1]["summary"]):
@@ -506,17 +488,17 @@ def report(results: list[dict], n_questions: int) -> str:
             out.append(f"| {g} | {have[0][1]['summary'][g]['n']} | " + " | ".join(cells) + " |")
         out.append("")
     out += _ends(results)
-    for mode, rk in configs:  # the held-out split, never mixed into the questions above
+    for mode in modes:  # the held-out split, never mixed into the questions above
         have = [(r["model"], x["heldout"]["summary"]) for r in results for x in r["runs"]
-                if (x["mode"], x["rerank"]) == (mode, rk) and "heldout" in x]
+                if x["mode"] == mode and "heldout" in x]
         if have:
             out += _table(f"Held-out split ({have[0][1]['all']['n']} questions): nDCG@10 per "
-                          f"slice, {mode}, rerank {rk}", have)
+                          f"slice, {mode}", have)
     for r in results:
         out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): every metric per slice", ""]
         for x in r["runs"]:
             s = x["summary"]
-            out += [f"{x['mode']}, rerank {x['rerank']}:", "",
+            out += [f"{x['mode']}:", "",
                     "| slice | n | R@5 | R@10 | MRR@10 | nDCG@10 | Empty |",
                     "|---|---|---|---|---|---|---|"]
             out += [f"| {g} | {s[g]['n']} | "
@@ -537,15 +519,14 @@ def _table(title: str, cols: list[tuple[str, dict]], metric: str = "nDCG@10") ->
 
 
 def _ends(results: list[dict]) -> list[str]:
-    """The --paths tables: each model's search-only run (shipped fusion, no reranker) beside
+    """The --paths tables: each model's search-only run (shipped fusion) beside
     its end-to-end paths, on the questions and on the held-out split."""
     have = [r for r in results if r.get("paths")]
     if not have:
         return []
 
     def search(r: dict) -> dict:
-        return next((x for x in r["runs"] if (x["mode"], x["rerank"]) == ("weighted", "none")),
-                    r["runs"][0])
+        return next((x for x in r["runs"] if x["mode"] == "weighted"), r["runs"][0])
     cols = [(f"{r['model']} {c}", s, h) for r in have for c, s, h in
             [("search", search(r)["summary"], search(r).get("heldout", {}).get("summary", {}))]
             + [(e["path"], e["summary"], e["heldout"]) for e in r["paths"]]]
@@ -554,7 +535,7 @@ def _ends(results: list[dict]) -> list[str]:
             "keepfold_recall over MCP (limit 10, with keepfold.query's date, order and service "
             "filter); prime = keepfold_prime's Related slice (at most 3 pages); chat = Chat with "
             "no local model (its routes, else the search results it shows: 10, as recall "
-            "lists; a local model reads 5). Shipped fusion, no reranker. Gold = the share of "
+            "lists; a local model reads 5). Shipped fusion. Gold = the share of "
             "questions with an answer page in the list. Chat needs the search model "
             "(no bm25 column)"
             + ("; its watch list reads only the browsing store, which the fixture has none "
@@ -570,7 +551,6 @@ def _ends(results: list[dict]) -> list[str]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--models", default=DEFAULT_MODELS)
-    ap.add_argument("--rerank", default="none,en")
     ap.add_argument("--modes", default="weighted,rrf@0",
                     help="fusion[@cosine floor], comma separated (no floor: the model's own)")
     ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
@@ -581,9 +561,9 @@ def main() -> None:
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
     questions = load("questions.jsonl")[:a.questions or None]
-    rerank, modes = a.rerank.split(","), a.modes.split(",")
+    modes = a.modes.split(",")
     if a.one:
-        print(json.dumps(one_model(a.one, rerank, modes, questions, a.chats, a.paths)))
+        print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths)))
         return
     (BENCH / "results").mkdir(parents=True, exist_ok=True)
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
@@ -594,7 +574,7 @@ def main() -> None:
                             "HF_HOME": str(BENCH / "hf"), "PYTHONIOENCODING": "utf-8"}
         results = []
         for key in a.models.split(","):
-            p = subprocess.run([sys.executable, __file__, "--one", key, "--rerank", a.rerank,
+            p = subprocess.run([sys.executable, __file__, "--one", key,
                                 "--modes", a.modes, "--questions", str(a.questions),
                                 *(["--chats"] if a.chats else []),
                                 *(["--paths"] if a.paths else [])],

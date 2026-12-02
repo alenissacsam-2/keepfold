@@ -274,47 +274,6 @@ def test_hindi_and_malayalam_function_words_do_not_hold_the_cover(root, monkeypa
     assert semantic._words("kya hai") == ["kya", "hai"]  # romanised words stay
 
 
-def test_reranker_skipped_when_the_top_is_clear(root, idx):
-    calls = []
-
-    def spy(query, texts):
-        calls.append(query)
-        return [0.0] * len(texts)
-
-    plain = semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)
-    fu = semantic.fusion()
-    assert [h["score"] for h in plain] == pytest.approx([fu.w_cos, fu.w_kw])
-    assert semantic.recall(idx, "vehicle", FakeEmbed(), hops=0, rerank_with=spy) == plain
-    assert calls == []  # 0.3 is far under 0.7: the cross-encoder never ran
-    for name in ("truck", "bus", "van"):  # three pages at cosine 1 and a keyword: a close top
-        note(root, f"notes/{name}.md", f"title: {name}\n", f"# {name}\n\nA vehicle.")
-    v = Vault(root)
-    idx = Index(v, Catalog.load(v))
-    semantic.recall(idx, "vehicle", FakeEmbed(), hops=0, rerank_with=spy)
-    assert calls == ["vehicle"]
-
-
-def test_english_reranker_skipped_for_non_latin_queries(root, monkeypatch):
-    monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
-    note(root, "notes/gaadi.md", "title: गाड़ी\n", "# गाड़ी\n\nगाड़ी का इंजन। വണ്ടി എഞ്ചിൻ")
-    note(root, "notes/vandi.md", "title: വണ്ടി\n", "# വണ്ടി\n\nവണ്ടി. गाड़ी")
-    v = Vault(root)
-    idx = Index(v, Catalog.load(v))
-    calls = []
-
-    def spy(query, texts):
-        calls.append(query)
-        return [0.0] * len(texts)
-
-    for q in ("गाड़ी", "വണ്ടി", "गाड़ी വണ്ടി car"):
-        assert len(semantic.recall(idx, q, FakeEmbed(), hops=0)) >= 2  # a rerank would run
-        assert ids(semantic.recall(idx, q, FakeEmbed(), hops=0, rerank_with=spy)) \
-            == ids(semantic.recall(idx, q, FakeEmbed(), hops=0))
-    assert calls == []
-    semantic.recall(idx, "vehicle गाड़ी", FakeEmbed(), hops=0, rerank_with=spy)
-    assert calls == ["vehicle गाड़ी"]  # mostly Latin letters: English and romanised keep it
-
-
 DEEP = "The vehicle broke down, so the car motor got fixed."
 
 
@@ -415,23 +374,14 @@ def test_a_window_without_turns_or_paragraphs_cuts_at_a_line_sentence_or_space()
         assert s + len(piece) == len(body) or body[s + len(piece)] == " "  # ends on a space
 
 
-def test_a_page_scores_by_its_best_chunk_and_reranks_on_it(chat, monkeypatch):
-    monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
+def test_a_page_scores_by_its_best_chunk(chat):
     hits = semantic.recall(chat, "vehicle", FakeEmbed(), hops=0)
     trip = next(h for h in hits if h["id"] == "trip")
     # cos 1 from deep down
     assert trip["match"] == "similar" and trip["score"] > semantic.fusion().w_cos
-    start, text = next(c for c in semantic._chunks(chat._notes["trip"]) if DEEP in c[1])
+    start, _ = next(c for c in semantic._chunks(chat._notes["trip"]) if DEEP in c[1])
     assert trip["at"] == start
     assert "at" not in next(h for h in hits if h["id"] == "engines")  # its head won
-    seen = []
-
-    def spy(query, texts):
-        seen.extend(texts)
-        return [0.0] * len(texts)
-
-    semantic.recall(chat, "vehicle", FakeEmbed(), hops=0, rerank_with=spy)
-    assert text in seen and semantic._text(chat._notes["trip"]) not in seen
 
 
 def test_partial_build_scores_by_chunk_0_and_a_build_completes_it(root, chat, monkeypatch):
@@ -558,20 +508,7 @@ def test_imported_chat_pages_rank_below_the_users_own_pages(chats):
     assert ids(semantic.recall(chats, "blimp", FakeEmbed(), hops=0)) == ["gem-cars"]
 
 
-def test_rerank_weights_chat_pages_unless_asked(chats):
-    def ce(query, texts):  # the cross-encoder slightly prefers the chat page
-        return [1.0 if t.startswith("Gem cars") else 0.5 for t in texts]
-
-    def top(**kw):
-        got = ids(semantic.recall(chats, "vehicle", FakeEmbed(), hops=0, rerank_with=ce, **kw))
-        return [i for i in got if i in ("cars", "gem-cars")]
-
-    assert top() == ["cars", "gem-cars"]
-    assert top(chats=True) == ["gem-cars", "cars"]
-
-
-def test_explain_shows_score_parts_and_the_misses(idx, monkeypatch):
-    monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
+def test_explain_shows_score_parts_and_the_misses(idx):
     ex = {}
     hits = semantic.recall(idx, "vehicle", FakeEmbed(), limit=1, hops=0, explain=ex)
     parts, misses = semantic.explained(idx, ex, hits, 5)
@@ -583,12 +520,6 @@ def test_explain_shows_score_parts_and_the_misses(idx, monkeypatch):
     assert next(m for m in misses if m["id"] == "pasta")["kw"] == pytest.approx(1.0)
     assert len(misses) == 5 and "hidden" not in why
     assert all(r.startswith("cosine ") and "< MIN_COS" in r for i, r in why.items() if i != "pasta")
-    ex = {}
-    hits = semantic.recall(idx, "vehicle", FakeEmbed(), limit=1, hops=0, explain=ex,
-                           rerank_with=lambda q, texts: [0.0] * len(texts))
-    parts, misses = semantic.explained(idx, ex, hits, 5)
-    assert parts[0]["rerank"] == pytest.approx(0.5)
-    assert {m["id"]: m["reason"] for m in misses}["pasta"] == "below limit after rerank"
     ex = {}  # keyword only: no cosine, no chunk
     parts, _ = semantic.explained(idx, ex, semantic.recall(idx, "vehicle", explain=ex), 0)
     assert parts[0]["cos"] is None and parts[0]["chunk"] == ""
@@ -738,10 +669,9 @@ def test_explain_shows_the_weight_factors(root, monkeypatch):
 
 
 def test_models_load_from_keepfold_models_never_fastembeds_temp_cache(home, monkeypatch):
-    """R29a: fastembed's default cache is under %TEMP%, which Windows cleans; both models are
+    """R29a: fastembed's default cache is under %TEMP%, which Windows cleans; the model is
     read from (and downloaded into) ~/.keepfold/models."""
     import fastembed
-    from fastembed.rerank import cross_encoder
 
     seen = []
 
@@ -750,11 +680,9 @@ def test_models_load_from_keepfold_models_never_fastembeds_temp_cache(home, monk
             seen.append(cache_dir)
 
     monkeypatch.setattr(fastembed, "TextEmbedding", Model)
-    monkeypatch.setattr(cross_encoder, "TextCrossEncoder", Model)
     semantic._text_embedding()
-    semantic._cross_encoder()
     want = str(home / ".keepfold" / "models")
-    assert semantic.models_dir() == home / ".keepfold" / "models" and seen == [want, want]
+    assert semantic.models_dir() == home / ".keepfold" / "models" and seen == [want]
 
 
 def test_fusion_is_the_active_models_entry_or_the_default(monkeypatch):
@@ -805,16 +733,6 @@ def test_the_low_floor_counts_only_once_a_page_reaches_the_floor(idx, monkeypatc
     ex = {}
     hits = semantic.recall(idx, "motor", FakeEmbed(), hops=0, explain=ex, near=True)
     assert "pasta" not in ids(hits) and ex["floor"] == 1.5  # nothing at 1.5: no low floor
-
-
-def test_the_reranker_is_off_unless_the_config_says_rerank_true(home):
-    assert semantic.rerank_on() is False  # no config at all
-    cfg = home / ".keepfold" / "config.yaml"
-    cfg.parent.mkdir()
-    for text, on in (("vault: x\n", False), ("vault: x\nrerank: false\n", False),
-                     ("vault: x\nrerank: yes please\n", False), ("vault: x\nrerank: true\n", True)):
-        cfg.write_text(text, "utf-8")
-        assert semantic.rerank_on() is on, text
 
 
 def test_an_english_model_ranks_a_question_in_another_script_by_its_words(idx, monkeypatch):

@@ -113,10 +113,10 @@ def test_imported_chat_ranks_below_the_users_own_page(root, imported):
     note(root, "notes/car-motor.md", 'title: "Car motor"\n',
          "# Car motor\n\ncar motor vehicle\n")
     idx = Index(Vault(root), Catalog.load(Vault(root)))
-    hits = [h["id"] for h in semantic.search(idx, "car motor", 20, rerank=False)[0]]
+    hits = [h["id"] for h in semantic.search(idx, "car motor", 20)[0]]
     chat_ids = [c for ids in imported.values() for c in ids]
     assert hits[0] == "car-motor" and set(hits) & set(chat_ids), hits
     assert all(hits.index("car-motor") < hits.index(c) for c in chat_ids if c in hits)
     # chats=True lifts the chat weight, so a chat page can tie or win
-    lifted = semantic.search(idx, "car motor", 20, rerank=False, chats=True)[0]
+    lifted = semantic.search(idx, "car motor", 20, chats=True)[0]
     assert {h["id"] for h in lifted} >= set(chat_ids) & set(hits)

@@ -35,12 +35,12 @@ jobs:
       - name: Benchmark on the downloaded models
         env:
           KEEPFOLD_BENCH_MODELS: ${{ runner.temp }}/kf-home/.keepfold/models
-        run: uv run --no-sync python scripts/bench_search.py --models bm25,bge-small,gemma2 --rerank none --modes weighted
+        run: uv run --no-sync python scripts/bench_search.py --models bm25,bge-small,gemma2 --modes weighted
       - name: Check the floors (nDCG@10, all questions)
         run: |
           f=$(ls -t .bench/results/*.md | head -1)
           check() {  # model, floor: the "nDCG all" cell of the model's weighted row
-            v=$(awk -F'|' -v m="$1" '{gsub(/ /,"",$2); gsub(/ /,"",$9)} $2==m {print $9; exit}' "$f")
+            v=$(awk -F'|' -v m="$1" '{gsub(/ /,"",$2); gsub(/ /,"",$8)} $2==m {print $8; exit}' "$f")
             echo "$1 nDCG@10 all = ${v:-missing} (floor $2)"
             awk -v v="${v:-0}" -v min="$2" 'BEGIN{exit !(v+0 >= min)}'
           }

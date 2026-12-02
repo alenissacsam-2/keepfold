@@ -298,7 +298,8 @@ def _known_keys() -> frozenset[str]:
                 elif n.args and isinstance(n.args[0], ast.Lambda) and isinstance(
                         n.args[0].body, ast.Dict):
                     keys.update(lit(k) or "" for k in n.args[0].body.keys)
-    return frozenset(keys - {""}) | {"version"}
+    # rerank: the reranker's switch, removed in 0.9.0; an old config keeps it, ignored, not a typo
+    return frozenset(keys - {""}) | {"version", "rerank"}
 
 
 def _same_dir(a, b) -> bool:

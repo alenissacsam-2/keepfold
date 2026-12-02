@@ -38,8 +38,10 @@ def surfaces(results: list[dict], split: str, held: str) -> dict[tuple[str, str]
     out = {}
     for r in results:
         for x in r["runs"]:
-            label = "search" if (x["rerank"], x["mode"]) == ("none", "weighted") \
-                else f"search {x['rerank']}/{x['mode']}"
+            # a result file before 0.9.0 also names its reranker ("none": the product's)
+            tag = "/".join(t for t in (x.get("rerank", "none"), x["mode"])
+                           if t not in ("none", "weighted"))
+            label = f"search {tag}" if tag else "search"
             out[r["model"], label] = x["rows"] if split == "all" else x["heldout"]["rows"]
         for x in r["paths"]:
             out[r["model"], x["path"]] = [row for row in x["rows"]

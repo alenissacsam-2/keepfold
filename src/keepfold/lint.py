@@ -174,7 +174,7 @@ def weak_summary(fields: Mapping) -> str:
 def findability(vault: Vault, embed=None) -> list[dict]:
     """RR-26, report only: `{kind: not_findable, id, detail}` per page (not private or hidden;
     an imported chat ranks as any page here) with a second chunk whose first PROBE_WORDS
-    words, as a recall query, do not put it in the top FINDABLE_TOP. No reranker and no graph
+    words, as a recall query, do not put it in the top FINDABLE_TOP. No graph
     hops; keyword only when `embed` is None. Never writes a page."""
     from keepfold import semantic
     from keepfold.catalog import Catalog
