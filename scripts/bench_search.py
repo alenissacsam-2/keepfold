@@ -22,8 +22,9 @@ earliest/latest and service filter), keepfold_prime's Related slice (the pages i
 most 3: Gold says whether an answer page made it) and Chat with no local model (`chat.reply`:
 its routes, else the passages its date range and query reading keep: the search results it
 shows, 10 as recall lists (chat.RESULTS; a local model reads 5 by default)). Chat needs the
-search model, so bm25 has no Chat column; its watch list reads only the browsing store, which
-this fixture has none of, so a question it routes there scores 0.
+search model, so bm25 has no Chat column. Its watch list and first-time answers read the
+browsing store, which `make_vault` fills with the same visits; the watch list cites whole day
+pages, so a question it routes there scores the videos its answer names, in its order.
 
 The held-out split (heldout.jsonl, 38 questions over the same documents, written after 0.8.0's
 tuning by an AI agent; see the fixture's README) runs every time and is reported in its own
@@ -50,6 +51,7 @@ import json
 import math
 import os
 import platform
+import re
 import statistics
 import subprocess
 import sys
@@ -137,7 +139,39 @@ def make_vault(root: Path, docs: list[dict]) -> Index:
             _page(root, f"browse/{d['id']}.md",
                   {"title": d["title"], "date": d["day"], "site": d["site"]}, head + line)
     v = Vault(root)
+    _store(v, [d for d in docs if d["kind"] == "visit"])
     return Index(v, Catalog.load(v))
+
+
+def _store(v: Vault, visits: list[dict]) -> None:
+    """The visits in the browsing store too, which Chat's watch list and first-time answers
+    read (as tests/test_chat_watch.py's put_visits): a YouTube video by its id, another site's
+    visit by a page of its own; each at noon UTC on its day, in the fixture's order; every
+    title vetted ordinary, so it shows under Chat's browsing switch."""
+    from keepfold.browse import privacy, store
+
+    cols = ", ".join(store._COLS)
+    with store.connect(v) as con:
+        for n, d in enumerate(visits):
+            yt = d["site"] == "youtube.com"
+            url = f"https://www.youtube.com/watch?v={d['id']}" if yt else \
+                f"https://www.{d['site']}/in/shows/{d['id']}/watch"
+            ts = datetime.fromisoformat(d["day"]).replace(hour=12, tzinfo=UTC).timestamp() + n
+            con.execute(f"INSERT INTO visits({cols}) VALUES ({', '.join('?' * len(store._COLS))})",
+                        ("chrome/Default", d["id"], ts, d["day"], url, d["title"],
+                         f"www.{d['site']}", d["site"], None, 0, None, None,
+                         d["id"] if yt else None, d["channel"] or "", "", 0, None))
+        store.put_verdicts(con, {privacy.text_key(d["title"]): "ordinary" for d in visits})
+    con.close()
+
+
+def _listed(said: str, titles: dict[str, list[str]]) -> list[str]:
+    """The ids an answer made by code names, in its order: each **title** of a watch list and
+    each "title" of a first-time answer (as Chat cleans it), an id once."""
+    out: list[str] = []
+    for bold, quoted in re.findall(r"\*\*(.+?)\*\*|\"(.+?)\"", said):
+        out += [i for i in titles.get(bold or quoted, []) if i not in out][:1]
+    return out
 
 
 # ---- running and scoring ------------------------------------------------------------------
@@ -192,10 +226,14 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
     """Each question through the product's own paths over the vault at `root` (--paths; see
     the module's docstring): {"recall"|"prime"|"chat": rows as `run`'s}, a Chat row with
     "watch" when Chat routes it to its watch list. No Chat rows without an embedder."""
-    from keepfold import chat
+    from keepfold import chat, chat_study
     from keepfold.mcp_server import Keepfold
 
     today = date.fromisoformat(TODAY)
+    titles: dict[str, list[str]] = {}  # a title as Chat's answers show it -> its ids
+    for d in load("docs.jsonl"):
+        for t in {d["title"], " ".join(chat_study._title(chat._TAIL.sub("", d["title"])).split())}:
+            titles.setdefault(t, []).append(d["id"])
     out: dict[str, list[dict]] = {p: [] for p in PATHS}
     old = semantic.load_embedder
     semantic.load_embedder = lambda download=False: embed  # the product looks the model up
@@ -218,12 +256,20 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
                 ev: list[dict] = []
                 t = time.perf_counter()
                 chat.reply(Vault(root), None, q["q"], None, ev.append, None, settings, today)
+                ms = (time.perf_counter() - t) * 1000
                 src = next((e for e in ev if e["t"] == "src"), {})
                 got = [Path(s["path"]).stem for s in src.get("sources") or src.get("searched")
                        or []]
-                out["chat"].append({"id": q["id"], "got": got,
-                                    "ms": (time.perf_counter() - t) * 1000,
-                                    "watch": chat.asks_watch(q["q"], today) is not None})
+                watch = chat.asks_watch(q["q"], today) is not None
+                if watch or any(e["t"] == "facts" for e in ev):
+                    # answered by code: the watch list cites whole day pages, a first-time
+                    # answer none, so score the items the answer names
+                    said = ""
+                    for e in ev:
+                        if e["t"] in ("tok", "text"):
+                            said = (said if e["t"] == "tok" else "") + e["s"]
+                    got = _listed(said, titles) or got
+                out["chat"].append({"id": q["id"], "got": got, "ms": ms, "watch": watch})
     finally:
         semantic.load_embedder = old
     return {p: rows for p, rows in out.items() if rows}

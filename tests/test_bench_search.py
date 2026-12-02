@@ -86,7 +86,8 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     # Chat's history is off here, so its chats stay in chat._live: keep them out of later tests
     monkeypatch.setattr(chat, "_live", {})
     b = _bench()
-    want = ("q-en-04", "q-p-01", "q-p-06", "h-08")  # a title, a watch, a date, a held-out one
+    # a title, a watch, a first time, a date, a held-out one
+    want = ("q-en-04", "q-p-01", "q-p-03", "q-p-06", "h-08")
     qs = [q for q in b.load("questions.jsonl") + b.load("heldout.jsonl") if q["id"] in want]
     idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
     search = b.summarise(b.run(idx, qs, b.prefixed(FakeEmbed()), name=semantic.MODEL), qs)
@@ -105,7 +106,10 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     day = {d["id"]: d["day"] for d in b.load("docs.jsonl")}
     assert ids["recall"]["q-p-06"] and all(day[i] >= "2026-11-01"
                                            for i in ids["recall"]["q-p-06"])
-    assert [r["watch"] for r in got["chat"]] == [False, True, False, False]
+    assert [r["watch"] for r in got["chat"]] == [False, True, False, False, False]
+    # answered by code from the browsing store: scored by the items the answer names
+    assert sorted(ids["chat"]["q-p-01"]) == ["v-hs-001", "v-hs-002", "v-hs-003", "v-hs-004"]
+    assert ids["chat"]["q-p-03"] == ["v-yt-014"]  # the first visit about it, 13 Jul 2025
     # no embedder: keyword search for the MCP paths, and no Chat (it needs the search model)
     assert set(b.run_paths(tmp_path / "vault", qs[:1], None)) == {"recall", "prime"}
     s = {p: b.summarise(rows, qs) for p, rows in got.items()}
@@ -117,7 +121,7 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
                               for p, x in s.items()]}], len(qs))
     assert "| slice | n | fake search | fake recall | fake prime | fake chat |" in md
     assert "## End to end: Gold per slice" in md and "(fake: 1)" in md
-    assert "## Held-out split (4 questions): nDCG@10 per slice, weighted, rerank none" in md
+    assert "## Held-out split (5 questions): nDCG@10 per slice, weighted, rerank none" in md
 
 
 def test_metrics_and_prefixes():

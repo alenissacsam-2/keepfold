@@ -151,9 +151,43 @@ def test_watch_questions_route(q):
     "what should I watch tonight?", "suggest a good movie to watch", "which sites did I visit?",
     "what is a TV show?", "explain the attention video", "what did I learn about graphs?",
     "which video about transformers did I watch?", "how do I watch a folder for changes?",
-    "what pages have I seen today?", "which sites have I viewed this week?"])
+    "what pages have I seen today?", "which sites have I viewed this week?",
+    "maine Python ke baare mein kya dekha", "aaj kya dekhna chahiye",
+    "ente phone evide kandu", "मैंने ग्राफ के बारे में क्या पढ़ा"])
 def test_other_questions_do_not(q):
     assert chat.asks_watch(q, TODAY) is None
+
+
+# Hindi and Malayalam, romanised and in script: "dekha" and "kandu" are both "saw" and
+# "watched", and the "I" is often left out ("kal kya dekha")
+INDIC = {
+    "yesterday": ["kal maine YouTube pe kya dekha", "कल मैंने यूट्यूब पर क्या देखा",
+                  "kal maine YouTube pe kya watch kiya",
+                  "innale njan YouTube-il enthokke kandu",
+                  "ഇന്നലെ ഞാൻ യൂട്യൂബിൽ എന്തൊക്കെ കണ്ടു"],
+    "hotstar": ["pichle hafte maine JioHotstar pe kya dekha",
+                "kazhinja aazhcha njan JioHotstar-il enthokke kandu"],
+    "count": ["is hafte maine kitne YouTube videos dekhe",
+              "ee aazhcha njan ethra YouTube video kandu"],
+    "earliest": ["sabse pehle maine YouTube pe kya dekha", "aadyamayi njan YouTube-il kandathu",
+                 "ആദ്യമായി ഞാൻ യൂട്യൂബിൽ കണ്ടത്"],
+}
+
+
+@pytest.mark.parametrize("k,q", [(k, q) for k, qs in INDIC.items() for q in qs])
+def test_hindi_and_malayalam_get_the_same_answer(vault, k, q):
+    assert _said(_turn(vault, q, None)[1]) == _said(_turn(vault, QUESTIONS[k], None)[1])
+
+
+@pytest.mark.parametrize("q", ["kal kya dekha", "innale enthokke kandu", "कल क्या देखा",
+                               "पिछले हफ्ते मैंने कौन से वीडियो देखे", "kaun si film dekhi",
+                               "കഴിഞ്ഞ ആഴ്ച കണ്ട സിനിമകൾ"])
+def test_the_i_may_be_left_out(q):  # and "which videos", "which film" in both
+    assert chat.asks_watch(q, TODAY) is not None
+
+
+def test_a_topic_keeps_script_words_whole():  # not split at their vowel signs
+    assert chat.topic("मैंने गाना सुना", (0, 0)).split() == ["मैंने", "गाना", "सुना"]
 
 
 def test_jiohotstar_is_a_video_site():

@@ -41,15 +41,16 @@ SERVICES = (
 )
 # earliest and latest, read outside the date phrase ("last" in "last week" is a date)
 EARLY = re.compile(rf"\b(?:earliest|first|oldest)\b|{_B}(?:sabse\s+pe?h?le|sabse\s+pahle"
-                   rf"|pehli\s+baar|pahli\s+baar|सबसे\s+पहले|पहली\s+बार|aadyam|ആദ്യം|ആദ്യമായി){_E}",
-                   re.I)
+                   rf"|pehli\s+baar|pahli\s+baar|सबसे\s+पहले|पहली\s+बार|aadyam|aadyamayi|ആദ്യം"
+                   rf"|ആദ്യമായി){_E}", re.I)
 LATE = re.compile(rf"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b"
-                  rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|അവസാനം|അവസാനമായി){_E}", re.I)
+                  rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}",
+                  re.I)
 # the sort words that never name a topic ("first" and "last" can: "first-order logic")
 _SORT_ONLY = re.compile(rf"\b(?:earliest|oldest|latest|newest|most\s+recent(?:ly)?)\b|{_B}(?:"
                         rf"sabse\s+pe?h?le|sabse\s+pahle|pehli\s+baar|pahli\s+baar|सबसे\s+पहले"
-                        rf"|पहली\s+बार|aadyam|ആദ്യം|ആദ്യമായി|aakhri|akhri|आखिरी|आख़िरी|avasanam"
-                        rf"|അവസാനം|അവസാനമായി){_E}", re.I)
+                        rf"|पहली\s+बार|aadyam|aadyamayi|ആദ്യം|ആദ്യമായി|aakhri|akhri|आखिरी|आख़िरी"
+                        rf"|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}", re.I)
 HOW_MANY = re.compile(rf"\bhow\s+many\b|\bnumber\s+of\b|\bcount\b"
                       rf"|{_B}(?:kitne|kitni|kitna|कितने|कितनी|कितना|ethra|എത്ര){_E}", re.I)
 _LIST = re.compile(rf"\blist\b|\bwhat\s+(?:did|have)\s+i\s+(?:watch|see|seen|visit|read)\w*"
@@ -57,9 +58,14 @@ _LIST = re.compile(rf"\blist\b|\bwhat\s+(?:did|have)\s+i\s+(?:watch|see|seen|vis
                    rf"|എന്താണ്\s+കണ്ടത്){_E}", re.I)
 # a named service filters only when the question watches or is scoped to it: "on YouTube",
 # "youtube par", യൂട്യൂബിൽ, "YouTube videos I watched"; "notes about the YouTube API" is a topic
+# "saw" or "watched" in Hindi and Malayalam: one verb there for both, and the "I" is often left
+# out ("kal kya dekha", "innale enthokke kandu"); and "I", "my" there (chat.asks_watch)
+WATCHED_IN = re.compile(rf"{_B}(?:dekha|dekhi|dekhe|देखा|देखी|देखे|kandath|kandathu|kandu"
+                        rf"|കണ്ടത്|കണ്ടു|കണ്ട){_E}", re.I)
+ME_IN = re.compile(rf"{_B}(?:maine|mainne|humne|hamne|mera|meri|mere|मैंने|हमने|मेरा|मेरी|मेरे"
+                   rf"|njan|njaan|ente|enikku|ഞാൻ|എന്റെ|എനിക്ക്){_E}", re.I)
 _WATCHES = re.compile(rf"\b(?:watch(?:ed|ing|es)?|seen|saw|viewed|videos?|movies?|films?"
-                      rf"|shows?|episodes?|shorts?)\b|{_B}(?:dekha|dekhi|dekhe|देखा|देखी|देखे"
-                      rf"|kandath|kandathu|kandu|കണ്ടത്|കണ്ടു|കണ്ട){_E}", re.I)
+                      rf"|shows?|episodes?|shorts?)\b|{WATCHED_IN.pattern}", re.I)
 _ON = re.compile(r"\b(?:on|from|in|at|via)\s+(?:the\s+)?$", re.I)
 _PAR = re.compile(r"\s*(?:par|pe)\b|\s*(?:पर|पे)(?![ऀ-ॿ])|ി(?:ൽ|ലെ)|il\b", re.I)
 # conversational wrappers, out of the words searched by keyword and meaning

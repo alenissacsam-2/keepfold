@@ -68,6 +68,7 @@ from keepfold.dates import (  # noqa: F401
     _when,
 )
 from keepfold.index import STOPWORDS, _wrap, aliases
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError
 
 when = dates.when  # chat.when, as before the move
@@ -165,7 +166,7 @@ def topic(text: str, span: tuple[int, int]) -> str:
     """`text` without the date phrase at `span` and without generic words: '' for "which
     sites did I visit yesterday?"."""
     rest = text[:span[0]] + " " + text[span[1]:]
-    return " ".join(w for w in re.findall(r"\w+", rest.lower())
+    return " ".join(w for w in WORD_RE.findall(rest.lower())  # vowel signs kept in a word
                     if w not in _GENERIC and w not in STOPWORDS)
 
 
@@ -500,7 +501,19 @@ _WATCH_WORDS = frozenset(
     "jiocinema cinema sonyliv sony liv zee5 zee 5 vimeo twitch dailymotion crunchyroll disney "
     "plus hulu apple tv mx player sun nxt sunnxt manorama max manoramamax earliest first oldest "
     "latest last newest most recent recently ever all how many number count list every "
-    "everything online so far till until now lately ve".split())
+    "everything online so far till until now lately ve "
+    # the same in Hindi and Malayalam, romanised (and Hinglish: "kya watch kiya") and in script
+    "maine mainne humne hamne mera meri mere kya kaun kaunsa kaunsi kaunse konsa konsi konse "
+    "se si sa kitne kitni kitna dekha dekhi dekhe kiya kiye ki raat pe par ne sabse pehle "
+    "pahle pehla pehli pahli baar aakhri akhri ab abhi tak sab saare sare kuch "
+    "मैंने हमने मेरा मेरी मेरे क्या कौन कौनसा कौनसी कौनसे से सी सा कितने कितनी कितना देखा देखी "
+    "देखे रात पर पे ने सबसे पहले पहली बार आखिरी आख़िरी अब तक सब सारे कुछ वीडियो फिल्म फ़िल्म "
+    "फिल्में मूवी शो एपिसोड सीरीज सीरीज़ "
+    "njan njaan ente enikku enthokke entha enthanu enthu ethu ethokke ethra kandu kandath "
+    "kandathu kanda cheythu aadyam aadyamayi avasanam avasanamayi il raathri "
+    "ഞാൻ എന്റെ എനിക്ക് എന്തൊക്കെ എന്ത് എന്താണ് ഏത് ഏതൊക്കെ എത്ര കണ്ടു കണ്ടത് കണ്ട ആദ്യം "
+    "ആദ്യമായി അവസാനം അവസാനമായി വീഡിയോ വീഡിയോകൾ രാത്രി സിനിമ സിനിമകൾ ഷോ എപ്പിസോഡ് "
+    "എപ്പിസോഡുകൾ സീരീസ്".split())
 WATCH_SHOWN = 40  # items listed; the rest are counted
 # what counts as watched and a title's service tail: the visit items' rules (one place)
 _NOT_WATCHED, _TAIL = visit_items.NOT_WATCHED, visit_items.TAIL
@@ -515,11 +528,16 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     dated = _when(text, today or _today())
     rest = text[:dated[2][0]] + " " + text[dated[2][1]:] if dated else text
     named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.I)]
-    if not _WATCH_ME.search(rest) or _WATCH_ADVICE.search(rest) or not (
-            _WATCH_VERB.search(rest) or (named and _VIDEO_NOUN.search(rest))
+    said = qparse.WATCHED_IN.search(rest)  # "dekha", "kandu": the person's own, "I" or not
+    if not (said or _WATCH_ME.search(rest) or qparse.ME_IN.search(rest)) \
+            or _WATCH_ADVICE.search(rest) or not (
+            said or _WATCH_VERB.search(rest) or (named and _VIDEO_NOUN.search(rest))
             or (_SAW.search(rest) and (named or _VIDEO_NOUN.search(rest)))):
         return None
-    words = {w for w in topic(rest, (0, 0)).split() if not w.isdigit()}
+    bare = rest
+    for rx, _, _ in SERVICES:  # a service's name, with Malayalam's "on" (യൂട്യൂബിൽ), is no topic
+        bare = re.sub(rf"(?:{rx})(?:ി(?:ൽ|ലെ))?", " ", bare, flags=re.I)
+    words = {w for w in topic(bare, (0, 0)).split() if not w.isdigit()}
     if words - _WATCH_WORDS:
         return None
     old = bool(_EARLY.search(rest))
