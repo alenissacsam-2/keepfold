@@ -14,7 +14,7 @@ The score is nDCG@10: 1 means the right pages are at the top of the first 10 res
 
 ## Search alone
 
-Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026 (ba1bda6), the others on 30 Nov.
+Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026, the others on 30 Nov.
 
 | Search | All 116 | Held-out 38 |
 |---|---|---|
@@ -22,9 +22,9 @@ Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026 (ba1bda
 | Words only (BM25, no model) | 0.735 | 0.732 |
 | 0.8.0 **Fast** (the default, bge-small-en-v1.5) | **0.743** | 0.735 |
 | 0.8.0 **Best for meaning** (EmbeddingGemma) | **0.855** | 0.884 |
-| On main, coming in 0.9.0: words only | 0.752 | 0.737 |
-| On main, coming in 0.9.0: Fast | 0.780 | 0.771 |
-| On main, coming in 0.9.0: Best for meaning | 0.873 | 0.891 |
+| On main, coming in 0.9.0: words only | 0.758 | 0.737 |
+| On main, coming in 0.9.0: Fast | 0.788 | 0.771 |
+| On main, coming in 0.9.0: Best for meaning | 0.872 | 0.891 |
 
 The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out. They were read again for the first-and-latest order below, whose cut was chosen on the 116.
 
@@ -36,9 +36,9 @@ On main (coming in 0.9.0, not released yet):
 
 | All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
 |---|---|---|---|---|
-| Words only | 0.752 | 0.812 | 0.732 | |
-| Fast | 0.780 | 0.835 | 0.761 | 0.820 |
-| Best for meaning | 0.873 | 0.925 | 0.839 | 0.924 |
+| Words only | 0.758 | 0.820 | 0.731 | |
+| Fast | 0.788 | 0.843 | 0.763 | 0.828 |
+| Best for meaning | 0.872 | 0.924 | 0.838 | 0.923 |
 
 On the held-out questions, `keepfold_recall` scores 0.822 with Fast and 0.928 with Best for meaning; Chat scores 0.839 and 0.947. Chat scores higher than `keepfold_recall` on the held-out questions because it answers "what did I watch" and "when did I first..." from your browsing history by code, while an AI app gets search results for them. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast.
 
@@ -49,6 +49,8 @@ On the held-out questions, `keepfold_recall` scores 0.822 with Fast and 0.928 wi
 AI apps had the same gap. `keepfold_recall` lists a date range's pages when a question names nothing else ("what did I watch yesterday"), but it knew only the English words such a question holds, and it split script words the same way. So "kal raat maine kya dekha" found one chat, and "innale njan enthokke kandu" found nothing. Both now list the day's pages, as the English question does: 0 to 0.733 each, on every model. That took `keepfold_recall` on all 116 from 0.784 to 0.797 with words only, 0.807 to 0.820 with Fast and 0.901 to 0.914 with Best for meaning, and prime's Related up by about 0.01. A question that names a topic is still searched by its words.
 
 **Videos first.** Such a list put the range's pages newest first, so "what did I watch yesterday" led with a chat from that day and the videos came after it. Now a question that says watched, and names no service, lists the pages on a video site first, then the rest. "Videos", "movies" and "episodes" in such a question are what is asked, in all three languages, so "which videos did I watch last week" in Devanagari lists that week instead of searching for the word "video" and finding nothing. "Cooking videos I watched" still searches for cooking. On the 4 such questions, `keepfold_recall` went from 0.733 to 1.000 on three and from 0 to 0.824 on the Devanagari one (0.439 to 0.866 with Best for meaning). That took it on all 116 from 0.797 to 0.812 with words only, 0.820 to 0.835 with Fast and 0.914 to 0.925 with Best for meaning, and prime's Related up by about 0.015. No question went down. The 38 held-out questions have none like these, so they did not move and do not confirm this change.
+
+**Student words in script.** The hand-made list of English words people write in Hindi or Malayalam script (रेडियो, ഫോൺ) has 26 more: words students use, such as algorithm, interview, placement, internship, lecture, semester, resume and python, and series, serial, season, film, show and मलयालम. The sound rules alone keep these apart from the English word (इंटरव्यू sounds like "intarvyu"), so a question in script missed English notes on the same thing. With Fast, which reads only English, that took search alone on all 116 from 0.780 to 0.788, `keepfold_recall` from 0.835 to 0.843 and Chat from 0.820 to 0.828. With words only, 0.752 to 0.758 and 0.812 to 0.820. With Best for meaning, which already reads Hindi and Malayalam, every score went down by 0.001. The held-out questions did not move. The tables above include this change.
 
 Until now the benchmark had no browsing history, so Chat's answers from it scored 0 there. It now builds one from the same 130 visits. Those answers cite whole days or nothing, so they are scored by the videos and pages they name. Most of Chat's rise in the table above comes from that change in measuring, not from a change in Chat.
 

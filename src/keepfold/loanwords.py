@@ -84,6 +84,26 @@ season: सीजन സീസൺ
 film: फिल्म ഫിലിം
 show: शो ഷോ
 malayalam: मलयालम മലയാളം
+algorithm: एल्गोरिदम അൽഗോരിതം എൽഗോരിതം
+interview: इंटरव्यू ഇന്റർവ്യൂ
+coding: कोडिंग കോഡിംഗ്
+resume: रिज्यूमे റെസ്യൂമെ
+placement: प्लेसमेंट പ്ലേസ്മെന്റ്
+internship: इंटर्नशिप ഇന്റേൺഷിപ്പ്
+company: कंपनी കമ്പനി
+lecture: लेक्चर ലെക്ചർ
+assignment: असाइनमेंट അസൈൻമെന്റ്
+semester: सेमेस्टर സെമസ്റ്റർ
+quiz: क्विज ക്വിസ്
+python: पायथन പൈത്തൺ
+database: डेटाबेस ഡാറ്റാബേസ്
+server: सर्वर സെർവർ
+salary: सैलरी സാലറി
+offer: ऑफर ഓഫർ
+deadline: डेडलाइन ഡെഡ്ലൈൻ
+slides: स्लाइड्स സ്ലൈഡ്
+tutorial: ट्यूटोरियल ട്യൂട്ടോറിയൽ
+course: कोर्स കോഴ്സ്
 """
 
 # normalised script spelling -> its English word

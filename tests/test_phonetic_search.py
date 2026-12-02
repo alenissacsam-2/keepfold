@@ -239,7 +239,8 @@ def loans(root):
             ("radio-hi", "रेडियो", "सुबह रेडियो सुना।"), ("radio-ml", "റേഡിയോ", "റേഡിയോ കേട്ടു."),
             ("bus-hi", "बस", "कल बस छूट गई।"), ("phone-hi", "फ़ोन", "नया फोन लिया।"),
             ("phone-ml", "ഫോൺ", "പുതിയ ഫോൺ വാങ്ങി."), ("cam-ml", "ക്യാമറ", "ക്യാമറ ടെസ്റ്റ്."),
-            ("other", "रेडार", "रेडार का काम।"), ("series-ml", "കായൽ കഥ സീരീസ്", "ഒന്നാം ഭാഗം.")):
+            ("other", "रेडार", "रेडार का काम।"), ("series-ml", "കായൽ കഥ സീരീസ്", "ഒന്നാം ഭാഗം."),
+            ("algo-ml", "അൽഗോരിതം", "ഗ്രാഫ് പാഠം.")):
         note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
     return root
 
@@ -250,6 +251,8 @@ def loans(root):
     ("फोन", {"phone-hi", "phone-ml"}), ("bus", {"bus-hi"}), ("camera", {"cam-ml"}),
     ("bas", {"bus-hi"}),  # the romanised Hindi word still finds it
     ("series", {"series-ml"}), ("सीरीज़", {"series-ml"}),
+    # and the fixture's English "dsa" page, which says "algorithm": a script question finds it
+    ("algorithm", {"algo-ml", "dsa"}), ("एल्गोरिदम", {"algo-ml", "dsa"}),
 ])
 def test_listed_loanwords_meet_in_both_scripts(loans, query, want):
     assert hit_ids(loans, query) == want
