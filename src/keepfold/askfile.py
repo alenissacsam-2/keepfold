@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 
 from keepfold import taint
 from keepfold.index import STOPWORDS
+from keepfold.textnorm import WORD_RE
 
 if TYPE_CHECKING:
     import numpy as np
@@ -62,7 +63,7 @@ WHY = {"encrypted": "This file is password-protected. Remove the password, then 
                      "and attach that.",
        "not UTF-8 text": "This file is not UTF-8 text. Save it as UTF-8, then attach it again.",
        "empty": "This file has no text to read."}
-_WORD = re.compile(r"\w+")
+_WORD = WORD_RE  # marks kept: \w+ split Hindi and Malayalam words at their vowel signs
 
 
 @dataclass(eq=False)

@@ -19,7 +19,6 @@ import hashlib
 import io
 import json
 import logging
-import re
 import sqlite3
 import time
 from contextlib import closing
@@ -316,7 +315,7 @@ def search(vault: Vault, query: str, k: int = 8) -> list[dict]:
     q = semantic._embed(embed, [semantic.QUERY_PREFIX + query.strip()])[0]
     ids, page, start, m = stack
     best, where = semantic.best_chunks(page, start, m @ q, len(ids))
-    words = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2
+    words = [t for t in semantic.WORD_RE.findall(query.lower()) if len(t) > 2
              and t not in semantic.STOPWORDS]
     out = []
     for j in np.argsort(-best, kind="stable")[:max(1, min(int(k), MAX_K))]:

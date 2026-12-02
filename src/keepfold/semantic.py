@@ -1048,7 +1048,7 @@ def passage(n: dict, at: int, query: str) -> tuple[int, str]:
     body): its first line holding a query word, else its start; else the first line holding
     a query word, else the body's start."""
     body = n["body"]
-    words = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2 and t not in STOPWORDS]
+    words = [t for t in WORD_RE.findall(query.lower()) if len(t) > 2 and t not in STOPWORDS]
     # the matching line, not the chunk's first: a chunk starts up to CHUNK_CHARS before its
     # match, and its first 60 characters may repeat earlier in the page (a log's same line)
     chunk = _chunk_text(n, at).split("\n", 1)[-1] if at else ""  # without the header line

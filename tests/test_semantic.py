@@ -827,3 +827,14 @@ def test_an_english_model_ranks_a_question_in_another_script_by_its_words(idx, m
     assert ex["w"] == (0.0, 1.0) and ex["cos"] == {}
     monkeypatch.setattr(semantic, "_model_name", lambda: "onnx-community/embeddinggemma-2-ONNX")
     assert semantic.cosine_counts("भारत यात्रा")
+
+
+def test_a_hindi_or_malayalam_query_finds_its_passage_line():
+    """Atlas batch 3, chunk 00: re's \\w+ split खोजने into ख, जन (vowel signs are not \\w), and
+    the length floor dropped every piece, so the passage fell back to the page start."""
+    for first, line, query in (
+            ("पहली पंक्ति कुछ और है। ", "दूसरी पंक्ति में खोजने वाला शब्द है", "खोजने"),
+            ("ആദ്യ വരി വേറെ ഒന്നാണ്. ", "രണ്ടാം വരിയിൽ സിനിമ എന്ന വാക്ക്", "സിനിമ")):
+        body = first * 60 + "\n\n" + line + "\n"  # the line lies past the passage window
+        at, text = semantic.passage({"body": body, "title": "t"}, 0, query)
+        assert (at, text) == (body.index(line), line), query

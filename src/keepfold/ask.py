@@ -329,7 +329,7 @@ def _matched(ex: dict, i: str) -> float:
 
 
 def _runs(text: str) -> set:
-    w = re.findall(r"\w+", text.lower())
+    w = semantic.WORD_RE.findall(text.lower())
     return {tuple(w[i:i + 3]) for i in range(max(1, len(w) - 2))}
 
 
