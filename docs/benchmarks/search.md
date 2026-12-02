@@ -8,13 +8,13 @@ Everything here is in the repo: the documents and questions are in [`tests/fixtu
 
 - **312 documents:** made-up notes, saved AI chat excerpts and YouTube or web visits, in English, Hindi and Malayalam (each Indian language in its own script and in English letters).
 - **116 questions** with graded answers (2 = the answer, 1 = related): topics, titles, questions across languages, dates ("last week", "in May"), the first or latest time, "what did I watch", a few with two spellings, and some with no answer at all. 0.8.0's search settings were tuned on these.
-- **38 held-out questions** over the same documents, written on 30 Nov 2026 after 0.8.0's tuning and never used to choose a setting (see the fixture's [README](../../tests/fixtures/bench/README.md)).
+- **38 held-out questions** over the same documents, written on 30 Nov 2026 after 0.8.0's tuning (see the fixture's [README](../../tests/fixtures/bench/README.md)). They were not used to choose a setting until 0.9.0's Hindi and Malayalam word list (see below).
 
 The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there.
 
 ## Search alone
 
-Measured on 30 Nov 2026 on one Windows laptop, CPU only.
+Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026 (ba1bda6), the others on 30 Nov.
 
 | Search | All 116 | Held-out 38 |
 |---|---|---|
@@ -22,10 +22,11 @@ Measured on 30 Nov 2026 on one Windows laptop, CPU only.
 | Words only (BM25, no model) | 0.735 | 0.732 |
 | 0.8.0 **Fast** (the default, bge-small-en-v1.5) | **0.743** | 0.735 |
 | 0.8.0 **Best for meaning** (EmbeddingGemma) | **0.855** | 0.884 |
-| On main, coming in 0.9.0: Fast | 0.764 | 0.766 |
-| On main, coming in 0.9.0: Best for meaning | 0.868 | 0.885 |
+| On main, coming in 0.9.0: words only | 0.752 | 0.737 |
+| On main, coming in 0.9.0: Fast | 0.780 | 0.771 |
+| On main, coming in 0.9.0: Best for meaning | 0.873 | 0.891 |
 
-The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing.
+The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out.
 
 ## As an AI app or Chat gets it
 
@@ -35,11 +36,11 @@ On main (coming in 0.9.0, not released yet):
 
 | All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
 |---|---|---|---|---|
-| Words only | 0.736 | 0.757 | 0.677 | |
-| Fast | 0.764 | 0.777 | 0.700 | 0.759 |
-| Best for meaning | 0.868 | 0.887 | 0.792 | 0.878 |
+| Words only | 0.752 | 0.772 | 0.695 | |
+| Fast | 0.780 | 0.793 | 0.718 | 0.775 |
+| Best for meaning | 0.873 | 0.894 | 0.799 | 0.884 |
 
-On the held-out questions, `keepfold_recall` scores 0.791 with Fast and 0.884 with Best for meaning; Chat scores 0.778 and 0.870. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast. Best for meaning's held-out `keepfold_recall` score is 0.004 lower on main.
+On the held-out questions, `keepfold_recall` scores 0.796 with Fast and 0.890 with Best for meaning; Chat scores 0.783 and 0.876. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast.
 
 Chat now ranks pages the way `keepfold_recall` does, with one difference: with Fast, `keepfold_recall`'s own list also takes near misses (pages a little under the meaning floor, once some page clears it), while Chat keeps the floor, because near misses cost Chat on the tuning questions. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
 
