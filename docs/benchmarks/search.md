@@ -74,3 +74,20 @@ It downloads the models it needs into `.bench/models` (bge-small is about 65 MB,
 The manual GitHub Actions workflow "Meaning check" (`.github/workflows/meaning-check.yml`) runs Fast and Best for meaning on macOS and Ubuntu: it downloads both models with `keepfold model download`, runs the benchmark on them, fails if nDCG@10 over all questions is below 0.70 (Fast) or 0.80 (Best for meaning), and uploads the report.
 
 If you build a memory or search tool for AI apps, you are welcome to run your tool on the same questions and open an issue with the numbers. The questions are in a simple JSONL format: `q`, `lang`, `script`, `type`, and `rel` (page id to grade).
+
+## Is a change real?
+
+A difference of 0.002 between two runs may be noise: the 116 questions are a small sample. `scripts/bench_compare.py` compares two result files (`.bench/results/search-<stamp>.json`) with a paired bootstrap. For each model and surface it prints the mean before and after, the difference, a 95% interval for the difference (the questions are resampled with replacement, the same draw for both runs) and how many questions went up, went down or stayed the same. A `*` marks an interval that excludes 0. The questions that went down are listed below the table.
+
+```
+uv run python scripts/bench_compare.py OLD.json NEW.json [--metric ndcg] [--split all|heldout] [--n 10000] [--seed 0]
+```
+
+On the two runs around the Chat change that took Chat from 0.828 to 0.830 with Fast (bge-small) (nDCG@10, all 116 questions; the 112 that have an answer page):
+
+| Model | Surface | Before | After | Difference | 95% interval | Up / down / same |
+|---|---|---|---|---|---|---|
+| bge-small | chat | 0.828 | 0.830 | +0.002 | [+0.000, +0.006] | 1 / 0 / 111 |
+| gemma2 | chat | 0.923 | 0.924 | +0.001 | [+0.000, +0.004] | 1 / 0 / 111 |
+
+One question (`q-p-11`) moved, and no other row of any model changed. The interval holds 0, so that rise is not shown to be more than noise: it is one question out of 112, and resampling leaves that question out of about a third of the draws. A change is worth believing when its interval is above 0 (or below it, for a loss) or when it moves many questions the same way.
