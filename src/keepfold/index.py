@@ -26,7 +26,7 @@ from typing import Any
 
 from keepfold import translit
 from keepfold.levels import GLYPH
-from keepfold.textnorm import MARKS, WORD_RE, normalize_for_search
+from keepfold.textnorm import HAN_RE, MARKS, WORD_RE, han_bigrams, han_text, normalize_for_search
 from keepfold.vault import (
     HEADING_RE,
     ID_RE,
@@ -60,8 +60,9 @@ WIKILINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]$")
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # BM25 column weights (id, kind, title, aliases, headings, body): an alias is a name like the
-# title (R13d), so it weighs the same
-BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1)"
+# title (R13d), so it weighs the same; then hnames and hbody, the Han bigrams of the names and of
+# the rest (textnorm.han_text, empty for pages without Han), weighted like their twins
+BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1, 10, 1)"
 # SEARCH3b: the phonetic shadow of fts (translit.columns), its row sharing the fts rowid: the
 # Latin skeletons of a page's Devanagari and Malayalam words in its names and body, and of its
 # Latin names. A Latin query searches PHON_SCRIPT only, so English never counts twice.
@@ -77,7 +78,7 @@ PHON_SCRIPT = "{names body}"
 # text), so a tokenizer change needs no on-disk rebuild.
 SCHEMA = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
-                                    body,
+                                    body, hnames, hbody,
                                     tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
 CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
                                      tokenize="unicode61 remove_diacritics 2");
@@ -147,6 +148,29 @@ _W = WORD_RE.pattern
 _SYNTAX = re.compile(rf'"([^"]*)"|(?<!\S)-({_W})|({_W})')
 
 
+def han_terms(word: str, phrase: bool = False) -> list[str]:
+    """MATCH terms for a word that holds Han (textnorm.han_text): its Latin bits as prefixes,
+    each Han run as one phrase of its bigrams (`phrase`: an exact substring) or as an OR of
+    them (BM25 grades a partial overlap), a one-character run as a prefix of the bigrams."""
+    out = []
+    for i, p in enumerate(re.split(f"({HAN_RE.pattern})", word)):
+        if i % 2 == 0 and p:
+            out.append(f'"{p}"*')
+        elif len(p) == 1:
+            out.append(f'{{hnames hbody}} : "{p}"*')
+        elif p and phrase:
+            out.append(f'{{hnames hbody}} : "{" ".join(han_bigrams(p))}"')
+        elif p:
+            out += [f'{{hnames hbody}} : "{b}"' for b in han_bigrams(p)]
+    return out
+
+
+def _word(t: str, any_word: bool) -> str:
+    if not HAN_RE.search(t):
+        return f'"{t}"*'
+    return (" OR " if any_word else " ").join(han_terms(t, not any_word))
+
+
 def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     """User text to a safe MATCH string: each word a quoted prefix term, ANDed. `any_word` ORs
     the words and drops stopwords instead. '' if none. With `syntax` (agent search, RR-33) a
@@ -154,8 +178,8 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     positive term left, or one FTS5 refuses, falls back to the literal form."""
     text = normalize_for_search(text or "")
     words = WORD_RE.findall(text)
-    literal = " OR ".join(f'"{t}"*' for t in words if t.lower() not in STOPWORDS) if any_word \
-        else " ".join(f'"{t}"*' for t in words)
+    literal = " OR ".join(_word(t, True) for t in words if t.lower() not in STOPWORDS) \
+        if any_word else " ".join(_word(t, False) for t in words)
     if not syntax or not any(c in text for c in '"-'):
         return literal
     pos, neg = [], []
@@ -163,7 +187,7 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
         if excl:
             neg.append(f'"{excl}"')
         elif word and not (any_word and word.lower() in STOPWORDS):
-            pos.append(f'"{word}"*')
+            pos.append(_word(word, any_word))
         elif toks := WORD_RE.findall(phrase):
             pos.append(f'"{" ".join(toks)}"')
     if not pos:
@@ -178,7 +202,7 @@ def _fts_ok(match: str) -> bool:
     """Does FTS5 parse `match`? Checked on an empty in-memory table."""
     db = sqlite3.connect(":memory:")
     try:
-        db.execute("CREATE VIRTUAL TABLE t USING fts5(a)")
+        db.execute("CREATE VIRTUAL TABLE t USING fts5(a, hnames, hbody)")
         db.execute("SELECT * FROM t WHERE t MATCH ?", (match,)).fetchall()
         return True
     except sqlite3.Error:
@@ -574,12 +598,14 @@ class Index:
             cols, phon, words = hit[2:]
         else:
             cols = [*map(normalize_for_search, (*names, " ".join(headings), note.body))]
+            cols += [han_text(f"{cols[0]} {cols[1]}"), han_text(f"{cols[2]} {cols[3]}")]
             pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
             *phon, words = pre[1] if pre and pre[0] is note.body else translit.columns(
                 f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
             self._derived[note.id] = (note.body, names, cols, phon, words)
         rowid = self._rowid[note.id] = self.db.execute(
-            "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)", (note.id, note.kind, *cols)).lastrowid
+            f"INSERT INTO fts VALUES (?, ?{', ?' * len(cols)})", (note.id, note.kind, *cols)
+        ).lastrowid
         self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
                         (rowid, note.id, *phon))
         if words:

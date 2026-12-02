@@ -123,7 +123,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows |
 | `keepfold brief` | Your brief, teaching contract and Today |
 | `keepfold dashboard` | Opens the Keepfold app's home, starting the app if needed, and rewrites `index.md` |
-| `keepfold recall "query"` | Searches your vault by meaning and keywords, and by sound for Hindi and Malayalam typed in either script ("bharat" finds "भारत"); `--explain` traces the search: how the question was read (topic, dates, order, services) and each hit's scores (meaning, keywords, sound, fused, recency) |
+| `keepfold recall "query"` | Searches your vault by meaning and keywords, and by sound for Hindi and Malayalam typed in either script ("bharat" finds "भारत"), and finds Chinese words inside a sentence ("疫苗" in "今天带小猫去打疫苗"); `--explain` traces the search: how the question was read (topic, dates, order, services) and each hit's scores (meaning, keywords, sound, fused, recency) |
 | `keepfold ask "question"` | Answers from your notes, saved AI chats and browsing with your local model, with sources; `--private` adds private notes and private browsing (run it yourself, not through an AI app) |
 | `keepfold claims --summary` | How well Keepfold knows you, per page (and which lines you clicked vs a chat relayed) |
 | `keepfold claims --unasked` | What chats saved about you without asking, each with its undo |

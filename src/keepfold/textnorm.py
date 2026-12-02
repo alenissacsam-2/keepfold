@@ -101,3 +101,29 @@ def mostly_non_latin(text: str) -> bool:
     letters = [c for c in text if c.isalpha()]
     return sum(not unicodedata.name(c, "").startswith("LATIN ") for c in letters) * 2 \
         > len(letters)
+
+
+# Simplified-Chinese search: FTS5's unicode61 makes a whole run of Han characters one token
+# ("数据库" inside "关系型数据库的索引" is never found), and Chinese has no spaces to split on.
+# So the index keeps a side copy of each Han run as overlapping bigrams (the CJKAnalyzer
+# recipe, no dictionary), and a query word is turned into the same bigrams. shortcut: no
+# word segmentation, so "学习机器" shares bigrams with "机器学习"; ranking, not the AND, absorbs it.
+HAN = "[㐀-䶿一-鿿豈-﫿\U00020000-\U0002ebef]"
+HAN_RE = re.compile(f"{HAN}+")
+_HAN_OR_GLUED = re.compile(f"{HAN}+|(?<={HAN})[A-Za-z0-9_]+|[A-Za-z0-9_]+(?={HAN})")
+
+
+def han_bigrams(run: str) -> list[str]:
+    """A Han run's overlapping bigrams; a one-character run is its character."""
+    return [run[i:i + 2] for i in range(len(run) - 1)] or [run]
+
+
+def han_text(text: str) -> str:
+    """The space-joined bigrams of every Han run in `text` (and the final character of each run
+    as its own token, so a one-character query finds it), plus any Latin word glued to Han.
+    '' for text without Han: English, Hindi and Malayalam rows add nothing."""
+    if text.isascii() or not HAN_RE.search(text):
+        return ""
+    return " ".join(t for m in _HAN_OR_GLUED.findall(text)
+                    for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1
+                              else [m]))

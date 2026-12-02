@@ -111,3 +111,15 @@ def test_other_hamza_letters_stay():
     # waw and yeh with hamza, alef maqsura, yeh and the lone hamza are letters of their own
     for s in ("ؤ", "ئ", "ى", "ي", "ء"):
         assert norm(s) == s
+
+
+def test_han_text_is_bigrams_and_leaves_other_scripts_alone():
+    from keepfold.textnorm import han_bigrams, han_text
+    assert han_bigrams("数据库") == ["数据", "据库"] and han_bigrams("猫") == ["猫"]
+    assert han_text("数据库") == "数据 据库 库"  # bigrams plus the final character
+    assert han_text("猫") == "猫"
+    # a Latin word glued to Han is its own token; one set off by spaces is left to unicode61
+    assert han_text("我在学React框架") == "我在 在学 学 React 框架 架"
+    assert han_text("学 react 框架") == "学 框架 架"
+    for text in ("knapsack dp", "भारत का इतिहास", "കോഴിക്കോട് ബിരിയാണി", "café", ""):
+        assert han_text(text) == ""

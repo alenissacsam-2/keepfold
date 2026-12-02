@@ -65,8 +65,9 @@ from keepfold.index import (
     Index,
     _one_line,
     aliases,
+    han_terms,
 )
-from keepfold.textnorm import MARKS, WORD_RE, mostly_non_latin, normalize_for_search
+from keepfold.textnorm import HAN_RE, MARKS, WORD_RE, mostly_non_latin, normalize_for_search
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
 
@@ -1385,7 +1386,9 @@ def _words(query: str) -> list[str]:
 def _quoted(words) -> list[str]:
     """Distinct FTS terms; short words match exactly: a prefix like "i"* would hit most of
     the vault."""
-    return list(dict.fromkeys(f'"{t}"' + ("*" if len(t) > 3 else "") for t in words))
+    return list(dict.fromkeys(
+        x for t in words for x in (han_terms(t) if HAN_RE.search(t) else
+                                   [f'"{t}"' + ("*" if len(t) > 3 else "")])))
 
 
 def _terms(query: str) -> list[str]:
@@ -1406,9 +1409,12 @@ def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
     for w in _words(query):
         script = translit.INDIC.search(w)
         for s in WORD_RE.findall(translit.skeleton(w)):
+            if HAN_RE.search(s):  # Han has no sound skeleton: the han columns cover it
+                continue
             t = f"{'{names body latin}' if script else PHON_SCRIPT} : {_quoted([s])[0]}"
             variant = len(s) >= translit.VARIANT_MIN and (script or not index.db.execute(
-                "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1", _quoted([w])).fetchone())
+                "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1",
+                (" OR ".join(_quoted([w])),)).fetchone())
             out.append((f"({t} OR latin : \"{s}\")" if variant and not script else f"({t})",
                         f'"{s}"' if variant else ""))
     return list(dict.fromkeys(out))

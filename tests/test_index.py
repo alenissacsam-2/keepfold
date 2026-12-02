@@ -553,3 +553,19 @@ def test_a_snippet_never_ends_inside_a_hindi_or_malayalam_letter():
             assert not rest or (unicodedata.category(rest[0])[0] != "M"
                                 and unicodedata.combining(kept[-1][-1:] or " ") != 9), (word, n)
     assert _one_line("plain words " * 20, 30) == "plain words plain words plain…"  # as before
+
+
+def test_a_chinese_word_inside_a_longer_run_is_found(vault):
+    for i, (title, body) in enumerate([
+            ("关系型数据库的索引", "索引用B+树存储"), ("数据结构复习", "栈和队列"),
+            ("日记", "今天带小猫去打疫苗"), ("在学React框架", "依赖数组"),
+            ("English only", "database index")]):
+        vault.create_note("problem", f"p{i}", {"title": title}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("数据库")) == ["p0"]  # not 数据结构: the bigram 据库 is absent there
+    assert ids(idx.find("疫苗")) == ["p2"]
+    assert ids(idx.find("猫")) == ["p2"] and ids(idx.find("react")) == ["p3"]
+    assert ids(idx.find("React 框架")) == ["p3"]
+    assert set(ids(idx.find("数据", any_word=True))) == {"p0", "p1"}
+    assert ids(idx.find("database index")) == ["p4"]  # English is as before
+    assert ids(idx.find("数据库 -猫", syntax=True)) == ["p0"]
