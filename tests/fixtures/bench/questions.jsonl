@@ -114,3 +114,20 @@
 {"id": "q-var-04", "q": "वीडियो लेक्चर जल्दी कैसे देखें", "lang": "hi", "script": "deva", "type": "variant", "rel": {"n-en-060": 2}}
 {"id": "q-var-05", "q": "أسماء الأكلات", "lang": "ar", "script": "arab", "type": "variant", "rel": {"n-ar-002": 2}}
 {"id": "q-var-06", "q": "انا اسف اتكلم الانجليزية", "lang": "ar", "script": "arab", "type": "variant", "rel": {"n-ar-001": 2}}
+{"id": "q-zh-01", "q": "我怎么用动态规划求背包问题", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-001": 2, "n-en-001": 1, "c-en-001": 1}}
+{"id": "q-zh-02", "q": "递归", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-002": 2}}
+{"id": "q-zh-03", "q": "数据库索引", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-003": 2, "n-zh-020": 1}}
+{"id": "q-zh-04", "q": "数据库", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-003": 2, "n-zh-020": 2, "c-zh-003": 1}}
+{"id": "q-zh-05", "q": "数据结构", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-004": 2}}
+{"id": "q-zh-06", "q": "机器学习怎么防止过拟合", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-005": 2}}
+{"id": "q-zh-07", "q": "疫苗", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-007": 2}}
+{"id": "q-zh-08", "q": "三次握手", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-013": 2}}
+{"id": "q-zh-09", "q": "虚拟内存缺页是怎么回事", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-010": 2}}
+{"id": "q-zh-10", "q": "怎么做到举一反三", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-014": 2}}
+{"id": "q-zh-11", "q": "React 框架", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-015": 2, "c-en-004": 1}}
+{"id": "q-zh-12", "q": "useEffect 依赖数组", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-015": 2, "c-en-004": 1}}
+{"id": "q-zh-13", "q": "缓存穿透", "lang": "zh", "script": "hani", "type": "topic", "rel": {"c-zh-003": 2}}
+{"id": "q-zh-14", "q": "背包问题", "lang": "zh", "script": "hani", "type": "cross", "rel": {"n-zh-001": 2, "n-en-001": 2, "c-en-001": 1}}
+{"id": "q-zh-15", "q": "怎么准备期末考试", "lang": "zh", "script": "hani", "type": "topic", "rel": {"c-zh-005": 2}}
+{"id": "q-zh-16", "q": "量子刺绣教程", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "q-zh-17", "q": "git rebase 冲突", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-017": 2}}

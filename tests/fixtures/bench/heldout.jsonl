@@ -36,3 +36,5 @@
 {"id": "h-36", "q": "KSRTC ticket cancel cheythal paisa thirichu kittumo", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-013": 2, "n-ml-019": 1, "v-web-009": 1}}
 {"id": "h-37", "q": "Ammayum Makkalum ethra episode kandu", "lang": "ml", "script": "roman", "type": "watch", "path": true, "rel": {"v-hs-013": 2, "v-hs-014": 2}}
 {"id": "h-38", "q": "violin class fees ethra aanu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "h-39", "q": "毕业设计的时间安排", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-012": 2}}
+{"id": "h-40", "q": "面试里手写LRU", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-011": 2}}
