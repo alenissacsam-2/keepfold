@@ -13,6 +13,7 @@ from typing import NamedTuple
 from keepfold import dates
 from keepfold.dates import _B, _E
 from keepfold.index import STOPWORDS
+from keepfold.textnorm import WORD_RE, normalize_for_search
 
 # "my latest X": a search hit scoring under this share of the best is weak, and `order` puts
 # weak rows after the rest, so a weak match never comes before the pages clearly about X
@@ -81,6 +82,19 @@ _GENERIC = frozenset(
     "note notes page pages read see saw seen watch watched visit visited work worked learn "
     "learned learnt study studied write wrote kya kiya maine mujhe entha enthu what which "
     "show list all every i me my ve".split())
+# the same in Hindi and Malayalam, romanised and in script: "I", "what", "which" and the see,
+# watch, read, write, learn and hear verbs ("kal raat maine kya dekha", "innale njan enthokke
+# kandu"), so such a question lists its range as its English twin does
+_GENERIC_IN = frozenset(normalize_for_search(w) for w in (
+    "maine mainne main humne hamne mujhe mera meri mere kya kiya kiye kaun kaunsa kaunsi kaunse "
+    "konsa konsi konse se ne dekha dekhi dekhe padha padhi padhe likha likhi seekha sikha suna "
+    "raat "
+    "मैंने मैं हमने मुझे मेरा मेरी मेरे क्या किया किए कौन कौनसा कौनसी कौनसे से ने देखा देखी देखे "
+    "पढ़ा पढ़ी पढ़े लिखा लिखी सीखा सुना रात "
+    "njan njaan ente enikku enthokke entha enthanu enthu ethu ethokke kandu kandath kandathu "
+    "kanda cheythu vaayichu ezhuthi padichu kettu raathri "
+    "ഞാൻ എന്റെ എനിക്ക് എന്തൊക്കെ എന്ത് എന്താണ് ഏത് ഏതൊക്കെ കണ്ടു കണ്ടത് കണ്ട ചെയ്തു വായിച്ചു "
+    "എഴുതി പഠിച്ചു കേട്ടു രാത്രി").split())
 EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
 
 
@@ -211,7 +225,7 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     words = _EDGE.sub("", " ".join(words.split()).strip(" ?.!,;:")).strip(" ?.!,;:")
     # a plain "first" or "last" that set the order stays in the words, yet names no topic
     plain = {min(said)[2].lower()} if said and not strong else set()
-    bare = not {w for w in re.findall(r"\w+", words.lower())
-                if not w.isdigit()} - STOPWORDS - _GENERIC - plain
+    bare = not {w for w in WORD_RE.findall(normalize_for_search(words.lower()))  # words whole
+                if not w.isdigit()} - STOPWORDS - _GENERIC - _GENERIC_IN - plain
     return Query(text, words or text.strip(), lo, hi, sort, named, intent, future, bare,
                  got[2] if got else None)

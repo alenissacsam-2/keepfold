@@ -220,6 +220,21 @@ def test_the_first_show_on_a_service_is_its_oldest_page(vault, root):
     assert recall(Vault(root), "the latest show I watched on YouTube")[0] == "youtube-api"
 
 
+@pytest.mark.parametrize("q", ["innale njan enthokke kandu", "kal raat maine kya dekha",
+                               "कल मैंने क्या देखा", "ഇന്നലെ ഞാൻ എന്തൊക്കെ കണ്ടു",
+                               "kal maine kya padha"])
+def test_a_plain_hindi_or_malayalam_question_lists_its_day(vault, q):
+    # "what did I see yesterday" in either language names no topic: its day's pages, as English
+    assert query.parse(q, TODAY).bare
+    assert recall(vault, q) == ["car-yesterday"] == recall(vault, "what did I do yesterday")
+
+
+@pytest.mark.parametrize("q", ["kal maine Python ke baare mein kya dekha", "innale car motor",
+                               "कल मैंने गाना सुना"])
+def test_a_topic_in_hindi_or_malayalam_is_still_searched(q):
+    assert not query.parse(q, TODAY).bare
+
+
 def test_the_oldest_of_a_range_comes_first_past_the_newest_few(vault, root):
     _episodes(root)
     assert find(Vault(root), "earliest in January")[:2] == ["ep-0", "ep-1"]
