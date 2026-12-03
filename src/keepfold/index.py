@@ -26,8 +26,15 @@ from typing import Any
 
 from keepfold import translit
 from keepfold.levels import GLYPH
-from keepfold.textnorm import (HAN_RE, MARKS, WORD_RE, han_bigrams, han_fold, han_text,
-                               normalize_for_search)
+from keepfold.textnorm import (
+    HAN_RE,
+    MARKS,
+    WORD_RE,
+    han_bigrams,
+    han_fold,
+    han_text,
+    normalize_for_search,
+)
 from keepfold.vault import (
     HEADING_RE,
     ID_RE,
