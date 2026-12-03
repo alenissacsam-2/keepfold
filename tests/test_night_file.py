@@ -362,7 +362,8 @@ def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):  # n
 
 def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
     """§8.5: a page is an unsorted chat on the brain's ring exactly when the file pass reads it
-    as a chat; the rule names every chat_import app and no other source."""
+    as a chat app's chat; a coding session sits with projects (CHAT-SORTING §7), never on the
+    ring; the rule names every chat_import app and no other source."""
     assert {x.lower() for x in chat_import.LABELS.values()} == topics.CHATS
     assert {chat_import.LABELS[a].lower() for a in chat_import.AGENTS} == topics.CODING
     v = Vault(vault)
@@ -370,8 +371,9 @@ def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
                              "NotebookLM", "Google Keep", "Perplexity")):
         _from(vault, f"src-{k}", src)
         n = v.read("resource", f"src-{k}")
-        ring = dashboard._facts(n)[2] == "chats"
-        assert ring == (topics.chat_app(n.kind, n.body) is not None), src
+        group, what = dashboard._facts(n)[2], topics.chat_app(n.kind, n.body)
+        assert (group == "chats") == (what == "chat"), src
+        assert (group == "projects") == (what == "coding"), src
     assert run(vault)["done"] == 3  # loose-0, and Gemini and Perplexity's: never YouTube's
 
 

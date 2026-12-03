@@ -151,7 +151,8 @@ def test_git_exe_finds_git_where_the_installer_put_it(tmp_path, monkeypatch):
         ran.append(cmd), subprocess.CompletedProcess(cmd, 0, "", ""))[1])
     session._git(tmp_path, "status")
     assert ran[0][0].lower() == str(reg / "git.exe").lower()
-    assert ran[0][1:] == ["-C", str(tmp_path), "status"]
+    # SEC4 (216ef41): -c hardening flags come first, so a planted hook or fsmonitor never runs
+    assert ran[0][-3:] == ["-C", str(tmp_path), "status"] and "core.fsmonitor=false" in ran[0]
 
 
 def test_mac_git_plan_is_xcode_select(monkeypatch):
