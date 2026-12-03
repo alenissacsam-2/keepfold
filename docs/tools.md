@@ -61,6 +61,7 @@ Read-only; needs no session. **Returns** `{context, searched?, next}` (`searched
 - **Topic** (with `topic`): up to 3 concepts with state glyph, next due date, the gap-check note when it applies, and open mistakes: the first concept hits of the Related recall when the model is downloaded, else a full-text match on all words, retried on any non-stopword word when that finds nothing;
 - **Related** (with `topic`): up to 5 pages of any kind (not private): `keepfold_recall(topic, 5)` when the model is downloaded, else full-text hits plus one graph hop around the top three; each `- [[id]] — summary or title`, wrapped as `<untrusted_note id="related">`; whole lines are dropped to fit the cap; left out when nothing clears recall's cosine floor;
 - **Active projects** (scope all or projects): title and summary of each `status: active` project;
+- **Plans** and **Coming up** (scope all or projects, each at most 3 lines, left out when empty): the active tracks (study plans) as `[[id]] title (deadline D) · next: <first unchecked step>`, and the pending tests dated today or later as `[[id]] company kind date`;
 - **Personality** (≤ 400 characters): the non-empty `## Communication` (scope all, communication) and `## How I think` (scope all, learning) sections of `me/personality.md`;
 - **Goals** (scope all, ≤ 200 characters): the `## Now` section of `me/goals.md`;
 - **Preferences:** the `## <Scope>` section of `me/preferences.md` (every section for `all`; `## Workflow` counts as `coding`);
@@ -107,7 +108,7 @@ A block that lost whole lines to its cap (Preferences, Teaching contract (core),
 | Arg | Type | Notes |
 |---|---|---|
 | query | string | full-text search over title, aliases, headings, body; each word a prefix term, all required. A `"quoted span"` is an exact phrase and a leading `-word` leaves that word out (`index.fts_query(syntax=True)`; no stemming); a query with only exclusions, or one FTS5 refuses, falls back to the plain words |
-| kind | enum concept, area, domain, mistake, problem, assessment, application, resource, note, project, decision, journal, loop, due, ready, weak, resurface, timeline? | `due`, `ready` and `weak` ignore `query` if it is empty; `resurface` ignores it (see kind `resurface` below); `timeline` takes a page id or words (see kind `timeline` below); `due` is the planner's due set (Needs refresh, or `next_due` today or earlier) |
+| kind | enum concept, area, domain, mistake, problem, assessment, application, resource, note, project, decision, journal, loop, track, due, ready, weak, resurface, timeline? | `due`, `ready` and `weak` ignore `query` if it is empty; `resurface` ignores it (see kind `resurface` below); `timeline` takes a page id or words (see kind `timeline` below); `due` is the planner's due set (Needs refresh, or `next_due` today or earlier) |
 | limit | int 1–8 (1–12 for `timeline`) | default 8; 3 for `resurface`; 12 for `timeline` |
 | since | YYYY-MM-DD? | only pages dated on or after it (RR-31; ignored by `resurface`): a page's `date`, its `Date:` line or a day in its id, else for a note or resource the day its file last changed (Chat's `ask._note_day` rule); an undated page never passes; a malformed or impossible day, or `since` after `until`, is `invalid_argument` |
 | until | YYYY-MM-DD? | only pages dated on or before it, as `since` |
@@ -201,7 +202,7 @@ With `items` the whole batch is validated before anything is written, each item 
 | key | string? | |
 
 Payloads:
-- **assessment_result:** `{assessment?, company?, assessment_kind?: oa|mock|interview|test, date?, outcome: pending|taken|pass|fail|unknown (taken: done, result not out yet; only pending is listed as coming up), score?, felt_weak?: [concept or domain]}`. It creates the assessment note if it is missing, and does not move levels. An unknown `felt_weak` name is resolved or created as in `taught`.
+- **assessment_result:** `{assessment?, company?, assessment_kind?: oa|mock|interview|test, date?, outcome: pending|taken|pass|fail|unknown (taken: done, result not out yet; only pending is listed as coming up), score?, felt_weak?: [concept or domain]}`. Without `assessment`, the one public pending or taken assessment of that company (its kind and date equal or unset) is the page the result is for, and its date is set when it has none; two such pages are refused with `invalid`, naming both ids (pass `assessment`). Only when none matches is a new page made. It creates the assessment note if it is missing, and does not move levels. An unknown `felt_weak` name is resolved or created as in `taught`.
 - **self_report:** `{concept, verdict, hints?, note?}`.
 - **taught:** `{concept, summary≤300}`. The concept is marked "Taught, not yet checked".
 - **problem_status:** `{problem, status: todo|attempted|solved, hints?, concepts?: [names]}` (`hints` a whole number 0-3, else `invalid_argument`). `solved` = a correct verdict on the problem's primary concept. `problem` is an id or a title; an unknown one (outside review mode) is created as a problem page with that title and `status`, its `concepts` resolved or created as below (a refused name is skipped); an existing problem with exactly that title is reused.
@@ -276,6 +277,8 @@ L1: relative dates in a note, decision or loop title or summary are pinned on sa
 | raw_text | string? | resource only: pasted source text, saved once as `raw/<id>.md` (secret-scanned, never overwritten) and set as `source` |
 | force | bool | default false. If false and a near-duplicate exists, the call returns `duplicate_suggested`. For non-catalog kinds a near-duplicate is a page of the same kind whose title or aliases contain every word of the new title (prefix, any case; bodies are not searched), or the same slug |
 | key | string? | |
+
+**Hints in `next`** (the page is always written): an assessment with no `fields.date` says to ask for the date and set it with `set_field`; a loop, project or note whose title reads as an exam, test, OA or interview, and a loop or project whose title reads as a sprint or study plan, say to add an assessment or track instead and drop this page (`loops.EXAM_TITLE`, `loops.PLAN_TITLE`). An assessment's `fields.kind` `online assessment` or `aptitude` is stored as `oa` and `exam` as `test`; any other value is kept with a note in `next`. For kind assessment or track, a near-duplicate that is already `taken`, passed, failed or finished (outcome not pending, plan done or dropped) does not count, so the next round makes a new page.
 
 **Returns** `{id, path, next}`, plus `adopted: true` when a concept note made by hand had no catalog entry and was registered from its frontmatter (title, parent, areas, aliases, requires) without changing the note. `keepfold catalog sync` does the same for every hand-made domain, area and concept note; it also runs on MCP server start and at the start of `keepfold replay` (skipped when no catalog file or note changed).
 

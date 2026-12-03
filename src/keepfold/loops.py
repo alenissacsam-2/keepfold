@@ -12,6 +12,12 @@ from keepfold.vault import HEADING_RE, Vault, is_private
 REVIEW_DAYS = 21
 INTERVALS = (3, 7, 21, 60, 180)  # days after creation or the last time shown
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# 3 Dec: a title that reads as an exam or interview is a dated assessment, one that reads as a
+# study plan is a track, not a loop or project. add, the night proposals and the notes import
+# all use these two.
+EXAM_TITLE = re.compile(r"\b(?:exams?|tests?|interviews?|OAs?|online assessments?|aptitude|"
+                        r"quiz(?:zes)?)\b", re.I)
+PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.I)
 
 
 def parse_day(value) -> dt.date | None:
@@ -262,7 +268,8 @@ def from_notes():
     note whose day is within LOOP_DAYS of today and not ticked, it becomes a `loop` page
     (commitment, open, related to the note's page, dated the note's day, `due` when it has one,
     private when the page is), at most MAX_LOOPS per run; one claims.unsafe flags makes none.
-    Counts go to the run's report: loops, loops_over (past the cap), loops_unsafe."""
+    A to-do that reads as an exam or interview makes no loop (counted: loops_exam).
+    Counts go to the run's report: loops, loops_over (past the cap), loops_unsafe, loops_exam."""
     known, taken = None, set()
 
     def made(vault: Vault, it, pid: str, private: bool, r: dict) -> None:
@@ -291,6 +298,9 @@ def from_notes():
                         pass
                 continue
             if t["done"] or not recent:
+                continue
+            if EXAM_TITLE.search(t["title"]):  # an exam or interview is a dated assessment
+                r["loops_exam"] = r.get("loops_exam", 0) + 1
                 continue
             why = "loops_unsafe" if claims.unsafe(t["line"]) else \
                 "loops_over" if r.get("loops", 0) >= MAX_LOOPS else None

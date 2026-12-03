@@ -77,7 +77,8 @@ HEAD = ("Keepfold (the user's second brain) primed this chat from their first me
 NEXT = ("Answer with this in mind. If the message is substantive, call keepfold_prime(prompt="
         "<the user's message>, related_only=true) for related pages and the topic touch, then "
         "log the touch as its result says. Record everything durable at once, unasked "
-        "(topics, concepts taught, answers, facts, sources, decisions, insights); about them: "
+        "(topics, concepts taught, answers, facts, sources, decisions, dated tests, study plans, "
+        "insights); about them: "
         "their own words -> keepfold_patch with user_confirmed=true, your inference without it "
         "(saved as a guess); ask only when it clashes with a line they gave.")
 TAGGED = ("Keepfold saved the user's //pref, //fact and //forget lines itself ({lines}); do "

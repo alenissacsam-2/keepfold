@@ -51,7 +51,7 @@ log = logging.getLogger(__name__)
 
 GLYPHS = GLYPH  # mcp_server imports this name
 NOTE_KINDS = ("concept", "area", "domain", "mistake", "problem", "assessment", "application",
-              "resource", "note", "project", "decision", "journal", "loop")
+              "resource", "note", "project", "decision", "journal", "loop", "track")
 STATE_KINDS = ("due", "weak", "ready")
 EDGE_KEYS = ("parent", "areas", "requires", "related", "mistakes", "concepts", "tests", "covers",
              "applies", "decisions", "project", "assessments", "application")

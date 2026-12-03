@@ -74,7 +74,7 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, claims, flags, harvest, localllm, planner, review, tags
+from keepfold import chat_import, claims, flags, harvest, localllm, loops, planner, review, tags
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day, parse_ts
@@ -355,7 +355,9 @@ def _proposal(clause: str) -> tuple[str, str, str] | None:
         return None
     if w := decision_word(clause) or ((m := _DECIDE_MORE.search(clause)) and m[1].lower()):
         return "decision", w, clause
-    if (m := _PROJECT.match(clause)) and _object(_THAT.sub("", m["x"]), PROJECT_WORDS):
+    if (m := _PROJECT.match(clause)) and (x := _object(_THAT.sub("", m["x"]), PROJECT_WORDS)):
+        if loops.PLAN_TITLE.search(x) or loops.EXAM_TITLE.search(x):
+            return None  # a sprint, study plan, test or interview is no project (3 Dec)
         return "project", m["w"].lower(), clause
     return None
 

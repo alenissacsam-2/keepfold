@@ -9,7 +9,19 @@ import time
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, chats, claims, levels, loops, people, prime, render, review, xray
+from keepfold import (
+    access,
+    chats,
+    claims,
+    levels,
+    loops,
+    people,
+    planner,
+    prime,
+    render,
+    review,
+    xray,
+)
 from keepfold import session as session_mod
 from keepfold import where as where_mod
 from keepfold.events import live, local_day
@@ -237,7 +249,7 @@ class ReadTools:
 
     def keepfold_find(self, query: str = "", kind: Literal[
             "concept", "area", "domain", "mistake", "problem", "assessment", "application",
-            "resource", "note", "project", "decision", "journal", "loop", "due",
+            "resource", "note", "project", "decision", "journal", "loop", "track", "due",
             "ready", "weak", "resurface", "timeline"] | None = None,
             limit: int | None = None, since: str | None = None, until: str | None = None,
             source: str | None = None, where: str | None = None,
@@ -275,7 +287,8 @@ class ReadTools:
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             hits = [h for h in self.index.problems(query, 10**6, syntax=True)
                     if keep is None or keep(h["id"])][:max(1, min(limit, 8))]
-        elif listing and kind not in ("due", "ready", "weak"):
+        elif (listing or kind == "track" and not (query or "").strip()) \
+                and kind not in ("due", "ready", "weak"):  # a track: no query lists them
             hits = self._listing(kind, keep, limit)
         else:  # a date, an order or a service in the words filters and sorts (keepfold.query)
             q = self._query(query) if (query or "").strip() else None
@@ -349,7 +362,7 @@ class ReadTools:
         idx = self.index
         paths = {i: p for p, i in idx._ids.items()}
         rows = sorted(i for i, n in idx._notes.items()
-                      if (kind is None or n["kind"] == kind) and keep(i))
+                      if (kind is None or n["kind"] == kind) and (keep is None or keep(i)))
         day = {i: self._day_of(i, idx._notes[i], paths.get(i)) for i in rows}
         rows.sort(key=day.__getitem__, reverse=True)  # stable: ties stay in id order
         if q is not None:
@@ -670,6 +683,9 @@ class ReadTools:
                      if n.fields.get("status") == "active" and not is_private(n)]
             put("Active projects", "\n".join(lines) or "none", "projects" if lines else None,
                 CONTEXT_CAPS["projects"])
+            for label, lines in self._plan_lines():  # 3 Dec: plans and tests that are not projects
+                if lines:
+                    put(label, "\n".join(lines), None, CONTEXT_CAPS["projects"])
         got: list = []
         self._personality_prefs(scope, put, served=claims_served, asks=" (ask)" in summary,
                                 lines=got)
@@ -690,6 +706,20 @@ class ReadTools:
             lead + "Use this to tailor your answer; save durable new facts with keepfold_patch."
             + (self._offer([h["id"] for h in concepts]) if topic else ""))
         return self._said(q, out)
+
+    def _plan_lines(self) -> list[tuple[str, list[str]]]:
+        """keepfold_context's ("Plans", up to 3 lines) and ("Coming up", up to 3 lines): the
+        active tracks with their deadline and next step, and the pending tests from today."""
+        today = local_day(self._now())
+        dead = {d["id"]: d["date"] for d in planner.deadlines(self.vault, today)}
+        plans = [f"- [[{p['id']}]] {p['title']}"
+                 + (f" (deadline {dead[p['id']]})" if p["id"] in dead else "")
+                 + (f" · next: {p['steps'][0]['title']}" if p["steps"] else "")
+                 for p in planner.plans(self.vault, self.catalog)]
+        soon = [f"- [[{a['id']}]] " + " ".join(filter(None, (a["company"], a["kind"], a["date"])))
+                for a in planner.assessments(self.vault) if not a["private"]
+                and a["outcome"] in (None, "pending") and (a["date"] or "")[:10] >= today]
+        return [("Plans", plans[:3]), ("Coming up", soon[:3])]
 
     def keepfold_chats(self, action: Literal["list", "read", "harvest"] = "list",
                      id: str | None = None, since: str | None = None, limit: int = 20,

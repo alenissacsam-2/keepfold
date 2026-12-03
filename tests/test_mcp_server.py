@@ -119,7 +119,7 @@ def test_server_instructions(root):
             assert "keepfold_context" in text and "Never store secrets" in text
             assert "keepfold_prime(prompt=<their message>) before answering in every chat" in text
             assert "old chat continued" in text
-            assert "Record automatically" in text and "user_confirmed=true" in text
+            assert "Record as it happens, unasked" in text and "user_confirmed=true" in text
             assert "only inside /keepfold" not in text and len(text) < 1600
 
     anyio.run(main)
