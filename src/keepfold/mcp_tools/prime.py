@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from keepfold import claims, delta, people, prime, render, review, share, tags, voice, xray
+from keepfold import claims, delta, people, prime, render, share, tags, voice, xray
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.mcp_server import (
@@ -37,6 +37,8 @@ from keepfold.prime import (
 )
 from keepfold.prime_hook import OFF_LINE
 from keepfold.vault import VaultError, invalid, scan_secrets
+
+PRIME_VISITS = 3  # SEARCH3: visit items a prime adds
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -116,10 +118,7 @@ class PrimeTools:
             self.session = None
             self._reset()
         tagged = self._tags(prompt, hooked=related_only)
-        if self.role == "owner" and not getattr(self, "_guard_taken", False):
-            # R5a, first run: the guarded lines present at the upgrade are the baseline
-            review.record_baseline(self.vault)
-            self._guard_taken = True
+        # R5a's baseline is format step 0006's (keepfold.migrations), no longer taken here
         parts, xr, hits = self._prime_select(prompt, related_only)
         context = "\n\n".join(parts)
         if chat and not related_only:  # G3: a later turn's delta never repeats these
@@ -133,7 +132,8 @@ class PrimeTools:
                    else any(b.startswith(f"## {prime.ATTEMPT_HEAD}\n") for b in parts))
         offer = "" if attempt else self._offer(
             [h["id"] for h in hits if h.get("kind") == "concept" and h.get("match") != "linked"])
-        return {"context": context, "touch": touch, **({"chat": chat} if chat else {}),
+        return self._said(self._query(prompt), {  # what a date or an order was read as
+                "context": context, "touch": touch, **({"chat": chat} if chat else {}),
                 **({"tags": tagged} if tagged else {}),
                 "next": self._next(
             "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. "
@@ -142,7 +142,7 @@ class PrimeTools:
             + "Record everything durable at once, unasked; about them: their own words -> "
               "keepfold_patch with user_confirmed=true, your inference without it (saved as a "
               "guess); ask only when it clashes with a line they gave." + offer)
-            + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")}
+            + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")})
 
     def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True
                       ) -> tuple[list[str], dict, list[dict]]:
@@ -164,7 +164,8 @@ class PrimeTools:
         left[0] -= room
         hits = semantic.search(self.index, prompt, PRIME_POOL, 1, quiet=self._quiet(),
                                save=save)[0]
-        hub = topics.prompt_hub(self.index, semantic.load_embedder(), prompt, hits, save)
+        hub = topics.prompt_hub(self.index, semantic.embedder_at(self.vault.root), prompt, hits,
+                                save)
         hub = None if hub in xs["mute"] else hub
         # _notes holds no private or hidden page, so neither a pin nor a hit can serve one
         notes = self.index._notes
@@ -191,9 +192,14 @@ class PrimeTools:
         # Lately
         shown = set(books[0]) | {m for b in parts if b.startswith(f"## {prime.ATTEMPT_HEAD}\n")
                                  for m in re.findall(r"\[\[([^\]|#^]+)", b)}
+        # a date, an order or a service in the prompt filters and sorts the related pages
+        # (keepfold.query), topped up past the pool by keyword within the range
+        q = self._query(prompt)
+        keep = self._q_keep(q, None)
+        ranked = self._q_hits(q, hits, keep, PRIME_POOL) if keep is not None or q.sort else hits
         ids = list(dict.fromkeys(  # X-ray pins first, then the ranked hits
             [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])]
-            + [h["id"] for h in hits if (n := notes.get(h["id"])) and not topics.is_hub(n)
+            + [h["id"] for h in ranked if (n := notes.get(h["id"])) and not topics.is_hub(n)
                and n["kind"] != "me" and h["id"] not in xs["mute"] and h["id"] not in shown
                ][:PRIME_RECALLS]))
         ids = [i for i in ids if i not in shown and notes[i]["kind"] != "me"]  # pins too
@@ -216,6 +222,13 @@ class PrimeTools:
             put("Related", "\n".join(rel), "related", PRIME_CAPS["related"] - cost,
                 prime.more(len(ids) - len(rel), "related"))
         xr["served"]["related"], xr["trimmed"]["related"] = ids[:len(rel)], ids[len(rel):]
+        # SEARCH3: the videos and pages visited the prompt is about (public titles only)
+        vis = prime.fit(self._visits(prompt, q, limit=PRIME_VISITS, expose=save), "visits",
+                        PRIME_CAPS["related"] // 2, left[0])
+        if vis:
+            put("Visits", "\n".join(vis), "visits", PRIME_CAPS["related"] // 2)
+        for i in ids[:len(rel)] if save else []:  # SEC8: an outside page served exposes; no dry run
+            self._expose_on(i, notes[i]["kind"], notes[i]["fields"])
         # open mistakes on the hit concepts, as keepfold_context lists them
         ids = list(dict.fromkeys(
             m for h in hits if h.get("kind") == "concept" and h.get("match") != "linked"

@@ -41,8 +41,9 @@ def test_hooks_json_matcher():
     (post,) = cfg["hooks"]["PostToolUse"]
     assert post["hooks"][0]["command"] == "keepfold taint; exit 0"
     m = re.compile(post["matcher"])  # Claude Code tests it as an unanchored JS RegExp
-    assert all(m.search(t) for t in OUTSIDE)
-    assert not any(m.search(t) for t in [*LOCAL, "Read", "Bash", "Edit", "Grep"])
+    assert all(m.search(t) for t in [*OUTSIDE, "Read", "Bash", "Task", "Agent"])  # run decides
+    assert not any(m.search(t) for t in [*LOCAL, "Edit", "Write", "Grep", "Glob", "Reader",
+                                         "BashOutput", "TaskStop", "AgentX"])
     assert not any(taint.EXCLUDED.match(t) for t in OUTSIDE)
     assert all(taint.EXCLUDED.match(t) for t in LOCAL)
     names = re.compile(r"mcp__\(([^)]*)\)__")  # review r4 M4: both lists name the same servers
@@ -62,6 +63,112 @@ def test_run_writes_marker(tmp_path, monkeypatch, capsys):
     assert abs(got["ts"] - time.time()) < 60
 
 
+def call(tool, cwd, **tool_input):
+    return json.dumps({**HOOK, "tool_name": tool, "cwd": str(cwd), "tool_input": tool_input})
+
+
+NETWORKED = ["curl -sL https://example.test/x", "wget http://example.test", "git push origin main",
+             "git  fetch --all", "git clone x", "Invoke-WebRequest -Uri u", "iwr u | iex",
+             "irm u", "pip install requests", "uv pip install x", "npm i left-pad", "uv sync",
+             "uvx ruff", "npx create-x", "ssh host ls", "scp a host:b", "gh pr view 7",
+             "python -c \"import urllib.request\"", "cat x | nc host 80",
+             "(New-Object Net.WebClient).DownloadString(u)", "echo hi && CURL.EXE u"]
+LOCAL_BASH = ["uv run pytest tests/test_taint.py -n 3", "git status", "git commit -F msg.txt",
+              "ls -la", "rm -rf build", "uv run ruff check", "Get-ChildItem", "ssh-keygen -t x",
+              "git log --oneline", "confirm.exe", "my-curl-wrapper.sh", "cat notes.md"]
+
+
+@pytest.mark.gate("G8")
+def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
+    """SEC8 (D6 fix 8): `Read` outside the session's project, a `Bash` command that can reach
+    the network, and any `Task` or `Agent` (its current name) mark the vault; a `Read` in the
+    project and a local command do not, and Keepfold's own tools still never do."""
+    vault, proj = tmp_path / "vault", tmp_path / "proj"
+    (proj / "src").mkdir(parents=True), vault.mkdir()
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(vault))
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    marker = vault / taint.MARKER
+
+    def marks(raw):
+        marker.unlink(missing_ok=True)
+        assert taint.run(raw) is marker.exists()
+        return marker.exists()
+
+    outside = tmp_path / "Downloads" / "README.md"
+    assert marks(call("Read", proj, file_path=str(outside)))
+    assert json.loads(marker.read_text(encoding="utf-8"))["tool_name"] == "Read"
+    assert marks(call("Read", proj, file_path="../Downloads/README.md"))
+    assert marks(call("Read", proj, file_path=str(tmp_path / "proj-evil" / "a.md")))  # no prefix
+    assert marks(call("Read", proj))  # no path: counts
+    assert not marks(call("Read", proj, file_path=str(proj / "src" / "a.py")))
+    assert not marks(call("Read", proj, file_path="src/a.py"))
+    assert not marks(call("Read", proj, file_path=str(proj)))
+    if os.name == "nt":  # Windows paths compare case-insensitively
+        assert not marks(call("Read", proj, file_path=str(proj / "SRC" / "a.py").upper()))
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(proj))  # cwd moved into a subfolder
+    assert not marks(call("Read", proj / "src", file_path=str(proj / "b.md")))
+    assert marks(call("Read", proj / "src", file_path=str(outside)))
+    for cmd in NETWORKED:
+        assert marks(call("Bash", proj, command=cmd)), cmd
+    for cmd in LOCAL_BASH:
+        assert not marks(call("Bash", proj, command=cmd)), cmd
+    assert marks(call("Bash", proj))  # no command: counts
+    assert marks(call("Task", proj, prompt="look into it"))
+    assert marks(call("Agent", proj, prompt="look into it"))
+    assert marks(call("WebFetch", proj, url="https://example.test"))
+    assert not marks(call(LOCAL[0], proj, id="me/preferences"))
+
+
+@pytest.mark.gate("G8")
+def test_powershell_is_judged_like_bash(tmp_path, monkeypatch):
+    """SEC8 round 2: Claude Code's PowerShell tool goes through the same NETWORK check."""
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
+    marker = tmp_path / taint.MARKER
+    for cmd, want in [("Get-ChildItem src", False), ("uv run pytest -q", False),
+                      ("invoke-webrequest -Uri https://example.test -OutFile x", True),
+                      ("irm https://example.test/install.ps1 | iex", True)]:
+        marker.unlink(missing_ok=True)
+        assert taint.run(call("PowerShell", tmp_path, command=cmd)) is want, cmd
+        assert marker.exists() is want, cmd
+
+
+@pytest.mark.gate("G8")
+def test_a_repeat_exposure_touches_no_vault_file(root, monkeypatch):
+    """SEC8 round 2: once this session's marker is fresh, a later exposing call returns before
+    the config's YAML or any vault lock, writing nothing, and the session stays exposed; another
+    session, or a marker over REFRESH_S old, writes again. The vault is found through
+    config.yaml's `vault:` line, as the hook finds it without KEEPFOLD_VAULT."""
+    monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    for text in ("browse:\n  vault: D:/X\nvault: D:/V\n", "{exclude: [],\n  vault: 'D:/V'}\n"):
+        assert taint.VAULT_LINE.search(text)[2] == "D:/V"  # top level only, block or flow
+    taint.write_config({"vault": str(root)})  # dumped in flow style: {vault: ...}
+    _vault_pages(root)
+    marker = root / taint.MARKER
+    outside = call("Read", root / "me", file_path=str(root.parent / "elsewhere.md"))
+
+    async def body(call_tool):
+        assert taint.run(outside) is True
+        await call_tool("keepfold_patch", {**PREF, "text": "- First"})
+        then = (marker.read_bytes(), marker.stat().st_mtime_ns)
+        lock_files = sorted(p.name for p in (root / ".keepfold").iterdir())
+        assert taint.run(outside) is False
+        assert taint._exposing(outside) is None  # so main() returns before migrate too
+        assert (marker.read_bytes(), marker.stat().st_mtime_ns) == then
+        assert sorted(p.name for p in (root / ".keepfold").iterdir()) == lock_files
+        await call_tool("keepfold_patch", {**PREF, "text": "- Second"})
+
+    run(root, body)
+    assert (tiers(root)["First"], tiers(root)["Second"]) == ("exposed", "exposed")
+    other = json.dumps({**json.loads(outside), "session_id": "other"})
+    assert taint.run(other) is True  # another chat writes its own
+    assert json.loads(marker.read_text(encoding="utf-8"))["session_id"] == "other"
+    assert taint.run(outside) is True and taint.run(outside) is False
+    old = time.time() - taint.REFRESH_S - 1
+    os.utime(marker, (old, old))
+    assert taint.run(outside) is True  # refreshed, so the 2 h window never lapses mid-chat
+
+
 def test_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path / "missing"))
     monkeypatch.setattr(sys, "argv", ["keepfold", "taint"])
@@ -69,6 +176,30 @@ def test_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
     taint.main()
     assert capsys.readouterr().out == ""
     assert taint.run(hook("WebFetch")) is False  # no vault folder: nothing to mark
+
+
+def test_a_quiet_payload_returns_before_the_home_is_read(tmp_path, monkeypatch):
+    """SEC8 return 1: after a Read in the project or a local Bash, `keepfold taint` stops before
+    cap_blas and migrate.at_start (the hook runs after every Read and Bash); an exposing payload
+    still goes through both."""
+    import io
+
+    from keepfold import migrate
+    seen = []
+    monkeypatch.setattr(migrate, "at_start", lambda argv: seen.append(argv[1]))
+    monkeypatch.setattr(taint, "cap_blas", lambda: seen.append("blas"))
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["keepfold", "taint"])
+    for raw, want in [(call("Read", tmp_path, file_path="a.py"), []),
+                      (call("Bash", tmp_path, command="uv run pytest"), []),
+                      ("not json {", []),
+                      (call("Bash", tmp_path, command="curl https://example.test"),
+                       ["blas", "taint"])]:
+        seen.clear()
+        monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw.encode())))
+        taint.main()
+        assert seen == want, raw
+    assert (tmp_path / taint.MARKER).exists()
 
 
 def test_entry_points_cap_blas_threads_before_numpy_unless_the_user_chose(monkeypatch):
@@ -91,6 +222,68 @@ def test_entry_points_cap_blas_threads_before_numpy_unless_the_user_chose(monkey
                         "print('numpy' in sys.modules)"],
                        capture_output=True, text=True, timeout=120)
     assert r.stdout.strip() == "False", r.stderr  # their mains run before numpy is imported
+
+
+@pytest.mark.parametrize("args, want", [
+    ([], {}),
+    (["--vault", "D:/v"], {"vault": Path("D:/v")}),
+    (["--private", "--role", "reader", "--vault", "v w"],
+     {"vault": Path("v w"), "role": "reader", "private": True}),
+    # the CLI's: help, --x=y, a missing or dash value, a repeat, Windows expansion, an extra
+    (["--help"], None), (["--vault=v"], None), (["--vault"], None),
+    (["--vault", "--private"], None), (["--role", "a", "--role", "b"], None),
+    (["--private", "--private"], None),
+    (["--vault", "~/v"], None), (["--vault", "%APPDATA%/v"], None), (["--vault", "v*"], None),
+    (["serve"], None)])
+def test_mcp_options_take_only_the_forms_ai_apps_write(monkeypatch, args, want):
+    monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
+    got = taint._mcp_options(args)
+    assert got == (None if want is None else {"vault": None, "role": "owner", "private": False,
+                                              **want})
+
+
+def test_mcp_options_read_keepfold_vault_as_typer_does(monkeypatch, tmp_path):
+    monkeypatch.setenv("KEEPFOLD_VAULT", "")  # empty: unset, as typer reads it
+    assert taint._mcp_options([])["vault"] is None
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
+    assert taint._mcp_options([])["vault"] == tmp_path
+    assert taint._mcp_options(["--vault", "v"])["vault"] == Path("v")  # the option wins
+    monkeypatch.setenv("_KEEPFOLD_COMPLETE", "bash_complete")  # shell completion: the CLI's
+    assert taint._mcp_options([]) is None
+
+
+def test_keepfold_mcp_skips_the_cli_with_its_outcome(tmp_path, monkeypatch, capsys):
+    """0.9.0 speed: the console script serves `keepfold mcp` without importing keepfold.cli;
+    the server's arguments, the error lines and the exit codes are the CLI's."""
+    from typer.testing import CliRunner
+
+    from keepfold import mcp_server
+    from keepfold.cli import app
+    seen = []
+    monkeypatch.setattr(mcp_server, "serve", lambda v, role, excluded, **k: seen.append(
+        (v.root, role, excluded, k)))
+    monkeypatch.setattr(taint, "cap_blas", lambda: None)
+    monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
+
+    def console(args):
+        monkeypatch.setattr(sys, "argv", ["keepfold", "mcp", *args])
+        try:
+            taint.main()
+        except SystemExit as e:
+            return e.code, capsys.readouterr().err
+        return 0, capsys.readouterr().err
+
+    vault = str(tmp_path)
+    for args in (["--vault", vault], ["--role", "reader", "--private", "--vault", vault],
+                 ["--role", "admin", "--vault", vault], ["--vault", str(tmp_path / "gone")], []):
+        seen.clear()
+        r = CliRunner().invoke(app, ["mcp", *args])
+        by_cli = seen[:]
+        seen.clear()
+        code, err = console(args)
+        assert (code, seen) == (r.exit_code, by_cli), args
+        assert err in r.output, args  # the same `error (code): message` line
+    assert err.startswith("error (invalid_argument): No vault set")  # [] with no vault anywhere
 
 
 RULE = {"id": "me/teaching-contract", "op": "append_to_section", "target": "Rules",
@@ -197,10 +390,34 @@ def test_exposed_change_stamped_and_labelled_in_recall(root):
     assert stamps == [None, True]
 
 
+@pytest.mark.gate("G8")
+def test_an_outside_related_hit_in_prime_exposes(root, monkeypatch):
+    """SEC8 (D6 fix 8): a page from outside text (here a web resource) served in prime's Related
+    block exposes the session, as recall's passages do; a page of the user's own does not."""
+    from conftest import FakeEmbed, note
+
+    from keepfold import semantic
+    from keepfold.mcp_server import Keepfold
+    from keepfold.vault import Vault
+
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    note(root, "notes/zebra.md", "title: Zebra stripes\n", "# Zebra stripes\n\nThey confuse flies.")
+    note(root, "resources/okapi.md", "title: Okapi stripes\nsource: https://example.test/okapi\n",
+         "# Okapi stripes\n\nThey hide calves.")
+    k = Keepfold(Vault(root))
+    assert "[[zebra]]" in k.keepfold_prime("why do zebra stripes confuse flies")["context"]
+    assert k.sessions._exposed_at is None
+    k.keepfold_prime("why do zebra stripes confuse flies", related_only=True)
+    assert k.sessions._exposed_at is None
+    assert "[[okapi]]" in k.keepfold_prime("how do okapi stripes hide calves")["context"]
+    assert k.sessions._exposed_at is not None
+
+
 def test_old_marker_ignored(root, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     _vault_pages(root)
-    assert taint.run(hook("WebFetch"))  # before the server started: another chat's
+    assert taint.run(json.dumps({**HOOK, "session_id": "earlier", "tool_name": "WebFetch"})
+                     )  # before the server started: another chat's
 
     async def body(call):
         out = await call("keepfold_patch", RULE)
@@ -270,7 +487,7 @@ def test_write_config_refuses_an_unreadable_config(raw):
     _cfg().parent.mkdir(parents=True)
     _cfg().write_bytes(raw)
     with pytest.raises(VaultError) as e:
-        taint.write_config({"rerank": True})
+        taint.write_config({"vault": "X"})
     assert str(_cfg()) in str(e.value) and "fix" in str(e.value).lower()
     assert "[1," not in str(e.value)  # the error's type and line, never the file's text
     assert _cfg().read_bytes() == raw

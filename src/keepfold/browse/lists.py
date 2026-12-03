@@ -231,7 +231,9 @@ _SITES = {
             "techcrunch.com wired.com arstechnica.com engadget.com news.ycombinator.com "
             "livemint.com theprint.in scroll.in thewire.in firstpost.com indiatoday.in "
             "news18.com economist.com ft.com bloomberg.com forbes.com",
+    # jiohotstar.com: JioHotstar, JioCinema and Disney+ Hotstar merged (Feb 2025)
     "video": "youtube.com youtu.be netflix.com primevideo.com hotstar.com jiocinema.com "
+             "jiohotstar.com tv.apple.com sunnxt.com aha.video manoramamax.com "
              "vimeo.com twitch.tv dailymotion.com sonyliv.com zee5.com crunchyroll.com "
              "disneyplus.com hulu.com max.com mxplayer.in miruro.tv hianime.to aniwatch.to "
              "9anime.to gogoanime.to animepahe.ru animekai.to",

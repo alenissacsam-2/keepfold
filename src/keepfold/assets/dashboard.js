@@ -1308,7 +1308,11 @@
     const months = [], counts = {};
     // a typo like 0001-01-01 or 9999-12-31 must not make the slider thousands of months long
     const latest = String(+TODAY.slice(0, 4) + 1) + TODAY.slice(4);
-    const dates = D.pages.map((p) => p.date).filter((d) => isDay(d) && d >= '1990' && d <= latest).sort();
+    // each page's birth day, as the brain reads it (its stamp in brain-layout.json, else date, else updated)
+    const born = new Map(), days = GROWTH && D.brain && D.brain.nodes ? GROWTH.days(D.brain.nodes) : [];
+    if (D.brain && D.brain.nodes && Array.isArray(D.brain.nodes.ids)) D.brain.nodes.ids.forEach((id, i) => born.set(id, days[i]));
+    const dates = D.pages.map((p) => (GROWTH ? GROWTH.birth(p, born.get(p.id)) : p.date))
+      .filter((d) => isDay(d) && d >= '1990' && d <= latest).sort();
     if (dates.length) {
       let y = +dates[0].slice(0, 4), m = +dates[0].slice(5, 7);
       const end = dates[dates.length - 1].slice(0, 7);
@@ -1886,6 +1890,11 @@
     api('/api/chat').then((s) => {
       if ((s.missing || []).includes('llm')) {
         need.replaceChildren(setUp('llm', 'No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.'));
+      } else if (s.loads) {  // set up, not loaded: LM Studio loads it on the first question
+        const p = el('p', 'qc-need', `${s.loads} is set up; LM Studio loads it into memory when you ask. To turn it off: `), a = el('a', null, 'Local model');
+        a.href = '/manage#llm';
+        p.append(a, '.');
+        need.replaceChildren(p);
       }
     }, () => {});
     function sources(src) {
@@ -1986,11 +1995,16 @@
     }
     const open = new Set(), state = cold;  // answer buttons of items not answered yet; this panel
     let left = COLD_S;
+    const nolimit = el('input'), nolimitLab = el('label', 'toggle');  // WCAG 2.2.1: the clock can be turned off
+    nolimit.type = 'checkbox';
+    nolimitLab.append(nolimit, ' No time limit');
+    clock.after(nolimitLab);
     const tick = () => { clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`; };
     const finish = (text) => {
       clearInterval(state.timer);  // the panel may be closed by now
       for (const btn of open) btn.disabled = true;
       open.clear();
+      nolimit.disabled = true;
       clock.textContent = text;
     };
     for (const it of items) {
@@ -2023,12 +2037,22 @@
       box.append(el('h3', null, it.title), el('p', null, 'Recall what you know, then reveal.'), reveal, sum, acts, said);
       b.body.append(box);
     }
-    tick();
-    state.timer = setInterval(() => {
-      left -= 1;
-      if (left > 0) tick();
-      else finish('Time is up. Unanswered ones are not recorded.');
-    }, 1000);
+    const run = () => {
+      state.timer = setInterval(() => {
+        left -= 1;
+        if (left > 0) tick();
+        else finish('Time is up. Unanswered ones are not recorded.');
+      }, 1000);
+    };
+    nolimit.addEventListener('change', () => {
+      clearInterval(state.timer);
+      if (nolimit.checked) clock.textContent = 'No time limit';
+      else { tick(); run(); }
+    });
+    if (REDUCED.matches) {  // on by default for anyone who asked for less motion
+      nolimit.checked = true;
+      clock.textContent = 'No time limit';
+    } else { tick(); run(); }
     b.body.querySelector('.cold-item .btn').focus();
   }
 

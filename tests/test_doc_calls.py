@@ -13,10 +13,13 @@ import ast
 import re
 from pathlib import Path
 
+import anyio
 import pytest
+from mcp import Client
 
-from keepfold import mcp_server
+from keepfold import mcp_server, packs, prime_hook, tools5
 from keepfold.mcp_server import build_server
+from keepfold.mcp_tools.write import FIVE
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -125,14 +128,73 @@ def lint(tools: dict, srcs) -> tuple[list[str], int]:
 
 @pytest.fixture
 def tools(root):
+    """The "all" profile's tools (keepfold_write is listed under "five" only)."""
     return {t.name: t.parameters.get("properties", {})
-            for t in build_server(Vault(root))._tool_manager.list_tools()}
+            for t in build_server(Vault(root))._tool_manager.list_tools()
+            if t.name != "keepfold_write"}
 
 
-def test_doc_calls_match_schemas(tools):
-    bad, seen = lint(tools, sources())
-    assert seen > 50  # the extractor still finds the docs' calls
+@pytest.fixture
+def five_tools(root, home):
+    """TOOLS5: the "five" profile's tools as its tools/list serves them (recall and read with
+    keepfold_chats' arguments)."""
+    (home / ".keepfold").mkdir(exist_ok=True)
+    (home / ".keepfold" / "config.yaml").write_text("mcp: {tools: five}\n", encoding="utf-8")
+
+    async def main():
+        async with Client(build_server(Vault(root))) as c:
+            return {t.name: t.input_schema.get("properties", {})
+                    for t in (await c.list_tools()).tools}
+
+    return anyio.run(main)
+
+
+def five_sources() -> list[tuple[str, str]]:
+    hook = [prime_hook.NEXT_FIVE, prime_hook.PRECOMPACT_FIVE, prime_hook.NUDGE,
+            prime_hook.AGAIN_NEXT, prime_hook.AGAIN_NUDGE, prime_hook.HEAD, prime_hook.AGAIN]
+    return ([("INSTRUCTIONS_FIVE", mcp_server.INSTRUCTIONS_FIVE),
+             ("packs.USE_TEXT_FIVE", packs.USE_TEXT_FIVE)]
+            + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_server.FIVE_DESCRIPTIONS.items()]
+            + [("prime_hook", s) for s in hook])
+
+
+def test_doc_calls_match_schemas(tools, five_tools):
+    # the model-facing texts of the "all" profile against its tools; the other string literals
+    # (`next` lines, the five texts) against either profile's
+    either = {**tools, **{k: {**tools.get(k, {}), **v} for k, v in five_tools.items()}}
+    src = sources()
+    texts = [s for s in src if s[0] != "mcp_server.py" and not s[0].startswith("mcp_tools/")]
+    bad, seen = lint(tools, texts)
+    more, seen2 = lint(either, [s for s in src if s not in texts])
+    assert seen + seen2 > 50  # the extractor still finds the docs' calls
+    assert not bad + more, "\n".join(bad + more)
+
+
+def test_five_texts_name_only_the_five(five_tools):
+    assert set(five_tools) == set(FIVE) | {tools5.START}  # keepfold_start: listed always
+    bad, seen = lint(five_tools, five_sources())
+    assert seen >= 5  # INSTRUCTIONS_FIVE's and the descriptions' calls
     assert not bad, "\n".join(bad)
+    words = re.compile(r"\bkeepfold_[a-z_]+")
+    named = {w for _, text in five_sources() for w in words.findall(text)}
+    assert named <= set(FIVE), named - set(FIVE)  # prose mentions too, not only calls
+
+
+# the skill's tools "five" has no equivalent for (the study sessions, the reflect pack, find's
+# kinds, context's overview, as_me): an open owner question, so its five variant keeps them
+SKILL_ONLY = {"keepfold_start", "keepfold_end", "keepfold_ask", "keepfold_grade",
+              "keepfold_reflect", "keepfold_find", "keepfold_context", "keepfold_as_me"}
+
+
+def test_five_skill_calls_match_the_five(tools, five_tools):
+    from keepfold.mcp_tools.write import five_text
+
+    srcs = [(f"five:{src}", five_text(text)) for src, text in sources()
+            if src.startswith("skills")]
+    bad, seen = lint({**{k: tools[k] for k in SKILL_ONLY}, **five_tools}, srcs)
+    assert seen > 40 and not bad, "\n".join(bad)
+    named = {w for _, text in srcs for w in re.findall(r"\bkeepfold_[a-z_]+\b", text)}
+    assert named <= set(FIVE) | SKILL_ONLY, named - set(FIVE) - SKILL_ONLY
 
 
 def test_lint_catches_the_dogfood_mistakes(tools):

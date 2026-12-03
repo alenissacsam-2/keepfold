@@ -103,7 +103,7 @@ Keepfold gives Claude a memory of you: what you work on, read, decide and know, 
 
 - Windows 10 or later, macOS, or Linux.
 - **git**. Step 4 downloads Keepfold with git, and git also gives your vault its own history. Check with `git --version`. If it is missing, install it from https://git-scm.com/downloads (on macOS, running `git --version` offers to install it), then open a new terminal.
-- An internet connection for the install and for the one-time model download (about 150 MB).
+- An internet connection for the install and for the one-time search model download (about 65 MB; 200 MB for Best for meaning).
 - **Claude Code**, the **Claude desktop app**, or both.
 
 ## 3. Install uv
@@ -185,7 +185,7 @@ It asks a few questions. Press Enter to take the suggested answer. You can run i
 | Checks | nothing | Checks Python and SQLite, looks for git and for `keepfold` on your PATH |
 | Vault | Where to keep the vault (default `~/Keepfold`) | Creates the folder with its subfolders, starter `me/` pages, a git repository with a push block, and `~/.keepfold/config.yaml` (the pointer to your vault). A folder that already has files is used only after you say yes; your notes are never changed |
 | Sample | Add a sample vault? (new vaults only) | Copies 15 pages about a made-up person, Sam (a student), plus a few practice results, so you can try things at once |
-| Model | Download the search model? | Downloads about 150 MB once from Hugging Face into `~/.keepfold/models`. Without it, search uses keywords only and new notes are not filed under topics (`keepfold topics`) |
+| Model | Search model: Use this model | Downloads the model you pick once from Hugging Face (Fast about 65 MB, Best for meaning about 200 MB) into `~/.keepfold/models`. Without it, search uses keywords only and new notes are not filed under topics (`keepfold topics`) |
 | Claude Code | Install the plugin? | Runs `claude plugin marketplace add` and `claude plugin install`, or prints the two commands to type |
 | Claude desktop | Add Keepfold to this config file? | Adds a `keepfold` entry to `claude_desktop_config.json` and keeps everything else. It saves the old file first as `claude_desktop_config.json.keepfold-<date>-<time>.bak` beside it (the same backups as the app's Connect; an older `.bak` is never overwritten). A file it cannot read stays untouched, and setup prints the entry for you to add by hand (section 7) |
 | Verify | nothing | Runs `keepfold doctor` and prints three things to try |

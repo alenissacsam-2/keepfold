@@ -933,6 +933,11 @@ def run(vault: Vault, srcs: list[sources.Source], settings: Settings, *, embed=N
             bad, purged = bad or b, purged | skipped
         elif dry_run:
             return {**report, "visible_to_claude": vis, "dry_run": True}
+        from keepfold.browse import items as visit_items
+
+        if not visit_items.current(con):  # a store made before visit items: every day once
+            tell("visits: making the searchable items")
+            report["visit_days"] = visit_items.rebuild(con, settings, RENDER_VISITS, pause)
         phase(5, 0, 1)
         if todo or report["public_removed"] or purged:
             report["index_changed"] = int(write_index(vault, visible=vis))
@@ -1114,6 +1119,7 @@ def _render(vault: Vault, con, todo: set[str], settings: Settings, *, embed, run
     texts of every run with no verdict yet, then the local model's verdicts on them; 4 each
     run's pages. Returns (site counts, the name a torn counts file went to, whether a new skip
     verdict purged anything); in a dry run, the number of days."""
+    from keepfold.browse import items as visit_items
     from keepfold.browse import store
 
     vis = settings.visible_to_claude
@@ -1191,8 +1197,10 @@ def _render(vault: Vault, con, todo: set[str], settings: Settings, *, embed, run
             if time.monotonic() - last >= PROGRESS_S:
                 tell(f"day pages: {done} of {len(todo)} days")
                 last = time.monotonic()
-        # a day is clean once its pages and its site counts are saved: a stop goes on there
+        # a day is clean once its pages, its site counts and its visit items are saved: a stop
+        # goes on there
         sites.save_days(vault, days, settings)
+        visit_items.put_days(con, b, items)
         store.clean(con, b)
         if pause:
             time.sleep(pause)

@@ -409,3 +409,30 @@ def test_refuses_what_it_cannot_forget(root):
                      ("nothing-here", "No page"), ("me/profile^c-zzzzz", "No claim line")):
         with pytest.raises(VaultError, match=why.replace("^", r"\^")):
             forget.forget(v, bad)
+
+
+def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatch):
+    """SEARCH4c: a page's rows in another search model's store (vectors-embeddinggemma-2.db)
+    go with the fast store's, and that store is compacted too, so no copy keeps its id."""
+    meaning = semantic.PRESETS["meaning"]["model"]
+    pid = f"{CANARY}-note"
+    note(root, f"notes/{pid}.md", f"title: Note {CANARY}\n", f"# Note {CANARY}\n\nA car motor.")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "note")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    embed = FakeEmbed()
+    embed.model = meaning  # semantic.model_of: its rows go to the meaning model's store
+    semantic.vectors(idx, embed, 4)
+    store = root / semantic.store_rel(semantic.CACHE, meaning)
+    assert store.is_file() and pid in semantic._read(root, meaning)
+    compacted = []
+    real = forget._compact
+    monkeypatch.setattr(forget, "_compact", lambda p: compacted.append(p) or real(p))
+
+    cli("forget", pid, "--vault", root)
+
+    assert store in compacted and pid not in semantic._read(root, meaning)
+    left = [f.name for f in root.glob(".keepfold/vectors*") if f.is_file()
+            and CANARY.encode() in f.read_bytes()]
+    assert left == []

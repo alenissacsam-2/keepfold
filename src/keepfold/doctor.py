@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import sqlite3
@@ -38,37 +37,29 @@ def check_python() -> tuple[str, str, str, str]:
     return "PASS", name, f"Python {ver}, sqlite {sqlite3.sqlite_version} with FTS5", ""
 
 
-SYNC_MARKS = {"onedrive": "OneDrive", "dropbox": "Dropbox", "google drive": "Google Drive",
-              "googledrive": "Google Drive", "my drive": "Google Drive", "icloud": "iCloud",
-              "clouddocs": "iCloud"}  # casefolded path text -> the sync service
-
-
 def check_onedrive(root: Path) -> tuple[str, str, str, str]:
-    """WARN when the vault sits in a cloud-synced folder (OneDrive, Dropbox, Google Drive,
-    iCloud): sync breaks the lock and silently copies private pages off the machine."""
+    """WARN when the vault sits in a synced folder (sync_copies.sync_service: OneDrive,
+    Dropbox, Google Drive, iCloud, Syncthing and others) or holds online-only placeholders:
+    sync breaks the lock, silently copies private pages off the machine, and a page or event
+    not downloaded cannot be read. Placeholders are checked on Windows only; elsewhere the
+    detail says "not checked"."""
+    from keepfold import sync_copies
+
     name = "Vault outside cloud sync"
     root = Path(root).resolve()
-    text = str(root).casefold()
-    synced = next((svc for mark, svc in SYNC_MARKS.items() if mark in text), None)
-    for var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
-        base = os.environ.get(var)
-        if base and root.is_relative_to(Path(base).resolve()):
-            synced = "OneDrive"
-    if not synced and sys.platform == "darwin" and _in_icloud_documents(root):
-        synced = "iCloud (Desktop & Documents)"
+    synced = sync_copies.sync_service(root)
+    off = sync_copies.offline(root)
+    if off:
+        return ("WARN", name, f"{root}: online-only pages or event files: {off}",
+                "Right-click the vault folder in File Explorer and choose Always keep on this "
+                "device: Keepfold reads a page or event only once the sync app has downloaded "
+                "it" + (f". Better, move the vault out of {synced}." if synced else "."))
     if synced:
         return ("WARN", name, f"{root} is inside {synced}",
                 f"Move the vault out of {synced}; sync can break the lock and atomic writes, "
                 "and silently copies private pages and voice samples to the cloud.")
-    return "PASS", name, str(root), ""
-
-
-def _in_icloud_documents(root: Path) -> bool:
-    """macOS syncs ~/Documents and ~/Desktop to iCloud when Desktop & Documents is on (iCloud
-    Drive then has a Documents folder), though the vault's path never says iCloud."""
-    home = Path.home()
-    return ((home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents").is_dir()
-            and any(root.is_relative_to((home / d).resolve()) for d in ("Documents", "Desktop")))
+    return ("PASS", name, str(root) if off is not None
+            else f"{root} (online-only files: not checked on this system)", "")
 
 
 def _old_repo(root: Path) -> bool:
@@ -231,15 +222,14 @@ def check_git_state(root: Path) -> list[tuple[str, str, str, str]]:
 MODEL_READY = ".complete"  # `keepfold model download` writes it into models_dir() when it is done
 
 
-def search_model_ready() -> bool:
-    """The search model is whole: the download finished. Older downloads have no marker; they
-    count when no file is left half-written (Hugging Face's `*.incomplete`)."""
+def search_model_ready(preset: str | None = None, root: Path | None = None) -> bool:
+    """The search model of `preset` (None: the one search uses for the vault at `root`, the
+    config's when None, `semantic.active`) is whole: its download finished
+    (`semantic.downloaded`). The fast preset's older downloads have no marker; they count when
+    no file of it is left half-written (Hugging Face's `*.incomplete`)."""
     from keepfold import semantic
 
-    d = semantic.models_dir()
-    if (d / MODEL_READY).is_file():
-        return True
-    return d.is_dir() and any(d.iterdir()) and not any(d.rglob("*.incomplete"))
+    return semantic.downloaded(preset or semantic.active(root))
 
 
 def installer() -> bool:
@@ -276,10 +266,11 @@ def check_search_model() -> tuple[str, str, str, str]:
         return "PASS", "Search model", str(d), ""
     return ("WARN", "Search model", "not downloaded: recall uses keywords only and a history "
             "import files every page under Other",
-            "In the Keepfold app (Start menu), Setup → Download search model." if installer() else
-            f"Open Keepfold from {p}, then Setup → Download search model."
+            "In the Keepfold app (Start menu), Setup → Search model → Use this model."
+            if installer() else f"Open Keepfold from {p}, then Setup → Search model → Use "
+            "this model."
             if (p := app_place()) else
-            "Run `keepfold model download` (about 150 MB, once) or use `keepfold app` → Setup.")
+            "Run `keepfold model download` (about 65 MB, once) or use `keepfold app` → Setup.")
 
 
 def check_on_path() -> tuple[str, str, str, str]:

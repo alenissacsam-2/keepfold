@@ -512,11 +512,13 @@ QWEN = "qwen3.5-2b-uncensored-hauhaucs-aggressive"
 DISK = [{"modelKey": QWEN, "deviceIdentifier": None}]
 
 
-def test_lmstudio_starts_the_server_and_loads_the_model(lms):
+def test_lmstudio_starts_the_server_and_loads_the_model(lms, monkeypatch):
+    monkeypatch.setattr(localllm, "_free_ram", lambda: 5 * 2**30)  # not this machine's RAM
     cfg, calls = lms(running=False, port=1235, disk=DISK)
     assert localllm.ensure_lmstudio(QWEN, config=cfg) == "http://127.0.0.1:1235"
     got = calls()
-    assert "server start" in got and f"load {QWEN} --ttl 600 -y" in got
+    n = localllm.context_for(5 * 2**30)
+    assert "server start" in got and f"load {QWEN} --ttl 600 -y --context-length {n}" in got
     assert not any(c.startswith("get") for c in got)
     cfg, calls = lms(loaded=[{"identifier": QWEN, "deviceIdentifier": None}], disk=DISK)
     assert localllm.ensure_lmstudio(QWEN, ttl=60, config=cfg) == "http://127.0.0.1:1235"

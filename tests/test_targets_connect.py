@@ -220,6 +220,7 @@ def test_every_config_write_follows_a_shown_plan():
         ("forget.py", "_refresh_rules", "refresh_rules"),
         ("app/server.py", "start.chats", "refresh_rules"),
         ("app/routes/review.py", "ReviewRoutes._clicks", "refresh_rules"),
+        ("app/routes/setup.py", "SetupRoutes.privacy", "refresh_rules"),  # hide_ids switch
         ("migrate.py", "_apps", "migrate_old_entries"),
         ("doctor.py", "check_old_connections", "migrate_old_entries"),  # dry_run only
         (t, "Rules.apply", "_rule_write"), (t, "Rules.remove", "_rule_write"),
@@ -313,3 +314,26 @@ def test_undo_refuses_a_file_changed_since(home, monkeypatch):
     with pytest.raises(ValueError, match="changed after"):
         targets.undo_last("windsurf")
     assert not cfg.exists()
+
+
+def test_windsurf_writes_devin_desktops_file_and_the_old_builds_file(home):
+    """Windsurf became Devin Desktop (2 June 2026): its agents read <devin dir>/mcp_config.json;
+    older builds read ~/.codeium/windsurf/mcp_config.json. Keepfold writes the file of each one
+    installed (the Devin one when neither is), and removing cleans both."""
+    t = targets.by_id()["windsurf"]
+    devin = targets._devin_dir() / "mcp_config.json"
+    old = home / ".codeium" / "windsurf" / "mcp_config.json"
+    assert str(devin).startswith(str(home))  # APPDATA, or ~/.config, is in the temp home
+    assert not t.detect() and t.paths() == [devin]
+    devin.parent.mkdir(parents=True)
+    assert t.detect() and t.paths() == [devin]
+    t.apply(ENTRY)
+    assert json.loads(devin.read_text("utf-8"))["mcpServers"]["keepfold"]["args"] == ENTRY["args"]
+    assert not old.exists() and t.connected()
+    old.parent.mkdir(parents=True)
+    t.apply(ENTRY)
+    assert "keepfold" in json.loads(old.read_text("utf-8"))["mcpServers"]
+    t.remove()
+    assert not t.connected()
+    assert all("keepfold" not in json.loads(p.read_text("utf-8")).get("mcpServers", {})
+               for p in (devin, old))

@@ -23,10 +23,14 @@ Where a page's or line's text can sit, and how a forget clears it:
   re-import skips it);
 - the search index: in memory only (rebuilt per process); its snapshot
   (.keepfold/index-snapshot.json) is written again from the pages as they are now;
-- vectors (.keepfold/vectors.db): the rows of pages that went or changed (`semantic.prune`);
+- vectors (.keepfold/vectors.db, and each other search model's copy of it): the rows of pages
+  that went or changed (`semantic.prune`);
   the old .npz the store was read from is deleted when it holds such a row;
-- the SQLite stores (vectors.db, chat-import.sqlite; with a browse forget also the browse
-  store and its vectors): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
+- the night ledger (.keepfold/night.sqlite): a forgotten page's rows, and its chats' rows,
+  deleted (it holds ids and hashes, never text);
+- the SQLite stores (vectors.db, chat-import.sqlite, night.sqlite; with a browse forget also
+  the browse store, its vectors and the visit items' vectors; a vector store as every search
+  model's copy of it): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
 - damaged stores moved aside (`keepfold.quarantine`, `<store>.damaged-<stamp>` and sidecars):
   deleted, not pruned: a damaged file cannot be pruned reliably, and the live store is
   rebuilt from the pages (vectors) or the transcripts (chat import), so nothing else is lost;
@@ -73,15 +77,18 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # dropped key would read the file as new and bring a forgotten page back (`left` says so)
 UNSWEPT = ("index-snapshot.json", "watch-files.json")
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
-DBS = (".keepfold/vectors.db", STATE)
-BROWSE_DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db")
+NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
+DBS = (".keepfold/vectors.db", STATE, NIGHT)
+BROWSE_DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db",
+              ".keepfold/browse/vectors-items.db")
+# semantic.CACHE, browse vectors.CACHE and items.CACHE: each search model keeps its own copy
+VECTOR_DBS = (".keepfold/vectors.db", ".keepfold/browse/vectors-private.db",
+              ".keepfold/browse/vectors-items.db")
 NOT_PAGES = {"concept": "its entry lives in catalog.yaml; edit or remove it there",
              "area": "its entry lives in catalog.yaml; edit or remove it there",
              "domain": "its entry lives in catalog.yaml; edit or remove it there",
              "me": "forget one line with its id, me/<page>^c-xxxxx",
              "browse": "use `keepfold browse forget --site <domain>`"}
-SYNCED = ("OneDrive", "Dropbox", "Google Drive", "GoogleDrive", "My Drive", "iCloudDrive",
-          "iCloud Drive", "Box", "pCloud", "MEGA", "Nextcloud", "Syncthing")
 CLAIM_RE = re.compile(r"^(?:me/(?P<page>[a-z-]+))?\s*#?\^?(?P<id>c-[a-z2-7]{5})$")
 
 
@@ -122,6 +129,7 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
         relink.apply(vault, relink.people_fixes(vault))  # drop it from the hub
     if chats:
         removed["chats"] = _drop_chats(vault, chats)
+    _drop_night(vault, [note.id, *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats)])
     removed.update(_sweep(vault, texts, refs=refs, names=names))
     removed.update(_finish(vault))
     raw = str(note.fields.get("source") or "")
@@ -197,7 +205,7 @@ def browse(vault: Vault, rule, what: str) -> dict:
     removed = Counter(bf.purge(vault, rule))
     removed.update({k: n for k, n in _finish(vault).items() if k != "index"})  # adds
     with sites.busy(vault, bf.FORGET_WAIT_S):
-        removed["compacted"] += sum(_compact(vault.root / d) for d in BROWSE_DBS)
+        removed["compacted"] += sum(_compact(p) for p in _stores(vault.root, BROWSE_DBS))
     left = ["Your browsers still hold their recent history: add it to browse.deny_domains (or "
             "set the category to skip) so the next import leaves it out."]
     return _receipt(what, removed, vault, ["browse"], set(), extra=left)
@@ -498,6 +506,17 @@ def _drop_chats(vault: Vault, chats_: list[dict]) -> int:
     return n
 
 
+def _drop_night(vault: Vault, items: list[str]) -> int:
+    """The night ledger's rows of a forgotten page and its chats (any pass); none when the
+    ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text)."""
+    from keepfold.night import ledger
+
+    if not (vault.root / NIGHT).is_file():
+        return 0
+    with closing(ledger.Ledger(vault)) as led:
+        return led.forget(items)
+
+
 def _db(path: Path) -> sqlite3.Connection:
     con = sqlite3.connect(path, timeout=10, isolation_level=None)
     con.execute("PRAGMA secure_delete=ON")
@@ -553,8 +572,16 @@ def _finish(vault: Vault) -> dict:
     idx = Index(vault, Catalog.load(vault))
     idx.save_snapshot()
     return {"snapshot": 1, "vectors": semantic.prune(vault),  # VACUUM: its own DB lock only
-            "compacted": sum(_compact(vault.root / d) for d in DBS),
+            "compacted": sum(_compact(p) for p in _stores(vault.root, DBS)),
             "damaged": sum(vault.remove(p) for p in quarantine.found(vault.root)), "index": idx}
+
+
+def _stores(root: Path, rels) -> list[Path]:
+    """The stores `rels` under `root`, a vector store as every search model's copy of it
+    (`semantic.stores`: the fast model's under its own name, another's with its tag)."""
+    from keepfold import semantic
+
+    return [p for r in rels for p in (semantic.stores(root, r) if r in VECTOR_DBS else [root / r])]
 
 
 def _compact(path: Path) -> bool:
@@ -633,7 +660,8 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         left.append("AI apps' rules files, or the backups Keepfold keeps beside each one it "
                     "changes (*.keepfold-<date>.bak), that still hold it; delete the backups (and "
                     f"check the rules files) yourself: {', '.join(held)}.")
-    if sync := next((s for s in SYNCED if s.lower() in str(root).lower()), None):
+    from keepfold import sync_copies  # its one list of sync services (SYNCED was merged in)
+    if sync := sync_copies.sync_service(root):
         left.append(f"The vault is in a {sync} folder: its version history and recycle bin may "
                     "keep old copies.")
 

@@ -1,0 +1,99 @@
+# Search benchmark
+
+How often does Keepfold's search put the right pages first? This page has the numbers, how they were measured, what they do not show, and how to run the benchmark yourself.
+
+Everything here is in the repo: the documents and questions are in [`tests/fixtures/bench/`](../../tests/fixtures/bench/) and the script is [`scripts/bench_search.py`](../../scripts/bench_search.py). The data is made up, so you can read every document and question.
+
+## The data
+
+- **338 documents:** made-up notes, saved AI chat excerpts and YouTube or web visits, in English, Hindi, Malayalam and Simplified Chinese (each Indian language in its own script and in English letters).
+- **116 questions** with graded answers (2 = the answer, 1 = related): topics, titles, questions across languages, dates ("last week", "in May"), the first or latest time, "what did I watch", a few with two spellings, and some with no answer at all. 0.8.0's search settings were tuned on these.
+- **38 held-out questions** over the same documents, written on 30 Nov 2026 after 0.8.0's tuning (see the fixture's [README](../../tests/fixtures/bench/README.md)). They were not used to choose a setting until 0.9.0's Hindi and Malayalam word list (see below).
+
+The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there.
+
+## Search alone
+
+Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026, the others on 30 Nov.
+
+| Search | All 116 | Held-out 38 |
+|---|---|---|
+| Keepfold 0.7.0 | 0.638 | |
+| Words only (BM25, no model) | 0.735 | 0.732 |
+| 0.8.0 **Fast** (the default, bge-small-en-v1.5) | **0.743** | 0.735 |
+| 0.8.0 **Best for meaning** (EmbeddingGemma) | **0.855** | 0.884 |
+| On main, coming in 0.9.0: words only | 0.758 | 0.737 |
+| On main, coming in 0.9.0: Fast | 0.788 | 0.771 |
+| On main, coming in 0.9.0: Best for meaning | 0.872 | 0.891 |
+
+The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out. They were read again for the first-and-latest order below, whose cut was chosen on the 116.
+
+2 Dec 2026: the opt-in English reranker (ms-marco-MiniLM-L-6-v2, off by default since 0.8.0) was removed by this benchmark. On all 154 questions it moved nDCG@10 by about ±0.003 with Fast and with Best for meaning, ran on only 37 of them (the others had a clear top hit), skipped every question in Hindi or Malayalam script, and cost about 130 ms a question on average and 830 ms at p95.
+
+## As an AI app or Chat gets it
+
+Search alone scores the 15 date, first/latest and "what did I watch" questions without the date filter that reads them first in real use. `--paths` runs each question the way the product does: through `keepfold_recall` over MCP (10 results, with the date and site filters), through the Related pages of `keepfold_prime` (at most 3 pages, so its score is lower by design), and through Chat with no local chat model.
+
+On main (coming in 0.9.0, not released yet):
+
+| All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
+|---|---|---|---|---|
+| Words only | 0.758 | 0.820 | 0.731 | |
+| Fast | 0.788 | 0.843 | 0.763 | 0.830 |
+| Best for meaning | 0.872 | 0.928 | 0.838 | 0.924 |
+
+On the held-out questions, `keepfold_recall` scores 0.822 with Fast and 0.933 with Best for meaning; Chat scores 0.839 and 0.947. Chat scores higher than `keepfold_recall` on the held-out questions because it answers "what did I watch" and "when did I first..." from your browsing history by code, while an AI app gets search results for them. In 0.8.0, `keepfold_recall` scored 0.760 with Fast and 0.874 with Best for meaning (held-out 0.776 and 0.888), and Chat 0.564 with Fast.
+
+**First and latest.** "My most recent mock interview" used to sort every page the search found by its date, so a weak match from last week came before the answer from the week before. Now the pages scoring at least 0.75 of the best match come first, then the rest, each in date order. "The first show I watched on JioHotstar" now lists that service's pages oldest first, as a question with a date range already did. On the 5 first-or-latest questions, `keepfold_recall` went from 0.469 to 0.732 with words only, 0.366 to 0.681 with Fast and 0.710 to 0.872 with Best for meaning, and prime's Related went up on each model too. Any cut from 0.70 to 0.80 scores the same; 0.75 scores best on the 116 alone. One limit: when the answer is written in another script than the question, such as an English question about Onam whose answer is a Malayalam-script note, it can score under the cut and come after the other pages. Two questions went down for that reason. Chat sorts the same way. It answers two of the five from your browsing history instead, and the benchmark now builds that history (see below), so on these questions Chat went from 0.263 to 0.681 with Fast and from 0.404 to 0.830 with Best for meaning.
+
+**What did I watch, in Hindi and Malayalam.** Chat answers "what did I watch yesterday" by listing the videos in your browsing history, with no model. It understood that question only in English, so "kal raat maine kya dekha" and "innale njan enthokke kandu" got a page search instead. Now it reads both languages, romanised or in script, and the "I" can be left out, as people often do in both. "Which videos did I watch last week" typed in Devanagari is one of them. On the 3 such questions, Chat went from 0.733, 0.733 and 0.573 to 1.000, 1.000 and 0.931 with Fast (with Best for meaning, 0.733, 1.000 and 0.832 to 1.000, 1.000 and 0.931). Questions typed in Devanagari or Malayalam script also searched for broken pieces of their words in Chat, such as "म" and "न" for मैंने. They now search whole words, and two held-out date questions in script went up on both models. A language the question names now filters the watch list by the title: a title in that script, or one that names the language. So "Malayalam series I watched last week", typed in Malayalam script, lists that week's Malayalam videos instead of a page search, and went from 0.67 to 0.91 with Fast (0.77 to 0.91 with Best for meaning). A Hindi song titled only in English letters does not count as Hindi.
+
+AI apps had the same gap. `keepfold_recall` lists a date range's pages when a question names nothing else ("what did I watch yesterday"), but it knew only the English words such a question holds, and it split script words the same way. So "kal raat maine kya dekha" found one chat, and "innale njan enthokke kandu" found nothing. Both now list the day's pages, as the English question does: 0 to 0.733 each, on every model. That took `keepfold_recall` on all 116 from 0.784 to 0.797 with words only, 0.807 to 0.820 with Fast and 0.901 to 0.914 with Best for meaning, and prime's Related up by about 0.01. A question that names a topic is still searched by its words.
+
+**Videos first.** Such a list put the range's pages newest first, so "what did I watch yesterday" led with a chat from that day and the videos came after it. Now a question that says watched, and names no service, lists the pages on a video site first, then the rest. "Videos", "movies" and "episodes" in such a question are what is asked, in all three languages, so "which videos did I watch last week" in Devanagari lists that week instead of searching for the word "video" and finding nothing. "Cooking videos I watched" still searches for cooking. On the 4 such questions, `keepfold_recall` went from 0.733 to 1.000 on three and from 0 to 0.824 on the Devanagari one (0.439 to 0.866 with Best for meaning). That took it on all 116 from 0.797 to 0.812 with words only, 0.820 to 0.835 with Fast and 0.914 to 0.925 with Best for meaning, and prime's Related up by about 0.015. No question went down. The 38 held-out questions have none like these, so they did not move and do not confirm this change.
+
+**Student words in script.** The hand-made list of English words people write in Hindi or Malayalam script (रेडियो, ഫോൺ) has 26 more: words students use, such as algorithm, interview, placement, internship, lecture, semester, resume and python, and series, serial, season, film, show and मलयालम. The sound rules alone keep these apart from the English word (इंटरव्यू sounds like "intarvyu"), so a question in script missed English notes on the same thing. With Fast, which reads only English, that took search alone on all 116 from 0.780 to 0.788, `keepfold_recall` from 0.835 to 0.843 and Chat from 0.820 to 0.828. With words only, 0.752 to 0.758 and 0.812 to 0.820. With Best for meaning, which already reads Hindi and Malayalam, every score went down by 0.001. The held-out questions did not move. The tables above include this change.
+
+**Date filters over every page.** A date or site filter in `keepfold_recall` (since, until, source, or a range read from the question) used to pick from the search's best 20 pages, so a match ranked past them was missed. The filter now runs inside the ranking and picks from every page that matches. With Best for meaning, two Malayalam questions gained answers: "Malayalam series I watched last week" in Malayalam script found 1 of its 3 series and now finds all 3, and the held-out "recipes I saved in September" found one more. That took `keepfold_recall` from 0.924 to 0.928 on all 116 and from 0.928 to 0.933 on the held-out questions. Words only and Fast already ranked those pages in their best 20, so they did not move. One question is within the benchmark's noise (see "Is a change real?" below); the change is there because a filter should never miss a match.
+
+**Chinese (3 Dec 2026).** The bench gained 26 Chinese documents, 17 questions and 2 held-out ones (see the fixture's README), so it now has 338 documents, 133 questions and 40 held-out. Before the change a run of Han characters was one search word, so a word inside a longer sentence ("疫苗" in "今天带小猫去打疫苗") was never found. Now the index also keeps each Han run as overlapping two-character pieces (plus the run's last character, and any Latin word glued to it, as in "学React框架"), and a query is cut the same way: an exact phrase of its pieces when every word must match, an OR of them for recall. English, Hindi and Malayalam are tokenized as before, and a vault without Chinese has empty Chinese columns. On the 17 Chinese questions (nDCG@10, search alone) words only went from 0.329 to 0.947, Fast from 0.380 to 0.940 and Best for meaning from 0.867 to 0.966; `keepfold_recall` the same, to 0.947, 0.940 and 0.966. On all 133, paired bootstrap (`bench_compare.py`): +0.077 (words only), +0.071 (Fast) and +0.013 (Best), each with an interval that excludes 0. On the 40 held-out ones, words only went from 0.697 to 0.751 and Fast from 0.729 to 0.780 (intervals include 0: 2 Chinese questions), Best did not move. The other languages moved within noise: English with Fast 0.791 to 0.793 (search alone) but 0.774 to 0.770 in prime's Related (one question, `q-p-12`), Hindi and Malayalam unchanged on the 116 (on the held-out ones with Fast: -0.006 and -0.007, a reorder at the tail of a few lists). The small shifts come from the Chinese pages lengthening the average page in BM25, so they appear only in a vault that holds Chinese. Adding the whole run as one more search word, as two other projects do, changed no score and was left out. shortcut: no word list, so "学习机器" shares pieces with "机器学习"; a title search (`title_matches`) still matches whole Han words only.
+
+Until now the benchmark had no browsing history, so Chat's answers from it scored 0 there. It now builds one from the same 130 visits. Those answers cite whole days or nothing, so they are scored by the videos and pages they name. Most of Chat's rise in the table above comes from that change in measuring, not from a change in Chat.
+
+Chat now ranks pages the way `keepfold_recall` does, with one difference: with Fast, `keepfold_recall`'s own list also takes near misses (pages a little under the meaning floor, once some page clears it), while Chat keeps the floor, because near misses cost Chat on the tuning questions. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
+
+## What this does not show
+
+- The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
+- 312 documents is small. A real vault has thousands of pages, and more pages make ranking harder.
+- One machine. The times per question in the script's report change with the CPU and with what else is running.
+- The browsing history Chat reads here is the fixture's 130 visits, with every title marked as fine to show. A real history has thousands of visits, and Keepfold keeps some titles private.
+
+## Run it yourself
+
+```
+uv run python scripts/bench_search.py --models bm25,bge-small --modes weighted --paths
+```
+
+It downloads the models it needs into `.bench/models` (bge-small is about 65 MB, EmbeddingGemma about 200 MB) and writes a full report, every slice and metric, to `.bench/results/`. Add `gemma2` to `--models` for Best for meaning.
+
+The manual GitHub Actions workflow "Meaning check" (`.github/workflows/meaning-check.yml`) runs Fast and Best for meaning on macOS and Ubuntu: it downloads both models with `keepfold model download`, runs the benchmark on them, fails if nDCG@10 over all questions is below 0.70 (Fast) or 0.80 (Best for meaning), and uploads the report.
+
+If you build a memory or search tool for AI apps, you are welcome to run your tool on the same questions and open an issue with the numbers. The questions are in a simple JSONL format: `q`, `lang`, `script`, `type`, and `rel` (page id to grade).
+
+## Is a change real?
+
+A difference of 0.002 between two runs may be noise: the 116 questions are a small sample. `scripts/bench_compare.py` compares two result files (`.bench/results/search-<stamp>.json`) with a paired bootstrap. For each model and surface it prints the mean before and after, the difference, a 95% interval for the difference (the questions are resampled with replacement, the same draw for both runs) and how many questions went up, went down or stayed the same. A `*` marks an interval that excludes 0. The questions that went down are listed below the table.
+
+```
+uv run python scripts/bench_compare.py OLD.json NEW.json [--metric ndcg] [--split all|heldout] [--n 10000] [--seed 0]
+```
+
+On the two runs around the Chat change that took Chat from 0.828 to 0.830 with Fast (bge-small) (nDCG@10, all 116 questions; the 112 that have an answer page):
+
+| Model | Surface | Before | After | Difference | 95% interval | Up / down / same |
+|---|---|---|---|---|---|---|
+| bge-small | chat | 0.828 | 0.830 | +0.002 | [+0.000, +0.006] | 1 / 0 / 111 |
+| gemma2 | chat | 0.923 | 0.924 | +0.001 | [+0.000, +0.004] | 1 / 0 / 111 |
+
+One question (`q-p-11`) moved, and no other row of any model changed. The interval holds 0, so that rise is not shown to be more than noise: it is one question out of 112, and resampling leaves that question out of about a third of the draws. A change is worth believing when its interval is above 0 (or below it, for a loss) or when it moves many questions the same way.

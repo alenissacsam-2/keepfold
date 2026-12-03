@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, dates, loops, people
+from keepfold import access, loops, people
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
@@ -29,6 +29,8 @@ from keepfold.vault import ENUMS, VaultError, invalid, is_private, scan_secrets
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
+AREAS_LEFT = "Saved without the areas: only a concept takes areas. "
+
 
 class AddTools:
     """keepfold_add and the pages it writes."""
@@ -44,11 +46,13 @@ class AddTools:
         title, raw_text = _unprivate(title), _unprivate(raw_text)
         fields = {k: _unprivate(v) for k, v in (fields or {}).items()}
         if kind in PIN_KINDS and (today := _pin_day(self)):
+            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             title = dates.pin(title, today)
             if isinstance(fields.get("summary"), str):
                 fields["summary"] = dates.pin(fields["summary"], today)
-        if areas and kind != "concept":
-            raise invalid("Only a concept takes areas.")
+        # 29 Nov: Chat models send areas with every kind; refusing cost a failed call each time
+        left = AREAS_LEFT if areas and kind != "concept" else ""
+        areas = areas if kind == "concept" else None
         if raw_text is not None and kind != "resource":
             raise invalid("raw_text is only for kind resource.")
         if kind == "note" and fields.get("note_type") == "fleeting":
@@ -57,14 +61,14 @@ class AddTools:
             hint = self.sessions.note("added", change={
                 "tool": "add", "id": nid, "kind": kind, "op": "create", "target": None,
                 "note_type": "fleeting"})
-            return {"id": nid, "path": "inbox.md", "next": self._next(MORE_NEXT) + hint}
+            return {"id": nid, "path": "inbox.md", "next": left + self._next(MORE_NEXT) + hint}
         if kind == "person":  # V4: private unless fields.private is false; id people/<slug>
             pid = people.add(self.vault, title, fields)
             hint = self.sessions.note("added", change={
                 "tool": "add", "id": pid, "kind": kind, "op": "create", "target": None})
-            return {"id": pid, "path": f"{pid}.md", "next": "Fill '## Who they are to me' and "
-                    f"'## How I write to them' with keepfold_patch(id='{pid}') from what the "
-                    "user tells you." + hint}
+            return {"id": pid, "path": f"{pid}.md",
+                    "next": left + "Fill '## Who they are to me' and '## How I write to them' "
+                    f"with keepfold_patch(id='{pid}') from what the user tells you." + hint}
         if kind in CATALOG_KINDS:
             if self.session.mode == "review":
                 raise VaultError("read_only_mode", f"Review mode cannot add a {kind}; note it "
@@ -82,7 +86,7 @@ class AddTools:
             "tool": "add", "id": nid, "kind": kind, "op": "adopt" if adopted else "create",
             "target": None, **({"note_type": fields.get("note_type")} if kind == "note" else {})})
         path = self.vault.path_for(kind, nid).relative_to(self.vault.root).as_posix()
-        out = {"id": nid, "path": path, "next": self._next(MORE_NEXT) + hint}
+        out = {"id": nid, "path": path, "next": left + self._next(MORE_NEXT) + hint}
         if kind in ("resource", "note"):
             auto = self._auto_topic(kind, nid, fields)
             out["next"] = auto.pop("next", "") + out["next"]
@@ -101,7 +105,7 @@ class AddTools:
         from keepfold import semantic, topics
 
         tags = fields.get("tags")
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None or (isinstance(tags, list) and "topic" in tags):
             return {}
         try:
@@ -133,13 +137,13 @@ class AddTools:
     def _add_note(self, kind: str, title: str, parent: str | None, fields: dict,
                   force: bool, raw_text: str | None = None, exposed: bool = False) -> str:
         extra = set(fields) - ADD_FIELDS[kind]
-        if extra:
-            raise invalid(f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
-                       f"{', '.join(sorted(ADD_FIELDS[kind]))}.")
-        for name, value in fields.items():
-            allowed = ENUMS.get((kind, name))
-            if allowed and (not isinstance(value, str) or value not in allowed):
-                raise invalid(f"{name} must be one of {', '.join(sorted(allowed))}.")
+        problems = [f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
+                    f"{', '.join(sorted(ADD_FIELDS[kind]))}."] if extra else []
+        problems += [f"{name} must be one of {', '.join(sorted(allowed))}."
+                     for name, value in fields.items() if (allowed := ENUMS.get((kind, name)))
+                     and (not isinstance(value, str) or value not in allowed)]
+        if problems:  # all at once: a client fixes its call in one retry, not one per field
+            raise invalid(" ".join(problems))
         if kind == "note" and "scope" in fields and fields["scope"] not in access.SCOPES:
             raise invalid(f"scope must be one of {', '.join(access.SCOPES)}.")  # G4 playbooks
         if kind == "assessment":

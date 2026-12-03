@@ -80,6 +80,29 @@ def test_trimmed_ids_are_recorded(vault, monkeypatch):
     assert set(served) | set(cut) <= every
 
 
+def test_slice_misses_count_reads_the_prime_left_out(vault):
+    c = Keepfold(Vault(vault))
+    c.sessions.client = "cursor"
+    c.keepfold_prime("How does a car motor work?")
+    c.keepfold_read("engines")  # Related served it
+    c.keepfold_read("pasta")  # left out: a miss
+    assert xray.slice_misses(xray.rows(Vault(vault))) == {"primes": 1, "reads": 2, "missed": 1}
+
+    def row(mmss, tool, client, **served):
+        return {"ts": f"2026-11-30T10:{mmss}Z", "tool": tool, "client": client, "served": served}
+
+    rs = [row("00:00", "keepfold_prime", "cursor", related=["a"], core=["me/profile"]),
+          row("01:00", "keepfold_read", "cursor", read=["me/profile"]),
+          row("02:00", "keepfold_read", "cursor", read=["c"]),  # a miss
+          row("03:00", "keepfold_read", "claude-code", read=["c"]),  # no prime in this app
+          row("05:00", "prime-hook", "claude-code", related=["c"]),
+          row("05:01", "keepfold_prime", "claude-code", related=["d"]),
+          row("06:00", "keepfold_read", "claude-code", read=["c"]),  # the hook served it
+          row("06:30", "keepfold_read", "claude-code"),  # a raw file: no page id
+          row("20:00", "keepfold_read", "cursor", read=["z"])]  # past MISS_MINUTES
+    assert xray.slice_misses(rs[::-1]) == {"primes": 3, "reads": 3, "missed": 1}
+
+
 def test_view_never_names_a_private_page(vault):
     v = Vault(vault)
     xray.record(v, "keepfold_prime", "claude-code", {"related": ["secret-diary", "engines"]},

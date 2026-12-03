@@ -8,7 +8,7 @@ browse/ pages). This process then takes the steps a long-lived MCP server or the
 and prints its working set and private bytes (Windows, GetProcessMemoryInfo) after each:
 
   import keepfold, open the MCP core, load the embedder, build the semantic index (as
-  `keepfold model build`), load the reranker, recall, the background copy embedding the private
+  `keepfold model build`), recall, the background copy embedding the private
   browse vectors, a browse search, the app's home (dashboard.build_data and its caches),
   then idle: the models dropped as after IDLE_UNLOAD (when semantic has `drop_idle`), the C
   heap trimmed, and the first recall after it (the reload).
@@ -218,11 +218,6 @@ def probe(tmp: Path, trace: bool) -> None:
         dim = len(semantic._embed(embed, ["keepfold"])[0])
         stack, s = timed(lambda: semantic.vectors(core.index, embed, dim))
         r.step(f"semantic index built ({len(stack[3])} chunks)", s)
-    ce, s = timed(semantic.load_reranker)
-    if ce is None:
-        print("!! no reranker model: the rerank step is skipped")
-    else:
-        r.step("reranker loaded", s)
     queries = [f"what do I know about {a} and {b}" for a, b in zip(WORDS, WORDS[5:], strict=False)]
     _, s = timed(lambda: core.keepfold_recall(queries[0]))
     r.step("first recall", s)
@@ -268,7 +263,7 @@ def probe(tmp: Path, trace: bool) -> None:
         _, s = timed(lambda: embed([semantic.QUERY_PREFIX + queries[20]]))
         r.step("first query embedding after idle (reload)", s)
         _, s = timed(lambda: core.keepfold_recall(queries[21]))
-        r.step("recall after idle (reranker reload)", s)
+        r.step("recall after idle", s)
         lat = [timed(lambda q=q: embed([semantic.QUERY_PREFIX + q]))[1] for q in queries[:30]]
         print(f"   query embedding after reload: median {statistics.median(lat) * 1000:.1f} ms")
     if trace:
@@ -493,8 +488,7 @@ def launch_probe(tmp: Path, minutes: int, hidden: bool, busy: bool = False,
         threading.Thread(target=_feed, args=(tmp / "vault", minute, stop), daemon=True,
                          name="probe-feed").start()
     apps, _ = _fake_app()
-    held = {"embedder": semantic._main, "background copy": semantic._capped,
-            "reranker": semantic._ranker}
+    held = {"embedder": semantic._main, "background copy": semantic._capped}
     names, uses, real_use = {id(h): n for n, h in held.items()}, [], semantic._Held.use
 
     @contextmanager
@@ -558,7 +552,7 @@ def serve_child(tmp: Path, models: Path, scale: float) -> None:
 
     def watch():
         t0 = time.monotonic()
-        held = {"embedder": semantic._main, "reranker": semantic._ranker}
+        held = {"embedder": semantic._main}
         for minute in range(1, 10 ** 6):
             time.sleep(max(0.0, t0 + 60 * scale * minute - time.monotonic()))
             ws, priv, _ = memory()

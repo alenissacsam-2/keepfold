@@ -2,7 +2,8 @@
 client may get. Owner settings in `.keepfold/profiles.json`, written only by the Keepfold app
 (`/api/profiles`), never from MCP input; mcp_server.Keepfold._scopes reads them and the gate in
 keepfold.access enforces them. A client matches the first profile whose `match` is in its name
-(letters and digits only, any case); a client no profile matches gets `unknown`.
+(letters and digits only, any case); a client no profile matches gets `unknown`. A profile's
+optional `tools` (TOOLS) picks the MCP tools that client lists, over the `mcp.tools` config.
 """
 
 from __future__ import annotations
@@ -21,6 +22,9 @@ CODING = ["core", "coding", "projects", "environment"]  # SCOPES order, as check
 DEFAULT = {
     "profiles": [
         {"match": "claude", "scopes": ["all"]},  # Claude Desktop, Claude Code: as before
+        # the Claude desktop app's agent mode names its MCP client after the config's server key
+        # (local-agent-mode-keepfold), with no "claude" in it
+        {"match": "local-agent-mode", "scopes": ["all"]},
         {"match": "lmstudio", "scopes": ["all"]},  # a local model may see everything
         {"match": "cursor", "scopes": CODING},
         {"match": "visualstudiocode", "scopes": CODING},  # VS Code (Copilot)'s client name
@@ -40,6 +44,7 @@ DEFAULT = {
     "unknown": ["core"],  # fail closed: an app no profile names gets the pinned core only
 }
 MAX_PROFILES = 30
+TOOLS = ("all", "five")  # D-10: every tool, or keepfold_prime, _recall, _read, _write, _log
 
 
 def norm(name: str) -> str:
@@ -53,8 +58,8 @@ def _scopes(v, where: str) -> list[str]:
 
 
 def check(data) -> dict:
-    """`data` as stored: {"profiles": [{"match", "scopes"}], "unknown": scopes}; ValueError
-    when it is not that shape."""
+    """`data` as stored: {"profiles": [{"match", "scopes", "tools"?}], "unknown": scopes};
+    ValueError when it is not that shape."""
     if not isinstance(data, dict) or not isinstance(data.get("profiles"), list) \
             or len(data["profiles"]) > MAX_PROFILES:
         raise ValueError(f"profiles must be a list of at most {MAX_PROFILES}")
@@ -64,6 +69,10 @@ def check(data) -> dict:
         if not isinstance(m, str) or not norm(m) or len(m) > 60:
             raise ValueError("each profile needs a client name to match (letters or digits)")
         out.append({"match": m.strip(), "scopes": _scopes(p.get("scopes"), m)})
+        if "tools" in p:
+            if p["tools"] not in TOOLS:
+                raise ValueError(f"{m}: tools must be one of {', '.join(TOOLS)}")
+            out[-1]["tools"] = p["tools"]
     return {"profiles": out, "unknown": _scopes(data.get("unknown"), "unknown")}
 
 
@@ -71,10 +80,25 @@ def load(vault: Vault) -> dict:
     """The owner's profiles, else DEFAULT (no file yet, or one Keepfold cannot read)."""
     p = vault.root / PATH
     try:
-        return check(json.loads(p.read_bytes())) if p.is_file() else copy.deepcopy(DEFAULT)
+        return _renamed(check(json.loads(p.read_bytes()))) if p.is_file() \
+            else copy.deepcopy(DEFAULT)
     except (OSError, ValueError) as e:
         logging.getLogger(__name__).warning("%s ignored, using the defaults: %s", PATH, e)
         return copy.deepcopy(DEFAULT)
+
+
+# A rule made for the agent-mode client while the server key was still `cortex` (0.6.1 and older)
+# reads as the rule for every agent-mode client: after the rename the client is named
+# local-agent-mode-keepfold and matched nothing (29 Nov). Read-side only, as events.py's renames;
+# the app's next save stores the new name.
+_OLD_MATCH = "localagentmodecortex"
+
+
+def _renamed(data: dict) -> dict:
+    for p in data["profiles"]:
+        if norm(p["match"]) == _OLD_MATCH:
+            p["match"] = "local-agent-mode"
+    return data
 
 
 def save(vault: Vault, data) -> dict:
@@ -96,6 +120,20 @@ def scopes_of(data: dict, client: str) -> list[str]:
     """The scopes as stored for `client`: its first matching profile's, else `unknown`."""
     i = match(data, client)
     return data["unknown"] if i is None else data["profiles"][i]["scopes"]
+
+
+def tools_of(data: dict, client: str) -> str | None:
+    """The `tools` of the first profile matching `client`; None when it sets none."""
+    i = match(data, client)
+    return None if i is None else data["profiles"][i].get("tools")
+
+
+def tools(vault: Vault, client: str) -> str:
+    """TOOLS5: "five" or "all", the MCP tools `client` gets: its profile's `tools`, else the
+    `mcp.tools` config (flags.mcp_tools; any value but "five" is "all")."""
+    from keepfold import flags
+
+    return "five" if (tools_of(load(vault), client) or flags.mcp_tools()) == "five" else "all"
 
 
 def scopes_for(data: dict, client: str) -> frozenset[str] | None:

@@ -1,11 +1,14 @@
 """Conflict copies a sync tool leaves beside a file two devices changed (Syncthing, OneDrive,
 Dropbox): `original` names the file a copy stands for, `find` lists a vault's copies for
-`keepfold doctor` and `keepfold lint`. The event log reads its copies itself (events._merged)."""
+`keepfold doctor` and `keepfold lint`. The event log reads its copies itself (events._merged).
+`sync_service` (D15 §3.3) names the sync service a vault folder sits in, and `offline` counts
+its cloud placeholders (Windows; "not checked" elsewhere)."""
 
 from __future__ import annotations
 
 import os
 import re
+import sys
 from collections.abc import Container
 from pathlib import Path
 
@@ -54,6 +57,141 @@ def find(root: Path) -> list[tuple[str, str]]:
         pre = "" if rel == "." else rel + "/"
         out += [(pre + n, pre + o) for n in files if (o := original(n, names)) is not None]
     return sorted(out)
+
+
+# casefolded path text -> the sync service (doctor, init, the wizard and forget all read it)
+MARKS = {"onedrive": "OneDrive", "dropbox": "Dropbox", "google drive": "Google Drive",
+         "googledrive": "Google Drive", "my drive": "Google Drive", "icloud": "iCloud",
+         "clouddocs": "iCloud", "pcloud": "pCloud", "nextcloud": "Nextcloud",
+         "syncthing": "Syncthing"}
+# short names that only count as a whole folder name ("box" is in "sandbox", "mega" in "omega")
+FOLDER_MARKS = {"box": "Box", "box sync": "Box", "mega": "MEGA", "megasync": "MEGA"}
+# a sync root's own marker in an ancestor folder: Syncthing's .stfolder; Dropbox's .dropbox file
+# and .dropbox.cache folder (a home folder's .dropbox is Dropbox's settings folder, not a root)
+ANCESTOR_MARKS = ((".stfolder", "Syncthing", None), (".dropbox.cache", "Dropbox", None),
+                  (".dropbox", "Dropbox", "file"))
+# Windows cloud files (OneDrive Files On-Demand and other cfapi providers): pinned, unpinned,
+# recall on open, recall on data access; any on the vault folder means it is in a sync root
+SYNC_ATTRS = 0x80000 | 0x100000 | 0x40000 | 0x400000
+OFFLINE_ATTRS = 0x1000 | 0x40000 | 0x400000  # offline, recall on open or on data access
+CLOUD = "cloud sync"  # the service when only the folder's attributes tell
+
+
+def attributes(p) -> int:
+    """Windows file attributes of a path or os.DirEntry, never following a reparse point (a
+    placeholder is one; its stat never downloads it); 0 elsewhere or when it cannot be read."""
+    try:
+        st = (p.stat(follow_symlinks=False) if isinstance(p, os.DirEntry)
+              else os.stat(p, follow_symlinks=False))
+    except OSError:
+        return 0
+    return getattr(st, "st_file_attributes", 0)
+
+
+def can_check_attributes() -> bool:
+    """Placeholder attributes exist only on Windows; elsewhere they are "not checked"."""
+    return sys.platform == "win32"
+
+
+def sync_service(root: Path) -> str | None:
+    """The sync service the vault folder `root` sits in, or None: a known name in its path
+    (MARKS, FOLDER_MARKS), under a OneDrive folder the environment names, an ancestor that is
+    a Syncthing or Dropbox root, ~/Documents or ~/Desktop under iCloud Desktop & Documents
+    (macOS), cloud-file attributes on the folder (Windows), or a conflict copy in it (`find`)."""
+    root = Path(root).resolve()
+    text = str(root).casefold()
+    if svc := next((s for m, s in MARKS.items() if m in text), None):
+        return svc
+    if svc := next((FOLDER_MARKS[n.casefold()] for n in root.parts
+                    if n.casefold() in FOLDER_MARKS), None):
+        return svc
+    for var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        base = os.environ.get(var)
+        if base and root.is_relative_to(Path(base).resolve()):
+            return "OneDrive"
+    for d in (root, *root.parents):
+        for name, svc, kind in ANCESTOR_MARKS:
+            if (d / name).is_file() if kind == "file" else (d / name).is_dir():
+                return svc
+    if sys.platform == "darwin" and _in_icloud_documents(root):
+        return "iCloud (Desktop & Documents)"
+    if attributes(root) & SYNC_ATTRS:
+        return CLOUD
+    if found := find(root):
+        name = found[0][0].rpartition("/")[2]
+        return ("Syncthing" if _SYNCTHING.fullmatch(name) else
+                "Dropbox" if _DROPBOX.fullmatch(name) else "OneDrive")
+    return None
+
+
+def _in_icloud_documents(root: Path) -> bool:
+    """macOS syncs ~/Documents and ~/Desktop to iCloud when Desktop & Documents is on (iCloud
+    Drive then has a Documents folder), though the vault's path never says iCloud."""
+    home = Path.home()
+    return ((home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents").is_dir()
+            and any(root.is_relative_to((home / d).resolve()) for d in ("Documents", "Desktop")))
+
+
+def _files(root: Path):
+    """Entries of the pages and event files (.md, .jsonl) under `root`, walked as `find` walks:
+    no dot folders, no browse/private/."""
+    root = Path(root)
+    private = os.path.normcase(os.path.join(root, *PRIVATE_BROWSE_DIR.split("/")))
+    todo = [str(root)]
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as it:
+                entries = list(it)
+        except OSError:
+            continue
+        for e in entries:
+            if e.name.startswith("."):
+                continue
+            if e.is_dir(follow_symlinks=False):
+                if os.path.normcase(e.path) != private:
+                    todo.append(e.path)
+            elif e.name.endswith((".md", ".jsonl")):
+                yield e
+
+
+def offline(root: Path) -> int | None:
+    """How many pages and event files (.md, .jsonl) under `root` are cloud placeholders not on
+    this PC now (OFFLINE_ATTRS: reading one downloads it, or fails offline); None where the
+    attributes cannot be checked."""
+    if not can_check_attributes():
+        return None
+    return sum(bool(attributes(e) & OFFLINE_ATTRS) for e in _files(root))
+
+
+_READABLE: dict[str, dict[str, tuple]] = {}  # root -> path -> ((size, mtime_ns), readable)
+
+
+def unreadable(root: Path) -> int:
+    """How many pages and event files cannot be read as UTF-8 text (a read error or a broken
+    encoding). Placeholders are skipped, never opened (`offline` counts them). A stat-only walk:
+    only a file new or changed (size, mtime) since the last call in this process is decoded."""
+    old, new, n = _READABLE.get(str(root), {}), {}, 0
+    for e in _files(root):
+        if can_check_attributes() and attributes(e) & OFFLINE_ATTRS:
+            continue
+        try:
+            st = e.stat()
+            sig = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            n += 1
+            continue
+        hit = old.get(e.path)
+        if hit is None or hit[0] != sig:
+            try:
+                with open(e.path, "rb") as f:
+                    f.read().decode("utf-8")
+                hit = (sig, True)
+            except (OSError, UnicodeDecodeError):
+                hit = (sig, False)
+        new[e.path] = hit
+        n += not hit[1]
+    _READABLE[str(root)] = new
+    return n
 
 
 def find_visible(vault) -> tuple[list[tuple[str, str]], int]:

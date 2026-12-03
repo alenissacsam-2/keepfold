@@ -30,7 +30,14 @@ from keepfold.catalog import sync as catalog_sync
 from keepfold.events import EventLog, local_day, log_assessment, parse_ts, void_event
 from keepfold.session import _git
 from keepfold.update import CHECKOUT, REPO  # stdlib-only; update must not import cli (a cycle)
-from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, in_temp_folder
+from keepfold.vault import (
+    CHAT_ARCHIVE,
+    PRIVATE_BROWSE_DIR,
+    Vault,
+    VaultError,
+    in_temp_folder,
+    vault_dir,
+)
 
 EPILOG = ("About you: claims [--unasked|--summary], voice, export context · "
           "Study: today, brief, reflect, recall, log, eval · "
@@ -173,23 +180,28 @@ def _pointer() -> Path:
 
 
 def _write_config(**keys) -> Path:
-    """Set `keys` in ~/.keepfold/config.yaml, keeping its other keys (exclude, rerank)."""
+    """Set `keys` in ~/.keepfold/config.yaml, keeping its other keys (exclude)."""
     return taint.write_config(keys)
 
 
-def _vault(path: Path | Vault | None) -> Vault:
+def _upgrade(v: Vault) -> None:
+    """D7 §2.3: a CLI command runs the vault format migrations in the foreground, progress on
+    stderr. Not in a source checkout (a dev run never upgrades a real vault; `keepfold migrate`
+    does it there) and not while stamps are off (tests)."""
+    from keepfold import migrate as migrate_mod
+    from keepfold import migrations
+    if vault_format.AUTO_STAMP and not migrate_mod.source_checkout():
+        migrations.ensure(v, say=lambda line: typer.echo(line, err=True))
+
+
+def _vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
+    """The command's vault; `upgrade` False for the commands that never migrate (the hooks'
+    `session sweep` and `doctor`; `mcp`'s server does it in a thread)."""
     if isinstance(path, Vault):  # undo reruns commands on its locked Vault (the lock is per Vault)
         return path
-    if path is None and (v := taint.config().get("vault")):
-        path = Path(v)
-    if path is None:
-        raise VaultError("invalid_argument", "No vault set; run `keepfold app` (or `keepfold "
-                         "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
-                         "KEEPFOLD_VAULT.")
-    if not Path(path).is_dir():
-        raise VaultError("invalid_argument", f"The vault folder {path} does not exist; "
-                         "run `keepfold init <path>`.")
-    _opened.append(Vault(Path(path)))
+    _opened.append(Vault(vault_dir(path)))
+    if upgrade:
+        _upgrade(_opened[-1])
     return _opened[-1]
 
 
@@ -245,11 +257,7 @@ def main(
     _v: bool = typer.Option(False, "--version", callback=_version, is_eager=True),
 ) -> None:
     """Keepfold, your local second brain. New here? Run `keepfold app`."""
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
-        except (AttributeError, ValueError):
-            pass
+    taint.utf8_stdio()
 
 
 def _obsidian(vault: Vault, did: list, skipped: list) -> None:
@@ -329,6 +337,7 @@ def init(
     """Create or adopt a vault (idempotent; never touches notes); point ~/.keepfold at it when no
     default vault is set yet, or with --default."""
     _report(*_init(path.resolve(), default=default))
+    _upgrade(Vault(path.resolve()))  # a new vault takes every format step (D7 §2.3)
     typer.echo("Next: run `keepfold app`")
 
 
@@ -475,7 +484,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
     if report:
         from keepfold.app import status
         try:
-            root = _vault(vault).root
+            root = _vault(vault, upgrade=False).root
         except VaultError:
             root = None
         typer.echo(status.report(root))
@@ -500,7 +509,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
                doctor_mod.check_on_path(), doctor_mod.check_local_model(),
                doctor_mod.check_ai_apps()]
     try:
-        root = _vault(vault).root
+        root = _vault(vault, upgrade=False).root
         results += [doctor_mod.check_onedrive(root), doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
                     doctor_mod.check_id_clashes(root),
@@ -536,12 +545,40 @@ def migrate(vaults: Annotated[list[Path] | None, typer.Option(
         "--vault", help="A vault to move (repeatable); else the configured one.")] = None,
         as_json: Annotated[bool, typer.Option(
             "--json", help="One JSON object (state, exit, home, vaults, apps) for the "
-            "installer.")] = False) -> None:
+            "installer.")] = False,
+        dry_run: Annotated[bool, typer.Option(
+            "--dry-run", help="List the vault format steps each vault still needs; change "
+            "nothing.")] = False) -> None:
     """Move what Cortex (0.6.1 and older) left: ~/.cortex to ~/.keepfold, a vault's .cortex/ to
-    .keepfold/ with its ignore lines and note keys, and the AI-app connections. Exit 0 done or
-    nothing to do, 2 blocked (an old Cortex still runs), 1 error."""
+    .keepfold/ with its ignore lines and note keys, and the AI-app connections; then bring each
+    vault to this Keepfold's format (a backup first; keepfold.migrations), also in a source
+    checkout. Exit 0 done or nothing to do, 2 blocked (an old Cortex still runs), 1 error: the
+    Cortex part's; a format upgrade that stops is reported per vault and retried at next open."""
     from keepfold import migrate as migrate_mod
+    from keepfold import migrations
+    if dry_run:
+        roots = vaults or ([r] if (r := taint._vault_root()) else [])
+        rows = [{"path": str(Path(p).resolve()), "state": vault_format.state(p).status,
+                 "steps": [s.id for s in migrations.plan(p)],
+                 "cortex": (Path(p) / migrate_mod.OLD).is_dir()} for p in roots
+                if Path(p).is_dir()]
+        if as_json:
+            typer.echo(json.dumps({"vaults": rows}))
+        for row in [] if as_json else rows:
+            typer.echo(f"Vault {row['path']}: format {row['state']}; " + (
+                f"would run {', '.join(row['steps'])}" if row["steps"] else "nothing to run")
+                + (" (after moving its .cortex/ folder)" if row["cortex"] else ""))
+        raise typer.Exit(0)
     r = migrate_mod.everything(vaults or None)
+    say = (lambda line: typer.echo(line, err=True)) if as_json else typer.echo
+    for x in r["vaults"]:
+        if x["state"] in ("blocked", "error") or not Path(x["path"]).is_dir():
+            continue
+        try:
+            st = migrations.ensure(Vault(Path(x["path"])), say=say)
+            x["format"] = {"state": st.status, "detail": st.detail, "pending": list(st.pending)}
+        except Exception as e:  # noqa: BLE001  (the installer reads the JSON: never a crash)
+            x["format"] = {"state": "error", "detail": type(e).__name__, "pending": []}
     if as_json:
         typer.echo(json.dumps(r, default=str))  # the installer reads it: never a crash
     else:
@@ -554,6 +591,9 @@ def migrate(vaults: Annotated[list[Path] | None, typer.Option(
             if part.get("skipped"):
                 typer.echo(f"  {part['skipped']} pages kept their old keys: their front matter "
                            "could not be read.")
+            if f := part.get("format"):
+                typer.echo("  " + ("Vault format up to date." if f["state"] == "current"
+                                   and not f["pending"] else f["detail"]))
         for row in (r["apps"] or {}).get("rows", []):
             if row["action"] != "nothing":
                 typer.echo(f"AI app {row['app']}: {row['action']}"
@@ -807,10 +847,10 @@ def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
 
 
 def _paste_text(where: str) -> None:
-    """Print packs.USE_TEXT (the app's Copy instructions) with where to paste it."""
+    """Print packs.use_text() (the app's Copy instructions) with where to paste it."""
     from keepfold import packs
     typer.echo(f"\n{where} The text:\n")
-    typer.echo(packs.USE_TEXT)
+    typer.echo(packs.use_text())
 
 
 @app.command(hidden=True)  # the uninstaller's step; people use Connect AI apps in the app
@@ -962,7 +1002,7 @@ def sample_remove(vault: VaultOpt = None) -> None:
 @_errors
 def lint_cmd(findability: Annotated[bool, typer.Option(
         "--findability", help="Also check that each long page's own deep text finds it "
-        "(top 3, no rerank; keyword only without the model). Report only.")] = False,
+        "(top 3; keyword only without the model). Report only.")] = False,
         vault: VaultOpt = None) -> None:
     """List vault problems to fix and add a line to log.md."""
     from keepfold import lint as lint_mod
@@ -976,7 +1016,7 @@ def lint_cmd(findability: Annotated[bool, typer.Option(
     if findability:
         from keepfold import semantic
 
-        embed = semantic.load_embedder()  # never downloads; None: keyword only
+        embed = semantic.embedder_at(v.root)  # never downloads; None: keyword only
         lost = lint_mod.findability(v, embed)
         for f in lost:
             typer.echo(render.term(f"{f['kind']}: {f['id']} - {f['detail']}"))
@@ -1199,14 +1239,15 @@ def safety_net_cmd(
     recent chat pages, and (with a local model already loaded) the concepts a chat explained,
     as taught. Private chats and hidden subjects are skipped; what a chat model logged is not
     repeated. The app runs it after each chat import."""
-    from keepfold import safety_net
+    from keepfold import safety_net, semantic
 
     v = _vault(vault)
     if undo:
         n = safety_net.undo(v, chat)
         typer.echo(f"voided {n} safety-net event{'s' * (n != 1)}")
         return
-    runner, embed = safety_net.cli_tools()
+    with semantic.serving(v.root):  # its embedder: this vault's search model
+        runner, embed = safety_net.cli_tools()
     out = safety_net.run(v, runner, embed, dry_run=dry_run)
     if runner is None:
         typer.echo("No local model is loaded: only topic touches (load the small model to "
@@ -1270,7 +1311,7 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
     if not rows:
         typer.echo("No new imported chats since your last digest.")
         return
-    idx, embed = Index(v, Catalog.load(v)), semantic.load_embedder()
+    idx, embed = Index(v, Catalog.load(v)), semantic.embedder_at(v.root)
     if embed is None:
         typer.echo(semantic.NOT_SET_UP, err=True)
     quiet = harvest.quiet(events)
@@ -1884,7 +1925,7 @@ def concept_duplicates(limit: Annotated[int, typer.Option(help="pairs to show")]
     from keepfold import duplicates, semantic
 
     v = _vault(vault)
-    typer.echo(duplicates.report(*duplicates.find(v, semantic.load_embedder(), limit)))
+    typer.echo(duplicates.report(*duplicates.find(v, semantic.embedder_at(v.root), limit)))
 
 
 # ---- replay, backup, undo, import -----------------------------------------------
@@ -2129,7 +2170,7 @@ def _closed(ids: list[str]) -> None:
 @_errors
 def session_sweep(vault: VaultOpt = None) -> None:
     """Close sessions with no close event whose server has exited or that have idled 2 h."""
-    _closed(session_mod.sweep(_vault(vault)))
+    _closed(session_mod.sweep(_vault(vault, upgrade=False)))
 
 
 @session_app.command("close")
@@ -2151,18 +2192,7 @@ def mcp(vault: VaultOpt = None,
     """Serve the Keepfold MCP tools over stdio."""
     from keepfold import mcp_server  # the mcp SDK is only needed here
 
-    if role not in mcp_server.ROLES:
-        raise VaultError("invalid_argument", f"--role must be one of "
-                         f"{', '.join(mcp_server.ROLES)}.")
-    if private:
-        from keepfold.browse.privacy import load_settings
-        if not load_settings().private_mcp:
-            raise VaultError("invalid_argument", "--private is off: it serves your private "
-                             "browsing, so turn on 'Local AI access (LM Studio only)' in "
-                             "`keepfold app` (browse.private_mcp: true) first.")
-    if folder := taint.excluded(*taint.session_dirs()):
-        typer.echo(f"keepfold: {folder} is excluded; refusing every tool.", err=True)
-    mcp_server.serve(_vault(vault), role, folder, private=private)
+    mcp_server.main(vault, role, private)  # the console script runs it without this CLI too
 
 
 # ---- v5 PHASE4 V4-V5: forget, kill switch, access log ----------------------------
@@ -2347,8 +2377,11 @@ def _download_setup() -> None:
 @_errors
 def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         "--voice", help="Instead: install faster-whisper and download the local speech model "
-                        "for voice memos (about 150 MB).")] = False) -> None:
-    """Download the embedding and rerank models once, then build the vault's vector cache."""
+                        "for voice memos (about 150 MB).")] = False,
+        preset: Annotated[str | None, typer.Option(
+            "--preset", help="fast or meaning; default: the one chosen with `keepfold model "
+                             "use` (fast until then).")] = None) -> None:
+    """Download the embedding model once, then build the vault's vector cache."""
     from keepfold import semantic
 
     if voice:
@@ -2363,6 +2396,7 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         typer.echo(f"speech model ready in {semantic.models_dir()}")
         return
 
+    p = _preset(preset or semantic.chosen())
     d = semantic.models_dir()
     seen: list[str] = []
     try:
@@ -2372,12 +2406,22 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         logger = sink = None
     try:
         _download_setup()
-        (d / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back only once this run finishes
-        typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
-        embed = semantic.load_embedder(download=True)
-        typer.echo(f"reranker {semantic.RERANK_MODEL}: downloading if missing ...")
-        semantic.load_reranker(download=True)
-        (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
+        if p == semantic.DEFAULT:
+            (d / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back once this run finishes
+            typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
+            embed = (semantic.load_embedder(download=True) if semantic.chosen() == p
+                     else semantic.embedder_for(p, download=True))  # --preset fast, meaning chosen
+            (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
+        else:
+            s = semantic.PRESETS[p]
+            typer.echo(f"model {s['model']} ({p}, {s['size']}): licence {s['licence']} "
+                       f"({s['licence_url']})" + (f"; use under {s['policy']} "
+                                                  f"({s['policy_url']})" if s.get("policy")
+                                                  else ""))
+            (d / semantic.marker(p)).unlink(missing_ok=True)
+            typer.echo(f"downloading if missing into {d} ...")
+            embed = semantic.embedder_for(p, download=True)
+            (d / semantic.marker(p)).write_text("downloaded\n", encoding="utf-8")
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
         sentence = _download_error(e, seen)
         try:
@@ -2396,7 +2440,36 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
     except VaultError as e:
         typer.echo(f"no vault indexed: {e}")
         return
-    _build(v, embed)
+    if p == semantic.DEFAULT:
+        _build(v, embed)
+    elif p == semantic.chosen():
+        _build_preset(v, p)
+    else:
+        typer.echo(f"search keeps using {semantic.active(v.root)}; run `keepfold model use {p}` "
+                   "to switch to it")
+
+
+def _preset(name: str) -> str:
+    """`name` when it is a search model preset, else VaultError invalid_argument."""
+    from keepfold import semantic
+
+    if name not in semantic.PRESETS:
+        raise VaultError("invalid_argument", f"No preset {name[:40]!r}: use "
+                         f"{' or '.join(semantic.PRESETS)}.")
+    return name
+
+
+def _build_preset(v: Vault, p: str) -> None:
+    """semantic.build of preset `p` for `v` (background work), lines as it goes."""
+    from keepfold import semantic
+
+    semantic.drop_idle(float("inf"))  # this process's copy of another model: not needed now
+    typer.echo(f"building the {p} index in the background; search keeps using "
+               f"{semantic.active(v.root)} until it is complete")
+    out = semantic.build(v, p, say=typer.echo)
+    typer.echo(f"{p}: {out['pages']} pages, {out['chunks']} chunks"
+               + ("" if out["complete"] else "; not complete yet: run `keepfold model build` "
+                  "again"))
 
 
 def _build(v: Vault, embed) -> None:
@@ -2411,48 +2484,144 @@ def _build(v: Vault, embed) -> None:
             shown[0] = time.perf_counter()
             typer.echo(f"  {done}/{total} chunks, {time.perf_counter() - t:.0f}s")
 
-    ids, _, start, _ = semantic.vectors(Index(v, Catalog.load(v)), embed,
-                                        len(embed(["keepfold"])[0]), save_every=60,
+    dim = len(embed(["keepfold"])[0])
+    ids, _, start, _ = semantic.vectors(Index(v, Catalog.load(v)), embed, dim, save_every=60,
                                         progress=progress)
+    cache = semantic.store_rel(semantic.CACHE, semantic.model_of(embed, dim))
     typer.echo(f"indexed {len(ids)} pages, {len(start)} chunks in "
-               f"{time.perf_counter() - t:.1f}s -> {v.root / semantic.CACHE}")
+               f"{time.perf_counter() - t:.1f}s -> {v.root / cache}")
 
 
 @model_app.command("build")
 @_errors
 def model_build(vault: VaultOpt = None) -> None:
     """Build every chunk of the vault's vector cache (a recall builds only a second's worth).
-    Saves each minute; run it again to resume. Never downloads."""
+    Saves each minute; run it again to resume. Never downloads. Then, when the chosen search
+    model (`keepfold model use`) is downloaded but not in use yet, build its index in the
+    background; search switches to it once it is complete."""
     from keepfold import semantic
 
     semantic.ARENA = True  # a short-lived bulk build: the arena's speed, its memory ends with us
-    embed = semantic.load_embedder()
-    if embed is None:
+    v = _vault(vault)
+    embed, p = semantic.embedder_at(v.root), semantic.chosen()
+    if embed is None and not semantic.downloaded(p):
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
-    _build(_vault(vault), embed)
+    if embed is not None:
+        _build(v, embed)
+    if semantic.active(v.root) != p and semantic.downloaded(p):
+        _build_preset(v, p)
 
 
 @model_app.command("status")
 @_errors
 def model_status(vault: VaultOpt = None) -> None:
-    """Show whether the model is downloaded and the vault's vector cache size."""
+    """Show whether the model is downloaded and the vault's vector cache size. Also the chosen
+    search model, the one search uses now and how far the chosen one's index is built."""
     from keepfold import semantic
 
     d = semantic.models_dir()
-    if semantic.load_embedder() is None:
-        typer.echo(f"model {semantic.MODEL}: not downloaded; run `keepfold model download`")
-    else:
-        typer.echo(f"model {semantic.MODEL}: ready, {_dir_mb(d):.0f} MB in {d}")
-    on = semantic.rerank_on()
-    typer.echo(f"reranker {semantic.RERANK_MODEL}: "
-               + ("ready" if semantic.load_reranker(config=False) else "not downloaded")
-               + ("" if on else " (off: rerank: false in ~/.keepfold/config.yaml)"))
     try:
-        cache = _vault(vault).root / semantic.CACHE
+        v = _vault(vault)
     except VaultError:
+        v = None
+    root = v.root if v is not None else None
+    used, p = semantic.active_model(root), semantic.chosen()
+    if semantic.embedder_at(root) is None:
+        typer.echo(f"model {used}: not downloaded; run `keepfold model download`")
+    else:
+        typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
+    typer.echo(f"search model: {p} chosen, {semantic.active(root)} in use")
+    if v is None:
         return
+    if p != semantic.active(root):
+        if not semantic.downloaded(p):
+            typer.echo(f"{p}: not downloaded; run `keepfold model download`")
+        else:
+            g = semantic.progress(v, p)
+            typer.echo(f"{p} index: {g['pages'][0]} of {g['pages'][1]} pages, "
+                       f"{g['browse'][0]} of {g['browse'][1]} browse pages, {g['items'][0]} of "
+                       f"{g['items'][1]} visit items; run `keepfold model build` to go on")
+    cache = v.root / semantic.store_rel(semantic.CACHE, used)
     typer.echo(f"vectors: {cache} ({cache.stat().st_size / 1e6:.1f} MB)" if cache.exists()
                else "vectors: not built yet (built on the first recall)")
+
+
+@model_app.command("use")
+@_errors
+def model_use(preset: Annotated[str, typer.Argument(
+        help="fast (the default: English, small and quick) or meaning (better at meaning and "
+             "at Hindi and Malayalam; a bigger download and more memory).")],
+        vault: VaultOpt = None) -> None:
+    """Choose the search model. Never downloads and never rebuilds by itself: search switches
+    once the chosen model is downloaded and its index built, and keeps the one it uses until
+    then."""
+    from keepfold import semantic
+    from keepfold.app import wizard
+
+    p = _preset(preset)
+    _write_config(search_model=p)
+    s = semantic.PRESETS[p]
+    typer.echo(f"search model: {p} ({s['model']}; {s['languages']}; {s['size']} to download, "
+               f"{s['ram']} of memory)")
+    if p != semantic.DEFAULT and (gb := wizard._ram_gb()) is not None and gb < 8:
+        typer.echo(f"warning: this computer has {gb:g} GB of memory, under the 8 GB {p} is "
+                   "meant for; the PC may slow down while it builds its index")
+    try:
+        root = _vault(vault, upgrade=False).root
+    except VaultError:
+        root = None
+    now = semantic.active(root)
+    if now == p:
+        typer.echo(f"search uses {p} now")
+    elif not semantic.downloaded(p):
+        typer.echo(f"not downloaded yet: run `keepfold model download`; search keeps using {now}"
+                   " meanwhile")
+    else:
+        typer.echo(f"its index is not built yet: run `keepfold model build`; search keeps using "
+                   f"{now} until it is complete")
+
+
+@model_app.command("prune")
+@_errors
+def model_prune(yes: Annotated[bool, typer.Option(
+        "--yes", help="Delete them; without it, only say what would go.")] = False,
+        vault: VaultOpt = None) -> None:
+    """Delete the indexes and the downloaded files of the search models not chosen (never the
+    one search uses now)."""
+    from keepfold import semantic
+    from keepfold.browse import items
+    from keepfold.browse import vectors as browse_vectors
+
+    try:
+        v = _vault(vault, upgrade=False)
+    except VaultError:
+        v = None
+    keep = {semantic.chosen(), semantic.active(v.root if v else None)}
+    # the English reranker removed in 0.9.0 (no gain by benchmark): its old download goes too
+    old = semantic.models_dir() / semantic._folder("Xenova/ms-marco-MiniLM-L-6-v2")
+    models, stores = [old] if old.is_dir() else [], []
+    for p in semantic.PRESETS:
+        if p in keep:
+            continue
+        models += semantic.model_files(p)
+        for rel in (semantic.CACHE, browse_vectors.CACHE, items.CACHE):
+            db = semantic.store_rel(rel, semantic.PRESETS[p]["model"])
+            stores += [f for s in ("", "-wal", "-shm")
+                       if v and (f := v.root / f"{db}{s}").is_file()]
+    if not models and not stores:
+        typer.echo("nothing to prune")
+        return
+    mb = sum(_dir_mb(f) if f.is_dir() else f.stat().st_size / 2**20 for f in models + stores)
+    for f in models + stores:
+        typer.echo(f"  {f}")
+    if not yes:
+        typer.echo(f"{mb:.0f} MB would be freed; run again with --yes to delete them")
+        return
+    for f in stores:
+        v.remove(f)  # under the vault's lock
+    for f in models:
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
+    typer.echo(f"freed {mb:.0f} MB")
 
 
 @app.command("recall")
@@ -2462,20 +2631,41 @@ def recall_cmd(query: str,
                hops: Annotated[int, typer.Option(
                    help="Also follow links up to this many steps from each hit (0-2).")] = 1,
                vault: VaultOpt = None,
-               explain: bool = typer.Option(False, help="Print each hit's score parts."),
+               explain: bool = typer.Option(False, help=(
+                   "A search trace: how the question was read (topic, date range, order, "
+                   "services, intent) and each hit's score parts "
+                   "(cosine, BM25, phonetic BM25, fused score, weight factors such as recency). "
+                   "Read-only.")),
                show_misses: bool = typer.Option(
                    False, help="Also list the next 5 pages that missed the cut, and why.")) -> None:
     """Pages similar in meaning or by keyword, plus their linked pages. Never logs a recall."""
+    from datetime import date
+
     from keepfold import harvest, semantic
+    from keepfold import query as query_mod
     from keepfold.index import Index
 
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
     ex = {} if explain or show_misses else None
-    hits, notice = semantic.search(idx, query, limit, hops,
-                                   quiet=harvest.quiet(EventLog(v).iter_events()), explain=ex)
+    # as keepfold_recall: the topic ranked, kept to the range and services, in the asked order
+    q = query_mod.parse(query, date.fromisoformat(local_day(datetime.now(UTC))))
+    tools = keep = None
+    if q.between is not None or q.sites or q.sort:
+        from keepfold.mcp_tools.read import ReadTools  # its filters need only an index
+        tools = ReadTools.__new__(ReadTools)
+        tools.index = idx
+        keep = tools._q_keep(q, None)
+    hits, notice = semantic.search(idx, q.topic, semantic.MAX_LIMIT if tools else limit, hops,
+                                   quiet=harvest.quiet(EventLog(v).iter_events()), explain=ex,
+                                   near=tools is None, keep=keep)  # as keepfold_recall
+    if tools:  # index.find's top-ups carry no score
+        hits = [{"score": 0.0, **h} for h in tools._q_hits(
+            q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))]
     if notice:
         typer.echo(notice, err=True)
+    if explain:
+        _trace_head(q, ex, keep is not None)
     parts, misses = semantic.explained(idx, ex, hits, 5 if show_misses else 0) if ex is not None \
         else ([], [])
     for k, h in enumerate(hits):
@@ -2540,6 +2730,31 @@ def _tty() -> bool:
         return False
 
 
+def _trace_head(q, ex: dict, kept: bool) -> None:
+    """`recall --explain`'s first lines: keepfold.query's reading of the question `q` (what
+    keepfold_recall, `ask` and Chat search), what was ranked (`kept`: filtered to its range
+    and services) and the arms' weights."""
+    from keepfold import semantic
+
+    rng =f"{q.lo} to {q.hi}" + (" (future: no page filter)" if q.future else "") \
+        if q.lo else "none"
+    sort = {"old": "oldest first", "new": "newest first"}.get(q.sort, "none")
+    typer.echo(render.term(
+        f"read as: topic \"{q.topic}\"; range {rng}; order {sort}; services "
+        f"{', '.join(q.sites) or 'none'}; intent {q.intent}" + ("; no words of its own"
+                                                                if q.bare else "")))
+    if line := q.explain():
+        typer.echo(f"  {line}")
+    (w_cos, w_kw), w_ph = ex["w"], ex["w_ph"]
+    typer.echo(render.term(f"ranked: the topic \"{q.topic}\""
+                           + (", kept to the range and services" if kept else "")
+                           + (f", {sort}" if q.sort else "") + " (as keepfold_recall)"))
+    off =" (no model)" if semantic.cosine_counts(q.topic) else \
+        " (an English model; the question is not in Latin script)"
+    typer.echo(f"arms: cosine x{w_cos:g}" + ("" if w_cos else off)
+               + f", BM25 x{w_kw:g}, phonetic BM25 x{w_ph:.2g}")
+
+
 def _parts(p: dict) -> str:
     """One line of `semantic.explained` parts for `recall --explain`."""
     from keepfold import duplicates  # imported chat text is untrusted: no control chars, links
@@ -2547,11 +2762,13 @@ def _parts(p: dict) -> str:
            f"kw {p['kw']:.3f}"]
     if p["cover"] is not None:
         out.append(f"cover {p['cover']:.2f}")
+    out.append(f"ph {p['ph']:.3f}")
+    if p["ph_cover"] is not None:
+        out.append(f"ph-cover {p['ph_cover']:.2f}")
+    out.append(f"fused {p['fused']:.3f}")
     if p["weight"] != 1.0:
         out.append(f"weight {p['weight']:.3g} ("
                    + " ".join(f"{k} {v:g}" for k, v in p["factors"].items()) + ")")
-    if "rerank" in p:
-        out.append(f"rerank {p['rerank']:.3f}")
     if p["chunk"]:
         out.append(f"chunk@{p['at']} \"{duplicates.safe(p['chunk'], 80)}\"")
     return "  ".join(out)
@@ -2575,7 +2792,13 @@ def chat_eval_cmd(
             "--served", help="List the passages each answer was given.")] = False,
         runs: Annotated[int, typer.Option(
             "--runs", min=1, help="Ask each model question this many times; a question passes "
-                                  "pass^N only if every run passed.")] = 1) -> None:
+                                  "pass^N only if every run passed.")] = 1,
+        retrieval: Annotated[bool, typer.Option(
+            "--retrieval", help="Search only: the search model serves each question, a stub "
+                                "stands in for the chat model.")] = False,
+        replay: Annotated[Path | None, typer.Option(
+            "--replay", help="Re-score a report saved with --out with today's scorer, with no "
+                             "model and no vault.")] = None) -> None:
     """Chat's offline test: 60 questions on a made-up vault in a temp folder, scored in code.
     Questions that need a model run only when a 2B local model is already loaded; nothing is
     loaded or downloaded, and your vault, settings and browsing are not used."""
@@ -2585,9 +2808,10 @@ def chat_eval_cmd(
         typer.echo(f"error: {keep} already exists; --keep needs a new folder.", err=True)
         raise typer.Exit(1)
     try:
-        r = chat_eval.run(use_model=not no_model, keep=keep, runs=runs,
+        r = chat_eval.replay(json.loads(replay.read_text(encoding="utf-8"))) if replay else \
+            chat_eval.run(use_model=not no_model, keep=keep, runs=runs, retrieval=retrieval,
                           progress=lambda d, n, qid: typer.echo(f"{d}/{n} {qid}", err=True))
-    except RuntimeError as e:
+    except (RuntimeError, OSError, ValueError, KeyError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(1) from None
     typer.echo(render.term(chat_eval.summary(r, served)))
@@ -2611,22 +2835,26 @@ def eval_main(ctx: typer.Context, k: int = 8, vault: VaultOpt = None) -> None:
 def eval_recall(k: Annotated[int, typer.Option(help="Score the top k hits.")] = 8,
                 vault: VaultOpt = None) -> None:
     """Replay logged recall queries (relevant = pages opened after them) through each ranking
-    variant: recall@k and MRR."""
-    from keepfold import recall_log, semantic
+    variant: recall@k and MRR. Then prime's slice misses from the X-ray ring (xray.slice_misses):
+    pages read soon after a prime that it had not served."""
+    from keepfold import recall_log, semantic, xray
     from keepfold.index import Index
 
     v = _vault(vault)
     pairs = recall_log.eval_set(recall_log.rows(v))
-    embed, ce = semantic.load_embedder(), semantic.load_reranker(config=False)
+    embed = semantic.embedder_at(v.root)
     typer.echo(f"queries: {len(pairs)}" + (
         f" (too few to trust; need about {recall_log.MIN_TRUST})"
         if len(pairs) < recall_log.MIN_TRUST else ""))
     if not embed:
         typer.echo(semantic.NOT_SET_UP + " (variants run keyword-only)", err=True)
     typer.echo(f"{'variant':<12} {'recall@' + str(k):>9} {'MRR':>6}")
-    for name, m in recall_log.evaluate(Index(v, Catalog.load(v)), pairs, embed, ce, k).items():
-        typer.echo(f"{name:<12} " + (f"{m[0]:>9.3f} {m[1]:>6.3f}" if m
-                                     else "skipped: reranker not downloaded"))
+    for name, m in recall_log.evaluate(Index(v, Catalog.load(v)), pairs, embed, k).items():
+        typer.echo(f"{name:<12} {m[0]:>9.3f} {m[1]:>6.3f}")
+    s = xray.slice_misses(xray.rows(v))
+    typer.echo(f"prime slices: {s['primes']}; pages read within {xray.MISS_MINUTES} min after one: "
+               f"{s['reads']}, {s['missed']} not in what it served"
+               + (f" ({s['missed'] / s['reads']:.0%})" if s["reads"] else ""))
 
 
 @eval_app.command("learning")
@@ -2728,10 +2956,10 @@ def eval_all(k: Annotated[int, typer.Option(help="Score the top k recall hits.")
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
     pairs = recall_log.eval_set(recall_log.rows(v))
-    embed, ce = semantic.load_embedder(), semantic.load_reranker(config=False)
+    embed = semantic.embedder_at(v.root)
     if pairs and not embed:
         typer.echo(semantic.NOT_SET_UP + " (recall variants run keyword-only)", err=True)
-    recall = recall_log.evaluate(idx, pairs, embed, ce, k) if pairs else {}
+    recall = recall_log.evaluate(idx, pairs, embed, k) if pairs else {}
     learning = learning_eval.report(EventLog(v).iter_events(), levels.problem_concepts(v))
     run = eval_history.rows(recall, len(pairs), k, learning, date=local_day(datetime.now(UTC)),
                             sha=eval_history.git_sha(),
@@ -2746,10 +2974,10 @@ def _topics(vault: Path | None, embed: bool = False):
     from keepfold import semantic
     from keepfold.index import Index
 
-    model = semantic.load_embedder() if embed else None
+    v = _vault(vault)
+    model = semantic.embedder_at(v.root) if embed else None
     if embed and model is None:
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
-    v = _vault(vault)
     return v, Index(v, Catalog.load(v)), model
 
 
@@ -2939,7 +3167,7 @@ def harvest_status(since: Annotated[str | None, typer.Option(
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
-    embed = semantic.load_embedder()
+    embed = semantic.embedder_at(v.root)
     r = harvest.status(idx, topics.tree(idx), topics.head_stack(idx, embed) if embed else None,
                        EventLog(v).iter_events(), local_day(datetime.now(UTC)), since)
     if json_out:
@@ -3009,6 +3237,52 @@ def export_context_cmd(out: Annotated[Path | None, typer.Argument(
     if skipped:
         typer.echo(f"{skipped} lines are not confirmed, so they were left out; confirm them in "
                    "/keepfold reflect to export them.", err=True)
+
+
+@export_app.command("notes")
+@_errors
+def export_notes_cmd(dest: Annotated[Path, typer.Argument(
+                         help="A new or empty folder outside the vault and the Keepfold "
+                              "repo.")],
+                     plain_links: Annotated[bool, typer.Option(
+                         "--plain-links", help="Write wiki links as relative Markdown links, "
+                         "for tools other than Obsidian.")] = False,
+                     include_private: Annotated[bool, typer.Option(
+                         "--include-private", help="Also export private pages: only in a real "
+                         "terminal, after Windows Hello (or your Mac's or Linux's own "
+                         "check).")] = False,
+                     vault: VaultOpt = None) -> None:
+    """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
+    read. Private pages stay out; a line an AI app guessed is marked (ask)."""
+    from keepfold import export_notes
+
+    _refuse_excluded("export")
+    v = _vault(vault)
+    export_notes.check_dest(dest, v)  # refuse before any prompt
+    if include_private:
+        if not _tty():
+            typer.echo("Refused: --include-private runs only in a real terminal, never in one "
+                       "an AI app reads. Run it yourself in a terminal window, or leave it "
+                       "out.", err=True)
+            raise typer.Exit(1)
+        from keepfold.app import hello
+        ok, why = hello.verify()
+        if not ok:
+            typer.echo(f"Refused: {why or 'not verified'}", err=True)
+            raise typer.Exit(1)
+    got = export_notes.export(v, dest, list(EventLog(v).iter_events()), datetime.now(UTC),
+                              include_private=include_private, plain_links=plain_links)
+    typer.echo(f"wrote {got['dest']}: {got['pages']} pages, {got['concepts']} concepts in "
+               f"levels.csv, {got['claims']} lines in claims.jsonl ({got['asks']} marked "
+               f"(ask)), {got['event_files']} event files")
+    if not include_private:
+        typer.echo(f"left out as private: {got['private']} pages and files, "
+                   f"{got['events_left_out']} events")
+    if got["unreadable"]:
+        typer.echo(f"could not be read, left out: {got['unreadable']} files", err=True)
+    if got["copies"]:
+        typer.echo(f"sync conflict copies left out: {got['copies']} (`keepfold doctor` names "
+                   "them)", err=True)
 
 
 # ---- the Keepfold app ----------------------------------------------
@@ -3176,7 +3450,7 @@ def browse_import(since: Annotated[str | None, typer.Option(
     if not srcs:
         typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, "
                    "are read")
-    embed = semantic.load_embedder()
+    embed = semantic.embedder_at(v.root)
     if embed is None:
         typer.echo(NO_MODEL)
     from keepfold import localllm

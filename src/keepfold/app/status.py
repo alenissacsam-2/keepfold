@@ -129,15 +129,24 @@ def indexed(root: Path) -> str | None:
     """When the notes were last indexed: the vector cache "Index my notes" writes. The one
     answer Setup, Status and Dashboard and vault all show."""
     from keepfold import semantic
-    p = root / semantic.CACHE  # a save lands in its -wal first
+    # the store search uses (SEARCH4c); a save lands in its -wal first
+    p = root / semantic.store_rel(semantic.CACHE, semantic.active_model(root))
     return max(filter(None, (when(p), when(Path(f"{p}-wal")) if p.is_file() else None)),
                default=None)
 
 
+# the search model presets (semantic.PRESETS) as the app names them (SEARCH4d)
+SEARCH_NAMES = {"fast": "Fast", "meaning": "Best for meaning"}
+
+
 def embedding(root: Path | None = None) -> dict:
+    """`active`: the preset search uses; `pending`: the chosen one when it is downloaded but its
+    index not built yet (semantic.active waits for it)."""
     from keepfold import doctor, semantic
     d = semantic.models_dir()
-    out = {"downloaded": doctor.search_model_ready(), "dir": str(d)}
+    now, chosen = semantic.active(root), semantic.chosen()
+    out = {"downloaded": doctor.search_model_ready(root=root), "dir": str(d), "active": now,
+           "pending": chosen if chosen != now and semantic.downloaded(chosen) else None}
     if root is not None:
         out["indexed"] = indexed(root)
     return out
@@ -563,10 +572,13 @@ def rows(root: Path | None) -> list[dict]:
         out.append(row)
     out.append(git_row())
     e = embedding(root if v["ok"] else None)
+    building = (f" {SEARCH_NAMES[e['pending']]} is building its index." if e["pending"]
+                else "")
     out.append({"id": "embed", "label": "Search model", "state": "ok" if e["downloaded"] else "off",
-                "value": "downloaded" if e["downloaded"] else "not downloaded",
-                "detail": "Finds notes by meaning, not just matching words." if e["downloaded"]
-                else "Without it, search matches words only.",
+                "value": f"downloaded, {SEARCH_NAMES[e['active']]} in use" if e["downloaded"]
+                else "not downloaded",
+                "detail": ("Finds notes by meaning, not just matching words." if e["downloaded"]
+                           else "Without it, search matches words only.") + building,
                 "action": None if e["downloaded"] else _go("setup", "Download")})
     from keepfold import clients
     from keepfold.app import targets
@@ -605,6 +617,167 @@ def rows(root: Path | None) -> list[dict]:
                     "value": "off in System Settings", "action": None,
                     "detail": "Keepfold's reminders and update notices don't pop up. Turn them "
                               "on in System Settings, Notifications, Keepfold."})
+    if v["ok"] and (row := prompt_row(root)):
+        out.append(row)
+    if v["ok"] and (row := capture_row(root)):
+        out.append(row)
+    if v["ok"]:
+        out += sync_rows(root)
+    return out + pass_rows(root if v["ok"] else None)
+
+
+ON_TIME = 0.8  # the share of prompt hook outcomes on time below which the row warns
+
+
+def prompt_row(root: Path) -> dict | None:
+    """D12 B2: the prompt hook's last outcomes (app.brain.outcomes: the app's ring, else the
+    vault's file) as how many were on time and the p95; none while app.warm_hook is off or
+    nothing has run. A refused one (another vault) is not counted."""
+    from keepfold import flags
+    from keepfold.app import brain
+    if not flags.warm_hook():
+        return None
+    rows = [r for r in brain.outcomes(root) if r["c"] != "vault"]
+    if not rows:
+        return None
+    on = sum(r["c"] in ("warm", "cold") for r in rows)
+    ms = sorted(r["ms"] for r in rows)
+    p95 = ms[max(0, -(-len(ms) * 95 // 100) - 1)]  # nearest rank
+    ok = on >= ON_TIME * len(rows)
+    return {"id": "prompt", "label": "Prompt context", "state": "ok" if ok else "warn",
+            "value": f"{on} of the last {len(rows)} on time (p95 {p95 / 1000:.2f} s)",
+            "detail": None if ok else "Some AI apps got your context late; Keepfold keeps "
+                                      "trying.", "action": None}
+
+
+def _count(what: str, fn):
+    """One capture-health count; None when its source is missing or broken (never the board)."""
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001
+        log.warning("capture health: %s unreadable", what)
+        return None
+
+
+def capture_row(root: Path) -> dict | None:
+    """PLAN 2.0 i: counts only, each a fold over its own source (nothing stored, no text): chats
+    read and the backlog (the night ledger's extract pass), lines learned and retired (change
+    events), lines served this week (X-ray rows), the last chat archive pass when over an hour
+    ago (night.health) and the prompt hook ring's warm, cold and lost outcomes. An unreadable
+    source leaves its part out; None while there is nothing to count."""
+    from keepfold import prime_hook, xray
+    from keepfold.events import EventLog
+    from keepfold.night import extract, health, ledger
+    from keepfold.review import _guess, _payload, _voided
+    from keepfold.vault import Vault
+    vault, state = Vault(root), "ok"
+
+    def ledger_counts():
+        if not (root / ledger.PATH).is_file():
+            return 0, 0
+        led = ledger.Ledger(vault)
+        try:
+            rows = led.items(extract.PASS)
+        finally:
+            led.close()
+        done = {r["item"] for r in rows if r["state"] == "done"}
+        settled = done | {r["item"] for r in rows if r["state"] in ("skip", "owner")}
+        chats = [p.stem for p in vault.note_paths("resource") if p.stem.startswith("chat-")]
+        return len(done), sum(ledger.key(c) not in settled for c in chats)
+
+    def learned_retired():
+        events = list(EventLog(vault).iter_events())
+        gone = _voided(events)
+        cs = [c for e in events if e.get("kind") == "change" and e.get("id") not in gone
+              and isinstance(c := _payload(e).get("change"), dict)]
+        return sum(_guess(c) for c in cs), sum(c.get("op") == "retire" for c in cs)
+
+    def served():
+        week = (datetime.now(UTC) - timedelta(days=7)).strftime(xray.TS)
+        return len({i for r in xray.rows(vault) if str(r.get("ts")) >= week
+                    and isinstance(r.get("served"), dict)
+                    for ids in r["served"].values() if isinstance(ids, list)
+                    for i in ids if isinstance(i, str) and xray._CLAIM.fullmatch(i)})
+
+    def archived():
+        return next(p["last_ok"] for p in health.view(root)["passes"] if p["name"] == "chat_import")
+
+    led, lr = _count("ledger", ledger_counts), _count("events", learned_retired)
+    sv = _count("x-ray", served)
+    nums = [f"{n} {w}{'' if n == 1 else 's'} {rest}" for n, w, rest in (
+        (led and led[0], "chat", "read"), (lr and lr[0], "line", "learned"),
+        (sv, "line", "served this week"), (lr and lr[1], "line", "retired"),
+        (led and led[1], "chat", "waiting")) if n is not None]
+    parts = nums
+    if ring := _count("hook ring", lambda: [r["c"] for r in prime_hook.ring(root)]):
+        parts.append("prompt hook " + ", ".join(f"{ring.count(c)} {c}" for c in
+                                                ("warm", "cold", "lost")))
+    if (t := _count("archiver", archived)) and time.time() - t > 3600:
+        parts.append(f"last chat archive {(time.time() - t) // 3600:.0f} h ago")
+        state = "warn"
+    if not (ring or any(not x.startswith("0 ") for x in nums)):
+        return None
+    return {"id": "capture", "label": "Capture health", "state": state, "action": None,
+            "value": "; ".join(parts),
+            "detail": "What Keepfold read, learned and served; counts only."}
+
+
+def sync_rows(root: Path) -> list[dict]:
+    """D15 §3.3: a "Sync" row when the vault folder sits in a sync service or holds online-only
+    placeholders (Windows), an "Unreadable files" row when pages or event files cannot be read;
+    counts only, never a file name. Kept for KEEP_S: the unreadable count reads every file."""
+    from keepfold import sync_copies as sc
+
+    def probe():
+        return sc.sync_service(root), sc.offline(root), sc.unreadable(root)
+
+    try:
+        svc, off, bad = kept(("sync", str(root)), probe)
+    except Exception:  # noqa: BLE001  (a Status row must never cost the board)
+        log.exception("sync check failed")
+        return []
+    out = []
+    if svc or off:
+        files = f", {off} online-only file{'' if off == 1 else 's'}" if off else ""
+        out.append({
+            "id": "sync", "label": "Sync", "state": "warn", "action": _go("vault", "Change folder"),
+            "value": (svc or "cloud sync") + files,
+            "detail": ("Right-click the vault folder in File Explorer and choose Always keep on "
+                       "this device: Keepfold reads a page or event only once the sync app has "
+                       "downloaded it. " if off else "")
+            + (f"Your notes folder is in {svc}. Keepfold works best outside synced folders."
+               if svc else "")})
+    if bad:
+        out.append({"id": "unreadable", "label": "Unreadable files", "state": "warn",
+                    "action": None, "count": bad, "value": str(bad),
+                    "detail": "Pages or event files Keepfold could not read (broken "
+                              "encoding or a read error)."})
+    return out
+
+
+def pass_rows(root: Path | None) -> list[dict]:
+    """PLAN 5.7: a row per failing background step (night.health): its error's type name from
+    the first failure, warn at 3 in a row, bad after a day; nothing while every step is fine."""
+    from keepfold.night import health
+    try:
+        ps = health.view(root)["passes"]
+    except Exception:  # noqa: BLE001  (a Status row must never cost the board)
+        log.exception("pass health read failed")
+        return []
+    out = []
+    for p in ps:
+        if not p["fails"]:
+            continue
+        n, since = p["fails"], ""
+        if n > 1 and p["first_fail"] is not None:
+            d = datetime.fromtimestamp(p["first_fail"])
+            since = f" since {d.day} {d:%b %H:%M}"
+        out.append({"id": f"pass-{p['name']}", "label": p["label"], "state": p["state"],
+                    "value": f"failed{f' {n} times' if n > 1 else ''}{since} ({p['last_error']})",
+                    "detail": "Failing for more than a day. Keepfold keeps trying; if it goes "
+                              "on, report it with Copy details." if p["state"] == "bad" else
+                              "Keepfold tries again on its next pass.",
+                    "action": None, **({"word": "Retrying"} if p["state"] == "ok" else {})})
     return out
 
 
@@ -828,7 +1001,8 @@ def report(root: Path | None) -> str:
     lines = [f"Keepfold {update.current()} ({'KeepfoldSetup.exe' if doctor.installer() else 'uv'})",
              f"{platform.system()} {platform.release()} (build {platform.version()}), "
              f"Python {platform.python_version()}", "", "Status:"]
-    lines += [f"- {r['label']}: {state.get(r['state'], 'Needs attention')}" for r in rs]
+    lines += [f"- {r['label']}: {r.get('word') or state.get(r['state'], 'Needs attention')}"
+              for r in rs]
     lines += ["", "Optional parts:",
               f"- Search model: {'on' if embed.get('state') == 'ok' else 'off'}",
               f"- Local model: {(runner or 'on') if llm.get('state', 'off') != 'off' else 'off'}",

@@ -55,7 +55,7 @@ def test_hybrid_puts_the_similar_page_first_and_expands_links(idx):
     assert [h["match"] for h in hits[:3]] == ["similar", "linked", "keyword"]
     assert hits[0]["summary"] == "how a motor works" and hits[0]["kind"] == "note"
     assert hits[1]["via"] == "engines (related)" and hits[1]["score"] == pytest.approx(0.35)
-    assert hits[2]["score"] == pytest.approx(semantic.W_KW)
+    assert hits[2]["score"] == pytest.approx(semantic.fusion().w_kw)
     assert hits[0]["score"] > hits[1]["score"] > hits[2]["score"]
     assert "hidden" not in ids(hits)
     assert ids(semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)) == ["engines", "pasta"]
@@ -230,7 +230,7 @@ def test_cosine_floor_and_stopwords_make_nothing_an_answer(root, idx, monkeypatc
     monkeypatch.setattr(semantic, "_embedder", Far())
     ctx = Keepfold(Vault(root)).keepfold_context(topic="what is quantum")["context"]
     assert "## Related" not in ctx and "No matching concepts." in ctx
-    monkeypatch.setattr(semantic, "MIN_COS", 0.3)
+    monkeypatch.setitem(semantic.FUSION, semantic.MODEL, semantic.fusion()._replace(floor=0.3))
     ctx = Keepfold(Vault(root)).keepfold_context(topic="what is quantum")["context"]
     assert "[[pasta]]" in ctx.split("## Related", 1)[1]
 
@@ -259,23 +259,19 @@ def test_question_words_do_not_hold_the_cover(root):
     assert semantic._keyword(idx, "what is the") == {}  # stopwords still match nothing
 
 
-def test_reranker_skipped_when_the_top_is_clear(root, idx):
-    calls = []
-
-    def spy(query, texts):
-        calls.append(query)
-        return [0.0] * len(texts)
-
-    plain = semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)
-    assert [h["score"] for h in plain] == pytest.approx([semantic.W_COS, semantic.W_KW])
-    assert semantic.recall(idx, "vehicle", FakeEmbed(), hops=0, rerank_with=spy) == plain
-    assert calls == []  # 0.3 is far under 0.7: the cross-encoder never ran
-    for name in ("truck", "bus", "van"):  # three pages at cosine 1 and a keyword: a close top
-        note(root, f"notes/{name}.md", f"title: {name}\n", f"# {name}\n\nA vehicle.")
+def test_hindi_and_malayalam_function_words_do_not_hold_the_cover(root, monkeypatch):
+    # a multilingual model: its cosine counts for Devanagari, so the cover rule applies
+    monkeypatch.setattr(semantic, "_model_name", lambda: "onnx-community/embeddinggemma-2-ONNX")
+    note(root, "notes/passport.md", "title: पासपोर्ट\n",
+         "# पासपोर्ट\n\nपासपोर्ट के लिए कागज़। फ़ीस ऑनलाइन भरनी है।")
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
-    semantic.recall(idx, "vehicle", FakeEmbed(), hops=0, rerank_with=spy)
-    assert calls == ["vehicle"]
+    # "riding lessons' fee": "की" (of) and "फ़ीस" held 2 of 4 terms, the cover, so the passport
+    # page was a hit; with "की" out it is 1 of 3
+    assert semantic._words("घुड़सवारी सीखने की फ़ीस") == ["घुडसवारी", "सीखने", "फीस"]
+    assert "passport" not in ids(semantic.recall(idx, "घुड़सवारी सीखने की फ़ीस", FakeEmbed(), hops=0))
+    assert semantic._words("ഓണസദ്യയ്ക്ക് എന്തൊക്കെ വിഭവങ്ങൾ വേണം") == ["ഓണസദ്യയ്ക്ക്", "വിഭവങ്ങൾ"]
+    assert semantic._words("kya hai") == ["kya", "hai"]  # romanised words stay
 
 
 DEEP = "The vehicle broke down, so the car motor got fixed."
@@ -378,22 +374,14 @@ def test_a_window_without_turns_or_paragraphs_cuts_at_a_line_sentence_or_space()
         assert s + len(piece) == len(body) or body[s + len(piece)] == " "  # ends on a space
 
 
-def test_a_page_scores_by_its_best_chunk_and_reranks_on_it(chat, monkeypatch):
-    monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
+def test_a_page_scores_by_its_best_chunk(chat):
     hits = semantic.recall(chat, "vehicle", FakeEmbed(), hops=0)
     trip = next(h for h in hits if h["id"] == "trip")
-    assert trip["match"] == "similar" and trip["score"] > semantic.W_COS  # cos 1 from deep down
-    start, text = next(c for c in semantic._chunks(chat._notes["trip"]) if DEEP in c[1])
+    # cos 1 from deep down
+    assert trip["match"] == "similar" and trip["score"] > semantic.fusion().w_cos
+    start, _ = next(c for c in semantic._chunks(chat._notes["trip"]) if DEEP in c[1])
     assert trip["at"] == start
     assert "at" not in next(h for h in hits if h["id"] == "engines")  # its head won
-    seen = []
-
-    def spy(query, texts):
-        seen.extend(texts)
-        return [0.0] * len(texts)
-
-    semantic.recall(chat, "vehicle", FakeEmbed(), hops=0, rerank_with=spy)
-    assert text in seen and semantic._text(chat._notes["trip"]) not in seen
 
 
 def test_partial_build_scores_by_chunk_0_and_a_build_completes_it(root, chat, monkeypatch):
@@ -513,27 +501,14 @@ def test_imported_chat_pages_rank_below_the_users_own_pages(chats):
     full = {h["id"]: h["score"]
             for h in semantic.recall(chats, "vehicle", FakeEmbed(), hops=0, chats=True)}
     assert sc["cars"] > sc["gem-cars"]
-    assert sc["gem-cars"] == pytest.approx(full["gem-cars"] * semantic.CHAT_WEIGHT, abs=1e-3)
+    assert sc["gem-cars"] == pytest.approx(full["gem-cars"] * semantic.fusion().chat, abs=1e-3)
     assert full["cars"] == sc["cars"]
     assert sc["book"] == full["book"]  # a resource without a Timeline Source is not a chat
     # the only match is still returned
     assert ids(semantic.recall(chats, "blimp", FakeEmbed(), hops=0)) == ["gem-cars"]
 
 
-def test_rerank_weights_chat_pages_unless_asked(chats):
-    def ce(query, texts):  # the cross-encoder slightly prefers the chat page
-        return [1.0 if t.startswith("Gem cars") else 0.5 for t in texts]
-
-    def top(**kw):
-        got = ids(semantic.recall(chats, "vehicle", FakeEmbed(), hops=0, rerank_with=ce, **kw))
-        return [i for i in got if i in ("cars", "gem-cars")]
-
-    assert top() == ["cars", "gem-cars"]
-    assert top(chats=True) == ["gem-cars", "cars"]
-
-
-def test_explain_shows_score_parts_and_the_misses(idx, monkeypatch):
-    monkeypatch.setattr(semantic, "RERANK_MARGIN", 1.0)  # rerank even a clear top
+def test_explain_shows_score_parts_and_the_misses(idx):
     ex = {}
     hits = semantic.recall(idx, "vehicle", FakeEmbed(), limit=1, hops=0, explain=ex)
     parts, misses = semantic.explained(idx, ex, hits, 5)
@@ -545,12 +520,6 @@ def test_explain_shows_score_parts_and_the_misses(idx, monkeypatch):
     assert next(m for m in misses if m["id"] == "pasta")["kw"] == pytest.approx(1.0)
     assert len(misses) == 5 and "hidden" not in why
     assert all(r.startswith("cosine ") and "< MIN_COS" in r for i, r in why.items() if i != "pasta")
-    ex = {}
-    hits = semantic.recall(idx, "vehicle", FakeEmbed(), limit=1, hops=0, explain=ex,
-                           rerank_with=lambda q, texts: [0.0] * len(texts))
-    parts, misses = semantic.explained(idx, ex, hits, 5)
-    assert parts[0]["rerank"] == pytest.approx(0.5)
-    assert {m["id"]: m["reason"] for m in misses}["pasta"] == "below limit after rerank"
     ex = {}  # keyword only: no cosine, no chunk
     parts, _ = semantic.explained(idx, ex, semantic.recall(idx, "vehicle", explain=ex), 0)
     assert parts[0]["cos"] is None and parts[0]["chunk"] == ""
@@ -569,6 +538,27 @@ def test_recall_cli_explain_writes_no_recall_log(root, monkeypatch):
     assert "cos 1.000  kw 0.000" in out.output and "chunk@0" in out.output
     assert "missed:" in out.output and "pasta: below limit" in out.output
     assert recall_log.rows(Vault(root)) == []
+
+
+def test_recall_cli_ranks_the_topic_within_the_parsed_range(root, monkeypatch):
+    """SEARCH4b: as keepfold_recall, the parsed topic ranked among the pages of the range."""
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    for month in ("06", "07"):
+        note(root, f"notes/car-{month}.md", f"title: Car {month}\ndate: 2025-{month}-10\n",
+             f"# Car {month}\n\nAutomobile car motor.")
+    out = CliRunner().invoke(app, ["recall", "car motor in June 2025", "--hops", "0",
+                                   "--explain", "--vault", str(root)])
+    assert out.exit_code == 0, out.output
+    assert 'ranked: the topic "car motor", kept to the range and services' in out.output
+    assert "car-06" in out.output and "car-07" not in out.output
+    assert "engines" not in out.output  # undated: outside any range
+    out = CliRunner().invoke(app, ["recall", "vehicle", "--hops", "0", "--explain",
+                                   "--vault", str(root)])
+    assert 'ranked: the topic "vehicle" (as keepfold_recall)' in out.output
 
 
 def test_a_page_whose_status_no_longer_holds_ranks_below_the_current_one(root):
@@ -601,7 +591,7 @@ def test_a_recent_journal_or_chat_page_edges_out_an_old_one(root, monkeypatch):
     assert got.index("2026-11-10") < got.index("2025-01-10")
     assert got.index("gem-b") < got.index("gem-a")
     f = semantic._factors(idx, "gem-b", False, None)
-    assert f["chat"] == semantic.CHAT_WEIGHT
+    assert f["chat"] == semantic.fusion().chat
     assert f["recency"] == pytest.approx(1 + 0.12 * np.exp(-10 / 180))
     assert semantic._factors(idx, "2025-01-10", False, None)["recency"] < 1.02
     # an undated page, and a dated page of another kind, are unchanged
@@ -672,17 +662,16 @@ def test_explain_shows_the_weight_factors(root, monkeypatch):
     ex = {}
     hits = semantic.recall(idx, "vehicle", FakeEmbed(), hops=0, explain=ex)
     parts = {p["id"]: p for p in semantic.explained(idx, ex, hits)[0]}
-    assert parts["gem-cars"]["factors"] == {"chat": 0.6, "recency": 1.12}
-    assert parts["gem-cars"]["weight"] == pytest.approx(0.6 * 1.12)
+    assert parts["gem-cars"]["factors"] == {"chat": semantic.fusion().chat, "recency": 1.12}
+    assert parts["gem-cars"]["weight"] == pytest.approx(semantic.fusion().chat * 1.12)
     assert parts["old-cars"]["factors"] == {"status": 0.5}
     assert parts["engines"]["factors"] == {} and parts["engines"]["weight"] == 1.0
 
 
 def test_models_load_from_keepfold_models_never_fastembeds_temp_cache(home, monkeypatch):
-    """R29a: fastembed's default cache is under %TEMP%, which Windows cleans; both models are
+    """R29a: fastembed's default cache is under %TEMP%, which Windows cleans; the model is
     read from (and downloaded into) ~/.keepfold/models."""
     import fastembed
-    from fastembed.rerank import cross_encoder
 
     seen = []
 
@@ -691,8 +680,79 @@ def test_models_load_from_keepfold_models_never_fastembeds_temp_cache(home, monk
             seen.append(cache_dir)
 
     monkeypatch.setattr(fastembed, "TextEmbedding", Model)
-    monkeypatch.setattr(cross_encoder, "TextCrossEncoder", Model)
     semantic._text_embedding()
-    semantic._cross_encoder()
     want = str(home / ".keepfold" / "models")
-    assert semantic.models_dir() == home / ".keepfold" / "models" and seen == [want, want]
+    assert semantic.models_dir() == home / ".keepfold" / "models" and seen == [want]
+
+
+def test_fusion_is_the_active_models_entry_or_the_default(monkeypatch):
+    """SEARCH4b: each model's cosine scale gets its own floor and weights; any other model the
+    default."""
+    assert semantic.fusion() == semantic.FUSION[semantic.MODEL]  # bge-small, the shipped one
+    for name, fu in semantic.FUSION.items():
+        monkeypatch.setattr(semantic, "_model_name", lambda n=name: n)
+        assert semantic.fusion() == fu and semantic.min_cos() == fu.floor
+    monkeypatch.setattr(semantic, "_model_name", lambda: "someone/unknown-model")
+    assert semantic.fusion() == semantic.DEFAULT_FUSION
+    assert semantic.min_cos() == semantic.DEFAULT_FUSION.floor
+
+
+def test_fusion_follows_the_model_that_embeds(idx):
+    """SEARCH4c merge: a real embedder carries its `model`, so recall over the meaning preset
+    uses that model's floor and keeps its cosine for another script, whatever MODEL says."""
+    gemma = FakeEmbed()
+    gemma.model = "onnx-community/embeddinggemma-2-ONNX"
+    assert semantic.fusion(gemma) == semantic.FUSION[gemma.model]
+    assert semantic.min_cos(gemma) == 0.66 and semantic.min_cos(FakeEmbed()) == 0.62
+    assert semantic.cosine_counts("भारत यात्रा", gemma)
+    assert not semantic.cosine_counts("भारत यात्रा", FakeEmbed())
+    ex = {}
+    semantic.recall(idx, "भारत यात्रा", gemma, hops=0, explain=ex)
+    assert ex["w"] != (0.0, 1.0)  # the cosine arm is on
+
+
+def test_recall_scores_with_the_active_models_fusion(idx, monkeypatch):
+    plain = semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)
+    assert ids(plain) == ["engines", "pasta"]  # pasta: cos ~0.2, under the floor
+    monkeypatch.setattr(semantic, "_model_name", lambda: "test/low-floor")
+    monkeypatch.setitem(semantic.FUSION, "test/low-floor", semantic.Fusion(0.1, 0.5, 0.5, 1.0))
+    hits = semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)
+    assert ids(hits)[:2] == ["pasta", "engines"]  # now pasta's cosine counts too
+    assert hits[1]["score"] == pytest.approx(0.5)  # engines: 0.5 x cosine 1
+
+
+def test_the_low_floor_counts_only_once_a_page_reaches_the_floor(idx, monkeypatch):
+    """SQ2: with `near` (keepfold_recall's ranked list), `low` lets a near miss in beside a
+    real match; with no page at the floor the question still gets no cosine hit (Empty stays
+    empty); without `near` (every other caller) the floor holds."""
+    monkeypatch.setattr(semantic, "_model_name", lambda: "test/gate")
+    monkeypatch.setitem(semantic.FUSION, "test/gate", semantic.Fusion(0.9, 0.5, 0.5, 1.0, low=0.1))
+    assert "pasta" in ids(semantic.recall(idx, "motor", FakeEmbed(), hops=0, near=True))
+    assert "pasta" not in ids(semantic.recall(idx, "motor", FakeEmbed(), hops=0))  # cos ~0.2
+    monkeypatch.setitem(semantic.FUSION, "test/gate", semantic.Fusion(1.5, 0.5, 0.5, 1.0, low=0.1))
+    ex = {}
+    hits = semantic.recall(idx, "motor", FakeEmbed(), hops=0, explain=ex, near=True)
+    assert "pasta" not in ids(hits) and ex["floor"] == 1.5  # nothing at 1.5: no low floor
+
+
+def test_an_english_model_ranks_a_question_in_another_script_by_its_words(idx, monkeypatch):
+    """SEARCH4b: bge-small's cosine for a Devanagari or Malayalam question is noise, so recall
+    ranks it by the keyword and phonetic arms alone; a multilingual model keeps its cosine."""
+    assert semantic.cosine_counts("vehicle") and semantic.cosine_counts("bharat yatra")
+    assert not semantic.cosine_counts("भारत यात्रा") and not semantic.cosine_counts("ഭാരതം")
+    ex = {}
+    semantic.recall(idx, "भारत यात्रा", FakeEmbed(), hops=0, explain=ex)
+    assert ex["w"] == (0.0, 1.0) and ex["cos"] == {}
+    monkeypatch.setattr(semantic, "_model_name", lambda: "onnx-community/embeddinggemma-2-ONNX")
+    assert semantic.cosine_counts("भारत यात्रा")
+
+
+def test_a_hindi_or_malayalam_query_finds_its_passage_line():
+    """Atlas batch 3, chunk 00: re's \\w+ split खोजने into ख, जन (vowel signs are not \\w), and
+    the length floor dropped every piece, so the passage fell back to the page start."""
+    for first, line, query in (
+            ("पहली पंक्ति कुछ और है। ", "दूसरी पंक्ति में खोजने वाला शब्द है", "खोजने"),
+            ("ആദ്യ വരി വേറെ ഒന്നാണ്. ", "രണ്ടാം വരിയിൽ സിനിമ എന്ന വാക്ക്", "സിനിമ")):
+        body = first * 60 + "\n\n" + line + "\n"  # the line lies past the passage window
+        at, text = semantic.passage({"body": body, "title": "t"}, 0, query)
+        assert (at, text) == (body.index(line), line), query

@@ -51,12 +51,14 @@ import sys
 import unicodedata
 
 from keepfold import claims, vault_format
+from keepfold.events import local_day
 from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 from keepfold.render import plain
 from keepfold.vault import VaultError, is_private
 
-STALE_DAYS = {"preferences": 180, "personality": 180, "profile": 365}
+STALE_DAYS = {"preferences": 180, "personality": 180, "profile": 365, "goals": 30}
 STALE_PER_MONTH = 3
+GOAL_ASK = "Still your goal?"  # PLAN §13.2 1b: the card on a stale me/goals `## Now` line
 QUOTED_DAYS = 30  # A21: mcp_server.GUESS_DAYS; a quoted guess this old asks Still true?
 # the pages a proposal may wait for: mcp_server.CONFIRM_PAGES and, while harvesting, every
 # claim page; the order is the guess for an old line with no `me/<page>` tag
@@ -69,14 +71,20 @@ SHOWN_PAIRS = 3  # conflict pairs shown at a time (D2)
 INFERRED = ("agent", "exposed")  # D1/D2: the tiers of a line a chat inferred (claims.tiers)
 TIDY_MAX = 200  # D1/D2: automatic retires in one sweep
 TODAY_MAX = 5  # R3-4: Today's 5, cards a day
-TODAY_CARDS = ("pending", "conflict", "rule")  # the kinds of card Today's 5 offers
+GOAL = "goal"  # PLAN §13.2 1b: the Still your goal? card's kind in Today's 5
+TODAY_CARDS = ("pending", "conflict", "rule", GOAL)  # the kinds of card Today's 5 offers
 SIGHTINGS = 2  # chats that must propose the same line before it is offered in Today's 5
 SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days after its stamp
 # RR-10: what makes Review cards, as the Status line names them
 PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported chats",
              "corrections": "Corrections you repeat", "decisions": "Decisions in your commits",
-             "forget": "//forget cards"}
+             "forget": "//forget cards", "night_facts": "Facts from your chats",
+             "night_pages": "Decisions and projects from your chats"}  # N7: the night's
 PAUSE_AFTER = 20  # decided cards before a producer whose rejects exceed its accepts pauses
+NIGHT = ("night_facts", "night_pages")  # N7: the night's producers (night.extract, proposals)
+# PLAN §11's L1 pause for them: UNDO_RUN rejects in a row, or over REJECT_SHARE of the last
+# REJECT_OVER decided; a guess kept KEEP_DAYS without an Undo counts as accepted (D8 §6.4)
+UNDO_RUN, REJECT_OVER, REJECT_SHARE, KEEP_DAYS = 5, 10, 0.4, 3
 LEGACY_DISMISS = ("corrections", "decisions", "forget")  # a dismiss change's id: its producer
 PRIMES = ("keepfold_prime", "prime-hook")  # the X-ray rows that offer the Preferences lines
 WINDOW = 40  # G7: the latest primes a crowded line is judged over
@@ -686,13 +694,30 @@ def _baseline(vault) -> dict | None:
                                                                    dict) else None
 
 
+def logged_baseline(events) -> dict | None:
+    """The baseline's copy in the log (format step 0006, keepfold.migrations): the newest
+    `change` event with payload note `guard_baseline`, its {page: line hashes}; else None."""
+    for e in reversed(list(events)):
+        p = _payload(e) if e.get("kind") == "change" else {}
+        if p.get("note") == "guard_baseline" and isinstance(p.get("lines"), dict):
+            return p["lines"]
+    return None
+
+
 def guard(vault, events) -> tuple[dict | None, set]:
     """R5a: ({page: line hashes Keepfold wrote or found at the baseline}, None before the
     baseline is taken; the hashes of the kept card keys). Written: an unvoided change on a
     GUARDED page listing its `lines` (keepfold_patch), or a retire's `kept` line it stamped with
-    `(since …)` (R13a); kept: a `dismiss` change on id OUTSIDE."""
-    base = _baseline(vault)
+    `(since …)` (R13a); kept: a `dismiss` change on id OUTSIDE. The baseline is GUARD_FILE, else
+    its copy in the log; with both gone from a vault whose format step 0006 ran, it is empty, so
+    every line Keepfold did not write counts as changed outside (D7 §2.7: fails closed)."""
     events = list(events)
+    base = _baseline(vault)
+    if base is None:
+        base = logged_baseline(events)
+    if base is None and "0006-baselines" in vault_format.applied_ids(
+            vault_format.state(vault.root).stamp):
+        base = {}
     voided, ok, kept = _voided(events), {p: set() for p in GUARDED}, set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
@@ -726,9 +751,9 @@ def outside_lines(vault, events) -> list[dict]:
 def record_baseline(vault) -> bool:
     """R5a, first run: with no GUARD_FILE yet, every guarded line present now is written there
     as Keepfold's own (through keepfold.vault, under its lock), so nothing the owner has on upgrade
-    is withheld. A cache file, as the X-ray's, never a note; True when it wrote one.
-    shortcut: a deleted file is taken again from the pages as they are then; an event in the
-    log if a program that deletes it ever matters (it could edit the log as well)."""
+    is withheld. A cache file, as the X-ray's, never a note; True when it wrote one. Run once by
+    format step 0006 (keepfold.migrations), which also copies it into the log; prime and Review
+    no longer take it lazily."""
     path = vault.root / GUARD_FILE
     if path.is_file() or not vault_format.writable(vault.root):  # D7 §2.6: taken when writable
         return False
@@ -876,7 +901,6 @@ def use(vault, events, before: str | None = None, known: dict | None = None,
     to the kept line, so either during the day can move a line across a bucket edge
     (prime.use_order); snapshot the fold per day if caches miss."""
     from keepfold import xray
-    from keepfold.events import local_day
 
     out: dict[str, dict] = {}
     events = list(events)
@@ -980,7 +1004,9 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     near-identical lines are one card, its `ids` every member's (Still true or Retire covers
     them all). A21: also each live guess the fact harvest quoted (`quoted`) written over
     QUOTED_DAYS ago, `since` its day and `guess` true (never confirmed), in place of G5b-2's
-    silent retire."""
+    silent retire. PLAN §13.2 1b: on me/goals only `## Now` lines count, aged from their last
+    change event whatever its tier; the oldest is one card asking GOAL_ASK (`ask`), outside
+    the monthly cap (Retire moves it to `## Past`)."""
     voided, said, answered = _voided(events), {}, 0
     for e in events:
         if e.get("id") in voided:
@@ -999,7 +1025,9 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     guess_cut = (dt.date.fromisoformat(today) - dt.timedelta(days=QUOTED_DAYS)).isoformat()
     for r in rows:
         days = STALE_DAYS.get(r["page"])
-        if days is None or claims.expired(r["text"], today):
+        goal = r["page"] == "goals"
+        if days is None or claims.expired(r["text"], today) or (
+                goal and r["section"].lower() != "now"):
             continue
         if r["tier"] in INFERRED:  # A21: a quoted guess G5b-2 no longer retires
             if r["id"] in asked and str(r["day"] or "~") < guess_cut:
@@ -1009,7 +1037,7 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
         if r["tier"] not in ("confirmed", "legacy", "typed"):
             continue
         last = max([*_CONFIRMED.findall(r["text"]), said.get(r["id"], ""),
-                    str(r["day"] or "") if r["tier"] == "confirmed" else "",
+                    str(r["day"] or "") if r["tier"] == "confirmed" or goal else "",
                     back.get(r["id"], {}).get("last", "")])
         if last and last < (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat():
             out.append({"page": r["page"], "id": r["id"], "text": _shown(r["text"]),
@@ -1017,7 +1045,8 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     out.sort(key=lambda x: (x["since"], x["page"], x["id"]))
     out = [{**{k: v for k, v in g.items() if k != "members"},
             "ids": [m["id"] for m in g["members"]]} for g in collapse(out)]
-    return out[:max(0, STALE_PER_MONTH - answered)]
+    goals = [{**x, "ask": GOAL_ASK, "key": x["id"]} for x in out if x["page"] == "goals"][:1]
+    return goals + [x for x in out if x["page"] != "goals"][:max(0, STALE_PER_MONTH - answered)]
 
 
 def live_rows(vault, events, today: str) -> list[dict]:
@@ -1052,21 +1081,49 @@ def producer_of(proposals: dict, page: str, text: str) -> str:
     return proposals.get((page, text_hash(text)), {}).get("producer", "chats")
 
 
-def ledger(events) -> dict:
-    """RR-10: {producer: {accept, reject, paused}} over the Review clicks on each producer's
-    cards since its latest `resume` change: a click's changes carry the `producer` the app
-    stamped (one verdict per click, its session); before that stamp, a commit decision's
-    `decide` and a `dismiss` of corrections, decisions or forget still count. A producer whose
-    rejects exceed its accepts over PAUSE_AFTER or more decided cards is `paused`."""
+def _guess(c: dict) -> bool:
+    """A change saving an inferred about-me line (undo.py's guess): kind me, an inferred tier,
+    a claim, not a retire."""
+    return (c.get("kind") == "me" and c.get("tier") in INFERRED and c.get("op") != "retire"
+            and bool(c.get("claim")))
+
+
+def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -> dict:
+    """RR-10, one fold for every producer: {producer: {accept, reject, paused}} since its
+    latest clicked `resume`. Votes, in log order:
+    - a Review click on its cards: the click's changes carry the `producer` the app stamped
+      (one verdict per click, its session); before that stamp, a commit decision's `decide`
+      and a `dismiss` of corrections, decisions or forget still count; a dismiss or a reject
+      is a reject;
+    - (NIGHT producers) a guess it saved: a reject when Undo voided it, an accept once it is
+      KEEP_DAYS old and not voided (D8 §6.4).
+    `legacy` ({producer: {accept, reject}}, night.ledger.legacy: meta.legacy_rr10) adds counts
+    to a producer that has not been resumed yet. Paused: PAUSE_AFTER or more decided and
+    rejects exceed accepts; for a NIGHT producer also PLAN §11's L1 rule (UNDO_RUN rejects in
+    a row, or over REJECT_SHARE of the last REJECT_OVER)."""
     events = list(events)
+    kept_day = local_day((now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=KEEP_DAYS))
     voided, said = _voided(events), {p: {} for p in PRODUCERS}
+    resumed, guess_of = set(), {}
     for e in events:
+        if e.get("kind") == "void":
+            if (p := guess_of.get(e.get("ref"))) and e.get("id") not in voided:
+                said[p][e.get("id")] = "reject"  # Undo of a night guess
+            continue
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if not isinstance(c, dict) or e.get("id") in voided or c.get("confirm") != "clicked":
+        if not isinstance(c, dict):
+            continue
+        if c.get("producer") in NIGHT and _guess(c):
+            guess_of[e.get("id")] = p = c["producer"]
+            if e.get("id") not in voided and (e.get("day") or "9") <= kept_day:
+                said[p][e.get("id")] = "accept"
+            continue
+        if e.get("id") in voided or c.get("confirm") != "clicked":
             continue
         if c.get("tool") == "resume":
             if c.get("producer") in PRODUCERS:
                 said[c["producer"]] = {}  # counting starts again
+                resumed.add(c["producer"])
             continue
         p = c.get("producer")
         if p not in PRODUCERS:  # a click from before the stamp
@@ -1078,25 +1135,38 @@ def ledger(events) -> dict:
         said[p][e.get("session") or e.get("id")] = "reject" if no else "accept"
     out = {}
     for p, votes in said.items():
-        n = {v: list(votes.values()).count(v) for v in ("accept", "reject")}
-        out[p] = {**n, "paused": n["accept"] + n["reject"] >= PAUSE_AFTER
-                  and n["reject"] > n["accept"]}
+        seq = [v == "reject" for v in votes.values()]
+        n = {"accept": seq.count(False), "reject": seq.count(True)}
+        if p not in resumed and isinstance(old := (legacy or {}).get(p), dict):
+            n = {k: n[k] + max(0, int(old.get(k) or 0)) for k in n}
+        paused = n["accept"] + n["reject"] >= PAUSE_AFTER and n["reject"] > n["accept"]
+        if p in NIGHT:
+            paused = paused or (len(seq) >= UNDO_RUN and all(seq[-UNDO_RUN:])) or (
+                len(seq) >= REJECT_OVER and sum(seq[-REJECT_OVER:]) > REJECT_SHARE * REJECT_OVER)
+        out[p] = {**n, "paused": paused}
     return out
 
 
-def answered_today(events, today: str) -> int:
+def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:
     """R3-4: the Today's 5 kinds of card (TODAY_CARDS) the user answered on `today`: one per
-    app click, each its own session stamped with the card's kind (app/server.py `_click`)."""
+    app click, each its own session stamped with the card's kind (app/server.py `_click`).
+    1b: a Still true clicked on a `goals` claim (the Still your goal? card) counts too: its
+    reconfirm is a log event, which the session's stamp does not reach."""
     voided, said = _voided(events), set()
     for e in events:
-        c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("card") in TODAY_CARDS and e.get("day") == today
-                and e.get("id") not in voided and not c.get("auto")):  # D1/D2: not a click
+        if e.get("day") != today or e.get("id") in voided:
+            continue
+        pl = _payload(e)
+        c = pl.get("change") if e.get("kind") == "change" else None
+        if ((isinstance(c, dict) and c.get("card") in TODAY_CARDS
+             and not c.get("auto"))  # D1/D2: not a click
+                or (e.get("kind") == "log" and pl.get("kind") == "reconfirm"
+                    and pl.get("confirm") == "clicked" and pl.get("claim") in goals)):
             said.add(e.get("session"))
     return len(said)
 
 
-def view(vault, events, today: str) -> dict:
+def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     """The Review view: every text is shown text (`_shown`). D4: the badge `count` is the
     Today's 5 cards still unanswered; `more` counts every board's cards. R3-4: a
     single inference (a waiting line other than a teaching rule that fewer than SIGHTINGS
@@ -1105,7 +1175,7 @@ def view(vault, events, today: str) -> dict:
     cards (`ledger`) are not offered; `paused` lists them for the Status line. G5b-4: a claim
     line on a card that chats said again carries `said` {times, last} (`reinforced`)."""
     events = list(events)
-    led = ledger(events)
+    led = ledger(events, legacy)
     off = {p for p, x in led.items() if x["paused"]}
     hidden = _private(vault)
     rows = [r for r in claims.tiers(vault, events) if r["page"] not in hidden]  # writes nothing
@@ -1187,10 +1257,12 @@ def view(vault, events, today: str) -> dict:
     marked = {x["id"] for x in (*old, *unsafe, *outside, *crowd, *pin) if x.get("guess")}
     marked |= {s["id"] for c in pairs for s in (c["left"], c["right"]) if s.get("guess")}
     marked |= {c["id"] for g in forget for c in g["candidates"] if c.get("guess")}
-    left = max(0, TODAY_MAX - answered_today(events, today))
+    left = max(0, TODAY_MAX - answered_today(events, today, {
+        r["id"] for r in rows if r["page"] == "goals"}))
     first = ([{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
              + [{"type": OUTSIDE, "key": x["key"]} for x in outside])  # R5a: likewise
-    today_ = first + _today(waiting, pairs, rules)[:max(0, left - len(first))]
+    goal = [{"type": GOAL, "key": x["key"]} for x in old if x.get("ask")]  # 1b: next, when room
+    today_ = first + (goal + _today(waiting, pairs, rules))[:max(0, left - len(first))]
     return {"pending": waiting, "expired": expired, "stale": old, "conflicts": pairs,
             "rules": rules, "decisions": decisions, "forget": forget, "imports": imports,
             "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unused": books, "promote": pin,

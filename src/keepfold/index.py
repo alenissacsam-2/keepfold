@@ -10,19 +10,31 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import hashlib
 import html
 import itertools
 import json
 import logging
 import re
 import sqlite3
+import threading
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from keepfold import translit
 from keepfold.levels import GLYPH
+from keepfold.textnorm import (
+    HAN_RE,
+    MARKS,
+    WORD_RE,
+    han_bigrams,
+    han_fold,
+    han_text,
+    normalize_for_search,
+)
 from keepfold.vault import (
     HEADING_RE,
     ID_RE,
@@ -56,12 +68,29 @@ WIKILINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]$")
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # BM25 column weights (id, kind, title, aliases, headings, body): an alias is a name like the
-# title (R13d), so it weighs the same
-BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1)"
+# title (R13d), so it weighs the same; then hnames and hbody, the Han bigrams of the names and of
+# the rest (textnorm.han_text, empty for pages without Han), weighted like their twins
+BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1, 10, 1)"
+# SEARCH3b: the phonetic shadow of fts (translit.columns), its row sharing the fts rowid: the
+# Latin skeletons of a page's Devanagari and Malayalam words in its names and body, and of its
+# Latin names. A Latin query searches PHON_SCRIPT only, so English never counts twice.
+# SEARCH5: `phw` holds the skeletons of its other Latin words, in a table of its own so phon's
+# BM25 lengths stay as they were; a Latin word searches it (and `latin`) only when fts lacks it.
+PHON_BM25 = "bm25(phon, 0, 10, 1, 10)"
+PHW_BM25 = "bm25(phw)"
+PHON_SCRIPT = "{names body}"
 
-SCHEMA = """
+# SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
+# word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).
+# The table lives in memory and is filled afresh each process (the snapshot keeps raw note
+# text), so a tokenizer change needs no on-disk rebuild.
+SCHEMA = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
-                                    body, tokenize='unicode61 remove_diacritics 2');
+                                    body, hnames, hbody,
+                                    tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
+CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
+                                     tokenize="unicode61 remove_diacritics 2");
+CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words, tokenize="unicode61");
 CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT, parent TEXT, domain TEXT);
 CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
 CREATE INDEX edges_src ON edges(src);
@@ -71,6 +100,8 @@ CREATE INDEX edges_dst ON edges(dst);
 
 def _plain(v):
     """ruamel values to JSON-safe Python values."""
+    if type(v) is str:  # most leaves, and every one of a snapshot's: skip the ABC checks
+        return v
     if isinstance(v, Mapping):
         return {str(k): _plain(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -121,7 +152,40 @@ STOPWORDS = frozenset(
     "that the this to was what when where which who why will with you your".split())
 
 
-_SYNTAX = re.compile(r'"([^"]*)"|(?<!\S)-(\w+)|(\w+)')
+_W = WORD_RE.pattern
+_SYNTAX = re.compile(rf'"([^"]*)"|(?<!\S)-({_W})|({_W})')
+
+
+def han_terms(word: str, phrase: bool = False) -> list[str]:
+    """MATCH terms for a word that holds Han (textnorm.han_text): its Latin bits as prefixes,
+    each Han run as one phrase of its bigrams (`phrase`: an exact substring) or as an OR of
+    them (BM25 grades a partial overlap), a one-character run as a prefix of the bigrams."""
+    out = []
+    for i, p in enumerate(re.split(f"({HAN_RE.pattern})", word)):
+        p = han_fold(p) if i % 2 else p  # the index folds Han to Simplified too
+        if i % 2 == 0 and p:
+            out.append(f'"{p}"*')
+        elif len(p) == 1:
+            out.append(f'{{hnames hbody}} : "{p}"*')
+        elif p and phrase:
+            out.append(f'{{hnames hbody}} : "{" ".join(han_bigrams(p))}"')
+        elif p:
+            out += [f'{{hnames hbody}} : "{b}"' for b in han_bigrams(p)]
+    return out
+
+
+def _word(t: str, any_word: bool) -> str:
+    if not HAN_RE.search(t):
+        return f'"{t}"*'
+    return (" OR " if any_word else " ").join(han_terms(t, not any_word))
+
+
+def _once(terms: list[str]) -> list[str]:
+    """Each term once by casefold, first spelling and order kept: BM25 counts a repeat twice."""
+    seen: dict[str, str] = {}
+    for t in terms:
+        seen.setdefault(t.casefold(), t)
+    return list(seen.values())
 
 
 def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
@@ -129,21 +193,23 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     the words and drops stopwords instead. '' if none. With `syntax` (agent search, RR-33) a
     "quoted span" is an exact phrase and a leading -word excludes that word; a query with no
     positive term left, or one FTS5 refuses, falls back to the literal form."""
-    words = re.findall(r"\w+", text or "")
-    literal = " OR ".join(f'"{t}"*' for t in words if t.lower() not in STOPWORDS) if any_word \
-        else " ".join(f'"{t}"*' for t in words)
-    if not syntax or not any(c in (text or "") for c in '"-'):
+    text = normalize_for_search(text or "")
+    words = _once(WORD_RE.findall(text))
+    literal = " OR ".join(_word(t, True) for t in words if t.lower() not in STOPWORDS) \
+        if any_word else " ".join(_word(t, False) for t in words)
+    if not syntax or not any(c in text for c in '"-'):
         return literal
     pos, neg = [], []
     for phrase, excl, word in _SYNTAX.findall(text):
         if excl:
             neg.append(f'"{excl}"')
         elif word and not (any_word and word.lower() in STOPWORDS):
-            pos.append(f'"{word}"*')
-        elif toks := re.findall(r"\w+", phrase):
+            pos.append(_word(word, any_word))
+        elif toks := WORD_RE.findall(phrase):
             pos.append(f'"{" ".join(toks)}"')
     if not pos:
         return literal
+    pos = _once(pos)
     q = (" OR " if any_word else " ").join(pos)
     q = f"({q}) NOT ({' OR '.join(neg)})" if neg else q
     return q if _fts_ok(q) else literal
@@ -154,7 +220,7 @@ def _fts_ok(match: str) -> bool:
     """Does FTS5 parse `match`? Checked on an empty in-memory table."""
     db = sqlite3.connect(":memory:")
     try:
-        db.execute("CREATE VIRTUAL TABLE t USING fts5(a)")
+        db.execute("CREATE VIRTUAL TABLE t USING fts5(a, hnames, hbody)")
         db.execute("SELECT * FROM t WHERE t MATCH ?", (match,)).fetchall()
         return True
     except sqlite3.Error:
@@ -257,7 +323,28 @@ def _rest(body: str, cut: int) -> str:
 
 def _one_line(text: str, n: int = SNIPPET) -> str:
     s = " ".join(text.split())
-    return s if len(s) <= n else s[: n - 1] + "…"
+    if len(s) <= n:
+        return s
+    k = n - 1  # never inside a letter: dropping a vowel sign or a virama's partner shows another
+    while k and (unicodedata.category(s[k])[0] == "M" or unicodedata.combining(s[k - 1]) == 9
+                 or "‌" <= s[k] <= "‍" or "‌" <= s[k - 1] <= "‍"):
+        k -= 1
+    return s[:k] + "…"
+
+
+@functools.cache
+def _folds() -> str | None:
+    """The stamp of the snapshot's `phon` rows (each page's translit.columns): a hash of the
+    code that makes them (translit, textnorm's normalize_for_search, this module's call), so
+    a fold change computes them again. None when a source cannot be read: then never kept."""
+    from keepfold import textnorm
+    h = hashlib.sha256()
+    try:
+        for f in (translit.__file__, textnorm.__file__, __file__):
+            h.update(Path(f).read_bytes())
+    except (OSError, TypeError):
+        return None
+    return h.hexdigest()[:16]
 
 
 class Index:
@@ -285,8 +372,21 @@ class Index:
         self._private: set[str] = set()
         self._flagged: set[str] = set()  # domains, areas, concepts with their own private: true
         self._hidden: set[str] = set()  # planner.hidden as of the last refresh
+        self._mistakes: dict[str, Note] = {}  # id -> mistake note, private ones too
         self._held: dict[str, Note] = {}  # id -> its note, private only by `_hidden`: lifting
         # that re-adds it from here, without a parse
+        # id -> (body, names, search columns, phonetic columns, phw words): a page re-added with
+        # the same body object (a withhold switch, as the X-ray's dry runs do) skips the folds
+        self._derived: dict[str, tuple] = {}
+        # relpath -> a page's translit.columns as the snapshot kept them (its `phon` rows, when
+        # their stamp is `_folds()`'s); id -> (the body they fold, them) once its entry loads:
+        # both for the first refresh only (~0.2 s of folds a 1,000 pages)
+        self._phon_rows: dict = {}
+        self._pre: dict[str, tuple] = {}
+        # rowid -> (id, its phw words) not yet in `phw`: `phw()` inserts them on its first query
+        # (SEARCH5 reads phw only for a Latin word fts lacks), so a start skips them
+        self._phw_todo: dict[int, tuple[str, str]] = {}
+        self._phw_lock = threading.Lock()
         # playbook id -> its own `scope:` (None: all), parsed even while hidden, so `withhold`
         # can keep out the ones a client's profile does not allow (access.scope_own)
         self.playbook_scopes: dict[str, object] = {}
@@ -322,7 +422,7 @@ class Index:
         n = self._refresh()
         if self._snap:  # entries for files that are gone
             self.dirty = True
-        self._snap = {}
+        self._snap, self._phon_rows, self._pre = {}, {}, {}
         if self._parsed >= SNAPSHOT_MIN:
             self.save_snapshot()
         return n
@@ -338,6 +438,7 @@ class Index:
             warm(fresh)
         with self.db:
             for path in [p for p in self._stats if p not in seen]:
+                self._derived.pop(self._ids.get(path), None)
                 self._drop(self._ids.pop(path, None))
                 del self._stats[path]
                 self.dirty = True
@@ -360,7 +461,8 @@ class Index:
                 self._ids[path] = note.id
                 self._add(note)
         # From the flags just indexed, not a second vault walk: that would cost ~3x per refresh.
-        hidden = planner.hidden(self.vault, self.catalog, self._flagged) | (
+        hidden = planner.hidden(self.vault, self.catalog, self._flagged,
+                                self._mistakes.values()) | (
             self.withhold(self) if self.withhold else set())
         if hidden != self._hidden:  # privacy inherited or lifted: re-add those pages once
             changed = hidden ^ self._hidden
@@ -396,6 +498,10 @@ class Index:
             data = json.loads(p.read_bytes())  # JSON, never pickle: loading runs no vault code
             if data.get("schema") != SNAPSHOT_SCHEMA or not isinstance(data.get("files"), dict):
                 raise ValueError(f"schema {data.get('schema')!r}, want {SNAPSHOT_SCHEMA}")
+            ph = data.get("phon")  # an older Keepfold's snapshot has none: it folds again
+            if isinstance(ph, dict) and isinstance(ph.get("rows"), dict) and (
+                    stamp := _folds()) and ph.get("stamp") == stamp:
+                self._phon_rows = ph["rows"]
             return data["files"]
         except (OSError, ValueError, AttributeError) as e:
             log.warning("index snapshot ignored, rebuilding it: %s", e)
@@ -405,18 +511,23 @@ class Index:
     def _from_snapshot(self, path, kind: str, stat) -> Note | None:
         """The note as the snapshot holds it when its (mtime_ns, size) still match; else None.
         A private entry has no fields or body: it only marks the id private (and flagged)."""
-        e = self._snap.pop(self._rel(path), None)
+        rel = self._rel(path)
+        e, row = self._snap.pop(rel, None), self._phon_rows.pop(rel, None)
         if not (isinstance(e, list) and len(e) in (5, 6) and e[:2] == list(stat)
                 and e[2] == kind and e[3] == path.stem and isinstance(e[4], dict)):
             return None
         if len(e) == 5:
             return Note(path, kind, path.stem, {"private": True}, "") \
                 if e[4].get("private") is True else None
-        return Note(path, kind, path.stem, e[4], e[5]) if isinstance(e[5], str) else None
+        if not isinstance(e[5], str):
+            return None
+        if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row):
+            self._pre[path.stem] = (e[5], row)  # `_add` takes them for this very body only
+        return Note(path, kind, path.stem, e[4], e[5])
 
     def _snapshot_data(self) -> dict:
         kinds = {d: k for k, d in self.vault.KIND_DIRS.items()}
-        files = {}
+        files, rows = {}, {}
         for path, id in self._ids.items():
             stat, n = self._stats.get(path), self._notes.get(id)
             # a browse site page sits in browse/sites/<category>/: its kind is the parsed one
@@ -425,12 +536,16 @@ class Index:
                 continue
             if n is not None and n["kind"] == kind:
                 files[self._rel(path)] = [*stat, kind, id, n["fields"], n["body"]]
+                if (d := self._derived.get(id)) and d[0] is n["body"]:
+                    rows[self._rel(path)] = [*d[3], d[4]]
             # Own private: true only. Pages private by inheritance (planner.hidden) are left
             # out and reparsed, so lifting the parent's flag brings them back in full.
             elif id in self._private and (id not in self._hidden or id in self._flagged):
                 files[self._rel(path)] = [*stat, kind, id,
                                           {"private": True, "flagged": id in self._flagged}]
-        return {"schema": SNAPSHOT_SCHEMA, "files": files}
+        stamp = _folds()
+        return {"schema": SNAPSHOT_SCHEMA, "files": files,
+                **({"phon": {"stamp": stamp, "rows": rows}} if stamp else {})}
 
     def save_snapshot(self) -> None:
         """Write the snapshot under the vault lock; a failure only logs (the next build redoes
@@ -453,12 +568,17 @@ class Index:
         if id is None:
             return
         self._private.discard(id)
+        self._mistakes.pop(id, None)
         self._held.pop(id, None)
         self._flagged.discard(id)
         self.playbook_scopes.pop(id, None)
         self._notes.pop(id, None)
         if (rowid := self._rowid.pop(id, None)) is not None:
             self.db.execute("DELETE FROM fts WHERE rowid = ?", (rowid,))
+            self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
+            with self._phw_lock:
+                if self._phw_todo.pop(rowid, None) is None:
+                    self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
 
@@ -469,6 +589,8 @@ class Index:
             self._drop(note.id)
         if is_private(note) and note.kind in ("domain", "area", "concept"):
             self._flagged.add(note.id)
+        if note.kind == "mistake":  # planner.hidden reads these, not a second walk of mistakes/
+            self._mistakes[note.id] = note
         tags = note.fields.get("tags")  # prime.PLAYBOOK_TAG; kept for hidden pages too
         if note.kind == "note" and "playbook" in (tags if isinstance(tags, list) else [tags]):
             self.playbook_scopes[note.id] = note.fields.get("scope")
@@ -481,7 +603,7 @@ class Index:
             return
         f = note.fields
         headings = [m.group(2) for line in note.body.splitlines()
-                    if (m := HEADING_RE.match(line))]
+                    if line[:1] == "#" and (m := HEADING_RE.match(line))]
         title = str(f.get("title") or (headings[0] if headings else note.id))
         entry = getattr(self.catalog, "entries", {}).get(note.id)
         parent = (_edge_targets(f["parent"]) or [None])[0] if f.get("parent") else \
@@ -489,22 +611,54 @@ class Index:
         domain = str(f.get("domain") or (entry.domain if entry else "") or "")
         self._notes[note.id] = {"kind": note.kind, "title": title, "fields": _plain(f),
                                 "body": note.body}
-        self._rowid[note.id] = self.db.execute(
-            "INSERT INTO fts VALUES (?, ?, ?, ?, ?, ?)",
-            (note.id, note.kind, title, " ".join(aliases(f)), " ".join(headings),
-             note.body)).lastrowid
+        names = (title, " ".join(aliases(f)))
+        if (hit := self._derived.get(note.id)) and hit[0] is note.body and hit[1] == names:
+            cols, phon, words = hit[2:]
+        else:
+            cols = [*map(normalize_for_search, (*names, " ".join(headings), note.body))]
+            cols += [han_text(f"{cols[0]} {cols[1]}"), han_text(f"{cols[2]} {cols[3]}")]
+            pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
+            *phon, words = pre[1] if pre and pre[0] is note.body else translit.columns(
+                f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
+            self._derived[note.id] = (note.body, names, cols, phon, words)
+        rowid = self._rowid[note.id] = self.db.execute(
+            f"INSERT INTO fts VALUES (?, ?{', ?' * len(cols)})", (note.id, note.kind, *cols)
+        ).lastrowid
+        self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
+                        (rowid, note.id, *phon))
+        if words:
+            with self._phw_lock:
+                self._phw_todo[rowid] = (note.id, words)
         self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
                         (note.id, note.kind, title, parent, domain))
         edges = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
                  for t in _edge_targets(f[key])}
         # Body [[links]] are `mentions` edges for every kind (RETR-6). Journals keep their old
         # rule exactly; other kinds skip code fences and targets a frontmatter edge already has.
-        journal = note.kind == "journal"
-        body = note.body if journal else FENCE_RE.sub("", note.body)
+        journal, body = note.kind == "journal", note.body
+        if not journal and "[[" in body and ("```" in body or "~~~" in body):  # else a no-op
+            body = FENCE_RE.sub("", body)
         typed = set() if journal else {t for t, _ in edges}
         edges |= {(t, "mentions") for t in link_targets(body) if t not in typed}
-        self.db.executemany("INSERT INTO edges VALUES (?, ?, ?)",
-                            [(note.id, t, key) for t, key in sorted(edges)])
+        if edges:
+            self.db.executemany("INSERT INTO edges VALUES (?, ?, ?)",
+                                [(note.id, t, key) for t, key in sorted(edges)])
+
+    def phw(self, match: str) -> list[tuple[str, float]]:
+        """(id, PHW_BM25) of the `phw` rows matching `match`, after inserting the pending ones
+        (under the lock, so a query never sees part of them)."""
+        with self._phw_lock:
+            self._fill_phw()
+            return self.db.execute(f"SELECT id, {PHW_BM25} FROM phw WHERE phw MATCH ?",
+                                   (match,)).fetchall()
+
+    def _fill_phw(self) -> None:
+        """Insert the pending `phw` rows; the caller holds `_phw_lock`. No commit of its own:
+        a refresh on another thread may have its transaction open on this connection."""
+        if self._phw_todo:
+            self.db.executemany("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
+                                [(r, *x) for r, x in self._phw_todo.items()])
+            self._phw_todo.clear()
 
     # ---- states -----------------------------------------------------------
 
@@ -654,13 +808,14 @@ class Index:
             if m not in mistakes]
 
     def read(self, id: str, sections: list[str] | None = None, at: int | str | None = None,
-             window: int | None = None) -> dict:
+             window: int | None = None, drop=None) -> dict:
         """A note within READ_CAP_CHARS. `at` (an offset in the body, or a heading) and
         `window` (characters) read a part of it (RR-12). A read cut short ends with the rest's
-        headings and gives `next_at`, the offset to read on from (not for `sections`)."""
+        headings and gives `next_at`, the offset to read on from (not for `sections`). `drop`
+        (body -> body) takes lines out first, so offsets, windows and sections see the rest."""
         id = self._resolve(str(id))
         n = self._notes[id]
-        body = n["body"]
+        body = drop(n["body"]) if drop else n["body"]
         end = len(body.rstrip())
         lo = None  # where the shown text starts in the body; None for sections
         if sections:

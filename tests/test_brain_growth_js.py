@@ -6,6 +6,7 @@ test_dashboard_js.py. Skipped without node."""
 import json
 import shutil
 import subprocess
+from datetime import date, timedelta
 
 import pytest
 
@@ -39,6 +40,26 @@ out.one = G.labels([lobe(4, 2, 'Graphs')]);
 out.three = G.labels([lobe(1, 1, 'A'), lobe(2, 3, 'B'), lobe(0, 1, 'C')]);
 out.many = G.labels([lobe(1, 1, 'A'), lobe(2, 3, 'B'), lobe(3, 1, 'C'), lobe(4, 1200, 'D')]);
 out.since = G.since(added, Date.parse('2026-11-20T10:00:00.000Z'), new Set(['c']));
+// G2: a lobe's pull toward its centre
+out.s = [0, 1, 1000, 125, 500, 60].map((n) => G.scale(n, 1000));
+out.sBad = [G.scale(5, 0), G.scale(NaN, 10), G.scale(-1, 10), G.scale(20, 10)];
+// lobe 0: 2025-01 x2, 2025-06; lobe 1: 2026-03 x4; lobe 2: undated; the last page has no lobe
+const lobeOf = [0, 0, 0, 1, 1, 1, 1, 2, 2, 65535];
+const months = ['2025-01', '2025-01', '2025-06', '2026-03', '2026-03', '2026-03', '2026-03',
+  '', '', '2025-01'];
+out.before = Array.from(G.scales(lobeOf, months, '2024-12', 3));  // none born: only undated pages
+out.jan = Array.from(G.scales(lobeOf, months, '2025-01', 3));
+out.grown = Array.from(G.scales(lobeOf, months, '2026-03', 3));
+out.rise = [];  // a lobe's scale never falls as the scrub moves on
+for (const m of ['2025-01', '2025-06', '2026-03']) out.rise.push(G.scales(lobeOf, months, m, 3)[0]);
+// G1: the birth day every reader of the replay shares (the brain, the scrubber's months and bars)
+const born = Buffer.from(new Uint16Array([1, 0, 9000]).buffer).toString('base64');
+out.days = G.days({ ids: ['a', 'b', 'c', 'd'], born });  // 'd' is past the stamps
+out.noDays = [G.days({ ids: ['a'] }), G.days(null)];
+const pg = { date: '2025-06-02', updated: '2026-11-29' };
+out.birth = [G.birth(pg, '2024-01-05'), G.birth(pg, ''),
+  G.birth({ updated: '2026-11-29' }, undefined), G.birth({}, undefined),
+  G.birth({ born: '2023-02-03', ...pg }, '2024-01-05')];
 console.log(JSON.stringify(out));
 """
 
@@ -69,3 +90,18 @@ def test_growth_rules(tmp_path):
     assert [x["text"] for x in o["three"]] == ["+3 · B", "+1 · C", "+1 · A"]  # ties: lobe order
     assert o["many"] == [{"k": -1, "text": "+1,205 in 4 places"}]
     assert o["since"] == ["b"]  # today's faint glow: from midnight, less the pages chosen
+    # G2: s = max(0.2, (shown/total)^(1/3)); 0 for a lobe with nothing shown (absent), 1 with all
+    assert o["s"][:3] == [0, 0.2, 1]  # none, the floor under 1 page of 1000, all
+    assert o["s"][3] == pytest.approx(0.5) and o["s"][4] == pytest.approx(0.5 ** (1 / 3))
+    assert o["s"][5] == pytest.approx(0.06 ** (1 / 3))
+    assert o["sBad"] == [0, 0, 0, 1]  # no total, a bad count, never past 1
+    # a lobe is absent until its first page is born (undated pages are always there), then grows
+    assert o["before"] == [0, 0, 1]
+    assert o["jan"] == pytest.approx([(2 / 3) ** (1 / 3), 0, 1])  # lobe 1 still has none
+    assert o["grown"] == [1, 1, 1]  # the page without a lobe counts nowhere
+    assert o["rise"] == sorted(o["rise"]) and o["rise"][-1] == 1
+    # G1: a stamp counts days from 2000-01-01 as 1; 0 or none is no stamp; then date, then updated
+    late = (date(2000, 1, 1) + timedelta(days=8999)).isoformat()
+    assert o["days"] == ["2000-01-01", "", late, ""]
+    assert o["noDays"] == [[""], []]
+    assert o["birth"] == ["2024-01-05", "2025-06-02", "2026-11-29", "", "2023-02-03"]

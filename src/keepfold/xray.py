@@ -4,7 +4,8 @@ returned, a broad-read flag, a pasted reply traced to the served items, two apps
 
 `.keepfold/xray.jsonl` (tool-private, gitignored, never an event): the last CAP calls, and apart
 the last READ_CAP find, recall and read calls, one row each `{ts, tool, client, served:
-{block: [ids]}, trimmed: {block: [ids]}, chars}`. Ids and counts only, never text, the prompt,
+{block: [ids]}, trimmed: {block: [ids]}, chars}` (a prime hook's row adds `rank`, "meaning" or
+"words"; `served.always` is D19 §4.3's tier). Ids and counts only, never text, the prompt,
 the query or a pasted reply. A page is its bare id (`me/profile` for a me/ page), a me/ claim
 is `^c-…`.
 
@@ -25,6 +26,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
+from keepfold.textnorm import MARKS, normalize_for_search
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
 
 log = logging.getLogger(__name__)
@@ -54,13 +56,17 @@ def claim(cid: str) -> str:
 
 
 def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: dict,
-           chars: int) -> None:
-    """Append one call row, best effort: any error is logged and swallowed."""
+           chars: int, rank: str | None = None, extra: dict | None = None) -> None:
+    """Append one call row, best effort: any error is logged and swallowed. `rank` (D12 B4):
+    how prime ranked Preferences, "meaning" or "words", kept when given."""
     try:
         row = {"ts": datetime.now(UTC).strftime(TS), "tool": tool,
                "client": client or "unknown",
                "served": {k: list(v) for k, v in served.items() if v},
                "trimmed": {k: list(v) for k, v in trimmed.items() if v}, "chars": int(chars)}
+        if rank:
+            row["rank"] = rank
+        row.update(extra or {})  # the prime hook's `ms` and `late`
         path = vault.root / RING
         with vault.lock(LOCK_S):  # the lock creates .keepfold/
             old = path.read_text("utf-8").splitlines() if path.is_file() else []
@@ -301,6 +307,35 @@ def wide(rs: list[dict], after: str = "", now: datetime | None = None) -> dict |
     return {"n": best, "day": local_day(end), "end": end.strftime(TS)}
 
 
+PRIMES = ("keepfold_prime", "prime-hook")
+MISS_MINUTES = 10  # as recall_log.WINDOW_S: a read this soon after a prime is the chat's
+
+
+def slice_misses(rs: list[dict]) -> dict[str, int]:
+    """How often prime's slice left out a page the chat then read, from the ring's ids:
+    {primes: prime and prime-hook rows, reads: keepfold_read rows of a page within
+    MISS_MINUTES after a prime of the same app, missed: those reading a page none of that app's
+    primes in the window served}.
+    shortcut: an app's rows stand for one chat, so two chats of one app inside the window share
+    their primes; split by chat if the ring ever records one."""
+    window = timedelta(minutes=MISS_MINUTES)
+    seen: dict[str, list[tuple[datetime, set[str]]]] = {}
+    out = {"primes": 0, "reads": 0, "missed": 0}
+    for t, r in sorted(((t, r) for r in rs if isinstance(r.get("served"), dict)
+                        and (t := _when(r))), key=lambda x: x[0]):
+        ids = {i for v in r["served"].values() if isinstance(v, list)
+               for i in v if isinstance(i, str)}
+        app = str(r.get("client"))
+        primes = [p for p in seen.get(app, []) if t - p[0] <= window]
+        if r.get("tool") in PRIMES:
+            out["primes"] += 1
+            seen[app] = [*primes, (t, ids)]
+        elif r.get("tool") == "keepfold_read" and ids and primes:
+            out["reads"] += 1
+            out["missed"] += not ids <= set().union(*(s for _, s in primes))
+    return out
+
+
 def ack(vault: Vault, client: str, end: str) -> None:
     """Got it on an app's broad-read warning (the app's own click only; `client` as the view's
     `name`): `end`, the shown window's, is kept as its `ack`, so only later calls raise it
@@ -323,7 +358,7 @@ TRACE_HITS = 5
 TRACE_WORDS = 8  # shared words shown per item
 TRACE_BODY = 1500  # characters of a page's body matched, after its title and summary
 TRACE_MAX = 4000  # characters of a pasted reply
-_WORD = re.compile(r"[^\W_]+")
+_WORD = re.compile(rf"(?:[^\W_]|[{MARKS}])+")  # the index's words (SEARCH3a)
 
 
 def _fold(w: str) -> str:
@@ -336,7 +371,8 @@ def _fold(w: str) -> str:
 def _words(text: str) -> list[str]:
     """Content words in order: lowercase, 3 or more characters, not an index.STOPWORDS one."""
     from keepfold.index import STOPWORDS
-    return [w for w in _WORD.findall(text.lower()) if len(w) >= 3 and w not in STOPWORDS]
+    return [w for w in _WORD.findall(normalize_for_search(text.lower()))
+            if len(w) >= 3 and w not in STOPWORDS]
 
 
 def _rarity(idx, words: list[str]) -> dict[str, float]:

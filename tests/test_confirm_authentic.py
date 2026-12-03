@@ -13,7 +13,7 @@ import pytest
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import chats, mcp_server
+from keepfold import chats, mcp_server, prime_hook
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -159,3 +159,67 @@ def test_the_app_click_is_never_downgraded(vault):
     assert core.sessions.current.exposed  # outside text read, and still written confirmed
     assert out["changed"] is True, out
     assert "Loves long essays about tarot (confirmed " in page(vault)
+
+
+# ---- the atlas's Keepfold report, 2 Dec: a reflect the model started promotes nothing ----
+
+def _yes(cid):
+    return {"kind": "reconfirm", "payload": {"claim": cid, "verdict": "yes"}}
+
+
+def _promotes(root) -> list:
+    from keepfold.events import EventLog
+    return [e["payload"].get("promote") for e in EventLog(Vault(root)).iter_events()
+            if e["kind"] == "log" and e["payload"].get("kind") == "reconfirm"]
+
+
+GUESS = {"id": "me/preferences", "op": "append_to_section", "target": "Communication",
+         "text": "Likes tables"}
+
+
+def test_a_reflect_the_model_started_promotes_nothing(vault, tmp_path):
+    """keepfold_start(mode="reflect") is the model's own argument: its yes promotes a guess
+    only once the prompt hook saw the user ask for a reflect (prime_hook.ASKED)."""
+    async def guess(call):
+        await call("keepfold_prime", {"prompt": PROMPT})
+        return (await call("keepfold_patch", GUESS))["claim"]
+
+    cid = serve(vault, guess, client="claude-code")
+
+    async def reflect(call):
+        await call("keepfold_start", {"mode": "reflect"})
+        return await call("keepfold_log", _yes(cid))
+
+    out = serve(vault, reflect, client="claude-code")  # the model's own idea: no hook stamp
+    assert "(ask)" in json.dumps(out) and "Still true in the Keepfold app" in json.dumps(out)
+    assert not (vault / prime_hook.ASKED).exists()
+    raw = json.dumps({"session_id": "s-ask", "hook_event_name": "UserPromptSubmit",
+                      "prompt": "/keepfold reflect"})
+    prime_hook.answer(raw, dirs=(str(tmp_path), None), vault_env=str(vault))
+    assert (vault / prime_hook.ASKED).is_file()  # the user asked: the hook stamped it
+    serve(vault, reflect, client="claude-code")
+    assert _promotes(vault) == [None, True]
+
+
+def test_a_logged_turn_asking_for_the_reflect_lets_its_yes_promote(vault):
+    async def body(call, ask):
+        await call("keepfold_prime", {"prompt": ask})
+        cid = (await call("keepfold_patch", GUESS))["claim"]
+        await call("keepfold_start", {"mode": "reflect"})
+        await call("keepfold_log", _yes(cid))
+
+    serve(vault, lambda call: body(call, PROMPT))  # no turn asks for it
+    serve(vault, lambda call: body(call, "Can we do my weekly review now?"))
+    assert _promotes(vault) == [None, True]
+
+
+@pytest.mark.parametrize("text, asks", [
+    ("/keepfold reflect", True), ("reflect", True), ("Let's do my weekly review", True),
+    ("can we review my week?", True), ("a reflection session please", True),
+    ("let's reflect", True), ("Lets do a reflection", True), ("reflect mode", True),
+    ("Update the docs to reflect the new flag", False), ("review this PR", False),
+    ("I reflect on my day in my journal", False),
+    ("<command-name>/keepfold</command-name>\n<command-message>keepfold</command-message>\n"
+     "<command-args>reflect</command-args>", True)])
+def test_what_counts_as_asking_for_a_reflect(text, asks):
+    assert prime_hook.asks_reflect(text) is asks

@@ -21,9 +21,10 @@ START = int(DAY_ROLLOVER.total_seconds() // 3600)  # the Keepfold day starts at 
 LEARNED_MAX = 20
 TOMORROW_MAX = 3
 SOURCES_MAX = 5
-IMPORTED = {"imported", "safety_net"}  # event sources the app's own imports stamp
+IMPORTED = {"imported", "safety_net", "night"}  # event sources the app's own imports stamp
 OWN_CLIENTS = {"unknown", "keepfold-app"}  # not an AI app: the app's own 90-second check
 HARVEST = "Keepfold, from your chats"  # a fact_harvest pass's row (its session's mode)
+NIGHT, UNDO_NIGHT = "Night shift", "Undo last night"  # D8 §10's row and its button
 
 
 def hour_of(when: datetime, tz: tzinfo | None = None) -> int:
@@ -127,6 +128,21 @@ def _shown(vault, c: dict, hide: set[str], me_private: set[str], lines: dict) ->
     return plain(str(note.fields.get("title") or nid)), nid
 
 
+def night(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> dict:
+    """The Night shift row: last night's night events (D8 §3.2: the Keepfold day before
+    `now`'s), newest first, each with its item count and how many are still in effect
+    (keepfold.undo). Ids, kinds, times and counts only."""
+    from keepfold import undo
+    last = undo.last_night(now, tz)
+    fold = undo.Fold(vault, events)
+    rows = [{"id": e["id"], "kind": _payload(e).get("kind") or e.get("kind"),
+             "time": parse_ts(e["ts"]).astimezone(tz).strftime("%H:%M"),
+             "n": len(undo.items(e)) or 1,
+             "in_effect": len(fold.live_items(e)) if undo.items(e) else int(fold.in_effect(e))}
+            for e in undo.night_events(events, last)]
+    return {"title": NIGHT, "undo": UNDO_NIGHT, "day": last, "events": rows}
+
+
 def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> dict:
     """Everything the Tonight tab shows for the Keepfold day of `now` (`tz`: the local zone,
     the system's by default)."""
@@ -188,6 +204,7 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
     soon = sorted(({"id": c, "title": title(c), "subject": title(planner._subject(cat, c))}
                    for c in due), key=lambda x: (x["subject"], x["title"]))
     return {"day": day, "hour": hour_of(now, tz), "pulse": pulse,
+            "night": night(vault, events, now, tz),
             "counts": {"added": counts["added"], "changed": counts["changed"],
                        "chat_turns": len(turns), "recorded": counts["recorded"]},
             "sources": [{"source": s, "n": n} for s, n in sources.most_common(SOURCES_MAX)],

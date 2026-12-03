@@ -67,6 +67,20 @@ def test_loop_add_find_order_and_status(root):
     assert f["kind"] == "loop" and f["status"] == "open" and f["loop_type"] == "commitment"
 
 
+def test_areas_on_another_kind_are_left_out_not_refused(root):
+    """29 Nov: Chat models send areas with a loop or a resource; refusing them cost a failed
+    call each time, so the page is saved without them and `next` says so."""
+    async def body(call):
+        w = await call("keepfold_add", {"kind": "loop", "title": "Mock interview",
+                                        "areas": ["Interviews"], "fields": {"due": day(2)}})
+        assert w["path"] == "loops/mock-interview.md" and "Saved without the areas" in w["next"]
+        r = await call("keepfold_add", {"kind": "resource", "title": "Interview slot sheet",
+                                        "areas": ["Placements"], "raw_text": "Slots for 30 Nov."})
+        assert "error" not in r and "Saved without the areas" in r["next"]
+
+    run(root, body)
+
+
 def test_decision_review_on_and_follow_up(root):
     async def body(call):
         await call("keepfold_add", {"kind": "decision", "title": "Use SQLite",

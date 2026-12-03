@@ -72,6 +72,27 @@ def test_an_empty_or_weak_result_says_what_was_searched(vault, monkeypatch):
     assert "searched" not in c.keepfold_context(topic="car motor")
 
 
+def test_words_alone_label_a_thin_match_weak(vault):
+    """#54: with no model, a question word in no page ("zebra") and a top hit holding under
+    WEAK_COVER of the question's IDF weight ("automobile", in one page body) make the hits weak:
+    recall keeps them with the label and names the word. A question whose every word is in
+    some page is not weak."""
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("zebra giraffe automobile")
+    assert ids(out) == ["engines"] and out["searched"]["by"] == "keyword"
+    assert out["next"].startswith("Only weak matches") and 'No page has "zebra"' in out["next"]
+    for q in ("car motor", "automobile"):
+        assert "searched" not in c.keepfold_recall(q), q
+    # an instruction verb is what the request asks, not what it is about
+    assert "searched" not in c.keepfold_recall("review the automobile motor")
+    # nor is the chat around it: "sorry" and "bother" are in no page
+    assert "searched" not in c.keepfold_recall("sorry to bother you again, the car motor? thanks")
+    assert 'No page has "zebra"' in c.keepfold_recall("okay so, zebra giraffe automobile")["next"]
+    # nor is a Hindi or Malayalam request verb ("search for", "find")
+    for q in ("automobile खोजने", "automobile കണ്ടെത്തുക"):
+        assert "searched" not in c.keepfold_recall(q), q
+
+
 def test_prime_names_its_sources_and_their_dates(vault, monkeypatch):
     """RR-5: one wrapped line of the visible sources and their months, then what absence
     means; never a private page's source."""
