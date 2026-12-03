@@ -1354,7 +1354,11 @@
     const skill = board('Claude Desktop skill', {},
       row('keepfold-skill.zip', d.skill_zip_found ? d.skill_zip : null, SKILL_HOW,
         d.skill_zip_found ? [btn('Open folder', () => post('/api/open', { what: 'skill_zip' }), null, { 'aria-label': 'Open folder: Claude Desktop skill' }),
-          copyBtn(() => d.skill_zip, 'Copy failed; select the path and copy it.')] : [ext(d.skill_url, 'Download keepfold-skill.zip')]));
+          copyBtn(() => d.skill_zip, 'Copy failed; select the path and copy it.')] : [ext(d.skill_url, 'Download keepfold-skill.zip')]),
+      // audit fix 17: an installed skill copy older than this Keepfold, and how to update it
+      ...(d.skill_stale || []).map((m) => h('div', { class: 'brow srow' }, stateCell('warn'),
+        h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: 'A skill copy is older than this Keepfold' })),
+          h('span', { class: 'sub', text: m })))));
     put('connect', board('AI apps', { note: `${found} found · ${on} connected`, btn: ['Apply…', apply] }, ...rows,
       h('div', { class: 'foot', text: d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a vault first (Setup); each entry points at it.' })), seen, skill,
       d.packs ? packsBoard(d.packs) : null, d.profiles ? profilesBoard(d.profiles, d.scopes) : null);

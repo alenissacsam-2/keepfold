@@ -228,7 +228,7 @@ const out = {};
     // Try it: what to do while Keepfold cannot see the AI app, and the app's own Chat
     out.tryIt = stepOf('Try it').querySelectorAll('button').map((b) => b.textContent);
     // Connect: an empty file list is not shown; Claude Code's plugin route lists commands
-    DATA.routes['/api/connect'] = { vault: true, skill_zip: 'x', skill_zip_found: true, skill_url: 'u', instructions: 'USE KEEPFOLD', targets: [
+    DATA.routes['/api/connect'] = { vault: true, skill_zip: 'x', skill_zip_found: true, skill_url: 'u', instructions: 'USE KEEPFOLD', skill_stale: ['Claude Desktop: re-upload <b>keepfold-skill.zip</b>'], targets: [
       { id: 'claude-desktop', label: 'Claude Desktop', detected: false, connected: false, files: [], snippet: '', note: '', paste: 'Paste into Claude.' },
       { id: 'claude-code', label: 'Claude Code', detected: true, connected: false, files: ['settings.json'], snippet: 'claude plugin install keepfold', commands: true, note: '', paste: 'Paste into CLAUDE.md.' }] };
     // R32a: a pack's size switch moves the text, the count and the changed line; Copy records it
@@ -238,6 +238,7 @@ const out = {};
     DATA.routes['/api/connect/copied'] = { ok: true };
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'connect').fire('click');
     await tick();
+    out.stale = $('connect').querySelectorAll('.brow').filter((r) => r.querySelector('.ttl') && r.querySelector('.ttl').textContent === 'A skill copy is older than this Keepfold').map((r) => r.querySelector('.sub').textContent);
     out.whatLines = $('connect').querySelectorAll('details').filter((d) => d.querySelectorAll('p').length).map((d) => d.querySelectorAll('p').map((p) => p.textContent));
     // Copy instructions: only on a found app's row that needs a paste, with where to paste it
     const pastes = $('connect').querySelectorAll('.trow').map((r) => [r.querySelector('.ttl').textContent,
@@ -645,6 +646,8 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["noModels"] == [True, True, True] and out["ollamaWord"] == "installed, not running"
     assert out["current"] == ["Skip"] and out["reopened"] == ["Skipped", ["Hide"]]
     assert "Open Chat" in out["tryIt"]
+    # audit fix 17: shown as plain text, never as markup
+    assert out["stale"] == ["Claude Desktop: re-upload <b>keepfold-skill.zip</b>"]
     assert out["whatLines"] == [["Files:", "Commands Keepfold runs:"],  # found apps first
                                 ["Set up a vault first; the entry points at it."]]
     assert out["paste"] == [[  # a found app needing a paste: its line and Copy instructions
