@@ -104,7 +104,7 @@ def days(v) -> dict:
     return {i: ask._note_day(v, i, idx._notes[i], p) for i, p in paths.items()}
 
 
-SOFT = {"chat", "ask", "recall"}  # a worded question's date is a hint: other days follow
+SOFT = {"recall"}  # for an AI app a worded question's date is a hint: other days follow
 
 
 def only(want: set, lo: str, hi: str, strict: bool = False):
@@ -287,8 +287,17 @@ def test_a_worded_questions_date_is_a_hint_other_days_follow(vault, root):
     out = _server(v).keepfold_recall(q)
     assert [h["id"] for h in out["hits"]] == ["zebra"] and out["hits"][0]["outside"] is True
     assert "outside the dates" in out["text"] and "other dates follow" in out["explain"]
-    assert "zebra" in ask_no_model(v, q) and "zebra" in chat_no_model(v, q)
-    assert "other dates follow" in ask.ask(v, q, today=TODAY)["explain"]
+    # the no-model Chat and ask lists are read by a person: the date stays hard, none found
+    assert ask_no_model(v, q) == [] and chat_no_model(v, q) == []
+    said = ask.ask(v, q, today=TODAY)
+    assert said["answer"].startswith(ask.SHOWN_NONE.format(why=""))
+    assert "other dates follow" not in said["explain"]
+    events: list = []
+    chat.reply(v, None, q, None, events.append, threading.Event(),
+               dict(chat.get_settings(), sources=ON), today=TODAY)
+    text = "".join(e["s"] for e in events if e["t"] == "tok")
+    assert "I couldn't find that in Keepfold" in text and "16-22 Nov" in text, text
+    assert "Zebra" not in text, text
     # in-range pages come first, marked ones after
     ids = recall(v, "car motor last week")
     assert set(ids[:3]) == LAST_WEEK

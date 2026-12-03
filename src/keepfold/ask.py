@@ -718,14 +718,16 @@ def results(found: list[dict], question: str, today: date, why: str = "",
     (`Query.explain`, when it understood a date, an order or a service), then a line per
     passage, its title, kind, day and first sentence (navigation lines skipped), cited [n];
     ordered by day when the question asks for the earliest or latest (outside its date
-    phrase), else by rank. A `noise` passage is left out: with none left, SHOWN_NONE and one
-    line of what was searched (`sources`: Chat's switches, else notes, chats and browsing).
-    `found` is filtered and sorted in place so its [n] stay its order."""
+    phrase), else by rank. A `noise` or `outside` passage is left out: with none left,
+    SHOWN_NONE and one line of what was searched (`sources`: Chat's switches, else notes,
+    chats and browsing). `found` is filtered and sorted in place so its [n] stay its order."""
     from keepfold import chat_pages, chat_study, prime, query
 
     q = query.parse(question, today)
-    # by day, undated last; stable: rank in a day
-    found[:] = q.order([p for p in found if not p.get("noise")], weak=_weak)
+    # by day, undated last; stable: rank in a day. A person reads this list as the answer, so
+    # a worded date stays a wall here: pages from other days (`outside`) are for a model only
+    found[:] = q.order([p for p in found if not p.get("noise") and not p.get("outside")],
+                       weak=_weak)
     why = f" ({why})" if why else ""
     said = [q.explain(any(p.get("outside") for p in found))] if q.explain() else []
     if not found:
@@ -780,12 +782,13 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     q = query.parse(question, today)
     found = _passages(vault, q.topic, k, sources={"private": private}, between=q.between,
                       topic=q.topic if q.span and not q.bare else "", reading=q)
-    said = {"explain": q.explain(any(p.get("outside") for p in found))} if q.explain() else {}
-    if runner is None:  # the search results, shown as found
+    if runner is None:  # the search results, shown as found (the asked range only)
         answer = results(found, question, today, sources={**SOURCES, "private": private})
         return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}
                                               for n, p in enumerate(found, 1)],
-                "model": "Keepfold search (no local model)", **said}
+                "model": "Keepfold search (no local model)",
+                **({"explain": q.explain()} if q.explain() else {})}
+    said = {"explain": q.explain(any(p.get("outside") for p in found))} if q.explain() else {}
     found[:] = q.order(found, weak=_weak)
     if not found:
         return {"answer": "I don't know from your archive.", "sources": [],

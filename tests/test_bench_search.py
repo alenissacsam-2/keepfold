@@ -102,10 +102,14 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     assert "n-en-011" in ids["recall"]["q-en-04"][:2] and "n-en-058" in ids["recall"]["h-08"]
     assert all(len(g) <= 3 for g in ids["prime"].values())  # Related's slice
     assert all(len(g) <= b.LIMIT for g in ids["recall"].values())
-    # "cooking videos I watched in November 2026": the date filter keeps November's pages
+    # "cooking videos I watched in November 2026": November's pages first; recall may follow
+    # with other days, each marked outside
     day = {d["id"]: d["day"] for d in b.load("docs.jsonl")}
-    assert ids["recall"]["q-p-06"] and all(day[i] >= "2026-11-01"
-                                           for i in ids["recall"]["q-p-06"])
+    p06 = ids["recall"]["q-p-06"]
+    marked = next(r["outside"] for r in got["recall"] if r["id"] == "q-p-06")
+    inside = [day[i] >= "2026-11-01" for i in p06]
+    assert p06 and inside[0] and inside == sorted(inside, reverse=True), p06
+    assert {i for i, k in zip(p06, inside, strict=True) if not k} <= set(marked), p06
     assert [r["watch"] for r in got["chat"]] == [False, True, False, False, False]
     # answered by code from the browsing store: scored by the items the answer names
     assert sorted(ids["chat"]["q-p-01"]) == ["v-hs-001", "v-hs-002", "v-hs-003", "v-hs-004"]
