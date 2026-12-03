@@ -17,7 +17,7 @@ Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Un
 - Levels and ratings are worked out from the events each time. They are never stored.
 - The levels calculation skips event kinds it does not know, so a kind added later does not break it.
 
-**Settings.** `~/.keepfold/config.yaml` has these top-level keys: `vault:`, `exclude:`, `git:`, `browse:`, `chat:`, `localllm:` and `cloudllm:`. They keep their meaning, and so do the keys under them that the [guide](GUIDE.md) documents. New keys may be added. `keepfold doctor` warns about a key Keepfold does not read, such as a misspelt one.
+**Settings.** `~/.keepfold/config.yaml` has these top-level keys: `vault:`, `exclude:`, `git:`, `browse:`, `chat:`, `mcp:`, `localllm:` and `cloudllm:`. They keep their meaning, and so do the keys under them that the [guide](GUIDE.md) documents. New keys may be added. `keepfold doctor` warns about a key Keepfold does not read, such as a misspelt one.
 
 **Commands.** Every command that `keepfold --help` lists keeps its name, and its existing options keep working. New commands and options may be added. Not promised: commands that `--help` hides, and `keepfold eval` and `keepfold agent-text`, which measure and test Keepfold itself.
 
@@ -32,12 +32,12 @@ Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Un
 
 Keepfold finds its block by those lines when it updates or removes it. To remove it by hand, delete everything from the first line to the second, both included.
 
-**What AI apps see over MCP.** The contract is saved as a snapshot, `tests/fixtures/contract/mcp-1.json`. It holds each tool's arguments and annotations (for the owner, the reader and the `--private` server), the resource URIs, the `keepfold` prompt and the error codes. A second file, `tests/fixtures/contract/results-1.json`, holds the top-level keys of each tool's result. [tools.md](tools.md) names the snapshot by its `contract-sha` line.
+**What AI apps see over MCP.** The contract is saved as a snapshot, `tests/fixtures/contract/mcp-1.json`. It holds each tool's arguments and annotations (for the owner, the reader, the `--private` server and an owner's client under the five-tool option), the resource URIs, the `keepfold` prompt and the error codes. A second file, `tests/fixtures/contract/results-1.json`, holds the top-level keys of each tool's result. [tools.md](tools.md) names the snapshot by its `contract-sha` line.
 - The contract can only grow: a new tool, optional argument, enum value or result key.
 - A tool or argument that is removed or renamed, a changed type, an optional argument made required, a dropped enum value or a changed default fails the tests.
 - Not frozen: tool descriptions, the server instructions and the `display` text.
 
-**The set of tools.** The set of tools is not final: 1.0 may trim it. The plan is that when it does, the old tool names keep working as aliases for all of 1.x. That is not built yet. This page does not name individual tools. The snapshot is the list.
+**The set of tools.** The set of tools is not final. The setting `mcp.tools` picks `all` (the default) or `five`, a short list that an AI app lists instead. Both lists are in the snapshot, and the contract rules above cover both. This page does not promise which tools `all` lists in a later 1.x, or that `five` stays the short option. It does not name individual tools. The snapshot is the list.
 
 ## Not promised
 
@@ -60,6 +60,7 @@ That does not cover lines an AI app writes about you. They are saved at once, bu
 - **If your settings file cannot be read, privacy fails closed.** Every folder counts as excluded and the chat and browsing imports stay off until you fix it. `keepfold doctor` shows the problem and the fix. Keepfold keeps the last settings file that parsed as `config.yaml.bak`, and the app's Status page can restore it.
 - **A settings file with a `version:` newer than your Keepfold knows is not written to.** Update Keepfold.
 - **Update backs up first.** Before the app's **Update now** installs a new version, it zips your vault into `~/.keepfold/backups/<vault id>` (by default), unless the newest backup there is under a day old. If the backup cannot be made (for example, not enough free space), the update stops and says why. Keepfold keeps the newest 3 of these `update` backups.
+- **A format upgrade backs up first.** Before Keepfold changes a vault to a newer format, it zips the vault into the same folder. It keeps the newest 3 of these `migrate` backups.
 - **Backups and restore.** `keepfold backup` zips your vault into the same folder and keeps the newest 10 of its own. `keepfold restore ZIP [DEST]` unpacks a backup into a new or empty folder, never over a vault, and refuses a backup made by a newer Keepfold. The restored vault gets a new vault id.
 - **Going back to an older Keepfold.** Versions from before the stamp do not check it. To go back to one, restore the backup made before the update.
 

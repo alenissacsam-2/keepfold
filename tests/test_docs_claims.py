@@ -63,8 +63,9 @@ def test_stability_names_only_real_surfaces(root):
                 assert f"`{cmd}`" in TEXT, f"the plugin runs `{cmd}`; the page does not name it"
     assert "`keepfold mcp`" in TEXT and '"mcp"' in inspect.getsource(targets)
     # backups: where, how many, and what the app's Update does first
-    assert backup.KEEP == {"manual": 10, "update": 3}
-    assert "newest 10" in TEXT and "newest 3" in TEXT
+    assert backup.KEEP == {"manual": 10, "update": 3, "migrate": 3}
+    assert "newest 10" in TEXT and "newest 3 of these `update`" in TEXT
+    assert "newest 3 of these `migrate`" in TEXT
     assert "~/.keepfold/backups/<vault id>" in TEXT
     assert backup.folder(root) == (Path.home() / ".keepfold" / "backups").resolve()
     update_src = (ROOT / "src" / "keepfold" / "app" / "routes" / "system.py").read_text("utf-8")
