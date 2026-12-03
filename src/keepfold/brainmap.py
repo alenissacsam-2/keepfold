@@ -9,8 +9,10 @@ volume (volume ~ count^0.65), with an empty gap at region borders. Pages sit in 
 by a PCA + kNN relaxation of their vectors in 3-D, partly transported to fill it, the most
 linked pages pulled into a nucleus at its centre; unsorted chats form a thick band under the
 brain. Each lobe's hue differs by HUE_GAP from every region it touches.
-Fibres are the wikilinks plus each page's 3 nearest by meaning, as quadratic Béziers bundled
-toward the regions' centres. The layout persists in `.keepfold/brain-layout.json` and grows
+A big lobe splits into groups by meaning, named by their titles' words and kept a little apart
+in a full layout. Fibres are the wikilinks, the closest mutual neighbours by meaning and a few
+bridges (each pair of lobes' closest pages), as quadratic Béziers bundled toward the regions'
+centres. The layout persists in `.keepfold/brain-layout.json` and grows
 incrementally. It only reads the vector cache: it never embeds and never downloads a model.
 
 Builder choices (measured on the real vault, see the report of 17 Nov 2026):
@@ -61,6 +63,7 @@ import hashlib
 import json
 import logging
 import math
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
@@ -69,6 +72,8 @@ import numpy as np
 from keepfold import semantic
 from keepfold.browse import lists
 from keepfold.events import EventLog
+from keepfold.index import STOPWORDS
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import VaultError
 
 log = logging.getLogger(__name__)
@@ -105,7 +110,17 @@ HUBS, VAULT_HUBS = 0.05, 0.01  # hubs: a lobe's top share of pages by degree, or
 HUB_PULL = 0.7  # how far the most linked hub of a lobe is pulled toward its centre
 RING_Y, RING_R, RING_W = -0.62, 0.75, 0.07  # the unsorted chats' band: height, radius, thickness
 KNN, NEG, EPOCHS = 6, 5, 100  # in-lobe relaxation: attracting neighbours, repelling samples
-N_NEAR, N_TRACTS, N_BEACONS, N_SIMILAR = 8, 150, 3, 3
+N_NEAR, N_TRACTS, N_BEACONS, N_SIMILAR = 8, 150, 3, 5
+SIMILAR_Q = 0.6  # similar fibres: mutual N_SIMILAR nearest, at least this quantile of their cosines
+# bridges: each lobe pair's closest page pair, at least BRIDGE_MIN in cosine, the best N_BRIDGES
+# (3 Dec, the owner's 1,431 lobe pairs: 45 bridges at 0.86, 60 at 0.85, 9 at 0.9)
+BRIDGE_MIN, N_BRIDGES = 0.86, 60
+# a non-ring lobe of GROUP_MIN+ embedded pages splits into clamp(round(sqrt(n / GROUP_PER)), 2,
+# GROUP_MAX) groups (spherical k-means, GROUP_ROUNDS at most); a full layout keeps pages of two
+# groups GROUP_GAP x the room of one group apart, so the groups read as patches (3 Dec, the owner's
+# 85 groups: a page's nearest page in its group 0.83 -> 0.95 at 1.3, 0.96 at 1.5; the bench's
+# meaning kept 0.551 -> 0.550 at 1.3, 0.549 at 1.5, 0.544 at 1.8)
+GROUP_MIN, GROUP_PER, GROUP_MAX, GROUP_ROUNDS, GROUP_GAP = 60, 15, 8, 30, 1.3
 RECENT = 30  # days: a node's weight for recency falls by e for each RECENT days older
 PULL, JITTER = 0.35, 0.02  # fibre control points: toward the regions' centres, seeded jitter
 HUE_GAP, HUE_MIN = 60, 3  # degrees between touching regions' hues, and (where it fits) any two
@@ -125,7 +140,7 @@ PARAMS_HASH = hashlib.sha256(json.dumps(
     [VERSION, REVISION, HEMI, TEMPORAL, CEREBELLUM, STEM, SMOOTH, GROOVE, FOLD, BOX, SAMPLES,
      MARGIN, GAP, AREA_EXP, SPREAD, LLOYD, LLOYD_STEP, TIES, TIE_PULL, TOUCH, FILL, FIT,
      FILL_OT, HUBS, VAULT_HUBS, HUB_PULL, RING_Y, RING_R, RING_W, KNN, NEG, EPOCHS, RELAX,
-     RELAX_ROUNDS]
+     RELAX_ROUNDS, GROUP_MIN, GROUP_PER, GROUP_MAX, GROUP_ROUNDS, GROUP_GAP]
 ).encode()).hexdigest()[:16]
 
 
@@ -637,25 +652,37 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray):
 
 
 def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
-          rounds: int = ROOM_ROUNDS) -> np.ndarray:
+          rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
+          gap: float = 1.0) -> np.ndarray:
     """`p` (N x 3) with the points `move` pushed until none is within `h` of another: off a
     fixed point by the whole overlap, off another moving point by half (it moves the other
     half); a zero distance takes a direction seeded by both page ids (`keys`). After each round
     `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
-    rounds."""
+    rounds. With `group` (one label a point, -1 for none), two points of different groups keep
+    `gap` x `h` apart."""
     p = np.array(p, float)
     move = np.asarray(move, np.int64)
     moving = np.zeros(len(p), bool)
     moving[move] = True
     ask = move
     for _ in range(rounds):
-        a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
+        need = h
+        if group is None:
+            a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
+        else:
+            a, b, d = _pairs(p, max(gap, 1) * h, ask)
+            need = np.where((group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
+                            gap * h, h)
+            m = (d * d).sum(1) < need * need
+            a, b, d, need = a[m], b[m], d[m], need[m]
         if not len(a):
             break
         asked = np.zeros(len(p), bool)
         asked[ask] = True
         m = moving[b] & ~asked[b]  # the other half, for a moving point not asked this round
         a, b, d = np.concatenate([a, b[m]]), np.concatenate([b, a[m]]), np.concatenate([d, -d[m]])
+        if group is not None:
+            need = np.concatenate([need, need[m]])
         dist = np.linalg.norm(d, axis=1)
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
@@ -663,7 +690,7 @@ def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
             u[z] = _unit(np.array([_u(f"room:{keys[i]}", 3) for i in a[z]])
                          - np.array([_u(f"room:{keys[i]}", 3) for i in b[z]]))
         dp = np.zeros_like(p)
-        np.add.at(dp, a, ((h - dist) * np.where(moving[b], 0.5, 1.0))[:, None] * u)
+        np.add.at(dp, a, ((need - dist) * np.where(moving[b], 0.5, 1.0))[:, None] * u)
         ask = np.unique(a)
         p[ask] = keep(p[ask] + dp[ask], ask)
     return p
@@ -807,6 +834,91 @@ def _fill(y: np.ndarray, q: np.ndarray, key: str) -> np.ndarray:
         np.put_along_axis(dz, o, np.sort(pq, axis=0)[at] - np.take_along_axis(pz, o, 0), 0)
         z = z + dz @ rot.T
     return y + FILL_OT * (z - y)
+
+
+def _kmeans(v: np.ndarray, g: int, key: str) -> np.ndarray:
+    """Each unit row's group of `g` by spherical k-means (k-means++ seeded by `key`), at most
+    GROUP_ROUNDS rounds; groups numbered largest first (ties by their first row), an empty one
+    left out."""
+    n = len(v)
+    rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(f"group:{key}".encode(),
+                                                               digest_size=8).digest(), "little"))
+    c = [int(rng.integers(n))]
+    d = 1 - v @ v[c[0]]
+    for _ in range(1, g):  # a squared chord is 2 (1 - cos)
+        w = np.maximum(d, 0).astype(np.float64)
+        c.append(int(rng.choice(n, p=w / w.sum())) if w.sum() > 0 else int(rng.integers(n)))
+        d = np.minimum(d, 1 - v @ v[c[-1]])
+    cen, lab = v[c].copy(), None
+    for _ in range(GROUP_ROUNDS):
+        new = np.argmax(v @ cen.T, axis=1)
+        if lab is not None and (new == lab).all():
+            break
+        lab = new
+        for t in range(g):
+            if (m := lab == t).any():
+                cen[t] = _unit(v[m].sum(0))
+    cnt = np.bincount(lab, minlength=g)
+    first = [int(np.argmax(lab == t)) if cnt[t] else n for t in range(g)]
+    rank = np.empty(g, np.int64)
+    rank[sorted(range(g), key=lambda t: (-cnt[t], first[t]))] = np.arange(g)
+    return rank[lab]
+
+
+def _words(title: str) -> set[str]:
+    """A title's words as the index splits them, lower case: no stopword, none shorter than 3
+    characters, no pure number."""
+    return {w for w in WORD_RE.findall(str(title).casefold())
+            if len(w) >= 3 and not w.isdigit() and w not in STOPWORDS}
+
+
+def _labels(docs: list[list[str]]) -> list[str]:
+    """Each group's label from `docs` (its pages' titles): its top 2 words by class TF-IDF (a
+    group's titles are one document; smoothed idf), "word1, word2"."""
+    bags = [Counter(w for t in titles for w in _words(t)) for titles in docs]
+    df = Counter(w for b in bags for w in b)
+    idf = {w: math.log((1 + len(bags)) / (1 + c)) + 1 for w, c in df.items()}
+    return [", ".join(sorted(b, key=lambda w: (-b[w] * idf[w], w))[:2]) for b in bags]
+
+
+def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarray, n: int
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each pair of lobes' most similar page pair across them that is not a link (`rows`:
+    the pages that may take part, in lobe order), when its cosine is at least BRIDGE_MIN; the
+    N_BRIDGES best: (a, b, cosine), best first. Row blocks of one full matmul, each row's best per
+    lobe by reduceat (a matmul per lobe pair, or per lobe against the later ones, was 6x slower)."""
+    x, nr = vec[rows], len(rows)
+    new = np.r_[True, np.diff(pl[rows]) != 0] if nr else np.zeros(0, bool)
+    seg, lab = np.flatnonzero(new), np.cumsum(new) - 1  # each lobe's first row; each row's lobe
+    ends, ns = np.r_[seg[1:], nr], len(seg)
+    at = np.full(n, -1, np.int64)
+    at[rows] = np.arange(nr)
+    la, lb = at[links[:, 0]], at[links[:, 1]]
+    ok = (la >= 0) & (lb >= 0)
+    la, lb = np.concatenate([la[ok], lb[ok]]), np.concatenate([lb[ok], la[ok]])
+    best, arg = np.full((ns, ns), -np.inf, np.float32), np.zeros((ns, ns), np.int64)
+    for s in range(0, nr, 1024):
+        m = x[s:s + 1024] @ x.T
+        hit = (la >= s) & (la < s + len(m))
+        m[la[hit] - s, lb[hit]] = -np.inf
+        top = np.maximum.reduceat(m, seg, axis=1)  # each row's best in each lobe
+        for a in np.unique(lab[s:s + len(m)]).tolist():
+            r = np.flatnonzero(lab[s:s + len(m)] == a)
+            i = top[r].argmax(0)
+            v = top[r[i], np.arange(ns)]
+            up = v > best[a]  # ties: the first row
+            best[a, up], arg[a, up] = v[up], s + r[i[up]]
+    out = []
+    for a, b in zip(*np.nonzero(np.triu(best >= BRIDGE_MIN, 1)), strict=True):
+        r = arg[a, b]
+        c = x[seg[b]:ends[b]] @ x[r]
+        mine = lb[la == r]
+        c[mine[(mine >= seg[b]) & (mine < ends[b])] - seg[b]] = -np.inf
+        j = int(np.argmax(c))
+        out.append((-float(c[j]), int(rows[r]), int(rows[seg[b] + j])))
+    out = sorted(out)[:N_BRIDGES]
+    return (np.array([a for _, a, _ in out], np.int64), np.array([b for _, _, b in out], np.int64),
+            np.array([-c for c, _, _ in out]))
 
 
 # ---- persistence ---------------------------------------------------------------------------
@@ -1121,6 +1233,19 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             lobes[lid[k]] = {"body": lobes[host]["body"], "host": host}
     ring_k = ring  # the lobe's kind; where it sits is the stored body
     ring = np.array([lobes[i]["body"] == "ring" for i in lid], bool)
+    # groups inside each big lobe, by meaning; a page with no vector joins its most linked
+    # embedded neighbour's in the lobe
+    grp = np.full(n, -1, np.int64)
+    for k in range(nl):
+        rows = np.flatnonzero((pl == k) & has)
+        if ring[k] or len(rows) < GROUP_MIN:
+            continue
+        grp[rows] = _kmeans(vec[rows], min(max(round(math.sqrt(len(rows) / GROUP_PER)), 2),
+                                           GROUP_MAX), lid[k])
+        for r in np.flatnonzero((pl == k) & ~has).tolist():
+            nb = [x for x in nbrs[r] if pl[x] == k and has[x]]
+            if nb:
+                grp[r] = grp[max(nb, key=lambda x: (deg[x], -x))]
     kind = [c["kind"] for c in clusters]
     gkey = json.dumps([lobes, lid, kind], sort_keys=True)
     hit = memo.get("geometry") if memo is not None else None
@@ -1245,10 +1370,12 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             o = np.flatnonzero(~mv)
             mv[o[_pairs(pos[rr[o]], REPAIR * s, np.arange(len(o)))[0]]] = True
             moved.update(rr[mv & ~fresh[rr]].tolist())
+        g = np.where(grp[rr] >= 0, pl[rr] * GROUP_MAX + grp[rr], -1)
         if mv.any():
             _room(pos[rr], np.flatnonzero(mv), (RELAX if full else ROOM) * s, [ids[r] for r in rr],
                   lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i]),
-                  RELAX_ROUNDS if full else ROOM_ROUNDS)
+                  RELAX_ROUNDS if full else ROOM_ROUNDS,
+                  g if full and (g >= 0).any() else None, GROUP_GAP)
     st["room"] = 1
 
     for k, i in enumerate(ids):
@@ -1282,24 +1409,47 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     nb = _near(memo, [ids[r] for r in emb], vec[emb], N_NEAR)
     near[emb, :nb.shape[1]] = emb[nb]
 
-    # fibres: every link, then each embedded page's nearest by meaning that is not a link
-    sb = near[emb, :N_SIMILAR]
-    sa, sb = np.repeat(emb, sb.shape[1]), sb.ravel()
-    sa, sb = sa[sb != none], sb[sb != none]
-    pair = np.minimum(sa, sb) * max(n, 1) + np.maximum(sa, sb)
-    pair[np.isin(pair, links[:, 0] * max(n, 1) + links[:, 1])] = -1
-    first = np.sort(np.unique(pair, return_index=True)[1])  # a pair's first sighting only
-    first = first[pair[first] >= 0]
-    sa, sb = sa[first], sb[first]
-    fa = np.concatenate([links[:, 0], sa]).astype(np.int64)
-    fb = np.concatenate([links[:, 1], sb]).astype(np.int64)
+    # fibres: every link; similar pairs, each among the other's N_SIMILAR nearest by meaning, not
+    # a link, the top 1 - SIMILAR_Q of them by cosine; bridges between lobes
+    top = nb[:, :N_SIMILAR]
+    ra, rb = np.repeat(np.arange(len(emb)), top.shape[1]), top.ravel()
+    m = (ra < rb) & (top[rb] == ra[:, None]).any(1) if len(ra) else np.zeros(0, bool)
+    sa, sb = emb[ra[m]], emb[rb[m]]
+    keep = ~np.isin(sa * max(n, 1) + sb, links[:, 0] * max(n, 1) + links[:, 1])
+    sa, sb = sa[keep], sb[keep]
+    cos = (vec[sa] * vec[sb]).sum(1)
+    if len(cos):
+        keep = cos >= np.quantile(cos, SIMILAR_Q)
+        sa, sb = sa[keep], sb[keep]
+    rows = emb[~ring[pl[emb]]]
+    rows = rows[np.argsort(pl[rows], kind="stable")]
+    # a full matmul: `memo` keeps the bridges while the vectors, their lobes and the links stay
+    key = (stamp, [ids[r] for r in rows], pl[rows].tobytes(), links.tobytes())
+    hit = memo.get("bridges") if memo is not None else None
+    if not stamp or hit is None or hit[0] != key:
+        hit = (key, _bridges(vec, rows, pl, links, n))
+        if memo is not None:
+            memo["bridges"] = hit
+    ba, bb, _ = hit[1]
+    fa = np.concatenate([links[:, 0], sa, ba]).astype(np.int64)
+    fb = np.concatenate([links[:, 1], sb, bb]).astype(np.int64)
     home = np.where(ring[pl][:, None], pos, centre[pl]) if n else pos  # ring ends: no pull
     mid = (pos[fa] + pos[fb]) / 2
     seed = np.array([_u(f"fibre:{i}", 6) for i in ids]).reshape(-1, 6)  # a pair's: both ends'
     ctrl = (mid + PULL * ((home[fa] + home[fb]) / 2 - mid)
             + ((seed[fa, :3] + seed[fb, 3:]) % 1 - 0.5) * 2 * JITTER)
     fibres = {"a": _b64(fa, "<u4"), "b": _b64(fb, "<u4"), "c": _b64(ctrl, "<f4"),
-              "k": _b64([0] * len(links) + [1] * len(sa), "u1")}
+              "k": _b64([0] * len(links) + [1] * len(sa) + [2] * len(ba), "u1")}
+
+    # groups: each page's within its lobe (255: none), and each group's lobe, label, centre, count
+    groups, docs = [], []
+    for k in range(nl):
+        for t in range(int(grp[pl == k].max(initial=-1)) + 1):
+            m = (pl == k) & (grp == t)
+            groups.append({"lobe": lid[k], "centre": _r(pos[m].mean(0)), "count": int(m.sum())})
+            docs.append([pages[r]["title"] or "" for r in np.flatnonzero(m).tolist()])
+    for g, label in zip(groups, _labels(docs), strict=True):
+        g["label"] = label
 
     # node weight for the renderer's size: links, similar-meaning fibres, recency of `updated`
     sdeg = np.bincount(np.concatenate([sa, sb]).astype(np.int64), minlength=n)
@@ -1327,7 +1477,9 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         "nodes": {"ids": ids, "xyz": _b64(pos, "<f4"), "lobe": _b64(pl, "<u2"),
                   "depth": _b64(dep, "<f4"), "embedded": _b64(has, "u1"),
                   "weight": _b64(np.clip(weight, 0, 1), "<f4"),
-                  "added": _recent(st["added"]), "born": _b64([born[i] for i in ids], "<u2")},
+                  "added": _recent(st["added"]), "born": _b64([born[i] for i in ids], "<u2"),
+                  "group": _b64(np.where(grp >= 0, grp, 255), "u1")},
+        "groups": groups,
         "lobes": [{"id": c["id"], "title": c["title"], "kind": c["kind"], "count": c["count"],
                    "anchor": _r(anchor[k]), "normal": _r(normal[k]), "centre": _r(centre[k]),
                    "color": color[k], "archive": bool(ring_k[k]),
@@ -1500,7 +1652,8 @@ def with_stem(brain: dict, sites: list[dict], placed: dict, total: int) -> dict:
              "embedded": _b64(np.concatenate([col("embedded", "u1")[:, 0], np.zeros(m)]), "u1"),
              "weight": _b64(np.concatenate([col("weight", "<f4")[:, 0], weight]), "<f4"),
              "added": nd.get("added", {}),  # pages only: a site is never a growth
-             "born": nd.get("born", "")}  # likewise: shorter than ids, a site has no birth day
+             "born": nd.get("born", ""),  # likewise: shorter than ids, a site has no birth day
+             "group": nd.get("group", "")}  # and no group
     old_none, none = (0xFFFFFFFF if n0 >= 65535 else 65535), (0xFFFFFFFF if n >= 65535 else 65535)
     near = np.frombuffer(base64.b64decode(brain["near"]["ids"]),
                          "<u4" if n0 >= 65535 else "<u2").astype(np.int64).reshape(-1, N_NEAR)

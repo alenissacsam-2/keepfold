@@ -93,7 +93,7 @@ def test_contract_arrays_and_mesh(made):
     d = dashboard.build_data(Vault(root), now=NOW)
     b = d["brain"]
     assert set(b) == {"version", "legend", "nodes", "lobes", "mesh", "fibres", "tracts", "near",
-                      "beacons", "stats"}
+                      "beacons", "stats", "groups"}
     assert b["version"] == 3 and b["legend"].startswith("lobe = a topic")
     assert "bright fibres = your links; faint fibres = similar meaning" in b["legend"]
     ids = b["nodes"]["ids"]
@@ -117,6 +117,7 @@ def test_contract_arrays_and_mesh(made):
     assert len(w) == n and (w >= 0).all() and (w <= 1).all()
     assert w[ids.index("hub-0")] > np.percentile(w, 90)  # the most linked weigh most
     assert _arr(b["nodes"]["embedded"], "u1").tolist() == [1] * n
+    assert _arr(b["nodes"]["group"], "u1").tolist() == [255] * n and b["groups"] == []  # lobes < 60
     near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
     assert near.max() < n and all(r not in row for r, row in enumerate(near))
     assert b["stats"] == {"embedded": n, "unembedded": 0, "relayout": True, "vectors": True}
@@ -359,7 +360,7 @@ def test_lobe_colours_are_distinct_and_touching_regions_differ(made):
     assert r == g == bb  # the archive is grey
 
 
-def test_fibres_are_the_links_and_three_nearest(made):
+def test_fibres_are_the_links_mutual_nearest_and_bridges(made):
     root, _ = made
     for i in range(3):  # a few cross-lobe links, one of them written twice
         p = root / "notes" / f"p-3-{i:02d}.md"
@@ -372,7 +373,7 @@ def test_fibres_are_the_links_and_three_nearest(made):
     f = {k: _arr(b["fibres"][k], t) for k, t in (("a", "<u4"), ("b", "<u4"), ("k", "u1"))}
     ctrl = _arr(b["fibres"]["c"], "<f4").reshape(-1, 3)
     m = len(f["k"])
-    assert len(f["a"]) == len(f["b"]) == len(ctrl) == m and set(f["k"].tolist()) == {0, 1}
+    assert len(f["a"]) == len(f["b"]) == len(ctrl) == m and set(f["k"].tolist()) <= {0, 1, 2}
     assert max(f["a"].max(), f["b"].max()) < n and (f["a"] != f["b"]).all()
     assert np.isfinite(ctrl).all()
     pair = [(min(a, c), max(a, c)) for a, c in zip(f["a"].tolist(), f["b"].tolist(), strict=True)]
@@ -380,13 +381,13 @@ def test_fibres_are_the_links_and_three_nearest(made):
             for c in (at[x] for x in p["links"] if x in at) if a != c}
     linked = [x for x, k in zip(pair, f["k"], strict=True) if k == 0]
     similar = [x for x, k in zip(pair, f["k"], strict=True) if k == 1]
+    bridges = [x for x, k in zip(pair, f["k"], strict=True) if k == 2]
     assert len(linked) == len(set(linked)) and set(linked) == wiki
     assert len(similar) == len(set(similar)) and not set(similar) & wiki
+    assert not set(bridges) & (wiki | set(similar))
     near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
-    src = f["a"][f["k"] == 1]
-    assert np.bincount(src, minlength=n).max() <= 3
-    for a, c in zip(src, f["b"][f["k"] == 1], strict=True):
-        assert c in near[a, :3]
+    for a, c in zip(f["a"][f["k"] == 1], f["b"][f["k"] == 1], strict=True):  # mutual nearest
+        assert c in near[a, :brainmap.N_SIMILAR] and a in near[c, :brainmap.N_SIMILAR]
     xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
     mid = (xyz[f["a"]] + xyz[f["b"]]) / 2  # a control point bends its fibre, never far
     assert np.linalg.norm(ctrl - mid, axis=1).max() < 1.0

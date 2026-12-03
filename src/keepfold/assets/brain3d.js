@@ -25,6 +25,9 @@
   const DIST_MIN = 0.65, DIST_MAX = 3.2, PITCH_MAX = 0.35 * Math.PI;  // polar angle kept in [.15π, .85π]
   const DAMP = 0.88, FLY_MS = 600, SEL_FLY_MS = 900, IDLE_MS = 3000, HOVER_MS = 120, PICK_REST_MS = 40, BEACON_MS = 8000;
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
+  // bridges (fibre kind 2): warm white; a group's pages step lighter or darker by up to GROUP_SHADE;
+  // at most GROUP_LABELS group names, near ones within GROUP_NEAR of the orbit target once zoomed in
+  const BRIDGE = [255, 236, 200], GROUP_SHADE = 0.08, GROUP_LABELS = 6, GROUP_NEAR = 0.3;
   const STEM_GLASS = 0.5, STEM_DUST = 0.03, SITE_LABELS = 5;  // the stem's tube: its share of the shell's glass and
   // of its dust points; the sites named
   // touch physics: hover lean (partners, share of the gap, cap), long-press drag (hold, reach, the net's
@@ -57,6 +60,7 @@
     range('dof', 'Depth of field', 'Nodes', 0, 1, 0.05, 'Pages far from the focus soften and widen, like a camera lens.'),
     onOff('links', 'Links', 'Fibres', 'Fibres for your own links between pages.'),
     onOff('similar', 'Similar', 'Fibres', 'Faint fibres between pages with similar meaning.'),
+    onOff('bridges', 'Bridges', 'Fibres', 'Bright fibres between related pages in different topics.'),
     range('fibreBrightness', 'Fibre brightness', 'Fibres', 0, 2, 0.05, 'How bright the fibres are.'),
     range('fibreWidth', 'Fibre width', 'Fibres', 0.5, 2, 0.05, 'How thick the fibres are.'),
     range('linkBrightness', 'Link brightness', 'Fibres', 0.5, 2, 0.05, 'Brightness of your own links\' fibres (similar ones keep the fibre brightness).'),
@@ -88,7 +92,7 @@
   const CAM_DEFAULT = { azimuth: 35, elevation: 18, fill: 0.7, nudge: 0 };
   // round 2 keys default to the round-1 look; a preset lists only what it sets
   const BASE2 = { hubScale: 1, nodeBrightness: 1, saturation: 1, trailTint: 'white', linkBrightness: 1, linkWidth: 1,
-    fibreSaturation: 1, shellTint: 'palette' };
+    fibreSaturation: 1, shellTint: 'palette', bridges: true };
   const preset = (id, label, style, camera) => ({ id, label, style: Object.assign({}, BASE2, style), camera: camera || CAM_DEFAULT });
   const NEBULA = { shell: 'none', shellStrength: 0.5, nodeScale: 1, sizeContrast: 1.7, hubBodies: true,
     nodeGlow: 1.4, dof: 0.25, links: true, similar: true, fibreBrightness: 1.2, fibreWidth: 1.1, bundling: 0.9, shimmer: true,
@@ -1093,7 +1097,7 @@ void main() {
       for (let f = 0; f < NF; f++) {
         const a = FCOL[f * 8 + 3];
         if (a < 2) { key[f] = -1; continue; }
-        const k = (S.FCI[f] * 2 + S.FK[f]) * 2 + (a >= 80 ? 1 : 0);
+        const k = (S.FCI[f] * 2 + (S.FK[f] === 1 ? 1 : 0)) * 2 + (a >= 80 ? 1 : 0);
         key[f] = k; cnt[k + 1]++; sa[k] += a / 255; sw[k] += FCOL[f * 8 + 7] / 40;
       }
       for (let k = 0; k < nk; k++) cnt[k + 1] += cnt[k];
@@ -1573,7 +1577,8 @@ void main() {
       }
     }
     const SZ = new Float32Array(N);  // size in px at the reference depth (sizeOf), for the Canvas path
-    // v3 fibres: end pages a, b (Uint32), a control point each (Float32 x3), kind (0 link, 1 similar).
+    // v3 fibres: end pages a, b (Uint32), a control point each (Float32 x3), kind (0 link, 1 similar,
+    // 2 bridge: the closest pages of two lobes). Bridges are never busy and never a tract.
     const FBl = (V3 && B.fibres) || {};
     const FA = view(bytes(FBl.a), Uint32Array), FB = view(bytes(FBl.b), Uint32Array), FC = view(bytes(FBl.c), Float32Array);
     let FK = view(bytes(FBl.k), Uint8Array), NF = Math.min(FA.length, FB.length, FC.length / 3 | 0);
@@ -1689,6 +1694,21 @@ void main() {
       if (t.length > 30) t = t.slice(0, 29) + '…';
       return t + ' · ' + countOf(k).toLocaleString('en');
     });
+    // Python's groups inside the big lobes: each page's group in its lobe (255: none; a group's number
+    // is its place among its lobe's entries in B.groups), each group's name and centre, and each page's
+    // lightness step (GSH), spread over -GROUP_SHADE..GROUP_SHADE across its lobe's groups
+    const GRPOF = view(bytes(ND.group), Uint8Array), GSH = new Float32Array(N), nG = new Int32Array(L), GROUPS = [];
+    for (const g of Array.isArray(B.groups) ? B.groups : []) {
+      const k = g && g.lobe != null ? lobeIdx.get(String(g.lobe)) : undefined;
+      if (k === undefined) continue;
+      const c = v3(g.centre, null), text = String(g.label ?? '').slice(0, 40);
+      nG[k]++;
+      if (c && text) GROUPS.push({ k, c, text });
+    }
+    for (let i = 0; i < Math.min(N, GRPOF.length); i++) {
+      const k = LOBE[i];
+      if (k < L && nG[k] > 1 && GRPOF[i] < nG[k]) GSH[i] = GROUP_SHADE * (2 * GRPOF[i] / (nG[k] - 1) - 1);
+    }
 
     // Dates: Growth reads the page's own date; Activity reads `updated` over the last 7 days.
     const todayIso = typeof opts.today === 'string' ? opts.today.slice(0, 10) : isoDay(new Date());
@@ -1786,7 +1806,7 @@ void main() {
       const keep = new Uint8Array(NF);
       for (let i = 0; i < N; i++) {
         const sims = [], lks = [];
-        for (let q = FAO[i]; q < FAO[i + 1]; q++) { const f = FADJ[q]; (FK[f] ? sims : lks).push(f); }
+        for (let q = FAO[i]; q < FAO[i + 1]; q++) { const f = FADJ[q]; if (FK[f] < 2) (FK[f] ? sims : lks).push(f); }
         if (sims.length > 3) sims.sort((x, y) => rankIn(i, other(x, i)) - rankIn(i, other(y, i)) || x - y);
         for (let k = 0; k < Math.min(3, sims.length); k++) keep[sims[k]] = 1;
         if (HUB[i] && lks.length > 24) {
@@ -1794,7 +1814,7 @@ void main() {
           for (let k = 24; k < lks.length; k++) OVK[lks[k]] = 0.3;
         }
       }
-      for (let f = 0; f < NF; f++) if (FK[f] && !keep[f]) OVK[f] = 0;
+      for (let f = 0; f < NF; f++) if (FK[f] === 1 && !keep[f]) OVK[f] = 0;
     }
     // v4 dendrites: the top 150 hubs get 4-7 short curved stubs (3-6 % of the brain radius) in seeded
     // directions: hub page, tip x y z, control x y z
@@ -1918,6 +1938,7 @@ void main() {
       leads.push(svgEl('path', { 'stroke-opacity': '0.45' }, gLead));
     }
     for (let j = 0; j < PAGE_LABELS; j++) pagePl.push(plate(gPage, 12.5, false));
+    const groupPl = Array.from({ length: GROUP_LABELS }, () => plate(gLab, 11.5, false));
     // the stem's most visited sites carry a small name (hover names any site)
     const topSites = [];
     for (let i = SF; i < N; i++) topSites.push(i);
@@ -1955,7 +1976,7 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
-      for (const pl of lobePl.concat(pagePl, [hoverPl], growPl)) {
+      for (const pl of lobePl.concat(pagePl, groupPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
         pl.fill = null;
@@ -2113,7 +2134,8 @@ void main() {
         // v3 Mastery: pages without a study state step back so the state colours carry the view
         const a = !v ? 0 : (on ? 1 : spot ? SPOT_DIM : DIM) * (ARCH[i] && !sel ? 0.25 : 1)
           * (V3 && (pi === 1 || site) && mode === 'mastery' ? 0.45 : 1) * (sel ? 1 : GLOW[i]);
-        const c = V3 && sel ? whiten(pal[pi], 0.6) : pal[pi];  // v4: the chosen page is white-hot
+        const c0 = GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
+        const c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
         COL[o] = c[0]; COL[o + 1] = c[1]; COL[o + 2] = c[2]; COL[o + 3] = Math.round(a * 255);
         // v3: search matches keep a soft halo and pop once; the hovered page's neighbours breathe once
         FX[o] = (mode === 'activity' && RECENT[i]) || (V3 && hl && hl[i]) || (faintSet && faintSet[i]) || (growOn && growSet[i]) ? 255 : 0;
@@ -2132,11 +2154,11 @@ void main() {
     }
     // Fibres follow their ends: hidden with either end; the hovered or selected page's fibres show at
     // 0.6 and thicken while the rest dim to 8 %; a focused lobe keeps its own; Mastery turns them neutral.
-    const kindOn = (f) => (FK[f] ? style.similar : style.links);
+    const kindOn = (f) => (FK[f] === 2 ? style.bridges : FK[f] ? style.similar : style.links);
     // a fibre's overview alpha and width (FD: the density factor); cross-lobe fibres (the tracts
     // between topics) read brighter than the fibres inside a cluster
-    const fibreA = (f, FD) => (FK[f] ? 0.05 : 0.22 * style.linkBrightness) * FD * (LOBE[FA[f]] === LOBE[FB[f]] ? 0.75 : 1.2) * OVK[f] * PAIRK[f];
-    const fibreW = (f) => (FK[f] ? 0.6 : style.linkWidth) * PAIRW[f] * (HUB[FA[f]] || HUB[FB[f]] ? 1.5 : 1);
+    const fibreA = (f, FD) => (FK[f] === 2 ? 0.3 : FK[f] ? 0.05 : 0.22 * style.linkBrightness) * FD * (LOBE[FA[f]] === LOBE[FB[f]] ? 0.75 : 1.2) * OVK[f] * PAIRK[f];
+    const fibreW = (f) => (FK[f] === 2 ? 0.9 : FK[f] ? 0.6 : style.linkWidth) * PAIRW[f] * (HUB[FA[f]] || HUB[FB[f]] ? 1.5 : 1);
     function refibre() {
       const src = hover >= 0 ? hover : selected, neutral = mode === 'mastery', spot = spotSet();
       const still = V3 && reduced && src >= 0 && src === selected;  // reduced motion: white fibres at 0.8
@@ -2169,8 +2191,8 @@ void main() {
           if ((ARCH[i] || ARCH[j]) && i !== src && j !== src) a *= 0.25;
           if (neutral && src < 0) a *= 0.35;
         }
-        const ci = neutral ? 1 : pcOf(i);
-        const ca = still && own ? [255, 255, 255] : pal[ci], cb = still && own ? ca : neutral ? ca : pal[pcOf(j)];
+        const br = FK[f] === 2, ci = br ? 0 : neutral ? 1 : pcOf(i);  // the Canvas path draws a bridge in palette 0
+        const ca = still && own ? [255, 255, 255] : br ? BRIDGE : pal[ci], cb = still && own || br || neutral ? ca : pal[pcOf(j)];
         FCOL[o] = ca[0]; FCOL[o + 1] = ca[1]; FCOL[o + 2] = ca[2]; FCOL[o + 3] = Math.round(a * 255);
         FCOL[o + 4] = cb[0]; FCOL[o + 5] = cb[1]; FCOL[o + 6] = cb[2]; FCOL[o + 7] = Math.min(255, Math.round(w * 40));
         FCI[f] = ci;
@@ -2578,7 +2600,7 @@ void main() {
       for (let f = 0; f < NF; f++) {
         ctlT(f, tfc, f * 3);
         if (!fOn(f)) continue;
-        const ca = night[fci[f] = V3 ? pcOf(FA[f]) : 0], cb = night[V3 ? pcOf(FB[f]) : 0];
+        const br = FK[f] === 2, ca = br ? BRIDGE : night[fci[f] = V3 ? pcOf(FA[f]) : 0], cb = br ? BRIDGE : night[V3 ? pcOf(FB[f]) : 0];
         const a = fibreA(f, FD) * (ARCH[FA[f]] || ARCH[FB[f]] ? 0.25 : 1);
         fcol.set([ca[0], ca[1], ca[2], Math.round(Math.min(1, a) * 255), cb[0], cb[1], cb[2], Math.min(255, Math.round(fibreW(f) * 40))], f * 8);
       }
@@ -2776,6 +2798,28 @@ void main() {
         }
       }
       for (; pj < PAGE_LABELS; pj++) pagePl[pj].g.style.display = 'none';
+      // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
+      // dimmed as the region labels dim
+      let gj = 0;
+      if (lm !== 'none' && GROUPS.length) {
+        const lk = focus >= 0 ? focus : selected >= 0 && LOBE[selected] < L ? LOBE[selected] : -1;
+        const spot = (g) => { const o = g.k * 4, s = LOFF[o + 3]; return [0, 1, 2].map((d) => g.c[d] * s + LOFF[o + d]); };  // arranged
+        const near = (g) => { const a = spot(g); return Math.hypot(a[0] - cam.tx, a[1] - cam.ty, a[2] - cam.tz) < GROUP_NEAR; };
+        const list = GROUPS.filter((g) => g.k === lk);
+        if (cam.dist < zoomIn) for (const g of GROUPS) if (g.k !== lk && near(g)) list.push(g);
+        for (const g of list) {
+          if (gj >= GROUP_LABELS) break;
+          if (!visCount[g.k] || (lobes[g.k].archive && !archiveOn)) continue;
+          const a = spot(g), q = proj(a[0], a[1], a[2]);
+          if (!q || q[0] < 0 || q[1] < 8 || q[0] > W || q[1] > H - 8) continue;
+          const w = textW(g.text, 11.5), r = [q[0] - w / 2 - 5, q[1] - 9, q[0] + w / 2 + 5, q[1] + 9];
+          if (!fits(r)) continue;
+          boxes.push(r);
+          const op = focus >= 0 && g.k !== focus ? 0.35 : hover >= 0 ? 0.4 : 0.85;
+          setPlate(groupPl[gj++], g.text, q[0] - w / 2, q[1], false, 11.5, op, V3 ? LABC[g.k] : null);
+        }
+      }
+      for (; gj < GROUP_LABELS; gj++) groupPl[gj].g.style.display = 'none';
       topSites.forEach((i, n) => {
         const q = lm !== 'none' && i !== hover && COL[i * 4 + 3] ? at(i) : null;
         const text = q && trunc(PG[i].title, 28), r = q && [q[0] + 3, q[1] - 8, q[0] + textW(text, 11) + 16, q[1] + 8];
@@ -2990,6 +3034,7 @@ void main() {
     const MOTES = [[3.2, 20, 3100], [3.7, 35, 4300], [4.2, 50, 5700], [4.6, 65, 7900]];  // orbit radius, tilt in degrees, period in ms
     const lobeRGB = (i) => (LOBE[i] < L ? LC[LOBE[i]] : pal[V3 ? pcOf(i) : 1]);
     const whiten = (c, k) => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
+    const shade = (c, k) => (k > 0 ? whiten(c, k) : c.map((v) => v * (1 + k)));  // lighter or darker by k
     const shown = (i) => COL[i * 4 + 3] > 0;
     const fibW = (f) => FCOL[f * 8 + 7] / 40 * SV.fibW;
     function travel(f) {  // ms for the head to cross the fibre, plus the time its tail takes to leave
@@ -3001,10 +3046,10 @@ void main() {
       fxs.push(Object.assign({ f, rev: FA[f] !== from, to, t0, dur, a, w, len: 0.154, ca: lobeRGB(to), cb: whiten(lobeRGB(from), 0.85),
         fadeOut: false, amb: false, lane: null, blink: false, arrived: false }, o));
     }
-    // a page's drawn fibres, links before similar ones, at most `cap`
+    // a page's drawn fibres, links, then bridges, then similar ones, at most `cap`
     function fibresOf(i, cap) {
       const out = [];
-      for (let kind = 0; kind < 2; kind++) {
+      for (const kind of [0, 2, 1]) {
         for (let q = FAO[i]; q < FAO[i + 1] && out.length < cap; q++) { const f = FADJ[q]; if (FK[f] === kind && FCOL[f * 8 + 3]) out.push(f); }
       }
       return out;
@@ -3290,7 +3335,7 @@ void main() {
       for (const i of lobePages[k]) {
         for (let q = FAO[i]; q < FAO[i + 1] && left; q++) {
           const f = FADJ[q], j = other(f, i);
-          if (FK[f] || LOBE[j] === k || !FCOL[f * 8 + 3]) continue;
+          if (FK[f] === 1 || LOBE[j] === k || !FCOL[f * 8 + 3]) continue;
           addFx(f, i, t, 900, 0.75, 1.6, { len: 1, fadeOut: true, ca: whiten(lobeRGB(i), 0.2), cb: whiten(lobeRGB(j), 0.2) });
           left--;
         }
@@ -3408,7 +3453,7 @@ void main() {
       if (recol) { LC = paletteOf(style.palette, LC0, style.saturation, CENTRES); LABC = LC.map(labOf); recolor(); }
       // discrete changes cross-fade; a slider is its own continuity, so a drag restyles without copying
       // the colour buffers, and the trails restart only when the set of fibres changes
-      const fibres = prev.links !== style.links || prev.similar !== style.similar;
+      const fibres = prev.links !== style.links || prev.similar !== style.similar || prev.bridges !== style.bridges;
       if (fibres || prev.palette !== style.palette) crossFade(() => restyle(), STYLE_MS);
       else if (recol || prev.linkBrightness !== style.linkBrightness || prev.linkWidth !== style.linkWidth) restyle();
       if (fibres && selected >= 0) startTrails(selected);
