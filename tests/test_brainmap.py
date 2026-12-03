@@ -471,6 +471,40 @@ def test_old_pages_do_not_move(made, tmp_path):
     assert (twin / brainmap.LAYOUT).read_text(encoding="utf-8") == text  # deterministic
 
 
+def _overlaps(b: dict) -> int:
+    """Pairs of pages whose discs overlap as drawn: radii as brain3d.js sizes them, each lobe
+    TIGHT of the way to its centre (distances here over 1 - TIGHT, as the radii are)."""
+    lobe = _arr(b["nodes"]["lobe"], "<u2").astype(np.int64)
+    cen = np.array([lb["centre"] for lb in b["lobes"]])[lobe]
+    xyz = (_arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3).astype(float)
+           + brainmap.TIGHT / (1 - brainmap.TIGHT) * cen)
+    k = _arr(b["fibres"]["k"], "u1")
+    ends = np.r_[_arr(b["fibres"]["a"], "<u4")[k == 0], _arr(b["fibres"]["b"], "<u4")[k == 0]]
+    rad = brainmap._radii(_arr(b["nodes"]["weight"], "<f4"),
+                          np.bincount(ends.astype(np.int64), minlength=len(xyz)), lobe)
+    d = np.linalg.norm(xyz[:, None] - xyz[None], axis=2)
+    np.fill_diagonal(d, np.inf)
+    return int((d < rad[:, None] + rad[None]).sum() // 2)
+
+
+@pytest.mark.parametrize("px", [1, 2])
+def test_no_two_pages_overlap_after_a_layout_or_adds(made, monkeypatch, px):
+    """At rest no two pages' drawn discs overlap (hubs included, the ring too): after a full
+    layout and after pages added one by one; without the apart pass they would."""
+    root, vecs = made
+    monkeypatch.setattr(brainmap, "DRAWN_PX", brainmap.DRAWN_PX * px)
+    assert _overlaps(_brain(root)) == 0
+    for i in range(6):  # near-copies of a page beside a hub, then pages linking the hub
+        _note(root, "notes", f"copy-{i}", {"kind": "note", "related": '["[[hub-0]]"]'})
+        vecs[f"copy-{i}"] = _unit(vecs["p-0-05"] + 1e-3 * i)
+        _write_vectors(root, vecs)
+        b = _brain(root, auto_relayout=False)
+        assert not b["stats"]["relayout"] and _overlaps(b) == 0
+    if px > 1:  # at twice the size, hubs crowd this small vault
+        monkeypatch.setattr(brainmap, "_apart", lambda p, *a, **k: p)
+        assert _overlaps(_brain(root, relayout=True)) > 0
+
+
 @pytest.mark.perf
 def test_placing_20k_points_is_fast():
     """Batch placement (nearest 3 by one block matmul) and room for 20k new points among 5k

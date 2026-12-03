@@ -210,6 +210,21 @@ def test_groups_only_where_seeds_agree(grouped, monkeypatch):
     assert lab is not None and (lab == brainmap._kmeans(clear.astype(np.float32), 3, "clear")).all()
     fog = _unit(rng.normal(size=(120, DIM))).astype(np.float32)  # no structure: seeds disagree
     assert brainmap._stable(fog, 4, "fog") is None
-    monkeypatch.setattr(brainmap, "GROUP_ARI", 1.01)  # no split is stable enough: lobes stay whole
+    monkeypatch.setattr(brainmap, "GROUP_JACCARD", 1.01)  # no group holds: lobes stay whole
     _, b = _build(grouped)
     assert set(_arr(b["nodes"]["group"], "u1").tolist()) == {255} and b["groups"] == []
+
+
+def test_clear_groups_hold_beside_a_noisy_one():
+    """4 clear sub-topics of 40 pages and 60 pages of noise, cut into 6: each clear sub-topic is
+    one kept group, whole; most noise pages are left ungrouped (-1) rather than splitting it."""
+    rng = np.random.default_rng(0)
+    centres = _unit(rng.normal(size=(4, DIM)))
+    clear = _unit(np.repeat(centres, 40, 0) + 0.2 * _unit(rng.normal(size=(160, DIM))))
+    noise = _unit(rng.normal(size=(60, DIM)))
+    lab = brainmap._stable(np.r_[clear, noise].astype(np.float32), 6, "mixed")
+    assert lab is not None and lab.max() + 1 == 4
+    assert sorted(lab[s * 40] for s in range(4)) == [0, 1, 2, 3]
+    assert all((lab[s * 40:(s + 1) * 40] == lab[s * 40]).all() for s in range(4))
+    assert (lab[160:] == -1).mean() > 0.6
+    assert (np.diff(np.bincount(lab[lab >= 0])) <= 0).all()  # numbered largest first
