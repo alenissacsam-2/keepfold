@@ -334,7 +334,9 @@ The home page of the Keepfold app (or `keepfold dashboard`) shows the brain as a
 
 **Moving around**
 - Drag to turn. Scroll to zoom toward the cursor.
-- Click a page to select it. It glimmers, and white trails keep running along its connections for as long as it stays selected.
+- Click a page to select it. A pulse runs out along each of its connections (up to 24) once per click; it glimmers, and white trails keep running along its connections for as long as it stays selected.
+- Double-click a page, or a topic's name, to peel that topic out of the brain. Double-click it again, or press Esc, to put it back. One topic is peeled at a time.
+- **Spread lobes** in the Brain toolbar moves every topic out from the centre together; 0% is the normal brain.
 - Esc goes back one level (page, topic, overview). Double-click empty space for the overview.
 - The trail at the top left (Brain › Topic › Page) takes you back to any level.
 - `[` and `]` step through the selected page's connections. Backspace returns to the previous page.

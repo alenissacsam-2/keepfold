@@ -34,6 +34,10 @@
   // share), springs (k /s², damping ratio 0.8), at most PMAX pages moving; OFW: offset texture width
   const LEAN_N = 24, LEAN_K = 0.2, LEAN_MAX = 0.03, HOLD_MS = 300, DRAG_MAX = 0.12, NET_K = 0.5;
   const SPRING_K = 60, SPRING_C = 2 * 0.8 * Math.sqrt(60), PMAX = 300, OFW = 2048;
+  // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
+  // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
+  // at most CLICK_N fibres (ms each), or under reduced motion brightens them for CLICK_STILL ms
+  const PEEL = 0.35, LOBE_K = 100, LOBE_C = 2 * 0.8 * 10, CLICK_N = 24, CLICK_MS = 800, CLICK_STILL = 600;
   const TRAIL_CAP = 120, HISTORY = 20, STYLE_MS = 300, SEL_ORBIT = 0.02, DIM_NODE = 0.2, DIM_FIB = 0.15;
   const MODES = ['activity', 'mastery', 'growth'];
   // the growth moment: dim in, hold, fade back (ms); a still highlight's time under reduced motion;
@@ -341,8 +345,8 @@ vec4 lobeT(float lobe) {
   if (k >= uNL) return vec4(0.0, 0.0, 0.0, 1.0);
   vec4 c = texelFetch(uLobeC, ivec2(k, 0), 0);
   if (c.w < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
-  float s = uArr.y * c.w;
-  return vec4(uCtr + (c.xyz - uCtr) * uArr.x - c.xyz * s, s);
+  float s = uArr.y * c.w;  // row 1: the lobe's peel and spread shift
+  return vec4(uCtr + (c.xyz - uCtr) * uArr.x - c.xyz * s + texelFetch(uLobeC, ivec2(k, 1), 0).xyz, s);
 }
 uniform highp sampler2D uOff; uniform int uMoved;
 vec3 offOf(float i) {  // page i's touch-physics offset from its rest spot (i < 0: none)
@@ -620,7 +624,7 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, lobeTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, Math.max(1, S.L), 1, 0, gl.RGBA, gl.FLOAT, S.L ? S.lobeC : new Float32Array(4));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, Math.max(1, S.L), 2, 0, gl.RGBA, gl.FLOAT, S.L ? S.lobeC : new Float32Array(8));
     // touch physics: one offset texel per page (zero = at rest) on unit 3, read by the point, pick and fibre
     // shaders, so a moved page and every fibre on it follow with one 16-byte upload a page, never a buffer
     const offTex = gl.createTexture();
@@ -1023,11 +1027,11 @@ void main() {
         gl.bindTexture(gl.TEXTURE_2D, tintTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, Math.max(1, n), 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, T);
       },
-      setLobes() {  // S.lobeC changed in place (a lobe's growth scale in w)
+      setLobes() {  // S.lobeC changed in place (a lobe's growth scale in w, its shift in row 1)
         if (!S.L) return;
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, lobeTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.L, 1, 0, gl.RGBA, gl.FLOAT, S.lobeC);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.L, 2, 0, gl.RGBA, gl.FLOAT, S.lobeC);
         gl.activeTexture(gl.TEXTURE0);
       },
       setOffset(i, D) {  // page i's offset (D: 4 floats a page)
@@ -1837,8 +1841,9 @@ void main() {
       }
     }
     const denI = new Float32Array(DEN.length / 7 * 27);
-    // the lobe centres the GPU arranges pages around (w = 1 when the lobe has one)
-    const lobeC = new Float32Array(Math.max(1, L) * 4);
+    // the lobe centres the GPU arranges pages around (w = 1 when the lobe has one); row 1 (LX): each
+    // lobe's peel and spread shift, x y z
+    const lobeC = new Float32Array(Math.max(1, L) * 8), LX = lobeC.subarray(L * 4);
     for (let k = 0; k < L; k++) { const c = centreOf(k); if (c) lobeC.set([c[0], c[1], c[2], 1], k * 4); }
     // the shell's dust, and a sparse sprinkle on the stem's tube (the same look, fainter)
     const tube = mesh.filter((m) => m.name === 'stem');
@@ -1871,7 +1876,8 @@ void main() {
     keys.id = keysId;
     keys.hidden = true;
     keys.textContent = 'Arrows turn (in Today, Left and Right step through today\'s pages), + and − zoom, [ and ] step through the chosen page\'s connections, Backspace goes to the '
-      + 'previous page, Esc goes back a level, F frames the selection, 0 resets the view, A M G switch mode, S spins.'
+      + 'previous page, Esc puts a peeled region back or goes back a level, F frames the selection, 0 resets the view, A M G switch mode, S spins. '
+      + 'Double-click a page or a region name to peel its region out of the brain; double-click again to put it back.'
       + (opts.keyHelp ? ' ' + opts.keyHelp : '') + ' The outline in the side rail lists every page.';
     box.tabIndex = 0;
     box.setAttribute('role', 'application');
@@ -1932,8 +1938,8 @@ void main() {
       const pl = plate(gLab, 13, true);
       pl.g.addEventListener('pointerdown', (e) => e.stopPropagation());
       pl.g.addEventListener('click', () => { if (pl.k >= 0) pickLobe(pl.k); });
-      // a label's double-click flies closer to its region (and is not the stage's "back to overview")
-      pl.g.addEventListener('dblclick', (e) => { e.stopPropagation(); if (pl.k >= 0) pickLobe(pl.k, true); });
+      // a label's double-click peels its lobe out, or puts it back (and is not the stage's "back to overview")
+      pl.g.addEventListener('dblclick', (e) => { e.stopPropagation(); if (pl.k >= 0) { if (canPeel(pl.k)) peel(pl.k === peeled ? -1 : pl.k); else pickLobe(pl.k, true); } });
       lobePl.push(pl);
       leads.push(svgEl('path', { 'stroke-opacity': '0.45' }, gLead));
     }
@@ -2042,13 +2048,13 @@ void main() {
       gKey = sc ? Array.from(GSC, (g) => g.toFixed(3)).join() : '';
     }
     function arrange() {
-      const key = SV.tightness.toFixed(4) + ',' + SV.spread.toFixed(4) + ',' + SV.bundle.toFixed(4) + '|' + gKey;
+      const key = SV.tightness.toFixed(4) + ',' + SV.spread.toFixed(4) + ',' + SV.bundle.toFixed(4) + '|' + gKey + '|' + lobeGen;
       if (key !== arrKey) {
         arrKey = key;
         const s0 = 1 - SV.tightness;
         for (let k = 0; k <= L; k++) {
           const c = k < L && S.arrange ? centreOf(k) : null, s = c ? s0 * GSC[k] : 1;
-          if (c) for (let d = 0; d < 3; d++) LOFF[k * 4 + d] = ctr[d] + (c[d] - ctr[d]) * SV.spread - c[d] * s;
+          if (c) for (let d = 0; d < 3; d++) LOFF[k * 4 + d] = ctr[d] + (c[d] - ctr[d]) * SV.spread - c[d] * s + LX[k * 4 + d];
           else LOFF[k * 4] = LOFF[k * 4 + 1] = LOFF[k * 4 + 2] = 0;
           LOFF[k * 4 + 3] = s;
           if (k < L) lobeC[k * 4 + 3] = c ? GSC[k] : 0;
@@ -2075,8 +2081,19 @@ void main() {
     // a lobe's arranged centre (its label anchor), or v2's anchor as given
     function anchorT(k) {
       const a = anchorOf(k), c = centreOf(k);
-      return a && c && S.arrange ? [ctr[0] + (c[0] - ctr[0]) * SV.spread, ctr[1] + (c[1] - ctr[1]) * SV.spread, ctr[2] + (c[2] - ctr[2]) * SV.spread] : a;
+      return a && c && S.arrange ? [0, 1, 2].map((d) => ctr[d] + (c[d] - ctr[d]) * SV.spread + LX[k * 4 + d]) : a;
     }
+    // Peel and spread: each lobe's shift (LM, in world units, velocity LMV) along its direction from the
+    // brain centre (LU); a spring carries it to PEEL x Rb x (the spread, plus 1 for the peeled lobe).
+    // Only lobes with a centre move; lobeGen counts changes, so the arrangement redoes only then.
+    const LM = new Float32Array(L), LMV = new Float32Array(L), LU = new Float32Array(L * 3);
+    let peeled = -1, lobeSpread = 0, lobeMoving = false, lobeGen = 0;
+    for (let k = 0; k < L; k++) {
+      const c = centreOf(k), u = c ? [c[0] - ctr[0], c[1] - ctr[1], c[2] - ctr[2]] : [0, 1, 0], l = Math.hypot(u[0], u[1], u[2]);
+      LU.set(l > 1e-6 ? u.map((v) => v / l) : [0, 1, 0], k * 3);
+    }
+    const canPeel = (k) => k >= 0 && k < L && S.arrange && !!centreOf(k);
+    const lobeGoal = (k) => (canPeel(k) ? PEEL * Rb * (lobeSpread + (k === peeled ? 1 : 0)) : 0);
 
     /* ---- state ---- */
     let mode = MODES.includes(opts.mode) ? opts.mode : 'activity';
@@ -2488,6 +2505,7 @@ void main() {
       lastT = t;
       let busy = false;
       if (sAnim) busy = stepStyle(t) || busy;
+      if (lobeMoving && stepLobes(dt)) busy = true;
       arrange();
       if (anim) {
         const p = Math.max(0, Math.min(1, (t - anim.t0) / anim.ms)), e = EASE(p);
@@ -2696,11 +2714,12 @@ void main() {
       const cols = [[], []];
       let used = 0;
       if (!narrow && minX < maxX) {
-        for (const k of labelOrder) {
+        // a peeled lobe keeps its name, first
+        for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
           if (used >= LABELS) break;
-          if (want && !want.has(k)) continue;
+          if (want && !want.has(k) && (k !== peeled || lm === 'none')) continue;
           if (!visCount[k] || (lobes[k].archive && !archiveOn)) continue;
-          if (cam.dist < zoomIn && k !== focus && !want) continue;  // zoomed in: page titles take over
+          if (cam.dist < zoomIn && k !== focus && k !== peeled && !want) continue;  // zoomed in: page titles take over
           const nrm = !V3 && v3(lobes[k].normal, null);  // v3 regions show through the glass: no facing test
           if (k !== focus && nrm && nrm[0] * bk[0] + nrm[1] * bk[1] + nrm[2] * bk[2] <= 0.2) continue;
           const a = anchorT(k), q = proj(a[0], a[1], a[2]);
@@ -2726,7 +2745,7 @@ void main() {
           const pl = lobePl[j], text = lobeText[it.k], w = textW(text, 13);
           let x = side === 0 ? minX - 18 : maxX + 18;  // the text's inner edge, beside the silhouette
           if (side === 0) x = Math.max(x, w + 10); else x = Math.min(x, W - w - 10);
-          const op = focus >= 0 && it.k !== focus ? 0.35 : hover >= 0 ? 0.4 : 1;
+          const op = it.k === peeled ? 1 : focus >= 0 && it.k !== focus ? 0.35 : hover >= 0 ? 0.4 : 1;
           const rc = setPlate(pl, text, x, it.y, side === 0, 13, op, V3 ? LABC[it.k] : null);
           pl.k = it.k;
           if (V3 && leads[j].lk !== it.k) { leads[j].setAttribute('stroke', LABC[it.k]); leads[j].lk = it.k; }
@@ -3572,6 +3591,48 @@ void main() {
       invalidate();
     }
 
+    /* ---- peel and spread: lobes slide out from the brain's centre on springs (about 55 numbers, never
+       a page each); the pages, labels, fibres and comets follow through LX ---- */
+    function stepLobes(dt) {  // one semi-implicit Euler step; true while a lobe still moves
+      const h = Math.min(dt, 1 / 30);
+      let moving = false;
+      for (let k = 0; k < L; k++) {
+        const T = lobeGoal(k);
+        if (LM[k] === T && !LMV[k]) continue;
+        let v = reduced ? 0 : LMV[k] + (LOBE_K * (T - LM[k]) - LOBE_C * LMV[k]) * h, x = reduced ? T : LM[k] + v * h;
+        if (Math.abs(T - x) < 1e-5 && Math.abs(v) < 1e-4) { x = T; v = 0; } else moving = true;
+        LM[k] = x; LMV[k] = v;
+        for (let d = 0; d < 3; d++) LX[k * 4 + d] = LU[k * 3 + d] * x;
+      }
+      lobeGen++;
+      lobeMoving = moving;
+      if (lineN) relines();  // overlay ribbons are built on the CPU: rebuild them on the moved ends
+      return moving;
+    }
+    // k: the lobe to peel (one at a time; another returns the first), or -1 to put it back
+    function peel(k) {
+      peeled = canPeel(k) ? k : -1;
+      lobeMoving = true;
+      invalidate();
+    }
+    function setLobeSpread(v) {
+      lobeSpread = Math.min(1, Math.max(0, +v || 0));
+      lobeMoving = true;
+      invalidate();
+    }
+    // a click on a page: one comet out along each of its drawn fibres (at most CLICK_N), a bridge's in the
+    // bridge colour; under reduced motion the same fibres brighten for CLICK_STILL ms and nothing travels
+    function clickPulse(i) {
+      if (!V3 || !NF || i < 0 || i >= N) return;
+      const t = performance.now();
+      for (const f of fibresOf(i, CLICK_N)) {
+        const br = FK[f] === 2, far = br ? BRIDGE : lobeRGB(other(f, i)), head = br ? BRIDGE : trailC();
+        if (reduced) addFx(f, i, t, CLICK_STILL, 0.9, 1.6 * Math.max(1, fibW(f)), { len: 1, ca: br ? BRIDGE : whiten(lobeRGB(i), 0.3), cb: far, click: true });
+        else addFx(f, i, t, CLICK_MS, 1.4, 2.2 * Math.max(1, fibW(f)), { ca: far, cb: head, click: true });
+      }
+      invalidate();
+    }
+
     /* ---- input: drag turns (around the chosen page or region), right- or shift-drag pans, two
        pointers pinch, the wheel zooms toward the cursor, a long press on a page grabs it ---- */
     const ptrs = new Map();
@@ -3634,14 +3695,16 @@ void main() {
       invalidate();
       if (was.moved || e.type === 'pointercancel') return;
       const i = pickAt(at(e));
-      if (i >= 0) choose(i);
+      if (i >= 0) { choose(i); clickPulse(i); }
     };
-    // double-click: empty space goes back to the overview; a page flies in close
+    // double-click: empty space goes back to the overview; a page peels its lobe out (again: back), or,
+    // with no lobe to peel, flies in close
     const onDbl = (e) => {
       const i = pickAt(at(e));
       if (i < 0) { overview(); return; }
       if (i !== selected) choose(i);
-      fly(pageView(i, true), SEL_FLY_MS, true);
+      if (canPeel(LOBE[i])) peel(LOBE[i] === peeled ? -1 : LOBE[i]);
+      else fly(pageView(i, true), SEL_FLY_MS, true);
     };
     const onWheel = (e) => {
       e.preventDefault();
@@ -3668,7 +3731,7 @@ void main() {
       else if (k === '+' || k === '=') zoomBy(0.85);
       else if (k === '-' || k === '_') zoomBy(1 / 0.85);
       else if (k === '0') overview();
-      else if (k === 'Escape') { if (!back()) return; }
+      else if (k === 'Escape') { if (peeled >= 0) peel(-1); else if (!back()) return; }  // a peeled lobe goes back first
       else if (k === 'Backspace') historyBack();
       else if (k === '[') { if (!todayStep(-1)) step(-1); }
       else if (k === ']') { if (!todayStep(1)) step(1); }
@@ -3935,6 +3998,25 @@ void main() {
           if (!grab || i !== grab.i) far = Math.max(far, m);
         }
         return { active: nAct, grabbed: grab ? PG[grab.i].id : null, held: grab ? Math.hypot(DX[grab.i * 4], DX[grab.i * 4 + 1], DX[grab.i * 4 + 2]) : 0, far, stray };
+      },
+      // Spread lobes: 0 (rest) to 1 moves every lobe out from the brain's centre by up to 0.35 of its radius
+      setLobeSpread,
+      // peel and spread, for tests: the peeled lobe's id, the spread, the movable lobes' smallest and
+      // largest shift (in brain radii), whether one still moves, and a click's queued comets (or flares)
+      get lobes() {
+        let lo = Infinity, hi = 0;
+        for (let k = 0; k < L; k++) if (canPeel(k)) { lo = Math.min(lo, LM[k]); hi = Math.max(hi, LM[k]); }
+        return { peeled: peeled >= 0 ? lobes[peeled].id : null, spread: lobeSpread, min: lo === Infinity ? 0 : lo / Rb, max: hi / Rb,
+          peel: peeled >= 0 ? LM[peeled] / Rb : 0, moving: lobeMoving,
+          comets: fxs.filter((e) => e.click && e.len < 1).length, flares: fxs.filter((e) => e.click && e.len >= 1).length };
+      },
+      // where a page is drawn on screen now ({x, y} in the box), or null, for tests
+      screenOf(id) {
+        const i = idIndex.get(String(id));
+        if (i === undefined) return null;
+        basis();
+        const q = proj(at3(i, 0), at3(i, 1), at3(i, 2));
+        return q ? { x: q[0], y: q[1] } : null;
       },
       // the pages that keep a faint glow (today's growth, until midnight; null clears)
       faint(ids) {

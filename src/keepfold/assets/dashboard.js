@@ -1150,6 +1150,7 @@
     if (keep.focused) { brain.refocus(keep.focused); markLobe(brain.focused); }
     if (keep.selected) brain.reselect(keep.selected);
     if (keep.spin) brain.setSpin(true);
+    if (lobeSpread && brain.setLobeSpread) brain.setLobeSpread(lobeSpread);  // the slider keeps its place
     if (keep.atStem) brain.atStem = true;
     if (keep.today) brain.today(keep.today, keep.selected, true);
     if (lensId) { if (BRAIN_IDS.has(lensId)) applyLens(true, keep.lensCam); else { lensId = null; syncLens(); } }
@@ -2550,7 +2551,7 @@
       }
       if (key.childElementCount) lg.append(key);
     }
-    lg.append(el('p', null, 'drag to turn · scroll to zoom · click a lobe name for its pages · click a point to inspect it · double-click empty space for the overview'));
+    lg.append(el('p', null, 'drag to turn · scroll to zoom · click a lobe name for its pages · click a point to inspect it · double-click a point to peel its topic out (again, or Esc, puts it back) · double-click empty space for the overview'));
     lg.append(el('p', null, 'keys: Esc back · [ ] step (Today: ← → too) · Backspace previous · F frame · 0 reset · arrows turn · + − zoom · A M G modes · S spin'
       + (HAS_STYLE ? ' · L look' : '')));
   }
@@ -2683,6 +2684,22 @@
     });
   }
 
+  // Spread lobes: 0-100 % moves every lobe out of the brain together (0 is rest; never saved)
+  let lobeSpread = 0;
+  function spreadLobes() {
+    const lab = el('label', 'spread', 'Spread lobes'), r = el('input'), out = el('output', null, '0%');
+    r.type = 'range'; r.min = '0'; r.max = '100'; r.step = '5'; r.value = '0';
+    r.setAttribute('aria-label', 'Spread lobes');
+    r.setAttribute('aria-valuetext', '0%');
+    r.addEventListener('input', () => {
+      lobeSpread = +r.value / 100;
+      out.textContent = r.value + '%';
+      r.setAttribute('aria-valuetext', out.textContent);
+      if (brain && brain.setLobeSpread) brain.setLobeSpread(lobeSpread);
+    });
+    lab.append(r, out);
+    return lab;
+  }
   const LEGEND_KEY = 'keepfold.legend';
   function legendToggle() {
     // the first visit: open where it clears the stem (at 1024x768 it covers it); after it, closed unless opened
@@ -2731,7 +2748,7 @@
     tools.append(modeGroup(), spin, alive, todayBtn('btn'), stemBtn(), pictureBtn(), arch);
     tools.addEventListener('click', syncStem);  // another flight (Today) leaves the stem
     if (HAS_STYLE) tools.append(lookBtn());
-    tools.append(scrub);
+    tools.append(spreadLobes(), scrub);
     buildOutline();
     $('all-lobes').addEventListener('click', () => { if (brain) brain.focusCluster(null); markLobe(null); });
     $('outline-toggle').addEventListener('click', () => {
@@ -3548,7 +3565,7 @@
     for (const t of ['Ctrl+K: search pages, sections and commands', `1 to ${SECTIONS.length}: switch sections`,
       'Arrow keys in the section tabs: move between sections', 'Esc: close the reader or the search',
       'In the brain: drag to turn, scroll to zoom, arrows turn (in Today, Left and Right step through today\'s pages), + and − zoom, 0 resets the view',
-      'In the brain: Esc goes back one level (page, region, overview); double-click empty space for the overview; double-click a page or region name to fly to it',
+      'In the brain: Esc goes back one level (page, region, overview); double-click empty space for the overview; double-click a page or region name to peel its region out (again, or Esc, puts it back)',
       'With a page selected: [ and ] step to the previous or next connection, Backspace returns to the previous page, F frames the selection',
       'With the brain focused: A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look',
       'In Look: presets, then switches and sliders for each part of the brain; Esc closes it',
