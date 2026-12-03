@@ -402,6 +402,12 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
         return [p for p in arm if between is None or between[0] <= p["day"] <= between[1]
                 or p["path"] in held]
     arms = [inside(arm) for arm in (browse, notes, private)]
+    # a worded question's own date phrase is a hint, not a wall (a chat's day is when it was
+    # talked about, not when the event happened): its pages from other days follow the rest
+    soft = reading is not None and not reading.bare and between == reading.between
+    kept = {p["path"] for arm in arms for p in arm}
+    far = _fuse([[{**p, "outside": True} for p in arm if p["path"] not in kept]
+                 for arm in (browse, notes, private)]) if soft and between is not None else []
     # R3b: the time arm, pages that held in the range by how well they match the question
     # (unweighted: a replaced decision is the answer to when it held)
     arms.append([note(i) for i in sorted(
@@ -436,7 +442,7 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     if between is not None:
         def listed():  # read only when the search left room
             yield from _dated(vault, idx, between, topic)
-        found = chain(found, listed())
+        found = chain(found, listed(), far)
     out, seen, runs, left = [], set(), [], BUDGET if budget is None else budget
     for p in found:
         if p.get("key", p["path"]) in seen or not src[_switch(p)]:
@@ -721,7 +727,7 @@ def results(found: list[dict], question: str, today: date, why: str = "",
     # by day, undated last; stable: rank in a day
     found[:] = q.order([p for p in found if not p.get("noise")], weak=_weak)
     why = f" ({why})" if why else ""
-    said = [q.explain()] if q.explain() else []
+    said = [q.explain(any(p.get("outside") for p in found))] if q.explain() else []
     if not found:
         on = [w for k, w in _SEARCHED if (sources or SOURCES).get(k)]
         where = ", ".join(on[:-1]) + " and " + on[-1] if len(on) > 1 else "".join(on)
@@ -774,7 +780,7 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
     q = query.parse(question, today)
     found = _passages(vault, q.topic, k, sources={"private": private}, between=q.between,
                       topic=q.topic if q.span and not q.bare else "", reading=q)
-    said = {"explain": q.explain()} if q.explain() else {}
+    said = {"explain": q.explain(any(p.get("outside") for p in found))} if q.explain() else {}
     if runner is None:  # the search results, shown as found
         answer = results(found, question, today, sources={**SOURCES, "private": private})
         return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}

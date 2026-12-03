@@ -104,14 +104,20 @@ def days(v) -> dict:
     return {i: ask._note_day(v, i, idx._notes[i], p) for i, p in paths.items()}
 
 
+SOFT = {"chat", "ask", "recall"}  # a worded question's date is a hint: other days follow
+
+
 def only(want: set, lo: str, hi: str, strict: bool = False):
     """Every page in `want` the path's cap leaves room for, and nothing dated outside [lo, hi]
-    (chat and ask may add the range's other pages when room is left: `ask._dated`); `strict`:
-    nothing but `want`."""
+    (chat and ask may add the range's other pages when room is left: `ask._dated`). The soft
+    paths (SOFT) list the pages inside first and may follow with pages from other days; `strict`:
+    nothing but `want` inside."""
     def check(got, path, day):
-        assert got and all(lo <= day[i] <= hi for i in got), got
+        inside = [lo <= day[i] <= hi for i in got]
+        assert got and inside[0], got
+        assert path in SOFT and inside == sorted(inside, reverse=True) or all(inside), got
         assert len(want & set(got)) >= min(len(want), CAPS.get(path, 5)), got
-        assert not strict or set(got) <= want, got
+        assert not strict or {i for i, k in zip(got, inside, strict=True) if k} <= want, got
     return check
 
 
@@ -271,3 +277,23 @@ def test_a_range_picks_from_every_match_not_the_top_twenty(vault, root):
     c = _server(v)
     assert [h["id"] for h in c.keepfold_recall("automobile", since="2026-10-01",
                                                until="2026-10-31")["hits"]] == ["october"]
+
+
+def test_a_worded_questions_date_is_a_hint_other_days_follow(vault, root):
+    note(root, "notes/zebra.md", "title: Zebra crossing\ndate: 2026-05-12\n",
+         "# Zebra crossing\n\nA zebra crossing story.")
+    v = Vault(root)
+    q = "zebra crossing last week"  # the only match is from May, outside last week
+    out = _server(v).keepfold_recall(q)
+    assert [h["id"] for h in out["hits"]] == ["zebra"] and out["hits"][0]["outside"] is True
+    assert "outside the dates" in out["text"] and "other dates follow" in out["explain"]
+    assert "zebra" in ask_no_model(v, q) and "zebra" in chat_no_model(v, q)
+    assert "other dates follow" in ask.ask(v, q, today=TODAY)["explain"]
+    # in-range pages come first, marked ones after
+    ids = recall(v, "car motor last week")
+    assert set(ids[:3]) == LAST_WEEK
+    # an explicit since/until, a bare question and a named service stay hard
+    assert _server(v).keepfold_recall("zebra crossing", since="2026-11-16",
+                                      until="2026-11-22")["hits"] == []
+    assert "zebra" not in recall(v, "what did I do last week")
+    assert "zebra" not in recall(v, "zebra crossing on YouTube")

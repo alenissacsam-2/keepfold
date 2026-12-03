@@ -137,15 +137,18 @@ class Query(NamedTuple):
         yesterday", "कौन से वीडियो देखे"): its listing puts the pages on a video site first."""
         return not self.sites and bool(_SAW.search(self.text))
 
-    def explain(self) -> str:
+    def explain(self, outside: bool = False) -> str:
         """One line of what was searched ("Searched: YouTube, 22-28 Nov 2026, newest first"),
-        or "" when the question named no date, order or service."""
+        or "" when the question named no date, order or service. `outside`: pages dated
+        outside the range follow the ones inside it."""
         parts = [" and ".join(self.sites)] if self.sites else []
         if self.between:
             parts.append(_range(*self.between))
         if self.sort:
             parts.append("oldest first" if self.sort == "old" else "newest first")
-        return "Searched: " + ", ".join(parts) if parts else ""
+        return ("Searched: " + ", ".join(parts)
+                + ("; pages from other dates follow, marked outside" if outside else "")
+                if parts else "")
 
     def keeps(self, day: str) -> bool:
         """Whether a page dated `day` ("" undated) is inside the range: any with no range,

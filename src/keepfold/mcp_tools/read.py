@@ -120,29 +120,33 @@ class ReadTools:
 
         return query.parse(text or "", date.fromisoformat(local_day(self._now())))
 
-    def _q_keep(self, q, keep):
+    def _q_keep(self, q, keep, soft: bool = False):
         """`keep` (since, until, source, where; None: no filter) and `q`'s date range and named
         services as one test, or `keep` when `q` names neither: a page dated in the range
-        (`_day_of`; an undated one never) whose title or text names the service."""
-        if q is None or (q.between is None and not q.sites):
+        (`_day_of`; an undated one never) whose title or text names the service. `soft`: leave
+        the range out (the fill of `_q_hits`); the services stay."""
+        if q is None or ((q.between is None or soft) and not q.sites):
             return keep
         notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
 
         def both(i: str) -> bool:
             n = notes.get(i)
             return n is not None and (keep is None or keep(i)) \
-                and q.keeps(self._day_of(i, n, paths.get(i))) \
+                and (soft or q.keeps(self._day_of(i, n, paths.get(i)))) \
                 and q.mentions(f"{n['title']}\n{n['body']}")
         return both
 
-    def _q_hits(self, q, hits: list[dict], keep, cap: int) -> list[dict]:
+    def _q_hits(self, q, hits: list[dict], keep, cap: int, fill=None) -> list[dict]:
         """`hits` (best first) past `keep` (`_q_keep`), topped up past the search's own pool
         when a range or service cut it: keyword hits that pass (index.find filters before its
         cut), or for a question with no words of its own (`q.bare`) the pages that pass,
         in its order (match "dated"; with an order, even past a full pool); then earliest or
         latest first (`q.order`, undated last), the hits scoring at least SORT_SURE of the best
         before the rest (not for a bare question, where no words rank them; find's hits carry
-        no score), at most `cap`."""
+        no score), at most `cap`. `fill(n)` (a worded question's date range is a hint, not a
+        wall: a chat's day is when it was talked about, not when the event happened) returns
+        the same search without the range; what is short of `cap` is filled from it, after the
+        rest, each hit marked `outside`."""
         if keep is not None:
             hits = [h for h in hits if keep(h["id"])]
         if q is not None and keep is not None and (len(hits) < cap or q.bare and q.sort) \
@@ -159,7 +163,12 @@ class ReadTools:
                                                    default=0)
             hits = q.order(hits, day=self._hit_day(),
                            weak=lambda h: (h.get("score") or 0) < cut)
-        return self._watched_first(q, hits, lambda h: h["id"])[:cap]
+        hits = self._watched_first(q, hits, lambda h: h["id"])[:cap]
+        if fill and q is not None and not q.bare and q.between is not None and len(hits) < cap:
+            have = {h["id"] for h in hits}
+            hits += [{**h, "outside": True} for h in fill(cap + len(hits))
+                     if h["id"] not in have][:cap - len(hits)]
+        return hits
 
     def _watched_first(self, q, rows: list, key=lambda i: i) -> list:
         """A bare watch question's (`q.watches`) pages on a video site first, each group in its
@@ -349,10 +358,11 @@ class ReadTools:
                 for p in found]
 
     @staticmethod
-    def _said(q, out: dict) -> dict:
+    def _said(q, out: dict, soft: bool = False) -> dict:
         """`out` with `explain`, the line of what the search understood (`Query.explain`),
         when it understood a date, a range, an order or a service; always a string."""
-        if q is not None and (line := q.explain()):
+        if q is not None and (line := q.explain(soft and any(
+                h.get("outside") for h in out.get("hits", [])))):
             out["explain"] = line
         return out
 
@@ -393,14 +403,20 @@ class ReadTools:
                                        chats=chats, quiet=self._quiet(), near=not picks,
                                        keep=keep)
         if keep is not None or q is not None and q.sort:
-            hits = self._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))
+            def fill(n: int) -> list[dict]:  # the same search with the range left out
+                return semantic.search(
+                    self.index, q.topic, n, hops, chats=chats, quiet=self._quiet(), near=True,
+                    keep=self._q_keep(q, self._keep(since, until, source), soft=True))[0]
+            hits = self._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))), fill)
         if not check:  # a check is a draft to vet, not a search: no eval row
             self._note_recall("keepfold_recall", query, [h["id"] for h in hits])
         outside = session_mod.exposed_pages(self.log.iter_events()) if hits else set()
         lines = "\n".join(f"- [[{h['id']}]] {h['title']}"
                           + (" (from outside text)" if h["id"] in outside else "")
+                          + (" (outside the dates asked)" if h.get("outside") else "")
                           + (f" — {h['summary']}" if h["summary"] else "") for h in hits)
-        out = {"hits": [{k: h[k] for k in ("id", "kind", "score", "match", "via") if k in h}
+        out = {"hits": [{k: h[k] for k in ("id", "kind", "score", "match", "via", "outside")
+                         if k in h}
                         for h in hits],
                "text": _wrap("recall", lines) if hits else ""}
         if not check:  # RR-12: the evidence of the top hits, where in the page and what
@@ -443,7 +459,7 @@ class ReadTools:
             out["next"] = CHECK_NEXT
         xray.record(self.vault, "keepfold_recall", self.sessions.client,  # R27b: ids only
                     {"recalled": _hit_ids(hits)}, {}, len(str(out.get("text") or "")))
-        return self._said(q, out)
+        return self._said(q, out, True)
 
     def _checks(self, sentences: list[str]) -> list[dict]:
         """G1: per sentence, the top concept hit (recall's scoring and floors; private pages
