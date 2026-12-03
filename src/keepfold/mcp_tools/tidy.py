@@ -81,7 +81,7 @@ class TidyTools:
         embedder). Titles and terms are note text, so they are fenced."""
         from keepfold import semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             return []
         rows: list[dict] = []
@@ -110,7 +110,7 @@ class TidyTools:
     def _split(self, hub: str, hash: str, children: list[dict[str, Any]]) -> dict[str, Any]:
         from keepfold import semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             raise invalid(semantic.NOT_SET_UP)
         res = topics.apply_split(self.vault, self.index, embed, hub, hash, children)
@@ -239,7 +239,9 @@ class TidyTools:
         or exposed: no yes, no Approve) of the non-private claim pages but me/core, written over
         GUESS_DAYS days ago, that no X-ray call served and no one confirmed or said again
         (review.use), not X-ray pinned, and not a retire the owner undid. Only a guess the
-        X-ray saw all of: its oldest call is on or before the guess's day.
+        X-ray saw all of: its oldest call is on or before the guess's day. A21: never a line
+        the fact harvest quoted from the user's own words (review.quoted); the Review asks
+        Still true? about it instead (review.stale).
         shortcut: a busy owner's ring (xray.CAP calls) may never reach 30 days back, and then
         nothing retires; a per-day fold of served ids if that matters."""
         ring = [str(r.get("ts")) for r in xray.rows(self.vault)  # R27b: find, recall and read
@@ -252,9 +254,9 @@ class TidyTools:
             return []
         cut = (datetime.fromisoformat(day) - timedelta(days=GUESS_DAYS)).date().isoformat()
         used, done = review.use(self.vault, events), self._tidy_done()
-        pins = xray.settings(self.vault)["pin"]
+        pins, said = xray.settings(self.vault)["pin"], review.quoted(events)
         return [r for r in review.live_rows(self.vault, events, day)
-                if r["tier"] in review.INFERRED and r["page"] != "core"
+                if r["tier"] in review.INFERRED and r["page"] != "core" and r["id"] not in said
                 and first <= str(r["day"] or "") < cut and r["id"] not in used
                 and xray.claim(r["id"]) not in pins and f"{r['page']}/{r['id']}" not in done]
 

@@ -117,6 +117,25 @@ def test_version_moves_with_events_and_notes_only(root):
     assert home.version(v, NOW + timedelta(days=1)) not in seen  # the day rolls over
 
 
+def test_version_follows_the_vectors_search_uses(root, monkeypatch):
+    """SEARCH4c: once search uses another model's store, that store's saves move the stamp and
+    the fast store's no longer do; the switch itself moves it too."""
+    from keepfold import semantic
+
+    v = Vault(root)
+    meaning = semantic.PRESETS["meaning"]["model"]
+    (root / ".keepfold").mkdir(exist_ok=True)
+    first = home.version(v, NOW)
+    monkeypatch.setattr(semantic, "active_model", lambda root=None: meaning)
+    (root / semantic.store_rel(semantic.CACHE, meaning)).write_bytes(b"meaning")
+    switched = home.version(v, NOW)
+    assert switched != first
+    (root / semantic.CACHE).write_bytes(b"fast")  # not the store search uses now
+    assert home.version(v, NOW) == switched
+    (root / f"{semantic.store_rel(semantic.CACHE, meaning)}-wal").write_bytes(b"a save")
+    assert home.version(v, NOW) != switched
+
+
 # ---- deltas ----
 
 

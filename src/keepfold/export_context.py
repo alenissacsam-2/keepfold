@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import claims, prime, render, review, taint
+from keepfold import claims, idmask, prime, render, review, taint
 from keepfold.events import local_day
 from keepfold.vault import Vault, VaultError, is_private, secret_pattern
 
@@ -77,7 +77,9 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
         sections.append(("How to help me", rules))
     sections.append(("Current goals", [x[-1] for x in sorted(rows["goals"])]))
     sections.append(("Preferences", [x[-1] for x in sorted(rows["preferences"])]))
-    return _fit(HEADER.format(day=local_day(now)), sections), skipped
+    # pasted into cloud assistants: ID numbers hidden (idmask), before the cut
+    return _fit(HEADER.format(day=local_day(now)),
+                idmask.mask_obj(sections, idmask.active())), skipped
 
 
 def _fit(header: str, sections: list[tuple[str, list[str]]]) -> str:

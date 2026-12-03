@@ -9,12 +9,14 @@ view: `keepfold dashboard` rewrites index.md, and the app's live home is the das
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -114,6 +116,19 @@ class SessionManager:
         # R3-4: fields the Keepfold app's Review click adds to each change it writes ({card}),
         # set by app/server.py around one click; never tool input
         self.stamp: dict = {}
+        self._leased = -1  # vault.writes at the last lease
+
+    def lease(self) -> None:
+        """#53: lease the files the current session wrote so far to it (`lease`), after any
+        new write; the MCP server calls it after each tool call."""
+        s = self.current
+        if s is not None and self.vault.writes != self._leased:
+            try:  # it must never fail the call whose writes it leases
+                lease(self.vault, s.id, self.vault.wrote_since(s.mark))
+            except (VaultError, OSError) as e:
+                log.warning("session lease not written: %s", e)
+                return
+            self._leased = self.vault.writes
 
     def serve(self, ids) -> None:
         """A harvest bundle's chat ids, served in the current session (which must be open)."""
@@ -614,12 +629,53 @@ def _commit_session(vault: Vault, evlog: EventLog, sid: str, mode: str, mark: in
     sessions own are left for those sessions' own commits."""
     events = list(evlog.iter_events())
     owned = _owned(vault, events)
+    for s, ps in leases(vault).items():  # #53: what their processes wrote with no change event
+        owned.setdefault(s, set()).update(vault.root / p for p in ps)
     closed = {e.get("session") for e in events if e.get("kind") == "close"}
     others = set().union(*(ps for s, ps in owned.items() if s != sid and s not in closed))
-    return _commit(vault, f"keepfold: session {sid} {mode}",
-                   owned.get(sid, set()) | vault.wrote_since(mark),
-                   before=f"keepfold: other changes before session {sid}", exclude=others,
-                   withheld=withheld)
+    commit = _commit(vault, f"keepfold: session {sid} {mode}",
+                     owned.get(sid, set()) | vault.wrote_since(mark),
+                     before=f"keepfold: other changes before session {sid}", exclude=others,
+                     withheld=withheld)
+    try:  # closed sessions leave the lease file; a failure here never fails the close
+        with vault.lock():
+            if (held := leases(vault)).keys() & (closed | {sid}):
+                _write_leases(vault, {s: p for s, p in held.items() if s not in closed | {sid}})
+    except (VaultError, OSError) as e:
+        log.warning("session lease not cleared: %s", e)
+    return commit
+
+
+LEASES = ".keepfold/open-sessions.json"
+
+
+def leases(vault: Vault) -> dict[str, list[str]]:
+    """#53: open session id -> the vault files (relative, posix) its process wrote, as that
+    process last leased them ({} when there is no readable file)."""
+    try:
+        data = json.loads((vault.root / LEASES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {s: [p for p in ps if isinstance(p, str)] for s, ps in data.items()
+            if isinstance(ps, list)} if isinstance(data, dict) else {}
+
+
+def _write_leases(vault: Vault, data: dict[str, list[str]]) -> None:
+    vault.write_text(vault.root / LEASES, json.dumps(data, sort_keys=True))
+
+
+def lease(vault: Vault, sid: str, paths) -> None:
+    """#53: lease `paths` (files open session `sid` wrote in this process) to `sid`. Events
+    name only the pages a change record names, not a journal line or inbox.md, so without it
+    another process's close swept those into its `other changes` commit and `undo sid` missed
+    them; a sweep close of `sid` commits them as its own."""
+    root = vault.root
+    rels = sorted(p.relative_to(root).as_posix() for p in map(Path, paths)
+                  if p.is_relative_to(root) and not p.is_relative_to(root / ".keepfold"))
+    with vault.lock():
+        data = leases(vault)
+        if data.get(sid, []) != rels:
+            _write_leases(vault, {**data, sid: rels})
 
 
 def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetime,
@@ -734,10 +790,99 @@ def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked,
         log.exception("log.md line failed")
 
 
+TMP_EVERY_S = 3600  # sweep_tmp runs at most this often per vault in a process
+INDEX_LOCK_AGE_S = 600  # a younger .git/index.lock may be a commit running now
+_swept_tmp: dict[Path, float] = {}
+
+
+def _process_names() -> list[str]:
+    """Image names of every process (Windows: a Toolhelp snapshot; elsewhere ps). Raises OSError
+    when the list cannot be read."""
+    if sys.platform != "win32":
+        r = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, timeout=5,
+                           creationflags=NO_WINDOW)
+        if r.returncode:
+            raise OSError("ps failed")
+        return [Path(line.strip()).name for line in r.stdout.splitlines()]
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Entry(ctypes.Structure):  # PROCESSENTRY32W
+        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
+                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
+                    ("pcPriClassBase", w.LONG), ("dwFlags", w.DWORD),
+                    ("szExeFile", w.WCHAR * 260)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateToolhelp32Snapshot.restype = w.HANDLE
+    k.CreateToolhelp32Snapshot.argtypes = (w.DWORD, w.DWORD)
+    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = (w.HANDLE, ctypes.POINTER(Entry))
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    snap = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
+    if not snap or snap == w.HANDLE(-1).value:
+        raise OSError("no process snapshot")
+    names, e = [], Entry()
+    e.dwSize = ctypes.sizeof(Entry)
+    ok = k.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        names.append(e.szExeFile)
+        ok = k.Process32NextW(snap, ctypes.byref(e))
+    k.CloseHandle(snap)
+    return names
+
+
+def _git_running() -> bool:
+    """Whether a git process runs on this machine (git, git.exe, git-remote-https, ...). A
+    process list that cannot be read counts as yes: the lock then stays."""
+    try:
+        names = _process_names()
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return any((stem := n.casefold().removesuffix(".exe")) == "git" or stem.startswith("git-")
+               for n in names)
+
+
+def clear_index_lock(root: Path, *, now: float | None = None) -> bool:
+    """Delete `<root>/.git/index.lock` when it is older than INDEX_LOCK_AGE_S and no git process
+    runs (a crashed commit leaves it, and every later commit then fails). True if deleted.
+    shortcut: one process list for the whole machine, so a git working in another repo keeps
+    the lock until it ends; that only delays the cleanup."""
+    lock = Path(root) / ".git" / "index.lock"
+    try:
+        old = (time.time() if now is None else now) - lock.stat().st_mtime > INDEX_LOCK_AGE_S
+    except OSError:
+        return False
+    if not old or _git_running():
+        return False
+    try:
+        lock.unlink()
+    except OSError:
+        return False
+    log.warning("removed a stale .git/index.lock")
+    return True
+
+
+def housekeeping(vault: Vault) -> None:
+    """The hourly tidy a sweep does: leftover temp files and a stale git lock. At most once an
+    hour per vault in this process; it never raises."""
+    t = time.monotonic()
+    if t - _swept_tmp.get(vault.root, -TMP_EVERY_S) < TMP_EVERY_S:
+        return
+    _swept_tmp[vault.root] = t
+    try:
+        vault.sweep_tmp()
+        clear_index_lock(vault.root)
+    except Exception:  # a view of the vault's health; it must never break a sweep
+        log.exception("housekeeping failed")
+
+
 def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]:
     """Close orphan sessions (events but no `close`) idle > 2 h or whose server process has
     exited (the pid in its `open` event), or all of them with `force`. A session whose server
-    is still alive is left open until it idles out."""
+    is still alive is left open until it idles out. Housekeeping (see `housekeeping`) runs
+    first."""
+    housekeeping(vault)
     evlog = EventLog(vault)
     events = list(evlog.iter_events())
     by_session: dict[str, list[dict]] = {}
@@ -746,7 +891,7 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
         if isinstance(sid, str) and sid.startswith("s_") and SESSION_RE.fullmatch(sid):
             by_session.setdefault(sid, []).append(ev)
     now = _utc(clock())
-    closed = []
+    due = []
     for sid, evs in by_session.items():
         if any(e.get("kind") == "close" for e in evs):
             continue
@@ -759,6 +904,18 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
         # itself when idle, so a sweep waits a day for it (pid reuse aside)
         if not force and not gone and now - last <= (LIVE_CLOSE if alive else IDLE_CLOSE):
             continue
+        due.append((sid, evs, last))
+    if not due:
+        return []
+    # WB5: one fold for every orphan. A session cannot be subtracted from a finished fold (each
+    # concept's FSRS steps run in day order, a grade settles an ask from any session, a void can
+    # cross sessions), so the fold leaves out every orphan closed here: each `before` excludes
+    # its own session, and differs from a fold without only it where two orphans share a concept
+    closing = {sid for sid, _, _ in due}
+    before, _ = planner.current_states(
+        vault, local_day(now), events=[e for e in events if e.get("session") not in closing])
+    closed = []
+    for sid, evs, last in due:
         kinds = [e.get("kind") for e in evs]
         counts = dict.fromkeys(COUNT_KINDS, 0)
         counts.update(asked=kinds.count("ask"), graded=kinds.count("grade"),
@@ -780,8 +937,6 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
             if isinstance(p.get("change"), dict):
                 changes.append(p["change"])
         mode = next((e["mode"] for e in evs if e.get("mode") in MODES), "learn")
-        before, _ = planner.current_states(
-            vault, local_day(now), events=[e for e in events if e.get("session") != sid])
         if any(e.get("kind") == "close" for e in evlog.iter_events(session=sid)):
             continue  # another process closed it since the scan; _end re-checks under the lock
         # B15: an idle or orphaned session ended at its last event (+1 s, so the close sorts

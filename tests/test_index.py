@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import time
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -204,7 +205,7 @@ def test_due_weak_ready(vault):
         vault.create_note("concept", cid, {"title": cid.upper(), "requires": req}, "# x\n")
     S = SimpleNamespace
     states = {
-        "arrays-basics": S(state="solid", next_due="2026-12-01", open_mistakes=[]),
+        "arrays-basics": S(state="solid", next_due="2099-12-01", open_mistakes=[]),  # not due
         "two-pointers": S(state="needs_refresh", next_due="2026-11-20", open_mistakes=[]),
         "c-a": S(state="needs_refresh", next_due="2026-11-10", open_mistakes=[]),
         "c-b": S(state="unverified", next_due=None, open_mistakes=["dsa.off-by-one"]),
@@ -393,3 +394,199 @@ def test_aliases_are_read_as_a_list_or_one_string():
     assert aliases({"aliases": ["Keepfold", " ", None, "KG "]}) == ["Keepfold", "KG"]
     assert aliases({"aliases": "NWTU"}) == ["NWTU"]
     assert aliases({}) == [] and aliases({"aliases": None}) == []
+
+
+def _indic(vault):
+    for id, title, body in (
+            ("bharat", "भारत का इतिहास", "# x\nभारत का इतिहास पुराना है\n"),
+            ("kela", "Fruit", "# x\nकुल केला\n"),
+            ("kitab", "Book", "# x\nएक क़िताब\n"),
+            ("biriyani", "Food", "# x\nകോഴിക്കോട് ബിരിയാണി\n"),
+            ("mela", "Top", "# x\nമേല\n"),
+            ("phone", "Phone", "# x\nഎന്\u200dറെ ഫോണ്\u200d\n"),  # legacy chillus, nta
+            ("cafe", "Coffee", "# x\nA café visit\n")):
+        vault.create_note("note", id, {"title": title}, body)
+    return Index(vault, Catalog.load(vault))
+
+
+def test_hindi_and_malayalam_words_index_whole(vault):
+    idx = _indic(vault)
+    assert fts_query("काल") == '"काल"*' and fts_query("मेरी क़िताब") == '"मेरी"* "किताब"*'
+    assert ids(idx.find("इतिहास")) == ["bharat"] and ids(idx.find("भारत")) == ["bharat"]
+    assert idx.find("काल") == [] and idx.find("रत") == []  # no consonant shreds
+    assert ids(idx.find("केला")) == ["kela"]
+    assert ids(idx.find("ബിരിയാണി")) == ["biriyani"] == ids(idx.find("കോഴിക്കോട്"))
+    assert idx.find("മാല") == [] and ids(idx.find("മേല")) == ["mela"]
+    assert ids(idx.find("किताब")) == ["kitab"] == ids(idx.find("क़िताब"))  # nukta
+    assert ids(idx.find("ഫോൺ")) == ["phone"] == ids(idx.find("എന്റെ"))  # atomic chillu, nta
+    assert ids(idx.find("ഫോണ്\u200d")) == ["phone"] == ids(idx.find("എൻറെ"))
+    assert ids(idx.find("cafe")) == ["cafe"] == ids(idx.find("café"))  # Latin still folds
+    assert ids(idx.find('"भारत का"', syntax=True)) == ["bharat"]
+    assert idx.find("भारत -इतिहास", syntax=True) == []
+
+
+def test_other_scripts_index_whole_and_latin_still_folds(vault):
+    kataba = "".join(map(chr, (0x0643, 0x064E, 0x062A, 0x064E, 0x0628, 0x064E)))  # with harakat
+    for id, body in (("tamil", "தமிழ்நாடு அரசு"), ("bangla", "বাংলাদেশ"),
+                     ("arabic", f"{kataba} الوَلَدُ"), ("cafe", "A café visit")):
+        vault.create_note("note", id, {"title": id}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("தமிழ்நாடு")) == ["tamil"] and ids(idx.find("அரசு")) == ["tamil"]
+    assert idx.find("தமுழு") == []  # same consonants, other vowels: matched when shredded
+    assert ids(idx.find("বাংলাদেশ")) == ["bangla"] and idx.find("বিল") == []
+    assert ids(idx.find(kataba)) == ["arabic"] == ids(idx.find(kataba[::2]))  # unpointed too
+    assert idx.find(kataba[4:] + kataba[2:4] + kataba[:2]) == []  # its letters reversed
+    assert ids(idx.find("cafe")) == ["cafe"] == ids(idx.find("café"))
+    assert ids(idx.find("cafe\u0301")) == ["cafe"]  # a combining accent still folds
+
+
+def test_pointed_and_unpointed_arabic_and_hebrew_find_each_other(vault):
+    pointed = {"ktb": (0x0643, 0x064E, 0x062A, 0x064E, 0x0628, 0x064E),
+               "shalom": (0x05E9, 0x05C1, 0x05B8, 0x05DC, 0x05D5, 0x05B9, 0x05DD)}
+    plain = {"ktb": (0x0643, 0x062A, 0x0628), "shalom": (0x05E9, 0x05DC, 0x05D5, 0x05DD)}
+    for word in pointed:
+        vault.create_note("note", f"{word}-pointed", {"title": "p"},
+                          "# x\n" + "".join(map(chr, pointed[word])) + "\n")
+        vault.create_note("note", f"{word}-plain", {"title": "q"},
+                          "# x\n" + "".join(map(chr, plain[word])) + "\n")
+    idx = Index(vault, Catalog.load(vault))
+    for word in pointed:
+        both = {f"{word}-pointed", f"{word}-plain"}
+        assert set(ids(idx.find("".join(map(chr, plain[word]))))) == both
+        assert set(ids(idx.find("".join(map(chr, pointed[word]))))) == both
+
+
+def _phon(idx):
+    with idx._phw_lock:
+        idx._fill_phw()
+    return [idx.db.execute(f"SELECT id, {c} FROM {t} ORDER BY id").fetchall()
+            for t, c in (("phon", "names, body, latin"), ("phw", "words"))]
+
+
+def test_a_snapshot_load_reuses_its_folds_until_the_fold_code_changes(vault, monkeypatch):
+    """The snapshot keeps each page's translit.columns under a stamp of the code that folds
+    them: a load from it skips the folds (most of a start's time) and fills phon and phw as a
+    parse does; another stamp, or a snapshot without them, folds again."""
+    from keepfold import index, translit
+    parsed = _indic(vault)
+    parsed.save_snapshot()
+    want = _phon(parsed)
+    assert want[1] and json.loads((vault.root / index.SNAPSHOT).read_text("utf-8"))["phon"][
+        "stamp"] == index._folds()
+    real, calls = translit.columns, []
+    monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0 and calls == [] and _phon(idx) == want
+    assert ids(idx.find("इतिहास")) == ["bharat"]
+    monkeypatch.setattr(index, "_folds", lambda: "other code")
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0 and len(calls) == len(idx._notes) and _phon(idx) == want
+    snap = json.loads((vault.root / index.SNAPSHOT).read_text("utf-8"))
+    del snap["phon"]  # as 0.8.0 wrote it
+    (vault.root / index.SNAPSHOT).write_text(json.dumps(snap), "utf-8")
+    calls.clear()
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0 and len(calls) == len(idx._notes) and _phon(idx) == want
+    # an edited page folds its new text; the others keep theirs
+    monkeypatch.undo()
+    Index(vault, Catalog.load(vault)).save_snapshot()
+    vault.create_note("note", "kela2", {"title": "Fruit 2"}, "# x\nकेले\n")
+    monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
+    calls.clear()
+    idx = Index(vault, Catalog.load(vault))
+    assert len(calls) == 1 and idx._parsed == 1
+
+
+def test_phw_fills_on_the_first_query_that_needs_it_and_finds_the_same_pages(vault):
+    """A start leaves `phw` empty until a phonetic query needs it (a Latin word fts lacks);
+    that query and the next find what an index with phw filled up front finds, from a parse
+    or the snapshot, and a page dropped before the fill never gets its row."""
+    from keepfold import semantic
+    vault.create_note("note", "dinner", {"title": "Dinner"}, "# x\nKozhikode biryani.\n")
+    eager = _indic(vault)
+    parsed = Index(vault, Catalog.load(vault))
+    eager.save_snapshot()
+    snap = Index(vault, Catalog.load(vault))
+    assert parsed._parsed and not snap._parsed
+    with eager._phw_lock:
+        eager._fill_phw()
+    want = [semantic._phonetic(eager, "biriyani"), semantic._cover(eager, "biriyani", True)]
+    assert {"dinner", "biriyani"} <= set(want[0])  # by phw and by phon
+    for idx in (parsed, snap):
+        rows = idx.db.execute("SELECT count(*) FROM phw").fetchone()[0]
+        assert rows == 0 and idx._phw_todo
+        assert semantic._phonetic(idx, "visit") == semantic._phonetic(eager, "visit")
+        assert idx._phw_todo  # a Latin word fts has never reads phw, so never fills it
+        got = [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)]
+        assert got == want and not idx._phw_todo
+        assert [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)
+                ] == want and _phon(idx) == _phon(eager)
+    idx = Index(vault, Catalog.load(vault))
+    (vault.root / "notes" / "dinner.md").unlink()
+    assert idx.refresh() == 1 and "dinner" not in semantic._phonetic(idx, "biriyani")
+    assert idx.db.execute("SELECT count(*) FROM phw WHERE id = 'dinner'").fetchone()[0] == 0
+
+
+def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):
+    """The FTS table is in memory and filled afresh in each process; the snapshot keeps raw note
+    text (no tokens), so one written by the old tokenizer's build needs no rebuild or bump."""
+    _indic(vault).save_snapshot()
+    idx = Index(vault, Catalog.load(vault))
+    assert idx._parsed == 0  # every page came from the snapshot
+    sql = idx.db.execute("SELECT sql FROM sqlite_master WHERE name = 'fts'").fetchone()[0]
+    assert "tokenchars" in sql
+    assert idx.find("काल") == [] and ids(idx.find("इतिहास")) == ["bharat"]
+    assert ids(idx.find("എന്റെ")) == ["phone"]
+
+
+def test_a_snippet_never_ends_inside_a_hindi_or_malayalam_letter():
+    """A cut between a consonant and its vowel sign, or after a virama, shows another letter."""
+    from keepfold.index import _one_line
+    for word in ("नमस्ते", "പ്രൊഫസർ"):
+        text = (word + " ") * 40
+        for n in range(8, 40):
+            cut = _one_line(text, n)
+            assert cut.endswith("…") and len(cut) <= n, (word, n)
+            kept = cut[:-1].rstrip().split(" ")
+            assert word.startswith(kept[-1]), (word, n, cut)
+            rest = word[len(kept[-1]):]
+            assert not rest or (unicodedata.category(rest[0])[0] != "M"
+                                and unicodedata.combining(kept[-1][-1:] or " ") != 9), (word, n)
+    assert _one_line("plain words " * 20, 30) == "plain words plain words plain…"  # as before
+
+
+def test_a_chinese_word_inside_a_longer_run_is_found(vault):
+    for i, (title, body) in enumerate([
+            ("关系型数据库的索引", "索引用B+树存储"), ("数据结构复习", "栈和队列"),
+            ("日记", "今天带小猫去打疫苗"), ("在学React框架", "依赖数组"),
+            ("English only", "database index")]):
+        vault.create_note("problem", f"p{i}", {"title": title}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("数据库")) == ["p0"]  # not 数据结构: the bigram 据库 is absent there
+    assert ids(idx.find("疫苗")) == ["p2"]
+    assert ids(idx.find("猫")) == ["p2"] and ids(idx.find("react")) == ["p3"]
+    assert ids(idx.find("React 框架")) == ["p3"]
+    assert set(ids(idx.find("数据", any_word=True))) == {"p0", "p1"}
+    assert ids(idx.find("database index")) == ["p4"]  # English is as before
+    assert ids(idx.find("数据库 -猫", syntax=True)) == ["p0"]
+
+
+def test_fts_query_counts_a_repeated_word_once():
+    assert fts_query("react React hooks") == fts_query("react hooks")
+    assert fts_query("react React hooks", any_word=True) == fts_query("react hooks", any_word=True)
+    assert fts_query('"two pointers" react React', syntax=True) == \
+        fts_query('"two pointers" react', syntax=True) == '"two pointers" "react"*'
+
+
+def test_traditional_and_simplified_find_each_other_and_full_width_finds_ascii(vault):
+    for i, (title, body) in enumerate([
+            ("數據庫索引", "資料用B+樹存儲"), ("数据结构", "栈和队列"),
+            ("日记", "今天带小猫去打疫苗"), ("API notes", "ＲＥＳＴ ａｐｉ ２０２６")]):
+        vault.create_note("problem", f"p{i}", {"title": title}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("数据库")) == ids(idx.find("數據庫")) == ["p0"]  # either way round
+    assert ids(idx.find("资料")) == ["p0"]
+    assert ids(idx.find("貓")) == ids(idx.find("猫")) == ["p2"]
+    assert ids(idx.find("api")) == ids(idx.find("ＡＰＩ")) == ["p3"]
+    assert ids(idx.find("ＲＥＳＴ")) == ids(idx.find("rest")) == ["p3"]
+    assert ids(idx.find("2026")) == ids(idx.find("２０２６")) == ["p3"]

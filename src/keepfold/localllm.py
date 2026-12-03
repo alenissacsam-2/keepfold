@@ -657,11 +657,44 @@ def status(config: dict | None = None, lms: bool = False) -> dict:
     return {"lmstudio": st, "runner": runner, "error": None}
 
 
+CONTEXTS = ((6 * 2**30, 8192), (4 * 2**30, 6144))  # D20 F9: free RAM -> tokens; else 4096
+
+
+def context_for(free: int | None) -> int:
+    """The context to load a model with, from `free` bytes of RAM: 8,192 tokens (Chat's prompt,
+    history and a 700-token answer fit) with room, down to 4,096; 4,096 when unknown."""
+    return next((n for least, n in CONTEXTS if free is not None and free >= least), 4096)
+
+
+def _free_ram() -> int | None:
+    """Bytes of RAM free for a new model: Windows' available physical memory, Linux's
+    MemAvailable; None elsewhere (macOS) or on any failure, so `context_for` takes 4,096."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class Mem(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            *((n, ctypes.c_ulonglong) for n in (
+                                "ullTotalPhys", "ullAvailPhys", "ullTotalPageFile",
+                                "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual",
+                                "ullAvailExtendedVirtual"))]
+            m = Mem()
+            m.dwLength = ctypes.sizeof(Mem)
+            return m.ullAvailPhys if ctypes.windll.kernel32.GlobalMemoryStatusEx(
+                ctypes.byref(m)) else None
+        with open("/proc/meminfo", encoding="ascii") as f:
+            return next(int(ln.split()[1]) * 1024 for ln in f if ln.startswith("MemAvailable:"))
+    except (AttributeError, OSError, ValueError, IndexError, StopIteration):
+        return None
+
+
 def ensure_lmstudio(model: str | None, ttl: int = 600, config: dict | None = None
                     ) -> str | None:
     """With `localllm: {enabled: true, runner: lmstudio}` (or a localllm.url on the port of a
     running LM Studio server): start the server and load `model` (already on disk, never
-    downloaded; unloaded after `ttl` idle seconds) when needed, and return its loopback url.
+    downloaded; unloaded after `ttl` idle seconds; a 4–8k context by free RAM, `context_for`;
+    a model already loaded keeps its own) when needed, and return its loopback url.
     None otherwise or on any failure; a model on another device (LM Link) is refused."""
     config, cfg = _cfg(config)
     if not enabled(config) or (st := lmstudio_state(config)) is None:
@@ -690,8 +723,8 @@ def ensure_lmstudio(model: str | None, ttl: int = 600, config: dict | None = Non
             return None  # not on this machine: `lms load` could offer a download
         if disk.get("deviceIdentifier"):
             raise ValueError(_CLOUD)
-        _lms(exe, "load", model, "--ttl", str(int(ttl)), "-y", timeout=180,
-             parse=False)
+        _lms(exe, "load", model, "--ttl", str(int(ttl)), "-y", "--context-length",
+             str(context_for(_free_ram())), timeout=180, parse=False)
         if (st := lmstudio_state(config)) is None or (row := _row(st["loaded"], model)) is None:
             return None
     if row.get("deviceIdentifier"):

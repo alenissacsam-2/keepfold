@@ -1,4 +1,18 @@
 {
+  "0.8.0": {
+    "items": [
+      "Search reads your question before it searches: dates (\"last week\", \"in May\", \"the first time\"), sites (\"on YouTube\"), and whether you want a list or a count. This works in English, Hindi and Malayalam, typed in their own script or in English letters.",
+      "Setup has a Search model card. Fast is the default (about 65 MB, English first). Best for meaning is a bigger download (about 200 MB) and is better at meaning and at Hindi and Malayalam. Search keeps using the old model until the new one's index is built.",
+      "\"What did I watch?\" is answered from your browsing, even with no local model. Each video or web page you visited is one searchable item, and Chat with no local model shows your search results instead of an error.",
+      "The header says what can leave this PC: Local only, or amber \"Local, plus update check\" while the automatic update check is on. A line that starts with //off turns Keepfold's memory off for that chat.",
+      "Backups now go to ~/.keepfold/backups, outside your vault. Update makes one first, and keepfold restore brings one back. Status has new rows for Capture health, Sync and Unreadable files, and restores your settings file's last good copy if it cannot be read.",
+      "Connect AI apps shows what it will change before it writes, and has Undo the last change. Windsurf, now called Devin Desktop, connects to its new settings file."
+    ],
+    "do": [
+      "Restart Claude and your other AI apps once after updating.",
+      "If you search in Hindi or Malayalam, open Setup, Search model and choose Best for meaning."
+    ]
+  },
   "0.7.0": {
     "items": [
       "Keepfold now has an app for Macs with Apple silicon (macOS 14 or later) and for Ubuntu 24.04 or later: the same window, an icon in the menu bar or top bar, quick capture, notifications, Start at login, Update now and Uninstall. Get them from the release page on GitHub.",

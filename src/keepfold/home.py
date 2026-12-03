@@ -6,8 +6,9 @@ between requests by one HomeCache per app server and sent to the page as deltas.
 - each kind folder's *.md: each file's name, size and mtime; under browse/ its subfolders too,
   except browse/private/ (never read) and browse/sites/<category>/ (whole-vault walks skip the
   site pages);
-- catalog.yaml, inbox.md, .keepfold/brain-layout.json, .keepfold/vectors.db and its -wal, and
-  .keepfold/recall-log.jsonl: size and mtime;
+- catalog.yaml, inbox.md, .keepfold/brain-layout.json, the vector store search uses
+  (.keepfold/vectors.db, or the chosen model's once its index is complete:
+  `semantic.active_model`) and its -wal, and .keepfold/recall-log.jsonl: size and mtime;
 - the browsing store, .keepfold/browse/store.db and its -wal: size and mtime (the brain's stem of
   websites; `store.version`);
 - the Keepfold day (04:00 local), so Today rolls over.
@@ -43,8 +44,7 @@ from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_priv
 log = logging.getLogger(__name__)
 
 FILES = {"catalog": CATALOG, "inbox": "inbox.md", "layout": brainmap.LAYOUT,
-         "vectors": semantic.CACHE, "vectors_wal": semantic.CACHE + "-wal",  # saves land here
-         "recall": recall_log.FILE}
+         "recall": recall_log.FILE}  # and the vectors search uses (`_scan`)
 WEEK_DAYS = 7  # Today plus the six days before it
 FEED_CAP = 200  # items in each of Today and This week
 PER_GROUP = 20  # items of one kind for one subject on one day (an import adds hundreds)
@@ -145,8 +145,13 @@ def _scan(root: Path, day: str) -> dict:
     notes = {kind: tuple(_browse(r) if kind == "browse" else _kind_md(r, kind))
              for kind in Vault.KIND_DIRS}
     db = os.path.join(r, *store.PATH.split("/"))
+    # the store of the model search uses (SEARCH4c: a switch moves to another file); saves
+    # land in its -wal
+    vec = os.path.join(r, *semantic.store_rel(semantic.CACHE,
+                                              semantic.active_model(root)).split("/"))
     return {"events": tuple(_events(r)), "notes": notes,
             **{k: _stat(os.path.join(r, *f.split("/"))) for k, f in FILES.items()},
+            "vectors": _stat(vec), "vectors_wal": _stat(vec + "-wal"),
             "browse": (_stat(db), _stat(db + "-wal")), "day": day}
 
 

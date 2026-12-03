@@ -7,7 +7,7 @@ import pytest
 from conftest import run, tiers
 from typer.testing import CliRunner
 
-from keepfold import claims
+from keepfold import claims, prime_hook
 from keepfold.cli import app
 from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault
@@ -292,6 +292,7 @@ def test_saved_list_and_reflect_yes_promotes_only_when_clean(root):
         other = (await call("keepfold_patch", {**goal, "text": "Agent <b>two</b>"}))["claim"]
         await call("keepfold_log", yes(ship))  # ambient: no promotion
         await call("keepfold_end")
+        prime_hook._ask(root, "/keepfold reflect")  # the user asked (the prompt hook saw it)
         await call("keepfold_start", {"mode": "reflect"})
         saved = (await call("keepfold_reflect"))["saved"]
         assert [r["id"] for r in saved["claims"]] == [ship, other]

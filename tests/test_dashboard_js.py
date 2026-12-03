@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from datetime import UTC, datetime
@@ -387,7 +388,8 @@ window.__L = (() => {
   }
   async function after(title) {
     const n = mounts.length, t0 = Date.now();
-    while (Date.now() - t0 < 20000 && !(feed().includes(title) && mounts.length > n)) await sleep(100);
+    // 60 s: under a loaded full suite the brain's rebuild can lag the feed by 20 s and more
+    while (Date.now() - t0 < 60000 && !(feed().includes(title) && mounts.length > n)) await sleep(100);
     const waited = Date.now() - t0;
     await sleep(400);
     return { waited, feed: feed().includes(title), mounts: mounts.length - n, cam: cam(),
@@ -497,7 +499,11 @@ def _run(tmp_path, page: Path | None, **cfg) -> dict:
         "helpers": str(run / "helpers.js"), **cfg}), encoding="utf-8")
     r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
                        text=True, encoding="utf-8", timeout=600, env=BROWSER_ENV)
-    assert r.returncode == 0, r.stderr or r.stdout[-2000:]
+    # Node 22-24 on Windows can abort in process.exit while the browser's pipe or socket handle
+    # closes (libuv's `!(handle->flags & UV_HANDLE_CLOSING)` in src\win\async.c), after the
+    # result line was flushed; that crash is forgiven, a cut-off result still fails to parse
+    crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
+    assert r.returncode == 0 or crashed_on_exit, r.stderr or r.stdout[-2000:]
     (run / "out.json").write_text(r.stdout, encoding="utf-8")  # kept for a failing run
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert "fatal" not in out, out["fatal"]
@@ -620,7 +626,9 @@ TODAY_PROBE = r"""
   const cam0 = cam(), other = vis.find((id) => !list.includes(id));
   b.today(list);
   await until(() => ui.querySelector('.today-at').textContent && !ui.querySelector('.today-step').hidden);
-  await sleep(1500);
+  // wait for the settled look, not a fixed time: a loaded PC draws late (the reduced-motion flake)
+  await until(() => cam() !== cam0 && list.every((id) => { const d = b.drawn(id); return d.a === 255 && d.ring === 153; }));
+  await sleep(200);
   out.list = list;
   out.settled = state();
   out.drawn = list.map((id) => b.drawn(id));
@@ -643,10 +651,10 @@ TODAY_PROBE = r"""
   await sleep(1200);
   // the growth moment: labels while it holds, nothing for pages this view hides, input ends it
   const g = b.grow(vis.slice(0, 2));
-  await sleep(700);
+  await until(() => __L.growLabels().length >= ((g && g.labels) || [0]).length);
   out.grow = { got: g, labels: __L.growLabels() };
   box.dispatchEvent(new WheelEvent('wheel', { deltaY: 50, bubbles: true, cancelable: true }));
-  await sleep(300);
+  await until(() => !__L.growLabels().length);
   out.grow.afterWheel = __L.growLabels();
   b.setFilter(() => false);
   out.grow.hidden = b.grow(vis.slice(0, 2));
@@ -1007,7 +1015,8 @@ def test_the_live_home_applies_a_new_note_in_place(tmp_path, made, home, monkeyp
     assert out["errors"] == []
     before, after, leak = out["live"]["before"], out["live"]["after"], out["live"]["leak"]
     assert before["moved"] and title not in before["feed"]
-    assert after["feed"] and after["mounts"] >= 1 and after["waited"] < 10000, after
+    # A19: no wall-clock bound outside perf; `waited` stays in the output for a failure's message
+    assert after["feed"] and after["mounts"] >= 1, after
     assert all(abs(after["cam"][k] - v) < 1e-6 for k, v in before["cam"].items()), after["cam"]
     assert before["focused"] and after["focused"] == before["focused"], (before, after)
     assert any(title in f for f in after["fresh"])
@@ -1044,7 +1053,8 @@ COLD_PROBE = r"""
   out.focusAfter = document.activeElement.textContent;
   acts[1].click();  // Shaky
   const said = first.querySelector('p.muted');
-  for (let i = 0; i < 200 && !said.textContent; i++) await sleep(50);
+  // up to 30 s: the grade goes through the app, slow on a loaded machine or a CI runner
+  for (let i = 0; i < 600 && !said.textContent; i++) await sleep(50);
   out.said = said.textContent;
   out.disabled = acts.map((b) => b.disabled);
   await sleep(1200);

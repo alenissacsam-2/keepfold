@@ -82,6 +82,7 @@ _DIGEST = re.compile(
     r"|what did i do|what (?:have|had) i done|what happened"
     r"|what (?:did|have|had) i (?:learn|learned|learnt)"  # studied and browsed: the digest
     r"|(?:can you |could you )?(?:summari[sz]e|recap|sum up)(?: for me)?"
+    r"(?: what i (?:worked on|did|studied|was doing))?"  # D20 D5
     r"|(?:give|show|tell)(?: me)? (?:a |my )?(?:quick |short |brief )?(?:summary|recap|rundown"
     r"|digest)|(?:a |my )?(?:quick |short |brief )?(?:summary|recap|digest))"
     r"(?: (?:of|in|on|over|during|for|from|across|with))?(?: (?:my|the))?(?: (?P<unit>day|week))?"

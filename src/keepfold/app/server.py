@@ -22,14 +22,13 @@ import socket
 import sys
 import threading
 import time
-import traceback
 import unicodedata
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from keepfold import update
+from keepfold import atomic, update
 from keepfold.app import actions, exports, news, status, targets
 from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.Busy` and the rest)
     CAPTURE_MAX,
@@ -48,12 +47,16 @@ from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.B
     skill_url,
 )
 from keepfold.app.routes.chat import ChatRoutes
+from keepfold.app.routes.egress import EgressRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
+from keepfold.app.routes.night import NightRoutes
+from keepfold.app.routes.playbooks import PlaybooksRoutes
 from keepfold.app.routes.review import ReviewRoutes
 from keepfold.app.routes.setup import SetupRoutes
 from keepfold.app.routes.system import SystemRoutes
 from keepfold.app.routes.xray import XrayRoutes
+from keepfold.secret_rules import log_exc as _log_exc  # A13: one safe line, no stack text
 
 HOST = "127.0.0.1"
 IDLE_S = 30 * 60
@@ -63,7 +66,12 @@ WATCH_S = 5  # seconds between idle checks
 WARM_STATUS = True  # `start` asks Status's slow probes at once (tests turn it off: conftest)
 PIGGYBACK = True  # C8: a fact-harvest pass after each Chat turn (tests turn it off: conftest)
 MAX_BODY = 64 * 1024
-PICTURE = "/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
+# D7 §2.6: the banner on a vault this Keepfold must not change (fixed text, no note text)
+READ_ONLY = {"too_new": "This vault was made by a newer Keepfold. It is read-only here until "
+                        "you update.",
+             "unreadable": "Keepfold can't read this vault's format file, so it won't change "
+                           "your notes. Run keepfold doctor."}
+PICTURE ="/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
 PICTURE_MAX = 8 * 1024 * 1024  # decoded bytes
 MAX_UPLOAD = 4 * 2**30
 UPLOAD = "/api/import/upload"  # the one raw (not JSON) POST: an export file, streamed to disk
@@ -86,7 +94,7 @@ STATIC = {"/": (None, "text/html; charset=utf-8"),
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
 QUERY_GETS = {"/api/chat/get", "/api/chat/passage", "/api/home",  # GETs that read the query
               "/api/home/delta", "/api/home/site", "/api/status", "/api/browse/private-chats",
-              "/api/chat/pages"}
+              "/api/chat/pages", "/api/page/from"}
 CSP = ("default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'")
 EXPIRED = (b"<!doctype html><meta charset=utf-8><title>Keepfold</title><p>This link has no valid "
@@ -245,7 +253,7 @@ class Jobs:
                              and not isinstance(e, ValueError | VaultError)
                              else str(e)[:500] or type(e).__name__)
                 if not quiet_errors and not isinstance(e, ValueError | VaultError):  # refusals
-                    traceback.print_exc(limit=3)
+                    _log_exc()
             finally:
                 job.running, job.ended = False, time.monotonic()
                 status.forget()  # a job may have changed what Status shows
@@ -253,7 +261,7 @@ class Jobs:
                     try:
                         self.on_end(job)
                     except Exception:  # noqa: BLE001  (a notification never fails the job)
-                        traceback.print_exc(limit=3)
+                        _log_exc()
 
         threading.Thread(target=body, daemon=True, name=f"keepfold-app-{name}").start()
         return {"job": name, "seq": self.seq}
@@ -273,7 +281,7 @@ class Jobs:
 
 
 class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes):
+          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
@@ -298,7 +306,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.core = None  # (vault root, mcp_server.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
         self.get = {"/api/status": self.status, "/api/status/report": self.status_report,
-                    "/api/connect": self.connect,
+                    "/api/connect": self.connect, "/api/connect/running": self.connect_running,
                     "/api/app/autostart": self.autostart, "/api/app/notify": self.notify,
                     "/api/app/hotkey": self.hotkey, "/api/app/welcome": self.welcome,
                     "/api/home": self.home, "/api/home/version": self.home_version,
@@ -316,6 +324,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
                     "/api/browse/private-chats": self.private_chats}
         self.post = {
             "/api/connect/plan": self.connect_plan, "/api/connect/apply": self.connect_apply,
+            "/api/connect/undo": self.connect_undo, "/api/connect/restart": self.connect_restart,
             "/api/app/move": self.app_move, "/api/app/uninstall": self.app_uninstall,
             "/api/connect/path": self.connect_path,
             "/api/connect/copied": self.pack_copied,
@@ -324,6 +333,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/llm/test": self.llm_test, "/api/llm/pull": self.llm_pull,
             "/api/llm/size": self.llm_size,
             "/api/browse/settings": self.browse_settings, "/api/browse/cloud": self.cloud,
+            "/api/privacy": self.privacy,
             "/api/browse/auto": self.auto_settings,
             "/api/chat": None,  # do_POST streams it
             "/api/chat/delete": self.chat_delete, "/api/chat/settings": self.chat_settings,
@@ -339,8 +349,10 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/home/check/answer": self.cold_answer, "/api/home/date": self.home_date,
             "/api/home/layout": self.home_layout, "/api/home/fact": self.home_fact,
             "/api/vault/doctor": self.doctor, "/api/vault/git": self.git_settings,
+            "/api/config/restore": self.config_restore,
             "/api/open": self.open,
             "/api/setup/vault": self.setup_vault, "/api/setup/embed": self.setup_embed,
+            "/api/setup/intent": self.setup_intent,
             "/api/setup/voice": self.setup_voice,
             "/api/setup/index": self.setup_index, "/api/setup/install": self.setup_install,
             "/api/setup/git": self.setup_git,
@@ -384,6 +396,14 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/xray/dryrun": self.xray_dryrun, "/api/xray/trace": self.xray_trace,
             "/api/xray/compare": self.xray_compare, "/api/xray/ack": self.xray_ack,
             "/api/tonight/undo": self.tonight_undo, "/api/capture": self.capture}
+        # a route mixin may declare `GET` / `POST` ({path: method name}) instead of editing the
+        # tables above; a path that is already routed (there or in another mixin) is a bug
+        for cls in type(self).__mro__:
+            for table, name in ((self.get, "GET"), (self.post, "POST")):
+                for path, method in vars(cls).get(name, {}).items():
+                    if path in table:
+                        raise RuntimeError(f"{name} {path} is routed twice ({cls.__name__})")
+                    table[path] = getattr(self, method)
 
     def touch(self) -> None:
         self.last = time.monotonic()
@@ -392,6 +412,15 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         if self.root is None or not (self.root / ".keepfold").is_dir():
             raise ValueError("Set up a vault first (Setup, step 1).")
         return self.root
+
+    def read_only(self) -> str:
+        """The banner text while the vault refuses writes (too new, unreadable stamp), else ""."""
+        from keepfold import vault_format
+        return READ_ONLY.get(vault_format.state(self.root).status, "") if self.root else ""
+
+    def banner(self) -> bytes:
+        text = self.read_only()
+        return f'<p class="readonly" role="status">{text}</p>'.encode() if text else b""
 
     def entry(self) -> dict | None:
         if self.root is None or not (self.root / ".keepfold").is_dir():
@@ -429,10 +458,11 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
 
         def go():
             from keepfold import fact_harvest
+            from keepfold.night import health
             try:
                 if self.stop.wait(fact_harvest.PIGGY_WAIT_S) or self.chatting.locked():
                     return  # quitting, or the owner asked again: that turn's end tries again
-                c = fact_harvest.after_chat(self)
+                c = health.step("piggyback", lambda: fact_harvest.after_chat(self), self)
                 if c:  # counts only: never a page's text
                     self.echo("keepfold app: facts from chats after a Chat turn: " + ", ".join(
                         f"{k} {n}" for k, n in sorted(c.items()) if k != "session"))
@@ -606,6 +636,12 @@ def _handler(app: App):
             if origin is not None and origin not in {f"http://{h}" for h in hosts}:
                 self._send(403, {"error": "origin"})
                 return False
+            # a browser says where a request comes from; same-origin, none (the address bar) and
+            # no header at all (the desktop window, older browsers) stay allowed
+            site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+            if self.command == "POST" and site == "cross-site":
+                self._send(403, {"error": "origin"})
+                return False
             if not need_token:  # the static page shell holds no data; the API needs the key
                 return True
             given = self.headers.get("X-Keepfold-Token") or query_token or ""
@@ -637,12 +673,15 @@ def _handler(app: App):
                         self._redirect("/manage" + (f"?t={key}" if key else "") + "#setup")
                         return
                     from keepfold import dashboard
-                    data = dashboard.render_live(key).encode()
+                    data = dashboard.render_live(key).encode().replace(
+                        b"<body>", b"<body>" + app.banner(), 1)
                 else:
                     data = path.read_bytes()
                 if url.path in ("/manage", "/capture"):
                     data = data.replace(b"{{T}}", key.encode()) \
                         .replace(b"{{REOPEN}}", reopen().encode())
+                if url.path == "/manage":
+                    data = data.replace(b"{{READONLY}}", app.banner(), 1)
                 self._send(200, data, ctype)
             elif url.path == "/api/vault/snapshot":  # Export snapshot in the browser: a download
                 self._run(app.snapshot, ctype="text/html; charset=utf-8", extra={
@@ -876,11 +915,9 @@ def _save_state(app: App) -> None:
     """~/.keepfold/app.json {port, token, pid}, owner-only: a second launch opens this app."""
     p = state_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f".app-{os.getpid()}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"port": app.port, "token": app.token, "pid": os.getpid()}, f)
-    os.replace(tmp, p)
+    # owner-only: atomic.replace's temp file is created 0600 (POSIX)
+    atomic.replace(p, json.dumps({"port": app.port, "token": app.token, "pid": os.getpid()}),
+                   newline=None)
 
 
 def _drop_state(app: App) -> None:
@@ -892,13 +929,18 @@ def _drop_state(app: App) -> None:
 
 
 def running_url() -> str | None:
-    """The link of a Keepfold app that runs now (app.json names it and it answers with that
-    key), else None: a stale or unreadable file is ignored."""
+    """The link of a Keepfold app that runs now (app.json names it, its pid is alive and it
+    answers with that key), else None: a stale or unreadable file is ignored. The pid comes
+    first (D6): after a crash another user's program may hold the port, and the key goes to it."""
     import http.client
+
+    from keepfold import pids
     try:
         s = json.loads(state_file().read_text(encoding="utf-8"))
-        port, token = int(s["port"]), str(s["token"])
+        port, token, pid = int(s["port"]), str(s["token"]), s["pid"]
     except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if type(pid) is not int or not pids.alive(pid):
         return None
     c = http.client.HTTPConnection(HOST, port, timeout=2)
     try:
@@ -952,6 +994,29 @@ def start_url(app: App, now=None) -> str:
                                            else f"?t={app.token}")
 
 
+def start_migrations(app: App) -> dict | None:
+    """MIGa: `migrations.ensure` as a job when the vault's stamp has steps left (or none yet,
+    or a stopped run's marker); nothing when it is current, too new or unreadable. Background
+    writes during the run get vault_upgrading and retry at their next pass."""
+    from keepfold import migrate, migrations, vault_format
+    from keepfold.vault import Vault
+    if migrate.source_checkout():
+        if vault_format.AUTO_STAMP and vault_format.writable(app.root):
+            vault_format.write_stamp(app._vault())
+        return None
+    st = vault_format.state(app.root)
+    if st.status in ("too_new", "unreadable", "upgrading") or (
+            st.status == "current" and not st.pending and "migrating" not in st.stamp):
+        return None
+    root = app.root
+
+    def run(job) -> dict:  # a stopped step leaves steps pending: the job says failed
+        after = migrations.ensure(Vault(root), say=job.say)
+        return {"ok": after.status == "current" and not after.pending}
+
+    return app.jobs.start("Upgrading the notes", "status", run)
+
+
 def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
           ) -> tuple[ThreadingHTTPServer, App, str]:
     """The app's server, app.json and its watch and auto-import threads, not yet serving: the
@@ -970,26 +1035,28 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
     try:
         _save_state(app)
     except OSError:  # no single-instance file: a second launch starts its own app
-        traceback.print_exc(limit=1)
+        _log_exc()
+    try:  # D12 B1: the brain port, up while the app runs (nothing uses it yet)
+        from keepfold.app import brain
+        app.brain = brain.Brain(app.token, root=lambda: app.root)
+    except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
+        _log_exc()
     try:
         news.start()  # a fresh install remembers this version, so it shows no What's new
     except Exception:  # noqa: BLE001  (an unwritable config only means no card; the app opens)
-        traceback.print_exc(limit=3)
+        _log_exc()
     try:
         actions.migrate_login(app.root if app.entry() else None)
     except Exception:  # noqa: BLE001  (Start at login stays as it was; the app still opens)
-        traceback.print_exc(limit=3)
+        _log_exc()
     if app.entry() is not None:
-        try:
-            from keepfold import dashboard
-            dashboard.retire_old(app._vault())  # the old .keepfold/dashboard.html, once
-        except Exception:  # noqa: BLE001  (it is moved at the next start; the app still opens)
-            traceback.print_exc(limit=3)
-        try:
-            from keepfold.browse import legacy
-            legacy.migrate(app._vault())  # the browse files from before the store, once
-        except Exception:  # noqa: BLE001  (tried again at the next start or import)
-            traceback.print_exc(limit=3)
+        try:  # D7 §2.5 (MIGa): the format migrations are the app's first job (a backup, the
+            # steps, the stamp last), only when the vault needs them; a source checkout only
+            # stamps, so a dev run never upgrades a real vault
+            start_migrations(app)
+        except Exception:  # noqa: BLE001  (a too_new or busy vault: tried at the next start)
+            _log_exc()
+    from keepfold.night import health, passes
 
     def watch():
         while not app.stop.wait(WATCH_S):
@@ -1001,8 +1068,10 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         srv.shutdown()
 
     def forget_due():  # R10: a //forget's sweep, queued by a hook or keepfold_prime
+        if app.read_only():  # D7 §2.6: no background pass writes a vault that refuses writes
+            return
         try:
-            app.forget_due()
+            health.step("forget", app.forget_due, app)
         except Exception as e:  # noqa: BLE001  (the next pass tries again)
             echo(f"keepfold app: forgetting a //forget line failed ({type(e).__name__})")
 
@@ -1012,13 +1081,15 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         forget_due()  # once at start, then with each pass
         while not app.stop.wait(wait):
             wait = browse_serve.AUTO_EVERY_S
+            if app.read_only():
+                continue
             try:
-                app.auto_import()
+                health.step("live_import", app.auto_import, app)
             except Exception as e:  # noqa: BLE001  (the next check tries again)
                 echo(f"keepfold app: live import failed ({type(e).__name__}); retried in "
                      f"{browse_serve.AUTO_EVERY_S // 60} minutes")
             try:  # R18: the watched folders' new and changed files; stats only when none
-                app.watch_auto()
+                health.step("watched_folders", app.watch_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: watched folders failed ({type(e).__name__})")
             forget_due()
@@ -1026,13 +1097,15 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
                 if app.root is not None and (app.root / ".keepfold").is_dir() \
                         and not app.jobs.running():
                     from keepfold import rollups
-                    rollups.run(app._vault())
+                    health.step("rollups", lambda: rollups.run(app._vault()), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: rollup pages failed ({type(e).__name__})")
 
     def tidy():  # D1-D3: the about-me sweep, at start and with each chat-import pass
+        if app.read_only():
+            return
         try:
-            app.tidy_about_me()
+            health.step("tidy", app.tidy_about_me, app)
         except Exception as e:  # noqa: BLE001  (the next pass tries again)
             echo(f"keepfold app: tidying the about-me lines failed ({type(e).__name__})")
 
@@ -1042,34 +1115,37 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         tidy()
         while not app.stop.wait(wait):
             wait = chat_import.EVERY_S
+            if app.read_only():  # imports, harvest, rules refresh: all write
+                continue
             tidy()
             # the safety net reads the pages the last import wrote; first, since the import
             # below starts a job and the net waits while any job runs
             try:
-                app.safety_net_auto()
+                health.step("safety_net", app.safety_net_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: the chat safety net failed ({type(e).__name__}); retried in "
                      f"{chat_import.EVERY_S // 60} minutes")
             try:  # facts the owner stated in those chats, saved as about-me guesses
                 from keepfold import fact_harvest
-                fact_harvest.auto(app)
+                health.step("fact_harvest", lambda: fact_harvest.auto(app), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: saving facts from chats failed ({type(e).__name__})")
             try:
-                app.chat_import_auto()
+                health.step("chat_import", app.chat_import_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: automatic chat import check failed ({type(e).__name__})")
             try:  # plan v9 item 8: the Keepfold block in agents' rules files follows the core
-                targets.refresh_rules(app.entry())
+                health.step("rules_refresh", lambda: targets.refresh_rules(app.entry()), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: rules block refresh failed ({type(e).__name__})")
+            passes.run_new(app)  # the night passes, while app.night is on (none yet)
 
     def updates():  # the quiet update check: a minute after start, then every 6 hours
         wait = UPDATE_FIRST_S
         while not app.stop.wait(wait):
             wait = UPDATE_EVERY_S
             try:
-                app.update_quietly()
+                health.step("updates", app.update_quietly, app, quiet=(update.UpdateError,))
             except Exception as e:  # noqa: BLE001  (offline, GitHub busy: the next check tries)
                 echo(f"keepfold app: the update check failed ({type(e).__name__})")
 
@@ -1086,8 +1162,10 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
 
 
 def finish(srv: ThreadingHTTPServer, app: App) -> None:
-    """After serving: app.json and unused uploads go; the port closes."""
+    """After serving: app.json, brain.json and unused uploads go; the ports close."""
     app.stop.set()
+    if getattr(app, "brain", None) is not None:
+        app.brain.close()
     _drop_state(app)
     for uid in list(app.uploads):  # exports added but never imported
         app._drop(uid)

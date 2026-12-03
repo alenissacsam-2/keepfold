@@ -41,7 +41,7 @@ MODELS = [
      "lms": "qwen/qwen3.5-9b", "size": "about 6 GB", "bytes": 6 * 10**9,
      "tradeoff": "The best answers; slow without 10 GB or more."},
 ]
-EMBED = {"size": "about 150 MB", "source": "huggingface.co"}
+EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
 # council 18 Nov: connect first (the first useful result; recall falls back to keywords until
 # the search model is in), then the search model; the multi-GB local model is optional
 ORDER = ("vault", "connect", "embed", "history", "llm")
@@ -390,6 +390,55 @@ def embed(job, root: Path | None) -> dict:
     """`keepfold model download` (the only path that fetches the search model)."""
     return actions.run_proc(job, [_keepfold(), "model", "download",
                                   *(["--vault", str(root)] if root else [])], env=proxy_env())
+
+
+def use_model(job, root: Path | None, preset: str) -> dict:
+    """Setup's Use this model (SEARCH4d), the owner's consent: `search_model` set as `keepfold
+    model use` sets it, then `keepfold model download --preset` (the CLI's download, then its
+    low-priority build of the preset's stores). A stop or failure that left search on its old
+    model puts the old choice back."""
+    from keepfold import cli, semantic
+    was = semantic.chosen()
+    cli._write_config(search_model=preset)
+    out = actions.run_proc(job, [_keepfold(), "model", "download", "--preset", preset,
+                                 *(["--vault", str(root)] if root else [])], env=proxy_env())
+    if not out["ok"] and semantic.active(root) != preset:
+        cli._write_config(search_model=was)
+    return out
+
+
+def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
+    """Setup's Search model card (SEARCH4d): each preset's size and memory (semantic.PRESETS),
+    the one search uses (None until one is downloaded), this computer's memory, and the status
+    line of the last Use this model job (`job`, of `preset`), None when there is none to show;
+    `retry`: the preset Try again starts again."""
+    from keepfold import semantic
+    from keepfold.vault import Vault
+    names, now = status.SEARCH_NAMES, semantic.active(root)
+    use = now if semantic.downloaded(now) else None
+    busy = bool(job is not None and job.running)
+    line = retry = None
+    if job is not None:
+        r = job.result if isinstance(job.result, dict) else {}
+        keeps = f"Search keeps using {names[now]}"
+        if busy and not semantic.downloaded(preset):
+            line = "Downloading…"
+        elif use == preset:
+            line = f"Ready. Search now uses {names[preset]}."
+        elif busy:
+            pages = None
+            try:  # read while the build writes: a busy store gives no counts, never an error
+                pages = semantic.progress(Vault(root), preset)["pages"] if root else None
+            except Exception:  # noqa: BLE001
+                pass
+            line = (f"Building its index: {pages[0]} of {pages[1]} pages. {keeps} until it is "
+                    "done." if pages else f"Building its index. {keeps} until it is done.")
+        elif job.error or (r.get("ok") is False and not r.get("cancelled")):
+            reason = str(job.error or (r.get("lines") or ["it failed"])[-1]).rstrip(". ")
+            line, retry = f"It stopped: {reason}. {keeps}.", preset
+    return {"presets": [{"id": p, "name": names[p], "size": s["size"], "ram": s["ram"],
+                         "licence_url": s["licence_url"]} for p, s in semantic.PRESETS.items()],
+            "in_use": use, "ram_gb": _ram_gb(), "line": line, "retry": retry, "busy": busy}
 
 
 def voice(job) -> dict:
@@ -774,3 +823,114 @@ def test_and_save(job, id: str, runner: str) -> dict:
         "enabled": True, "model": name, "runner": runner}})
     job.say(f"saved: localllm on, {name} ({runner})")
     return {**out, "lines": [*out["lines"], f"saved: local model on, {name}"]}
+
+
+# ---- FIRST screen 2: the Restart helper (Windows first, PLAN §13.0) ----------------------------
+
+# The AI apps it restarts: (Start menu name, folders their program runs from). Claude Code's own
+# claude.exe runs from ~/.local/bin, never from these, so a terminal chat is never ended.
+RESTART = {"claude-desktop": ("Claude", ("\\AnthropicClaude\\", "\\WindowsApps\\Claude_")),
+           "cursor": ("Cursor", ("\\Programs\\cursor\\",)),
+           "vscode": ("Visual Studio Code", ("\\Microsoft VS Code\\",))}
+RESTART_WAIT_S = 15
+CLOSE_ASK_S = 5  # how long an app asked to close gets before it is ended
+_PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+
+
+def _image_paths() -> list[tuple[int, str]]:
+    """(pid, full exe path) of each process this user may query (Windows): Win32 calls, never
+    a program, since a page load asks it (A1/A10). Raises OSError when there is no list."""
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.K32EnumProcesses.argtypes = (ctypes.POINTER(w.DWORD), w.DWORD, ctypes.POINTER(w.DWORD))
+    k.OpenProcess.restype = w.HANDLE
+    k.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
+    k.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR,
+                                             ctypes.POINTER(w.DWORD))
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    n, got = 2048, w.DWORD()
+    while True:  # a full array may have cut the list short: ask again with a bigger one
+        pids = (w.DWORD * n)()
+        if not k.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(got)):
+            raise OSError("no process list")
+        if got.value < ctypes.sizeof(pids):
+            break
+        n *= 2
+    out, buf = [], ctypes.create_unicode_buffer(1024)
+    for pid in pids[:got.value // ctypes.sizeof(w.DWORD)]:
+        if not (h := k.OpenProcess(0x1000, False, pid)):  # PROCESS_QUERY_LIMITED_INFORMATION
+            continue
+        size = w.DWORD(len(buf))
+        if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+            out.append((pid, buf.value))
+        k.CloseHandle(h)
+    return out
+
+
+def _apps_running() -> list[tuple[int, str]]:
+    """(pid, RESTART id) of each process running from a RESTART folder (by path: the Claude
+    Code CLI is a claude.exe too); [] off Windows or when the list cannot be read."""
+    if sys.platform != "win32":
+        return []
+    try:
+        procs = _image_paths()
+    except OSError:
+        return []
+
+    def app(path: str) -> str | None:
+        p = path.casefold()
+        return next((i for i, (_, fs) in RESTART.items() if any(f.casefold() in p for f in fs)),
+                    None)
+    return [(pid, a) for pid, path in procs if (a := app(path))]
+
+
+def running(ids) -> list[str]:
+    """Which of these apps run now: the Restart helper's rows."""
+    procs = _apps_running() if ids else []
+    return [i for i in ids if any(a == i for _, a in procs)]
+
+
+def _wait(id: str, up: bool, secs: float | None = None) -> bool:
+    deadline = time.monotonic() + (RESTART_WAIT_S if secs is None else secs)
+    while (id in running([id])) != up:
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.5)
+    return True
+
+
+def restart(job, id: str) -> dict:
+    """The Restart helper, after the user said yes: end the app's processes, then open it again
+    from the Start menu (shell:AppsFolder), and check it runs."""
+    if id not in RESTART or sys.platform != "win32":
+        raise ValueError("Keepfold can restart Claude Desktop, Cursor and VS Code on Windows.")
+    name = RESTART[id][0]
+    if pids := [p for p, a in _apps_running() if a == id]:
+        job.say(f"closing {name}")
+        which = [x for p in pids for x in ("/PID", str(p))]
+        # asked first, so an editor can keep unsaved work; forced only if it is still open (an
+        # app that closes to the tray, as Claude Desktop does)
+        targets._run(["taskkill", "/T", *which], timeout=30)
+        if not _wait(id, False, CLOSE_ASK_S):
+            targets._run(["taskkill", "/T", "/F", *which], timeout=30)
+        if not _wait(id, False):
+            return {"ok": False, "lines": [f"{name} did not close. Quit it yourself, then open "
+                                           "it again."]}
+    ok, out = targets._run([*_PS, f"(Get-StartApps | Where-Object Name -eq '{name}' | "
+                            "Select-Object -First 1).AppID"], timeout=30)
+    app = out.strip().splitlines()[-1].strip() if ok and out.strip() else ""
+    if not app:
+        return {"ok": False, "lines": [f"{name} is closed. Open it again from the Start menu."]}
+    job.say(f"opening {name}")
+    from keepfold._proc import NO_WINDOW
+    try:
+        actions._popen(["explorer.exe", f"shell:AppsFolder\\{app}"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                       creationflags=NO_WINDOW)
+    except OSError as e:
+        return {"ok": False, "lines": [f"{name} is closed and did not open again ({e}). Open "
+                                       "it from the Start menu."]}
+    if not _wait(id, True):
+        return {"ok": False, "lines": [f"{name} did not open again. Open it from the Start "
+                                       "menu."]}
+    return {"ok": True, "lines": [f"{name} restarted."]}

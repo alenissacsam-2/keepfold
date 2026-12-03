@@ -29,6 +29,11 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
+from keepfold import atomic, vault_format
+from keepfold.atomic import REPLACE_TRIES
+from keepfold.pids import alive as _pid_alive  # session.py and tests use the old name
+from keepfold.secret_rules import SECRET_RES  # noqa: F401  (re-exported)
+
 log = logging.getLogger(__name__)
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,80}$")
@@ -65,27 +70,6 @@ ENUMS = {
     ("loop", "loop_type"): {"commitment", "question", "idea"},
 }
 
-SECRET_RES = [
-    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
-    re.compile(r"\bghp_[A-Za-z0-9]{20,}"),
-    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    re.compile(r"api[_-]?key\s*[:=]\s*\S{12,}", re.IGNORECASE),
-    re.compile(r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),  # Stripe
-    re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),  # Slack
-    re.compile(r"\bAIza[0-9A-Za-z_-]{35}"),  # Google API key
-    re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"),  # GitLab
-    re.compile(r"\bhf_[A-Za-z]{30,}"),  # Hugging Face
-    re.compile(r"\bnpm_[A-Za-z0-9]{36}"),
-    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),  # JWT
-    re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@]+:[^\s/@]+@"),  # credentials in a URL
-    re.compile(r"\bpassword\s*[:=]\s*\S{6,}", re.IGNORECASE),
-    # a 64-hex value soon after a private-key word (pasted wallet keys); bare tx hashes pass
-    re.compile(r"priv(?:ate)?[_ -]?key[^\n]{0,40}?(?<![0-9a-f])(?:0x)?[0-9a-f]{64}(?![0-9a-f])",
-               re.IGNORECASE),
-]
-
 # path -> ((ino, mtime_ns, size), fields, body): in-process only, so re-reads skip the YAML parse.
 # shortcut: a same-size in-place rewrite within one mtime tick is missed (FAT: 2 s ticks).
 _PARSED: dict[Path, tuple[tuple[int, ...], CommentedMap, str]] = {}
@@ -95,7 +79,6 @@ UNCHECKED_RE = re.compile(r"^\s*[-*] \[ \] ")
 CHECKED_RE = re.compile(r"^\s*[-*] \[[xX]\] ")
 
 LOCK_STALE_S = 120
-REPLACE_TRIES = 8
 # lock tokens this process holds now: a lock file with this pid and another token is one it
 # failed to delete (Windows refuses while another process reads it), so never a live holder
 _HELD: set[str] = set()
@@ -137,6 +120,23 @@ class VaultError(Exception):
 
 def invalid(msg: str) -> VaultError:
     return VaultError("invalid_argument", msg)
+
+
+def vault_dir(path: Path | None) -> Path:
+    """A command's vault folder: `path` (--vault, KEEPFOLD_VAULT), else config.yaml's `vault:`.
+    The CLI and `keepfold mcp` (which skips the CLI) share it."""
+    from keepfold import taint  # stdlib only at import; it imports this module lazily
+
+    if path is None and (v := taint.config().get("vault")):
+        path = Path(v)
+    if path is None:
+        raise VaultError("invalid_argument", "No vault set; run `keepfold app` (or `keepfold "
+                         "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
+                         "KEEPFOLD_VAULT.")
+    if not Path(path).is_dir():
+        raise VaultError("invalid_argument", f"The vault folder {path} does not exist; "
+                         "run `keepfold init <path>`.")
+    return Path(path)
 
 
 def check_day(name: str, value) -> None:
@@ -307,30 +307,6 @@ def warm(paths: list[Path]) -> None:
 
     with ThreadPoolExecutor(16) as ex:
         list(ex.map(_touch, paths))
-
-
-def _pid_alive(pid: int) -> bool:
-    if pid == os.getpid():
-        return True
-    if os.name == "nt":
-        # os.kill(pid, 0) would terminate the process on Windows; query it instead.
-        import ctypes
-
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return ctypes.get_last_error() == 5  # access denied: it exists
-        code = ctypes.c_ulong()
-        ok = k32.GetExitCodeProcess(h, ctypes.byref(code))
-        k32.CloseHandle(h)
-        return bool(ok) and code.value == 259  # STILL_ACTIVE
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def _etime_s(out: str) -> int | None:
@@ -567,7 +543,9 @@ class Vault:
         path = self.root / rel
         try:
             token = self._take(path, timeout)
-        except VaultError:
+        except VaultError as e:
+            if e.code != "vault_locked":  # the format gate's refusal keeps its own code
+                raise
             raise VaultError("busy", busy) from None
         self._jobs.add(key)
         try:
@@ -584,6 +562,11 @@ class Vault:
         self._token = self._take(self._lock_path, timeout)
 
     def _take(self, path: Path, timeout: float) -> str:
+        # D7 §2.1: every lock passes the format gate, but for the thread migrating this Vault
+        # (vault_format.migrating): per Vault and thread, so the same Vault's other threads (an
+        # MCP server's tool calls) still get vault_upgrading instead of waiting on the lock
+        if getattr(self, "_migrating", None) != threading.get_ident():
+            vault_format.check_writable(self.root)
         path.parent.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
         while True:
@@ -676,32 +659,18 @@ class Vault:
     def _atomic_write(self, path: Path, text: str | bytes,
                       expect: os.stat_result | None = None) -> bool:
         """Temp file + os.replace with retry. Returns False if the file changed since `expect`."""
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+        def unchanged() -> bool:
+            st = path.stat()
+            return (st.st_mtime_ns, st.st_size) == (expect.st_mtime_ns, expect.st_size)
+
         try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(text if isinstance(text, bytes) else text.encode("utf-8"))
-                f.flush()
-                os.fsync(f.fileno())
-            if expect is not None:
-                st = path.stat()
-                if (st.st_mtime_ns, st.st_size) != (expect.st_mtime_ns, expect.st_size):
-                    os.unlink(tmp)
-                    return False
-            for attempt in range(REPLACE_TRIES):
-                try:
-                    os.replace(tmp, path)
-                    self._track(path)
-                    return True
-                except PermissionError:
-                    if attempt == REPLACE_TRIES - 1:
-                        raise VaultError("vault_locked", f"{path.name} is open in another "
-                                         "program; try again.") from None
-                    time.sleep(0.05 * 2**attempt)
-        except BaseException:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
-            raise
-        return True  # unreachable
+            if not atomic.replace(path, text, guard=None if expect is None else unchanged):
+                return False
+        except PermissionError:
+            raise VaultError("vault_locked", f"{path.name} is open in another "
+                             "program; try again.") from None
+        self._track(path)
+        return True
 
     def _mutate(self, path: Path, change: Callable[[str], str]) -> bool:
         """Lock, read, apply `change`, write; reread and reapply if the file changed meanwhile."""
@@ -838,8 +807,11 @@ class Vault:
                 raise VaultError("invalid_argument", f"{kind} '{id}' already exists; patch it "
                                  "instead.")
             # ids are unique across kinds: the index keys nodes by id alone
+            # and across the stamp's declared folders, a newer Keepfold's kinds too (D7 §1.6)
             other = next((k for k in self.KIND_DIRS for d in self.dirs(k)
-                          if (self.root / d / f"{id}.md").is_file()), None)
+                          if (self.root / d / f"{id}.md").is_file()), None) or next(
+                ("page" for d in vault_format.declared_dirs(self.root)
+                 if (self.root / d / f"{id}.md").is_file()), None)
             if other:
                 title = fields.get("title") or id
                 raise VaultError("invalid_id", f"The id '{id}' is already the {other} "
@@ -891,6 +863,36 @@ class Vault:
                                          "program; try again.") from None
                     time.sleep(0.05 * 2**attempt)
         return False  # unreachable
+
+    def sweep_tmp(self, older_than: float = 3600) -> int:
+        """Delete the `.<name>.*.tmp` files (atomic.replace's temp names) a crash left, older
+        than `older_than` seconds, in the vault folder, `.keepfold/` and the kind folders (one
+        scandir each, not a walk of the vault), under the vault lock. A vault that refuses
+        writes, or a busy lock, leaves them. Returns how many were deleted."""
+        if vault_format.state(self.root).status not in ("current", "needs_upgrade"):
+            return 0
+        folders = [self.root, self.root / ".keepfold",
+                   *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k))]
+        cut, gone = time.time() - older_than, 0
+        try:
+            with self.lock(timeout=1.0):
+                for folder in folders:
+                    try:
+                        with os.scandir(folder) as it:
+                            found = [e for e in it if e.name.startswith(".")
+                                     and e.name.endswith(".tmp")]
+                    except OSError:  # no such folder (yet)
+                        continue
+                    for e in found:
+                        try:
+                            if e.is_file(follow_symlinks=False) and e.stat().st_mtime < cut:
+                                os.unlink(e.path)
+                                gone += 1
+                        except OSError:  # taken or removed meanwhile
+                            continue
+        except VaultError:  # busy, or the format gate
+            pass
+        return gone
 
     def move(self, src: Path, dst: Path) -> None:
         """Move one vault file under the lock: `dst` written atomically with `src`'s bytes and

@@ -652,6 +652,13 @@ def test_claude_code_without_cli_edits_claude_json(home):
     assert "keepfold" not in json.loads(p.read_text())["mcpServers"]
 
 
+def test_connect_copies_the_five_text_under_five(app, home):
+    from keepfold import packs  # TOOLS5: Copy instructions follows `mcp.tools`
+    (home / ".keepfold").mkdir(exist_ok=True)
+    (home / ".keepfold" / "config.yaml").write_text("mcp: {tools: five}\n", encoding="utf-8")
+    assert call(app, "GET", "/api/connect")[1]["instructions"] == packs.USE_TEXT_FIVE
+
+
 def test_connect_over_the_api(app, home, vault):
     (home / ".cursor").mkdir()
     _, js, _, _ = call(app, "GET", "/api/connect")
@@ -940,6 +947,20 @@ def test_browse_settings_saved_and_checked(app, home):
     assert b["deny_domains"] == ["a.example", "b.example"] and b["adult"] == "private"
     assert call(app, "POST", "/api/browse/settings", {**body, "adult": "x"})[0] == 400
     assert call(app, "POST", "/api/browse/settings", {**body, "deny": "a b/c"})[0] == 400
+    assert "hide_ids" not in app.browse()["settings"]
+
+
+def test_privacy_switch_saves_only_hide_ids(app, home):
+    from keepfold import taint
+    assert call(app, "GET", "/api/connect")[1]["hide_ids"] is True  # on unless saved off
+    taint.write_config({"privacy": {"hide_id_types": ["pan"]}, "browse": {"adult": "skip"}})
+    assert call(app, "POST", "/api/privacy", {"hide_ids": "no"})[0] == 400
+    assert call(app, "POST", "/api/privacy", {"hide_ids": False, "x": 1})[0] == 400
+    assert call(app, "POST", "/api/privacy", {"hide_ids": False})[0] == 200
+    cfg = taint.config()
+    assert cfg["privacy"] == {"hide_id_types": ["pan"], "hide_ids": False}
+    assert cfg["browse"] == {"adult": "skip"}
+    assert call(app, "GET", "/api/connect")[1]["hide_ids"] is False
 
 
 # ---- dashboard and vault, open --------------------------------------------------------------
@@ -951,7 +972,7 @@ def test_vault_actions(app, vault, fakes):
     assert job["error"] is None and any("Python" in x for x in job["result"]["lines"])
     call(app, "POST", "/api/vault/backup", {})
     job = wait_job(app)
-    assert job["result"]["ok"] and list((vault / ".keepfold" / "backups").glob("*.zip"))
+    assert job["result"]["ok"] and list((Path.home() / ".keepfold" / "backups").glob("*/*.zip"))
     assert call(app, "POST", "/api/open", {"what": "vault"})[0] == 200
     assert fakes[-1][1].startswith("obsidian://open?path=")
     assert call(app, "POST", "/api/open", {"what": "../etc"})[0] == 400
@@ -1813,6 +1834,25 @@ def test_chat_state_names_every_missing_piece(app, monkeypatch):
     assert "llm" in js["missing"] and "cloud model" in js["llm_error"]
 
 
+def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, home,
+                                                                         monkeypatch):
+    from keepfold import localllm
+    monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)  # not loaded now
+    monkeypatch.setattr(localllm, "lmstudio_state", lambda config=None: {"port": None,
+                                                                         "loaded": []})
+    cfg = home / ".keepfold" / "config.yaml"
+    cfg.parent.mkdir(exist_ok=True)
+    keep = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
+    cfg.write_text(keep + "localllm:\n  enabled: true\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+                   encoding="utf-8")
+    js = call(app, "GET", "/api/chat")[1]
+    assert "llm" not in js["missing"] and js["loads"] == js["model"] == "qwen3.5-2b"
+    cfg.write_text(keep + "localllm:\n  enabled: false\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+                   encoding="utf-8")
+    js = call(app, "GET", "/api/chat")[1]  # off: not set up, as before
+    assert "llm" in js["missing"] and js["loads"] is None
+
+
 def test_chat_streams_ndjson_and_keeps_the_chat(app, embed, llm, vault):
     code, r, ev = chat_stream(app, {"text": "two pointers"})
     assert code == 200 and r.getheader("Content-Type") == "application/x-ndjson"
@@ -2164,7 +2204,7 @@ def test_doctor_in_the_app_points_at_setup_not_at_keepfold_app(app, vault):
 
     lines = actions.doctor(Job(), vault)["lines"]
     assert not any("keepfold app" in x or "Start menu" in x for x in lines), lines
-    assert "      fix: in this app, Setup → Search model → Download search model." in lines
+    assert "      fix: in this app, Setup → Search model → Use this model." in lines
     assert "keepfold app" in doctor.check_search_model()[3]
 
 
@@ -2793,8 +2833,8 @@ def test_open_path_uses_os_opener(monkeypatch, tmp_path, plat, opener):
 
 def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         app, github, monkeypatch):
-    """The background check downloads a newer installer once, shows Restart to update (home
-    and Status) and notifies once per version, never applying it; the click reuses the file."""
+    """D-20/D22: on Windows too the background check only tells that a newer installer exists
+    (once per version), downloads nothing and never applies it; Update now downloads it."""
     from types import SimpleNamespace
 
     from keepfold import update
@@ -2808,27 +2848,25 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         return dest / update.EXE
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "install_dir", lambda: None)
-    monkeypatch.setattr(update, "download", download)
+    monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
     notes = []
     app.desktop = SimpleNamespace(notify=notes.append, win=None)
     app.update_quietly()
-    app.update_quietly()  # every 6 hours: the same version is not fetched or told again
-    assert got == [update.dest_dir(_release())] and github == [] and not app.stop.is_set()
-    assert notes == ["Keepfold 9.0.0 is ready: restart to update"]
-    assert call(app, "GET", "/api/home/version")[1]["update"] == {"version": "9.0.0",
-                                                                   "mode": "installer"}
-    assert call(app, "GET", "/api/update")[1]["ready"]["version"] == "9.0.0"
-    app.update_ready = None  # a restart: the same version is not notified again
-    app.update_quietly()
+    app.update_quietly()  # every 6 hours: the same version is not told again
+    assert github == [] and not app.stop.is_set() and app.update_ready is None
+    assert notes == ["Keepfold 9.0.0 is available"]
+    assert call(app, "GET", "/api/home/version")[1]["update"] is None  # nothing prepared
+    assert call(app, "GET", "/api/update")[1]["ready"] is None
+    app.update_quietly()  # a restart: the same version is not notified again
     assert len(notes) == 1
-    app.update_ready = None
     desktop.save_notify({"updates": False})
     desktop.save_state("update_notified", None)
     app.update_quietly()
     assert len(notes) == 1  # the setting is off
-    monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded it again"))
-    call(app, "POST", "/api/update/apply", {})  # Restart to update
+    monkeypatch.setattr(update, "download", download)
+    call(app, "POST", "/api/update/apply", {})  # Update now: the click downloads it
     assert wait_job(app)["result"]["launched"] is True
+    assert got == [update.dest_dir(_release())]
     assert github == [(got[0] / update.EXE, os.getpid(), None)]
     assert app.stop.wait(5)
 
@@ -3011,9 +3049,9 @@ def test_a_test_copy_never_changes_windows_start_up_settings(monkeypatch):
     with pytest.raises(OSError, match="test home folder"):
         status.run_delete(desktop.AUTOSTART)
     assert actions.drop_old_task() is False
-    lines = []
-    desktop.first_run(lines.append)
-    assert writes == [] and "stays off" in lines[0]
+    with pytest.raises((OSError, ValueError)):  # the test home folder, or no keepfold-app
+        desktop.set_autostart(True)
+    assert writes == []
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Volatile Environment") as k:
         real = Path(winreg.QueryValueEx(k, "USERPROFILE")[0])
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: real))

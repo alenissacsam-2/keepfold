@@ -1,6 +1,7 @@
 import os
 import shutil
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -675,6 +676,34 @@ def test_two_open_sessions_each_commit_only_their_own_notes(tmp_path, clock):
     assert git(root, "status", "--porcelain") == ""
 
 
+def test_an_open_sessions_unlogged_writes_stay_out_of_another_close(tmp_path, clock):
+    """#53: b, in another server, writes inbox.md (no change event names it) and leases it.
+    a's close leaves it out of its `other changes` commit, which still takes an Obsidian
+    edit; b's close (a sweep's, as if b's server had gone) commits it as b's, and the lease
+    file empties."""
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    (root / ".gitignore").write_text(".keepfold/*\n")
+    git(root, "init", "-q")
+    a, b = (SessionManager(Vault(root), clock=clock) for _ in range(2))
+    a.start()
+    sb = b.start().id
+    b.vault.write_text(root / "inbox.md", "- from b\n")
+    b.lease()
+    assert "inbox.md" in sm_mod.leases(a.vault)[sb]
+    (root / "notes").mkdir(exist_ok=True)
+    (root / "notes/hand.md").write_text("# Written in Obsidian\n", encoding="utf-8")
+    clock.tick(minutes=5)
+    a.close()
+    assert "notes/hand.md" in files_in(root, "HEAD~1")
+    assert "inbox.md" not in files_in(root, "HEAD") | files_in(root, "HEAD~1")
+    clock.tick(hours=3)
+    assert sweep(Vault(root), clock, force=True) == [sb]
+    assert subjects(root)[0] == f"keepfold: session {sb} learn"
+    assert "inbox.md" in files_in(root, "HEAD")
+    assert sm_mod.leases(a.vault) == {} and git(root, "status", "--porcelain") == ""
+
+
 def test_a_new_file_deleted_before_the_commit_does_not_fail_it(tmp_path):
     import subprocess
 
@@ -741,6 +770,8 @@ def test_git_stub_is_not_git(monkeypatch):
 def test_git_missing_tool(monkeypatch):
     """No xcode-select at all: the Command Line Tools count as absent, nothing raises."""
     monkeypatch.setattr(sys, "platform", "darwin")
+    # a real Mac with the tools: an earlier test in this worker may have cached True
+    monkeypatch.setattr(sm_mod, "_clt_found", False)
     ran = []
 
     def missing(args, **k):
@@ -766,3 +797,73 @@ def test_homebrew_git_wins_over_the_stub(tmp_path, monkeypatch):
     monkeypatch.setattr(sm_mod, "_clt_ok", lambda: False)
     monkeypatch.setattr(sm_mod, "extra_path", lambda: str(brew))
     assert sm_mod.git_exe() == str(exe)
+
+
+# ---- housekeeping: stale index.lock, hourly temp sweep (A15r) -----------------------------
+
+def _aged_lock(root, age_s):
+    lock = root / ".git" / "index.lock"
+    lock.write_text("", encoding="utf-8")
+    t = time.time() - age_s
+    os.utime(lock, (t, t))
+    return lock
+
+
+def test_stale_index_lock_removed_only_when_no_git_runs(root, monkeypatch):
+    running = {"git": True}
+    monkeypatch.setattr(sm_mod, "_git_running", lambda: running["git"])
+    young = _aged_lock(root, 60)
+    running["git"] = False
+    assert sm_mod.clear_index_lock(root) is False and young.exists()  # a commit may be running
+    old = _aged_lock(root, 3600)
+    running["git"] = True
+    assert sm_mod.clear_index_lock(root) is False and old.exists()  # git still runs
+    running["git"] = False
+    assert sm_mod.clear_index_lock(root) is True and not old.exists()
+    assert sm_mod.clear_index_lock(root) is False  # none left
+
+
+def test_process_list_decides_whether_git_runs(root, monkeypatch):
+    def broken():
+        raise OSError("no list")
+
+    monkeypatch.setattr(sm_mod, "_process_names", broken)
+    old = _aged_lock(root, 3600)
+    assert sm_mod.clear_index_lock(root) is False and old.exists()  # unreadable: it stays
+    monkeypatch.setattr(sm_mod, "_process_names", lambda: ["git-remote-https.exe"])
+    assert sm_mod.clear_index_lock(root) is False and old.exists()
+    monkeypatch.setattr(sm_mod, "_process_names", lambda: ["python.exe", "GitHubDesktop.exe"])
+    assert sm_mod.clear_index_lock(root) is True
+    assert isinstance(sm_mod._git_running(), bool)  # the real process list answers
+
+
+def test_sweep_cleans_temp_files_at_most_once_an_hour(root, clock, monkeypatch):
+    monkeypatch.setattr(sm_mod, "_swept_tmp", {})
+    now = [1000.0]
+    monkeypatch.setattr(sm_mod.time, "monotonic", lambda: now[0])
+    tmp = root / "concepts" / ".a.md.ab12cd34.tmp"
+
+    def leave():
+        tmp.write_text("half", encoding="utf-8")
+        os.utime(tmp, (time.time() - 7200,) * 2)
+
+    leave()
+    sweep(Vault(root), clock)
+    assert not tmp.exists()
+    leave()
+    now[0] += 3599
+    sweep(Vault(root), clock)
+    assert tmp.exists()  # inside the hour
+    now[0] += 2
+    sweep(Vault(root), clock)
+    assert not tmp.exists()
+
+
+def test_doctor_shows_the_last_commit_and_a_left_lock(root):
+    from keepfold import doctor
+    last, lock = doctor.check_git_state(root)
+    assert last[:2] == ("PASS", "Last vault commit") and last[2] != "none yet"
+    assert lock == ("PASS", "index.lock present", "no", "")
+    _aged_lock(root, 120)
+    last, lock = doctor.check_git_state(root)
+    assert lock[:3] == ("WARN", "index.lock present", "yes, 2 minutes ago")

@@ -1,0 +1,119 @@
+"""Every use of the mcp SDK's internals and provisional APIs, in one file (D7 §4.1), so an SDK
+bump (pinned exactly in pyproject.toml) touches only this module: the tool manager, the
+session's `client_params`, the middleware list (provisional: "the signature may change in a 2.x
+minor") and the names the tools' string annotations resolve to. The rest of the package uses
+the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers."""
+
+from __future__ import annotations
+
+import logging
+import sys
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+SDK_NAMES = ("Context", "Elicit", "ElicitationResult", "MCPServer", "Resolve")
+FIX_NEXT = "Fix the call as the message says and retry."  # mcp_server's default error `next`
+SHOW_NAMES, NAME_MAX = 5, 40  # caller-sent names echoed in the error: a bounded message
+
+
+def _shown(names: list[str]) -> str:
+    """At most SHOW_NAMES of the caller's names, each printable-only and cut to NAME_MAX."""
+    out = ", ".join("'" + "".join(c for c in n if c.isprintable())[:NAME_MAX] + "'"
+                    for n in names[:SHOW_NAMES])
+    return out + (f" and {len(names) - SHOW_NAMES} more" if len(names) > SHOW_NAMES else "")
+
+
+def inject_sdk_names(cls: type) -> None:
+    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the mcp_tools mixins):
+    the tools' string annotations (Context, the click's Resolve) resolve there."""
+    from mcp.server import mcpserver as sdk
+
+    names = {n: getattr(sdk, n) for n in SDK_NAMES}
+    for c in cls.__mro__[:-1]:  # not `object`
+        vars(sys.modules[c.__module__]).update(names)
+
+
+def client_name(ctx: Any) -> str:
+    """The MCP client's name from its `initialize` (or a stateless request's _meta envelope,
+    which the SDK copies into client_params); "" when the client sent none or there is no ctx."""
+    params = getattr(getattr(ctx, "session", None), "client_params", None)
+    return str(getattr(getattr(params, "client_info", None), "name", "") or "")
+
+
+def input_schemas(server: Any) -> dict[str, dict]:
+    """{tool name: its input JSON schema}, the live dicts tools/list serves (edit them in place)."""
+    return {t.name: t.parameters for t in server._tool_manager.list_tools()}
+
+
+async def tools_changed(ctx: Any) -> None:
+    """Tell the client of the tool call `ctx` that its tools/list changed: a
+    `notifications/tools/list_changed` on a handshake-era session, and an event on the server's
+    bus for 2026-07-28's `subscriptions/listen` streams (each a no-op on the other era).
+    Best effort: a client gone or a call from Python (no ctx) changes nothing."""
+    if ctx is None:
+        return
+    for send in (lambda: ctx.session.send_tool_list_changed(), ctx.notify_tools_changed):
+        try:
+            await send()
+        except Exception:  # noqa: BLE001  (no request context, or the stream is closed)
+            logging.getLogger(__name__).debug("tools/list_changed not sent", exc_info=True)
+
+
+def add_middleware(server: Any, fn) -> None:
+    """Append `fn(ctx, call_next)` to the server's middleware chain (innermost last)."""
+    server.middleware.append(fn)
+
+
+def add_profile(server: Any, pick, shape, route) -> None:
+    """TOOLS5 (D-10) tool profiles. `pick(client name)` names the client's profile;
+    `shape(profile, out)` edits the wire dict of `initialize` or 2026-07-28's `server/discover`
+    (the instructions) and `tools/list` in place; `route(pick, name, args)` gives the (name,
+    args) a `tools/call` runs, calling `pick` only when it needs the profile. Add it before
+    add_contract, which checks the routed call."""
+    async def profile(ctx, call_next):
+        p = ctx.params
+        if ctx.method == "tools/call" and isinstance(p, Mapping) and isinstance(
+                p.get("name"), str) and isinstance(p.get("arguments") or {}, Mapping):
+            sent = dict(p.get("arguments") or {})
+            name, args = route(lambda: pick(client_name(ctx)), p["name"], sent)
+            if (name, args) != (p["name"], sent):
+                ctx = replace(ctx, params={**p, "name": name, "arguments": args})
+            return await call_next(ctx)
+        out = await call_next(ctx)
+        if ctx.method in ("initialize", "server/discover", "tools/list") and isinstance(out, dict):
+            info = p.get("clientInfo") if isinstance(p, Mapping) else None
+            name = (str(info.get("name") or "") if isinstance(info, Mapping) else "") \
+                if ctx.method == "initialize" else client_name(ctx)  # no session params yet
+            shape(pick(name), out)
+        return out
+
+    add_middleware(server, profile)
+
+
+def add_contract(server: Any) -> None:
+    """Refuse a `tools/call` with an argument the tool's schema does not name, with Keepfold's
+    usual `invalid_argument` error naming the real ones. Without this the SDK drops an unknown
+    argument silently, or (a misspelt required one) fails pydantic validation with its own text.
+    Answered here, before validation: a tool wrapper never sees the call when the misspelling
+    leaves a required argument missing."""
+    async def contract(ctx, call_next):
+        p = ctx.params
+        if ctx.method != "tools/call" or not isinstance(p, Mapping):
+            return await call_next(ctx)
+        name, args = p.get("name"), p.get("arguments")
+        tool = server._tool_manager.get_tool(name) if isinstance(name, str) else None
+        if tool is None or not isinstance(args, Mapping):  # the SDK answers these itself
+            return await call_next(ctx)
+        props = tool.parameters.get("properties", {})
+        if not (unknown := sorted(set(args) - set(props))):
+            return await call_next(ctx)
+        known = ", ".join(props) or "none"
+        err = {"error": "invalid_argument",
+               "message": f"{name} has no argument{'s' * (len(unknown) > 1)} "
+                          f"{_shown(unknown)}; its arguments are: {known}.",
+               "next": FIX_NEXT}
+        # the tool's own result conversion: the same wire shape as any tool's error dict
+        return tool.fn_metadata.convert_result(err)
+
+    add_middleware(server, contract)

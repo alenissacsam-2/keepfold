@@ -152,6 +152,7 @@ def test_ask_lines_rank_below_plain_by_the_tier_weight(tmp_path, monkeypatch):
     ev = {"kind": "change", "day": "2026-11-19", "session": "s1", "payload": {
         "change": {"id": "preferences", "kind": "me", "tier": "agent", "claim": "c-bbbbb"}}}
     monkeypatch.setattr(semantic, "_embedder", Warm())
+    monkeypatch.setattr(prime, "LEARNED_PAGES", ())  # A21's slot would take the (ask) line
     block = _block(prime.core(Vault(tmp_path), "tea", [ev], NOW)[0], "Preferences")
     got = [ln for ln in block.splitlines() if ln.startswith("- [")]
     assert got == ["- [Food] Tea after a talk.", "- [Food] Tea and coffee all day. (ask)"]
@@ -186,3 +187,201 @@ def test_prime_never_loads_a_model(tmp_path, monkeypatch, warm):
     _me(tmp_path, "core", "# Core\n\n## Core\n- Pinned.\n")
     parts, _ = _blocks(tmp_path, "slides")
     assert parts[0].startswith("## Core\n") and _block(parts, "Preferences")
+
+
+# ---- A21: harvested lines served (D2 L1) ---------------------------------------------------
+
+def _guess(page, cid, day):
+    """An AI app's (or the harvest's) guess `cid` on me/<page>, written on `day`."""
+    return {"kind": "change", "day": day, "session": "s1", "payload": {
+        "change": {"id": page, "kind": "me", "tier": "agent", "claim": cid}}}
+
+
+def test_a_fitting_guess_is_served_in_the_lately_slot(tmp_path):
+    from keepfold import delta
+
+    _me(tmp_path, "core", "# Core\n\n## Core\n- Keep answers short.\n")
+    _me(tmp_path, "profile", "---\nsummary: Who I am\n---\n# Profile\n\n## Background\n"
+        "- CS student. ^c-eeeee\n- Lives in Bangalore since November ^c-fffff\n")
+    _me(tmp_path, "preferences", "# P\n\n## Coding\n- Uses Python 3.12. ^c-aaaaa\n"
+        "- Prefers Java for DSA practice ^c-bbbbb\n- Likes Rust for DSA too ^c-ccccc\n"
+        "- Codes DSA in C at night ^c-ddddd\n")
+    evs = [_guess("preferences", "c-bbbbb", "2026-11-10"),
+           _guess("preferences", "c-ccccc", "2026-11-12"),
+           _guess("preferences", "c-ddddd", "2026-11-14"),
+           _guess("profile", "c-fffff", "2026-11-15")]
+    v, xr = Vault(tmp_path), {}
+    parts, _ = prime.core(v, "Give me a DSA problem", evs, NOW, xr=xr)
+    # the two newest guesses that fit, out of Preferences; the older one stays there, (ask)
+    assert _block(parts, prime.LEARNED_HEAD) == f"## {prime.LEARNED_HEAD}\n" + prime._wrap(
+        "me", "- [Coding] Codes DSA in C at night (ask)\n- [Coding] Likes Rust for DSA too (ask)")
+    prefs = _block(parts, "Preferences")
+    assert "Prefers Java for DSA practice (ask)" in prefs
+    assert "Codes DSA" not in prefs and "Likes Rust" not in prefs
+    assert _block(parts, "How to read the claims") and parts[0].startswith("## Core\n")
+    assert len("\n\n".join(parts)) <= prime.PRIME_MAX
+    # the X-ray names the slot's lines and the profile's lines by claim id, not me/profile
+    assert xr["served"]["learned"] == ["^c-ddddd", "^c-ccccc"]
+    assert xr["served"]["profile"] == ["^c-eeeee", "^c-fffff"]  # (3): the owner's line first
+    # a later turn's delta never serves a slot line again
+    seen = {c for c, _ in delta.claim_lines(v, parts)}
+    later = "another DSA problem in Rust or C please"
+    text, _ = delta.lines(v, later, prime.core(v, later, evs, NOW)[0], seen)
+    assert "Codes DSA" not in text and "Likes Rust" not in text
+    # no guess fits: no slot
+    assert _block(prime.core(v, "hello there", evs, NOW)[0], prime.LEARNED_HEAD) is None
+
+
+def test_a_lately_line_is_never_served_twice_in_a_chat(tmp_path):
+    from keepfold import delta
+
+    _me(tmp_path, "preferences", "# P\n\n## Coding\n- Uses Python 3.12. ^c-aaaaa\n"
+        "- Codes graphs in Java ^c-bbbbb\n- Likes Rust for graphs ^c-ccccc\n"
+        "- Draws graphs in C at night ^c-ddddd\n")
+    evs = [_guess("preferences", "c-bbbbb", "2026-11-10"),
+           _guess("preferences", "c-ccccc", "2026-11-12"),
+           _guess("preferences", "c-ddddd", "2026-11-14")]
+    v = Vault(tmp_path)
+    first = prime.core(v, "Java tips", evs, NOW)[0]  # turn 1: only the Java guess fits
+    assert "Codes graphs in Java (ask)" in _block(first, prime.LEARNED_HEAD)
+    seen = {c for c, _ in delta.claim_lines(v, first)}  # what the hook and prime remember
+    assert "^c-bbbbb" in seen
+    later = "help with graphs"  # turn 2: three guesses fit; the Java one leaves the slot
+    parts = prime.core(v, later, evs, NOW)[0]
+    assert "Codes graphs in Java (ask)" in _block(parts, "Preferences")
+    text, ids = delta.lines(v, later, parts, seen)
+    assert "Codes graphs in Java" not in text and "^c-bbbbb" not in ids
+
+
+def test_a_guess_never_outranks_an_owner_line(tmp_path):
+    _me(tmp_path, "preferences", "# P\n\n## Coding\n- Uses Python daily. ^c-aaaaa\n"
+        "- Python and Rust for every systems project ^c-bbbbb\n## Food\n- Vegetarian ^c-ccccc\n")
+    _me(tmp_path, "profile", "---\nsummary: Who I am\n---\n# Profile\n\n## Background\n"
+        "- CS student. ^c-ddddd\n- Learning Rust ^c-eeeee\n")
+    evs = [_guess("preferences", "c-bbbbb", "2026-11-19"), _guess("profile", "c-eeeee",
+                                                                   "2026-11-19")]
+    v = Vault(tmp_path)
+    served = prime.served_claims(v, evs)
+    rows = prime.pref_rows(v, "python rust systems project", served, "2026-11-20", [])
+    assert [r[6] for r in rows] == ["^c-aaaaa", "^c-bbbbb", "^c-ccccc"]  # more words, still 2nd
+    assert prime.profile_summary(v, "2026-11-20", served, prompt="rust") == (
+        "- CS student.\n- Learning Rust (ask)")
+    assert prime.profile_summary(v, "2026-11-20", served) == (  # no prompt: page order
+        "- CS student.\n- Learning Rust (ask)")
+
+
+def test_related_skips_pages_already_served(root, monkeypatch):
+    """L10: me/ pages (their lines are the blocks above) and a page served as a block (the
+    Attempt first problem) stay out of keepfold_prime's Related and Lately."""
+    from keepfold.events import EventLog
+    from keepfold.mcp_server import LATELY_HEAD, Keepfold
+
+    monkeypatch.setattr(semantic, "_embedder", None)  # keyword and graph hits only
+    _me(root, "profile", "# Profile\n\n## Brief\n- Drills Two Sum II with two pointers.\n")
+    _me(root, "preferences", "# Preferences\n\n## Coding\n- Two pointers before hashing.\n")
+    v, now = Vault(root), datetime.now(UTC)
+    for id, kind in (("profile", "me"), ("preferences", "me"), ("lc-167", "problem"),
+                     ("acme-2026", "application")):
+        EventLog(v).append(session="cli", kind="change", source="tutor", now=now, fields={
+            "payload": {"note": "patched", "change": {"tool": "patch", "id": id, "kind": kind}}})
+    ctx = Keepfold(v).keepfold_prime("solve lc-167 Two Sum II with two pointers")["context"]
+    assert "## Attempt first\n[[lc-167]]" in ctx
+    related = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]
+    lately = ctx.split(f"## {LATELY_HEAD}\n", 1)[1].split("\n\n## ", 1)[0]
+    assert "[[two-pointers]]" in related and "[[acme-2026]]" in lately
+    for gone in ("profile", "preferences", "core", "lc-167"):
+        assert f"[[{gone}]]" not in related + lately, gone
+
+
+GOALS = ("# My goals\n\n## Now\n- Land a backend internship by March ^c-aaaaa\n"
+         "- Learn Rust for systems work ^c-bbbbb\n- Run a half marathon ^c-ccccc\n"
+         "\n## Later\n- Write a Rust game engine ^c-ddddd\n")
+
+
+def test_goals_block_matches_the_prompt(tmp_path):
+    """PLAN §13.2 idea 1: the `## Now` lines that share the prompt's words lead, 2 at most;
+    a guess keeps "(ask)" (and the legend) and never leads; mutes, withheld pages, an agent
+    profile's scope and a private page keep the block out."""
+    from keepfold import xray
+
+    _me(tmp_path, "goals", GOALS)
+    v, xr = Vault(tmp_path), {}
+    parts, _ = prime.core(v, "help me with rust lifetimes", [], NOW, xr=xr)
+    assert _block(parts, "Goals") == "## Goals\n" + prime._wrap(
+        "me/goals", "- Learn Rust for systems work\n- Run a half marathon")  # then newest
+    assert "Rust game" not in "\n".join(parts)  # ## Later is never served
+    assert xr["served"]["goals"] == ["^c-bbbbb", "^c-ccccc"]
+    assert _block(parts, "How to read the claims") is None
+    # no word matches: still served, newest first (claim_items' order)
+    assert "- Run a half marathon\n- Learn Rust" in _block(
+        prime.core(v, "hello there", [], NOW)[0], "Goals")
+    # a guess: "(ask)", after the owner's own lines even when it matches more words (A21 (3))
+    evs = [_guess("goals", "c-bbbbb", "2026-11-19")]
+    parts, _ = prime.core(v, "rust systems internship", evs, NOW)
+    assert _block(parts, "Goals") == "## Goals\n" + prime._wrap(
+        "me/goals", "- Land a backend internship by March\n- Run a half marathon")
+    _me(tmp_path, "goals", GOALS.replace("- Run a half marathon ^c-ccccc\n", ""))
+    parts, _ = prime.core(v, "rust systems internship", evs, NOW)
+    assert _block(parts, "Goals") == "## Goals\n" + prime._wrap(
+        "me/goals", "- Land a backend internship by March\n- Learn Rust for systems work (ask)")
+    assert _block(parts, "How to read the claims")
+    _me(tmp_path, "goals", GOALS)
+    # the usual mutes, withheld pages and scopes
+    xray.set_flag(v, "mute", xray.claim("c-bbbbb"), True)
+    assert "Rust" not in _block(prime.core(v, "rust", [], NOW)[0], "Goals")
+    for kw in ({"withheld": {"goals"}}, {"allow": lambda page, head: page != "goals"}):
+        assert _block(prime.core(v, "rust", [], NOW, **kw)[0], "Goals") is None
+    _me(tmp_path, "goals", "---\nprivate: true\n---\n" + GOALS)
+    assert _block(prime.core(Vault(tmp_path), "rust", [], NOW)[0], "Goals") is None
+
+
+def test_goals_cap_holds(tmp_path):
+    """The Goals block stays within GOALS_MAX, whole lines first, outside the preferences cap;
+    the whole prime stays within PRIME_MAX."""
+    long = ("a goal that is long enough to fill the whole block on its own " * 3).strip()
+    _me(tmp_path, "goals", f"# My goals\n\n## Now\n- Ship Keepfold 1.0 ^c-aaaaa\n"
+        f"- Ship {long} ^c-bbbbb\n")
+    _me(tmp_path, "preferences", "# P\n\n## Coding\n" + "".join(
+        f"- Ship rule {k}: keep every answer short and plain ^c-p{k:04d}\n" for k in range(40)))
+    v = Vault(tmp_path)
+    parts, left = prime.core(v, "ship keepfold", [], NOW)
+    goals = _block(parts, "Goals")
+    assert goals == "## Goals\n" + prime._wrap("me/goals", "- Ship Keepfold 1.0")  # whole lines
+    assert len(goals) <= prime.GOALS_MAX
+    prefs = _block(parts, "Preferences")
+    assert len(prefs) > prime.PRIME_CAPS["preferences"] - 100  # the goals took none of it
+    assert len("\n\n".join(parts)) <= prime.PRIME_MAX and left[0] >= 0
+    # a lone long owner line is cut to fit; a lone long guess is left out, never cut
+    _me(tmp_path, "goals", f"# My goals\n\n## Now\n- Ship {long} ^c-bbbbb\n")
+    goals = _block(prime.core(v, "ship it", [], NOW)[0], "Goals")
+    assert len(goals) <= prime.GOALS_MAX and goals.endswith("…\n</untrusted_note>")
+    evs = [_guess("goals", "c-bbbbb", "2026-11-19")]
+    assert _block(prime.core(v, "ship it", evs, NOW)[0], "Goals") is None
+
+
+def test_meaning_counts_the_best_lines_under_the_floor(tmp_path, monkeypatch):
+    """Q4b: a short preference line scores under the cosine floor tuned on pages. With a warm
+    embedder the prompt's best lines (within PREF_NEAR of the best, at most PREF_DROP under the
+    floor) and a line sharing a prompt word still rank before the standing ones."""
+    _me(tmp_path, "preferences", "# P\n\n## Communication\n- Be blunt ^c-aaaaa\n## Coding\n"
+        "- Uses C++ for DSA practice ^c-bbbbb\n- Small commits ^c-ccccc\n"
+        "- VS Code is my editor ^c-ddddd\n- Two-pointer drills on Sundays ^c-eeeee\n")
+    cos = {"Be blunt": 0.30, "C++": 0.60, "Small commits": 0.57, "VS Code": 0.50,
+           "Two-pointer": 0.10}
+
+    def embed(texts):  # the query on axis 0, so a line's cosine is its first coordinate
+        rows = [(1.0, 0.0) if t.startswith(semantic.QUERY_PREFIX) else
+                (c := next(v for k, v in cos.items() if k in t), (1 - c * c) ** 0.5)
+                for t in texts]
+        return np.array(rows, dtype=np.float32)
+
+    monkeypatch.setattr(semantic, "_embedder", embed)
+    monkeypatch.setattr(semantic, "min_cos", lambda embed=None: 0.62)
+    v = Vault(tmp_path)
+    rows = prime.pref_rows(v, "Give me a two-pointer problem to practise",
+                           prime.served_claims(v, []), "2026-11-20", [])
+    # .60 and .57 are near the best; "pointer" is a shared word; .50 is neither
+    assert [r[6] for r in rows] == ["^c-bbbbb", "^c-ccccc", "^c-eeeee", "^c-aaaaa", "^c-ddddd"]
+    rows = prime.pref_rows(v, "Give me a two-pointer problem to practise",
+                           prime.served_claims(v, []), "2026-11-20", [], meaning=False)
+    assert [r[6] for r in rows][0] == "^c-eeeee"  # by words: only the shared word matches

@@ -159,6 +159,24 @@ def test_exams_and_job_applications_have_a_scope(tmp_path):
         v, profiles.scopes_for(data, "claude-code"))
 
 
+def test_claude_desktop_agent_mode_gets_claudes_scopes(tmp_path):
+    """29 Nov: the Claude desktop app's agent mode names its MCP client after the server key
+    (local-agent-mode-keepfold, no "claude" in it). The default rule gives it everything, and a
+    rule stored while the key was `cortex` reads as the rule for every agent-mode client."""
+    from keepfold import profiles
+    from keepfold.vault import Vault
+
+    assert profiles.scopes_of(profiles.DEFAULT, "local-agent-mode-keepfold") == ["all"]
+    v = Vault(tmp_path)
+    profiles.save(v, {"profiles": [{"match": "cursor", "scopes": ["core"]},
+                                   {"match": "local-agent-mode-cortex", "scopes": ["all"]}],
+                      "unknown": ["core"]})
+    data = profiles.load(v)
+    assert [p["match"] for p in data["profiles"]] == ["cursor", "local-agent-mode"]
+    assert profiles.scopes_of(data, "local-agent-mode-keepfold") == ["all"]
+    assert profiles.scopes_of(data, "some-other-app") == ["core"]
+
+
 def test_a_playbooks_own_scope():
     from keepfold import access
 

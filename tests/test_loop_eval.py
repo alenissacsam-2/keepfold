@@ -14,8 +14,8 @@ from keepfold.cli import app
 
 @pytest.mark.slow
 def test_wave_a_bars():
-    """The whole run (about 40 s). Today's numbers (D2 §2) as floors: A21 and A22 raise them
-    (0 silent retirements; Related 7 of 9 in the hook), a later change may not lower them."""
+    """The whole run (about 40 s). Today's numbers (D2 §2, raised by A21) as floors: A22 raises
+    them (Related 7 of 9 in the hook, A22), a later change may not lower them."""
     n = loop_eval.run()
     out = loop_eval.summary(n)
     for want in ("Items lost of 26", "Decisions and projects proposed, of 6",
@@ -24,13 +24,19 @@ def test_wave_a_bars():
         assert want in out
     assert (n["items"], n["decisions_projects"], n["related_expected"], n["must_total"]) == (
         26, 6, 9, 37)
-    assert n["lost"] <= 4 and n["me_line"] >= 6 and n["text_only"] >= 16
+    # me_line 6 -> 5 with A11 (D-15): a //tag in an imported chat only proposes (Review), so it
+    # is no saved line about you; it is not lost either. Wave B's KEEP and TIER0 (29 Nov): lost
+    # 4 -> 1 (g20, the Chat-tab turn), me_line 5 -> 12. The layers are exclusive, so an item
+    # promoted to a line about you leaves "chat text only": the floor is on the two together.
+    assert n["lost"] <= 1 and n["me_line"] >= 12 and n["me_line"] + n["text_only"] >= 25
     assert n["decisions_projects_proposed"] >= 0  # nothing yet: a later fix raises it
-    assert n["guess_served"] >= 0  # nothing yet: A21's "Learned lately" slot raises it
-    assert n["related_hook"] >= 0 and n["related_mcp"] >= 7  # A22: hook 7 of 9
-    assert n["silent_retirements"] <= 1  # A21: 0
-    assert n["must_hook"] >= 25 and n["must_mcp"] >= 26 and n["must_hook_grown"] >= 18
-    assert n["tier0_hits"] >= 9 and n["found_5"] >= 12
+    # A21's slot matches by prompt words; the corpus's fits share none (they need meaning)
+    assert n["guess_served"] >= 0
+    assert n["related_hook"] >= 7 and n["related_mcp"] >= 7  # A22: the hook's own Related
+    assert n["silent_retirements"] == 0  # A21: a quoted guess asks Still true? instead
+    # A21, then A22 (29 Nov: 27, 27, 20)
+    assert n["must_hook"] >= 27 and n["must_mcp"] >= 27 and n["must_hook_grown"] >= 20
+    assert n["tier0_hits"] >= 19 and n["found_5"] >= 12  # TIER0 (29 Nov): 9 -> 19 of 25
     assert n["negatives_saved"] == 0  # the roleplay and the "second version" reaction stay out
 
 

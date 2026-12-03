@@ -36,6 +36,8 @@ def test_add_each_kind_with_fields_and_summary(root):
         n = await add(call, "note", "Windows shrink", fields={"note_type": "structure"})
         bad = await add(call, "resource", "X", fields={"status": "lost"})
         assert bad["error"] == "invalid_argument"
+        both = await add(call, "decision", "Y", fields={"context": "x", "status": "decided"})
+        assert "context" in both["message"] and "accepted" in both["message"]  # one retry
         assert {d["path"], n["path"], p["path"]} == {
             "decisions/use-sqlite.md", "notes/windows-shrink.md", "projects/keepfold-app.md"}
 

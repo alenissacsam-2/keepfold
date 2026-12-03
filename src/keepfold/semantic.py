@@ -16,16 +16,23 @@ other missing chunks for at most RECALL_BUDGET; `keepfold model build` builds th
 Private pages and raw/ never enter the index, so they are never embedded. Background work (the
 browse import) runs inside `background()`: a copy of the model capped at half the cores, at
 below-normal priority; a query never waits on the cap. Each model (the embedder, the capped
-copy, the reranker) is dropped after IDLE_UNLOAD seconds unused and loaded again on its next
+copy) is dropped after IDLE_UNLOAD seconds unused and loaded again on its next
 use, and runs without onnxruntime's CPU arena (ARENA), so an idle process gives its memory back
 (docs/benchmarks/memory.md). Only a person's use keeps a model: background work loads nothing
 until it embeds, drops the capped copy when it ends and never restarts the main model's idle
 clock (`_Held.use(touch=False)`, `loaded_embedder`). When the last model goes (an idle drop or
 a background run's end), the process empties its working set (TRIM, `_trim_if_none`).
 
-An optional cross-encoder (`RERANK_MODEL`, same cache dir, same download rule) reorders the top
-`RERANK_POOL` hits; it never changes a hit's `score` or `match`. `rerank: false` in
-~/.keepfold/config.yaml turns it off. `fuse="rrf"` is an eval-only alternative to the weighted sum.
+The weighted sum's floor and weights are per model (`FUSION`, `fusion()`). `fuse="rrf"` is an
+eval-only alternative to the weighted sum.
+
+SEARCH4c, presets (`PRESETS`): `fast` (the default, bge-small) and `meaning` (EmbeddingGemma 2),
+picked by `search_model` in the config (`chosen`). Each model has its own stores: the fast one
+today's file names, any other one the same names with its tag (`store_rel`); a store's settings
+name its model and dims, so two models never mix. Search uses `active()`: the chosen preset once
+its stores for the vault are complete (`build` marks them), else the fast one, so a switch never
+leaves search without vectors and never re-embeds on its own. Queries carry QUERY_PREFIX as
+today; a model with other prefixes swaps it for its own (`_prefixed`).
 """
 
 from __future__ import annotations
@@ -41,25 +48,32 @@ import sys
 import threading
 import time
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
-from keepfold import quarantine, vecstore
+from keepfold import quarantine, translit, vecstore
 from keepfold.events import local_day
-from keepfold.index import BM25, STOPWORDS, Index, _one_line, aliases
+from keepfold.index import (
+    BM25,
+    PHON_BM25,
+    PHON_SCRIPT,
+    STOPWORDS,
+    Index,
+    _one_line,
+    aliases,
+    han_terms,
+)
+from keepfold.textnorm import HAN_RE, MARKS, WORD_RE, mostly_non_latin, normalize_for_search
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
 
 log = logging.getLogger(__name__)
 
 MODEL = "BAAI/bge-small-en-v1.5"
-RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
-RERANK_POOL = 30
-# PLAN-0.7 §5.0 fix 3: the rerank costs ~2 s a search; it runs only when the third fused score
-# is within this share of the top one; the blend (`_blend`) rarely moves a clear top hit
-RERANK_MARGIN = 0.2
 RRF_K = 60
 NOT_SET_UP = "semantic search not set up; run `keepfold model download`"
 CACHE = ".keepfold/vectors.db"  # the vector store (keepfold.vecstore)
@@ -72,15 +86,81 @@ CHUNKING = [BODY_CHARS, CHUNK_CHARS, CHUNK_OVERLAP]  # in the cache meta: a chan
 RECALL_BUDGET = 1.0  # seconds of extra-chunk embedding per recall; `keepfold model build` the rest
 HEAD_BUDGET = 1.0  # seconds of missing chunk-0 embedding per recall (a lost cache, an import)
 TAIL_BATCH = 8  # chunks per embed call under a budget, so it overshoots by about one second
-W_COS, W_KW = 0.7, 0.3
-# With the query prefix, bge-small scores unrelated pages ~0.45-0.56 (median ~0.5) and real
-# matches >= 0.7 (measured on a real vault): below this a page is not similar at all.
-# One constant on purpose: tune it on real queries (RETR-1), never per call.
-# A page's best of ~6 chunks sits higher than one head vector, so the floor went from 0.6 to
-# 0.62: the quantile where the same share of (page, query) pairs passes as heads did at 0.6
-# (3.6%, measured over 30 queries on a 5,214-page vault; labels unused).
-MIN_COS = 0.62
-MIN_KW_COVER = 0.5  # under MIN_COS, a keyword hit must match this share of the query's terms
+W_PHON = 0.6  # SEARCH3b: the phonetic arm's weight, as a share of the keyword arm's (w_kw)
+
+
+class Fusion(NamedTuple):
+    """How `recall` fuses its arms for one embedding model (`fusion`): `floor`, the cosine
+    under which a page is not similar at all (each model has its own cosine scale); `w_cos`
+    and `w_kw`, the weights of the cosine and of BM25 scaled to the query's best hit;
+    `chat`, an imported chat page's score factor (`_factors`) unless `chats`; `english`, an
+    English-only model, whose cosine for a question mostly in another script is noise
+    (`cosine_counts`); `low`, `recall(near=True)`'s floor once some page reaches `floor`
+    (None: `floor`), so a question with a real match also gets its near misses, and one with
+    none still gets nothing. Every other caller and floor reader (`min_cos`) keeps `floor`."""
+    floor: float
+    w_cos: float
+    w_kw: float
+    chat: float
+    english: bool = False
+    low: float | None = None
+
+
+# SEARCH4b, on scripts/bench_search.py (fitted on its even-numbered questions, the odd ones held
+# out). Only the floor differs per model: w_cos 0.4-0.7 fitted within 0.01 on both, so the
+# weights stay 0.7/0.3. bge-small: with the query prefix it scores unrelated pages ~0.45-0.56 and
+# real matches >= 0.7 (a real vault); 0.62 is the quantile where the same share of (page, query)
+# pairs passes as heads did at 0.6 (3.6%, 30 queries on a 5,214-page vault), and the bench's
+# English zero-hit questions need it (at 0.58 one of them gets a hit). EmbeddingGemma 2
+# sits higher (unrelated ~0.52-0.62, answers ~0.63-0.86): 0.66. Chat pages x0.8, not 0.6: the
+# old weight cost 0.03-0.04 nDCG@10 on both models; 1.0 scored higher still, but the made-up
+# fixture often has the chat as the answer, so they keep a light down-rank.
+# SQ2 (0.9.0), same fit split, the 38 held-out questions read only after choosing:
+# bge-small low 0.56 (the gate stays 0.62, so zero-hit questions keep Empty .50; a plain floor
+# under 0.61 drops it to .25): fit .749 -> .769, all .743 -> .764; lows 0.50-0.56 all score
+# .764-.766, 0.56 is the plateau's top, the edge of the real-vault unrelated range. Only
+# keepfold_recall's own ranked list reads it (`near`): a date filter or sort over the wider pool
+# picked near misses as "the first" (recall's path questions .521 -> .480), and Chat lost on the
+# fit split (.554 -> .545), so they and every other caller keep `floor`. Gemma: a low floor costs
+# it (0.60-0.64 all under 0.66 at every chat weight), chat 0.9 wins: fit .851 -> .872, all .855
+# -> .869. Tried and not taken: w_cos 0.5-0.8 for bge, W_PHON 0.3-1.0 (within .005), a floor of the
+# query's median + 0.06-0.14 (bge all .742-.750, Malayalam down .02-.05), gemma w_cos 0.8-0.9
+# (fit +.003-.006, the grid's edge).
+FUSION = {
+    "BAAI/bge-small-en-v1.5": Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True,
+                                     low=0.56),
+    "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.9),
+}
+DEFAULT_FUSION = Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8)  # a model not measured
+
+
+def _model_name() -> str:
+    """The model this process embeds with, the key of FUSION: the loaded embedder's
+    (`load_embedder`), else the fast preset's. Tests and the bench replace it."""
+    m = getattr(_embedder, "model", None)
+    return m if isinstance(m, str) else MODEL
+
+
+def fusion(embed=None) -> Fusion:
+    """The FUSION entry of `embed`'s model (a real embedder carries `model`), else of
+    `_model_name()`; DEFAULT_FUSION for a model it does not list."""
+    m = getattr(embed, "model", None)
+    return FUSION.get(m if isinstance(m, str) else _model_name(), DEFAULT_FUSION)
+
+
+def min_cos(embed=None) -> float:
+    """The model's cosine floor (`fusion`): under it a page is not similar to the query."""
+    return fusion(embed).floor
+
+
+def cosine_counts(text: str, embed=None) -> bool:
+    """Whether the model's cosine (`fusion`) means anything for `text`: not for a question mostly
+    in a non-Latin script under an English-only model (bge-small), which recall then ranks by
+    its keyword and phonetic arms alone."""
+    return not (fusion(embed).english and mostly_non_latin(text))
+
+
+MIN_KW_COVER = 0.5  # under the floor, a keyword hit must match this share of the query's terms
 # PLAN-0.7 §5.0 fix 2: a question's frame ("how many", "did I", "remember") is in almost no
 # answer page, so it held the right page's keyword cover under MIN_KW_COVER; these words leave
 # the cover and the BM25 (`_terms`) unless the query is nothing else (D20 F2's frame list).
@@ -90,10 +170,51 @@ QUESTION_WORDS = frozenset(
     "everything please many much long one two three four five six seven eight nine ten first "
     "second third last different named called say says said kind type vault note notes "
     "mine".split())
+# The same in Devanagari and Malayalam script: postpositions, pronouns, helper verbs and
+# question words, chosen from the grammar and not from the bench's questions. Few pages share
+# a script, so BM25 weighed "की" or "എന്തൊക്കെ" like a rare word (bench, 2 Dec 2026: nDCG all
+# bge .764 -> .780, Gemma .868 -> .873, Gemma Empty .50 -> .75, held-out up on both; the same
+# words romanised, "kya", "mein", went nowhere or down, so they stay).
+QUESTION_WORDS |= frozenset(normalize_for_search(w) for w in (
+    "का की के को में मे से पर ने है हैं था थी थे हो हूँ हूं और या भी तो ही एक यह वह ये वे इस उस "
+    "इन उन क्या कैसे कैसा कैसी कौन कब कहाँ कहां क्यों लिए लिये अपने अपना अपनी मैं मेरा मेरी मेरे "
+    "मुझे हम हमें हमारा तुम आप कि जो कुछ वाला वाले वाली करना करें करने करते चाहिए होता होती होते "
+    "बारे "
+    "എന്ത് എന്താണ് എന്തൊക്കെ എങ്ങനെ എവിടെ എപ്പോൾ എന്തിന് എന്തുകൊണ്ട് ആര് ഏത് ഏതാണ് ഒരു ഈ ആ "
+    "ആണ് ഉണ്ട് ഇല്ല വേണം എന്ന് എന്നാൽ അത് ഇത് എന്റെ എനിക്ക് ഞാൻ നമ്മുടെ നിങ്ങൾ കൂടെ പോലെ മാത്രം"
+    ).split())
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge, queries only
+# SEARCH4c: the search model presets. `tag` names the model's stores (`store_rel`; "" keeps
+# today's names); `batch` is fastembed's batch per model call (its peak RAM); `onnx`, how to
+# load an export fastembed does not list (as scripts/bench_search.py). Sizes and RAM: the
+# SEARCH4a bench (docs/design/v11/SEARCH-PLAN.md); licences: the Hugging Face cards, 29 Nov 2026.
+DEFAULT = "fast"
+PRESETS = {
+    "fast": {"model": MODEL, "hf": "Qdrant/bge-small-en-v1.5-onnx-Q",  # what fastembed fetches
+             "dim": 384, "query": QUERY_PREFIX, "passage": "", "tag": "",
+             "size": "about 65 MB", "ram": "about 0.5 GB", "languages": "English",
+             "licence": "MIT", "licence_url": "https://huggingface.co/BAAI/bge-small-en-v1.5"},
+    "meaning": {"model": "onnx-community/embeddinggemma-2-ONNX", "dim": 768,
+                "query": "task: search result | query: ", "passage": "title: none | text: ",
+                "tag": "embeddinggemma-2", "size": "about 200 MB", "ram": "about 2 GB",
+                "languages": "many languages, Hindi and Malayalam among them",
+                "licence": "Apache 2.0",
+                "licence_url": "https://ai.google.dev/gemma/docs/gemma_4_license",
+                # its base model's card (google/embeddinggemma-2): "Deployments must adhere to
+                # the Gemma Prohibited Use Policy"; neither card is gated or asks to accept terms
+                "policy": "the Gemma Prohibited Use Policy",
+                "policy_url": "https://ai.google.dev/gemma/prohibited_use_policy",
+                # peak RAM of a background build (29 Nov 2026): 150 short pages 518 MB at 8, 711
+                # at 16, 1128 at 32, 1967 at 64 (fastembed's default), all in 31-35 s; 40 long
+                # notes (218 full chunks) 1234 MB at 8, 2177 at 16, 142 vs 147 s
+                "batch": 8,
+                "onnx": {"file": "onnx/model_q4.onnx", "extra": ["onnx/model_q4.onnx_data"],
+                         "output": "sentence_embedding", "gb": 0.17, "max_len": 2048,
+                         "empty": ["image_features", "video_features", "audio_features"]}},
+}
+MARKER = ".complete"  # doctor.MODEL_READY: `keepfold model download` writes it when done
 DECAY = 0.5  # score factor per graph hop
 MAX_LIMIT = 20
-CHAT_WEIGHT = 0.6  # imported chat transcripts are long and noisy: the user's own pages win ties
 # a page whose status says it no longer holds, so an old decision never outranks its successor
 STALE_WEIGHT = 0.5
 STALE = {("decision", "superseded"), ("decision", "retired"), ("project", "archived"),
@@ -114,8 +235,6 @@ PROGRESS_S = 5.0  # a long embedding pass says how far it got
 _MEM: dict[Path, tuple] = {}
 _embedder = None
 _EMBED_LOCK = threading.Lock()
-_reranker = None
-_RERANK_LOCK = threading.Lock()  # not _EMBED_LOCK: a query embedding never waits for this load
 
 
 def models_dir() -> Path:
@@ -123,33 +242,180 @@ def models_dir() -> Path:
     return Path.home() / ".keepfold" / "models"
 
 
+def chosen() -> str:
+    """The preset `search_model` in ~/.keepfold/config.yaml names; DEFAULT when it is missing or
+    unknown."""
+    from keepfold.taint import config
+
+    p = config().get("search_model")
+    return p if isinstance(p, str) and p in PRESETS else DEFAULT
+
+
+def marker(preset: str) -> str:
+    """The file in models_dir() a finished `keepfold model download` of `preset` leaves."""
+    return MARKER if preset == DEFAULT else f"{MARKER}-{PRESETS[preset]['tag']}"
+
+
+def _folder(model: str) -> str:
+    """fastembed's (Hugging Face's) cache folder of the repo `model` in models_dir()."""
+    return f"models--{model.replace('/', '--')}"
+
+
+def model_files(preset: str) -> list[Path]:
+    """`preset`'s files in models_dir() (its download and its marker), those that exist."""
+    s, d = PRESETS[preset], models_dir()
+    return [p for p in (d / _folder(s.get("hf", s["model"])), d / marker(preset)) if p.exists()]
+
+
+def downloaded(preset: str) -> bool:
+    """`preset`'s model is whole: its download finished (`marker`). The fast preset's older
+    downloads have no marker; they count when models_dir() holds files of it, none left
+    half-written (Hugging Face's `*.incomplete`); another preset's files do not count."""
+    d = models_dir()
+    if (d / marker(preset)).is_file():
+        return True
+    if preset != DEFAULT or not d.is_dir():
+        return False
+    others = {n for p, s in PRESETS.items() if p != DEFAULT
+              for n in (marker(p), _folder(s["model"]))}
+    mine = [x for x in d.iterdir() if x.name not in others]
+    return bool(mine) and not any(x.name.endswith(".incomplete") or (
+        x.is_dir() and next(x.rglob("*.incomplete"), None)) for x in mine)
+
+
+def store_rel(rel: str, model: str = MODEL) -> str:
+    """The store `rel` (a .db under .keepfold) of `model`: the fast preset's under `rel` itself,
+    so its users never rebuild; another model's with its tag (vectors-embeddinggemma-2.db)."""
+    tag = next((s["tag"] for s in PRESETS.values() if s["model"] == model),
+               re.sub(r"[^\w.-]+", "-", model.rsplit("/", 1)[-1]).lower())
+    return f"{rel[:-3]}-{tag}.db" if tag else rel
+
+
+def model_of(embed, dim: int | None = None) -> str:
+    """The model `embed` is (its `model`; a test's fake is the fast one).
+    A wrapper keeps it with functools.wraps (app.actions' watched_embed does).
+    shortcut: an embed without `model` is told by its dims; a new preset with the fast one's
+    dims would need its wrappers to carry `model`."""
+    if (m := getattr(embed, "model", None)) is not None:
+        return m
+    return next((s["model"] for p, s in PRESETS.items() if p != DEFAULT and s["dim"] == dim),
+                MODEL)
+
+
+_SERVED: ContextVar[Path | None] = ContextVar("keepfold_served_vault", default=None)
+
+
+def _vault_root(root: Path | None) -> Path | None:
+    """`root`, else the vault being served (`embedder_at`), else the vault KEEPFOLD_VAULT or the
+    config's pointer names (cli._vault's rule without --vault)."""
+    if root is not None:
+        return Path(root)
+    if (served := _SERVED.get()) is not None:
+        return served
+    from keepfold.taint import config
+
+    v = os.environ.get("KEEPFOLD_VAULT") or config().get("vault")
+    return Path(v) if isinstance(v, str) and v else None
+
+
+def complete(preset: str, root: Path | None = None) -> bool:
+    """`build` finished `preset`'s stores for the vault at `root` (`_vault_root`): its notes'
+    store says so (a store emptied for new settings, or made again, does not)."""
+    model = PRESETS[preset]["model"]
+    root = _vault_root(root)
+    p = root / store_rel(CACHE, model) if root is not None else None
+    if p is None or not p.is_file():
+        return False
+    try:
+        with closing(vecstore.connect(p, create=False)) as con:
+            return vecstore.get_meta(con, "complete") is True and (
+                vecstore.get_meta(con, "settings") or {}).get("model") == model
+    except sqlite3.Error:
+        return False
+
+
+def active(root: Path | None = None) -> str:
+    """The preset whose vectors search uses now: the chosen one once downloaded and (but for
+    DEFAULT) its stores for the vault complete; else DEFAULT when downloaded; else another
+    complete one; else DEFAULT (keyword only until a model is downloaded, as before presets).
+    `root` None: the vault of `_vault_root` (the one `embedder_at` serves, else the config's)."""
+    for p in dict.fromkeys([chosen(), DEFAULT, *PRESETS]):
+        if downloaded(p) and (p == DEFAULT or complete(p, root)):
+            return p
+    return DEFAULT
+
+
+def active_model(root: Path | None = None) -> str:
+    """The repo name of the model whose vectors search uses now (`active`)."""
+    return PRESETS[active(root)]["model"]
+
+
 def load_embedder(download: bool = False):
-    """The model as `embed(texts) -> array`, or None when it is not downloaded. Only
-    `download=True` (the `keepfold model download` command) may fetch it. The function stays;
-    the model behind it is dropped when idle and loaded again by its next call (`_Held`).
-    Inside `background()` it loads nothing: the function, when the download is whole
-    (doctor.search_model_ready), and its first embed loads the capped copy; files that do
-    not load raise `NotLoaded` there. `_embedder` (what prime and review take as "this
-    process has it") is set only by a load outside `background()`."""
+    """The active preset's model (`active`) as `embed(texts) -> array`, or None when it is not
+    downloaded; with `download=True` (the `keepfold model download` command, the only caller
+    that may fetch it) the chosen preset's. The function stays; the model behind it is dropped
+    when idle and loaded again by its next call (`_Held`). Inside `background()` it loads
+    nothing: the function, when the download is whole (`downloaded`), and its first embed
+    loads the capped copy; files that do not load raise `NotLoaded` there. `_embedder` (what
+    prime and review take as "this process has it") is set only by a load outside
+    `background()`; once `active()` moves to another preset, the next call loads that one.
+    Callers that serve a vault call `embedder_at(its root)`, which comes here."""
     global _embedder
     with _EMBED_LOCK:  # the server's warm-up thread and a first tool call may race
-        if _embedder is not None:
+        if _embedder is not None and getattr(_embedder, "preset", None) is None:
+            return _embedder  # a test's fake
+        p = chosen() if download else active()
+        if _embedder is not None and _embedder.preset == p:
             return _embedder
-        if not download and not models_dir().is_dir():
-            return None
-        if not download and getattr(_bg, "on", False):
-            from keepfold import doctor  # here: its imports cost 0.8 s (the app has it already)
+        embed = _embedder_for(p, download)
+        if embed is not None and not getattr(_bg, "on", False):
+            _embedder = embed
+        return embed
 
-            return _embed_real if doctor.search_model_ready() else None
+
+def embedder_at(root: Path | None):
+    """`load_embedder()` for the vault at `root`, the one this call serves (None: the config's):
+    the model `active(root)` names, whichever vault the config points at (`keepfold mcp
+    --vault`, a command's --vault, Chat's test vault). The vault rides in a context variable,
+    so `load_embedder` (which tests replace) keeps its arguments, and threads do not mix."""
+    with serving(root):
+        return load_embedder()
+
+
+@contextmanager
+def serving(root: Path | None):
+    """Inside it, `load_embedder()` (and `active()` without a root) answer for the vault at
+    `root` (None: the config's); for a helper that loads the embedder without a vault."""
+    token = _SERVED.set(Path(root) if root is not None else None)
+    try:
+        yield
+    finally:
+        _SERVED.reset(token)
+
+
+def embedder_for(preset: str, download: bool = False):
+    """`preset`'s model as `embed(texts) -> array`, or None when it is not downloaded (only
+    `download` may fetch it); as `load_embedder`, but `_embedder` stays as it is (the build of
+    a preset search does not use yet)."""
+    with _EMBED_LOCK:
+        return _embedder_for(preset, download)
+
+
+def _embedder_for(preset: str, download: bool):
+    if not download and not models_dir().is_dir():
+        return None
+    if not download and getattr(_bg, "on", False):
+        return _REAL[preset] if downloaded(preset) else None
+    main = _held(preset)[0]
+    if download or main.model is None:  # one copy of each model
         try:
-            model = _text_embedding(download)
+            model = _load_model(preset, download)
         except Exception:
             if download:
                 raise
             return None
-        _main.put(model)
-        _embedder = _embed_real
-        return _embedder
+        main.put(model)
+    return _REAL[preset]
 
 
 def _text_embedding(download: bool = False, threads: int | None = None):
@@ -157,6 +423,46 @@ def _text_embedding(download: bool = False, threads: int | None = None):
 
     return TextEmbedding(MODEL, cache_dir=str(models_dir()), local_files_only=not download,
                          threads=threads, enable_cpu_mem_arena=ARENA)
+
+
+def _load_model(preset: str, download: bool = False, threads: int | None = None):
+    """`preset`'s fastembed model from models_dir() (only `download` may fetch it); a model
+    fastembed does not list is registered first and loaded for its text only, as the bench
+    loads it (scripts/bench_search.py `embedder`)."""
+    if preset == DEFAULT:
+        return _text_embedding(download, threads)  # looked up here: tests replace it
+    from fastembed import TextEmbedding
+    from fastembed.common.model_description import ModelSource, PoolingType
+
+    spec = PRESETS[preset]
+    o = spec["onnx"]
+    if not any(m["model"] == spec["model"] for m in TextEmbedding.list_supported_models()):
+        TextEmbedding.add_custom_model(
+            spec["model"], pooling=PoolingType.DISABLED, normalization=True,
+            sources=ModelSource(hf=spec["model"]), dim=spec["dim"], model_file=o["file"],
+            size_in_gb=o["gb"], additional_files=o["extra"], output_name=o["output"])
+
+    def make():
+        return TextEmbedding(spec["model"], cache_dir=str(models_dir()),
+                             local_files_only=not download, threads=threads,
+                             enable_cpu_mem_arena=ARENA)
+    try:
+        m = make()
+    except ValueError:
+        # the export's tokenizer_config.json names no model_max_length, which fastembed needs
+        found = list(models_dir().glob(f"{_folder(spec['model'])}/snapshots/*/"
+                                       "tokenizer_config.json"))
+        if not found:
+            raise
+        for p in found:
+            p.write_text(json.dumps(json.loads(p.read_text("utf-8"))
+                                    | {"model_max_length": o["max_len"]}), encoding="utf-8")
+        m = make()
+    inner = m.model  # a multimodal graph: text only, so no image, video or audio rows
+    pre = inner._preprocess_onnx_input
+    inner._preprocess_onnx_input = lambda feed, **kw: pre(feed, **kw) | {
+        n: np.zeros((0, 512), np.float32) for n in o["empty"]}
+    return m
 
 
 class NotLoaded(VaultError):
@@ -167,38 +473,71 @@ class NotLoaded(VaultError):
         super().__init__("not_set_up", NOT_SET_UP)
 
 
-def _embed_real(texts) -> np.ndarray:
-    """The real model's embed: in `background()` the capped copy, when it loads."""
-    bg = getattr(_bg, "on", False)
-    if bg:
-        with _capped.use() as m:
-            if m:
-                return np.asarray(list(m.embed(list(texts))), dtype=np.float32)
-    try:
-        with _main.use(touch=not bg) as m:
-            return np.asarray(list(m.embed(list(texts))), dtype=np.float32)
-    except Exception as e:
-        if bg and _main.model is None:  # its load failed, not an embed
-            raise NotLoaded() from e
-        raise
+def _prefixed(spec: dict, texts) -> list[str]:
+    """`texts` with the model's own prefixes: a text starting with QUERY_PREFIX is a query (every
+    caller adds it to a query), anything else a passage."""
+    if spec["query"] == QUERY_PREFIX and not spec["passage"]:
+        return list(texts)
+    n = len(QUERY_PREFIX)
+    return [spec["query"] + t[n:] if t.startswith(QUERY_PREFIX) else spec["passage"] + t
+            for t in texts]
 
 
-def _embed_quiet(texts) -> np.ndarray:
+def _run(m, spec: dict, texts) -> np.ndarray:
+    kw = {"batch_size": spec["batch"]} if spec.get("batch") else {}
+    return np.asarray(list(m.embed(_prefixed(spec, texts), **kw)), dtype=np.float32)
+
+
+def _real(preset: str):
+    """The real embed of `preset`'s model: in `background()` the capped copy, when it loads."""
+    spec = PRESETS[preset]
+
+    def embed(texts) -> np.ndarray:
+        main, capped = _held(preset)
+        bg = getattr(_bg, "on", False)
+        if bg:
+            with capped.use() as m:
+                if m:
+                    return _run(m, spec, texts)
+        try:
+            with main.use(touch=not bg) as m:
+                return _run(m, spec, texts)
+        except Exception as e:
+            if bg and main.model is None:  # its load failed, not an embed
+                raise NotLoaded() from e
+            raise
+    embed.preset, embed.model = preset, spec["model"]
+    return embed
+
+
+def _quiet(preset: str):
     """The main model for background work that found it in memory (`loaded_embedder`): its use
     does not restart the idle clock, so only a person's own use keeps the model loaded."""
-    with _main.use(touch=False) as m:
-        return np.asarray(list(m.embed(list(texts))), dtype=np.float32)
+    spec = PRESETS[preset]
+
+    def embed(texts) -> np.ndarray:
+        with _held(preset)[0].use(touch=False) as m:
+            return _run(m, spec, texts)
+    embed.preset, embed.model = preset, spec["model"]
+    return embed
+
+
+_REAL = {p: _real(p) for p in PRESETS}
+_QUIET = {p: _quiet(p) for p in PRESETS}
+_embed_real, _embed_quiet = _REAL[DEFAULT], _QUIET[DEFAULT]
 
 
 def loaded_embedder():
     """For work that embeds only with a model already in memory (the safety net, review's
-    scorer): `_embed_quiet` while the main model is loaded, else None; never a load. An
-    `_embedder` other than the real model's (a test's) is returned as it is.
+    scorer): the quiet embed of `_embedder`'s preset (DEFAULT without one) while its main model
+    is loaded, else None; never a load. An `_embedder` other than a real model's (a test's) is
+    returned as it is.
     shortcut: a drop between this check and the embed loads it again for that call (dropped at
     the next idle check, as its clock was not restarted)."""
-    if _embedder is not None and _embedder is not _embed_real:
+    p = DEFAULT if _embedder is None else getattr(_embedder, "preset", None)
+    if p is None:
         return _embedder
-    return _embed_quiet if _main.model else None
+    return _QUIET[p] if _held(p)[0].model else None
 
 
 # ---- idle unload: a model unused for IDLE_UNLOAD seconds is dropped ---------------------------
@@ -259,7 +598,13 @@ def drop_idle(now: float | None = None) -> list[str]:
     IDLE_CHECK); the names of those dropped."""
     now = time.monotonic() if now is None else now
     return [name for name, h in (("embedder", _main), ("background copy", _capped),
-                                 ("reranker", _ranker)) if h.drop(now)]
+                                 *_others()) if h.drop(now)]
+
+
+def _others() -> list[tuple[str, _Held]]:
+    """The other presets' models made so far, named for `drop_idle`."""
+    return [x for p, (m, c) in list(_OTHER.items())
+            for x in ((f"{p} embedder", m), (f"{p} background copy", c))]
 
 
 def idle_pass(now: float | None = None) -> list[str]:
@@ -273,7 +618,7 @@ def idle_pass(now: float | None = None) -> list[str]:
 
 def _trim_if_none() -> None:
     """`_trim` once no model is held (TRIM): after an idle drop or a background run's end."""
-    if TRIM and not any(h.model for h in (_main, _capped, _ranker)):
+    if TRIM and not any(h.model for h in (_main, _capped, *(h for _, h in _others()))):
         _trim()
 
 
@@ -334,18 +679,18 @@ def background():
         yield
     finally:
         _bg.on = False
-        if _capped.drop(math.inf):
+        if any([h.drop(math.inf) for h in (_capped, *(c for _, c in list(_OTHER.values())))]):
             _trim_if_none()
         if old is not None:
             _priority(old)
 
 
-def _capped_load():
-    """The capped copy of the model (made on first background use, again after an idle
+def _capped_load(preset: str = DEFAULT):
+    """The capped copy of `preset`'s model (made on first background use, again after an idle
     drop), or False when it cannot be loaded: the full model does background work then."""
     before = _threads()
     try:
-        m = _text_embedding(threads=BG_THREADS)
+        m = _load_model(preset, threads=BG_THREADS)
         list(m.embed(["keepfold"]))  # onnxruntime has made its threads by now
     except Exception as e:
         log.warning("background embedding uses the full model: %s", type(e).__name__)
@@ -359,6 +704,17 @@ def _capped_load():
 # the lambdas look the loaders up at load time, so tests can replace them
 _main = _Held(lambda: _text_embedding())
 _capped = _Held(lambda: _capped_load())
+_OTHER: dict[str, tuple[_Held, _Held]] = {}  # another preset -> (its model, its capped copy)
+
+
+def _held(preset: str) -> tuple[_Held, _Held]:
+    """(the model, the capped copy) of `preset`; the fast one's are `_main` and `_capped`."""
+    if preset == DEFAULT:
+        return _main, _capped
+    if preset not in _OTHER:
+        _OTHER.setdefault(preset, (_Held(lambda: _load_model(preset)),
+                                   _Held(lambda: _capped_load(preset))))
+    return _OTHER[preset]
 
 
 _BELOW_NORMAL = -1  # THREAD_PRIORITY_BELOW_NORMAL
@@ -431,55 +787,6 @@ def _lower(tids) -> None:
             k.CloseHandle(h)
 
 
-def rerank_on() -> bool:
-    """The `rerank` switch in ~/.keepfold/config.yaml (default on)."""
-    from keepfold.taint import config
-
-    return config().get("rerank") is not False
-
-
-def load_reranker(download: bool = False, config: bool = True):
-    """The cross-encoder as `score(query, texts) -> list[float]`, or None when it is not
-    downloaded, fails to load, or is switched off (`config=False` ignores the switch). Only
-    `download=True` may fetch it."""
-    global _reranker
-    if config and not download and not rerank_on():
-        return None
-    if _reranker is not None:
-        return _reranker
-    with _RERANK_LOCK:  # warm-up and a first Chat turn may race: one load, not two
-        if _reranker is not None:
-            return _reranker
-        # fastembed's HF cache folder; checked first so an absent model logs no fastembed ERROR
-        if not download and not (models_dir()
-                                 / f"models--{RERANK_MODEL.replace('/', '--')}").is_dir():
-            return None
-        try:
-            model = _cross_encoder(download)
-        except Exception:
-            if download:
-                raise
-            return None
-        _ranker.put(model)
-        _reranker = _score_real
-        return _reranker
-
-
-def _cross_encoder(download: bool = False):
-    from fastembed.rerank.cross_encoder import TextCrossEncoder
-
-    return TextCrossEncoder(RERANK_MODEL, cache_dir=str(models_dir()),
-                            local_files_only=not download, enable_cpu_mem_arena=ARENA)
-
-
-def _score_real(query, texts) -> list[float]:
-    with _ranker.use() as m:
-        return [float(x) for x in m.rerank(query, list(texts))]
-
-
-_ranker = _Held(lambda: _cross_encoder())
-
-
 def is_chat(n: dict) -> bool:
     """An imported chat page: a resource whose `Timeline:` line names its `Source:` app."""
     return n["kind"] == "resource" and bool(page_source(n["body"]))
@@ -506,7 +813,7 @@ def older_versions(index: Index) -> frozenset[str]:
 def _factors(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
              current: bool = False, older: frozenset[str] = frozenset()) -> dict:
     """A page's score factors other than 1 after the floors: `quiet`, its harvest.quiet weight
-    (0 hides a folded copy even with `chats`), else `chat`, CHAT_WEIGHT for a chat page (`chats`
+    (0 hides a folded copy even with `chats`), else `chat`, `fusion().chat` for a chat page (`chats`
     lifts both but 0); `status`, STALE_WEIGHT for a STALE status; `older_version`, STALE_WEIGHT
     for a page in `older` (`older_versions`); `recency`, up to
     1 + RECENT_BOOST for a journal or chat page dated in the last months, or with `current`
@@ -521,7 +828,7 @@ def _factors(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
         if not chats:
             f["quiet"] = q
     elif chat and not chats:
-        f["chat"] = CHAT_WEIGHT
+        f["chat"] = fusion().chat
     if (n["kind"], str(n["fields"].get("status"))) in STALE:  # str: a YAML list is unhashable
         f["status"] = STALE_WEIGHT
     if id in older:
@@ -541,35 +848,6 @@ def _weight(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
             current: bool = False, older: frozenset[str] = frozenset()) -> float:
     """The product of the page's `_factors`; 0 drops it."""
     return math.prod(_factors(index, id, chats, quiet, current, older).values(), start=1.0)
-
-
-def rerank(index: Index, query: str, hits: list[dict], score, chats: bool = False,
-           quiet: dict[str, float] | None = None, out: dict | None = None) -> list[dict]:
-    """`hits` reordered by the cross-encoder over each hit's best chunk (`at`; chunk 0 without
-    one), its sigmoid times the page's `_weight`, blended with the first-stage rank r (R3d,
-    QMD's rule: _blend(r) / r + (1 - _blend(r)) x that, so the top few stay unless the
-    cross-encoder is clearly surer); on any failure, as they were. Each hit's `score` and
-    `match` are untouched (the Honest Double check reads them)."""
-    if len(hits) < 2:
-        return hits
-    try:
-        s = score(query, [_chunk_text(index._notes[h["id"]], h.get("at", 0)) for h in hits])
-    except Exception as e:  # a broken model must never break recall
-        log.warning("rerank skipped: %s", e)
-        return hits
-    # logits can be negative, so weight their sigmoid (same order) rather than the logit
-    now, older = is_current(query), older_versions(index)
-    s = [1 / (1 + np.exp(-x)) * _weight(index, h["id"], chats, quiet, now, older)
-         for x, h in zip(s, hits, strict=True)]
-    if out is not None:  # `--explain` shows the weighted rerank score per page
-        out.update({h["id"]: float(x) for x, h in zip(s, hits, strict=True)})
-    b = [_blend(r) / r + (1 - _blend(r)) * x for r, x in enumerate(s, 1)]
-    return [h for _, h in sorted(zip(b, hits, strict=True), key=lambda p: -p[0])]
-
-
-def _blend(r: int) -> float:
-    """The first stage's weight at rank r in the rerank blend (QMD's numbers)."""
-    return 0.75 if r <= 3 else 0.60 if r <= 10 else 0.40
 
 
 def _unit(v: np.ndarray) -> np.ndarray:
@@ -683,7 +961,7 @@ def passage(n: dict, at: int, query: str) -> tuple[int, str]:
     body): its first line holding a query word, else its start; else the first line holding
     a query word, else the body's start."""
     body = n["body"]
-    words = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2 and t not in STOPWORDS]
+    words = [t for t in WORD_RE.findall(query.lower()) if len(t) > 2 and t not in STOPWORDS]
     # the matching line, not the chunk's first: a chunk starts up to CHUNK_CHARS before its
     # match, and its first 60 characters may repeat earlier in the page (a log's same line)
     chunk = _chunk_text(n, at).split("\n", 1)[-1] if at else ""  # without the header line
@@ -714,8 +992,13 @@ def _pages(index: Index) -> dict[str, tuple]:
 # vectors are views of one float32 matrix (`vecstore.stack`); on disk, the rows of CACHE.
 
 
-def _want(dim: int) -> dict:
-    return {"model": MODEL, "text": TEXT_VERSION, "chunk": CHUNKING, "dim": dim}
+def _want(dim: int, model: str = MODEL) -> dict:
+    return {"model": model, "text": TEXT_VERSION, "chunk": CHUNKING, "dim": dim}
+
+
+def _mem_key(root: Path, model: str):
+    """`_MEM`'s key of `root`'s store of `model` (the fast one's is the root alone, as before)."""
+    return root if model == MODEL else (root, model)
 
 
 def _npz_read(root: Path) -> dict:
@@ -737,24 +1020,25 @@ def _npz_read(root: Path) -> dict:
     return {}
 
 
-def _connect(root: Path, dim: int, write: bool = True, vault=None):
-    """The store, its settings checked (other ones empty it; a damaged one is moved aside
-    through `vault` and made again) and the .npz read into it once (never written again:
-    `prune` deletes it). With `write` False (a dry run) nothing is made, moved or changed:
-    None when there is no store or it holds other settings."""
-    p = root / CACHE
+def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = MODEL):
+    """The store of `model`, its settings checked (other ones empty it; a damaged one is moved
+    aside through `vault` and made again) and, the fast one's, the .npz read into it once (never
+    written again: `prune` deletes it). With `write` False (a dry run) nothing is made, moved or
+    changed: None when there is no store or it holds other settings."""
+    p = root / store_rel(CACHE, model)
     if not write:
         if not p.is_file():
             return None
         con = vecstore.connect(p, create=False)
-        if vecstore.get_meta(con, "settings") != _want(dim):
+        if vecstore.get_meta(con, "settings") != _want(dim, model):
             con.close()
             return None
         return con
     con = vecstore.connect(p, vault=vault)
     try:
-        vecstore.prepare(con, _want(dim))
-        if not vecstore.get_meta(con, "migrated"):  # idempotent: a rerun upserts the same rows
+        vecstore.prepare(con, _want(dim, model))
+        # idempotent: a rerun upserts the same rows; the .npz was made by the fast model
+        if model == MODEL and not vecstore.get_meta(con, "migrated"):
             vecstore.put(con, {i: (json.dumps(list(e[0])), e[1], e[2], e[3])
                                for i, e in _npz_read(root).items() if e[3].shape[1] == dim})
             with vecstore.tx(con):
@@ -793,54 +1077,65 @@ def _save(con, cache: dict, changed: set, gone) -> None:
         log.warning("vector cache not saved: %s", e)
 
 
-def _read(root: Path) -> dict:
-    """Every stored row: {id: (manifest, full, starts, float32 vectors)}; {} without a store."""
-    if not (root / CACHE).is_file():
+def _read(root: Path, model: str = MODEL) -> dict:
+    """Every stored row of `model`'s store: {id: (manifest, full, starts, float32 vectors)}; {}
+    without a store."""
+    p = root / store_rel(CACHE, model)
+    if not p.is_file():
         return {}
-    with closing(vecstore.connect(root / CACHE, create=False)) as con:
+    with closing(vecstore.connect(p, create=False)) as con:
         dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
         return {i: (tuple(json.loads(m)), full, s, v.astype(np.float32))
                 for i, m, full, s, v in vecstore.rows(con, dim)} if dim else {}
 
 
-def stamp(root: Path) -> tuple | None:
-    """The store's change stamp, None when there is none or it is unreadable (the brain
-    map's cache key)."""
-    if not (root / CACHE).is_file():
+def stamp(root: Path, model: str | None = None) -> tuple | None:
+    """The change stamp of the store of `model` (None: the one search uses, `active_model`),
+    None when there is none or it is unreadable (the brain map's cache key)."""
+    p = root / store_rel(CACHE, model or active_model(root))
+    if not p.is_file():
         return None
     try:
-        with closing(vecstore.connect(root / CACHE, create=False)) as con:
+        with closing(vecstore.connect(p, create=False)) as con:
             return vecstore.stamp(con)
     except sqlite3.Error:
         return None
 
 
-def heads(root: Path) -> tuple[list[str], np.ndarray]:
-    """(ids, float32 chunk-0 vectors) of every stored page, read now (the brain map's input:
-    one row per page, not the whole matrix). FileNotFoundError without a store."""
-    if not (root / CACHE).is_file():
-        raise FileNotFoundError(root / CACHE)
-    with closing(vecstore.connect(root / CACHE, create=False)) as con:
+def heads(root: Path, model: str | None = None) -> tuple[list[str], np.ndarray]:
+    """(ids, float32 chunk-0 vectors) of every page in the store of `model` (None: the one
+    search uses), read now (the brain map's input: one row per page, not the whole matrix).
+    FileNotFoundError without a store."""
+    p = root / store_rel(CACHE, model or active_model(root))
+    if not p.is_file():
+        raise FileNotFoundError(p)
+    with closing(vecstore.connect(p, create=False)) as con:
         dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
         return vecstore.heads(con, dim) if dim else ([], np.zeros((0, 0), np.float32))
 
 
+def stores(root: Path, rel: str = CACHE) -> list[Path]:
+    """The stores `rel` of every preset's model that exist under `root`."""
+    return [p for s in PRESETS.values() if (p := root / store_rel(rel, s["model"])).is_file()]
+
+
 def prune(vault) -> int:
-    """Delete the rows of pages that went or changed, with no model needed (a forget or a
-    settings change must not leave a page's vectors behind; a changed page is embedded again
-    later). The old .npz is deleted when it holds such a row: the store read it in, so it only
-    kept forgotten pages (G-5-5). Rows deleted from the store."""
+    """Delete the rows of pages that went or changed from every model's store, with no model
+    needed (a forget or a settings change must not leave a page's vectors behind; a changed
+    page is embedded again later). The old .npz is deleted when it holds such a row: the store
+    read it in, so it only kept forgotten pages (G-5-5). Rows deleted from the stores."""
     from keepfold.catalog import Catalog
 
     root = vault.root
-    if not ((root / CACHE).is_file() or (root / NPZ).is_file()):
+    have = stores(root)
+    if not (have or (root / NPZ).is_file()):
         return 0
     pages = _pages(Index(vault, Catalog.load(vault)))
     n = 0
-    if (root / CACHE).is_file():
-        with closing(vecstore.connect(root / CACHE, vault=vault)) as con:
-            n = vecstore.delete(con, [i for i, m in vecstore.manifests(con).items()
-                                      if pages.get(i) != tuple(json.loads(m))])
+    for p in have:
+        with closing(vecstore.connect(p, vault=vault)) as con:
+            n += vecstore.delete(con, [i for i, m in vecstore.manifests(con).items()
+                                       if pages.get(i) != tuple(json.loads(m))])
     if any(pages.get(i) != e[0] for i, e in _npz_read(root).items()):
         vault.remove(root / NPZ)
     return n
@@ -873,9 +1168,10 @@ def embed_all(embed, texts: list[str], batch: int = BATCH, say=None,
 
 def vectors(index: Index, embed, dim: int, budget: float | None = None,
             save_every: float | None = None, progress=None, heads: float | None = None,
-            only: set[str] | None = None, save: bool = True):
-    """Bring the vault's cache up to date and return (page ids, row -> page index, row chunk
-    start, unit row vectors), rows grouped by page.
+            only: set[str] | None = None, save: bool = True, newest: bool = False):
+    """Bring the vault's cache of `embed`'s model (`model_of`: its own store) up to date and
+    return (page ids, row -> page index, row chunk start, unit row vectors), rows grouped by
+    page.
 
     Chunk 0 of new and changed pages gets at most `heads` seconds per call (None: all of
     them); a page without it is left out of the rows until a later call or `keepfold model
@@ -886,17 +1182,19 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
     `progress(done, total)` counts the chunks built in this call. With `only` (page ids) the
     missing chunk 0 of no other page is embedded in this call (the browse import needs the hub
     members only; recall and `keepfold model build` embed the rest). With `save=False` (a dry
-    run) nothing is written and the in-memory cache is left as it was.
+    run) nothing is written and the in-memory cache is left as it was. With `newest` (`build`)
+    chunk 0 goes newest page first (`_newest`) and, with `save_every`, is saved as it goes too.
 
     The store is read lazily: the whole of it on a process's first call, then only the rows
     other processes saved since (its change stamp); a save writes the changed pages only."""
     root = index.vault.root
+    model = model_of(embed, dim)
     pages = _pages(index)
-    st, cache, stack = _MEM.get(root, (None, {}, None))
+    st, cache, stack = _MEM.get(_mem_key(root, model), (None, {}, None))
     cache = dict(cache)
     con = None
     try:
-        con = _connect(root, dim, save, index.vault)
+        con = _connect(root, dim, save, index.vault, model)
         if save and con is not None:
             _code_heads_once(con, index)
         if con is None:  # a dry run with no usable store: nothing cached
@@ -910,34 +1208,49 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
             con.close()
         con = None
         if save and quarantine.torn(e):  # damaged past the first open: the next call starts over
-            vecstore.heal(root / CACHE, e, index.vault)
+            vecstore.heal(root / store_rel(CACHE, model), e, index.vault)
     try:
         return _vectors(index, embed, dim, pages, st, cache, stack, con, budget, save_every,
-                        progress, heads, only, save)
+                        progress, heads, only, save, newest, _mem_key(root, model))
     finally:
         if con is not None:
             con.close()
 
 
+def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
+    """A page's place in a newest-first build: its day (`page_date`), else its file's, then its
+    file's time."""
+    n, mtime = index._notes[i], pages[i][1]
+    day = page_date(i, n["fields"], n["body"]) or \
+        datetime.fromtimestamp(mtime / 1e9, UTC).date().isoformat()
+    return day, mtime
+
+
 def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack, con, budget,
-             save_every, progress, heads, only, save: bool):
-    root = index.vault.root
+             save_every, progress, heads, only, save: bool, newest: bool, key):
     save = save and con is not None
     gone = [i for i, e in cache.items() if pages.get(i) != e[0]]  # went, changed or private now
     for i in gone:
         del cache[i]
     dirty, changed = bool(gone), set()
     todo = [i for i in pages if i not in cache and (only is None or i in only)]
-    t0, step = time.monotonic(), (BATCH if heads is None else TAIL_BATCH)
+    if newest:
+        todo.sort(key=lambda i: _newest(index, pages, i), reverse=True)
+    t0 = last = time.monotonic()
+    step = BATCH if heads is None else TAIL_BATCH
     for s in range(0, len(todo), step):
         if heads is not None and time.monotonic() - t0 >= heads:
             break
         batch = todo[s:s + step]
-        vecs = _embed(embed, [_text(index._notes[i]) for i in batch])
+        vecs = _embed(embed, [_text(index._notes[i]) for i in batch])  # outside a transaction
         for i, v in zip(batch, vecs, strict=True):
             cache[i] = (pages[i], False, np.zeros(1, np.int32), v[None])
         changed.update(batch)
         dirty = True
+        if newest and save and save_every is not None and time.monotonic() - last >= save_every:
+            _save(con, cache, changed, gone)  # one short transaction: a stop resumes from here
+            changed, gone = set(), []
+            last = time.monotonic()
     pending = [i for i in pages if i in cache and not cache[i][1]]
     work = {}
     if progress:  # counted up front only for the CLI build
@@ -978,8 +1291,77 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
     if dirty or stack is None:
         stack = vecstore.stack(cache, dim)
     if save:
-        _MEM[root] = (st, cache, stack)
+        _MEM[key] = (st, cache, stack)
     return stack
+
+
+# ---- building a preset's stores while search uses another (SEARCH4c) --------------------------
+
+BUILD_SAVE_S = 0.0  # seconds between saves of the notes' first chunks: every batch
+
+
+def build(vault, preset: str | None = None, say=None) -> dict:
+    """Build `preset`'s stores (default: the chosen one) as background work (`background()`:
+    half the cores, below-normal priority, never a download): the notes' chunk 0 newest first,
+    a short transaction per batch (`vectors(newest=True)`: search keeps reading the store it
+    uses, and a stopped build goes on from the saved rows), then the private browse vectors
+    and the visit items; then the notes' store is marked complete, so `active()` serves it
+    from its next call, and the notes' other chunks follow (as `keepfold model build`).
+    VaultError not_set_up when the model is not downloaded. Counts only: {preset, pages,
+    complete, chunks}."""
+    from keepfold.browse import items
+    from keepfold.browse import vectors as browse_vectors
+    from keepfold.catalog import Catalog
+
+    p = preset or chosen()
+    say = say or (lambda s: None)
+    with background():
+        embed = embedder_for(p)
+        if embed is None:
+            raise VaultError("not_set_up", NOT_SET_UP)
+        dim = _embed(embed, ["keepfold"]).shape[1]
+        idx = Index(vault, Catalog.load(vault))
+        say(f"{p}: the notes' first chunks, newest first")
+        ids = vectors(idx, embed, dim, budget=0.0, save_every=BUILD_SAVE_S, newest=True)[0]
+        browse_vectors.update(vault, say, embed=embed)
+        items.update_vectors(vault, say, embed=embed)
+        done = len(ids) >= len(_pages(idx))
+        if done:
+            with closing(_connect(vault.root, dim, vault=vault, model=model_of(embed, dim))) as con:
+                with vecstore.tx(con):
+                    vecstore.set_meta(con, "complete", True)
+            say(f"{p}: complete; search uses it from now on")
+        say(f"{p}: the notes' other chunks")
+        rows = vectors(idx, embed, dim, save_every=60.0)[1]
+    return {"preset": p, "pages": len(ids), "complete": done, "chunks": len(rows)}
+
+
+def progress(vault, preset: str) -> dict:
+    """How far `preset`'s stores for `vault` are built, read only: {pages: (with chunk 0,
+    notes), browse: (stored, browse pages), items: (stored, visit items), complete}."""
+    from keepfold.browse import items
+    from keepfold.browse import vectors as browse_vectors
+    from keepfold.catalog import Catalog
+
+    model, root = PRESETS[preset]["model"], vault.root
+
+    def stored(rel: str) -> dict:
+        p = root / store_rel(rel, model)
+        if not p.is_file():
+            return {}
+        with closing(vecstore.connect(p, create=False)) as con:
+            ok = (vecstore.get_meta(con, "settings") or {}).get("model") == model
+            return vecstore.manifests(con) if ok else {}
+
+    pages = _pages(Index(vault, Catalog.load(vault)))
+    have = stored(CACHE)
+    top = root / "browse"
+    return {"pages": (sum(pages.get(i) == tuple(json.loads(m)) for i, m in have.items()),
+                      len(pages)),
+            "browse": (len(stored(browse_vectors.CACHE)),
+                       sum(1 for _ in top.rglob("*.md")) if top.is_dir() else 0),
+            "items": (len(stored(items.CACHE)), len(items._texts(vault))),
+            "complete": complete(preset, root)}
 
 
 def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
@@ -994,32 +1376,146 @@ def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
     return best, start[rows[first]]
 
 
+def _words(query: str) -> list[str]:
+    """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS."""
+    words = [t for t in WORD_RE.findall(normalize_for_search((query or "").lower()))
+             if t not in STOPWORDS]
+    return [t for t in words if t not in QUESTION_WORDS] or words
+
+
+def _quoted(words) -> list[str]:
+    """Distinct FTS terms; short words match exactly: a prefix like "i"* would hit most of
+    the vault."""
+    return list(dict.fromkeys(
+        x for t in words for x in (han_terms(t) if HAN_RE.search(t) else
+                                   [f'"{t}"' + ("*" if len(t) > 3 else "")])))
+
+
 def _terms(query: str) -> list[str]:
-    """Distinct FTS terms without stopwords and, unless nothing else is left, QUESTION_WORDS;
-    short words match exactly: a prefix like "i"* would hit most of the vault."""
-    words = [t for t in re.findall(r"\w+", (query or "").lower()) if t not in STOPWORDS]
-    words = [t for t in words if t not in QUESTION_WORDS] or words
-    return list(dict.fromkeys(f'"{t}"' + ("*" if len(t) > 3 else "") for t in words))
+    return _quoted(_words(query))
 
 
-def _cover(index: Index, query: str) -> dict[str, float]:
-    """Page id -> share of the query's terms it matches (pages matching none are absent)."""
-    terms = _terms(query)
+def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
+    """The phonetic arm's terms: per skeleton of `_words`, its `phon` match and its `phw`
+    match ("" for none). A word in script searches every phon column, and phw (the other Latin
+    words' skeletons) exactly; a Latin word the Devanagari and Malayalam words'
+    (index.PHON_SCRIPT), and the Latin names' and phw exactly only when the keyword arm finds
+    no page for it ("biriyani" meets "biryani"), so English never counts twice. A skeleton
+    under VARIANT_MIN letters never meets Latin words. shortcut: so with "biryani" and
+    "biriyani" both in a vault, each finds only its own spelling by sound (the other by
+    meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the cost of
+    English sound-alikes (card and cart, sleep and slip)."""
+    out = []
+    for w in _words(query):
+        script = translit.INDIC.search(w)
+        for s in WORD_RE.findall(translit.skeleton(w)):
+            if HAN_RE.search(s):  # Han has no sound skeleton: the han columns cover it
+                continue
+            t = f"{'{names body latin}' if script else PHON_SCRIPT} : {_quoted([s])[0]}"
+            variant = len(s) >= translit.VARIANT_MIN and (script or not index.db.execute(
+                "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1",
+                (" OR ".join(_quoted([w])),)).fetchone())
+            out.append((f"({t} OR latin : \"{s}\")" if variant and not script else f"({t})",
+                        f'"{s}"' if variant else ""))
+    return list(dict.fromkeys(out))
+
+
+def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
+    """Page id -> share of the query's terms it matches (pages matching none are absent);
+    `phon`: of its phonetic terms, in the phonetic arm."""
+    def ids(table: str, match: str) -> set[str]:
+        if not match:
+            return set()
+        return {r[0] for r in (index.phw(match) if table == "phw" else index.db.execute(
+            f"SELECT id FROM {table} WHERE {table} MATCH ?", (match,)))}
+
+    hits = [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query)] if phon \
+        else [ids("fts", t) for t in _terms(query)]
     n: dict[str, int] = {}
-    for t in terms:
-        for (i,) in index.db.execute("SELECT id FROM fts WHERE fts MATCH ?", (t,)):
+    for h in hits:
+        for i in h:
             n[i] = n.get(i, 0) + 1
-    return {i: c / len(terms) for i, c in n.items()}
+    return {i: c / len(hits) for i, c in n.items()}
+
+
+WEAK_COVER = 0.45  # the share of the query's IDF weight a top hit needs to not be weak
+# what a request asks an AI app to do, not what it is about: "review my SQL query" is about SQL
+# (keepfold_prime gets requests; loop_eval's Related lost a page to "review", 2 Dec)
+INSTRUCTION_WORDS = frozenset((
+    "write", "make", "help", "explain", "review", "recommend", "suggest", "plan", "create",
+    "build", "draft", "check", "debug", "find", "list", "summarise", "summarize", "compare",
+    "convert", "translate", "generate", "prepare", "improve", "update", "quiz", "teach",
+    "solve", "revise", "practise", "practice", "study", "learn", "please", "need", "want",
+    "give", "tell", "show", "using", "setup")) | frozenset(normalize_for_search(w) for w in (
+    # the same request verbs in Hindi and Malayalam, in their common forms (search, find, tell,
+    # explain, show, write, make, remember), from the grammar
+    "खोज खोजो खोजें खोजना खोजने खोजिए ढूंढ ढूंढो ढूंढें ढूंढना ढूंढने ढूंढिए ढूँढो बताओ बताएं "
+    "बताइए बताना समझाओ समझाइए समझाना दिखाओ दिखाइए लिखो लिखिए बनाओ बनाइए याद "
+    "കണ്ടെത്തുക കണ്ടെത്തൂ കണ്ടെത്തുന്ന കണ്ടെത്തി തിരയുക തിരയൂ പറയൂ പറയുക പറഞ്ഞു തരൂ "
+    "കാണിക്കൂ കാണിക്കുക വിശദീകരിക്കുക വിശദീകരിക്കൂ എഴുതൂ എഴുതുക ഓർമ്മ"
+    ).split())
+# the chat around a request: greetings, politeness, request framing, connectives, time adverbs.
+# Chosen by category before measuring (G1b, 2 Dec): a lead-in such as "sorry to bother you
+# again, ..." flagged 16 of 147 answerable bench questions weak on "sorry"; without these, 0
+CHAT_WORDS = frozenset("""hey hello thanks thank sorry kindly okay quick quickly short brief
+briefly simple simply question questions asking ask asked wondering curious bother again also
+just really because since though although while before after during until unless whether today
+tomorrow yesterday tonight now later soon already still yet morning evening night week""".split())
+
+
+def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
+    """For words alone (no model, or one whose cosine does not count for `query`): a query word
+    of 4+ letters that no page has, by letters or sound, when none of the top 3 `hits` holds
+    WEAK_COVER of the query's IDF weight or a query word in its title ("" otherwise, and always
+    with a counting cosine). Measured on the bench (2 Dec): it flags 3 of the 5 no-answer
+    questions that get hits ("piano class fees" in Malayalam) and 3 of 135 answered ones,
+    where "any word in no page" alone flagged 48. A label only: the hits stay."""
+    if not hits or embed is not None and cosine_counts(query, embed):
+        return ""
+    words = list(dict.fromkeys(w for w in _words(query) if w not in INSTRUCTION_WORDS))
+    words = [w for w in words if w not in CHAT_WORDS] or words
+    has ={w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
+    gap = next((w for w in words if len(w) >= 4 and not has[w]), "")
+    if not gap:
+        return ""
+    n = len(index._notes)
+    idf = {w: math.log((n + 1) / (1 + len(p))) for w, p in has.items()}
+    total = sum(idf.values()) or 1.0
+    for h in hits[:3]:
+        got = [w for w in words if h["id"] in has[w]]
+        title = normalize_for_search(index._notes.get(h["id"], {}).get("title", "").lower())
+        if sum(idf[w] for w in got) / total >= WEAK_COVER or any(w in title for w in got):
+            return ""
+    return gap
 
 
 def _keyword(index: Index, query: str) -> dict[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1."""
-    terms = _terms(query)
+    return _scaled(index, f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?", _terms(query))
+
+
+def _phonetic(index: Index, query: str) -> dict[str, float]:
+    """SEARCH3b: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
+    "भारत" and "भारत" finds a page named "Bharat". SEARCH5: a page meets each skeleton once,
+    by phon or else by its Latin words (phw, index.PHW_BM25), so a name a page has in its title
+    and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)"""
+    s: dict[str, float] = {}
+    for p, w in _phon_terms(index, query):
+        hit = dict(index.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", (p,)))
+        for i, b in index.phw(w) if w else ():
+            hit.setdefault(i, b)
+        for i, b in hit.items():
+            s[i] = s.get(i, 0.0) - b
+    return _top_one(s)
+
+
+def _scaled(index: Index, sql: str, terms: list[str]) -> dict[str, float]:
     if not terms:
         return {}
-    rows = index.db.execute(f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?",
-                            (" OR ".join(terms),)).fetchall()
-    s = {i: -b for i, b in rows}
+    return _top_one({i: -b for i, b in index.db.execute(sql, (f"({' OR '.join(terms)})",))})
+
+
+def _top_one(s: dict[str, float]) -> dict[str, float]:
     top = max(s.values(), default=0.0)
     return {i: v / top for i, v in s.items()} if top > 0 else {}
 
@@ -1030,7 +1526,8 @@ def _neighbours(index: Index, id: str):
 
 
 MENTIONED_BY = 8  # R3a: the pages saying a page's name that count as linked, best BM25 first
-_WORD = re.compile(r"[\w-]+")  # a hyphenated id is one word: "dec-x" is not in "dec-x-v2"
+# a hyphenated id is one word ("dec-x" is not in "dec-x-v2"); Indic marks stay inside a word
+_WORD = re.compile(rf"[\w{MARKS}-]+")
 
 
 def _names(id: str, title: str, also: list[str] = ()) -> list[tuple[str, ...]]:
@@ -1057,7 +1554,8 @@ def _holds(words: list[str], name: tuple[str, ...]) -> bool:
 
 def _says(index: Index, name: tuple[str, ...]) -> list[str]:
     """The MENTIONED_BY pages whose body says `name` most (an FTS phrase, BM25 order)."""
-    phrase = " ".join(re.findall(r"\w+", " ".join(name)))  # word characters only: no FTS syntax
+    # word characters only: no FTS syntax
+    phrase = " ".join(WORD_RE.findall(normalize_for_search(" ".join(name))))
     return [] if not phrase else [i for (i,) in index.db.execute(
         "SELECT id FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ?",
         (f'body : "{phrase}"', MENTIONED_BY))]
@@ -1102,55 +1600,50 @@ def linked(index: Index, ids: list[str], quiet: dict[str, float] | None = None,
 
 
 def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
-           rerank_with=None, fuse: str = "weighted", chats: bool = False,
+           fuse: str = "weighted", chats: bool = False,
            quiet: dict[str, float] | None = None, explain: dict | None = None,
-           save: bool = True) -> list[dict]:
-    """Hybrid hits (0.7 cosine + 0.3 BM25; keyword only when `embed` is None; a cosine under
-    MIN_COS counts as 0, and such a page is a hit only through a keyword match of at least
-    MIN_KW_COVER of the query's terms), plus graph
+           save: bool = True, near: bool = False, keep=None) -> list[dict]:
+    """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
+    phonetic BM25 (`_phonetic`); keyword only when `embed` is None or the cosine does not
+    count for the query (`cosine_counts`); a cosine under the model's floor (with `near`, its
+    `low` once some page reaches the floor: keepfold_recall's ranked list, never a pool a date
+    filter or sort reads as a set of matches) counts as 0,
+    and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
+    query's terms, or phonetic terms), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
     quarter of the `limit` slots go to linked pages. Returns
     [{id, kind, title, summary, score, match: similar|keyword|linked, via?, at?}], best first;
     `at` is the start of the page's best chunk in its filled body (absent for chunk 0).
-    Imported chat pages (`is_chat`) score x CHAT_WEIGHT after the floors, unless `chats`;
+    Imported chat pages (`is_chat`) score x the fusion's `chat` after the floors, unless `chats`;
     `quiet` ({id: weight}, harvest.quiet) overrides that weight, and weight 0 drops the page,
     from the graph neighbours too, even with `chats`. A STALE page or an older version of an
     imported file (`older_versions`) scores x STALE_WEIGHT and a
     recent journal or chat page up to x(1 + RECENT_BOOST), or any recent dated page up to
     x(1 + CURRENT_BOOST) for an `is_current` query (`_factors`).
-    With `rerank_with` (a `load_reranker` scorer) the top RERANK_POOL are reordered by it when
-    the top 3 are close (`_close`); otherwise they keep the first stage's order.
     `explain` (a dict) is filled with the score parts for `explained`. With `save` False (the
-    app's dry run) the vector cache is read, never written (`vectors`)."""
+    app's dry run) the vector cache is read, never written (`vectors`). With `keep` (page id ->
+    bool) only pages it accepts are scored or linked in, so a filter picks from every match,
+    not from the top `limit` overall."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    if rerank_with is not None:
-        pool = _rank(index, query, embed, max(limit, RERANK_POOL), hops, fuse, chats, quiet,
-                     explain, save)
-        if not _close(pool):  # a clear first stage: skip the ~2 s cross-encoder
-            return pool[:limit]
-        out = None if explain is None else explain.setdefault("rerank", {})
-        return rerank(index, query, pool, rerank_with, chats, quiet, out)[:limit]
-    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save)
-
-
-def _close(hits: list[dict]) -> bool:
-    """Whether the first stage's top 3 (or 2) are within RERANK_MARGIN of the top score (as a
-    share of it), the only case where the rerank is worth its cost."""
-    if len(hits) < 2:
-        return False
-    return hits[min(2, len(hits) - 1)]["score"] >= (1 - RERANK_MARGIN) * hits[0]["score"]
+    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near,
+                 keep)
 
 
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
-          explain: dict | None = None, save: bool = True) -> list[dict]:
+          explain: dict | None = None, save: bool = True, near: bool = False,
+          keep=None) -> list[dict]:
+    fu = fusion(embed)
+    floor = fu.floor
     kw = raw_kw = _keyword(index, query)
+    ph = raw_ph = _phonetic(index, query)
     cos: dict[str, float] = {}
     raw_cos: dict[str, float] = {}
     cover: dict[str, float] = {}
-    at: dict[str, int] = {}  # page -> start of its best chunk, for the rerank
-    use_cos = embed is not None and bool((query or "").strip())
+    ph_cover: dict[str, float] = {}
+    at: dict[str, int] = {}  # page -> start of its best chunk
+    use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
     if use_cos:
         q = _unit(np.asarray(embed([QUERY_PREFIX + query])[0], dtype=np.float32))
         ids, page, start, m = vectors(index, embed, len(q), RECALL_BUDGET, heads=HEAD_BUDGET,
@@ -1160,28 +1653,36 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # under the floor a page is only a hit through a keyword match of most query terms,
         # so one shared common word ("best") is no hit, while an exact id or title still is
         raw_cos = dict(zip(ids, best.tolist(), strict=True))
-        cos = {i: c for i, c in raw_cos.items() if c >= MIN_COS}
+        if fu.low is not None and near and max(raw_cos.values(), default=0.0) >= fu.floor:
+            floor = min(fu.low, fu.floor)  # a floor set under `low` (tests, the bench) wins
+        cos = {i: c for i, c in raw_cos.items() if c >= floor}
         cover = _cover(index, query) if kw else {}
         kw = {i: v for i, v in kw.items() if i in cos or cover.get(i, 0.0) >= MIN_KW_COVER}
-    w_cos, w_kw = (W_COS, W_KW) if use_cos else (0.0, 1.0)
-    score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0)
-             for i in set(cos) | set(kw) if i in index._notes}
-    if fuse == "rrf":  # reciprocal rank fusion of the two lists (eval only)
+        ph_cover = _cover(index, query, phon=True) if ph else {}
+        ph = {i: v for i, v in ph.items() if i in cos or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
+    w_cos, w_kw = (fu.w_cos, fu.w_kw) if use_cos else (0.0, 1.0)
+    w_ph = W_PHON * w_kw
+    score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
+             for i in set(cos) | set(kw) | set(ph) if i in index._notes}
+    if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
         score = dict.fromkeys(score, 0.0)
-        for d in (cos, kw):
+        for d in (cos, kw, ph):
             for r, i in enumerate(sorted(d, key=lambda i: (-d[i], i))):
                 if i in score:
                     score[i] += 1 / (RRF_K + r + 1)
+    fused = score
     # after the floors, so a chat page that is the only match still shows
     now, older = is_current(query), older_versions(index)
     score = {i: sc * w for i, sc in score.items()
-             if (w := _weight(index, i, chats, quiet, now, older))}
+             if (keep is None or keep(i)) and (w := _weight(index, i, chats, quiet, now, older))}
     if explain is not None:
-        explain.update(cos=raw_cos, kw=raw_kw, cover=cover, at=at, score=score, chats=chats,
-                       quiet=quiet, current=now, w=(w_cos, w_kw), older=older)
+        explain.update(cos=raw_cos, kw=raw_kw, ph=raw_ph, cover=cover, ph_cover=ph_cover,
+                       at=at, fused=fused, score=score, chats=chats, quiet=quiet, current=now,
+                       w=(w_cos, w_kw), w_ph=w_ph, older=older, floor=floor)
 
     def match(i):
-        return "keyword" if w_kw * kw.get(i, 0.0) > w_cos * cos.get(i, 0.0) else "similar"
+        return "keyword" if w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0) \
+            > w_cos * cos.get(i, 0.0) else "similar"
 
     ranked = sorted((i for i in score if score[i] > 0), key=lambda i: (-score[i], i))[:limit]
     n_linked = min(max(1, limit // 4), limit - 1) if hops else 0
@@ -1194,7 +1695,8 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
             nxt = []
             for f in frontier:
                 for n, typ in _neighbours(index, f):
-                    if n in seen or n not in index._notes or (quiet or {}).get(n) == 0:
+                    if n in seen or n not in index._notes or (quiet or {}).get(n) == 0 \
+                            or keep is not None and not keep(n):
                         continue
                     seen.add(n)
                     nxt.append(n)
@@ -1220,15 +1722,15 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
 
 
 def search(index: Index, query: str, limit: int = 8, hops: int = 1,
-           rerank: bool = True, chats: bool = False,
+           chats: bool = False,
            quiet: dict[str, float] | None = None,
-           explain: dict | None = None, save: bool = True) -> tuple[list[dict], str]:
-    """`recall` with the downloaded model (and the reranker when present, on and `rerank`);
-    without the embedder, keyword + graph and the NOT_SET_UP notice (never a download)."""
-    embed = load_embedder()
-    ce = load_reranker() if rerank else None
-    return recall(index, query, embed, limit, hops, ce, chats=chats, quiet=quiet,
-                  explain=explain, save=save), \
+           explain: dict | None = None, save: bool = True,
+           near: bool = False, keep=None) -> tuple[list[dict], str]:
+    """`recall` with the downloaded model; without the embedder, keyword + graph and the
+    NOT_SET_UP notice (never a download)."""
+    embed = embedder_at(index.vault.root)
+    return recall(index, query, embed, limit, hops, chats=chats, quiet=quiet,
+                  explain=explain, save=save, near=near, keep=keep), \
         "" if embed else NOT_SET_UP
 
 
@@ -1236,11 +1738,14 @@ def explained(index: Index, explain: dict, hits: list[dict],
               misses: int = 0) -> tuple[list[dict], list[dict]]:
     """The score parts of each hit, and of the `misses` best pages that missed the cut, from a
     `recall(explain=...)` dict: {id, cos (raw best-chunk cosine, None without the model), kw
-    (BM25 scaled to the best hit), cover (share of query terms), weight, factors (`_factors`,
-    whose product is the weight), score, rerank?, at,
+    (BM25 scaled to the best hit), cover (share of query terms), ph and ph_cover (the same
+    for the phonetic arm, `_phonetic`), fused (the arms' weighted sum after the floors),
+    weight, factors (`_factors`, whose product is the weight), score, at,
     chunk (its text without the title line), via?, reason (misses only)}. Read-only."""
     raw_cos, kw, cover = explain["cos"], explain["kw"], explain["cover"]
-    score, (w_cos, w_kw), rr = explain["score"], explain["w"], explain.get("rerank", {})
+    ph, ph_cover, fused = explain["ph"], explain["ph_cover"], explain["fused"]
+    score, (w_cos, w_kw) = explain["score"], explain["w"]
+    w_ph = explain["w_ph"]
 
     def weight(i: str) -> float:
         return _weight(index, i, explain["chats"], explain["quiet"],
@@ -1252,26 +1757,34 @@ def explained(index: Index, explain: dict, hits: list[dict],
         f = _factors(index, i, explain["chats"], explain["quiet"], explain.get("current", False),
                      explain.get("older", frozenset()))
         return {"id": i, "cos": raw_cos.get(i), "kw": kw.get(i, 0.0), "cover": cover.get(i),
+                "ph": ph.get(i, 0.0), "ph_cover": ph_cover.get(i),
+                "fused": round(fused.get(i, 0.0), 3),
                 "weight": weight(i), "factors": {k: round(v, 3) for k, v in f.items()},
                 "score": h["score"] if h else round(score.get(i, 0.0), 3),
-                **({"rerank": round(rr[i], 3)} if i in rr else {}), "at": at,
+                "at": at,
                 "chunk": _one_line(chunk)[:80], **({"via": h["via"]} if h and "via" in h else {})}
 
     def reason(p: dict) -> str:
         if not p["weight"]:
             return "hidden (harvest quiet weight 0)"
         if p["id"] in score:
-            return "below limit" + (" after rerank" if rr else "")
-        why = [] if p["cos"] is None else [f"cosine {p['cos']:.3f} < MIN_COS {MIN_COS}"]
+            return "below limit"
+        why = [] if p["cos"] is None else \
+            [f"cosine {p['cos']:.3f} < MIN_COS {explain.get('floor', min_cos())}"]
         if p["kw"]:
             why.append(f"keyword cover {p['cover'] or 0.0:.2f} < MIN_KW_COVER {MIN_KW_COVER}")
+        if p["ph"]:
+            why.append(f"phonetic cover {p['ph_cover'] or 0.0:.2f} < MIN_KW_COVER "
+                       f"{MIN_KW_COVER}")
         return ", ".join(why) or "no signal"
 
     def would(i: str) -> float:  # the fused score without the floors: the order of the misses
-        return (w_cos * raw_cos.get(i, 0.0) + w_kw * kw.get(i, 0.0)) * weight(i)
+        return (w_cos * raw_cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)) \
+            * weight(i)
 
     shown = {h["id"] for h in hits}
-    cand = sorted((i for i in set(raw_cos) | set(kw) if i in index._notes and i not in shown),
+    cand = sorted((i for i in set(raw_cos) | set(kw) | set(ph)
+                   if i in index._notes and i not in shown),
                   key=lambda i: (-would(i), i))[:misses]
     return ([parts(h["id"], h) for h in hits],
             [{**(p := parts(i)), "reason": reason(p)} for i in cand])

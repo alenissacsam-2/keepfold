@@ -13,7 +13,8 @@ import pytest
 from mcp import Client
 
 from keepfold import index as index_mod
-from keepfold import mcp_server
+from keepfold import mcp_server, planner
+from keepfold import vault as vault_mod
 from keepfold.catalog import Catalog
 from keepfold.index import SNAPSHOT, Index
 from keepfold.vault import Vault
@@ -127,6 +128,32 @@ def test_snapshot_round_trip_parses_nothing(tmp_path, parses):
         assert rows(second, sql) == rows(first, sql)
     for q in ("oldword", "two pointers", "page 7", "sum"):
         assert second.find(q) == first.find(q)
+
+
+def test_a_start_from_the_snapshot_reads_no_mistake_again(tmp_path, monkeypatch):
+    # planner.hidden takes the mistakes the index just added, not a second walk of mistakes/
+    # (that parsed every mistake's YAML on each start: 60 at 5k notes, about 0.4 s)
+    root = make_vault(tmp_path, 60)  # enough parses that the build saves its snapshot
+    cat = Catalog.load(Vault(root))
+    build(root)
+    vault_mod._PARSED.clear()  # a new process: no in-memory parse cache
+    kinds, real = [], Vault._parse
+    monkeypatch.setattr(Vault, "_parse", lambda self, p, k: (kinds.append(k), real(self, p, k))[1])
+    Index(Vault(root), cat)
+    assert kinds == []
+
+
+def test_the_index_hides_the_mistakes_the_walk_hides(tmp_path):
+    root = make_vault(tmp_path, 20)
+    area = root / "areas" / "dsa.arrays.md"  # its concepts' mistake dsa.off-by-one is hidden
+    area.write_text(area.read_text(encoding="utf-8").replace(
+        'domain: "dsa"', 'domain: "dsa"\nprivate: true'), encoding="utf-8")
+    (root / "mistakes" / "m-own.md").write_text(
+        '---\ntitle: "Own"\nprivate: true\n---\n# Own\n', encoding="utf-8")
+    for _ in range(2):  # a fresh build, then a start from the snapshot
+        vault_mod._PARSED.clear()
+        idx, v = build(root), Vault(root)
+        assert {"dsa.off-by-one", "m-own"} <= idx._hidden == planner.hidden(v, Catalog.load(v))
 
 
 def test_snapshot_changed_deleted_new_and_private(tmp_path, parses):

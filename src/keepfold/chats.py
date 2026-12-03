@@ -24,8 +24,10 @@ from datetime import UTC, date, datetime, timedelta
 from itertools import chain, islice
 from pathlib import Path
 
+from keepfold import atomic
 from keepfold.events import live
-from keepfold.vault import SECRET_RES, VaultError
+from keepfold.secret_rules import mask
+from keepfold.vault import VaultError
 
 PART_CHARS, LINE_CHARS, FIRST_LINE_CHARS, MAX_LIMIT = 12_000, 1_500, 120, 50
 LIVE_SECONDS = 120  # the newest transcript touched this recently is the chat being written
@@ -436,9 +438,7 @@ def _save(source: str, convs, dry_run: bool = False, got: Got | None = None) -> 
             old += p.is_file()
             n += not p.is_file()
             continue
-        tmp = p.with_suffix(".tmp")
-        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        os.replace(tmp, p)
+        atomic.replace(p, "\n".join(lines) + "\n", fsync=False, newline=None)  # one per chat: hot
         try:  # list order follows file times, so give each file its conversation's time
             t = updated if isinstance(updated, int | float) else \
                 datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
@@ -475,10 +475,7 @@ def redact(text: str) -> str:
     """`text` with private spans dropped (drop_private) and secrets masked: every copy of chat
     text Keepfold keeps (live logs, imported exports, chat pages, the recall log) goes through
     here."""
-    text = drop_private(text)
-    for rx in SECRET_RES:
-        text = rx.sub("[redacted]", text)
-    return text
+    return mask(drop_private(text))
 
 
 def turns(path: Path) -> list[tuple[str, str, str]]:

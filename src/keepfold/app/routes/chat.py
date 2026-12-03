@@ -40,10 +40,17 @@ class ChatRoutes:
             return {"vault": False}
         st = localllm.status()  # read-only: a GET never starts LM Studio or loads a model
         runner, why = st["runner"], st["error"]
+        # set up but not loaded: asking loads it (`localllm.find` -> `ensure_lmstudio`), so it
+        # is not missing; `loads` names it for the "loads when you ask" line
+        config, cfg = localllm._cfg(None)
+        wanted = localllm._wanted(cfg.get("model"))
+        loads = wanted if runner is None and why is None and wanted and localllm.enabled(
+            config) and (cfg.get("runner") == "lmstudio" or cfg.get("url")) and (
+            st["lmstudio"] or localllm.lmstudio_state(config)) is not None else None
         missing = [k for k, gone in (("embed", not status.embedding()["downloaded"]),
-                                     ("llm", runner is None)) if gone]
-        return {"vault": True, "missing": missing, "llm_error": why,
-                "model": runner.model if runner else None, "settings": chat.get_settings(),
+                                     ("llm", runner is None and not loads)) if gone]
+        return {"vault": True, "missing": missing, "llm_error": why, "loads": loads,
+                "model": runner.model if runner else loads, "settings": chat.get_settings(),
                 "chats": chat.list(self._vault()), "files": self.files.list()}
 
     def chat_list(self) -> dict:
@@ -74,10 +81,15 @@ class ChatRoutes:
 
     def chat_pages(self, query: dict) -> dict:
         """The "#" list (?q=): pages Chat may read now whose title holds the words
-        (`chat.pick_list`); {pages: [{id, title, kind}]}."""
+        (`chat.pick_list`); {pages: [{id, title, kind}], explain?}: `explain`, what a date,
+        an order or a service in the words was read as (keepfold.query), for later UI use."""
         from keepfold import chat
+        from keepfold import query as qparse
         q = (query.get("q") or [""])[0][:200]
-        return {"pages": chat.pick_list(self._vault(), q, chat.get_settings()["sources"])}
+        today = chat._today()
+        said = qparse.parse(q, today).explain()
+        return {"pages": chat.pick_list(self._vault(), q, chat.get_settings()["sources"],
+                                        today), **({"explain": said} if said else {})}
 
     def chat_settings_get(self) -> dict:
         from keepfold import chat

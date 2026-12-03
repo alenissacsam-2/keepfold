@@ -1048,7 +1048,8 @@ def deepen(vault: Vault, runner, budget, settings: Settings, *, tz=None, say=Non
 
 
 def update_vectors(vault: Vault, say=None, background: bool = False) -> dict | None:
-    """The private browse vectors (keepfold.browse.vectors), brought up to date; a failure is
+    """The private browse vectors (keepfold.browse.vectors), then the visit items'
+    (keepfold.browse.items), brought up to date; the first's counts returned; a failure is
     reported by type, never raised (the pages are already written). `background` (the
     receiver's and the app's runs): only while the PC is idle, for at most VECTOR_BUDGET_S,
     stopping when the owner is back; the next run goes on."""
@@ -1057,12 +1058,24 @@ def update_vectors(vault: Vault, say=None, background: bool = False) -> dict | N
         from keepfold.browse import titles, vectors
 
         if not background:
-            return vectors.update(vault, progress=say)
-        if not titles.idle():
+            out = vectors.update(vault, progress=say)
+        elif not titles.idle():
             say("private search: left for when the PC is idle")
             return None
-        return vectors.update(vault, progress=say, budget=VECTOR_BUDGET_S, gate=titles.idle)
+        else:
+            out = vectors.update(vault, progress=say, budget=VECTOR_BUDGET_S, gate=titles.idle)
     except Exception as e:
         say("private browse search not updated: "
             + (str(e) if isinstance(e, VaultError) else type(e).__name__))
         return None
+    try:  # the visit items (keepfold.browse.items): the same run, budget and idle gate
+        from keepfold.browse import items, titles
+
+        got = items.update_vectors(vault, say, *((VECTOR_BUDGET_S, titles.idle)
+                                                 if background else ()))
+        say(f"visit search: {got['embedded']} of {got['items']} items embedded"
+            + (f", {got['left']} left for the next run" if got.get("left") else ""))
+    except Exception as e:
+        say("visit search not updated: "
+            + (str(e) if isinstance(e, VaultError) else type(e).__name__))
+    return out

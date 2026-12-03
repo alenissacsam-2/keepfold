@@ -74,9 +74,11 @@ def test_the_cached_fold_follows_every_change_it_reads(vault):
     assert after_append != first
 
     # an event file edited outside Keepfold: the wrong becomes a partial
-    path = next((root / "events").glob("*/*/cli.jsonl"))
+    # the file holding the wrong: on the 2nd to 9th of a month the two grades sit in two months'
+    # files, and the first file found holds only the correct
+    path = next(p for p in (root / "events").glob("*/*/cli.jsonl")
+                if b'"verdict":"wrong"' in p.read_bytes())
     text = path.read_bytes()
-    assert b'"verdict":"wrong"' in text
     path.write_bytes(text.replace(b'"verdict":"wrong"', b'"verdict":"partial"'))
     _touch_later(path)
     edited = _states(vault)

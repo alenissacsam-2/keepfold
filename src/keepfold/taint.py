@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import lru_cache
 from pathlib import Path
 
 MARKER = ".keepfold/taint"
@@ -86,8 +87,12 @@ def _read() -> tuple[dict, str | None]:
     if (p := _PINNED.get()) is not None:
         import copy
         return copy.deepcopy(p), None
+    return _load(_config_path())
+
+
+def _load(path: Path) -> tuple[dict, str | None]:
+    """`_read`'s answer for the file at `path` (the config, or its .bak)."""
     from ruamel.yaml import YAML, YAMLError  # keepfold.vault loads it anyway
-    path = _config_path()
     try:
         data = YAML(typ="safe").load(_read_text(path)) or {}
     except FileNotFoundError:
@@ -121,25 +126,19 @@ def check_config(what: str) -> None:
                          "app's Status page and `keepfold doctor` say how.")
 
 
-def write_config(data: dict | Callable[[dict], dict]) -> Path:
-    """Set `data`'s keys in ~/.keepfold/config.yaml, keeping its other keys. `data` may be a
-    function: it gets the config as read under the lock and returns the keys to set, so a
-    read-merge-write of a sub-dict (`browse:`, `app:`) cannot lose a concurrent writer's change.
-    Refuses to overwrite a config that exists, is not empty and does not parse to a dict (a merge
-    with {} would wipe `vault:` and `exclude:`). Under ~/.keepfold/config.lock: mkstemp, then
-    os.replace with retry; an unchanged config is not rewritten."""
-    import copy
-    import tempfile
+CONFIG_VERSION = 1  # the `version:` this Keepfold writes; a higher one is a newer Keepfold's
 
-    from ruamel.yaml import YAML, YAMLError
 
-    from keepfold.vault import LOCK_STALE_S, REPLACE_TRIES, VaultError
+def _backup_path() -> Path:
+    return _config_path().with_name("config.yaml.bak")
 
-    if _PINNED.get() is not None:
-        raise VaultError("invalid_argument", "Settings cannot change during a pinned run.")
-    path = _config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lock = path.with_name("config.lock")
+
+@contextmanager
+def _config_lock():
+    """~/.keepfold/config.lock, held by one writer at a time (a dead writer's is taken over)."""
+    from keepfold.vault import LOCK_STALE_S, VaultError
+
+    lock = _config_path().with_name("config.lock")
     deadline = time.monotonic() + 5
     while True:
         try:
@@ -158,10 +157,38 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
                 raise VaultError("vault_locked", f"{lock} {why}; try again in a moment.") from None
             time.sleep(0.05)
     try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def write_config(data: dict | Callable[[dict], dict]) -> Path:
+    """Set `data`'s keys in ~/.keepfold/config.yaml, keeping its other keys. `data` may be a
+    function: it gets the config as read under the lock and returns the keys to set, so a
+    read-merge-write of a sub-dict (`browse:`, `app:`) cannot lose a concurrent writer's change.
+    Refuses to overwrite a config that exists, is not empty and does not parse to a dict (a merge
+    with {} would wipe `vault:` and `exclude:`), and a result whose `version` is above
+    CONFIG_VERSION (a newer Keepfold's file). Under ~/.keepfold/config.lock: the old text is
+    kept as config.yaml.bak (the last copy that parsed; `restore_config` brings it back), then
+    temp file and os.replace with retry (atomic.replace); an unchanged config is not rewritten."""
+    import copy
+    import io
+
+    from ruamel.yaml import YAML, YAMLError
+
+    from keepfold import atomic
+    from keepfold.vault import VaultError
+
+    if _PINNED.get() is not None:
+        raise VaultError("invalid_argument", "Settings cannot change during a pinned run.")
+    path = _config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _config_lock():
         try:
-            old = YAML(typ="safe").load(path.read_text(encoding="utf-8")) or {}
+            text = path.read_text(encoding="utf-8")
+            old = YAML(typ="safe").load(text) or {}
         except FileNotFoundError:
-            old = {}
+            text, old = "", {}
         except (OSError, ValueError, YAMLError) as e:
             raise VaultError("invalid_argument", f"{_unreadable(path, e)}; fix it (UTF-8 YAML "
                              "with key: value lines) or delete it, then try again.") from e
@@ -172,24 +199,107 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
         new = {**old, **(data(copy.deepcopy(old)) if callable(data) else data)}
         if new == old:
             return path
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config.", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                YAML(typ="safe").dump(new, f)
-            for attempt in range(REPLACE_TRIES):
-                try:
-                    os.replace(tmp, path)
-                    break
-                except PermissionError:
-                    if attempt == REPLACE_TRIES - 1:
-                        raise
-                    time.sleep(0.05 * 2**attempt)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
-    finally:
-        lock.unlink(missing_ok=True)
+        v = new.get("version")
+        if isinstance(v, int) and not isinstance(v, bool) and v > CONFIG_VERSION:
+            raise VaultError("invalid_argument", f"{path} says version {v}, newer than this "
+                             f"Keepfold understands ({CONFIG_VERSION}); update Keepfold. The "
+                             "file was left as it is.")
+        if text.strip():  # it parsed: keep it as the last good copy before it is replaced
+            try:
+                atomic.replace(_backup_path(), text, newline=None)
+            except OSError:
+                pass  # shortcut: no .bak this time (a settings change must not fail on it)
+        buf = io.StringIO()
+        YAML(typ="safe").dump(new, buf)
+        atomic.replace(path, buf.getvalue(), newline=None)  # newline=None: as the text-mode open
     return path
+
+
+def restorable() -> bool:
+    """True while the config cannot be read and config.yaml.bak can: a restore is on offer."""
+    bak = _backup_path()
+    return (_PINNED.get() is None and config_error() is not None and bak.is_file()
+            and _load(bak)[1] is None)
+
+
+def restore_config() -> Path:
+    """Copy config.yaml.bak back over config.yaml, only while the config cannot be read and the
+    .bak parses (the user's click, never automatic). Nothing of either file goes into a message."""
+    from keepfold import atomic
+    from keepfold.vault import VaultError
+
+    if _PINNED.get() is not None:
+        raise VaultError("invalid_argument", "Settings cannot change during a pinned run.")
+    path, bak = _config_path(), _backup_path()
+    with _config_lock():
+        if config_error() is None:
+            raise VaultError("invalid_argument", f"{path} can be read, so there is nothing to "
+                             "restore.")
+        try:
+            text = bak.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        if not text.strip() or _load(bak)[1] is not None:
+            raise VaultError("invalid_argument", f"There is no readable last good copy "
+                             f"({bak.name}) to restore; fix {path.name} by hand, or delete it.")
+        atomic.replace(path, text, newline=None)
+    return path
+
+
+def unknown_keys() -> list[str]:
+    """Top-level keys of config.yaml that no code of Keepfold reads or writes. The known keys
+    are found in the source: the keys read as `config().get("k")`, `cfg.get("k")`, `cfg["k"]`
+    (`conf` too) and set as `write_config`'s or `_write_config`'s literal keys, plus
+    `version`. [] when the sources are not there (a frozen build) or the config cannot be read."""
+    known = _known_keys()
+    if not known:
+        return []
+    return sorted(str(k)[:40] for k in config() if k not in known)
+
+
+@lru_cache(maxsize=1)
+def _known_keys() -> frozenset[str]:
+    import ast
+
+    keys: set[str] = set()
+    names = {"cfg", "conf", "config"}
+
+    def configish(n: ast.AST) -> bool:
+        if isinstance(n, ast.Call):
+            n = n.func
+        if isinstance(n, ast.Attribute):
+            return n.attr == "config"
+        if isinstance(n, ast.IfExp):
+            return configish(n.body) or configish(n.orelse)
+        return isinstance(n, ast.Name) and n.id in names
+
+    def lit(n: ast.AST | None) -> str | None:
+        return n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None
+
+    files = list(Path(__file__).parent.rglob("*.py"))
+    if len(files) < 20:  # no sources (a frozen build): nothing to compare with
+        return frozenset()
+    for f in files:
+        try:
+            tree = ast.parse(f.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and \
+                    n.func.attr == "get" and n.args and configish(n.func.value):
+                keys.add(lit(n.args[0]) or "")
+            elif isinstance(n, ast.Subscript) and configish(n.value):
+                keys.add(lit(n.slice) or "")
+            elif isinstance(n, ast.Call) and (getattr(n.func, "attr", None) or getattr(
+                    n.func, "id", None)) in ("write_config", "_write_config"):
+                keys.update(k.arg for k in n.keywords if k.arg)
+                if n.args and isinstance(n.args[0], ast.Dict):
+                    keys.update(lit(k) or "" for k in n.args[0].keys)
+                elif n.args and isinstance(n.args[0], ast.Lambda) and isinstance(
+                        n.args[0].body, ast.Dict):
+                    keys.update(lit(k) or "" for k in n.args[0].body.keys)
+    # rerank: the reranker's switch, removed in 0.9.0; an old config keeps it, ignored, not a typo
+    return frozenset(keys - {""}) | {"version", "rerank"}
 
 
 def _same_dir(a, b) -> bool:
@@ -238,15 +348,95 @@ def session_dirs(cwd=None) -> tuple:
     return cwd or os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR")
 
 
+# SEC8 (D6 fix 8): a Bash command that can reach the network, judged from its text alone.
+# shortcut: a word list, not a shell parser. It misses a script or program that fetches by itself
+# (`uv run x.py`, `python -c` without these words, `make`), aliases, functions and commands built
+# from variables or encodings, and UNC paths; it also fires on these words inside quoted text
+# (a commit message). Upgrade to a parser if either side bites.
+NETWORK = re.compile(
+    r"(?<![\w-])(curl|wget|aria2c|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|"
+    r"Start-BitsTransfer|bitsadmin|certutil|ssh|scp|sftp|ftp|rsync|telnet|nc|ncat|netcat|gh|"
+    r"uvx|npx|pnpx|bunx|winget|choco|scoop|brew|apt|apt-get|dnf|yum|pacman|docker|podman|"
+    r"git\s+(push|pull|fetch|clone|ls-remote|submodule)|"
+    r"(pip3?|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba)\s+(install|add|i|get|update|upgrade)|"
+    r"uv\s+(add|sync|lock|tool\s+install)|urllib|httpx|requests\.(get|post|head)|Net\.WebClient|"
+    r"HttpClient)(?![\w-])|(https?|ftp)://", re.I)
+
+
+def _inside(path: str, dirs: tuple) -> bool:
+    """`path` (relative to the first of `dirs`) lies in one of `dirs`, by whole components and
+    case-insensitively on Windows; symlinks resolved."""
+    def norm(p) -> Path:
+        return Path(os.path.normcase(str(Path(p).expanduser().resolve())))
+    p = norm(Path(dirs[0]) / path)  # an absolute `path` ignores the base
+    return any(d and (p == (n := norm(d)) or n in p.parents) for d in dirs)
+
+
+def _exposes(tool: str, hook: dict) -> bool:
+    """SEC8: whether this tool call brought outside text in. A `Read` outside the session's
+    project and a `Bash` command that can reach the network do; so does anything else the
+    matcher let through (`Task`, web tools, other MCP servers). Unreadable input counts."""
+    args = hook.get("tool_input") if isinstance(hook.get("tool_input"), dict) else {}
+    if tool == "Read":
+        path, cwd = args.get("file_path"), hook.get("cwd")
+        return not (isinstance(path, str) and path.strip() and _inside(
+            path, session_dirs(cwd if isinstance(cwd, str) and cwd else None)))
+    if tool in ("Bash", "PowerShell"):
+        cmd = args.get("command")
+        return not isinstance(cmd, str) or NETWORK.search(cmd) is not None
+    return True
+
+
+def _exposing(raw: str) -> tuple[str, dict] | None:
+    """(tool name, payload) when this hook payload brought outside text in and the vault does
+    not already hold this session's fresh marker, else None. Raises on a payload that is not
+    JSON."""
+    hook = json.loads(raw)
+    tool = hook.get("tool_name") if isinstance(hook, dict) else None
+    if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
+            tool) or not _exposes(tool, hook) or _marked(hook.get("session_id")):
+        return None
+    return tool, hook
+
+
+REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
+# config.yaml's top-level `vault:` value, block (`vault: X:/V`) or flow (`{exclude: [], vault:
+# X:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
+VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)",
+                        re.M)
+
+
+def _marked(sid) -> bool:
+    """True when the vault's marker is this session's and under REFRESH_S old, so the call has
+    nothing to add. Read-only and cheap (no YAML, no keepfold.vault, both ~0.3 s cold): the
+    vault is config.yaml's `vault:` line found by a regex, else KEEPFOLD_VAULT, as in
+    `_vault_root`; a misread only means the full path runs. shortcut: a Keepfold server that
+    starts within REFRESH_S after the last write misses this session's exposure until the next
+    rewrite; key the marker by server start if that bites."""
+    if not isinstance(sid, str) or not sid:
+        return False
+    try:
+        m = VAULT_LINE.search(_config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        m = None
+    root = m[2] if m else os.environ.get("KEEPFOLD_VAULT")
+    if not root:
+        return False
+    p = Path(root) / MARKER
+    try:
+        return (time.time() - p.stat().st_mtime < REFRESH_S
+                and json.loads(p.read_text(encoding="utf-8")).get("session_id") == sid[:200])
+    except (OSError, ValueError, AttributeError):  # missing, half-written or not a dict
+        return False
+
+
 def run(raw: str) -> bool:
     """Write the marker for one hook payload; True if written. Never raises: a hook must not
     fail the tool call it follows."""
     try:
-        hook = json.loads(raw)
-        tool = hook.get("tool_name")
-        if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
-                tool):
+        if (got := _exposing(raw)) is None:
             return False
+        tool, hook = got
         root = _vault_root()
         if root is None or not root.is_dir():
             return False
@@ -280,22 +470,86 @@ def cap_blas() -> None:
 
 def main() -> None:
     """The `keepfold` console script."""
+    raw = None
+    if sys.argv[1:2] == ["taint"]:  # SEC8: after every Read and Bash, so the no is decided first
+        raw = read_stdin()
+        try:
+            quiet = _exposing(raw) is None
+        except Exception:  # noqa: BLE001  (garbage stdin: run() would write nothing either)
+            quiet = True
+        if quiet:  # it reads no home and writes nothing, so the ~/.cortex move (migrate below)
+            return  # waits for the next call that does more
     cap_blas()
     from keepfold import migrate  # first: ~/.cortex moves before anything reads the home
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
     # R7: `--client codex|gemini` (keepfold.app.targets writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
-    if sys.argv[1:2] == ["taint"]:
-        run(read_stdin())
+    if raw is not None:
+        run(raw)
         return  # exit 0, nothing on stdout
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
-        from keepfold import prime_hook
-        if out := prime_hook.run(read_stdin(), *([client] if client else [])):
+        from keepfold import brain_client
+        raw, pending = read_stdin(), None
+        start = time.monotonic()
+        out = brain_client.prime(raw, client or "claude-code")  # D12 B2: the running app first
+        cold = out is None  # no app to ask, or it refused before acting: the cold path
+        if cold:
+            from keepfold import prime_hook
+            out, pending = prime_hook.answer(raw, *([client] if client else []), budget=max(
+                prime_hook.BUDGET - (time.monotonic() - start), 0.5))
+        if out:
             sys.stdout.write(out)
-        if prime_hook.pending is not None and prime_hook.pending.is_alive():
+        if cold:
+            sys.stdout.flush()  # the answer first: the ring row never delays it
+            late = pending is not None and pending.is_alive()
+            prime_hook.ring_add(prime_hook.root_for(), {
+                "c": "cold-late" if late else "cold",
+                "ms": round((time.monotonic() - start) * 1000)})
+        if pending is not None and pending.is_alive():
             sys.stdout.flush()  # a prime still running past its budget must not hold the exit
             os._exit(0)
         return
+    if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
+        utf8_stdio()  # as the CLI's callback does
+        from keepfold import mcp_server
+        from keepfold.vault import VaultError
+        try:
+            mcp_server.main(**opts)
+        except VaultError as e:  # as cli._errors prints it
+            print(f"error ({e.code}): {e}", file=sys.stderr)
+            raise SystemExit(1) from None
+        except KeyboardInterrupt:  # as typer exits on Ctrl+C
+            raise SystemExit(130) from None
+        return
     from keepfold.cli import app
     app()
+
+
+def utf8_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
+        except (AttributeError, ValueError):
+            pass
+
+
+def _mcp_options(args: list[str]) -> dict | None:
+    """`keepfold mcp`'s options in the forms AI apps' entries use (`--vault PATH`, `--role R`,
+    `--private`), so the server starts without importing the CLI (typer and every command's
+    modules: about half a second of each connect). None runs the CLI: anything else (--help,
+    `--x=y`, a repeat, a value typer would expand on Windows: ~ $ % * ? [) or shell completion."""
+    if any(k.upper().startswith("_KEEPFOLD") for k in os.environ):  # typer's _KEEPFOLD_COMPLETE
+        return None
+    got, rest = {}, iter(args)
+    for a in rest:
+        if a == "--private" and "private" not in got:
+            got["private"] = True
+        elif a in ("--vault", "--role") and a[2:] not in got and (v := next(rest, "")) and \
+                v[0] != "-" and not set(v) & set("~$%*?["):
+            got[a[2:]] = v
+        else:
+            return None
+    vault = got.get("vault") or os.environ.get("KEEPFOLD_VAULT")  # typer: an empty one is unset
+    return {"vault": Path(vault) if vault else None, "role": got.get("role", "owner"),
+            "private": got.get("private", False)}

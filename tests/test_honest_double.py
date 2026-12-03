@@ -94,26 +94,9 @@ def test_check_limits(root):
             assert out["error"] == "invalid_argument"
         ok = await call("keepfold_recall", {"query": "word. " * 20, "check": True})
         assert ok["checks"] == []
-        # a keyword-only hit ("two" in Two pointers, no embedding match) is no claim
-        kw = await call("keepfold_recall", {"query": "Two friends.", "check": True})
+        # a keyword-only hit ("technique" in Two pointers' alias, no embedding match) is no
+        # claim; not "two": a question word (semantic.QUESTION_WORDS) leaves the keyword cover
+        kw = await call("keepfold_recall", {"query": "Technique friends.", "check": True})
         assert kw["hits"] and kw["checks"] == []
 
     run(root, body)
-
-
-def test_the_reranker_never_touches_the_check(root, monkeypatch):
-    """Rerank reorders plain recall only; the per-sentence check keeps recall's own order."""
-    from keepfold.mcp_server import Keepfold
-    from keepfold.vault import Vault
-
-    before = Keepfold(Vault(root)).keepfold_recall(TEXT, check=True)["checks"]
-    seen = []
-
-    def reverse(query, texts):
-        seen.append(query)
-        return list(range(len(texts)))  # the last hit first
-
-    monkeypatch.setattr(semantic, "_reranker", reverse)
-    after = Keepfold(Vault(root)).keepfold_recall(TEXT, check=True)
-    assert after["checks"] == before and before
-    assert seen == [TEXT]  # the main search only, never a checked sentence

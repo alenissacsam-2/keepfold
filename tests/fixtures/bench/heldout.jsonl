@@ -1,0 +1,40 @@
+{"id": "h-01", "q": "how does the OS translate a virtual address to a physical frame", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-028": 2, "c-en-021": 2}}
+{"id": "h-02", "q": "token bucket to stop users from flooding an API", "lang": "en", "script": "latin", "type": "topic", "rel": {"c-en-018": 2, "n-en-027": 1}}
+{"id": "h-03", "q": "references that keep garbage collected objects alive", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-056": 2}}
+{"id": "h-04", "q": "what to check before signing a lease for a flat", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-054": 2, "n-ml-003": 2, "n-hi-014": 2, "c-en-027": 1, "v-web-016": 1, "c-ml-004": 1}}
+{"id": "h-05", "q": "how much I spent on the Goa trip with friends", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-hi-021": 2, "c-en-006": 1, "c-hi-005": 1, "v-yt-040": 1, "v-web-014": 1}}
+{"id": "h-06", "q": "documents needed to reissue my passport", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-036": 2, "n-hi-007": 2, "c-en-011": 1, "v-web-004": 1}}
+{"id": "h-07", "q": "which internship offer pays more, the startup or the Kochi company", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-043": 2, "c-en-025": 2}}
+{"id": "h-08", "q": "Currying in JavaScript", "lang": "en", "script": "latin", "type": "title", "rel": {"n-en-058": 2}}
+{"id": "h-09", "q": "Kubernetes service types", "lang": "en", "script": "latin", "type": "title", "rel": {"c-en-009": 2, "n-en-016": 1, "v-yt-057": 1, "v-web-020": 1}}
+{"id": "h-10", "q": "mnemonics to remember the OSI layers", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-059": 2}}
+{"id": "h-11", "q": "quota limits for the YouTube API in my side project", "lang": "en", "script": "latin", "type": "topic", "rel": {"n-en-057": 2}}
+{"id": "h-12", "q": "how to make puttu soft", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-ml-001": 2, "n-ml-017": 2, "v-yt-002": 2, "c-ml-002": 1, "v-yt-077": 1}}
+{"id": "h-13", "q": "notes on quantum chromodynamics lattice simulations", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "h-14", "q": "what did I save about interviews in July 2026", "lang": "en", "script": "latin", "type": "date", "path": true, "rel": {"n-en-024": 2, "n-hi-012": 2, "n-hi-022": 2, "c-en-012": 2, "c-hi-007": 2, "n-ml-014": 2, "c-ml-010": 2, "v-yt-027": 2, "v-yt-030": 2, "n-en-023": 1, "c-ml-001": 1}}
+{"id": "h-15", "q": "the earliest note I wrote about SQL joins", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"n-en-010": 2, "n-hi-028": 1, "n-ml-024": 1, "c-en-002": 1, "c-hi-008": 1, "v-yt-024": 1}}
+{"id": "h-16", "q": "my latest note about the final year project", "lang": "en", "script": "latin", "type": "extreme", "path": true, "rel": {"n-hi-025": 2, "c-hi-014": 1, "n-en-048": 1, "v-yt-080": 1}}
+{"id": "h-17", "q": "what did I watch on JioHotstar in July 2026", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-hs-018": 2, "v-hs-019": 2}}
+{"id": "h-18", "q": "football I watched this month", "lang": "en", "script": "latin", "type": "date", "path": true, "rel": {"v-hs-022": 2, "v-yt-045": 2}}
+{"id": "h-19", "q": "which horror movies did I watch", "lang": "en", "script": "latin", "type": "watch", "path": true, "rel": {"v-hs-015": 2, "v-hs-016": 2, "n-hi-027": 1}}
+{"id": "h-20", "q": "पापा को रात में कौन सी गोली देनी है", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-002": 2, "c-hi-004": 1}}
+{"id": "h-21", "q": "गेहूँ की कटाई जल्दी क्यों हुई", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-011": 2}}
+{"id": "h-22", "q": "बिजली का बिल कम करने के तरीके", "lang": "hi", "script": "deva", "type": "cross", "rel": {"n-en-044": 2, "n-ml-005": 2, "v-yt-055": 2, "c-en-029": 1, "c-ml-005": 1, "v-web-010": 1}}
+{"id": "h-23", "q": "भक्ति काल के कवि", "lang": "hi", "script": "deva", "type": "title", "rel": {"n-hi-029": 2, "n-hi-004": 1}}
+{"id": "h-24", "q": "पिछले महीने मैंने कौन सी रेसिपी देखी", "lang": "hi", "script": "deva", "type": "date", "path": true, "rel": {"v-yt-004": 2, "n-ml-027": 1}}
+{"id": "h-25", "q": "bike ka engine oil kab badalna hai", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-018": 2, "c-hi-012": 1, "v-yt-079": 1, "n-ml-011": 1}}
+{"id": "h-26", "q": "shaadi mein ladke kya pehne", "lang": "hi", "script": "roman", "type": "topic", "rel": {"c-hi-011": 2, "v-yt-051": 2, "n-hi-010": 1}}
+{"id": "h-27", "q": "chicken biryani dum wali kaise banaye", "lang": "hi", "script": "roman", "type": "cross", "rel": {"n-en-040": 2, "v-yt-010": 2, "v-yt-012": 1, "v-yt-013": 1}}
+{"id": "h-28", "q": "mera scuba diving certificate kab expire hoga", "lang": "hi", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "h-29", "q": "sabse pehle maine DSA ke baare mein kya likha", "lang": "hi", "script": "roman", "type": "extreme", "path": true, "rel": {"n-hi-015": 2, "c-hi-006": 1, "v-yt-071": 1}}
+{"id": "h-30", "q": "അമ്മയ്ക്ക് ക്ഷീണം, ഏത് ടെസ്റ്റ് ചെയ്യണം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"c-ml-014": 2, "n-ml-004": 2}}
+{"id": "h-31", "q": "സ്വർണ്ണ മാലയുടെ ബിൽ", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-028": 2}}
+{"id": "h-32", "q": "പുതിയ ലാപ്ടോപ്പ് വാങ്ങാൻ", "lang": "ml", "script": "mlym", "type": "cross", "rel": {"n-en-041": 2, "c-en-008": 2, "v-yt-073": 2, "v-web-008": 1}}
+{"id": "h-33", "q": "സെപ്റ്റംബറിൽ സേവ് ചെയ്ത റെസിപ്പികൾ", "lang": "ml", "script": "mlym", "type": "date", "path": true, "rel": {"n-hi-013": 2, "v-yt-008": 2, "c-hi-013": 2, "v-yt-077": 2}}
+{"id": "h-34", "q": "ആദ്യമായി കണ്ട ഓണം വീഡിയോ", "lang": "ml", "script": "mlym", "type": "extreme", "path": true, "rel": {"v-yt-003": 2, "v-yt-005": 1, "v-yt-047": 1, "v-hs-020": 1}}
+{"id": "h-35", "q": "Munnar il randu divasam enthokke kaananam", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-023": 2, "v-yt-039": 1, "c-en-030": 1, "n-ml-013": 1, "c-ml-008": 1, "n-en-034": 1}}
+{"id": "h-36", "q": "KSRTC ticket cancel cheythal paisa thirichu kittumo", "lang": "ml", "script": "roman", "type": "topic", "rel": {"c-ml-013": 2, "n-ml-019": 1, "v-web-009": 1}}
+{"id": "h-37", "q": "Ammayum Makkalum ethra episode kandu", "lang": "ml", "script": "roman", "type": "watch", "path": true, "rel": {"v-hs-013": 2, "v-hs-014": 2}}
+{"id": "h-38", "q": "violin class fees ethra aanu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "h-39", "q": "毕业设计的时间安排", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-012": 2}}
+{"id": "h-40", "q": "面试里手写LRU", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-011": 2}}

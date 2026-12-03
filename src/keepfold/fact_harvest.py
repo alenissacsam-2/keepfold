@@ -4,8 +4,10 @@ the app after each chat-import pass, right after the safety net).
 A pass looks at the chat pages (safety_net.chat_of) new or changed since its last pass, newest
 first, at most MAX_CHATS a pass. STATE (JSON under `.keepfold/`, a git-ignored cache) keeps per
 resource page its (mtime_ns, size) and body hash, so a pass with nothing new only stats files.
-It skips what the safety net skips (safety_net.skip_reason: a private chat, one whose last turn
-is older than RECENT_DAYS, one about a hidden concept) and coding summaries.
+It skips what the safety net skips (safety_net.skip_reason: a chat with memory off (A24,
+`//off`), a private chat, one whose last turn
+is older than RECENT_DAYS, one about a hidden concept) and coding summaries with no "In my
+words" lines (chat_import).
 
 R6a, Tier 0 (`tier0`), needs no model and runs on every pass: high-precision first-person
 templates (`_TEMPLATES`: "I'm a/an X", "I live in X", "I work at/for/as X", "I prefer X", "I'm
@@ -72,7 +74,7 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, claims, harvest, localllm, planner, review, tags
+from keepfold import chat_import, claims, flags, harvest, localllm, planner, review, tags
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day, parse_ts
@@ -192,28 +194,72 @@ _META = re.compile(r"\b(?:i want you to|i need you to|i'd like you to|can you|co
 _LEAD = (r"(?:(?:and|so|also|but|btw|actually|honestly|well|oh|fwiw|anyway|ok|okay|yeah|yes|"
          r"no|plus)\s+)*")
 _IM = r"(?:i'm|im|i am)"
-_VERBS = r"eat|drink|smoke|drive|speak|like|love|own|play|watch|wear|cook"
+_IVE = r"i(?:'ve| have)?"  # "I moved", "I've moved", "I have moved"
+_ADV = (r"(?:(?:usually|mostly|always|often|normally|generally|really|also|still|just|"
+        r"recently|finally) )?")  # left out of the fact
+_VERBS = r"eat|drink|smoke|drive|speak|like|love|hate|own|play|watch|wear|cook"
 _DIET = (r"vegetarian|vegan|pescatarian|left-handed|right-handed|colou?r ?blind|"
          r"lactose intolerant|gluten intolerant")
+_KIN = (r"(?:dog|cat|pupp(?:y|ies)|kitten|parrot|rabbit|hamster|turtle|son|daughter|brother|"
+        r"sister|kid|child|twin)s?|children")
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
+_DATE = rf"\d{{1,2}}(?:st|nd|rd|th)? {_MONTH}|{_MONTH} \d{{1,2}}(?:st|nd|rd|th)?"
+_PLACE = r"(?-i:[A-Z])[\w.'-]*(?: (?-i:[A-Z])[\w.'-]*)*"  # capitalised words: a place's name
 # (pattern, page, fact): `x` is the object, cut at a conjunction (`_CUT`); the fact is built
 # from the groups (`_fact`)
 _TEMPLATES = [(re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt) for p, page, fmt in (
+    (rf"{_IM} (?P<x>\d{{1,2}} years? old)\b", "profile", "Is {x}"),
     (rf"{_IM} (?P<a>an?) (?P<x>.+)", "profile", "Is {a} {x}"),
     (rf"{_IM} (?P<x>{_DIET})\b", "preferences", "Is {x}"),
     (rf"{_IM} allergic to (?P<x>.+)", "profile", "Allergic to {x}"),
     (rf"{_IM} (?P<v>based|located) in (?P<x>.+)", "profile", "{V} in {x}"),
     (rf"{_IM} from (?P<x>.+)", "profile", "From {x}"),
-    (r"i live in (?P<x>.+)", "profile", "Lives in {x}"),
-    (r"i work (?P<p>at|for|as) (?P<x>.+)", "profile", "Works {p} {x}"),
-    (r"i study (?P<x>.+)", "profile", "Studies {x}"),
-    (r"i prefer (?P<x>.+)", "preferences", "Prefers {x}"),
-    (r"i use (?P<t>.+?) for (?P<x>.+)", "preferences", "Uses {t} for {x}"),
+    (rf"i {_ADV}live in (?P<x>.+)", "profile", "Lives in {x}"),
+    (rf"i {_ADV}work (?P<p>at|for|as) (?P<x>.+)", "profile", "Works {p} {x}"),
+    (rf"i {_ADV}study (?P<x>.+)", "profile", "Studies {x}"),
+    (rf"i {_ADV}prefer (?P<x>.+)", "preferences", "Prefers {x}"),
+    (rf"i {_ADV}use (?P<t>.+?) for (?P<x>.+)", "preferences", "Uses {t} for {x}"),
+    # L5/L7: a move or a switch is a line of its own; a place starts with a capital
+    (rf"{_IVE} {_ADV}moved to (?P<x>{_PLACE})", "profile", "Moved to {x}"),
+    (rf"{_IVE} {_ADV}switched from (?P<o>[\w.+#-]+(?: [\w.+#-]+)?) to (?P<x>.+)",
+     "preferences", "Switched from {o} to {x}"),
+    (rf"{_IVE} {_ADV}switched to (?P<x>.+)", "preferences", "Switched to {x}"),
+    # one name is kept ("a dog named Bruno"); "cats named Pepper and Salt" keeps none
+    (rf"i have (?P<a>an?|one|two|three|four|five) (?P<x>(?:{_KIN})(?: (?:named|called) "
+     r"(?-i:[A-Z])\w*(?=[.!]*$))?)(?= (?:named|called)\b|[.!]*$)", "profile", "Has {a} {x}"),
     (r"my (?P<k>name|first name|native language|first language|mother tongue|hometown|"
      r"home town|major|job title) is (?P<x>.+)", "profile", "{K} is {x}"),
     (r"my (?P<k>favou?rite \w+) is (?P<x>.+)", "preferences", "{K} is {x}"),
-    (rf"i (?P<n>don't|do not|never) (?P<v>{_VERBS}|use) (?P<x>.+)", "preferences",
+    (rf"my (?P<k>(?:\w+ )?(?:exam|interview|deadline|viva|defen[cs]e)) is on (?P<x>{_DATE})\b",
+     "goals", "{K} is on {x}"),
+    (rf"i {_ADV}(?P<n>don't|do not|never) (?P<v>{_VERBS}|use) (?P<x>.+)", "preferences",
      "{N} {v} {x}"),
-    (rf"i (?P<v>{_VERBS}) (?P<x>.+)", "preferences", "{V} {x}"))]
+    (rf"i {_ADV}(?P<v>{_VERBS}) (?P<x>.+)", "preferences", "{V} {x}"))]
+# L5: a standing style order (keep/no/always/never/don't + an answer-style noun), saved to
+# me/preferences under STYLE as the owner said it; "this", "the", "it" make it a one-off
+STYLE = "Communication"
+_NOUN = (r"answers|replies|responses|explanations|examples|emojis?|jargon|bullet points|"
+         r"markdown|headings|sentences|paragraphs|summaries|comments|type hints")
+_STYLE = re.compile(
+    r"(?:(?:and|so|also|btw|ok|okay|oh)\s+)*(?:(?:from now on|going forward|in general)\s+)?"
+    rf"(?:please\s+)?(?P<x>keep (?:your )?(?:{_NOUN}) (?:short|brief|concise|simple|plain|"
+    rf"casual|formal|direct)|no (?:{_NOUN})|(?:always|never|don't|do not) (?:use|add|include|"
+    rf"write|give|show|put|start|end|explain)\b.*?\b(?:{_NOUN})\b.*?)(?:\s+please)?[.!]*",
+    re.I)
+_ONE_OFF = frozenset("this that these those it the here above below again one".split())
+# R7: a clause about someone else ("my friend …", "Ravi says …") is never the owner's
+_OTHER = re.compile(r"(?:my|our) (?:best )?(?:friend|partner|brother|sister|dad|father|mom|mum|"
+                    r"mother|parents?|coworker|co-worker|colleague|neighbou?r|boss|manager|wife|"
+                    r"husband|girlfriend|boyfriend|client|teammate|roommate)s?\b|"
+                    r"(?-i:[A-Z][a-z]+) (?:says|said|thinks|thought|wants|wanted)\b", re.I)
+# a further statement in the same clause: "I live in Kochi and I'm a student at CUSAT"
+_AND = re.compile(r"\s+(?:and|but|plus|also)\s+(?=(?:i|i'm|im|i've|i'd|my)\b)", re.I)
+# L2: decision and project phrases, kept for a later pass (`tier0`'s `proposals`), never saved
+_DECIDE_MORE = re.compile(r"\b(going with|go with|settled on|opted for|let's use|we'll use)\b",
+                          re.I)
+_WE = re.compile(r"\b(?:we|we're|we've|we'll|let's|our)\b", re.I)
+_PROJECT = re.compile(rf"{_LEAD}(?:{_IM}|we're|we are|i've been|we've been) "
+                      r"(?P<w>building|developing|creating|working on) (?P<x>.+)", re.I)
 _CUT = re.compile(r"\s+(?:and|but|so|because|since|though|although|which|who|where|when|"
                   r"while|as|until|unless|then|lol|haha)\b.*|\s*[(\[:—–].*", re.I | re.S)
 _TRAIL = re.compile(r"(?:\s+(?:now|currently|these days|nowadays|at present|too|as well))+$",
@@ -223,6 +269,9 @@ _DEICTIC = frozenset("this that these those it its it's your you yours them they
                      "what when where why which who so very really too not bit little lot tad "
                      "while few couple total complete huge mess wreck idiot fool".split())
 MAX_WORDS = 8  # an object's words
+PROJECT_WORDS = 12  # a project's name runs longer ("a small Chrome extension for my daily LeetCode
+#                    streak"); only ever proposed, never saved
+_THAT = re.compile(r"\s+that\s.*", re.I | re.S)  # a project's "that ..." says what it does (g07)
 # a reaction to the assistant's own output, not a fact ("I like the second option better"):
 # a word pointing at the chat anywhere, "the [word] <chat noun>" (lower case, so "the Design
 # Museum" stays), a labelled option ("option B") or a closing comparative
@@ -237,13 +286,13 @@ _REACTION = re.compile(rf"\b(?i:the|both|either|neither)\s+(?:[\w-]+\s+)?(?:{_CH
                        r"\b(?i:better|more|most|best|less|instead)$")
 
 
-def _object(raw: str) -> str | None:
+def _object(raw: str, most: int = MAX_WORDS) -> str | None:
     """A template's object, cut and trimmed, or None when it is not one (`_DEICTIC`, too long,
     an "or", a reaction to the chat: `_POINT`, `_REACTION`)."""
     end = " .!,;:-…'\""
     x = _TRAIL.sub("", _CUT.sub("", raw).rstrip(end)).rstrip(end)
     words = x.split()
-    if (not words or len(words) > MAX_WORDS or words[0].casefold() in _DEICTIC
+    if (not words or len(words) > most or words[0].casefold() in _DEICTIC
             or " or " in f" {x.casefold()} " or not any(c.isalnum() for c in x)
             or _POINT & set(re.findall(r"[\w']+", x.casefold())) or _REACTION.search(x)):
         return None
@@ -282,9 +331,41 @@ def _clean(turn: str) -> str:
     return _QUOTED.sub(" ", _BLOCKQUOTE.sub("", _CODE.sub(" ", t)))
 
 
-def tier0(turns: list[str]) -> list[tuple[str, str, bool]]:
+def _style(clause: str) -> tuple[str, str] | None:
+    """L5: ("preferences", line) for a standing style order (`_STYLE`), as said, or None. It has
+    no first-person word, so `check`'s `said` cannot pass it: the line gets the same
+    claims.unsafe, claims.command, secret and length checks here."""
+    m = _STYLE.fullmatch(clause.strip())
+    if not m or _ONE_OFF & set(re.findall(r"[\w']+", m["x"].casefold())):
+        return None
+    fact = " ".join(m["x"].split())
+    fact = fact[0].upper() + fact[1:]
+    if (len(fact) > LINE_CHARS or claims.unsafe(f"{STYLE}\n{fact}", "preferences")
+            or claims.command(fact) or secret_pattern(fact)):
+        return None
+    return "preferences", fact
+
+
+def _proposal(clause: str) -> tuple[str, str, str] | None:
+    """L2: (kind, signal word, clause) for an owner's decision (more_sources.decision_word, or
+    "going with", "let's use") or project ("I'm building …") phrase, else None."""
+    from keepfold.more_sources import decision_word  # heavy imports: only when asked for
+
+    if not (_FIRST.search(clause.casefold()) or _WE.search(clause)):
+        return None
+    if w := decision_word(clause) or ((m := _DECIDE_MORE.search(clause)) and m[1].lower()):
+        return "decision", w, clause
+    if (m := _PROJECT.match(clause)) and _object(_THAT.sub("", m["x"]), PROJECT_WORDS):
+        return "project", m["w"].lower(), clause
+    return None
+
+
+def tier0(turns: list[str], proposals: list | None = None) -> list[tuple[str, str, bool]]:
     """R6a: at most PER_CHAT checked (page, fact, review) from `turns` with no model (the
-    module docstring's rules); `review`: its turn reads like a promotion (`planted`)."""
+    module docstring's rules); `review`: its turn reads like a promotion (`planted`). Every
+    statement of a clause counts (`_AND`); a style order (`_style`) is a preferences line.
+    `proposals`, when given, gets at most PER_CHAT (kind, word, clause) for the clauses that
+    gave no line but read as a decision or a project (`_proposal`), for a later pass."""
     out: list[tuple[str, str, bool]] = []
     for turn in turns:
         text = _clean(turn)
@@ -294,16 +375,21 @@ def tier0(turns: list[str]) -> list[tuple[str, str, bool]]:
         for sentence in _SENTENCE.split(text):
             if _IF.search(sentence) or _NOW.search(sentence):
                 continue
-            for clause in _CLAUSE.split(sentence.strip()):
-                if "?" in clause or _META.search(clause) or _ASK.match(clause.casefold()):
+            for clause in (c for part in _CLAUSE.split(sentence.strip())
+                           for c in _AND.split(part)):
+                if "?" in clause or _OTHER.match(clause):
                     continue
-                for rx, page, fmt in _TEMPLATES:
-                    if (m := rx.match(clause)) and (got := _fact(m, fmt)):
-                        item = {"page": page, "fact": got[0], "quote": got[1]}
-                        if (ok := check(item, turns)) and ok[1].casefold() not in {
-                                f.casefold() for _, f, _ in out}:
-                            out.append((*ok, promo))
-                        break
+                ok = _style(clause)
+                if ok is None and not (_META.search(clause) or _ASK.match(clause.casefold())):
+                    for rx, page, fmt in _TEMPLATES:
+                        if (m := rx.match(clause)) and (got := _fact(m, fmt)):
+                            ok = check({"page": page, "fact": got[0], "quote": got[1]}, turns)
+                            break
+                    if (ok is None and proposals is not None and len(proposals) < PER_CHAT
+                            and (p := _proposal(clause))):
+                        proposals.append(p)
+                if ok and ok[1].casefold() not in {f.casefold() for _, f, _ in out}:
+                    out.append((*ok, promo))
                 if len(out) >= PER_CHAT:
                     return out
     return out
@@ -416,10 +502,13 @@ def pending(vault: Vault) -> bool:
     return bool(sn._todo(vault, sn._load(vault, STATE), True))
 
 
-def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counter, str | None]:
+def _save(vault: Vault, found: list[tuple[str, str, str, bool]], *, producer: str = PRODUCER,
+          stamp: dict | None = None, since: dict | None = None) -> tuple[Counter, str | None]:
     """Write each (chat id, page, fact, review) as an inferred about-me line in one background
     session, or with `review` (G-Q9-14) as a line waiting in the Review, as tags.act proposes;
-    (counts saved / review / not_saved, the session id or None)."""
+    (counts saved / review / not_saved, the session id or None). The night's extract pass
+    passes its `producer`, `stamp` (more change fields: its `ext`) and `since` ({chat id: day}:
+    a saved line gets `(since day)`, claims.stamp_since)."""
     from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
 
     counts: Counter = Counter()
@@ -430,8 +519,8 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counte
     sid = core.session.id
     try:
         for chat, page, fact, held in found:
-            core.sessions.stamp = {"producer": PRODUCER, "chat": chat}
-            section = PAGES[page]
+            core.sessions.stamp = {"producer": producer, "chat": chat, **(stamp or {})}
+            section = STYLE if page == "preferences" and _style(fact) else PAGES[page]
             try:
                 if held:
                     core._propose(f"- {section}: {fact} (proposed {local_day(core._now())}, "
@@ -443,6 +532,8 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]]) -> tuple[Counte
                     continue
                 core._ensure_section(page, section)
                 out = core.keepfold_patch(f"me/{page}", "append_to_section", section, fact)
+                if (day := (since or {}).get(chat)) and isinstance(out.get("claim"), str):
+                    core._stamp_since({"page": page, "id": out["claim"]}, day)
             except VaultError:
                 out = {}
             counts["saved" if out.get("changed") else "not_saved"] += 1
@@ -538,8 +629,10 @@ def run(vault: Vault, runner=None, *, now: datetime | None = None, guard=None,
 def auto(app) -> dict | None:
     """The app's pass (server.py's chats loop, after the safety net): only with the chat import
     on, a vault set up and no job running; Tier 0 always, the model pass only with a model
-    already loaded and the PC idle. Its counts, or None when it did not run."""
-    if not chat_import.enabled() or not app.entry() or app.jobs.running():
+    already loaded and the PC idle. Its counts, or None when it did not run. With `app.night`
+    on the night's extract pass reads the chats instead (night.extract), so this does not."""
+    if (flags.night() or not chat_import.enabled() or not app.entry()
+            or app.jobs.running()):
         return None
     v = Vault(app.root)
     if not pending(v) or paused(v):  # stats first: no model probe when nothing changed
@@ -554,10 +647,11 @@ def after_chat(app) -> dict | None:
     """C8: the app's piggyback pass right after a local Chat turn ended (server.py
     App.piggyback, PIGGY_WAIT_S later): only with the chat import on, a vault set up, no job
     running, no Chat turn in flight, something pending, the producer not paused and the local
-    model enabled and already loaded. Its counts, or None when it did not run."""
+    model enabled and already loaded. Its counts, or None when it did not run; never with
+    `app.night` on (`auto`)."""
     # `auto`'s idle check is replaced: the owner just finished a Chat turn and none is in
     # flight, so the model is warm and nobody waits on it
-    if (not chat_import.enabled() or not app.entry() or app.jobs.running()
+    if (flags.night() or not chat_import.enabled() or not app.entry() or app.jobs.running()
             or app.chatting.locked()):
         return None
     v = Vault(app.root)

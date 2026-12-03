@@ -19,12 +19,11 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
-import time
 import tomllib
 from datetime import datetime
 from pathlib import Path
 
+from keepfold import atomic
 from keepfold._proc import NO_WINDOW
 
 NAME = "keepfold"
@@ -84,30 +83,13 @@ def backup(path: Path) -> Path | None:
     return dest
 
 
-REPLACE_TRIES = 6  # sleeps 0.02 s doubling between tries: 0.62 s in all
-
-
 def write(path: Path, text: str) -> Path | None:
-    """Back up, then replace `path` atomically (a temp file beside it, then os.replace). A
-    PermissionError (Windows: another program holds the file a moment) is retried as
-    vault.py does; the last one is raised. Returns the backup (None: there was no file)."""
+    """Back up, then replace `path` atomically (atomic.replace: a temp file beside it, then
+    os.replace; a PermissionError is retried, the last one raised). Returns the backup (None:
+    there was no file)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     bak = backup(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(text)
-        for attempt in range(REPLACE_TRIES):
-            try:
-                os.replace(tmp, path)
-                break
-            except PermissionError:
-                if attempt == REPLACE_TRIES - 1:
-                    raise
-                time.sleep(0.02 * 2**attempt)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    atomic.replace(path, text)
     return bak
 
 
@@ -464,6 +446,39 @@ class JsonTarget:
 
     def remove(self) -> list[dict]:
         return [_row(p, edit_json(p, self.key, None)) for p in self.all_paths()]
+
+
+def _devin_dir() -> Path:
+    """Devin Desktop's config folder: %APPDATA%\\devin on Windows, else $XDG_CONFIG_HOME/devin
+    or ~/.config/devin (docs.devin.ai/windsurf/plugins/cascade/mcp)."""
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", "devin")
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "devin")
+
+
+class Windsurf(JsonTarget):
+    """Windsurf, Devin Desktop since 2 June 2026: its agents (Cascade, Devin Local) read
+    <_devin_dir>/mcp_config.json (docs.devin.ai/windsurf/plugins/cascade/mcp and
+    /desktop/cascade/mcp; the Devin CLI reads it too); older Windsurf builds read
+    ~/.codeium/windsurf/mcp_config.json, now only the editor's MCP discovery source. Keepfold
+    writes the file of each one installed, the Devin one when neither is."""
+
+    def __init__(self):
+        super().__init__("windsurf", "Windsurf (Devin Desktop)",
+                         lambda: _devin_dir() / "mcp_config.json")
+
+    @staticmethod
+    def _legacy() -> Path:
+        return Path.home() / ".codeium" / "windsurf" / "mcp_config.json"
+
+    def paths(self) -> list[Path]:
+        return [p for p in (self._path(), self._legacy()) if p.parent.is_dir()] or [self._path()]
+
+    def all_paths(self) -> list[Path]:
+        return [self._path(), self._legacy()]
+
+    def detect(self) -> bool:
+        return any(p.parent.is_dir() for p in self.all_paths())
 
 
 class RuleJson(Rules, JsonTarget):
@@ -957,8 +972,7 @@ def targets() -> list:
                  key="servers", extra={"type": "stdio"},
                  rule=lambda: _vscode_user().joinpath(*VSCODE_RULE), head=VSCODE_HEAD,
                  client="Visual Studio Code"),
-        JsonTarget("windsurf", "Windsurf",
-                   lambda: h() / ".codeium" / "windsurf" / "mcp_config.json"),
+        Windsurf(),
         LMStudio(),
         Codex(),
         Zed(),
@@ -991,13 +1005,15 @@ def describe(base: dict | None) -> list[dict]:
     `private`: its entry has --private now; `paste`: where packs.USE_TEXT goes in that app
     (Copy instructions), "" when Keepfold brings it in itself; `stale`: connected, but Apply
     would change its MCP entry (it points at another vault folder): rules and hooks rows,
-    which the app refreshes anyway, do not count."""
+    which the app refreshes anyway, do not count; `undo`: the files "Undo the last change" would
+    restore ({file, backup, when}), [] when no backup exists or a file changed since it."""
     out, offer = [], private_mcp()
     for t in targets():
         lms = isinstance(t, LMStudio)
         row = {"id": t.id, "label": t.label, "detected": False, "connected": False,
                "files": [], "snippet": "", "note": getattr(t, "note", ""),
-               "private_offer": lms and offer, "private": False, "paste": "", "stale": False}
+               "private_offer": lms and offer, "private": False, "paste": "", "stale": False,
+               "undo": []}
         try:
             rules = [t.rule_path()] if isinstance(t, Rules) else []
             rules += [t.hook_path()] if isinstance(t, Hooks) and t.hook_path() not in t.paths() \
@@ -1005,6 +1021,11 @@ def describe(base: dict | None) -> list[dict]:
             row.update(detected=t.detect(), connected=t.connected(),
                        files=[str(p) for p in [*t.paths(), *rules]], private=lms and t.private(),
                        paste=getattr(t, "paste", ""))
+            found = undo_files(t)  # none when Undo would be refused (a file changed since)
+            row["undo"] = [] if _undo_blocked(found) else [
+                {"file": str(f), "backup": b.name,
+                 "when": datetime.strptime(s, _STAMP).strftime("%Y-%m-%d %H:%M:%S")}
+                for f, b, s in found]
             if base is not None:
                 row["snippet"] = t.snippet(base)
                 # Apply would change its entry (it names another vault, say): Connect says so
@@ -1067,6 +1088,80 @@ def apply_all(want: dict, base: dict | None, say=lambda s: None) -> list[dict]:
             done.append({"id": t.id, "label": t.label, "file": "", "change": "error",
                          "detail": str(e)[:300]})
     return done
+
+
+# ---- Undo the last change -----------------------------------------------------------------
+_STAMP = "%Y%m%d-%H%M%S"
+
+
+def _app_files(t) -> list[Path]:
+    """Every file Keepfold may have changed for app `t` (and so backed up)."""
+    files = [*t.paths(), *(t.all_paths() if hasattr(t, "all_paths") else [])]
+    files += t.json.paths() if hasattr(t, "json") else []  # Claude Code's ~/.claude.json route
+    files += [f() for f in (getattr(t, a, None) for a in ("rule_path", "hook_path", "md")) if f]
+    return list(dict.fromkeys(files))
+
+
+def undo_files(t) -> list[tuple[Path, Path, str]]:
+    """(file, its newest `<file>.keepfold-<stamp>.bak`, stamp) for the last change to app `t`:
+    the files whose newest backup is within a minute of the newest backup of any of them (one
+    Apply backs up each file it touches, a second or two apart). [] when there is none.
+    shortcut: a file a fresh Apply created has no backup, so Undo leaves it in place; upgrade
+    when the owner asks Undo to delete what Apply created (record created files at write time)."""
+    found = []
+    for f in _app_files(t):
+        pat = re.compile(re.escape(f.name) + r"\.keepfold-(\d{8}-\d{6})(?:-(\d+))?\.bak")
+        try:
+            names = os.listdir(f.parent)
+        except OSError:
+            continue
+        best = max(((m[1], int(m[2] or 0), n) for n in names if (m := pat.fullmatch(n))),
+                   default=None)
+        if best:
+            found.append((f, f.parent / best[2], best[0]))
+    if not found:
+        return []
+    cut = datetime.strptime(max(s for *_, s in found), _STAMP).timestamp() - 60
+    return [x for x in found if datetime.strptime(x[2], _STAMP).timestamp() >= cut]
+
+
+def _changed_since(f: Path, stamp: str) -> bool:
+    """`f` was changed (or removed) more than a minute after its backup's stamp, taken right
+    before Keepfold's write: Undo would roll that change back."""
+    try:
+        return f.stat().st_mtime > datetime.strptime(stamp, _STAMP).timestamp() + 60
+    except OSError:
+        return True  # gone: not recreated
+
+
+def _undo_blocked(found: list[tuple[Path, Path, str]]) -> tuple[Path, str] | None:
+    """The first (file, stamp) of `undo_files` that changed since its backup, else None."""
+    return next(((f, s) for f, _, s in found if _changed_since(f, s)), None)
+
+
+def undo_last(target_id: str) -> list[dict]:
+    """Restore app `target_id`'s files from their newest backups (`undo_files`). The file as it
+    is now is backed up first, so an Undo can itself be undone. Raises ValueError for an unknown
+    app, when no backup exists, or (nothing restored) when any file changed after Keepfold's
+    change: Undo would lose that. Only an id comes in: every path is one Keepfold's own writers
+    made."""
+    t = by_id().get(target_id)
+    if t is None:
+        raise ValueError("Keepfold does not know that app.")
+    found = undo_files(t)
+    if not found:
+        raise ValueError("There is no backup to restore for that app.")
+    if blocked := _undo_blocked(found):
+        when = datetime.strptime(blocked[1], _STAMP).strftime("%Y-%m-%d %H:%M:%S")
+        raise ValueError(f"{blocked[0]} changed after Keepfold's change on {when}, so Undo would "
+                         "lose those changes. Use Disconnect to take Keepfold out instead.")
+    rows = []
+    for f, bak, _ in found:
+        data = bak.read_bytes()
+        backup(f)
+        atomic.replace(f, data)
+        rows.append(_row(f, "restored", bak.name))
+    return rows
 
 
 # ---- 0.6.1 migration ----------------------------------------------------------------------

@@ -269,20 +269,31 @@ def test_a_forget_tag_of_one_word_takes_only_its_line(root):
     (root / "me" / "preferences.md").write_text(  # "python" holds all its content words
         "# Preferences\n\n## Coding\n- Python is it for me\n"
         "- Uses tabs for indentation\n", encoding="utf-8")
+    # D-15: a said path (the prime hook) retires at once; over MCP a forget only proposes
+    from keepfold import review
+    from keepfold.events import local_day
+    day = local_day(datetime.now(UTC))
+    assert tags.apply_in(Vault(root), [("forget", "python", day)], said=tags.SAID["hook"]) == [
+        "//forget retired a line on me/preferences; the Keepfold app removes it from "
+        "everywhere Keepfold keeps it within 10 minutes"]
 
     async def body(call):
         await call("keepfold_log", {"kind": "chat_turn", "payload": {
             "user": "I write Python every day", "gist": "x"}})
-        out = await call("keepfold_prime", {"prompt": "//forget: python"})
-        assert out["tags"] == ["//forget retired a line on me/preferences; the Keepfold app "
-                               "removes it from everywhere Keepfold keeps it within 10 minutes"]
+        out = await call("keepfold_prime", {"prompt": "//forget: python"})  # the same turn
+        assert "tags" not in out  # the hook handled it
+        out = await call("keepfold_prime", {"prompt": "//forget: tabs for indentation"})
+        assert "nothing changed" in out["tags"][0]
 
     run(root, body)
     assert forget.run_due(Vault(root))  # the app's periodic pass
     assert _texts_in(root, "python is it for me") == []
     said = _said(root)
     assert "I write Python every day" in said and "//forget: python" in said  # nothing else
-    assert "Uses tabs for indentation" in (root / "me" / "preferences.md").read_text("utf-8")
+    assert "- Uses tabs for indentation" in (root / "me" / "preferences.md").read_text("utf-8")
+    v = Vault(root)
+    (card,) = review.view(v, EventLog(v).iter_events(), day)["forget"]
+    assert card["text"] == "tabs for indentation"
 
 
 TABS = ("# Preferences\n\n## Coding\n- Uses tabs for indentation\n"
@@ -398,3 +409,30 @@ def test_refuses_what_it_cannot_forget(root):
                      ("nothing-here", "No page"), ("me/profile^c-zzzzz", "No claim line")):
         with pytest.raises(VaultError, match=why.replace("^", r"\^")):
             forget.forget(v, bad)
+
+
+def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatch):
+    """SEARCH4c: a page's rows in another search model's store (vectors-embeddinggemma-2.db)
+    go with the fast store's, and that store is compacted too, so no copy keeps its id."""
+    meaning = semantic.PRESETS["meaning"]["model"]
+    pid = f"{CANARY}-note"
+    note(root, f"notes/{pid}.md", f"title: Note {CANARY}\n", f"# Note {CANARY}\n\nA car motor.")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "note")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    embed = FakeEmbed()
+    embed.model = meaning  # semantic.model_of: its rows go to the meaning model's store
+    semantic.vectors(idx, embed, 4)
+    store = root / semantic.store_rel(semantic.CACHE, meaning)
+    assert store.is_file() and pid in semantic._read(root, meaning)
+    compacted = []
+    real = forget._compact
+    monkeypatch.setattr(forget, "_compact", lambda p: compacted.append(p) or real(p))
+
+    cli("forget", pid, "--vault", root)
+
+    assert store in compacted and pid not in semantic._read(root, meaning)
+    left = [f.name for f in root.glob(".keepfold/vectors*") if f.is_file()
+            and CANARY.encode() in f.read_bytes()]
+    assert left == []

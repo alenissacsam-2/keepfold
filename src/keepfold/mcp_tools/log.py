@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import (
     chats,
     claims,
-    dates,
     delta,
     learning_eval,
     levels,
@@ -34,6 +34,7 @@ from keepfold.mcp_server import (
     VERDICTS,
     _pin_day,
 )
+from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -166,15 +167,29 @@ class LogTools:
         if p.get("verdict") not in ("yes", "no"):
             raise invalid("reconfirm needs payload.verdict: yes or no.")
         cid = claims.resolve(self.vault, p.get("claim"), local_day(self._now()))
-        promote = (p["verdict"] == "yes" and self.session.mode == "reflect"
-                   and not self.session.exposed)
+        reflect = p["verdict"] == "yes" and self.session.mode == "reflect"
+        promote = reflect and not self.session.exposed and self._asked_reflect()
         self._append("log", {"payload": {"kind": "reconfirm", "claim": cid,
                                          "verdict": p["verdict"],
                                          **({"promote": True} if promote else {}),
                                          # plan 5a: Still true in the Keepfold app
                                          **({"confirm": "clicked"} if self.app_clicks
                                             else {})}}, key)
-        return f"Still true: {p['verdict']} (^{cid})"
+        return f"Still true: {p['verdict']} (^{cid})" + (
+            "; still marked (ask): no sign the user asked for this reflect, so Still true in the "
+            "Keepfold app confirms it" if reflect and not promote and not self.session.exposed
+            else "")
+
+    def _asked_reflect(self) -> bool:
+        """Did the user ask for this reflect? A logged user turn says so, or the prompt hook saw
+        the user ask within ASK_FRESH (prime_hook.ASKED). The atlas's Keepfold report, 2 Dec: a
+        model that starts a reflect itself must not promote its own guess."""
+        if any(asks_reflect(t) for t in self._user_turns()):
+            return True
+        try:
+            return time.time() - (self.vault.root / ASKED).stat().st_mtime < ASK_FRESH
+        except OSError:
+            return False
 
     def _log_spot_check(self, p: dict, key: str | None) -> str:
         """v6 idea 10: the user's verdict on a model-graded answer from the reflect pack. A
@@ -352,6 +367,10 @@ class LogTools:
             raise invalid("chat_turn needs payload.user: the user's new message, verbatim.")
         if not isinstance(gist, str):
             raise invalid("chat_turn payload.gist must be text: your last answer in one line.")
+        cid = self._turn_chat(p.get("chat"))
+        if self._is_off(cid) or tags.off(user):  # A24: nothing logged, served or saved
+            self._go_off(cid)
+            return {"recorded": 0, "display_line": OFF_LINE, "next": OFF_LINE}
         cid = self._chat_log(user, gist, p.get("chat"))
         tagged = {"tags": t} if (t := self._tags(user)) else {}
         more = TAGS_NEXT if tagged else ""
@@ -367,6 +386,39 @@ class LogTools:
                 "next": ("Answer with `context` in mind; log" if ctx else "Continue; log")
                 + f" the next turn the same way (chat '{cid}')." + (f" {nudge}" if nudge else "")
                 + more}
+
+    def _chats_off(self) -> set[str]:
+        """A24: the chats a //off turned memory off for on this server (in memory)."""
+        return vars(self).setdefault("_off_chats", set())
+
+    def _is_off(self, cid: str | None) -> bool:
+        """Chat `cid` is off: on this server, or by the marker an earlier server run left (a
+        restart keeps an off chat off)."""
+        return cid in self._chats_off() or bool(
+            cid and chats.LIVE_ID.fullmatch(cid) and (self.vault.root / OFF / cid).is_file())
+
+    def _turn_chat(self, chat) -> str | None:
+        """The live chat a chat_turn joins, as _chat_log picks it (its `chat` when that live log
+        exists, else this server's current chat), without logging anything."""
+        if isinstance(chat, str) and chats.LIVE_ID.fullmatch(chat) and (
+                chats.export_root() / chats.LIVE / f"{chat}.jsonl").is_file():
+            return chat
+        return self._chat[0] if self._chat else None
+
+    def _go_off(self, cid: str | None) -> None:
+        """A24: chat `cid` (None: one not logged yet, a placeholder that names no live log) is
+        off on this server and becomes its current chat, so a later turn with no chat id is
+        not logged either; a live log's id is marked too (prime_hook.OFF), so chat_import
+        skips it. Other chats on this server are untouched."""
+        off = self._chats_off()
+        cid = cid or f"off-{len(off)}"  # never chats.LIVE_ID
+        self._chat = (cid, time.monotonic())
+        if cid not in off and chats.LIVE_ID.fullmatch(cid):  # LIVE_ID: a safe file name
+            try:
+                self.vault.write_text(self.vault.root / OFF / cid, "")
+            except (VaultError, OSError):  # still off here; the import may take its log
+                logging.getLogger(__name__).warning("//off marker not written", exc_info=True)
+        off.add(cid)
 
     def _turn_delta(self, cid: str, user: str) -> str:
         """G3: the Profile and Preferences lines a turn brings that its chat was not served
@@ -407,14 +459,16 @@ class LogTools:
     def _tags(self, user: str, hooked: bool = False) -> list[str]:
         """R3-5: act on the //tags in a user turn (keepfold.tags); the display lines. `hooked`
         (keepfold_prime related_only): the prime hook saved them moments ago, maybe before the
-        04:00 day change, so an hour ago's day key counts as saved too."""
+        04:00 day change, so an hour ago's day key counts as saved too. D-15: the text came
+        from the model, so its tags only propose (tags.SAID["mcp"])."""
         found = tags.find(user)
         now = self._now()
         if hooked:
             before = local_day(now - timedelta(hours=1))
             found = [(t, x) for t, x in found if not self.log.has_key(tags.key(t, x, before))]
         day = local_day(now)
-        return tags.apply(self, [(t, x, day) for t, x in found]) if found else []
+        return tags.apply(self, [(t, x, day) for t, x in found],
+                          said=tags.SAID["mcp"]) if found else []
 
     def _tag(self, tag: str, text: str, said: bool, key: str | None = None) -> dict[str, Any]:
         """One //tag, through `_call` (its `key` dedupes); an exposed chat only proposes."""
@@ -442,6 +496,7 @@ class LogTools:
                 text, hhmm = f"{text} (added {day})", "—"
                 day = d
         if _pin_day(self):  # L1: as of the line's own day (a backdated line's, not today's)
+            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             text = dates.pin(text, date.fromisoformat(day))
         self.vault.append_journal(day, hhmm, text)
         hint = self.sessions.note("journal", change={"tool": "journal"})

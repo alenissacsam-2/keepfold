@@ -3,10 +3,12 @@ Focus Lens (a Home row's page and its linked pages stay lit, the rest dims as in
 rules run under node on their own; the controls run in the headless browser of
 test_dashboard_js.py. Skipped without node or a Chromium browser."""
 
+import base64
 import json
 import shutil
 import subprocess
-from datetime import UTC, datetime
+from array import array
+from datetime import UTC, date, datetime
 
 import pytest
 from test_dashboard_js import _run, demo_vault  # noqa: F401  (demo_vault: a fixture)
@@ -96,6 +98,7 @@ def page(tmp_path, demo_vault):  # noqa: F811
     for k, p in enumerate(data["pages"]):
         m = (day.year * 12 + day.month - 1) - (k % 30)
         p["date"] = f"{m // 12}-{m % 12 + 1:02d}-15"
+    data["brain"]["nodes"]["born"] = ""  # no birth stamps: the pages' own dates drive the months
     ids = set(data["brain"]["nodes"]["ids"])
     by = {p["id"]: p for p in data["pages"]}
     hub = max((p for p in data["pages"] if p["id"] in ids), key=lambda p: len(p["links"]))
@@ -294,6 +297,8 @@ def uneven_page(tmp_path, demo_vault):  # noqa: F811
     for k, p in enumerate(data["pages"]):
         m = months[k] if k < len(months) else None
         p["date"] = f"{m // 12}-{m % 12 + 1:02d}-15" if m else None
+        p["updated"] = p["updated"] if m else None
+    data["brain"]["nodes"]["born"] = ""  # no birth stamps: dates, then `updated`, drive the months
     f = tmp_path / "uneven.html"
     f.write_text(dashboard.render_html(data), encoding="utf-8")
     return f
@@ -316,3 +321,36 @@ def test_bars_are_as_tall_as_the_months_count(tmp_path, uneven_page):
     h = out["probe"]
     assert len(h) == 4 and h[1] == 0  # an empty month draws no bar
     assert h[2] == 32 and abs(h[0] - 8) <= 1 and abs(h[3] - 16) <= 1  # 1, 4 and 2 of a peak of 4
+
+
+@pytest.fixture
+def born_page(tmp_path, demo_vault):  # noqa: F811
+    """Seven pages all saved today (`updated`), undated, but stamped as born 1, 0, 4 and 2 to a
+    month over the four months before; every other page has neither a stamp nor a day."""
+    data = dashboard.build(Vault(demo_vault), now=datetime.now(UTC))
+    day = datetime.fromisoformat(data["day"][:10])
+    months = [(day.year * 12 + day.month - 1) - k for k in (3, 1, 1, 1, 1, 0, 0)]
+    ids = data["brain"]["nodes"]["ids"]
+    at = {i: k for k, i in enumerate(ids)}
+    born = array("H", [0] * len(ids))
+    for k, p in enumerate(data["pages"]):
+        p["date"] = None
+        p["updated"] = data["day"] if k < len(months) else None
+        if k < len(months):
+            m = months[k]
+            born[at[p["id"]]] = (date(m // 12, m % 12 + 1, 15) - date(2000, 1, 1)).days + 1
+    data["brain"]["nodes"]["born"] = base64.b64encode(born.tobytes()).decode()
+    f = tmp_path / "born.html"
+    f.write_text(dashboard.render_html(data), encoding="utf-8")
+    return f
+
+
+@pytest.mark.xdist_group("browser")
+def test_scrub_months_and_bars_follow_the_birth_day(tmp_path, born_page):
+    out = _run(tmp_path, born_page, probe=BARS_PROBE)
+    assert out["errors"] == []
+    h = out["probe"]
+    # every page was saved this month, yet the replay starts 3 months back with the page born then,
+    # and the bars count by birth day: 1, 0, 4 and 2 of a peak of 4
+    assert len(h) == 4 and h[1] == 0
+    assert h[2] == 32 and abs(h[0] - 8) <= 1 and abs(h[3] - 16) <= 1

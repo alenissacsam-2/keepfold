@@ -1,12 +1,15 @@
 """The chat safety net (`keepfold safety-net`, the app after each chat import): record what a chat
 model forgot to log, from the chat pages already in the vault (chat_import).
 
-A pass looks at chat pages (semantic.is_chat with `**Me:**` turns; coding summaries hold no
-teaching and are left out) that are new or changed since the last pass. STATE (JSON under
+A pass looks at chat pages (semantic.is_chat with `**Me:**` turns: an ordinary chat's turns, or
+a coding summary's "In my words" lines; a coding summary without them is left out) that are new
+or changed since the last pass. STATE (JSON under
 `.keepfold/`, a git-ignored cache) keeps per resource page its (mtime_ns, size), the body hash
 (chat_import._hash) and what was done, so a pass with nothing new only stats files.
 
 A chat is skipped when:
+- memory was off for it (A24: a line-start `//off`, or its session marked off by the prime
+  hook before chat_import wrote the page);
 - it is private (`private: true`, or its category is not "cloud" in the browse privacy
   settings, as chat_import judges it); private chats never touch or create public pages;
 - its last turn is older than RECENT_DAYS (a first pass must not mark old chats taught today);
@@ -56,7 +59,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, localllm, planner, topics
+from keepfold import chat_import, localllm, planner, tags, topics
 from keepfold.catalog import Catalog, page_slug, slugify
 from keepfold.events import EventLog, live, local_day, parse_ts, void_event
 from keepfold.index import STOPWORDS, Index
@@ -118,7 +121,7 @@ def chat_of(note) -> Chat | None:
         return None
     turns = [t.strip() for t in chat_import._ME.findall(body) if t.strip()]
     if not turns:
-        return None  # a coding summary, or no turns
+        return None  # no turns (a coding summary with no "In my words" lines)
     times = []
     for s in _AT.findall(body):
         try:
@@ -172,8 +175,10 @@ def hidden_pattern(catalog: Catalog, hide: set[str]) -> re.Pattern | None:
 
 
 def skip_reason(note, chat: Chat, ctx, hidden: re.Pattern | None, now: datetime) -> str | None:
-    """Why a pass leaves `chat` alone (the module docstring's rules: "private", "old",
+    """Why a pass leaves `chat` alone (the module docstring's rules: "off", "private", "old",
     "hidden"), or None. `ctx`: a chat_import.Ctx; `hidden`: `hidden_pattern`'s."""
+    if note.id in ctx.off_pages() or tags.off(chat_import._ME.sub(r"\1", note.body)):
+        return "off"
     if is_private(note) or ctx.audience(chat.text) != "cloud":
         return "private"
     if chat.last_day() < (now - timedelta(days=RECENT_DAYS)).date().isoformat():

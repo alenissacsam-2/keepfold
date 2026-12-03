@@ -3,6 +3,7 @@
 `dir(Keepfold)` had before it still resolves. Snapshots: tests/fixtures/mcp_split/."""
 
 import json
+import re
 from pathlib import Path
 
 import anyio
@@ -27,7 +28,10 @@ def tools_list(root) -> str:
 
 
 def test_tools_list_byte_identical(root):
-    assert tools_list(root) == (SNAP / "tools_list.json").read_text(encoding="utf-8")
+    # the first "version" is _meta's serverInfo, which follows each release; the tools must not
+    def same(s: str) -> str:
+        return re.sub(r'("version": )"[^"]*"', r'"*"', s, count=1)
+    assert same(tools_list(root)) == same((SNAP / "tools_list.json").read_text(encoding="utf-8"))
 
 
 def test_old_dir_is_a_subset():
