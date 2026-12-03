@@ -1,22 +1,24 @@
 """D8 §5.2, sure band only (D30's N5): the night's `file` pass, embeddings first.
 
-An unfiled, non-private chat page is filed when its chunk-0 vector sits at `topics.FLOOR` or
-above to a hub's member centroid and at least `topics.MARGIN` over the runner-up (no LCA
-back-off), under that hub alone. A coding session goes under the Projects topic (D8 Q5) when
-the vault has a hub titled Projects; the pass never creates one (a new hub is a (b) proposal).
-Each filing goes through `night.record.file`: a keyed `filed` event holding `prev`, then
-topics.place's writes, then the ledger row.
+An unfiled, non-private chat page (`topics.chat_app`, the rule the brain's "Unsorted chats"
+ring uses too) is filed when its chunk-0 vector sits at the model's floor or above to a hub's
+member centroid (`topics.filing`: per embedding model): under the lowest common ancestor of
+every hub within the model's margin of the best (`topics.attach`'s LCA back-off), never the
+root. A coding-agent session (its `Source:` is a coding agent) goes under the Projects topic
+(D8 Q5) when the vault has a hub titled Projects; the pass never creates one (a new hub is a (b)
+proposal). Each filing goes through `night.record.file`: a keyed `filed` event holding `prev`,
+then topics.place's writes, then the ledger row.
 
-Left out: the unsure band (UNSURE up to the floor, or no clear winner) waits for 1.1 and is only
-counted; chats below it stay in the ring; a page the owner unfiled or undid is never filed
-again (`left_alone`). Private pages are not in the index, and record refuses them. Without an
-embedder already in memory the pass waits: it never loads one. A tick files at most CAP chats
-and stops between batches at its deadline."""
+Left out: the unsure band (UNSURE up to the floor, or an LCA at the root) waits for 1.1 and is
+only counted; chats below it stay in the ring; a page the owner unfiled or undid is never filed
+again (`left_alone`). Private pages are not in the index, and record refuses them. The gate
+(D8 §5.2): an embedder already in memory, or the PC idle for titles.IDLE_S and plugged in, when
+the pass loads one itself as background work (`semantic.background`), never a download; else
+the tick waits and says why (WAIT_IDLE, WAIT_MODEL). A tick files at most CAP chats and stops
+between batches at its deadline."""
 
 from __future__ import annotations
 
-import math
-import re
 import time
 from collections import Counter
 
@@ -30,7 +32,7 @@ from keepfold.vault import Vault
 
 PASS = "file"
 LABEL = "File into topics"  # D8 §10's Status row
-UNSURE = 0.71  # D8 §5.2: the unsure band runs from here to topics.FLOOR
+UNSURE = 0.71  # D8 §5.2: the unsure band runs from here to the model's floor
 CAP = 200  # chats filed per tick
 # A failed filing: record.settle keeps a VaultError from the write as its type name only, and a
 # missing hub or page records "VaultError" as do the vault lock's timeout and _mutate's "keeps
@@ -39,17 +41,16 @@ CAP = 200  # chats filed per tick
 # record would redo that same logged item, failing, on every tick.
 PASSING = ("VaultError",)
 RETRY_S = 24 * 3600
-CODING = re.compile(r"^Coding session in ", re.M)  # chat_import's coding-session summary
+WAIT_IDLE = "wait_idle"  # a waiting tick's reason: no model in memory, the PC busy or on battery
+WAIT_MODEL = "wait_model"  # the search model is not downloaded
 PROJECTS = "projects"  # the Projects topic: a hub with this title, any case
 
 
 def band(a: topics.Attach) -> tuple[str, str | None]:
-    """("sure", hub) at FLOOR or above with the runner-up at least MARGIN below; else
-    ("unsure", None) from UNSURE up, ("below", None) under it."""
-    if a.top and a.score >= topics.FLOOR and a.top[0][0] != topics.ROOT:
-        second = a.top[1][1] if len(a.top) > 1 else -math.inf
-        if a.score - second >= topics.MARGIN - 1e-9:
-            return "sure", a.top[0][0]
+    """("sure", hub) when `attach` placed it (at its floor, the LCA within its margin, not the
+    root); else ("unsure", None) from UNSURE up, ("below", None) under it."""
+    if a.hub is not None:
+        return "sure", a.hub
     return ("unsure" if a.score >= UNSURE else "below"), None
 
 
@@ -103,6 +104,7 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
     heads = None if until is None else max(0.0, until - time.monotonic())
     stack = semantic.vectors(idx, embed, dim, budget=0.0, heads=heads)
     cents, hv = topics.centroids(idx, t, stack), topics.heads(stack)
+    floor, margin = topics.filing(embed)
     projects = projects_hub(t)
     own = ledger is None
     ledger = ledger or Ledger(vault)
@@ -112,9 +114,10 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
         sure = []
         for p in topics.unfiled(idx, t):
             n = idx._notes[p]
-            if p in skip or not semantic.is_chat(n):
+            what = topics.chat_app(n["kind"], n["body"])
+            if p in skip or what is None:
                 continue
-            if CODING.search(n["body"]):
+            if what == "coding":
                 if projects is None:
                     out["coding"] += 1
                 else:
@@ -123,7 +126,7 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
             if p not in hv:
                 out["unread"] += 1
                 continue
-            what, hub = band(topics.attach(hv[p], t, cents))
+            what, hub = band(topics.attach(hv[p], t, cents, margin=margin, floor=floor))
             if hub is None:
                 out[what] += 1
             else:
@@ -142,11 +145,23 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
     return +out
 
 
-def run(app, until: float) -> Counter:
-    """The registered pass (night.passes): waits while no embedder is in memory."""
+def run(app, until: float, *, now: bool = False) -> Counter:
+    """The registered pass (night.passes). With no embedder in memory it loads one as
+    background work only while the PC is idle and plugged in; `now` (the owner's `keepfold
+    night run`) loads it in the foreground at once. A waiting tick is {waiting, its reason}."""
     from keepfold import semantic
+    from keepfold.browse import titles
 
-    embed = semantic.loaded_embedder()  # never a load
-    if embed is None:
-        return Counter(waiting=1)
-    return file_chats(Vault(app.root), embed, until=until)
+    if (embed := semantic.loaded_embedder()) is not None:  # never a load
+        return file_chats(Vault(app.root), embed, until=until)
+    if now:
+        embed = semantic.embedder_at(app.root)
+        if embed is None:
+            return Counter(waiting=1, **{WAIT_MODEL: 1})
+        return file_chats(Vault(app.root), embed, until=until)
+    if not (titles.idle() and titles.plugged_in()):
+        return Counter(waiting=1, **{WAIT_IDLE: 1})
+    with semantic.background():  # the capped copy, dropped when the tick ends
+        if (embed := semantic.embedder_at(app.root)) is None:  # never a download
+            return Counter(waiting=1, **{WAIT_MODEL: 1})
+        return file_chats(Vault(app.root), embed, until=until)

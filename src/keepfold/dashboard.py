@@ -71,7 +71,7 @@ GROUPS = {"journal": "journal", "me": "you", "session": "sessions",  # page kind
           **dict.fromkeys(("assessment", "application", "track"), "placements")}
 NO_HUB = {"project": "projects", "decision": "projects", "loop": "projects", "person": "people"}
 MEDIA = {"youtube", "notebooklm"}
-CHATS = {"claude", "claude code", "chatgpt", "gemini", "perplexity"}  # page_source, lowercased
+CHATS = topics.CHATS  # page_source, lowercased: the night file pass's own (CHAT-SORTING §8.5)
 
 
 _SESSION_ID = re.compile(r"(\d{4}-\d{2}-\d{2})-([\w-]+)-\w{8}")

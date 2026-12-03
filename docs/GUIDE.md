@@ -135,6 +135,8 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold watch add <folder>` | Imports a folder's new and changed files by itself while the app runs ([below](#watched-folders-and-zotero)) |
 | `keepfold chats` | Your past chats, newest first |
 | `keepfold harvest status` | Harvest progress |
+| `keepfold night status` / `night on` / `night off` | The night passes, which file your unsorted chats into topics and read chats, while the app is open: on or off (off until you turn them on), each pass's last run and result (filed, unsure, left) and what it waits for. Filing needs the search model: one already in memory, or, when the PC has been idle 2 minutes and is plugged in, the pass loads it itself. Coding-agent sessions (Claude Code, Codex, Gemini CLI, Copilot CLI) are never filed under a topic, only under a topic titled Projects if you have one |
+| `keepfold night run [--pass file\|extract]` | Runs one pass now in the terminal, even with the passes off, and prints what it filed. Each filing can be undone in the app, and a chat you unfile stays unfiled. `keepfold topics attach` logs its filings the same way |
 | `keepfold undo <session>` | Reverts one chat's changes |
 | `keepfold doctor` | Health check, including which Claude apps are connected and when each last called Keepfold, and per import source the page-length quartiles and the share of pages that are mostly links or numbers only (numbers only, never page text) |
 | `keepfold doctor --report` | The details to paste into a bug report: versions and each check's state, with no paths, names or notes (the app's Status, Something not working?, Copy details prints the same) |
