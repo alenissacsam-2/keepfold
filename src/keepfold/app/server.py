@@ -1018,6 +1018,14 @@ def start_migrations(app: App) -> dict | None:
     return app.jobs.start("Upgrading the notes", "status", run)
 
 
+def _warm(root: Path | None) -> None:
+    """The app's first search does not wait on the model: it loads at start, as the MCP
+    server's does after its handshake (never a download; off in tests, WARM_EMBEDDER)."""
+    from keepfold import mcp_server
+    if mcp_server.WARM_EMBEDDER:
+        mcp_server._warm_embedder(root)
+
+
 def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
           ) -> tuple[ThreadingHTTPServer, App, str]:
     """The app's server, app.json and its watch and auto-import threads, not yet serving: the
@@ -1057,6 +1065,8 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             start_migrations(app)
         except Exception:  # noqa: BLE001  (a too_new or busy vault: tried at the next start)
             _log_exc()
+        threading.Thread(target=_warm, args=(app.root,), daemon=True,
+                         name="keepfold-app-embedder").start()
     from keepfold.night import health, passes
 
     def watch():

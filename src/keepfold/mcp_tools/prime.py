@@ -45,6 +45,29 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
 
+def _coverage(index) -> str:
+    """PrimeTools._coverage's walk over the index's pages."""
+    from keepfold.semantic import is_chat
+    from keepfold.topics import page_date
+
+    span: dict[str, list] = {}
+    for i, n in index._notes.items():
+        if n["kind"] not in COVERAGE_KINDS:
+            continue
+        label = " ".join(page_label(n).split())[:30]
+        name = ("browsing" if n["kind"] == "browse" else "journal" if n["kind"] == "journal"
+                else f"{label} chats" if label and is_chat(n) else label or "notes")
+        s = span.setdefault(name, [0, "", ""])
+        s[0] += 1
+        if d := page_date(i, n["fields"], n["body"])[:7]:
+            s[1], s[2] = min(s[1] or d, d), max(s[2], d)
+    rows = sorted(span.items(), key=lambda kv: (-kv[1][0], kv[0]))
+    out = [k + (f" {a}" if a else "") + (f" to {b}" if b != a else "")
+           for k, (_, a, b) in rows[:COVERAGE_MAX]]
+    return ", ".join(out) + (f", +{len(rows) - COVERAGE_MAX} more sources"
+                             if len(rows) > COVERAGE_MAX else "")
+
+
 class PrimeTools:
     """keepfold_prime, keepfold_as_me, `_prime_select` and `_lately`."""
 
@@ -52,26 +75,9 @@ class PrimeTools:
         """RR-5: the sources the index holds, with their month ranges, most pages first:
         imports by `Source:` label, imported chats by app, browsing, journal and the user's
         own notes. Only what MCP sees: the index has no private page and no private browsing.
-        "" when there is nothing."""
-        from keepfold.semantic import is_chat
-        from keepfold.topics import page_date
-
-        span: dict[str, list] = {}  # shortcut: a walk per prime (ms on 5k pages); cache if slow
-        for i, n in self.index._notes.items():
-            if n["kind"] not in COVERAGE_KINDS:
-                continue
-            label = " ".join(page_label(n).split())[:30]
-            name = ("browsing" if n["kind"] == "browse" else "journal" if n["kind"] == "journal"
-                    else f"{label} chats" if label and is_chat(n) else label or "notes")
-            s = span.setdefault(name, [0, "", ""])
-            s[0] += 1
-            if d := page_date(i, n["fields"], n["body"])[:7]:
-                s[1], s[2] = min(s[1] or d, d), max(s[2], d)
-        rows = sorted(span.items(), key=lambda kv: (-kv[1][0], kv[0]))
-        out = [k + (f" {a}" if a else "") + (f" to {b}" if b != a else "")
-               for k, (_, a, b) in rows[:COVERAGE_MAX]]
-        return ", ".join(out) + (f", +{len(rows) - COVERAGE_MAX} more sources"
-                                 if len(rows) > COVERAGE_MAX else "")
+        "" when there is nothing. Kept while no page changes (`Index.memo`)."""
+        index = self.index
+        return index.memo("coverage", lambda: _coverage(index))
 
     def _lately(self, events: list[dict]) -> list[str]:
         """Page ids a `change` event (keepfold_add, keepfold_patch) or a `touch` log named in the

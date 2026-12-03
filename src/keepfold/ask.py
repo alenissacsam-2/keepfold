@@ -93,8 +93,7 @@ def _dated(vault: Vault, idx: Index, between: tuple[str, str], topic: str) -> li
             if p in days:
                 score[p] = float(np.max(vecs @ q))
         if notes:
-            ids, page, start, m = semantic.vectors(idx, embed, len(q), semantic.RECALL_BUDGET,
-                                                   heads=semantic.HEAD_BUDGET)
+            ids, page, start, m = semantic.search_vectors(idx, embed, len(q))
             best = semantic.best_chunks(page, start, m @ q, len(ids))[0]
             score |= {paths[i]: float(b) for i, b in zip(ids, best, strict=True) if i in notes}
     out = []

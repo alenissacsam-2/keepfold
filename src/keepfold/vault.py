@@ -75,6 +75,7 @@ ENUMS = {
 # path -> ((ino, mtime_ns, size), fields, body): in-process only, so re-reads skip the YAML parse.
 # shortcut: a same-size in-place rewrite within one mtime tick is missed (FAT: 2 s ticks).
 _PARSED: dict[Path, tuple[tuple[int, ...], CommentedMap, str]] = {}
+_CHANGES: dict[Path, int] = {}  # vault root -> Vault.changes()
 
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*$")
 UNCHECKED_RE = re.compile(r"^\s*[-*] \[ \] ")
@@ -398,6 +399,17 @@ class Vault:
     def _track(self, path: Path) -> None:
         self.writes += 1
         self.written[Path(path)] = self.writes
+        try:
+            page = Path(path).relative_to(self.root).parts[:1] != (".keepfold",)
+        except ValueError:  # not in this vault
+            page = False
+        if page:
+            _CHANGES[self.root] = _CHANGES.get(self.root, 0) + 1
+
+    def changes(self) -> int:
+        """Writes and removals of files outside `.keepfold/` made through any Vault of this root
+        in this process (the server's cue that its index must rescan now)."""
+        return _CHANGES.get(self.root, 0)
 
     def wrote_since(self, mark: int) -> set[Path]:
         """Files written or removed through this Vault after `self.writes` was `mark`."""

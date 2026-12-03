@@ -889,6 +889,13 @@ def _sleep(form, control) -> None:
         control.CoreWebView2.TrySuspendAsync()
 
 
+def _hold(shown: bool) -> None:
+    """The window shown keeps the search model loaded (semantic.HOLD); hidden in the tray, the
+    idle drop applies again."""
+    from keepfold import semantic
+    semantic.HOLD = shown
+
+
 class Desktop:
     """One running app's window and tray icon (threads: see the module doc)."""
 
@@ -908,6 +915,7 @@ class Desktop:
         if self.win is None:
             server._open(server.start_url(self.app))
             return True
+        _hold(True)
         if self.fresh:
             self.fresh = False
             self.win.load_url(server.start_url(self.app))
@@ -948,6 +956,7 @@ class Desktop:
         """To the tray; SLEEP_S later, still there, its page sleeps: WebView2 pauses its
         timers and animations and lets Windows take the renderer's memory back, and wakes it
         when the window shows."""
+        _hold(False)
         if _native(self.win, _hide):
             self.sleep_later()
         else:
@@ -1204,6 +1213,7 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     srv, app, url = server.start(root, port=port, echo=echo, idle=False)
     d = app.desktop = Desktop(app, url)
     d.fresh = hidden
+    _hold(not hidden)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True,
                      name="keepfold-app-http").start()
     try:

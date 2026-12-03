@@ -72,6 +72,10 @@ from keepfold.vault import Vault, VaultError, invalid
 
 READY_WAIT = 120  # seconds a tool call waits for the start-up index build
 WARM_EMBEDDER = True  # load the embedding model after the handshake (tests: off, conftest)
+# a tool call within this many seconds of the last vault rescan skips it (~60-100 ms on 6-10k
+# pages), unless a file was written through this process since: an outside edit (Obsidian)
+# shows at most this late (tests: 0, conftest, as they write pages directly)
+RESCAN_S = 1.5
 ELICIT_WAIT = 120  # seconds the yes/no dialog of a confirmed claim waits for the user's click
 QUIZ_MAX = 20
 WHY_MAX = 200
@@ -988,7 +992,19 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.index.catalog = self.catalog
         self.index.day = local_day(self._now())
         self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
+        # a page written through this process, another client or a changed profile (what
+        # `withhold` keeps out) rescans at once; only outside edits of pages wait
+        try:
+            prof = (self.vault.root / profiles.PATH).stat().st_mtime_ns
+        except OSError:
+            prof = None
+        mark = (self.vault.changes(), prof, self.over_mcp, self.app_clicks,
+                self.sessions.client)
+        last = getattr(self, "_rescanned", None)
+        if last is not None and last[1] == mark and time.monotonic() - last[0] < RESCAN_S:
+            return
         self.index.refresh()
+        self._rescanned = (time.monotonic(), mark)
 
     def _quiet(self) -> dict[str, float]:
         """Recall weights of harvested chats and their folded copies (harvest.quiet)."""
@@ -1731,13 +1747,14 @@ def _add_resources(server: MCPServer, core: Keepfold, private: bool = False) -> 
 
 
 def _warm_embedder(root: Path | None = None) -> None:
-    """Load the embedding model of the vault at `root` (the one served) off the first tool
-    call's path. load_embedder never downloads and returns None when the model is not set up;
-    its lock makes a racing call wait for this load instead of starting a second one."""
+    """Load the embedding model of the vault at `root` (the one served) and its visit vectors
+    off the first tool call's path (semantic.warm_up). load_embedder never downloads and returns
+    None when the model is not set up; its lock makes a racing call wait for this load instead
+    of starting a second one."""
     from keepfold import semantic  # numpy and fastembed: imported here, off the start-up path
 
     try:
-        semantic.embedder_at(root)
+        semantic.warm_up(root)
     except Exception:  # a broken model shows on the first recall; never crash the server
         logging.getLogger(__name__).exception("embedder warm-up failed")
 

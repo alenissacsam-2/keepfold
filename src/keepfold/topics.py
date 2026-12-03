@@ -253,12 +253,10 @@ def prompt_hub(index: Index, embed, prompt: str, hits: list[dict],
     if embed is None or not hits:
         return None
     # bare, like the page vectors: the bge query prefix compresses the lead of the best hub
-    q = semantic._embed(embed, [prompt])[0]
-    # the recall that made `hits` just brought the vectors up to date; vectors() again costs
-    # ~0.5 s on 5k pages (its manifest walk), and tree + centroids another ~60 ms
-    stack = semantic._MEM.get(index.vault.root, (None, None, None))[2]
-    if stack is None or stack[3].shape[1] != len(q):
-        stack = semantic.vectors(index, embed, len(q), budget=0.0, save=save)
+    q = semantic._rows_unit(semantic.query_vector(embed, prompt)[None])[0]
+    # the recall that made `hits` just read the vectors: search_vectors returns its stack as it
+    # is (no page or store change), embedding nothing; tree + centroids cost another ~60 ms
+    stack = semantic.search_vectors(index, embed, len(q), save=save)
     if _PRIMED[0] is not stack:  # any page change re-embeds that page, so a new stack
         t = tree(index)
         _PRIMED = (stack, t, centroids(index, t, stack))

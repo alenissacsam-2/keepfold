@@ -345,6 +345,8 @@ THREADS = {
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
     ("prime_hook.py", "work"): "the prime hook's work, joined with a time budget",
     ("semantic.py", "loop"): "unloads an idle model",
+    ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
+    ("app/server.py", "_warm"): "loads the search model at the app's start",
 }
 
 
