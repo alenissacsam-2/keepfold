@@ -522,7 +522,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
     results = [doctor_mod.check_python(), doctor_mod.check_duplicate_servers(),
                doctor_mod.check_exclude(), doctor_mod.check_search_model(),
                doctor_mod.check_on_path(), doctor_mod.check_local_model(),
-               doctor_mod.check_ai_apps()]
+               doctor_mod.check_ai_apps(), *doctor_mod.check_skills()]
     try:
         root = _vault(vault, upgrade=False).root
         results += [doctor_mod.check_onedrive(root), doctor_mod.check_vault_acl(root),
@@ -1763,7 +1763,8 @@ def today(minutes: Annotated[int | None, typer.Option(
     v.write_text(v.root / "Today.md", render.today_md(
         today=items, assessments=planner.assessments(v),
         as_of=local_day(now), cues=planner.last_questions(v),
-        deadlines=planner.deadlines(v, local_day(now))))
+        deadlines=planner.deadlines(v, local_day(now)),
+        overdue=planner.overdue_plans(v, local_day(now))))
 
 
 @app.command()
@@ -1853,7 +1854,7 @@ def log_solved(problem: str, hints: Annotated[int, typer.Option(help="Hints you 
 @log_app.command("assessment")
 @_errors
 def log_assessment_cmd(id: str, outcome: Annotated[str, typer.Option(
-                           help="pass|fail|pending|unknown")],
+                           help="pending|taken|pass|fail|unknown")],
                        score: Annotated[str | None, typer.Option(
                            help="Your score as written, e.g. 7/10.")] = None,
                        company: Annotated[str | None, typer.Option(

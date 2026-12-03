@@ -120,6 +120,11 @@ def ended(track) -> bool:
 
 
 DEADLINE_FIELDS = ("deadline", "placement_date")  # a track's real date, first one set wins
+TAKEN_ASK_DAYS = 14  # a `taken` test with no result this many days on is asked about again
+
+
+def _deadline(track) -> date | None:
+    return next((x for f in DEADLINE_FIELDS if (x := _day(track.fields.get(f) or ""))), None)
 
 
 def deadlines(vault, day: date | str) -> list[dict]:
@@ -129,12 +134,59 @@ def deadlines(vault, day: date | str) -> list[dict]:
     day = date.fromisoformat(day) if isinstance(day, str) else day
     out = []
     for track in vault.iter_notes("track"):
-        d = next((x for f in DEADLINE_FIELDS if (x := _day(track.fields.get(f) or ""))), None)
+        d = _deadline(track)
         if d and d >= day and not is_private(track) and not ended(track):
             out.append({"kind": "deadline", "id": track.id,
                         "title": str(track.fields.get("title") or track.id),
                         "date": d.isoformat(), "days": (d - day).days})
     return sorted(out, key=lambda x: (x["date"], x["id"]))
+
+
+def overdue_plans(vault, day: date | str) -> list[dict]:
+    """Active, non-private plans whose deadline is before `day`, oldest first, as unsettled()
+    rows: {id, title, kind: "track", date, why: "plan past deadline"}."""
+    day = date.fromisoformat(day) if isinstance(day, str) else day
+    out = []
+    for track in vault.iter_notes("track"):
+        d = _deadline(track)
+        if d and d < day and not is_private(track) and not ended(track):
+            out.append({"id": track.id, "title": str(track.fields.get("title") or track.id),
+                        "kind": "track", "date": d.isoformat(), "why": "plan past deadline"})
+    return sorted(out, key=lambda x: (x["date"], x["id"]))
+
+
+def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = ()
+              ) -> list[dict]:
+    """Tests the exam clock cannot place, so someone has to ask: non-private assessments
+    (rows of assessments()) pending with no date (`why` "no date") or a past one ("date
+    passed"), or `taken` on a day more than TAKEN_ASK_DAYS ago ("result not out"); then
+    `overdue` (overdue_plans rows). Each {id, title, kind: "assessment", date (or None), why}."""
+    today = date.fromisoformat(today) if isinstance(today, str) else today
+    out = []
+    for a in assessments:
+        if a.get("private"):
+            continue
+        outcome, d = a.get("outcome") or "pending", _day(a.get("date") or "")
+        if outcome == "pending":
+            why = "no date" if d is None else "date passed" if d < today else None
+        else:
+            why = ("result not out" if outcome == "taken" and d
+                   and (today - d).days > TAKEN_ASK_DAYS else None)
+        if why:
+            out.append({"id": a["id"], "title": a.get("title") or label(a),
+                        "kind": "assessment", "date": d.isoformat() if d else None, "why": why})
+    return out + list(overdue)
+
+
+def label(a) -> str:
+    """An assessment's name from its company and kind: "Acme OA", the kind said once
+    ("Practice OA" + oa), else its id."""
+    company, kind = str(a.get("company") or ""), str(a.get("kind") or "")
+    if kind.lower() in company.lower().split():
+        kind = ""
+    elif kind.lower() == "oa":
+        kind = "OA"
+    return f"{company} {kind}".strip() or a.get("id", "")
 
 
 def last_active(vault, catalog, events: list[dict], pcs: dict | None = None,
@@ -814,14 +866,14 @@ def next_up(vault, catalog, states, *, now: datetime, events: list[dict] | None 
 
 
 def assessments(vault) -> list[dict]:
-    """Assessment notes as {id, company, kind, date, outcome} strings plus `tests` and
-    `private`, by date."""
+    """Assessment notes as {id, company, kind, date, outcome, title} strings (or None) plus
+    `tests` and `private`, by date."""
     out = []
     for note in vault.iter_notes("assessment"):
         f = note.fields
         tests = f.get("tests")
         out.append({"id": note.id, **{k: str(f[k]) if f.get(k) is not None else None
-                                      for k in ("company", "kind", "date", "outcome")},
+                                      for k in ("company", "kind", "date", "outcome", "title")},
                     "tests": dict(tests) if isinstance(tests, dict) else {},
                     "private": is_private(note)})
     return sorted(out, key=lambda a: (a["date"] is None, a["date"] or "", a["id"]))

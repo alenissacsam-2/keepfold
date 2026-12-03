@@ -347,6 +347,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             PICTURE: self.brain_picture,
             "/api/home/unlock": self.unlock, "/api/home/lock": self.lock,
             "/api/home/check/answer": self.cold_answer, "/api/home/date": self.home_date,
+            "/api/home/settle": self.home_settle,
             "/api/home/layout": self.home_layout, "/api/home/fact": self.home_fact,
             "/api/vault/doctor": self.doctor, "/api/vault/git": self.git_settings,
             "/api/config/restore": self.config_restore,

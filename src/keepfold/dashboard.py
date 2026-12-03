@@ -322,16 +322,21 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
                               else {"n": pairs, "need": learning_eval.MIN_PAIRS}},
                 "domains": sorted(catalog.entries[x].title for x in doms if x in catalog.entries)}
 
-    rows = [assessment(a) for a in planner.assessments(vault) if a["id"] not in private]
+    raw = [a for a in planner.assessments(vault) if a["id"] not in private]
+    rows = [assessment(a) for a in raw]
+    # only tests with a day still ahead; undated and past ones are `unsettled`, asked about
     coming = [a for a in rows if a["outcome"] == "pending"
-              and (a["days_left"] is None or a["days_left"] >= 0)]
+              and a["days_left"] is not None and a["days_left"] >= 0]
+    unsettled = [{**r, "title": plain(r["title"]) or r["id"]}
+                 for r in planner.unsettled(raw, today_d, planner.overdue_plans(vault, today_d))
+                 if r["id"] not in private]
     # a plan's real deadline sits beside the exams (plan steps themselves have no dates)
     coming += [{"id": d["id"], "company": plain(d["title"]) or d["id"], "kind": "deadline",
                 "date": d["date"], "days_left": d["days"], "outcome": "pending", "score": None,
                 "readiness": {"solid": 0, "total": 0, "share": None, "weighted": None,
                               "forecast": None, "calibrating": None}, "domains": []}
                for d in planner.deadlines(vault, today_d)]
-    coming.sort(key=lambda a: (a["days_left"] is None, a["days_left"] or 0))
+    coming.sort(key=lambda a: a["days_left"])
 
     mtitle = {n.id: _title(n) for n in notes["mistake"]}
     mistakes = sorted(({"id": m.id, "title": mtitle.get(m.id, m.id), "count": m.count,
@@ -477,6 +482,8 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
         # Start here; only someone who does not study is asked (a body scan: ~20 µs a page)
         "imported": not study and any(map(_imported, pages)),
         "assessments": coming,
+        # tests that need a date or a result and plans past their deadline (planner.unsettled)
+        "unsettled": unsettled,
         # R31: calendar events that look like exams, offered on Home's board to add as one
         "exam_suggestions": exam_suggestions(notes, today_d, private | hidden),
         "mistakes": mistakes,

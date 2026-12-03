@@ -65,7 +65,7 @@ class SetupRoutes:
     def connect(self) -> dict:
         """Connect: the AI apps, plus (with a vault) the context packs for web chats and the
         per-agent profiles (plan v9 item 8)."""
-        from keepfold import access, idmask, packs, profiles
+        from keepfold import access, doctor, idmask, packs, profiles
         from keepfold.events import EventLog
         extra = {}
         if self.entry() is not None:
@@ -85,7 +85,9 @@ class SetupRoutes:
                 "instructions": packs.use_text(),  # Copy instructions on rows with a `paste`
                 "skill_zip": str(_checkout() / "dist" / "keepfold-skill.zip"),
                 "skill_zip_found": (_checkout() / "dist" / "keepfold-skill.zip").is_file(),
-                "skill_url": skill_url(), "hide_ids": bool(idmask.active()), **extra}
+                "skill_url": skill_url(), "hide_ids": bool(idmask.active()),
+                # an installed skill copy older than this Keepfold, and how to update it
+                "skill_stale": doctor.stale_skills(), **extra}
 
     def pack_copied(self, body: dict) -> dict:
         """R32a: the owner pressed Copy on a context pack; one log event, so Connect can say

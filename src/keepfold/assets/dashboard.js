@@ -1735,7 +1735,7 @@
       left: el('span', 'code', 'DEC'), prompt: loopPrompt(f.id), brainId: f.id });
   }
   function boardList(b, rows, cap, empty, more) {
-    if (!rows.length) b.body.append(el('p', 'empty', empty));
+    if (!rows.length && empty) b.body.append(el('p', 'empty', empty));
     for (const r of rows.slice(0, cap)) b.body.append(r);
     if (more && rows.length > cap) b.root.append(moreFoot(rows.length - cap, more[0], more[1]));
     return b.root;
@@ -2187,6 +2187,100 @@
     return act && (() => act.focus({ preventScroll: true }));
   }
 
+  /* Needs a date or a result (dashboard `unsettled`): tests with no date, a passed date or no
+     result yet, and plans past their deadline, on Home's Exams and deadlines board and at the
+     top of Study's Coming up. The live app settles each in a click (POST /api/home/settle,
+     through the core's own calls, so `keepfold undo` takes it back); the snapshot only lists. */
+  const SETTLE_WHY = {
+    'no date': () => 'no date',
+    'date passed': (d) => `date passed, ${fmtDay(d)}`,
+    'result not out': (d) => `result not out, taken ${fmtDay(d)}`,
+    'plan past deadline': (d) => `plan past its deadline, ${fmtDay(d)}`,
+  };
+  // [button, body, aria-label, toast], per reason; a null body opens the inline date form
+  const SETTLE_ACTS = {
+    'no date': (n) => [['Add date', null, `Add a date for ${n}`]],
+    'date passed': (n) => [['Taken', { outcome: 'taken' }, `Mark ${n} taken`, `Saved: ${n} taken.`],
+      ['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`],
+      ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`],
+      ['Not sure', { outcome: 'unknown' }, `Mark ${n} as not sure`, `Saved: ${n}, result unknown.`]],
+    'result not out': (n) => [['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`],
+      ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`],
+      ['No result', { outcome: 'unknown' }, `Mark ${n} as no result`, `Saved: ${n}, result unknown.`]],
+    'plan past deadline': (n) => [['Done', { plan: 'done' }, `Mark ${n} done`, `Saved: ${n} done.`],
+      ['New deadline', null, `Set a new deadline for ${n}`]],
+  };
+  // the one open inline date form, kept across live renders as the Add a date form is
+  let settleForm = null;
+  async function settle(u, body, said, btns) {
+    for (const b of btns) b.disabled = true;
+    try { await api('/api/home/settle', { id: u.id, ...body }); } catch (e) {
+      for (const b of btns) b.disabled = false;
+      toast(e.message, 'error');
+      return false;
+    }
+    toast(said);
+    poll();  // the row leaves from the next data load
+    return true;
+  }
+  function settleDateForm(u, key, opener) {
+    const form = el('form', 'date-form'), plan = u.kind === 'track';
+    form.noValidate = true;  // the server's words, in the toast, for every refusal
+    const box = el('div', 'df-field'), lab = el('label', 'qc-label', plan ? 'New deadline' : 'Date');
+    const when = el('input');
+    when.type = 'date';
+    when.id = 'settle-' + key;
+    if (plan) when.min = TODAY;
+    lab.htmlFor = when.id;
+    box.append(lab, when);
+    const save = el('button', 'btn lit', 'Save'), acts = el('div', 'df-acts');
+    save.type = 'submit';
+    save.setAttribute('aria-label', `Save the ${plan ? 'deadline' : 'date'} for ${u.title}`);
+    const close = () => { form.remove(); settleForm = null; if (opener.isConnected) opener.focus(); };
+    acts.append(save, button('btn', 'Cancel', close));
+    form.append(box, acts);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (save.disabled) return;
+      if (!when.value) { toast('Pick a date.', 'error'); return; }
+      const said = plan ? `Saved: ${u.title}, new deadline ${fmtDay(when.value)}.` : `Saved: ${u.title} on ${fmtDay(when.value)}.`;
+      if (await settle(u, { date: when.value }, said, [save])) { form.remove(); settleForm = null; }
+    });
+    form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
+    return form;
+  }
+  function settleRow(u, where) {
+    const r = brow({ id: u.id, title: u.title, sub: (SETTLE_WHY[u.why] || (() => u.why))(u.date) });
+    r.classList.add('settle');
+    if (!LIVE) return r;  // the snapshot cannot write
+    const acts = r.querySelector('.acts'), key = `${where}-${u.id}`, btns = [];
+    for (const [text, body, label, said] of (SETTLE_ACTS[u.why] || (() => []))(u.title)) {
+      const b = button('linkbtn', text, async () => {
+        if (body) { await settle(u, body, said, btns); return; }
+        if (settleForm) settleForm.form.remove();
+        settleForm = { key, form: settleDateForm(u, key, b) };
+        r.append(settleForm.form);
+        settleForm.form.querySelector('input').focus();
+      }, label);
+      btns.push(b);
+      acts.append(b);
+    }
+    if (settleForm && settleForm.key === key) {  // a live update keeps the open form and its focus
+      const act = settleForm.form.contains(document.activeElement) ? document.activeElement : null;
+      r.append(settleForm.form);
+      if (act) queueMicrotask(() => act.focus({ preventScroll: true }));
+    }
+    return r;
+  }
+  // the rows under their subheading, at most `cap`, then "+N more" on Study
+  function settleList(host, where, cap) {
+    const U = D.unsettled || [];
+    if (!U.length) return;
+    host.append(el('h3', 'feed-subj', 'Needs a date or a result'));
+    for (const u of U.slice(0, cap)) host.append(settleRow(u, where));
+    if (U.length > cap) host.append(moreFoot(U.length - cap, 'Study', 'study'));
+  }
+
   let flicked = false;
   function renderHome() {
     const items = nextUp(), host = $('departures');
@@ -2261,8 +2355,9 @@
 
     const exams = (D.exams || D.assessments.filter((a) => isDay(a.date))).slice().sort((a, c) => a.days_left - c.days_left);
     const eb = STUDIES ? board('Exams and deadlines') : null;
+    if (eb) settleList(eb.body, 'home', 4);  // above the dated rows
     const examsBoard = eb ? boardList(eb, exams.map(onHome(examRow)), 4,
-      'Nothing scheduled. Tell any Claude chat about a test and its date.', ['Study', 'study']) : null;
+      (D.unsettled || []).length ? null : 'Nothing scheduled. Tell any Claude chat about a test and its date.', ['Study', 'study']) : null;
     const refocus = eb && LIVE ? dateExtras(eb) : null;  // the snapshot cannot add a date
     const loops = boardList(board('Open loops'), D.loops.map(onHome(loopRow)), 5,
       "No open loops. Say 'remind me to…' in any Claude chat.", ['Ideas', 'ideas']);
@@ -3259,7 +3354,11 @@
       plan.append(g);
     }
     const coming = $('coming');
-    if (!D.assessments.length) coming.append(el('p', 'empty', 'Nothing scheduled. Tell any Claude chat about a test and its date.'));
+    if ((D.unsettled || []).length) {
+      const box = el('div', 'board settle-box');
+      settleList(box, 'study', Infinity);
+      coming.append(box);
+    } else if (!D.assessments.length) coming.append(el('p', 'empty', 'Nothing scheduled. Tell any Claude chat about a test and its date.'));
     for (const a of D.assessments) {
       const c = el('div', 'board assess');
       c.append(el('h3', null, [a.company || a.id, a.kind].filter(Boolean).join(' · ')));

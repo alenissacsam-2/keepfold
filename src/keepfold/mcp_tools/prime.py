@@ -39,6 +39,7 @@ from keepfold.prime_hook import OFF_LINE
 from keepfold.vault import VaultError, invalid, scan_secrets
 
 PRIME_VISITS = 3  # SEARCH3: visit items a prime adds
+SETTLE_IDS = 2  # tests or plans a full prime asks about, at most
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -141,8 +142,33 @@ class PrimeTools:
                f"payload={{'ids': {touch}}}) once. " if touch else "Nothing to touch. ")
             + "Record everything durable at once, unasked; about them: their own words -> "
               "keepfold_patch with user_confirmed=true, your inference without it (saved as a "
-              "guess); ask only when it clashes with a line they gave." + offer)
+              "guess); ask only when it clashes with a line they gave." + offer
+            + ("" if related_only else self._settle_ask()))
             + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")})
+
+    def _settle_ask(self) -> str:
+        """A full prime's one ask per chat: at most SETTLE_IDS tests that need a date or a
+        result, then plans past their deadline (planner.unsettled); "" when there are none.
+        The owner only, and tests only for a client whose profile has learning pages."""
+        from keepfold import access, planner
+
+        if self.role != "owner":
+            return ""
+        day = local_day(self._now())
+        tests = access.scope_kind(self._scopes(), "assessment")
+        rows = planner.unsettled(planner.assessments(self.vault) if tests else [], day,
+                                 planner.overdue_plans(self.vault, day))[:SETTLE_IDS]
+        if not rows:
+            return ""
+        t = [f"[[{render.esc(r['id'])}]]" for r in rows if r["kind"] == "assessment"]
+        p = [f"[[{render.esc(r['id'])}]]" for r in rows if r["kind"] == "track"]
+        asks = ([f"how {' and '.join(t)} went (or {'its date' if len(t) == 1 else 'their dates'})"]
+                if t else []) + ([f"if {' and '.join(p)} {'is' if len(p) == 1 else 'are'} done"]
+                                 if p else [])
+        how = ["keepfold_log assessment_result", "set_field date"] if t else []
+        how += ["set_field status done"] if p else []
+        return (f" If it fits, ask once {' and '.join(asks)} and record it: "
+                f"{', '.join(how[:-1]) + ', or ' if len(how) > 1 else ''}{how[-1]}.")
 
     def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True
                       ) -> tuple[list[str], dict, list[dict]]:
