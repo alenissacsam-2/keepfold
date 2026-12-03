@@ -766,8 +766,10 @@ def _facts(n) -> tuple[str, list[str], str | None]:
         src = topics.page_source(n.body).lower()
         tags = f.get("tags")
         tags = tags if isinstance(tags, list) else str(tags or "").replace(",", " ").split()
+        # a coding-agent session is project work: the Projects group until a Projects hub
+        # files it (night.file), never the "Unsorted chats" ring it would sit in for ever
         group = "media" if src in MEDIA or MEDIA & {str(x).lstrip("#").lower() for x in tags} \
-            else "chats" if src in CHATS else None
+            else "projects" if src in topics.CODING else "chats" if src in CHATS else None
     return _title(n), _edge_targets(f.get("related") or []), group
 
 

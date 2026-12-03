@@ -367,6 +367,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     _note(root, "resources", "yt-1", {"kind": "resource"}, tl.format("YouTube"))
     _note(root, "resources", "nb-1", {"kind": "resource", "tags": "[notebooklm]"}, "x\n")
     _note(root, "resources", "chat-b", {"kind": "resource"}, tl.format("Perplexity"))
+    _note(root, "resources", "code-1", {"kind": "resource"}, tl.format("Claude Code"))
     d = dashboard.build_data(Vault(root), now=NOW)
     pages = {p["id"]: p for p in d["pages"]}
     assert pages["chat-a"]["cluster"] == "sql" and pages["outer-joins"]["cluster"] == "sql"
@@ -386,6 +387,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     assert pages["bob"]["cluster"] == "people-group" and pages["people"]["cluster"] == "people"
     assert pages["yt-1"]["cluster"] == pages["nb-1"]["cluster"] == "media"
     assert pages["chat-b"]["cluster"] == "chats"
+    assert pages["code-1"]["cluster"] == "projects"  # a coding session: never the ring
     assert pages["chat-a"]["date"] == "2026-03-05" and pages["chat-a"]["source"] == "Gemini"
     assert pages["loose"]["source"] is None
     lobes = {c["id"]: c for c in d["clusters"]}
@@ -404,7 +406,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     assert sum(c["count"] for c in d["clusters"]) == len(d["pages"])
     counts = [c["count"] for c in d["clusters"]]
     assert counts == sorted(counts, reverse=True)
-    assert d["counts_by_kind"]["resource"] == 4
+    assert d["counts_by_kind"]["resource"] == 5
     assert sum(d["counts_by_kind"].values()) == len(d["pages"])
     # a public page's own props may name a private hub (as bodies may); the lobes never do
     seen = set(pages) | set(lobes) | {p["cluster"] for p in d["pages"]}
