@@ -1,4 +1,5 @@
 # Traditional -> Simplified, one pair per line (Traditional then Simplified character). From OpenCC data/dictionary/TSCharacters.txt (first target, single characters), Apache-2.0, https://github.com/BYVoid/OpenCC
+# The licence text is in han_t2s.LICENSE.txt beside this file.
 㑯㑔
 㑳㑇
 㑶㐹
