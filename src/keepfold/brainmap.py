@@ -100,7 +100,7 @@ TIES, TIE_PULL, TOUCH = 2, 1.0, 0.5  # each lobe's most affine lobes, pulled bac
 # TOUCH x the sum of the two regions' radii
 FILL = 0.8  # sites stay inside this share of their pool's extent
 FIT = 0.9  # a lobe's layout fills this share of its region's spread
-FILL_OT = 0.4  # then goes this share of the way to filling its region evenly
+FILL_OT = 0.7  # then goes this share of the way to filling its region evenly
 HUBS, VAULT_HUBS = 0.05, 0.01  # hubs: a lobe's top share of pages by degree, or the vault's
 HUB_PULL = 0.7  # how far the most linked hub of a lobe is pulled toward its centre
 RING_Y, RING_R, RING_W = -0.62, 0.75, 0.07  # the unsorted chats' band: height, radius, thickness
@@ -111,6 +111,10 @@ PULL, JITTER = 0.35, 0.02  # fibre control points: toward the regions' centres, 
 HUE_GAP, HUE_MIN = 60, 3  # degrees between touching regions' hues, and (where it fits) any two
 RELAYOUT_SHARE = 0.2
 ROOM, ROOM_ROUNDS = 0.35, 10  # new points keep ROOM x their region's spacing apart; push rounds
+# a full layout pushes every page RELAX x its region's spacing from the rest: clumps open and
+# gaps fill (3 Dec, the owner's 6,331 pages: median nearest page 0.38 -> 0.69 of the even
+# spacing, the volume over 1.5 spacing from any page 4.1% -> 0.1%; with FILL_OT 0.7)
+RELAX, RELAX_ROUNDS = 0.7, 30
 REPAIR = 0.15  # once per stored layout (no "room" mark): its points this close to another move
 ADDED_DAYS = 30  # the blob carries the `added` stamps of this many days (the app's growth moment)
 ROUTINES = {"journal", "you", "sessions", "placements", "browsing"}  # group lobes in the cerebellum
@@ -120,7 +124,8 @@ PARTS = ("cerebrum", "cerebellum")
 PARAMS_HASH = hashlib.sha256(json.dumps(
     [VERSION, REVISION, HEMI, TEMPORAL, CEREBELLUM, STEM, SMOOTH, GROOVE, FOLD, BOX, SAMPLES,
      MARGIN, GAP, AREA_EXP, SPREAD, LLOYD, LLOYD_STEP, TIES, TIE_PULL, TOUCH, FILL, FIT,
-     FILL_OT, HUBS, VAULT_HUBS, HUB_PULL, RING_Y, RING_R, RING_W, KNN, NEG, EPOCHS]
+     FILL_OT, HUBS, VAULT_HUBS, HUB_PULL, RING_Y, RING_R, RING_W, KNN, NEG, EPOCHS, RELAX,
+     RELAX_ROUNDS]
 ).encode()).hexdigest()[:16]
 
 
@@ -631,18 +636,19 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray):
     return a[m], b[m], d[m]
 
 
-def _room(p: np.ndarray, move, h: float, keys: list[str], keep) -> np.ndarray:
+def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
+          rounds: int = ROOM_ROUNDS) -> np.ndarray:
     """`p` (N x 3) with the points `move` pushed until none is within `h` of another: off a
     fixed point by the whole overlap, off another moving point by half (it moves the other
     half); a zero distance takes a direction seeded by both page ids (`keys`). After each round
-    `keep(pts, idx)` returns the pushed points put back where they may be; at most
-    ROOM_ROUNDS rounds."""
+    `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
+    rounds."""
     p = np.array(p, float)
     move = np.asarray(move, np.int64)
     moving = np.zeros(len(p), bool)
     moving[move] = True
     ask = move
-    for _ in range(ROOM_ROUNDS):
+    for _ in range(rounds):
         a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
         if not len(a):
             break
@@ -1227,7 +1233,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             pt = q[int(_u(f"seed:{ids[r]}", 1)[0] * len(q))] + jitter([r], "seed", 0.5 * GAP)[0]
         settle(k, pt[None], [r])
 
-    # room: new pages keep ROOM x spacing apart; once per stored layout, its stacked pages move
+    # room: a full layout relaxes every page RELAX x spacing apart; later new pages keep ROOM x
+    # spacing apart; once per stored layout, its stacked pages move
     repair, moved = st.get("room") != 1, set()
     for ks in regs.values():
         rr = np.flatnonzero(np.isin(pl, ks))
@@ -1239,8 +1246,9 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             mv[o[_pairs(pos[rr[o]], REPAIR * s, np.arange(len(o)))[0]]] = True
             moved.update(rr[mv & ~fresh[rr]].tolist())
         if mv.any():
-            _room(pos[rr], np.flatnonzero(mv), ROOM * s, [ids[r] for r in rr],
-                  lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i]))
+            _room(pos[rr], np.flatnonzero(mv), (RELAX if full else ROOM) * s, [ids[r] for r in rr],
+                  lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i]),
+                  RELAX_ROUNDS if full else ROOM_ROUNDS)
     st["room"] = 1
 
     for k, i in enumerate(ids):
