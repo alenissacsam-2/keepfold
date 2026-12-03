@@ -84,7 +84,7 @@ def plans(vault, catalog, private: set[str] | None = None, pcs: dict | None = No
     solved = {n.id for n in vault.iter_notes("problem") if n.fields.get("status") == "solved"}
     out = []
     for track in vault.iter_notes("track"):
-        if is_private(track) or track.id in private:  # D1: its title and lines too
+        if is_private(track) or track.id in private or ended(track):  # D1: its lines too
             continue
         steps, seen, done = [], set(), 0
         for line in track.body.splitlines():
@@ -114,6 +114,11 @@ def plans(vault, catalog, private: set[str] | None = None, pcs: dict | None = No
     return out
 
 
+def ended(track) -> bool:
+    """A plan its owner finished or dropped (`status: done|dropped`): kept, never shown."""
+    return track.fields.get("status") in ("done", "dropped")
+
+
 DEADLINE_FIELDS = ("deadline", "placement_date")  # a track's real date, first one set wins
 
 
@@ -125,7 +130,7 @@ def deadlines(vault, day: date | str) -> list[dict]:
     out = []
     for track in vault.iter_notes("track"):
         d = next((x for f in DEADLINE_FIELDS if (x := _day(track.fields.get(f) or ""))), None)
-        if d and d >= day and not is_private(track):
+        if d and d >= day and not is_private(track) and not ended(track):
             out.append({"kind": "deadline", "id": track.id,
                         "title": str(track.fields.get("title") or track.id),
                         "date": d.isoformat(), "days": (d - day).days})

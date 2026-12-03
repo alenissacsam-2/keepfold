@@ -540,7 +540,8 @@ def log_assessment(log: EventLog, *, session: str, source: str, assessment: str,
             raise
         props = {k: v for k, v in (("company", company), ("kind", kind), ("date", date))
                  if v is not None}
-        title = " ".join(filter(None, (company, (kind or "").upper()))) or assessment
+        word = (kind or "").upper() if kind == "oa" else kind
+        title = " ".join(filter(None, (company, word))) or assessment
         vault.create_note("assessment", assessment, {**props, "outcome": outcome},
                           f"# {title}\n\n## Notes\n")
     vault.set_field("assessment", assessment, "outcome", outcome)

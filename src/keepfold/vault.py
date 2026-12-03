@@ -47,7 +47,7 @@ SET_FIELD_WHITELIST = {
     "problem": {"status", "solved_on"},
     "assessment": {"date", "outcome", "score", "summary"},
     "application": {"status"},
-    "track": {"current_day"},
+    "track": {"current_day", "status", "deadline", "summary"},
     "resource": {"status", "summary", "url"},
     "note": {"summary"},
     "project": {"status", "summary"},
@@ -68,6 +68,8 @@ ENUMS = {
     ("decision", "status"): {"proposed", "accepted", "superseded", "retired"},
     ("loop", "status"): {"open", "done", "dropped"},
     ("loop", "loop_type"): {"commitment", "question", "idea"},
+    # a study plan or sprint; done or dropped leaves the plans and the deadlines
+    ("track", "status"): {"active", "done", "dropped"},
 }
 
 # path -> ((ino, mtime_ns, size), fields, body): in-process only, so re-reads skip the YAML parse.
@@ -720,7 +722,7 @@ class Vault:
         if allowed_values and value not in allowed_values:
             raise VaultError("invalid_argument", f"{field} must be one of "
                              f"{', '.join(sorted(allowed_values))}.")
-        if (kind, field) == ("assessment", "date"):
+        if (kind, field) in (("assessment", "date"), ("track", "deadline")):
             check_day(field, value)
         scan_secrets(str(value))
         self._edit_fields(kind, id, {field: value})

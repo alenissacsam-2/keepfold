@@ -37,7 +37,7 @@ class AddTools:
 
     def keepfold_add(self, kind: Literal["domain", "area", "concept", "problem", "assessment",
                                        "application", "mistake", "resource", "note", "project",
-                                       "decision", "loop", "person"],
+                                       "decision", "loop", "person", "track"],
                    title: str, parent: str | None = None, areas: list[str] | None = None,
                    fields: dict[str, Any] | None = None, raw_text: str | None = None,
                    force: bool = False, key: str | None = None,
@@ -186,6 +186,8 @@ class AddTools:
         body = f"# {title}\n\n## Notes\n"
         if kind == "decision":
             body = f"# {title}{DECISION_BODY}"
+        elif kind == "track":  # a study plan or sprint: `- [ ] ` steps (planner.plans)
+            body = f"# {title}\n\n## Steps\n"
         elif fields.get("note_type") == "permanent" and kind == "note":
             body += "\n## Links\n"
         elif kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
