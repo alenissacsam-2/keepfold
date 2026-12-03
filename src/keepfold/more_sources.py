@@ -539,7 +539,9 @@ def holds_repos(path: Path) -> bool:
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), "-c", "log.showSignature=false", *args],
+    from keepfold.session import no_hooks  # a scanned repo's own hooks and fsmonitor never run
+    return subprocess.run(["git", "-C", str(repo), *no_hooks(), "-c", "log.showSignature=false",
+                           *args],
                           capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=60, creationflags=NO_WINDOW)
 

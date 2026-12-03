@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
 from keepfold import claims, share
+from keepfold._proc import NO_WINDOW
 from keepfold.app import targets
 from keepfold.clients import claude_desktop_config_paths
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX_CHARS
@@ -60,6 +63,156 @@ def check_onedrive(root: Path) -> tuple[str, str, str, str]:
                 "and silently copies private pages and voice samples to the cloud.")
     return ("PASS", name, str(root) if off is not None
             else f"{root} (online-only files: not checked on this system)", "")
+
+
+# ---- D6 fix 4: a vault folder only its owner opens ----------------------------------------------
+
+ACL_NAME = "Vault folder permissions"
+ACL_FIX = "Run `keepfold doctor --fix-permissions`"
+_SYSTEM, _ADMINS = "S-1-5-18", "S-1-5-32-544"
+_ACE = re.compile(r"\((\w*);[^;]*;[^;]*;[^;]*;[^;]*;([^;)]+)")  # SDDL: (type;flags;...;sid)
+
+
+def _system32(exe: str) -> str:
+    """A Windows tool by its full path, never one a folder on PATH shadows."""
+    return str(Path(os.environ.get("SystemRoot") or r"C:\Windows", "System32", exe))
+
+
+def _my_sid() -> str | None:
+    """This Windows account's SID (a local, Microsoft or Entra account), or None."""
+    try:
+        r = subprocess.run([_system32("whoami.exe"), "/user", "/fo", "csv", "/nh"],
+                           capture_output=True, text=True, errors="replace", timeout=15,
+                           stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r'"(S-1-(?:5-21|12-1)(?:-\d+)+)"\s*$', r.stdout)
+    return m.group(1) if m else None
+
+
+def _sddl(path: Path) -> str:
+    """`path`'s owner and DACL in SDDL ("O:<sid>D:<flags>(ace)..."), else ""."""
+    import ctypes
+    from ctypes import wintypes
+
+    adv, k32 = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32")
+    get, conv = adv.GetNamedSecurityInfoW, adv.ConvertSecurityDescriptorToStringSecurityDescriptorW
+    get.argtypes = [wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, *[ctypes.c_void_p] * 4,
+                    ctypes.POINTER(ctypes.c_void_p)]
+    get.restype = wintypes.DWORD
+    conv.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                     ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    k32.LocalFree.argtypes = [ctypes.c_void_p]
+    sd, text = ctypes.c_void_p(), ctypes.c_void_p()
+    # SE_FILE_OBJECT 1; OWNER_ (1) | DACL_SECURITY_INFORMATION (4); SDDL_REVISION_1 1
+    if get(str(path), 1, 5, None, None, None, None, ctypes.byref(sd)):
+        return ""
+    try:
+        if not conv(sd, 1, 5, ctypes.byref(text), None):
+            return ""
+        return ctypes.wstring_at(text.value)
+    finally:
+        k32.LocalFree(sd)
+        if text.value:
+            k32.LocalFree(text)
+
+
+def _volume(path: Path) -> tuple[str, int, str] | None:
+    """(the volume's root, its drive type, its file system) for `path` on Windows, else None."""
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32")
+    root, fs = ctypes.create_unicode_buffer(1024), ctypes.create_unicode_buffer(64)
+    if not k32.GetVolumePathNameW(str(path), root, 1024):
+        return None
+    kind = k32.GetDriveTypeW(root.value)
+    if not k32.GetVolumeInformationW(root.value, None, 0, None, None, None, fs, 64):
+        fs.value = ""
+    return root.value, kind, fs.value
+
+
+def _owner_only(sddl: str, me: str) -> bool:
+    """The DACL keeps no inherited entry (P) and allows only `me`, SYSTEM, Administrators and
+    OWNER RIGHTS (the owner, as Python's `os.mkdir(mode=0o700)` grants it)."""
+    flags, _, aces = sddl.partition("D:")[2].partition("(")
+    allowed = {sid for kind, sid in _ACE.findall("(" + aces) if kind.endswith("A")}
+    return "P" in flags and me in allowed and allowed <= {
+        me, "SY", _SYSTEM, "BA", _ADMINS, "OW", "S-1-3-4"}
+
+
+def _acl_plan(root: Path) -> tuple[str | None, str | None]:
+    """(why the folder's permissions stay as they are, else None; this account's Windows SID).
+    Owner-only permissions could lock the owner out of a synced folder, a network drive, a
+    drive other than the home folder's (a reinstalled Windows makes a new account, and an
+    external drive moves to other PCs), a drive without NTFS permissions (FAT, exFAT) or a
+    folder another account owns (or an owner no account here matches)."""
+    from keepfold import sync_copies
+
+    if svc := sync_copies.sync_service(root):
+        return f"it is inside {svc}", None
+    if sys.platform != "win32":
+        return (None if root.stat().st_uid == os.getuid()
+                else "another account owns it"), None
+    me = _my_sid()
+    vol, home = _volume(root), _volume(Path.home())
+    if str(root).startswith("\\\\") or vol is None or vol[1] == 4:  # DRIVE_REMOTE
+        return "it is on a network drive", me
+    if home is None or vol[0].casefold() != home[0].casefold():
+        return "it is on another drive than your home folder", me
+    if vol[2] != "NTFS":
+        return f"its drive uses {vol[2] or 'a file system'} without NTFS permissions", me
+    owner = re.match(r"O:([A-Z]{2}|S-[\d-]+)", _sddl(root))
+    if not me or not owner or owner.group(1) not in (me, "BA", _ADMINS):
+        return "your Windows account does not own it", me
+    return None, me
+
+
+def lock_down(root: Path) -> str | None:
+    """Owner-only permissions for the vault folder `root` (D6 fix 4): on Windows only you,
+    SYSTEM and Administrators (icacls, inheritance off), elsewhere mode 0o700. None when done,
+    else a warning saying why the permissions stayed as they were (`_acl_plan`)."""
+    root = Path(root).resolve()
+    why, me = _acl_plan(root)
+    if why:
+        return f"Left the permissions of {root} as they are: {why}."
+    try:
+        if sys.platform != "win32":
+            os.chmod(root, 0o700)
+            return None
+        icacls = _system32("icacls.exe")
+        # your own entry first, inheritance off second: never a moment without your access
+        for args in (["/grant:r", *(f"*{s}:(OI)(CI)F" for s in (me, _SYSTEM, _ADMINS))],
+                     ["/inheritance:r"]):
+            r = subprocess.run([icacls, str(root), *args, "/Q"], capture_output=True,
+                               text=True, errors="replace", timeout=600,
+                               stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            if r.returncode:
+                return (f"Could not change the permissions of {root}: "
+                        f"{(r.stdout + r.stderr).strip()}")
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"Could not change the permissions of {root}: {e}"
+    if not _owner_only(_sddl(root), me):
+        return (f"Other accounts still have their own entries on {root}; remove them in the "
+                "folder's Properties > Security.")
+    return None
+
+
+def check_vault_acl(root: Path) -> tuple[str, str, str, str]:
+    """PASS when only the owner (Windows: and SYSTEM and Administrators) can open the vault
+    folder; else WARN offering `keepfold doctor --fix-permissions`, or saying why Keepfold
+    leaves it (`_acl_plan`). Doctor never changes it by itself."""
+    root = Path(root).resolve()
+    why, me = _acl_plan(root)
+    if sys.platform == "win32":
+        ok, who = bool(me) and _owner_only(_sddl(root), me), "only you, SYSTEM and Administrators"
+    else:
+        ok, who = not root.stat().st_mode & 0o077, "only you"
+    if ok:
+        return "PASS", ACL_NAME, f"{root}: {who} can open it", ""
+    detail = f"{root}: other accounts on this computer can open it"
+    if why:
+        return "WARN", ACL_NAME, f"{detail}; Keepfold leaves it as it is: {why}", ""
+    return "WARN", ACL_NAME, detail, f"{ACL_FIX}; then {who} can open it."
 
 
 def _old_repo(root: Path) -> bool:
