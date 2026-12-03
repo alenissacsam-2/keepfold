@@ -43,7 +43,7 @@ def _not_a_project(type_: str, title) -> bool:
     """3 Dec: a sprint, study plan, test or interview is a track or an assessment, never a
     project (fact_harvest._proposal skips them; this also drops one logged before that)."""
     t = str(title or "")
-    return type_ == "project" and bool(loops.PLAN_TITLE.search(t) or loops.EXAM_TITLE.search(t))
+    return type_ == "project" and bool(loops.PLAN_TITLE.search(t) or loops.exam_title(t))
 
 
 def pid(type_: str, sources, after: str) -> str:

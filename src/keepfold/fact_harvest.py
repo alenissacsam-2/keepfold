@@ -356,7 +356,7 @@ def _proposal(clause: str) -> tuple[str, str, str] | None:
     if w := decision_word(clause) or ((m := _DECIDE_MORE.search(clause)) and m[1].lower()):
         return "decision", w, clause
     if (m := _PROJECT.match(clause)) and (x := _object(_THAT.sub("", m["x"]), PROJECT_WORDS)):
-        if loops.PLAN_TITLE.search(x) or loops.EXAM_TITLE.search(x):
+        if loops.PLAN_TITLE.search(x) or loops.exam_title(x):
             return None  # a sprint, study plan, test or interview is no project (3 Dec)
         return "project", m["w"].lower(), clause
     return None

@@ -45,7 +45,7 @@ ASSESSMENT_KIND_FOLD = {"online assessment": "oa", "aptitude": "oa", "exam": "te
 
 def kind_hint(kind: str, title: str) -> str:
     """The `next` text for a loop, project or note whose title reads as an exam or a plan."""
-    exam = kind in ("loop", "project", "note") and loops.EXAM_TITLE.search(title)
+    exam = kind in ("loop", "project", "note") and loops.exam_title(title)
     plan = kind in ("loop", "project") and loops.PLAN_TITLE.search(title)
     return (EXAM_HINT.format(kind=kind) if exam else "") + (
         PLAN_HINT.format(kind=kind) if plan else "")

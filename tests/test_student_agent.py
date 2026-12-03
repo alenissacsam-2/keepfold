@@ -62,6 +62,17 @@ def test_the_title_words_live_in_loops():
     assert not loops.PLAN_TITLE.search("sprinter")
 
 
+def test_a_software_test_is_not_an_exam():
+    """A developer's test work stays a project or loop; a real test still reads as one."""
+    for t in ("Write unit tests for the parser", "Fix the flaky test", "Build a test harness",
+              "Add more tests to the importer", "Integration tests for sync", "test suite speed"):
+        assert not loops.exam_title(t), t
+    for t in ("DBMS test on Friday", "Amazon online test", "Google interview round 2",
+              "OS exam", "Prep for the OA on Friday", "Infosys aptitude test",
+              "Write unit tests, then the Accenture test"):
+        assert loops.exam_title(t), t
+
+
 # ---- 23: the assessment kind is folded -------------------------------------------------------
 
 

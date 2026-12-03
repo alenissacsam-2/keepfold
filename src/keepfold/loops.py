@@ -18,6 +18,18 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXAM_TITLE = re.compile(r"\b(?:exams?|tests?|interviews?|OAs?|online assessments?|aptitude|"
                         r"quiz(?:zes)?)\b", re.I)
 PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.I)
+# a software test is work, not an exam: "write unit tests", "fix the flaky test", "test harness"
+CODE_TEST = re.compile(
+    r"\b(?:unit|integration|e2e|end-to-end|regression|smoke|load|stress|snapshot|flaky|failing|"
+    r"broken|perf(?:ormance)?|ui|api|pytest|jest|playwright)\s+tests?\b"
+    r"|\btests?\s+(?:harness|suites?|cases?|coverage|runners?|framework|files?|fixtures?|data)\b"
+    r"|\b(?:write|fix|run|rerun|add|update|debug)\s+(?:the\s+|a\s+|some\s+|more\s+)?tests?\b",
+    re.I)
+
+
+def exam_title(title: str) -> bool:
+    """`title` reads as an exam, test or interview (EXAM_TITLE), a software test aside."""
+    return bool(EXAM_TITLE.search(CODE_TEST.sub(" ", str(title or ""))))
 # a to-do that starts with one of these is work toward a test, a real commitment: it stays a loop
 PREP_VERB = re.compile(r"(?:prepare|prep|study|revise|revision|practice|practise|review|read|"
                        r"finish|complete|solve|book|register|apply|submit|send|email|call|"
@@ -319,7 +331,7 @@ def from_notes():
                 continue
             if t["done"] or not recent:
                 continue
-            exam = bool(EXAM_TITLE.search(t["title"])) and not PREP_VERB.match(t["title"])
+            exam = exam_title(t["title"]) and not PREP_VERB.match(t["title"])
             why = "loops_unsafe" if claims.unsafe(t["line"]) else \
                 "loops_over" if not exam and r.get("loops", 0) >= MAX_LOOPS else None
             if why:
