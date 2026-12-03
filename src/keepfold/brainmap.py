@@ -84,7 +84,8 @@ LAYOUT = ".keepfold/brain-layout.json"
 LEGEND = ("lobe = a topic from your topic tree, coloured unlike every topic it touches; "
           "position = similar meaning (nearby points are related, distances "
           "are approximate); volume grows slower than the page count; counts are exact in "
-          "text; bright fibres = your links; faint fibres = similar meaning.")
+          "text; bright fibres = your links; faint fibres = similar meaning; warm white "
+          "fibres = bridges, the closest pages of two topics; shades in a lobe = its groups.")
 
 # the volume: ellipsoids as (centre, radii x, y above the centre, y below it, z)
 HEMI = ((0.24, 0.0, 0.0), (0.44, 0.55, 0.40, 0.86))  # the right one; the left is its mirror
