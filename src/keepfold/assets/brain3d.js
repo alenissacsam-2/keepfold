@@ -27,6 +27,10 @@
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
   const STEM_GLASS = 0.5, STEM_DUST = 0.03, SITE_LABELS = 5;  // the stem's tube: its share of the shell's glass and
   // of its dust points; the sites named
+  // touch physics: hover lean (partners, share of the gap, cap), long-press drag (hold, reach, the net's
+  // share), springs (k /s², damping ratio 0.8), at most PMAX pages moving; OFW: offset texture width
+  const LEAN_N = 24, LEAN_K = 0.2, LEAN_MAX = 0.03, HOLD_MS = 300, DRAG_MAX = 0.12, NET_K = 0.5;
+  const SPRING_K = 60, SPRING_C = 2 * 0.8 * Math.sqrt(60), PMAX = 300, OFW = 2048;
   const TRAIL_CAP = 120, HISTORY = 20, STYLE_MS = 300, SEL_ORBIT = 0.02, DIM_NODE = 0.2, DIM_FIB = 0.15;
   const MODES = ['activity', 'mastery', 'growth'];
   // the growth moment: dim in, hold, fade back (ms); a still highlight's time under reduced motion;
@@ -335,6 +339,11 @@ vec4 lobeT(float lobe) {
   if (c.w < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
   float s = uArr.y * c.w;
   return vec4(uCtr + (c.xyz - uCtr) * uArr.x - c.xyz * s, s);
+}
+uniform highp sampler2D uOff; uniform int uMoved;
+vec3 offOf(float i) {  // page i's touch-physics offset from its rest spot (i < 0: none)
+  int k = int(i + 0.5);
+  return uMoved == 0 || i < -0.5 ? vec3(0.0) : texelFetch(uOff, ivec2(k % ${OFW}, k / ${OFW}), 0).xyz;
 }`;
   const MESH_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aLobe;
@@ -383,6 +392,7 @@ void main() {
   const FIB_VS = `#version 300 es
 layout(location=0) in vec2 aTS; layout(location=1) in vec3 aA; layout(location=2) in vec3 aB; layout(location=3) in vec4 aC;
 layout(location=4) in vec4 aColA; layout(location=5) in vec4 aColB; layout(location=6) in vec4 aPulse; layout(location=7) in vec3 aX;
+layout(location=8) in vec2 aI;
 uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave;
 uniform float uDpr, uFogNear, uFogK, uTime, uShimmer, uExpo, uWaveK, uFibK, uFibW, uBundle, uFxK, uBloomFx, uFibSat; uniform vec3 uSelP;
 ${ARR}
@@ -391,10 +401,11 @@ vec3 A, B, C;
 vec3 bez(float t) { float u = 1.0 - t; return u * u * A + 2.0 * u * t * C + t * t * B; }
 void main() {
   vec4 ta = lobeT(aX.y), tb = lobeT(aX.z);
-  A = aA * ta.w + ta.xyz; B = aB * tb.w + tb.xyz;
+  vec3 da = offOf(aI.x), db = offOf(aI.y);  // a moved end page carries its fibre's end and half its bend
+  A = aA * ta.w + ta.xyz + da; B = aB * tb.w + tb.xyz + db;
   // the chosen page's fibres (and their comets) stay softly curved like v3's, whatever the bundling is
   float bun = min(distance(aA, uSelP), distance(aB, uSelP)) < 1e-5 ? max(uBundle, 0.85) : uBundle;
-  C = mix((A + B) * 0.5, aC.xyz * (ta.w + tb.w) * 0.5 + (ta.xyz + tb.xyz) * 0.5, bun);
+  C = mix((A + B) * 0.5, aC.xyz * (ta.w + tb.w) * 0.5 + (ta.xyz + tb.xyz) * 0.5 + (da + db) * 0.5, bun);
   bool fx = aPulse.y > 0.0;  // aPulse: head t, tail length, unused, comet (1) or flat (0)
   float t = fx ? clamp(aPulse.x - aPulse.y * (1.0 - aTS.x), 0.0, 1.0) : aTS.x, a0 = aColA.a;
   vec3 wp = bez(t);
@@ -467,7 +478,7 @@ ${ARR}
 out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig; flat out int vId;
 void main() {
   vec4 lt = uSprite == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : lobeT(aLobe);
-  vec3 wp = aPos * lt.w + lt.xyz;
+  vec3 wp = aPos * lt.w + lt.xyz + (uSprite == 1 ? vec3(0.0) : offOf(float(gl_InstanceID)));
   vec4 c = uVP * vec4(wp, 1.0);
   if (aCol.a < 0.002 || c.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vHub = uSprite == 0 && aSize < 0.0 ? uSize.w : 0.0;
@@ -606,6 +617,14 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, Math.max(1, S.L), 1, 0, gl.RGBA, gl.FLOAT, S.L ? S.lobeC : new Float32Array(4));
+    // touch physics: one offset texel per page (zero = at rest) on unit 3, read by the point, pick and fibre
+    // shaders, so a moved page and every fibre on it follow with one 16-byte upload a page, never a buffer
+    const offTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, offTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, OFW, Math.max(1, Math.ceil(S.N / OFW)), 0, gl.RGBA, gl.FLOAT, null);
     gl.activeTexture(gl.TEXTURE0);
 
     // Points: static position and importance, per-instance colour and effects rewritten on restyle.
@@ -614,8 +633,8 @@ void main() {
     for (let i = 0; i < N; i++) { PS.set(S.P.subarray(i * 3, i * 3 + 3), i * 4); PS[i * 4 + 3] = (S.HUB[i] ? -1 : 1) * (1 + S.Q[i]); }
     // Fibres: a shared strip of (t, side) and per-fibre end points, control point, shimmer phase, length
     // attenuation and end lobes; the colours, alpha and width (S.FCOL, 8 bytes a fibre) change on restyle.
-    // Effects and dendrites: 25 floats each (a, b, c + seed, rgba, rgb + width/6.375, pulse, attenuation
-    // and lobes), the effects rewritten each frame.
+    // Effects and dendrites: 27 floats each (a, b, c + seed, rgba, rgb + width/6.375, pulse, attenuation,
+    // lobes and end pages), the effects rewritten each frame.
     let fibVao = null, fibDyn = null, pulseVao = null, pulseBuf = null, nPulses = 0, denVao = null, denBuf = null, nDen = 0;
     if (fibP) {
       const ts = new Float32Array((FIB_SEG + 1) * 4);
@@ -637,6 +656,9 @@ void main() {
         buf(gl.ARRAY_BUFFER, st);
         attr(1, 3, gl.FLOAT, false, 52, 0, 1); attr(2, 3, gl.FLOAT, false, 52, 12, 1); attr(3, 4, gl.FLOAT, false, 52, 24, 1);
         attr(7, 3, gl.FLOAT, false, 52, 40, 1);
+        const ends = new Float32Array(S.NF * 2);
+        for (let f = 0; f < S.NF; f++) { ends[f * 2] = S.FA[f]; ends[f * 2 + 1] = S.FB[f]; }
+        buf(gl.ARRAY_BUFFER, ends); attr(8, 2, gl.FLOAT, false, 0, 0, 1);
         fibDyn = buf(gl.ARRAY_BUFFER, S.FCOL, gl.DYNAMIC_DRAW);
         attr(4, 4, gl.UNSIGNED_BYTE, true, 8, 0, 1); attr(5, 4, gl.UNSIGNED_BYTE, true, 8, 4, 1);
       }
@@ -645,9 +667,9 @@ void main() {
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, tsBuf); attr(0, 2, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
-        attr(1, 3, gl.FLOAT, false, 100, 0, 1); attr(2, 3, gl.FLOAT, false, 100, 12, 1); attr(3, 4, gl.FLOAT, false, 100, 24, 1);
-        attr(4, 4, gl.FLOAT, false, 100, 40, 1); attr(5, 4, gl.FLOAT, false, 100, 56, 1); attr(6, 4, gl.FLOAT, false, 100, 72, 1);
-        attr(7, 3, gl.FLOAT, false, 100, 88, 1);
+        attr(1, 3, gl.FLOAT, false, 108, 0, 1); attr(2, 3, gl.FLOAT, false, 108, 12, 1); attr(3, 4, gl.FLOAT, false, 108, 24, 1);
+        attr(4, 4, gl.FLOAT, false, 108, 40, 1); attr(5, 4, gl.FLOAT, false, 108, 56, 1); attr(6, 4, gl.FLOAT, false, 108, 72, 1);
+        attr(7, 3, gl.FLOAT, false, 108, 88, 1); attr(8, 2, gl.FLOAT, false, 108, 100, 1);
         return vao;
       };
       pulseBuf = gl.createBuffer(); pulseVao = fxVao(pulseBuf);
@@ -731,6 +753,8 @@ void main() {
       gl.uniform1i(u.uNL, S.arrange ? S.L : 0);
       gl.uniform3fv(u.uCtr, S.ctr);
       gl.uniform2f(u.uArr, F.arr[0], F.arr[1]);
+      gl.uniform1i(u.uOff, 3);
+      gl.uniform1i(u.uMoved, F.moved ? 1 : 0);
     }
     function pointUniforms(F, pick, bloom) {
       const u = pointP.u, K = F.look;
@@ -970,7 +994,7 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return (px[0] | px[1] << 8 | px[2] << 16) - 1;
     }
-    const fxData = (b, I, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, I.subarray(0, n * 25), gl.DYNAMIC_DRAW); };
+    const fxData = (b, I, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, I.subarray(0, n * 27), gl.DYNAMIC_DRAW); };
     return {
       kind: 'webgl2', gl,
       resize, draw, pick,
@@ -981,7 +1005,7 @@ void main() {
       setFibres() {
         if (fibDyn) { gl.bindBuffer(gl.ARRAY_BUFFER, fibDyn); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.FCOL); }
       },
-      // effect instances (25 floats each), drawn with the fibres
+      // effect instances (27 floats each), drawn with the fibres
       setPulses(I, n) {
         nPulses = pulseBuf ? n : 0;
         if (nPulses) fxData(pulseBuf, I, n);
@@ -1000,6 +1024,11 @@ void main() {
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, lobeTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.L, 1, 0, gl.RGBA, gl.FLOAT, S.lobeC);
+        gl.activeTexture(gl.TEXTURE0);
+      },
+      setOffset(i, D) {  // page i's offset (D: 4 floats a page)
+        gl.activeTexture(gl.TEXTURE3);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, i % OFW, i / OFW | 0, 1, 1, gl.RGBA, gl.FLOAT, D, i * 4);
         gl.activeTexture(gl.TEXTURE0);
       },
       setLines(lines) {
@@ -1787,7 +1816,7 @@ void main() {
         }
       }
     }
-    const denI = new Float32Array(DEN.length / 7 * 25);
+    const denI = new Float32Array(DEN.length / 7 * 27);
     // the lobe centres the GPU arranges pages around (w = 1 when the lobe has one)
     const lobeC = new Float32Array(Math.max(1, L) * 4);
     for (let k = 0; k < L; k++) { const c = centreOf(k); if (c) lobeC.set([c[0], c[1], c[2], 1], k * 4); }
@@ -1807,6 +1836,12 @@ void main() {
     const TP = P.slice(0, N * 3), TFC = FC.slice(0, NF * 3);
     const S = { N, P, TP, TFC, Q, SZ, COL, FX, PI, mesh, ctr, Rb, V3, HUB, NP: 5 + (V3 ? L + SCATS.length : 0), NF, FA, FB, FC, FK, FCOL, FCI,
       FATT, LOBE, L, lobeC, dust, arrange: V3, slice: [lo[1], 10 / Math.max(0.1, hi[1] - lo[1])] };
+    // touch physics: DX each page's offset from its arranged rest spot (x y z, pad; mirrors the GPU's
+    // offset texture); the active pages (ACT, PSLOT) carry a velocity PV and a target offset PT
+    const DX = new Float32Array(N * 4), PSLOT = new Int16Array(N).fill(-1);
+    const ACT = new Int32Array(PMAX), PV = new Float32Array(PMAX * 3), PT = new Float32Array(PMAX * 3);
+    let nAct = 0, grab = null, lineN = 0;
+    const at3 = (i, d) => TP[i * 3 + d] + DX[i * 4 + d];  // page i where it is drawn, axis d
 
     /* ---- DOM: a focusable box holding the canvas, the SVG label overlay and the breadcrumb ---- */
     const box = document.createElement('div');
@@ -2149,9 +2184,9 @@ void main() {
       for (let d = 0; d < DEN.length; d += 7) {
         const i = DEN[d], a = COL[i * 4 + 3] / 255;
         if (a < 0.02) continue;
-        const o = n++ * 25, c = pal[PI[i]], k = LOBE[i];
+        const o = n++ * 27, c = pal[PI[i]], k = LOBE[i];
         denI.set([DEN[d + 1], DEN[d + 2], DEN[d + 3], P[i * 3], P[i * 3 + 1], P[i * 3 + 2], DEN[d + 4], DEN[d + 5], DEN[d + 6], 0,
-          c[0] / 255, c[1] / 255, c[2] / 255, 0.5 * a, c[0] / 255, c[1] / 255, c[2] / 255, 1.3 / 6.375, 1, 1, 0, 1, 1, k, k], o);
+          c[0] / 255, c[1] / 255, c[2] / 255, 0.5 * a, c[0] / 255, c[1] / 255, c[2] / 255, 1.3 / 6.375, 1, 1, 0, 1, 1, k, k, i, i], o);
       }
       R.setDendrites(denI, n);
     }
@@ -2175,11 +2210,15 @@ void main() {
     // v2: links as arcs lifted off the surface. v3: the fibre's own curve, else Python's bundling rule
     // (the midpoint pulled 35 % toward the midpoint of the two lobe centres). Tracts: Python's Béziers.
     function arcPts(i, j, n) {
-      const a = i * 3, b = j * 3, out = new Float32Array(n * 3), Pp = TP;
+      const a = 0, b = 3, out = new Float32Array(n * 3), Pp = new Float32Array(6);  // the ends as drawn (touch offsets)
+      for (let d = 0; d < 3; d++) { Pp[d] = TP[i * 3 + d] + DX[i * 4 + d]; Pp[3 + d] = TP[j * 3 + d] + DX[j * 4 + d]; }
       const mx = (Pp[a] + Pp[b]) / 2, my = (Pp[a + 1] + Pp[b + 1]) / 2, mz = (Pp[a + 2] + Pp[b + 2]) / 2;
       let cx, cyy, cz;
       const f = V3 ? fibreOf(i, j) : -1, ka = LOBE[i] < L && anchorT(LOBE[i]), kb = LOBE[j] < L && anchorT(LOBE[j]);
-      if (f >= 0) [cx, cyy, cz] = ctlT(f, [0, 0, 0], 0);
+      if (f >= 0) {
+        [cx, cyy, cz] = ctlT(f, [0, 0, 0], 0);
+        cx += (DX[i * 4] + DX[j * 4]) / 2; cyy += (DX[i * 4 + 1] + DX[j * 4 + 1]) / 2; cz += (DX[i * 4 + 2] + DX[j * 4 + 2]) / 2;
+      }
       else if (V3 && ka && kb) {
         cx = mx + 0.35 * ((ka[0] + kb[0]) / 2 - mx); cyy = my + 0.35 * ((ka[1] + kb[1]) / 2 - my); cz = mz + 0.35 * ((ka[2] + kb[2]) / 2 - mz);
       } else {
@@ -2246,6 +2285,7 @@ void main() {
         }
       }
       R.setLines(out);
+      lineN = out.length;
       invalidate();
     }
 
@@ -2456,6 +2496,7 @@ void main() {
         busy = true;
       }
       basis();
+      if (stepPhys(dt)) busy = true;
       const F = frameParams(t);
       if (replay) busy = stepReplay(t) || busy;
       if (grow) busy = stepGrow(t) || busy;
@@ -2505,7 +2546,7 @@ void main() {
         flash: reduced ? 0 : Math.max(0, 1 - (t - flashT0) / 1200),
         breath: reduced || t - breathT0 >= BREATH_MS ? 0 : 0.5 * Math.sin(Math.PI * Math.max(0, t - breathT0) / BREATH_MS),
         pop: !hl ? 0 : reduced || t - popT0 >= POP_MS ? 0.2 : ((p) => (p < 0.5 ? 1.2 * p : 0.6 - 0.8 * (p - 0.5)))((t - popT0) / POP_MS),
-        wave: wv[0], waveK: wv[1] };
+        wave: wv[0], waveK: wv[1], moved: nAct > 0 };
     }
 
     /* ---- Save picture: the brain from this camera, drawn again at w x h by a second renderer of
@@ -2675,7 +2716,7 @@ void main() {
         }
       });
       for (; j < LABELS; j++) { lobePl[j].g.style.display = 'none'; lobePl[j].k = -1; leads[j].style.display = 'none'; }
-      const boxes = [], at = (i) => (i >= 0 && i < N ? proj(TP[i * 3], TP[i * 3 + 1], TP[i * 3 + 2]) : null);
+      const boxes = [], at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
       const fits = (r) => !boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
       let pj = 0;
       if (lm !== 'none' && hover < 0 && selected >= 0 && V3) {
@@ -2943,7 +2984,7 @@ void main() {
        Canvas fallback comet heads become sprites. Nothing here runs under reduced motion: the selection
        is a still white page with white fibres. */
     let fxs = [], sparks = [], blinks = [], trails = null, hello = null, nextFire = 0, nextWave = performance.now() + 6000;
-    let fxBuf = new Float32Array(25 * 256);
+    let fxBuf = new Float32Array(27 * 256);
     const WHITE = [255, 255, 255], WARM = [255, 243, 220];
     const trailC = () => (style.trailTint === 'warm' ? WARM : WHITE);
     const MOTES = [[3.2, 20, 3100], [3.7, 35, 4300], [4.2, 50, 5700], [4.6, 65, 7900]];  // orbit radius, tilt in degrees, period in ms
@@ -3044,18 +3085,18 @@ void main() {
       if (sparks.length) sparks = sparks.filter((s) => t < s.t0 + s.dur);
       if (blinks.length) blinks = blinks.filter((b) => t < b.t0 + 780);
       let busy = !!(lwave && !lwave.amb) || !!hello || blinks.length > 0 || trailsOn();
-      if (fxBuf.length < fxs.length * 25) fxBuf = new Float32Array(fxs.length * 50);
+      if (fxBuf.length < fxs.length * 27) fxBuf = new Float32Array(fxs.length * 54);
       const I = fxBuf, spr = [], keep = [];
       let n = 0;
       const put = (e, head, len, comet, a) => {
-        const o = n++ * 25, f = e.f, from = e.rev ? FB[f] : FA[f], to = e.rev ? FA[f] : FB[f], ia = from * 3, ib = to * 3;
+        const o = n++ * 27, f = e.f, from = e.rev ? FB[f] : FA[f], to = e.rev ? FA[f] : FB[f], ia = from * 3, ib = to * 3;
         I[o] = P[ia]; I[o + 1] = P[ia + 1]; I[o + 2] = P[ia + 2];
         I[o + 3] = P[ib]; I[o + 4] = P[ib + 1]; I[o + 5] = P[ib + 2];
         I[o + 6] = FC[f * 3]; I[o + 7] = FC[f * 3 + 1]; I[o + 8] = FC[f * 3 + 2]; I[o + 9] = (f % 997) + 0.5;
         I[o + 10] = e.ca[0] / 255; I[o + 11] = e.ca[1] / 255; I[o + 12] = e.ca[2] / 255; I[o + 13] = a;
         I[o + 14] = e.cb[0] / 255; I[o + 15] = e.cb[1] / 255; I[o + 16] = e.cb[2] / 255; I[o + 17] = e.w / 6.375;
         I[o + 18] = head; I[o + 19] = len; I[o + 20] = 0; I[o + 21] = comet;
-        I[o + 22] = 1; I[o + 23] = LOBE[from]; I[o + 24] = LOBE[to];
+        I[o + 22] = 1; I[o + 23] = LOBE[from]; I[o + 24] = LOBE[to]; I[o + 25] = from; I[o + 26] = to;
       };
       for (const e of fxs) {
         if (t >= e.t0 + e.dur) {  // done: a trail's lane rests 0.3-1.6 s
@@ -3079,12 +3120,12 @@ void main() {
       for (const s of sparks) {
         if (t < s.t0 || (!gl && spr.length >= 90)) continue;
         const p = (t - s.t0) / s.dur, i = s.i;
-        spr.push({ x: TP[i * 3], y: TP[i * 3 + 1], z: TP[i * 3 + 2], size: s.size, c: s.c, a: 1 - p, e: s.e * (1 - p) });
+        spr.push({ x: at3(i, 0), y: at3(i, 1), z: at3(i, 2), size: s.size, c: s.c, a: 1 - p, e: s.e * (1 - p) });
       }
       // arrival blink: the neighbour 35 % larger and brighter, 180 ms up, 600 ms down
       for (const b of blinks) {
         const d = t - b.t0, env = d < 180 ? Math.sin(d / 180 * Math.PI / 2) : Math.pow(Math.max(0, 1 - (d - 180) / 600), 2), i = b.i;
-        spr.push({ x: TP[i * 3], y: TP[i * 3 + 1], z: TP[i * 3 + 2], size: sizeOf(i) * (1 + 90 / 255) * 1.35, c: whiten(lobeRGB(i), 0.4), a: 0.5 * env, e: 0 });
+        spr.push({ x: at3(i, 0), y: at3(i, 1), z: at3(i, 2), size: sizeOf(i) * (1 + 90 / 255) * 1.35, c: whiten(lobeRGB(i), 0.4), a: 0.5 * env, e: 0 });
       }
       if (gl) {
         if (SV.nebula > 0.003) nebulae(spr);
@@ -3129,7 +3170,7 @@ void main() {
     // The glimmer of the chosen page: a breathing halo ring (1.44x its radius, 2.4 s; round 2: -40 %), a
     // slowly turning 4-arm star glint (arms 5x its radius) that twinkles, and 4 motes on tilted orbits (dimmer behind).
     function glimmer(spr, t) {
-      const i = selected, x = TP[i * 3], y = TP[i * 3 + 1], z = TP[i * 3 + 2], c = lobeRGB(i), r0 = radiusOf(i);
+      const i = selected, x = at3(i, 0), y = at3(i, 1), z = at3(i, 2), c = lobeRGB(i), r0 = radiusOf(i);
       const ph = 0.5 - 0.5 * Math.cos(TAU * t / 2400);
       spr.push({ x, y, z, size: 2 * 1.44 * r0 * (0.94 + 0.12 * ph), ring: true, c: whiten(c, 0.6), a: 0.35 + 0.35 * ph, e: 0 });
       spr.push({ x, y, z, size: 10 * r0, kind: 1, c: WHITE, a: 0.65 + 0.35 * Math.sin(TAU * t / 1700) * Math.sin(TAU * t / 2900), e: 0 });
@@ -3145,7 +3186,7 @@ void main() {
       });
     }
     function helloMotes(spr, t) {
-      const i = hello.i, x = TP[i * 3], y = TP[i * 3 + 1], z = TP[i * 3 + 2], p = Math.min(1, (t - hello.t0) / 300);
+      const i = hello.i, x = at3(i, 0), y = at3(i, 1), z = at3(i, 2), p = Math.min(1, (t - hello.t0) / 300);
       const rw = 6 * radiusOf(i) * pxWorld(x, y, z) * (1 - p * p);
       for (let m = 0; m < 8; m++) {
         const th = m * TAU / 8 + 0.3, cx = Math.cos(th) * rw, sy = Math.sin(th) * rw;
@@ -3390,8 +3431,104 @@ void main() {
       return true;
     }
 
+    /* ---- touch physics: a few pages at a time leave their saved spot on damped springs (never a
+       global simulation) and come back to it exactly; the sim sleeps once all are at their targets ---- */
+    function wake(i) {
+      if (PSLOT[i] >= 0 || nAct >= PMAX) return PSLOT[i];
+      const k = nAct++;
+      ACT[k] = i; PSLOT[i] = k;
+      PV.fill(0, k * 3, k * 3 + 3);
+      return k;
+    }
+    function rest(k) {  // slot k's page is back at rest: the last active page takes the slot
+      const e = --nAct;
+      PSLOT[ACT[k]] = -1;
+      if (k === e) return;
+      ACT[k] = ACT[e]; PSLOT[ACT[k]] = k;
+      PV.copyWithin(k * 3, e * 3, e * 3 + 3); PT.copyWithin(k * 3, e * 3, e * 3 + 3);
+    }
+    function pull(j, x, y, z, max) {  // page j's target offset, at most `max` long
+      const k = wake(j), l = Math.hypot(x, y, z), s = l > max ? max / l : 1;
+      if (k >= 0) { PT[k * 3] = x * s; PT[k * 3 + 1] = y * s; PT[k * 3 + 2] = z * s; }
+    }
+    // the hovered and the chosen page's partners lean toward it; a grabbed page's partners follow it
+    function physTargets() {
+      PT.fill(0, 0, nAct * 3);
+      const g = grab ? grab.i : -1;
+      if (!reduced) {
+        for (const s of [selected, hover]) {  // the hovered page last: it wins a partner both share
+          if (s < 0 || s === g) continue;
+          for (const f of fibresOf(s, LEAN_N)) {
+            const j = other(f, s);
+            if (j !== g) pull(j, LEAN_K * (at3(s, 0) - TP[j * 3]), LEAN_K * (at3(s, 1) - TP[j * 3 + 1]), LEAN_K * (at3(s, 2) - TP[j * 3 + 2]), LEAN_MAX);
+          }
+        }
+      }
+      if (g < 0) return;
+      const gx = DX[g * 4], gy = DX[g * 4 + 1], gz = DX[g * 4 + 2];
+      pull(g, gx, gy, gz, Infinity);
+      if (!reduced) for (const f of fibresOf(g, LEAN_N)) pull(other(f, g), NET_K * gx, NET_K * gy, NET_K * gz, Infinity);
+    }
+    // one semi-implicit Euler step; true while a page still moves
+    function stepPhys(dt) {
+      if (R.kind !== 'webgl2' || (!nAct && !grab && (reduced || (hover < 0 && selected < 0)))) return false;
+      physTargets();
+      const h = Math.min(dt, 1 / 30);
+      let moving = false, moved = false;
+      for (let k = nAct - 1; k >= 0; k--) {
+        const i = ACT[k], o = k * 3, p = i * 4;
+        if (grab && i === grab.i) continue;  // held: the pointer moves it
+        let still = true;
+        for (let d = 0; d < 3; d++) if (DX[p + d] !== PT[o + d] || PV[o + d]) still = false;
+        if (!still) {
+          let done = true;
+          for (let d = 0; d < 3; d++) {
+            const v = reduced ? 0 : PV[o + d] + (SPRING_K * (PT[o + d] - DX[p + d]) - SPRING_C * PV[o + d]) * h;
+            const x = reduced ? PT[o + d] : DX[p + d] + v * h;
+            if (Math.abs(PT[o + d] - x) >= 1e-4 || Math.abs(v) >= 1e-4) done = false;
+            DX[p + d] = x; PV[o + d] = v;
+          }
+          if (done) for (let d = 0; d < 3; d++) { DX[p + d] = PT[o + d]; PV[o + d] = 0; }
+          else moving = true;
+          R.setOffset(i, DX);
+          moved = true;
+          if (!done) continue;
+        }
+        if (!PT[o] && !PT[o + 1] && !PT[o + 2]) rest(k);
+      }
+      if (moved && lineN) relines();  // overlay ribbons are built on the CPU: rebuild them on the moved ends
+      return moving;
+    }
+    // a press held still on a page grabs it; the drag moves it in the plane facing the camera
+    function holdGrab(d) {
+      if (dead || drag !== d || d.moved || ptrs.size !== 1 || R.kind !== 'webgl2') return;
+      const i = pickAt([d.x, d.y]), q = i >= 0 && proj(at3(i, 0), at3(i, 1), at3(i, 2));
+      if (!q || wake(i) < 0) return;
+      d.mode = 'grab';
+      vel[0] = vel[1] = 0;
+      grab = { i, x: d.x, y: d.y, z: q[2], d: [DX[i * 4], DX[i * 4 + 1], DX[i * 4 + 2]] };
+      box.style.cursor = 'grabbing';
+      invalidate();
+    }
+    function dragTo(p) {
+      const g = grab, o = g.i * 4, k = g.z / focal, dx = (p[0] - g.x) * k, dy = (g.y - p[1]) * k;
+      const x = g.d[0] + V.cy * dx - V.sy * V.sp * dy, y = g.d[1] + V.cp * dy, z = g.d[2] - V.sy * dx - V.cy * V.sp * dy;
+      const l = Math.hypot(x, y, z), s = l > DRAG_MAX ? DRAG_MAX / l : 1;
+      DX[o] = x * s; DX[o + 1] = y * s; DX[o + 2] = z * s;
+      R.setOffset(g.i, DX);
+      invalidate();
+    }
+    function release() {
+      if (!grab) return;
+      const i = grab.i;
+      grab = null;
+      box.style.cursor = hoverCand >= 0 ? 'pointer' : '';
+      if (reduced) { DX.fill(0, i * 4, i * 4 + 3); R.setOffset(i, DX); }  // reduced motion: no spring, it snaps back
+      invalidate();
+    }
+
     /* ---- input: drag turns (around the chosen page or region), right- or shift-drag pans, two
-       pointers pinch, the wheel zooms toward the cursor ---- */
+       pointers pinch, the wheel zooms toward the cursor, a long press on a page grabs it ---- */
     const ptrs = new Map();
     let drag = null;
     const at = (e) => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -3406,8 +3543,9 @@ void main() {
       clearTimeout(pickTimer); pendingPick = null;
       anim = null; goal = null; selOrbit = false; vel[0] = vel[1] = 0;
       poke();
-      if (ptrs.size === 2) { drag = { mode: 'pinch', d: pinchDist(), moved: true }; return; }
-      drag = { mode: e.button === 2 || e.shiftKey ? 'pan' : 'rotate', x: p[0], y: p[1], x0: p[0], y0: p[1], moved: false, t: 0 };
+      if (ptrs.size === 2) { release(); drag = { mode: 'pinch', d: pinchDist(), moved: true }; return; }
+      const d = drag = { mode: e.button === 2 || e.shiftKey ? 'pan' : 'rotate', x: p[0], y: p[1], x0: p[0], y0: p[1], moved: false, t: 0 };
+      if (d.mode === 'rotate') setTimeout(() => holdGrab(d), HOLD_MS);
     };
     const onMove = (e) => {
       const p = at(e);
@@ -3415,6 +3553,7 @@ void main() {
       if (!drag) { clearTimeout(pickTimer); pickTimer = setTimeout(() => { pendingPick = p; invalidate(); }, PICK_REST_MS); return; }
       if (!ptrs.has(e.pointerId)) return;
       ptrs.set(e.pointerId, p);
+      if (drag.mode === 'grab') { dragTo(p); return; }
       if (drag.mode === 'pinch') {
         if (ptrs.size < 2) return;
         const d = pinchDist(), m = pinchMid();
@@ -3444,6 +3583,7 @@ void main() {
       if (!drag) return;
       const was = drag;
       drag = null;
+      if (was.mode === 'grab') { vel[0] = vel[1] = 0; release(); return; }  // a grab is never a click
       // a release after a pause, or reduced motion, leaves no inertia
       if (reduced || was.mode !== 'rotate' || performance.now() - was.t > 60) vel[0] = vel[1] = 0;
       invalidate();
@@ -3469,6 +3609,7 @@ void main() {
     // previous page; [ ] the chosen page's connections; F frames the selection
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape' && grab) { release(); drag = null; e.preventDefault(); return; }  // the held pointer does nothing more
       endGrow();
       const k = e.key;
       const turn = (dx, dy) => {
@@ -3544,6 +3685,8 @@ void main() {
       if (R) {
         canvas.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
+          if (grab) { grab = null; drag = null; box.style.cursor = ''; }
+          nAct = 0; PSLOT.fill(-1); DX.fill(0);  // the Canvas fallback has no touch physics
           useCanvas2D();
           arrange();
           setTheme(colors); retint(); relines(); resize();
@@ -3737,6 +3880,17 @@ void main() {
       shows(id) { const i = idIndex.get(String(id)); return i !== undefined && i < SF && visible(i); },
       // how a page is drawn now: its alpha and its ring (153 is the chosen page's), for tests
       drawn(id) { const i = idIndex.get(String(id)); return i === undefined ? null : { a: COL[i * 4 + 3], ring: FX[i * 4 + 3] }; },
+      // touch physics, for tests: pages off their rest spot, the grabbed one, the largest offset of a page
+      // other than it, and any page off rest outside the active set (must be 0)
+      get physics() {
+        let far = 0, stray = 0;
+        for (let i = 0; i < N; i++) {
+          const m = Math.hypot(DX[i * 4], DX[i * 4 + 1], DX[i * 4 + 2]);
+          if (m && PSLOT[i] < 0) stray++;
+          if (!grab || i !== grab.i) far = Math.max(far, m);
+        }
+        return { active: nAct, grabbed: grab ? PG[grab.i].id : null, held: grab ? Math.hypot(DX[grab.i * 4], DX[grab.i * 4 + 1], DX[grab.i * 4 + 2]) : 0, far, stray };
+      },
       // the pages that keep a faint glow (today's growth, until midnight; null clears)
       faint(ids) {
         if (!faintSet && !(ids && ids.length)) return;  // nothing glowed, nothing will: no restyle
