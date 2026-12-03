@@ -6,14 +6,15 @@ side, a tucked cerebellum and a brainstem stub, with a shallow groove on top and
 meshed once. Lobes (the dashboard clusters) get 3-D sites by classical MDS of 1 - affinity and
 round regions by a centroidal capacity-constrained power diagram over seeded samples of the
 volume (volume ~ count^0.65), with an empty gap at region borders. Pages sit in their region
-by a PCA + kNN relaxation of their vectors in 3-D, partly transported to fill it, the most
-linked pages pulled into a nucleus at its centre; unsorted chats form a thick band under the
-brain. Each lobe's hue differs by HUE_GAP from every region it touches.
-A big lobe splits into groups by meaning, named by their titles' words and kept a little apart
-in a full layout. Fibres are the wikilinks, the closest mutual neighbours by meaning and a few
-bridges (each pair of lobes' closest pages), as quadratic Béziers bundled toward the regions'
-centres. The layout persists in `.keepfold/brain-layout.json` and grows
-incrementally. It only reads the vector cache: it never embeds and never downloads a model.
+by a PCA + kNN relaxation of their vectors in 3-D, partly transported to fill it (a hub shows
+by its size, not its place); unsorted chats form a thick band under the brain. Each lobe's
+hue differs by HUE_GAP from every region it touches.
+A big lobe splits into groups by meaning when they are stable over seeds, named by their titles'
+words and kept a little apart in a full layout. Fibres are the wikilinks, the closest mutual
+neighbours by meaning (CSLS) and a few bridges (each pair of lobes' closest pages), at most
+MAX_AUTO automatic ones a page, as quadratic Béziers bundled toward the regions' centres. The
+layout persists in `.keepfold/brain-layout.json` and grows incrementally. It only reads the
+vector cache: it never embeds and never downloads a model.
 
 Builder choices (measured on the real vault, see the report of 17 Nov 2026):
 - the mesh is surface nets (dual marching cubes, no case table): one vertex per crossed cell,
@@ -28,8 +29,9 @@ Builder choices (measured on the real vault, see the report of 17 Nov 2026):
 - the in-lobe relaxation repels by negative sampling (UMAP-style), is fitted to its region by
   mean and covariance, then moved 40 % of the way to its sliced optimal transport onto the
   region (closes the gaps between clumps; 40 % keeps in-lobe preservation near 0.7);
-- hubs are a lobe's top 5 % or the vault's top 1 % by degree, pulled toward the centre by
-  up to 70 % (log degree), so a journal lobe full of daily hubs gets a nucleus too;
+- hubs are no longer pulled into a nucleus at the lobe's centre (3 Dec, the owner's vault:
+  meaning kept 0.552 -> 0.582, trustworthiness T(10) 0.853 -> 0.863, continuity C(10)
+  0.907 -> 0.913 without the pull);
 - a lobe's centre is the mean of its region's interior samples, its anchor the interior
   sample nearest that centre, its normal the anchor's direction from the brain's centre;
 - a page new since the last layout goes to the similarity-weighted mean of its 3 nearest
@@ -60,6 +62,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import itertools
 import json
 import logging
 import math
@@ -74,6 +77,7 @@ from keepfold.browse import lists
 from keepfold.events import EventLog
 from keepfold.index import STOPWORDS
 from keepfold.textnorm import WORD_RE
+from keepfold.topics import _ari
 from keepfold.vault import VaultError
 
 log = logging.getLogger(__name__)
@@ -107,8 +111,6 @@ TIES, TIE_PULL, TOUCH = 2, 1.0, 0.5  # each lobe's most affine lobes, pulled bac
 FILL = 0.8  # sites stay inside this share of their pool's extent
 FIT = 0.9  # a lobe's layout fills this share of its region's spread
 FILL_OT = 0.7  # then goes this share of the way to filling its region evenly
-HUBS, VAULT_HUBS = 0.05, 0.01  # hubs: a lobe's top share of pages by degree, or the vault's
-HUB_PULL = 0.7  # how far the most linked hub of a lobe is pulled toward its centre
 RING_Y, RING_R, RING_W = -0.62, 0.75, 0.07  # the unsorted chats' band: height, radius, thickness
 KNN, NEG, EPOCHS = 6, 5, 100  # in-lobe relaxation: attracting neighbours, repelling samples
 N_NEAR, N_TRACTS, N_BEACONS, N_SIMILAR = 8, 150, 3, 5
@@ -116,12 +118,19 @@ SIMILAR_Q = 0.6  # similar fibres: mutual N_SIMILAR nearest, at least this quant
 # bridges: each lobe pair's closest page pair, at least BRIDGE_MIN in cosine, the best N_BRIDGES
 # (3 Dec, the owner's 1,431 lobe pairs: 45 bridges at 0.86, 60 at 0.85, 9 at 0.9)
 BRIDGE_MIN, N_BRIDGES = 0.86, 60
+# CSLS (2 cos - r(a) - r(b), r a page's mean cosine to its CSLS_K nearest) ranks similar pairs and
+# bridges, so a generic page is not in every list (3 Dec, the owner's vault: k-occurrence skew
+# 1.62 by cosine, 0.98 by CSLS); a page draws at most MAX_AUTO of them, the strongest
+CSLS_K, MAX_AUTO = 10, 3
 # a non-ring lobe of GROUP_MIN+ embedded pages splits into clamp(round(sqrt(n / GROUP_PER)), 2,
 # GROUP_MAX) groups (spherical k-means, GROUP_ROUNDS at most); a full layout keeps pages of two
 # groups GROUP_GAP x the room of one group apart, so the groups read as patches (3 Dec, the owner's
 # 85 groups: a page's nearest page in its group 0.83 -> 0.95 at 1.3, 0.96 at 1.5; the bench's
 # meaning kept 0.551 -> 0.550 at 1.3, 0.549 at 1.5, 0.544 at 1.8)
 GROUP_MIN, GROUP_PER, GROUP_MAX, GROUP_ROUNDS, GROUP_GAP = 60, 15, 8, 30, 1.3
+# ... only when GROUP_SEEDS seeded runs agree, a mean pairwise adjusted Rand index of GROUP_ARI
+# or more; else the lobe stays whole
+GROUP_SEEDS, GROUP_ARI = 5, 0.8
 RECENT = 30  # days: a node's weight for recency falls by e for each RECENT days older
 PULL, JITTER = 0.35, 0.02  # fibre control points: toward the regions' centres, seeded jitter
 HUE_GAP, HUE_MIN = 60, 3  # degrees between touching regions' hues, and (where it fits) any two
@@ -140,8 +149,9 @@ PARTS = ("cerebrum", "cerebellum")
 PARAMS_HASH = hashlib.sha256(json.dumps(
     [VERSION, REVISION, HEMI, TEMPORAL, CEREBELLUM, STEM, SMOOTH, GROOVE, FOLD, BOX, SAMPLES,
      MARGIN, GAP, AREA_EXP, SPREAD, LLOYD, LLOYD_STEP, TIES, TIE_PULL, TOUCH, FILL, FIT,
-     FILL_OT, HUBS, VAULT_HUBS, HUB_PULL, RING_Y, RING_R, RING_W, KNN, NEG, EPOCHS, RELAX,
-     RELAX_ROUNDS, GROUP_MIN, GROUP_PER, GROUP_MAX, GROUP_ROUNDS, GROUP_GAP]
+     FILL_OT, RING_Y, RING_R, RING_W, KNN, NEG, EPOCHS, RELAX,
+     RELAX_ROUNDS, GROUP_MIN, GROUP_PER, GROUP_MAX, GROUP_ROUNDS, GROUP_GAP, GROUP_SEEDS,
+     GROUP_ARI]
 ).encode()).hexdigest()[:16]
 
 
@@ -697,18 +707,19 @@ def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
     return p
 
 
-def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int) -> np.ndarray:
-    """_knn's indices for rows named `keys`. With `memo`, when only a few rows came, went or
-    changed vector since the last call, only those and the rows that lost a neighbour are
-    searched again; every other row merges its old neighbours with the new rows. Ties are by
-    index, as in _knn; a near-tie may order differently from a full search (the dot products
-    come from a different matrix product, equal only to the last bit or so)."""
+def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int
+          ) -> tuple[np.ndarray, np.ndarray]:
+    """_knn's indices and dot products for rows named `keys`. With `memo`, when only a few rows
+    came, went or changed vector since the last call, only those and the rows that lost a
+    neighbour are searched again; every other row merges its old neighbours with the new rows.
+    Ties are by index, as in _knn; a near-tie may order differently from a full search (the dot
+    products come from a different matrix product, equal only to the last bit or so)."""
     old = memo.get("knn") if memo is not None else None
     n = len(keys)
     k = max(0, min(k, n - 1))
     fresh = gone = None
     if old is not None and old[0] == k and old[1] == keys and np.array_equal(old[2], x):
-        return old[3]  # nothing came, went or moved
+        return old[3], old[4]  # nothing came, went or moved
     if old is not None and old[0] == k and old[2].shape[1] == x.shape[1]:
         okeys, oi = old[1], {key: i for i, key in enumerate(old[1])}
         com = np.array([oi.get(key, -1) for key in keys], np.int64)
@@ -742,7 +753,7 @@ def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int) -> np.ndarr
             idx[r], sim[r] = o, s[o]
     if memo is not None:
         memo["knn"] = (k, list(keys), x.copy(), idx, sim)
-    return idx
+    return idx, sim
 
 
 def _affinity(cent, hasc, links: np.ndarray, pl: np.ndarray, clusters: list[dict]) -> np.ndarray:
@@ -866,6 +877,14 @@ def _kmeans(v: np.ndarray, g: int, key: str) -> np.ndarray:
     return rank[lab]
 
 
+def _stable(v: np.ndarray, g: int, key: str) -> np.ndarray | None:
+    """`_kmeans`'s groups of `v` when GROUP_SEEDS runs (seeded `key`, `key#1`, ...) agree by a
+    mean pairwise ARI of GROUP_ARI or more, else None."""
+    runs = [_kmeans(v, g, key if s == 0 else f"{key}#{s}") for s in range(GROUP_SEEDS)]
+    ari = [_ari(a, b) for a, b in itertools.combinations(runs, 2)]
+    return runs[0] if not ari or np.mean(ari) >= GROUP_ARI else None
+
+
 def _words(title: str) -> set[str]:
     """A title's words as the index splits them, lower case: no stopword, none shorter than 3
     characters, no pure number."""
@@ -882,13 +901,14 @@ def _labels(docs: list[list[str]]) -> list[str]:
     return [", ".join(sorted(b, key=lambda w: (-b[w] * idf[w], w))[:2]) for b in bags]
 
 
-def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarray, n: int
-             ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Each pair of lobes' most similar page pair across them that is not a link (`rows`:
-    the pages that may take part, in lobe order), when its cosine is at least BRIDGE_MIN; the
-    N_BRIDGES best: (a, b, cosine), best first. Row blocks of one full matmul, each row's best per
-    lobe by reduceat (a matmul per lobe pair, or per lobe against the later ones, was 6x slower)."""
-    x, nr = vec[rows], len(rows)
+def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarray, n: int,
+             r10: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each pair of lobes' best page pair by CSLS (2 cos - r10(a) - r10(b), `r10` by page)
+    across them that is not a link (`rows`: the pages that may take part, in lobe order), among
+    pairs of cosine BRIDGE_MIN or more; the N_BRIDGES best: (a, b, CSLS), best first. Row blocks
+    of one full matmul, each row's best per lobe by reduceat (a matmul per lobe pair, or per lobe
+    against the later ones, was 6x slower)."""
+    x, nr, rr = vec[rows], len(rows), r10[rows].astype(np.float32)
     new = np.r_[True, np.diff(pl[rows]) != 0] if nr else np.zeros(0, bool)
     seg, lab = np.flatnonzero(new), np.cumsum(new) - 1  # each lobe's first row; each row's lobe
     ends, ns = np.r_[seg[1:], nr], len(seg)
@@ -902,6 +922,7 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
         m = x[s:s + 1024] @ x.T
         hit = (la >= s) & (la < s + len(m))
         m[la[hit] - s, lb[hit]] = -np.inf
+        m = np.where(m >= BRIDGE_MIN, 2 * m - rr[s:s + len(m), None] - rr[None], -np.inf)
         top = np.maximum.reduceat(m, seg, axis=1)  # each row's best in each lobe
         for a in np.unique(lab[s:s + len(m)]).tolist():
             r = np.flatnonzero(lab[s:s + len(m)] == a)
@@ -910,9 +931,10 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
             up = v > best[a]  # ties: the first row
             best[a, up], arg[a, up] = v[up], s + r[i[up]]
     out = []
-    for a, b in zip(*np.nonzero(np.triu(best >= BRIDGE_MIN, 1)), strict=True):
+    for a, b in zip(*np.nonzero(np.triu(np.isfinite(best), 1)), strict=True):
         r = arg[a, b]
         c = x[seg[b]:ends[b]] @ x[r]
+        c = np.where(c >= BRIDGE_MIN, 2 * c - rr[r] - rr[seg[b]:ends[b]], -np.inf)
         mine = lb[la == r]
         c[mine[(mine >= seg[b]) & (mine < ends[b])] - seg[b]] = -np.inf
         j = int(np.argmax(c))
@@ -1241,8 +1263,11 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         rows = np.flatnonzero((pl == k) & has)
         if ring[k] or len(rows) < GROUP_MIN:
             continue
-        grp[rows] = _kmeans(vec[rows], min(max(round(math.sqrt(len(rows) / GROUP_PER)), 2),
-                                           GROUP_MAX), lid[k])
+        got = _stable(vec[rows], min(max(round(math.sqrt(len(rows) / GROUP_PER)), 2),
+                                     GROUP_MAX), lid[k])
+        if got is None:
+            continue
+        grp[rows] = got
         for r in np.flatnonzero((pl == k) & ~has).tolist():
             nb = [x for x in nbrs[r] if pl[x] == k and has[x]]
             if nb:
@@ -1299,7 +1324,6 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         sims = cent[cand] @ vec[r]
         return [cand[t] for t in sorted(range(len(cand)), key=lambda t: (-sims[t], t))[:N_BEACONS]]
 
-    big = max(float(np.quantile(deg, 1 - VAULT_HUBS)), 1) if n else 1  # the vault's top hubs
     later = []
     for k in range(nl):
         rows = np.flatnonzero((pl == k) & np.isnan(pos[:, 0])).tolist()
@@ -1326,14 +1350,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         own_placed = ((pl == k) & has & ~np.isnan(pos[:, 0])).any()
         if emb and "host" not in lobes[lid[k]] and not own_placed:
             q = regions[k][4]  # a fresh region: the lobe's map, filling it
-            y = _fill(_fit(_embed(vec[emb], lid[k]), q), q, lid[k])
-            rank = sorted(range(len(emb)), key=lambda t: (-deg[emb[t]], ids[emb[t]]))
-            hubs = [t for i, t in enumerate(rank) if deg[emb[t]] > 0
-                    and (i < math.ceil(HUBS * len(emb)) or deg[emb[t]] >= big)]
-            if hubs:  # the nucleus: the more links, the nearer the centre
-                d = np.log1p(deg[[emb[t] for t in hubs]])
-                y[hubs] += (HUB_PULL * d / d.max())[:, None] * (centre[k] - y[hubs])
-            settle(k, y, emb)
+            settle(k, _fill(_fit(_embed(vec[emb], lid[k]), q), q, lid[k]), emb)
             continue
         if not emb:
             continue
@@ -1407,40 +1424,57 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     none = 0xFFFFFFFF if wide else 65535
     near = np.full((n, N_NEAR), none, np.int64)
     emb = np.flatnonzero(has)
-    nb = _near(memo, [ids[r] for r in emb], vec[emb], N_NEAR)
-    near[emb, :nb.shape[1]] = emb[nb]
+    nb, ns = _near(memo, [ids[r] for r in emb], vec[emb], max(N_NEAR, CSLS_K))
+    near[emb, :min(N_NEAR, nb.shape[1])] = emb[nb[:, :N_NEAR]]
+    r10 = np.zeros(n, np.float32)  # each page's mean cosine to its CSLS_K nearest
+    if ns.shape[1]:
+        r10[emb] = ns[:, :CSLS_K].mean(1)
 
-    # fibres: every link; similar pairs, each among the other's N_SIMILAR nearest by meaning, not
-    # a link, the top 1 - SIMILAR_Q of them by cosine; bridges between lobes
-    top = nb[:, :N_SIMILAR]
+    # fibres: every link; similar pairs, each among the other's N_SIMILAR best by CSLS of its
+    # N_NEAR nearest, not a link, the top 1 - SIMILAR_Q of them by CSLS; bridges
+    # between lobes; then at most MAX_AUTO similar fibres and bridges a page, the strongest
+    sh = nb[:, :N_NEAR]
+    sc = 2 * ns[:, :N_NEAR] - r10[emb][:, None] - r10[emb[sh]]
+    top = np.take_along_axis(sh, np.argsort(-sc, axis=1, kind="stable")[:, :N_SIMILAR], 1)
     ra, rb = np.repeat(np.arange(len(emb)), top.shape[1]), top.ravel()
     m = (ra < rb) & (top[rb] == ra[:, None]).any(1) if len(ra) else np.zeros(0, bool)
     sa, sb = emb[ra[m]], emb[rb[m]]
     keep = ~np.isin(sa * max(n, 1) + sb, links[:, 0] * max(n, 1) + links[:, 1])
     sa, sb = sa[keep], sb[keep]
-    cos = (vec[sa] * vec[sb]).sum(1)
-    if len(cos):
-        keep = cos >= np.quantile(cos, SIMILAR_Q)
-        sa, sb = sa[keep], sb[keep]
+    ss = 2 * (vec[sa] * vec[sb]).sum(1) - r10[sa] - r10[sb]
+    if len(ss):
+        keep = ss >= np.quantile(ss, SIMILAR_Q)
+        sa, sb, ss = sa[keep], sb[keep], ss[keep]
     rows = emb[~ring[pl[emb]]]
     rows = rows[np.argsort(pl[rows], kind="stable")]
     # a full matmul: `memo` keeps the bridges while the vectors, their lobes and the links stay
-    key = (stamp, [ids[r] for r in rows], pl[rows].tobytes(), links.tobytes())
+    key = (stamp, [ids[r] for r in rows], pl[rows].tobytes(), links.tobytes(), r10.tobytes())
     hit = memo.get("bridges") if memo is not None else None
     if not stamp or hit is None or hit[0] != key:
-        hit = (key, _bridges(vec, rows, pl, links, n))
+        hit = (key, _bridges(vec, rows, pl, links, n, r10))
         if memo is not None:
             memo["bridges"] = hit
-    ba, bb, _ = hit[1]
-    fa = np.concatenate([links[:, 0], sa, ba]).astype(np.int64)
-    fb = np.concatenate([links[:, 1], sb, bb]).astype(np.int64)
+    ba, bb, bs = hit[1]
+    ca, cb = np.concatenate([ba, sa]), np.concatenate([bb, sb])
+    cs, ck = np.concatenate([bs, ss]), np.r_[np.full(len(ba), 2), np.ones(len(sa))]
+    _, first = np.unique(np.minimum(ca, cb) * max(n, 1) + np.maximum(ca, cb), return_index=True)
+    cnt, pick = np.zeros(n, np.int64), []  # a pair both kinds chose stays a bridge
+    for t in sorted(first.tolist(), key=lambda t: (-cs[t], t)):
+        if cnt[ca[t]] < MAX_AUTO and cnt[cb[t]] < MAX_AUTO:
+            cnt[ca[t]] += 1
+            cnt[cb[t]] += 1
+            pick.append(t)
+    ca, cb, ck = ca[pick].astype(np.int64), cb[pick].astype(np.int64), ck[pick].astype(np.int64)
+    sa, sb = ca[ck == 1], cb[ck == 1]
+    fa = np.concatenate([links[:, 0], ca]).astype(np.int64)
+    fb = np.concatenate([links[:, 1], cb]).astype(np.int64)
     home = np.where(ring[pl][:, None], pos, centre[pl]) if n else pos  # ring ends: no pull
     mid = (pos[fa] + pos[fb]) / 2
     seed = np.array([_u(f"fibre:{i}", 6) for i in ids]).reshape(-1, 6)  # a pair's: both ends'
     ctrl = (mid + PULL * ((home[fa] + home[fb]) / 2 - mid)
             + ((seed[fa, :3] + seed[fb, 3:]) % 1 - 0.5) * 2 * JITTER)
     fibres = {"a": _b64(fa, "<u4"), "b": _b64(fb, "<u4"), "c": _b64(ctrl, "<f4"),
-              "k": _b64([0] * len(links) + [1] * len(sa) + [2] * len(ba), "u1")}
+              "k": _b64([0] * len(links) + ck.tolist(), "u1")}
 
     # groups: each page's within its lobe (255: none), and each group's lobe, label, centre, count
     groups, docs = [], []

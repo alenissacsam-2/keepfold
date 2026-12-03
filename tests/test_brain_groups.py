@@ -89,22 +89,37 @@ def test_groups_are_deterministic(grouped):
     assert (np.diff(np.bincount(a)) <= 0).all()  # numbered largest first
 
 
-def test_similar_fibres_are_mutual_and_strong(made):  # noqa: F811
+def _csls(b, vecs):
+    """Each page's r10 (mean cosine to its CSLS_K nearest embedded pages) and csls(a, c)."""
+    ids = b["nodes"]["ids"]
+    emb = [r for r in range(len(ids)) if ids[r] in vecs]
+    v = np.array([vecs[ids[r]] for r in emb])
+    s = v @ v.T
+    np.fill_diagonal(s, -np.inf)
+    r10 = dict(zip(emb, np.sort(s, 1)[:, ::-1][:, :brainmap.CSLS_K].mean(1).tolist(), strict=True))
+    return lambda a, c: 2 * float(vecs[ids[a]] @ vecs[ids[c]]) - r10[a] - r10[c]
+
+
+def test_similar_fibres_are_mutual_capped_and_by_csls(made):  # noqa: F811
     root, vecs = made
     d, b = _build(root)
     ids, n = b["nodes"]["ids"], len(b["nodes"]["ids"])
     at = {i: k for k, i in enumerate(ids)}
     k = _arr(b["fibres"]["k"], "u1")
     fa, fb = _arr(b["fibres"]["a"], "<u4"), _arr(b["fibres"]["b"], "<u4")
-    near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)[:, :brainmap.N_SIMILAR]
+    near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
     links = {(min(a, c), max(a, c)) for p in d["pages"] for c in (at[x] for x in p["links"])
              if (a := at[p["id"]]) != c}
-    mutual = {(a, c) for a in range(n) for c in near[a].tolist()
-              if a < c < n and a in near[c] and (a, c) not in links}
-    cos = {p: float(vecs[ids[p[0]]] @ vecs[ids[p[1]]]) for p in mutual}
-    cut = np.quantile(list(cos.values()), brainmap.SIMILAR_Q)
-    similar = {(min(a, c), max(a, c)) for a, c, x in zip(fa, fb, k, strict=True) if x == 1}
-    assert similar == {p for p, c in cos.items() if c >= cut - 1e-6}
+    similar = [(int(a), int(c)) for a, c, x in zip(fa, fb, k, strict=True) if x == 1]
+    assert similar and not {(min(a, c), max(a, c)) for a, c in similar} & links
+    for a, c in similar:  # each among the other's nearest by meaning
+        assert c in near[a] and a in near[c]
+    auto = [(int(a), int(c)) for a, c, x in zip(fa, fb, k, strict=True) if x]
+    assert np.bincount(np.ravel(auto), minlength=n).max() <= brainmap.MAX_AUTO
+    csls = _csls(b, vecs)
+    got = [csls(a, c) for a, c in auto]  # links first, then the automatic ones, strongest first
+    assert (k[:len(k) - len(auto)] == 0).all()
+    assert all(x >= y - 1e-4 for x, y in zip(got, got[1:], strict=False))
 
 
 def test_bridges_cross_lobes_and_never_repeat_a_link(made, monkeypatch):  # noqa: F811
@@ -113,6 +128,7 @@ def test_bridges_cross_lobes_and_never_repeat_a_link(made, monkeypatch):  # noqa
         p = root / "notes" / f"p-0-{i:02d}.md"
         p.write_text(p.read_text(encoding="utf-8") + f"[[p-1-{i:02d}]]\n", encoding="utf-8")
     monkeypatch.setattr(brainmap, "BRIDGE_MIN", -1.0)
+    monkeypatch.setattr(brainmap, "MAX_AUTO", 10 ** 6)  # every bridge drawn
     d, b = _build(root)
     ids = b["nodes"]["ids"]
     at = {i: k for k, i in enumerate(ids)}
@@ -128,13 +144,14 @@ def test_bridges_cross_lobes_and_never_repeat_a_link(made, monkeypatch):  # noqa
     assert len(set(pairs)) == len(pairs) and all(x != y for x, y in pairs)
     assert not {x for p in pairs for x in p} & ring
     assert not {(min(a, c), max(a, c)) for a, c in br} & links
-    cs = [float(vecs[ids[a]] @ vecs[ids[c]]) for a, c in br]
-    assert cs == sorted(cs, reverse=True)
+    csls = _csls(b, vecs)
+    cs = [csls(a, c) for a, c in br]
+    assert all(x >= y - 1e-4 for x, y in zip(cs, cs[1:], strict=False))
     emb = [r for r in range(len(ids)) if ids[r] in vecs and lobe[r] not in ring]
-    for (x, y), c in zip(pairs, cs, strict=True):  # each is its two lobes' closest non-link pair
-        best = max(float(vecs[ids[a]] @ vecs[ids[e]]) for a in emb if lobe[a] == x
+    for (x, y), c in zip(pairs, cs, strict=True):  # each is its two lobes' best non-link pair
+        best = max(csls(a, e) for a in emb if lobe[a] == x
                    for e in emb if lobe[e] == y and (min(a, e), max(a, e)) not in links)
-        assert c == pytest.approx(best, abs=1e-5)
+        assert c == pytest.approx(best, abs=1e-4)
     monkeypatch.setattr(brainmap, "BRIDGE_MIN", 2.0)
     (root / brainmap.LAYOUT).unlink()
     assert 2 not in set(_arr(_build(root)[1]["fibres"]["k"], "u1").tolist())
@@ -183,3 +200,16 @@ def test_room_without_groups_is_unchanged_and_groups_keep_apart():
     np.fill_diagonal(d, np.inf)
     apart = grp[:, None] != grp[None]
     assert d[apart].min() > 0.9 * 1.5 * 0.04 and d[~apart].min() > 0.9 * 0.04
+
+
+def test_groups_only_where_seeds_agree(grouped, monkeypatch):
+    rng = np.random.default_rng(3)
+    centres = _unit(rng.normal(size=(3, DIM)))
+    clear = _unit(np.repeat(centres, 40, 0) + 0.2 * _unit(rng.normal(size=(120, DIM))))
+    lab = brainmap._stable(clear.astype(np.float32), 3, "clear")
+    assert lab is not None and (lab == brainmap._kmeans(clear.astype(np.float32), 3, "clear")).all()
+    fog = _unit(rng.normal(size=(120, DIM))).astype(np.float32)  # no structure: seeds disagree
+    assert brainmap._stable(fog, 4, "fog") is None
+    monkeypatch.setattr(brainmap, "GROUP_ARI", 1.01)  # no split is stable enough: lobes stay whole
+    _, b = _build(grouped)
+    assert set(_arr(b["nodes"]["group"], "u1").tolist()) == {255} and b["groups"] == []

@@ -251,10 +251,10 @@ def test_pages_in_a_lobe_keep_their_neighbours(made):
     assert ok and brainmap.preservation(xyz, vec, has, lobe, skip=ring) >= 0.6
 
 
-def test_regions_are_round_with_their_hubs_inside(made):
+def test_regions_are_round(made):
     """Each region (its share of the volume samples) is a rounded cloud, not a slab: v3's
-    fixed sites left cells down to 0.22 smallest-to-largest axis (mean 0.36); and each lobe's
-    hub page sits nearer its lobe's centre than the median page."""
+    fixed sites left cells down to 0.22 smallest-to-largest axis (mean 0.36). (Hubs are no
+    longer pulled to the centre: they sit by meaning.)"""
     root, _ = made
     b = _brain(root)
     st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))
@@ -266,14 +266,6 @@ def test_regions_are_round_with_their_hubs_inside(made):
             ev = np.linalg.eigvalsh(np.cov(p[lab == k].T))
             ratio.append(np.sqrt(ev[0] / ev[2]))
     assert len(ratio) >= 12 and min(ratio) > 0.33 and np.mean(ratio) > 0.5
-    ids = b["nodes"]["ids"]
-    xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
-    lobe = _arr(b["nodes"]["lobe"], "<u2")
-    for k in range(LOBES):
-        r = ids.index(f"hub-{k}")
-        own = xyz[lobe == lobe[r]]
-        c = own.mean(0)
-        assert np.linalg.norm(xyz[r] - c) < np.median(np.linalg.norm(own - c, axis=1))
 
 
 def test_unsorted_chats_form_the_ring_with_beacons(made):
