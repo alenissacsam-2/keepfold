@@ -518,5 +518,7 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(),
 
 
 def _out(event: str, text: str) -> str:
+    from keepfold import idmask  # every client of this hook is a cloud AI app
     return json.dumps({"hookSpecificOutput": {"hookEventName": event,
-                                              "additionalContext": text}})
+                                              "additionalContext": idmask.mask(
+                                                  text, idmask.active())}})

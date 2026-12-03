@@ -947,6 +947,13 @@ def test_browse_settings_saved_and_checked(app, home):
     assert b["deny_domains"] == ["a.example", "b.example"] and b["adult"] == "private"
     assert call(app, "POST", "/api/browse/settings", {**body, "adult": "x"})[0] == 400
     assert call(app, "POST", "/api/browse/settings", {**body, "deny": "a b/c"})[0] == 400
+    # the ID switch: privacy.hide_ids, other privacy keys kept; on unless saved off
+    assert app.browse()["settings"]["hide_ids"] is True
+    taint.write_config({"privacy": {"hide_id_types": ["pan"]}})
+    assert call(app, "POST", "/api/browse/settings", {**body, "hide_ids": "no"})[0] == 400
+    assert call(app, "POST", "/api/browse/settings", {**body, "hide_ids": False})[0] == 200
+    assert taint.config()["privacy"] == {"hide_id_types": ["pan"], "hide_ids": False}
+    assert app.browse()["settings"]["hide_ids"] is False
 
 
 # ---- dashboard and vault, open --------------------------------------------------------------

@@ -17,7 +17,7 @@ import hashlib
 import re
 from datetime import UTC, datetime
 
-from keepfold import access, planner, prime, xray
+from keepfold import access, idmask, planner, prime, xray
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, live, local_day
 from keepfold.vault import Vault, is_private
@@ -103,12 +103,14 @@ def lines(vault: Vault, scopes, now: datetime | None = None,
 
 
 def sized(vault: Vault, name: str, now: datetime | None = None,
-          events: list[dict] | None = None, withheld=frozenset()) -> dict[int, str]:
+          events: list[dict] | None = None, withheld=frozenset(), hide=None) -> dict[int, str]:
     """The `name` pack (PACKS) at each of SIZES, its lines read once: {size: text}; "" when
-    nothing is recorded."""
+    nothing is recorded. `hide`: the ID types masked in each line before the cut (None:
+    idmask.active(), as a pack goes to cloud AI apps)."""
     if name not in PACKS:
         raise ValueError(f"pack must be one of {', '.join(PACKS)}")
-    core, prefs = lines(vault, PACKS[name], now, events, withheld)
+    hide = idmask.active() if hide is None else hide
+    core, prefs = idmask.mask_obj(lines(vault, PACKS[name], now, events, withheld), hide)
     return {size: _cut(name, core, prefs, size) for size in SIZES}
 
 
@@ -149,11 +151,14 @@ def copied(events) -> dict[tuple[str, int], str]:
     return out
 
 
-def rule_block(vault: Vault | None, now: datetime | None = None, scopes=None) -> str:
+def rule_block(vault: Vault | None, now: datetime | None = None, scopes=None,
+               hide=None) -> str:
     """The Markdown block for agent rule files: the pinned core and the prime line. `scopes`:
-    the app's profile (keepfold.profiles; None: all); without `core` in it, the prime line only."""
+    the app's profile (keepfold.profiles; None: all); without `core` in it, the prime line only.
+    `hide`: the ID types masked (None: idmask.active(), as rules files are cloud apps')."""
     core = lines(vault, frozenset(("core",)), now)[0] \
         if vault is not None and access.scope_page(scopes, "core") else []
+    core = idmask.mask_obj(core, idmask.active() if hide is None else hide)
     # a line may not close the block's HTML-comment markers early
     # (until nothing is left to replace: "<!<!---" and "--->" make a marker once replaced once)
     for i, ln in enumerate(core):

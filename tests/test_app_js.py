@@ -1758,7 +1758,7 @@ SENDS = {
         "llm-on": [["/api/llm/settings", {"enabled": True}]]},
     "browse": {
         "Save: Privacy": [["/api/browse/settings", {
-            "visible_to_claude": False, "private_mcp": False,
+            "visible_to_claude": False, "private_mcp": False, "hide_ids": True,
             "audience": {"adult": "skip", **dict.fromkeys(
                 ["health", "money", "betting", "dating", "sexuality", "drugs", "selfharm"],
                 "local")},

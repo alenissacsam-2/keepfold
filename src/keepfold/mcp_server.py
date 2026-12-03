@@ -31,6 +31,7 @@ from keepfold import (
     access,
     chats,
     claims,
+    idmask,
     levels,
     loops,
     packs,
@@ -1416,6 +1417,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
                     out = tools5.result(out, study)  # a copy: _call keeps `out` for retries
                 if was != study:
                     await tools_changed(ctx)
+            if not private and (hide := idmask.active()):  # --private: local models only
+                out = idmask.mask_obj(out, hide)  # a copy: _call keeps `out` for retries
             return out
 
         functools.update_wrapper(tool, fn)  # MCPServer reads the signature from __wrapped__
@@ -1472,7 +1475,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         if ctx.method == "tools/list" and isinstance(out, dict):  # the wire dict, built per call
             client = client_name(ctx)
             try:
-                add = _core_rules(core, client or core.sessions.client or "")
+                add = _core_rules(core, client or core.sessions.client or "",
+                                  () if private else idmask.active())
             except Exception:  # a broken vault leaves the list as it was; never fail tools/list
                 logging.getLogger(__name__).exception("core rules for tools/list failed")
                 add = ""
@@ -1491,7 +1495,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         add_middleware(server, warm)
         if role == "owner":
             add_middleware(server, core_rules)
-        _add_resources(server, core)
+        _add_resources(server, core, private)
     # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
     add_profile(server, lambda client: profiles.tools(vault, client),
                 lambda profile, out: _shape(profile, out, _study_open(core)),
@@ -1558,12 +1562,13 @@ CORE_RULES_HEAD = "The user's standing preferences, from their Keepfold notes:" 
 CORE_RULES_MAX = 700  # the added text; prime's description stays well under 2,048 chars
 
 
-def _core_rules(core: Keepfold, client: str) -> str:
+def _core_rules(core: Keepfold, client: str, hide=()) -> str:
     """The text tools/list appends to keepfold_prime's description for MCP `client`: the pinned
     core lines exactly as packs.rule_block writes them into that client's rules file (its
     profile's scopes; private and unconfirmed lines never), whole lines within CORE_RULES_MAX;
     "" for Claude Code (its hook primes every chat) or with no pinned line. Cached on `core`
-    by me/core.md's and the profiles file's mtimes, the client and the day."""
+    by me/core.md's and the profiles file's mtimes, the client, the day and `hide` (the ID
+    types masked: idmask.active, or () for `keepfold mcp --private`)."""
     if "claudecode" in profiles.norm(client):
         return ""
     v = core.vault
@@ -1576,11 +1581,11 @@ def _core_rules(core: Keepfold, client: str) -> str:
 
     now = core._now()
     key = (mtime(v.root / "me" / "core.md"), mtime(v.root / profiles.PATH), client,
-           local_day(now))
+           local_day(now), hide)
     cache = getattr(core, "_core_rules", None)
     if cache and cache[0] == key:
         return cache[1]
-    block = packs.rule_block(v, now, profiles.scopes_for(profiles.load(v), client))
+    block = packs.rule_block(v, now, profiles.scopes_for(profiles.load(v), client), hide)
     out = [CORE_RULES_HEAD]
     for ln in (x for x in block.splitlines() if x.startswith("- ")):
         if len("\n".join([*out, ln])) <= CORE_RULES_MAX:  # whole lines, as prime's core
@@ -1655,10 +1660,11 @@ def _served_ids(vault: Vault, text: str) -> dict[str, list[str]]:
     return out
 
 
-def _read_resource(core: Keepfold, uri: str) -> str:
+def _read_resource(core: Keepfold, uri: str, hide=()) -> str:
     """One resource's text for this client (`_resource_uris`), wrapped as prime wraps note
     text, and its X-ray row (tool `resource:<uri>`). Never written as a pack_copied event: an
-    attach is one chat's read, not text pasted into an app's standing instructions."""
+    attach is one chat's read, not text pasted into an app's standing instructions. `hide`:
+    the ID types masked (idmask.active, or () for `keepfold mcp --private`)."""
     from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
 
     if (refused := core._gate("keepfold_context", {})) is not None:  # a killed reader
@@ -1668,25 +1674,27 @@ def _read_resource(core: Keepfold, uri: str) -> str:
                                     "more in the Keepfold app under Connect AI apps.")
     v, now, held = core.vault, core._now(), core._withheld()
     if uri == CORE_URI:
-        got = "\n".join(packs.lines(v, frozenset(("core",)), now, withheld=held)[0])
+        got = "\n".join(idmask.mask_obj(
+            packs.lines(v, frozenset(("core",)), now, withheld=held)[0], hide))
         text = f"## {prime.CORE_HEAD}\n{_wrap('me/core', got)}" if got else ""
     else:
         _, _, _, name, *size = uri.split("/")
-        got = packs.sized(v, name, now, withheld=held)[int(size[0]) if size else packs.SIZES[0]]
+        got = packs.sized(v, name, now, withheld=held, hide=hide)[
+            int(size[0]) if size else packs.SIZES[0]]
         text = _wrap(f"pack/{name}", got) if got else ""
     xray.record(v, f"resource:{uri}", core.sessions.client, _served_ids(v, text), {},
                 len(text))
     return text or RESOURCE_EMPTY
 
 
-def _add_resources(server: MCPServer, core: Keepfold) -> None:
+def _add_resources(server: MCPServer, core: Keepfold, private: bool = False) -> None:
     """Register RESOURCES on `server` and the middleware that names the client for them and
     lists each client only its own (`_resource_uris`)."""
     from mcp.server.mcpserver.resources import FunctionResource
 
     def reader(uri: str):
         async def read() -> str:  # async: on the event-loop thread, as the tools run
-            return _read_resource(core, uri)
+            return _read_resource(core, uri, () if private else idmask.active())
         return read
 
     for uri, (name, title, desc) in RESOURCES.items():

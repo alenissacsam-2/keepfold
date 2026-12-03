@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
-from keepfold import egress, localllm
+from keepfold import egress, idmask, localllm
 from keepfold.vault import Vault, secret_pattern
 
 log = logging.getLogger(__name__)
@@ -113,6 +113,8 @@ class CloudRunner(localllm.Runner):
         if secret_pattern(system) or secret_pattern(user):
             self.skipped += 1
             return None
+        if hide := idmask.active():  # an ID number in a title goes to no cloud model either
+            system, user = idmask.mask(system, hide), idmask.mask(user, hide)
         self.items += 1
         self.chars += len(system) + len(user)
         return super()._chat(system, user, **kw)

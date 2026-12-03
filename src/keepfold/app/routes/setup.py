@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import threading
 from pathlib import Path
 
@@ -304,8 +305,18 @@ class SetupRoutes:
             if "hidden_from_claude" in body:  # C9: stored as the cloud allowlist; new stay local
                 hidden = new.pop("hidden_from_claude")
                 new["cloud_categories"] = [c for c in lists.CATEGORIES if c not in hidden]
-            return {"browse": new}
+            if "hide_ids" not in body:
+                return {"browse": new}
+            old = cfg.get("privacy")  # keeps privacy.hide_id_types and any other key
+            return {"browse": new, "privacy": {**(old if isinstance(old, dict) else {}),
+                                               "hide_ids": _bool(body, "hide_ids")}}
         taint.write_config(merge)
+        if "hide_ids" in body:  # the rules files' pinned core follows the switch at once
+            try:
+                targets.refresh_rules(self.entry())
+            except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
+                print(f"keepfold app: rules block refresh failed ({type(e).__name__})",
+                      file=sys.stderr)
         return {"ok": True}
 
     def cloud(self, body: dict) -> dict:

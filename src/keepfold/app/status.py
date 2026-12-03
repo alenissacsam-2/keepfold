@@ -251,8 +251,10 @@ def browse_settings() -> dict:
     except Exception:  # noqa: BLE001
         log.exception("browse settings failed")
         return {"available": False}
+    from keepfold import idmask
     from keepfold.browse.privacy import audience
     return {"available": True, "visible_to_claude": s.visible_to_claude, "adult": s.adult,
+            "hide_ids": bool(idmask.active()),
             "sensitive": s.sensitive, "deny": list(s.deny), "allow": list(s.allow),
             "private": list(s.private), "categories": list(lists.CATEGORIES),
             "hidden_from_claude": list(s.hidden_from_claude),

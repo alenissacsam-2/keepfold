@@ -1788,6 +1788,7 @@
     if (s.available !== false) {
       const vis = h('input', { type: 'checkbox', id: 'b-vis', checked: s.visible_to_claude });
       const local = h('input', { type: 'checkbox', id: 'b-local', checked: s.private_mcp });
+      const ids = h('input', { type: 'checkbox', id: 'b-ids', checked: s.hide_ids });
       const cats = (s.categories || []).map((c) => {
         const sel = h('select', { id: 'b-aud-' + c, 'aria-label': `${CATEGORY_NAMES[c] || c}: who may read it` },
           Object.entries(AUDIENCE).map(([v, t]) => h('option', { value: v, text: t })));
@@ -1797,7 +1798,7 @@
       const list = (id, label, help, items) => h('div', { class: 'field' }, h('label', { for: id, text: label }),
         h('textarea', { id, spellcheck: 'false', placeholder: 'example.com', value: (items || []).join('\n') }), h('p', { class: 'help', text: help }));
       const save = () => post('/api/browse/settings', {
-        visible_to_claude: vis.checked, private_mcp: local.checked,
+        visible_to_claude: vis.checked, private_mcp: local.checked, hide_ids: ids.checked,
         audience: Object.fromEntries(cats.map((x) => [x.c, x.sel.value])),
         deny: $('b-deny').value, allow: $('b-allow').value, private: $('b-private').value,
       }, () => { toast.ok('Saved.'); load('browse'); });
@@ -1809,6 +1810,8 @@
         ...cats.map((x) => row(CATEGORY_NAMES[x.c] || x.c, null, null, [x.sel])),
         h('div', { class: 'field' }, h('label', { class: 'check' }, local, h('span', { text: 'Local AI access (LM Studio only)' })),
           h('p', { class: 'help', text: 'Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.' })),
+        h('div', { class: 'field' }, h('label', { class: 'check' }, ids, h('span', { text: 'Hide ID numbers from cloud AI apps' })),
+          h('p', { class: 'help', text: 'Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT or Gemini get your pages. Your local model still sees them.' })),
         h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Domain lists' }),
           h('p', { class: 'help', text: 'One domain per line; a domain covers its subdomains.' })),
         h('div', { class: 'fields3' },
