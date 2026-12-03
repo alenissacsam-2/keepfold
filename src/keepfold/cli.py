@@ -371,7 +371,11 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
     created = not root.exists() or not any(root.iterdir())  # else an adopted folder: "pre-1.0"
     root.mkdir(parents=True, exist_ok=True)
     vault = Vault(root)
-    did, skipped = [], []
+    did, skipped, warned = [], [], []
+    # D6 fix 4: a new vault opens for its owner only; an existing one changes only through
+    # `keepfold doctor --fix-permissions`
+    if created and (why := doctor_mod.lock_down(root)):
+        warned.append(why)
     for name in SECTIONS:
         (skipped if (root / name).is_dir() else did).append(f"{name}/")
         (root / name).mkdir(exist_ok=True)
@@ -407,7 +411,6 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
             did.append(rel)
     if vault_format.AUTO_STAMP and vault_format.write_stamp(vault, created=created):
         did.append(vault_format.STAMP)
-    warned = []
     if not git_on:  # the owner's choice; an existing .git is left as it is
         skipped.append("git (off in settings)")
         return _init_pointer(root, default, did, skipped, warned)
@@ -477,10 +480,22 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
             "(never your notes) and say PASS or FAIL for each.")] = False,
         report: Annotated[bool, typer.Option(
             "--report", help="Print the details to paste into a bug report: versions and "
-            "each check's state, no paths, names or notes.")] = False) -> None:
+            "each check's state, no paths, names or notes.")] = False,
+        fix_permissions: Annotated[bool, typer.Option(
+            "--fix-permissions", help="Let only you (on Windows also SYSTEM and "
+            "Administrators) open the vault folder.")] = False) -> None:
     """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
     then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
-    (keepfold.redteam) instead. --report: the details for a bug report."""
+    (keepfold.redteam) instead. --report: the details for a bug report. --fix-permissions:
+    owner-only permissions for the vault folder (D6 fix 4), the only way an existing vault's
+    permissions change."""
+    if fix_permissions:
+        root = _vault(vault, upgrade=False).root
+        if why := doctor_mod.lock_down(root):
+            typer.echo(f"WARN  {why}")
+            raise typer.Exit(1)
+        typer.echo(f"PASS  {doctor_mod.check_vault_acl(root)[2]}")
+        return
     if report:
         from keepfold.app import status
         try:
@@ -510,7 +525,8 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
                doctor_mod.check_ai_apps()]
     try:
         root = _vault(vault, upgrade=False).root
-        results += [doctor_mod.check_onedrive(root), doctor_mod.check_git(root),
+        results += [doctor_mod.check_onedrive(root), doctor_mod.check_vault_acl(root),
+                    doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
                     doctor_mod.check_id_clashes(root),
                     doctor_mod.check_sync_copies(root), *doctor_mod.check_damaged_stores(root),
