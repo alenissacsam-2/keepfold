@@ -128,7 +128,10 @@ def fold(vault, since: datetime, events=None, tz: tzinfo | None = None) -> list[
     from keepfold.review import _private
     events = list(EventLog(vault).iter_events() if events is None else events)
     since = since.astimezone(UTC)
-    mine = [e for e in events if writes(e) and parse_ts(e["ts"]) >= since]
+    # ts is fixed-width UTC, so strings sort as times (no parse of every event)
+    at = (since + timedelta(seconds=1) if since.microsecond else since)
+    at = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    mine = [e for e in events if e["ts"] >= at and writes(e)]
     if not mine:
         return []
     apps = tonight.clients(events)

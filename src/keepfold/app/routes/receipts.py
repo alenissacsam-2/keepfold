@@ -8,10 +8,12 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 
-from keepfold.events import DAY_ROLLOVER, parse_ts
+from keepfold.events import DAY_ROLLOVER, EventLog, parse_ts
 
 EVENT_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 MAX_EVENTS = 1000  # one receipt's events: a minute of one client's writes
+
+_LAST: dict = {}  # the last fold, kept by (vault, event files, since minute)
 
 
 class ReceiptsRoutes:
@@ -31,7 +33,12 @@ class ReceiptsRoutes:
             except ValueError:
                 raise ValueError("since looks like 2026-12-03T10:00:00Z") from None
         since = max(since, now - timedelta(days=7))  # the feed reads a week at most
-        return {"receipts": receipts.fold(self._vault(), since), "undo_for": receipts.UNDO_FOR,
+        v = self._vault()
+        since = since.replace(second=0, microsecond=0)  # the poll's window moves by the minute
+        key = (v.root, EventLog(v).signature(), since)
+        if _LAST.get("key") != key:  # the 15 s poll reads the same log again and again
+            _LAST.update(key=key, out=receipts.fold(v, since))
+        return {"receipts": _LAST["out"], "undo_for": receipts.UNDO_FOR,
                 "now": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
     def receipts_undo(self, body: dict) -> dict:

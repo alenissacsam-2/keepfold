@@ -387,6 +387,18 @@ def test_the_routes_list_and_undo_a_receipt(root):
     assert app.receipts_undo({"events": r["events"]}) == {"ok": True, "undone": 0, "kept": 0}
 
 
+def test_the_poll_does_not_refold_an_unchanged_log(root, monkeypatch):
+    call_all(root, MCP["keepfold_add"][0])
+    app, folds = server.App(root), []
+    real = receipts.fold
+    monkeypatch.setattr(receipts, "fold", lambda *a, **k: folds.append(1) or real(*a, **k))
+    since = (datetime.now(UTC) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    first = app.receipts({"since": [since]})["receipts"]
+    assert app.receipts({"since": [since]})["receipts"] == first and len(folds) == 1
+    app.receipts_undo({"events": first[0]["events"]})  # a new event: the next poll folds again
+    assert app.receipts({"since": [since]})["receipts"][0]["undone"] and len(folds) == 2
+
+
 # ---- the app page ---------------------------------------------------------------------------
 
 PAGE = HARNESS[:HARNESS.index("const out = {};")] + r"""
