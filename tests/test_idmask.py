@@ -222,3 +222,11 @@ def test_pack_is_masked_before_the_cut(root):
     got = packs.pack(Vault(root), "general")
     assert NOTE in got and spaced(AADHAAR) not in got and len(got) <= packs.SIZES[0]
     assert spaced(AADHAAR) in packs.sized(Vault(root), "general", hide=())[packs.SIZES[0]]
+
+
+def test_a_time_stamp_is_never_a_card_but_real_cards_still_are():
+    stamp = next(s for s in (f"2026120314{i:04d}" for i in range(10000)) if idmask.luhn(s))
+    assert idmask.mask(f"stamp {stamp}") == f"stamp {stamp}"
+    assert "4111111111111111" not in idmask.mask("card 4111111111111111")
+    rupay = next(s for s in (f"6070000000000{i:03d}" for i in range(1000)) if idmask.luhn(s))
+    assert rupay not in idmask.mask(f"card {rupay}")
