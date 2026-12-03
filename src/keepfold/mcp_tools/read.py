@@ -684,8 +684,9 @@ class ReadTools:
             put("Active projects", "\n".join(lines) or "none", "projects" if lines else None,
                 CONTEXT_CAPS["projects"])
             for label, lines in self._plan_lines():  # 3 Dec: plans and tests that are not projects
-                if lines:
-                    put(label, "\n".join(lines), None, CONTEXT_CAPS["projects"])
+                if lines:  # titles are note text: wrapped, as Active projects is
+                    put(label, "\n".join(lines), label.lower().replace(" ", "-"),
+                        CONTEXT_CAPS["projects"])
         got: list = []
         self._personality_prefs(scope, put, served=claims_served, asks=" (ask)" in summary,
                                 lines=got)

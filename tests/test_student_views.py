@@ -56,6 +56,9 @@ def test_unsettled_lists_no_date_date_passed_and_old_taken_only():
     # fix 12: a `taken` test 20 days on is asked about, one 3 days on is not
     assert "recent" not in {r["id"] for r in rows}
     assert rows[0]["title"] == "Past OA"  # no page title: the label, OA upper case
+    # an undated `taken` test has no result clock: it is asked for its date, never forgotten
+    [row] = planner.unsettled([_a("undated-taken", "taken")], TODAY)
+    assert (row["id"], row["why"]) == ("undated-taken", "no date")
 
 
 def test_overdue_plans_until_the_plan_ends(root_committed):
@@ -298,7 +301,7 @@ def test_a_stale_skill_copy_is_named(tmp_path, monkeypatch, home):
     (code / "modes" / "graph.md").write_text("graph mode, older\n", encoding="utf-8")
     shutil.rmtree(code.parents[2] / "0.6.0")
     assert doctor.SKILL_STALE["Claude Code"] in doctor.stale_skills(shipped=shipped)
-    # this Keepfold has no skill to compare with (an installed wheel): nothing is said
+    # this Keepfold has no skill to compare with: nothing is said
     assert doctor.skill_copies(shipped=tmp_path / "none") == {}
 
 

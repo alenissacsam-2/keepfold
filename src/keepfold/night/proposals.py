@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, datetime, timedelta
 
-from keepfold import claims, harvest, render, topics
+from keepfold import claims, harvest, loops, render, topics
 from keepfold import safety_net as sn
 from keepfold.events import EventLog, local_day
 from keepfold.fact_harvest import QUOTE_CHARS, _norm
@@ -37,6 +37,13 @@ TYPES = ("decision", "project")
 TITLE_CHARS = 120
 OPEN_DAYS = 30  # D8 §6.2: a card unanswered this long leaves the view; its key stays
 MIN_QUOTE = 8
+
+
+def _not_a_project(type_: str, title) -> bool:
+    """3 Dec: a sprint, study plan, test or interview is a track or an assessment, never a
+    project (fact_harvest._proposal skips them; this also drops one logged before that)."""
+    t = str(title or "")
+    return type_ == "project" and bool(loops.PLAN_TITLE.search(t) or loops.EXAM_TITLE.search(t))
 
 
 def pid(type_: str, sources, after: str) -> str:
@@ -82,7 +89,8 @@ def make(vault: Vault, type_: str, quote: str, sources, why: str, date: str | No
     title = title[:1].upper() + title[1:]
     sources = sorted(set(sources))
     if (type_ not in TYPES or not title or claims.unsafe(title) or claims.command(title)
-            or secret_pattern(title) or not verbatim(vault, quote, sources)):
+            or secret_pattern(title) or _not_a_project(type_, title)
+            or not verbatim(vault, quote, sources)):
         return None
     p = pid(type_, sources, title)
     if EventLog(vault).has_key(record.event_key(PASS, [p])):
@@ -109,7 +117,7 @@ def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
         if (e.get("kind") == "log" and e.get("source") == record.SOURCE and isinstance(p, dict)
                 and p.get("kind") == "proposed" and e.get("id") not in voided
                 and p.get("pid") not in answered and (e.get("day") or "") > fresh
-                and p.get("type") in TYPES
+                and p.get("type") in TYPES and not _not_a_project(p["type"], p.get("title"))
                 and all(verbatim(vault, q, p.get("sources") or ()) for q in p.get("quotes") or ())):
             out.append({**p, "id": e["id"], "day": e.get("day")})
     return out

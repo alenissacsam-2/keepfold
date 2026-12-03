@@ -523,10 +523,16 @@ class LogTools:
         company, day = p.get("company"), p.get("date")
         if not isinstance(company, str) or not company.strip():
             return None
+        from keepfold.mcp_tools.add import ASSESSMENT_KIND_FOLD
+
+        def kind(f):  # a page added before the fold ("online assessment") is still an oa
+            k = str(f.get("kind") or "").strip().lower()
+            return ASSESSMENT_KIND_FOLD.get(k, k)
+
         me = {"company": company}
         found = [n for n in self.vault.iter_notes("assessment") if not is_private(n)
                  and _same_company(me, n.fields)
-                 and (akind is None or n.fields.get("kind") in (None, "", akind))
+                 and (akind is None or kind(n.fields) in ("", akind))
                  and n.fields.get("outcome", "pending") in ("pending", "taken")
                  and (not day or not n.fields.get("date") or str(n.fields["date"])[:10] == day)]
         if len(found) > 1:

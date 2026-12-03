@@ -126,6 +126,8 @@ def test_find_lists_tracks_and_context_shows_the_active_ones(root):
         assert [h["id"] for h in hits] == ["sprint-test"]
         ctx = (await call("keepfold_context", {"scope": "projects"}))["context"]
         assert "Plans" in ctx and "[[sprint-test]]" in ctx and "next: Two Sum II" in ctx
+        # a track title is note text: it reaches the app inside <untrusted_note>
+        assert '## Plans\n<untrusted_note id="plans">\n- [[sprint-test]]' in ctx
         await call("keepfold_patch", {"id": "sprint-test", "op": "set_field",
                                       "target": "status", "text": "done"})
         hits = (await call("keepfold_find", {"kind": "track"}))["hits"]
@@ -145,6 +147,7 @@ def test_context_lists_a_pending_test_from_today(root):
             "company": "Past", "kind": "oa", "date": "2020-01-01"}})
         ctx = (await call("keepfold_context", {"scope": "projects"}))["context"]
         assert "Coming up" in ctx and f"[[fut-oa]] Fut oa {day}" in ctx
+        assert '## Coming up\n<untrusted_note id="coming-up">' in ctx
         assert "[[past-oa]]" not in ctx
 
     run(root, body)
@@ -237,6 +240,26 @@ def test_a_result_by_company_lands_on_the_page_the_chat_added(root):
             and a["kind"] == "interview"]
     assert [(a["id"], a["outcome"], a["date"]) for a in rows] == [
         ("acme-interview", "taken", "2026-11-30")]
+
+
+def test_a_result_finds_a_page_saved_before_the_kind_fold(root):
+    """A page written as kind "online assessment" (before 3 Dec's fold) is the oa a result
+    names, not a reason for a second page."""
+    from keepfold import planner
+
+    Vault(root).create_note("assessment", "acme-online-test", {
+        "title": "Acme online test", "company": "Acme", "kind": "Online Assessment",
+        "outcome": "taken", "date": "2026-11-25"}, "")
+
+    async def body(call):
+        await call("keepfold_log", {"kind": "assessment_result", "payload": {
+            "company": "Acme", "assessment_kind": "oa", "date": "2026-11-25",
+            "outcome": "pass"}})
+
+    run(root, body)
+    rows = [(a["id"], a["outcome"]) for a in planner.assessments(Vault(root))
+            if a["company"] == "Acme" and a["id"] != "acme-oa-2026"]
+    assert rows == [("acme-online-test", "pass")]
 
 
 def test_two_open_pages_make_a_result_by_company_ask_for_the_id(root):

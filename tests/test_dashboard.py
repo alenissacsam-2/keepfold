@@ -562,6 +562,20 @@ def test_help_files_ship_in_the_wheel(tmp_path, monkeypatch):
     assert any("**Hub / topic tree**" in r for r in h["glossary_md"].splitlines())
     monkeypatch.setattr(dashboard, "ASSETS", tmp_path / "nothing")
     assert dashboard._help() == {"commands_md": None, "glossary_md": None}
+    # 3 Dec: the skill ships too, so an installed Keepfold can say Claude's copy is stale
+    from keepfold import doctor, update
+
+    skill = [n for n in names if n.startswith("keepfold/assets/skill/")]
+    assert {"keepfold/assets/skill/SKILL.md", "keepfold/assets/skill/modes/graph.md"} <= set(skill)
+    with zipfile.ZipFile(whl) as z:
+        z.extractall(tmp_path / "site", skill)
+    monkeypatch.setattr(doctor, "SKILL_ASSET", assets / "skill")
+    monkeypatch.setattr(update, "CHECKOUT", tmp_path / "not-a-checkout")
+    copy = tmp_path / "home" / ".claude/plugins/cache/keepfold/keepfold/0.1.0/skills/keepfold"
+    shutil.copytree(repo / "skills" / "keepfold", copy)
+    assert doctor.skill_copies(local="", home=tmp_path / "home") == {"Claude Code": True}
+    (copy / "modes" / "graph.md").write_text("older\n", encoding="utf-8")
+    assert doctor.skill_copies(local="", home=tmp_path / "home") == {"Claude Code": False}
 
 
 def test_readiness_carries_the_weighted_share_and_plain_counts(root, monkeypatch):

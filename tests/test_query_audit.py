@@ -80,7 +80,8 @@ def find(v, text):
 
 def context(v, text):
     ctx = _server(v).keepfold_context(topic=text)["context"]
-    block = ctx.split("## Related", 1)[1] if "## Related" in ctx else ""
+    related = ctx.split("## Related", 1)[1] if "## Related" in ctx else ""
+    block = related.split("\n\n## ", 1)[0]  # the Related block only, not Plans' lines
     return re.findall(r"\[\[([^\]|#]+)", block)
 
 

@@ -61,6 +61,23 @@ def test_a_proposal_is_logged_once_with_its_pid_when_its_quote_is_verbatim(root)
     assert [x["pid"] for x in waiting(root)] == [p["pid"]]
 
 
+def test_a_sprint_or_an_interview_is_never_a_project_proposal(root):
+    """3 Dec: make refuses one, and one logged before that rule never waits for a click; an
+    ordinary project still does."""
+    from keepfold.night import record
+
+    sprint, ext = "I'm working on the placement phase 2 sprint", "I'm building a Chrome extension"
+    chat(root, "c1", f"Hi. {sprint}. Also {ext}.")
+    v = Vault(root)
+    assert proposals.make(v, "project", sprint, ["c1"], "working") is None
+    old = proposals.pid("project", ["c1"], sprint)
+    record.propose(v, proposals.PASS, {"pid": old, "type": "project", "title": sprint,
+                                       "sources": ["c1"], "quotes": [sprint],
+                                       "producer": proposals.PRODUCER})
+    assert proposals.make(v, "project", ext, ["c1"], "building") is not None
+    assert [x["title"] for x in waiting(root)] == [ext]
+
+
 def test_a_quote_not_in_its_source_a_private_source_or_an_unsafe_title_is_never_proposed(root):
     chat(root, "c1", SAID)
     chat(root, "p1", SAID, private=True)

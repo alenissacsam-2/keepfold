@@ -159,7 +159,8 @@ def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = 
               ) -> list[dict]:
     """Tests the exam clock cannot place, so someone has to ask: non-private assessments
     (rows of assessments()) pending with no date (`why` "no date") or a past one ("date
-    passed"), or `taken` on a day more than TAKEN_ASK_DAYS ago ("result not out"); then
+    passed"), or `taken` on a day more than TAKEN_ASK_DAYS ago ("result not out") or with no
+    date ("no date": once dated, its result is asked about in time); then
     `overdue` (overdue_plans rows). Each {id, title, kind: "assessment", date (or None), why}."""
     today = date.fromisoformat(today) if isinstance(today, str) else today
     out = []
@@ -167,7 +168,7 @@ def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = 
         if a.get("private"):
             continue
         outcome, d = a.get("outcome") or "pending", _day(a.get("date") or "")
-        if outcome == "pending":
+        if outcome == "pending" or outcome == "taken" and d is None:  # no date, no result clock
             why = "no date" if d is None else "date passed" if d < today else None
         else:
             why = ("result not out" if outcome == "taken" and d

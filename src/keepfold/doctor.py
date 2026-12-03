@@ -775,6 +775,7 @@ def check_moved(root: Path | None) -> list[tuple[str, str, str, str]]:
 # %LOCALAPPDATA%, and each cached version of the Claude Code plugin under ~/.claude
 CHAT_SKILL = "Claude-Data/*/local-agent-mode-sessions/skills-plugin/*/*/skills/keepfold"
 CODE_SKILL = ".claude/plugins/cache/keepfold/keepfold/*/skills/keepfold"
+SKILL_ASSET = Path(__file__).parent / "assets" / "skill"  # the wheel's copy (force-include)
 SKILL_STALE = {
     "Claude Chat": "Your Claude Chat skill is older than this Keepfold: download "
                    "keepfold-skill.zip and upload it again (Settings → Capabilities → Skills).",
@@ -807,12 +808,13 @@ def _skill_hash(folder: Path, five: bool = False) -> str | None:
 def skill_copies(local: str | Path | None = None, home: Path | None = None,
                  shipped: Path | None = None) -> dict[str, bool]:
     """App ("Claude Chat", "Claude Code") -> whether its installed keepfold skill matches
-    this Keepfold's (`shipped`, default the checkout's skills/keepfold, either build), for each
-    app with a copy found; a copy that matches is enough (old plugin versions stay cached).
-    Read-only. {} when this Keepfold has no skill to compare with: an installed wheel ships
-    none. `local` and `home` default to %LOCALAPPDATA% and the home folder."""
+    this Keepfold's (`shipped`, either build), for each app with a copy found; a copy that
+    matches is enough (old plugin versions stay cached). Read-only. {} when this Keepfold has
+    no skill to compare with. `shipped` defaults to the wheel's copy (SKILL_ASSET), else the
+    checkout's; `local` and `home` default to %LOCALAPPDATA% and the home folder."""
     from keepfold.update import CHECKOUT
-    shipped = shipped or CHECKOUT / "skills" / "keepfold"
+    shipped = shipped or next((p for p in (SKILL_ASSET, CHECKOUT / "skills" / "keepfold")
+                               if (p / "SKILL.md").is_file()), SKILL_ASSET)
     want = {h for five in (False, True) if (h := _skill_hash(shipped, five))}
     if not want:
         return {}
