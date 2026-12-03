@@ -123,3 +123,30 @@ def test_han_text_is_bigrams_and_leaves_other_scripts_alone():
     assert han_text("学 react 框架") == "学 框架 架"
     for text in ("knapsack dp", "भारत का इतिहास", "കോഴിക്കോട് ബിരിയാണി", "café", ""):
         assert han_text(text) == ""
+
+
+def test_the_traditional_table_maps_single_characters_to_simplified():
+    from keepfold import textnorm
+    t = textnorm._t2s()
+    assert t[ord("資")] == "资" and t[ord("庫")] == "库" and t[ord("數")] == "数"
+    assert len(t) > 3000 and ord("数") not in t  # Simplified stays
+    assert textnorm.han_fold("數據庫索引") == "数据库索引"
+    assert textnorm.han_text("數據庫") == textnorm.han_text("数据库")
+    assert textnorm.han_text("貓") == "猫"  # a one-character run
+
+
+def test_text_without_han_never_loads_the_table(monkeypatch):
+    from keepfold import textnorm
+
+    def boom():
+        raise AssertionError("table loaded")
+    monkeypatch.setattr(textnorm, "_t2s", boom)
+    for text in ("knapsack dp", "भारत का इतिहास", "കോഴിക്കോട് ബിരിയാണി", "café", ""):
+        assert textnorm.han_text(text) == ""
+
+
+def test_full_width_latin_and_digits_fold_to_ascii():
+    assert norm("ＡＰＩ ｒｅａｄ ２０２６") == "API read 2026"
+    assert norm("ＡＰＩ数据") == "API数据"
+    assert norm(norm("Ｚａ０")) == "Za0"
+    assert norm("＠＿") == "＠＿"  # only letters and digits fold

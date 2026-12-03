@@ -13,8 +13,10 @@ literals, below: joiners and marks are invisible or hard to tell apart in source
 
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
+from pathlib import Path
 
 # The Combining Diacritical Marks (U+0300-036F) and their supplement (U+1DC0-1DFF) stay out:
 # remove_diacritics 2 already folds them for Latin (café -> cafe). CJK, Yi, Hangul syllables,
@@ -64,6 +66,11 @@ _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB
 # people type it, so "احمد" finds "أحمد" and back; after NFC, which composes alef + hamza
 _ALEFS = "".join(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)))
 _ALEF, _ALEFED = str.maketrans(dict.fromkeys(_ALEFS, chr(0x0627))), re.compile(f"[{_ALEFS}]")
+# Full-width digits and Latin letters (U+FF10-FF19, FF21-FF3A, FF41-FF5A) are their ASCII
+# twins, so "API" finds "ＡＰＩ" and back; the offset to ASCII is 0xFEE0 for all three runs
+_FW_CODES = [*range(0xFF10, 0xFF1A), *range(0xFF21, 0xFF3B), *range(0xFF41, 0xFF5B)]
+_FULLWIDTH_TO_ASCII = {c: c - 0xFEE0 for c in _FW_CODES}
+_FULLWIDTH = re.compile("[０-９Ａ-Ｚａ-ｚ]")
 # Malayalam's NFC compositions: the two-part vowel signs
 _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"),
             ("\u0d46\u0d57", "\u0d4c"))
@@ -84,6 +91,8 @@ def normalize_for_search(text: str) -> str:
             text = text.translate(dict.fromkeys(map(ord, _HAMZA)))
         if _ALEFED.search(text):
             text = text.translate(_ALEF)
+        if _FULLWIDTH.search(text):  # never NFC-free, so ASCII and the common scripts skip this
+            text = text.translate(_FULLWIDTH_TO_ASCII)
     if ZWJ in text:
         text = _CHILLU_RE.sub(lambda m: _CHILLU[m[1]], text)
     if any(c in text for c in _DROPPED):
@@ -113,6 +122,20 @@ HAN_RE = re.compile(f"{HAN}+")
 _HAN_OR_GLUED = re.compile(f"{HAN}+|(?<={HAN})[A-Za-z0-9_]+|[A-Za-z0-9_]+(?={HAN})")
 
 
+@functools.cache
+def _t2s() -> dict[int, str]:
+    """OpenCC's Traditional -> Simplified single-character table (assets/han_t2s.txt), loaded
+    once, on the first Han text. shortcut: character level only, so a regional word ("資料庫"
+    vs "数据库") or a one-to-many character is not unified; a phrase table would."""
+    lines = (Path(__file__).parent / "assets" / "han_t2s.txt").read_text("utf-8").splitlines()
+    return {ord(p[0]): p[1] for p in lines if p[:1] != "#" and len(p) == 2}
+
+
+def han_fold(run: str) -> str:
+    """`run` with every Traditional character as its Simplified one."""
+    return run.translate(_t2s())
+
+
 def han_bigrams(run: str) -> list[str]:
     """A Han run's overlapping bigrams; a one-character run is its character."""
     return [run[i:i + 2] for i in range(len(run) - 1)] or [run]
@@ -124,6 +147,6 @@ def han_text(text: str) -> str:
     '' for text without Han: English, Hindi and Malayalam rows add nothing."""
     if text.isascii() or not HAN_RE.search(text):
         return ""
-    return " ".join(t for m in _HAN_OR_GLUED.findall(text)
+    return " ".join(t for m in _HAN_OR_GLUED.findall(han_fold(text))
                     for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1
                               else [m]))

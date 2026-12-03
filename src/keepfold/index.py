@@ -26,7 +26,8 @@ from typing import Any
 
 from keepfold import translit
 from keepfold.levels import GLYPH
-from keepfold.textnorm import HAN_RE, MARKS, WORD_RE, han_bigrams, han_text, normalize_for_search
+from keepfold.textnorm import (HAN_RE, MARKS, WORD_RE, han_bigrams, han_fold, han_text,
+                               normalize_for_search)
 from keepfold.vault import (
     HEADING_RE,
     ID_RE,
@@ -154,6 +155,7 @@ def han_terms(word: str, phrase: bool = False) -> list[str]:
     them (BM25 grades a partial overlap), a one-character run as a prefix of the bigrams."""
     out = []
     for i, p in enumerate(re.split(f"({HAN_RE.pattern})", word)):
+        p = han_fold(p) if i % 2 else p  # the index folds Han to Simplified too
         if i % 2 == 0 and p:
             out.append(f'"{p}"*')
         elif len(p) == 1:

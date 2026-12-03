@@ -576,3 +576,17 @@ def test_fts_query_counts_a_repeated_word_once():
     assert fts_query("react React hooks", any_word=True) == fts_query("react hooks", any_word=True)
     assert fts_query('"two pointers" react React', syntax=True) == \
         fts_query('"two pointers" react', syntax=True) == '"two pointers" "react"*'
+
+
+def test_traditional_and_simplified_find_each_other_and_full_width_finds_ascii(vault):
+    for i, (title, body) in enumerate([
+            ("數據庫索引", "資料用B+樹存儲"), ("数据结构", "栈和队列"),
+            ("日记", "今天带小猫去打疫苗"), ("API notes", "ＲＥＳＴ ａｐｉ ２０２６")]):
+        vault.create_note("problem", f"p{i}", {"title": title}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("数据库")) == ids(idx.find("數據庫")) == ["p0"]  # either way round
+    assert ids(idx.find("资料")) == ["p0"]
+    assert ids(idx.find("貓")) == ids(idx.find("猫")) == ["p2"]
+    assert ids(idx.find("api")) == ids(idx.find("ＡＰＩ")) == ["p3"]
+    assert ids(idx.find("ＲＥＳＴ")) == ids(idx.find("rest")) == ["p3"]
+    assert ids(idx.find("2026")) == ids(idx.find("２０２６")) == ["p3"]
