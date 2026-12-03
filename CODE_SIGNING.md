@@ -1,6 +1,6 @@
 # Code signing policy
 
-**The Keepfold installer is not signed yet.** Windows may say it "protected your PC" when you run `KeepfoldSetup.exe`, and Windows 11 with Smart App Control on blocks it. Keepfold plans to apply to SignPath Foundation, which offers free code signing to open-source projects. Until signing is approved, this page describes the policy Keepfold will follow, not something already in effect. See [docs/INSTALL.md](docs/INSTALL.md) for what to do meanwhile.
+**The Keepfold installer is not signed yet.** Windows may say it "protected your PC" when you run `KeepfoldSetup.exe`, and Windows 11 with Smart App Control on may block it. Keepfold plans to apply to SignPath Foundation, which offers free code signing to open-source projects. Until signing is approved, this page describes the policy Keepfold will follow, not something already in effect. See [docs/INSTALL.md](docs/INSTALL.md) for what to do meanwhile.
 
 If signing is approved, this notice will apply to the Windows releases:
 
@@ -22,7 +22,7 @@ Every release signature needs a manual approval. For now one person holds all th
 | Reviewer | `<owner: GitHub handle, or a second reviewer if there is one>` | Reviews the changes in a release |
 | Approver | `<owner: GitHub handle>` | Approves each signing request |
 
-Everyone with a role uses multi-factor authentication on GitHub and on SignPath.
+Everyone with a role will use multi-factor authentication on GitHub and on SignPath.
 
 ## Privacy
 
