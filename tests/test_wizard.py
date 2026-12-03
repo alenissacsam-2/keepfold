@@ -604,3 +604,13 @@ def test_temp_refused_off_windows_never_says_windows(monkeypatch):
         assert "system's temporary folder" in wizard.temp_refused()
         with pytest.raises(ValueError, match=example):
             wizard.vault_path("relative/folder")
+
+
+def test_setup_trusts_a_model_server_at_localllm_url(runners):
+    """llama.cpp (or another server) at localllm.url with no runner: Keepfold has no list of its
+    models, so the test step is done once a model is named and switched on."""
+    from keepfold import taint
+    taint.write_config({"localllm": {"enabled": True, "model": "my-model", "url": "http://127.0.0.1:8080"}})
+    assert wizard.state(None)["test"]["done"]
+    taint.write_config({"localllm": {"enabled": True, "model": "my-model"}})  # no url, no list
+    assert not wizard.state(None)["test"]["done"]

@@ -321,8 +321,9 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
     cfg = status.config().get("localllm")
     cfg = cfg if isinstance(cfg, dict) else {}
     want, by = str(cfg.get("model") or ""), cfg.get("runner")
-    held = bool(want) and any(_holds(x, want) for x in have if by not in RUNNERS
-                              or x["runner"] == by)
+    held = bool(want) and (
+        (by not in RUNNERS and bool(cfg.get("url")))  # llama.cpp etc.: no model list to check
+        or any(_holds(x, want) for x in have if by not in RUNNERS or x["runner"] == by))
     from keepfold import cli
     o_state = _ollama_state(ollama)
     l_state = "not_installed" if lms_exe is None else "running" if q["server_port"] else "stopped"

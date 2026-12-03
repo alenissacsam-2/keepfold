@@ -1523,7 +1523,7 @@
       larger.length ? moreSizes('llm', 'llm-more', larger.map((o) => row(o.label, o.size, `${o.tradeoff} ${LARGER}`, [fill(o)])), false) : null,
       h('div', { class: 'field' }, h('label', { for: 'llm-pull', text: 'Model name' }),
         h('div', { class: 'inline' }, name, btn('Download', pull)),
-        h('p', { class: 'help' }, 'A name from ', ext('https://ollama.com/library', 'ollama.com/library'), ', like qwen3.5:4b. Ollama must be running. Cloud models are refused.')));
+        h('p', { class: 'help' }, 'A name from ', ext('https://ollama.com/library', 'ollama.com/library'), ', like qwen3.5:2b. Ollama must be running. Cloud models are refused.')));
     put('llm', runner, model, download);
   }
 
