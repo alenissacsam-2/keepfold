@@ -18,6 +18,10 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXAM_TITLE = re.compile(r"\b(?:exams?|tests?|interviews?|OAs?|online assessments?|aptitude|"
                         r"quiz(?:zes)?)\b", re.I)
 PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.I)
+# a to-do that starts with one of these is work toward a test, a real commitment: it stays a loop
+PREP_VERB = re.compile(r"(?:prepare|prep|study|revise|revision|practice|practise|review|read|"
+                       r"finish|complete|solve|book|register|apply|submit|send|email|call|"
+                       r"work\s+on)\b", re.I)
 
 
 def parse_day(value) -> dt.date | None:
@@ -220,6 +224,16 @@ def todos(text: str, day: dt.date) -> list[dict]:
     return out
 
 
+def _exam_kind(title: str) -> str | None:
+    """The assessment kind a to-do's words name (interview, oa, test), else None."""
+    t = title.casefold()
+    for kind, words in (("interview", "interviews?"), ("oa", "oas?|online assessments?|aptitude"),
+                        ("test", "exams?|tests?|quiz(?:zes)?")):
+        if re.search(rf"\b(?:{words})\b", t):
+            return kind
+    return None
+
+
 def _fold(title: str) -> str:
     """A loop title for matching (claims.norm's folding), its pinned days out, so a note
     re-imported on another day still matches."""
@@ -248,8 +262,10 @@ def _known(vault: Vault) -> dict:
     from keepfold import importers
     from keepfold.index import _edge_targets
     labels, origins, out = set(importers.LABELS.values()), {}, {}
-    for n in vault.iter_notes("loop"):
-        rec = {"id": n.id, "status": str(n.fields.get("status") or "open")}
+    for n in (*vault.iter_notes("loop"), *vault.iter_notes("assessment")):
+        # an assessment's outcome is never "open", so a ticked to-do never touches it
+        rec = {"id": n.id, "status": str(n.fields.get("status") or n.fields.get("outcome")
+                                         or "open")}
         f = _fold(str(n.fields.get("title") or ""))
         for pid in _edge_targets(n.fields.get("related")):
             if pid not in origins:
@@ -268,8 +284,12 @@ def from_notes():
     note whose day is within LOOP_DAYS of today and not ticked, it becomes a `loop` page
     (commitment, open, related to the note's page, dated the note's day, `due` when it has one,
     private when the page is), at most MAX_LOOPS per run; one claims.unsafe flags makes none.
-    A to-do that reads as an exam or interview makes no loop (counted: loops_exam).
-    Counts go to the run's report: loops, loops_over (past the cap), loops_unsafe, loops_exam."""
+    A to-do that reads as an exam, test or interview itself (EXAM_TITLE, and not starting with
+    a PREP_VERB: "prepare for the DBMS test" is a loop) becomes a pending `assessment` page
+    instead (title the to-do, `date` its due day when it has one, a guessed `kind`, related to
+    the note's page, private when the page is), once per page and title like a loop, outside
+    MAX_LOOPS. Counts go to the run's report: loops, loops_over (past the cap), loops_unsafe,
+    loops_exam (assessments made)."""
     known, taken = None, set()
 
     def made(vault: Vault, it, pid: str, private: bool, r: dict) -> None:
@@ -299,13 +319,29 @@ def from_notes():
                 continue
             if t["done"] or not recent:
                 continue
-            if EXAM_TITLE.search(t["title"]):  # an exam or interview is a dated assessment
-                r["loops_exam"] = r.get("loops_exam", 0) + 1
-                continue
+            exam = bool(EXAM_TITLE.search(t["title"])) and not PREP_VERB.match(t["title"])
             why = "loops_unsafe" if claims.unsafe(t["line"]) else \
-                "loops_over" if r.get("loops", 0) >= MAX_LOOPS else None
+                "loops_over" if not exam and r.get("loops", 0) >= MAX_LOOPS else None
             if why:
                 r[why] = r.get(why, 0) + 1
+                continue
+            if exam:  # an exam or interview itself is a pending assessment, not a loop
+                fields = {"title": t["title"], "outcome": "pending", "related": [f"[[{pid}]]"],
+                          **({"kind": k} if (k := _exam_kind(t["title"])) else {}),
+                          **({"date": t["due"]} if t["due"] else {}),
+                          **({"private": True} if private else {})}
+                aid = sources._free_id(vault, (slugify(t["title"]) or "test")[:81].rstrip("-."),
+                                       taken)
+                try:
+                    vault.create_note("assessment", aid, fields,
+                                      f"# {t['title']}\n\nFrom [[{pid}]]: {t['line']}\n")
+                except VaultError:  # a secret the write scan refuses, or the id taken meanwhile
+                    r["loops_unsafe"] = r.get("loops_unsafe", 0) + 1
+                    continue
+                known[("p", pid, f)] = rec = {"id": aid, "status": "pending"}
+                if origin:
+                    known[("o", origin, f)] = rec
+                r["loops_exam"] = r.get("loops_exam", 0) + 1
                 continue
             fields = {"title": t["title"], "kind": "loop", "loop_type": "commitment",
                       "status": "open", "related": [f"[[{pid}]]"], "date": it.date,

@@ -162,16 +162,61 @@ def test_the_night_pass_proposes_no_project_for_a_sprint_or_a_test():
     assert [p[0] for p in props] == ["project"]
 
 
-# ---- 21: a notes to-do about an exam makes no loop --------------------------------------------
+# ---- 21: a notes to-do about an exam is a pending assessment; a prep to-do stays a loop -------
 
 
-def test_a_notes_exam_todo_makes_no_loop(root_plain):
-    v, r = Vault(root_plain), {}
-    it = SimpleNamespace(date=dt.date.today().isoformat(), origin="",
-                         text="# Plan\n\nTODO: Acme interview 2026-12-10\nTODO: water the plants\n")
-    loops.from_notes()(v, it, "notes-plan", False, r)
-    assert r["loops"] == 1 and r["loops_exam"] == 1
+def _import(v, text, private=False):
+    it = SimpleNamespace(date=dt.date.today().isoformat(), origin="", text=text)
+    r, made = {}, loops.from_notes()
+    made(v, it, "notes-plan", private, r)
+    return r, made, it
+
+
+def test_a_notes_exam_todo_becomes_a_dated_pending_assessment(root_plain):
+    v = Vault(root_plain)
+    r, _, _ = _import(v, "# Plan\n\n- [ ] TODO: Acme interview by 2026-12-10\n"
+                         "TODO: Beta online assessment\nTODO: water the plants\n")
+    assert r["loops"] == 1 and r["loops_exam"] == 2
     assert [n.id for n in v.iter_notes("loop")] == ["water-the-plants"]
+    got = {n.id: n.fields for n in v.iter_notes("assessment") if n.id != "acme-oa-2026"}
+    a, b = got["acme-interview-by-2026-12-10"], got["beta-online-assessment"]
+    assert (a["kind"], a["date"], a["outcome"]) == ("interview", "2026-12-10", "pending")
+    assert (b["kind"], "date" in b, b["outcome"]) == ("oa", False, "pending")
+    assert a["related"] == ["[[notes-plan]]"] and "private" not in a
+    from keepfold import planner
+
+    assert {x["id"] for x in planner.assessments(v)} >= set(got)  # the app's lists see them
+
+
+def test_a_private_notes_exam_todo_makes_a_private_assessment(root_plain):
+    v = Vault(root_plain)
+    _import(v, "TODO: Gamma test\n", private=True)
+    assert v.read("assessment", "gamma-test").fields["private"] is True
+
+
+@pytest.mark.parametrize("todo", ["prepare for the DBMS test", "Prep for the Acme interview",
+                                  "study for the exam", "work on the OA", "Book the interview",
+                                  "Revise for the quiz by 2026-12-10", "email Acme about the OA"])
+def test_a_prep_todo_stays_a_loop(root_plain, todo):
+    v = Vault(root_plain)
+    r, _, _ = _import(v, f"TODO: {todo}\n")
+    assert r["loops"] == 1 and "loops_exam" not in r
+    assert len(list(v.iter_notes("loop"))) == 1
+    assert [n.id for n in v.iter_notes("assessment")] == ["acme-oa-2026"]
+
+
+def test_a_reimport_makes_no_second_assessment(root_plain):
+    v = Vault(root_plain)
+    text = "TODO: Acme interview by 2026-12-10\nTODO: prepare for the DBMS test\n"
+    r, made, it = _import(v, text)
+    assert (r["loops"], r["loops_exam"]) == (1, 1)
+    r2 = {}
+    made(v, it, "notes-plan", False, r2)  # the same run again
+    r3 = {}
+    loops.from_notes()(v, it, "notes-plan", False, r3)  # a later run
+    assert r2 == {} and r3 == {}
+    assert len(list(v.iter_notes("assessment"))) == 2  # the fixture's and the one made
+    assert len(list(v.iter_notes("loop"))) == 1
 
 
 # ---- 2: a result sent by company finds the page the chat added --------------------------------
