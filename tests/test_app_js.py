@@ -2073,6 +2073,66 @@ def test_chat_evidence_line_says_certainty_horizon_and_what_replaced_what(
                             "Changed: New job (12 Mar 2026) replaces Old job (5 Jan 2026)"]
 
 
+MODEL_OFF = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'chat').fire('click');
+    await tick();
+    const ev = (o) => JSON.stringify(o) + '\n';
+    const ask = async (q, off) => {
+      DATA.stream = [ev({ t: 'start', model: 'Keepfold' }) + ev({ t: 'tok', s: 'Your day.' })
+        + ev({ t: 'src', sources: [], certainty: 'exact', ...(off ? { model_off: off } : {}) }) + ev({ t: 'done', seconds: 1 })];
+      $('chat-input').value = q;
+      $('chat-input').fire('keydown', { key: 'Enter', shiftKey: false });
+      await tick();
+      const bots = $('chat-log').querySelectorAll('.msg').filter((m) => m.className === 'msg bot');
+      return bots[bots.length - 1];
+    };
+    const line = (b) => { const p = b.childNodes[1]; return p && p.tagName === 'P' ? [p.textContent, p.querySelectorAll('button').map((x) => x.textContent)] : null; };
+    const on = await ask('a', { say: 'The local model is off.', act: 'on' });
+    out.on = line(on);
+    on.querySelectorAll('button').find((x) => x.textContent === 'Turn on').fire('click');
+    await tick();
+    out.llmShown = !$('s-llm').hidden;
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'chat').fire('click');
+    await tick();
+    const lms = await ask('b', { say: 'LM Studio is not running.', act: 'lms', model: 'qwen3.5-2b' });
+    out.lms = line(lms);
+    lms.querySelectorAll('button').find((x) => x.textContent === 'Start LM Studio').fire('click');
+    await tick();
+    out.posts = fetched.filter((f) => f.method === 'POST' && f.path === '/api/llm/load').map((f) => f.body);
+    out.plain = line(await ask('c', { say: '<b>The local model</b> is not running.' }));
+    out.none = line(await ask('d', null));
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_chat_says_when_no_local_model_wrote_the_answer_with_one_action(
+        root_committed, tmp_path, monkeypatch):
+    """chat.model_off's line over an answer: Turn on opens the local model setting, Start LM
+    Studio loads the configured model through /api/llm/load; plain text; none without it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    routes = _sweep_routes(root_committed, monkeypatch)
+    routes["/api/chat"]["chats"] = []
+    routes["/api/llm/load"] = {"ok": True}
+    out = _run(node, tmp_path, "modeloff", MODEL_OFF, {"routes": routes, "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["on"] == ["The local model is off. Turn on", ["Turn on"]] and out["llmShown"]
+    assert out["lms"] == ["LM Studio is not running. Start LM Studio", ["Start LM Studio"]]
+    assert [json.loads(b) if isinstance(b, str) else b for b in out["posts"]] == [
+        {"model": "qwen3.5-2b"}]
+    assert out["plain"] == ["<b>The local model</b> is not running. ", []]
+    assert out["none"] is None
+
+
 HIST = HARNESS[:HARNESS.index("const out = {};")] + r"""
 const out = { errors };
 const go = async (s) => { nav.querySelectorAll('button').find((b) => b.dataset.s === s).fire('click'); await tick(); };

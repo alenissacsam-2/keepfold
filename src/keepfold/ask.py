@@ -109,6 +109,8 @@ def _dated(vault: Vault, idx: Index, between: tuple[str, str], topic: str) -> li
         n = idx._notes[i]
         out.append(_note(vault, i, n, paths[i], semantic._chunk_text(n, 0),
                          "chat" if semantic.is_chat(n) else "note", day=d))
+    for p in out if score else ():  # how close each is to `topic`: `noise` reads it
+        p["_cos"] = score.get(p["path"], 0.0)
     if score:
         return sorted(out, key=lambda p: (-score.get(p["path"], -1.0), p["path"]))
     return sorted(out, key=lambda p: (p["day"], p["path"]), reverse=True)
@@ -346,11 +348,12 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     the services before its cut)) fused by `_fuse`, deduped by path (a visit by key), no
     near-copy of a passage already taken (NEAR), at most `k`, cut to `budget` characters in
     all (None: BUDGET, what a 2B model reads); none when the search found only noise
-    (ABSTAIN_COVER). `sources` turns SOURCES off one by one; `private` is off unless the
-    caller turns it on (Chat's switch, ask's `private`). With `between` (first and last ISO
-    day) only pages dated inside it or that held then, then the pages of those days by `topic`
-    (`_dated`); other undated pages drop out. `at` and `len`: the
-    passage's span in its page's body, for Chat's passage view (`chat.passage`). `stats` gets
+    (ABSTAIN_COVER), and `noise`: True on each passage that is (`results` drops it).
+    `sources` turns SOURCES off one by one; `private` is off unless the caller turns it on
+    (Chat's switch, ask's `private`). With `between` (first and last ISO day) only pages
+    dated inside it or that held then, then the pages of those days by `topic` (`_dated`);
+    other undated pages drop out. `at` and `len`: the passage's span in its page's body, for
+    Chat's passage view (`chat.passage`). `stats` gets
     {"matched"}: how many pages the search found under the switches (and in the range), of
     which at most `k` are read (Chat's coverage line), and "more": True when a source returned
     its full `want` hits. shortcut: `_dated` lists no private note
@@ -466,7 +469,12 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     if between is None and ex.get("cos") and out and max(p.get("_cos", 1.0) for p in out) \
             < semantic.min_cos() and max(p.get("_cover", 0.0) for p in out) < ABSTAIN_COVER:
         out = []
+    floor = semantic.min_cos()
     for p in out:
+        # R3f for one passage: under the floor and few of the question's terms (a day's page
+        # listed for no topic has no score): `results` leaves it out
+        if p.get("_cos", floor) < floor and p.get("_cover", 0.0) < ABSTAIN_COVER:
+            p["noise"] = True
         for key in ("_id", "_cos", "_cover"):
             p.pop(key, None)
         p.update(spans.get(p["path"], {}))  # `header`'s point-in-time label
@@ -691,28 +699,41 @@ def _attribute(sentence: str, nums: set[int], holds: list[set], asked: set) -> s
 
 
 SHOWN = "No local model answered, so these are the pages Keepfold's search found{why}:"
-SHOWN_NONE = "No local model answered, and Keepfold's search found nothing for this{why}."
+FOUND = "These are the pages Keepfold's search found{why}:"  # Chat's own line says why
+SHOWN_NONE = "I couldn't find that in Keepfold{why}."
 _KINDS = {"note": "note", "chat": "saved AI chat", "browse": "browsing", "file": "file"}
+_SEARCHED = (("notes", "notes"), ("chats", "saved AI chats"), ("browsing", "browsing"),
+             ("private", "private pages"))
 
 
-def results(found: list[dict], question: str, today: date, why: str = "") -> str:
+def results(found: list[dict], question: str, today: date, why: str = "",
+            sources: dict | None = None, model_line: bool = True) -> str:
     """The search results as the answer when no local model reads them: one plain line
-    (SHOWN), what the search understood (`Query.explain`, when it understood a date, an
-    order or a service), then a line per passage, its title, kind, day and first sentence,
-    cited [n]; ordered by day when the question asks for the earliest or latest (outside its
-    date phrase), else by rank. `found` is sorted in place so its [n] stay its order."""
-    from keepfold import chat_pages, chat_study, query
+    (SHOWN; FOUND without `model_line`, when Chat says why itself), what the search understood
+    (`Query.explain`, when it understood a date, an order or a service), then a line per
+    passage, its title, kind, day and first sentence (navigation lines skipped), cited [n];
+    ordered by day when the question asks for the earliest or latest (outside its date
+    phrase), else by rank. A `noise` passage is left out: with none left, SHOWN_NONE and one
+    line of what was searched (`sources`: Chat's switches, else notes, chats and browsing).
+    `found` is filtered and sorted in place so its [n] stay its order."""
+    from keepfold import chat_pages, chat_study, prime, query
 
     q = query.parse(question, today)
-    found[:] = q.order(found, weak=_weak)  # by day, undated last; stable: rank in a day
+    # by day, undated last; stable: rank in a day
+    found[:] = q.order([p for p in found if not p.get("noise")], weak=_weak)
     why = f" ({why})" if why else ""
     said = [q.explain()] if q.explain() else []
     if not found:
-        return "\n\n".join([SHOWN_NONE.format(why=why), *said])
-    out = [SHOWN.format(why=why), *said, ""]
+        on = [w for k, w in _SEARCHED if (sources or SOURCES).get(k)]
+        where = ", ".join(on[:-1]) + " and " + on[-1] if len(on) > 1 else "".join(on)
+        return "\n".join([SHOWN_NONE.format(why=why), f"Looked in your {where or 'nothing'}.",
+                          *said])  # `said`: the explain line every search path shares
+    out = [(SHOWN if model_line else FOUND).format(why=why), *said, ""]
     for n, p in enumerate(found, 1):
         first, _, after = p["text"].partition("\n")  # a page's passage opens with its title
         body = after if first.strip() == str(p["title"]).strip() else p["text"]
+        body = "\n".join(ln for ln in body.splitlines()  # no "Up: [[...]]" or "Source: ..."
+                         if not (prime._NAV_LINE.fullmatch(ln) or _SOURCE_LINE.match(ln)))
         lead = chat_study._title(chat_pages.lead(body, 1, chat_pages.LEAD_MAX))
         day = f" · {_days(p['day'])}" if p.get("day") else ""
         out.append(f"- **{chat_study._title(p['title']) or p['path']}** · "
@@ -756,7 +777,7 @@ def ask(vault: Vault, question: str, k: int = 8, runner=None, private: bool = Fa
                       topic=q.topic if q.span and not q.bare else "", reading=q)
     said = {"explain": q.explain()} if q.explain() else {}
     if runner is None:  # the search results, shown as found
-        answer = results(found, question, today)
+        answer = results(found, question, today, sources={**SOURCES, "private": private})
         return {"answer": answer, "sources": [{"n": n, "path": p["path"], "title": p["title"]}
                                               for n, p in enumerate(found, 1)],
                 "model": "Keepfold search (no local model)", **said}

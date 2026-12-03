@@ -846,7 +846,7 @@
           || (extra[x.path] = extra[x.path] || { path: x.path, kind: 'note', at: 0, len: 0 });
         return h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': String(shown === s), text: x.title || x.path, onclick: () => open(s) });
       };
-      el.replaceChildren(who, m.facts ? factsBox(m.facts) : '', body, copy, sourceRow(m.sources, m.searched, open, shown) || '',
+      el.replaceChildren(who, m.off && !streaming ? offLine(m.off) : '', m.facts ? factsBox(m.facts) : '', body, copy, sourceRow(m.sources, m.searched, open, shown) || '',
         ...evidenceRows(m, streaming, pageLink),
         shown ? passageView(shown, p, () => open(shown)) : '',
         cov && !streaming ? h('p', { class: 'ink-3 small cov', text: `Read ${cov.read} of ${cov.matched}${cov.more ? '+' : ''} match${cov.matched === 1 && !cov.more ? '' : 'es'}`
@@ -858,6 +858,12 @@
     };
     draw(false);
     return { el, draw };
+  }
+  // the server's chat.model_off: no local model wrote this answer, why, and the one way to fix it
+  function offLine(o) {
+    const act = o.act === 'on' ? btn('Turn on', () => show('llm', true), 'btn quiet')
+      : o.act === 'lms' ? btn('Start LM Studio', () => job('/api/llm/load', { model: o.model }), 'btn quiet') : '';
+    return h('p', { class: 'ink-3 small' }, h('span', { text: o.say }), ' ', act);
   }
   function userMsg(m) {
     return h('div', { class: 'msg you' }, h('div', { class: 'who', text: 'You' }), h('div', { class: 'md' }, ...md(m.text, () => {})));
@@ -1242,6 +1248,7 @@
           else if (ev.t === 'src') {
             m.sources = ev.sources; m.searched = ev.searched || []; m.coverage = ev.coverage; m.unquoted = ev.unquoted || [];
             m.certainty = ev.certainty; m.horizon = ev.horizon; m.conflicts = ev.conflicts || [];
+            m.off = ev.model_off;
           }
           else if (ev.t === 'err') failed = ev;
           if (ev.t !== 'err') { bot.draw(ev.t !== 'done'); followEnd(); }

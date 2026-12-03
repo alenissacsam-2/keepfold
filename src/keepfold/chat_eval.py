@@ -104,7 +104,9 @@ def _visits(sp: dict) -> list:
                 title = titles[(di + i) % len(titles)]
                 slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
                 start = datetime(d.year, d.month, d.day, 12, i, tzinfo=TZ).astimezone(UTC)
-                out.append(sources.Visit(start, f"https://{s['site']}/{slug}", title, 60.0,
+                url = s["urls"][(di + i) % len(titles)] if s.get("urls") else \
+                    f"https://{s['site']}/{slug}"  # `urls`: one per title (a video's watch url)
+                out.append(sources.Visit(start, url, title, 60.0,
                                          source="chrome/Default",
                                          native=f"eval:{s['site']}:{day}:{i}"))
     return out

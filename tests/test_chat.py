@@ -1403,8 +1403,9 @@ def test_the_runner_is_only_looked_up_when_the_model_is_needed(vault):
     assert not asked and [e["model"] for e in events if e["t"] == "start"] == ["Keepfold"]
     _, events = _turn(vault, None, "what is Dijkstra's algorithm?", find)
     assert asked == [1] and not [e for e in events if e["t"] == "err"]
-    assert "".join(e["s"] for e in events if e["t"] == "tok") == ask.SHOWN_NONE.format(
-        why=" (only a loopback runner)")  # no page on Dijkstra: the search found nothing
+    said = "".join(e["s"] for e in events if e["t"] == "tok")
+    assert said == ask.SHOWN_NONE.format(why=" (only a loopback runner)") + "\nLooked in your " \
+        "notes, saved AI chats, browsing and private pages."  # no page on Dijkstra: nothing
 
 
 def test_a_site_the_model_filed_under_a_dont_save_category_is_never_listed(vault):

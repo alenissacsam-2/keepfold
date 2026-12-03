@@ -19,7 +19,8 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
 
@@ -431,13 +432,14 @@ def asks_sites(text: str, today: date | None = None) -> bool:
 
 
 def site_list(vault: Vault, text: str, got, sources: dict,
-              today: date | None = None) -> str | None:
-    """The answer to a question asking for a list of sites, or None for any other question:
+              today: date | None = None, force: bool = False) -> str | None:
+    """The answer to a question asking for a list of sites (`asks_sites`, or `force`), or None
+    for any other question:
     every site visited in `got`'s days (None: all days), most visits first, with its category
     and the local model's one-line description, under Chat's own source switches (`browsing`,
     `private`) and the browsing settings (a denied or Don't save site is never stored)."""
     today = today or _today()
-    if not asks_sites(text, today):
+    if not force and not asks_sites(text, today):
         return None
     b = _BROWSER.search(text)
     if not (sources.get("browsing") or sources.get("private")):
@@ -625,14 +627,15 @@ def _day_page(vault: Vault, day: str, sources: dict) -> dict | None:
 
 
 def watch_list(vault: Vault, text: str, got, sources: dict, today: date | None = None,
-               cite: list | None = None) -> str | None:
-    """The answer to a question about what the person watched (`asks_watch`), else None: the
+               cite: list | None = None, q: dict | None = None) -> str | None:
+    """The answer to a question about what the person watched (`asks_watch`, or `q` in its
+    shape), else None: the
     videos of `got`'s days (None: all days) from the browsing store, newest first (earliest
     first when asked), grouped by day, each with its title, YouTube channel and service, at
     most WATCH_SHOWN; a count for "how many"; one for "the earliest/latest video". The day
     pages it lists go into `cite` as sources, each cited [n] on its day."""
     today = today or _today()
-    if (q := asks_watch(text, today)) is None:
+    if q is None and (q := asks_watch(text, today)) is None:
         return None
     if not (sources.get("browsing") or sources.get("private")):
         return "Browsing is switched off in Chat settings, so I cannot list what you watched."
@@ -697,6 +700,73 @@ def watch_list(vault: Vault, text: str, got, sources: dict, today: date | None =
     if n > WATCH_SHOWN:
         out.append(f"- and {n - WATCH_SHOWN} more")
     return "\n".join(out + tail)
+
+
+# ---- liked songs: the Spotify import's liked songs page, by code, no model ---------------------
+
+_SONG = re.compile(r"\b(?:songs?|tracks?|music|gaane|gaana|paattu\w*|pattukal\w*)\b|गाने|गाना"
+                   r"|गीत|പാട്ട്\S*", re.I)
+_LIKED = re.compile(r"\b(?:liked?|loved?|saved|favou?rites?|hearted|pasand)\b|पसंद|ഇഷ്ട\S*"
+                    r"|\bishta\w*", re.I)
+# words a plain "which songs did I like" holds; any other is a topic ("songs like Tum Hi Ho")
+_LIKE_WORDS = _WATCH_WORDS | frozenset(
+    "song songs track tracks music like liked likes love loved saved favourite favorite "
+    "favourites favorites hearted spotify gaane gaana pasand hai hain kaunse kaun kiye "
+    "paattu paattukal pattukal cheytha cheythath ishtapetta ishtappetta ishtamulla "
+    "गाने गाना गीत पसंद है हैं किए किये പാട്ട് പാട്ടുകൾ ഇഷ്ടപ്പെട്ട ലൈക്ക് ചെയ്ത".split())
+LIKED_SHOWN = 40
+NO_LIKES = ("No liked songs are imported in Keepfold. Add your Spotify account data in Setup "
+            "(its YourLibrary.json holds the songs you liked); YouTube Music likes are not "
+            "imported yet.")
+_LIKED_LINE = re.compile(r"^- (.+?) — (.+)$", re.M)  # life_sources' liked songs page
+# a music service whose likes are never imported: its question is not answered from Spotify's
+_OTHER_MUSIC = re.compile(r"(you\s*tube(?:\s+music)?|\byt(?:\s+music)?\b|apple\s+music"
+                          r"|jio\s*saavn|\bsaavn\b|wynk|amazon\s+music|soundcloud|deezer|tidal)",
+                          re.I)
+
+
+def asks_likes(text: str) -> bool:
+    """Whether `text` asks for the person's own liked songs ("what all songs did I like?", "my
+    liked songs on Spotify", "maine kaunse gaane like kiye"): no topic, no advice."""
+    if not (_SONG.search(text) and _LIKED.search(text)) or _WATCH_ADVICE.search(text) \
+            or re.search(r"\bwould\b", text, re.I) \
+            or not (_WATCH_ME.search(text) or qparse.ME_IN.search(text)):
+        return False
+    return not {w for w in topic(text, (0, 0)).split() if not w.isdigit()} - _LIKE_WORDS
+
+
+def liked_songs(vault: Vault, text: str, sources: dict, cite: list | None = None) -> str:
+    """The songs the Spotify import's liked songs page lists (`life_sources.LIKED`), as its
+    export orders them (it has no dates), at most LIKED_SHOWN, its page cited [1]; NO_LIKES
+    when no such page is there, and a plain no when `text` asks about another service's likes.
+    Under Chat's `notes` switch (a private page: `private`)."""
+    from keepfold import life_sources
+
+    if (other := _OTHER_MUSIC.search(text)) and not re.search(r"spotify", text, re.I):
+        return (f"No liked songs from {' '.join(other[1].split())} are imported in Keepfold: "
+                "only Spotify's liked songs can be imported.")
+    if not (sources.get("notes") or sources.get("private")):
+        return "Notes are switched off in Chat settings, so I can't read your liked songs."
+    with _INDEX_LOCK:
+        idx = _index(vault)
+        pages = [(i, n) for i, n in idx._notes.items() if sources.get("notes")]
+        if sources.get("private"):
+            pages += [(i, n) for i, (_, n) in ask.private_pages(vault, idx).items()]
+    mine = [(i, n) for i, n in pages if n["kind"] == "resource" and n["title"] ==
+            life_sources.LIKED and (m := ask._SOURCE_LINE.search(n["body"][:600]))
+            and m[1].strip() == "Spotify"]
+    songs = [(chat_study._title(t), chat_study._title(a)) for _, n in mine[:1]
+             for t, a in _LIKED_LINE.findall(n["body"])]
+    if not songs:
+        return NO_LIKES
+    if cite is not None:
+        cite += _page_passages(vault, [mine[0][0]])
+    mark = " [1]" if cite else ""
+    n = len(songs)
+    return "\n".join([f"**{n} liked song{'s' * (n != 1)}** on Spotify{mark}, in the order its "
+                      "export lists them (it holds no dates):", "",
+                      *[f"- **{t}** · {a}" for t, a in songs[:LIKED_SHOWN]],
+                      *([f"- and {n - LIKED_SHOWN} more"] if n > LIKED_SHOWN else [])])
 
 
 DIGEST_SHOWN = 10  # lines per digest section
@@ -981,6 +1051,31 @@ def _facts_runner(runner):
         except ValueError:  # a refused localllm setting: the facts in plain words instead
             return None
     return runner if _local(runner) else None
+
+
+MODEL_OFF = "The local model is off, so Keepfold answered from its own data, with no model."
+MODEL_DOWN = "{name} is not running, so Keepfold answered from its own data, with no model."
+
+
+def model_off(asked, used) -> dict | None:
+    """The one line the app's Chat shows over an answer no local model wrote, when its local
+    model is off or not running: {say, act}, act "on" (Turn on: the local model setting) or
+    "lms" with the configured `model` (Start LM Studio: its server, then the model, never a
+    download); None when a model runs, or `asked` (`reply`'s runner) is no lookup (a Runner,
+    None: tests, the Chat test). `used`: the runner the turn found (None: none answered), or
+    `asked` when it never looked; then the runners are asked, starting nothing."""
+    if not callable(asked) or isinstance(asked, localllm.Runner) or _local(used):
+        return None
+    config = taint.config()
+    if not localllm.enabled(config):
+        return {"say": MODEL_OFF, "act": "on"}
+    if used is asked and localllm.status(config)["runner"] is not None:
+        return None
+    _, cfg = localllm._cfg(config)
+    model = str(cfg.get("model") or "")
+    if cfg.get("runner") == "lmstudio" and model and localllm._lms_exe(cfg) is not None:
+        return {"say": MODEL_DOWN.format(name="LM Studio"), "act": "lms", "model": model}
+    return {"say": MODEL_DOWN.format(name="The local model")}
 
 
 def _made_with_off(m: dict, sources: dict) -> bool:
@@ -1331,11 +1426,86 @@ def _code_pages(vault: Vault, fq: dict, facts: dict, sources: dict, stats: dict)
     return found
 
 
+INTENTS = Path(__file__).parent / "assets" / "chat_intents.json"  # example questions per intent
+# (floor, margin) of `intent` per search model: the best intent's closest example must score the
+# floor and beat the next intent's by the margin. Picked on the 68 `paraphrases` of
+# tests/fixtures/chat_personal.json (33 routable, 35 that must not route), 3 Dec 2026: bge-small
+# 0.87/0.05 routes 20 of 33 with 0 wrong (0.85/0.05: 22, 1 wrong); EmbeddingGemma 0.88/0.05
+# routes 22 with 0 wrong (0.87/0.05: 22, 1 wrong). The highest-routing zero-wrong pair with a
+# margin of 0.05 or more; a model not listed (a later preset, a test's fake) gets INTENT_BAR
+INTENT_BARS = {"BAAI/bge-small-en-v1.5": (0.87, 0.05),
+               "onnx-community/embeddinggemma-2-ONNX": (0.88, 0.05)}
+INTENT_BAR = (0.90, 0.05)
+_INTENT_MEMO: builtins.list = [None, [], None]  # [embed, labels, the examples' vectors]
+
+
+def intent(vault: Vault, text: str) -> str | None:
+    """What `text` asks by meaning, when no rule did: the INTENTS label (digest, range, watch,
+    sites, likes; "none" is no route) whose closest example clears INTENT_BARS. Only with the
+    search model already set up (`semantic.embedder_at`); None without it, for a question its
+    cosine means nothing for (`semantic.cosine_counts`), or under the floor or margin."""
+    embed = semantic.embedder_at(vault.root)
+    if embed is None or not text.strip() or not semantic.cosine_counts(text, embed):
+        return None
+    memo = _INTENT_MEMO
+    if memo[0] is not embed:  # the examples are embedded once per model
+        spec = json.loads(INTENTS.read_text(encoding="utf-8"))
+        labels = [k for k, xs in spec.items() for _ in xs]
+        memo = [embed, labels, semantic._embed(embed, [x for xs in spec.values() for x in xs])]
+        _INTENT_MEMO[:] = memo
+    sims = memo[2] @ semantic._embed(embed, [" ".join(text.split())])[0]
+    best: dict = {}
+    for label, v in zip(memo[1], sims.tolist(), strict=True):
+        best[label] = max(best.get(label, -1.0), v)
+    (top, a), (_, b) = sorted(best.items(), key=lambda kv: -kv[1])[:2]
+    floor, margin = INTENT_BARS.get(getattr(embed, "model", None), INTENT_BAR)
+    return top if top != "none" and a >= floor and a - b >= margin else None
+
+
+def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | None:
+    """`_route`'s last step: the answer `intent` names. A day's digest or study needs the
+    question's own past dates within the last year; the rest read all days without them. Only
+    for a question about the asker ("I", "my", "maine", "njan"): every intent is about their
+    own record, and any other question never wakes the search model here."""
+    if not (_WATCH_ME.search(text) or qparse.ME_IN.search(text)) \
+            or (want := intent(vault, text)) is None:
+        return None
+    span = f" from {_span(own[0], own[1], today)}" if own else ""
+    if want in ("digest", "range") and not (own and today - timedelta(366) <= own[1]
+                                            and own[0] <= today):
+        return None
+    if want == "digest":
+        lo, hi, listed = own[0], min(own[1], today), []
+        return Route("Putting together your " + ("day" if lo == hi == today else
+                                                 f"days {'on' if lo == hi else 'from'} "
+                                                 f"{_span(lo, hi, today)}"),
+                     lambda: digest(vault, lo, hi, s["sources"], today, None, listed),
+                     pages=listed)
+    if want == "range":
+        return Route(chat_study.STEP["range"] + span, lambda: chat_study.answer(
+            vault, "range", own, today, bool(s["sources"].get("private")))
+            if s["sources"].get("notes") else NOTES_OFF)
+    if want == "watch":
+        named = [(n, ss) for rx, n, ss in SERVICES if re.search(rx, text, re.I)]
+        q = {"sites": {x for _, ss in named for x in ss} or None, "names": [n for n, _ in named],
+             "langs": [], "old": False, "one": False, "count": False}
+        cite: list = []
+        return Route("Listing what you watched" + span, lambda: watch_list(
+            vault, text, own, s["sources"], today, cite, q), pages=cite)
+    if want == "sites":
+        return Route("Counting the sites you visited" + span,
+                     lambda: site_list(vault, text, own, s["sources"], today, force=True))
+    cite = []
+    return Route("Reading your liked songs", lambda: liked_songs(vault, text, s["sources"], cite),
+                 pages=cite)
+
+
 def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
            leans: bool = False) -> Route | None:
-    """The data answer for `text`, or None (the passages answer it): a site list, a digest, a
-    study answer, then chat_facts' typed answers (not for a follow-up). `own`: chat._when of
-    `text`'s own date phrase; `first`: the chat's first question."""
+    """The data answer for `text`, or None (the passages answer it): a site list, a watch list,
+    liked songs, a digest, a study answer, then chat_facts' typed answers, then by meaning
+    (`_by_meaning`; neither for a follow-up). `own`: chat._when of `text`'s own date phrase;
+    `first`: the chat's first question."""
     span = f" from {_span(own[0], own[1], today)}" if own else ""
     if asks_sites(text, today):
         return Route("Counting the sites you visited" + span,
@@ -1344,6 +1514,10 @@ def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
         cite: list = []
         return Route("Listing what you watched" + span,
                      lambda: watch_list(vault, text, own, s["sources"], today, cite), pages=cite)
+    if asks_likes(text):
+        liked: list = []
+        return Route("Reading your liked songs",
+                     lambda: liked_songs(vault, text, s["sources"], liked), pages=liked)
     if (asked := chat_study.kind(text, own, today, first)) == "digest":
         lo, hi, unit = chat_study.digest_days(text, own, today)
         listed: list = []
@@ -1363,7 +1537,7 @@ def _route(vault: Vault, text: str, own, today: date, first: bool, s: dict,
         facts = chat_facts.facts(vault, fq, s["sources"])
         if not chat_facts.empty(facts):
             return Route(chat_facts.step(fq, today), fq=fq, facts=facts)
-    return None
+    return None if leans else _by_meaning(vault, text, own, today, s)
 
 
 def _by_code(vault: Vault, r: Route, sources: dict, today: date) -> str:
@@ -1403,7 +1577,7 @@ def halves(text: str, routes) -> list[str]:
 
 # a data answer that found nothing: site_list, digest and `_nothing`, the study answers
 _EMPTY = ("No sites are stored", "Browsing is switched off", "Keepfold has nothing", NOTES_OFF,
-          "No videos",
+          "No videos", "No liked songs", "Notes are switched off",
           chat_study.NO_STUDY, "No concepts yet")
 
 
@@ -1507,7 +1681,7 @@ def reply(vault: Vault, convo_id: str | None, text: str, runner, emit, cancel,
     convo_id = convo_id or new()
     msgs = load(vault, convo_id)  # validates the id
     t0, today = time.monotonic(), today or _today()
-    t = SimpleNamespace(vault=vault, id=convo_id, text=text, runner=runner, emit=emit,
+    t = SimpleNamespace(vault=vault, id=convo_id, text=text, runner=runner, arg=runner, emit=emit,
                         cancel=cancel, s=s, today=today, files=files, read=read, msgs=msgs)
     if not _route_stage(t):
         return convo_id
@@ -1620,7 +1794,7 @@ def _route_stage(t: SimpleNamespace) -> bool:
                    got=got, said=said, query=query, split=split, route=route, codes=codes,
                    front=front, searches=searches, fq=fq, listed=listed, passages=passages,
                    searched_pages=searched_pages, days=days, blocked=blocked, runner=runner,
-                   shown=shown)
+                   shown=shown, off=None)
     return True
 
 
@@ -1779,7 +1953,8 @@ def _prompt(t: SimpleNamespace) -> None:
                                                 enumerate(found, 1))] if found
                                      else [askfile.NO_MATCH]))
     elif t.shown is not None:  # no local model: the search results, by code
-        parts.append(ask.results(found, text, today, t.shown))
+        t.off = None if t.shown else model_off(t.arg, runner)  # a refused setting: `shown` says
+        parts.append(ask.results(found, text, today, t.shown, s["sources"], t.off is None))
         emit({"t": "tok", "s": parts[0]})
     elif not found and not t.front_text:
         parts.append(NO_ANSWER)
@@ -1915,10 +2090,13 @@ def _finish(t: SimpleNamespace, t0: float) -> None:
                  **({"unanswered": True} if unanswered else {}),
                  **({"stopped": True} if stopped else {}), **extra})
     _save(vault, convo_id, msgs, s["history"])
+    off = t.off  # no model wrote it: the line over it, sent only (it holds for now, not later)
+    if off is None and t.messages is None and t.shown is None and not t.files and not stopped:
+        off = model_off(t.arg, t.runner)
     emit({"t": "src", "sources": sources, "searched": searched,
           **({"unquoted": unquoted} if unquoted else {}),
           **({"coverage": coverage} if coverage else {}), **extra,
-          **({"horizon": hz} if hz else {})})
+          **({"horizon": hz} if hz else {}), **({"model_off": off} if off else {})})
     emit({"t": "done", "id": convo_id, "model": t.model, "stopped": stopped,
           "seconds": round(time.monotonic() - t0, 1),
           "remembers": remembers(msgs, s["sources"])})
