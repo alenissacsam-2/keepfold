@@ -2309,9 +2309,48 @@
       five,
       board('What AI apps learned today', { note: String(d.learned.reduce((n, g) => n + g.rows.length, 0)) },
         ...list(learned, 'No AI app saved anything today.')),
+      savesBoard(),
       d.studies === false ? null : board('Tomorrow', { note: d.tomorrow_day }, ...list(d.tomorrow.map((x) => row(x.title, x.subject, null, null)), 'Nothing due tomorrow.'),
         d.tomorrow.length ? h('p', { class: 'pad ink-2' }, 'A 2-minute cold check tomorrow: ask any AI app ', h('code', { text: '/keepfold review' }), '.') : null));
     cardsDrawn('tonight');
+  }
+
+  /* Memory receipts (PLAN 4.1, keepfold.receipts): what each app saved, with Undo. A new
+     receipt holding a change shows a toast whose Undo lasts the server's undo_for (an hour);
+     Tonight's Saves board lists the day's receipts, the Night shift's too, with Undo any time.
+     Every text is the server's shown text, set with textContent. */
+  const seenReceipts = new Set();
+  let receiptsReady = false;
+  const isoAgo = (s) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
+  function undoReceipt(r) {
+    post('/api/receipts/undo', { events: r.events }, (d) => {
+      toast.ok(d.kept ? `Undone. ${plural(d.kept, 'change')} made since ${d.kept === 1 ? 'was' : 'were'} kept.` : 'Undone.');
+      if (current === 'tonight') load('tonight');
+    });
+  }
+  function receiptsTick() {
+    api('/api/receipts?since=' + encodeURIComponent(isoAgo(3600))).then((d) => {
+      if (!d || !Array.isArray(d.receipts)) return;  // no vault yet
+      const fresh = d.receipts.filter((r) => !seenReceipts.has(r.id));
+      for (const r of d.receipts) seenReceipts.add(r.id);
+      const first = !receiptsReady;
+      receiptsReady = true;
+      const r = fresh.find((x) => x.toast && !x.undone);
+      if (first || !r) return;  // the page just opened: only what is saved from now on
+      const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
+      toast(r.text, true, null, ['Undo', () => (Date.now() < until ? undoReceipt(r)
+        : toast('Too late to undo here; Tonight’s Saves list still can.'))]);
+    }, () => {});
+  }
+  function savesBoard() {
+    const b = board('Saves', {}, note('Loading…'));
+    api('/api/receipts').then((d) => {
+      const rs = d && Array.isArray(d.receipts) ? d.receipts : [];
+      b.replaceChildren(b.firstChild, ...list(rs.map((r) => row(r.text, r.undone ? `${r.time}, undone` : r.time,
+        r.lines.join(' · ') || null, r.undone ? null : [btn('Undo', () => undoReceipt(r), null, { 'aria-label': `Undo: ${r.text}` })])),
+      'Nothing saved today.'));
+    }, (e) => b.replaceChildren(b.firstChild, note(e.message)));
+    return b;
   }
 
   /* Agent X-ray (v9 item 6): what keepfold_prime and keepfold_context served each AI app. Ids come
@@ -3126,7 +3165,8 @@
   }).catch(() => {});
   idle();
   poll(true);
+  receiptsTick();
   // the app starts the automatic history import by itself: the job line shows it within 15 s
-  setInterval(() => { if (!dead && !document.hidden) poll(true); }, 15000);
-  document.addEventListener('visibilitychange', () => { if (!dead && !document.hidden) poll(true); });  // shown again: the job line at once
+  setInterval(() => { if (!dead && !document.hidden) { poll(true); receiptsTick(); } }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!dead && !document.hidden) { poll(true); receiptsTick(); } });  // shown again: the job line at once
 })();

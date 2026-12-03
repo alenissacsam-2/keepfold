@@ -22,6 +22,10 @@ or a retired copy first logs a keyed intent (`not_me` or `restore`, with the pag
 inverse leaves), so a redo after a crash between the page edit and the void appends the void.
 Nothing needs git, and pages in archive/chats/ undo like any other.
 
+A memory receipt (keepfold.receipts, RCPT) is undone by `undo_receipt`: the same inverses for
+its night events, any about-me line rejected, a page it added deleted while unchanged, a saved
+chat voided for good, any other logged entry voided.
+
 For N5, N7 and every later pass: an undone or hand-changed item's ledger row is `owner`. A pass
 must skip ledger `owner` rows before it files, links or proposes for that page again; record.py
 does not check (a page whose hash no longer matches any logged item is new work to it)."""
@@ -32,7 +36,7 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 from keepfold import claims
-from keepfold.events import EventLog, local_day, void_event
+from keepfold.events import EventLog, local_day, parse_ts, void_event
 from keepfold.night import record
 from keepfold.night.ledger import KIND_PASS, Ledger
 from keepfold.vault import VaultError
@@ -252,11 +256,12 @@ def _claim_change(page: str, cids: list[str], guess: bool, day: str):
 
 
 def _undo_claim(vault, fold: Fold, e: dict, log: EventLog, now: datetime) -> Counter:
-    """A guess's or a retirement's Undo: a keyed intent holding the page hash the inverse
+    """A written line's (a guess, or on a receipt any line) or a retirement's Undo: the line to
+    `## Not me`, or back from `## Past`. A keyed intent holding the page hash the inverse
     leaves, the page edit, then the void. A redo whose page already shows the inverse only
     appends the missing void."""
     c, out = _change(e), Counter()
-    page, cids, guess = c["id"], _claims(c), _guess(e)
+    page, cids, guess = c["id"], _claims(c), not _retire(e)  # a line written goes to Not me
     path, key = vault.path_for("me", page), f"undo:{e['id']}"
     with vault.lock():
         intent = next((x for x in fold.events if x.get("key") == key), None)
@@ -373,4 +378,169 @@ def from_page(vault, page: str, events=None) -> list[dict]:
                        "kind": _payload(e)["kind"], "in_effect": fold.item_in_effect(e, it)}
                 row.update({k: it[k] for k in ("hubs", "add", "how") if k in it})
                 out.append(row)
+    return out
+
+
+# ---- receipts (RCPT, D19 §4.1) ------------------------------------------------------------
+
+BOOK = ("open", "close", "resume", "void", "remap")  # session bookkeeping: no Undo
+
+
+def own(e: dict) -> bool:
+    """An entry an Undo wrote (a claim Undo's keyed intent, a night undo entry): never a write
+    of its own on a receipt."""
+    k = e.get("key")
+    return (isinstance(k, str) and k.startswith("undo:")) or (
+        bool(items(e)) and all(_is_undo(it) for it in items(e)))
+
+
+def _claimed(e: dict) -> bool:
+    """A change that wrote about-me lines (a guess or the owner's own), not a retirement."""
+    c = _change(e)
+    return c.get("kind") == "me" and c.get("op") != "retire" and bool(_claims(c))
+
+
+def _added(e: dict) -> bool:
+    """A change that made a new page (not an inbox line, not an adopted catalog entry)."""
+    c = _change(e)
+    return (_payload(e).get("note") == "added" and c.get("op") == "create"
+            and c.get("kind") != "me" and c.get("note_type") != "fleeting"
+            and isinstance(c.get("id"), str) and isinstance(c.get("kind"), str))
+
+
+def _chat_saved(e: dict) -> bool:
+    return e.get("kind") == "log" and _payload(e).get("kind") == "chat_saved"
+
+
+def _names(e: dict) -> tuple | None:
+    c = _change(e)
+    return (c.get("kind"), c.get("id")) if c else None
+
+
+def _drop_page(vault, fold: Fold, e: dict, mine: set[str]) -> bool:
+    """Delete the page `e` added while nothing changed it since this receipt: the latest live
+    event naming it is the receipt's own, and the file is no newer than that event. False (kept)
+    otherwise; True when it is gone already."""
+    kind, nid = _names(e)
+    try:
+        path = vault.path_for(kind, nid)
+    except VaultError:
+        return False
+    last = max((x for x in fold.events if fold.live(x) and _names(x) == (kind, nid)),
+               key=lambda x: (x.get("ts") or "", x.get("id") or ""))
+    if last.get("id") not in mine:
+        return False
+    try:
+        st = path.stat()
+    except OSError:
+        return True
+    # shortcut: the add event records no page hash, so the file time (an event's `ts` is whole
+    # seconds and the page is written before its event) stands in for it; upgrade when the add
+    # change stamps the page's hash
+    if st.st_mtime_ns >= (parse_ts(last["ts"]).timestamp() + 1) * 1_000_000_000:
+        return False
+    vault.remove(path)
+    return True
+
+
+def _drop_chat(vault, fold: Fold, e: dict) -> bool:
+    """A chat_saved: its page deleted while its body still has the saved hash. An update of a
+    chat saved earlier keeps the page (the void alone stops further imports). False: kept."""
+    from keepfold.chat_import import _hash
+    p = _payload(e)
+    earlier = any(_chat_saved(x) and fold.live(x) and x.get("id") != e.get("id")
+                  and (_payload(x).get("source"), _payload(x).get("chat_id"))
+                  == (p.get("source"), p.get("chat_id")) for x in fold.events)
+    pages = [x for x in p.get("pages") or () if isinstance(x, str)]
+    if earlier or not pages:
+        return True
+    found = []
+    for pid in pages:
+        try:
+            path = record.page_path(vault, pid)
+            body = vault.read_path(path).body
+        except VaultError:
+            continue  # gone already
+        if _hash(body) != p.get("hash"):
+            return False  # the owner edited it: the page and the import stay
+        found.append(path)
+    for path in found:
+        vault.remove(path)
+    return True
+
+
+def _concepts(e: dict) -> set[str]:
+    out = {o.split(":", 1)[1] for o in (e.get("object"), *(e.get("also") or ()))
+           if isinstance(o, str) and o.startswith("concept:")}
+    c = _payload(e).get("concept")
+    return out | ({c} if isinstance(c, str) else set())
+
+
+def _restamp(vault, concepts: set[str], now: datetime) -> None:
+    """The tool-owned props of the concepts a voided event named, folded again; only on pages
+    that carry them already (a session close stamps them)."""
+    if not concepts:
+        return
+    from keepfold import planner
+    states, _ = planner.current_states(vault, local_day(now))
+    for c in sorted(concepts):
+        try:
+            if "keepfold_status" not in vault.read("concept", c).fields:
+                continue
+        except VaultError:
+            continue
+        st = states.get(c)
+        vault.set_tool_props("concept", c, st.state if st else "not_started",
+                             st.next_due if st else None)
+
+
+def undo_receipt(vault, event_ids, *, now: datetime | None = None) -> Counter:
+    """Undo one receipt (keepfold.receipts): its events, newest first, through the inverse
+    table of D19 §4.1. A night event goes through `undo_event`; an about-me line is rejected
+    (`## Not me`) and a retired one restored; a page the receipt added is deleted while
+    unchanged since; a saved chat is voided, its page deleted while unchanged, and never
+    imported again (chat_import's ledger skips a voided chat_saved); any other logged entry is
+    voided. An edit of a page the receipt did not add is kept (counted), as is anything
+    changed since. A second Undo finds nothing left to do."""
+    now = now or datetime.now(UTC)
+    fold = Fold(vault)
+    mine = {i for i in event_ids if i in fold.by_id}
+    evs = sorted((fold.by_id[i] for i in mine), key=lambda x: (x.get("ts") or "", x["id"]),
+                 reverse=True)
+    log, out, gone, later, touched = EventLog(vault), Counter(), set(), [], set()
+
+    def void(e):
+        void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE,
+                   now=now)
+        out["undone"] += 1
+        touched.update(_concepts(e))
+
+    for e in evs:
+        if not fold.live(e) or own(e) or e.get("kind") in BOOK:
+            continue
+        if _night(e):
+            out += undo_event(vault, e["id"], now=now)
+        elif _claimed(e) or _retire(e):
+            out += _undo_claim(vault, fold, e, log, now)
+        elif _added(e):
+            if _drop_page(vault, fold, e, mine):
+                gone.add(_names(e))
+                void(e)
+            else:
+                out["kept"] += 1
+        elif _chat_saved(e):
+            if _drop_chat(vault, fold, e):
+                void(e)
+            else:
+                out["kept"] += 1
+        elif e.get("kind") == "change":
+            later.append(e)  # an edit: undone only with the page this receipt added
+        else:
+            void(e)
+    for e in later:
+        if _names(e) in gone:
+            void(e)
+        else:
+            out["kept"] += 1
+    _restamp(vault, touched, now)
     return out

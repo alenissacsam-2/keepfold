@@ -12,7 +12,7 @@ from keepfold.app import routes, server
 
 ROUTES = Path(routes.__file__).parent
 MIXINS = ("home", "review", "xray", "chat", "setup", "imports", "system", "night", "egress",
-          "playbooks")
+          "playbooks", "receipts")
 # `dir(App)` before the split (non-dunder names): every one must still be there
 OLD_NAMES = {
     "CARDS", "COLD_ANSWERS", "DATE_KINDS", "RELATED", "_check", "_click", "_clicks",

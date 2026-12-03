@@ -1,0 +1,48 @@
+"""Memory receipts (RCPT, PLAN 4.1): GET /api/receipts?since=<ts>, the receipts of the writes
+since then (keepfold.receipts: shown text, event ids and vault paths only), by default those of
+the current Keepfold day; POST /api/receipts/undo {"events": [id, ...]}, one receipt's Undo
+(keepfold.undo.undo_receipt), which counts what it undid and what it kept."""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime, timedelta
+
+from keepfold.events import DAY_ROLLOVER, parse_ts
+
+EVENT_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
+MAX_EVENTS = 1000  # one receipt's events: a minute of one client's writes
+
+
+class ReceiptsRoutes:
+    GET = {"/api/receipts": "receipts"}
+    POST = {"/api/receipts/undo": "receipts_undo"}
+
+    def receipts(self, query: dict | None = None) -> dict:
+        from keepfold import receipts
+        raw = ((query or {}).get("since") or [None])[0]
+        now = datetime.now(UTC)
+        if raw is None:  # the Keepfold day's start (04:00 local)
+            local = now.astimezone() - DAY_ROLLOVER
+            since = local.replace(hour=0, minute=0, second=0, microsecond=0) + DAY_ROLLOVER
+        else:
+            try:
+                since = parse_ts(raw)
+            except ValueError:
+                raise ValueError("since looks like 2026-12-03T10:00:00Z") from None
+        since = max(since, now - timedelta(days=7))  # the feed reads a week at most
+        return {"receipts": receipts.fold(self._vault(), since), "undo_for": receipts.UNDO_FOR,
+                "now": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+    def receipts_undo(self, body: dict) -> dict:
+        from keepfold import receipts, undo
+        ids = body.get("events")
+        if (not isinstance(ids, list) or not ids or len(ids) > MAX_EVENTS
+                or not all(isinstance(i, str) and EVENT_ID.fullmatch(i) for i in ids)):
+            raise ValueError("events must be a receipt's event ids")
+        v = self._vault()
+        found = receipts.find(v, ids)
+        if not found:
+            raise ValueError("No saved write has these ids.")
+        n = undo.undo_receipt(v, found)
+        return {"ok": True, "undone": n["undone"], "kept": n["kept"]}
