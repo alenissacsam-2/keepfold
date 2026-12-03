@@ -1435,6 +1435,26 @@
   const gb = (b) => (b ? `${(b / 1e9).toFixed(1)} GB` : '');
   // a runner's state in the same words on this page and in Setup (wizard.runner_state)
   const RSTATE = { running: 'running', stopped: 'installed, not running', not_installed: 'not installed' };
+  const RUNNER = { ollama: 'Ollama', lmstudio: 'LM Studio' };
+  // the 2B is offered on every computer; the 4B and 9B only under More sizes, with this line
+  const LARGER = 'Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)';
+  // a More sizes button (aria-expanded) and the box it shows; `keep`: it opens with the page
+  // (a larger size is picked), and closing it then calls `close`
+  const more = { setup: false, llm: false };
+  function moreSizes(where, id, kids, keep, close) {
+    const box = h('div', { class: 'opts', id }, kids);
+    const b = btn('More sizes', () => {
+      if (keep) { more[where] = false; return close(); }
+      more[where] = !more[where];
+      box.hidden = !more[where];
+      b.setAttribute('aria-expanded', String(more[where]));
+      return null;
+    }, 'linkbtn', { 'aria-controls': id });
+    if (keep) more[where] = true;
+    box.hidden = !more[where];
+    b.setAttribute('aria-expanded', String(more[where]));
+    return [h('div', { class: 'pad' }, b), box];
+  }
   function renderLlm(d) {
     if (!d.available) { put('llm', board('Local model', {}, note('Not available in this version yet.'))); return; }
     const runner = board('Runner', {},
@@ -1496,12 +1516,14 @@
         () => job('/api/llm/pull', { name: r.name })));
     };
     const rec = d.recommend, hw = d.hardware;
+    const fill = (o) => btn(`Use ${o.ollama} (${o.size})`, () => { name.value = o.ollama; name.focus(); });
+    const larger = (d.sizes || []).filter((o) => rec && o.id !== rec.id);
     const download = board('Download an Ollama model', {},
-      hw && rec ? row('This computer', `${hw.label} → ${rec.label} suits it`, null,
-        [btn(`Use ${rec.ollama} (${rec.size})`, () => { name.value = rec.ollama; name.focus(); })]) : null,
+      hw && rec ? row('This computer', `${hw.label} → ${rec.label} suits it`, null, [fill(rec)]) : null,
+      larger.length ? moreSizes('llm', 'llm-more', larger.map((o) => row(o.label, o.size, `${o.tradeoff} ${LARGER}`, [fill(o)])), false) : null,
       h('div', { class: 'field' }, h('label', { for: 'llm-pull', text: 'Model name' }),
         h('div', { class: 'inline' }, name, btn('Download', pull)),
-        h('p', { class: 'help' }, 'A name from ', ext('https://ollama.com/library', 'ollama.com/library'), ', like qwen3.5:4b. Ollama must be running. Cloud models are refused.')));
+        h('p', { class: 'help' }, 'A name from ', ext('https://ollama.com/library', 'ollama.com/library'), ', like qwen3.5:2b. Ollama must be running. Cloud models are refused.')));
     put('llm', runner, model, download);
   }
 
@@ -2523,27 +2545,46 @@
     const inst = rn.install;
     const start = (id, name) => btn('Start', () => job('/api/setup/start', { runner: id }), 'btn lit', { 'aria-label': `Start: ${name}` });
     const oll = row('Ollama', RSTATE[rn.ollama.state], 'Runs AI models on this computer. Free.',
-      rn.ollama.state === 'stopped' ? [start('ollama', 'Ollama')] : rn.ollama.found ? null
+      rn.ollama.state === 'stopped' ? [start('ollama', 'Ollama')] : rn.ollama.found || rn.done ? null  // a runner works: no second one
         : inst.run ? [btn(`Install Ollama (${inst.size}, via ${inst.source})`, () => job('/api/setup/install', {}), 'btn lit'), inst.license ? ext(inst.license, 'License') : null] : [ext(inst.page, 'Get Ollama')]);
     oll.querySelector('.line1').append(h('span', { class: 'rec', text: 'RECOMMENDED' }));
     const runnerRows = [
       oll,
-      !rn.ollama.found ? h('div', { class: 'pad' }, h('span', { class: 'sub', text: inst.run ? 'The button runs:' : 'Run this yourself:' }),
+      !rn.ollama.found && !rn.done ? h('div', { class: 'pad' }, h('span', { class: 'sub', text: inst.run ? 'The button runs:' : 'Run this yourself:' }),
         h('pre', { text: inst.run ? inst.run.join(' ') : inst.show || inst.page })) : null,
       row('LM Studio', RSTATE[rn.lmstudio.state], 'An app with its own model library; Keepfold uses its lms command.',
         rn.lmstudio.state === 'stopped' ? [start('lmstudio', 'LM Studio')] : rn.lmstudio.found ? null : [ext(rn.lmstudio.page, 'I’ll use LM Studio')]),
       h('p', { class: 'pad ink-3 small', text: 'Optional: skip this to run Keepfold on rules and the search model only. A model is a download of several GB.' })];
 
     const runners = [['ollama', 'Ollama', rn.ollama.found || rn.ollama.serving], ['lmstudio', 'LM Studio', rn.lmstudio.found]];
-    const opts = md.options.map((o) => {
+    const opt = (o) => {
       const r = h('input', { type: 'radio', name: 'model', value: o.id, checked: o.id === pick.model, id: 'm-' + o.id });
       r.addEventListener('change', () => { pick.model = o.id; load('setup'); });
       const have = o.have.ollama || o.have.lmstudio;
       return h('label', { class: 'brow opt', for: 'm-' + o.id }, r,
         h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: o.label }), h('span', { class: 'val', text: o.size }),
           o.id === md.recommend ? h('span', { class: 'rec', text: 'RECOMMENDED' }) : null, have ? h('span', { class: 'done-mark', text: '✓ downloaded' }) : null),
-        h('span', { class: 'sub', text: o.tradeoff })));
-    });
+        h('span', { class: 'sub', text: o.tradeoff }), o.id === md.recommend ? null : h('span', { class: 'sub', text: LARGER })));
+    };
+    // the 2B always; the larger sizes only under More sizes (open while one of them is picked)
+    const opts = [opt(md.options.find((o) => o.id === md.recommend)),
+      ...moreSizes('setup', 'm-more', md.options.filter((o) => o.id !== md.recommend).map(opt), pick.model !== md.recommend,
+        () => { pick.model = md.recommend; load('setup'); })];
+    // models a runner already holds: use one instead of downloading (the Local model page's list)
+    const have = md.installed || [];
+    const inUse = (x) => x.model === d.test.model && x.runner === d.test.runner;
+    const haveRows = have.length ? [note(`You already have ${have.length === 1 ? 'a model' : `${have.length} models`} Keepfold can use. Use one, and nothing more downloads.`),
+      ...have.map((x) => {
+        const name = [x.name, x.params, gb(x.size)].filter(Boolean).join(' · ');
+        return row(name, RUNNER[x.runner] + (inUse(x) ? ' · in use' : ''), null, [inUse(x)
+          ? btn('Test', () => job('/api/llm/test', {}), 'btn lit', { 'aria-label': `Test: ${name}` })
+          : btn('Use this one', () => post('/api/llm/settings', { model: x.model, runner: x.runner, enabled: true }, () => {
+            opened.add('llm');  // stays open for the Test
+            toast.ok(`Using ${name}. Test it next.`);
+            load('setup');
+          }), 'btn', { 'aria-label': `Use this one: ${name}` })]);
+      }),
+      h('p', { class: 'pad ink-3 small', text: 'Or download a new one:' })] : [];
     const runnerPick = h('div', { class: 'inline' }, h('span', { class: 'lbl', text: 'Runner:' }), runners.map(([id, label, ok]) => {
       const r = h('input', { type: 'radio', name: 'runner', value: id, checked: pick.runner === id, disabled: !ok, id: 'r-' + id });
       r.addEventListener('change', () => { pick.runner = id; load('setup'); });
@@ -2553,6 +2594,7 @@
     const runnerOk = runners.find((x) => x[0] === pick.runner)[2];
     const src = pick.runner === 'ollama' ? 'ollama.com' : 'LM Studio’s catalogue';
     const sLlm = step('llm', 'Local model (optional)', done.llm, [
+      ...haveRows,
       ...runnerRows,
       row('This computer', md.hardware.label, 'The size a model can use well depends on this.'),
       h('div', { class: 'opts' }, opts),

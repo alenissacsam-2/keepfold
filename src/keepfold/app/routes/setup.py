@@ -187,7 +187,7 @@ class SetupRoutes:
 
     def llm(self) -> dict:
         """The Local model page: both runners' chat models (embedding models left out by the
-        chat's own name rule) and the model sized to this computer."""
+        chat's own name rule), the suggested 2B and the larger sizes."""
         from keepfold import localllm
         if self.warming not in (None, threading.current_thread()):
             self.warming.join()  # the warm-up is asking the same probes: wait, not ask twice
@@ -199,7 +199,8 @@ class SetupRoutes:
                 "ollama_state": wizard._ollama_state(d["ollama"]),  # the words Setup uses
                 "models": [m for m in status.kept(("lms_models", None), status.lms_models)
                            if chats([m["key"]])],
-                "hardware": hw, "recommend": wizard.model(wizard.recommend(hw["gb"], hw["kind"]))}
+                "hardware": hw, "recommend": wizard.model(wizard.recommend()),
+                "sizes": wizard.MODELS}  # the larger ones go under More sizes
 
     def llm_settings(self, body: dict) -> dict:
         from keepfold import taint

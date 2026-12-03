@@ -3647,7 +3647,7 @@ def llm_status() -> None:
         typer.echo("no local LLM found (Ollama on 127.0.0.1:11434, LM Studio with "
                    "localllm.runner: lmstudio, or llama.cpp / LM Studio at localllm.url, holding "
                    "localllm.model if set). Optional; to add one, install Ollama and run: "
-                   "ollama pull qwen3.5:4b (qwen3.5:2b under 6 GB of memory). Installed but "
+                   "ollama pull qwen3.5:2b. Installed but "
                    "stopped? Run `keepfold llm start`.")
         return
     typer.echo(f"found: {runner.describe()}")

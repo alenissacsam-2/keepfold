@@ -623,15 +623,17 @@ A local model is optional. Keepfold uses it to sort and summarise your browsing,
 - **Ollama** is recommended: the app's Setup can install it (`winget` on Windows, Homebrew on macOS; on Linux it shows the command).
 - **LM Studio** is the alternative, through its own `lms` command.
 
-Model sizes the app suggests (Qwen 3.5):
+If Ollama or LM Studio already holds a chat model, Setup lists it first under **You already have**: click **Use this one**, then **Test**. Nothing else downloads, and Install Ollama is hidden while a runner already works.
 
-| Memory (graphics memory with an NVIDIA card, otherwise RAM) | Model |
-|---|---|
-| under 6 GB | `qwen3.5:2b` |
-| 6 to 10 GB | `qwen3.5:4b` (the default) |
-| 10 GB or more | `qwen3.5:9b` |
+Model sizes the app offers (Qwen 3.5):
 
-Without an NVIDIA card the app recommends at most the 4B model; the 9B one stays selectable. Without the app: install Ollama, run `ollama pull qwen3.5:4b`, add `localllm: {enabled: true}` to `~/.keepfold/config.yaml`, and check with `keepfold llm status`.
+| Model | Download | When |
+|---|---|---|
+| `qwen3.5:2b` | about 2 GB | the default, on every computer |
+| `qwen3.5:4b` | about 3 GB | under **More sizes** (labelled Larger): a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory) |
+| `qwen3.5:9b` | about 6 GB | under **More sizes** (labelled Larger): the same, and slower again |
+
+Without the app: install Ollama, run `ollama pull qwen3.5:2b`, add `localllm: {enabled: true}` to `~/.keepfold/config.yaml`, and check with `keepfold llm status`.
 
 ## Install on macOS and Linux
 

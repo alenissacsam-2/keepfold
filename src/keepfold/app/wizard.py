@@ -36,10 +36,10 @@ MODELS = [
      "tradeoff": "Fast on any computer; good enough to sort pages into topics."},
     {"id": "4b", "label": "Qwen 3.5 4B", "min_gb": 6, "ollama": "qwen3.5:4b",
      "lms": "qwen/qwen3.5-4b", "size": "about 3 GB", "bytes": 3 * 10**9,
-     "tradeoff": "Better one-line summaries; wants 6 GB of graphics memory or RAM."},
+     "tradeoff": "Better one-line summaries."},
     {"id": "9b", "label": "Qwen 3.5 9B", "min_gb": 10, "ollama": "qwen3.5:9b",
      "lms": "qwen/qwen3.5-9b", "size": "about 6 GB", "bytes": 6 * 10**9,
-     "tradeoff": "The best answers; slow without 10 GB or more."},
+     "tradeoff": "The best answers."},
 ]
 EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
 # council 18 Nov: connect first (the first useful result; recall falls back to keywords until
@@ -141,12 +141,10 @@ def hardware() -> dict:
             "label": f"{gb:g} GB of memory ({none})" if gb else "memory size unknown"}
 
 
-def recommend(gb: float | None, kind: str = "gpu") -> str:
-    """≤ 4 GB → 2B, 6–8 GB → 4B, ≥ 10 GB → 9B (sizes in between round down); without an
-    NVIDIA card ("ram") at most 4B, since 9B runs slowly there (it stays selectable)."""
-    if gb is None or gb < 6:
-        return "2b"
-    return "4b" if gb < 10 or kind != "gpu" else "9b"
+def recommend() -> str:
+    """The 2B on every computer (owner rule: nothing larger by default). The 4B and 9B stay
+    offered under More sizes, for a laptop that can run them."""
+    return "2b"
 
 
 def model(id: str) -> dict:
@@ -291,6 +289,26 @@ def _have(m: dict, ollama: list[str] | None, lms: list[dict]) -> dict:
                             r["key"].lower().endswith("/" + key.split("/")[-1]) for r in lms)}
 
 
+def installed(ollama: list[str] | None, lms: list[dict]) -> list[dict]:
+    """Every chat model the runners hold now, Ollama's first (the Local model page's list:
+    embedding models left out by the chat's name rule)."""
+    from keepfold import localllm
+    rows = [{"model": n, "runner": "ollama", "name": n, "params": "", "size": None}
+            for n in ollama or []]
+    rows += [{"model": r["key"], "runner": "lmstudio", "name": r["name"],
+              "params": r["params"], "size": r["size"]} for r in lms]
+    return [r for r in rows if not localllm._NOT_CHAT.search(r["model"])]
+
+
+def _holds(row: dict, want: str) -> bool:
+    """`want` (case, an `@sha256:` digest and Ollama's `:latest` ignored) is this model, by its
+    name or, in LM Studio, its key with or without the publisher."""
+    w = want.split("@", 1)[0].lower()
+    names = {row["model"].lower(), row["name"].lower()}
+    return bool(names & {w, w + ":latest"}) or (
+        row["runner"] == "lmstudio" and row["model"].lower().split("/")[-1] == w.split("/")[-1])
+
+
 def state(root: Path | None, scanned: dict | None = None) -> dict:
     v = status.vault(root)
     e = status.embedding(root if v["ok"] else None)
@@ -299,8 +317,13 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
     lms = status.kept(("lms_models", None), status.lms_models) if lms_exe else []
     hw = hardware()
     models = [{**m, "have": _have(m, ollama, lms)} for m in MODELS]
+    have = installed(ollama, lms)
     cfg = status.config().get("localllm")
     cfg = cfg if isinstance(cfg, dict) else {}
+    want, by = str(cfg.get("model") or ""), cfg.get("runner")
+    held = bool(want) and (
+        (by not in RUNNERS and bool(cfg.get("url")))  # llama.cpp etc.: no model list to check
+        or any(_holds(x, want) for x in have if by not in RUNNERS or x["runner"] == by))
     from keepfold import cli
     o_state = _ollama_state(ollama)
     l_state = "not_installed" if lms_exe is None else "running" if q["server_port"] else "stopped"
@@ -317,9 +340,10 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
                    "lmstudio": {"found": lms_exe is not None, "page": LMSTUDIO_PAGE,
                                 "state": l_state},
                    "install": install_plan()},
-        "model": {"done": any(m["have"]["ollama"] or m["have"]["lmstudio"] for m in models),
-                  "hardware": hw, "recommend": recommend(hw["gb"], hw["kind"]), "options": models},
-        "test": {"done": cfg.get("enabled") is True and bool(cfg.get("model")),
+        "model": {"done": bool(have), "hardware": hw, "recommend": recommend(),
+                  "options": models, "installed": have},
+        # done: the configured runner holds the configured model, whatever its name, and it is on
+        "test": {"done": cfg.get("enabled") is True and held,
                  "model": cfg.get("model"), "runner": cfg.get("runner")},
         "history": (h := status.history(root if v["ok"] else None, scanned or {}))
         | {"done": bool(h.get("imported"))},
