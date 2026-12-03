@@ -384,7 +384,10 @@ def embedder(key: str):
         if not (c and c.get("max_len")):
             raise
         # the export's tokenizer_config.json names no model_max_length, which fastembed needs
-        for p in _cache(spec["name"]).glob("models--*/snapshots/*/tokenizer_config.json"):
+        # only this model's folder: the shared KEEPFOLD_BENCH_MODELS holds every model, and
+        # bge-small at 2048 tokens crashes on long chunks (3 Dec)
+        for p in _cache(spec["name"]).glob(
+                f"{semantic._folder(spec['name'])}/snapshots/*/tokenizer_config.json"):
             p.write_text(json.dumps(json.loads(p.read_text("utf-8"))
                                     | {"model_max_length": c["max_len"]}), encoding="utf-8")
         model = load_model()
