@@ -1059,7 +1059,8 @@ def test_llm_page_lists_both_runners_chat_models_and_the_recommendation(app, mon
     _, llm, _, _ = call(app, "GET", "/api/llm")
     assert llm["ollama"] == ["qwen3.5:4b"]
     assert [m["key"] for m in llm["models"]] == ["qwen/qwen3.5-2b"]
-    assert llm["hardware"]["gb"] == 8.0 and llm["recommend"]["ollama"] == "qwen3.5:4b"
+    assert llm["hardware"]["gb"] == 8.0 and llm["recommend"]["ollama"] == "qwen3.5:2b"
+    assert [m["id"] for m in llm["sizes"]] == ["2b", "4b", "9b"]  # 4B, 9B: More sizes
 
 
 def test_llm_settings_store_the_runner(app):
@@ -1141,8 +1142,7 @@ def test_one_job_at_a_time(app):
 
 
 def test_recommendation_by_memory(monkeypatch):
-    assert [wizard.recommend(g) for g in (None, 2, 4, 5.9, 6, 8, 9.9, 10, 24)] == \
-        ["2b", "2b", "2b", "2b", "4b", "4b", "4b", "9b", "9b"]
+    assert wizard.recommend() == "2b"  # every computer (owner rule); see test_wizard.py
     monkeypatch.setattr(targets, "_which", lambda c: "nvidia-smi")
     monkeypatch.setattr(targets, "_run", lambda a, timeout=0: (True, "8192\n6144\n"))
     wizard.hardware.cache_clear()  # probed once per app run
@@ -1440,7 +1440,7 @@ def test_setup_state_and_no_download_without_a_click(app, monkeypatch):
     assert s["vault"]["done"] and not s["embed"]["done"] and s["embed"]["size"]
     assert [m["id"] for m in s["model"]["options"]] == ["2b", "4b", "9b"]
     assert all(m["size"] and m["tradeoff"] for m in s["model"]["options"])
-    assert s["model"]["recommend"] in ("2b", "4b", "9b")
+    assert s["model"]["recommend"] == "2b"
     started = []
     monkeypatch.setattr(actions, "_popen", lambda args, **k: (started.append(args),
                                                               FakeProc(b"done\n"))[1])

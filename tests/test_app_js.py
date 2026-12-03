@@ -350,9 +350,13 @@ const out = {};
     const hwRow = L.querySelectorAll('.brow').find((r) => r.querySelector('.ttl').textContent === 'This computer');
     out.hwLine = hwRow.querySelector('.val').textContent;
     out.useBtn = llmBtn('Use ').textContent;
+    const mb = llmBtn('More sizes'), mbox = $('llm-more');  // the 4B and 9B: closed until asked
+    out.more = [[mb.getAttribute('aria-expanded'), mbox.hidden, mbox.textContent.includes('Larger:')]];
+    mb.fire('click');
+    out.more.push([mb.getAttribute('aria-expanded'), mbox.hidden]);
     llmBtn('Use ').fire('click');
     out.pullName = $('llm-pull').value;
-    DATA.routes['/api/llm/size'] = { name: 'qwen3.5:4b', bytes: 3e9, size: 'about 3.0 GB', source: 'ollama.com' };
+    DATA.routes['/api/llm/size'] = { name: 'qwen3.5:2b', bytes: 2e9, size: 'about 2.0 GB', source: 'ollama.com' };
     llmBtn('Download').fire('click');
     await tick();
     out.sized = fetched.filter((f) => f.path === '/api/llm/size').map((f) => f.body);
@@ -594,13 +598,14 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["groups"] == [["Ollama", ["qwen3.5:4b"]],
                              ["LM Studio", ["Qwen 3.5 2B · 2B · 2.0 GB"]]]
     assert out["chosen"] == "0" and out["loadOff"] == [True, False]
-    assert out["hwLine"] == "8 GB of graphics memory (NVIDIA) → Qwen 3.5 4B suits it"
+    assert out["hwLine"] == "8 GB of graphics memory (NVIDIA) → Qwen 3.5 2B suits it"
+    assert out["more"] == [["false", True, True], ["true", False]]
     # Deps A7: the size first (asked on the click), the download only after the confirm
-    assert out["useBtn"] == "Use qwen3.5:4b (about 3 GB)"
-    assert out["pullName"] == "qwen3.5:4b" and out["sized"] == [{"name": "qwen3.5:4b"}]
-    assert out["pullConfirm"] == ["Download qwen3.5:4b?", "Download",
-                                  "about 3.0 GB, from ollama.com.", False]
-    assert out["pulls"] == [{"name": "qwen3.5:4b"}]
+    assert out["useBtn"] == "Use qwen3.5:2b (about 2 GB)"
+    assert out["pullName"] == "qwen3.5:2b" and out["sized"] == [{"name": "qwen3.5:2b"}]
+    assert out["pullConfirm"] == ["Download qwen3.5:2b?", "Download",
+                                  "about 2.0 GB, from ollama.com.", False]
+    assert out["pulls"] == [{"name": "qwen3.5:2b"}]
     assert out["llmSaved"] == [{"model": "qwen3.5:4b", "runner": "ollama"}]
     assert out["updBefore"] == {"rows": ["Keepfold 0.1.0"], "asked": False}
     assert out["avail"] == {"rows": ["Keepfold 0.1.0", "Keepfold 0.2.0 is available"],
@@ -1793,8 +1798,10 @@ SENDS = {
         "Use this model: Fast": [["/api/setup/embed", {"preset": "fast"}]],
         "Use this model: Best for meaning": [["/api/setup/embed", {"preset": "meaning"}]],
         "Index my notes": [["/api/setup/index", {}]],
-        "Set up Qwen 3.5 4B (downloaded)": [["/api/setup/model",
-                                             {"model": "4b", "runner": "ollama"}]],
+        "Use this one: qwen3.5:4b": [["/api/llm/settings", {
+            "model": "qwen3.5:4b", "runner": "ollama", "enabled": True}]],
+        "Set up Qwen 3.5 2B (about 2 GB, from ollama.com)": [["/api/setup/model",
+                                                             {"model": "2b", "runner": "ollama"}]],
         "Stop watching: C:\\Papers <img src=x>": [["/api/import/watch/remove",
                                                    {"path": "C:\\Papers <img src=x>"}]],
         "Watch": [["/api/import/watch/add", {"path": "", "source": "docs", "tier": "cloud"}]]},
@@ -1813,9 +1820,10 @@ def test_every_control_sends_once_shows_busy_and_says_what_happened(
     if node is None:
         pytest.skip("node is not installed")
     _stale_import(root_committed, monkeypatch)  # Status: the stale-import warning's two buttons
-    # Attach a file opens the browser's file picker (test_chat_attaches_a_file covers it)
+    # Attach a file opens the browser's file picker (test_chat_attaches_a_file covers it); More
+    # sizes only shows or hides a box (a double click toggles it back; the JS check below covers it)
     data = {"routes": _sweep_routes(root_committed, monkeypatch), "stream": [],
-            "skip": ["Attach a file", "chat-file"],
+            "skip": ["Attach a file", "chat-file", "More sizes"],  # More sizes: a disclosure
             "sections": ["status", "connect", "llm", "browse", "vault", "chat", "setup"]}
     data["routes"]["/api/setup"]["watched"]["rows"] = [  # R18: a watched folder's row
         {"path": "C:\\Papers <img src=x>", "source": "zotero", "tier": "local", "missing": False,

@@ -1,5 +1,6 @@
-"""The local-model recommendation by hardware kind; the free-space check, winget's flags and
-finding git right after it installs (nothing installs or downloads here)."""
+"""The local-model suggestion (the 2B everywhere) and the models a runner already holds; the
+free-space check, winget's flags and finding git right after it installs
+(nothing installs or downloads here)."""
 
 import io
 import os
@@ -17,14 +18,80 @@ from types import SimpleNamespace
 import pytest
 
 from keepfold import session, update
-from keepfold.app import actions, targets, wizard
+from keepfold.app import actions, status, targets, wizard
 
 
-def test_without_an_nvidia_card_the_recommendation_stops_at_4b():
-    assert wizard.recommend(16, "ram") == "4b"
-    assert wizard.recommend(4, "ram") == "2b"
-    assert wizard.recommend(12, "gpu") == "9b"
-    assert wizard.recommend(None, "ram") == "2b"
+@pytest.fixture
+def runners(monkeypatch):
+    """Faked runners for wizard.state: "ollama" a model list (None: not answering), "lms" LM
+    Studio's models (None: not installed), "port" its server's port. Nothing runs."""
+    fake = {"ollama": None, "lms": None, "port": None}
+    monkeypatch.setattr(wizard, "ollama_exe", lambda: None)
+    monkeypatch.setattr(status, "llm", lambda quick=False: {
+        "ollama": fake["ollama"], "lms": None if fake["lms"] is None else "lms.exe",
+        "server_port": fake["port"]})
+    monkeypatch.setattr(status, "lms_models", lambda: fake["lms"] or [])
+    monkeypatch.setattr(wizard, "hardware", lambda: {"kind": "ram", "gb": None,
+                                                     "label": "memory size unknown"})
+    return fake
+
+
+@pytest.mark.parametrize("hw", [{"kind": "gpu", "gb": 4.0}, {"kind": "ram", "gb": 8.0},
+                                {"kind": "gpu", "gb": 24.0}, {"kind": "ram", "gb": None}],
+                         ids=["4gb-gpu", "8gb-ram-only", "24gb-nvidia", "unknown"])
+def test_setup_suggests_the_2b_on_every_computer(runners, monkeypatch, hw):
+    """Owner rule: never a model larger than the 2B by default; the 4B and 9B stay offered
+    (under More sizes), their sizes unchanged."""
+    monkeypatch.setattr(wizard, "hardware", lambda: {**hw, "label": "x"})
+    m = wizard.state(None)["model"]
+    assert wizard.recommend() == m["recommend"] == "2b"
+    assert [(o["id"], o["bytes"]) for o in m["options"]] == [
+        ("2b", 2 * 10**9), ("4b", 3 * 10**9), ("9b", 6 * 10**9)]
+
+
+def _use(model, runner, enabled=True):
+    from keepfold import taint
+    taint.write_config({"localllm": {"enabled": enabled, "model": model, "runner": runner}})
+
+
+def test_setup_lists_an_ollama_model_you_already_have(runners):
+    """A running Ollama with any chat model: listed (embedding models left out), the runner
+    step done (Install Ollama hidden), and the step done once that model is configured and on,
+    whatever its name."""
+    runners["ollama"] = ["nomic-embed-text:latest", "llama3.2:3b"]
+    s = wizard.state(None)
+    assert s["model"]["installed"] == [{"model": "llama3.2:3b", "runner": "ollama",
+                                        "name": "llama3.2:3b", "params": "", "size": None}]
+    assert s["runner"]["done"] and s["model"]["done"] and not s["test"]["done"]
+    _use("llama3.2", "ollama", enabled=False)
+    assert not wizard.state(None)["test"]["done"]  # chosen, not on
+    _use("Llama3.2:3B", "ollama")  # case ignored
+    assert wizard.state(None)["test"]["done"]
+    _use("llama3.2:3b", "lmstudio")  # the configured runner does not hold it
+    assert not wizard.state(None)["test"]["done"]
+
+
+def test_setup_lists_an_lm_studio_model_that_is_not_qwen(runners):
+    runners["lms"] = [{"key": "google/gemma-3-4b", "name": "Gemma 3 4B", "size": 3 * 10**9,
+                       "params": "4B"},
+                      {"key": "text-embedding-nomic-embed-text-v1.5", "name": "Nomic",
+                       "size": None, "params": ""}]
+    runners["port"] = 1234
+    s = wizard.state(None)
+    assert [(x["model"], x["runner"]) for x in s["model"]["installed"]] == [
+        ("google/gemma-3-4b", "lmstudio")]
+    assert s["runner"]["done"] and s["runner"]["lmstudio"]["state"] == "running"
+    assert not any(o["have"]["lmstudio"] for o in s["model"]["options"])  # no Qwen here
+    _use("google/gemma-3-4b", "lmstudio")
+    assert wizard.state(None)["test"]["done"]
+
+
+def test_setup_with_no_runner_offers_the_2b_download(runners):
+    _use("qwen3.5:2b", "ollama")  # configured, but nothing holds it
+    s = wizard.state(None)
+    assert s["model"]["installed"] == [] and not s["model"]["done"]
+    assert not s["runner"]["done"] and not s["test"]["done"]
+    assert s["model"]["recommend"] == "2b"
 
 
 def test_free_space_ok_says_both_sizes_and_blocks_below_size_plus_1gb(tmp_path, monkeypatch):
@@ -131,7 +198,7 @@ def test_apple_silicon_counts_unified_memory(monkeypatch, no_nvidia):
     hw = wizard.hardware()
     assert hw == {"kind": "gpu", "gb": 16.0,
                   "label": "16 GB of unified memory (Apple Silicon)"}
-    assert wizard.recommend(hw["gb"], hw["kind"]) == "9b"
+    assert wizard.recommend() == "2b"  # unified memory too: the 2B everywhere
 
 
 def test_amd_vram_from_sysfs(tmp_path, monkeypatch, no_nvidia):
