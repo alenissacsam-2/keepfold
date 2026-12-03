@@ -131,3 +131,9 @@
 {"id": "q-zh-15", "q": "怎么准备期末考试", "lang": "zh", "script": "hani", "type": "topic", "rel": {"c-zh-005": 2}}
 {"id": "q-zh-16", "q": "量子刺绣教程", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
 {"id": "q-zh-17", "q": "git rebase 冲突", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-017": 2}}
+{"id": "q-zht-01", "q": "传输层协议", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zht-01": 2}}
+{"id": "q-zht-02", "q": "特徵向量", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zht-02": 2}}
+{"id": "q-zht-03", "q": "单元测试", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zht-04": 2}}
+{"id": "q-zht-04", "q": "數據庫索引", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-003": 2, "n-zh-020": 1}}
+{"id": "q-zht-05", "q": "貓", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-007": 2, "n-zh-008": 1}}
+{"id": "q-zht-06", "q": "习惯", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zht-03": 2}}

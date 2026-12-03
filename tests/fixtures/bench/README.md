@@ -1,5 +1,5 @@
 # Search bench fixture
 
-- `docs.jsonl`: 338 made-up documents (notes, saved AI-chat excerpts, browsing visits) in English, Hindi, Malayalam and Simplified Chinese (26 `zh` documents, `n-zh-*` and `c-zh-*`, added 3 Dec 2026).
-- `questions.jsonl`: the 133 bench questions (116 before the 17 `q-zh-*` Chinese ones). 0.8.0's search settings were tuned on them.
+- `docs.jsonl`: 343 made-up documents (notes, saved AI-chat excerpts, browsing visits) in English, Hindi, Malayalam and Simplified and Traditional Chinese (31 `zh` documents: `n-zh-*`, `c-zh-*` and 5 Traditional `n-zht-*`, added 3 Dec 2026).
+- `questions.jsonl`: the 139 bench questions (116 before the 17 `q-zh-*` and 6 `q-zht-*` Chinese ones; the `q-zht-*` ones cross Traditional and Simplified, written before any score of them was read). 0.8.0's search settings were tuned on them.
 - `heldout.jsonl`: 40 more (38, then 2 Chinese ones, `h-39` and `h-40`) questions over the same documents, in the same schema (`rel`: 2 = the answer, 1 = related; `{}` = a zero-hit question). Provenance: written by an AI agent on 30 Nov 2026, after 0.8.0's tuning; not used to choose a setting until 0.9.0's Hindi and Malayalam word list, whose held-out scores were read before a second version of it was dropped, and read again for the first-and-latest order, whose cut was chosen on the 116 (both 2 Dec 2026). The agent wrote them from the documents. It did not use the existing questions or any per-question result. `scripts/bench_search.py` reports them in their own section and never mixes them into the 116.
