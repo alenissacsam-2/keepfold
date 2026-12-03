@@ -171,13 +171,21 @@ def _word(t: str, any_word: bool) -> str:
     return (" OR " if any_word else " ").join(han_terms(t, not any_word))
 
 
+def _once(terms: list[str]) -> list[str]:
+    """Each term once by casefold, first spelling and order kept: BM25 counts a repeat twice."""
+    seen: dict[str, str] = {}
+    for t in terms:
+        seen.setdefault(t.casefold(), t)
+    return list(seen.values())
+
+
 def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     """User text to a safe MATCH string: each word a quoted prefix term, ANDed. `any_word` ORs
     the words and drops stopwords instead. '' if none. With `syntax` (agent search, RR-33) a
     "quoted span" is an exact phrase and a leading -word excludes that word; a query with no
     positive term left, or one FTS5 refuses, falls back to the literal form."""
     text = normalize_for_search(text or "")
-    words = WORD_RE.findall(text)
+    words = _once(WORD_RE.findall(text))
     literal = " OR ".join(_word(t, True) for t in words if t.lower() not in STOPWORDS) \
         if any_word else " ".join(_word(t, False) for t in words)
     if not syntax or not any(c in text for c in '"-'):
@@ -192,6 +200,7 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
             pos.append(f'"{" ".join(toks)}"')
     if not pos:
         return literal
+    pos = _once(pos)
     q = (" OR " if any_word else " ").join(pos)
     q = f"({q}) NOT ({' OR '.join(neg)})" if neg else q
     return q if _fts_ok(q) else literal

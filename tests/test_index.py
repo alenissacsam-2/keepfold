@@ -569,3 +569,10 @@ def test_a_chinese_word_inside_a_longer_run_is_found(vault):
     assert set(ids(idx.find("数据", any_word=True))) == {"p0", "p1"}
     assert ids(idx.find("database index")) == ["p4"]  # English is as before
     assert ids(idx.find("数据库 -猫", syntax=True)) == ["p0"]
+
+
+def test_fts_query_counts_a_repeated_word_once():
+    assert fts_query("react React hooks") == fts_query("react hooks")
+    assert fts_query("react React hooks", any_word=True) == fts_query("react hooks", any_word=True)
+    assert fts_query('"two pointers" react React', syntax=True) == \
+        fts_query('"two pointers" react', syntax=True) == '"two pointers" "react"*'
