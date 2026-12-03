@@ -2114,7 +2114,13 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
                              "keeps leaving a file out, it looks like it holds a key: remove "
                              "the key and close again.")
 
+        from keepfold import undo as undo_
         from keepfold.browse.forget import PRIVATE_IGNORE
+        from keepfold.night import record
+
+        # a Review card's filings (night.cards) in this session, newest first
+        filed = [it for e in reversed(list(EventLog(v).iter_events(session=session_id)))
+                 if (e.get("payload") or {}).get("kind") == "filed" for it in undo_.items(e)]
 
         # C3: a private browse page the commit holds (an older vault) is never reverted,
         # committed or deleted: git may overwrite an ignored file, so what is on disk now is
@@ -2159,6 +2165,10 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
                      p)
             if left := session_mod.unmerged_paths(v.root):
                 raise VaultError("invalid_argument", f"unresolved: {', '.join(left)}")
+            for it in filed:  # git never holds archive/chats/: the fold's inverse puts it back
+                if record.page_hash(v, it["page"]) == it["hash"]:
+                    v._mutate(record.page_path(v, it["page"]),
+                              record.unfile_change(it["hubs"], it["prev"], it))
             replay(dry_run=False, vault=v)  # stamp props and Today.md as session close does
             today(vault=v)
             for args in (("add", "-A"), ("commit", "-q", "-m", f"keepfold: undo {session_id}")):

@@ -5,12 +5,13 @@ ring uses too) is filed when its chunk-0 vector sits at the model's floor or abo
 member centroid (`topics.filing`: per embedding model): under the lowest common ancestor of
 every hub within the model's margin of the best (`topics.attach`'s LCA back-off), never the
 root. A coding-agent session (its `Source:` is a coding agent) goes under the Projects topic
-(D8 Q5) when the vault has a hub titled Projects; the pass never creates one (a new hub is a (b)
-proposal). Each filing goes through `night.record.file`: a keyed `filed` event holding `prev`,
-then topics.place's writes, then the ledger row.
+(D8 Q5) when the vault has a hub titled Projects, or the hub a Projects card made; the pass never
+creates one (a new hub is a (b) card). Each filing goes through `night.record.file`: a keyed
+`filed` event holding `prev`, then topics.place's writes, then the ledger row.
 
-Left out: the unsure band (UNSURE up to the floor, or an LCA at the root) waits for 1.1 and is
-only counted; chats below it stay in the ring; a page the owner unfiled or undid is never filed
+Left out: the unsure band (UNSURE up to the floor, or an LCA at the root) and the chats below it
+stay in the ring and become Review cards (night.cards), which change nothing until the owner
+answers; a page the owner unfiled or undid, or a card set aside or left alone, is never filed
 again (`left_alone`). Private pages are not in the index, and record refuses them. The gate
 (D8 §5.2): an embedder already in memory, or the PC idle for titles.IDLE_S and plugged in, when
 the pass loads one itself as background work (`semantic.background`), never a download; else
@@ -26,7 +27,7 @@ from keepfold import topics, undo
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.index import Index
-from keepfold.night import record
+from keepfold.night import cards, record
 from keepfold.night.ledger import Ledger
 from keepfold.vault import Vault
 
@@ -57,12 +58,14 @@ def band(a: topics.Attach) -> tuple[str, str | None]:
 def left_alone(events, ledger: Ledger, hubs, now: float | None = None) -> set[str]:
     """Pages the night does not file now (D8 §6.3 rule 4): the latest live `filed` entry is by
     hand or an Undo, a filing of it was voided, or its ledger row is past todo (done: filed
-    once, so an unfiled page now was unfiled by the owner), save a failed row `retry` allows.
-    `hubs`: the hub ids that exist now."""
+    once, so an unfiled page now was unfiled by the owner), save a failed row `retry` allows;
+    and chats a Review card set aside or left alone (night.cards.answers). `hubs`: the hub ids
+    that exist now."""
+    said = cards.answers(events)
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     last: dict[str, object] = {}
     logged: dict[str, dict] = {}  # page -> its latest live filing item
-    out: set[str] = set()
+    out: set[str] = said["left"] | said["aside"]
     for e in events:
         for it in undo.items(e):
             if e["payload"]["kind"] != "filed":
@@ -86,9 +89,12 @@ def retry(row: dict, item: dict | None, hubs, now: float) -> bool:
             and now - (row.get("at") or 0) >= RETRY_S)
 
 
-def projects_hub(t: topics.Tree) -> str | None:
+def projects_hub(t: topics.Tree, events=()) -> str | None:
+    """The hub titled Projects, else the one a Projects card made (renamed, maybe)."""
+    made = cards.answers(events)["projects"] if events else None
     return next((h for h in sorted(t.parent)
-                 if str(t.title.get(h) or "").strip().casefold() == PROJECTS), None)
+                 if str(t.title.get(h) or "").strip().casefold() == PROJECTS),
+                made if made in t.parent else None)
 
 
 def file_chats(vault: Vault, embed, *, until: float | None = None,
@@ -105,13 +111,14 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
     stack = semantic.vectors(idx, embed, dim, budget=0.0, heads=heads)
     cents, hv = topics.centroids(idx, t, stack), topics.heads(stack)
     floor, margin = topics.filing(embed)
-    projects = projects_hub(t)
+    events = list(EventLog(vault).iter_events())
+    projects = projects_hub(t, events)
     own = ledger is None
     ledger = ledger or Ledger(vault)
     out: Counter = Counter()
     try:
-        skip = left_alone(list(EventLog(vault).iter_events()), ledger, t.parent)
-        sure = []
+        skip = left_alone(events, ledger, t.parent)
+        sure, coding, rest = [], [], []
         for p in topics.unfiled(idx, t):
             n = idx._notes[p]
             what = topics.chat_app(n["kind"], n["body"])
@@ -120,15 +127,18 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
             if what == "coding":
                 if projects is None:
                     out["coding"] += 1
+                    coding.append(p)
                 else:
                     sure.append((p, [projects]))
                 continue
             if p not in hv:
                 out["unread"] += 1
                 continue
-            what, hub = band(topics.attach(hv[p], t, cents, margin=margin, floor=floor))
+            a = topics.attach(hv[p], t, cents, margin=margin, floor=floor)
+            what, hub = band(a)
             if hub is None:
                 out[what] += 1
+                rest.append((p, a))
             else:
                 sure.append((p, [hub]))
         todo = sure[:CAP]
@@ -139,6 +149,9 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
                                ledger=ledger, now=now)
         out["left"] = len(sure) - out["done"] - out["changed"] - out["failed"] \
             + out["unsure"] + out["unread"]
+        # (b) cards for what the sure band left (night.cards); a write waits for the click
+        cards.propose(vault, idx, t, cards.plan(
+            idx, t, hv, cents, coding, rest, cards.last_round(events)), now=now)
     finally:
         if own:
             ledger.close()

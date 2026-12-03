@@ -2861,6 +2861,84 @@ def test_review_cards_show_their_related_pages(tmp_path):
     assert out["opened"] == [{"what": "page", "path": "notes/min-heap.md"}]
 
 
+CHATS_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
+    await tick();
+    const cards = $('review').querySelectorAll('.rcard');
+    out.cards = cards.map((c) => [c.querySelector('.ttl').textContent, c.querySelector('.sub').textContent,
+      c.querySelectorAll('button').map((b) => b.textContent)]);
+    out.lists = cards.map((c) => c.querySelectorAll('li').map((x) => x.textContent));
+    out.shown = cards.map((c) => (c.querySelector('summary') || {}).textContent || null);
+    const choose = cards[2];
+    out.legends = choose.querySelectorAll('legend').map((x) => x.textContent);
+    out.options = choose.querySelectorAll('label').map((x) => x.textContent);
+    out.picked = choose.querySelectorAll('input').filter((x) => x.checked).length;
+    choose.querySelectorAll('input')[1].checked = true;
+    choose.querySelectorAll('input')[7].checked = true;
+    choose.querySelectorAll('button').find((b) => b.textContent === 'Save').fire('click');
+    await tick();
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Rename').fire('click');
+    const field = cards[0].querySelector('input');
+    field.value = 'Code work';
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Create').fire('click');
+    await tick();
+    out.posted = fetched.filter((f) => f.path === '/api/review/chats').map((f) => f.body);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_unsorted_chat_cards_show_titles_as_text_and_post_the_answers(tmp_path):
+    """CHAT-SORTING-3DEC §7: the Unsorted chats board's cards (night.cards.view): a title, a
+    muted count line, the chats as plain text under "Show the N chats"; a choose card's rows
+    with their top hubs and None of these, nothing pre-picked, Save posting the picks; Rename's
+    field posting the name. Never an HTML sink."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    bad = "<img src=x onerror=alert(1)>Graphs"
+    hubs = [{"id": "a", "title": "Algo <b>A</b>"}, {"id": "b", "title": "B"},
+            {"id": "c", "title": "C"}]
+    chats = [
+        {"pid": "p1", "type": "projects", "n": 2, "area": None, "hub": None,
+         "chats": [{"id": "c1", "title": bad}, {"id": "c2", "title": "Two"}]},
+        {"pid": "p2", "type": "new_topic", "n": 1, "area": {"id": "x", "title": "Area <i>X</i>"},
+         "hub": None, "name": "Kafka <u>", "provisional": True,
+         "chats": [{"id": "k1", "title": "K"}]},
+        {"pid": "p3", "type": "choose", "n": 2, "area": {"id": "x", "title": "Area X"},
+         "hub": None, "chats": [{"id": "r1", "title": bad}, {"id": "r2", "title": "R2"}],
+         "rows": [{"id": "r1", "title": bad, "hubs": hubs}, {"id": "r2", "title": "R2",
+                                                              "hubs": hubs}]}]
+    view = {k: [] for k in ("pending", "expired", "stale", "conflicts", "rules", "decisions",
+                            "forget", "imports", "crowded", "unused", "outside", "unsafe",
+                            "today")}
+    view.update(chats=chats, count=0, more=3)
+    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+              "update": {"current": "0.1.0", "mode": "installer"}}
+    out = _run(node, tmp_path, "chats", CHATS_JS, {
+        "routes": {"/api/review": view, "/api/status": status, "/api/review/chats": view},
+        "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["cards"][0] == ["Create a Projects topic for your 2 coding sessions?", "2 chats",
+                               ["Create", "Rename", "Not now"]]
+    assert out["cards"][1][0] == ("New topic: Kafka <u> (provisional name) (1 chat), under "
+                                  "Area <i>X</i>")
+    assert out["cards"][1][2] == ["Approve", "Rename", "Not now"]
+    assert out["cards"][2][:2] == ["Choose a topic for 2 chats in Area X", "2 chats"]
+    assert out["lists"][0] == [bad, "Two"] and out["shown"][0] == "Show the 2 chats"
+    assert out["legends"] == [bad, "R2"] and out["picked"] == 0
+    assert out["options"][:4] == ["Algo <b>A</b>", "B", "C", "None of these"]
+    assert out["posted"] == [{"pid": "p3", "answer": "yes", "picks": {"r1": "b", "r2": "none"}},
+                             {"pid": "p1", "answer": "yes", "name": "Code work"}]
+
+
 STILL_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
 const out = { errors };
 (async () => {

@@ -2161,6 +2161,52 @@
       .reduce((n, [all, left]) => n + (all || []).length - left.length, 0);
     const allRules = rules.length > 1 ? ['Approve all', () => act('/api/review/rule/approve-all', { keys: rules.map((x) => x.key) }, 'Added to your lines.'),
       { 'aria-label': `Approve all ${rules.length} repeated corrections` }] : null;
+    // CHAT-SORTING-3DEC §7: a card for unsorted chats (night.cards); chat titles are plain text
+    const chats = (n) => `${n} chat${n === 1 ? '' : 's'}`;
+    const shown = (c) => h('details', { class: 'chat-list' }, h('summary', { text: `Show the ${chats(c.n)}` }),
+      h('ul', {}, ...c.chats.map((x) => h('li', { text: x.title }))));
+    function chatCard(c) {
+      const say = (body, said) => act('/api/review/chats', { pid: c.pid, ...body }, said);
+      const no = kb('Not now', () => say({ answer: 'no' }, 'Left as they are. Keepfold will not suggest these again.'), null, `Not now: ${chats(c.n)}`);
+      const area = c.area ? c.area.title : '', made = 'Created and filed.';
+      let title, yes, extra = [];
+      if (c.type === 'choose') {
+        title = `Choose a topic for ${chats(c.n)} in ${area}`;
+        const rows = c.rows.map((r, i) => h('fieldset', { class: 'chat-pick' }, h('legend', { text: r.title }),
+          ...[...r.hubs.map((x) => [x.id, x.title]), ['none', 'None of these']].map(([v, t]) => h('label', { class: 'check' },
+            h('input', { type: 'radio', name: `pick-${c.pid}-${i}`, value: v, 'data-chat': r.id }), h('span', { text: t })))));
+        const save = () => {
+          const picks = {};
+          for (const f of rows) for (const b of f.querySelectorAll('input')) if (b.checked) picks[b.getAttribute('data-chat')] = b.value;
+          return say({ answer: 'yes', picks }, 'Saved.');
+        };
+        yes = kb('Save', save, 'btn lit', `Save: ${title}`);
+        const el = card(title, null, chats(c.n), [yes[0]], { y: yes }, `chats:${c.pid}`);
+        el.querySelector('.t').append(...rows);
+        return el;
+      }
+      if (c.type === 'projects') title = `Create a Projects topic for your ${c.n} coding sessions?`;
+      else if (c.type === 'aside') title = `Set aside ${c.n} tiny or repeated chat${c.n === 1 ? '' : 's'}?`;
+      else if (c.type === 'area') title = `File all ${c.n} under ${area}?`;
+      else if (c.type === 'batch') title = `File these ${c.n} under ${c.hub ? c.hub.title : ''}?`;
+      else title = `New topic: ${c.name}${c.provisional ? ' (provisional name)' : ''} (${chats(c.n)}), under ${area}`;
+      const label = { projects: 'Create', aside: 'Set aside', area: 'File all', batch: 'File all', new_topic: 'Approve' }[c.type];
+      yes = kb(label, () => say({ answer: 'yes' }, c.type === 'aside' ? 'Set aside. Nothing was deleted.' : c.type === 'projects' || c.type === 'new_topic' ? made : 'Filed.'), 'btn lit', `${label}: ${title}`);
+      if (c.type === 'projects' || c.type === 'new_topic') {
+        // Rename: an inline field, then Create with that name
+        const ren = btn('Rename', () => {
+          const field = h('input', { type: 'text', class: 'chat-name', 'aria-label': 'Topic name', value: c.type === 'projects' ? 'Projects' : c.name, maxlength: '80' });
+          const go = btn('Create', () => say({ answer: 'yes', name: field.value }, made), 'btn lit', { 'aria-label': `Create the topic: ${title}` });
+          el.querySelector('.t').append(h('div', { class: 'field' }, field, go));
+          ren.disabled = true;
+          if (field.focus) field.focus();
+        }, null, { 'aria-label': `Rename: ${title}` });
+        extra = [ren];
+      }
+      const el = card(title, null, chats(c.n), [yes[0], ...extra, no[0]], two(yes, no), `chats:${c.pid}`);
+      el.querySelector('.t').append(shown(c));
+      return el;
+    }
     const more = h('details', { class: 'review-more', open: reviewMoreOpen },
       h('summary', { text: `More, only if you want (${folded})` }));
     more.addEventListener('toggle', () => { reviewMoreOpen = more.open; });
@@ -2194,6 +2240,8 @@
         const n = kb('Not now', () => act('/api/review/promote/later', { id: x.id }, 'Not asked again for 6 months.'), null, `Not now: ${x.text}`);
         return rel(card(x.text, where(x), null, [y[0], n[0]], two(y, n), `promote:${x.id}`), x);
       })())),
+      board('Unsorted chats', { note: String((d.chats || []).length) }, ...list((d.chats || []).map((c) => chatCard(c)),
+      'No chats wait for a topic.')),
       board('Lines that may conflict', { note: String(pairs.length) }, ...list(pairs.map((c) => conflictCard(c)),
       'No lines seem to conflict.')),
       board('Corrections you repeat', { note: String(rules.length), btn: allRules }, ...list(rules.map((x) => ruleCard(x)),
