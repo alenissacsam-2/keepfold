@@ -65,7 +65,7 @@ class SetupRoutes:
     def connect(self) -> dict:
         """Connect: the AI apps, plus (with a vault) the context packs for web chats and the
         per-agent profiles (plan v9 item 8)."""
-        from keepfold import access, packs, profiles
+        from keepfold import access, idmask, packs, profiles
         from keepfold.events import EventLog
         extra = {}
         if self.entry() is not None:
@@ -85,7 +85,7 @@ class SetupRoutes:
                 "instructions": packs.use_text(),  # Copy instructions on rows with a `paste`
                 "skill_zip": str(_checkout() / "dist" / "keepfold-skill.zip"),
                 "skill_zip_found": (_checkout() / "dist" / "keepfold-skill.zip").is_file(),
-                "skill_url": skill_url(), **extra}
+                "skill_url": skill_url(), "hide_ids": bool(idmask.active()), **extra}
 
     def pack_copied(self, body: dict) -> dict:
         """R32a: the owner pressed Copy on a context pack; one log event, so Connect can say
@@ -305,18 +305,26 @@ class SetupRoutes:
             if "hidden_from_claude" in body:  # C9: stored as the cloud allowlist; new stay local
                 hidden = new.pop("hidden_from_claude")
                 new["cloud_categories"] = [c for c in lists.CATEGORIES if c not in hidden]
-            if "hide_ids" not in body:
-                return {"browse": new}
-            old = cfg.get("privacy")  # keeps privacy.hide_id_types and any other key
-            return {"browse": new, "privacy": {**(old if isinstance(old, dict) else {}),
-                                               "hide_ids": _bool(body, "hide_ids")}}
+            return {"browse": new}
         taint.write_config(merge)
-        if "hide_ids" in body:  # the rules files' pinned core follows the switch at once
-            try:
-                targets.refresh_rules(self.entry())
-            except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
-                print(f"keepfold app: rules block refresh failed ({type(e).__name__})",
-                      file=sys.stderr)
+        return {"ok": True}
+
+    def privacy(self, body: dict) -> dict:
+        """Save `privacy.hide_ids` only, keeping `privacy.hide_id_types` and the rest."""
+        from keepfold import taint
+        if extra := set(body) - {"hide_ids"}:
+            raise ValueError(f"unknown field {sorted(extra)[0]!r}")
+        on = _bool(body, "hide_ids")
+
+        def merge(cfg: dict) -> dict:  # under the config lock
+            old = cfg.get("privacy")
+            return {"privacy": {**(old if isinstance(old, dict) else {}), "hide_ids": on}}
+        taint.write_config(merge)
+        try:  # the rules files' pinned core follows the switch at once
+            targets.refresh_rules(self.entry())
+        except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
+            print(f"keepfold app: rules block refresh failed ({type(e).__name__})",
+                  file=sys.stderr)
         return {"ok": True}
 
     def cloud(self, body: dict) -> dict:

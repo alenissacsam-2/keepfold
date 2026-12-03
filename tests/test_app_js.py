@@ -1749,6 +1749,7 @@ SENDS = {
                "update-check": [["/api/app/update-check", {"enabled": False}]]},
     "connect": {"Apply…": [["/api/connect/plan", {"want": {}}],
                            ["/api/connect/apply", {"want": {}}]],
+                "Save: What cloud AI apps see": [["/api/privacy", {"hide_ids": True}]],
                 "Open folder: Claude Desktop skill": [["/api/open", {"what": "skill_zip"}]]},
     "llm": {
         "Save choice": [["/api/llm/settings", {"model": "qwen3.5:4b", "runner": "ollama"}]],
@@ -1758,7 +1759,7 @@ SENDS = {
         "llm-on": [["/api/llm/settings", {"enabled": True}]]},
     "browse": {
         "Save: Privacy": [["/api/browse/settings", {
-            "visible_to_claude": False, "private_mcp": False, "hide_ids": True,
+            "visible_to_claude": False, "private_mcp": False,
             "audience": {"adult": "skip", **dict.fromkeys(
                 ["health", "money", "betting", "dating", "sexuality", "drugs", "selfharm"],
                 "local")},
@@ -3144,3 +3145,10 @@ def test_copy_hint_uses_cmd_on_mac():
     assert "' to ~/.profile, then log out and in.'" in js
     assert "Windows only" not in js
     assert "!gi.install.run && gi.install.show" in js
+
+
+def test_id_switch_lives_on_connect_not_browsing():
+    js = APP_JS.read_text(encoding="utf-8")
+    browse = js[js.index("function renderBrowse"):]
+    assert "Hide ID numbers" not in browse[:browse.index("\n  function ", 10)]
+    assert js.count("Hide ID numbers from cloud AI apps") == 1

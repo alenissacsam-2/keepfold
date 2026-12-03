@@ -333,6 +333,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/llm/test": self.llm_test, "/api/llm/pull": self.llm_pull,
             "/api/llm/size": self.llm_size,
             "/api/browse/settings": self.browse_settings, "/api/browse/cloud": self.cloud,
+            "/api/privacy": self.privacy,
             "/api/browse/auto": self.auto_settings,
             "/api/chat": None,  # do_POST streams it
             "/api/chat/delete": self.chat_delete, "/api/chat/settings": self.chat_settings,
