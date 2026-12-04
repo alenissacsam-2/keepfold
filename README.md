@@ -21,7 +21,7 @@ Free. One file. No account. Windows 10 and 11.
 
 From Keepfold 0.7.0 there is also an app for Macs with Apple silicon and for Ubuntu: see [Install](#install).
 
-Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edges, and please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks.
+Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edges, and please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome).
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
@@ -698,7 +698,7 @@ Layout in brief: `src/keepfold/` is the Python package (`vault.py` for every wri
 
 ## Found a problem?
 
-In the app, open Status, then Something not working?, and press Copy details: it copies versions and what is on or off, never your notes, chats, browsing or file paths. Paste it into a new report on the [Issues page](https://github.com/alenissacsam-2/keepfold/issues/new/choose); see [CONTRIBUTING.md](CONTRIBUTING.md).
+In the app, open Status, then Something not working?, and press Copy details: it copies versions and what is on or off, never your notes, chats, browsing or file paths. Paste it into a new report on the [Issues page](https://github.com/alenissacsam-2/keepfold/issues/new/choose); see [CONTRIBUTING.md](CONTRIBUTING.md). For a question rather than a bug, ask in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions).
 
 ## Thanks
 
