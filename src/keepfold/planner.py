@@ -676,23 +676,26 @@ def mock_paper(vault, catalog, states, *, now: datetime,
     return [kept[c] for c in _interleave(catalog, list(kept))]
 
 
-def hidden(vault, catalog, private: set[str] | None = None, mistakes=None) -> set[str]:
+def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=None
+           ) -> set[str]:
     """Ids generated views must not show: private domains, areas and concepts, and every
     catalog entry under a private domain or area (as the dashboard hides them). `private`, the
     flagged domain/area/concept ids, saves the vault walk when the caller already has them.
     Also every mistake note that is private or about a hidden concept (OQ-22: a mistake is a
     study item, `access.audience_of_study`); `mistakes`, those notes (the index's), saves that
-    walk too."""
+    walk too. `snap`: index.snapshot_lookup's, for the walks of a cold process."""
     from keepfold import access
     from keepfold.index import _edge_targets  # index imports planner
 
+    # home's and dashboard's served vaults take no `snap`
+    walk = (lambda k: vault.iter_notes(k, snap)) if snap else vault.iter_notes
     if private is None:
-        private = {n.id for k in ("domain", "area", "concept") for n in vault.iter_notes(k)
+        private = {n.id for k in ("domain", "area", "concept") for n in walk(k)
                    if is_private(n)}
     out = private | {e.id for e in catalog.entries.values() if e.parent in private
                      or e.domain in private or any(a in private for a in e.areas)}
     if mistakes is None:
-        mistakes = vault.iter_notes("mistake")
+        mistakes = walk("mistake")
     return out | {n.id for n in mistakes if access.audience_of_study(
         _edge_targets(n.fields.get("concepts") or []), out, note_private=is_private(n))
         is access.Audience.LOCAL}

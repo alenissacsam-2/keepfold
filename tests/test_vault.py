@@ -742,3 +742,36 @@ def test_sweep_tmp_skips_a_read_only_vault(v, monkeypatch):
     monkeypatch.setattr(vault_mod.vault_format, "READ_GAP_S", 0)
     stamp.write_text("{not json", encoding="utf-8")  # unreadable
     assert v.sweep_tmp() == 0 and old.exists()
+
+
+def test_note_parses_share_one_yaml_per_thread_and_read_the_same(monkeypatch):
+    """A note parse reuses its thread's ruamel loader (building one scanned ruamel's plug-in
+    folder each time): it reads what a fresh loader does, dumped back byte for byte; a load
+    that raises leaves nothing behind for the next; another thread gets its own."""
+    import threading
+
+    from ruamel.yaml import YAMLError
+
+    fms = [p for f in sorted(Path(__file__).parent.joinpath("fixtures").rglob("*.md"))
+           if (p := vault_mod._split(f.read_text(encoding="utf-8"))) and p[1].strip()]
+    fms = [p[1] for p in fms] + [
+        "# lead\na: 1  # note\nb: &x [1, 'two', \"three\"]\nc: *x\nd: |\n  block\n  text\n",
+        "title: x\r\ntags: [a, b]\r\nwhen: 2026-12-04\r\n", "a: {k: v}\nb: ~\nc: yes\n"]
+    fresh = vault_mod._yaml
+    want = [vault_mod._dump_fm(fresh().load(fm), "\n") for fm in fms]
+    made = []
+    monkeypatch.setattr(vault_mod, "_LOADER", threading.local())
+    monkeypatch.setattr(vault_mod, "_yaml", lambda: made.append(1) or fresh())
+    got = [vault_mod._load_fm(fm) for fm in fms]
+    assert len(fms) > 15 and len(made) == 1
+    assert vault_mod._LOADER.y.doc_infos == []  # no per-load growth in a long-lived server
+    with pytest.raises(YAMLError):
+        vault_mod._load_fm("a: [1\nb: 2\n")
+    assert vault_mod._load_fm(fms[-3]) == fresh().load(fms[-3]) and len(made) == 2
+    threading.Thread(target=vault_mod._load_fm, args=(fms[-1],)).start()
+    for t in threading.enumerate():
+        if t is not threading.current_thread() and not t.daemon:
+            t.join()
+    assert len(made) == 3
+    monkeypatch.setattr(vault_mod, "_yaml", fresh)
+    assert [vault_mod._dump_fm(d, "\n") for d in got] == want
