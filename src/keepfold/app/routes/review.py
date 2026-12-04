@@ -444,7 +444,35 @@ class ReviewRoutes:
             "page": "decisions", "section": x["project"], "text": f"{x['page']} {x['hash']}",
             "waiting": False}, "decision", "decisions")
 
-    POST = {"/api/review/night": "review_night"}
+    POST = {"/api/review/night": "review_night", "/api/review/chats": "review_chats"}
+
+    def review_chats(self, body: dict) -> dict:
+        """CHAT-SORTING-3DEC §7: {"pid", "answer": "yes" | "no", "name"?, "picks"?} on a card
+        the Review shows (night.cards.view): Yes files, creates the topic (`name`: a rename) or
+        sets aside; No leaves the chats alone; a choose card's `picks` {chat: hub | "none"}.
+        One session `keepfold undo` can take back."""
+        from keepfold.events import EventLog
+        from keepfold.night import cards
+        yes = {"yes": True, "no": False}.get(body.get("answer"))
+        name, picks = body.get("name"), body.get("picks")
+        if yes is None or name is not None and not isinstance(name, str) or (
+                picks is not None and not (isinstance(picks, dict) and all(
+                    isinstance(k, str) and isinstance(x, str) for k, x in picks.items()))):
+            raise ValueError("answer must be yes or no; name a string; picks {chat: hub}")
+        if name is not None:
+            name = cards.check_name(name)
+        v = self._vault()
+        shown = {c["pid"] for c in self.review().get("chats") or ()}  # RR-10: none while paused
+        item = next((c for c in cards.pending(EventLog(v).iter_events())
+                     if c["pid"] == body.get("pid") and c["pid"] in shown), None)
+        if item is None:
+            raise NotFound
+        out = self._with_core(lambda core: core._call(
+            "keepfold_patch", lambda: cards.answer(core, item, yes, name, picks), {}),
+            "Review in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return self.review()
 
     def review_night(self, body: dict) -> dict:
         """D8 §6.2: {"pid", "answer": "create" | "dismiss"} on a waiting night proposal

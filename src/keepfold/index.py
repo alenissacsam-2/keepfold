@@ -51,7 +51,7 @@ log = logging.getLogger(__name__)
 
 GLYPHS = GLYPH  # mcp_server imports this name
 NOTE_KINDS = ("concept", "area", "domain", "mistake", "problem", "assessment", "application",
-              "resource", "note", "project", "decision", "journal", "loop")
+              "resource", "note", "project", "decision", "journal", "loop", "track")
 STATE_KINDS = ("due", "weak", "ready")
 EDGE_KEYS = ("parent", "areas", "requires", "related", "mistakes", "concepts", "tests", "covers",
              "applies", "decisions", "project", "assessments", "application")
@@ -391,6 +391,9 @@ class Index:
         # can keep out the ones a client's profile does not allow (access.scope_own)
         self.playbook_scopes: dict[str, object] = {}
         self.dirty = False  # the snapshot on disk is behind this index
+        self.gen = 0  # bumped by every _add and _drop: `memo` keeps a fold while it holds
+        self._memo: dict[str, tuple[int, Any]] = {}
+        self._refolded = 0  # snapshot pages whose phon rows the last refresh folded again
         self._snap = self._load_snapshot()  # relpath -> entry; read by the first refresh only
         self.refresh()
 
@@ -418,14 +421,25 @@ class Index:
     def refresh(self) -> int:
         """Re-index files whose (mtime_ns, size) changed, and drop deleted ones. Pages under a
         private domain or area count as private (planner.hidden, the views' rule)."""
-        self._parsed = 0
+        self._parsed = self._refolded = 0
         n = self._refresh()
         if self._snap:  # entries for files that are gone
             self.dirty = True
         self._snap, self._phon_rows, self._pre = {}, {}, {}
-        if self._parsed >= SNAPSHOT_MIN:
+        # a snapshot without its pages' phon rows (an older Keepfold's, a fold change) is
+        # saved with them at once; else every process folds them again (~4 s on 6k pages)
+        if self._parsed >= SNAPSHOT_MIN or (self._refolded and _folds()):
             self.save_snapshot()
         return n
+
+    def memo(self, name: str, make):
+        """`make()`, computed once per generation (`gen`: every page added or dropped makes a
+        new one), for folds over the pages that every call would otherwise redo."""
+        gen = self.gen  # read first: a page changed while `make` runs is a miss next time
+        hit = self._memo.get(name)
+        if hit is None or hit[0] != gen:
+            hit = self._memo[name] = (gen, make())
+        return hit[1]
 
     def _refresh(self) -> int:
         from keepfold import planner  # lazy: planner imports catalog, which imports this module
@@ -523,6 +537,8 @@ class Index:
             return None
         if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row):
             self._pre[path.stem] = (e[5], row)  # `_add` takes them for this very body only
+        else:
+            self._refolded += 1
         return Note(path, kind, path.stem, e[4], e[5])
 
     def _snapshot_data(self) -> dict:
@@ -565,6 +581,7 @@ class Index:
         return self.vault._parse(self.vault._contained(path), kind)
 
     def _drop(self, id: str | None) -> None:
+        self.gen += 1
         if id is None:
             return
         self._private.discard(id)
@@ -585,6 +602,7 @@ class Index:
     def _add(self, note) -> None:
         # Invariant: ids are unique across kinds (Vault.create_note refuses a clash and
         # `keepfold doctor` lists hand-made ones), so keying nodes by id alone is safe.
+        self.gen += 1
         if note.id in self._notes or note.id in self._private:  # a fresh build drops nothing
             self._drop(note.id)
         if is_private(note) and note.kind in ("domain", "area", "concept"):

@@ -385,10 +385,11 @@ UNTRACK_MESSAGE = "keepfold: stop tracking private browse pages"
 
 
 def _git_env(top: str, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
-    from keepfold.session import GIT_TIMEOUT_S, git_exe
+    from keepfold.session import GIT_TIMEOUT_S, git_exe, no_hooks
 
     try:
-        return subprocess.run([git_exe() or "git", "--literal-pathspecs", "-C", top, *args],
+        return subprocess.run([git_exe() or "git", *no_hooks(), "--literal-pathspecs", "-C",
+                               top, *args],
                               capture_output=True, encoding="utf-8", env=env,
                               timeout=GIT_TIMEOUT_S, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired:

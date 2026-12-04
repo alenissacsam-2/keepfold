@@ -325,6 +325,17 @@ def _status_probes_fresh(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _log_rows_land(monkeypatch):
+    """A test's queued X-ray and recall-log rows (keepfold.logwriter) are written before its
+    patches are undone and its temp folder can go; tests that read those files directly call
+    logwriter.flush() first."""
+    from keepfold import logwriter
+
+    yield
+    logwriter.flush()
+
+
+@pytest.fixture(autouse=True)
 def _no_auto_stamp(monkeypatch):
     """`keepfold init` and the app write no format stamp in tests, so a vault holds only the
     files a test expects; tests/test_vault_format.py turns it on."""
@@ -359,10 +370,18 @@ def _mcp_client_sees_all(monkeypatch):
 def _no_real_embedder(monkeypatch):
     """Tests never load the real embedding model (keepfold_add now embeds new pages to file them
     under a topic); they inject a FakeEmbed as semantic._embedder. No build_server warm-up
-    thread either: one that outlived its test could call the unpatched loader."""
+    thread either: one that outlived its test could call the unpatched loader. A search embeds
+    what it lacks within its budgets, as before FILL_LATER (no fill thread outlives a test),
+    every query is embedded again (no QUERY_LRU), and every tool call rescans the vault (tests
+    write pages directly, not through Keepfold)."""
     from keepfold import mcp_server, semantic
 
     monkeypatch.setattr(mcp_server, "WARM_EMBEDDER", False)
+    monkeypatch.setattr(mcp_server, "RESCAN_S", 0.0)
+    monkeypatch.setattr(semantic, "FILL_LATER", False)
+    monkeypatch.setattr(semantic, "HOLD", False)
+    monkeypatch.setattr(semantic, "QUERY_LRU", 0)  # tests count the texts each call embeds
+    semantic._QUERIES.clear()
     # a source edit during the run must not turn every tool into restart_needed
     monkeypatch.setattr(mcp_server, "CODE_MTIME", float("inf"))
     monkeypatch.setattr(semantic, "_embedder", None)

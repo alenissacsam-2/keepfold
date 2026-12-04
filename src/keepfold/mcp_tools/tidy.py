@@ -156,10 +156,12 @@ class TidyTools:
             ids = c.get("claim") if isinstance(c.get("claim"), list) else [c.get("claim")]
             if c.get("op") == "append_to_section":
                 where.update({(c.get("id"), i): c.get("target") for i in ids})
+            if c.get("auto") is not True or c.get("op") != "retire":
+                continue  # a multi-line append's `claim` is a list: no dict key (§8.10)
             kept = c.get("kept") if isinstance(c.get("kept"), dict) else {}
-            r, k = known.get((c.get("id"), c.get("claim"))), \
-                known.get((kept.get("page"), kept.get("claim")))
-            if (c.get("auto") is True and c.get("op") == "retire" and r and k
+            r, k = known.get((c.get("id"), str(c.get("claim")))), \
+                known.get((kept.get("page"), str(kept.get("claim"))))
+            if (r and k
                     and c.get("why") in ("duplicate", "update", "opposite")
                     and r["status"] == "past" and r["page"] not in private
                     and review.apart(r["text"], k["text"])):  # norm drops the (until …) stamp

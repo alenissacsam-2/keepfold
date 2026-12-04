@@ -245,15 +245,40 @@ def test_coding_sessions_go_under_the_projects_hub_only(vault):  # noqa: F811
 # ---- the gate and the cap -----------------------------------------------------------------
 
 def test_without_an_embedder_in_memory_the_pass_waits(chats, monkeypatch):
+    from keepfold.browse import titles
     monkeypatch.setattr(semantic, "_embedder", None)
     monkeypatch.setattr(semantic, "load_embedder",
                         lambda *a, **k: pytest.fail("the pass loaded a model"))
+    monkeypatch.setattr(titles, "idle", lambda *a: False)  # the owner at the PC
+    monkeypatch.setattr(titles, "plugged_in", lambda: True)
     app = types.SimpleNamespace(root=chats)
     files = snap(chats)
-    assert night_file.run(app, 0.0) == {"waiting": 1}
+    assert night_file.run(app, 0.0) == {"waiting": 1, "wait_idle": 1}
     assert filed(chats) == [] and snap(chats) == files
     monkeypatch.setattr(semantic, "_embedder", Dims())  # a model in memory (a test's)
     assert night_file.run(app, float("inf"))["done"] == 1
+
+
+def test_idle_and_plugged_in_the_pass_loads_the_model_itself(chats, monkeypatch):
+    """CHAT-SORTING-3DEC §8.2 / D8 §5.2's gate: with no model in memory, an idle PC on mains
+    power lets the pass load one as background work (never a download); on battery it waits."""
+    from keepfold.browse import titles
+    loads = []
+
+    def load(*a, **k):
+        loads.append(getattr(semantic._bg, "on", False))
+        return Dims()
+    monkeypatch.setattr(semantic, "_embedder", None)
+    monkeypatch.setattr(semantic, "loaded_embedder", lambda: None)
+    monkeypatch.setattr(semantic, "load_embedder", load)
+    monkeypatch.setattr(titles, "idle", lambda *a: True)
+    monkeypatch.setattr(titles, "plugged_in", lambda: False)
+    app = types.SimpleNamespace(root=chats)
+    assert night_file.run(app, float("inf")) == {"waiting": 1, "wait_idle": 1} and loads == []
+    monkeypatch.setattr(titles, "plugged_in", lambda: True)
+    assert night_file.run(app, float("inf"))["done"] == 1 and loads == [True]
+    monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)  # not downloaded
+    assert night_file.run(app, float("inf")) == {"waiting": 1, "wait_model": 1}
 
 
 def test_each_tick_is_capped(chats, monkeypatch):
@@ -313,3 +338,88 @@ def test_mass_filed_chats_never_stack_in_the_brain(vault):  # noqa: F811
     sp, nn = _spacings(b, vault)[~ring], _nn(xyz[~ring])
     near = mine[~ring]
     assert (nn[near] >= 0.3 * sp[near]).all(), (nn[near] / sp[near]).min()
+
+
+# ---- CHAT-SORTING-3DEC §8.4-7 ---------------------------------------------------------------
+
+def _from(r, id, source, words=f"{BASE} d0"):
+    page(r, id, words)
+    p = r / "resources" / f"{id}.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("Source: Gemini", f"Source: {source}"),
+                 encoding="utf-8")
+
+
+def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):  # noqa: F811
+    """§8.4: a Gemini CLI or Codex session whose body has no coding summary is never filed
+    under a topic; it waits for the Projects hub like a Claude Code one."""
+    _from(vault, "cli-1", "Gemini CLI")
+    _from(vault, "cli-2", "Codex")
+    assert run(vault)["coding"] == 2 and hubs(vault, "cli-1") == hubs(vault, "cli-2") == []
+    hub(vault, "projects", "Projects", "my-topic-map")
+    run(vault)
+    assert hubs(vault, "cli-1") == hubs(vault, "cli-2") == ["projects"]
+
+
+def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
+    """§8.5: a page is an unsorted chat on the brain's ring exactly when the file pass reads it
+    as a chat app's chat; a coding session sits with projects (CHAT-SORTING §7), never on the
+    ring; the rule names every chat_import app and no other source."""
+    assert {x.lower() for x in chat_import.LABELS.values()} == topics.CHATS
+    assert {chat_import.LABELS[a].lower() for a in chat_import.AGENTS} == topics.CODING
+    v = Vault(vault)
+    for k, src in enumerate(("Gemini", "Claude Code", "Gemini CLI", "Codex", "YouTube",
+                             "NotebookLM", "Google Keep", "Perplexity")):
+        _from(vault, f"src-{k}", src)
+        n = v.read("resource", f"src-{k}")
+        group, what = dashboard._facts(n)[2], topics.chat_app(n.kind, n.body)
+        assert (group == "chats") == (what == "chat"), src
+        assert (group == "projects") == (what == "coding"), src
+    assert run(vault)["done"] == 3  # loose-0, and Gemini and Perplexity's: never YouTube's
+
+
+def test_close_sibling_hubs_file_the_chat_under_their_parent(vault):  # noqa: F811
+    """§8.6: the LCA back-off (D8 §5.2): tied leaves under one subtopic file it there."""
+    page(vault, "loose-sib", f"{BASE} d0 d1")
+    run(vault)
+    assert hubs(vault, "loose-sib") == ["a-x"]
+    assert hubs(vault, "loose-mix") == []  # its two leaves meet only at the root
+
+
+def test_the_floor_and_margin_follow_the_embedding_model(vault, monkeypatch):  # noqa: F811
+    """§8.7: (floor, margin) per model id; a model not listed keeps FLOOR and MARGIN."""
+    assert topics.filing(Dims()) == (topics.FLOOR, topics.MARGIN) == (0.80, 0.02)
+    gemma = types.SimpleNamespace(model="onnx-community/embeddinggemma-2-ONNX")
+    assert topics.filing(gemma) == (0.78, 0.03)
+    strict = Dims()
+    strict.model = "strict/model"
+    monkeypatch.setitem(topics.FILING, "strict/model", (1.01, 0.02))
+    assert night_file.file_chats(Vault(vault), strict, now=NIGHT)["done"] == 0
+    assert run(vault)["done"] == 1
+
+
+def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):  # noqa: F811
+    """§8.1: `keepfold night status|on|off|run` (the app.night switch never had a setter)."""
+    from typer.testing import CliRunner
+
+    from keepfold import flags
+    from keepfold.cli import app as cli_app
+
+    def call(*args, code=0):
+        r = CliRunner().invoke(cli_app, ["night", *args])
+        assert r.exit_code == code, r.output
+        return r.output
+    at = ["--vault", str(vault)]
+    out = call("status", *at)
+    assert "File into topics (file): off" in out and "last run: never" in out
+    assert "keepfold night on" in out
+    call("on")
+    assert flags.night() is True and "(file): on" in call("status", *at)
+    call("off")
+    assert flags.night() is False
+    monkeypatch.setattr(semantic, "_embedder", Dims())  # the search model, in memory
+    out = call("run", *at)
+    assert "filed 1, unsure 1, left 1" in out and "loose-0 -> a-x-1" in out
+    assert hubs(vault, "loose-0") == ["a-x-1"]
+    out = call("status", *at)
+    assert "last result: unsure 1, left 1" not in out and "last result: filed 1" in out
+    assert "No night pass 'nope'" in call("run", "--pass", "nope", *at, code=1)

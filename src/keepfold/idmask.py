@@ -54,10 +54,17 @@ def _aadhaar(m: re.Match) -> str:
     return f"[Aadhaar ending {d[-4:]}, hidden from cloud apps]" if verhoeff(d) else m.group(0)
 
 
+# A card needs a real issuer prefix: a Luhn-valid UTC time stamp (19xx/20xx...) is never hidden.
+# Visa 4; MC 51-55, 2221-2720; Amex/Diners/JCB 30, 34-38; Discover/RuPay/UnionPay/Maestro 50, 56-69;
+# RuPay 81, 82
+_ISSUER = re.compile(r"4|5[0-6]|3[0145678]|6|8[12]"
+                     r"|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)")
+
+
 def _card(m: re.Match) -> str:
     d = re.sub(r"[^0-9]", "", m.group(0))
     return (f"[card ending {d[-4:]}, hidden from cloud apps]"
-            if 13 <= len(d) <= 19 and luhn(d) else m.group(0))
+            if 13 <= len(d) <= 19 and _ISSUER.match(d) and luhn(d) else m.group(0))
 
 
 def _passport(text: str):

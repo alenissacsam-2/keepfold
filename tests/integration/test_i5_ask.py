@@ -92,6 +92,8 @@ def test_cli_ask_uses_the_configured_local_model(root, ollama, monkeypatch):
     assert re.search(r"^\[1\] \S+\.md$", r.output, re.M), r.output
     assert "answered by ollama qwen3.5:2b" in r.output
     assert FAR not in _asked(ollama)  # private pages only with the private flag
+    from keepfold.app import hello
+    monkeypatch.setattr(hello, "verify", lambda *a, **k: (True, None))  # D-16: the Hello pass
     flag = "--" + "private"
     r = CliRunner().invoke(cli.app, ["ask", QUESTION, flag, "--vault", str(root)])
     assert r.exit_code == 0, r.output

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from keepfold import claims, harvest, loop_eval, prime, xray
+from keepfold import claims, harvest, logwriter, loop_eval, prime, xray
 from keepfold.events import EventLog
 from keepfold.vault import Vault
 
@@ -34,6 +34,7 @@ def _ring(v, served_ids, days_ago=1):
     row = {"ts": ts, "tool": "prime-hook", "client": CLIENT,
            "served": {"preferences": served_ids}, "trimmed": {}, "chars": 1}
     path = v.root / xray.RING
+    logwriter.flush()  # queued rows first: this read-then-write is not under the writer's lock
     old = path.read_text("utf-8") if path.is_file() else ""
     v.write_text(path, old + json.dumps(row) + "\n")
 

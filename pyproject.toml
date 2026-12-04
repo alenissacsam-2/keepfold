@@ -108,6 +108,8 @@ packages = ["src/keepfold"]
 # the dashboard's Help tab and glossary; the repo files stay the one source (dashboard._help)
 "skills/keepfold/modes/help.md" = "keepfold/assets/help/help.md"
 "docs/GUIDE.md" = "keepfold/assets/help/GUIDE.md"
+# the skill an installed Keepfold compares Claude's copies with (doctor.skill_copies)
+"skills/keepfold" = "keepfold/assets/skill"
 
 [tool.ruff]
 line-length = 100

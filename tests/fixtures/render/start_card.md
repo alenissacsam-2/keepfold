@@ -6,5 +6,6 @@
 - ◐ SQL joins · 1 asked, not graded
 - ↻ Binary search · due 2026-11-12
 **Taught, not yet checked:** Breadth-first search
-**Coming up:** Acme oa · 2026-11-20; Globex interview · date not set
+**Coming up:** Acme OA · 2026-11-20
+**Needs a date or a result:** [[globex-interview]] (no date)
 **Open mistakes:** ⚑ Off-by-one in loop bounds (2×)

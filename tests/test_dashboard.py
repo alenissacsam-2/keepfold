@@ -32,7 +32,7 @@ KEYS = {"as_of", "day", "plans", "counts", "today", "plan_cleared", "first_run",
         "mistakes", "graph", "details", "history", "vault_name", "pages", "owner", "clusters",
         "counts_by_kind", "loops", "follow_ups", "resurface", "you", "help", "brain",
         "confidence", "today_ids", "studies", "imported", "leeches", "exam_suggestions",
-        "signals", "get_started"}
+        "signals", "get_started", "unsettled"}
 ASSETS = Path(dashboard.__file__).parent / "assets"
 JS = (ASSETS / "dashboard.js").read_text(encoding="utf-8")
 # its header comment names the sinks it avoids; comments are not code
@@ -367,6 +367,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     _note(root, "resources", "yt-1", {"kind": "resource"}, tl.format("YouTube"))
     _note(root, "resources", "nb-1", {"kind": "resource", "tags": "[notebooklm]"}, "x\n")
     _note(root, "resources", "chat-b", {"kind": "resource"}, tl.format("Perplexity"))
+    _note(root, "resources", "code-1", {"kind": "resource"}, tl.format("Claude Code"))
     d = dashboard.build_data(Vault(root), now=NOW)
     pages = {p["id"]: p for p in d["pages"]}
     assert pages["chat-a"]["cluster"] == "sql" and pages["outer-joins"]["cluster"] == "sql"
@@ -386,6 +387,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     assert pages["bob"]["cluster"] == "people-group" and pages["people"]["cluster"] == "people"
     assert pages["yt-1"]["cluster"] == pages["nb-1"]["cluster"] == "media"
     assert pages["chat-b"]["cluster"] == "chats"
+    assert pages["code-1"]["cluster"] == "projects"  # a coding session: never the ring
     assert pages["chat-a"]["date"] == "2026-03-05" and pages["chat-a"]["source"] == "Gemini"
     assert pages["loose"]["source"] is None
     lobes = {c["id"]: c for c in d["clusters"]}
@@ -404,7 +406,7 @@ def test_clusters_are_top_hubs_domains_and_unfiled(root):
     assert sum(c["count"] for c in d["clusters"]) == len(d["pages"])
     counts = [c["count"] for c in d["clusters"]]
     assert counts == sorted(counts, reverse=True)
-    assert d["counts_by_kind"]["resource"] == 4
+    assert d["counts_by_kind"]["resource"] == 5
     assert sum(d["counts_by_kind"].values()) == len(d["pages"])
     # a public page's own props may name a private hub (as bodies may); the lobes never do
     seen = set(pages) | set(lobes) | {p["cluster"] for p in d["pages"]}
@@ -560,6 +562,20 @@ def test_help_files_ship_in_the_wheel(tmp_path, monkeypatch):
     assert any("**Hub / topic tree**" in r for r in h["glossary_md"].splitlines())
     monkeypatch.setattr(dashboard, "ASSETS", tmp_path / "nothing")
     assert dashboard._help() == {"commands_md": None, "glossary_md": None}
+    # 3 Dec: the skill ships too, so an installed Keepfold can say Claude's copy is stale
+    from keepfold import doctor, update
+
+    skill = [n for n in names if n.startswith("keepfold/assets/skill/")]
+    assert {"keepfold/assets/skill/SKILL.md", "keepfold/assets/skill/modes/graph.md"} <= set(skill)
+    with zipfile.ZipFile(whl) as z:
+        z.extractall(tmp_path / "site", skill)
+    monkeypatch.setattr(doctor, "SKILL_ASSET", assets / "skill")
+    monkeypatch.setattr(update, "CHECKOUT", tmp_path / "not-a-checkout")
+    copy = tmp_path / "home" / ".claude/plugins/cache/keepfold/keepfold/0.1.0/skills/keepfold"
+    shutil.copytree(repo / "skills" / "keepfold", copy)
+    assert doctor.skill_copies(local="", home=tmp_path / "home") == {"Claude Code": True}
+    (copy / "modes" / "graph.md").write_text("older\n", encoding="utf-8")
+    assert doctor.skill_copies(local="", home=tmp_path / "home") == {"Claude Code": False}
 
 
 def test_readiness_carries_the_weighted_share_and_plain_counts(root, monkeypatch):

@@ -8,7 +8,8 @@ The learner wants everything worth keeping from THIS conversation recorded.
    - sources they shared;
    - ideas worth keeping;
    - decisions made;
-   - projects mentioned.
+   - projects mentioned;
+   - tests and plans (an exam, OA or interview and its date; a study plan or sprint).
    Skip small talk, anything temporary, and anything secret (keys, passwords, tokens).
 3. Show the learner the list in one short message, grouped like that, and ask what to drop. Wait for their answer.
 4. Record what they keep:
@@ -18,7 +19,8 @@ The learner wants everything worth keeping from THIS conversation recorded.
    - sources → `keepfold_add(kind="resource")`;
    - ideas → permanent notes (rules in `modes/capture.md`). From one chat write at most 3 permanent notes; everything else becomes a fleeting line or a journal sentence, without asking. A source with no durable idea becomes only a `resource` plus a journal line;
    - decisions → `keepfold_add(kind="decision")`;
-   - projects → `keepfold_add(kind="project")` or patch the existing one.
+   - projects → `keepfold_add(kind="project")` or patch the existing one;
+   - tests → `assessment` with `date` (never a loop), a result → `keepfold_log(kind="assessment_result")`; plans and sprints → `track` (`modes/graph.md`).
    Search first with `keepfold_find` and update existing pages rather than duplicating them. Link everything with `[[id]]`.
 5. One journal line summarising the chat, dated to the chat: `keepfold_log(kind="journal", payload={text, date})`. In `/keepfold save`, `date` is the day the chat started if you know it, else omit it (today); in `/keepfold history`, it is the chat's `started` date from `keepfold_chats` list (first 10 characters). The line then lands on that day's page.
 6. `keepfold_log(kind="chat_saved", payload={source: "claude-code" or "claude-chat", chat_id: <this chat's id if known, else a short slug of its topic plus today's date>, title, pages:[ids touched]})`.

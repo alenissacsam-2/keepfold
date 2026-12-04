@@ -473,7 +473,8 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
     q, model, embed = None, semantic.MODEL, None
     if meaning and (embed := semantic.embedder_at(vault.root)) is not None and (
             text or "").strip() and semantic.cosine_counts(text, embed):
-        q = semantic._embed(embed, [semantic.QUERY_PREFIX + text.strip()])[0]
+        q = semantic._rows_unit(semantic.query_vector(
+            embed, semantic.QUERY_PREFIX + text.strip())[None])[0]
         model = semantic.model_of(embed, len(q))
     if not want and q is None:
         return []

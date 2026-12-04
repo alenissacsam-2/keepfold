@@ -11,8 +11,8 @@ store on its first query into one float32 matrix and then only the rows other pr
 since. A damaged store is moved aside and started again (keepfold.quarantine). The older
 `.keepfold/vectors-v3.npz` is read into it once and never written again; a prune that finds
 rows of pages that went or changed in it deletes it (the store holds every row). A recall
-embeds missing heads for at most HEAD_BUDGET seconds and
-other missing chunks for at most RECALL_BUDGET; `keepfold model build` builds the rest.
+embeds nothing (FILL_LATER): it scores the stored rows and `fill_later` embeds the missing
+chunks on a background thread; `keepfold model build` builds them too.
 Private pages and raw/ never enter the index, so they are never embedded. Background work (the
 browse import) runs inside `background()`: a copy of the model capped at half the cores, at
 below-normal priority; a query never waits on the cap. Each model (the embedder, the capped
@@ -38,6 +38,7 @@ today; a model with other prefixes swaps it for its own (`_prefixed`).
 from __future__ import annotations
 
 import bisect
+import copy
 import json
 import logging
 import math
@@ -47,6 +48,8 @@ import sqlite3
 import sys
 import threading
 import time
+import weakref
+from collections import OrderedDict
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from datetime import UTC, date, datetime
@@ -83,9 +86,16 @@ BODY_CHARS = 1500
 CHUNK_CHARS, CHUNK_OVERLAP = 1000, 200  # ~250-300 tokens: well under bge-small's 512
 TEXT_VERSION = 5  # bump when _text or _chunks change, so cached vectors are rebuilt
 CHUNKING = [BODY_CHARS, CHUNK_CHARS, CHUNK_OVERLAP]  # in the cache meta: a change rebuilds
-RECALL_BUDGET = 1.0  # seconds of extra-chunk embedding per recall; `keepfold model build` the rest
-HEAD_BUDGET = 1.0  # seconds of missing chunk-0 embedding per recall (a lost cache, an import)
+RECALL_BUDGET = 1.0  # seconds of extra-chunk embedding per call that embeds (FILL_LATER off)
+HEAD_BUDGET = 1.0  # seconds of missing chunk-0 embedding per such call (a lost cache, an import)
 TAIL_BATCH = 8  # chunks per embed call under a budget, so it overshoots by about one second
+# A search (find, recall, prime, Chat) never embeds a page while the user waits (a batch of
+# EmbeddingGemma chunks took 4-16 s): it scores the rows stored, the keyword arm still finds the
+# rest, and `fill_later` embeds them on a background thread. Off (tests): a search embeds within
+# the budgets above, as before.
+FILL_LATER = True
+FILL_SAVE_S = 5.0  # seconds between the background fill's saves, so a search sees its rows soon
+QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the topic hub share one
 W_PHON = 0.6  # SEARCH3b: the phonetic arm's weight, as a share of the keyword arm's (w_kw)
 
 
@@ -382,6 +392,23 @@ def embedder_at(root: Path | None):
         return load_embedder()
 
 
+def warm_up(root: Path | None) -> None:
+    """Off the first search's path (the MCP server after its handshake, the app at start): load
+    the model search uses for the vault at `root`, run one query through it, and read the
+    visit items' vectors. Never a download: with no model there, nothing loads."""
+    embed = embedder_at(root)
+    if embed is None or getattr(embed, "preset", None) is None:  # none, or a test's fake
+        return
+    query_vector(embed, QUERY_PREFIX + "keepfold")  # onnxruntime's first run sets itself up
+    if root is not None:
+        from keepfold.browse import items, store
+        from keepfold.vault import Vault
+
+        v = Vault(Path(root))
+        if store.exists(v):
+            items._vectors(v, PRESETS[embed.preset]["dim"], embed.model)
+
+
 @contextmanager
 def serving(root: Path | None):
     """Inside it, `load_embedder()` (and `active()` without a root) answer for the vault at
@@ -544,6 +571,9 @@ def loaded_embedder():
 
 IDLE_UNLOAD = 600.0  # seconds unused before a model is dropped; its next use loads it again
 IDLE_CHECK = 60.0  # seconds between the idle thread's checks
+# the Keepfold app's window is open (app.desktop sets it): the idle thread drops nothing, so a
+# search there never waits on a reload; the headless MCP server never sets it
+HOLD = False
 # onnxruntime's CPU arena keeps the largest batch's buffers for the session's life (after an
 # index build, 1.6 GB); without it a run frees them. A query is no slower; bulk embedding is
 # 7-40% slower (docs/benchmarks/memory.md)
@@ -608,8 +638,10 @@ def _others() -> list[tuple[str, _Held]]:
 
 
 def idle_pass(now: float | None = None) -> list[str]:
-    """One check of the idle thread: `drop_idle`, then, when that dropped the last model held,
-    `_trim`. The names of the models dropped."""
+    """One check of the idle thread: `drop_idle` (none while HOLD), then, when that dropped the
+    last model held, `_trim`. The names of the models dropped."""
+    if HOLD:
+        return []
     dropped = drop_idle(now)
     if dropped:
         _trim_if_none()
@@ -800,7 +832,12 @@ def _today() -> str:
 def older_versions(index: Index) -> frozenset[str]:
     """RR-18: imported pages a newer import of the same file replaced: the same `Source:`
     label, `From:` origin and title on the header line (sources.HEADER) and an older Date
-    (`x-2` is newer than `x` on the same day). A read-time fold; nothing is stored."""
+    (`x-2` is newer than `x` on the same day). A read-time fold, kept while no page changes
+    (`Index.memo`); nothing is stored."""
+    return index.memo("older_versions", lambda: _older_versions(index))
+
+
+def _older_versions(index: Index) -> frozenset[str]:
     from keepfold.sources import HEADER  # lazy: sources pulls in the import machinery
     groups: dict[tuple, list] = {}
     for id, n in index._notes.items():
@@ -983,8 +1020,11 @@ def _chunk_text(n: dict, at: int) -> str:
 
 
 def _pages(index: Index) -> dict[str, tuple]:
-    return {id: (index._rel(p), *index._stats[p])  # not relative_to: most of a warm query
-            for p, id in index._ids.items() if id in index._notes}
+    """Page id -> its manifest (relpath, mtime_ns, size), kept while no page changes (callers
+    must not change it)."""
+    return index.memo("pages", lambda: {
+        id: (index._rel(p), *index._stats[p])  # not relative_to: most of a warm query
+        for p, id in index._ids.items() if id in index._notes})
 
 
 # The cache: page id -> (manifest (path, mtime_ns, size), full (every chunk built), chunk
@@ -1142,8 +1182,33 @@ def prune(vault) -> int:
 
 
 def _embed(embed, texts: list[str]) -> np.ndarray:
-    v = np.asarray(embed(texts), dtype=np.float32)
+    return _rows_unit(np.asarray(embed(texts), dtype=np.float32))
+
+
+def _rows_unit(v: np.ndarray) -> np.ndarray:
     return v / np.where((n := np.linalg.norm(v, axis=1, keepdims=True)) > 0, n, 1.0)
+
+
+_QUERIES: OrderedDict = OrderedDict()  # (embed, text) -> its float32 vector, as embed made it
+_QUERIES_LOCK = threading.Lock()
+
+
+def query_vector(embed, text: str) -> np.ndarray:
+    """`embed([text])[0]` as float32, read-only, from a small LRU (QUERY_LRU) keyed by the embed
+    (one per model) and the exact text, so a call's recall, visits search and topic hub embed a
+    prompt once."""
+    key = (embed, text)
+    with _QUERIES_LOCK:
+        if (v := _QUERIES.get(key)) is not None:
+            _QUERIES.move_to_end(key)
+            return v
+    v = np.asarray(embed([text])[0], dtype=np.float32)
+    v.flags.writeable = False  # shared by every caller
+    with _QUERIES_LOCK:
+        _QUERIES[key] = v
+        while len(_QUERIES) > QUERY_LRU:
+            _QUERIES.popitem(last=False)
+    return v
 
 
 def embed_all(embed, texts: list[str], batch: int = BATCH, say=None,
@@ -1168,7 +1233,8 @@ def embed_all(embed, texts: list[str], batch: int = BATCH, say=None,
 
 def vectors(index: Index, embed, dim: int, budget: float | None = None,
             save_every: float | None = None, progress=None, heads: float | None = None,
-            only: set[str] | None = None, save: bool = True, newest: bool = False):
+            only: set[str] | None = None, save: bool = True, newest: bool = False,
+            keep: bool = True, out: dict | None = None):
     """Bring the vault's cache of `embed`'s model (`model_of`: its own store) up to date and
     return (page ids, row -> page index, row chunk start, unit row vectors), rows grouped by
     page.
@@ -1184,6 +1250,9 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
     members only; recall and `keepfold model build` embed the rest). With `save=False` (a dry
     run) nothing is written and the in-memory cache is left as it was. With `newest` (`build`)
     chunk 0 goes newest page first (`_newest`) and, with `save_every`, is saved as it goes too.
+    With `keep` False (`fill_later`'s thread) the process's copy (`_MEM`) is only read, never
+    replaced, and None is returned. `out` (a dict) gets `missing`: whether a page still lacks
+    a chunk.
 
     The store is read lazily: the whole of it on a process's first call, then only the rows
     other processes saved since (its change stamp); a save writes the changed pages only."""
@@ -1211,7 +1280,8 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
             vecstore.heal(root / store_rel(CACHE, model), e, index.vault)
     try:
         return _vectors(index, embed, dim, pages, st, cache, stack, con, budget, save_every,
-                        progress, heads, only, save, newest, _mem_key(root, model))
+                        progress, heads, only, save, newest, _mem_key(root, model) if keep
+                        else None, out)
     finally:
         if con is not None:
             con.close()
@@ -1227,7 +1297,7 @@ def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
 
 
 def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack, con, budget,
-             save_every, progress, heads, only, save: bool, newest: bool, key):
+             save_every, progress, heads, only, save: bool, newest: bool, key, out=None):
     save = save and con is not None
     gone = [i for i, e in cache.items() if pages.get(i) != e[0]]  # went, changed or private now
     for i in gone:
@@ -1288,11 +1358,72 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
             log.warning("vector cache not read back: %s", e)
         for i in [i for i, e in cache.items() if pages.get(i) != e[0]]:
             del cache[i]  # another process's newer page: in the store, not in this index yet
+    if out is not None:
+        out["missing"] = any(i not in cache for i in todo) or any(
+            i in cache and not cache[i][1] for i in pending)
+    if key is None:  # fill_later's thread: the searches' copy stays theirs
+        return None
     if dirty or stack is None:
         stack = vecstore.stack(cache, dim)
     if save:
         _MEM[key] = (st, cache, stack)
     return stack
+
+
+_FAST: dict = {}  # _MEM key -> (weakref to the Index, its gen, the store stamp) of the last search
+_FILLS: dict = {}  # _MEM key -> its fill_later thread
+_FILL_LOCK = threading.Lock()
+
+
+def search_vectors(index: Index, embed, dim: int, save: bool = True):
+    """`vectors` for a search (find, recall, prime, Chat): the rows stored now. With FILL_LATER
+    nothing is embedded in the call: a page without vectors is still found by its keywords, and
+    `fill_later` embeds what is missing. The same Index with no page changed (`Index.gen`) and
+    an unchanged store (its stamp) gets the last stack as it is, with no walk over the pages."""
+    root, model = index.vault.root, model_of(embed, dim)
+    key, gen = _mem_key(root, model), index.gen
+    f, mem = _FAST.get(key), _MEM.get(key)
+    # mem must be the very one this index's last search left (another Index may hold other pages)
+    if save and f is not None and mem is not None and f[0]() is index and f[1] == gen \
+            and f[2] is mem and stamp(root, model) == mem[0]:
+        return mem[2]
+    out: dict = {}
+    if FILL_LATER:
+        stack = vectors(index, embed, dim, 0.0, heads=0.0, save=save, out=out)
+    else:
+        stack = vectors(index, embed, dim, RECALL_BUDGET, heads=HEAD_BUDGET, save=save, out=out)
+    if save and out.get("missing") and FILL_LATER:
+        fill_later(index, embed, dim)
+    if save and (mem := _MEM.get(key)) is not None and (FILL_LATER or not out.get("missing")):
+        _FAST[key] = (weakref.ref(index), gen, mem)
+    return stack
+
+
+def fill_later(index: Index, embed, dim: int) -> threading.Thread | None:
+    """Embed the pages' missing chunks on a thread, as background work (`background()`: half
+    the cores, below-normal priority): chunk 0 newest page first, then the rest, saved every
+    FILL_SAVE_S, so the next search scores them. One thread per store at a time (None when one
+    runs). It works on a copy of the index's page tables: the caller's refresh may change the
+    index meanwhile."""
+    key = _mem_key(index.vault.root, model_of(embed, dim))
+    snap = copy.copy(index)
+    snap._notes, snap._ids, snap._stats = dict(index._notes), dict(index._ids), dict(index._stats)
+    snap._memo = {}
+    with _FILL_LOCK:
+        if (t := _FILLS.get(key)) is not None and t.is_alive():
+            return None
+        t = _FILLS[key] = threading.Thread(target=_fill, args=(snap, embed, dim), daemon=True,
+                                           name="keepfold-vector-fill")
+        t.start()
+    return t
+
+
+def _fill(index: Index, embed, dim: int) -> None:
+    try:
+        with background():
+            vectors(index, embed, dim, save_every=FILL_SAVE_S, newest=True, keep=False)
+    except Exception as e:  # noqa: BLE001  (the next search starts it again; the type only)
+        log.warning("background embedding stopped: %s", type(e).__name__)
 
 
 # ---- building a preset's stores while search uses another (SEARCH4c) --------------------------
@@ -1645,9 +1776,8 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     at: dict[str, int] = {}  # page -> start of its best chunk
     use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
     if use_cos:
-        q = _unit(np.asarray(embed([QUERY_PREFIX + query])[0], dtype=np.float32))
-        ids, page, start, m = vectors(index, embed, len(q), RECALL_BUDGET, heads=HEAD_BUDGET,
-                                       save=save)
+        q = _unit(query_vector(embed, QUERY_PREFIX + query))
+        ids, page, start, m = search_vectors(index, embed, len(q), save=save)
         best, where = best_chunks(page, start, m @ q, len(ids))
         at = dict(zip(ids, where.tolist(), strict=True))
         # under the floor a page is only a hit through a keyword match of most query terms,

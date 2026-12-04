@@ -1,0 +1,135 @@
+"""One background writer per process for the read tools' private logs (`.keepfold/xray.jsonl`,
+`.keepfold/recall-log.jsonl`), so keepfold_find, keepfold_recall, keepfold_read and keepfold_prime
+answer before their rows land (each write reads and rewrites a capped file: ~50 ms on a full one).
+
+`put` queues a finished JSON line; the writer thread takes every queued row, in order, and
+writes each vault's rows under one vault lock (keepfold.vault: lock, temp file, os.replace).
+A row stays queued until its file is written. A write that fails for a passing reason (a busy
+or upgrading vault, an OSError such as a file another program holds) logs the error type only,
+never row text, and is tried again, backing off. One the vault refuses for good (a vault format
+too new or unreadable: no write can land) or whose vault folder is gone drops its rows with a
+warning, as the tools did before this writer. The queue holds at most MAX rows; a caller then
+waits up to PUT_WAIT_S for room, and only then is its row dropped, with a warning.
+`flush` waits until a vault's queued rows are written: xray.rows and recall_log.rows call it
+first, so a reader in this process sees a row written just before (while the writer is failing
+a reader goes on at once rather than stall a tool). `at_exit` waits for every row: atexit,
+keepfold.mcp_server.serve's exit path, and the cold prime hook before its os._exit, with EXIT_S
+cut to 1 s there so a busy vault never holds a prompt long. Stdlib and keepfold.vault only, so
+the prime hook stays light.
+"""
+
+from __future__ import annotations
+
+import atexit
+import logging
+import threading
+import time
+from collections.abc import Callable
+
+from keepfold.vault import Vault, VaultError
+
+log = logging.getLogger(__name__)
+
+MAX = 5000  # rows queued or kept for a retry
+PUT_WAIT_S = 5.0
+FLUSH_S = 2.0  # how long a reader waits for queued rows
+EXIT_S = 10.0  # how long process exit waits for queued rows; the cold prime hook sets less
+RETRY_S = (0.2, 5.0)  # the wait after a failed write: the first, and the longest
+PASSING = ("vault_locked", "vault_upgrading", "busy")  # VaultError codes a retry can get past
+
+Trim = Callable[[list[str]], list[str]]
+_cv = threading.Condition()
+_rows: list[tuple[Vault, str, str, Trim]] = []  # (vault, file under root, line, trim), in order
+_thread: threading.Thread | None = None
+_failing = False  # the writer's last try failed: rows wait for a retry
+
+
+def put(vault: Vault, rel: str, line: str, trim: Trim) -> None:
+    """Queue `line` for `vault.root / rel`; `trim` caps the file's lines when it is written."""
+    global _thread
+    with _cv:
+        if not _cv.wait_for(lambda: len(_rows) < MAX, PUT_WAIT_S):
+            log.warning("a %s row was dropped: %d rows wait to be written", rel, len(_rows))
+            return
+        _rows.append((vault, rel, line, trim))
+        if _thread is None or not _thread.is_alive():
+            _thread = threading.Thread(target=_run, name="keepfold-logwriter", daemon=True)
+            _thread.start()
+            atexit.register(at_exit)
+        _cv.notify_all()
+
+
+def at_exit() -> None:
+    """Wait up to EXIT_S for every queued row, retries included; say how many are left."""
+    with _cv:
+        if not _cv.wait_for(lambda: not _rows, EXIT_S):
+            log.warning("%d log rows not written at exit", len(_rows))
+
+
+def flush(vault: Vault | None = None, timeout: float = FLUSH_S) -> bool:
+    """Wait until `vault`'s queued rows (all rows: None) are written; False on timeout, while
+    the writer is failing, or while this thread holds that vault's lock (the writer needs it)."""
+    if vault is not None and getattr(vault._tlock, "_is_owned", lambda: False)():
+        return False
+    def written():
+        return not any(vault is None or r[0].root == vault.root for r in _rows)
+    with _cv:
+        _cv.wait_for(lambda: _failing or written(), timeout)
+        return written()
+
+
+def _run() -> None:
+    global _failing
+    wait = RETRY_S[0]
+    while True:
+        with _cv:
+            _cv.wait_for(lambda: _rows)
+            batch = list(_rows)
+        done, error = _write(batch)
+        with _cv:
+            _rows[:] = [r for r in _rows if id(r) not in done]
+            if error and not _failing:  # once per failing streak, the type only, never text
+                log.warning("log rows not written yet (%s); kept for the next try", error)
+            _failing = bool(error)
+            _cv.notify_all()
+        if error:
+            time.sleep(wait)
+            wait = min(wait * 2, RETRY_S[1])
+        else:
+            wait = RETRY_S[0]
+
+
+def _write(batch: list[tuple[Vault, str, str, Trim]]) -> tuple[set[int], str]:
+    """Write `batch` (one vault lock per vault): the ids of the rows written or dropped, and
+    the type of a passing error that left rows for a retry ("" when none did)."""
+    vaults: dict = {}
+    for r in batch:
+        vaults.setdefault(r[0].root, {}).setdefault(r[1], []).append(r)
+    done: set[int] = set()
+    error = ""
+    for files in vaults.values():
+        vault = next(iter(files.values()))[0][0]
+        if not vault.root.is_dir():  # a deleted vault (a test's temp folder): nothing to keep
+            n = sum(map(len, files.values()))
+            log.warning("%d log rows dropped: their vault folder is gone", n)
+            done.update(id(r) for rows in files.values() for r in rows)
+            continue
+        try:
+            with vault.lock():  # the lock creates .keepfold/
+                for rel, rows in files.items():
+                    path = vault.root / rel
+                    old = path.read_text("utf-8").splitlines() if path.is_file() else []
+                    vault.write_text(path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)]))
+                                     + "\n")
+                    done.update(id(r) for r in rows)
+        except VaultError as e:
+            if e.code in PASSING:
+                error = f"VaultError {e.code}"
+                continue
+            left = [r for rows in files.values() for r in rows if id(r) not in done]
+            log.warning("%d log rows dropped: the vault refuses the write (%s)", len(left),
+                        e.code)
+            done.update(id(r) for r in left)
+        except Exception as e:  # noqa: BLE001  (an OSError or the like: kept, tried again)
+            error = type(e).__name__
+    return done, error

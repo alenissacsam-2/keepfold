@@ -242,9 +242,10 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
             settings = {**chat.get_settings({}), "history": False}  # Chat's defaults, unsaved
             for q in questions:
                 t = time.perf_counter()
-                ids = [h["id"] for h in k.keepfold_recall(q["q"], limit=LIMIT)["hits"]]
-                out["recall"].append({"id": q["id"], "got": ids,
-                                      "ms": (time.perf_counter() - t) * 1000})
+                hits = k.keepfold_recall(q["q"], limit=LIMIT)["hits"]
+                out["recall"].append({"id": q["id"], "got": [h["id"] for h in hits],
+                                      "ms": (time.perf_counter() - t) * 1000,
+                                      "outside": [h["id"] for h in hits if h.get("outside")]})
                 t = time.perf_counter()
                 xr = k._prime_select(q["q"], save=False)[1]  # keepfold_prime's selection
                 out["prime"].append({"id": q["id"], "got": xr["served"].get("related", []),

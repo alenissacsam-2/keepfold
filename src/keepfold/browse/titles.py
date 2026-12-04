@@ -110,6 +110,26 @@ def idle(min_s: float = IDLE_S) -> bool:
     return s is not None and s >= min_s and not full_screen()
 
 
+def plugged_in() -> bool:
+    """On mains power (a PC with no battery counts); False where it cannot tell, as `idle`.
+    shortcut: Windows only (GetSystemPowerStatus); Mac and Linux say False, so their night file
+    pass waits for a loaded model; add pmset / sysfs when someone runs it there."""
+    if sys.platform != "win32":
+        return False
+
+    class STATUS(ctypes.Structure):
+        _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("pct", ctypes.c_ubyte),
+                    ("saver", ctypes.c_ubyte), ("life", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+
+    s = STATUS()
+    try:
+        if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
+            return False
+    except (AttributeError, OSError):
+        return False
+    return s.ac == 1 or (s.ac == 255 and s.flag == 128)  # 128: no system battery
+
+
 def may_run(min_idle_s: float = IDLE_S):
     """(runner, why not): the loaded local runner when the PC is idle, else (None, reason)."""
     from keepfold import localllm

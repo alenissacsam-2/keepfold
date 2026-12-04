@@ -65,6 +65,7 @@ KEEP_DAYS = 40  # a sent notification's key is remembered this long
 SM_SHUTTINGDOWN = 0x2000
 GWL_EXSTYLE, WS_EX_TOOLWINDOW = -20, 0x80
 SLEEP_S = 60  # this long in the tray, the page sleeps (WebView2's TrySuspendAsync)
+SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (memory receipts, RCPT)
 # quick capture's global hotkey (app.hotkey in config.yaml): choice -> (modifiers, key, label)
 MOD_ALT, MOD_CONTROL, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x8, 0x4000
 VK_SPACE, VK_K = 0x20, 0x4B
@@ -889,6 +890,13 @@ def _sleep(form, control) -> None:
         control.CoreWebView2.TrySuspendAsync()
 
 
+def _hold(shown: bool) -> None:
+    """The window shown keeps the search model loaded (semantic.HOLD); hidden in the tray, the
+    idle drop applies again."""
+    from keepfold import semantic
+    semantic.HOLD = shown
+
+
 class Desktop:
     """One running app's window and tray icon (threads: see the module doc)."""
 
@@ -908,6 +916,7 @@ class Desktop:
         if self.win is None:
             server._open(server.start_url(self.app))
             return True
+        _hold(True)
         if self.fresh:
             self.fresh = False
             self.win.load_url(server.start_url(self.app))
@@ -948,6 +957,7 @@ class Desktop:
         """To the tray; SLEEP_S later, still there, its page sleeps: WebView2 pauses its
         timers and animations and lets Windows take the renderer's memory back, and wakes it
         when the window shows."""
+        _hold(False)
         if _native(self.win, _hide):
             self.sleep_later()
         else:
@@ -994,6 +1004,17 @@ class Desktop:
             return False
         self.quit()
         return True
+
+    def saves(self) -> bool:
+        """The tray's Recent saves (PLAN 4.1): the window on Tonight, whose Saves board lists
+        what each app saved today, with Undo."""
+        url = f"http://{server.HOST}:{self.app.port}/manage?t={self.app.token}#tonight"
+        if self.win is None:
+            server._open(url)
+            return True
+        self.fresh = False
+        self.win.load_url(url)
+        return self.show()
 
     def capture_label(self) -> str:
         key = self.hotkey.label() if self.hotkey is not None else None
@@ -1135,6 +1156,7 @@ def _tray(d: Desktop):
     icon = pystray.Icon("keepfold", _icon_image(), "Keepfold", pystray.Menu(
         item("Open Keepfold", lambda: d.show(), default=True),
         item(lambda _: d.capture_label(), lambda: d.capture()),
+        item(SAVES, lambda: d.saves()),
         item(autostart_label(), lambda: d.toggle_autostart(),
              checked=lambda _: autostart_state()["enabled"]),
         pystray.Menu.SEPARATOR,
@@ -1151,6 +1173,7 @@ def _window_menu(d: Desktop, menu) -> list:
     return [menu.Menu("Keepfold", [
         menu.MenuAction("Open Keepfold", d.show),
         menu.MenuAction(d.capture_label(), d.capture),
+        menu.MenuAction(SAVES, d.saves),
         menu.MenuAction(autostart_label(), d.toggle_autostart),
         menu.MenuSeparator(),
         menu.MenuAction("Quit", d.quit)])]
@@ -1204,6 +1227,7 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     srv, app, url = server.start(root, port=port, echo=echo, idle=False)
     d = app.desktop = Desktop(app, url)
     d.fresh = hidden
+    _hold(not hidden)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True,
                      name="keepfold-app-http").start()
     try:

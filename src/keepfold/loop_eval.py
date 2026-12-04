@@ -268,7 +268,7 @@ def retire(root: Path) -> dict:
     """D2 (a4): 20 primes on the capture vault, then the tidy as of 31 days on. A harvested line
     no app used retires; `silent` is how many went with the X-ray's ring older than the guess,
     the case an owner who used Keepfold before the harvest is in."""
-    from keepfold import claims
+    from keepfold import claims, logwriter
     from keepfold.events import EventLog, local_day
     from keepfold.mcp_server import Keepfold
     from keepfold.vault import Vault
@@ -280,6 +280,7 @@ def retire(root: Path) -> dict:
         c.keepfold_prime(p)
     now = datetime.now(UTC).replace(microsecond=0)
     future = now + timedelta(days=31)
+    logwriter.flush(v)  # the primes' X-ray rows, written after each answer
     ring = root / ".keepfold" / "xray.jsonl"
     lines = ring.read_text(encoding="utf-8").splitlines()
     first = json.loads(lines[0])

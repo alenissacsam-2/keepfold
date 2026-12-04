@@ -341,8 +341,8 @@ def test_the_badge_and_the_review_page(tmp_path):
     assert out["boards"] == ["Forgotten", "Today’s 5", "Waiting for your approval",
                              "Past their end date", "Still true?",
                              "Rarely reach your apps: still worth keeping?",
-                             "Still how you do this?", "Lines that may conflict",
-                             "Corrections you repeat",
+                             "Still how you do this?", "Unsorted chats",
+                             "Lines that may conflict", "Corrections you repeat",
                              "Decisions in your commits",
                              "Lines you asked to forget", "Imported notes you edited",
                              "Lines that may steer an AI", "Changed outside Keepfold"]

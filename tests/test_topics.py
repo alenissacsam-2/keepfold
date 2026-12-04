@@ -345,6 +345,33 @@ def test_cli_status_attach_build_and_eval(vault, monkeypatch):
     assert "Topics:" not in body(vault, "resources/loose-mix.md")
 
 
+def test_cli_attach_logs_a_filed_event_the_undo_and_the_night_see(vault, monkeypatch):
+    """CHAT-SORTING-3DEC §8.9: `topics attach` files through night.record, so the fold's Undo
+    puts the page back byte for byte and the night pass leaves it alone afterwards."""
+    from conftest import events
+
+    from keepfold import undo
+    from keepfold.night import file as night_file
+    from keepfold.night.ledger import Ledger
+    monkeypatch.setattr(semantic, "_embedder", Dims())
+    before = body(vault, "resources/loose-0.md")
+    r = CliRunner().invoke(app, ["topics", "attach", "--vault", str(vault)])
+    assert r.exit_code == 0, r.output
+    [e] = [e for e in events(vault) if (e.get("payload") or {}).get("kind") == "filed"]
+    assert (e["source"], e["session"]) == ("self", "cli")
+    [it] = e["payload"]["items"]
+    assert (it["page"], it["hubs"], it["how"]) == ("loose-0", ["a-x-1"], "hand")
+    assert undo.undo_event(Vault(vault), e["id"], "loose-0") == {"undone": 1}
+    assert body(vault, "resources/loose-0.md") == before
+    v = Vault(vault)
+    led = Ledger(v)
+    try:
+        assert "loose-0" in night_file.left_alone(list(events(vault)), led, topics.tree(index(
+            vault)).parent)
+    finally:
+        led.close()
+
+
 # ---- spec 3: split proposals (REVIEW-1005 §6) -----------------------------------------------
 
 GROUPS = (("graph-bfs-dfs", 6), ("the-sql-join-index", 8), ("tree-heap-trie", 7))

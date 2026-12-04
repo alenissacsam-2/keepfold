@@ -258,6 +258,10 @@ a.icon-btn { color: inherit; }
 }
 .df-field input::placeholder { color: var(--ink-3); }
 .df-acts { display: flex; gap: 6px; }
+/* Needs a date or a result: its actions wrap under a long title; the inline date form spans the row */
+.brow.settle .acts { flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
+.brow.settle > .date-form { grid-column: 1 / -1; padding: 4px 0 0; border-top: 0; }
+.settle-box { margin-bottom: 10px; }
 .btn.lit { background: var(--lit); border-color: var(--lit); color: var(--ground); font-weight: 600; }
 .btn.lit:hover { color: var(--ground); }
 .btn:disabled { opacity: .6; cursor: default; }
@@ -336,6 +340,9 @@ a.icon-btn { color: inherit; }
 .seg button[aria-pressed="true"]:hover { color: var(--band-ink); }
 .tbtn[aria-pressed="true"] { background: var(--band); color: var(--band-ink); border-color: var(--lit); }
 .scrub-span .tbtn[aria-pressed="true"] { background: none; }  /* its fill is the glide's ::before */
+.spread { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.spread input { width: 96px; accent-color: var(--lit); }
+.spread output { color: var(--ink); min-width: 32px; }
 .scrub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; flex: 1 1 100%; font-size: 12.5px; color: var(--ink-2); }
 .scrub-row { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; flex-wrap: wrap; }
 .scrub input { flex: 1; min-width: 120px; accent-color: var(--lit); }

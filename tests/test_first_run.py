@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from conftest import tiers
 
-from keepfold import cli, intent
+from keepfold import cli, intent, logwriter
 from keepfold.app import actions, desktop, server, targets, wizard
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -105,6 +105,7 @@ def test_picks_never_reach_prime_context_or_the_xray(fresh):
     path.unlink()
     assert served() == with_picks
     path.write_bytes(saved)
+    logwriter.flush()
     xr = (fresh / ".keepfold" / "xray.jsonl").read_text(encoding="utf-8")
     assert "picks" not in xr and "intent" not in xr
     readers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")

@@ -1343,7 +1343,7 @@ def test_cli_import_status_and_llm_status(vault, machine, monkeypatch):
     assert cli("browse", "import", "--since", "11/10", "--vault", str(vault)).exit_code == 1
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)
     out = cli("llm", "status")
-    assert "ollama pull qwen3.5:4b" in out.output
+    assert "ollama pull qwen3.5:2b" in out.output
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: FakeRunner())
     monkeypatch.setattr(FakeRunner, "ping", lambda *a, **k: 0.25, raising=False)
     out = cli("llm", "status").output

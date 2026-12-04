@@ -438,3 +438,18 @@ def test_near_identical_unsafe_and_forget_cards_are_one(root, app):  # noqa: F81
     view = app.review_forget_dismiss({"key": view["forget"][0]["key"]})
     assert view["forget"] == []
     assert json.dumps(view)  # still a plain view
+
+
+def test_a_multi_line_append_does_not_stop_the_sweep(root):
+    """CHAT-SORTING-3DEC §8.10: a change whose `claim` is a list (several lines appended at once)
+    made `_wrong_merges` look up an unhashable key, and tidy failed (TypeError) every run."""
+    (root / ".keepfold").mkdir(exist_ok=True)
+
+    async def body(call):
+        out = await call("keepfold_patch", {"id": "me/personality", "op": "append_to_section",
+                                          "target": "Habits", "user_confirmed": True,
+                                          "text": "- Works best late at night\n- Drinks tea"})
+        assert isinstance(out["claim"], list)
+
+    run(root, body)
+    assert set(tidy(root)) >= {"moved", "retired"}

@@ -90,7 +90,7 @@ def test_switching_subjects_puts_the_latest_first_with_no_dates_or_pressure(root
             assert not ISO.search(line), (name, line)
     assert md.index("Join drills") < md.index("Two Sum II")  # DBMS leads after the switch
     assert seen["card"].index("Join drills") < seen["card"].index("Two Sum II")
-    assert f"Acme oa · {exam}" in md and f"Acme oa · {exam}" in seen["card"]  # exams keep dates
+    assert f"Acme OA · {exam}" in md and f"Acme OA · {exam}" in seen["card"]  # exams keep dates
     assert data["assessments"][0]["days_left"] > 0  # the countdown stays
     assert {p["id"]: (p["done"], p["left"]) for p in data["plans"]} == {
         "dbms-plan": (1, 2), "sprint-test": (2, 3)}
