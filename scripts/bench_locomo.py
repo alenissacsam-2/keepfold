@@ -3,7 +3,7 @@
 LoCoMo (snap-research/locomo, locomo10.json, CC BY-NC 4.0): 10 long two-person conversations,
 19 to 32 dated sessions each, about 2,000 questions whose `evidence` names the dialogue turns
 ("D3:7" is session 3, turn 7) that hold the answer. The data is read from `--dir` (default
-D:/cache/bench/locomo) and fetched there only with `--download`; it is never copied into the repo.
+.bench/locomo, git-ignored) and fetched there only with `--download`; it is never committed.
 
 Per conversation one throwaway vault gets every session the way bench_longmemeval.py imports a
 haystack (its `make_vault`: a ChatGPT export conversation per session, stamped with the session's
@@ -22,7 +22,7 @@ all are. Reported per category (the ints in the data: 1 multi-hop, 2 temporal, 3
 4 single-hop, 5 adversarial) and over 1-4, the set competitors headline. Retrieval only: no
 reader, no judge, so no answer accuracy is measured or claimed.
 
-    uv run python scripts/bench_locomo.py [--download] [--dir D:/cache/bench/locomo]
+    uv run python scripts/bench_locomo.py [--download] [--dir .bench/locomo]
         [--models bm25,bge-small] [--limit N]
 
 Models load as in bench_search.py, from KEEPFOLD_BENCH_MODELS or .bench/models, with Hugging
@@ -56,7 +56,7 @@ from keepfold.index import Index  # noqa: E402
 from keepfold.vault import Vault  # noqa: E402
 
 URL = "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json"
-DIR = Path("D:/cache/bench/locomo")
+DIR = lme.ROOT / ".bench" / "locomo"  # git-ignored, as the other bench data
 LIMIT = 10
 CATEGORIES = {1: "multi-hop", 2: "temporal", 3: "open-domain", 4: "single-hop",
               5: "adversarial"}
