@@ -9,7 +9,9 @@ Per conversation one throwaway vault gets every session the way bench_longmemeva
 haystack (its `make_vault`: a ChatGPT export conversation per session, stamped with the session's
 date, then `chat_import.run`). Both speakers are people and a chat page keeps the user's turns
 only, so every turn goes in as the user's, prefixed with its speaker's name; a shared photo adds
-its caption. "Today" is noon the day after the last session. Each question then runs through
+its caption. The import runs with every sensitive category pinned cloud (`taint.pinned`; the
+data is public), so no session is written private and left out of the index. "Today" is noon
+the day after the last session. Each question then runs through
 the same two surfaces as bench_longmemeval.py (chats=True):
 - search: `semantic.recall` (limit 10, near);
 - recall: `keepfold_recall` over the MCP class (limit 10).
@@ -49,7 +51,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_longmemeval as lme  # noqa: E402  (scripts/: the import and model plumbing)
 import bench_search as bs  # noqa: E402
 
-from keepfold import semantic  # noqa: E402
+from keepfold import semantic, taint  # noqa: E402
+from keepfold.browse import lists  # noqa: E402
 from keepfold.catalog import Catalog  # noqa: E402
 from keepfold.events import local_day  # noqa: E402
 from keepfold.index import Index  # noqa: E402
@@ -110,7 +113,11 @@ def run_conversation(conv: dict, models: list[tuple[str, str | None, object]], t
 
     t = time.perf_counter()
     hay = haystack(conv)
-    root, pages, counts = lme.make_vault(tmp, hay)
+    # every category cloud: under the default settings a session the import judges sensitive
+    # (health, sexuality: 35 of the 272) is written private and left out of the index, so 273
+    # of the 1,536 headline questions had evidence no search could return (4 Dec)
+    with taint.pinned({"browse": {"cloud_categories": list(lists.CATEGORIES)}}):
+        root, pages, counts = lme.make_vault(tmp, hay)
     known = set(hay["haystack_session_ids"])
     qas = conv["qa"][:limit] if limit else conv["qa"]
     rows = [{"id": f"{conv['sample_id']}#{i}", "cat": qa.get("category"),
