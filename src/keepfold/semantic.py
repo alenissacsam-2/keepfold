@@ -1741,7 +1741,8 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     `low` once some page reaches the floor: keepfold_recall's ranked list, never a pool a date
     filter or sort reads as a set of matches) counts as 0,
     and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
-    query's terms, or phonetic terms), plus graph
+    query's terms, or phonetic terms; a page with no vector yet, which `fill_later` has not
+    reached, ranks as keyword search ranks it), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
     quarter of the `limit` slots go to linked pages. With `near` and `chats`, a question with a
     hit fills its free slots with the best other pages, scored without the floors and listed
@@ -1778,6 +1779,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     ph_cover: dict[str, float] = {}
     at: dict[str, int] = {}  # page -> start of its best chunk
     use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
+    unread: set[str] = set()  # keyword hits the background fill has not embedded yet
     if use_cos:
         q = _unit(query_vector(embed, QUERY_PREFIX + query))
         ids, page, start, m = search_vectors(index, embed, len(q), save=save)
@@ -1786,16 +1788,28 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # under the floor a page is only a hit through a keyword match of most query terms,
         # so one shared common word ("best") is no hit, while an exact id or title still is
         raw_cos = dict(zip(ids, best.tolist(), strict=True))
+        # A page with no vector yet (an import's first hour: fill_later embeds newest first) has
+        # no cosine, which is not a low one: it ranks as keyword search ranks it, with no cover
+        # floor and the keyword-only weights. Before, it needed half the query's terms and then
+        # 0.3 of its keyword score had to beat every embedded page's 0.7 x cosine. bench_search
+        # --fill (5 Dec, docs/design/v12/research/PARTIAL-VECTORS-5DEC.md), nDCG@10 over all 179
+        # questions at 75% / 50% / 25% filled: bge-small .725/.672/.635 -> .798/.790/.789,
+        # gemma2 .726/.656/.597 -> .862/.840/.819, words alone .781; fully filled, unchanged.
+        # Dropping the meaning arm under 95% filled (memhtml's rule) gave .781/.786 throughout.
+        unread = {i for i in kw.keys() | ph.keys() if i not in raw_cos}
         if fu.low is not None and near and max(raw_cos.values(), default=0.0) >= fu.floor:
             floor = min(fu.low, fu.floor)  # a floor set under `low` (tests, the bench) wins
         cos = {i: c for i, c in raw_cos.items() if c >= floor}
         cover = _cover(index, query) if kw else {}
-        kw = {i: v for i, v in kw.items() if i in cos or cover.get(i, 0.0) >= MIN_KW_COVER}
+        kw = {i: v for i, v in kw.items()
+              if i in cos or i in unread or cover.get(i, 0.0) >= MIN_KW_COVER}
         ph_cover = _cover(index, query, phon=True) if ph else {}
-        ph = {i: v for i, v in ph.items() if i in cos or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
+        ph = {i: v for i, v in ph.items()
+              if i in cos or i in unread or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
     w_cos, w_kw = (fu.w_cos, fu.w_kw) if use_cos else (0.0, 1.0)
     w_ph = W_PHON * w_kw
-    score = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
+    score = {i: kw.get(i, 0.0) + W_PHON * ph.get(i, 0.0) if i in unread
+             else w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
              for i in set(cos) | set(kw) | set(ph) if i in index._notes}
     if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
         score = dict.fromkeys(score, 0.0)
