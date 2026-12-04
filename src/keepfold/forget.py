@@ -16,7 +16,9 @@ Where a page's or line's text can sit, and how a forget clears it:
   line holding the text goes whole) and the chat pages (archive/chats/, the chat_saved
   ledger's pages): each copy replaced;
 - `.keepfold/**.json(l)` caches (recall log, X-ray, cloud log, the local Chat's history, the
-  fact-harvest and safety-net ledgers, the guard baseline, ...): each copy replaced;
+  fact-harvest and safety-net ledgers, the guard baseline, ...): each copy replaced, also in
+  the recall-log and X-ray rows this process's keepfold.logwriter still holds queued; another
+  process's queue (the MCP server's, when the CLI forgets) is out of reach until it writes;
 - chat transcripts Keepfold keeps (chats.export_root(): imported exports and the live logs):
   swept, or deleted when the page forgotten is that chat's page; the chat import's state
   (.keepfold/chat-import.sqlite) loses the chat's record (a forgotten chat is marked so a
@@ -57,6 +59,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
+from keepfold import logwriter
 from keepfold.vault import CHAT_ARCHIVE, ID_RE, Vault, VaultError, invalid
 
 log = logging.getLogger(__name__)
@@ -319,17 +322,24 @@ def _lines(path: Path, fix, needles=None) -> tuple[str, int] | None:
     out, n = [], 0
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
-        try:
-            obj = json.loads(body)
-        except ValueError:
-            obj = body
-        new = fix(obj)
-        if new != obj:
+        if (new := _line(body, fix)) != body:
             n += 1
-            line = (new if isinstance(new, str) else json.dumps(
-                new, ensure_ascii=False, separators=(",", ":"))) + line[len(body):]
+            line = new + line[len(body):]
         out.append(line)
     return "".join(out), n
+
+
+def _line(body: str, fix) -> str:
+    """One JSONL line (no line end) through `fix`, as `_lines` takes it; the same text when
+    unchanged."""
+    try:
+        obj = json.loads(body)
+    except ValueError:
+        obj = body
+    if (new := fix(obj)) == obj:
+        return body
+    return new if isinstance(new, str) else json.dumps(new, ensure_ascii=False,
+                                                       separators=(",", ":"))
 
 
 def _write(vault: Vault, path: Path, text: str) -> None:
@@ -375,6 +385,9 @@ def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=()) -> dict:
     for p, use in [*((p, pat) for p in mine), *((p, chat_pat) for p in dict.fromkeys(chat_pages))]:
         if use is not None and p.is_file() and _sweep_page(vault, p, use):  # locks per page
             out["pages"] = out.get("pages", 0) + 1
+    logwriter.flush(vault)  # this process's queued log rows land and are swept below ...
+    fix = _cache_fix(pat, hashes)
+    logwriter.rewrite(vault, lambda ln: _line(ln, fix))  # ... or are swept in the queue
     cache = root / ".keepfold"
     for p in sorted(cache.rglob("*.json*")) if cache.is_dir() else []:
         rel = p.relative_to(cache).parts
@@ -416,8 +429,7 @@ def _sweep_json(vault: Vault, p: Path, pat, hashes, needles) -> bool:
     if pat is None and not hashes:
         return False
     if p.suffix == ".jsonl":
-        return bool(_rewrite(vault, p, lambda o: _scrub(o, pat, hashes) if not isinstance(
-            o, str) else (pat.sub(MARK, o) if pat else o), needles))
+        return bool(_rewrite(vault, p, _cache_fix(pat, hashes), needles))
 
     def scrubbed():  # the new content, None when there is nothing to change
         try:
@@ -436,6 +448,12 @@ def _sweep_json(vault: Vault, p: Path, pat, hashes, needles) -> bool:
             return False
         _write(vault, p, json.dumps(out, ensure_ascii=False))
     return True
+
+
+def _cache_fix(pat, hashes):
+    """`_lines`'s fix for a .keepfold JSONL cache: an object scrubbed, a bare text swept."""
+    return lambda o: _scrub(o, pat, hashes) if not isinstance(o, str) else (
+        pat.sub(MARK, o) if pat else o)
 
 
 # ---- chats ------------------------------------------------------------------------------------
