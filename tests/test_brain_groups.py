@@ -351,19 +351,22 @@ def _old_bridges(vec, rows, pl, links, n, r10):
 
 @pytest.mark.parametrize("seed", range(4))
 def test_bridges_match_the_dense_computation(seed, monkeypatch):
-    """The sparse `_bridges` gives what the dense one gave, bit for bit: across row blocks,
-    with links, pages left out, and duplicate pages and equal r10 (equal-score ties)."""
+    """The sparse `_bridges` gives what the dense one gave, bit for bit: across row blocks, with
+    links, pages left out, duplicate pages and equal r10 (equal-score ties) and a BRIDGE_MIN that
+    some cosine meets exactly (in the dense matmul's float32 sums, which another shape changes)."""
     rng = np.random.default_rng(seed)
-    n, k = 2600, 12
-    monkeypatch.setattr(brainmap, "BRIDGE_MIN", 0.7)
-    c = rng.normal(size=(6, 8))
-    vec = c[rng.integers(0, 6, n)] + 0.35 * rng.normal(size=(n, 8))
+    n, k, dim = 2600, 12, 96
+    c = rng.normal(size=(6, dim))
+    vec = c[rng.integers(0, 6, n)] + 0.35 * rng.normal(size=(n, dim))
     vec[rng.integers(0, n, 300)] = vec[rng.integers(0, n, 300)]  # duplicates: ties
     vec = (vec / np.linalg.norm(vec, axis=1, keepdims=True)).astype(np.float32)
     pl = rng.integers(0, k, n)
     r10 = np.round(rng.random(n), 1).astype(np.float32)  # few values: more ties
     rows = np.flatnonzero(rng.random(n) > 0.1)
     rows = rows[np.argsort(pl[rows], kind="stable")]
+    m = vec[rows[:1024]] @ vec[rows].T
+    monkeypatch.setattr(brainmap, "BRIDGE_MIN", float(np.quantile(m[m < 0.999], 0.99,
+                                                                  method="lower")))
     links = rng.integers(0, n, (4000, 2))
     want, got = _old_bridges(vec, rows, pl, links, n, r10), brainmap._bridges(
         vec, rows, pl, links, n, r10)
