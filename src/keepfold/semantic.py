@@ -1848,18 +1848,15 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     # hit, the free slots go to the best of the rest without the floors, after every hit and
     # marked "near"; a question with no hit still gets none.
     if near and chats and use_cos and hits and len(hits) < limit:
-        def unfloored(i: str) -> float:
-            return w_cos * raw_cos.get(i, 0.0) + w_kw * raw_kw.get(i, 0.0) \
-                + w_ph * raw_ph.get(i, 0.0)
-
-        # shortcut: weighs only the 4 x limit best before their weights (at most x1.3:
-        # CURRENT_BOOST); weigh every page if a page further down ever belongs
-        pool = heapq.nlargest(4 * limit, (i for i in set(raw_cos) | set(raw_kw) | set(raw_ph)
-                                          if i not in hits and i in index._notes
-                                          and (keep is None or keep(i))),
-                              key=lambda i: (unfloored(i), i))
+        # shortcut: the candidates are each arm's 4 x limit best (a full pass that sums the
+        # arms per page cost ~20 ms on 5,000 pages); sum over every page if one ever belongs
+        k = 4 * limit + len(hits)
+        pool = {i for d in (raw_cos, raw_kw, raw_ph) for i in heapq.nlargest(k, d, key=d.get)}
         rest = {i: s for i in pool
-                if (s := unfloored(i) * _weight(index, i, chats, quiet, now, older)) > 0}
+                if i not in hits and i in index._notes and (keep is None or keep(i))
+                and (s := (w_cos * raw_cos.get(i, 0.0) + w_kw * raw_kw.get(i, 0.0)
+                           + w_ph * raw_ph.get(i, 0.0))
+                     * _weight(index, i, chats, quiet, now, older)) > 0}
         last, top = min(v[0] for v in hits.values()), max(rest.values(), default=1.0)
         for i in sorted(rest, key=lambda i: (-rest[i], i))[:limit - len(hits)]:
             hits[i] = (last * DECAY * rest[i] / top, "near", None)
