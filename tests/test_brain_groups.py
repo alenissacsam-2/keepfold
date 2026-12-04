@@ -6,9 +6,18 @@ import re
 
 import numpy as np
 import pytest
-from test_brainmap import NOW, _arr, _note, _unit, _write_vectors, made  # noqa: F401  (fixture)
+from test_brainmap import (  # noqa: F401  (made: a fixture)
+    NOW,
+    _arr,
+    _note,
+    _overlaps,
+    _unit,
+    _write_vectors,
+    _xyz,
+    made,
+)
 
-from keepfold import brainmap, dashboard
+from keepfold import brainmap, dashboard, semantic
 from keepfold.vault import Vault
 
 DIM = 32
@@ -228,3 +237,30 @@ def test_clear_groups_hold_beside_a_noisy_one():
     assert all((lab[s * 40:(s + 1) * 40] == lab[s * 40]).all() for s in range(4))
     assert (lab[160:] == -1).mean() > 0.6
     assert (np.diff(np.bincount(lab[lab >= 0])) <= 0).all()  # numbered largest first
+
+
+def test_a_kept_memo_redoes_only_a_changed_lobes_groups(grouped):
+    """The app's home keeps a memo between builds: a page embedded again in the small lobe
+    keeps the big lobe's groups as they were, one in the big lobe redoes them, and either way
+    the blob is a fresh build's, no page moves and no two discs overlap."""
+    memo = {}
+
+    def build(**kw):
+        return dashboard.build_data(Vault(grouped), now=NOW, **kw)["brain"]
+
+    first = build(memo=memo)
+    ids, vec = semantic.heads(grouped)
+    rng = np.random.default_rng(3)
+    for page in ("small-003", "big-007"):
+        kept = dict(memo["brain"]["groups"])
+        moved = _unit(vec[ids.index(page)] + 0.05 * _unit(rng.normal(size=DIM)))
+        _write_vectors(grouped, {page: moved})
+        b = build(memo=memo)
+        now = memo["brain"]["groups"]
+        if page.startswith("small"):  # the small lobe has no groups: the big one's are reused
+            assert now.keys() == kept.keys() and all(now[k] is kept[k] for k in kept)
+        else:
+            assert now.keys() != kept.keys() and len(now) == 1
+        fresh = build()
+        assert json.dumps(b) == json.dumps(fresh)
+        assert _xyz(b) == _xyz(first) and _overlaps(b) == 0

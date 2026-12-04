@@ -115,8 +115,10 @@ def test_auth_and_get_changes_nothing(app, vault, home):
     for path in set(app.post) - set(app.get):  # a GET on a change route is refused, not run
         assert c.call("GET", path)[0] == 405, path
     after = _tree(vault, home)
-    # /api/home lays the brain out once and keeps it there: a view cache, as the dashboard's
+    # /api/home lays the brain out once and keeps it there, and stores the blob it drew for the
+    # next start: view caches, as the dashboard's
     after.pop(str(vault / ".keepfold" / "brain-layout.json"), None)
+    after.pop(str(vault / ".keepfold" / "brain-blob.json"), None)
     assert after == before
 
 

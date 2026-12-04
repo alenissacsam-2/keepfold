@@ -47,7 +47,8 @@ class HomeRoutes:
 
     def home(self, query: dict) -> dict:
         """The live home (keepfold.home): the dashboard's data plus feed, next_up and exams.
-        Builds and keeps the brain layout (`.keepfold/brain-layout.json`, a view cache). A page
+        Builds and keeps the brain layout (`.keepfold/brain-layout.json`) and the last brain it
+        drew (`.keepfold/brain-blob.json`), both view caches. A page
         that must relock gets the public home with `relock`."""
         private = self._private(query)
         home = self._home().get(private is True)

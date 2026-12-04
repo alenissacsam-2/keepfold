@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 import operator
+import os
 import re
 import statistics
 import string
@@ -835,12 +836,21 @@ def _row(vault: Vault, n) -> tuple[dict, list[str], tuple]:
                   if k not in TOOL_PROPS | {"id", "title", "summary", "private"}},
         "body": body,
         "links": None,
-        "path": n.path.relative_to(vault.root).as_posix(),
+        "path": _rel(n.path, vault.root),
         # the 04:00 Keepfold day, so a page saved at 1 a.m. counts as that night's Today
         "updated": local_day(datetime.fromtimestamp(n.path.stat().st_mtime).astimezone()),
         "date": topics.page_date(n.id, f, n.body) or None,
         "source": plain(topics.page_source(n.body)) or None,
         "cluster": None}, list(dict.fromkeys(link_targets(text))), facts
+
+
+def _rel(path: Path, root: Path) -> str:
+    """path.relative_to(root).as_posix(), by string slicing when `path` starts with `root`
+    as spelled (relative_to took a fifth of a page row's time)."""
+    s, r = str(path), str(root)
+    if s.startswith(r) and s[len(r):len(r) + 1] == os.sep:
+        return s[len(r) + 1:].replace(os.sep, "/")
+    return path.relative_to(root).as_posix()
 
 
 def _today_ids(pages: list[dict], notes: list, day: str) -> list[str]:
