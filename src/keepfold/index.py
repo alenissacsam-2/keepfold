@@ -117,6 +117,38 @@ def _plain(v):
     return str(v)
 
 
+def _snap_note(e, path, kind: str, stat) -> Note | None:
+    """The note as snapshot entry `e` holds it while its (mtime_ns, size) still equal `stat`;
+    else None. A private entry has no fields or body: it only marks the id private."""
+    if not (isinstance(e, list) and len(e) in (5, 6) and e[:2] == list(stat)
+            and e[2] == kind and e[3] == path.stem and isinstance(e[4], dict)):
+        return None
+    if len(e) == 5:
+        return Note(path, kind, path.stem, {"private": True}, "") \
+            if e[4].get("private") is True else None
+    return Note(path, kind, path.stem, e[4], e[5]) if isinstance(e[5], str) else None
+
+
+def snapshot_lookup(vault: Vault, kinds):
+    """A vault.iter_notes `snap` for a read-only walk of `kinds` in a cold process (tools/list's
+    hidden words): a note the parse cache lacks comes from the index snapshot while it still
+    matches, its values JSON. None when every note is cached or the snapshot would cost more
+    than the YAML parses it saves (~4.5 ms a note against ~10 ms a MB of snapshot)."""
+    from keepfold import vault as vault_mod
+
+    cold = sum(p not in vault_mod._PARSED for k in kinds for p in vault.note_paths(k))
+    try:
+        if not cold or (vault.root / SNAPSHOT).stat().st_size > cold * 200_000:
+            return None
+        data = json.loads((vault.root / SNAPSHOT).read_bytes())
+        files = data["files"] if data.get("schema") == SNAPSHOT_SCHEMA else None
+    except (OSError, ValueError, AttributeError, KeyError):
+        return None
+    if not isinstance(files, dict):
+        return None
+    return lambda path, kind, stat: _snap_note(files.get(Index._rel(path)), path, kind, stat)
+
+
 def _target(raw) -> str | None:
     """'[[x]]', 'x', 'concept:x', '[[x|label]]', '[[x#heading]]' or '[[x^block]]' to the id
     'x'; None if it is not an id. The one link-target parser (audit F25)."""
@@ -527,19 +559,14 @@ class Index:
         A private entry has no fields or body: it only marks the id private (and flagged)."""
         rel = self._rel(path)
         e, row = self._snap.pop(rel, None), self._phon_rows.pop(rel, None)
-        if not (isinstance(e, list) and len(e) in (5, 6) and e[:2] == list(stat)
-                and e[2] == kind and e[3] == path.stem and isinstance(e[4], dict)):
-            return None
-        if len(e) == 5:
-            return Note(path, kind, path.stem, {"private": True}, "") \
-                if e[4].get("private") is True else None
-        if not isinstance(e[5], str):
-            return None
+        note = _snap_note(e, path, kind, stat)
+        if note is None or len(e) == 5:
+            return note
         if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row):
             self._pre[path.stem] = (e[5], row)  # `_add` takes them for this very body only
         else:
             self._refolded += 1
-        return Note(path, kind, path.stem, e[4], e[5])
+        return note
 
     def _snapshot_data(self) -> dict:
         kinds = {d: k for k, d in self.vault.KIND_DIRS.items()}

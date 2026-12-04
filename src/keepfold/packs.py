@@ -74,8 +74,12 @@ def use_text() -> str:
 
 
 def _hidden_words(vault: Vault) -> list[re.Pattern]:
+    from keepfold import index
+
     cat = Catalog.load(vault)
-    hide = planner.hidden(vault, cat)
+    # a cold `keepfold mcp`'s first tools/list (rule_block) reads ~5 ms a note here otherwise
+    hide = planner.hidden(vault, cat, snap=index.snapshot_lookup(
+        vault, ("domain", "area", "concept", "mistake")))
     words = {*hide, *(cat.entries[i].title for i in hide if i in cat.entries)}
     return [re.compile(rf"(?<!\w){re.escape(w.lower())}(?!\w)") for w in words if len(w) >= 4]
 

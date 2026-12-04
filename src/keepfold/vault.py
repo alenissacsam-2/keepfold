@@ -233,10 +233,23 @@ def _flat_fm(fm: str) -> CommentedMap | None:
     return out
 
 
+# one loader per thread (a YAML is not thread-safe): building one scans ruamel's plug-in folder,
+# ~10% of a note's parse. Loads only; dumps still build their own.
+_LOADER = threading.local()
+
+
+def _load(fm: str):
+    y, _LOADER.y = getattr(_LOADER, "y", None) or _yaml(), None  # a load that raises drops it
+    data = y.load(fm)
+    y.doc_infos.clear()  # each load appends one; read only during that load
+    _LOADER.y = y
+    return data
+
+
 def _load_fm(fm: str) -> CommentedMap:
     if (flat := _flat_fm(fm)) is not None:
         return flat
-    data = _yaml().load(fm) if fm.strip() else CommentedMap()
+    data = _load(fm) if fm.strip() else CommentedMap()
     if data is None:
         return CommentedMap()
     if not isinstance(data, CommentedMap):
@@ -438,12 +451,16 @@ class Vault:
 
     # ---- reading ----------------------------------------------------------
 
-    def _parse(self, path: Path, kind: str) -> Note:
+    def _parse(self, path: Path, kind: str, snap=None) -> Note:
         st = path.stat()  # before the read: a change after it misses the cache next time
         key = (st.st_ino, st.st_mtime_ns, st.st_size)  # an atomic replace gets a new file id
         hit = _PARSED.get(path)
         # key[1:]: dashboard._snapshot_parses seeds from the index snapshot, which has no inode
         if hit is None or hit[0] not in (key, key[1:]):
+            # `snap` (iter_notes): a read-only walk's index snapshot; never cached, as its
+            # values are JSON, not the round-trip form a write needs
+            if snap is not None and (note := snap(path, kind, key[1:])) is not None:
+                return note
             text = path.read_bytes().decode("utf-8")
             parts = _split(text)
             fields = CommentedMap() if parts is None else _load_fm(parts[1])
@@ -504,7 +521,9 @@ class Vault:
                     sub.append(e.path)
             todo += reversed(sub)
 
-    def iter_notes(self, kind: str | None = None) -> Iterator[Note]:
+    def iter_notes(self, kind: str | None = None, snap=None) -> Iterator[Note]:
+        """Every note of `kind` (None: all kinds). `snap`: index.snapshot_lookup's, for a
+        read-only walk; its notes hold JSON values."""
         kinds = [kind] if kind else list(self.KIND_DIRS)
         sites = self.root / self.KIND_DIRS["browse"] / "sites"
         for k in kinds:
@@ -519,7 +538,7 @@ class Vault:
                     log.warning("skipping %s: file name is not a valid id", path)
                     continue
                 try:
-                    yield self._parse(path, k)
+                    yield self._parse(path, k, snap)
                 except Exception as e:
                     log.warning("skipping %s: %s", path, parse_error(e))
 

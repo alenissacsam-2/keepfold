@@ -396,6 +396,36 @@ def test_aliases_are_read_as_a_list_or_one_string():
     assert aliases({}) == [] and aliases({"aliases": None}) == []
 
 
+def test_a_cold_hidden_walk_reads_the_snapshot_and_hides_the_same(vault, monkeypatch):
+    """packs._hidden_words (a cold `keepfold mcp`'s first tools/list) takes notes from the
+    index snapshot, not a YAML parse each: the same hidden set (an own-private concept, a
+    private mistake, one about a hidden concept); a warm process skips the snapshot."""
+    from keepfold import packs, planner
+    from keepfold import vault as vault_mod
+    from keepfold.index import snapshot_lookup
+
+    _page(vault, "mistakes/m-private.md", 'private: true\nconcepts: ["[[two-pointers]]"]\n', "x")
+    _page(vault, "mistakes/m-secret.md", 'concepts: ["[[secret-diary]]"]\n', "x")
+    cat = Catalog.load(vault)
+    Index(vault, cat).save_snapshot()
+    kinds = ("domain", "area", "concept", "mistake")
+    monkeypatch.setattr(vault_mod, "_PARSED", {})
+    want = planner.hidden(vault, cat)  # every note YAML-parsed
+    assert {"secret-diary", "m-private", "m-secret"} <= want and "dsa.off-by-one" not in want
+    assert snapshot_lookup(vault, kinds) is None  # all cached now: nothing to save
+
+    monkeypatch.setattr(vault_mod, "_PARSED", {})
+    loads = []
+    real = vault_mod._load
+    monkeypatch.setattr(vault_mod, "_load", lambda fm: loads.append(fm) or real(fm))
+    assert planner.hidden(vault, cat, snap=snapshot_lookup(vault, kinds)) == want
+    assert len(loads) == 2  # the two hidden mistakes, which the snapshot leaves out
+    assert vault_mod._PARSED.keys() == {vault.root / "mistakes" / f"{m}.md"
+                                        for m in ("m-private", "m-secret")}  # JSON not cached
+    monkeypatch.setattr(vault_mod, "_PARSED", {})
+    assert packs._hidden_words(vault)  # its words (secret-diary's) still come out
+
+
 def _indic(vault):
     for id, title, body in (
             ("bharat", "भारत का इतिहास", "# x\nभारत का इतिहास पुराना है\n"),
