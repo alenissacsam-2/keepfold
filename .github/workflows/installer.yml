@@ -38,3 +38,13 @@ jobs:
       - run: uv sync --locked
       - run: uv run python installer/build.py
       - run: uv run python scripts/smoke_install.py
+      # The installer this commit built, kept 14 days: the file a signing service would sign (CODE_SIGNING.md).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: KeepfoldSetup-${{ github.sha }}
+          path: |
+            dist/KeepfoldSetup.exe
+            dist/KeepfoldSetup.exe.sha256
+          retention-days: 14
+          if-no-files-found: error
