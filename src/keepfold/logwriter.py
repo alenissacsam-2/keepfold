@@ -66,15 +66,16 @@ def at_exit() -> None:
             log.warning("%d log rows not written at exit", len(_rows))
 
 
-def flush(vault: Vault | None = None, timeout: float = FLUSH_S) -> bool:
-    """Wait until `vault`'s queued rows (all rows: None) are written; False on timeout, while
-    the writer is failing, or while this thread holds that vault's lock (the writer needs it)."""
+def flush(vault: Vault | None = None, timeout: float | None = None) -> bool:
+    """Wait until `vault`'s queued rows (all rows: None) are written, at most `timeout` (None:
+    FLUSH_S, read at call time); False on timeout, while the writer is failing, or while this
+    thread holds that vault's lock (the writer needs it)."""
     if vault is not None and getattr(vault._tlock, "_is_owned", lambda: False)():
         return False
     def written():
         return not any(vault is None or r[0].root == vault.root for r in _rows)
     with _cv:
-        _cv.wait_for(lambda: _failing or written(), timeout)
+        _cv.wait_for(lambda: _failing or written(), FLUSH_S if timeout is None else timeout)
         return written()
 
 

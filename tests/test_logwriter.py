@@ -113,3 +113,25 @@ def test_process_exit_flushes_queued_rows(tmp_path):
     v = Vault(tmp_path)
     assert [r["served"]["found"] for r in xray.rows(v)] == [[str(n)] for n in range(5)]
     assert [r["id"] for r in recall_log.rows(v)] == [str(n) for n in range(5)]
+
+
+def test_a_hook_row_waits_out_this_process_own_short_lock(root):  # noqa: F811
+    """The cold prompt hook writes its outcome row right after its answer, while this process's
+    writer may hold the vault lock for the answer's X-ray rows: the row waits, not skips."""
+    from keepfold import prime_hook
+    from keepfold.vault import Vault
+
+    v, held, go = Vault(root), threading.Event(), threading.Event()
+
+    def hold():
+        with v.lock():
+            held.set()
+            go.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    threading.Timer(0.05, go.set).start()  # a short write, as the writer's
+    prime_hook.ring_add(root, {"c": "cold", "ms": 5})
+    t.join()
+    assert [r["c"] for r in prime_hook.ring(root)][-1:] == ["cold"]

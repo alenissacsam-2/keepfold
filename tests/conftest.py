@@ -328,9 +328,11 @@ def _status_probes_fresh(monkeypatch):
 def _log_rows_land(monkeypatch):
     """A test's queued X-ray and recall-log rows (keepfold.logwriter) are written before its
     patches are undone and its temp folder can go; tests that read those files directly call
-    logwriter.flush() first."""
+    logwriter.flush() first. A reader waits up to 30 s here, not the app's 2: a loaded test
+    machine can take longer than 2 s to write a row, and the test would read it stale."""
     from keepfold import logwriter
 
+    monkeypatch.setattr(logwriter, "FLUSH_S", 30.0)
     yield
     logwriter.flush()
 

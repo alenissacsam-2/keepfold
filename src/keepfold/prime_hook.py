@@ -251,9 +251,11 @@ def ring(root) -> list[dict]:
     return rows if ok else []
 
 
-def ring_add(root, row: dict, wait: float = 0.0) -> None:
+def ring_add(root, row: dict, wait: float = 0.2) -> None:
     """Add one outcome row ({"c": its class, "ms"}: never prompt text, ids or paths) to RING,
-    keeping the last RING_KEEP; a vault busy past `wait` seconds, broken or not there skips it."""
+    keeping the last RING_KEEP; a vault busy past `wait` seconds, broken or not there skips it.
+    The default waits a little: keepfold.logwriter may hold the lock for this process's own
+    X-ray rows just then (the cold hook writes this row after its answer, so it delays no answer)."""
     from keepfold.vault import Vault
 
     if root is None or not Path(root).is_dir():
