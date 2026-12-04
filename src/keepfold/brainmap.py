@@ -1123,7 +1123,8 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
     ok = (la >= 0) & (lb >= 0)
     la, lb = np.concatenate([la[ok], lb[ok]]), np.concatenate([lb[ok], la[ok]])
     # a float32 cosine of unit rows moves by less than `d` with the matmul's shape (its sum order),
-    # a CSLS by less than `big`: a pair whose best row could change with it is settled the old way
+    # a CSLS by less than `big`: a lobe pair whose best row could move with it is settled by the
+    # dense 1024-row blocks' own cosines, as before (tests/test_brain_groups.py's _old_bridges)
     d = 4 * x.shape[1] * 2.0 ** -24
     big = 2 * d + 1e-6
     hits = [(np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.float32))]
@@ -1148,7 +1149,7 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
     best = dict(zip(pair[top][sure].tolist(), i[top][sure].tolist(), strict=True))
     u, alt, s = ~sure[g], {}, -1
     for r, p in sorted(set(zip(i[u].tolist(), pair[u].tolist(), strict=True))):
-        if r // 1024 * 1024 != s:  # the old dense row block's own cosines
+        if r // 1024 * 1024 != s:
             s = r // 1024 * 1024
             m = x[s:s + 1024] @ x.T
             hit = (la >= s) & (la < s + len(m))
