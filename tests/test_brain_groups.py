@@ -264,3 +264,47 @@ def test_a_kept_memo_redoes_only_a_changed_lobes_groups(grouped):
         fresh = build()
         assert json.dumps(b) == json.dumps(fresh)
         assert _xyz(b) == _xyz(first) and _overlaps(b) == 0
+
+
+def test_the_process_that_read_the_blob_reads_its_memo_back(grouped, monkeypatch):
+    """MEMO keeps a build's lobe geometry, groups and nearest pages beside its blob, never a
+    private page; the process that read the blob reads it back, so a page embedded again needs
+    no geometry, no group run and no full nearest-page search, and its blob is a fresh build's
+    byte for byte. A MEMO changed since it was written is not read."""
+    _note(grouped, "notes", "secret", {"kind": "note", "private": "true",
+                                       "related": '["[[hub-big]]"]'})
+    ids, vec = semantic.heads(grouped)
+    _write_vectors(grouped, {"secret": vec[ids.index("big-001")]})
+
+    def build(memo=None):
+        return dashboard.build_data(Vault(grouped), now=NOW, memo=memo)["brain"]
+
+    build({})
+    path = grouped / brainmap.MEMO
+    assert "secret" not in path.read_text(encoding="utf-8")
+    calls = []
+
+    def counted(name, real):
+        def f(*a, **k):
+            calls.append(name)
+            return real(*a, **k)
+        return f
+    for name in ("_geometry", "_groups", "_knn"):
+        monkeypatch.setattr(brainmap, name, counted(name, getattr(brainmap, name)))
+    rng = np.random.default_rng(5)
+    for tamper in (False, True):
+        memo = {}
+        build(memo)  # a new process's first home: the stored blob
+        assert calls == []
+        if tamper:  # a colour changed (as a forget's sweep may rewrite a cache): not read
+            got = json.loads(path.read_text(encoding="utf-8"))
+            got["memo"]["geometry"][7][0] = "#000000"
+            path.write_text(json.dumps(got), encoding="utf-8")
+        moved = _unit(vec[ids.index("small-003")] + 0.05 * _unit(rng.normal(size=DIM)))
+        _write_vectors(grouped, {"small-003": moved})
+        b = build(memo)
+        assert sorted(set(calls)) == (["_geometry", "_groups", "_knn"] if tamper else [])
+        calls.clear()
+        assert json.dumps(b) == json.dumps(build())
+        calls.clear()
+        assert "secret" not in path.read_text(encoding="utf-8")

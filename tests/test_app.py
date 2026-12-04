@@ -244,10 +244,10 @@ def test_get_never_changes_anything(app, vault, home, fakes):
         assert code in ((404,) if path in ("/api/home/site", "/api/chat/passage")
                         else (200, 405)), path
     after = snapshot(home, vault)
-    # /api/home lays the brain out once and keeps it there, and stores the blob it drew for the
-    # next start: view caches, as the dashboard's
-    after.pop(str(vault / ".keepfold" / "brain-layout.json"), None)
-    after.pop(str(vault / ".keepfold" / "brain-blob.json"), None)
+    # /api/home lays the brain out once and keeps it there, and stores the blob it drew and
+    # its build's memo for the next start: view caches, as the dashboard's
+    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json"):
+        after.pop(str(vault / ".keepfold" / name), None)
     assert after == before
     assert app.jobs.cur is None and not app.stop.is_set()
     assert fakes == []  # A1/A10: no page load runs a program (no schtasks query any more)
