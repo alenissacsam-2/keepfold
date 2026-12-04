@@ -12,6 +12,7 @@ import difflib
 import hashlib
 import io
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,6 +36,9 @@ SYNC_STAMP = ".keepfold/catalog-sync"
 # path -> ((mtime_ns, size), data): in-process only. Readers share the data; every writer
 # starts from a deep copy (_reload), so the cached tree is never mutated.
 _LOADED: dict[Path, tuple[tuple[int, int], CommentedMap]] = {}
+# one parse at a time: a second thread (the MCP server's tools/list while its index build
+# parses) waits for the first and reads _LOADED, rather than parsing again under the GIL
+_LOAD_LOCK = threading.Lock()
 
 
 @dataclass
@@ -99,21 +103,22 @@ class Catalog:
         path = vault.root / CATALOG
         if not path.is_file():
             return cls(vault)
-        st = path.stat()
-        key = (st.st_mtime_ns, st.st_size)
-        hit = _LOADED.get(path)
-        if hit is None or hit[0] != key:
-            try:
-                data = _yaml().load(path.read_bytes().decode("utf-8"))
-            except Exception as e:
-                raise VaultError("invalid_argument",
-                                 f"{CATALOG} cannot be parsed: {parse_error(e, 0)}") from e
-            if data is None:
-                return cls(vault)
-            if not isinstance(data, CommentedMap):
-                raise VaultError("invalid_argument", f"{CATALOG} is not a mapping.")
-            data.setdefault("domains", CommentedSeq())
-            hit = _LOADED[path] = (key, data)
+        with _LOAD_LOCK:
+            st = path.stat()
+            key = (st.st_mtime_ns, st.st_size)
+            hit = _LOADED.get(path)
+            if hit is None or hit[0] != key:
+                try:
+                    data = _yaml().load(path.read_bytes().decode("utf-8"))
+                except Exception as e:
+                    raise VaultError("invalid_argument",
+                                     f"{CATALOG} cannot be parsed: {parse_error(e, 0)}") from e
+                if data is None:
+                    return cls(vault)
+                if not isinstance(data, CommentedMap):
+                    raise VaultError("invalid_argument", f"{CATALOG} is not a mapping.")
+                data.setdefault("domains", CommentedSeq())
+                hit = _LOADED[path] = (key, data)
         return cls(vault, hit[1])
 
     def _index(self) -> None:

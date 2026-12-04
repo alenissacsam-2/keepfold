@@ -602,7 +602,6 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.sessions = session_mod.SessionManager(vault)
         self.session: session_mod.Session | None = None
         self.log = self.sessions.log
-        self.catalog = Catalog.load(vault)
         # Spec 1 §4.3: build the index off the start-up path so the MCP handshake is not kept
         # waiting; tools wait on _ready (build_server's wrapper, or the index property).
         self._index: Index | None = None
@@ -620,6 +619,12 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._chat_served: dict[str, set[str]] = {}  # G3: live chat id -> claim ids served
         self._seen_at: dict[str, float] = {}  # client -> monotonic time of its SEEN write
         self._reset()
+
+    @functools.cached_property
+    def catalog(self) -> Catalog:
+        """catalog.yaml, parsed at first use (the index build's, or a tool's): not on the
+        `initialize` reply's path, where ~500 entries took ~0.6 s. `_call` reloads it."""
+        return Catalog.load(self.vault)
 
     def _build_index(self) -> None:
         try:
@@ -1503,6 +1508,18 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     # shortcut: clients see a changed core at their next tools/list, upgrade with list_changed
     # if owners notice
     async def core_rules(ctx, call_next):
+        # the rules need the catalog (packs.rule_block): an app that gets them parses it at its
+        # first message, before the start-up threads share the GIL (left to the index build,
+        # the parse ran among them and held up that app's first tools/list). Claude Code gets
+        # none: its start skips the parse (Keepfold.catalog).
+        info = ctx.params.get("clientInfo") if ctx.method == "initialize" and isinstance(
+            ctx.params, dict) else None
+        name = str(info.get("name") or "") if isinstance(info, dict) else client_name(ctx)
+        if "claudecode" not in profiles.norm(name or core.sessions.client or ""):
+            try:
+                _ = core.catalog
+            except Exception:  # noqa: BLE001  (never fail the message: a tool call reports it)
+                pass
         out = await call_next(ctx)
         if ctx.method == "tools/list" and isinstance(out, dict):  # the wire dict, built per call
             client = client_name(ctx)
