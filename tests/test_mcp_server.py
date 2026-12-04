@@ -591,6 +591,18 @@ def test_add_duplicate_and_force(root):
     assert "Two pointer" in (root / "catalog.yaml").read_text(encoding="utf-8")
 
 
+def test_a_broken_catalog_starts_the_server_and_a_tool_reports_it(root):
+    """catalog.yaml is parsed after `initialize` (Keepfold.catalog): a broken one no longer
+    stops `keepfold mcp` at start; a tool call says what is wrong."""
+    (root / "catalog.yaml").write_text("domains: [\n", encoding="utf-8")
+
+    async def body(call):
+        out = await call("keepfold_log", {"kind": "journal", "payload": {"text": "late"}})
+        assert out["error"] == "invalid_argument" and "catalog.yaml" in out["message"], out
+
+    run(root, body)
+
+
 def test_a_problems_concepts_resolve_at_add(root):
     """B9: a concept name or an unknown slug was stored as given, so every result on that
     problem folded into no concept or a phantom one."""

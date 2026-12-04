@@ -35,6 +35,30 @@ def test_load_hierarchy(cat):
     assert cat.children("dsa") == ["dsa.arrays"]
 
 
+def test_two_threads_parse_the_catalog_once(vault, monkeypatch):
+    """The MCP server's tools/list and its index build both load the catalog after the
+    handshake (Keepfold.catalog): the second waits for the first parse, never runs its own."""
+    import threading
+    import time
+
+    parses, real = [], catalog_mod._yaml
+
+    def slow():
+        parses.append(1)
+        time.sleep(0.2)  # long enough for the other thread to arrive mid-parse
+        return real()
+
+    monkeypatch.setattr(catalog_mod, "_yaml", slow)
+    monkeypatch.setattr(catalog_mod, "_LOADED", {})
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(Catalog.load(vault))) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(parses) == 1 and all("two-pointers" in c.entries for c in got)
+
+
 def test_missing_catalog_is_empty(vault):
     (vault.root / "catalog.yaml").unlink()
     assert Catalog.load(vault).entries == {}
