@@ -65,6 +65,27 @@ def add_middleware(server: Any, fn) -> None:
     server.middleware.append(fn)
 
 
+def add_instructions(server: Any, extra) -> None:
+    """Append `extra(client name)` (text, or "" for none) to the server instructions in an
+    `initialize` result, or a 2026-07-28 client's `server/discover` (no handshake there). At
+    `initialize` the SDK sets `client_params` only after the chain returns, so the name comes
+    from the request's own clientInfo."""
+    async def instructions(ctx, call_next):
+        out = await call_next(ctx)
+        if ctx.method not in ("initialize", "server/discover") or not isinstance(out, dict) \
+                or not isinstance(out.get("instructions"), str):
+            return out
+        info = ctx.params.get("clientInfo") if isinstance(ctx.params, Mapping) else None
+        name = client_name(ctx)
+        if not name and isinstance(info, Mapping):
+            name = str(info.get("name") or "")
+        if add := extra(name):
+            out["instructions"] = f"{out['instructions']}\n\n{add}"
+        return out
+
+    add_middleware(server, instructions)
+
+
 def add_profile(server: Any, pick, shape, route) -> None:
     """TOOLS5 (D-10) tool profiles. `pick(client name)` names the client's profile;
     `shape(profile, out)` edits the wire dict of `initialize` or 2026-07-28's `server/discover`

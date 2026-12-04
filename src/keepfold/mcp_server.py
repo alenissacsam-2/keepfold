@@ -52,6 +52,7 @@ from keepfold.events import live, local_day, norm_answer
 from keepfold.index import Index, _wrap
 from keepfold.mcp_adapter import (
     add_contract,
+    add_instructions,
     add_middleware,
     add_profile,
     client_name,
@@ -1516,6 +1517,17 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
                     t["description"] = f"{t.get('description', '')}\n\n{add}"
         return out
 
+    # A29 (PLAN-0.7 §4.6): the same core in the server instructions too (same profile, private,
+    # held and agent-line rules and ID masking), whole lines within CORE_INSTRUCTIONS_MAX, for
+    # clients that defer tool definitions (tool search) and never read prime's description
+    def core_instructions(client: str) -> str:
+        try:
+            return _core_rules(core, client or core.sessions.client or "",
+                               () if private else idmask.active(), CORE_INSTRUCTIONS_MAX)
+        except Exception:  # a broken vault keeps the plain instructions; never fail the handshake
+            logging.getLogger(__name__).exception("core rules for instructions failed")
+            return ""
+
     async def index_after_handshake(ctx, call_next):  # Keepfold.start_index
         if ctx.method != "initialize":
             core.start_index()
@@ -1526,6 +1538,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         add_middleware(server, warm)
         if role == "owner":
             add_middleware(server, core_rules)
+            add_instructions(server, core_instructions)  # outside add_profile: after _shape
         _add_resources(server, core, private)
     # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
     add_profile(server, lambda client: profiles.tools(vault, client),
@@ -1591,15 +1604,17 @@ def _shape(profile: str, out: dict, study: bool = False) -> None:
 
 CORE_RULES_HEAD = "The user's standing preferences, from their Keepfold notes:"  # a label, no order
 CORE_RULES_MAX = 700  # the added text; prime's description stays well under 2,048 chars
+CORE_INSTRUCTIONS_MAX = 500  # A29: the core appended to the server instructions
 
 
-def _core_rules(core: Keepfold, client: str, hide=()) -> str:
+def _core_rules(core: Keepfold, client: str, hide=(), cap: int = CORE_RULES_MAX) -> str:
     """The text tools/list appends to keepfold_prime's description for MCP `client`: the pinned
     core lines exactly as packs.rule_block writes them into that client's rules file (its
-    profile's scopes; private and unconfirmed lines never), whole lines within CORE_RULES_MAX;
-    "" for Claude Code (its hook primes every chat) or with no pinned line. Cached on `core`
-    by me/core.md's and the profiles file's mtimes, the client, the day and `hide` (the ID
-    types masked: idmask.active, or () for `keepfold mcp --private`)."""
+    profile's scopes; private and unconfirmed lines never), whole lines within `cap` (A29's
+    server instructions pass CORE_INSTRUCTIONS_MAX); "" for Claude Code (its hook primes every
+    chat) or with no pinned line. The block's lines are cached on `core` by me/core.md's and the
+    profiles file's mtimes, the client, the day and `hide` (the ID types masked: idmask.active,
+    or () for `keepfold mcp --private`)."""
     if "claudecode" in profiles.norm(client):
         return ""
     v = core.vault
@@ -1615,15 +1630,16 @@ def _core_rules(core: Keepfold, client: str, hide=()) -> str:
            local_day(now), hide)
     cache = getattr(core, "_core_rules", None)
     if cache and cache[0] == key:
-        return cache[1]
-    block = packs.rule_block(v, now, profiles.scopes_for(profiles.load(v), client), hide)
+        lines = cache[1]
+    else:
+        block = packs.rule_block(v, now, profiles.scopes_for(profiles.load(v), client), hide)
+        lines = [x for x in block.splitlines() if x.startswith("- ")]
+        core._core_rules = (key, lines)
     out = [CORE_RULES_HEAD]
-    for ln in (x for x in block.splitlines() if x.startswith("- ")):
-        if len("\n".join([*out, ln])) <= CORE_RULES_MAX:  # whole lines, as prime's core
+    for ln in lines:
+        if len("\n".join([*out, ln])) <= cap:  # whole lines, as prime's core
             out.append(ln)
-    text = "\n".join(out) if len(out) > 1 else ""
-    core._core_rules = (key, text)
-    return text
+    return "\n".join(out) if len(out) > 1 else ""
 
 
 async def _until_ready(core: Keepfold) -> bool:
