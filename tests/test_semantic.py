@@ -246,6 +246,30 @@ def test_under_the_floor_a_keyword_hit_needs_half_the_query_terms(root):
     assert ids(semantic.recall(idx, "LC 1293", FakeEmbed(), hops=0))[0] == "lc-1293"
 
 
+def test_a_half_embedded_vault_ranks_no_worse_than_keyword_search(root, monkeypatch):
+    """PARTIAL-VECTORS-5DEC: right after an import the background fill has embedded only some
+    pages. A page with no vector yet ranks as keyword search ranks it (it had to beat every
+    embedded page with 0.3 of its keyword score, and match half the query's terms), while the
+    embedded pages keep their meaning match."""
+    note(root, "notes/rental.md", "title: Rental\n", "# Rental\n\nThe vehicle invoice from Goa.")
+    note(root, "notes/trip.md", "title: Trip\n", "# Trip\n\nThree days in Goa.")
+    monkeypatch.setattr(semantic, "FILL_LATER", True)
+    monkeypatch.setattr(semantic, "fill_later", lambda *a: None)  # nothing embedded meanwhile
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    fake = FakeEmbed()
+    pages = sorted(semantic._pages(idx))
+    half = set(pages[::2]) - {"rental", "trip"} | {"engines"}
+    semantic.vectors(idx, fake, 4, only=half)
+    assert len(semantic.search_vectors(idx, fake, 4)[0]) == len(half) <= len(pages) / 2 + 1
+    for query, answer in (("vehicle invoice goa", "rental"), ("goa beach photos", "trip")):
+        words, mixed = (ids(semantic.recall(idx, query, e, hops=0)) for e in (None, fake))
+        assert answer in mixed and mixed.index(answer) <= words.index(answer)
+    # the embedded half still counts its meaning: engines has no "vehicle" in its words
+    assert "engines" in ids(semantic.recall(idx, "vehicle", fake, hops=0))
+    assert "engines" not in ids(semantic.recall(idx, "vehicle", None, hops=0))
+
+
 def test_question_words_do_not_hold_the_cover(root):
     note(root, "notes/dough.md", "title: Dough\n", "# Dough\n\nNeapolitan pizza dough, rested.")
     v = Vault(root)

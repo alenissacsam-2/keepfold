@@ -39,7 +39,7 @@ results go to stdout and .bench/results/.
 
     uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small]
                                           [--modes weighted,rrf@0] [--questions 110]
-                                          [--paths]
+                                          [--paths] [--fill 1,0.5,0.1]
 """
 
 from __future__ import annotations
@@ -58,6 +58,8 @@ import tempfile
 import time
 from datetime import UTC, date, datetime
 from pathlib import Path
+
+import numpy as np
 
 from keepfold import semantic
 from keepfold.catalog import Catalog
@@ -200,6 +202,39 @@ def patched(name: str | None, floor: float | None = None):
         semantic._model_name, semantic._today = old[:2]
         semantic.FUSION.clear()
         semantic.FUSION.update(old[2])
+
+
+@contextlib.contextmanager
+def partial(fill: float):
+    """Search as if only the share `fill` of the chunk vectors were stored yet (--fill), the
+    ones `semantic.fill_later` embeds first: every page's chunk 0 newest page first, then the
+    other chunks page by page. The full stack is built; `search_vectors` hands out its rows."""
+    full, memo = semantic.search_vectors, {}
+
+    def cut(index, embed, dim, save=True):
+        stack = full(index, embed, dim, save)
+        if memo.get("of") is stack:  # the same stack as the last search: the same cut
+            return memo["cut"]
+        ids, page, start, m = stack
+        pages, first = semantic._pages(index), np.searchsorted(page, np.arange(len(ids) + 1))
+        span = {i: range(first[k], first[k + 1]) for k, i in enumerate(ids)}  # chunk 0 first
+        heads = sorted((i for i in pages if i in span),
+                       key=lambda i: semantic._newest(index, pages, i), reverse=True)
+        rows = [span[i][0] for i in heads] + [r for i in pages if i in span for r in span[i][1:]]
+        keep = np.zeros(len(page), bool)
+        keep[rows[:round(fill * len(rows))]] = True
+        has = np.zeros(len(ids), bool)
+        has[page[keep]] = True
+        new = (np.cumsum(has) - 1).astype(np.int32)
+        memo.update(of=stack, cut=([i for i, h in zip(ids, has, strict=True) if h],
+                                   new[page[keep]], start[keep], m[keep]))
+        return memo["cut"]
+
+    semantic.search_vectors = cut if fill < 1 else full
+    try:
+        yield
+    finally:
+        semantic.search_vectors = full
 
 
 def run(idx: Index, questions: list[dict], embed,
@@ -405,7 +440,7 @@ def embedder(key: str):
 
 
 def one_model(key: str, modes: list[str], questions: list[dict],
-              chats: bool = False, paths: bool = False) -> dict:
+              chats: bool = False, paths: bool = False, fills: tuple = (1.0,)) -> dict:
     docs, held = load("docs.jsonl"), load("heldout.jsonl")
     name = MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
@@ -419,15 +454,19 @@ def one_model(key: str, modes: list[str], questions: list[dict],
             chunks = len(semantic.vectors(idx, embed, dim)[1])  # every chunk, as `model build`
             index_s = time.perf_counter() - t
         else:  # one mode is enough: with no embedder the floor and the fusion change nothing
-            modes = modes[:1]
+            modes, fills = modes[:1], (1.0,)
         ram = peak_mb()  # the model and its index
         runs = []
-        for mode in modes:
-            fuse, _, floor = mode.partition("@")
-            rows = run(idx, questions, embed, float(floor) if floor else None, fuse, chats, name)
-            h = run(idx, held, embed, float(floor) if floor else None, fuse, chats, name)
-            runs.append({"mode": mode, "rows": rows, "summary": summarise(rows, questions),
-                         "heldout": {"rows": h, "summary": summarise(h, held)}})
+        for fill in fills:
+            for mode in modes:
+                fuse, _, floor = mode.partition("@")
+                with partial(fill):
+                    rows = run(idx, questions, embed, float(floor) if floor else None, fuse,
+                               chats, name)
+                    h = run(idx, held, embed, float(floor) if floor else None, fuse, chats, name)
+                runs.append({"mode": mode if fill >= 1 else f"{mode} fill {fill:g}",
+                             "rows": rows, "summary": summarise(rows, questions),
+                             "heldout": {"rows": h, "summary": summarise(h, held)}})
         ends = []  # after every search-only run: these paths write events into the vault
         for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name)
                         if paths else {}).items():
@@ -562,12 +601,15 @@ def main() -> None:
                     help="recall with chats=True (no chat weight on imported chat pages)")
     ap.add_argument("--paths", action="store_true",
                     help="also score keepfold_recall, prime's Related slice and Chat (end to end)")
+    ap.add_argument("--fill", default="1",
+                    help="shares of the chunk vectors stored, comma separated: search as right "
+                         "after an import, the rest not embedded yet (fill_later's order)")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
     questions = load("questions.jsonl")[:a.questions or None]
-    modes = a.modes.split(",")
+    modes, fills = a.modes.split(","), tuple(float(f) for f in a.fill.split(","))
     if a.one:
-        print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths)))
+        print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths, fills)))
         return
     (BENCH / "results").mkdir(parents=True, exist_ok=True)
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
@@ -580,6 +622,7 @@ def main() -> None:
         for key in a.models.split(","):
             p = subprocess.run([sys.executable, __file__, "--one", key,
                                 "--modes", a.modes, "--questions", str(a.questions),
+                                "--fill", a.fill,
                                 *(["--chats"] if a.chats else []),
                                 *(["--paths"] if a.paths else [])],
                                env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
