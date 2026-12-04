@@ -135,3 +135,21 @@ def test_a_hook_row_waits_out_this_process_own_short_lock(root):  # noqa: F811
     prime_hook.ring_add(root, {"c": "cold", "ms": 5})
     t.join()
     assert [r["c"] for r in prime_hook.ring(root)][-1:] == ["cold"]
+
+
+def test_a_row_rewritten_while_the_writer_waits_for_the_lock_lands_rewritten(tmp_path,
+                                                                           monkeypatch):
+    """The writer took its batch and waits for the vault lock; `rewrite` (under that lock)
+    replaces one row and drops another: only the new line is written, the old ones never."""
+    entered, real = threading.Event(), logwriter._write
+    monkeypatch.setattr(logwriter, "_write", lambda b: entered.set() or real(b))
+    v = Vault(tmp_path)
+    with v.lock():
+        recall_log.log_open(v, "r1", "secret-page")
+        recall_log.log_open(v, "r2", "gone-page")
+        assert entered.wait(10)  # its batch holds both rows; the lock keeps it waiting
+        n = logwriter.rewrite(v, lambda ln: None if "gone-page" in ln
+                              else ln.replace("secret-page", "kept"))
+    assert n == 2
+    logwriter.at_exit()
+    assert [r["id"] for r in recall_log.rows(v)] == ["kept"]

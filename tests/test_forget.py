@@ -1,6 +1,7 @@
 """R10: a forget takes the text out of every store Keepfold owns, and its receipt names the rest."""
 
 import json
+import threading
 import time
 from datetime import UTC, datetime
 
@@ -436,3 +437,37 @@ def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatc
     left = [f.name for f in root.glob(".keepfold/vectors*") if f.is_file()
             and CANARY.encode() in f.read_bytes()]
     assert left == []
+
+
+def test_a_forget_sweeps_the_log_rows_still_queued(root, tmp_path, monkeypatch):
+    """A recall-log row queued in this process while the writer cannot write (a busy vault)
+    holds the forgotten title and id: forget sweeps it in the queue, so it lands clean. Another
+    vault's queued row is left as it is."""
+    from pathlib import Path
+
+    from keepfold import logwriter, recall_log
+
+    monkeypatch.setattr(logwriter, "RETRY_S", (0.01, 0.02))
+    gate, real = threading.Event(), Vault.write_text
+
+    def write(self, path, text):
+        if Path(path).as_posix().endswith(recall_log.FILE) and not gate.is_set():
+            raise VaultError("busy", "held for the test")
+        return real(self, path, text)
+    monkeypatch.setattr(Vault, "write_text", write)
+    other = tmp_path / "other"
+    other.mkdir()
+    v, ov = Vault(root), Vault(other)
+    recall_log.log_recall(v, "keepfold_recall", "two sum trick", ["lc-1", "lc-2"])
+    recall_log.log_recall(ov, "keepfold_recall", "two sum trick", ["lc-1"])
+    assert not logwriter.flush(v, timeout=5)  # still queued: the writer keeps failing
+
+    forget.forget(v, "lc-1")
+    gate.set()
+    logwriter.at_exit()  # waits through the retries (a flush would not)
+
+    rows = recall_log.rows(v)
+    assert [(r["query"], r["ids"]) for r in rows] == [(f"{forget.MARK} trick",
+                                                       [forget.MARK, "lc-2"])]
+    assert "two sum" not in (root / recall_log.FILE).read_text("utf-8").lower()
+    assert [(r["query"], r["ids"]) for r in recall_log.rows(ov)] == [("two sum trick", ["lc-1"])]

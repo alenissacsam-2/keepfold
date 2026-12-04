@@ -14,7 +14,9 @@ waits up to PUT_WAIT_S for room, and only then is its row dropped, with a warnin
 first, so a reader in this process sees a row written just before (while the writer is failing
 a reader goes on at once rather than stall a tool). `at_exit` waits for every row: atexit,
 keepfold.mcp_server.serve's exit path, and the cold prime hook before its os._exit, with EXIT_S
-cut to 1 s there so a busy vault never holds a prompt long. Stdlib and keepfold.vault only, so
+cut to 1 s there so a busy vault never holds a prompt long. `rewrite` changes or drops a
+vault's queued rows (keepfold.forget sweeps them); the writer takes each row as it is under the
+vault lock, so it never writes a row `rewrite` replaced. Stdlib and keepfold.vault only, so
 the prime hook stays light.
 """
 
@@ -79,6 +81,23 @@ def flush(vault: Vault | None = None, timeout: float | None = None) -> bool:
         return written()
 
 
+def rewrite(vault: Vault, fix: Callable[[str], str | None]) -> int:
+    """Each of `vault`'s queued rows through `fix` (the new line, or None to drop the row); other
+    vaults' rows stay. Under the vault lock: a write already started has landed in its file, and
+    the next one writes the new lines. Rows changed or dropped."""
+    n = 0
+    with vault.lock(), _cv:
+        out = []
+        for r in _rows:
+            new = fix(r[2]) if r[0].root == vault.root else r[2]
+            n += new != r[2]
+            if new is not None:
+                out.append(r if new == r[2] else (r[0], r[1], new, r[3]))
+        _rows[:] = out
+        _cv.notify_all()
+    return n
+
+
 def _run() -> None:
     global _failing
     wait = RETRY_S[0]
@@ -117,7 +136,11 @@ def _write(batch: list[tuple[Vault, str, str, Trim]]) -> tuple[set[int], str]:
             continue
         try:
             with vault.lock():  # the lock creates .keepfold/
+                with _cv:  # a row `rewrite` replaced or dropped meanwhile is not written
+                    live = {id(r) for r in _rows}
                 for rel, rows in files.items():
+                    if not (rows := [r for r in rows if id(r) in live]):
+                        continue
                     path = vault.root / rel
                     old = path.read_text("utf-8").splitlines() if path.is_file() else []
                     vault.write_text(path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)]))
