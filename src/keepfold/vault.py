@@ -233,8 +233,8 @@ def _flat_fm(fm: str) -> CommentedMap | None:
     return out
 
 
-# one loader per thread (a YAML is not thread-safe): building one scans ruamel's plug-in folder,
-# ~10% of a note's parse. Loads only; dumps still build their own.
+# one loader per thread (a YAML is not thread-safe): building one per load (it scans ruamel's
+# plug-in folder) was ~a quarter of a frontmatter's parse. Loads only; dumps build their own.
 _LOADER = threading.local()
 
 
