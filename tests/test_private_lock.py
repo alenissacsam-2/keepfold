@@ -138,9 +138,12 @@ def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages
         assert prompts.asked == 1 and "zanzibarquux" not in str(s.bodies[-1])
         assert any("Answering without your private notes" in e.get("s", "") for e in events)
         prompts.answer = (True, None)
+        _reply(app, s.runner(), events.append)  # the refusal holds: no second prompt
+        assert prompts.asked == 1 and "zanzibarquux" not in str(s.bodies[-1])
+        app.private_refused_until = 0.0  # the hold ran out (PRIVATE_S)
         _reply(app, s.runner(), events.append)
         assert prompts.asked == 2 and "zanzibarquux" in str(s.bodies[-1])
-        _reply(app, s.runner(), events.append)  # unlocked: no second prompt
+        _reply(app, s.runner(), events.append)  # unlocked: no third prompt
         assert prompts.asked == 2
     finally:
         s.close()

@@ -5,6 +5,8 @@ mixin and its get/post tables still bind `self.<name>`."""
 
 from __future__ import annotations
 
+import time
+
 from keepfold.app import actions, status
 from keepfold.app.routes._common import PAGE_ROWS, Busy, NotFound
 
@@ -41,19 +43,25 @@ class ChatRoutes:
     def reply_settings(self, emit) -> dict | None:
         """The settings one Chat reply runs with. Chat's saved private switch outlives the
         session, so the first reply of a locked session asks for the pass; refused, it runs
-        with private off and says so. A vault with nothing private never asks. None: the
-        saved settings as they are."""
+        with private off and says so, and later replies do not ask again while the refusal
+        holds (`refuse_private`; the switch or Unlock Private still can). A vault with nothing
+        private never asks. None: the saved settings as they are."""
         from keepfold import chat
         s = chat.get_settings()
         if not s["sources"]["private"] or self.private_unlocked \
                 or not chat.has_private(self._vault()):
             return None
+        off = {**s, "sources": {**s["sources"], "private": False}}
+        if time.monotonic() < self.private_refused_until:
+            emit({"t": "step", "s": "Answering without your private notes"})
+            return off
         try:
             self.need_private()
             return None
         except ValueError as e:
+            self.refuse_private()
             emit({"t": "step", "s": f"{e} Answering without your private notes"})
-            return {**s, "sources": {**s["sources"], "private": False}}
+            return off
 
     def chat_state(self) -> dict:
         """What the Chat page needs to open: the missing pieces (search model, local model),

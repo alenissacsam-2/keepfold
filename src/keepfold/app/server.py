@@ -299,6 +299,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.stop = threading.Event()
         self.desktop = None  # desktop.Desktop (window and tray) in the desktop app, else None
         self.private_until = 0.0  # the Private switch: ?private=1 applies until this monotonic
+        self.private_refused_until = 0.0  # a Chat reply's refused Hello prompt holds till then
         self.update_ready: dict | None = None  # a newer release, prepared by the quiet check
         self.homes = (threading.Lock(), {})  # vault root -> its HomeCache
         # X-ray's dry runs and compares: one read-only Index, one request at a time (_dry_index)
@@ -442,6 +443,10 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         if ok:
             self.private_until = time.monotonic() + PRIVATE_S
         return {"unlocked": ok, "message": why}
+
+    def refuse_private(self) -> None:
+        """A Chat reply's Hello prompt was refused: replies stop asking for PRIVATE_S."""
+        self.private_refused_until = time.monotonic() + PRIVATE_S
 
     @staticmethod
     def _today() -> str:
