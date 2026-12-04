@@ -22,9 +22,9 @@ Every release signature needs a manual approval. For now one person holds all th
 
 | Role | Who | What they do |
 |---|---|---|
-| Author | `<owner: GitHub handle>` | Writes the code and starts the release build |
-| Reviewer | `<owner: GitHub handle, or a second reviewer if there is one>` | Reviews the changes in a release |
-| Approver | `<owner: GitHub handle>` | Approves each signing request |
+| Author | [alenissacsam-2](https://github.com/alenissacsam-2) | Writes the code and starts the release build |
+| Reviewer | [alenissacsam-2](https://github.com/alenissacsam-2) | Reviews the changes in a release |
+| Approver | [alenissacsam-2](https://github.com/alenissacsam-2) | Approves each signing request |
 
 Everyone with a role will use multi-factor authentication on GitHub and on SignPath.
 
