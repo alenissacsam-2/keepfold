@@ -36,6 +36,20 @@ def _bench():
     return mod
 
 
+def test_a_session_on_a_sensitive_topic_is_still_indexed(tmp_path):
+    """Under the default settings the import writes a health or sexuality session private and
+    out of the index; the bench pins every category cloud."""
+    b = _bench()
+    q = {**QS[0], "haystack_sessions": [OTHER, [
+        {"role": "user", "content": "I just bought a red car, my first vehicle. The vet wrote down "
+         "her symptoms. Porn and nsfw sites were blocked."},
+        {"role": "assistant", "content": "Congratulations on the new automobile."}]]}
+    row = b.run_question(q, [("bm25", None, None)], tmp_path / "q")
+    page = next((tmp_path / "q" / "vault").rglob("chat-2023-05-19-*.md")).read_text("utf-8")
+    assert "symptoms" in page and "nsfw" in page and "private: true" not in page
+    assert row["runs"]["bm25"]["search"]["got"][0] == "answer_q1_1"
+
+
 def test_two_questions_end_to_end(tmp_path):
     b = _bench()
     fake = b.Cached(FakeEmbed())
