@@ -145,7 +145,7 @@ def run_import(v: Vault, progress=None, say=None, srcs: list | None = None) -> d
                  progress=progress, say=say, pause=build.PAUSE_S)
     with semantic.background():
         try:
-            r = go(embed=semantic.load_embedder())
+            r = go(embed=semantic.embedder_at(v.root))
         except semantic.NotLoaded:  # the files do not load: as with no model (its days stay
             r = go(embed=None)  # dirty until their pages are saved, so this run makes them)
         r.update(checked)

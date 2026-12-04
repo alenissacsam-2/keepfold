@@ -7,7 +7,8 @@ from collections.abc import Mapping
 from datetime import date
 
 from keepfold.levels import GLYPH, LABEL
-from keepfold.planner import CAP
+from keepfold.planner import CAP, _day, unsettled
+from keepfold.planner import label as _label
 from keepfold.vault import Vault
 
 MODE_LABEL = {
@@ -96,16 +97,8 @@ def _glyph(item: Mapping) -> str:
     return GLYPH.get(item.get("state"), NO_CONCEPT)
 
 
-def _label(a: Mapping) -> str:
-    company, kind = str(a.get("company") or ""), str(a.get("kind") or "")
-    if kind.lower() in company.lower().split():  # "Practice OA" + "oa" says OA once
-        kind = ""
-    return f"{company} {kind}".strip() or a.get("id", "")
-
-
 def _assessment(a: Mapping) -> str:
-    what = esc(_label(a))
-    return f"{what} · {esc(a.get('date') or '') or 'date not set'}"
+    return f"{esc(_label(a))} · {esc(a.get('date') or '')}"
 
 
 def _pending(assessments: list[dict]) -> list[dict]:
@@ -120,11 +113,20 @@ def _deadline(d: Mapping) -> str:
     return f"{esc(d['title'])}: {left}"
 
 
-def _coming(assessments: list[dict], deadlines: list[dict]) -> list[str]:
-    """Coming up: pending assessments and plan deadlines by date, undated tests last."""
-    rows = [(a.get("date") or "~", _assessment(a)) for a in _pending(assessments)] + [
+def _coming(assessments: list[dict], deadlines: list[dict], today: str) -> list[str]:
+    """Coming up: pending assessments dated `today` or later and plan deadlines, by date.
+    Undated and past ones are unsettled (_unsettled), never "coming"."""
+    rows = [(day.isoformat(), _assessment(a)) for a in _pending(assessments)
+            if (day := _day(a.get("date") or "")) and day.isoformat() >= today[:10]] + [
         (d["date"], _deadline(d)) for d in deadlines]
     return [text for _, text in sorted(rows, key=lambda r: r[0])]
+
+
+def _unsettled(assessments: list[dict], today: str, overdue: list[dict]) -> list[str]:
+    """`[[id]] (why)` per planner.unsettled row: tests that need a date or a result, and plans
+    past their deadline (planner.overdue_plans)."""
+    return [f"[[{esc(r['id'])}]] ({r['why']})"
+            for r in unsettled(assessments, today[:10], overdue)]
 
 
 def _unchecked_titles(today: list[dict]) -> list[str]:
@@ -147,7 +149,8 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
               coming_up: Mapping | None = None, solid: list[str] = (), back: list[str] = (),
               resolved: int = 0, unconfirmed: int = 0, revisit: list[str] = (),
               edits: list[Mapping] = (), unlearned: int = 0,
-              undated: list[str] = (), studies: bool = True) -> str:
+              undated: list[str] = (), studies: bool = True, overdue: list[str] = (),
+              late_loops: int = 0) -> str:
     """The lean /keepfold card, at most 10 lines (UX-7). `domains` are (title, in_progress, solid,
     not_started); `due` the due concept titles, most urgent first; `coming_up` an assessment
     dict with `days`, `solid`, `total`, `more` and an optional `forecast` (recall on its
@@ -155,7 +158,8 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
     that reached
     Solid / came back from Needs refresh this week; `revisit` decision ids; `edits` ambient
     contract/profile edits {session, day, pages}, latest first;
-    `undated` ids of pending assessments with no date or a past one; without `studies`
+    `undated` ids of tests that need a date or a result (planner.unsettled); `overdue` ids of
+    plans past their deadline; `late_loops` open loops long past due; without `studies`
     (dashboard.studies) no concept map, Due line or study menu.
     Optional lines show only when non-empty; every item is raw text, escaped here."""
     parts = [f"{t} {GLYPH['learning']} {a} {GLYPH['solid']} {b} {GLYPH['not_started']} {c}"
@@ -195,6 +199,11 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
             *([f"{len(undated)} test{'s' * (len(undated) != 1)} "
                f"need{'s' * (len(undated) == 1)} a date (or a result): "
                + ", ".join(f"[[{esc(i)}]]" for i in undated[:HOME_SHOWN])] if undated else []),
+            *([f"plan{'s' * (len(overdue) != 1)} past {'their' if len(overdue) != 1 else 'its'}"
+               " deadline: " + ", ".join(f"[[{esc(i)}]]" for i in overdue[:HOME_SHOWN])
+               + " (done?)"] if overdue else []),
+            *([f"{late_loops} loop{'s' * (late_loops != 1)} past due: done?"]
+              if late_loops else []),
             *([f"{unlearned} past chat{'s' * (unlearned != 1)} to learn from"]
               if unlearned else [])]
     if edits:
@@ -215,9 +224,11 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
 
 def start_card(*, mode: str, today: list[dict], assessments: list[dict],
                open_mistakes: list[tuple[str, int]], date: str,
-               deadlines: list[dict] = ()) -> str:
+               deadlines: list[dict] = (), overdue: list[dict] = ()) -> str:
     """Plan steps carry no day or date (v8: a plan is an ordered list per subject); only
-    assessments and plan deadlines (planner.deadlines) under Coming up have dates."""
+    assessments and plan deadlines (planner.deadlines) under Coming up have dates. Tests with
+    no date, a past one or no result yet, and `overdue` plans (planner.overdue_plans) are
+    one Needs a date or a result line."""
     head = ["Keepfold", MODE_LABEL.get(mode, esc(mode))]
     if mode == "sweep" and today:  # dogfood r4 #7: the plan's length, not a promised 10
         head[1] += f" ({len(today)} cold question{'s' if len(today) > 1 else ''})"
@@ -237,9 +248,13 @@ def start_card(*, mode: str, today: list[dict], assessments: list[dict],
     unchecked = _unchecked_titles(today)  # the plan's lane: privacy-filtered, 7-day rule
     if unchecked:
         lines.append("**Taught, not yet checked:** " + ", ".join(unchecked))
-    coming = _coming(assessments, deadlines)[:COMING_UP]
+    coming = _coming(assessments, deadlines, date)[:COMING_UP]
     if coming:
         lines.append("**Coming up:** " + "; ".join(coming))
+    ask = _unsettled(assessments, date, overdue)
+    if ask:
+        more = f" +{len(ask) - COMING_UP} more" if len(ask) > COMING_UP else ""
+        lines.append("**Needs a date or a result:** " + "; ".join(ask[:COMING_UP]) + more)
     if open_mistakes:
         lines.append("**Open mistakes:** " + ", ".join(
             f"⚑ {esc(t)} ({n}×)" for t, n in open_mistakes[:MISTAKES_SHOWN]))
@@ -313,7 +328,7 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
     if types:
         lines.append(f"**New notes this session:** {sum(types.values())} ("
                      + ", ".join(f"{n} {esc(t)}" for t, n in sorted(types.items())) + ")")
-    # the pattern holds no ": " (vault.SECRET_RES), so the path is what precedes it
+    # the pattern holds no ": " (secret_rules.SECRET_RES), so the path is what precedes it
     lines += [f"Not committed: {esc(w.rpartition(': ')[0] or w)} (looks like a key)"
               for w in not_committed]
     if next_items:
@@ -324,9 +339,11 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
 
 
 def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
-             cues: Mapping[str, str] | None = None, deadlines: list[dict] = ()) -> str:
+             cues: Mapping[str, str] | None = None, deadlines: list[dict] = (),
+             overdue: list[dict] = ()) -> str:
     """`cues` maps concept -> last question asked on it (raw); re-check items show it.
-    `deadlines` (planner.deadlines) join the assessments under Coming up."""
+    `deadlines` (planner.deadlines) join the assessments under Coming up; tests that need a
+    date or a result and `overdue` plans (planner.overdue_plans) get their own section."""
     cues = cues or {}
     lines = [TODAY_HEADER, f"# Today · {esc(as_of)}", "", "## Plan"]
     for i in today:
@@ -348,9 +365,12 @@ def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
     unchecked = _unchecked_titles(today)
     if unchecked:
         lines += ["", "## Taught but not checked"] + [f"- {t}" for t in unchecked]
-    coming = _coming(assessments, deadlines)
+    coming = _coming(assessments, deadlines, as_of)
     if coming:
         lines += ["", "## Coming up"] + [f"- {c}" for c in coming]
+    ask = _unsettled(assessments, as_of, overdue)
+    if ask:
+        lines += ["", "## Needs a date or a result"] + [f"- {c}" for c in ask]
     lines += ["", "Refresh with /keepfold or `keepfold brief`", ""]
     return "\n".join(lines)
 

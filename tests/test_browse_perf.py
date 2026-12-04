@@ -149,6 +149,7 @@ def table(title, took, model, embed):
 
 
 @pytest.mark.slow
+@pytest.mark.perf  # its time bounds need the machine alone
 def test_heavy_profile(root, tmp_path, monkeypatch):
     hubbed(root)
     local = tmp_path / "local"

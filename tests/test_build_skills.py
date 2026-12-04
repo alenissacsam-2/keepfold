@@ -71,7 +71,7 @@ def test_modes_have_rows_and_files():
     assert refs
     for r in refs:
         assert (skill / r).is_file(), r
-    assert len(core.split()) <= 900
+    assert len(core.split()) <= 920  # 900 until 3 Dec: the exam and plan kinds took 20 words
 
 
 def test_help_lists_every_mode_and_command():
@@ -91,3 +91,34 @@ def test_help_lists_every_mode_and_command():
     for name, c in cmd.commands.items():
         if not c.hidden:
             assert f"`{name}" in help_text or f" {name}" in help_text, name
+
+
+def test_the_built_skill_says_tests_are_dated_and_plans_are_tracks(tmp_path):
+    """3 Dec: the plugin copy and the zip teach assessment-with-a-date and track, in both the
+    default and the "five" build (where keepfold_add( is keepfold_write(op="create", )."""
+    src = ROOT / "skills" / "keepfold" / "SKILL.md"
+    for five in (False, True):
+        code, zpath = bs.build(src, tmp_path / str(five), five=five)
+        with zipfile.ZipFile(zpath) as z:
+            texts = [(code.parent / "modes" / "graph.md").read_text(encoding="utf-8"),
+                     z.read("keepfold/modes/graph.md").decode("utf-8")]
+            texts += [z.read("keepfold/modes/harvest.md").decode("utf-8")]
+        for graph in texts[:2]:
+            assert "Study plans and sprints" in graph and "never a loop" in graph
+            assert ('keepfold_write(op="create", kind="track"' in graph) == five
+        assert "a study plan, sprint or test is never a project" in texts[2]
+    # the checked-in plugin copy was rebuilt from the source
+    plugin = (ROOT / "plugin" / "skills" / "keepfold" / "modes" / "graph.md")
+    assert plugin.read_bytes() == (src.parent / "modes" / "graph.md").read_bytes()
+
+
+def test_the_plugin_marketplace_and_package_versions_agree():
+    """A skill change needs a version bump (Claude Code caches a plugin per version); the three
+    places that carry it must move together."""
+    import json
+    import tomllib
+
+    plugin = json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text("utf-8"))
+    market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text("utf-8"))
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    assert {plugin["version"], market["plugins"][0]["version"], pyproject} == {pyproject}

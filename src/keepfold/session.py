@@ -9,6 +9,7 @@ view: `keepfold dashboard` rewrites index.md, and the app's live home is the das
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -115,6 +116,19 @@ class SessionManager:
         # R3-4: fields the Keepfold app's Review click adds to each change it writes ({card}),
         # set by app/server.py around one click; never tool input
         self.stamp: dict = {}
+        self._leased = -1  # vault.writes at the last lease
+
+    def lease(self) -> None:
+        """#53: lease the files the current session wrote so far to it (`lease`), after any
+        new write; the MCP server calls it after each tool call."""
+        s = self.current
+        if s is not None and self.vault.writes != self._leased:
+            try:  # it must never fail the call whose writes it leases
+                lease(self.vault, s.id, self.vault.wrote_since(s.mark))
+            except (VaultError, OSError) as e:
+                log.warning("session lease not written: %s", e)
+                return
+            self._leased = self.vault.writes
 
     def serve(self, ids) -> None:
         """A harvest bundle's chat ids, served in the current session (which must be open)."""
@@ -385,10 +399,18 @@ def git_exe() -> str | None:
     return shutil.which("git", path=os.pathsep.join(d for d in dirs if d.strip()))
 
 
+def no_hooks() -> list[str]:
+    """git options that run no hook and no fsmonitor a vault or a scanned repo plants (D6 fix
+    4): hooks are looked for in a folder Keepfold never makes, in ~/.keepfold, which only the
+    owner can write (an empty core.hooksPath would mean the drive's root folder)."""
+    return ["-c", f"core.hooksPath={Path.home() / '.keepfold' / 'no-hooks'}",
+            "-c", "core.fsmonitor=false"]
+
+
 def _run_git(cmd: list[str], input: str | None = None) -> subprocess.CompletedProcess:
-    """git with UTF-8 I/O; a timeout comes back as a failed run (returncode 1), with a warning.
-    `cmd[0]` "git" becomes the git `git_exe` finds."""
-    cmd = [git_exe() or cmd[0], *cmd[1:]]
+    """git with UTF-8 I/O, no hooks and no fsmonitor (`no_hooks`); a timeout comes back as a
+    failed run (returncode 1), with a warning. `cmd[0]` "git" becomes the git `git_exe` finds."""
+    cmd = [git_exe() or cmd[0], *no_hooks(), *cmd[1:]]
     try:
         return subprocess.run(cmd, input=input, capture_output=True, encoding="utf-8",
                               timeout=GIT_TIMEOUT_S, creationflags=NO_WINDOW)
@@ -615,12 +637,53 @@ def _commit_session(vault: Vault, evlog: EventLog, sid: str, mode: str, mark: in
     sessions own are left for those sessions' own commits."""
     events = list(evlog.iter_events())
     owned = _owned(vault, events)
+    for s, ps in leases(vault).items():  # #53: what their processes wrote with no change event
+        owned.setdefault(s, set()).update(vault.root / p for p in ps)
     closed = {e.get("session") for e in events if e.get("kind") == "close"}
     others = set().union(*(ps for s, ps in owned.items() if s != sid and s not in closed))
-    return _commit(vault, f"keepfold: session {sid} {mode}",
-                   owned.get(sid, set()) | vault.wrote_since(mark),
-                   before=f"keepfold: other changes before session {sid}", exclude=others,
-                   withheld=withheld)
+    commit = _commit(vault, f"keepfold: session {sid} {mode}",
+                     owned.get(sid, set()) | vault.wrote_since(mark),
+                     before=f"keepfold: other changes before session {sid}", exclude=others,
+                     withheld=withheld)
+    try:  # closed sessions leave the lease file; a failure here never fails the close
+        with vault.lock():
+            if (held := leases(vault)).keys() & (closed | {sid}):
+                _write_leases(vault, {s: p for s, p in held.items() if s not in closed | {sid}})
+    except (VaultError, OSError) as e:
+        log.warning("session lease not cleared: %s", e)
+    return commit
+
+
+LEASES = ".keepfold/open-sessions.json"
+
+
+def leases(vault: Vault) -> dict[str, list[str]]:
+    """#53: open session id -> the vault files (relative, posix) its process wrote, as that
+    process last leased them ({} when there is no readable file)."""
+    try:
+        data = json.loads((vault.root / LEASES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {s: [p for p in ps if isinstance(p, str)] for s, ps in data.items()
+            if isinstance(ps, list)} if isinstance(data, dict) else {}
+
+
+def _write_leases(vault: Vault, data: dict[str, list[str]]) -> None:
+    vault.write_text(vault.root / LEASES, json.dumps(data, sort_keys=True))
+
+
+def lease(vault: Vault, sid: str, paths) -> None:
+    """#53: lease `paths` (files open session `sid` wrote in this process) to `sid`. Events
+    name only the pages a change record names, not a journal line or inbox.md, so without it
+    another process's close swept those into its `other changes` commit and `undo sid` missed
+    them; a sweep close of `sid` commits them as its own."""
+    root = vault.root
+    rels = sorted(p.relative_to(root).as_posix() for p in map(Path, paths)
+                  if p.is_relative_to(root) and not p.is_relative_to(root / ".keepfold"))
+    with vault.lock():
+        data = leases(vault)
+        if data.get(sid, []) != rels:
+            _write_leases(vault, {**data, sid: rels})
 
 
 def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetime,
@@ -728,7 +791,8 @@ def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked,
                      relink.with_up(text, day) if day else text)  # Obsidian: session -> day
     vault.write_text(vault.root / "Today.md", render.today_md(
         today=today, assessments=planner.assessments(vault), as_of=as_of,
-        cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of)))
+        cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of),
+        overdue=planner.overdue_plans(vault, as_of)))
     try:  # log.md is a view too; it must never break close
         vault.append_log(local_day(ended), "session", f"{mode}, {len(changes)} changes")
     except Exception:
@@ -836,7 +900,7 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
         if isinstance(sid, str) and sid.startswith("s_") and SESSION_RE.fullmatch(sid):
             by_session.setdefault(sid, []).append(ev)
     now = _utc(clock())
-    closed = []
+    due = []
     for sid, evs in by_session.items():
         if any(e.get("kind") == "close" for e in evs):
             continue
@@ -849,6 +913,18 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
         # itself when idle, so a sweep waits a day for it (pid reuse aside)
         if not force and not gone and now - last <= (LIVE_CLOSE if alive else IDLE_CLOSE):
             continue
+        due.append((sid, evs, last))
+    if not due:
+        return []
+    # WB5: one fold for every orphan. A session cannot be subtracted from a finished fold (each
+    # concept's FSRS steps run in day order, a grade settles an ask from any session, a void can
+    # cross sessions), so the fold leaves out every orphan closed here: each `before` excludes
+    # its own session, and differs from a fold without only it where two orphans share a concept
+    closing = {sid for sid, _, _ in due}
+    before, _ = planner.current_states(
+        vault, local_day(now), events=[e for e in events if e.get("session") not in closing])
+    closed = []
+    for sid, evs, last in due:
         kinds = [e.get("kind") for e in evs]
         counts = dict.fromkeys(COUNT_KINDS, 0)
         counts.update(asked=kinds.count("ask"), graded=kinds.count("grade"),
@@ -870,8 +946,6 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
             if isinstance(p.get("change"), dict):
                 changes.append(p["change"])
         mode = next((e["mode"] for e in evs if e.get("mode") in MODES), "learn")
-        before, _ = planner.current_states(
-            vault, local_day(now), events=[e for e in events if e.get("session") != sid])
         if any(e.get("kind") == "close" for e in evlog.iter_events(session=sid)):
             continue  # another process closed it since the scan; _end re-checks under the lock
         # B15: an idle or orphaned session ended at its last event (+1 s, so the close sorts

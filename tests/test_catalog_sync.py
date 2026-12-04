@@ -128,9 +128,11 @@ def test_keepfold_add_areas_over_mcp(vault):
         "kind": "concept", "title": "Knapsack", "parent": "dsa.dp", "areas": ["dsa.arrays"]})
     assert out["id"] == "knapsack", out
     assert Catalog.load(vault).entries["knapsack"].areas == ["dsa.arrays"]
-    bad = core._call("keepfold_add", core.keepfold_add, {
+    # 29 Nov: areas on another kind are left out with a note, not refused (Chat sends them)
+    other = core._call("keepfold_add", core.keepfold_add, {
         "kind": "problem", "title": "LC 9", "areas": ["dsa.arrays"]})
-    assert bad["error"] == "invalid_argument"
+    assert "error" not in other and "Saved without the areas" in other["next"], other
+    assert "areas" not in vault.read("problem", other["id"]).fields
 
 
 def test_cli_catalog_sync_and_replay(vault, monkeypatch):

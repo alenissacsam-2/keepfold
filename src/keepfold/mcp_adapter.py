@@ -6,8 +6,10 @@ the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers."""
 
 from __future__ import annotations
 
+import logging
 import sys
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 SDK_NAMES = ("Context", "Elicit", "ElicitationResult", "MCPServer", "Resolve")
@@ -44,6 +46,20 @@ def input_schemas(server: Any) -> dict[str, dict]:
     return {t.name: t.parameters for t in server._tool_manager.list_tools()}
 
 
+async def tools_changed(ctx: Any) -> None:
+    """Tell the client of the tool call `ctx` that its tools/list changed: a
+    `notifications/tools/list_changed` on a handshake-era session, and an event on the server's
+    bus for 2026-07-28's `subscriptions/listen` streams (each a no-op on the other era).
+    Best effort: a client gone or a call from Python (no ctx) changes nothing."""
+    if ctx is None:
+        return
+    for send in (lambda: ctx.session.send_tool_list_changed(), ctx.notify_tools_changed):
+        try:
+            await send()
+        except Exception:  # noqa: BLE001  (no request context, or the stream is closed)
+            logging.getLogger(__name__).debug("tools/list_changed not sent", exc_info=True)
+
+
 def add_middleware(server: Any, fn) -> None:
     """Append `fn(ctx, call_next)` to the server's middleware chain (innermost last)."""
     server.middleware.append(fn)
@@ -68,6 +84,32 @@ def add_instructions(server: Any, extra) -> None:
         return out
 
     add_middleware(server, instructions)
+
+
+def add_profile(server: Any, pick, shape, route) -> None:
+    """TOOLS5 (D-10) tool profiles. `pick(client name)` names the client's profile;
+    `shape(profile, out)` edits the wire dict of `initialize` or 2026-07-28's `server/discover`
+    (the instructions) and `tools/list` in place; `route(pick, name, args)` gives the (name,
+    args) a `tools/call` runs, calling `pick` only when it needs the profile. Add it before
+    add_contract, which checks the routed call."""
+    async def profile(ctx, call_next):
+        p = ctx.params
+        if ctx.method == "tools/call" and isinstance(p, Mapping) and isinstance(
+                p.get("name"), str) and isinstance(p.get("arguments") or {}, Mapping):
+            sent = dict(p.get("arguments") or {})
+            name, args = route(lambda: pick(client_name(ctx)), p["name"], sent)
+            if (name, args) != (p["name"], sent):
+                ctx = replace(ctx, params={**p, "name": name, "arguments": args})
+            return await call_next(ctx)
+        out = await call_next(ctx)
+        if ctx.method in ("initialize", "server/discover", "tools/list") and isinstance(out, dict):
+            info = p.get("clientInfo") if isinstance(p, Mapping) else None
+            name = (str(info.get("name") or "") if isinstance(info, Mapping) else "") \
+                if ctx.method == "initialize" else client_name(ctx)  # no session params yet
+            shape(pick(name), out)
+        return out
+
+    add_middleware(server, profile)
 
 
 def add_contract(server: Any) -> None:

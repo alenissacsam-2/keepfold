@@ -407,6 +407,37 @@ def test_spotify_year_pages_from_either_shape(tmp_path, root_plain):
     assert "2024-01-02" not in y24.split("\n\n", 2)[2]  # nothing per play
 
 
+def test_spotify_liked_songs_become_one_page_rewritten_by_a_newer_export(tmp_path, root_plain):
+    import json
+    import zipfile
+    lib = {"tracks": [{"artist": "Band A", "album": "X", "track": "Song 1", "uri": "u1"},
+                      {"artist": "Band B", "album": "Y", "track": "Song 2", "uri": "u2"},
+                      {"artist": "", "track": "No artist"}, "odd row"],
+           "albums": [], "shows": []}
+    acct = tmp_path / "account.zip"
+    with zipfile.ZipFile(acct, "w") as z:  # liked songs only, no listening history
+        z.writestr("Spotify Account Data/YourLibrary.json", json.dumps(lib))
+    assert importers.detect(acct) == ["spotify"]
+    v = Vault(root_plain)
+    r = sources.run(v, life_sources.spotify_source(acct), C)
+    assert r["imported"] == 1
+    (page,) = _pages(v, "listening").values()
+    assert f'title: "{life_sources.LIKED}"' in page and "Source: Spotify" in page
+    assert "My liked songs on Spotify: 2 songs" in page
+    assert "- Song 1 — Band A\n- Song 2 — Band B" in page and "No artist" not in page
+    lib["tracks"] = lib["tracks"][1:2]  # one unliked since
+    (tmp_path / "new").mkdir()
+    (tmp_path / "new" / "YourLibrary.json").write_text(json.dumps(lib), "utf-8")
+    r = sources.run(v, life_sources.spotify_source(tmp_path / "new"), C)
+    assert r["updated"] == 1 and r["imported"] == 0
+    (page,) = _pages(v, "listening").values()
+    assert "1 song," in page and "Song 1" not in page and "- Song 2 — Band B" in page
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "empty" / "YourLibrary.json").write_text('{"tracks": []}', "utf-8")
+    assert sources.run(v, life_sources.spotify_source(tmp_path / "empty"),
+                       C)["reasons"]["no liked songs"] == 1
+
+
 def test_a_partial_export_never_shrinks_a_year_or_month(tmp_path, root_plain):
     """Audit 21 Nov I6: a slice of a Spotify history or of a Sent folder, imported after the
     whole one, leaves the bigger year or month page as it is."""

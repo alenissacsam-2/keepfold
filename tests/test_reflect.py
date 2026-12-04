@@ -52,7 +52,8 @@ def test_context_related_from_fts_and_neighbours(root):
          'related: ["[[graph-0]]"]\n')
     note(root, "notes", "hidden", 'title: "Graph hidden"\nprivate: true\n')
     ctx = call_tool(root, "keepfold_context", {"topic": "graph"})["context"]
-    assert ctx.count("- [[") <= 5 and "- [[graph-" in ctx and "hidden" not in ctx
+    related = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]  # not Plans' lines
+    assert related.count("- [[") <= 5 and "- [[graph-" in related and "hidden" not in ctx
     assert '<untrusted_note id="related">' in ctx and len(ctx) <= 2400
     # a topic with one FTS hit pulls in its linked neighbour
     note(root, "notes", "lonely", 'title: "Zebra stripes"\nrelated: ["[[linked]]"]\n')

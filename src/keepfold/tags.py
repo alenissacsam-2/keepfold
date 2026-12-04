@@ -25,7 +25,7 @@ import hashlib
 import re
 from datetime import date
 
-from keepfold import claims, dates, review
+from keepfold import claims, review
 from keepfold.chats import _CODE, drop_private
 from keepfold.events import EventLog, local_day
 from keepfold.render import plain
@@ -100,6 +100,7 @@ def apply(core, items, said: bool = True, forget_said: bool = True,
         # "yesterday" as of the turn's own day (an import's is old); no day, no pin, and
         # keepfold_patch never pins a tag itself (mcp_server._pin_day: `tagged`)
         if tag in PAGES and day:
+            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             text = dates.pin(text, date.fromisoformat(day))
         out = core._call("keepfold_patch", core._tag, {"tag": tag, "text": text, "said": ok,
                                                      "key": k})

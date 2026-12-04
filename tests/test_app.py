@@ -85,6 +85,13 @@ def app(vault):
     srv.server_close()
 
 
+@pytest.fixture
+def unlocked(app):
+    """D-16: the Private switch open, so a backup or a Chat reply of the fixture vault (it has
+    a private page) asks no Hello pass."""
+    app.private_until = time.monotonic() + 3600
+
+
 def call(app, method, path, body=None, *, token=True, host=None, origin=None,
          ctype="application/json"):
     c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
@@ -237,8 +244,10 @@ def test_get_never_changes_anything(app, vault, home, fakes):
         assert code in ((404,) if path in ("/api/home/site", "/api/chat/passage")
                         else (200, 405)), path
     after = snapshot(home, vault)
-    # /api/home lays the brain out once and keeps it there: a view cache, as the dashboard's
+    # /api/home lays the brain out once and keeps it there, and stores the blob it drew for the
+    # next start: view caches, as the dashboard's
     after.pop(str(vault / ".keepfold" / "brain-layout.json"), None)
+    after.pop(str(vault / ".keepfold" / "brain-blob.json"), None)
     assert after == before
     assert app.jobs.cur is None and not app.stop.is_set()
     assert fakes == []  # A1/A10: no page load runs a program (no schtasks query any more)
@@ -652,6 +661,13 @@ def test_claude_code_without_cli_edits_claude_json(home):
     assert "keepfold" not in json.loads(p.read_text())["mcpServers"]
 
 
+def test_connect_copies_the_five_text_under_five(app, home):
+    from keepfold import packs  # TOOLS5: Copy instructions follows `mcp.tools`
+    (home / ".keepfold").mkdir(exist_ok=True)
+    (home / ".keepfold" / "config.yaml").write_text("mcp: {tools: five}\n", encoding="utf-8")
+    assert call(app, "GET", "/api/connect")[1]["instructions"] == packs.USE_TEXT_FIVE
+
+
 def test_connect_over_the_api(app, home, vault):
     (home / ".cursor").mkdir()
     _, js, _, _ = call(app, "GET", "/api/connect")
@@ -940,18 +956,32 @@ def test_browse_settings_saved_and_checked(app, home):
     assert b["deny_domains"] == ["a.example", "b.example"] and b["adult"] == "private"
     assert call(app, "POST", "/api/browse/settings", {**body, "adult": "x"})[0] == 400
     assert call(app, "POST", "/api/browse/settings", {**body, "deny": "a b/c"})[0] == 400
+    assert "hide_ids" not in app.browse()["settings"]
+
+
+def test_privacy_switch_saves_only_hide_ids(app, home):
+    from keepfold import taint
+    assert call(app, "GET", "/api/connect")[1]["hide_ids"] is True  # on unless saved off
+    taint.write_config({"privacy": {"hide_id_types": ["pan"]}, "browse": {"adult": "skip"}})
+    assert call(app, "POST", "/api/privacy", {"hide_ids": "no"})[0] == 400
+    assert call(app, "POST", "/api/privacy", {"hide_ids": False, "x": 1})[0] == 400
+    assert call(app, "POST", "/api/privacy", {"hide_ids": False})[0] == 200
+    cfg = taint.config()
+    assert cfg["privacy"] == {"hide_id_types": ["pan"], "hide_ids": False}
+    assert cfg["browse"] == {"adult": "skip"}
+    assert call(app, "GET", "/api/connect")[1]["hide_ids"] is False
 
 
 # ---- dashboard and vault, open --------------------------------------------------------------
 
 
-def test_vault_actions(app, vault, fakes):
+def test_vault_actions(app, unlocked, vault, fakes):
     call(app, "POST", "/api/vault/doctor", {})
     job = wait_job(app)
     assert job["error"] is None and any("Python" in x for x in job["result"]["lines"])
     call(app, "POST", "/api/vault/backup", {})
     job = wait_job(app)
-    assert job["result"]["ok"] and list((vault / ".keepfold" / "backups").glob("*.zip"))
+    assert job["result"]["ok"] and list((Path.home() / ".keepfold" / "backups").glob("*/*.zip"))
     assert call(app, "POST", "/api/open", {"what": "vault"})[0] == 200
     assert fakes[-1][1].startswith("obsidian://open?path=")
     assert call(app, "POST", "/api/open", {"what": "../etc"})[0] == 400
@@ -1038,7 +1068,8 @@ def test_llm_page_lists_both_runners_chat_models_and_the_recommendation(app, mon
     _, llm, _, _ = call(app, "GET", "/api/llm")
     assert llm["ollama"] == ["qwen3.5:4b"]
     assert [m["key"] for m in llm["models"]] == ["qwen/qwen3.5-2b"]
-    assert llm["hardware"]["gb"] == 8.0 and llm["recommend"]["ollama"] == "qwen3.5:4b"
+    assert llm["hardware"]["gb"] == 8.0 and llm["recommend"]["ollama"] == "qwen3.5:2b"
+    assert [m["id"] for m in llm["sizes"]] == ["2b", "4b", "9b"]  # 4B, 9B: More sizes
 
 
 def test_llm_settings_store_the_runner(app):
@@ -1107,7 +1138,7 @@ def test_llm_pull_runs_ollama_pull_with_the_name(app, monkeypatch):
     assert job["section"] == "llm" and job["cancellable"] and job["result"]["ok"]
 
 
-def test_one_job_at_a_time(app):
+def test_one_job_at_a_time(app, unlocked):
     gate = threading.Event()
     app.jobs.start("slow", "vault", lambda job: gate.wait(5))
     code, body, _, _ = call(app, "POST", "/api/vault/backup", {})
@@ -1120,8 +1151,7 @@ def test_one_job_at_a_time(app):
 
 
 def test_recommendation_by_memory(monkeypatch):
-    assert [wizard.recommend(g) for g in (None, 2, 4, 5.9, 6, 8, 9.9, 10, 24)] == \
-        ["2b", "2b", "2b", "2b", "4b", "4b", "4b", "9b", "9b"]
+    assert wizard.recommend() == "2b"  # every computer (owner rule); see test_wizard.py
     monkeypatch.setattr(targets, "_which", lambda c: "nvidia-smi")
     monkeypatch.setattr(targets, "_run", lambda a, timeout=0: (True, "8192\n6144\n"))
     wizard.hardware.cache_clear()  # probed once per app run
@@ -1419,7 +1449,7 @@ def test_setup_state_and_no_download_without_a_click(app, monkeypatch):
     assert s["vault"]["done"] and not s["embed"]["done"] and s["embed"]["size"]
     assert [m["id"] for m in s["model"]["options"]] == ["2b", "4b", "9b"]
     assert all(m["size"] and m["tradeoff"] for m in s["model"]["options"])
-    assert s["model"]["recommend"] in ("2b", "4b", "9b")
+    assert s["model"]["recommend"] == "2b"
     started = []
     monkeypatch.setattr(actions, "_popen", lambda args, **k: (started.append(args),
                                                               FakeProc(b"done\n"))[1])
@@ -1813,7 +1843,26 @@ def test_chat_state_names_every_missing_piece(app, monkeypatch):
     assert "llm" in js["missing"] and "cloud model" in js["llm_error"]
 
 
-def test_chat_streams_ndjson_and_keeps_the_chat(app, embed, llm, vault):
+def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, home,
+                                                                         monkeypatch):
+    from keepfold import localllm
+    monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)  # not loaded now
+    monkeypatch.setattr(localllm, "lmstudio_state", lambda config=None: {"port": None,
+                                                                         "loaded": []})
+    cfg = home / ".keepfold" / "config.yaml"
+    cfg.parent.mkdir(exist_ok=True)
+    keep = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
+    cfg.write_text(keep + "localllm:\n  enabled: true\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+                   encoding="utf-8")
+    js = call(app, "GET", "/api/chat")[1]
+    assert "llm" not in js["missing"] and js["loads"] == js["model"] == "qwen3.5-2b"
+    cfg.write_text(keep + "localllm:\n  enabled: false\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+                   encoding="utf-8")
+    js = call(app, "GET", "/api/chat")[1]  # off: not set up, as before
+    assert "llm" in js["missing"] and js["loads"] is None
+
+
+def test_chat_streams_ndjson_and_keeps_the_chat(app, unlocked, embed, llm, vault):
     code, r, ev = chat_stream(app, {"text": "two pointers"})
     assert code == 200 and r.getheader("Content-Type") == "application/x-ndjson"
     assert r.getheader("Content-Length") is None and "default-src" in r.getheader(
@@ -1845,7 +1894,7 @@ def test_chat_streams_ndjson_and_keeps_the_chat(app, embed, llm, vault):
     assert call(app, "POST", "/api/chat/delete", {"all": True})[1] == {"deleted": 0}
 
 
-def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, embed, llm):
+def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, unlocked, embed, llm):
     llm.pieces = [f"w{i} " for i in range(40)]
     llm.delay = 0.05
     first = threading.Thread(target=chat_stream, args=(app, {"text": "two pointers"}))
@@ -1869,7 +1918,7 @@ def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, embed, l
         hold.set()
 
 
-def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, embed, llm, vault):
+def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, unlocked, embed, llm, vault):
     import socket as sock
     llm.pieces = [f"w{i} " for i in range(200)]
     llm.delay = 0.02
@@ -1893,7 +1942,7 @@ def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, embed, llm, vau
     assert last["role"] == "assistant" and last["stopped"] is True
 
 
-def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(app, embed, llm,
+def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(app, unlocked, embed, llm,
                                                                     monkeypatch):
     # reasoning chunks write nothing to the page; the keepalive notices the closed page
     import socket as sock
@@ -2164,7 +2213,7 @@ def test_doctor_in_the_app_points_at_setup_not_at_keepfold_app(app, vault):
 
     lines = actions.doctor(Job(), vault)["lines"]
     assert not any("keepfold app" in x or "Start menu" in x for x in lines), lines
-    assert "      fix: in this app, Setup → Search model → Download search model." in lines
+    assert "      fix: in this app, Setup → Search model → Use this model." in lines
     assert "keepfold app" in doctor.check_search_model()[3]
 
 
@@ -2793,8 +2842,8 @@ def test_open_path_uses_os_opener(monkeypatch, tmp_path, plat, opener):
 
 def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         app, github, monkeypatch):
-    """The background check downloads a newer installer once, shows Restart to update (home
-    and Status) and notifies once per version, never applying it; the click reuses the file."""
+    """D-20/D22: on Windows too the background check only tells that a newer installer exists
+    (once per version), downloads nothing and never applies it; Update now downloads it."""
     from types import SimpleNamespace
 
     from keepfold import update
@@ -2808,27 +2857,25 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         return dest / update.EXE
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "install_dir", lambda: None)
-    monkeypatch.setattr(update, "download", download)
+    monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
     notes = []
     app.desktop = SimpleNamespace(notify=notes.append, win=None)
     app.update_quietly()
-    app.update_quietly()  # every 6 hours: the same version is not fetched or told again
-    assert got == [update.dest_dir(_release())] and github == [] and not app.stop.is_set()
-    assert notes == ["Keepfold 9.0.0 is ready: restart to update"]
-    assert call(app, "GET", "/api/home/version")[1]["update"] == {"version": "9.0.0",
-                                                                   "mode": "installer"}
-    assert call(app, "GET", "/api/update")[1]["ready"]["version"] == "9.0.0"
-    app.update_ready = None  # a restart: the same version is not notified again
-    app.update_quietly()
+    app.update_quietly()  # every 6 hours: the same version is not told again
+    assert github == [] and not app.stop.is_set() and app.update_ready is None
+    assert notes == ["Keepfold 9.0.0 is available"]
+    assert call(app, "GET", "/api/home/version")[1]["update"] is None  # nothing prepared
+    assert call(app, "GET", "/api/update")[1]["ready"] is None
+    app.update_quietly()  # a restart: the same version is not notified again
     assert len(notes) == 1
-    app.update_ready = None
     desktop.save_notify({"updates": False})
     desktop.save_state("update_notified", None)
     app.update_quietly()
     assert len(notes) == 1  # the setting is off
-    monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded it again"))
-    call(app, "POST", "/api/update/apply", {})  # Restart to update
+    monkeypatch.setattr(update, "download", download)
+    call(app, "POST", "/api/update/apply", {})  # Update now: the click downloads it
     assert wait_job(app)["result"]["launched"] is True
+    assert got == [update.dest_dir(_release())]
     assert github == [(got[0] / update.EXE, os.getpid(), None)]
     assert app.stop.wait(5)
 
@@ -3011,9 +3058,9 @@ def test_a_test_copy_never_changes_windows_start_up_settings(monkeypatch):
     with pytest.raises(OSError, match="test home folder"):
         status.run_delete(desktop.AUTOSTART)
     assert actions.drop_old_task() is False
-    lines = []
-    desktop.first_run(lines.append)
-    assert writes == [] and "stays off" in lines[0]
+    with pytest.raises((OSError, ValueError)):  # the test home folder, or no keepfold-app
+        desktop.set_autostart(True)
+    assert writes == []
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Volatile Environment") as k:
         real = Path(winreg.QueryValueEx(k, "USERPROFILE")[0])
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: real))

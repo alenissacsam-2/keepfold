@@ -7,7 +7,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from keepfold import access, chats, claims, dates, loops, render, review, voice
+from keepfold import access, chats, claims, loops, render, review, voice
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day
 from keepfold.index import _wrap, link_targets
@@ -33,6 +33,8 @@ from keepfold.vault import ID_RE, VaultError, invalid, scan_secrets
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context, ElicitationResult, Resolve
 
+CORE_LINE = 300  # SEC8 (D6 fix 8): the longest me/core line, so a click dialog can show it whole
+
 
 class PatchTools:
     """keepfold_patch and the claim operations behind it."""
@@ -43,25 +45,31 @@ class PatchTools:
         least SAID of its content words, review._bag). None: the yes stands (no log: as before)."""
         if self.session.exposed:
             return "this chat read outside text"
-        if not self._chat:
+        turns = [review._bag(t) for t in self._user_turns()]
+        want = review._bag(line)
+        if not turns or not want or any(len(want & t) >= SAID * len(want) for t in turns):
             return None
+        return "the user's messages in this chat do not say it"
+
+    def _user_turns(self) -> list[str]:
+        """This chat's logged user turns (its live log: prime prompts, chat_turn); [] when it
+        keeps none here (Claude Code and other apps with their own transcripts)."""
+        if not self._chat:
+            return []
         try:
             rows = (chats.export_root() / chats.LIVE / f"{self._chat[0]}.jsonl").read_text(
                 "utf-8").splitlines()
         except OSError:
-            return None
+            return []
         turns = []
         for x in rows:
             try:
                 r = json.loads(x)
                 if r.get("type") == "user":
-                    turns.append(review._bag(str(r["message"]["content"])))
+                    turns.append(str(r["message"]["content"]))
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
-        want = review._bag(line)
-        if not turns or not want or any(len(want & t) >= SAID * len(want) for t in turns):
-            return None
-        return "the user's messages in this chat do not say it"
+        return turns
 
     def _note_ref(self, ref: str) -> tuple[str, str]:
         """'me/profile', 'concepts/x' or a bare id or concept name -> (kind, id)."""
@@ -108,6 +116,8 @@ class PatchTools:
                      ctx: Context | None = None,
                      click: Annotated[ElicitationResult[_Yes], Resolve(_ask_click)] = None,
                      ) -> dict[str, Any]:
+        from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
+
         kind, nid = self._note_ref(id)
         text = chats.drop_private(text)  # L1: a <private> span is never written
         # dogfood r4 #3: target defaults to "" so a missing one gets these messages, not pydantic's
@@ -129,6 +139,9 @@ class PatchTools:
             text = "- " + text.strip()  # a bare line would be no claim at all
         if kind == "me" and op in ("append_to_section", "revise"):  # G6: before any write path
             claims.check(f"{target}\n{text}" if op == "append_to_section" else text, nid)
+            if nid == "core" and len(line := text.strip().removeprefix("- ")) > CORE_LINE:
+                raise invalid(f"A core line holds at most {CORE_LINE} characters; this one has "
+                              f"{len(line)}. Nothing was written: shorten it.")
         sup = None if supersedes is None else self._supersedes(supersedes, kind, nid, op, text)
         # CONSENSUS item 3: every prime serves these as instructions, so outside text may not
         if kind == "me" and self.session.exposed and not self.app_clicks and op in (

@@ -1,0 +1,600 @@
+"""Search benchmark (SEARCH4): the shipped hybrid recall over a trilingual fixture corpus.
+
+The corpus is made up: tests/fixtures/bench/docs.jsonl (312 notes, saved AI-chat excerpts and
+browsing visits, English, Hindi and Malayalam, script and romanised, two in Arabic, June 2025 to
+"today", 2026-11-29) and questions.jsonl (116 questions with graded relevant ids: 2 = the answer,
+1 = related; an adversarial slice includes zero-hit questions with no relevant id at all).
+Each model gets a fresh vault in a temp dir: notes go to notes/, chats to resources/ (an
+imported chat page: `Timeline:` with `Source:`), each visit to browse/ as one page (title, site,
+channel, day). Every question runs through `semantic.recall` itself (limit 10, hops 1, as
+keepfold_recall) in each fusion mode, the model being semantic's active one (its FUSION entry):
+the shipped weighted sum with the model's own floor and weights (`weighted`), with another floor
+(`weighted@0`), or recall's eval-only reciprocal rank fusion (`rrf@0`, which does not depend on
+a model's cosine scale). The `bm25` "model" is recall without
+an embedder: the FTS5/BM25 side alone. Date, earliest/latest and "what did I watch" questions
+are path questions: chat routes them; here they only measure what retrieval alone finds.
+
+`--paths` adds the end-to-end table: every question as an AI app and Chat get it, with the
+shipped fusion (the product's default), the bench model found by the product's
+own lookup (`semantic.load_embedder`): keepfold_recall over MCP (limit 10; keepfold.query's date,
+earliest/latest and service filter), keepfold_prime's Related slice (the pages it served, at
+most 3: Gold says whether an answer page made it) and Chat with no local model (`chat.reply`:
+its routes, else the passages its date range and query reading keep: the search results it
+shows, 10 as recall lists (chat.RESULTS; a local model reads 5 by default)). Chat needs the
+search model, so bm25 has no Chat column. Its watch list and first-time answers read the
+browsing store, which `make_vault` fills with the same visits; the watch list cites whole day
+pages, so a question it routes there scores the videos its answer names, in its order.
+
+The held-out split (heldout.jsonl, 38 questions over the same documents, written after 0.8.0's
+tuning by an AI agent; see the fixture's README) runs every time and is reported in its own
+section, never mixed into the questions above.
+
+Reported per slice (lang, script, type): Recall@5, Recall@10, MRR@10, nDCG@10 and, for the
+zero-hit questions, Empty (the share answered with no hits); per model: download size, peak
+RAM, index time per 1,000 documents, query p50/p95. Each model runs in its own child process so
+its peak RAM is its own. Models are fetched through fastembed from Hugging Face into
+.bench/models (git-ignored; never ~/.keepfold), or from the folder KEEPFOLD_BENCH_MODELS names
+(the meaning-check workflow points it at the models `keepfold model download` fetched);
+results go to stdout and .bench/results/.
+
+    uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small]
+                                          [--modes weighted,rrf@0] [--questions 110]
+                                          [--paths]
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import math
+import os
+import platform
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+from keepfold import semantic
+from keepfold.catalog import Catalog
+from keepfold.index import Index
+from keepfold.vault import Vault
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURE = ROOT / "tests" / "fixtures" / "bench"
+BENCH = ROOT / ".bench"
+TODAY = "2026-11-29"
+NOW = datetime(2026, 11, 29, 6, 30, tzinfo=UTC)  # TODAY at noon in India: the MCP server's clock
+LIMIT = 10
+MAX_GB = 2.5
+
+# key: the Hugging Face repo, the query and passage prefixes the model card asks for, and for a
+# model fastembed does not list, how to load its ONNX export (add_custom_model); `mrl` keeps
+# only the leading dimensions (Matryoshka). name None: no embedder, keyword search only.
+MODELS = {
+    "bm25": {"name": None},
+    "bge-small": {"name": "BAAI/bge-small-en-v1.5", "query": semantic.QUERY_PREFIX},
+    "e5-small": {"name": "intfloat/multilingual-e5-small", "query": "query: ",
+                 "passage": "passage: ",
+                 "custom": {"pooling": "MEAN", "dim": 384, "gb": 0.47}},
+    "potion-ml": {"name": "minishlab/potion-multilingual-128M"},
+    "arctic-m2": {"name": "Snowflake/snowflake-arctic-embed-m-v2.0", "query": "query: ",
+                  "custom": {"pooling": "CLS", "dim": 768, "gb": 0.31,
+                             "file": "onnx/model_int8.onnx"}},
+    "gemma2": {"name": "onnx-community/embeddinggemma-2-ONNX",
+               "query": "task: search result | query: ", "passage": "title: none | text: ",
+               "custom": {"pooling": "DISABLED", "dim": 768, "gb": 0.17,
+                          "file": "onnx/model_q4.onnx", "extra": ["onnx/model_q4.onnx_data"],
+                          "output": "sentence_embedding", "max_len": 2048,
+                          "empty": ["image_features", "video_features", "audio_features"]}},
+    "bge-m3": {"name": "BAAI/bge-m3",
+               "custom": {"pooling": "DISABLED", "dim": 1024, "gb": 2.27,
+                          "extra": ["onnx/model.onnx_data"], "output": "sentence_embedding"}},
+    # measured once (no Malayalam in their card); kept so the numbers can be redone
+    "minilm-ml": {"name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"},
+    "mpnet-ml": {"name": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"},
+}
+MODELS["gemma2-256"] = MODELS["gemma2"] | {"mrl": 256}
+DEFAULT_MODELS = "bm25,bge-small,e5-small,potion-ml,arctic-m2,gemma2,gemma2-256,bge-m3"
+PATH_TYPES = ("date", "extreme", "watch")
+METRICS = ("R@5", "R@10", "MRR@10", "nDCG@10")
+PATHS = ("recall", "prime", "chat")  # --paths: keepfold_recall, prime's Related, Chat
+HELD = "h-"  # the held-out questions' ids (heldout.jsonl)
+
+
+def load(name: str) -> list[dict]:
+    return [json.loads(line) for line in (FIXTURE / name).read_text("utf-8").splitlines()
+            if line.strip()]
+
+
+# ---- the fixture vault --------------------------------------------------------------------
+
+def _page(root: Path, rel: str, fields: dict, body: str) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fm = "".join(f"{k}: {json.dumps(v, ensure_ascii=False)}\n" for k, v in fields.items() if v)
+    p.write_text(f"---\n{fm}---\n{body}\n", encoding="utf-8")
+
+
+def make_vault(root: Path, docs: list[dict]) -> Index:
+    """The corpus as vault pages, and the index over them."""
+    for d in docs:
+        head = f"# {d['title']}\n\n"
+        if d["kind"] == "note":
+            _page(root, f"notes/{d['id']}.md", {"title": d["title"], "date": d["day"]},
+                  head + d["text"])
+        elif d["kind"] == "chat":
+            _page(root, f"resources/{d['id']}.md", {"title": d["title"]},
+                  f"{head}Timeline: [[{d['day']}]] · Source: {d['source']} · Date: {d['day']}"
+                  f"\n\n{d['text']}")
+        else:  # a browsing visit: what the visits store knows of it
+            line = " · ".join(f"{k}: {d[v]}" for k, v in
+                              (("Site", "site"), ("Channel", "channel"), ("Day", "day")) if d[v])
+            _page(root, f"browse/{d['id']}.md",
+                  {"title": d["title"], "date": d["day"], "site": d["site"]}, head + line)
+    v = Vault(root)
+    _store(v, [d for d in docs if d["kind"] == "visit"])
+    return Index(v, Catalog.load(v))
+
+
+def _store(v: Vault, visits: list[dict]) -> None:
+    """The visits in the browsing store too, which Chat's watch list and first-time answers
+    read (as tests/test_chat_watch.py's put_visits): a YouTube video by its id, another site's
+    visit by a page of its own; each at noon UTC on its day, in the fixture's order; every
+    title vetted ordinary, so it shows under Chat's browsing switch."""
+    from keepfold.browse import privacy, store
+
+    cols = ", ".join(store._COLS)
+    with store.connect(v) as con:
+        for n, d in enumerate(visits):
+            yt = d["site"] == "youtube.com"
+            url = f"https://www.youtube.com/watch?v={d['id']}" if yt else \
+                f"https://www.{d['site']}/in/shows/{d['id']}/watch"
+            ts = datetime.fromisoformat(d["day"]).replace(hour=12, tzinfo=UTC).timestamp() + n
+            con.execute(f"INSERT INTO visits({cols}) VALUES ({', '.join('?' * len(store._COLS))})",
+                        ("chrome/Default", d["id"], ts, d["day"], url, d["title"],
+                         f"www.{d['site']}", d["site"], None, 0, None, None,
+                         d["id"] if yt else None, d["channel"] or "", "", 0, None))
+        store.put_verdicts(con, {privacy.text_key(d["title"]): "ordinary" for d in visits})
+    con.close()
+
+
+def _listed(said: str, titles: dict[str, list[str]]) -> list[str]:
+    """The ids an answer made by code names, in its order: each **title** of a watch list and
+    each "title" of a first-time answer (as Chat cleans it), an id once."""
+    out: list[str] = []
+    for bold, quoted in re.findall(r"\*\*(.+?)\*\*|\"(.+?)\"", said):
+        out += [i for i in titles.get(bold or quoted, []) if i not in out][:1]
+    return out
+
+
+# ---- running and scoring ------------------------------------------------------------------
+
+def prefixed(embed, query: str = "", passage: str = "", mrl: int = 0):
+    """`embed` with the model's own prefixes: semantic adds the bge query prefix to every
+    query (`_rank`), so a text starting with it is a query and anything else a passage. With
+    `mrl`, only the leading dimensions (semantic normalises the rows again)."""
+    q = semantic.QUERY_PREFIX
+
+    def f(texts):
+        v = embed([query + t[len(q):] if t.startswith(q) else passage + t for t in texts])
+        return v[:, :mrl] if mrl else v
+    return f
+
+
+@contextlib.contextmanager
+def patched(name: str | None, floor: float | None = None):
+    """Model `name` as semantic's active model (its FUSION entry; None: no embedder), with
+    `floor` as its cosine floor (None: its own), and the fixed "today" recency counts from."""
+    old = semantic._model_name, semantic._today, dict(semantic.FUSION)
+    semantic._model_name, semantic._today = (lambda: name), (lambda: TODAY)
+    if floor is not None:
+        semantic.FUSION[name] = semantic.fusion()._replace(floor=floor)
+    try:
+        yield
+    finally:
+        semantic._model_name, semantic._today = old[:2]
+        semantic.FUSION.clear()
+        semantic.FUSION.update(old[2])
+
+
+def run(idx: Index, questions: list[dict], embed,
+        floor: float | None = None, fuse: str = "weighted",
+        chats: bool = False, name: str | None = None) -> list[dict]:
+    """Each question through `semantic.recall` as keepfold_recall ranks an unfiltered question
+    (`near`): {id, got (ranked ids), ms}."""
+    out = []
+    with patched(name, floor):
+        semantic.recall(idx, "warm up", embed, LIMIT, fuse=fuse, chats=chats)
+        for q in questions:
+            t = time.perf_counter()
+            hits = semantic.recall(idx, q["q"], embed, LIMIT, fuse=fuse, chats=chats,
+                                   near=True)
+            out.append({"id": q["id"], "got": [h["id"] for h in hits],
+                        "ms": (time.perf_counter() - t) * 1000})
+    return out
+
+
+def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
+              ) -> dict[str, list[dict]]:
+    """Each question through the product's own paths over the vault at `root` (--paths; see
+    the module's docstring): {"recall"|"prime"|"chat": rows as `run`'s}, a Chat row with
+    "watch" when Chat routes it to its watch list. No Chat rows without an embedder."""
+    from keepfold import chat, chat_study
+    from keepfold.mcp_server import Keepfold
+
+    today = date.fromisoformat(TODAY)
+    titles: dict[str, list[str]] = {}  # a title as Chat's answers show it -> its ids
+    for d in load("docs.jsonl"):
+        for t in {d["title"], " ".join(chat_study._title(chat._TAIL.sub("", d["title"])).split())}:
+            titles.setdefault(t, []).append(d["id"])
+    out: dict[str, list[dict]] = {p: [] for p in PATHS}
+    old = semantic.load_embedder
+    semantic.load_embedder = lambda download=False: embed  # the product looks the model up
+    try:
+        with patched(name):
+            k = Keepfold(Vault(root))
+            k.sessions.clock = lambda: NOW
+            settings = {**chat.get_settings({}), "history": False}  # Chat's defaults, unsaved
+            for q in questions:
+                t = time.perf_counter()
+                hits = k.keepfold_recall(q["q"], limit=LIMIT)["hits"]
+                out["recall"].append({"id": q["id"], "got": [h["id"] for h in hits],
+                                      "ms": (time.perf_counter() - t) * 1000,
+                                      "outside": [h["id"] for h in hits if h.get("outside")]})
+                t = time.perf_counter()
+                xr = k._prime_select(q["q"], save=False)[1]  # keepfold_prime's selection
+                out["prime"].append({"id": q["id"], "got": xr["served"].get("related", []),
+                                     "ms": (time.perf_counter() - t) * 1000})
+                if embed is None:  # Chat answers "download the search model"
+                    continue
+                ev: list[dict] = []
+                t = time.perf_counter()
+                chat.reply(Vault(root), None, q["q"], None, ev.append, None, settings, today)
+                ms = (time.perf_counter() - t) * 1000
+                src = next((e for e in ev if e["t"] == "src"), {})
+                got = [Path(s["path"]).stem for s in src.get("sources") or src.get("searched")
+                       or []]
+                watch = chat.asks_watch(q["q"], today) is not None
+                if watch or any(e["t"] == "facts" for e in ev):
+                    # answered by code: the watch list cites whole day pages, a first-time
+                    # answer none, so score the items the answer names
+                    said = ""
+                    for e in ev:
+                        if e["t"] in ("tok", "text"):
+                            said = (said if e["t"] == "tok" else "") + e["s"]
+                    got = _listed(said, titles) or got
+                out["chat"].append({"id": q["id"], "got": got, "ms": ms, "watch": watch})
+    finally:
+        semantic.load_embedder = old
+    return {p: rows for p, rows in out.items() if rows}
+
+
+def scores(got: list[str], rel: dict[str, int]) -> dict[str, float]:
+    """The ranking metrics; a zero-hit question (no relevant id) scores only Empty."""
+    if not rel:
+        return {"Empty": float(not got)}
+    hit = [rel.get(i, 0) for i in got[:LIMIT]]
+    ideal = sorted(rel.values(), reverse=True)[:LIMIT]
+
+    def dcg(gains):
+        return sum((2 ** g - 1) / math.log2(r + 2) for r, g in enumerate(gains))
+    first = next((r for r, g in enumerate(hit, 1) if g), None)
+    return {"R@5": sum(1 for g in hit[:5] if g) / len(rel),
+            "R@10": sum(1 for g in hit if g) / len(rel),
+            "MRR@10": 1 / first if first else 0.0, "nDCG@10": dcg(hit) / dcg(ideal),
+            "Gold": float(2 in hit)}  # an answer page is in the list (prime's slice: made it)
+
+
+def slices(q: dict) -> list[str]:
+    """The groups a question counts in; even-numbered ids fit the fusion (semantic.FUSION),
+    odd ones are held out (the held-out split's questions have no such half)."""
+    path = q["type"] in PATH_TYPES
+    out = ["all", "path questions" if path else "retrieval questions", f"lang {q['lang']}",
+           f"script {q['lang']}-{q['script']}", f"type {q['type']}" + (" (path)" if path else "")]
+    if not q["id"].startswith(HELD):
+        half = "fit (even ids)" if int(q["id"].rsplit("-", 1)[1]) % 2 == 0 \
+            else "held out (odd ids)"
+        out += [half, f"{half}, lang {q['lang']}"]
+    return out
+
+
+def summarise(rows: list[dict], questions: list[dict]) -> dict:
+    """{slice: {metric: mean over the questions that have it, "n": count}} plus latency."""
+    by_id = {q["id"]: q for q in questions}
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        q = by_id[r["id"]]
+        s = scores(r["got"], q["rel"])
+        for g in slices(q):
+            groups.setdefault(g, []).append(s)
+    out = {}
+    for g, v in groups.items():
+        out[g] = {"n": len(v)}
+        for m in (*METRICS, "Gold", "Empty"):
+            if xs := [x[m] for x in v if m in x]:
+                out[g][m] = statistics.fmean(xs)
+    ms = sorted(r["ms"] for r in rows)
+    out["latency"] = {"p50": statistics.median(ms),
+                      "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)]}
+    return out
+
+
+# ---- one model (a child process) ----------------------------------------------------------
+
+def _cache(name: str) -> Path:
+    if shared := os.environ.get("KEEPFOLD_BENCH_MODELS"):  # filled by `keepfold model download`
+        return Path(shared)
+    return BENCH / "models" / name.replace("/", "--")
+
+
+def _folder_mb(p: Path) -> float:
+    """The model's files once: Hugging Face's cache can hold a file twice (a blob and a
+    snapshot copy where Windows has no symlinks).
+    shortcut: files over 1 MB of equal size count once; exact enough for model weights."""
+    sizes = [f.stat().st_size for f in p.rglob("*") if f.is_file() and not f.is_symlink()]
+    return (sum(s for s in sizes if s <= 2**20) + sum({s for s in sizes if s > 2**20})) / 2**20
+
+
+def peak_mb() -> float:
+    if sys.platform == "win32":
+        from memory_probe import memory  # scripts/: the Windows process counters
+        return memory()[2]
+    import resource
+    kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return kb / 2**20 if sys.platform == "darwin" else kb / 1024
+
+
+def _gb(name: str) -> float | None:
+    from fastembed import TextEmbedding
+    for m in TextEmbedding.list_supported_models():
+        if m["model"] == name:
+            return m.get("size_in_GB")
+    return None
+
+
+def _fetch_note(name: str, gb: float | None) -> None:
+    if gb is not None and gb > MAX_GB:
+        raise SystemExit(f"{name}: {gb} GB is over the {MAX_GB} GB cap; skipped")
+    print(f"loading {name} (~{gb} GB; fetched into {_cache(name)} if missing)",
+          file=sys.stderr, flush=True)
+
+
+def embedder(key: str):
+    from fastembed import TextEmbedding
+    spec = MODELS[key]
+    if c := spec.get("custom"):
+        from fastembed.common.model_description import ModelSource, PoolingType
+        if not any(m["model"] == spec["name"] for m in TextEmbedding.list_supported_models()):
+            TextEmbedding.add_custom_model(
+                spec["name"], pooling=PoolingType[c["pooling"]], normalization=True,
+                sources=ModelSource(hf=spec["name"]), dim=c["dim"],
+                model_file=c.get("file", "onnx/model.onnx"), size_in_gb=c["gb"],
+                additional_files=c.get("extra"), output_name=c.get("output"))
+    _fetch_note(spec["name"], c["gb"] if c else _gb(spec["name"]))
+    def load_model():
+        return TextEmbedding(spec["name"], cache_dir=str(_cache(spec["name"])), cuda=False,
+                             enable_cpu_mem_arena=semantic.ARENA)
+    try:
+        model = load_model()
+    except ValueError:
+        if not (c and c.get("max_len")):
+            raise
+        # the export's tokenizer_config.json names no model_max_length, which fastembed needs
+        # only this model's folder: the shared KEEPFOLD_BENCH_MODELS holds every model, and
+        # bge-small at 2048 tokens crashes on long chunks (3 Dec)
+        for p in _cache(spec["name"]).glob(
+                f"{semantic._folder(spec['name'])}/snapshots/*/tokenizer_config.json"):
+            p.write_text(json.dumps(json.loads(p.read_text("utf-8"))
+                                    | {"model_max_length": c["max_len"]}), encoding="utf-8")
+        model = load_model()
+    import numpy as np
+    if c and c.get("empty"):  # a multimodal graph: text only, so no image, video or audio rows
+        inner = model.model
+        pre = inner._preprocess_onnx_input
+        inner._preprocess_onnx_input = lambda feed, **kw: pre(feed, **kw) | {
+            n: np.zeros((0, 512), np.float32) for n in c["empty"]}
+
+    def embed(texts):
+        return np.asarray(list(model.embed(list(texts))), dtype=np.float32)
+    return prefixed(embed, spec.get("query", ""), spec.get("passage", ""), spec.get("mrl", 0))
+
+
+def one_model(key: str, modes: list[str], questions: list[dict],
+              chats: bool = False, paths: bool = False) -> dict:
+    docs, held = load("docs.jsonl"), load("heldout.jsonl")
+    name = MODELS[key]["name"]
+    with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
+        idx = make_vault(Path(tmp) / "vault", docs)
+        before = peak_mb()
+        embed, dim, chunks, index_s = None, 0, 0, 0.0
+        if name:
+            embed = embedder(key)
+            dim = len(embed(["x"])[0])
+            t = time.perf_counter()
+            chunks = len(semantic.vectors(idx, embed, dim)[1])  # every chunk, as `model build`
+            index_s = time.perf_counter() - t
+        else:  # one mode is enough: with no embedder the floor and the fusion change nothing
+            modes = modes[:1]
+        ram = peak_mb()  # the model and its index
+        runs = []
+        for mode in modes:
+            fuse, _, floor = mode.partition("@")
+            rows = run(idx, questions, embed, float(floor) if floor else None, fuse, chats, name)
+            h = run(idx, held, embed, float(floor) if floor else None, fuse, chats, name)
+            runs.append({"mode": mode, "rows": rows, "summary": summarise(rows, questions),
+                         "heldout": {"rows": h, "summary": summarise(h, held)}})
+        ends = []  # after every search-only run: these paths write events into the vault
+        for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name)
+                        if paths else {}).items():
+            main = [r for r in rows if not r["id"].startswith(HELD)]
+            ends.append({"path": p, "rows": rows, "summary": summarise(main, questions),
+                         "heldout": summarise([r for r in rows if r["id"].startswith(HELD)],
+                                              held),
+                         "watch": sum(r.get("watch", False) for r in main)})
+        return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim, "chats": chats,
+                "index_s": index_s, "per_1k_s": index_s * 1000 / len(docs), "chunks": chunks,
+                "disk_mb": _folder_mb(_cache(name)) if name else 0.0, "ram_mb": ram,
+                "base_mb": before, "runs": runs, "paths": ends}
+
+
+# ---- the report ---------------------------------------------------------------------------
+
+def _f(x: float | None) -> str:
+    return "-" if x is None else f"{x:.3f}"
+
+
+def _slices(s: dict) -> list[str]:
+    return sorted((g for g in s if g != "latency"), key=lambda g: (g != "all", g))
+
+
+def report(results: list[dict], n_questions: int) -> str:
+    out = [f"# Search benchmark, {datetime.now():%Y-%m-%d %H:%M}", "",
+           f"{n_questions} questions over {len(load('docs.jsonl'))} documents; "
+           f"{platform.platform()}, {os.cpu_count()} logical cores, CPU only. "
+           f"Retrieval = the questions without date routing; path = date, earliest/latest "
+           f"and watch questions (chat routes them; here retrieval alone). Empty = the share of "
+           f"zero-hit questions answered with no hits. Imported chat pages: "
+           + ("lifted (recall chats=True)." if results[0].get("chats") else
+              "x each model's FUSION chat weight, as shipped (recall chats=False)."), "",
+           "## Overall (retrieval questions)", "",
+           "| model | fusion@floor | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
+           "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in results:
+        for x in r["runs"]:
+            s = x["summary"]
+            ret = s.get("retrieval questions", {})
+            out.append(f"| {r['model']} | {x['mode']} | "
+                       + " | ".join(_f(ret.get(m)) for m in METRICS)
+                       + f" | {_f(s['all'].get('nDCG@10'))} | "
+                       f"{_f(s.get('path questions', {}).get('nDCG@10'))} | "
+                       f"{_f(s['all'].get('Empty'))} | "
+                       f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} | "
+                       f"{r['per_1k_s']:.1f} | {r['disk_mb']:.0f} | {r['ram_mb']:.0f} |")
+    chunks = max((r["chunks"] for r in results), default=0)
+    out += ["", f"Peak RAM is the whole process (Python and Keepfold about "
+            f"{results[0]['base_mb']:.0f} MB before a model loads). "
+            f"Index time embeds every chunk ({chunks} for the corpus).", ""]
+    modes = list(dict.fromkeys(x["mode"] for r in results for x in r["runs"]))
+    for mode in modes:
+        have = [(r, x) for r in results for x in r["runs"] if x["mode"] == mode]
+        out += [f"## nDCG@10 per slice: {mode}", "",
+                "| slice | n | " + " | ".join(r["model"] for r, _ in have) + " |",
+                "|---|---|" + "---|" * len(have)]
+        for g in _slices(have[0][1]["summary"]):
+            cells = [_f(x["summary"][g].get("nDCG@10", x["summary"][g].get("Empty")))
+                     for _, x in have]
+            out.append(f"| {g} | {have[0][1]['summary'][g]['n']} | " + " | ".join(cells) + " |")
+        out.append("")
+    out += _ends(results)
+    for mode in modes:  # the held-out split, never mixed into the questions above
+        have = [(r["model"], x["heldout"]["summary"]) for r in results for x in r["runs"]
+                if x["mode"] == mode and "heldout" in x]
+        if have:
+            out += _table(f"Held-out split ({have[0][1]['all']['n']} questions): nDCG@10 per "
+                          f"slice, {mode}", have)
+    for r in results:
+        out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): every metric per slice", ""]
+        for x in r["runs"]:
+            s = x["summary"]
+            out += [f"{x['mode']}:", "",
+                    "| slice | n | R@5 | R@10 | MRR@10 | nDCG@10 | Empty |",
+                    "|---|---|---|---|---|---|---|"]
+            out += [f"| {g} | {s[g]['n']} | "
+                    + " | ".join(_f(s[g].get(m)) for m in (*METRICS, "Empty")) + " |"
+                    for g in _slices(s)]
+            out.append("")
+    return "\n".join(out)
+
+
+def _table(title: str, cols: list[tuple[str, dict]], metric: str = "nDCG@10") -> list[str]:
+    """A slice-by-column table of `metric` (Empty for the zero-hit slice) under `title`."""
+    out = [f"## {title}", "", "| slice | n | " + " | ".join(c for c, _ in cols) + " |",
+           "|---|---|" + "---|" * len(cols)]
+    for g in _slices(cols[0][1]):
+        cells = [_f(s.get(g, {}).get(metric, s.get(g, {}).get("Empty"))) for _, s in cols]
+        out.append(f"| {g} | {cols[0][1][g]['n']} | " + " | ".join(cells) + " |")
+    return out + [""]
+
+
+def _ends(results: list[dict]) -> list[str]:
+    """The --paths tables: each model's search-only run (shipped fusion) beside
+    its end-to-end paths, on the questions and on the held-out split."""
+    have = [r for r in results if r.get("paths")]
+    if not have:
+        return []
+
+    def search(r: dict) -> dict:
+        return next((x for x in r["runs"] if x["mode"] == "weighted"), r["runs"][0])
+    cols = [(f"{r['model']} {c}", s, h) for r in have for c, s, h in
+            [("search", search(r)["summary"], search(r).get("heldout", {}).get("summary", {}))]
+            + [(e["path"], e["summary"], e["heldout"]) for e in r["paths"]]]
+    watch = {r["model"]: e["watch"] for r in have for e in r["paths"] if e["path"] == "chat"}
+    note = ["End to end: search = semantic.recall alone (the tables above); recall = "
+            "keepfold_recall over MCP (limit 10, with keepfold.query's date, order and service "
+            "filter); prime = keepfold_prime's Related slice (at most 3 pages); chat = Chat with "
+            "no local model (its routes, else the search results it shows: 10, as recall "
+            "lists; a local model reads 5). Shipped fusion. Gold = the share of "
+            "questions with an answer page in the list. Chat needs the search model "
+            "(no bm25 column)"
+            + ("; its watch list reads only the browsing store, which the fixture has none "
+               "of, so the questions it routes there score 0 ("
+               + ", ".join(f"{m}: {n}" for m, n in watch.items()) + ")." if watch else "."),
+            ""]
+    return (_table("End to end: nDCG@10 per slice", [c[:2] for c in cols]) + note
+            + _table("End to end: Gold per slice", [c[:2] for c in cols], "Gold")
+            + _table("End to end, held-out split: nDCG@10 per slice",
+                     [(c, h) for c, _, h in cols]))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--models", default=DEFAULT_MODELS)
+    ap.add_argument("--modes", default="weighted,rrf@0",
+                    help="fusion[@cosine floor], comma separated (no floor: the model's own)")
+    ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
+    ap.add_argument("--chats", action="store_true",
+                    help="recall with chats=True (no chat weight on imported chat pages)")
+    ap.add_argument("--paths", action="store_true",
+                    help="also score keepfold_recall, prime's Related slice and Chat (end to end)")
+    ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
+    a = ap.parse_args()
+    questions = load("questions.jsonl")[:a.questions or None]
+    modes = a.modes.split(",")
+    if a.one:
+        print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths)))
+        return
+    (BENCH / "results").mkdir(parents=True, exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    raw = BENCH / "results" / f"search-{stamp}.json"
+    with tempfile.TemporaryDirectory(prefix="keepfold-bench-home-") as home:
+        # the child never sees the real home: no ~/.keepfold, no Hugging Face token or cache
+        env = os.environ | {"HOME": home, "USERPROFILE": home, "HF_HUB_DISABLE_TELEMETRY": "1",
+                            "HF_HOME": str(BENCH / "hf"), "PYTHONIOENCODING": "utf-8"}
+        results = []
+        for key in a.models.split(","):
+            p = subprocess.run([sys.executable, __file__, "--one", key,
+                                "--modes", a.modes, "--questions", str(a.questions),
+                                *(["--chats"] if a.chats else []),
+                                *(["--paths"] if a.paths else [])],
+                               env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+            if p.returncode:
+                print(f"{key}: failed (exit {p.returncode}); left out", file=sys.stderr)
+                continue
+            results.append(json.loads(p.stdout.strip().splitlines()[-1]))
+            raw.write_text(json.dumps(results), encoding="utf-8")  # a late failure keeps these
+    if not results:
+        raise SystemExit("no model ran")
+    md = report(results, len(questions))
+    print(md)
+    raw.with_suffix(".md").write_text(md + "\n", encoding="utf-8")
+    print(f"\nwritten to {raw.with_suffix('.md')} and .json", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

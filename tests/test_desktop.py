@@ -190,8 +190,6 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
     monkeypatch.setattr(server, "IDLE_S", 0)  # the browser app would stop at once
     monkeypatch.setattr(server, "WATCH_S", 0.05)
     daytime(monkeypatch)
-    ran = []
-    monkeypatch.setattr(desktop, "first_run", lambda echo: ran.append("first_run"))
     seen = {}
 
     def start(wv):
@@ -224,8 +222,10 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
     # the hotkey: Windows, a Mac (a FakeCarbon), not Linux off GNOME (conftest: no GNOME here)
     key = {"win32": " (Ctrl+Alt+Space)", "darwin": " (Ctrl+Option+Space)"}.get(sys.platform, "")
     assert seen["menu"] == [("Open Keepfold", True), (f"Quick capture{key}", False),
-                            (desktop.autostart_label(), False), ("Quit", False)]
-    assert FakeIcon.made[0].stopped.is_set() and ran == ["first_run"]
+                            (desktop.SAVES, False), (desktop.autostart_label(), False),
+                            ("Quit", False)]
+    # D-11: nothing starts at login without a click (the guide's box), not even the first start
+    assert FakeIcon.made[0].stopped.is_set() and _no_real_run_key == {}
     assert not server.state_file().exists() and server.running_url() is None
     assert desktop.load_state()["window"] == {"width": 1000, "height": 700, "x": 50, "y": 60}
     assert any("tray" in s for s in lines)
@@ -240,7 +240,6 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
 def test_hidden_start_and_the_remembered_place(gui, vault, monkeypatch):
     """`--hidden` creates the window hidden; a remembered size is reused, a place off every
     screen is not; a too-small size falls back to the default."""
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     desktop.save_state("window", {"width": 900, "height": 650, "x": 5000, "y": 10})
     kws = []
 
@@ -265,7 +264,6 @@ def test_hidden_start_and_the_remembered_place(gui, vault, monkeypatch):
 def test_a_hidden_start_opens_on_the_page_for_the_time_it_is_shown(gui, vault, monkeypatch):
     """Started hidden at 09:00 (Start with Windows), opened from the tray at 21:00: Tonight.
     Only that first show loads the page; later ones keep where the owner is."""
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     clock, orig = [datetime(2026, 11, 20, 9)], server.start_url
     monkeypatch.setattr(server, "start_url", lambda app, now=None: orig(app, clock[0]))
     seen = {}
@@ -293,7 +291,6 @@ def test_smoke_checks_the_page_and_the_address_then_quits(gui, vault, monkeypatc
     says ok and quits by itself; a page that never loads exits 1. Never Start at login."""
     monkeypatch.setattr(desktop, "SMOKE_LOAD_S", 0.2)
     monkeypatch.setattr(desktop, "SMOKE_SHOW_S", 0)
-    monkeypatch.setattr(desktop, "first_run", lambda echo: pytest.fail("turned autostart on"))
     import faulthandler
     armed = []  # a stuck check dumps its threads and exits instead of hanging CI (dry run 2)
     monkeypatch.setattr(faulthandler, "dump_traceback_later",
@@ -520,7 +517,6 @@ def test_minimise_and_hide_to_the_tray_relock_the_private_switch(gui, vault, mon
         FakeIcon.made[-1].item("Quit").action()
         assert w.destroyed.wait(10)
     monkeypatch.setattr(server, "start", start_server)
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     gui(start)
     desktop.run(vault, echo=lambda s: None)
     assert seen == {"minimized": False, "closing": False}
@@ -542,7 +538,6 @@ def test_no_pywebview_or_no_webview2_falls_back_to_the_browser(gui, vault, monke
 
 
 def test_a_window_that_fails_to_start_opens_the_browser(gui, vault, fakes, monkeypatch):
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
 
     def start(wv):
         threading.Thread(target=lambda: (
@@ -568,7 +563,6 @@ def test_the_tray_starts_per_os_before_the_window(gui, vault, monkeypatch, platf
     GUI loop then drives the icon (spike S1, S2); Linux asks for the AppIndicator backend.
     Windows: icon.run() on its own keepfold-tray thread, as before."""
     monkeypatch.setattr(sys, "platform", platform)
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     main, seen = threading.current_thread().name, {}
 
     def start(wv):
@@ -592,7 +586,6 @@ def test_no_tray_host_on_linux_closing_quits_and_the_menu_has_the_tray_items(
     the tray's items are in the window's own menu, and closing the window ends the app."""
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(desktop, "_tray_host", lambda: False)
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     seen = {}
 
     def start(wv):
@@ -609,8 +602,8 @@ def test_no_tray_host_on_linux_closing_quits_and_the_menu_has_the_tray_items(
     lines = []
     desktop.run(vault, echo=lines.append)
     assert FakeIcon.made == [] and any("no tray icon" in s for s in lines)
-    assert seen["menu"] == ("Keepfold", ["Open Keepfold", "Quick capture", "Start at login",
-                                         None, "Quit"])
+    assert seen["menu"] == ("Keepfold", ["Open Keepfold", "Quick capture", desktop.SAVES,
+                                         "Start at login", None, "Quit"])
     assert seen["closing"] == [True] and seen["quit"] is True
     assert seen["icon"] == str(desktop.ICON_PNG)
     assert not server.state_file().exists()  # the app ended: app.json removed
@@ -620,7 +613,6 @@ def test_logout_quits_as_the_tray_quit_does(gui, vault, monkeypatch):
     """Mac and Linux: the logout watch gets the tray's own Quit (Desktop.quit). Once it fires
     the window closes when asked instead of hiding, so the OS's quit at logout never waits."""
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     quits, watched, orig = [], [], desktop.Desktop.quit
     monkeypatch.setattr(desktop.Desktop, "quit", lambda self: (quits.append(1), orig(self)))
     monkeypatch.setattr(desktop, "_watch_logout", watched.append)
@@ -708,31 +700,27 @@ def test_the_logout_watch_mac_and_linux_never_holds_logout_up(monkeypatch):
     assert desktop._tray_host() is False
 
 
-def test_start_with_windows_on_off_and_the_first_run_rule(win32, _no_real_run_key):
+def test_start_with_windows_on_and_off_only_by_a_click(win32, _no_real_run_key):
+    """D-11: no first-start default; the guide's ticked box (or the tray) sets it."""
+    assert not hasattr(desktop, "first_run")
     assert desktop.autostart_state() == {"supported": True, "enabled": False,
                                          "label": "Start with Windows"}
-    desktop.first_run()
+    assert status.config().get("app", {}).get("autostart_asked") is None
+    assert desktop.set_autostart(True)["enabled"] is True
     assert _no_real_run_key == {desktop.AUTOSTART: win32}
     assert status.config()["app"]["autostart_asked"] is True
     assert desktop.set_autostart(False) == {"supported": True, "enabled": False,
                                             "label": "Start with Windows"}
-    desktop.first_run()  # asked already: off stays off
-    assert _no_real_run_key == {}
-
-
-def test_start_with_windows_off_before_the_first_run_sticks(win32, _no_real_run_key):
-    desktop.set_autostart(False)
-    desktop.first_run()
     assert _no_real_run_key == {}
 
 
 def test_start_with_windows_needs_the_app_exe_and_windows(win32, tmp_path, monkeypatch,
                                                           _no_real_run_key):
     (tmp_path / "bin" / "keepfold-app.exe").unlink()
-    lines = []
-    desktop.first_run(lines.append)
-    assert _no_real_run_key == {} and "keepfold-app.exe" in lines[0]
-    assert status.config().get("app", {}).get("autostart_asked") is None  # tried again later
+    with pytest.raises(ValueError, match="keepfold-app.exe"):
+        desktop.set_autostart(True)
+    assert _no_real_run_key == {}
+    assert status.config().get("app", {}).get("autostart_asked") is None  # not a choice made
     monkeypatch.setattr(sys, "platform", "linux")
     assert desktop.autostart_state() == {"supported": False, "enabled": False,
                                          "label": "Start at login"}
@@ -790,9 +778,8 @@ def test_mac_app_autostart_uses_smappservice(monkeypatch):
     plist.write_text("<plist/>", encoding="utf-8")  # Task 13's
     assert desktop.autostart_state() == {"supported": True, "enabled": False,
                                          "label": "Start at login"}
-    lines = []
-    desktop.first_run(lines.append)  # on by default, as on Windows
-    assert lines == [] and svc.calls == ["register"] and not plist.exists()
+    desktop.set_autostart(True)
+    assert svc.calls == ["register"] and not plist.exists()
     assert desktop.autostart_state()["enabled"] is True
     assert status.config()["app"]["autostart_asked"] is True
     assert desktop.set_autostart(False)["enabled"] is False
@@ -830,15 +817,13 @@ def test_linux_app_autostart_uses_stable_launcher(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "executable", "/home/u/.local/share/keepfold/app/0.7.0/keepfold-app")
     f = tmp_path / "xdg" / "autostart" / "io.github.alenissacsam_2.keepfold.desktop"
     assert desktop.autostart_file() == f
-    lines = []
-    desktop.first_run(lines.append)  # the first start turns it on, as on Windows
-    assert lines == [] and _exec_line(f) == 'Exec="/usr/bin/keepfold-app" "--hidden"'
+    desktop.set_autostart(True)
+    assert _exec_line(f) == 'Exec="/usr/bin/keepfold-app" "--hidden"'
     assert shlex.split(_exec_line(f).removeprefix("Exec=")) == ["/usr/bin/keepfold-app",
                                                                 "--hidden"]
     assert f.read_text(encoding="utf-8").startswith("[Desktop Entry]\nType=Application\n")
     assert desktop.autostart_state()["enabled"] is True
     desktop.set_autostart(False)
-    desktop.first_run()  # asked already: off stays off
     assert not f.exists()
 
 
@@ -860,7 +845,6 @@ def test_login_launch_starts_hidden(gui, vault, monkeypatch):
     Apple Event marked 'lgit' (keyAELaunchedAsLogInItem) hides the window; anything else, or
     no way to tell, leaves it shown."""
     _keepfold_app(monkeypatch, "darwin")
-    monkeypatch.setattr(desktop, "first_run", lambda echo: None)
     login = [True]
     monkeypatch.setattr(desktop, "_login_launch", lambda: login[0])
     for at_login, want in ((True, ["hide"]), (False, [])):
@@ -938,9 +922,7 @@ def test_autostart_unsupported_in_dev_mode_off_windows(monkeypatch, platform):
         desktop.autostart_args()
     with pytest.raises(ValueError, match="comes with the Keepfold app"):
         desktop.set_autostart(True)
-    lines = []
-    desktop.first_run(lines.append)  # a PyPI install: nothing to start, nothing said
-    assert lines == [] and not desktop.autostart_file().exists()
+    assert not desktop.autostart_file().exists()  # a PyPI install: nothing to start
     assert status.config().get("app", {}).get("autostart_asked") is None
 
 
@@ -970,7 +952,7 @@ def test_label_per_os(monkeypatch, gui):
         assert desktop.autostart_label() == want
         assert desktop.autostart_state()["label"] == want  # the page's label
         icon = desktop._tray(d)  # the tray's item
-        assert [FakeIcon.text(i) for i in icon.menu.items][2] == want
+        assert [FakeIcon.text(i) for i in icon.menu.items][3] == want
         icon.stop()
 
 
@@ -993,10 +975,10 @@ def test_the_app_api_for_autostart_notify_and_window(served, win32, _no_real_run
     assert call(app, "POST", "/api/app/autostart", {"enabled": "yes"})[0] == 400
     assert call(app, "GET", "/api/app/notify")[1] == {"reviews": True, "exams": True,
                                                        "jobs": True, "updates": True,
-                                                       "system_off": False}
+                                                       "letter": False, "system_off": False}
     assert call(app, "POST", "/api/app/notify", {"jobs": False})[1]["jobs"] is False
     assert desktop.notify_settings() == {"reviews": True, "exams": True, "jobs": False,
-                                         "updates": True}
+                                         "updates": True, "letter": False}
     for bad in ({}, {"bogus": True}, {"jobs": "no"}):
         assert call(app, "POST", "/api/app/notify", bad)[0] == 400
     assert call(app, "POST", "/api/window/show", {})[1] == {"shown": False}  # browser app

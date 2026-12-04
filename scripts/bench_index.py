@@ -53,7 +53,8 @@ def generate(root: Path, notes: int, seed: int = 0) -> None:
     ids = []
     for folder, n in MIX.items():
         (root / folder).mkdir(parents=True)
-        ids += [(folder, f"{folder[:3]}-{i}") for i in range(max(1, n * notes // total))]
+        # 4 letters: 3 gave problems and projects the same ids, so 25 pages reparsed each start
+        ids += [(folder, f"{folder[:4]}-{i}") for i in range(max(1, n * notes // total))]
     for folder, id in ids:
         links = ", ".join(f'"[[{rng.choice(ids)[1]}]]"' for _ in range(rng.randint(0, 3)))
         fm = (f'---\ntitle: "{id.replace("-", " ")}"\ntags: ["t{rng.randint(0, 40)}"]\n'

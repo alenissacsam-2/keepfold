@@ -46,8 +46,6 @@ def rows(recall: dict, n_queries: int, k: int, learning: dict, *, date: str, sha
     out = []
     cur = recall.get("current")
     for variant, m in recall.items() if n_queries and cur else ():
-        if m is None:  # rerank variant without the reranker
-            continue
         for metric, value, b in ((f"recall@{k}", m[0], cur[0]), (f"mrr@{k}", m[1], cur[1])):
             out.append({**base, "metric": metric, "variant": variant, "value": round(value, 4),
                         "n": n_queries, "baseline_value": round(b, 4)})

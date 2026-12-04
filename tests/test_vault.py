@@ -422,7 +422,9 @@ def test_lock_records_pid_host_and_born(v):
     with v.lock():
         pid, _ts, host, born = (v.root / ".keepfold" / "lock").read_text().split()
     assert int(pid) == os.getpid() and host == socket.gethostname()
-    assert float(born) == round(vault_mod._pid_started(os.getpid()) or 0)
+    # macOS reads ps's whole-second elapsed time against a moving clock, so two reads can be a
+    # second apart (seen on CI, 2 Dec 2026); a holder is matched within _BORN_TOL_S anyway
+    assert abs(float(born) - (vault_mod._pid_started(os.getpid()) or 0)) <= 1.5
 
 
 def test_a_live_holder_with_its_born_survives_a_clock_that_went_back(v, monkeypatch):

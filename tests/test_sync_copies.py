@@ -203,3 +203,93 @@ def test_a_private_pages_copy_is_counted_never_named(root):
     assert "DESKTOP" not in linted and "sync-conflict" not in linted  # the pages themselves
     assert [f["id"] for f in findings if f["kind"] == "sync_conflict"] == [
         "me/profile (conflicted copy 2026-11-24).md"]
+
+
+# ---- D15 §3.3: one sync_service for doctor, init, the wizard and forget ----------------------
+
+@pytest.fixture
+def plain(tmp_path_factory, monkeypatch):
+    """A folder whose path names no sync service (tmp_path holds the test's name), with no
+    OneDrive variable set."""
+    for var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        monkeypatch.delenv(var, raising=False)
+    return tmp_path_factory.mktemp("p")
+
+
+@pytest.mark.parametrize("folder, svc", [
+    ("OneDrive - Contoso/v", "OneDrive"), ("Dropbox/v", "Dropbox"),
+    ("My Drive/v", "Google Drive"), ("Google Drive/v", "Google Drive"),
+    ("GoogleDrive/v", "Google Drive"), ("iCloudDrive/v", "iCloud"), ("iCloud Drive/v", "iCloud"),
+    ("pCloud Drive/v", "pCloud"), ("Nextcloud/v", "Nextcloud"), ("Syncthing/v", "Syncthing"),
+    ("Box/v", "Box"), ("MEGA/v", "MEGA"), ("sandbox/v", None), ("omega/v", None),
+    ("Keepfold/v", None)])
+def test_each_path_mark(plain, folder, svc):
+    root = plain / folder
+    root.mkdir(parents=True)
+    assert sync_copies.sync_service(root) == svc
+    assert doctor.check_onedrive(root)[0] == ("WARN" if svc else "PASS")
+
+
+def test_syncthing_and_dropbox_roots_above_the_vault(plain):
+    (plain / "Sync" / ".stfolder").mkdir(parents=True)
+    (plain / "Sync" / "notes" / "v").mkdir(parents=True)
+    assert sync_copies.sync_service(plain / "Sync" / "notes" / "v") == "Syncthing"
+    (plain / "Work" / "v").mkdir(parents=True)
+    (plain / "Work" / ".dropbox").write_text("{}")  # the Dropbox root's own marker file
+    assert sync_copies.sync_service(plain / "Work" / "v") == "Dropbox"
+    (plain / "Cache" / ".dropbox.cache").mkdir(parents=True)
+    assert sync_copies.sync_service(plain / "Cache") == "Dropbox"
+    (plain / "Home" / ".dropbox").mkdir(parents=True)  # Dropbox's settings folder, not a root
+    (plain / "Home" / "v").mkdir()
+    assert sync_copies.sync_service(plain / "Home" / "v") is None
+
+
+def test_a_conflict_copy_names_its_service(plain):
+    root = plain / "v"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    assert sync_copies.sync_service(root) is None
+    _copy(root, "concepts/two-pointers.md",
+          "two-pointers.sync-conflict-20261124-101010-ABCDEF7.md")
+    assert sync_copies.sync_service(root) == "Syncthing"
+    assert doctor.check_onedrive(root)[2].endswith("inside Syncthing")
+
+
+def test_cloud_attributes_on_the_folder(plain, monkeypatch):
+    root = plain / "v"
+    root.mkdir()
+    monkeypatch.setattr(sync_copies, "attributes",  # unpinned: a cloud-files sync root
+                        lambda p: 0x100000 if str(p) == str(root.resolve()) else 0)
+    assert sync_copies.sync_service(root) == sync_copies.CLOUD
+    assert doctor.check_onedrive(root)[0] == "WARN"
+
+
+def test_placeholders_warn_in_doctor(plain, monkeypatch):
+    root = plain / "v"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    monkeypatch.setattr(sync_copies, "can_check_attributes", lambda: True)
+    monkeypatch.setattr(sync_copies, "attributes",  # recall on data access: online-only
+                        lambda e: 0x400000 if getattr(e, "name", "") == "two-pointers.md" else 0)
+    assert sync_copies.offline(root) == 1
+    status, _, detail, fix = doctor.check_onedrive(root)
+    assert status == "WARN" and detail.endswith("online-only pages or event files: 1")
+    assert "Always keep on this device" in fix
+
+
+def test_placeholders_not_checked_off_windows(plain, monkeypatch):
+    monkeypatch.setattr(sync_copies, "can_check_attributes", lambda: False)
+    assert sync_copies.offline(plain) is None
+    status, _, detail, _ = doctor.check_onedrive(plain)
+    assert status == "PASS" and "not checked" in detail  # never a plain ok
+
+
+@pytest.mark.usefixtures("home")
+def test_forget_and_doctor_read_one_list(plain):
+    from keepfold import forget
+    assert not hasattr(forget, "SYNCED") and not hasattr(doctor, "SYNC_MARKS")
+    root = plain / "v"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    _copy(root, "me/profile.md", "profile (conflicted copy 2026-11-24).md")
+    assert doctor.check_onedrive(root)[2].endswith("inside Dropbox")
+    r = forget.forget(Vault(root), "lc-1")
+    assert ("The vault is in a Dropbox folder: its version history and recycle bin may keep "
+            "old copies.") in r["left"]

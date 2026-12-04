@@ -371,11 +371,13 @@ def _cache(vault: Vault, rule: Rule, gone_titles: set[str]) -> Counter:
 
 def prune_vectors(vault: Vault) -> Counter:
     """Drop the vector rows of pages that changed or went, with no model needed: the private
-    browse vectors and the main index's cache (a changed page is embedded again later)."""
+    browse vectors, the visit items' and the main index's cache (a changed page is embedded
+    again later)."""
     from keepfold import semantic
-    from keepfold.browse import vectors
+    from keepfold.browse import items, vectors
 
-    return Counter({"vectors": vectors.prune(vault) + semantic.prune(vault)})
+    return Counter({"vectors": vectors.prune(vault) + items.prune(vault)
+                    + semantic.prune(vault)})
 
 
 PRIVATE_IGNORE = PRIVATE_BROWSE_DIR + "/"
@@ -383,10 +385,11 @@ UNTRACK_MESSAGE = "keepfold: stop tracking private browse pages"
 
 
 def _git_env(top: str, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
-    from keepfold.session import GIT_TIMEOUT_S, git_exe
+    from keepfold.session import GIT_TIMEOUT_S, git_exe, no_hooks
 
     try:
-        return subprocess.run([git_exe() or "git", "--literal-pathspecs", "-C", top, *args],
+        return subprocess.run([git_exe() or "git", *no_hooks(), "--literal-pathspecs", "-C",
+                               top, *args],
                               capture_output=True, encoding="utf-8", env=env,
                               timeout=GIT_TIMEOUT_S, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired:

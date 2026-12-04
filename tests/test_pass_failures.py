@@ -1,0 +1,366 @@
+"""PLAN 5.7 / G21: a failing background step shows on Status (night.health), by its error's type
+name only; the night-pass hook (night.passes); every thread `src/` starts is a known one."""
+
+import ast
+import threading
+import time
+import types
+from pathlib import Path
+
+import pytest
+from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import call
+from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
+from test_app import vault as vault  # noqa: F401 (fixture)
+
+from keepfold import browse_serve, chat_import, fact_harvest, flags, rollups
+from keepfold.app import server, status, targets
+from keepfold.night import extract, health, ledger, passes
+from keepfold.night import file as night_file
+from keepfold.vault import Vault
+
+pytestmark = pytest.mark.usefixtures("home")
+SECRET = "INJECTED-SECRET-91"
+STEPS = tuple(health.PASSES)  # the steps the app wraps today
+# each step's callee, patched with a stub: (object, attribute)
+CALLEES = {"live_import": (server.App, "auto_import"),
+           "watched_folders": (server.App, "watch_auto"), "forget": (server.App, "forget_due"),
+           "rollups": (rollups, "run"),
+           "tidy": (server.App, "tidy_about_me"), "safety_net": (server.App, "safety_net_auto"),
+           "fact_harvest": (fact_harvest, "auto"), "chat_import": (server.App, "chat_import_auto"),
+           "rules_refresh": (targets, "refresh_rules"), "updates": (server.App, "update_quietly"),
+           "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick"),
+           "file": (night_file, "run")}
+REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    """Health starts empty in each test; no night pass is registered."""
+    monkeypatch.setattr(health, "_mem", {})
+    monkeypatch.setattr(health, "_saved", {})
+    monkeypatch.setattr(health, "PASSES", dict(health.PASSES))
+    monkeypatch.setattr(passes, "_passes", {})
+
+
+@pytest.fixture
+def failing(monkeypatch):
+    """Every wrapped step's callee stubbed: it raises RuntimeError(SECRET) while its name is in
+    the returned set. The loops tick every 20 ms."""
+    names: set = set()
+    for name, (obj, attr) in CALLEES.items():
+        def stub(*a, _n=name, **k):
+            if _n in names:
+                raise RuntimeError(SECRET)
+        monkeypatch.setattr(obj, attr, stub)
+    for obj, attr in ((browse_serve, "AUTO_FIRST_S"), (browse_serve, "AUTO_EVERY_S"),
+                      (chat_import, "FIRST_S"), (chat_import, "EVERY_S"),
+                      (server, "UPDATE_FIRST_S"), (server, "UPDATE_EVERY_S"),
+                      (fact_harvest, "PIGGY_WAIT_S")):
+        monkeypatch.setattr(obj, attr, 0.02)
+    monkeypatch.setattr(server, "PIGGYBACK", True)
+    monkeypatch.setattr(passes, "_passes", dict(REGISTERED))
+    monkeypatch.setattr(flags, "night", lambda: True)
+    return names
+
+
+def _pass(root, name) -> dict:
+    return next(p for p in health.view(root)["passes"] if p["name"] == name)
+
+
+def _until(cond, what):
+    end = time.monotonic() + 30
+    while not cond():
+        assert time.monotonic() < end, what
+        time.sleep(0.02)
+
+
+def _tick(app, name):
+    if name == "piggyback":  # after a Chat turn, not on a timer
+        _until(lambda: (t := app.piggyback()) is not None and (t.join(10) or True),
+               "no piggyback")
+
+
+@pytest.mark.gate("G21")
+@pytest.mark.parametrize("name", STEPS)
+def test_a_failing_step_shows_its_type_on_status_after_one_tick_and_clears(
+        name, vault, home, failing, capfd):  # noqa: F811
+    log = home / ".keepfold" / "logs" / "app.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+
+    def echo(s):
+        with log.open("a", encoding="utf-8") as f:
+            f.write(s + "\n")
+
+    failing.add(name)
+    srv, app, _ = server.start(vault, idle=False, echo=echo)
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
+                     daemon=True).start()
+    try:
+        _tick(app, name)
+        _until(lambda: _pass(vault, name)["fails"] >= 1, f"{name} never failed")
+        _, st, raw, _ = call(app, "GET", "/api/status")
+        row = next(r for r in st["rows"] if r["id"] == f"pass-{name}")
+        assert row["label"] == health.PASSES[name] and row["value"].endswith("(RuntimeError)")
+        _, night, nraw, _ = call(app, "GET", "/api/night")
+        p = next(p for p in night["passes"] if p["name"] == name)
+        assert p["last_error"] == "RuntimeError" and p["fails"] >= 1
+        assert SECRET.encode() not in raw + nraw
+        assert {q["name"] for q in night["passes"]} >= set(STEPS)
+        failing.clear()
+        _tick(app, name)
+        _until(lambda: _pass(vault, name)["fails"] == 0, f"{name} never healed")
+        _, st, raw, _ = call(app, "GET", "/api/status")
+        assert not [r for r in st["rows"] if r["id"].startswith("pass-")]
+        assert _pass(vault, name)["last_ok"] is not None and SECRET.encode() not in raw
+    finally:
+        app.stop.set()
+        srv.shutdown()
+        server.finish(srv, app)
+    out = capfd.readouterr()
+    assert SECRET not in log.read_text(encoding="utf-8") + out.out + out.err
+
+
+def _app(root, read_only=""):
+    return types.SimpleNamespace(root=root, read_only=lambda: read_only)
+
+
+def _boom():
+    raise RuntimeError(SECRET)
+
+
+def _fail(app, n, name="chat_import"):
+    for _ in range(n):
+        with pytest.raises(RuntimeError):
+            health.step(name, _boom, app)
+
+
+@pytest.mark.gate("G21")
+def test_the_row_turns_warn_at_3_in_a_row_and_bad_after_a_day(vault):  # noqa: F811
+    app = _app(vault)
+    assert status.pass_rows(vault) == []
+    _fail(app, 1)
+    assert status.pass_rows(vault) == [{
+        "id": "pass-chat_import", "label": "Chat import", "state": "ok",
+        "value": "failed (RuntimeError)", "detail": "Keepfold tries again on its next pass.",
+        "action": None, "word": "Retrying"}]
+    _fail(app, 1)
+    assert status.pass_rows(vault)[0]["state"] == "ok"
+    _fail(app, 1)
+    (row,) = status.pass_rows(vault)
+    assert row["state"] == "warn" and row["value"].startswith("failed 3 times since ")
+    assert "word" not in row  # warn and bad keep their own words (Check, Failed)
+    health._mem[str(vault)]["chat_import"]["first_fail"] -= health.BAD_S
+    (row,) = status.pass_rows(vault)
+    assert row["state"] == "bad" and "more than a day" in row["detail"] and "word" not in row
+    assert health.step("chat_import", lambda: 7, app) == 7
+    assert status.pass_rows(vault) == []
+    assert SECRET not in repr(health.view(vault))
+
+
+@pytest.mark.gate("G21")
+def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):  # noqa: F811
+    _fail(app, 1, "live_import")
+    _, st, raw, _ = call(app, "GET", "/api/status")
+    (row,) = [r for r in st["rows"] if r["id"].startswith("pass-")]
+    assert (row["word"], row["state"], row["value"]) == ("Retrying", "ok",
+                                                         "failed (RuntimeError)")
+    report = call(app, "GET", "/api/status/report")[1]["text"]
+    assert "- Live import: Retrying" in report.splitlines()
+    assert SECRET.encode() not in raw and SECRET not in report
+
+
+def test_being_offline_is_not_a_failing_update_check(vault):  # noqa: F811
+    from keepfold import update
+    app = _app(vault)
+
+    def offline():
+        raise update.UpdateError("GitHub can't be reached")
+
+    for _ in range(5):
+        with pytest.raises(update.UpdateError):
+            health.step("updates", offline, app, quiet=(update.UpdateError,))
+    assert _pass(vault, "updates")["fails"] == 0 and status.pass_rows(vault) == []
+    assert not (vault / ledger.PATH).exists()  # no run row either
+    with pytest.raises(RuntimeError):
+        health.step("updates", _boom, app, quiet=(update.UpdateError,))
+    (row,) = status.pass_rows(vault)
+    assert row["id"] == "pass-updates" and row["value"] == "failed (RuntimeError)"
+    led = ledger.Ledger(Vault(vault))
+    try:
+        assert [r["outcome"] for r in led.runs("updates")] == ["RuntimeError"]
+    finally:
+        led.close()
+
+
+@pytest.mark.gate("G21")
+def test_a_failing_step_still_shows_after_a_restart(vault):  # noqa: F811
+    app = _app(vault)
+    health.step("updates", lambda: None, app)
+    _fail(app, 2, "tidy")
+    runs = ledger.Ledger(Vault(vault))
+    try:
+        rows = runs.runs()
+    finally:
+        runs.close()
+    assert [r["outcome"] for r in rows] == ["RuntimeError", "RuntimeError", "ok"]
+    assert SECRET not in repr(rows)
+    health._mem.clear()  # a new process
+    p = _pass(vault, "tidy")
+    assert (p["fails"], p["last_error"], p["state"]) == (2, "RuntimeError", "ok")
+    assert p["first_fail"] is not None and _pass(vault, "updates")["last_ok"] is not None
+    health.step("tidy", lambda: None, app)
+    health._mem.clear()
+    assert _pass(vault, "tidy")["fails"] == 0
+
+
+def test_a_healthy_step_writes_a_ledger_row_at_most_hourly(vault):  # noqa: F811
+    app = _app(vault)
+    for _ in range(3):
+        health.step("rollups", lambda: None, app)
+    led = ledger.Ledger(Vault(vault))
+    try:
+        assert len(led.runs("rollups")) == 1
+    finally:
+        led.close()
+
+
+def test_a_read_only_vault_keeps_health_in_memory_only(vault):  # noqa: F811
+    _fail(_app(vault, "too new"), 1)
+    assert _pass(vault, "chat_import")["fails"] == 1
+    assert not (vault / ledger.PATH).exists()
+
+
+def test_view_reads_no_ledger_into_being(vault):  # noqa: F811
+    """GET /api/night and Status write nothing: no ledger file is created by a read."""
+    assert _pass(vault, "updates") == {"name": "updates", "label": "Update check",
+                                       "last_ok": None, "fails": 0, "first_fail": None,
+                                       "last_error": None, "waiting": None, "counts": None,
+                                       "last_run": None, "state": "ok"}
+    assert not (vault / ledger.PATH).exists()
+
+
+def test_a_waiting_tick_is_not_ok_and_keeps_the_last_result(vault):  # noqa: F811
+    """CHAT-SORTING-3DEC §8.3: the file pass's waiting tick used to read as a healthy run."""
+    from collections import Counter
+    app = _app(vault)
+    health.step("file", lambda: Counter(done=2, unsure=7, left=7), app)
+    ok = _pass(vault, "file")["last_ok"]
+    health.step("file", lambda: Counter(waiting=1, wait_model=1), app)
+    p = _pass(vault, "file")
+    assert (p["waiting"], p["counts"], p["last_ok"]) == ("wait_model", {"done": 2, "unsure": 7,
+                                                                        "left": 7}, ok)
+    assert p["last_run"] >= ok and p["state"] == "ok" and p["fails"] == 0
+    health._mem.clear()  # a new process reads it back from the ledger
+    p = _pass(vault, "file")
+    assert (p["waiting"], p["counts"]["unsure"]) == ("wait_model", 7)
+    led = ledger.Ledger(Vault(vault))
+    try:
+        assert [r["outcome"] for r in led.runs("file")] == ["waiting", "ok"]
+    finally:
+        led.close()
+
+
+# ---- the night-pass hook ------------------------------------------------------------------
+
+
+def _hook_app(root):
+    app = server.App(root)
+    lines = []
+    app.echo = lines.append
+    return app, lines
+
+
+def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(
+        vault, monkeypatch):  # noqa: F811
+    from keepfold import flags
+    app, lines = _hook_app(vault)
+    ran = []
+    passes.register("night_a", lambda a, until: ran.append(("a", until > time.monotonic())),
+                    "Night A")
+    passes.register("night_b", lambda a, until: _boom(), "Night B")
+    passes.register("night_c", lambda a, until: ran.append(("c", True)), "Night C")
+    with pytest.raises(ValueError):
+        passes.register("night_a", lambda a, until: None, "again")
+    with pytest.raises(ValueError):
+        passes.register("not a token", lambda a, until: None, "bad")
+    passes.run_new(app)  # app.night off (the default)
+    assert ran == [] and lines == []
+    monkeypatch.setattr(flags, "night", lambda: True)
+    monkeypatch.setattr(server.App, "read_only", lambda self: "too new")
+    passes.run_new(app)
+    assert ran == []
+    monkeypatch.setattr(server.App, "read_only", lambda self: "")
+    monkeypatch.setattr(app.jobs, "running", lambda: True)
+    passes.run_new(app)
+    assert ran == []
+    monkeypatch.setattr(app.jobs, "running", lambda: False)
+    passes.run_new(app)
+    assert ran == [("a", True), ("c", True)]
+    assert lines == ["keepfold app: the night pass night_b failed (RuntimeError)"]
+    assert _pass(vault, "night_b")["last_error"] == "RuntimeError"
+    assert [r["label"] for r in status.pass_rows(vault)] == ["Night B"]
+
+
+def test_with_no_registered_pass_run_new_reads_no_config(vault, monkeypatch):  # noqa: F811
+    from keepfold import flags
+    app, lines = _hook_app(vault)
+    monkeypatch.setattr(flags, "night", lambda: pytest.fail("read app.night"))
+    passes.run_new(app)
+    assert lines == []
+
+
+# ---- every thread src/ starts is a known one ----------------------------------------------
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
+# (file under src/keepfold, the target's source) -> why it is its own thread
+THREADS = {
+    ("app/brain.py", "self._run"): "the brain port's listener on 127.0.0.1 (WB1)",
+    ("app/desktop.py", "self.loop"): "the global hotkey's message loop",
+    ("app/desktop.py", "self.hide"): "hides the window off the window toolkit's thread",
+    ("app/desktop.py", "self.hide_box"): "hides the capture box off the toolkit's thread",
+    ("app/desktop.py", "icon.run"): "the tray icon's own event loop",
+    ("app/desktop.py", "srv.serve_forever"): "the desktop app's HTTP server",
+    ("app/desktop.py", "notes.loop"): "the reminders and update notices loop",
+    ("app/desktop.py", "d.end"): "quits off the window toolkit's thread",
+    ("app/desktop.py", "d.smoke"): "the release workflow's GUI smoke check",
+    ("app/desktop.py", "d.watch_first_load"): "watches that the first page loads",
+    ("app/brain.py", "_warm_up"): "loads the embedder for the warm hook's meaning rank, off "
+    "the prime (WB4)",
+    ("app/hello.py", "_front"): "brings the Windows Hello prompt to the front while it waits",
+    ("app/routes/system.py", "warm"): "Status and Setup's slow probes, once at start",
+    ("app/server.py", "body"): "a Job, one at a time (Jobs.start)",
+    ("app/server.py", "go"): "the Chat turn's fact-harvest piggyback; its step is in health",
+    ("app/server.py", "keepalive"): "keeps a streamed Chat answer's connection alive",
+    ("app/server.py", "watch"): "the idle stop and the dry index's drop",
+    ("app/server.py", "auto"): "the live import loop; each step through night.health",
+    ("app/server.py", "chats"): "the chat import loop; each step through night.health",
+    ("app/server.py", "updates"): "the quiet update check; its step through night.health",
+    ("app/server.py", "app.warm_home"): "builds the first Home page before the window asks",
+    ("app/status.py", "_refresh"): "refreshes a stale kept Status probe in the background",
+    ("mcp_server.py", "self._build_index"): "the search index build, off the handshake",
+    ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
+    ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
+    "handshake; its steps through night.health (WB5)",
+    ("logwriter.py", "_run"): "writes the X-ray and recall-log rows after the tool answers",
+    ("more_sources.py", "self._pump"): "reads a child process's output pipe",
+    ("prime_hook.py", "work"): "the prime hook's work, joined with a time budget",
+    ("semantic.py", "loop"): "unloads an idle model",
+    ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
+    ("app/server.py", "_warm"): "loads the search model at the app's start",
+}
+
+
+@pytest.mark.gate("G21")
+def test_every_thread_src_starts_is_on_the_allow_list():
+    found = set()
+    for f in SRC.rglob("*.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and (getattr(n.func, "attr", None) == "Thread"
+                                            or getattr(n.func, "id", None) == "Thread"):
+                target = next((ast.unparse(k.value) for k in n.keywords if k.arg == "target"),
+                              None)
+                found.add((f.relative_to(SRC).as_posix(), target))
+    assert found - THREADS.keys() == set(), "a new thread: add it with its reason"
+    assert THREADS.keys() - found == set(), "a thread is gone: drop it from the list"
+    assert all(why.strip() and "\n" not in why for why in THREADS.values())

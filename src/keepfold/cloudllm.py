@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
-from keepfold import localllm
+from keepfold import egress, idmask, localllm
 from keepfold.vault import Vault, secret_pattern
 
 log = logging.getLogger(__name__)
@@ -113,6 +113,8 @@ class CloudRunner(localllm.Runner):
         if secret_pattern(system) or secret_pattern(user):
             self.skipped += 1
             return None
+        if hide := idmask.active():  # an ID number in a title goes to no cloud model either
+            system, user = idmask.mask(system, hide), idmask.mask(user, hide)
         self.items += 1
         self.chars += len(system) + len(user)
         return super()._chat(system, user, **kw)
@@ -130,7 +132,9 @@ class CloudRunner(localllm.Runner):
 
 def find(config: dict | None = None) -> CloudRunner | None:
     """The configured cloud runner, or None when `cloudllm` is missing or incomplete, its key
-    variable is unset, or the base is not https."""
+    variable is unset, or the base is not https. Read from config.yaml (no `config`: the
+    automatic path), also None while `egress.allowed` says cloud processing is off (G19)."""
+    auto = config is None
     if config is None:
         from keepfold.taint import config as load_config
         config = load_config()
@@ -153,6 +157,8 @@ def find(config: dict | None = None) -> CloudRunner | None:
         return None
     n = c.get("max_items")
     n = n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else MAX_ITEMS
+    if auto and not egress.allowed("cloudllm.py", stamp=True):  # the run it starts is its last run
+        return None
     return CloudRunner("openai", base.rstrip("/"), model.strip(), provider=provider, key=key,
                        max_items=n, local_server=c.get("local_server") is True)
 

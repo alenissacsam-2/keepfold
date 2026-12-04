@@ -59,6 +59,17 @@ def _parse_problems(vault: Vault, path: Path, rel: str) -> list[str]:
     return []
 
 
+def _copy_if_there(src, dst):
+    """copy2, skipping a file that vanished since copytree listed it (git's maintenance.lock,
+    a SQLite -journal); a file that exists but cannot be read still fails the copy."""
+    try:
+        return shutil.copy2(src, dst)
+    except FileNotFoundError:
+        if Path(src).exists():
+            raise
+        return dst
+
+
 def _replay(root: Path) -> subprocess.CompletedProcess:
     return subprocess.run([*REPLAY, str(root)], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", timeout=300)
@@ -72,7 +83,7 @@ def check(root: Path, receipts: list[tuple[str, str]] = (),
     problems: list[str] = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         copy = Path(tmp) / "vault"
-        shutil.copytree(root, copy, symlinks=True)
+        shutil.copytree(root, copy, symlinks=True, copy_function=_copy_if_there)
         vault = Vault(copy)
 
         for path, digest in receipts:

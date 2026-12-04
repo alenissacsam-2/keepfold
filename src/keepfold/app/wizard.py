@@ -36,12 +36,12 @@ MODELS = [
      "tradeoff": "Fast on any computer; good enough to sort pages into topics."},
     {"id": "4b", "label": "Qwen 3.5 4B", "min_gb": 6, "ollama": "qwen3.5:4b",
      "lms": "qwen/qwen3.5-4b", "size": "about 3 GB", "bytes": 3 * 10**9,
-     "tradeoff": "Better one-line summaries; wants 6 GB of graphics memory or RAM."},
+     "tradeoff": "Better one-line summaries."},
     {"id": "9b", "label": "Qwen 3.5 9B", "min_gb": 10, "ollama": "qwen3.5:9b",
      "lms": "qwen/qwen3.5-9b", "size": "about 6 GB", "bytes": 6 * 10**9,
-     "tradeoff": "The best answers; slow without 10 GB or more."},
+     "tradeoff": "The best answers."},
 ]
-EMBED = {"size": "about 150 MB", "source": "huggingface.co"}
+EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
 # council 18 Nov: connect first (the first useful result; recall falls back to keywords until
 # the search model is in), then the search model; the multi-GB local model is optional
 ORDER = ("vault", "connect", "embed", "history", "llm")
@@ -141,12 +141,10 @@ def hardware() -> dict:
             "label": f"{gb:g} GB of memory ({none})" if gb else "memory size unknown"}
 
 
-def recommend(gb: float | None, kind: str = "gpu") -> str:
-    """≤ 4 GB → 2B, 6–8 GB → 4B, ≥ 10 GB → 9B (sizes in between round down); without an
-    NVIDIA card ("ram") at most 4B, since 9B runs slowly there (it stays selectable)."""
-    if gb is None or gb < 6:
-        return "2b"
-    return "4b" if gb < 10 or kind != "gpu" else "9b"
+def recommend() -> str:
+    """The 2B on every computer (owner rule: nothing larger by default). The 4B and 9B stay
+    offered under More sizes, for a laptop that can run them."""
+    return "2b"
 
 
 def model(id: str) -> dict:
@@ -291,6 +289,26 @@ def _have(m: dict, ollama: list[str] | None, lms: list[dict]) -> dict:
                             r["key"].lower().endswith("/" + key.split("/")[-1]) for r in lms)}
 
 
+def installed(ollama: list[str] | None, lms: list[dict]) -> list[dict]:
+    """Every chat model the runners hold now, Ollama's first (the Local model page's list:
+    embedding models left out by the chat's name rule)."""
+    from keepfold import localllm
+    rows = [{"model": n, "runner": "ollama", "name": n, "params": "", "size": None}
+            for n in ollama or []]
+    rows += [{"model": r["key"], "runner": "lmstudio", "name": r["name"],
+              "params": r["params"], "size": r["size"]} for r in lms]
+    return [r for r in rows if not localllm._NOT_CHAT.search(r["model"])]
+
+
+def _holds(row: dict, want: str) -> bool:
+    """`want` (case, an `@sha256:` digest and Ollama's `:latest` ignored) is this model, by its
+    name or, in LM Studio, its key with or without the publisher."""
+    w = want.split("@", 1)[0].lower()
+    names = {row["model"].lower(), row["name"].lower()}
+    return bool(names & {w, w + ":latest"}) or (
+        row["runner"] == "lmstudio" and row["model"].lower().split("/")[-1] == w.split("/")[-1])
+
+
 def state(root: Path | None, scanned: dict | None = None) -> dict:
     v = status.vault(root)
     e = status.embedding(root if v["ok"] else None)
@@ -299,8 +317,13 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
     lms = status.kept(("lms_models", None), status.lms_models) if lms_exe else []
     hw = hardware()
     models = [{**m, "have": _have(m, ollama, lms)} for m in MODELS]
+    have = installed(ollama, lms)
     cfg = status.config().get("localllm")
     cfg = cfg if isinstance(cfg, dict) else {}
+    want, by = str(cfg.get("model") or ""), cfg.get("runner")
+    held = bool(want) and (
+        (by not in RUNNERS and bool(cfg.get("url")))  # llama.cpp etc.: no model list to check
+        or any(_holds(x, want) for x in have if by not in RUNNERS or x["runner"] == by))
     from keepfold import cli
     o_state = _ollama_state(ollama)
     l_state = "not_installed" if lms_exe is None else "running" if q["server_port"] else "stopped"
@@ -317,9 +340,10 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
                    "lmstudio": {"found": lms_exe is not None, "page": LMSTUDIO_PAGE,
                                 "state": l_state},
                    "install": install_plan()},
-        "model": {"done": any(m["have"]["ollama"] or m["have"]["lmstudio"] for m in models),
-                  "hardware": hw, "recommend": recommend(hw["gb"], hw["kind"]), "options": models},
-        "test": {"done": cfg.get("enabled") is True and bool(cfg.get("model")),
+        "model": {"done": bool(have), "hardware": hw, "recommend": recommend(),
+                  "options": models, "installed": have},
+        # done: the configured runner holds the configured model, whatever its name, and it is on
+        "test": {"done": cfg.get("enabled") is True and held,
                  "model": cfg.get("model"), "runner": cfg.get("runner")},
         "history": (h := status.history(root if v["ok"] else None, scanned or {}))
         | {"done": bool(h.get("imported"))},
@@ -390,6 +414,55 @@ def embed(job, root: Path | None) -> dict:
     """`keepfold model download` (the only path that fetches the search model)."""
     return actions.run_proc(job, [_keepfold(), "model", "download",
                                   *(["--vault", str(root)] if root else [])], env=proxy_env())
+
+
+def use_model(job, root: Path | None, preset: str) -> dict:
+    """Setup's Use this model (SEARCH4d), the owner's consent: `search_model` set as `keepfold
+    model use` sets it, then `keepfold model download --preset` (the CLI's download, then its
+    low-priority build of the preset's stores). A stop or failure that left search on its old
+    model puts the old choice back."""
+    from keepfold import cli, semantic
+    was = semantic.chosen()
+    cli._write_config(search_model=preset)
+    out = actions.run_proc(job, [_keepfold(), "model", "download", "--preset", preset,
+                                 *(["--vault", str(root)] if root else [])], env=proxy_env())
+    if not out["ok"] and semantic.active(root) != preset:
+        cli._write_config(search_model=was)
+    return out
+
+
+def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
+    """Setup's Search model card (SEARCH4d): each preset's size and memory (semantic.PRESETS),
+    the one search uses (None until one is downloaded), this computer's memory, and the status
+    line of the last Use this model job (`job`, of `preset`), None when there is none to show;
+    `retry`: the preset Try again starts again."""
+    from keepfold import semantic
+    from keepfold.vault import Vault
+    names, now = status.SEARCH_NAMES, semantic.active(root)
+    use = now if semantic.downloaded(now) else None
+    busy = bool(job is not None and job.running)
+    line = retry = None
+    if job is not None:
+        r = job.result if isinstance(job.result, dict) else {}
+        keeps = f"Search keeps using {names[now]}"
+        if busy and not semantic.downloaded(preset):
+            line = "Downloading…"
+        elif use == preset:
+            line = f"Ready. Search now uses {names[preset]}."
+        elif busy:
+            pages = None
+            try:  # read while the build writes: a busy store gives no counts, never an error
+                pages = semantic.progress(Vault(root), preset)["pages"] if root else None
+            except Exception:  # noqa: BLE001
+                pass
+            line = (f"Building its index: {pages[0]} of {pages[1]} pages. {keeps} until it is "
+                    "done." if pages else f"Building its index. {keeps} until it is done.")
+        elif job.error or (r.get("ok") is False and not r.get("cancelled")):
+            reason = str(job.error or (r.get("lines") or ["it failed"])[-1]).rstrip(". ")
+            line, retry = f"It stopped: {reason}. {keeps}.", preset
+    return {"presets": [{"id": p, "name": names[p], "size": s["size"], "ram": s["ram"],
+                         "licence_url": s["licence_url"]} for p, s in semantic.PRESETS.items()],
+            "in_use": use, "ram_gb": _ram_gb(), "line": line, "retry": retry, "busy": busy}
 
 
 def voice(job) -> dict:
@@ -774,3 +847,114 @@ def test_and_save(job, id: str, runner: str) -> dict:
         "enabled": True, "model": name, "runner": runner}})
     job.say(f"saved: localllm on, {name} ({runner})")
     return {**out, "lines": [*out["lines"], f"saved: local model on, {name}"]}
+
+
+# ---- FIRST screen 2: the Restart helper (Windows first, PLAN §13.0) ----------------------------
+
+# The AI apps it restarts: (Start menu name, folders their program runs from). Claude Code's own
+# claude.exe runs from ~/.local/bin, never from these, so a terminal chat is never ended.
+RESTART = {"claude-desktop": ("Claude", ("\\AnthropicClaude\\", "\\WindowsApps\\Claude_")),
+           "cursor": ("Cursor", ("\\Programs\\cursor\\",)),
+           "vscode": ("Visual Studio Code", ("\\Microsoft VS Code\\",))}
+RESTART_WAIT_S = 15
+CLOSE_ASK_S = 5  # how long an app asked to close gets before it is ended
+_PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+
+
+def _image_paths() -> list[tuple[int, str]]:
+    """(pid, full exe path) of each process this user may query (Windows): Win32 calls, never
+    a program, since a page load asks it (A1/A10). Raises OSError when there is no list."""
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.K32EnumProcesses.argtypes = (ctypes.POINTER(w.DWORD), w.DWORD, ctypes.POINTER(w.DWORD))
+    k.OpenProcess.restype = w.HANDLE
+    k.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
+    k.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR,
+                                             ctypes.POINTER(w.DWORD))
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    n, got = 2048, w.DWORD()
+    while True:  # a full array may have cut the list short: ask again with a bigger one
+        pids = (w.DWORD * n)()
+        if not k.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(got)):
+            raise OSError("no process list")
+        if got.value < ctypes.sizeof(pids):
+            break
+        n *= 2
+    out, buf = [], ctypes.create_unicode_buffer(1024)
+    for pid in pids[:got.value // ctypes.sizeof(w.DWORD)]:
+        if not (h := k.OpenProcess(0x1000, False, pid)):  # PROCESS_QUERY_LIMITED_INFORMATION
+            continue
+        size = w.DWORD(len(buf))
+        if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+            out.append((pid, buf.value))
+        k.CloseHandle(h)
+    return out
+
+
+def _apps_running() -> list[tuple[int, str]]:
+    """(pid, RESTART id) of each process running from a RESTART folder (by path: the Claude
+    Code CLI is a claude.exe too); [] off Windows or when the list cannot be read."""
+    if sys.platform != "win32":
+        return []
+    try:
+        procs = _image_paths()
+    except OSError:
+        return []
+
+    def app(path: str) -> str | None:
+        p = path.casefold()
+        return next((i for i, (_, fs) in RESTART.items() if any(f.casefold() in p for f in fs)),
+                    None)
+    return [(pid, a) for pid, path in procs if (a := app(path))]
+
+
+def running(ids) -> list[str]:
+    """Which of these apps run now: the Restart helper's rows."""
+    procs = _apps_running() if ids else []
+    return [i for i in ids if any(a == i for _, a in procs)]
+
+
+def _wait(id: str, up: bool, secs: float | None = None) -> bool:
+    deadline = time.monotonic() + (RESTART_WAIT_S if secs is None else secs)
+    while (id in running([id])) != up:
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.5)
+    return True
+
+
+def restart(job, id: str) -> dict:
+    """The Restart helper, after the user said yes: end the app's processes, then open it again
+    from the Start menu (shell:AppsFolder), and check it runs."""
+    if id not in RESTART or sys.platform != "win32":
+        raise ValueError("Keepfold can restart Claude Desktop, Cursor and VS Code on Windows.")
+    name = RESTART[id][0]
+    if pids := [p for p, a in _apps_running() if a == id]:
+        job.say(f"closing {name}")
+        which = [x for p in pids for x in ("/PID", str(p))]
+        # asked first, so an editor can keep unsaved work; forced only if it is still open (an
+        # app that closes to the tray, as Claude Desktop does)
+        targets._run(["taskkill", "/T", *which], timeout=30)
+        if not _wait(id, False, CLOSE_ASK_S):
+            targets._run(["taskkill", "/T", "/F", *which], timeout=30)
+        if not _wait(id, False):
+            return {"ok": False, "lines": [f"{name} did not close. Quit it yourself, then open "
+                                           "it again."]}
+    ok, out = targets._run([*_PS, f"(Get-StartApps | Where-Object Name -eq '{name}' | "
+                            "Select-Object -First 1).AppID"], timeout=30)
+    app = out.strip().splitlines()[-1].strip() if ok and out.strip() else ""
+    if not app:
+        return {"ok": False, "lines": [f"{name} is closed. Open it again from the Start menu."]}
+    job.say(f"opening {name}")
+    from keepfold._proc import NO_WINDOW
+    try:
+        actions._popen(["explorer.exe", f"shell:AppsFolder\\{app}"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                       creationflags=NO_WINDOW)
+    except OSError as e:
+        return {"ok": False, "lines": [f"{name} is closed and did not open again ({e}). Open "
+                                       "it from the Start menu."]}
+    if not _wait(id, True):
+        return {"ok": False, "lines": [f"{name} did not open again. Open it from the Start "
+                                       "menu."]}
+    return {"ok": True, "lines": [f"{name} restarted."]}

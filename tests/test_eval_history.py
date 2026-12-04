@@ -33,7 +33,7 @@ def test_runs_pair_only_on_the_same_day_and_index_across_commits(root, monkeypat
     first = run(root, "aaa", monkeypatch)
     assert "no earlier run on this day and index" in first and "(too few)" in first
     rows = recall_rows(root)
-    assert {r["variant"] for r in rows} == {"current", "rrf", "no-downrank"}  # no reranker
+    assert {r["variant"] for r in rows} == {"current", "rrf", "no-downrank"}
     cur = next(r for r in rows if r["variant"] == "current" and r["metric"] == "recall@3")
     assert cur["n"] == 1 and cur["value"] == cur["baseline_value"] == 1.0
 

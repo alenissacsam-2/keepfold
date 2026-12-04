@@ -173,6 +173,38 @@ def test_core_in_instructions_per_client(vroot, monkeypatch):
     assert instructions(vroot, "claude-ai") == f"{plain}\n\n{core}"
 
 
+def test_core_in_instructions_picks_lines_within_500(vroot):
+    """A29: whole lines are picked to fit 500 directly: a line that does not fit is skipped and
+    a shorter later one still rides along; tools/list's 700 keeps all three."""
+    a, b = "- A" + "a" * 297, "- B" + "b" * 147
+    note(vroot, "me/core.md", "id: core\n", f"# Core\n\n## Core\n{a}\n{b}\n- Short one.\n")
+    got = instructions(vroot, "claude-ai").split("\n\n")[-1]
+    assert got == f"{HEAD}\n{a}\n- Short one." and len(got) <= mcp_server.CORE_INSTRUCTIONS_MAX
+    assert f"{a}\n{b}\n- Short one." in tools(vroot, "claude-ai")["keepfold_prime"]
+
+
+def test_core_in_instructions_and_tools_masks_ids(vroot):
+    """idmask: an ID number in a core line is hidden in the instructions as in tools/list;
+    `keepfold mcp --private` (local models only) shows it in both."""
+    note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n- My PAN is ABCPE1234F.\n")
+    hidden = "[PAN hidden from cloud apps]"
+    for kw, shown in (({}, hidden), ({"private": True}, "ABCPE1234F")):
+        got = (instructions(vroot, "claude-ai", **kw),
+               tools(vroot, "claude-ai", **kw)["keepfold_prime"])
+        for text in got:
+            assert f"- My PAN is {shown}." in text
+            assert ("ABCPE1234F" in text) == (shown != hidden)
+
+
+def test_core_in_five_profile_instructions(vroot):
+    """TOOLS5: a "five" client gets INSTRUCTIONS_FIVE, then its core."""
+    profiles.save(Vault(vroot), {"profiles": [{"match": "claude-ai", "scopes": ["all"],
+                                               "tools": "five"}], "unknown": ["core"]})
+    assert instructions(vroot, "claude-ai") == (f"{mcp_server.INSTRUCTIONS_FIVE}\n\n{HEAD}\n"
+                                                "- Answer in short sentences.\n"
+                                                "- Never use semicolons.")
+
+
 def _prefix(root, client, monkeypatch, now):
     """Everything a client caches in its prompt prefix from the server: the instructions and
     each tool's name, description and annotations, at server time `now`."""

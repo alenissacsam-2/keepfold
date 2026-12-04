@@ -3,7 +3,7 @@ A mixin of `keepfold.mcp_server.Keepfold`."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import access, chats, learning_eval, levels, loops, planner, prime, render
@@ -34,6 +34,8 @@ from keepfold.mcp_server import (
 from keepfold.prime import CONTEXT_MAX
 from keepfold.reflect import unconfirmed
 from keepfold.vault import ID_RE, VaultError, invalid, is_private
+
+LOOP_LATE_DAYS = 7  # an open loop this many days past its due is asked about on the home card
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -75,7 +77,8 @@ class StudyTools:
             mode=mode, today=today,
             assessments=planner.assessments(self.vault),
             open_mistakes=[(titles.get(m.id, m.id), m.count) for m in open_m], date=today_s,
-            deadlines=planner.deadlines(self.vault, today_s))
+            deadlines=planner.deadlines(self.vault, today_s),
+            overdue=planner.overdue_plans(self.vault, today_s))
         extra = {}
         if mode == "week":
             w = extra["week"] = planner.week_summary(self.vault, self.catalog, now=s.started)
@@ -132,6 +135,7 @@ class StudyTools:
                                      kv[0]))
         # idea loops are never shown as (overdue) commitments (COACH-6)
         open_loops = sorted(loops.loops(self.vault), key=lambda r: r["loop_type"] == "idea")
+        late = (date.fromisoformat(today_s) - timedelta(days=LOOP_LATE_DAYS)).isoformat()
         week = planner.week_summary(self.vault, self.catalog, now=s.started)
         moved = [c for c in week["changed"] if c["after"] == "solid" and c["id"] not in hide]
         unlearned = chats.unlearned_count(self._learned())  # G3: past chats to learn from
@@ -154,7 +158,10 @@ class StudyTools:
             unconfirmed=(waiting := len(unconfirmed(self.vault, today_s)[0])),
             revisit=[r["id"] for r in loops.follow_ups(self.vault, today_s)],
             edits=self._ambient_edits(s.id), unlearned=unlearned,
-            undated=self._undated(today_s), studies=dashboard.studies(self.vault, events))
+            undated=self._undated(today_s), studies=dashboard.studies(self.vault, events),
+            overdue=[p["id"] for p in planner.overdue_plans(self.vault, today_s)],
+            late_loops=sum(1 for r in open_loops if r["loop_type"] != "idea" and r["due"]
+                           and r["due"][:10] < late))
         return {"session": s.id, "mode": "home", "display": display, "unlearned": unlearned,
                 "contract": self._contract(None, []),
                 "preferences": self._home_preferences(),
@@ -184,12 +191,9 @@ class StudyTools:
                 "calibrating": None if ok else {"n": pairs, "need": learning_eval.MIN_PAIRS}}
 
     def _undated(self, today_s: str) -> list[str]:
-        """Pending, non-private assessments with no date or a past one: the exam clock skips
-        them until a date (or a result) goes in. `unknown` outcomes are never listed."""
-        private = {n.id for n in self.vault.iter_notes("assessment") if is_private(n)}
-        return [a["id"] for a in planner.assessments(self.vault)
-                if (a["outcome"] or "pending") == "pending" and a["id"] not in private
-                and str(planner._day(a["date"] or "") or "") < today_s]
+        """Non-private tests that need a date or a result (planner.unsettled): the exam clock
+        skips them until one goes in. `unknown` outcomes are never listed."""
+        return [r["id"] for r in planner.unsettled(planner.assessments(self.vault), today_s)]
 
     def _ambient_edits(self, sid: str) -> list[dict]:
         """SEC-1: sessions outside a /keepfold study mode that patched the teaching contract or

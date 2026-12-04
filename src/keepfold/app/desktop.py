@@ -32,13 +32,13 @@ import os
 import shlex
 import sys
 import threading
-import traceback
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from keepfold import atomic
 from keepfold.app import server, status
+from keepfold.secret_rules import log_exc
 
 AUTOSTART = "Keepfold"  # the HKCU Run value: `"<Keepfold.exe>" -m keepfold.app.launch --hidden`
 AUTOSTART_ID = "io.github.alenissacsam-2.keepfold"  # the app's LaunchAgent label (bundle id)
@@ -55,13 +55,17 @@ ICON = Path(__file__).resolve().parent.parent / "assets" / "keepfold.ico"  # scr
 ICON_PNG = ICON.with_suffix(".png")
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
 AMBER, GROUND = "#ffb000", "#0b0b0a"  # app.css's night --lit and --ground
-NOTIFY = ("reviews", "exams", "jobs", "updates")  # app.notify in config.yaml, all on by default
+# app.notify in config.yaml: on by default, but OPT_IN ones only when explicitly true
+NOTIFY = ("reviews", "exams", "jobs", "updates", "letter")
+OPT_IN = ("letter",)  # D-6: the morning letter's notification is silent unless turned on
+LETTER_HOURS = (6, 12)  # D8 §7.3: after 06:00, while the letter's Morning card shows
 EXAM_DAYS = (3, 1)
 FIRST_S, EVERY_S = 60, 30 * 60  # the first daily check after start, then every 30 minutes
 KEEP_DAYS = 40  # a sent notification's key is remembered this long
 SM_SHUTTINGDOWN = 0x2000
 GWL_EXSTYLE, WS_EX_TOOLWINDOW = -20, 0x80
 SLEEP_S = 60  # this long in the tray, the page sleeps (WebView2's TrySuspendAsync)
+SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (memory receipts, RCPT)
 # quick capture's global hotkey (app.hotkey in config.yaml): choice -> (modifiers, key, label)
 MOD_ALT, MOD_CONTROL, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x8, 0x4000
 VK_SPACE, VK_K = 0x20, 0x4B
@@ -207,8 +211,9 @@ def autostart_state() -> dict:
 
 
 def set_autostart(enabled: bool) -> dict:
-    """Start with Windows (Start at login on Mac and Linux) on or off. Either choice counts as
-    made, so the first-run default (`first_run`) never overrides it."""
+    """Start with Windows (Start at login on Mac and Linux) on or off, only on the user's click
+    (D-11: the first-run guide's ticked box, the tray, Settings). Either choice counts as made
+    (`autostart_asked`), so the guide's box shows it next time instead of its default."""
     from keepfold.app import bundle
     if bundle._mac_app():
         svc = _smapp()
@@ -239,17 +244,6 @@ def set_autostart(enabled: bool) -> dict:
     return autostart_state()
 
 
-def first_run(echo=print) -> None:
-    """The desktop app's first start turns Start with Windows (Start at login) on, once: the
-    owner's choice. Off Windows only the Keepfold app has it."""
-    if not _autostart_supported() or _app_cfg().get("autostart_asked") is True:
-        return
-    try:
-        set_autostart(True)
-    except (OSError, ValueError) as e:  # tried again at the next start
-        echo(f"Keepfold app: {autostart_label()} stays off ({e})")
-
-
 # ---- notifications ----------------------------------------------------------------------------
 
 
@@ -261,7 +255,7 @@ def update_check() -> bool:
 def notify_settings() -> dict:
     n = _app_cfg().get("notify")
     n = n if isinstance(n, dict) else {}
-    return {k: n.get(k) is not False for k in NOTIFY}
+    return {k: n.get(k) is True if k in OPT_IN else n.get(k) is not False for k in NOTIFY}
 
 
 def save_notify(body: dict) -> dict:
@@ -345,7 +339,7 @@ class Hotkey:
                     try:
                         self.on_press()
                     except Exception:  # noqa: BLE001  (a failed show never ends the hotkey)
-                        traceback.print_exc(limit=1)
+                        log_exc()
                 elif msg.message == WM_APP:
                     self._register(u)
         finally:
@@ -450,7 +444,7 @@ class MacHotkey:
         try:
             self.on_press()
         except Exception:  # noqa: BLE001  (a failed show never ends the hotkey)
-            traceback.print_exc(limit=1)
+            log_exc()
         return 0  # noErr
 
     def start(self) -> None:
@@ -564,7 +558,8 @@ class GnomeHotkey:
 
 def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
     """Today's (key, text) notes: reviews due and exams in 3 days or tomorrow, counted and named
-    from non-private concepts and assessments only. Each key is sent once (`Notifier.daily`)."""
+    from non-private concepts and assessments only; the morning letter's counts (opt-in, D-6).
+    Each key is sent once (`Notifier.daily`)."""
     from keepfold import planner
     from keepfold.catalog import Catalog
     from keepfold.events import local_day
@@ -584,6 +579,11 @@ def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
                 when = "tomorrow" if a["days"] == 1 else f"in {a['days']} days"
                 name = (a["company"] or a["id"])[:60]
                 out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", f"{name} test {when}"))
+    if on["letter"] and LETTER_HOURS[0] <= now.astimezone().hour < LETTER_HOURS[1]:
+        from keepfold.browse import titles
+        from keepfold.night import letter
+        if not titles.full_screen() and (text := letter.note(letter.build(vault, now))):
+            out.append((f"letter:{day}", text))  # once a letter; a full screen waits
     return out
 
 
@@ -826,7 +826,7 @@ def _native(win, fn) -> bool:
         form.Invoke(Func[Type](lambda: fn(form, control)))
         return True
     except Exception:  # noqa: BLE001  (closing at Quit; pythonnet's errors)
-        traceback.print_exc(limit=1)
+        log_exc()
         return False
 
 
@@ -890,6 +890,13 @@ def _sleep(form, control) -> None:
         control.CoreWebView2.TrySuspendAsync()
 
 
+def _hold(shown: bool) -> None:
+    """The window shown keeps the search model loaded (semantic.HOLD); hidden in the tray, the
+    idle drop applies again."""
+    from keepfold import semantic
+    semantic.HOLD = shown
+
+
 class Desktop:
     """One running app's window and tray icon (threads: see the module doc)."""
 
@@ -909,6 +916,7 @@ class Desktop:
         if self.win is None:
             server._open(server.start_url(self.app))
             return True
+        _hold(True)
         if self.fresh:
             self.fresh = False
             self.win.load_url(server.start_url(self.app))
@@ -935,7 +943,7 @@ class Desktop:
             try:
                 save_state("window", _place(self.win))
             except Exception:  # noqa: BLE001  (a place not remembered never blocks closing)
-                traceback.print_exc(limit=1)
+                log_exc()
         if self.quitting or self.tray is None or _shutting_down():
             return True
         if self._mac_quit():
@@ -949,6 +957,7 @@ class Desktop:
         """To the tray; SLEEP_S later, still there, its page sleeps: WebView2 pauses its
         timers and animations and lets Windows take the renderer's memory back, and wakes it
         when the window shows."""
+        _hold(False)
         if _native(self.win, _hide):
             self.sleep_later()
         else:
@@ -962,7 +971,7 @@ class Desktop:
             try:
                 _place_box_mac(self.box)
             except Exception:  # noqa: BLE001  (shown where it was rather than not at all)
-                traceback.print_exc(limit=1)
+                log_exc()
         if not _native(self.box, _show_box):
             self.box.show()
         return True
@@ -995,6 +1004,17 @@ class Desktop:
             return False
         self.quit()
         return True
+
+    def saves(self) -> bool:
+        """The tray's Recent saves (PLAN 4.1): the window on Tonight, whose Saves board lists
+        what each app saved today, with Undo."""
+        url = f"http://{server.HOST}:{self.app.port}/manage?t={self.app.token}#tonight"
+        if self.win is None:
+            server._open(url)
+            return True
+        self.fresh = False
+        self.win.load_url(url)
+        return self.show()
 
     def capture_label(self) -> str:
         key = self.hotkey.label() if self.hotkey is not None else None
@@ -1031,7 +1051,7 @@ class Desktop:
                 w.events.shown.wait(30)  # a window not yet started cannot be destroyed
                 w.destroy()
             except Exception:  # noqa: BLE001  (already gone)
-                traceback.print_exc(limit=1)
+                log_exc()
 
     def quit(self) -> None:
         """Quit in the tray or the window's menu, and logging out on Mac and Linux."""
@@ -1136,6 +1156,7 @@ def _tray(d: Desktop):
     icon = pystray.Icon("keepfold", _icon_image(), "Keepfold", pystray.Menu(
         item("Open Keepfold", lambda: d.show(), default=True),
         item(lambda _: d.capture_label(), lambda: d.capture()),
+        item(SAVES, lambda: d.saves()),
         item(autostart_label(), lambda: d.toggle_autostart(),
              checked=lambda _: autostart_state()["enabled"]),
         pystray.Menu.SEPARATOR,
@@ -1152,6 +1173,7 @@ def _window_menu(d: Desktop, menu) -> list:
     return [menu.Menu("Keepfold", [
         menu.MenuAction("Open Keepfold", d.show),
         menu.MenuAction(d.capture_label(), d.capture),
+        menu.MenuAction(SAVES, d.saves),
         menu.MenuAction(autostart_label(), d.toggle_autostart),
         menu.MenuSeparator(),
         menu.MenuAction("Quit", d.quit)])]
@@ -1205,6 +1227,7 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     srv, app, url = server.start(root, port=port, echo=echo, idle=False)
     d = app.desktop = Desktop(app, url)
     d.fresh = hidden
+    _hold(not hidden)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True,
                      name="keepfold-app-http").start()
     try:
@@ -1218,8 +1241,6 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     notes = Notifier(app, d.notify)
     app.jobs.on_end = notes.job_ended
     threading.Thread(target=notes.loop, args=(echo,), daemon=True, name="keepfold-notify").start()
-    if not smoke:  # a CI check never turns Start at login on
-        first_run(echo)
     echo(f"Keepfold app: {url.split('?')[0]}")  # never the key (?t=): stdout may be a shared log
     echo("Closing the window keeps Keepfold in the tray; Quit there stops it.")
     try:

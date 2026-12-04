@@ -17,7 +17,7 @@ Read and update the user's model **only through the `keepfold_*` tools**.
   - Topic: `keepfold_log(kind="touch", payload={ids})` with prime's `touch`.
   - You explained a concept: if new, `keepfold_add(kind="concept", title=…, parent=…)` first; then `keepfold_log(kind="taught", payload={concept, summary})`, once per chat.
   - You asked, they answered: `keepfold_ask` before, `keepfold_grade` after (`modes/grading.md`).
-  - Source → `resource`; lasting idea → `note`; a choice they may revisit → `decision`; a life fact → `keepfold_patch` me/…; a real talk ends → `journal` line.
+  - Source → `resource`; lasting idea → `note`; a choice they may revisit → `decision`; a life fact → `keepfold_patch` me/…; a real talk ends → `journal` line; an exam, OA or interview → `assessment` with `fields.date`, never a loop; a study plan or sprint → `track` (`modes/graph.md`).
   - About them: their own words → `keepfold_patch` with `user_confirmed=true`, quoting them; your inference → without it (a guess); ask only if it contradicts them.
   - Skip small talk; never save secrets; update a near-duplicate instead of adding.
 - No Keepfold tools (`keepfold_*`)? Say once Keepfold needs the desktop app.

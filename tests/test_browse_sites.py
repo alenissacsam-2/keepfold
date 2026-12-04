@@ -383,6 +383,7 @@ def _synthetic(n_visits: int, n_sites: int):
 
 
 @pytest.mark.slow  # about 20 s here: 2,000 site pages written through the vault
+@pytest.mark.perf  # its time bounds need the machine alone
 def test_sixty_thousand_visits_build_in_reasonable_time(tmp_path):
     v = Vault(tmp_path)
     items = _synthetic(60_000, 2_000)

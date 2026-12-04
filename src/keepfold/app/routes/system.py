@@ -51,17 +51,21 @@ class SystemRoutes:
         when the owner undid most of the lines fact_harvest saved (fact_harvest.ledger)."""
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
+        from keepfold.night.ledger import legacy
         try:
             v = self._vault()
             events = list(EventLog(v).iter_events())
-            led = review.ledger(events)
+            led = review.ledger(events, legacy(v))
             undone = fact_harvest.ledger(v, events)
         except Exception:  # noqa: BLE001  (a Status row must never cost the board)
             return []
+        night = {"night_facts", "night_pages"}  # their rejects are undos (review.ledger)
         rows = [{"id": f"review-{p}", "label": "Review", "state": "warn",
                  "value": f"{review.PRODUCERS[p]} paused",
-                 "detail": f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
-                           "of these cards, so Review stopped offering them.", "resume": p}
+                 "detail": (f"Keepfold stopped adding these after you undid {x['reject']} of the "
+                            f"last {x['accept'] + x['reject']}." if p in night else
+                            f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
+                            "of these cards, so Review stopped offering them."), "resume": p}
                 for p, x in led.items() if x["paused"]]
         if undone["paused"] and not led[fact_harvest.PRODUCER]["paused"]:
             n = undone["accept"] + undone["reject"]
@@ -98,13 +102,13 @@ class SystemRoutes:
                 "auto": desktop.update_check()}
 
     def update_quietly(self) -> None:
-        """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a
-        newer release is downloaded and checked (installer), or its command noted (dev), or
-        only notified (app: Mac/Linux never download unasked, D22), then
-        shown as Restart to update and notified once per version. Never applied here. Skipped
-        while `app.update_check` is off (read each pass); the buttons work either way."""
-        from keepfold.app import desktop
-        if not desktop.update_check():
+        """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a newer
+        release is only notified (installer and app: nothing downloads unasked, D22 and D-20;
+        Update now downloads it), or its command noted and shown (dev), once per version. Never
+        applied here. Skipped while `egress.allowed("update.py")` says no (`app.update_check`
+        off, read each pass); the buttons work either way. Each pass stamps its last run."""
+        from keepfold import egress
+        if not egress.allowed("update.py", stamp=True):
             return
         info, cur = update.latest(), update.current()
         if info.get("waiting") or not update.newer(info["version"], update.parse_version(cur)):
@@ -113,16 +117,10 @@ class SystemRoutes:
         if self.update_ready and self.update_ready["version"] == version:
             return
         ready = {"version": version, "mode": update.mode(), "notes_url": info["notes_url"]}
-        if ready["mode"] == "app":  # D22: Mac/Linux only tell; the download waits for a click
+        if ready["mode"] != "dev":  # D22, D-20: only tell; the download waits for Update now
             self._notify_update(version, f"Keepfold {version} is available")
             return
-        if ready["mode"] == "installer":
-            dest = update.dest_dir(info)
-            actions.sweep_updates(dest)
-            if update.download(info, dest, None, self.stop) is None:  # the app is stopping
-                return
-        else:
-            ready["command"] = update.command(info["tag"])
+        ready["command"] = update.command(info["tag"])
         self.update_ready = ready
         self._notify_update(version, f"Keepfold {version} is ready: restart to update")
 
@@ -174,6 +172,7 @@ class SystemRoutes:
             info, out = self._check(job)
             if not out["newer"]:  # the same or a lower version is never installed
                 return {**out, "launched": False}
+            self._backup_first(job)
 
             def said(got, total):
                 job.say(f"downloaded {got >> 20} of {total >> 20} MB")
@@ -190,6 +189,20 @@ class SystemRoutes:
             threading.Timer(2, self.stop.set).start()  # the page reads the result first
             return {**out, "launched": True}
         return self.jobs.start("Updating Keepfold", "update", run, cancellable=True)
+
+    def _backup_first(self, job) -> None:
+        """D7 §6: an `update` backup before a new version runs, unless the last backup is under a
+        day old. A refusal (no free space) stops the update with its reason."""
+        import time
+
+        from keepfold import backup
+        if self.root is None or not (self.root / ".keepfold").is_dir():
+            return
+        last = backup.last(self.root)
+        if last is not None and time.time() - last.stat().st_mtime < 86400:
+            return
+        job.say("backing up the vault first")
+        backup.backup(self.root, reason="update")
 
     def _swap(self, job, info: dict, out: dict, said, close: list[int]) -> dict:
         """Mac/Linux Update now (D22: only on this click): download this computer's file, swap
@@ -235,7 +248,12 @@ class SystemRoutes:
         return {"welcome_done": True}
 
     def backup(self, body: dict) -> dict:
+        from keepfold import backup as backup_mod
+        from keepfold.vault import PRIVATE_BROWSE_DIR
         root = self.need_root()
+        # D-16: a copy that holds private notes or private browsing
+        if backup_mod.private_files(root) or any((root / PRIVATE_BROWSE_DIR).rglob("*.md")):
+            self.need_private()
         return self.jobs.start("Backing up the vault", "vault",
                                lambda job: actions.backup(job, root))
 

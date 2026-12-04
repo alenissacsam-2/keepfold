@@ -214,3 +214,10 @@ def test_speed_on_5k_pages(root, home):
     print(f"5k pages: {first['written']} pages in {took:.2f} s, unchanged pass {again:.3f} s, "
           f"one note changed {changed:.2f} s ({one['written']} written)")
     assert one["written"] <= 6 and took < 60 and again < 1 and changed < 10
+
+
+def test_a_date_like_id_that_is_no_date_does_not_stop_the_pass(vault):
+    """CHAT-SORTING-3DEC §8.10: an id holding a digit run shaped like a day ("1234-56-78") gave
+    page_date a day date.fromisoformat refuses, and rollups.run failed (ValueError) every run."""
+    note(vault.root, "notes/ticket-1234-56-78.md", "title: Ticket\n", "# Ticket\n\nA ticket.")
+    assert rollups.run(vault)["written"] > 0

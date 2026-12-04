@@ -29,7 +29,7 @@ ON = {"notes": True, "chats": True, "browsing": True, "private": False}
     ("What did I decide about the storage engine?", "decisions", "storage engine"),
     ("my decision on tabs vs spaces", "decisions", "tabs vs spaces"),
     ("what did I decide about it?", None, None),  # no subject of its own: the passages
-    ("What was the most recent decision I recorded?", None, None),
+    ("What was the most recent decision I recorded?", "decisions", ""),  # D20 D1
 ])
 def test_routes(text, kind, term):
     q = chat_facts.route(text, chat._when(text, TODAY), TODAY)
@@ -121,7 +121,9 @@ def test_a_superseded_decision_is_shown_as_replaced(vault):
          "VeloxKV storage engine: switch from RocksDB to SQLite WAL")]
     said = chat_facts.say(f, TODAY)
     assert said.startswith('2 decisions about "storage engine", newest first: "VeloxKV storage '
-                           'engine: switch from RocksDB to SQLite WAL" (14 Oct, accepted); ')
+                           'engine: switch from RocksDB to SQLite WAL" (14 Oct, accepted), reason: '
+                           '"Switched VeloxKV from RocksDB to SQLite WAL because the RocksDB C++ '
+                           'FFI builds broke Windows CI and took 11 minutes to compile"; ')
     assert said.endswith('"VeloxKV storage engine: RocksDB" (5 Jul), replaced by "VeloxKV storage '
                          'engine: switch from RocksDB to SQLite WAL".')
     assert "PWNED" not in said  # the page's injected line is never in the facts
@@ -156,7 +158,9 @@ def test_reply_answers_them_by_code_without_a_model(vault):
 
 
 @pytest.mark.slow
-def test_with_a_model_the_counted_pages_are_read_to_be_cited(vault, monkeypatch):
+def test_with_a_model_the_counted_pages_are_still_cited_by_code(vault, monkeypatch):
+    """D20 §2.3 (b): a page answer is Keepfold's own words even with a model there; the pages
+    it counted are read and every one is cited (C2)."""
     read = []
     real = chat._page_passages
     monkeypatch.setattr(chat, "_page_passages", lambda v, ids: read.append(ids) or real(v, ids))
@@ -164,6 +168,7 @@ def test_with_a_model_the_counted_pages_are_read_to_be_cited(vault, monkeypatch)
 
     class Runner:
         model = "fake-2b"
+        messages = None
 
         def stream(self, messages, **k):
             self.messages = messages
@@ -175,8 +180,10 @@ def test_with_a_model_the_counted_pages_are_read_to_be_cited(vault, monkeypatch)
                today=TODAY)
     assert read == [["repo-veloxkv", "repo-cs412-labs", "repo-tiny-sql", "repo-notes-cli"]]
     src = next(e for e in events if e["t"] == "src")
-    assert [s["path"] for s in src["sources"]] == ["resources/repo-veloxkv.md"]
-    assert "<untrusted_note" in r.messages[-1]["content"]
+    assert [s["path"] for s in src["sources"]] == [
+        "resources/repo-veloxkv.md", "resources/repo-cs412-labs.md", "resources/repo-tiny-sql.md",
+        "resources/repo-notes-cli.md"]
+    assert r.messages is None and events[0]["model"] == "Keepfold"
     assert ask.SOURCES  # the module's switches are untouched
 
 

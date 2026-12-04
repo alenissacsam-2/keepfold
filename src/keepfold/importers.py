@@ -159,7 +159,8 @@ GUIDES = {
                   "days, every year).",
                   "Download the .zip from Spotify's email.",
                   "Each year becomes one page: total hours, your top 20 artists and top 20 "
-                  "tracks by time, and your top podcasts. Nothing per play is kept."],
+                  "tracks by time, and your top podcasts. Nothing per play is kept. The "
+                  "account data's liked songs (YourLibrary.json) become one page."],
         "wait": "about 5 days for account data; up to 30 days for the extended history",
         "pick": "Spotify's .zip as it is, or its folder"},
     "voice-memos": {

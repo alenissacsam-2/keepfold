@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 
 import pytest
 
@@ -227,7 +228,7 @@ const out = {};
     // Try it: what to do while Keepfold cannot see the AI app, and the app's own Chat
     out.tryIt = stepOf('Try it').querySelectorAll('button').map((b) => b.textContent);
     // Connect: an empty file list is not shown; Claude Code's plugin route lists commands
-    DATA.routes['/api/connect'] = { vault: true, skill_zip: 'x', skill_zip_found: true, skill_url: 'u', instructions: 'USE KEEPFOLD', targets: [
+    DATA.routes['/api/connect'] = { vault: true, skill_zip: 'x', skill_zip_found: true, skill_url: 'u', instructions: 'USE KEEPFOLD', skill_stale: ['Claude Desktop: re-upload <b>keepfold-skill.zip</b>'], targets: [
       { id: 'claude-desktop', label: 'Claude Desktop', detected: false, connected: false, files: [], snippet: '', note: '', paste: 'Paste into Claude.' },
       { id: 'claude-code', label: 'Claude Code', detected: true, connected: false, files: ['settings.json'], snippet: 'claude plugin install keepfold', commands: true, note: '', paste: 'Paste into CLAUDE.md.' }] };
     // R32a: a pack's size switch moves the text, the count and the changed line; Copy records it
@@ -237,6 +238,7 @@ const out = {};
     DATA.routes['/api/connect/copied'] = { ok: true };
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'connect').fire('click');
     await tick();
+    out.stale = $('connect').querySelectorAll('.brow').filter((r) => r.querySelector('.ttl') && r.querySelector('.ttl').textContent === 'A skill copy is older than this Keepfold').map((r) => r.querySelector('.sub').textContent);
     out.whatLines = $('connect').querySelectorAll('details').filter((d) => d.querySelectorAll('p').length).map((d) => d.querySelectorAll('p').map((p) => p.textContent));
     // Copy instructions: only on a found app's row that needs a paste, with where to paste it
     const pastes = $('connect').querySelectorAll('.trow').map((r) => [r.querySelector('.ttl').textContent,
@@ -349,9 +351,13 @@ const out = {};
     const hwRow = L.querySelectorAll('.brow').find((r) => r.querySelector('.ttl').textContent === 'This computer');
     out.hwLine = hwRow.querySelector('.val').textContent;
     out.useBtn = llmBtn('Use ').textContent;
+    const mb = llmBtn('More sizes'), mbox = $('llm-more');  // the 4B and 9B: closed until asked
+    out.more = [[mb.getAttribute('aria-expanded'), mbox.hidden, mbox.textContent.includes('Larger:')]];
+    mb.fire('click');
+    out.more.push([mb.getAttribute('aria-expanded'), mbox.hidden]);
     llmBtn('Use ').fire('click');
     out.pullName = $('llm-pull').value;
-    DATA.routes['/api/llm/size'] = { name: 'qwen3.5:4b', bytes: 3e9, size: 'about 3.0 GB', source: 'ollama.com' };
+    DATA.routes['/api/llm/size'] = { name: 'qwen3.5:2b', bytes: 2e9, size: 'about 2.0 GB', source: 'ollama.com' };
     llmBtn('Download').fire('click');
     await tick();
     out.sized = fetched.filter((f) => f.path === '/api/llm/size').map((f) => f.body);
@@ -593,13 +599,14 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["groups"] == [["Ollama", ["qwen3.5:4b"]],
                              ["LM Studio", ["Qwen 3.5 2B · 2B · 2.0 GB"]]]
     assert out["chosen"] == "0" and out["loadOff"] == [True, False]
-    assert out["hwLine"] == "8 GB of graphics memory (NVIDIA) → Qwen 3.5 4B suits it"
+    assert out["hwLine"] == "8 GB of graphics memory (NVIDIA) → Qwen 3.5 2B suits it"
+    assert out["more"] == [["false", True, True], ["true", False]]
     # Deps A7: the size first (asked on the click), the download only after the confirm
-    assert out["useBtn"] == "Use qwen3.5:4b (about 3 GB)"
-    assert out["pullName"] == "qwen3.5:4b" and out["sized"] == [{"name": "qwen3.5:4b"}]
-    assert out["pullConfirm"] == ["Download qwen3.5:4b?", "Download",
-                                  "about 3.0 GB, from ollama.com.", False]
-    assert out["pulls"] == [{"name": "qwen3.5:4b"}]
+    assert out["useBtn"] == "Use qwen3.5:2b (about 2 GB)"
+    assert out["pullName"] == "qwen3.5:2b" and out["sized"] == [{"name": "qwen3.5:2b"}]
+    assert out["pullConfirm"] == ["Download qwen3.5:2b?", "Download",
+                                  "about 2.0 GB, from ollama.com.", False]
+    assert out["pulls"] == [{"name": "qwen3.5:2b"}]
     assert out["llmSaved"] == [{"model": "qwen3.5:4b", "runner": "ollama"}]
     assert out["updBefore"] == {"rows": ["Keepfold 0.1.0"], "asked": False}
     assert out["avail"] == {"rows": ["Keepfold 0.1.0", "Keepfold 0.2.0 is available"],
@@ -639,6 +646,8 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["noModels"] == [True, True, True] and out["ollamaWord"] == "installed, not running"
     assert out["current"] == ["Skip"] and out["reopened"] == ["Skipped", ["Hide"]]
     assert "Open Chat" in out["tryIt"]
+    # audit fix 17: shown as plain text, never as markup
+    assert out["stale"] == ["Claude Desktop: re-upload <b>keepfold-skill.zip</b>"]
     assert out["whatLines"] == [["Files:", "Commands Keepfold runs:"],  # found apps first
                                 ["Set up a vault first; the entry points at it."]]
     assert out["paste"] == [[  # a found app needing a paste: its line and Copy instructions
@@ -838,7 +847,102 @@ def test_setup_shows_numbered_steps_with_progress(root_committed, tmp_path, monk
     assert five["marks"][5] == "6" and five["current"] == ["Try it"]
 
 
-WELCOME = HARNESS[:HARNESS.index("const out = {};")] + r"""
+SEARCH_CARD = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors, runs: [] };
+const card = () => $('setup').querySelectorAll('.step').find((b) => b.querySelector('h2').textContent === 'Search model');
+const useBtn = (name) => card().querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Use this model: ' + name);
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    for (const v of DATA.variants) {
+      DATA.routes['/api/setup'] = v;
+      nav.querySelectorAll('button').find((b) => b.dataset.s === 'status').fire('click');
+      await tick();
+      nav.querySelectorAll('button').find((b) => b.dataset.s === 'setup').fire('click');
+      await tick();
+      const c = card();
+      out.runs.push({ paras: c.querySelectorAll('p').map((p) => p.textContent),
+        rows: c.querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelectorAll('.rec').map((x) => x.textContent),
+          r.querySelectorAll('.sub').map((s) => s.textContent), r.querySelector('.acts') ? r.querySelector('.acts').textContent : null]),
+        links: c.querySelectorAll('a').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]),
+        buttons: c.querySelectorAll('button').map((b) => b.getAttribute('aria-label') || b.textContent) });
+    }
+    // the last variant: 4 GB of memory. Best for meaning asks first; Cancel starts nothing
+    const posts = () => fetched.filter((f) => f.path === '/api/setup/embed').map((f) => f.body);
+    useBtn('Best for meaning').fire('click');
+    await tick();
+    out.dialog = [$('confirm').open, $('confirm-title').textContent, $('confirm-ok').textContent, $('confirm-body').textContent];
+    $('confirm-no').onclick();
+    await tick();
+    out.afterCancel = [$('confirm').open, posts()];
+    useBtn('Best for meaning').fire('click');
+    await tick();
+    $('confirm-ok').onclick();
+    await tick();
+    useBtn('Fast').fire('click');  // Fast never asks
+    await tick();
+    out.posts = posts();
+    card().querySelectorAll('button').find((b) => b.textContent === 'Try again').fire('click');
+    await tick();
+    out.retry = posts().slice(-1);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_setup_search_model_card_offers_both_models_and_warns_on_low_memory(
+        root_committed, tmp_path, monkeypatch):
+    """SEARCH4d: the card's fixed words with the table's sizes, In use or Use this model per
+    choice, the licence link, the status line alone while its job runs, Try again after a
+    failure, and under 8 GB a confirm before Best for meaning starts (Cancel starts nothing)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    routes = _sweep_routes(root_committed, monkeypatch)
+    base = routes["/api/setup"]
+    assert base["embed"]["in_use"] is None and base["embed"]["line"] is None
+
+    def variant(**kw):
+        v = json.loads(json.dumps(base))
+        v["embed"].update(kw)
+        return v
+
+    building = ("Building its index: 3 of 10 pages. Search keeps using Fast until it is done.")
+    stopped = "It stopped: Could not reach huggingface.co. Search keeps using Fast."
+    out = _run(node, tmp_path, "search", SEARCH_CARD, {"routes": routes, "stream": [], "variants": [
+        variant(in_use="fast"), variant(in_use="fast", busy=True, line=building),
+        variant(ram_gb=4.0, line=stopped, retry="meaning")]})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    idle, busy, low = out["runs"]
+    intro = ("Keepfold finds your notes by meaning with a model that runs on this computer. Pick "
+             "the one that suits it.")
+    hint = "Writing in Hindi or Malayalam? Best for meaning finds those notes much better."
+    licence = "Licence: Apache 2.0, with Gemma's prohibited use policy."
+    assert idle["paras"][1:] == [intro, hint]  # [0]: the step's own line
+    assert idle["rows"][:2] == [
+        ["Fast", ["default"], ["English first. About 65 MB to download and about 0.5 GB of memory.",
+                               "Licence: MIT."], "In use"],
+        ["Best for meaning", [], ["Better at meaning, and at Hindi, Malayalam and many other "
+                                  "languages. About 200 MB to download and about 2 GB of "
+                                  "memory.", licence], "Use this model"]]
+    from keepfold import semantic
+    assert idle["links"] == [[licence, semantic.PRESETS["meaning"]["licence_url"], "_blank"]]
+    assert "Use this model: Fast" not in idle["buttons"]
+    assert busy["paras"][1:] == [intro, building]  # the line alone: no choice while it runs
+    assert not [b for b in busy["buttons"] if b.startswith("Use this model")]
+    assert low["paras"][1:] == [intro, stopped, hint] and "Try again" in low["buttons"]
+    assert out["dialog"] == [True, "Best for meaning", "Use it anyway",
+                             "This computer has 4 GB of memory. Best for meaning is meant for 8 "
+                             "GB or more and may slow the computer while it builds its index."]
+    assert out["afterCancel"] == [False, []]
+    assert out["posts"] == [{"preset": "meaning"}, {"preset": "fast"}]
+    assert out["retry"] == [{"preset": "meaning"}]
+
+
+WELCOME =HARNESS[:HARNESS.index("const out = {};")] + r"""
 const out = { errors };
 const S = () => DATA.routes['/api/setup'];
 const wgBtn = (text) => $('wg-body').querySelectorAll('button').find((b) => b.textContent === text);
@@ -846,6 +950,7 @@ const state = () => ({ open: !!$('welcome').open, count: $('wg-count').textConte
   title: $('wg-title').textContent, next: $('wg-next').textContent, back: $('wg-back').hidden, done: !$('wg-state').hidden,
   now: $('wg-bar').getAttribute('aria-valuenow') });
 const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.method === 'POST').map((f) => f.body);
+const posted = (p) => fetched.filter((f) => f.path === p && f.method === 'POST').map((f) => f.body);
 (async () => {
   try {
     location.hash = DATA.hash || '';
@@ -860,72 +965,124 @@ const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.
       $('welcome-open').fire('click');  // Setup's header (Home's Help opens #welcome) reopens it at step 1
       await tick();
       out.reopened = state();
-      out.walk = [];
-      for (let i = 0; i < 5; i++) { $('wg-next').fire('click'); await tick(); out.walk.push(state()); }
+      // screen 1: the picks choose at most two boxes, in the plan's order; the model box is unticked
+      const labels = () => $('wg-body').querySelectorAll('label').map((l) => l.textContent);
+      out.you = { picks: $('wg-body').querySelectorAll('.chip').map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+        labels: labels(), embed: $('wg-embed').checked };
+      for (const p of ['working', 'remember', 'goals', 'student', 'remember']) { $('wg-pick-' + p).fire('click'); await tick(); }
+      out.you.asked = labels();
+      out.you.examples = ['goals', 'student'].map((p) => $('wg-a-' + p).getAttribute('placeholder'));
+      out.you.pressed = $('wg-body').querySelectorAll('.chip').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+      $('wg-a-goals').value = ' Clear the GATE exam by Feb 2027 ';
+      $('wg-a-goals').fire('input');
+      $('wg-embed').checked = true;
+      $('wg-embed').fire('change');
+      $('wg-next').fire('click');
+      await tick();
+      out.you.posts = posted('/api/setup/intent');
+      out.you.embedNow = posted('/api/setup/embed').length;  // not before the last screen
+      out.walk = [state()];
+      for (let i = 0; i < 2; i++) { $('wg-next').fire('click'); await tick(); out.walk.push(state()); }
+      out.embedAtLast = posted('/api/setup/embed');
       $('wg-back').fire('click');
       await tick();
       out.walk.push(state());
-      out.tour = [$('wg-body').querySelectorAll('h3').map((x) => x.textContent),
-        $('wg-body').querySelectorAll('button').map((b) => b.getAttribute('aria-label'))];
-      for (let i = 0; i < 4; i++) { $('wg-back').fire('click'); await tick(); }
-      // step 2, no vault yet: the field holds Setup's default; Use this folder runs Setup's own job
+      // screen 1, no vault yet: the field holds Setup's default; Next runs Setup's own vault job,
+      // then saves the picks
       S().vault.done = false;
-      $('wg-next').fire('click');
-      await tick();
-      out.vault = { state: state(), value: $('wg-path').value };
+      for (let i = 0; i < 2; i++) { $('wg-back').fire('click'); await tick(); }
+      out.vault = { state: state(), value: $('wg-path').value, label: labels().includes('Notes folder') };
       $('wg-path').value = 'D:\\My notes';
       $('wg-path').fire('input');
-      wgBtn('Use this folder').fire('click');
-      await tick();
-      out.vault.posts = fetched.filter((f) => f.path === '/api/setup/vault').map((f) => f.body);
-      // a message while the guide is open shows inside it (the top layer), above its backdrop
-      DATA.fail = true;
-      wgBtn('Use this folder').fire('click');
-      await tick();
-      DATA.fail = false;
-      out.toast = [$('welcome').contains($('toast')), $('toast-msg').textContent];
-      // the vault set up elsewhere: the step reads it and counts as done
-      S().vault.done = true;
-      $('wg-next').fire('click'); await tick();
-      $('wg-back').fire('click'); await tick();
-      out.vaultDone = { state: state(), text: $('wg-body').textContent };
-      // step 3: one app found; Connect asks with Connect's own plan and confirm, then applies it alone
+      const saves = posted('/api/setup/intent').length;
       $('wg-next').fire('click');
       await tick();
-      out.connect = { text: $('wg-body').textContent };
-      $('wg-body').querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Connect X').fire('click');
+      out.vault.posts = posted('/api/setup/vault');
+      out.vault.saved = [posted('/api/setup/intent').length - saves, state().count];
+      // a message while the guide is open shows inside it (the top layer), above its backdrop
+      $('wg-back').fire('click'); await tick();
+      DATA.fail = true;
+      $('wg-next').fire('click');
+      await tick();
+      DATA.fail = false;
+      out.toast = [$('welcome').contains($('toast')), $('toast-msg').textContent, state().count];
+      // the vault set up elsewhere: the screen reads it and counts as done
+      S().vault.done = true;
+      $('welcome-open').fire('click'); await tick();
+      out.vaultDone = { state: state(), text: $('wg-body').textContent };
+      // step 2: the app found is ticked; one Connect asks with Connect's own plan and confirm,
+      // then applies the ticked ones
+      $('wg-next').fire('click');
+      await tick();
+      out.connect = { text: $('wg-body').textContent, ticked: $('wg-cb-x').checked };
+      $('wg-cb-x').checked = false;
+      $('wg-cb-x').fire('change'); await tick();
+      out.connect.none = wgBtn('Connect 0 apps').disabled;
+      $('wg-cb-x').checked = true;
+      $('wg-cb-x').fire('change'); await tick();
+      wgBtn('Connect 1 app').fire('click');
       await tick();
       out.connect.dialog = $('confirm').open ? $('confirm-title').textContent : null;
       out.connect.applied = fetched.some((f) => f.path === '/api/connect/apply');
+      S().connect[0].connected = true;  // what the apply did; the app is still open
+      DATA.routes['/api/connect/running'] = { running: ['x'] };
       $('confirm-ok').onclick();
       await tick();
-      out.connect.posts = fetched.filter((f) => f.path.startsWith('/api/connect/')).map((f) => [f.path, f.body]);
-      // step 4: a done extra says Done; the others open their Setup step
+      out.connect.posts = fetched.filter((f) => f.path.startsWith('/api/connect/') && f.method === 'POST').map((f) => [f.path, f.body]);
+      // connected and open: Restart asks first, then runs the server's restart job
+      out.restart = { text: $('wg-body').textContent };
+      wgBtn('Restart X').fire('click');
+      await tick();
+      out.restart.dialog = $('confirm').open ? [$('confirm-title').textContent, $('confirm-ok').textContent, $('confirm-body').textContent] : null;
+      out.restart.early = posted('/api/connect/restart').length;
+      $('confirm-ok').onclick();
+      await tick();
+      out.restart.posts = posted('/api/connect/restart');
+      out.restart.after = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.sub').textContent, r.querySelector('.acts').textContent]);
+      // step 3: no export in Downloads: the pages that make one; one there: Add runs the pickup's job
       S().embed.done = true;
       $('wg-next').fire('click');
       await tick();
-      out.extras = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.acts').textContent]);
-      // step 6: the question goes to Chat
+      out.history = { count: state().count, title: state().title, text: $('wg-body').textContent,
+        links: $('wg-body').querySelectorAll('a').map((a) => [a.textContent, a.getAttribute('href')]) };
+      DATA.routes['/api/import/pickup'] = { remind: false, found: { path: 'C:\\Users\\me\\Downloads\\chatgpt-export.zip',
+        file: 'chatgpt-export.zip', source: 'chatgpt', name: 'ChatGPT', host: 'chatgpt.com', day: '2026-11-30' } };
+      $('wg-back').fire('click'); await tick();
       $('wg-next').fire('click'); await tick();
+      out.history.found = $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.sub').textContent]);
+      wgBtn('Add').fire('click');
+      await tick();
+      out.history.posts = posted('/api/import/pickup/add');
+      // step 4: the first pick's prompts; app A's first X-ray call since the screen opened ticks
+      // prompt 1 (an older call does not), a second app's ticks prompt 3 and the screen is done
+      const brows = () => $('wg-body').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent,
+        (r.querySelector('.val') || { textContent: null }).textContent, (r.querySelector('.sub') || { textContent: null }).textContent]);
+      const call = (ts, n) => ({ ts, tool: 'keepfold_prime', chars: 10, trimmed: [], served: [{ block: 'profile', items: Array(n).fill({ title: 'a line' }) }] });
+      DATA.routes['/api/xray'] = { clients: [{ client: 'Claude Desktop', calls: [call(DATA.later, 2), call('2020-01-01T00:00:00Z', 5)] }] };
       $('wg-next').fire('click'); await tick();
-      $('wg-q').value = 'What did I learn about heaps?';
-      wgBtn('Ask').fire('click');
-      await tick();
-      out.ask = { open: state().open, chat: !$('s-chat').hidden, toastBack: !$('welcome').contains($('toast')) && $('toast').parentNode === document.body,
-        sent: fetched.filter((f) => f.path === '/api/chat' && f.method === 'POST').map((f) => f.body.text), welcomes: welcomes() };
-      // a page named in step 5 closes the guide and opens that page
-      $('welcome-open').fire('click'); await tick();
-      for (let i = 0; i < 4; i++) { $('wg-next').fire('click'); await tick(); }
-      $('wg-body').querySelectorAll('button').find((b) => b.getAttribute('aria-label') === 'Open Status').fire('click');
-      await tick();
-      out.toured = [state().open, !$('s-status').hidden];
+      out.try = { state: state(), lead: $('wg-desc').textContent, rows: brows(),
+        show: !!wgBtn('Show what Claude Desktop got'), boxes: [$('wg-autostart').checked, $('wg-updates').checked],
+        labels: $('wg-body').querySelectorAll('label').map((l) => l.textContent), text: $('wg-body').textContent };
+      DATA.routes['/api/xray'].clients.push({ client: 'Cursor', calls: [call(DATA.later, 1)] });
+      $('wg-back').fire('click'); await tick();
+      $('wg-next').fire('click'); await tick();
+      out.try.done = [state().done, brows()[2][2], $('wg-body').textContent.includes('A second app already knows you.')];
+      // Finish: the boxes as left, only now
+      const before = [posted('/api/app/autostart').length, posted('/api/app/update-check').length];
+      $('wg-updates').checked = false;
+      $('wg-updates').fire('change');
+      out.try.early = [...before, posted('/api/app/autostart').length, posted('/api/app/update-check').length];
+      $('wg-next').fire('click'); await tick();
+      out.try.finish = [state().open, posted('/api/app/autostart'), posted('/api/app/update-check'), welcomes(),
+        $('toast').parentNode === document.body];
+      out.embedOnce = posted('/api/setup/embed').length;
     }
     if (DATA.finish) {
-      for (let i = 0; i < 5; i++) { $('wg-next').fire('click'); await tick(); }
+      for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
       out.last = state();
       $('wg-next').fire('click');  // Finish
       await tick();
-      out.finished = [state().open, welcomes()];
+      out.finished = [state().open, welcomes(), posted('/api/app/autostart'), posted('/api/app/update-check')];
     }
   } catch (e) { errors.push(String(e && e.stack || e)); }
   out.sinks = sinks;
@@ -934,13 +1091,20 @@ const welcomes = () => fetched.filter((f) => f.path === '/api/app/welcome' && f.
 """  # noqa: E501  (JavaScript)
 
 
-def test_the_welcome_guide_opens_once_walks_six_steps_and_uses_setups_routes(
+LATER = "2099-01-01T10:02:00Z"  # an X-ray call after Try it opened (the page's clock)
+
+
+def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
         root_committed, tmp_path, monkeypatch):
-    """WG: on a first run the guide opens by itself at step 1 (not once welcome_done is set);
-    Next and Back move through six steps; Skip and Finish record welcome_done; Setup's header
-    and Home's Help link (#welcome) reopen it; step 2 runs /api/setup/vault with the typed path;
-    step 3 connects one app through Connect's plan, confirm and apply; a done step shows Done;
-    step 6 sends the question in a new Chat."""
+    """WG, FIRST: on a first run the guide opens by itself at step 1 (not once welcome_done is
+    set); screen 1's picks choose at most two follow-up boxes (PLAN §13.1) and its Next runs
+    /api/setup/vault with the typed path, then saves the picks and answers; the search model
+    box is unticked and its download starts only at the last screen; Next and Back move
+    through the screens; Skip and Finish record welcome_done; Setup's header and Home's Help
+    link (#welcome) reopen it; Connect connects the ticked apps through Connect's plan, confirm
+    and apply, and Restart asks first; a done step shows Done; Try it's prompts match the first
+    pick and tick from X-ray calls made after it opened; its Start with Windows and update boxes
+    apply on Finish only."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -949,48 +1113,95 @@ def test_the_welcome_guide_opens_once_walks_six_steps_and_uses_setups_routes(
     assert setup["welcome_done"] is False and setup["vault"]["done"] is True
     setup["connect"] = [{"id": "x", "label": "X", "detected": True, "connected": False}]
     setup["embed"]["done"] = False
+    # Start with Windows never chosen yet (the box starts ticked); the update check on
+    setup["switches"] = {"update_check": True, "autostart": {
+        "supported": True, "enabled": False, "label": "Start with Windows", "asked": False}}
     routes["/api/chat"]["chats"] = []
     routes["/api/chat/list"] = {"chats": []}
     welcome = routes["/api/app/welcome"] = server.App(root_committed).welcome()
     assert welcome == {"welcome_done": False, "vault": True}  # a vault, no app: Setup decides
-    out = _run(node, tmp_path, "welcome", WELCOME, {"routes": routes, "walk": True, "stream": [
+    out = _run(node, tmp_path, "welcome", WELCOME, {
+        "routes": routes, "walk": True, "later": LATER, "stream": [
         json.dumps({"t": "start", "id": CHAT_ID, "model": "m"}) + "\n"
         + json.dumps({"t": "done", "id": CHAT_ID, "model": "m", "seconds": 1}) + "\n"]})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    step1 = {"open": True, "count": "Step 1 of 6", "current": "step",
-             "title": "Welcome to Keepfold", "next": "Let’s start", "back": True,
-             "done": False, "now": "1"}
+    step1 = {"open": True, "count": "Step 1 of 4", "current": "step",
+             "title": "What brings you to Keepfold?", "next": "Next", "back": True,
+             "done": True, "now": "1"}  # done: the notes folder is set up
     assert out["boot"] == step1
     assert out["skipped"] == [False, [{"welcome_done": True}]]
     assert out["reopened"] == step1
+    model = (f"Also download the search model ({setup['embed']['size']}, from "
+             f"{setup['embed']['source']}). It lets AI apps find notes by meaning. It downloads "
+             "in the background.")
+    picks = ["I’m a student", "Learning something new", "Working on something", "Researching",
+             "I have goals to reach", "I want my AI apps to remember me"]
+    assert out["you"] == {
+        "picks": [[p, "false"] for p in picks], "labels": [model], "embed": False,
+        "asked": ["One goal, with a date if it has one", "What are you studying?", model],
+        "examples": ["Clear the GATE exam by Feb 2027", "B.Tech biotech, 3rd year"],
+        "pressed": ["I’m a student", "Working on something", "I have goals to reach"],
+        "posts": [{"picks": ["working", "goals", "student"],
+                   "answers": {"goals": "Clear the GATE exam by Feb 2027"}}],
+        "embedNow": 0}
+    assert out["embedAtLast"] == [{}] and out["embedOnce"] == 1  # the ticked model, once
     assert [(s["count"], s["title"], s["next"], s["back"]) for s in out["walk"]] == [
-        ("Step 2 of 6", "Your vault", "Next", False),
-        ("Step 3 of 6", "Connect your AI apps", "Next", False),
-        ("Step 4 of 6", "Optional extras", "Next", False),
-        ("Step 5 of 6", "Where things are", "Next", False),
-        ("Step 6 of 6", "Try it", "Finish", False),
-        ("Step 5 of 6", "Where things are", "Next", False)]
-    assert out["tour"] == [["Every day", "Your setup", "Check"], [
-        "Open Home", "Open Tonight", "Open Chat", "Open Review", "Open Setup",
-        "Open Connect AI apps", "Open Local model", "Open Browsing", "Open Status",
-        "Open Agent X-ray", "Open Dashboard and vault"]]
-    assert out["vault"]["state"]["done"] is False
+        ("Step 2 of 4", "Connect your AI apps", "Next", False),
+        ("Step 3 of 4", "Bring in what you already have", "Next", False),
+        ("Step 4 of 4", "Try it: three prompts", "Finish", False),
+        ("Step 3 of 4", "Bring in what you already have", "Next", False)]
+    assert out["vault"]["state"]["done"] is False and out["vault"]["label"] is True
     assert out["vault"]["value"] == str(root_committed)  # what Setup's vault step offers
     assert out["vault"]["posts"] == [{"path": "D:\\My notes"}]
-    assert out["toast"] == [True, "boom /api/setup/vault"]
+    assert out["vault"]["saved"] == [1, "Step 2 of 4"]  # then the picks, then screen 2
+    assert out["toast"] == [True, "boom /api/setup/vault", "Step 1 of 4"]
     assert out["vaultDone"]["state"]["done"] is True
     assert f"Your notes are in {root_committed}" in out["vaultDone"]["text"]
-    assert "Restart an app after connecting it." in out["connect"]["text"]
+    assert "Keepfold found these. Pick the ones you want to know you." in out["connect"]["text"]
+    assert "Found on this computer; not connected." in out["connect"]["text"]
+    assert out["connect"]["ticked"] is True and out["connect"]["none"] is True
     assert out["connect"]["dialog"] == "Apply these changes?"
     assert out["connect"]["applied"] is False  # nothing written before the confirm
     assert out["connect"]["posts"] == [["/api/connect/plan", {"want": {"x": True}}],
                                        ["/api/connect/apply", {"want": {"x": True}}]]
-    assert out["extras"] == [["Search model", "✓ Done"], ["Your history", "Open in Setup"],
-                             ["Local model", "Open in Setup"]]
-    assert out["ask"] == {"open": False, "chat": True, "toastBack": True,
-                          "sent": ["What did I learn about heaps?"],
-                          "welcomes": [{"welcome_done": True}]}  # recorded once, at the Skip
-    assert out["toured"] == [False, True]
+    # Restart: asks first, nothing before the click, then the server's job
+    assert "X is open. It needs to restart to see Keepfold." in out["restart"]["text"]
+    assert out["restart"]["dialog"] == [
+        "Restart X?", "Restart",
+        "X closes and opens again, so it sees Keepfold. Save your work in it first."]
+    assert out["restart"]["early"] == 0 and out["restart"]["posts"] == [{"id": "x"}]
+    assert out["restart"]["after"] == [["X restarted.", "✓ Connected"]]
+    g = setup["guides"]
+    assert out["history"]["count"] == "Step 3 of 4"
+    assert out["history"]["links"] == [["Get my ChatGPT chats", g["chatgpt"]["link"]],
+                                       ["Get my Claude chats", g["claude"]["link"]],
+                                       ["Get my Google data", g["gemini"]["link"]]]
+    assert "We will watch your Downloads folder" in out["history"]["text"]
+    assert out["history"]["found"] == [["ChatGPT export in Downloads", "chatgpt-export.zip"]]
+    assert out["history"]["posts"] == [{"path": "C:\\Users\\me\\Downloads\\chatgpt-export.zip"}]
+    # Try it: the first pick's (Working) prompts, ticked by the X-ray calls after the screen opened
+    t = out["try"]
+    hm = datetime.fromisoformat(LATER).astimezone().strftime("%H:%M")
+    assert t["state"]["count"] == "Step 4 of 4" and t["state"]["next"] == "Finish"
+    assert t["state"]["title"] == "Try it: three prompts" and t["state"]["done"] is False
+    assert t["lead"] == "Two prompts in X, then one in app B."
+    assert t["rows"] == [
+        ["What do you know about me?", "X, a new chat",
+         f"Claude Desktop asked Keepfold about you at {hm} and got 2 lines."],
+        ["Remember that I like code reviews short and direct.", "X", None],
+        ["What do you know about how I like code reviewed?", "app B, a new chat", None]]
+    assert t["show"] is True
+    assert "Keepfold cannot see the chat’s text, only its own calls" in t["text"]
+    # D-11 and D-20: both boxes visible and ticked
+    assert t["boxes"] == [True, True]
+    assert t["labels"] == [
+        "Keep Keepfold running when you sign in to Windows (it saves chats as you go).",
+        "Check github.com for new Keepfold versions (it sends nothing about you)."]
+    assert t["done"] == [True, "Cursor asked Keepfold and got 1 line. A second app knows you.",
+                         True]
+    assert t["early"] == [0, 0, 0, 0]  # nothing changes before Finish
+    assert t["finish"] == [False, [{"enabled": True}], [{"enabled": False}],
+                           [{"welcome_done": True}], True]  # welcome_done: once, at the Skip
 
     welcome["welcome_done"] = True  # finished or skipped before: never by itself again
     out = _run(node, tmp_path, "welcome2", WELCOME, {"routes": routes, "stream": []})
@@ -1006,7 +1217,14 @@ def test_the_welcome_guide_opens_once_walks_six_steps_and_uses_setups_routes(
                                                      "hash": "#welcome", "finish": True})
     assert out["errors"] == [] and out["boot"] == step1
     assert out["last"]["next"] == "Finish"
-    assert out["finished"] == [False, [{"welcome_done": True}]]
+    # Finish with the boxes as shown: the ticked Start with Windows is set; the update check
+    # is as it was, so nothing is sent for it
+    assert out["finished"] == [False, [{"welcome_done": True}], [{"enabled": True}], []]
+    # Start with Windows turned off before (asked): the box shows that, and Finish sends nothing
+    setup["switches"]["autostart"]["asked"] = True
+    out = _run(node, tmp_path, "welcome4b", WELCOME, {"routes": routes, "stream": [],
+                                                      "hash": "#welcome", "finish": True})
+    assert out["errors"] == [] and out["finished"] == [False, [{"welcome_done": True}], [], []]
     # no vault: at once from the quick look, never waiting on Setup's answer (here it says done)
     welcome["vault"] = False
     out = _run(node, tmp_path, "welcome5", WELCOME, {"routes": routes, "stream": []})
@@ -1029,46 +1247,64 @@ const line = () => ($('wg-job') || { textContent: null }).textContent;
     $('confirm').fire('close');
     await tick();
     out.afterConfirm = !!$('welcome').open;
-    // step 2: a refused POST leaves no job of the guide's; the next unrelated job stays out
+    // screen 1: a refused POST leaves no job of the guide's; the next unrelated job stays out
     S().vault.done = false;
-    $('wg-next').fire('click'); await tick();
+    $('welcome-open').fire('click'); await tick();
     DATA.fail = true;
-    wgBtn('Use this folder').fire('click');
+    $('wg-next').fire('click');
     await tick();
     DATA.fail = false;
     DATA.routes['/api/job'] = { seq: 2, job: { name: 'Indexing your notes', section: 'setup', running: true, line: 'note 3', seconds: 1, error: null, result: null } };
     docL.visibilitychange.forEach((fn) => fn());
     await tick();
     out.refused = line();
-    // its own job: the line on step 2 only, never on step 3
-    DATA.routes['/api/job'] = { seq: 3, job: { name: 'Setting up the vault', section: 'setup', running: false, seconds: 1, error: null,
-      result: { ok: true, vault: 'D:\\Notes', lines: [] } } };
-    wgBtn('Use this folder').fire('click');
-    await new Promise((r) => setTimeout(r, 1000));  // the running job's poll sleeps 600 ms first
-    await tick();
-    out.step2 = line();
-    // a refused job (a temp folder): the server's message once, in the toast; the lines say failed
+    // a refused job (a temp folder): the server's message once, in the toast; the lines say
+    // failed, and the picks are not saved
     const msg = 'That folder is inside Windows\' temporary folder. Pick another.';
     DATA.routes['/api/job'] = { seq: 4, job: { name: 'Setting up the vault', section: 'setup', running: false, seconds: 1, error: msg, result: null } };
-    wgBtn('Use this folder').fire('click');
+    $('wg-next').fire('click');
+    await new Promise((r) => setTimeout(r, 1000));  // the running job's poll sleeps 600 ms first
     await tick();
     const shown = [$('toast-msg').textContent, $('job-name').textContent, $('job-line').textContent, line()];
-    out.refusal = { shown, times: shown.filter((t) => t.includes(msg)).length };
-    $('wg-next').fire('click'); await tick();
-    out.step3 = line();
-    // step 6: the example is the placeholder, and an empty Ask sends it
-    for (let i = 0; i < 3; i++) { $('wg-next').fire('click'); await tick(); }
-    out.placeholder = $('wg-q').getAttribute('placeholder');
-    wgBtn('Ask').fire('click');
+    out.refusal = { shown, times: shown.filter((t) => t.includes(msg)).length,
+      saved: fetched.filter((f) => f.path === '/api/setup/intent').length };
+    // its own job: the line on screen 1 while the picks save, never on screen 2
+    DATA.routes['/api/job'] = { seq: 3, job: { name: 'Setting up the vault', section: 'setup', running: false, seconds: 1, error: null,
+      result: { ok: true, vault: 'D:\\Notes', lines: [] } } };
+    DATA.hold = true;
+    $('wg-next').fire('click');
     await tick();
-    // a typed question: sent, then the field is empty
+    release();  // the vault POST; the picks' POST then waits
+    await tick();
+    out.step1 = line();
+    DATA.hold = false;
+    release();
+    await tick();
+    out.step2 = [$('wg-count').textContent, line()];
+    // the last screen with no AI app connected: the copy for a web chat, which cannot tick
+    S().vault.done = true;
+    for (let i = 0; i < 2; i++) { $('wg-next').fire('click'); await tick(); }
+    out.last = [$('wg-count').textContent, $('wg-desc').textContent, $('wg-body').textContent,
+      $('wg-body').querySelectorAll('button').map((b) => b.textContent)];
+    // Claude Desktop connected and open: "I'll do it" says how; its two steps and the tip show
+    S().connect = [{ id: 'claude-desktop', label: 'Claude Desktop', detected: true, connected: true }];
+    DATA.routes['/api/connect/running'] = { running: ['claude-desktop'] };
+    for (let i = 0; i < 2; i++) { $('wg-back').fire('click'); await tick(); }
+    out.claude = { open: $('wg-body').textContent };
+    wgBtn('I’ll do it').fire('click'); await tick();
+    Object.assign(out.claude, { text: $('wg-body').textContent, buttons: $('wg-body').querySelectorAll('button').map((b) => b.textContent),
+      links: $('wg-body').querySelectorAll('a').map((a) => [a.textContent, a.getAttribute('href')]) });
+    for (let i = 0; i < 2; i++) { $('wg-next').fire('click'); await tick(); }
+    out.claude.lead = $('wg-desc').textContent;
+    // no AI app found: Check again asks Setup again, and a web chat gets the profile to paste
+    S().connect = [];
     $('welcome-open').fire('click'); await tick();
-    for (let i = 0; i < 5; i++) { $('wg-next').fire('click'); await tick(); }
-    $('wg-q').value = 'what do I know?';
-    wgBtn('Ask').fire('click');
-    await tick();
-    out.sent = fetched.filter((f) => f.path === '/api/chat' && f.method === 'POST').map((f) => f.body.text);
-    out.cleared = $('wg-q').value;
+    $('wg-next').fire('click'); await tick();
+    out.noApp = { title: $('wg-title').textContent, text: $('wg-body').textContent,
+      buttons: $('wg-body').querySelectorAll('button').map((b) => b.textContent) };
+    const asked = fetched.filter((f) => f.path === '/api/setup').length;
+    wgBtn('Check again').fire('click'); await tick();
+    out.noApp.again = fetched.filter((f) => f.path === '/api/setup').length - asked;
   } catch (e) { errors.push(String(e && e.stack || e)); }
   out.sinks = sinks;
   process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
@@ -1080,9 +1316,10 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
         root_committed, tmp_path, monkeypatch):
     """FX1 2, 4, 7, 8: the guide does not open over another dialog (it opens once that one
     closes); a refused vault POST leaves no guide job, so an unrelated job never writes into
-    it; step 2's job line is not shown on step 3; step 6's placeholder holds an example that
-    an empty Ask sends. FX3 2, 3: a failed job's message shows once (the toast; the job line
-    and the guide's line say only "failed"); Ask empties the field it sent."""
+    it; screen 1's job line is not shown on screen 2. FX3 2, 3: a failed job's message shows
+    once (the toast; the job line and the guide's line say only "failed"), and the picks wait.
+    FIRST: with no app connected Try it offers the web-chat copy; Claude Desktop connected shows
+    its instructions, skill and tip (WAVE-B 19)."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -1092,19 +1329,35 @@ def test_the_welcome_guide_waits_for_dialogs_keeps_job_lines_to_their_step_and_h
     routes["/api/chat"]["chats"] = []
     routes["/api/chat/list"] = {"chats": []}
     routes["/api/app/welcome"] = {"welcome_done": False, "vault": True}
+    general = next(p for p in routes["/api/connect"]["packs"] if p["id"] == "general")
+    general["sizes"][0]["text"] = "About me: a student."  # this fixture's profile is empty
     out = _run(node, tmp_path, "wgfix", WG_FIX, {"routes": routes, "stream": [
         json.dumps({"t": "start", "id": CHAT_ID, "model": "m"}) + "\n"
         + json.dumps({"t": "done", "id": CHAT_ID, "model": "m", "seconds": 1}) + "\n"]})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["overConfirm"] is False and out["afterConfirm"] is True
     assert out["refused"] == ""
-    assert out["step2"] == "Setting up the vault: done." and out["step3"] == ""
+    assert out["step1"] == "Setting up the vault: done." and out["step2"] == ["Step 2 of 4", ""]
     msg = "That folder is inside Windows' temporary folder. Pick another."
-    assert out["refusal"] == {"times": 1, "shown": [msg, "Setting up the vault: failed", "",
-                                                    "Setting up the vault: failed."]}
-    assert out["placeholder"] == "For example: what do you know about me?"
-    assert out["sent"] == ["What do you know about me?", "what do I know?"]
-    assert out["cleared"] == ""
+    assert out["refusal"] == {"times": 1, "saved": 0, "shown": [
+        msg, "Setting up the vault: failed", "", "Setting up the vault: failed."]}
+    count, lead, text, buttons = out["last"]
+    assert (count, lead) == ("Step 4 of 4", "Two prompts in app A, then one in app B.")
+    assert "Paste this at the start of a ChatGPT chat" in text and "Copy your profile" in buttons
+    assert "This is a static copy and cannot tick." in text
+    # WAVE-B 19: Claude Desktop's instructions, skill and tip, once it is connected
+    c, claude = out["claude"], routes["/api/setup"]["claude"]
+    assert "Claude Desktop is open. It needs to restart to see Keepfold." in c["open"]
+    assert "Claude Desktop loads Keepfold only when it starts" in c["text"]  # I'll do it: how
+    assert targets.PASTE_DESKTOP in c["text"] and "Copy instructions" in c["buttons"]
+    assert ["Download keepfold-skill.zip", claude["skill_url"]] in c["links"]
+    assert ("When Claude asks before a Keepfold tool call, choose Always allow, or saving stops "
+            "at every prompt.") in c["text"]
+    assert c["lead"] == "Two prompts in Claude Desktop, then one in app B."
+    assert out["noApp"]["title"] == "Connect your AI apps" and out["noApp"]["again"] == 1
+    assert "Open one you use once, then Check again." in out["noApp"]["text"]
+    assert "Paste this at the start of a ChatGPT chat" in out["noApp"]["text"]
+    assert {"Check again", "Copy your profile"} <= set(out["noApp"]["buttons"])
 
 
 def test_a_stepped_job_shows_its_step_percent_and_time_left(tmp_path):
@@ -1452,6 +1705,7 @@ def _sweep_routes(root, monkeypatch):
         {"key": "qwen/qwen3.5-2b", "name": "Qwen 3.5 2B", "size": 2 * 10**9, "params": "2B"}])
     monkeypatch.setattr(wizard, "hardware", lambda: {
         "kind": "gpu", "gb": 8.0, "label": "8 GB of graphics memory (NVIDIA)"})
+    monkeypatch.setattr(wizard, "_ram_gb", lambda: 16.0)  # Best for meaning: no memory warning
     (root / ".keepfold").mkdir(exist_ok=True)
     app = server.App(root)
     chat_id = "01KA0000000000000000000000"
@@ -1503,6 +1757,7 @@ SENDS = {
                "update-check": [["/api/app/update-check", {"enabled": False}]]},
     "connect": {"Apply…": [["/api/connect/plan", {"want": {}}],
                            ["/api/connect/apply", {"want": {}}]],
+                "Save: What cloud AI apps see": [["/api/privacy", {"hide_ids": True}]],
                 "Open folder: Claude Desktop skill": [["/api/open", {"what": "skill_zip"}]]},
     "llm": {
         "Save choice": [["/api/llm/settings", {"model": "qwen3.5:4b", "runner": "ollama"}]],
@@ -1543,10 +1798,13 @@ SENDS = {
     "setup": {
         "Use this folder": [["/api/setup/vault", {"path": "<vault>"}]],
         "Skip: Connect AI apps": [["/api/setup/skip", {"skipped": True}]],
-        "Download search model (about 150 MB, from huggingface.co)": [["/api/setup/embed", {}]],
+        "Use this model: Fast": [["/api/setup/embed", {"preset": "fast"}]],
+        "Use this model: Best for meaning": [["/api/setup/embed", {"preset": "meaning"}]],
         "Index my notes": [["/api/setup/index", {}]],
-        "Set up Qwen 3.5 4B (downloaded)": [["/api/setup/model",
-                                             {"model": "4b", "runner": "ollama"}]],
+        "Use this one: qwen3.5:4b": [["/api/llm/settings", {
+            "model": "qwen3.5:4b", "runner": "ollama", "enabled": True}]],
+        "Set up Qwen 3.5 2B (about 2 GB, from ollama.com)": [["/api/setup/model",
+                                                             {"model": "2b", "runner": "ollama"}]],
         "Stop watching: C:\\Papers <img src=x>": [["/api/import/watch/remove",
                                                    {"path": "C:\\Papers <img src=x>"}]],
         "Watch": [["/api/import/watch/add", {"path": "", "source": "docs", "tier": "cloud"}]]},
@@ -1565,9 +1823,10 @@ def test_every_control_sends_once_shows_busy_and_says_what_happened(
     if node is None:
         pytest.skip("node is not installed")
     _stale_import(root_committed, monkeypatch)  # Status: the stale-import warning's two buttons
-    # Attach a file opens the browser's file picker (test_chat_attaches_a_file covers it)
+    # Attach a file opens the browser's file picker (test_chat_attaches_a_file covers it); More
+    # sizes only shows or hides a box (a double click toggles it back; the JS check below covers it)
     data = {"routes": _sweep_routes(root_committed, monkeypatch), "stream": [],
-            "skip": ["Attach a file", "chat-file"],
+            "skip": ["Attach a file", "chat-file", "More sizes"],  # More sizes: a disclosure
             "sections": ["status", "connect", "llm", "browse", "vault", "chat", "setup"]}
     data["routes"]["/api/setup"]["watched"]["rows"] = [  # R18: a watched folder's row
         {"path": "C:\\Papers <img src=x>", "source": "zotero", "tier": "local", "missing": False,
@@ -1815,6 +2074,66 @@ def test_chat_evidence_line_says_certainty_horizon_and_what_replaced_what(
     assert out["stopped"] == []
     assert out["saved"] == ["Thin: check the sources · Your data covers Jan 2024 to Nov 2026",
                             "Changed: New job (12 Mar 2026) replaces Old job (5 Jan 2026)"]
+
+
+MODEL_OFF = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'chat').fire('click');
+    await tick();
+    const ev = (o) => JSON.stringify(o) + '\n';
+    const ask = async (q, off) => {
+      DATA.stream = [ev({ t: 'start', model: 'Keepfold' }) + ev({ t: 'tok', s: 'Your day.' })
+        + ev({ t: 'src', sources: [], certainty: 'exact', ...(off ? { model_off: off } : {}) }) + ev({ t: 'done', seconds: 1 })];
+      $('chat-input').value = q;
+      $('chat-input').fire('keydown', { key: 'Enter', shiftKey: false });
+      await tick();
+      const bots = $('chat-log').querySelectorAll('.msg').filter((m) => m.className === 'msg bot');
+      return bots[bots.length - 1];
+    };
+    const line = (b) => { const p = b.childNodes[1]; return p && p.tagName === 'P' ? [p.textContent, p.querySelectorAll('button').map((x) => x.textContent)] : null; };
+    const on = await ask('a', { say: 'The local model is off.', act: 'on' });
+    out.on = line(on);
+    on.querySelectorAll('button').find((x) => x.textContent === 'Turn on').fire('click');
+    await tick();
+    out.llmShown = !$('s-llm').hidden;
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'chat').fire('click');
+    await tick();
+    const lms = await ask('b', { say: 'LM Studio is not running.', act: 'lms', model: 'qwen3.5-2b' });
+    out.lms = line(lms);
+    lms.querySelectorAll('button').find((x) => x.textContent === 'Start LM Studio').fire('click');
+    await tick();
+    out.posts = fetched.filter((f) => f.method === 'POST' && f.path === '/api/llm/load').map((f) => f.body);
+    out.plain = line(await ask('c', { say: '<b>The local model</b> is not running.' }));
+    out.none = line(await ask('d', null));
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_chat_says_when_no_local_model_wrote_the_answer_with_one_action(
+        root_committed, tmp_path, monkeypatch):
+    """chat.model_off's line over an answer: Turn on opens the local model setting, Start LM
+    Studio loads the configured model through /api/llm/load; plain text; none without it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    routes = _sweep_routes(root_committed, monkeypatch)
+    routes["/api/chat"]["chats"] = []
+    routes["/api/llm/load"] = {"ok": True}
+    out = _run(node, tmp_path, "modeloff", MODEL_OFF, {"routes": routes, "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["on"] == ["The local model is off. Turn on", ["Turn on"]] and out["llmShown"]
+    assert out["lms"] == ["LM Studio is not running. Start LM Studio", ["Start LM Studio"]]
+    assert [json.loads(b) if isinstance(b, str) else b for b in out["posts"]] == [
+        {"model": "qwen3.5-2b"}]
+    assert out["plain"] == ["<b>The local model</b> is not running. ", []]
+    assert out["none"] is None
 
 
 HIST = HARNESS[:HARNESS.index("const out = {};")] + r"""
@@ -2542,6 +2861,84 @@ def test_review_cards_show_their_related_pages(tmp_path):
     assert out["opened"] == [{"what": "page", "path": "notes/min-heap.md"}]
 
 
+CHATS_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
+    await tick();
+    const cards = $('review').querySelectorAll('.rcard');
+    out.cards = cards.map((c) => [c.querySelector('.ttl').textContent, c.querySelector('.sub').textContent,
+      c.querySelectorAll('button').map((b) => b.textContent)]);
+    out.lists = cards.map((c) => c.querySelectorAll('li').map((x) => x.textContent));
+    out.shown = cards.map((c) => (c.querySelector('summary') || {}).textContent || null);
+    const choose = cards[2];
+    out.legends = choose.querySelectorAll('legend').map((x) => x.textContent);
+    out.options = choose.querySelectorAll('label').map((x) => x.textContent);
+    out.picked = choose.querySelectorAll('input').filter((x) => x.checked).length;
+    choose.querySelectorAll('input')[1].checked = true;
+    choose.querySelectorAll('input')[7].checked = true;
+    choose.querySelectorAll('button').find((b) => b.textContent === 'Save').fire('click');
+    await tick();
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Rename').fire('click');
+    const field = cards[0].querySelector('input');
+    field.value = 'Code work';
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Create').fire('click');
+    await tick();
+    out.posted = fetched.filter((f) => f.path === '/api/review/chats').map((f) => f.body);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_unsorted_chat_cards_show_titles_as_text_and_post_the_answers(tmp_path):
+    """CHAT-SORTING-3DEC §7: the Unsorted chats board's cards (night.cards.view): a title, a
+    muted count line, the chats as plain text under "Show the N chats"; a choose card's rows
+    with their top hubs and None of these, nothing pre-picked, Save posting the picks; Rename's
+    field posting the name. Never an HTML sink."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    bad = "<img src=x onerror=alert(1)>Graphs"
+    hubs = [{"id": "a", "title": "Algo <b>A</b>"}, {"id": "b", "title": "B"},
+            {"id": "c", "title": "C"}]
+    chats = [
+        {"pid": "p1", "type": "projects", "n": 2, "area": None, "hub": None,
+         "chats": [{"id": "c1", "title": bad}, {"id": "c2", "title": "Two"}]},
+        {"pid": "p2", "type": "new_topic", "n": 1, "area": {"id": "x", "title": "Area <i>X</i>"},
+         "hub": None, "name": "Kafka <u>", "provisional": True,
+         "chats": [{"id": "k1", "title": "K"}]},
+        {"pid": "p3", "type": "choose", "n": 2, "area": {"id": "x", "title": "Area X"},
+         "hub": None, "chats": [{"id": "r1", "title": bad}, {"id": "r2", "title": "R2"}],
+         "rows": [{"id": "r1", "title": bad, "hubs": hubs}, {"id": "r2", "title": "R2",
+                                                              "hubs": hubs}]}]
+    view = {k: [] for k in ("pending", "expired", "stale", "conflicts", "rules", "decisions",
+                            "forget", "imports", "crowded", "unused", "outside", "unsafe",
+                            "today")}
+    view.update(chats=chats, count=0, more=3)
+    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+              "update": {"current": "0.1.0", "mode": "installer"}}
+    out = _run(node, tmp_path, "chats", CHATS_JS, {
+        "routes": {"/api/review": view, "/api/status": status, "/api/review/chats": view},
+        "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["cards"][0] == ["Create a Projects topic for your 2 coding sessions?", "2 chats",
+                               ["Create", "Rename", "Not now"]]
+    assert out["cards"][1][0] == ("New topic: Kafka <u> (provisional name) (1 chat), under "
+                                  "Area <i>X</i>")
+    assert out["cards"][1][2] == ["Approve", "Rename", "Not now"]
+    assert out["cards"][2][:2] == ["Choose a topic for 2 chats in Area X", "2 chats"]
+    assert out["lists"][0] == [bad, "Two"] and out["shown"][0] == "Show the 2 chats"
+    assert out["legends"] == [bad, "R2"] and out["picked"] == 0
+    assert out["options"][:4] == ["Algo <b>A</b>", "B", "C", "None of these"]
+    assert out["posted"] == [{"pid": "p3", "answer": "yes", "picks": {"r1": "b", "r2": "none"}},
+                             {"pid": "p1", "answer": "yes", "name": "Code work"}]
+
+
 STILL_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
 const out = { errors };
 (async () => {
@@ -2576,6 +2973,37 @@ def test_still_true_card_of_a_guess_says_saved(tmp_path):
         "routes": {"/api/review": view, "/api/status": status}, "stream": []})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["subs"] == ["Last confirmed 2025-10-01", "Saved 2026-10-20"]
+
+
+GOAL_JS = STILL_JS.replace(
+    "out.subs = $('review').querySelectorAll('.rcard').map((c) => "
+    "c.querySelector('.sub').textContent);",
+    "out.cards = $('review').querySelectorAll('.rcard').map((c) => ["
+    "c.querySelector('.ttl').textContent, c.querySelector('.val').textContent, "
+    "c.querySelector('.sub').textContent, "
+    "c.querySelectorAll('button').map((b) => b.textContent)]);")
+
+
+def test_goal_card_is_drawn_in_todays_5(tmp_path):
+    """PLAN §13.2 1b: the Still your goal? card in Today's 5, with the Still true? board's two
+    buttons; the board under More leaves it out."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    assert "out.cards" in GOAL_JS
+    view = {k: [] for k in ("pending", "expired", "conflicts", "rules", "decisions", "forget",
+                            "imports", "crowded", "unused", "outside", "unsafe")}
+    view.update(count=1, more=1, today=[{"type": "goal", "key": "c-aaaaa"}], stale=[
+        {"page": "goals", "id": "c-aaaaa", "key": "c-aaaaa", "text": "Land an internship",
+         "since": "2026-10-01", "ids": ["c-aaaaa"], "ask": "Still your goal?"}])
+    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+              "update": {"current": "0.1.0", "mode": "installer"}}
+    out = _run(node, tmp_path, "goal", GOAL_JS, {
+        "routes": {"/api/review": view, "/api/status": status}, "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    (only,) = out["cards"]  # drawn once: Today's 5, not again on the Still true? board
+    assert only[0] == "Land an internship" and only[1].startswith("Still your goal? ")
+    assert only[2] == "Last confirmed 2026-10-01" and only[3][:2] == ["Still true", "Retire"]
 
 
 GUESS_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
@@ -2773,6 +3201,8 @@ const rowOf = (box, title) => $(box).querySelectorAll('.brow').find((r) => (r.qu
     out.vault = rowOf('vault', 'Notes').querySelector('.count').textContent;
     const health = rowOf('vault', 'Health');
     out.health = [health.querySelector('.sub').textContent, health.querySelectorAll('button').map((b) => b.textContent)];
+    const bk = rowOf('vault', 'Backups');
+    out.backups = [bk.querySelector('.sub').textContent, !!bk.querySelector('.val'), bk.querySelectorAll('button').map((b) => b.textContent)];
     await go('connect');
     out.profiles = $('connect').querySelectorAll('.ttl').map((t) => t.textContent).filter((t) => t.startsWith('Apps '));
   } catch (e) { errors.push(String(e && e.stack || e)); }
@@ -2801,6 +3231,31 @@ def test_note_counts_are_labelled_and_labels_are_plain(root_committed, tmp_path,
                              "common problems.", ["Check for problems"]]
     assert out["profiles"][0] == "Apps whose name contains “claude”"
     assert all(t.startswith("Apps whose name contains “") for t in out["profiles"])
+
+
+def test_backups_row_names_the_folder_outside_the_vault(root_committed, tmp_path, monkeypatch):
+    """A8 (D7 §6): the Backups row says where the zips go (status's backup_folder, as text),
+    how many there are and when the last was made; a backup.folder inside the vault (null
+    folder) says to pick another; the Back up vault button stays."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    routes = _sweep_routes(root_committed, monkeypatch)
+    v = routes["/api/vault"]
+    folder = "C:\\Users\\me\\.keepfold\\backups\\<b>01JF3Q8M2Y</b>"  # text, never markup
+    lines = []
+    for backups, last, where in ((0, None, folder), (1, "2026-11-28 10:00", folder),
+                                 (3, "2026-11-29 09:15", folder), (0, None, None)):
+        v.update(backups=backups, last_backup=last, backup_folder=where)
+        out = _run(node, tmp_path, "labels", LABELS, {"routes": routes, "stream": []})
+        assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+        assert out["backups"][1:] == [False, ["Back up vault"]]
+        lines.append(out["backups"][0])
+    assert lines == [f"No backup yet; they go to {folder}",
+                     f"1 backup, the last on 2026-11-28 10:00, in {folder}",
+                     f"3 backups, the last on 2026-11-29 09:15, in {folder}",
+                     "backup.folder in config.yaml points inside the vault; pick a folder "
+                     "outside it"]
 
 
 def test_change_folder_opens_a_field_that_runs_the_setup_job(root_committed, tmp_path,
@@ -2839,3 +3294,10 @@ def test_copy_hint_uses_cmd_on_mac():
     assert "' to ~/.profile, then log out and in.'" in js
     assert "Windows only" not in js
     assert "!gi.install.run && gi.install.show" in js
+
+
+def test_id_switch_lives_on_connect_not_browsing():
+    js = APP_JS.read_text(encoding="utf-8")
+    browse = js[js.index("function renderBrowse"):]
+    assert "Hide ID numbers" not in browse[:browse.index("\n  function ", 10)]
+    assert js.count("Hide ID numbers from cloud AI apps") == 1

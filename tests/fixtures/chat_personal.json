@@ -1,0 +1,1287 @@
+{
+  "meta": {
+    "about": "A made-up student (Arun) and the personal questions Chat answers from Keepfold's own data with no chat model: what was done, studied, watched, visited and liked. Every name, site and fact is invented. Today is Thursday 3 Dec 2026; nothing is recorded on 10 Nov or 20 Oct.",
+    "today": "2026-12-03",
+    "config": {
+      "browse": {
+        "visible_to_claude": true
+      }
+    }
+  },
+  "pages": [
+    {
+      "kind": "domain",
+      "id": "dsa",
+      "fields": {
+        "title": "Data structures and algorithms",
+        "kind": "domain"
+      },
+      "body": "# Data structures and algorithms\n\n## Notes\n"
+    },
+    {
+      "kind": "area",
+      "id": "dsa.core",
+      "fields": {
+        "title": "Core techniques",
+        "kind": "area",
+        "domain": "dsa",
+        "parent": "[[dsa]]"
+      },
+      "body": "# Core techniques\n\n## Notes\n"
+    },
+    {
+      "kind": "concept",
+      "id": "binary-search",
+      "fields": {
+        "title": "Binary search",
+        "domain": "dsa",
+        "requires": [],
+        "parent": "[[dsa.core]]"
+      },
+      "body": "# Binary search\n\n## Notes\n- Halve a sorted range each step.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "two-pointers",
+      "fields": {
+        "title": "Two pointers",
+        "domain": "dsa",
+        "requires": [],
+        "parent": "[[dsa.core]]"
+      },
+      "body": "# Two pointers\n\n## Notes\n- Two indexes moving towards each other.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "dynamic-programming",
+      "fields": {
+        "title": "Dynamic programming",
+        "domain": "dsa",
+        "requires": [],
+        "parent": "[[dsa.core]]"
+      },
+      "body": "# Dynamic programming\n\n## Notes\n- Overlapping subproblems.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "bfs",
+      "fields": {
+        "title": "Breadth-first search",
+        "domain": "dsa",
+        "requires": [],
+        "parent": "[[dsa.core]]"
+      },
+      "body": "# Breadth-first search\n\n## Notes\n- A queue, level by level.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "hashing",
+      "fields": {
+        "title": "Hashing",
+        "domain": "dsa",
+        "requires": [],
+        "parent": "[[dsa.core]]"
+      },
+      "body": "# Hashing\n\n## Notes\n- Buckets and collisions.\n"
+    },
+    {
+      "kind": "note",
+      "id": "binary-search-notes",
+      "fields": {
+        "title": "Binary search notes",
+        "kind": "note",
+        "note_type": "permanent",
+        "date": "2026-12-03"
+      },
+      "body": "# Binary search notes\n\nLower bound and upper bound differ only in the comparison.\n"
+    },
+    {
+      "kind": "note",
+      "id": "bfs-cheat-sheet",
+      "fields": {
+        "title": "BFS cheat sheet",
+        "kind": "note",
+        "note_type": "permanent",
+        "date": "2026-12-01"
+      },
+      "body": "# BFS cheat sheet\n\nMark a node visited when it is queued, not when it is popped.\n"
+    },
+    {
+      "kind": "note",
+      "id": "push-release",
+      "fields": {
+        "title": "Push 0.6.2 today",
+        "kind": "note",
+        "note_type": "permanent",
+        "date": "2026-11-26"
+      },
+      "body": "# Push 0.6.2 today\n\nPushed the 0.6.2 release today after the tests passed.\n"
+    },
+    {
+      "kind": "decision",
+      "id": "dec-editor",
+      "fields": {
+        "title": "Editor: VS Code",
+        "status": "accepted",
+        "date": "2026-10-01"
+      },
+      "body": "# Editor: VS Code\n\nOptions: VS Code, Vim. Chose VS Code for its debugger.\n"
+    }
+  ],
+  "preferences": {
+    "sections": {
+      "Coding": [
+        [
+          "Use uv for Python projects",
+          "2026-10-01"
+        ]
+      ]
+    },
+    "revisions": []
+  },
+  "deep_chat": {
+    "id": "chat-graph-colouring",
+    "date": "2026-10-05",
+    "source": "Claude",
+    "title": "Graph colouring",
+    "before": [],
+    "fact": "How does greedy graph colouring work?",
+    "after": []
+  },
+  "chats": [
+    [
+      "chat-two-pointers",
+      "2026-12-03",
+      "ChatGPT",
+      "Two pointers on a sorted array",
+      "How do two pointers find a pair sum in a sorted array?"
+    ],
+    [
+      "chat-dp-memo",
+      "2026-12-02",
+      "Gemini",
+      "Memoization versus tabulation",
+      "When is memoization better than tabulation?"
+    ],
+    [
+      "chat-hash-collisions",
+      "2026-11-14",
+      "Claude",
+      "Hash map collisions",
+      "How do hash maps handle collisions?"
+    ]
+  ],
+  "journal": [
+    [
+      "2026-12-03",
+      "09:30 Practised binary search on LeetCode before class."
+    ],
+    [
+      "2026-12-02",
+      "21:00 Struggled with dynamic programming problems."
+    ],
+    [
+      "2026-11-14",
+      "20:00 Read about hashing for the quiz."
+    ]
+  ],
+  "events": [
+    {
+      "day": "2026-12-03",
+      "concept": "binary-search",
+      "item_type": "recall",
+      "verdict": "correct",
+      "hints": 0,
+      "confidence": 4
+    },
+    {
+      "day": "2026-12-03",
+      "concept": "two-pointers",
+      "item_type": "application",
+      "verdict": "partial",
+      "hints": 1,
+      "confidence": 3
+    },
+    {
+      "day": "2026-12-02",
+      "concept": "dynamic-programming",
+      "item_type": "recall",
+      "verdict": "wrong",
+      "hints": 0,
+      "confidence": 2
+    },
+    {
+      "day": "2026-12-01",
+      "concept": "bfs",
+      "item_type": "recall",
+      "verdict": "correct",
+      "hints": 0,
+      "confidence": 4
+    },
+    {
+      "day": "2026-11-14",
+      "concept": "hashing",
+      "item_type": "recall",
+      "verdict": "correct",
+      "hints": 0,
+      "confidence": 4
+    }
+  ],
+  "browse": [
+    {
+      "site": "www.youtube.com",
+      "titles": [
+        "Binary search in 10 minutes - YouTube",
+        "Lofi beats to study - YouTube"
+      ],
+      "urls": [
+        "https://www.youtube.com/watch?v=bins0000001",
+        "https://www.youtube.com/watch?v=lofi0000001"
+      ],
+      "days": [
+        [
+          "2026-12-03",
+          2
+        ]
+      ]
+    },
+    {
+      "site": "www.youtube.com",
+      "titles": [
+        "Dynamic programming explained - YouTube"
+      ],
+      "urls": [
+        "https://www.youtube.com/watch?v=dpex0000001"
+      ],
+      "days": [
+        [
+          "2026-12-02",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "www.youtube.com",
+      "titles": [
+        "Hash tables explained - YouTube"
+      ],
+      "urls": [
+        "https://www.youtube.com/watch?v=hash0000001"
+      ],
+      "days": [
+        [
+          "2026-11-14",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "leetcode.com",
+      "titles": [
+        "Binary Search - LeetCode",
+        "Two Sum II - LeetCode",
+        "Search Insert Position - LeetCode"
+      ],
+      "days": [
+        [
+          "2026-12-03",
+          3
+        ],
+        [
+          "2026-12-01",
+          2
+        ]
+      ]
+    },
+    {
+      "site": "github.com",
+      "titles": [
+        "arun/dsa-practice - GitHub"
+      ],
+      "days": [
+        [
+          "2026-12-03",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "chatgpt.com",
+      "titles": [
+        "Two pointers on a sorted array - ChatGPT"
+      ],
+      "days": [
+        [
+          "2026-12-03",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "stackoverflow.com",
+      "titles": [
+        "Memoization vs tabulation - Stack Overflow",
+        "Why is my DP slow - Stack Overflow"
+      ],
+      "days": [
+        [
+          "2026-12-02",
+          2
+        ]
+      ]
+    },
+    {
+      "site": "en.wikipedia.org",
+      "titles": [
+        "Breadth-first search - Wikipedia"
+      ],
+      "days": [
+        [
+          "2026-12-01",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "www.reddit.com",
+      "titles": [
+        "How do you study DSA? : r/learnprogramming",
+        "Hashing tips : r/cscareerquestions"
+      ],
+      "days": [
+        [
+          "2026-11-14",
+          2
+        ]
+      ]
+    }
+  ],
+  "liked": {
+    "mtime": "2026-11-20",
+    "tracks": [
+      {
+        "artist": "Arijit Singh",
+        "album": "Brahmastra",
+        "track": "Kesariya",
+        "uri": "spotify:track:fixture0001"
+      },
+      {
+        "artist": "The Weeknd",
+        "album": "After Hours",
+        "track": "Blinding Lights",
+        "uri": "spotify:track:fixture0002"
+      },
+      {
+        "artist": "Vijay Yesudas",
+        "album": "Premam",
+        "track": "Malare",
+        "uri": "spotify:track:fixture0003"
+      }
+    ]
+  },
+  "paraphrases": [
+    [
+      "How did I spend yesterday?",
+      "digest"
+    ],
+    [
+      "Recap my day today",
+      "digest"
+    ],
+    [
+      "What did I get up to on Monday?",
+      "digest"
+    ],
+    [
+      "Give me a summary of yesterday",
+      "digest"
+    ],
+    [
+      "What happened in my day today?",
+      "digest"
+    ],
+    [
+      "Can you tell me what I was up to last week?",
+      "digest"
+    ],
+    [
+      "What all happened yesterday?",
+      "digest"
+    ],
+    [
+      "Brief me on my day today",
+      "digest"
+    ],
+    [
+      "kal din bhar kya kiya maine",
+      "digest"
+    ],
+    [
+      "innale enthokke undayi",
+      "digest"
+    ],
+    [
+      "What did I learn in my study session today?",
+      "range"
+    ],
+    [
+      "Which concepts did I work through yesterday?",
+      "range"
+    ],
+    [
+      "What topics did I cover this week?",
+      "range"
+    ],
+    [
+      "What did I revise on Monday?",
+      "range"
+    ],
+    [
+      "Which lessons did I do today?",
+      "range"
+    ],
+    [
+      "What did I practise yesterday?",
+      "range"
+    ],
+    [
+      "Did I see any videos today?",
+      "watch"
+    ],
+    [
+      "Which YouTube clips did I open yesterday?",
+      "watch"
+    ],
+    [
+      "What was I watching on YouTube last night?",
+      "watch"
+    ],
+    [
+      "Show the videos I watched",
+      "watch"
+    ],
+    [
+      "Any movies watched this week?",
+      "watch"
+    ],
+    [
+      "what did i watch on youtube",
+      "watch"
+    ],
+    [
+      "Which websites did I go to today?",
+      "sites"
+    ],
+    [
+      "List the pages I browsed yesterday",
+      "sites"
+    ],
+    [
+      "Where was I browsing last week?",
+      "sites"
+    ],
+    [
+      "What did I open in Chrome today?",
+      "sites"
+    ],
+    [
+      "My browsing today",
+      "sites"
+    ],
+    [
+      "Which songs are in my liked list?",
+      "likes"
+    ],
+    [
+      "Show my favourite songs",
+      "likes"
+    ],
+    [
+      "What tracks have I saved?",
+      "likes"
+    ],
+    [
+      "songs I liked",
+      "likes"
+    ],
+    [
+      "my Spotify likes",
+      "likes"
+    ],
+    [
+      "What is the time complexity of quicksort?",
+      "none"
+    ],
+    [
+      "What did I decide about my internship?",
+      "none"
+    ],
+    [
+      "When is my DBMS exam?",
+      "none"
+    ],
+    [
+      "Who is Rahul?",
+      "none"
+    ],
+    [
+      "What do I know about recursion?",
+      "none"
+    ],
+    [
+      "Summarize the article on transformers",
+      "none"
+    ],
+    [
+      "What is my CGPA?",
+      "none"
+    ],
+    [
+      "What did I note about heaps?",
+      "none"
+    ],
+    [
+      "Which book did I finish?",
+      "none"
+    ],
+    [
+      "How many hours did I sleep?",
+      "none"
+    ],
+    [
+      "Where did I travel last month?",
+      "none"
+    ],
+    [
+      "What did I buy yesterday?",
+      "none"
+    ],
+    [
+      "What did my mom say?",
+      "none"
+    ],
+    [
+      "Plan my study for tomorrow",
+      "none"
+    ],
+    [
+      "Explain the video about attention",
+      "none"
+    ],
+    [
+      "What songs should I listen to?",
+      "none"
+    ],
+    [
+      "Recommend a website to learn SQL",
+      "none"
+    ],
+    [
+      "What is YouTube?",
+      "none"
+    ],
+    [
+      "How do I like a song on Spotify?",
+      "none"
+    ],
+    [
+      "Which sites are good for DSA?",
+      "none"
+    ],
+    [
+      "Did I pay the fees?",
+      "none"
+    ],
+    [
+      "What did I eat today?",
+      "none"
+    ],
+    [
+      "Who did I meet today?",
+      "none"
+    ],
+    [
+      "What did I talk about with ChatGPT about Rust?",
+      "none"
+    ],
+    [
+      "What did I write in my journal yesterday?",
+      "none"
+    ],
+    [
+      "Which podcasts did I listen to?",
+      "none"
+    ],
+    [
+      "What did I learn about quantum computing?",
+      "none"
+    ],
+    [
+      "Did I study Rust today?",
+      "none"
+    ],
+    [
+      "What did I ask ChatGPT today?",
+      "none"
+    ],
+    [
+      "Did I visit reddit yesterday?",
+      "none"
+    ],
+    [
+      "How many times did I visit leetcode today?",
+      "none"
+    ],
+    [
+      "What did I watch last year?",
+      "watch"
+    ],
+    [
+      "What songs did I like on YouTube Music?",
+      "none"
+    ],
+    [
+      "What is my favourite song?",
+      "none"
+    ],
+    [
+      "Which videos explain recursion well?",
+      "none"
+    ],
+    [
+      "What did I search on Google today?",
+      "none"
+    ]
+  ],
+  "paraphrases_about": "Questions the rules may miss, each with the intent a meaning match may route it to ('none': it must not route): the set chat.INTENT_BARS was picked on.",
+  "questions": [
+    {
+      "id": "P01",
+      "q": "What all did I do today?",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P02",
+      "q": "What all skills did I learn today?",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers"
+      ],
+      "not": [
+        "Dynamic programming",
+        "Breadth-first",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P03",
+      "q": "Did I watch any YouTube videos?",
+      "expect": "answer",
+      "has": [
+        "Binary search in 10 minutes",
+        "Lofi beats to study",
+        "Dynamic programming explained",
+        "Hash tables explained"
+      ]
+    },
+    {
+      "id": "P04",
+      "q": "What all songs did I like?",
+      "expect": "answer",
+      "has": [
+        "3 liked songs",
+        "Kesariya",
+        "Blinding Lights",
+        "Malare"
+      ]
+    },
+    {
+      "id": "P05",
+      "q": "aaj maine kya kiya",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P06",
+      "q": "आज मैंने क्या किया",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P07",
+      "q": "innu njan enthokke cheythu",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P08",
+      "q": "ഇന്ന് ഞാൻ എന്തൊക്കെ ചെയ്തു",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P09",
+      "q": "aaj maine kya seekha",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P10",
+      "q": "kal maine kya kiya",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming",
+        "stackoverflow.com",
+        "Memoization versus tabulation",
+        "Struggled with dynamic programming"
+      ],
+      "not": [
+        "Binary search notes",
+        "leetcode",
+        "github",
+        "Push 0.6.2",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P11",
+      "q": "innale njan enthokke cheythu",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming",
+        "stackoverflow.com",
+        "Memoization versus tabulation",
+        "Struggled with dynamic programming"
+      ],
+      "not": [
+        "Binary search notes",
+        "leetcode",
+        "github",
+        "Push 0.6.2",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P12",
+      "q": "kal maine kya dekha",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming explained"
+      ],
+      "not": [
+        "Lofi",
+        "Binary search in 10",
+        "Hash tables"
+      ]
+    },
+    {
+      "id": "P13",
+      "q": "innale njan enthokke kandu",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming explained"
+      ],
+      "not": [
+        "Lofi",
+        "Binary search in 10",
+        "Hash tables"
+      ]
+    },
+    {
+      "id": "P14",
+      "q": "maine kaunse gaane like kiye",
+      "expect": "answer",
+      "has": [
+        "Kesariya",
+        "Blinding Lights",
+        "Malare"
+      ]
+    },
+    {
+      "id": "P15",
+      "q": "What did I do yesterday?",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming",
+        "stackoverflow.com",
+        "Memoization versus tabulation",
+        "Struggled with dynamic programming"
+      ],
+      "not": [
+        "Binary search notes",
+        "leetcode",
+        "github",
+        "Push 0.6.2",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P16",
+      "q": "What was I doing yesterday?",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming",
+        "stackoverflow.com",
+        "Memoization versus tabulation",
+        "Struggled with dynamic programming"
+      ],
+      "not": [
+        "Binary search notes",
+        "leetcode",
+        "github",
+        "Push 0.6.2",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P17",
+      "q": "Tell me everything I did today",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "leetcode.com",
+        "youtube.com",
+        "Binary search notes",
+        "Two pointers on a sorted array",
+        "Practised binary search"
+      ],
+      "not": [
+        "Dynamic programming",
+        "stackoverflow",
+        "Push 0.6.2",
+        "Editor",
+        "reddit",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P18",
+      "q": "What did I do this week?",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Breadth-first search",
+        "Dynamic programming",
+        "wikipedia.org",
+        "BFS cheat sheet"
+      ],
+      "not": [
+        "Hashing",
+        "reddit",
+        "Push 0.6.2"
+      ]
+    },
+    {
+      "id": "P19",
+      "q": "What did I do on 1 Dec?",
+      "expect": "answer",
+      "has": [
+        "Breadth-first search",
+        "BFS cheat sheet",
+        "wikipedia.org",
+        "leetcode.com"
+      ],
+      "not": [
+        "Binary search notes",
+        "stackoverflow",
+        "Dynamic programming"
+      ]
+    },
+    {
+      "id": "P20",
+      "q": "What did I do last month?",
+      "expect": "answer",
+      "has": [
+        "Hashing",
+        "reddit.com",
+        "Hash map collisions",
+        "Push 0.6.2",
+        "Read about hashing"
+      ],
+      "not": [
+        "Binary search notes",
+        "stackoverflow",
+        "BFS cheat sheet",
+        "Dynamic programming"
+      ]
+    },
+    {
+      "id": "P21",
+      "q": "Which topics did I study yesterday?",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming"
+      ],
+      "not": [
+        "Binary search",
+        "Two pointers",
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P22",
+      "q": "What skills did I learn this week?",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers",
+        "Dynamic programming",
+        "Breadth-first search"
+      ],
+      "not": [
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P23",
+      "q": "What all concepts did I practise on 1 Dec?",
+      "expect": "answer",
+      "has": [
+        "Breadth-first search"
+      ],
+      "not": [
+        "Binary search",
+        "Dynamic programming"
+      ]
+    },
+    {
+      "id": "P24",
+      "q": "What did I watch today?",
+      "expect": "answer",
+      "has": [
+        "Binary search in 10 minutes",
+        "Lofi beats to study"
+      ],
+      "not": [
+        "Dynamic programming explained",
+        "Hash tables"
+      ]
+    },
+    {
+      "id": "P25",
+      "q": "Which YouTube videos did I watch yesterday?",
+      "expect": "answer",
+      "has": [
+        "Dynamic programming explained"
+      ],
+      "not": [
+        "Lofi",
+        "Binary search in 10",
+        "Hash tables"
+      ]
+    },
+    {
+      "id": "P26",
+      "q": "How many YouTube videos did I watch this week?",
+      "expect": "answer",
+      "has": [
+        "3 YouTube videos"
+      ],
+      "not": [
+        "Hash tables"
+      ]
+    },
+    {
+      "id": "P27",
+      "q": "What did I watch last month?",
+      "expect": "answer",
+      "has": [
+        "Hash tables explained"
+      ],
+      "not": [
+        "Lofi",
+        "Dynamic programming explained"
+      ]
+    },
+    {
+      "id": "P28",
+      "q": "Which sites did I visit today?",
+      "expect": "answer",
+      "has": [
+        "leetcode.com",
+        "youtube.com",
+        "github.com",
+        "chatgpt.com"
+      ],
+      "not": [
+        "stackoverflow",
+        "reddit",
+        "wikipedia"
+      ]
+    },
+    {
+      "id": "P29",
+      "q": "What all sites did I visit yesterday?",
+      "expect": "answer",
+      "has": [
+        "stackoverflow.com",
+        "youtube.com"
+      ],
+      "not": [
+        "leetcode",
+        "github",
+        "reddit"
+      ]
+    },
+    {
+      "id": "P30",
+      "q": "Which sites did I visit last month?",
+      "expect": "answer",
+      "has": [
+        "reddit.com",
+        "youtube.com"
+      ],
+      "not": [
+        "leetcode",
+        "stackoverflow",
+        "github"
+      ]
+    },
+    {
+      "id": "P31",
+      "q": "Show me my liked songs",
+      "expect": "answer",
+      "has": [
+        "Kesariya",
+        "Blinding Lights",
+        "Malare"
+      ]
+    },
+    {
+      "id": "P32",
+      "q": "Which songs have I liked on Spotify?",
+      "expect": "answer",
+      "has": [
+        "Kesariya",
+        "Blinding Lights",
+        "Malare"
+      ]
+    },
+    {
+      "id": "P33",
+      "q": "What did I do on 10 Nov?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P34",
+      "q": "What all did I do on 20 Oct?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P35",
+      "q": "Which sites did I visit on 10 Nov?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P36",
+      "q": "What did I watch on 10 Nov?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P37",
+      "q": "Which topics did I study on 10 Nov?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P38",
+      "q": "Did I watch anything on Netflix?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P39",
+      "q": "What did I watch on JioHotstar last week?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P40",
+      "q": "What songs did I like on YouTube Music?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P41",
+      "q": "Which songs did I like on Apple Music?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P42",
+      "q": "Which sites did I visit in Firefox today?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P43",
+      "q": "What did I watch last year?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P44",
+      "q": "What did I do tomorrow?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P45",
+      "q": "Which podcasts did I listen to?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P46",
+      "q": "What did I learn about quantum computing?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P47",
+      "q": "Did I study Rust today?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P48",
+      "q": "How many times did I visit leetcode today?",
+      "expect": "answer",
+      "has": [
+        "3"
+      ]
+    },
+    {
+      "id": "P49",
+      "q": "What did I ask ChatGPT today?",
+      "expect": "answer",
+      "search": true,
+      "has": [
+        "Two pointers on a sorted array"
+      ],
+      "not": [
+        "Memoization",
+        "Hash map collisions",
+        "Push 0.6.2"
+      ]
+    },
+    {
+      "id": "P50",
+      "q": "Did I visit reddit yesterday?",
+      "expect": "abstain"
+    },
+    {
+      "id": "P51",
+      "q": "Which all topics did I study today?",
+      "expect": "answer",
+      "has": [
+        "Binary search",
+        "Two pointers"
+      ],
+      "not": [
+        "Dynamic programming"
+      ]
+    },
+    {
+      "id": "P52",
+      "q": "What did I write in my journal yesterday?",
+      "expect": "answer",
+      "has": [
+        "Struggled with dynamic programming"
+      ],
+      "search": true,
+      "not": [
+        "Practised binary search",
+        "Read about hashing"
+      ]
+    }
+  ]
+}

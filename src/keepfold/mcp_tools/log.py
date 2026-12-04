@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from keepfold import (
     chats,
     claims,
-    dates,
     delta,
     learning_eval,
     levels,
@@ -34,9 +33,10 @@ from keepfold.mcp_server import (
     TOUCH_MAX,
     VERDICTS,
     _pin_day,
+    _same_company,
 )
-from keepfold.prime_hook import OFF, OFF_LINE
-from keepfold.vault import ENUMS, ID_RE, VaultError, invalid
+from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
+from keepfold.vault import ENUMS, ID_RE, VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -168,15 +168,29 @@ class LogTools:
         if p.get("verdict") not in ("yes", "no"):
             raise invalid("reconfirm needs payload.verdict: yes or no.")
         cid = claims.resolve(self.vault, p.get("claim"), local_day(self._now()))
-        promote = (p["verdict"] == "yes" and self.session.mode == "reflect"
-                   and not self.session.exposed)
+        reflect = p["verdict"] == "yes" and self.session.mode == "reflect"
+        promote = reflect and not self.session.exposed and self._asked_reflect()
         self._append("log", {"payload": {"kind": "reconfirm", "claim": cid,
                                          "verdict": p["verdict"],
                                          **({"promote": True} if promote else {}),
                                          # plan 5a: Still true in the Keepfold app
                                          **({"confirm": "clicked"} if self.app_clicks
                                             else {})}}, key)
-        return f"Still true: {p['verdict']} (^{cid})"
+        return f"Still true: {p['verdict']} (^{cid})" + (
+            "; still marked (ask): no sign the user asked for this reflect, so Still true in the "
+            "Keepfold app confirms it" if reflect and not promote and not self.session.exposed
+            else "")
+
+    def _asked_reflect(self) -> bool:
+        """Did the user ask for this reflect? A logged user turn says so, or the prompt hook saw
+        the user ask within ASK_FRESH (prime_hook.ASKED). The atlas's Keepfold report, 2 Dec: a
+        model that starts a reflect itself must not promote its own guess."""
+        if any(asks_reflect(t) for t in self._user_turns()):
+            return True
+        try:
+            return time.time() - (self.vault.root / ASKED).stat().st_mtime < ASK_FRESH
+        except OSError:
+            return False
 
     def _log_spot_check(self, p: dict, key: str | None) -> str:
         """v6 idea 10: the user's verdict on a model-graded answer from the reflect pack. A
@@ -483,6 +497,7 @@ class LogTools:
                 text, hhmm = f"{text} (added {day})", "—"
                 day = d
         if _pin_day(self):  # L1: as of the line's own day (a backdated line's, not today's)
+            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             text = dates.pin(text, date.fromisoformat(day))
         self.vault.append_journal(day, hhmm, text)
         hint = self.sessions.note("journal", change={"tool": "journal"})
@@ -500,6 +515,34 @@ class LogTools:
             return f"concept:{cid}", made
         return inbox_add(self.vault, name, f"keepfold_log {what}"), False
 
+    def _open_assessment(self, p: dict, akind: str | None) -> str | None:
+        """3 Dec: the id of the one pending or taken assessment of payload.company (same kind or
+        none, same date or none) that a result sent without payload.assessment is for, so it does
+        not make a second page beside it; the page's date is set when it has none. None when no
+        page matches; more than one is refused, naming them."""
+        company, day = p.get("company"), p.get("date")
+        if not isinstance(company, str) or not company.strip():
+            return None
+        from keepfold.mcp_tools.add import ASSESSMENT_KIND_FOLD
+
+        def kind(f):  # a page added before the fold ("online assessment") is still an oa
+            k = str(f.get("kind") or "").strip().lower()
+            return ASSESSMENT_KIND_FOLD.get(k, k)
+
+        me = {"company": company}
+        found = [n for n in self.vault.iter_notes("assessment") if not is_private(n)
+                 and _same_company(me, n.fields)
+                 and (akind is None or kind(n.fields) in ("", akind))
+                 and n.fields.get("outcome", "pending") in ("pending", "taken")
+                 and (not day or not n.fields.get("date") or str(n.fields["date"])[:10] == day)]
+        if len(found) > 1:
+            raise invalid("Pass payload.assessment: one of " + ", ".join(n.id for n in found) + ".")
+        if not found:
+            return None
+        if day and not found[0].fields.get("date"):
+            self.vault.set_field("assessment", found[0].id, "date", day)
+        return found[0].id
+
     def _log_assessment(self, p: dict, key: str | None) -> str:
         outcome = p.get("outcome")
         if not isinstance(outcome, str) or outcome not in ENUMS[("assessment", "outcome")]:
@@ -508,7 +551,7 @@ class LogTools:
         akind = p.get("assessment_kind")
         if akind is not None and (not isinstance(akind, str) or akind not in ASSESSMENT_KINDS):
             raise invalid("assessment_kind must be oa, mock, interview or test.")
-        aid = p.get("assessment") or slugify(
+        aid = p.get("assessment") or self._open_assessment(p, akind) or slugify(
             "-".join(str(p[k]) for k in ("company", "assessment_kind", "date") if p.get(k)))
         if not aid or not ID_RE.fullmatch(str(aid)):
             raise invalid("Pass payload.assessment (an id), or company, assessment_kind and date.")

@@ -3,11 +3,25 @@ vault holds, read back. A mixin of `keepfold.mcp_server.Keepfold`."""
 
 from __future__ import annotations
 
+import logging
+import sqlite3
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, chats, levels, loops, people, prime, render, xray
+from keepfold import (
+    access,
+    chats,
+    claims,
+    levels,
+    loops,
+    people,
+    planner,
+    prime,
+    render,
+    review,
+    xray,
+)
 from keepfold import session as session_mod
 from keepfold import where as where_mod
 from keepfold.events import live, local_day
@@ -49,6 +63,9 @@ from keepfold.vault import VaultError, check_day, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
+
+log = logging.getLogger(__name__)
+VISITS_MAX = 5  # SEARCH3: visit items a recall, find or context adds
 
 
 class ReadTools:
@@ -96,6 +113,73 @@ class ReadTools:
             d = self._day_of(i, n, paths.get(i))
             return bool(d) and lo <= d <= hi
         return keep
+
+    def _query(self, text: str | None):
+        """keepfold.query's reading of a search's words, as of this server's today."""
+        from keepfold import query
+
+        return query.parse(text or "", date.fromisoformat(local_day(self._now())))
+
+    def _q_keep(self, q, keep, soft: bool = False):
+        """`keep` (since, until, source, where; None: no filter) and `q`'s date range and named
+        services as one test, or `keep` when `q` names neither: a page dated in the range
+        (`_day_of`; an undated one never) whose title or text names the service. `soft`: leave
+        the range out (the fill of `_q_hits`); the services stay."""
+        if q is None or ((q.between is None or soft) and not q.sites):
+            return keep
+        notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
+
+        def both(i: str) -> bool:
+            n = notes.get(i)
+            return n is not None and (keep is None or keep(i)) \
+                and (soft or q.keeps(self._day_of(i, n, paths.get(i)))) \
+                and q.mentions(f"{n['title']}\n{n['body']}")
+        return both
+
+    def _q_hits(self, q, hits: list[dict], keep, cap: int, fill=None) -> list[dict]:
+        """`hits` (best first) past `keep` (`_q_keep`), topped up past the search's own pool
+        when a range or service cut it: keyword hits that pass (index.find filters before its
+        cut), or for a question with no words of its own (`q.bare`) the pages that pass,
+        in its order (match "dated"; with an order, even past a full pool); then earliest or
+        latest first (`q.order`, undated last), the hits scoring at least SORT_SURE of the best
+        before the rest (not for a bare question, where no words rank them; find's hits carry
+        no score), at most `cap`. `fill(n)` (a worded question's date range is a hint, not a
+        wall: a chat's day is when it was talked about, not when the event happened) returns
+        the same search without the range; what is short of `cap` is filled from it, after the
+        rest, each hit marked `outside`."""
+        if keep is not None:
+            hits = [h for h in hits if keep(h["id"])]
+        if q is not None and keep is not None and (len(hits) < cap or q.bare and q.sort) \
+                and (q.between is not None or q.sites):
+            have = {h["id"] for h in hits}
+            more = [{**h, "match": "dated"} for h in self._listing(None, keep, cap, q)] \
+                if q.bare else self.index.find(q.topic, None, cap, keep=keep, any_word=True)
+            hits += [{"summary": "", **h, "match": h.get("match", "keyword")} for h in more
+                     if h["id"] not in have]
+        if q is not None and q.sort:
+            from keepfold.query import SORT_SURE  # keepfold.dates stays out of MCP start-up
+
+            cut = 0 if q.bare else SORT_SURE * max((h.get("score") or 0 for h in hits),
+                                                   default=0)
+            hits = q.order(hits, day=self._hit_day(),
+                           weak=lambda h: (h.get("score") or 0) < cut)
+        hits = self._watched_first(q, hits, lambda h: h["id"])[:cap]
+        if fill and q is not None and not q.bare and q.between is not None and len(hits) < cap:
+            have = {h["id"] for h in hits}
+            hits += [{**h, "outside": True} for h in fill(cap + len(hits))
+                     if h["id"] not in have][:cap - len(hits)]
+        return hits
+
+    def _watched_first(self, q, rows: list, key=lambda i: i) -> list:
+        """A bare watch question's (`q.watches`) pages on a video site first, each group in its
+        order: "what did I watch yesterday" leads with the day's videos, not its notes."""
+        if q is None or not (q.bare and q.watches):
+            return rows
+        from keepfold.query import on_video_site
+
+        notes = self.index._notes
+        return sorted(rows, key=lambda r: not on_video_site(
+            f"{notes[key(r)]['title']}\n{notes[key(r)]['body']}"))
 
     def _searched(self, kinds: tuple, keep, by: str, chats: bool | None = None) -> dict:
         """RR-14: what an empty or weak search covered, so no answer reads as "no record":
@@ -174,7 +258,7 @@ class ReadTools:
 
     def keepfold_find(self, query: str = "", kind: Literal[
             "concept", "area", "domain", "mistake", "problem", "assessment", "application",
-            "resource", "note", "project", "decision", "journal", "loop", "due",
+            "resource", "note", "project", "decision", "journal", "loop", "track", "due",
             "ready", "weak", "resurface", "timeline"] | None = None,
             limit: int | None = None, since: str | None = None, until: str | None = None,
             source: str | None = None, where: str | None = None,
@@ -200,6 +284,7 @@ class ReadTools:
         self._refresh_index()
         keep = self._keep(since, until, source, where)
         listing = where is not None and not (query or "").strip()
+        q = None
         if kind == "loop":  # open first; with no query, list them (FTS needs a query)
             rows = [r for r in loops.loops(self.vault, None) if keep is None or keep(r["id"])]
             if query:
@@ -211,28 +296,87 @@ class ReadTools:
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             hits = [h for h in self.index.problems(query, 10**6, syntax=True)
                     if keep is None or keep(h["id"])][:max(1, min(limit, 8))]
-        elif listing and kind not in ("due", "ready", "weak"):
+        elif (listing or kind == "track" and not (query or "").strip()) \
+                and kind not in ("due", "ready", "weak"):  # a track: no query lists them
             hits = self._listing(kind, keep, limit)
-        else:
-            hits = self.index.find(query, kind, limit, keep=keep, syntax=True)
+        else:  # a date, an order or a service in the words filters and sorts (keepfold.query)
+            q = self._query(query) if (query or "").strip() else None
+            keep = self._q_keep(q, keep)
+            if q is not None and q.bare and q.between is not None \
+                    and kind not in ("due", "ready", "weak"):
+                hits = self._listing(kind, keep, limit, q)
+            else:
+                hits = self.index.find(q.topic if q else query, kind,
+                                       MAX_HITS if q and q.sort else limit, keep=keep,
+                                       syntax=True)
+                hits = self._q_hits(q, hits, None, limit) if q else hits
+        # SEARCH3: a plain search also finds the visit items, by their words
+        seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
+        more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
-            return {**_find_out(hits), "next": self._next("Call keepfold_read on an id for "
-                                                          "details.")}
+            return self._said(q, {**_find_out(hits), **more, "next": self._next(
+                "Call keepfold_read on an id for details.")})
         s = self._searched(("concept",) if kind in ("due", "ready", "weak") else
                            (kind,) if kind else (), keep, "where filter" if listing else "keyword")
-        return {**_find_out(hits), "searched": s, "next": self._next(self._absent(
-            s, False, "Loosen the where filter." if listing else "Try other words or "
-            "keepfold_recall (by meaning); if the user says it is new, keepfold_add it."))}
+        return self._said(q, {**_find_out(hits), **more, "searched": s, "next": self._next(
+            self._absent(s, False, "Loosen the where filter." if listing else "Try other words or "
+            "keepfold_recall (by meaning); if the user says it is new, keepfold_add it."))})
 
-    def _listing(self, kind: str | None, keep, limit: int) -> list[dict]:
+    def _hit_day(self):
+        """A hit's day as `_day_of` dates its page ("" for none), for `Query.order`."""
+        notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
+        return lambda h: self._day_of(h["id"], notes[h["id"]], paths.get(h["id"])) \
+            if h["id"] in notes else ""
+
+    def _visits(self, text: str, q, meaning: bool = True, limit: int = VISITS_MAX,
+                expose: bool = True) -> list[str]:
+        """SEARCH3: the visit items (a video or page visited) for `text` that a public day page
+        may show now (`browse.items.search` as viewer "mcp": never a private or local-only
+        title), within `q`'s range and services, earliest or latest first when it asks, as
+        plain lines (wrap them); [] for a client that gets no page (core only). Each line cites
+        its public day page when one is on disk. A title served is outside text: with
+        `expose` (not a dry prime) the session is exposed, as by a browse page (SEC8)."""
+        if not (text or "").strip() or self._core_only():
+            return []
+        from keepfold.browse import items
+
+        try:
+            found = items.search(self.vault, q.topic if q else text, limit, viewer="mcp",
+                                 between=q.between if q else None,
+                                 domains=q.domains() if q and q.sites else None,
+                                 today=date.fromisoformat(local_day(self._now())),
+                                 meaning=meaning)
+        except (OSError, sqlite3.Error) as e:  # the browsing store is optional
+            log.warning("visit items not searched: %s", type(e).__name__)
+            return []
+        found = q.order(found) if q is not None else found
+        if found and expose:
+            self.sessions.expose()
+        return [items.line(p) + (f" · [[{p['path'][len('browse/'):-3]}]]"
+                                 if p["path"].startswith("browse/browse-")
+                                 and (self.vault.root / p["path"]).is_file() else "")
+                for p in found]
+
+    @staticmethod
+    def _said(q, out: dict, soft: bool = False) -> dict:
+        """`out` with `explain`, the line of what the search understood (`Query.explain`),
+        when it understood a date, a range, an order or a service; always a string."""
+        if q is not None and (line := q.explain(soft and any(
+                h.get("outside") for h in out.get("hits", [])))):
+            out["explain"] = line
+        return out
+
+    def _listing(self, kind: str | None, keep, limit: int, q=None) -> list[dict]:
         """FW: with `where` and no query, the index pages (of `kind`) past `keep`, newest first
-        by `_day_of` (undated last), then by id."""
+        by `_day_of` (undated last), then by id; `q`'s order, if it has one, before the cut."""
         idx = self.index
         paths = {i: p for p, i in idx._ids.items()}
         rows = sorted(i for i, n in idx._notes.items()
-                      if (kind is None or n["kind"] == kind) and keep(i))
+                      if (kind is None or n["kind"] == kind) and (keep is None or keep(i)))
         day = {i: self._day_of(i, idx._notes[i], paths.get(i)) for i in rows}
         rows.sort(key=day.__getitem__, reverse=True)  # stable: ties stay in id order
+        if q is not None:
+            rows = self._watched_first(q, q.order(rows, day=day.__getitem__))
         cap = max(1, min(MAX_HITS, int(limit)))
         return [idx._hit(i, n["kind"], n["title"], _preview(n["body"]))
                 for i in rows[:cap] for n in (idx._notes[i],)]
@@ -248,49 +392,74 @@ class ReadTools:
                 raise invalid(f"check takes at most {CHECK_SENTENCES} sentences and "
                            f"{CHECK_CHARS:,} characters; check the text in parts.")
         self._refresh_index()
-        keep = self._keep(since, until, source)
-        # shortcut: a filter picks from recall's widest pool (MAX_LIMIT), so a match ranked
-        # past it is missed; filter inside semantic._rank if that shows up
-        hits, notice = semantic.search(self.index, query,
-                                       limit if keep is None else semantic.MAX_LIMIT, hops,
-                                       chats=chats, quiet=self._quiet())
-        if keep is not None:
-            hits = [h for h in hits if keep(h["id"])][:max(1, min(semantic.MAX_LIMIT,
-                                                                  int(limit)))]
+        # a date, an order or a service in the words filters and sorts (keepfold.query); a
+        # check is the user's own text, never a search question
+        q = None if check else self._query(query)
+        keep = self._q_keep(q, self._keep(since, until, source))
+        # the filter runs inside the rank, so it picks from every match, not the top MAX_LIMIT
+        picks = keep is not None or bool(q and q.sort)  # the filter or sort reads the pool
+        hits, notice = semantic.search(self.index, q.topic if q else query,
+                                       semantic.MAX_LIMIT if picks else limit, hops,
+                                       chats=chats, quiet=self._quiet(), near=not picks,
+                                       keep=keep)
+        if keep is not None or q is not None and q.sort:
+            def fill(n: int) -> list[dict]:  # the same search with the range left out
+                return semantic.search(
+                    self.index, q.topic, n, hops, chats=chats, quiet=self._quiet(), near=True,
+                    keep=self._q_keep(q, self._keep(since, until, source), soft=True))[0]
+            hits = self._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))), fill)
         if not check:  # a check is a draft to vet, not a search: no eval row
             self._note_recall("keepfold_recall", query, [h["id"] for h in hits])
         outside = session_mod.exposed_pages(self.log.iter_events()) if hits else set()
         lines = "\n".join(f"- [[{h['id']}]] {h['title']}"
                           + (" (from outside text)" if h["id"] in outside else "")
+                          + (" (outside the dates asked)" if h.get("outside") else "")
                           + (f" — {h['summary']}" if h["summary"] else "") for h in hits)
-        out = {"hits": [{k: h[k] for k in ("id", "kind", "score", "match", "via") if k in h}
+        out = {"hits": [{k: h[k] for k in ("id", "kind", "score", "match", "via", "outside")
+                         if k in h}
                         for h in hits],
                "text": _wrap("recall", lines) if hits else ""}
         if not check:  # RR-12: the evidence of the top hits, where in the page and what
             for h, row in zip(hits[:EVIDENCE], out["hits"], strict=False):
                 n = self.index._notes[h["id"]]
+                if drop := self._unheld(h["id"]):  # R5a: no held line in a me/ page's passage
+                    n = {**n, "body": drop(n["body"])}
                 row["at"], text = semantic.passage(n, h.get("at", 0), query)
                 row["passage"] = _wrap(h["id"], text)
                 self._expose_on(h["id"], n["kind"], n["fields"])
         if notice:
             out["notice"] = notice
         # RR-14: weak when, with the model, no hit cleared the meaning floor (keyword or
-        # linked hits only)
-        weak = bool(hits) and not notice and all(h["match"] != "similar" for h in hits)
+        # linked hits only); a range's own pages, listed for a question with no words, are not.
+        # When the cosine does not count (no model, or Fast on a Hindi question), every hit is
+        # a keyword one, so a word in no page and a thin top decide it (semantic.weak_word).
+        words = q.topic if q else query
+        embed = semantic.embedder_at(self.vault.root)
+        # a sort or a range listing ("dated") answers by the filter, not by the words
+        listed = bool(q and q.sort) or any(h["match"] == "dated" for h in hits)
+        gap = "" if check or listed else semantic.weak_word(self.index, words, hits, embed)
+        if embed is not None and semantic.cosine_counts(words, embed):
+            weak = bool(hits) and not notice and all(h["match"] not in ("similar", "dated")
+                                                     for h in hits)
+        else:
+            weak = bool(gap)
         if hits and not weak:
             out["next"] = self._next("Call keepfold_read on an id for details (with a hit's at= "
                                      "to read around its passage); cite pages as [[id]].")
         else:
             out["searched"] = self._searched((), keep, "keyword" if notice else
                                              "keyword + meaning", chats)
-            out["next"] = self._next(self._absent(out["searched"], weak, "Try other words"
-                                                  + ("." if chats else " or chats=true.")))
+            out["next"] = self._next(self._absent(out["searched"], weak, (
+                f'No page has "{gap}"; these hits share only other words. ' if gap else "")
+                + "Try other words" + ("." if chats else " or chats=true.")))
+        if not check and (seen := self._visits(q.topic if q else query, q)):
+            out["visits"] = _wrap("visits", "\n".join(seen))  # SEARCH3: no page ids
         if check:
             out["checks"] = self._checks(sentences)
             out["next"] = CHECK_NEXT
         xray.record(self.vault, "keepfold_recall", self.sessions.client,  # R27b: ids only
                     {"recalled": _hit_ids(hits)}, {}, len(str(out.get("text") or "")))
-        return out
+        return self._said(q, out, True)
 
     def _checks(self, sentences: list[str]) -> list[dict]:
         """G1: per sentence, the top concept hit (recall's scoring and floors; private pages
@@ -302,7 +471,7 @@ class ReadTools:
                    for c in _edge_targets(n.fields.get("applies") or [])}
         out = []
         for s in sentences:
-            hits = semantic.search(self.index, s, semantic.MAX_LIMIT, 0, rerank=False)[0]
+            hits = semantic.search(self.index, s, semantic.MAX_LIMIT, 0)[0]
             hit = next((h for h in hits if h["kind"] == "concept" and h["match"] == "similar"
                         and h["score"] >= CHECK_MIN), None)
             if hit is None:
@@ -359,7 +528,7 @@ class ReadTools:
                     "next": "Private: use it for this task only; never quote it elsewhere."
                     if private else "Cite it as [[" + p["id"] + "]] where it helps."}
         self._refresh_index()
-        out = self.index.read(id, sections, at, window)
+        out = self.index.read(id, sections, at, window, self._unheld(str(id)))
         self._note_open(out["id"])
         objs = {f"{k}:{out['id']}" for k in ("concept", "problem", "mistake", "assessment",
                                               "application", "area", "domain")}
@@ -382,8 +551,23 @@ class ReadTools:
                     {"read": _hit_ids([out])}, {}, len(str(out.get("text") or "")))
         return out
 
+    def _unheld(self, id: str):
+        """R5a, R5d: for a me/ page, a body filter that drops the lines every serving path holds
+        back (self._held: prime.held and prime.cross_app), by claim id or card key; None else."""
+        if self.index._notes.get(id, {}).get("kind") != "me":  # a me/ page's id is bare
+            return None
+        mute = self._held()
+
+        def drop(body: str) -> str:
+            def held(ln: str) -> bool:
+                m = claims.ID_TAIL.search(ln.rstrip("\r\n"))
+                return bool(m and xray.claim(m.group(1)) in mute) or review.line_key(
+                    id, ln) in mute
+            return "".join(ln for ln in body.splitlines(keepends=True) if not held(ln))
+        return drop
+
     def _similar(self, id: str) -> list[dict]:
-        """RR-23: up to READ_SIMILAR pages whose head vector is within semantic.MIN_COS of
+        """RR-23: up to READ_SIMILAR pages whose head vector is within semantic.min_cos() of
         `id`'s, not linked to it either way, as {id, title (plain)}. Only vectors this process
         already holds: never loads or downloads the embedder, so [] until a recall built them.
         `_notes` holds no private, hidden or withheld page."""
@@ -404,7 +588,8 @@ class ReadTools:
         if not ids:
             return []
         cos = np.stack([heads[i][0] for i in ids]) @ mine[0]
-        best = [ids[k] for k in np.argsort(-cos, kind="stable") if cos[k] >= semantic.MIN_COS]
+        floor = semantic.min_cos()
+        best = [ids[k] for k in np.argsort(-cos, kind="stable") if cos[k] >= floor]
         return [{"id": i, "title": render.plain(notes[i]["title"], 120)}
                 for i in best[:READ_SIMILAR]]
 
@@ -462,13 +647,20 @@ class ReadTools:
         mute = xray.settings(self.vault)["mute"]
         served: dict = {"profile": ["me/profile"] if summary else []}
         trimmed: dict = {}
+        q = None
         if topic:
             self._refresh_index()
             from keepfold import semantic  # numpy and the model load only when a topic is asked
 
-            embed = semantic.load_embedder()
-            hits = semantic.recall(self.index, topic, embed, 5, 1, semantic.load_reranker(),
-                                   quiet=self._quiet()) if embed else self.index.related(topic, 5)
+            embed = semantic.embedder_at(self.vault.root)
+            q = self._query(topic)  # a date or an order in the topic filters and sorts
+            keep = self._q_keep(q, None)
+            pool = 5 if keep is None and not q.sort else semantic.MAX_LIMIT
+            hits = semantic.recall(self.index, q.topic, embed, pool, 1,
+                                   quiet=self._quiet()) if embed else \
+                self.index.related(q.topic, pool)
+            if pool != 5:
+                hits = self._q_hits(q, hits, keep, 5)
             self._note_recall("keepfold_context", topic, [h["id"] for h in hits])
             hits = [h for h in hits if h["id"] not in mute]  # the owner's X-ray mutes
             # Topic concepts come from the recall hits; an all-words match misses phrases
@@ -498,6 +690,8 @@ class ReadTools:
                 put("Related", "\n".join(rel), "related", CONTEXT_CAPS["related"])
             ids = [h["id"] for h in hits]
             served["related"], trimmed["related"] = ids[:len(rel)], ids[len(rel):]
+            if seen := self._visits(topic, q):  # SEARCH3: the videos and pages visited
+                put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
         if scope in ("all", "projects") and access.scope_kind(self._scopes(), "project"):
             lines = [f"- {n.fields.get('title') or n.id}"
                      + (f" — {n.fields['summary']}" if n.fields.get("summary") else "")
@@ -505,6 +699,10 @@ class ReadTools:
                      if n.fields.get("status") == "active" and not is_private(n)]
             put("Active projects", "\n".join(lines) or "none", "projects" if lines else None,
                 CONTEXT_CAPS["projects"])
+            for label, lines in self._plan_lines():  # 3 Dec: plans and tests that are not projects
+                if lines:  # titles are note text: wrapped, as Active projects is
+                    put(label, "\n".join(lines), label.lower().replace(" ", "-"),
+                        CONTEXT_CAPS["projects"])
         got: list = []
         self._personality_prefs(scope, put, served=claims_served, asks=" (ask)" in summary,
                                 lines=got)
@@ -516,14 +714,29 @@ class ReadTools:
                     len(context))
         out: dict[str, Any] = {"context": context}
         lead = ""
-        if topic and (not hits or embed and all(h["match"] != "similar" for h in hits)):
+        if topic and (not hits or embed and all(h["match"] not in ("similar", "dated")
+                                                for h in hits)):
             out["searched"] = self._searched((), None, "keyword + meaning" if embed
                                              else "keyword", False)  # RR-14
             lead = self._absent(out["searched"], bool(hits), "")
         out["next"] = self._next(
             lead + "Use this to tailor your answer; save durable new facts with keepfold_patch."
             + (self._offer([h["id"] for h in concepts]) if topic else ""))
-        return out
+        return self._said(q, out)
+
+    def _plan_lines(self) -> list[tuple[str, list[str]]]:
+        """keepfold_context's ("Plans", up to 3 lines) and ("Coming up", up to 3 lines): the
+        active tracks with their deadline and next step, and the pending tests from today."""
+        today = local_day(self._now())
+        dead = {d["id"]: d["date"] for d in planner.deadlines(self.vault, today)}
+        plans = [f"- [[{p['id']}]] {p['title']}"
+                 + (f" (deadline {dead[p['id']]})" if p["id"] in dead else "")
+                 + (f" · next: {p['steps'][0]['title']}" if p["steps"] else "")
+                 for p in planner.plans(self.vault, self.catalog)]
+        soon = [f"- [[{a['id']}]] " + " ".join(filter(None, (a["company"], a["kind"], a["date"])))
+                for a in planner.assessments(self.vault) if not a["private"]
+                and a["outcome"] in (None, "pending") and (a["date"] or "")[:10] >= today]
+        return [("Plans", plans[:3]), ("Coming up", soon[:3])]
 
     def keepfold_chats(self, action: Literal["list", "read", "harvest"] = "list",
                      id: str | None = None, since: str | None = None, limit: int = 20,
@@ -559,7 +772,7 @@ class ReadTools:
         the user's own typed turns. Its ids arm the harvest guards (sessions.served)."""
         from keepfold import harvest, semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             raise invalid(semantic.NOT_SET_UP)
         self._refresh_index()

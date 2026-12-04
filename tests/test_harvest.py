@@ -544,10 +544,6 @@ def test_quiet_hides_copies_and_ranks_harvested_chats_below_their_twins(vault):
     assert lifted["chat-car-3a"] == scores(idx, "car brakes", chats=True)["chat-car-3a"]
     assert "chat-car-2-copy" not in lifted  # chats=true never brings a copy back
     assert list(scores(idx, "tyres", quiet={"chat-car-3b": 0.4})) == ["chat-car-3b"]  # only match
-    flat = [h["id"] for h in semantic.recall(idx, "car brakes", FakeEmbed(), 20, 0, quiet=QUIET,
-                                             rerank_with=lambda q, texts: [0.0] * len(texts))]
-    assert "chat-car-2-copy" not in flat
-    assert flat.index("chat-car-3b") < flat.index("chat-car-3a")
 
 
 def test_recall_sites_pass_quiet(core, vault, monkeypatch):

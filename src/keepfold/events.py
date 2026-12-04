@@ -20,7 +20,7 @@ from keepfold.vault import ID_RE, Vault, VaultError, check_day, invalid, scan_se
 
 log = logging.getLogger(__name__)
 
-SOURCES = {"tutor", "self", "external", "imported", "run", "safety_net"}
+SOURCES = {"tutor", "self", "external", "imported", "run", "safety_net", "night"}
 KINDS = {"ask", "grade", "log", "taught", "void", "remap", "resume", "close", "open",
          "change"}
 MODES = {"home", "learn", "short", "review", "log", "about", "week", "ambient", "capture",
@@ -540,7 +540,8 @@ def log_assessment(log: EventLog, *, session: str, source: str, assessment: str,
             raise
         props = {k: v for k, v in (("company", company), ("kind", kind), ("date", date))
                  if v is not None}
-        title = " ".join(filter(None, (company, (kind or "").upper()))) or assessment
+        word = (kind or "").upper() if kind == "oa" else kind
+        title = " ".join(filter(None, (company, word))) or assessment
         vault.create_note("assessment", assessment, {**props, "outcome": outcome},
                           f"# {title}\n\n## Notes\n")
     vault.set_field("assessment", assessment, "outcome", outcome)

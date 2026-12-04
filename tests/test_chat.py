@@ -714,7 +714,7 @@ def test_a_citation_opens_its_exact_passage(vault):
     later = chat.passage(vault, "notes/engines.md", at, 100, ask.SOURCES)
     assert later["heading"] == "Gearbox" and later["text"].startswith("Shifting gears")
     browse = next(x for x in found if x["kind"] == "browse")
-    got = chat.passage(vault, browse["path"], browse["at"], browse["len"], ask.SOURCES)
+    got = chat.passage(vault, browse["path"], browse["at"], browse["len"], ask.SOURCES, True)
     assert got["kind"] == "browse" and got["text"]
     assert got["text"] in browse["text"].replace("\r\n", "\n")  # the view drops line ends
     for bad in ("../outside.md", "/etc/x.md", "notes/engines.txt", "notes\\engines.md"):
@@ -742,11 +742,11 @@ def test_a_deep_passage_opens_at_its_own_copy_of_a_repeated_line(vault, monkeypa
 def test_the_passage_view_keeps_to_the_switches(vault):
     _secret(vault)
     on = dict(ask.SOURCES)
-    assert "zanzibarquux" in chat.passage(vault, SECRET, 0, 700, on)["text"]
+    assert "zanzibarquux" in chat.passage(vault, SECRET, 0, 700, on, True)["text"]
     with pytest.raises(PermissionError):
         chat.passage(vault, SECRET, 0, 700, dict(on, private=False))
     priv = "browse/private/browse-private-2026-11-15.md"
-    assert chat.passage(vault, priv, 0, 700, on)["text"]
+    assert chat.passage(vault, priv, 0, 700, on, True)["text"]
     with pytest.raises(PermissionError):
         chat.passage(vault, priv, 0, 700, dict(on, private=False))
     with pytest.raises(PermissionError):
@@ -913,9 +913,9 @@ def test_off_topic_without_passages_says_i_dont_know(vault, stream, monkeypatch)
 
 
 def test_errors_are_events(vault, stream, monkeypatch):
-    _, ev = _turn(vault, None, "car motor", None)
-    assert ev == [{"t": "err", "code": "no_local_model", "message": ask.NO_MODEL,
-                   "id": ev[0]["id"]}]
+    _, ev = _turn(vault, None, "car motor", None)  # no local model: the search results shown
+    assert [e["t"] for e in ev][0] == "start" and "err" not in [e["t"] for e in ev]
+    assert ev[-2]["no_model"] is True and ev[-2]["sources"]
     dead = localllm.Runner("ollama", "http://127.0.0.1:9", "m")  # nothing listens
     _, ev = _turn(vault, None, "car motor", dead)  # asked twice, then the pages searched
     assert ev[-1]["t"] == "done" and ev[-2]["searched"] and not ev[-2]["sources"]
@@ -924,6 +924,19 @@ def test_errors_are_events(vault, stream, monkeypatch):
     _, ev = _turn(vault, None, "car motor", dead)
     assert ev[0]["code"] == "not_set_up" and ev[0]["message"] == chat.NO_SEARCH_MODEL
     assert "keepfold model download" not in ev[0]["message"]
+
+
+def test_no_model_lists_as_many_as_recall_a_model_reads_the_setting(vault, stream):
+    """CHATQ: with no local model the search results are the answer, RESULTS of them (as
+    keepfold_recall lists); a local model still reads only the passages setting."""
+    for k in range(12):
+        note(vault.root, f"notes/car{k}.md", f"title: Car {k}\n",
+             f"# Car {k}\n\ncar motor " + " ".join(f"x{k}y{j}" for j in range(12)))
+    _, ev = _turn(vault, None, "car motor", None)
+    assert len(ev[-2]["sources"]) == chat.RESULTS > chat.DEFAULTS["passages"]
+    s = stream("ollama", ["Car notes [1]."])
+    _, ev = _turn(vault, None, "car motor", s.runner())
+    assert ev[-2]["coverage"]["read"] == chat.DEFAULTS["passages"]
 
 
 class Silent(Stream):
@@ -976,10 +989,10 @@ def test_a_cloud_runner_never_hears_private_passages(vault, monkeypatch):
     cloud = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "gpt-x")
     monkeypatch.setattr(cloudllm.CloudRunner, "stream",
                         lambda *a, **k: pytest.fail("the cloud runner was asked"), raising=False)
-    _, ev = _turn(vault, None, "car motor", cloud)
-    assert ev[0]["code"] == "no_local_model"
+    _, ev = _turn(vault, None, "car motor", cloud)  # never asked: the search results instead
+    assert ev[0]["model"] == "Keepfold" and ev[-2]["no_model"] is True
     far = localllm.Runner("ollama", "http://10.1.2.3:11434", "m")
-    assert _turn(vault, None, "car motor", far)[1][0]["code"] == "no_local_model"
+    assert _turn(vault, None, "car motor", far)[1][-2]["no_model"] is True
 
 
 def test_bad_text_is_refused(vault, stream):
@@ -1318,6 +1331,21 @@ def test_reply_answers_a_digest_without_a_runner_or_embedder(vault, monkeypatch)
         "Putting together your week from 16 Nov to 18 Nov"]
 
 
+def test_a_digest_in_chat_cites_the_pages_it_lists(vault, monkeypatch):
+    """D20 D6 (the Chat test's Q10): a summary names its notes; each is cited [n] as a source."""
+    _digest_vault(vault)
+    monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
+    _, events = _turn(vault, None, "What did I do yesterday?", None,
+                      dict(chat.get_settings(), sources=ALL_ON))
+    text = "".join(e["s"] for e in events if e["t"] == "tok")
+    assert "- Rust ownership [1]" in text and "- Heaps chat [2]" in text
+    assert "- Diary entry [3]" in text
+    src = next(e for e in events if e["t"] == "src")
+    assert [(s["n"], s["title"]) for s in src["sources"]] == [
+        (1, "Rust ownership"), (2, "Heaps chat"), (3, "Diary entry")]
+    assert "[1]" not in chat.digest(vault, date(2026, 11, 17), date(2026, 11, 17), ALL_ON, TODAY)
+
+
 def test_keepfolds_own_answer_gets_no_quote_check(vault, monkeypatch):
     """Audit 21 Nov C7: a quoted title in the digest is not flagged "Quote not found"."""
     note(vault.root, "notes/ddia.md",
@@ -1374,9 +1402,10 @@ def test_the_runner_is_only_looked_up_when_the_model_is_needed(vault):
     _, events = _turn(vault, None, "which sites did I visit yesterday?", find)
     assert not asked and [e["model"] for e in events if e["t"] == "start"] == ["Keepfold"]
     _, events = _turn(vault, None, "what is Dijkstra's algorithm?", find)
-    assert asked == [1]
-    assert [(e["code"], e["message"]) for e in events if e["t"] == "err"] == [
-        ("no_local_model", "only a loopback runner")]
+    assert asked == [1] and not [e for e in events if e["t"] == "err"]
+    said = "".join(e["s"] for e in events if e["t"] == "tok")
+    assert said == ask.SHOWN_NONE.format(why=" (only a loopback runner)") + "\nLooked in your " \
+        "notes, saved AI chats, browsing and private pages."  # no page on Dijkstra: nothing
 
 
 def test_a_site_the_model_filed_under_a_dont_save_category_is_never_listed(vault):
@@ -1634,8 +1663,8 @@ Q37 = ("With Private ON, what microcontroller does Project Kestrel use and how m
            "how many times did I visit synthdiy.example?"]),
     ("Who is Arjun Kulkarni and when do we sync?", ["Who is Arjun Kulkarni",
                                                      "when do we sync?"]),
-    ("What storage engine did I choose for VeloxKV, and did I reverse it later?",
-     ["What storage engine did I choose for VeloxKV", "did I reverse it later?"]),
+    # D20 D2: "and did I reverse it" asks about the first half's answer: one question
+    ("What storage engine did I choose for VeloxKV, and did I reverse it later?", []),
     ("What are the pros and cons of B-trees?", []),
     ("compare heaps and stacks", []),
     ("Compare my notes on rust and what go does", []),
@@ -1685,19 +1714,45 @@ def test_a_routed_half_goes_in_front_of_the_other_halfs_passages(vault, stream, 
     assert chat.load(vault, cid)[-1]["facts"]["query"] == "github"
 
 
-def test_without_a_model_the_routed_half_is_shown_and_the_rest_says_why(vault, monkeypatch):
+def _split_no_model(vault, text, settings=None):
     events = []
-    chat.reply(vault, None, "what is a car motor and how many times did I visit github?",
-               None, events.append, threading.Event(), chat.get_settings(), today=TODAY)
+    cid = chat.reply(vault, None, text, None, events.append, threading.Event(),
+                     settings or chat.get_settings(), today=TODAY)
     assert events[0]["model"] == "Keepfold" and "err" not in [e["t"] for e in events]
-    assert "".join(e["s"] for e in events if e["t"] == "tok") == (
-        f'I found nothing about "github" in your archive.\n\n{ask.NO_MODEL}')
+    return "".join(e["s"] for e in events if e["t"] == "tok"), chat.load(vault, cid)[-1], events
+
+
+def test_without_a_runner_the_other_half_is_its_best_pages_lead(vault):
+    # SQ4: the search model but no local model: the passage search's top page, cited
+    off = dict(chat.get_settings(), sources=dict(ask.SOURCES, private=False))
+    answer, saved, _ = _split_no_model(
+        vault, "what is a car motor and how many times did I visit github?", off)
+    assert answer == ('I found nothing about "github" in your archive.\n\n'
+                      '- *Engines*: Automobile car motor basics. [1]\n\n'
+                      + chat.PARTIAL[ask.NO_MODEL])
+    assert [(s["n"], s["path"]) for s in saved["sources"]] == [(1, "notes/engines.md")]
+    # nothing found: today's line alone
+    answer, saved, _ = _split_no_model(
+        vault, "what is zzqx plorb and how many times did I visit github?", off)
+    assert answer == f'I found nothing about "github" in your archive.\n\n{ask.NO_MODEL}'
+    assert saved["sources"] == []
+
+
+def test_without_the_search_model_the_other_half_is_found_by_words(vault, monkeypatch):
+    _secret(vault)
     monkeypatch.setattr(semantic, "_embedder", None)
     monkeypatch.setattr(semantic, "load_embedder", lambda: None)
-    events = []
-    chat.reply(vault, None, "what is a car motor and how many times did I visit github?",
-               None, events.append, threading.Event(), chat.get_settings(), today=TODAY)
-    assert "".join(e["s"] for e in events if e["t"] == "tok").endswith(chat.NO_SEARCH_MODEL)
+    text = "what is my car motor stash and how many times did I visit github?"
+    answer, saved, _ = _split_no_model(vault, text)  # Private on: the private note, by words
+    assert answer == ('I found nothing about "github" in your archive.\n\n'
+                      '- *Secret garage*: Car motor zanzibarquux stash. [1]\n\n'
+                      + chat.PARTIAL[chat.NO_SEARCH_MODEL])
+    assert [s["path"] for s in saved["sources"]] == [SECRET]
+    off = dict(chat.get_settings(), sources=dict(ask.SOURCES, private=False))
+    answer, saved, events = _split_no_model(vault, text, off)  # Private off: never read
+    assert "zanzibarquux" not in json.dumps(events) and "zanzibarquux" not in json.dumps(saved)
+    assert answer.endswith("- *Engines*: Automobile car motor basics. [1]\n\n"
+                           + chat.PARTIAL[chat.NO_SEARCH_MODEL])
 
 
 def test_unrouted_halves_take_half_the_passages_each(vault, stream, monkeypatch):

@@ -81,7 +81,7 @@ class TidyTools:
         embedder). Titles and terms are note text, so they are fenced."""
         from keepfold import semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             return []
         rows: list[dict] = []
@@ -110,7 +110,7 @@ class TidyTools:
     def _split(self, hub: str, hash: str, children: list[dict[str, Any]]) -> dict[str, Any]:
         from keepfold import semantic, topics
 
-        embed = semantic.load_embedder()  # never downloads
+        embed = semantic.embedder_at(self.vault.root)  # never downloads
         if embed is None:
             raise invalid(semantic.NOT_SET_UP)
         res = topics.apply_split(self.vault, self.index, embed, hub, hash, children)
@@ -156,10 +156,12 @@ class TidyTools:
             ids = c.get("claim") if isinstance(c.get("claim"), list) else [c.get("claim")]
             if c.get("op") == "append_to_section":
                 where.update({(c.get("id"), i): c.get("target") for i in ids})
+            if c.get("auto") is not True or c.get("op") != "retire":
+                continue  # a multi-line append's `claim` is a list: no dict key (§8.10)
             kept = c.get("kept") if isinstance(c.get("kept"), dict) else {}
-            r, k = known.get((c.get("id"), c.get("claim"))), \
-                known.get((kept.get("page"), kept.get("claim")))
-            if (c.get("auto") is True and c.get("op") == "retire" and r and k
+            r, k = known.get((c.get("id"), str(c.get("claim")))), \
+                known.get((kept.get("page"), str(kept.get("claim"))))
+            if (r and k
                     and c.get("why") in ("duplicate", "update", "opposite")
                     and r["status"] == "past" and r["page"] not in private
                     and review.apart(r["text"], k["text"])):  # norm drops the (until …) stamp
