@@ -41,10 +41,12 @@ class ChatRoutes:
     def reply_settings(self, emit) -> dict | None:
         """The settings one Chat reply runs with. Chat's saved private switch outlives the
         session, so the first reply of a locked session asks for the pass; refused, it runs
-        with private off and says so. None: the saved settings as they are."""
+        with private off and says so. A vault with nothing private never asks. None: the
+        saved settings as they are."""
         from keepfold import chat
         s = chat.get_settings()
-        if not s["sources"]["private"] or self.private_unlocked:
+        if not s["sources"]["private"] or self.private_unlocked \
+                or not chat.has_private(self._vault()):
             return None
         try:
             self.need_private()

@@ -85,6 +85,13 @@ def app(vault):
     srv.server_close()
 
 
+@pytest.fixture
+def unlocked(app):
+    """D-16: the Private switch open, so a backup or a Chat reply of the fixture vault (it has
+    a private page) asks no Hello pass."""
+    app.private_until = time.monotonic() + 3600
+
+
 def call(app, method, path, body=None, *, token=True, host=None, origin=None,
          ctype="application/json"):
     c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
@@ -966,7 +973,7 @@ def test_privacy_switch_saves_only_hide_ids(app, home):
 # ---- dashboard and vault, open --------------------------------------------------------------
 
 
-def test_vault_actions(app, vault, fakes):
+def test_vault_actions(app, unlocked, vault, fakes):
     call(app, "POST", "/api/vault/doctor", {})
     job = wait_job(app)
     assert job["error"] is None and any("Python" in x for x in job["result"]["lines"])
@@ -1129,7 +1136,7 @@ def test_llm_pull_runs_ollama_pull_with_the_name(app, monkeypatch):
     assert job["section"] == "llm" and job["cancellable"] and job["result"]["ok"]
 
 
-def test_one_job_at_a_time(app):
+def test_one_job_at_a_time(app, unlocked):
     gate = threading.Event()
     app.jobs.start("slow", "vault", lambda job: gate.wait(5))
     code, body, _, _ = call(app, "POST", "/api/vault/backup", {})
@@ -1853,7 +1860,7 @@ def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, hom
     assert "llm" in js["missing"] and js["loads"] is None
 
 
-def test_chat_streams_ndjson_and_keeps_the_chat(app, embed, llm, vault):
+def test_chat_streams_ndjson_and_keeps_the_chat(app, unlocked, embed, llm, vault):
     code, r, ev = chat_stream(app, {"text": "two pointers"})
     assert code == 200 and r.getheader("Content-Type") == "application/x-ndjson"
     assert r.getheader("Content-Length") is None and "default-src" in r.getheader(
@@ -1885,7 +1892,7 @@ def test_chat_streams_ndjson_and_keeps_the_chat(app, embed, llm, vault):
     assert call(app, "POST", "/api/chat/delete", {"all": True})[1] == {"deleted": 0}
 
 
-def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, embed, llm):
+def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, unlocked, embed, llm):
     llm.pieces = [f"w{i} " for i in range(40)]
     llm.delay = 0.05
     first = threading.Thread(target=chat_stream, args=(app, {"text": "two pointers"}))
@@ -1909,7 +1916,7 @@ def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, embed, l
         hold.set()
 
 
-def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, embed, llm, vault):
+def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, unlocked, embed, llm, vault):
     import socket as sock
     llm.pieces = [f"w{i} " for i in range(200)]
     llm.delay = 0.02
@@ -1933,7 +1940,7 @@ def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, embed, llm, vau
     assert last["role"] == "assistant" and last["stopped"] is True
 
 
-def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(app, embed, llm,
+def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(app, unlocked, embed, llm,
                                                                     monkeypatch):
     # reasoning chunks write nothing to the page; the keepalive notices the closed page
     import socket as sock

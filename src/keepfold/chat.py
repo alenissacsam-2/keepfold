@@ -862,6 +862,15 @@ def _private_names(vault: Vault) -> tuple:
     return tuple(sorted(os.path.join(d, f) for d, _, fs in os.walk(top) for f in fs))
 
 
+def has_private(vault: Vault) -> bool:
+    """Whether Chat's private switch could show anything: a private page the kept index
+    leaves out (`ask.private_pages`) or a file under browse/private/ (D-16)."""
+    with _INDEX_LOCK:
+        if _index(vault, FRESH)._private:
+            return True
+    return bool(_private_names(vault))
+
+
 def _horizon_days(vault: Vault, sources: dict) -> list[str]:
     """Every day (sorted, unique) that holds a page `ask._passages(between=…)` could return
     under `sources`: indexed and private pages as `_page_days` dates them, and browse pages by

@@ -96,6 +96,11 @@ def test_a_backup_without_private_notes_never_asks(root, prompts, monkeypatch):
     monkeypatch.setattr(app.jobs, "start", lambda *a, **k: started.append(a) or {"job": 1})
     app.backup({})
     assert started and prompts.asked == 0
+    note(root, "browse/private/browse-private-2026-11-15.md", "title: P\n", "x")
+    prompts.answer = (False, "Cancelled; private items stay hidden.")
+    with pytest.raises(ValueError, match="Cancelled"):  # private browsing is held too
+        app.backup({})
+    assert len(started) == 1 and prompts.asked == 1
 
 
 def test_ask_private_needs_the_unlock(vault_app, prompts, monkeypatch):
@@ -137,5 +142,19 @@ def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages
         assert prompts.asked == 2 and "zanzibarquux" in str(s.bodies[-1])
         _reply(app, s.runner(), events.append)  # unlocked: no second prompt
         assert prompts.asked == 2
+    finally:
+        s.close()
+
+
+def test_a_reply_in_a_vault_with_nothing_private_never_asks(root, prompts, monkeypatch):
+    from test_chat import Stream
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    (root / "concepts" / "secret-diary.md").unlink()  # vault_mini's one private page
+    note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor basics.")
+    (root / ".keepfold").mkdir(exist_ok=True)
+    s = Stream("ollama", ["It is in [1]."])
+    try:
+        _reply(server.App(root), s.runner(), [].append)
+        assert prompts.asked == 0 and "Automobile" in str(s.bodies[-1])
     finally:
         s.close()
