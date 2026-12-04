@@ -41,10 +41,10 @@ def test_add_a_date_writes_an_assessment_page_the_planner_sees(app):
                            {"what": "  DSA exam ", "when": _day(19), "kind": "exam"})
     assert code == 200 and out["title"] == "DSA exam" and out["date"] == _day(19)
     page = v.read("assessment", out["id"])
-    assert page.fields["title"] == "DSA exam" and page.fields["kind"] == "exam"
+    assert page.fields["title"] == "DSA exam" and page.fields["kind"] == "test"
     assert (page.fields["date"], page.fields["outcome"]) == (_day(19), "pending")
     got = next(a for a in planner.assessments(v) if a["id"] == out["id"])
-    assert (got["kind"], got["date"], got["outcome"]) == ("exam", _day(19), "pending")
+    assert (got["kind"], got["date"], got["outcome"]) == ("test", _day(19), "pending")
     home = HomeCache(v).get()
     row = next(a for a in home["exams"] if a["id"] == out["id"])
     assert row["title"] == "DSA exam" and row["days_left"] == 19

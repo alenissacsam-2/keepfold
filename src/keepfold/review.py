@@ -79,7 +79,8 @@ SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days a
 PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported chats",
              "corrections": "Corrections you repeat", "decisions": "Decisions in your commits",
              "forget": "//forget cards", "night_facts": "Facts from your chats",
-             "night_pages": "Decisions and projects from your chats"}  # N7: the night's
+             "night_pages": "Decisions and projects from your chats",  # N7: the night's
+             "night_filing": "Topics for your unsorted chats"}  # night.cards (D8 §6.2)
 PAUSE_AFTER = 20  # decided cards before a producer whose rejects exceed its accepts pauses
 NIGHT = ("night_facts", "night_pages")  # N7: the night's producers (night.extract, proposals)
 # PLAN §11's L1 pause for them: UNDO_RUN rejects in a row, or over REJECT_SHARE of the last
@@ -1263,7 +1264,9 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
              + [{"type": OUTSIDE, "key": x["key"]} for x in outside])  # R5a: likewise
     goal = [{"type": GOAL, "key": x["key"]} for x in old if x.get("ask")]  # 1b: next, when room
     today_ = first + (goal + _today(waiting, pairs, rules))[:max(0, left - len(first))]
-    return {"pending": waiting, "expired": expired, "stale": old, "conflicts": pairs,
+    from keepfold.night import cards  # CHAT-SORTING-3DEC §7: the unsorted chats' cards
+    sort = [] if cards.PRODUCER in off else cards.view(vault, events)
+    return {"pending": waiting, "chats": sort, "expired": expired, "stale": old, "conflicts": pairs,
             "rules": rules, "decisions": decisions, "forget": forget, "imports": imports,
             "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unused": books, "promote": pin,
             "today": today_, "today_left": left,
@@ -1273,7 +1276,7 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
             "more": len(waiting) + len(expired) + len(old) + len(pairs) + len(rules)
             + len(decisions) + len(forget) + len(imports) + len(unsafe) + len(outside)
             + len(crowd)
-            + len(books) + len(pin)}
+            + len(books) + len(pin) + len(sort)}
 
 
 def _today(waiting: list[dict], pairs: list[dict], rules: list[dict]) -> list[dict]:

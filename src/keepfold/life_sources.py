@@ -13,7 +13,7 @@ coarse daily summary, never other people's text, addresses, coordinates or files
 - photos: a photo folder into month pages of photos per day and album (folder) names; EXIF
   capture date only, never images or GPS.
 - spotify: streaming history into a page per year of hours and top artists, tracks and
-  podcasts; nothing per play.
+  podcasts; nothing per play. The account data's YourLibrary.json: one page of liked songs.
 """
 
 from __future__ import annotations
@@ -639,13 +639,17 @@ def photos_source(path: Path) -> sources.Source:
 
 TOP, TOP_PODCASTS = 20, 10
 SPOTIFY_SKIPS = ("not a listening history file", "covered by the extended history",
-                 "malformed file", "over 200 MB")
+                 "malformed file", "over 200 MB", "no liked songs")
+LIKED = "Spotify liked songs"  # the liked songs page's title; Chat's liked_songs reads it
 
 
 def spotify_file(name: str) -> str | None:
     """"extended" (Streaming_History_Audio_*.json, endsong_*.json), "account"
-    (StreamingHistory*.json, music and podcasts) or None."""
+    (StreamingHistory*.json, music and podcasts), "library" (YourLibrary.json: liked songs)
+    or None."""
     base = name.lower().replace("\\", "/").rsplit("/", 1)[-1]
+    if base == "yourlibrary.json":
+        return "library"
     if not base.endswith(".json"):
         return None
     if base.startswith(("streaming_history_audio_", "endsong_")):
@@ -701,23 +705,36 @@ def _year_text(year: str, y: dict) -> str:
     return "\n\n".join(out)
 
 
+def _liked(data) -> list[tuple[str, str]] | None:
+    """YourLibrary.json's saved tracks as (track, artist), in its order; None when it is not
+    that file."""
+    rows = data.get("tracks") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return None
+    return [(t, a) for r in rows if isinstance(r, dict)
+            and (t := " ".join(str(r.get("track") or "").split()))
+            and (a := " ".join(str(r.get("artist") or "").split()))]
+
+
 def spotify_source(path: Path) -> sources.Source:
     """A Spotify data export (the account data's StreamingHistory*.json or the extended
     Streaming_History_Audio_*.json; the extended one wins when both are there) into one page
     per year: total hours, the top artists and tracks by time, the top podcasts. Keyed by
-    year with `updates`, so a newer export rewrites the year in place."""
+    year with `updates`, so a newer export rewrites the year in place. The account data's
+    YourLibrary.json becomes one page of liked songs (LIKED), dated by the file (Spotify gives
+    no dates), rewritten in place by a newer export."""
     import json
     path = Path(path)
     found = [(f, k) for f in importers._files(path) if (k := spotify_file(f[0]))]
     if not found:
         raise VaultError("invalid_argument", f"Found no Spotify streaming history "
-                         f"(StreamingHistory*.json or Streaming_History_Audio_*.json) in "
-                         f"{path.name}.")
+                         f"(StreamingHistory*.json or Streaming_History_Audio_*.json) or liked "
+                         f"songs (YourLibrary.json) in {path.name}.")
     extended = any(k == "extended" for _, k in found)
 
     def items():
         years = {}
-        for (_name, _size, _mtime, read), kind in found:
+        for (_name, _size, mtime, read), kind in found:
             if extended and kind == "account":
                 yield "covered by the extended history"
                 continue
@@ -728,6 +745,15 @@ def spotify_source(path: Path) -> sources.Source:
                 continue
             except ValueError:
                 yield "malformed file"
+                continue
+            if kind == "library":
+                if not (liked := _liked(rows)):
+                    yield "no liked songs"
+                    continue
+                n = len(liked)
+                yield sources.Item(LIKED, date.fromtimestamp(mtime).isoformat(), "\n".join(
+                    [f"My liked songs on Spotify: {n} song{_s(n)}, as the export lists them.",
+                     "", *(f"- {t} — {a}" for t, a in liked)]), key="spotify liked")
                 continue
             if not isinstance(rows, list):
                 yield "not a listening history file"

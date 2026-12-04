@@ -39,9 +39,33 @@ from keepfold.prime_hook import OFF_LINE
 from keepfold.vault import VaultError, invalid, scan_secrets
 
 PRIME_VISITS = 3  # SEARCH3: visit items a prime adds
+SETTLE_IDS = 2  # tests or plans a full prime asks about, at most
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
+
+
+def _coverage(index) -> str:
+    """PrimeTools._coverage's walk over the index's pages."""
+    from keepfold.semantic import is_chat
+    from keepfold.topics import page_date
+
+    span: dict[str, list] = {}
+    for i, n in index._notes.items():
+        if n["kind"] not in COVERAGE_KINDS:
+            continue
+        label = " ".join(page_label(n).split())[:30]
+        name = ("browsing" if n["kind"] == "browse" else "journal" if n["kind"] == "journal"
+                else f"{label} chats" if label and is_chat(n) else label or "notes")
+        s = span.setdefault(name, [0, "", ""])
+        s[0] += 1
+        if d := page_date(i, n["fields"], n["body"])[:7]:
+            s[1], s[2] = min(s[1] or d, d), max(s[2], d)
+    rows = sorted(span.items(), key=lambda kv: (-kv[1][0], kv[0]))
+    out = [k + (f" {a}" if a else "") + (f" to {b}" if b != a else "")
+           for k, (_, a, b) in rows[:COVERAGE_MAX]]
+    return ", ".join(out) + (f", +{len(rows) - COVERAGE_MAX} more sources"
+                             if len(rows) > COVERAGE_MAX else "")
 
 
 class PrimeTools:
@@ -51,26 +75,9 @@ class PrimeTools:
         """RR-5: the sources the index holds, with their month ranges, most pages first:
         imports by `Source:` label, imported chats by app, browsing, journal and the user's
         own notes. Only what MCP sees: the index has no private page and no private browsing.
-        "" when there is nothing."""
-        from keepfold.semantic import is_chat
-        from keepfold.topics import page_date
-
-        span: dict[str, list] = {}  # shortcut: a walk per prime (ms on 5k pages); cache if slow
-        for i, n in self.index._notes.items():
-            if n["kind"] not in COVERAGE_KINDS:
-                continue
-            label = " ".join(page_label(n).split())[:30]
-            name = ("browsing" if n["kind"] == "browse" else "journal" if n["kind"] == "journal"
-                    else f"{label} chats" if label and is_chat(n) else label or "notes")
-            s = span.setdefault(name, [0, "", ""])
-            s[0] += 1
-            if d := page_date(i, n["fields"], n["body"])[:7]:
-                s[1], s[2] = min(s[1] or d, d), max(s[2], d)
-        rows = sorted(span.items(), key=lambda kv: (-kv[1][0], kv[0]))
-        out = [k + (f" {a}" if a else "") + (f" to {b}" if b != a else "")
-               for k, (_, a, b) in rows[:COVERAGE_MAX]]
-        return ", ".join(out) + (f", +{len(rows) - COVERAGE_MAX} more sources"
-                                 if len(rows) > COVERAGE_MAX else "")
+        "" when there is nothing. Kept while no page changes (`Index.memo`)."""
+        index = self.index
+        return index.memo("coverage", lambda: _coverage(index))
 
     def _lately(self, events: list[dict]) -> list[str]:
         """Page ids a `change` event (keepfold_add, keepfold_patch) or a `touch` log named in the
@@ -141,8 +148,33 @@ class PrimeTools:
                f"payload={{'ids': {touch}}}) once. " if touch else "Nothing to touch. ")
             + "Record everything durable at once, unasked; about them: their own words -> "
               "keepfold_patch with user_confirmed=true, your inference without it (saved as a "
-              "guess); ask only when it clashes with a line they gave." + offer)
+              "guess); ask only when it clashes with a line they gave." + offer
+            + ("" if related_only else self._settle_ask()))
             + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")})
+
+    def _settle_ask(self) -> str:
+        """A full prime's one ask per chat: at most SETTLE_IDS tests that need a date or a
+        result, then plans past their deadline (planner.unsettled); "" when there are none.
+        The owner only, and tests only for a client whose profile has learning pages."""
+        from keepfold import access, planner
+
+        if self.role != "owner":
+            return ""
+        day = local_day(self._now())
+        tests = access.scope_kind(self._scopes(), "assessment")
+        rows = planner.unsettled(planner.assessments(self.vault) if tests else [], day,
+                                 planner.overdue_plans(self.vault, day))[:SETTLE_IDS]
+        if not rows:
+            return ""
+        t = [f"[[{render.esc(r['id'])}]]" for r in rows if r["kind"] == "assessment"]
+        p = [f"[[{render.esc(r['id'])}]]" for r in rows if r["kind"] == "track"]
+        asks = ([f"how {' and '.join(t)} went (or {'its date' if len(t) == 1 else 'their dates'})"]
+                if t else []) + ([f"if {' and '.join(p)} {'is' if len(p) == 1 else 'are'} done"]
+                                 if p else [])
+        how = ["keepfold_log assessment_result", "set_field date"] if t else []
+        how += ["set_field status done"] if p else []
+        return (f" If it fits, ask once {' and '.join(asks)} and record it: "
+                f"{', '.join(how[:-1]) + ', or ' if len(how) > 1 else ''}{how[-1]}.")
 
     def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True
                       ) -> tuple[list[str], dict, list[dict]]:

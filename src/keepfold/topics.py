@@ -51,6 +51,17 @@ log = logging.getLogger(__name__)
 
 MARGIN = 0.02  # REVIEW-1005 §1.7: 72% attached at 0.93 precision
 FLOOR = 0.80  # the top-1 cosine p50 is 0.87, min 0.68
+# (floor, margin) per model the head vectors were made with (`filing`); a model not listed
+# (a test's fake) gets FLOOR and MARGIN. CHAT-SORTING-3DEC §3, the LCA rule on the owner's
+# backlog: EmbeddingGemma at 0.78/0.03 is ~0.955 path precision (reweighted); 0.80/0.02 is the
+# bge-small calibration above. Re-run `keepfold topics eval` when a model is added.
+FILING = {"BAAI/bge-small-en-v1.5": (FLOOR, MARGIN),
+          "onnx-community/embeddinggemma-2-ONNX": (0.78, 0.03)}
+# CHAT-SORTING-3DEC §8.4-5: what a chat is, for the night's file pass and the brain's "Unsorted
+# chats" ring alike: a resource whose `Source:` (page_source, lowercased) is a chat_import.LABELS
+# app. CODING: chat_import.AGENTS' labels, coding sessions, never filed under a topic.
+CODING = frozenset({"claude code", "codex", "gemini cli", "copilot cli"})
+CHATS = frozenset({"claude", "chatgpt", "gemini", "perplexity"}) | CODING
 TOUCH_FLOOR = 0.71  # prime's bare prompt vector to a hub centroid; see arena/touch-final.md
 MIN_MEMBERS = 3
 MAX_HUBS = 4
@@ -242,12 +253,10 @@ def prompt_hub(index: Index, embed, prompt: str, hits: list[dict],
     if embed is None or not hits:
         return None
     # bare, like the page vectors: the bge query prefix compresses the lead of the best hub
-    q = semantic._embed(embed, [prompt])[0]
-    # the recall that made `hits` just brought the vectors up to date; vectors() again costs
-    # ~0.5 s on 5k pages (its manifest walk), and tree + centroids another ~60 ms
-    stack = semantic._MEM.get(index.vault.root, (None, None, None))[2]
-    if stack is None or stack[3].shape[1] != len(q):
-        stack = semantic.vectors(index, embed, len(q), budget=0.0, save=save)
+    q = semantic._rows_unit(semantic.query_vector(embed, prompt)[None])[0]
+    # the recall that made `hits` just read the vectors: search_vectors returns its stack as it
+    # is (no page or store change), embedding nothing; tree + centroids cost another ~60 ms
+    stack = semantic.search_vectors(index, embed, len(q), save=save)
     if _PRIMED[0] is not stack:  # any page change re-embeds that page, so a new stack
         t = tree(index)
         _PRIMED = (stack, t, centroids(index, t, stack))
@@ -324,18 +333,37 @@ def _timeline(body: str) -> str:
 
 
 def page_date(id: str, fields, body: str) -> str:
-    """`date`, else `Date:` on the Timeline line, else a day in the id; '' without one."""
+    """`date`, else `Date:` on the Timeline line, else a day in the id; '' without one. Only a
+    real calendar day counts: an id like "ticket-1234-56-78" is undated (CHAT-SORTING §8.10)."""
+    from datetime import date
+
     d = fields.get("date")
-    if d and DAY_RE.match(str(d)):
-        return str(d)[:10]
-    m = re.search(r"Date: (\d{4}-\d{2}-\d{2})", _timeline(body)) or DAY_RE.search(id)
-    return m.group(1) if m and m.groups() else m.group(0) if m else ""
+    m = re.search(r"Date: (\d{4}-\d{2}-\d{2})", _timeline(body))
+    for day in (str(d)[:10] if d and DAY_RE.match(str(d)) else "", m.group(1) if m else "",
+                *DAY_RE.findall(id)):
+        try:
+            return date.fromisoformat(day).isoformat()
+        except ValueError:
+            continue
+    return ""
 
 
 def page_source(body: str) -> str:
     """`Source:` on an imported chat page's Timeline line ('' without one)."""
     m = re.search(r"Source: ([^·\r\n]+?)\s*(?:·|$)", _timeline(body))
     return m.group(1) if m else ""
+
+
+def chat_app(kind: str, body: str) -> str | None:
+    """"coding" for a coding-agent session, "chat" for another chat app's page (CHATS), else
+    None: the one rule the file pass and the dashboard's ring share."""
+    src = page_source(body).lower() if kind == "resource" else ""
+    return "coding" if src in CODING else "chat" if src in CHATS else None
+
+
+def filing(embed) -> tuple[float, float]:
+    """(floor, margin) for head vectors made by `embed` (FILING by its `model`)."""
+    return FILING.get(getattr(embed, "model", None), (FLOOR, MARGIN))
 
 
 def conv_line(id: str, title: str, date: str, source: str) -> str:

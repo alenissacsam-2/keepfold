@@ -432,6 +432,54 @@ def check_dir(d: Path) -> None:
                          "folder Keepfold was installed in before.")
 
 
+# twin: src/keepfold/doctor.py lock_down (D6 fix 4); its skip rules belong in both
+def lock_down(d: Path) -> str:
+    """Owner-only permissions for a new install folder `d`: only this account, SYSTEM and
+    Administrators can change it, so no other account on the PC swaps a program Keepfold runs.
+    Left as it is (and the line says why) on a network drive, a drive other than
+    LOCALAPPDATA's (a reinstalled Windows makes a new account), a drive without NTFS
+    permissions, or when whoami names no account. Returns a line for the log."""
+    import ctypes
+
+    sysdir = Path(os.environ.get("SystemRoot") or r"C:\Windows", "System32")
+    d = Path(os.path.realpath(d))
+    drive = os.path.splitdrive(str(d))[0]
+    fs = ctypes.create_unicode_buffer(64)
+    why = ("it is on a network drive" if drive.startswith("\\\\") else
+           "it is on another drive than your user folder"
+           if drive.casefold() != os.path.splitdrive(os.path.realpath(_local()))[0].casefold()
+           else "its drive has no NTFS permissions"
+           if not ctypes.windll.kernel32.GetVolumeInformationW(
+               drive + "\\", None, 0, None, None, None, fs, 64) or fs.value != "NTFS"
+           else None)
+    me = None
+    if not why:
+        try:
+            out = subprocess.run([str(sysdir / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
+                                 capture_output=True, text=True, errors="replace", timeout=15,
+                                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).stdout
+            me = out.strip().rpartition(",")[2].strip('"')
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if not me or not me.startswith(("S-1-5-21-", "S-1-12-1-")):
+            why = "whoami named no account"
+    if why:
+        return f"warning: the permissions of {d} were left as they are: {why}"
+    # this account's entry first, inheritance off second: never a moment without access
+    for args in (["/grant:r", *(f"*{s}:(OI)(CI)F" for s in (me, "S-1-5-18", "S-1-5-32-544"))],
+                 ["/inheritance:r"]):
+        try:
+            r = subprocess.run([str(sysdir / "icacls.exe"), str(d), *args, "/Q"],
+                               capture_output=True, text=True, errors="replace", timeout=120,
+                               stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        except (OSError, subprocess.SubprocessError) as e:
+            return f"warning: could not change the permissions of {d}: {e}"
+        if r.returncode:
+            return (f"warning: could not change the permissions of {d}: "
+                    f"{(r.stdout + r.stderr).strip()}")
+    return f"only you, SYSTEM and Administrators can change {d}"
+
+
 INSTALLED = ("bin", "tools", "python", "cache", "uv.exe", "constraints.txt", EXE, OLD_EXE)
 
 
@@ -455,7 +503,10 @@ def install(d: Path, opts: argparse.Namespace, say,
     if busy := in_use_all(d):
         raise SetupError(in_use_text(busy) + " Close them, then run setup again: "
                          + "; ".join(f"{path} (process {pid})" for pid, path in busy))
+    fresh = not d.exists() or not any(d.iterdir())  # an install or update over one: left as is
     d.mkdir(parents=True, exist_ok=True)
+    if fresh:
+        say(lock_down(d))
     (d / MARKER).write_text(f"Keepfold is installed in this folder ({EXE}).\n",
                             encoding="utf-8")
     for old_wheel in d.glob("keepfold-*.whl"):

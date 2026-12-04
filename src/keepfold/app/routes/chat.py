@@ -5,6 +5,8 @@ mixin and its get/post tables still bind `self.<name>`."""
 
 from __future__ import annotations
 
+import time
+
 from keepfold.app import actions, status
 from keepfold.app.routes._common import PAGE_ROWS, Busy, NotFound
 
@@ -31,6 +33,35 @@ class ChatRoutes:
                     "by_category": cats}
         return {"rows": rows[at:at + PAGE_ROWS], "total": len(rows), "offset": at,
                 "locked": False, "by_category": cats}
+
+    def need_private(self) -> None:
+        """D-16: what only the Private switch may show or save needs the unlock (one Hello
+        prompt per session, `PRIVATE_S`); ValueError says why when it is not given."""
+        if not self.private_unlocked and not (r := self.unlock({}))["unlocked"]:
+            raise ValueError(r["message"] or "Private items stay hidden.")
+
+    def reply_settings(self, emit) -> dict | None:
+        """The settings one Chat reply runs with. Chat's saved private switch outlives the
+        session, so the first reply of a locked session asks for the pass; refused, it runs
+        with private off and says so, and later replies do not ask again while the refusal
+        holds (`refuse_private`; the switch or Unlock Private still can). A vault with nothing
+        private never asks. None: the saved settings as they are."""
+        from keepfold import chat
+        s = chat.get_settings()
+        if not s["sources"]["private"] or self.private_unlocked \
+                or not chat.has_private(self._vault()):
+            return None
+        off = {**s, "sources": {**s["sources"], "private": False}}
+        if time.monotonic() < self.private_refused_until:
+            emit({"t": "step", "s": "Answering without your private notes"})
+            return off
+        try:
+            self.need_private()
+            return None
+        except ValueError as e:
+            self.refuse_private()
+            emit({"t": "step", "s": f"{e} Answering without your private notes"})
+            return off
 
     def chat_state(self) -> dict:
         """What the Chat page needs to open: the missing pieces (search model, local model),
@@ -75,7 +106,7 @@ class ChatRoutes:
             raise NotFound
         try:
             return chat.passage(self._vault(), q["path"], q["at"] or 0, q["len"] or 0,
-                                chat.get_settings()["sources"])
+                                chat.get_settings()["sources"], self.private_unlocked)
         except PermissionError as e:
             raise ValueError(str(e)) from None
 
@@ -120,6 +151,10 @@ class ChatRoutes:
 
     def chat_settings(self, body: dict) -> dict:
         from keepfold import chat
+        src = body.get("sources")
+        if isinstance(src, dict) and src.get("private") is True \
+                and not chat.get_settings()["sources"]["private"]:
+            self.need_private()  # turning private notes on for Chat
         return chat.save_settings(body)
 
     # ---- C1: a file attached in Chat, kept in memory only (keepfold.askfile) ----

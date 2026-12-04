@@ -793,14 +793,15 @@
         + (cov.off && cov.off.length ? ` · switched off: ${cov.off.join(', ')}` : '') }) : '');
   }
   // the exact passage a source stands for (GET /api/chat/passage, under the switches of now)
-  function passageView(s, p, close) {
+  function passageView(s, p, close, unlock) {
     const kids = p.error ? [h('p', { class: 'ink-3 small', text: p.error })]
       : !p.data ? [h('p', { class: 'thinking', text: 'Opening the passage…' })]
         : [h('div', { class: 'pv-where' }, h('span', { class: 'tag', text: KIND[p.data.kind] || p.data.kind }),
           h('strong', { text: p.data.title || s.path }), p.data.heading ? h('span', { class: 'ink-3', text: `› ${p.data.heading}` }) : ''),
         h('div', { class: 'pv-text', text: p.data.text || '(this part of the page is empty now)' })];
     return h('div', { class: 'passage', role: 'region', 'aria-label': `Passage ${s.n || ''}`.trim() }, ...kids,
-      h('div', { class: 'msg-acts' }, btn('Open the page in Obsidian', () => post('/api/open', { what: 'page', path: s.path }), 'btn quiet'),
+      h('div', { class: 'msg-acts' }, p.data && p.data.locked ? btn('Unlock Private', unlock, 'btn quiet')
+        : btn('Open the page in Obsidian', () => post('/api/open', { what: 'page', path: s.path }), 'btn quiet'),
         btn('Close', close, 'btn quiet')));
   }
   function botMsg(m) {  // {text, sources, searched, model, stopped, facts, coverage, unquoted}; returns the element and its updater
@@ -846,9 +847,11 @@
           || (extra[x.path] = extra[x.path] || { path: x.path, kind: 'note', at: 0, len: 0 });
         return h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': String(shown === s), text: x.title || x.path, onclick: () => open(s) });
       };
-      el.replaceChildren(who, m.facts ? factsBox(m.facts) : '', body, copy, sourceRow(m.sources, m.searched, open, shown) || '',
+      el.replaceChildren(who, m.off && !streaming ? offLine(m.off) : '', m.facts ? factsBox(m.facts) : '', body, copy, sourceRow(m.sources, m.searched, open, shown) || '',
         ...evidenceRows(m, streaming, pageLink),
-        shown ? passageView(shown, p, () => open(shown)) : '',
+        shown ? passageView(shown, p, () => open(shown), () => post('/api/home/unlock', {}, (u) => {
+          if (u.unlocked) { const s = shown; shown = p = null; open(s); } else toast(u.message || 'Private items stay hidden.', true);
+        })) : '',
         cov && !streaming ? h('p', { class: 'ink-3 small cov', text: `Read ${cov.read} of ${cov.matched}${cov.more ? '+' : ''} match${cov.matched === 1 && !cov.more ? '' : 'es'}`
           + (cov.also && cov.also.length ? ` · also searched: ${cov.also.join(', ')}` : '') }) : '',
         // quotes no cited passage holds: the model may have made them up
@@ -858,6 +861,12 @@
     };
     draw(false);
     return { el, draw };
+  }
+  // the server's chat.model_off: no local model wrote this answer, why, and the one way to fix it
+  function offLine(o) {
+    const act = o.act === 'on' ? btn('Turn on', () => show('llm', true), 'btn quiet')
+      : o.act === 'lms' ? btn('Start LM Studio', () => job('/api/llm/load', { model: o.model }), 'btn quiet') : '';
+    return h('p', { class: 'ink-3 small' }, h('span', { text: o.say }), ' ', act);
   }
   function userMsg(m) {
     return h('div', { class: 'msg you' }, h('div', { class: 'who', text: 'You' }), h('div', { class: 'md' }, ...md(m.text, () => {})));
@@ -1242,6 +1251,7 @@
           else if (ev.t === 'src') {
             m.sources = ev.sources; m.searched = ev.searched || []; m.coverage = ev.coverage; m.unquoted = ev.unquoted || [];
             m.certainty = ev.certainty; m.horizon = ev.horizon; m.conflicts = ev.conflicts || [];
+            m.off = ev.model_off;
           }
           else if (ev.t === 'err') failed = ev;
           if (ev.t !== 'err') { bot.draw(ev.t !== 'done'); followEnd(); }
@@ -1347,7 +1357,11 @@
     const skill = board('Claude Desktop skill', {},
       row('keepfold-skill.zip', d.skill_zip_found ? d.skill_zip : null, SKILL_HOW,
         d.skill_zip_found ? [btn('Open folder', () => post('/api/open', { what: 'skill_zip' }), null, { 'aria-label': 'Open folder: Claude Desktop skill' }),
-          copyBtn(() => d.skill_zip, 'Copy failed; select the path and copy it.')] : [ext(d.skill_url, 'Download keepfold-skill.zip')]));
+          copyBtn(() => d.skill_zip, 'Copy failed; select the path and copy it.')] : [ext(d.skill_url, 'Download keepfold-skill.zip')]),
+      // audit fix 17: an installed skill copy older than this Keepfold, and how to update it
+      ...(d.skill_stale || []).map((m) => h('div', { class: 'brow srow' }, stateCell('warn'),
+        h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: 'A skill copy is older than this Keepfold' })),
+          h('span', { class: 'sub', text: m })))));
     put('connect', board('AI apps', { note: `${found} found · ${on} connected`, btn: ['Apply…', apply] }, ...rows,
       h('div', { class: 'foot', text: d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a vault first (Setup); each entry points at it.' })), seen, skill,
       d.packs ? packsBoard(d.packs) : null, d.profiles ? profilesBoard(d.profiles, d.scopes) : null);
@@ -1435,6 +1449,26 @@
   const gb = (b) => (b ? `${(b / 1e9).toFixed(1)} GB` : '');
   // a runner's state in the same words on this page and in Setup (wizard.runner_state)
   const RSTATE = { running: 'running', stopped: 'installed, not running', not_installed: 'not installed' };
+  const RUNNER = { ollama: 'Ollama', lmstudio: 'LM Studio' };
+  // the 2B is offered on every computer; the 4B and 9B only under More sizes, with this line
+  const LARGER = 'Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)';
+  // a More sizes button (aria-expanded) and the box it shows; `keep`: it opens with the page
+  // (a larger size is picked), and closing it then calls `close`
+  const more = { setup: false, llm: false };
+  function moreSizes(where, id, kids, keep, close) {
+    const box = h('div', { class: 'opts', id }, kids);
+    const b = btn('More sizes', () => {
+      if (keep) { more[where] = false; return close(); }
+      more[where] = !more[where];
+      box.hidden = !more[where];
+      b.setAttribute('aria-expanded', String(more[where]));
+      return null;
+    }, 'linkbtn', { 'aria-controls': id });
+    if (keep) more[where] = true;
+    box.hidden = !more[where];
+    b.setAttribute('aria-expanded', String(more[where]));
+    return [h('div', { class: 'pad' }, b), box];
+  }
   function renderLlm(d) {
     if (!d.available) { put('llm', board('Local model', {}, note('Not available in this version yet.'))); return; }
     const runner = board('Runner', {},
@@ -1496,12 +1530,14 @@
         () => job('/api/llm/pull', { name: r.name })));
     };
     const rec = d.recommend, hw = d.hardware;
+    const fill = (o) => btn(`Use ${o.ollama} (${o.size})`, () => { name.value = o.ollama; name.focus(); });
+    const larger = (d.sizes || []).filter((o) => rec && o.id !== rec.id);
     const download = board('Download an Ollama model', {},
-      hw && rec ? row('This computer', `${hw.label} → ${rec.label} suits it`, null,
-        [btn(`Use ${rec.ollama} (${rec.size})`, () => { name.value = rec.ollama; name.focus(); })]) : null,
+      hw && rec ? row('This computer', `${hw.label} → ${rec.label} suits it`, null, [fill(rec)]) : null,
+      larger.length ? moreSizes('llm', 'llm-more', larger.map((o) => row(o.label, o.size, `${o.tradeoff} ${LARGER}`, [fill(o)])), false) : null,
       h('div', { class: 'field' }, h('label', { for: 'llm-pull', text: 'Model name' }),
         h('div', { class: 'inline' }, name, btn('Download', pull)),
-        h('p', { class: 'help' }, 'A name from ', ext('https://ollama.com/library', 'ollama.com/library'), ', like qwen3.5:4b. Ollama must be running. Cloud models are refused.')));
+        h('p', { class: 'help' }, 'A name from ', ext('https://ollama.com/library', 'ollama.com/library'), ', like qwen3.5:2b. Ollama must be running. Cloud models are refused.')));
     put('llm', runner, model, download);
   }
 
@@ -2128,6 +2164,52 @@
       .reduce((n, [all, left]) => n + (all || []).length - left.length, 0);
     const allRules = rules.length > 1 ? ['Approve all', () => act('/api/review/rule/approve-all', { keys: rules.map((x) => x.key) }, 'Added to your lines.'),
       { 'aria-label': `Approve all ${rules.length} repeated corrections` }] : null;
+    // CHAT-SORTING-3DEC §7: a card for unsorted chats (night.cards); chat titles are plain text
+    const chats = (n) => `${n} chat${n === 1 ? '' : 's'}`;
+    const shown = (c) => h('details', { class: 'chat-list' }, h('summary', { text: `Show the ${chats(c.n)}` }),
+      h('ul', {}, ...c.chats.map((x) => h('li', { text: x.title }))));
+    function chatCard(c) {
+      const say = (body, said) => act('/api/review/chats', { pid: c.pid, ...body }, said);
+      const no = kb('Not now', () => say({ answer: 'no' }, 'Left as they are. Keepfold will not suggest these again.'), null, `Not now: ${chats(c.n)}`);
+      const area = c.area ? c.area.title : '', made = 'Created and filed.';
+      let title, yes, extra = [];
+      if (c.type === 'choose') {
+        title = `Choose a topic for ${chats(c.n)} in ${area}`;
+        const rows = c.rows.map((r, i) => h('fieldset', { class: 'chat-pick' }, h('legend', { text: r.title }),
+          ...[...r.hubs.map((x) => [x.id, x.title]), ['none', 'None of these']].map(([v, t]) => h('label', { class: 'check' },
+            h('input', { type: 'radio', name: `pick-${c.pid}-${i}`, value: v, 'data-chat': r.id }), h('span', { text: t })))));
+        const save = () => {
+          const picks = {};
+          for (const f of rows) for (const b of f.querySelectorAll('input')) if (b.checked) picks[b.getAttribute('data-chat')] = b.value;
+          return say({ answer: 'yes', picks }, 'Saved.');
+        };
+        yes = kb('Save', save, 'btn lit', `Save: ${title}`);
+        const el = card(title, null, chats(c.n), [yes[0]], { y: yes }, `chats:${c.pid}`);
+        el.querySelector('.t').append(...rows);
+        return el;
+      }
+      if (c.type === 'projects') title = `Create a Projects topic for your ${c.n} coding sessions?`;
+      else if (c.type === 'aside') title = `Set aside ${c.n} tiny or repeated chat${c.n === 1 ? '' : 's'}?`;
+      else if (c.type === 'area') title = `File all ${c.n} under ${area}?`;
+      else if (c.type === 'batch') title = `File these ${c.n} under ${c.hub ? c.hub.title : ''}?`;
+      else title = `New topic: ${c.name}${c.provisional ? ' (provisional name)' : ''} (${chats(c.n)}), under ${area}`;
+      const label = { projects: 'Create', aside: 'Set aside', area: 'File all', batch: 'File all', new_topic: 'Approve' }[c.type];
+      yes = kb(label, () => say({ answer: 'yes' }, c.type === 'aside' ? 'Set aside. Nothing was deleted.' : c.type === 'projects' || c.type === 'new_topic' ? made : 'Filed.'), 'btn lit', `${label}: ${title}`);
+      if (c.type === 'projects' || c.type === 'new_topic') {
+        // Rename: an inline field, then Create with that name
+        const ren = btn('Rename', () => {
+          const field = h('input', { type: 'text', class: 'chat-name', 'aria-label': 'Topic name', value: c.type === 'projects' ? 'Projects' : c.name, maxlength: '80' });
+          const go = btn('Create', () => say({ answer: 'yes', name: field.value }, made), 'btn lit', { 'aria-label': `Create the topic: ${title}` });
+          el.querySelector('.t').append(h('div', { class: 'field' }, field, go));
+          ren.disabled = true;
+          if (field.focus) field.focus();
+        }, null, { 'aria-label': `Rename: ${title}` });
+        extra = [ren];
+      }
+      const el = card(title, null, chats(c.n), [yes[0], ...extra, no[0]], two(yes, no), `chats:${c.pid}`);
+      el.querySelector('.t').append(shown(c));
+      return el;
+    }
     const more = h('details', { class: 'review-more', open: reviewMoreOpen },
       h('summary', { text: `More, only if you want (${folded})` }));
     more.addEventListener('toggle', () => { reviewMoreOpen = more.open; });
@@ -2161,6 +2243,8 @@
         const n = kb('Not now', () => act('/api/review/promote/later', { id: x.id }, 'Not asked again for 6 months.'), null, `Not now: ${x.text}`);
         return rel(card(x.text, where(x), null, [y[0], n[0]], two(y, n), `promote:${x.id}`), x);
       })())),
+      board('Unsorted chats', { note: String((d.chats || []).length) }, ...list((d.chats || []).map((c) => chatCard(c)),
+      'No chats wait for a topic.')),
       board('Lines that may conflict', { note: String(pairs.length) }, ...list(pairs.map((c) => conflictCard(c)),
       'No lines seem to conflict.')),
       board('Corrections you repeat', { note: String(rules.length), btn: allRules }, ...list(rules.map((x) => ruleCard(x)),
@@ -2228,9 +2312,48 @@
       five,
       board('What AI apps learned today', { note: String(d.learned.reduce((n, g) => n + g.rows.length, 0)) },
         ...list(learned, 'No AI app saved anything today.')),
+      savesBoard(),
       d.studies === false ? null : board('Tomorrow', { note: d.tomorrow_day }, ...list(d.tomorrow.map((x) => row(x.title, x.subject, null, null)), 'Nothing due tomorrow.'),
         d.tomorrow.length ? h('p', { class: 'pad ink-2' }, 'A 2-minute cold check tomorrow: ask any AI app ', h('code', { text: '/keepfold review' }), '.') : null));
     cardsDrawn('tonight');
+  }
+
+  /* Memory receipts (PLAN 4.1, keepfold.receipts): what each app saved, with Undo. A new
+     receipt holding a change shows a toast whose Undo lasts the server's undo_for (an hour);
+     Tonight's Saves board lists the day's receipts, the Night shift's too, with Undo any time.
+     Every text is the server's shown text, set with textContent. */
+  const seenReceipts = new Set();
+  let receiptsReady = false;
+  const isoAgo = (s) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
+  function undoReceipt(r) {
+    post('/api/receipts/undo', { events: r.events }, (d) => {
+      toast.ok(d.kept ? `Undone. ${plural(d.kept, 'change')} made since ${d.kept === 1 ? 'was' : 'were'} kept.` : 'Undone.');
+      if (current === 'tonight') load('tonight');
+    });
+  }
+  function receiptsTick() {
+    api('/api/receipts?since=' + encodeURIComponent(isoAgo(3600))).then((d) => {
+      if (!d || !Array.isArray(d.receipts)) return;  // no vault yet
+      const fresh = d.receipts.filter((r) => !seenReceipts.has(r.id));
+      for (const r of d.receipts) seenReceipts.add(r.id);
+      const first = !receiptsReady;
+      receiptsReady = true;
+      const r = fresh.find((x) => x.toast && !x.undone);
+      if (first || !r) return;  // the page just opened: only what is saved from now on
+      const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
+      toast(r.text, true, null, ['Undo', () => (Date.now() < until ? undoReceipt(r)
+        : toast('Too late to undo here; Tonight’s Saves list still can.'))]);
+    }, () => {});
+  }
+  function savesBoard() {
+    const b = board('Saves', {}, note('Loading…'));
+    api('/api/receipts').then((d) => {
+      const rs = d && Array.isArray(d.receipts) ? d.receipts : [];
+      b.replaceChildren(b.firstChild, ...list(rs.map((r) => row(r.text, r.undone ? `${r.time}, undone` : r.time,
+        r.lines.join(' · ') || null, r.undone ? null : [btn('Undo', () => undoReceipt(r), null, { 'aria-label': `Undo: ${r.text}` })])),
+      'Nothing saved today.'));
+    }, (e) => b.replaceChildren(b.firstChild, note(e.message)));
+    return b;
   }
 
   /* Agent X-ray (v9 item 6): what keepfold_prime and keepfold_context served each AI app. Ids come
@@ -2523,27 +2646,46 @@
     const inst = rn.install;
     const start = (id, name) => btn('Start', () => job('/api/setup/start', { runner: id }), 'btn lit', { 'aria-label': `Start: ${name}` });
     const oll = row('Ollama', RSTATE[rn.ollama.state], 'Runs AI models on this computer. Free.',
-      rn.ollama.state === 'stopped' ? [start('ollama', 'Ollama')] : rn.ollama.found ? null
+      rn.ollama.state === 'stopped' ? [start('ollama', 'Ollama')] : rn.ollama.found || rn.done ? null  // a runner works: no second one
         : inst.run ? [btn(`Install Ollama (${inst.size}, via ${inst.source})`, () => job('/api/setup/install', {}), 'btn lit'), inst.license ? ext(inst.license, 'License') : null] : [ext(inst.page, 'Get Ollama')]);
     oll.querySelector('.line1').append(h('span', { class: 'rec', text: 'RECOMMENDED' }));
     const runnerRows = [
       oll,
-      !rn.ollama.found ? h('div', { class: 'pad' }, h('span', { class: 'sub', text: inst.run ? 'The button runs:' : 'Run this yourself:' }),
+      !rn.ollama.found && !rn.done ? h('div', { class: 'pad' }, h('span', { class: 'sub', text: inst.run ? 'The button runs:' : 'Run this yourself:' }),
         h('pre', { text: inst.run ? inst.run.join(' ') : inst.show || inst.page })) : null,
       row('LM Studio', RSTATE[rn.lmstudio.state], 'An app with its own model library; Keepfold uses its lms command.',
         rn.lmstudio.state === 'stopped' ? [start('lmstudio', 'LM Studio')] : rn.lmstudio.found ? null : [ext(rn.lmstudio.page, 'I’ll use LM Studio')]),
       h('p', { class: 'pad ink-3 small', text: 'Optional: skip this to run Keepfold on rules and the search model only. A model is a download of several GB.' })];
 
     const runners = [['ollama', 'Ollama', rn.ollama.found || rn.ollama.serving], ['lmstudio', 'LM Studio', rn.lmstudio.found]];
-    const opts = md.options.map((o) => {
+    const opt = (o) => {
       const r = h('input', { type: 'radio', name: 'model', value: o.id, checked: o.id === pick.model, id: 'm-' + o.id });
       r.addEventListener('change', () => { pick.model = o.id; load('setup'); });
       const have = o.have.ollama || o.have.lmstudio;
       return h('label', { class: 'brow opt', for: 'm-' + o.id }, r,
         h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: o.label }), h('span', { class: 'val', text: o.size }),
           o.id === md.recommend ? h('span', { class: 'rec', text: 'RECOMMENDED' }) : null, have ? h('span', { class: 'done-mark', text: '✓ downloaded' }) : null),
-        h('span', { class: 'sub', text: o.tradeoff })));
-    });
+        h('span', { class: 'sub', text: o.tradeoff }), o.id === md.recommend ? null : h('span', { class: 'sub', text: LARGER })));
+    };
+    // the 2B always; the larger sizes only under More sizes (open while one of them is picked)
+    const opts = [opt(md.options.find((o) => o.id === md.recommend)),
+      ...moreSizes('setup', 'm-more', md.options.filter((o) => o.id !== md.recommend).map(opt), pick.model !== md.recommend,
+        () => { pick.model = md.recommend; load('setup'); })];
+    // models a runner already holds: use one instead of downloading (the Local model page's list)
+    const have = md.installed || [];
+    const inUse = (x) => x.model === d.test.model && x.runner === d.test.runner;
+    const haveRows = have.length ? [note(`You already have ${have.length === 1 ? 'a model' : `${have.length} models`} Keepfold can use. Use one, and nothing more downloads.`),
+      ...have.map((x) => {
+        const name = [x.name, x.params, gb(x.size)].filter(Boolean).join(' · ');
+        return row(name, RUNNER[x.runner] + (inUse(x) ? ' · in use' : ''), null, [inUse(x)
+          ? btn('Test', () => job('/api/llm/test', {}), 'btn lit', { 'aria-label': `Test: ${name}` })
+          : btn('Use this one', () => post('/api/llm/settings', { model: x.model, runner: x.runner, enabled: true }, () => {
+            opened.add('llm');  // stays open for the Test
+            toast.ok(`Using ${name}. Test it next.`);
+            load('setup');
+          }), 'btn', { 'aria-label': `Use this one: ${name}` })]);
+      }),
+      h('p', { class: 'pad ink-3 small', text: 'Or download a new one:' })] : [];
     const runnerPick = h('div', { class: 'inline' }, h('span', { class: 'lbl', text: 'Runner:' }), runners.map(([id, label, ok]) => {
       const r = h('input', { type: 'radio', name: 'runner', value: id, checked: pick.runner === id, disabled: !ok, id: 'r-' + id });
       r.addEventListener('change', () => { pick.runner = id; load('setup'); });
@@ -2553,6 +2695,7 @@
     const runnerOk = runners.find((x) => x[0] === pick.runner)[2];
     const src = pick.runner === 'ollama' ? 'ollama.com' : 'LM Studio’s catalogue';
     const sLlm = step('llm', 'Local model (optional)', done.llm, [
+      ...haveRows,
       ...runnerRows,
       row('This computer', md.hardware.label, 'The size a model can use well depends on this.'),
       h('div', { class: 'opts' }, opts),
@@ -3025,7 +3168,8 @@
   }).catch(() => {});
   idle();
   poll(true);
+  receiptsTick();
   // the app starts the automatic history import by itself: the job line shows it within 15 s
-  setInterval(() => { if (!dead && !document.hidden) poll(true); }, 15000);
-  document.addEventListener('visibilitychange', () => { if (!dead && !document.hidden) poll(true); });  // shown again: the job line at once
+  setInterval(() => { if (!dead && !document.hidden) { poll(true); receiptsTick(); } }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!dead && !document.hidden) { poll(true); receiptsTick(); } });  // shown again: the job line at once
 })();

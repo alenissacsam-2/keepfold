@@ -7,13 +7,14 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, loops, people
+from keepfold import access, loops, people, planner
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
 from keepfold.index import _edge_targets, _target, _wrap
 from keepfold.mcp_server import (
     ADD_FIELDS,
+    ASSESSMENT_KINDS,
     DECISION_BODY,
     LINK_FIELDS,
     MORE_NEXT,
@@ -30,6 +31,24 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
 AREAS_LEFT = "Saved without the areas: only a concept takes areas. "
+NO_DATE = ("No date yet: ask the user for it, then keepfold_patch set_field date (YYYY-MM-DD); "
+           "a date only in the text is never seen. ")
+# 3 Dec: wrong-kind hints; the page is still written, so "prepare stories for interviews" can
+# stay a loop. Where a model reads an exam or a sprint as a loop, project or note, it says so.
+EXAM_HINT = ("If this is an exam, test, OA or interview itself, add it as an assessment with "
+             "fields.date and set this {kind}'s status dropped (a project: archived). ")
+PLAN_HINT = ("A study plan or sprint is a track (kind=track), not a {kind}: if so, add it as one "
+             "and set this one's status dropped (a project: archived). ")
+# fields.kind spellings seen in a vault, folded to the four an assessment takes
+ASSESSMENT_KIND_FOLD = {"online assessment": "oa", "aptitude": "oa", "exam": "test"}
+
+
+def kind_hint(kind: str, title: str) -> str:
+    """The `next` text for a loop, project or note whose title reads as an exam or a plan."""
+    exam = kind in ("loop", "project", "note") and loops.exam_title(title)
+    plan = kind in ("loop", "project") and loops.PLAN_TITLE.search(title)
+    return (EXAM_HINT.format(kind=kind) if exam else "") + (
+        PLAN_HINT.format(kind=kind) if plan else "")
 
 
 class AddTools:
@@ -37,7 +56,7 @@ class AddTools:
 
     def keepfold_add(self, kind: Literal["domain", "area", "concept", "problem", "assessment",
                                        "application", "mistake", "resource", "note", "project",
-                                       "decision", "loop", "person"],
+                                       "decision", "loop", "person", "track"],
                    title: str, parent: str | None = None, areas: list[str] | None = None,
                    fields: dict[str, Any] | None = None, raw_text: str | None = None,
                    force: bool = False, key: str | None = None,
@@ -79,6 +98,11 @@ class AddTools:
             nid = self.catalog.add(kind, title, parent, fields.get("aliases") or [],
                                    fields.get("requires") or [], force, areas or [])
         else:  # G-Q9-15: a page added after the chat read outside text says so (`exposed`)
+            if kind == "assessment" and isinstance(k := fields.get("kind"), str):
+                k = k.strip().lower()
+                k = fields["kind"] = ASSESSMENT_KIND_FOLD.get(k, k)
+                if k not in ASSESSMENT_KINDS:
+                    left += f"fields.kind {k!r} is not oa, mock, interview or test. "
             nid = self._add_note(kind, title, parent, fields, force, raw_text,
                                  exposed=self.session.exposed)
         adopted = kind in CATALOG_KINDS and self.catalog.adopted
@@ -86,6 +110,8 @@ class AddTools:
             "tool": "add", "id": nid, "kind": kind, "op": "adopt" if adopted else "create",
             "target": None, **({"note_type": fields.get("note_type")} if kind == "note" else {})})
         path = self.vault.path_for(kind, nid).relative_to(self.vault.root).as_posix()
+        left += kind_hint(kind, title) + (NO_DATE if kind == "assessment"
+                                          and not fields.get("date") else "")
         out = {"id": nid, "path": path, "next": left + self._next(MORE_NEXT) + hint}
         if kind in ("resource", "note"):
             auto = self._auto_topic(kind, nid, fields)
@@ -168,6 +194,8 @@ class AddTools:
         exists = self.vault.path_for(kind, base).is_file()
         if exists and base not in dups:
             dups.insert(0, base)
+        if kind in ("assessment", "track"):  # a finished page is not a duplicate of the next round
+            dups = [d for d in dups if self._open_page(kind, d)]
         if dups and not force:
             e = VaultError("duplicate_suggested", f"'{title}' looks like {', '.join(dups)}; "
                            "use the existing one or pass force=true.")
@@ -186,6 +214,8 @@ class AddTools:
         body = f"# {title}\n\n## Notes\n"
         if kind == "decision":
             body = f"# {title}{DECISION_BODY}"
+        elif kind == "track":  # a study plan or sprint: `- [ ] ` steps (planner.plans)
+            body = f"# {title}\n\n## Steps\n"
         elif fields.get("note_type") == "permanent" and kind == "note":
             body += "\n## Links\n"
         elif kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
@@ -204,6 +234,17 @@ class AddTools:
                                                "source": f"raw/{nid}.md"}, body)
             self.vault.write_text(raw / f"{nid}.md", raw_text)
         return nid
+
+    def _open_page(self, kind: str, nid: str) -> bool:
+        """Whether an assessment is still pending, or a track still going (a dup worth asking
+        about); a page that cannot be read counts as open."""
+        try:
+            n = self.vault.read(kind, nid)
+        except VaultError:
+            return True
+        if kind == "track":
+            return not planner.ended(n)
+        return n.fields.get("outcome", "pending") == "pending"
 
     def _assessment_links(self, title: str, fields: dict) -> dict:
         """fields.concepts (names) and the names in fields.tests become `tests` weights on

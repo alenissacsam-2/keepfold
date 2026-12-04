@@ -57,7 +57,7 @@ class WriteTools:
                        id: str | None = None,
                        kind: Literal["domain", "area", "concept", "problem", "assessment",
                                      "application", "mistake", "resource", "note", "project",
-                                     "decision", "loop", "person"] | None = None,
+                                     "decision", "loop", "person", "track"] | None = None,
                        title: str | None = None, target: str | None = None,
                        text: str | None = None, parent: str | None = None,
                        areas: list[str] | None = None, fields: dict[str, Any] | None = None,

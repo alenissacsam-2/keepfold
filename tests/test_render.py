@@ -48,7 +48,7 @@ def test_assessment_label_says_the_kind_once():
     from keepfold.render import _label
 
     assert _label({"company": "Practice OA", "kind": "oa"}) == "Practice OA"
-    assert _label({"company": "Acme", "kind": "oa"}) == "Acme oa"
+    assert _label({"company": "Acme", "kind": "oa"}) == "Acme OA"
     assert _label({"id": "x"}) == "x"
 
 
@@ -65,7 +65,8 @@ def _start(**kw):
 
 def test_start_card_caps_plan_and_more():
     card = _start(today=_items(12), open_mistakes=[(f"m{i}", 2) for i in range(5)],
-                  assessments=[{"company": f"Co{i}", "kind": "oa", "outcome": "pending"}
+                  assessments=[{"id": f"co{i}", "company": f"Co{i}", "kind": "oa",
+                                "date": f"2026-11-{14 + i}", "outcome": "pending"}
                                for i in range(5)])
     lines = card.splitlines()
     assert len(lines) <= 25
@@ -73,7 +74,7 @@ def test_start_card_caps_plan_and_more():
     assert sum(ln.startswith("- ") for ln in lines) == 8
     assert "+4 more in Today.md" in card
     assert card.count("⚑") == 3
-    assert "Co2 oa" in card and "Co3" not in card and "date not set" in card
+    assert "Co2 OA" in card and "Co3" not in card
 
 
 def test_start_card_lists_the_whole_sweep():
@@ -84,7 +85,8 @@ def test_start_card_lists_the_whole_sweep():
 def test_mock_card_has_no_plan_line_but_keeps_assessments_and_mistakes():
     """Review r4 D4: a mock has no plan, so no 'nothing planned yet'; mock.md step 1."""
     card = _start(mode="mock", open_mistakes=[("Off by one", 2)],
-                  assessments=[{"company": "Acme", "kind": "oa", "outcome": "pending"}])
+                  assessments=[{"company": "Acme", "kind": "oa", "date": "2026-11-20",
+                                "outcome": "pending"}])
     assert "Today's plan" not in card
     assert "Coming up" in card and "Open mistakes" in card
 
@@ -283,7 +285,7 @@ def test_today_md():
     assert "# Today · 2026-11-13 18:00" in lines
     assert "- ↻ Needs refresh · Concept 0 · due 2026-11-12" in lines
     assert "- ▫ · x Read notes · Placements" in lines
-    assert "## Taught but not checked" in lines and "- Acme oa · 2026-11-20" in lines
+    assert "## Taught but not checked" in lines and "- Acme OA · 2026-11-20" in lines
     assert lines[-1] == "Refresh with /keepfold or `keepfold brief`"
 
 
@@ -311,7 +313,8 @@ START_ARGS = dict(
          "state": "needs_refresh", "why": "due 2026-11-12"},
     ],
     assessments=[{"company": "Acme", "kind": "oa", "date": "2026-11-20", "outcome": "pending"},
-                 {"company": "Globex", "kind": "interview", "outcome": "pending"}],
+                 {"id": "globex-interview", "company": "Globex", "kind": "interview",
+                  "outcome": "pending"}],
     open_mistakes=[("Off-by-one in loop bounds", 2)],
 )
 END_ARGS = dict(

@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta
 from keepfold import levels, planner, render
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
+from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold.vault import Vault
 
 _MD = re.compile(r"[*_`\[\]<>#|]")  # Chat renders **bold**, `code` and [n]: titles stay text
@@ -70,16 +71,22 @@ _ASKS = {
 _ASKS = {k: re.compile(_LEAD + "(?:" + "|".join(v) + ")" + _TAIL) for k, v in _ASKS.items()}
 # the question with its date phrase cut out; a topic left over ("what did I study about
 # graphs yesterday?") does not match, so the passages answer it
-_RANGE = re.compile(_LEAD + r"(?:what|which (?:topics|concepts)) (?:did|have) i (?:study|studied"
-                    r"|practi[cs]ed?|revised?|reviewed|review|worked on|work on)|what was i "
-                    r"(?:studying|practi[cs]ing|revising|reviewing)")
+_RANGE = re.compile(_LEAD + r"(?:(?:what|which (?:topics|concepts)) (?:did|have) i (?:study"
+                    r"|studied|practi[cs]ed?|revised?|reviewed|review|worked on|work on)"
+                    r"|what was i (?:studying|practi[cs]ing|revising|reviewing)"
+                    # "what skills did I learn today?": what was learnt, not the whole day
+                    r"|(?:what|which) (?:skills?|topics?|concepts?|subjects?) (?:did|have) i "
+                    r"(?:learn|learned|learnt|pick up|picked up|study|studied|practi[cs]ed?"
+                    r"|revised?|reviewed|review))")
 # "what did I do yesterday?", "summarize my week", "recap last week", "what have I been up to?":
 # the question with its date phrase cut out, as _RANGE. Without a date phrase, "my day" is today,
 # and "my week" or "what have I been up to" this week; any other leftover word ("what did I do
 # on reddit yesterday?", "summarize this article") does not match.
 _DIGEST = re.compile(
     _LEAD + r"(?:(?P<upto>what (?:have|had) i been (?:up to|doing)|what was i (?:up to|doing))"
-    r"|what did i do|what (?:have|had) i done|what happened"
+    r"|what did i do|what (?:have|had) i done|what happened|did i do anything"
+    r"|(?:tell me |show me |list )?(?:what|everything|anything|all) (?:that )?i (?:did|have done"
+    r"|had done|was doing|have been doing|was up to)"
     r"|what (?:did|have|had) i (?:learn|learned|learnt)"  # studied and browsed: the digest
     r"|(?:can you |could you )?(?:summari[sz]e|recap|sum up)(?: for me)?"
     r"(?: what i (?:worked on|did|studied|was doing))?"  # D20 D5
@@ -101,15 +108,39 @@ _STATE_WORD = {"solid": "solid", "learning": "learning", "unverified": "unverifi
 def _norm(text: str) -> str:
     s = text.lower().replace("’", "'")
     s = re.sub(r"[^\w' ]+", " ", s)
-    for short, long in ((r"what'?s", "what is"), (r"how'?s", "how is"), (r"i'?m", "i am")):
+    for short, long in ((r"what'?s", "what is"), (r"how'?s", "how is"), (r"i'?m", "i am"),
+                        (r"(what|which) all", r"\1")):  # Indian English "what all": a filler
         s = re.sub(rf"\b{short}\b", long, s)
     return " ".join(s.split())
 
 
+# "aaj maine kya kiya", "innu njan enthokke cheythu", "आज मैंने क्या किया", "ഇന്ന് ഞാൻ എന്ത്
+# ചെയ്തു": what was done (or learnt, read) on some days, in Hindi or Malayalam, romanised or in
+# script. Every word left beside the date phrase is one of _DID_IN, and one is a _DID_VERB
+_DID_IN = frozenset(normalize_for_search(w) for w in (
+    "maine mainne main mai humne hamne mujhe kya sab kuch saara sara poora pura din bhi "
+    "मैंने मैं हमने मुझे क्या सब कुछ सारा पूरा दिन भी "
+    "njan njaan nan enthokke enthu entha enthanu ellam divasam "
+    "ഞാൻ എന്തൊക്കെ എന്ത് എന്താണ് എല്ലാം ദിവസം").split())
+_DID_VERB = frozenset(normalize_for_search(w) for w in (
+    "kiya kiye kie kara seekha sikha seekhi padha padhi "
+    "किया किये किए करा सीखा सीखी पढ़ा पढ़ी "
+    "cheythu cheythath cheythathu chaithu padichu padichath padichathu "
+    "ചെയ്തു ചെയ്തത് പഠിച്ചു പഠിച്ചത്").split())
+
+
+def _did_in(rest: str) -> bool:
+    words = set(WORD_RE.findall(normalize_for_search(rest.lower())))
+    return bool(words & _DID_VERB) and not words - _DID_IN - _DID_VERB
+
+
 def _digest(text: str, got):
     """The _DIGEST match of `text` when it names its days (a date phrase, "my day", "my week",
-    "what have I been up to"), else None."""
-    m = _DIGEST.fullmatch(_norm(text[:got[2][0]] + " " + text[got[2][1]:] if got else text))
+    "what have I been up to"), True for a dated Hindi or Malayalam one (`_did_in`), else None."""
+    rest = text[:got[2][0]] + " " + text[got[2][1]:] if got else text
+    if got and _did_in(rest):
+        return True  # digest_days reads only `got` then
+    m = _DIGEST.fullmatch(_norm(rest))
     return m if m and (got or m["unit"] or m["upto"]) else None
 
 

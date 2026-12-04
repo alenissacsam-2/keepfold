@@ -399,10 +399,18 @@ def git_exe() -> str | None:
     return shutil.which("git", path=os.pathsep.join(d for d in dirs if d.strip()))
 
 
+def no_hooks() -> list[str]:
+    """git options that run no hook and no fsmonitor a vault or a scanned repo plants (D6 fix
+    4): hooks are looked for in a folder Keepfold never makes, in ~/.keepfold, which only the
+    owner can write (an empty core.hooksPath would mean the drive's root folder)."""
+    return ["-c", f"core.hooksPath={Path.home() / '.keepfold' / 'no-hooks'}",
+            "-c", "core.fsmonitor=false"]
+
+
 def _run_git(cmd: list[str], input: str | None = None) -> subprocess.CompletedProcess:
-    """git with UTF-8 I/O; a timeout comes back as a failed run (returncode 1), with a warning.
-    `cmd[0]` "git" becomes the git `git_exe` finds."""
-    cmd = [git_exe() or cmd[0], *cmd[1:]]
+    """git with UTF-8 I/O, no hooks and no fsmonitor (`no_hooks`); a timeout comes back as a
+    failed run (returncode 1), with a warning. `cmd[0]` "git" becomes the git `git_exe` finds."""
+    cmd = [git_exe() or cmd[0], *no_hooks(), *cmd[1:]]
     try:
         return subprocess.run(cmd, input=input, capture_output=True, encoding="utf-8",
                               timeout=GIT_TIMEOUT_S, creationflags=NO_WINDOW)
@@ -783,7 +791,8 @@ def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked,
                      relink.with_up(text, day) if day else text)  # Obsidian: session -> day
     vault.write_text(vault.root / "Today.md", render.today_md(
         today=today, assessments=planner.assessments(vault), as_of=as_of,
-        cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of)))
+        cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of),
+        overdue=planner.overdue_plans(vault, as_of)))
     try:  # log.md is a view too; it must never break close
         vault.append_log(local_day(ended), "session", f"{mode}, {len(changes)} changes")
     except Exception:

@@ -1,0 +1,115 @@
+"""keepfold.logwriter: the X-ray and recall-log rows are written after the tool answers."""
+
+import logging
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+from conftest import FakeEmbed
+from test_semantic import root  # noqa: F401  (test_semantic's seeded vault)
+
+from keepfold import logwriter, recall_log, semantic, xray
+from keepfold.mcp_server import Keepfold
+from keepfold.vault import Vault, VaultError
+
+pytestmark = pytest.mark.usefixtures("home")
+LOGS = (xray.RING, recall_log.FILE)
+
+
+def _hold_log_writes(monkeypatch, gate: threading.Event, fail: list | None = None):
+    """Vault.write_text waits on `gate` for the two log files (and raises fail's errors first)."""
+    real = Vault.write_text
+
+    def write(self, path, text):
+        if Path(path).as_posix().endswith(LOGS):
+            if fail:
+                raise fail.pop(0)
+            assert gate.wait(10)
+        return real(self, path, text)
+    monkeypatch.setattr(Vault, "write_text", write)
+
+
+def test_reply_comes_before_a_slow_write_and_a_read_waits_for_it(root, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    gate = threading.Event()
+    _hold_log_writes(monkeypatch, gate)
+    c = Keepfold(Vault(root))
+    got = c.keepfold_recall("vehicle")  # answers while its rows wait on the gate
+    assert got["hits"] and not gate.is_set()
+    assert not (root / xray.RING).exists() and not (root / recall_log.FILE).exists()
+    threading.Timer(0.2, gate.set).start()
+    rs = xray.rows(Vault(root))  # flush-on-read: waits for the queued rows
+    assert [r["tool"] for r in rs] == ["keepfold_recall"]
+    assert [r["query"] for r in recall_log.rows(Vault(root))] == ["vehicle"]
+
+
+def test_rows_land_in_order_across_files(tmp_path):
+    v = Vault(tmp_path)
+    for n in range(30):
+        xray.record(v, "keepfold_find", "c", {"found": [f"p{n}"]}, {}, n)
+        recall_log.log_open(v, f"r{n}", f"p{n}")
+    assert logwriter.flush(v)
+    assert [r["served"]["found"] for r in xray.rows(v)] == [[f"p{n}"] for n in range(30)]
+    assert [r["id"] for r in recall_log.rows(v)] == [f"p{n}" for n in range(30)]
+
+
+def test_a_failed_write_is_kept_and_logged_by_type_only(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(logwriter, "RETRY_S", (0.01, 0.05))
+    gate = threading.Event()
+    gate.set()
+    _hold_log_writes(monkeypatch, gate, [OSError("Secret page text"), PermissionError("x")])
+    v = Vault(tmp_path)
+    with caplog.at_level(logging.WARNING, "keepfold.logwriter"):
+        xray.record(v, "keepfold_recall", "c", {"recalled": ["a"]}, {}, 1)
+        xray.record(v, "keepfold_recall", "c", {"recalled": ["b"]}, {}, 1)
+        logwriter.at_exit()  # waits through the retries (a reader's flush would not)
+    assert [r["served"]["recalled"] for r in xray.rows(v)] == [["a"], ["b"]]
+    said = caplog.text
+    assert "OSError" in said and "Secret" not in said and "not written at exit" not in said
+
+
+def test_a_vault_that_refuses_writes_drops_its_rows_and_never_stalls_a_reader(tmp_path,
+                                                                             monkeypatch):
+    def refuse(self, path, text):
+        raise VaultError("vault_too_new", "Secret page text")
+    monkeypatch.setattr(Vault, "write_text", refuse)
+    v = Vault(tmp_path)
+    xray.record(v, "keepfold_find", "c", {"found": ["a"]}, {}, 1)
+    assert logwriter.flush(v) and xray.rows(v) == []
+
+
+def test_a_reader_holding_the_vault_lock_does_not_wait(tmp_path):
+    v = Vault(tmp_path)
+    with v.lock():
+        xray.record(v, "keepfold_find", "c", {"found": ["a"]}, {}, 1)
+        assert logwriter.flush(v) is False  # at once: the writer needs this lock
+    assert [r["served"] for r in xray.rows(v)] == [{"found": ["a"]}]
+
+
+EXIT = """
+import sys, time
+sys.path.insert(0, {src!r})
+from pathlib import Path
+from keepfold import recall_log, xray
+from keepfold.vault import Vault
+real = Vault.write_text
+def slow(self, path, text):
+    time.sleep(0.3)
+    return real(self, path, text)
+Vault.write_text = slow
+v = Vault(Path({root!r}))
+for n in range(5):
+    xray.record(v, "keepfold_find", "c", {{"found": [str(n)]}}, {{}}, n)
+    recall_log.log_open(v, "r", str(n))
+"""
+
+
+def test_process_exit_flushes_queued_rows(tmp_path):
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    subprocess.run([sys.executable, "-c", EXIT.format(src=src, root=str(tmp_path))],
+                   check=True, timeout=60)
+    v = Vault(tmp_path)
+    assert [r["served"]["found"] for r in xray.rows(v)] == [[str(n)] for n in range(5)]
+    assert [r["id"] for r in recall_log.rows(v)] == [str(n) for n in range(5)]

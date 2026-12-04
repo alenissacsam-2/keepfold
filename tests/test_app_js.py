@@ -228,7 +228,7 @@ const out = {};
     // Try it: what to do while Keepfold cannot see the AI app, and the app's own Chat
     out.tryIt = stepOf('Try it').querySelectorAll('button').map((b) => b.textContent);
     // Connect: an empty file list is not shown; Claude Code's plugin route lists commands
-    DATA.routes['/api/connect'] = { vault: true, skill_zip: 'x', skill_zip_found: true, skill_url: 'u', instructions: 'USE KEEPFOLD', targets: [
+    DATA.routes['/api/connect'] = { vault: true, skill_zip: 'x', skill_zip_found: true, skill_url: 'u', instructions: 'USE KEEPFOLD', skill_stale: ['Claude Desktop: re-upload <b>keepfold-skill.zip</b>'], targets: [
       { id: 'claude-desktop', label: 'Claude Desktop', detected: false, connected: false, files: [], snippet: '', note: '', paste: 'Paste into Claude.' },
       { id: 'claude-code', label: 'Claude Code', detected: true, connected: false, files: ['settings.json'], snippet: 'claude plugin install keepfold', commands: true, note: '', paste: 'Paste into CLAUDE.md.' }] };
     // R32a: a pack's size switch moves the text, the count and the changed line; Copy records it
@@ -238,6 +238,7 @@ const out = {};
     DATA.routes['/api/connect/copied'] = { ok: true };
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'connect').fire('click');
     await tick();
+    out.stale = $('connect').querySelectorAll('.brow').filter((r) => r.querySelector('.ttl') && r.querySelector('.ttl').textContent === 'A skill copy is older than this Keepfold').map((r) => r.querySelector('.sub').textContent);
     out.whatLines = $('connect').querySelectorAll('details').filter((d) => d.querySelectorAll('p').length).map((d) => d.querySelectorAll('p').map((p) => p.textContent));
     // Copy instructions: only on a found app's row that needs a paste, with where to paste it
     const pastes = $('connect').querySelectorAll('.trow').map((r) => [r.querySelector('.ttl').textContent,
@@ -350,9 +351,13 @@ const out = {};
     const hwRow = L.querySelectorAll('.brow').find((r) => r.querySelector('.ttl').textContent === 'This computer');
     out.hwLine = hwRow.querySelector('.val').textContent;
     out.useBtn = llmBtn('Use ').textContent;
+    const mb = llmBtn('More sizes'), mbox = $('llm-more');  // the 4B and 9B: closed until asked
+    out.more = [[mb.getAttribute('aria-expanded'), mbox.hidden, mbox.textContent.includes('Larger:')]];
+    mb.fire('click');
+    out.more.push([mb.getAttribute('aria-expanded'), mbox.hidden]);
     llmBtn('Use ').fire('click');
     out.pullName = $('llm-pull').value;
-    DATA.routes['/api/llm/size'] = { name: 'qwen3.5:4b', bytes: 3e9, size: 'about 3.0 GB', source: 'ollama.com' };
+    DATA.routes['/api/llm/size'] = { name: 'qwen3.5:2b', bytes: 2e9, size: 'about 2.0 GB', source: 'ollama.com' };
     llmBtn('Download').fire('click');
     await tick();
     out.sized = fetched.filter((f) => f.path === '/api/llm/size').map((f) => f.body);
@@ -594,13 +599,14 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["groups"] == [["Ollama", ["qwen3.5:4b"]],
                              ["LM Studio", ["Qwen 3.5 2B · 2B · 2.0 GB"]]]
     assert out["chosen"] == "0" and out["loadOff"] == [True, False]
-    assert out["hwLine"] == "8 GB of graphics memory (NVIDIA) → Qwen 3.5 4B suits it"
+    assert out["hwLine"] == "8 GB of graphics memory (NVIDIA) → Qwen 3.5 2B suits it"
+    assert out["more"] == [["false", True, True], ["true", False]]
     # Deps A7: the size first (asked on the click), the download only after the confirm
-    assert out["useBtn"] == "Use qwen3.5:4b (about 3 GB)"
-    assert out["pullName"] == "qwen3.5:4b" and out["sized"] == [{"name": "qwen3.5:4b"}]
-    assert out["pullConfirm"] == ["Download qwen3.5:4b?", "Download",
-                                  "about 3.0 GB, from ollama.com.", False]
-    assert out["pulls"] == [{"name": "qwen3.5:4b"}]
+    assert out["useBtn"] == "Use qwen3.5:2b (about 2 GB)"
+    assert out["pullName"] == "qwen3.5:2b" and out["sized"] == [{"name": "qwen3.5:2b"}]
+    assert out["pullConfirm"] == ["Download qwen3.5:2b?", "Download",
+                                  "about 2.0 GB, from ollama.com.", False]
+    assert out["pulls"] == [{"name": "qwen3.5:2b"}]
     assert out["llmSaved"] == [{"model": "qwen3.5:4b", "runner": "ollama"}]
     assert out["updBefore"] == {"rows": ["Keepfold 0.1.0"], "asked": False}
     assert out["avail"] == {"rows": ["Keepfold 0.1.0", "Keepfold 0.2.0 is available"],
@@ -640,6 +646,8 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["noModels"] == [True, True, True] and out["ollamaWord"] == "installed, not running"
     assert out["current"] == ["Skip"] and out["reopened"] == ["Skipped", ["Hide"]]
     assert "Open Chat" in out["tryIt"]
+    # audit fix 17: shown as plain text, never as markup
+    assert out["stale"] == ["Claude Desktop: re-upload <b>keepfold-skill.zip</b>"]
     assert out["whatLines"] == [["Files:", "Commands Keepfold runs:"],  # found apps first
                                 ["Set up a vault first; the entry points at it."]]
     assert out["paste"] == [[  # a found app needing a paste: its line and Copy instructions
@@ -1793,8 +1801,10 @@ SENDS = {
         "Use this model: Fast": [["/api/setup/embed", {"preset": "fast"}]],
         "Use this model: Best for meaning": [["/api/setup/embed", {"preset": "meaning"}]],
         "Index my notes": [["/api/setup/index", {}]],
-        "Set up Qwen 3.5 4B (downloaded)": [["/api/setup/model",
-                                             {"model": "4b", "runner": "ollama"}]],
+        "Use this one: qwen3.5:4b": [["/api/llm/settings", {
+            "model": "qwen3.5:4b", "runner": "ollama", "enabled": True}]],
+        "Set up Qwen 3.5 2B (about 2 GB, from ollama.com)": [["/api/setup/model",
+                                                             {"model": "2b", "runner": "ollama"}]],
         "Stop watching: C:\\Papers <img src=x>": [["/api/import/watch/remove",
                                                    {"path": "C:\\Papers <img src=x>"}]],
         "Watch": [["/api/import/watch/add", {"path": "", "source": "docs", "tier": "cloud"}]]},
@@ -1813,9 +1823,10 @@ def test_every_control_sends_once_shows_busy_and_says_what_happened(
     if node is None:
         pytest.skip("node is not installed")
     _stale_import(root_committed, monkeypatch)  # Status: the stale-import warning's two buttons
-    # Attach a file opens the browser's file picker (test_chat_attaches_a_file covers it)
+    # Attach a file opens the browser's file picker (test_chat_attaches_a_file covers it); More
+    # sizes only shows or hides a box (a double click toggles it back; the JS check below covers it)
     data = {"routes": _sweep_routes(root_committed, monkeypatch), "stream": [],
-            "skip": ["Attach a file", "chat-file"],
+            "skip": ["Attach a file", "chat-file", "More sizes"],  # More sizes: a disclosure
             "sections": ["status", "connect", "llm", "browse", "vault", "chat", "setup"]}
     data["routes"]["/api/setup"]["watched"]["rows"] = [  # R18: a watched folder's row
         {"path": "C:\\Papers <img src=x>", "source": "zotero", "tier": "local", "missing": False,
@@ -2063,6 +2074,66 @@ def test_chat_evidence_line_says_certainty_horizon_and_what_replaced_what(
     assert out["stopped"] == []
     assert out["saved"] == ["Thin: check the sources · Your data covers Jan 2024 to Nov 2026",
                             "Changed: New job (12 Mar 2026) replaces Old job (5 Jan 2026)"]
+
+
+MODEL_OFF = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'chat').fire('click');
+    await tick();
+    const ev = (o) => JSON.stringify(o) + '\n';
+    const ask = async (q, off) => {
+      DATA.stream = [ev({ t: 'start', model: 'Keepfold' }) + ev({ t: 'tok', s: 'Your day.' })
+        + ev({ t: 'src', sources: [], certainty: 'exact', ...(off ? { model_off: off } : {}) }) + ev({ t: 'done', seconds: 1 })];
+      $('chat-input').value = q;
+      $('chat-input').fire('keydown', { key: 'Enter', shiftKey: false });
+      await tick();
+      const bots = $('chat-log').querySelectorAll('.msg').filter((m) => m.className === 'msg bot');
+      return bots[bots.length - 1];
+    };
+    const line = (b) => { const p = b.childNodes[1]; return p && p.tagName === 'P' ? [p.textContent, p.querySelectorAll('button').map((x) => x.textContent)] : null; };
+    const on = await ask('a', { say: 'The local model is off.', act: 'on' });
+    out.on = line(on);
+    on.querySelectorAll('button').find((x) => x.textContent === 'Turn on').fire('click');
+    await tick();
+    out.llmShown = !$('s-llm').hidden;
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'chat').fire('click');
+    await tick();
+    const lms = await ask('b', { say: 'LM Studio is not running.', act: 'lms', model: 'qwen3.5-2b' });
+    out.lms = line(lms);
+    lms.querySelectorAll('button').find((x) => x.textContent === 'Start LM Studio').fire('click');
+    await tick();
+    out.posts = fetched.filter((f) => f.method === 'POST' && f.path === '/api/llm/load').map((f) => f.body);
+    out.plain = line(await ask('c', { say: '<b>The local model</b> is not running.' }));
+    out.none = line(await ask('d', null));
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_chat_says_when_no_local_model_wrote_the_answer_with_one_action(
+        root_committed, tmp_path, monkeypatch):
+    """chat.model_off's line over an answer: Turn on opens the local model setting, Start LM
+    Studio loads the configured model through /api/llm/load; plain text; none without it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    routes = _sweep_routes(root_committed, monkeypatch)
+    routes["/api/chat"]["chats"] = []
+    routes["/api/llm/load"] = {"ok": True}
+    out = _run(node, tmp_path, "modeloff", MODEL_OFF, {"routes": routes, "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["on"] == ["The local model is off. Turn on", ["Turn on"]] and out["llmShown"]
+    assert out["lms"] == ["LM Studio is not running. Start LM Studio", ["Start LM Studio"]]
+    assert [json.loads(b) if isinstance(b, str) else b for b in out["posts"]] == [
+        {"model": "qwen3.5-2b"}]
+    assert out["plain"] == ["<b>The local model</b> is not running. ", []]
+    assert out["none"] is None
 
 
 HIST = HARNESS[:HARNESS.index("const out = {};")] + r"""
@@ -2788,6 +2859,84 @@ def test_review_cards_show_their_related_pages(tmp_path):
     assert out["buttons"] == [["linkbtn", "Open in Obsidian: Heap sort"],
                               ["linkbtn", "Open in Obsidian: Min <i>heap</i>"]]
     assert out["opened"] == [{"what": "page", "path": "notes/min-heap.md"}]
+
+
+CHATS_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
+    await tick();
+    const cards = $('review').querySelectorAll('.rcard');
+    out.cards = cards.map((c) => [c.querySelector('.ttl').textContent, c.querySelector('.sub').textContent,
+      c.querySelectorAll('button').map((b) => b.textContent)]);
+    out.lists = cards.map((c) => c.querySelectorAll('li').map((x) => x.textContent));
+    out.shown = cards.map((c) => (c.querySelector('summary') || {}).textContent || null);
+    const choose = cards[2];
+    out.legends = choose.querySelectorAll('legend').map((x) => x.textContent);
+    out.options = choose.querySelectorAll('label').map((x) => x.textContent);
+    out.picked = choose.querySelectorAll('input').filter((x) => x.checked).length;
+    choose.querySelectorAll('input')[1].checked = true;
+    choose.querySelectorAll('input')[7].checked = true;
+    choose.querySelectorAll('button').find((b) => b.textContent === 'Save').fire('click');
+    await tick();
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Rename').fire('click');
+    const field = cards[0].querySelector('input');
+    field.value = 'Code work';
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Create').fire('click');
+    await tick();
+    out.posted = fetched.filter((f) => f.path === '/api/review/chats').map((f) => f.body);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_unsorted_chat_cards_show_titles_as_text_and_post_the_answers(tmp_path):
+    """CHAT-SORTING-3DEC §7: the Unsorted chats board's cards (night.cards.view): a title, a
+    muted count line, the chats as plain text under "Show the N chats"; a choose card's rows
+    with their top hubs and None of these, nothing pre-picked, Save posting the picks; Rename's
+    field posting the name. Never an HTML sink."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    bad = "<img src=x onerror=alert(1)>Graphs"
+    hubs = [{"id": "a", "title": "Algo <b>A</b>"}, {"id": "b", "title": "B"},
+            {"id": "c", "title": "C"}]
+    chats = [
+        {"pid": "p1", "type": "projects", "n": 2, "area": None, "hub": None,
+         "chats": [{"id": "c1", "title": bad}, {"id": "c2", "title": "Two"}]},
+        {"pid": "p2", "type": "new_topic", "n": 1, "area": {"id": "x", "title": "Area <i>X</i>"},
+         "hub": None, "name": "Kafka <u>", "provisional": True,
+         "chats": [{"id": "k1", "title": "K"}]},
+        {"pid": "p3", "type": "choose", "n": 2, "area": {"id": "x", "title": "Area X"},
+         "hub": None, "chats": [{"id": "r1", "title": bad}, {"id": "r2", "title": "R2"}],
+         "rows": [{"id": "r1", "title": bad, "hubs": hubs}, {"id": "r2", "title": "R2",
+                                                              "hubs": hubs}]}]
+    view = {k: [] for k in ("pending", "expired", "stale", "conflicts", "rules", "decisions",
+                            "forget", "imports", "crowded", "unused", "outside", "unsafe",
+                            "today")}
+    view.update(chats=chats, count=0, more=3)
+    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+              "update": {"current": "0.1.0", "mode": "installer"}}
+    out = _run(node, tmp_path, "chats", CHATS_JS, {
+        "routes": {"/api/review": view, "/api/status": status, "/api/review/chats": view},
+        "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["cards"][0] == ["Create a Projects topic for your 2 coding sessions?", "2 chats",
+                               ["Create", "Rename", "Not now"]]
+    assert out["cards"][1][0] == ("New topic: Kafka <u> (provisional name) (1 chat), under "
+                                  "Area <i>X</i>")
+    assert out["cards"][1][2] == ["Approve", "Rename", "Not now"]
+    assert out["cards"][2][:2] == ["Choose a topic for 2 chats in Area X", "2 chats"]
+    assert out["lists"][0] == [bad, "Two"] and out["shown"][0] == "Show the 2 chats"
+    assert out["legends"] == [bad, "R2"] and out["picked"] == 0
+    assert out["options"][:4] == ["Algo <b>A</b>", "B", "C", "None of these"]
+    assert out["posted"] == [{"pid": "p3", "answer": "yes", "picks": {"r1": "b", "r2": "none"}},
+                             {"pid": "p1", "answer": "yes", "name": "Code work"}]
 
 
 STILL_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""

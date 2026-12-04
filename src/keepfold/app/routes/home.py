@@ -47,7 +47,8 @@ class HomeRoutes:
 
     def home(self, query: dict) -> dict:
         """The live home (keepfold.home): the dashboard's data plus feed, next_up and exams.
-        Builds and keeps the brain layout (`.keepfold/brain-layout.json`, a view cache). A page
+        Builds and keeps the brain layout (`.keepfold/brain-layout.json`) and the last brain it
+        drew (`.keepfold/brain-blob.json`), both view caches. A page
         that must relock gets the public home with `relock`."""
         private = self._private(query)
         home = self._home().get(private is True)
@@ -250,6 +251,82 @@ class HomeRoutes:
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         return {"id": out["id"], "title": what, "date": day.isoformat(), "kind": kind}
+
+    SETTLE_OUTCOMES = ("taken", "pass", "fail", "unknown")
+
+    def home_settle(self, body: dict) -> dict:
+        """Home's Needs a date or a result rows (dashboard `unsettled`): one action on a test
+        or a plan, written by the core's own calls as home_date is (an `app_clicks` Keepfold,
+        the app as client, a session closed at once so `keepfold undo` takes it back).
+        Body {id, and one of outcome | date | plan}: `outcome` taken|pass|fail|unknown logs an
+        assessment_result; `date` YYYY-MM-DD sets a test's date (a past day too) or a plan's
+        deadline (today or later); `plan` "done" ends a plan. Refused: an unknown or private
+        id, the wrong kind for the action, a bad outcome or date, and more than one action."""
+        import re
+        from datetime import date
+
+        from keepfold.mcp_server import Keepfold
+        from keepfold.vault import ID_RE, Vault, is_private
+        acts = [k for k in ("outcome", "date", "plan") if k in body]
+        if set(body) - {"id", "outcome", "date", "plan"} or len(acts) != 1:
+            raise ValueError("Send the id and one of outcome, date or plan.")
+        act, value, sid = acts[0], body[acts[0]], body.get("id")
+        missing = ValueError("That test or plan is not in your vault.")
+        if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
+            raise missing
+        root = self.need_root()
+        with self.reviewing:
+            v = Vault(root)
+            kind = next((k for k in ("assessment", "track") if v.path_for(k, sid).is_file()),
+                        None)
+            if kind is None or is_private(v.read(kind, sid)):  # a private one is never named
+                raise missing
+            ref = f"{Vault.KIND_DIRS[kind]}/{sid}"
+            if act == "outcome":
+                if kind != "assessment":
+                    raise ValueError("Only a test takes a result.")
+                if value not in self.SETTLE_OUTCOMES:
+                    raise ValueError("outcome must be taken, pass, fail or unknown.")
+                call = ("keepfold_log", {"kind": "assessment_result",
+                                         "payload": {"assessment": sid, "outcome": value}})
+            elif act == "date":
+                try:
+                    day = date.fromisoformat(value) if isinstance(value, str) and re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}", value) else None
+                except ValueError:
+                    day = None
+                if day is None:
+                    raise ValueError("Pick a date.")
+                if kind == "track" and day.isoformat() < self._today():
+                    raise ValueError("That date has passed. Pick today or a later day.")
+                call = ("keepfold_patch", {"id": ref, "op": "set_field", "text": day.isoformat(),
+                                           "target": "date" if kind == "assessment"
+                                           else "deadline"})
+            else:
+                if kind != "track":
+                    raise ValueError("Only a plan can be marked done.")
+                if value != "done":
+                    raise ValueError("plan must be done.")
+                call = ("keepfold_patch", {"id": ref, "op": "set_field", "target": "status",
+                                           "text": "done"})
+            if self.core is None or self.core[0] != root:
+                core = Keepfold(v)
+                core.app_clicks = True  # every write here is the user's own click
+                self.core = (root, core)
+            core = self.core[1]
+            client = core.sessions.client
+            core.sessions.client = "keepfold-app"  # server-set, as grader.client always is
+            try:
+                core.session = core.sessions.start("ambient", None, "self")
+                core._reset()
+                out = core._call(call[0], getattr(core, call[0]), call[1])
+            finally:
+                core.sessions.client = client
+                if core.sessions.current is not None:
+                    core.sessions.close(summary="Settled a test or plan in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return {"id": sid, "kind": kind, act: value if act != "date" else day.isoformat()}
 
     def capture(self, body: dict) -> dict:
         """Quick capture (the desktop app's hotkey box): one typed line, written through the

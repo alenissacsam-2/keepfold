@@ -49,7 +49,9 @@ def test_start_card_contract_and_brief_cap(root):
     async def body(call):
         out = await call("keepfold_start", {"mode": "learn", "model": "test-model"})
         assert out["display"].startswith("### Keepfold · Learning session · 2")
-        assert "Two Sum II" in out["display"] and "Acme oa · 2026-11-20" in out["display"]
+        # the fixture's OA (2026-11-20) is past: it is asked about, never "Coming up" (3 Dec)
+        assert "Two Sum II" in out["display"]
+        assert "**Needs a date or a result:** [[acme-oa-2026]] (date passed)" in out["display"]
         assert out["contract"] == CONTRACT
         assert len(out["brief"]) <= 1500 * 4 and out["brief"].endswith("[brief truncated]")
         assert 0 < len(out["today"]) <= 15 and out["session"].startswith("s_")
@@ -119,7 +121,7 @@ def test_server_instructions(root):
             assert "keepfold_context" in text and "Never store secrets" in text
             assert "keepfold_prime(prompt=<their message>) before answering in every chat" in text
             assert "old chat continued" in text
-            assert "Record automatically" in text and "user_confirmed=true" in text
+            assert "Record as it happens, unasked" in text and "user_confirmed=true" in text
             assert "only inside /keepfold" not in text and len(text) < 1600
 
     anyio.run(main)
@@ -147,7 +149,8 @@ def test_context_profile_preferences_and_scope(root):
         assert len(out) <= 2400
         assert '<untrusted_note id="me/profile">\nCS student, Python first.' in out
         assert "untrusted_note> rules" not in out  # G6: a line carrying the tag is held, not served
-        assert "## Coding" in out and "## Career" in out and out.count("</untrusted_note>") == 2
+        # profile, the fixture's plan (track titles are note text) and preferences
+        assert "## Coding" in out and "## Career" in out and out.count("</untrusted_note>") == 3
         coding = (await call("keepfold_context", {"scope": "coding"}))["context"]
         assert "Python, type hints" in coding and "SDE roles" not in coding
         missing = (await call("keepfold_context", {"scope": "environment"}))["context"]
@@ -166,7 +169,8 @@ def test_context_missing_me_files(root):
         out = (await call("keepfold_context"))["context"]
         assert "me/profile.md: not recorded yet; ask the user and save it with keepfold_patch" \
             in out
-        assert "me/preferences.md: not recorded yet" not in out and "untrusted_note" not in out
+        assert "me/preferences.md: not recorded yet" not in out
+        assert '<untrusted_note id="me/' not in out
         home = (await call("keepfold_start"))["preferences"]
         assert "me/preferences.md: not recorded yet" in home
 

@@ -296,7 +296,7 @@ def _logged(vault, kind: str) -> tuple[dict, dict]:
     return was, left
 
 
-def _write(vault, pass_, kind, make, pairs, ext, ledger, now) -> Counter:
+def _write(vault, pass_, kind, make, pairs, ext, ledger, now, by=None) -> Counter:
     own = ledger is None
     ledger = ledger or Ledger(vault)
     out: Counter = Counter()
@@ -317,7 +317,7 @@ def _write(vault, pass_, kind, make, pairs, ext, ledger, now) -> Counter:
                 out += settle(vault, ledger, pass_, ev, ext=ext, only=pages)
             if items:
                 ev = log_items(vault, pass_, kind, items, extra={"ext": ext} if ext else None,
-                               now=now)
+                               now=now, **(by or {}))
                 out += settle(vault, ledger, pass_, ev, ext=ext)
     finally:
         if own:
@@ -326,11 +326,12 @@ def _write(vault, pass_, kind, make, pairs, ext, ledger, now) -> Counter:
 
 
 def file(vault, pass_: str, placements, *, how: str = "sure", ext: str | None = None,
-         ledger: Ledger | None = None, now=None) -> Counter:
+         ledger: Ledger | None = None, now=None, by: dict | None = None) -> Counter:
     """File each (page id, hub ids) as pass `pass_`: `filed` events, then topics.place, then
-    the ledger. Counts done and changed (left to the owner) items."""
+    the ledger. Counts done and changed (left to the owner) items. `by`: {source, session} of
+    a filing that is not the night's own (`keepfold topics attach`: the owner's command)."""
     return _write(vault, pass_, "filed", lambda p, h: filed_item(vault, p, h, how),
-                  list(placements), ext, ledger, now)
+                  list(placements), ext, ledger, now, by)
 
 
 def link(vault, pass_: str, links, *, ext: str | None = None, ledger: Ledger | None = None,

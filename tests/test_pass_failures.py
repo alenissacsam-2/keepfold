@@ -235,8 +235,30 @@ def test_view_reads_no_ledger_into_being(vault):  # noqa: F811
     """GET /api/night and Status write nothing: no ledger file is created by a read."""
     assert _pass(vault, "updates") == {"name": "updates", "label": "Update check",
                                        "last_ok": None, "fails": 0, "first_fail": None,
-                                       "last_error": None, "state": "ok"}
+                                       "last_error": None, "waiting": None, "counts": None,
+                                       "last_run": None, "state": "ok"}
     assert not (vault / ledger.PATH).exists()
+
+
+def test_a_waiting_tick_is_not_ok_and_keeps_the_last_result(vault):  # noqa: F811
+    """CHAT-SORTING-3DEC §8.3: the file pass's waiting tick used to read as a healthy run."""
+    from collections import Counter
+    app = _app(vault)
+    health.step("file", lambda: Counter(done=2, unsure=7, left=7), app)
+    ok = _pass(vault, "file")["last_ok"]
+    health.step("file", lambda: Counter(waiting=1, wait_model=1), app)
+    p = _pass(vault, "file")
+    assert (p["waiting"], p["counts"], p["last_ok"]) == ("wait_model", {"done": 2, "unsure": 7,
+                                                                        "left": 7}, ok)
+    assert p["last_run"] >= ok and p["state"] == "ok" and p["fails"] == 0
+    health._mem.clear()  # a new process reads it back from the ledger
+    p = _pass(vault, "file")
+    assert (p["waiting"], p["counts"]["unsure"]) == ("wait_model", 7)
+    led = ledger.Ledger(Vault(vault))
+    try:
+        assert [r["outcome"] for r in led.runs("file")] == ["waiting", "ok"]
+    finally:
+        led.close()
 
 
 # ---- the night-pass hook ------------------------------------------------------------------
@@ -320,9 +342,12 @@ THREADS = {
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
     "handshake; its steps through night.health (WB5)",
+    ("logwriter.py", "_run"): "writes the X-ray and recall-log rows after the tool answers",
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
     ("prime_hook.py", "work"): "the prime hook's work, joined with a time budget",
     ("semantic.py", "loop"): "unloads an idle model",
+    ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
+    ("app/server.py", "_warm"): "loads the search model at the app's start",
 }
 
 

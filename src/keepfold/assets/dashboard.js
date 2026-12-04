@@ -1150,6 +1150,7 @@
     if (keep.focused) { brain.refocus(keep.focused); markLobe(brain.focused); }
     if (keep.selected) brain.reselect(keep.selected);
     if (keep.spin) brain.setSpin(true);
+    if (lobeSpread && brain.setLobeSpread) brain.setLobeSpread(lobeSpread);  // the slider keeps its place
     if (keep.atStem) brain.atStem = true;
     if (keep.today) brain.today(keep.today, keep.selected, true);
     if (lensId) { if (BRAIN_IDS.has(lensId)) applyLens(true, keep.lensCam); else { lensId = null; syncLens(); } }
@@ -1735,7 +1736,7 @@
       left: el('span', 'code', 'DEC'), prompt: loopPrompt(f.id), brainId: f.id });
   }
   function boardList(b, rows, cap, empty, more) {
-    if (!rows.length) b.body.append(el('p', 'empty', empty));
+    if (!rows.length && empty) b.body.append(el('p', 'empty', empty));
     for (const r of rows.slice(0, cap)) b.body.append(r);
     if (more && rows.length > cap) b.root.append(moreFoot(rows.length - cap, more[0], more[1]));
     return b.root;
@@ -1811,8 +1812,11 @@
   }
   function examRow(a) {
     const n = a.days_left, name = a.company || a.title || a.id;
-    // the kind only when the name does not say it already: "DSA exam", but "Google · interview"
-    const kind = a.kind && !name.toLowerCase().includes(a.kind.toLowerCase()) ? a.kind : null;
+    // the kind only when the name does not say it already: "DSA exam", but "Google · interview";
+    // an exam is stored as kind test, so a name with exam or quiz says test too
+    const said = a.kind === 'test' ? /\b(exam|test|quiz)/i.test(name)
+      : name.toLowerCase().includes(String(a.kind).toLowerCase());
+    const kind = a.kind && !said ? a.kind : null;
     return brow({ id: a.id, title: [name, kind].filter(Boolean).join(' · '), sub: fmtDay(a.date),
       right: el('span', 'kind', n === 0 ? 'today' : `${plural(n, 'day')} left`),
       prompt: a.kind === 'deadline' ? null : `/keepfold mock ${a.id}`, brainId: a.id });
@@ -2187,6 +2191,100 @@
     return act && (() => act.focus({ preventScroll: true }));
   }
 
+  /* Needs a date or a result (dashboard `unsettled`): tests with no date, a passed date or no
+     result yet, and plans past their deadline, on Home's Exams and deadlines board and at the
+     top of Study's Coming up. The live app settles each in a click (POST /api/home/settle,
+     through the core's own calls, so `keepfold undo` takes it back); the snapshot only lists. */
+  const SETTLE_WHY = {
+    'no date': () => 'no date',
+    'date passed': (d) => `date passed, ${fmtDay(d)}`,
+    'result not out': (d) => `result not out, taken ${fmtDay(d)}`,
+    'plan past deadline': (d) => `plan past its deadline, ${fmtDay(d)}`,
+  };
+  // [button, body, aria-label, toast], per reason; a null body opens the inline date form
+  const SETTLE_ACTS = {
+    'no date': (n) => [['Add date', null, `Add a date for ${n}`]],
+    'date passed': (n) => [['Taken', { outcome: 'taken' }, `Mark ${n} taken`, `Saved: ${n} taken.`],
+      ['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`],
+      ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`],
+      ['Not sure', { outcome: 'unknown' }, `Mark ${n} as not sure`, `Saved: ${n}, result unknown.`]],
+    'result not out': (n) => [['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`],
+      ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`],
+      ['No result', { outcome: 'unknown' }, `Mark ${n} as no result`, `Saved: ${n}, result unknown.`]],
+    'plan past deadline': (n) => [['Done', { plan: 'done' }, `Mark ${n} done`, `Saved: ${n} done.`],
+      ['New deadline', null, `Set a new deadline for ${n}`]],
+  };
+  // the one open inline date form, kept across live renders as the Add a date form is
+  let settleForm = null;
+  async function settle(u, body, said, btns) {
+    for (const b of btns) b.disabled = true;
+    try { await api('/api/home/settle', { id: u.id, ...body }); } catch (e) {
+      for (const b of btns) b.disabled = false;
+      toast(e.message, 'error');
+      return false;
+    }
+    toast(said);
+    poll();  // the row leaves from the next data load
+    return true;
+  }
+  function settleDateForm(u, key, opener) {
+    const form = el('form', 'date-form'), plan = u.kind === 'track';
+    form.noValidate = true;  // the server's words, in the toast, for every refusal
+    const box = el('div', 'df-field'), lab = el('label', 'qc-label', plan ? 'New deadline' : 'Date');
+    const when = el('input');
+    when.type = 'date';
+    when.id = 'settle-' + key;
+    if (plan) when.min = TODAY;
+    lab.htmlFor = when.id;
+    box.append(lab, when);
+    const save = el('button', 'btn lit', 'Save'), acts = el('div', 'df-acts');
+    save.type = 'submit';
+    save.setAttribute('aria-label', `Save the ${plan ? 'deadline' : 'date'} for ${u.title}`);
+    const close = () => { form.remove(); settleForm = null; if (opener.isConnected) opener.focus(); };
+    acts.append(save, button('btn', 'Cancel', close));
+    form.append(box, acts);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (save.disabled) return;
+      if (!when.value) { toast('Pick a date.', 'error'); return; }
+      const said = plan ? `Saved: ${u.title}, new deadline ${fmtDay(when.value)}.` : `Saved: ${u.title} on ${fmtDay(when.value)}.`;
+      if (await settle(u, { date: when.value }, said, [save])) { form.remove(); settleForm = null; }
+    });
+    form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
+    return form;
+  }
+  function settleRow(u, where) {
+    const r = brow({ id: u.id, title: u.title, sub: (SETTLE_WHY[u.why] || (() => u.why))(u.date) });
+    r.classList.add('settle');
+    if (!LIVE) return r;  // the snapshot cannot write
+    const acts = r.querySelector('.acts'), key = `${where}-${u.id}`, btns = [];
+    for (const [text, body, label, said] of (SETTLE_ACTS[u.why] || (() => []))(u.title)) {
+      const b = button('linkbtn', text, async () => {
+        if (body) { await settle(u, body, said, btns); return; }
+        if (settleForm) settleForm.form.remove();
+        settleForm = { key, form: settleDateForm(u, key, b) };
+        r.append(settleForm.form);
+        settleForm.form.querySelector('input').focus();
+      }, label);
+      btns.push(b);
+      acts.append(b);
+    }
+    if (settleForm && settleForm.key === key) {  // a live update keeps the open form and its focus
+      const act = settleForm.form.contains(document.activeElement) ? document.activeElement : null;
+      r.append(settleForm.form);
+      if (act) queueMicrotask(() => act.focus({ preventScroll: true }));
+    }
+    return r;
+  }
+  // the rows under their subheading, at most `cap`, then "+N more" on Study
+  function settleList(host, where, cap) {
+    const U = D.unsettled || [];
+    if (!U.length) return;
+    host.append(el('h3', 'feed-subj', 'Needs a date or a result'));
+    for (const u of U.slice(0, cap)) host.append(settleRow(u, where));
+    if (U.length > cap) host.append(moreFoot(U.length - cap, 'Study', 'study'));
+  }
+
   let flicked = false;
   function renderHome() {
     const items = nextUp(), host = $('departures');
@@ -2261,8 +2359,9 @@
 
     const exams = (D.exams || D.assessments.filter((a) => isDay(a.date))).slice().sort((a, c) => a.days_left - c.days_left);
     const eb = STUDIES ? board('Exams and deadlines') : null;
+    if (eb) settleList(eb.body, 'home', 4);  // above the dated rows
     const examsBoard = eb ? boardList(eb, exams.map(onHome(examRow)), 4,
-      'Nothing scheduled. Tell any Claude chat about a test and its date.', ['Study', 'study']) : null;
+      (D.unsettled || []).length ? null : 'Nothing scheduled. Tell any Claude chat about a test and its date.', ['Study', 'study']) : null;
     const refocus = eb && LIVE ? dateExtras(eb) : null;  // the snapshot cannot add a date
     const loops = boardList(board('Open loops'), D.loops.map(onHome(loopRow)), 5,
       "No open loops. Say 'remind me to…' in any Claude chat.", ['Ideas', 'ideas']);
@@ -2452,7 +2551,7 @@
       }
       if (key.childElementCount) lg.append(key);
     }
-    lg.append(el('p', null, 'drag to turn · scroll to zoom · click a lobe name for its pages · click a point to inspect it · double-click empty space for the overview'));
+    lg.append(el('p', null, 'drag to turn · scroll to zoom · click a lobe name for its pages · click a point to inspect it · double-click a point to peel its topic out (again, or Esc, puts it back) · double-click empty space for the overview'));
     lg.append(el('p', null, 'keys: Esc back · [ ] step (Today: ← → too) · Backspace previous · F frame · 0 reset · arrows turn · + − zoom · A M G modes · S spin'
       + (HAS_STYLE ? ' · L look' : '')));
   }
@@ -2585,6 +2684,22 @@
     });
   }
 
+  // Spread lobes: 0-100 % moves every lobe out of the brain together (0 is rest; never saved)
+  let lobeSpread = 0;
+  function spreadLobes() {
+    const lab = el('label', 'spread', 'Spread lobes'), r = el('input'), out = el('output', null, '0%');
+    r.type = 'range'; r.min = '0'; r.max = '100'; r.step = '5'; r.value = '0';
+    r.setAttribute('aria-label', 'Spread lobes');
+    r.setAttribute('aria-valuetext', '0%');
+    r.addEventListener('input', () => {
+      lobeSpread = +r.value / 100;
+      out.textContent = r.value + '%';
+      r.setAttribute('aria-valuetext', out.textContent);
+      if (brain && brain.setLobeSpread) brain.setLobeSpread(lobeSpread);
+    });
+    lab.append(r, out);
+    return lab;
+  }
   const LEGEND_KEY = 'keepfold.legend';
   function legendToggle() {
     // the first visit: open where it clears the stem (at 1024x768 it covers it); after it, closed unless opened
@@ -2633,7 +2748,7 @@
     tools.append(modeGroup(), spin, alive, todayBtn('btn'), stemBtn(), pictureBtn(), arch);
     tools.addEventListener('click', syncStem);  // another flight (Today) leaves the stem
     if (HAS_STYLE) tools.append(lookBtn());
-    tools.append(scrub);
+    tools.append(spreadLobes(), scrub);
     buildOutline();
     $('all-lobes').addEventListener('click', () => { if (brain) brain.focusCluster(null); markLobe(null); });
     $('outline-toggle').addEventListener('click', () => {
@@ -3259,7 +3374,11 @@
       plan.append(g);
     }
     const coming = $('coming');
-    if (!D.assessments.length) coming.append(el('p', 'empty', 'Nothing scheduled. Tell any Claude chat about a test and its date.'));
+    if ((D.unsettled || []).length) {
+      const box = el('div', 'board settle-box');
+      settleList(box, 'study', Infinity);
+      coming.append(box);
+    } else if (!D.assessments.length) coming.append(el('p', 'empty', 'Nothing scheduled. Tell any Claude chat about a test and its date.'));
     for (const a of D.assessments) {
       const c = el('div', 'board assess');
       c.append(el('h3', null, [a.company || a.id, a.kind].filter(Boolean).join(' · ')));
@@ -3446,7 +3565,7 @@
     for (const t of ['Ctrl+K: search pages, sections and commands', `1 to ${SECTIONS.length}: switch sections`,
       'Arrow keys in the section tabs: move between sections', 'Esc: close the reader or the search',
       'In the brain: drag to turn, scroll to zoom, arrows turn (in Today, Left and Right step through today\'s pages), + and − zoom, 0 resets the view',
-      'In the brain: Esc goes back one level (page, region, overview); double-click empty space for the overview; double-click a page or region name to fly to it',
+      'In the brain: Esc goes back one level (page, region, overview); double-click empty space for the overview; double-click a page or region name to peel its region out (again, or Esc, puts it back)',
       'With a page selected: [ and ] step to the previous or next connection, Backspace returns to the previous page, F frames the selection',
       'With the brain focused: A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look',
       'In Look: presets, then switches and sliders for each part of the brain; Esc closes it',

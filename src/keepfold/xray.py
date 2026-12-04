@@ -13,7 +13,9 @@ is `^c-…`.
 same id forms; `ack` holds the end of each app's broad-read window the owner said Got it to.
 Only the Keepfold app's own clicks set them (app.server); no MCP tool takes them. Pinned pages
 lead prime's Related and pinned claims lead its Preferences; a muted id is never served by
-prime or context. Stdlib and keepfold.vault only at import, so the prime hook stays light.
+prime or context. Stdlib, keepfold.vault and keepfold.logwriter only at import, so the prime
+hook stays light. Rows are written by keepfold.logwriter after the tool answers; `rows` waits
+for this process's queued ones first.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
+from keepfold import logwriter
 from keepfold.textnorm import MARKS, normalize_for_search
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
 
@@ -35,7 +38,6 @@ _CLAIM = re.compile(r"\^c-[a-z2-7]{5}")
 RING = ".keepfold/xray.jsonl"
 SETTINGS = ".keepfold/xray.json"
 CAP = 500  # calls kept, find, recall and read apart (READ_CAP)
-LOCK_S = 0.2  # a busy vault skips the row rather than slow the tool call
 # R27b: what an app pulls itself, kept apart up to READ_CAP so a busy agent's searches never
 # push the prime, context, chat-turn, hook and resource rows (review's crowded, unused and use
 # folds read them) out of the ring
@@ -57,8 +59,9 @@ def claim(cid: str) -> str:
 
 def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: dict,
            chars: int, rank: str | None = None, extra: dict | None = None) -> None:
-    """Append one call row, best effort: any error is logged and swallowed. `rank` (D12 B4):
-    how prime ranked Preferences, "meaning" or "words", kept when given."""
+    """Queue one call row for keepfold.logwriter, which writes it after the tool answers; any
+    error is logged and swallowed. `rank` (D12 B4): how prime ranked Preferences, "meaning" or
+    "words", kept when given."""
     try:
         row = {"ts": datetime.now(UTC).strftime(TS), "tool": tool,
                "client": client or "unknown",
@@ -67,13 +70,9 @@ def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: d
         if rank:
             row["rank"] = rank
         row.update(extra or {})  # the prime hook's `ms` and `late`
-        path = vault.root / RING
-        with vault.lock(LOCK_S):  # the lock creates .keepfold/
-            old = path.read_text("utf-8").splitlines() if path.is_file() else []
-            vault.write_text(path, "\n".join(_trim([*old, json.dumps(
-                row, separators=(",", ":"))])) + "\n")
+        logwriter.put(vault, RING, json.dumps(row, separators=(",", ":")), _trim)
     except Exception as e:  # noqa: BLE001  (a view of the past: never fail the tool over it)
-        log.warning("x-ray row not written: %s", e)
+        log.warning("x-ray row not written: %s", type(e).__name__)
 
 
 def _trim(lines: list[str]) -> list[str]:
@@ -90,6 +89,7 @@ def _trim(lines: list[str]) -> list[str]:
 
 
 def rows(vault: Vault) -> list[dict]:
+    logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / RING
     out = []
     for line in path.read_text("utf-8").splitlines() if path.is_file() else []:

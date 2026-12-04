@@ -342,7 +342,9 @@ def test_no_model_shows_the_search_results(vault):
 
 def test_no_model_results_keep_the_dates_and_the_order(vault):
     said = _said(_turn(vault, "car motor in May", None)[1])
+    # a person reads the list: a worded date keeps it to those days
     assert "**Old motor** · note · 2 May 2026" in said and "Kitchen day" not in said
+    assert "other dates follow" not in said
     for q, top in (("the earliest note about car motor", "Old motor"),
                    ("the latest note about car motor", "Kitchen day")):
         lines = [ln for ln in _said(_turn(vault, q, None)[1]).splitlines()

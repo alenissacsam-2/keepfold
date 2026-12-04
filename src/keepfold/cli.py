@@ -371,7 +371,11 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
     created = not root.exists() or not any(root.iterdir())  # else an adopted folder: "pre-1.0"
     root.mkdir(parents=True, exist_ok=True)
     vault = Vault(root)
-    did, skipped = [], []
+    did, skipped, warned = [], [], []
+    # D6 fix 4: a new vault opens for its owner only; an existing one changes only through
+    # `keepfold doctor --fix-permissions`
+    if created and (why := doctor_mod.lock_down(root)):
+        warned.append(why)
     for name in SECTIONS:
         (skipped if (root / name).is_dir() else did).append(f"{name}/")
         (root / name).mkdir(exist_ok=True)
@@ -407,7 +411,6 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
             did.append(rel)
     if vault_format.AUTO_STAMP and vault_format.write_stamp(vault, created=created):
         did.append(vault_format.STAMP)
-    warned = []
     if not git_on:  # the owner's choice; an existing .git is left as it is
         skipped.append("git (off in settings)")
         return _init_pointer(root, default, did, skipped, warned)
@@ -477,10 +480,22 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
             "(never your notes) and say PASS or FAIL for each.")] = False,
         report: Annotated[bool, typer.Option(
             "--report", help="Print the details to paste into a bug report: versions and "
-            "each check's state, no paths, names or notes.")] = False) -> None:
+            "each check's state, no paths, names or notes.")] = False,
+        fix_permissions: Annotated[bool, typer.Option(
+            "--fix-permissions", help="Let only you (on Windows also SYSTEM and "
+            "Administrators) open the vault folder.")] = False) -> None:
     """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
     then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
-    (keepfold.redteam) instead. --report: the details for a bug report."""
+    (keepfold.redteam) instead. --report: the details for a bug report. --fix-permissions:
+    owner-only permissions for the vault folder (D6 fix 4), the only way an existing vault's
+    permissions change."""
+    if fix_permissions:
+        root = _vault(vault, upgrade=False).root
+        if why := doctor_mod.lock_down(root):
+            typer.echo(f"WARN  {why}")
+            raise typer.Exit(1)
+        typer.echo(f"PASS  {doctor_mod.check_vault_acl(root)[2]}")
+        return
     if report:
         from keepfold.app import status
         try:
@@ -507,10 +522,11 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
     results = [doctor_mod.check_python(), doctor_mod.check_duplicate_servers(),
                doctor_mod.check_exclude(), doctor_mod.check_search_model(),
                doctor_mod.check_on_path(), doctor_mod.check_local_model(),
-               doctor_mod.check_ai_apps()]
+               doctor_mod.check_ai_apps(), *doctor_mod.check_skills()]
     try:
         root = _vault(vault, upgrade=False).root
-        results += [doctor_mod.check_onedrive(root), doctor_mod.check_git(root),
+        results += [doctor_mod.check_onedrive(root), doctor_mod.check_vault_acl(root),
+                    doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
                     doctor_mod.check_id_clashes(root),
                     doctor_mod.check_sync_copies(root), *doctor_mod.check_damaged_stores(root),
@@ -1747,7 +1763,8 @@ def today(minutes: Annotated[int | None, typer.Option(
     v.write_text(v.root / "Today.md", render.today_md(
         today=items, assessments=planner.assessments(v),
         as_of=local_day(now), cues=planner.last_questions(v),
-        deadlines=planner.deadlines(v, local_day(now))))
+        deadlines=planner.deadlines(v, local_day(now)),
+        overdue=planner.overdue_plans(v, local_day(now))))
 
 
 @app.command()
@@ -1837,7 +1854,7 @@ def log_solved(problem: str, hints: Annotated[int, typer.Option(help="Hints you 
 @log_app.command("assessment")
 @_errors
 def log_assessment_cmd(id: str, outcome: Annotated[str, typer.Option(
-                           help="pass|fail|pending|unknown")],
+                           help="pending|taken|pass|fail|unknown")],
                        score: Annotated[str | None, typer.Option(
                            help="Your score as written, e.g. 7/10.")] = None,
                        company: Annotated[str | None, typer.Option(
@@ -2097,7 +2114,13 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
                              "keeps leaving a file out, it looks like it holds a key: remove "
                              "the key and close again.")
 
+        from keepfold import undo as undo_
         from keepfold.browse.forget import PRIVATE_IGNORE
+        from keepfold.night import record
+
+        # a Review card's filings (night.cards) in this session, newest first
+        filed = [it for e in reversed(list(EventLog(v).iter_events(session=session_id)))
+                 if (e.get("payload") or {}).get("kind") == "filed" for it in undo_.items(e)]
 
         # C3: a private browse page the commit holds (an older vault) is never reverted,
         # committed or deleted: git may overwrite an ignored file, so what is on disk now is
@@ -2142,6 +2165,10 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
                      p)
             if left := session_mod.unmerged_paths(v.root):
                 raise VaultError("invalid_argument", f"unresolved: {', '.join(left)}")
+            for it in filed:  # git never holds archive/chats/: the fold's inverse puts it back
+                if record.page_hash(v, it["page"]) == it["hash"]:
+                    v._mutate(record.page_path(v, it["page"]),
+                              record.unfile_change(it["hubs"], it["prev"], it))
             replay(dry_run=False, vault=v)  # stamp props and Today.md as session close does
             today(vault=v)
             for args in (("add", "-A"), ("commit", "-q", "-m", f"keepfold: undo {session_id}")):
@@ -2699,6 +2726,12 @@ def ask_cmd(question: str, vault: VaultOpt = None,
                    "--private` yourself in a terminal window, or ask without --private.",
                    err=True)
         raise typer.Exit(1)
+    if private:  # D-16: reading private notes needs the Hello pass (this process: one prompt)
+        from keepfold.app import hello
+        ok, why = hello.verify()
+        if not ok:
+            typer.echo(f"Refused: {why}", err=True)
+            raise typer.Exit(1)
     try:
         out = ask.ask(_vault(vault), question, private=private)
     except ValueError as e:  # localllm refuses a cloud model or a non-loopback url in config
@@ -3003,21 +3036,25 @@ def topics_status(vault: VaultOpt = None) -> None:
 @_errors
 def topics_attach(dry_run: DryRun = False,
                   margin: Annotated[float | None, typer.Option(
-                      help="How far the best hub must beat the next one (default 0.02).")]
-                  = None,
+                      help="How far the best hub must beat the next one (default: the search "
+                      "model's, 0.02 for the fast one).")] = None,
                   floor: Annotated[float | None, typer.Option(
-                      help="The lowest similarity that still files a page (default 0.80).")]
-                  = None,
+                      help="The lowest similarity that still files a page (default: the "
+                      "search model's, 0.80 for the fast one).")] = None,
                   limit: Annotated[int | None, typer.Option(
                       help="Try a seeded sample of N unfiled pages.")] = None,
                   vault: VaultOpt = None) -> None:
     """File unfiled resources and notes under their nearest topic hub (backing off to the
-    parent when the top hubs are close); the rest stay unfiled."""
+    parent when the top hubs are close); the rest stay unfiled. Each filing is logged like the
+    night's, so the app's Undo takes it back and the night never refiles a page you unfile."""
     from keepfold import topics
+    from keepfold.night import file as night_file
+    from keepfold.night import record
 
-    margin = topics.MARGIN if margin is None else margin  # None default: topics imports numpy
-    floor = topics.FLOOR if floor is None else floor
     v, idx, embed = _topics(vault, embed=True)
+    floor_m, margin_m = topics.filing(embed)  # None defaults: topics imports numpy
+    margin = margin_m if margin is None else margin
+    floor = floor_m if floor is None else floor
     n, results = topics.attach_unfiled(idx, embed, margin, floor, limit)
     tree = topics.tree(idx)
     done = [(p, a) for p, a in results if a.hub]
@@ -3027,9 +3064,9 @@ def topics_attach(dry_run: DryRun = False,
     for p, a in done[:max(10, limit or 0)]:
         typer.echo(f"  {p} -> {a.hub} ({a.score:.3f}): {render.term(idx._notes[p]['title'])} -> "
                    f"{render.term(tree.title[a.hub])}")
-    if not dry_run:
-        for p, a in done:
-            topics.place(v, p, [a.hub])
+    if not dry_run:  # CHAT-SORTING-3DEC §8.9: `filed` events, as the night pass writes
+        record.file(v, night_file.PASS, [(p, [a.hub]) for p, a in done], how="hand",
+                    by={"source": "self", "session": "cli"})
     typer.echo("dry run: nothing written" if dry_run else "written")
 
 
@@ -3144,6 +3181,113 @@ def topics_eval(margins: Annotated[str, typer.Option(
 
 def _share(x) -> str:
     return "-" if x is None else f"{x:.2f}"
+
+
+night_app = typer.Typer(no_args_is_help=True, help="The night passes (reading chats, filing "
+                        "them into topics): on or off, their status, a run now.")
+app.add_typer(night_app, name="night")
+NIGHT_WAIT = {"wait_idle": "the PC to be idle and plugged in (or the search model in memory)",
+              "wait_model": "the search model (keepfold model download)",
+              "waiting": "its turn"}
+NIGHT_COUNTS = {"done": "filed", "changed": "changed by you meanwhile", "failed": "failed",
+                "unsure": "unsure", "below": "below the floor", "unread": "no vector yet",
+                "coding": "coding sessions (no Projects topic)", "left": "left"}
+
+
+def _night_app(v: Vault):
+    """What a night pass reads of the app (night.passes' `fn(app, until)`), for the CLI."""
+    import threading
+    import types
+    return types.SimpleNamespace(root=v.root, read_only=lambda: "", reviewing=threading.Lock())
+
+
+def _night_counts(c: dict) -> str:
+    keys = [*(k for k in NIGHT_COUNTS if k in c), *(k for k in c if k not in NIGHT_COUNTS)]
+    return ", ".join(f"{NIGHT_COUNTS.get(k, k)} {c[k]}" for k in keys
+                     if not k.startswith("wait")) or "nothing to do"
+
+
+@night_app.command("status")
+@_errors
+def night_status(vault: VaultOpt = None) -> None:
+    """Each night pass: on or off (`app.night`), its last run and result, what it waits for."""
+    from keepfold import flags
+    from keepfold.night import health, passes
+
+    v = _vault(vault)
+    on = flags.night()
+    rows = {p["name"]: p for p in health.view(v.root)["passes"]}
+    for name in passes._passes:
+        p = rows.get(name) or {}
+        typer.echo(f"{health.PASSES.get(name, name)} ({name}): {'on' if on else 'off'}")
+        last = p.get("last_run") or p.get("last_ok")
+        typer.echo("  last run: " + (f"{datetime.fromtimestamp(last):%Y-%m-%d %H:%M}"
+                                     if last else "never"))
+        if p.get("counts"):
+            typer.echo(f"  last result: {_night_counts(p['counts'])}")
+        if p.get("waiting"):
+            typer.echo(f"  waiting for {NIGHT_WAIT.get(p['waiting'], p['waiting'])}")
+        if p.get("fails"):
+            typer.echo(f"  failing: {p['fails']} in a row ({p.get('last_error')})")
+    if not on:
+        typer.echo("The night passes are off; `keepfold night on` turns them on (they run "
+                   "while the Keepfold app is open).")
+
+
+def _set_night(on: bool) -> None:
+    taint.write_config(lambda cfg: {"app": {
+        **(cfg["app"] if isinstance(cfg.get("app"), dict) else {}), "night": on}})
+
+
+@night_app.command("on")
+@_errors
+def night_on() -> None:
+    """Turn the night passes on (`app.night: true`): the app runs them with its chat import."""
+    _set_night(True)
+    typer.echo("Night passes: on.")
+
+
+@night_app.command("off")
+@_errors
+def night_off() -> None:
+    """Turn the night passes off (`app.night: false`)."""
+    _set_night(False)
+    typer.echo("Night passes: off.")
+
+
+@night_app.command("run")
+@_errors
+def night_run(pass_: Annotated[str, typer.Option("--pass", help="The pass to run: file "
+                                                 "(into topics) or extract (read chats).")]
+              = "file", vault: VaultOpt = None) -> None:
+    """Run one night pass now, in the foreground, whether the night passes are on or off;
+    the file pass loads the search model if it is not in memory. Prints what it did."""
+    import math
+
+    from keepfold.night import file as night_file
+    from keepfold.night import health, passes
+
+    if pass_ not in passes._passes:
+        raise VaultError("invalid_argument", f"No night pass {pass_!r}; the passes are "
+                         f"{', '.join(passes._passes)}.")
+    v = _vault(vault)
+    a, n0 = _night_app(v), len(list(EventLog(v).iter_events()))
+    if pass_ == night_file.PASS:
+        out = health.step(pass_, lambda: night_file.run(a, math.inf, now=True), a)
+    else:
+        out = health.step(pass_, lambda: passes._passes[pass_](
+            a, time.monotonic() + passes.CAP_S), a)
+    out = out if isinstance(out, dict) else {}
+    if out.get("waiting"):
+        wait = next((k for k in out if k.startswith("wait_")), "waiting")
+        typer.echo(f"Waiting for {NIGHT_WAIT.get(wait, wait)}.")
+        return
+    typer.echo(_night_counts(out))
+    filed = [it for e in list(EventLog(v).iter_events())[n0:]
+             if (e.get("payload") or {}).get("kind") == "filed"
+             for it in e["payload"].get("items") or ()]
+    for it in filed:
+        typer.echo(f"  {it.get('page')} -> {', '.join(it.get('hubs') or [])}")
 
 
 harvest_app = typer.Typer(no_args_is_help=True, help="The imported-chat harvest.")
@@ -3631,7 +3775,7 @@ def llm_status() -> None:
         typer.echo("no local LLM found (Ollama on 127.0.0.1:11434, LM Studio with "
                    "localllm.runner: lmstudio, or llama.cpp / LM Studio at localllm.url, holding "
                    "localllm.model if set). Optional; to add one, install Ollama and run: "
-                   "ollama pull qwen3.5:4b (qwen3.5:2b under 6 GB of memory). Installed but "
+                   "ollama pull qwen3.5:2b. Installed but "
                    "stopped? Run `keepfold llm start`.")
         return
     typer.echo(f"found: {runner.describe()}")

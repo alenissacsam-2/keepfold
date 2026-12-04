@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 import operator
+import os
 import re
 import statistics
 import string
@@ -71,7 +72,7 @@ GROUPS = {"journal": "journal", "me": "you", "session": "sessions",  # page kind
           **dict.fromkeys(("assessment", "application", "track"), "placements")}
 NO_HUB = {"project": "projects", "decision": "projects", "loop": "projects", "person": "people"}
 MEDIA = {"youtube", "notebooklm"}
-CHATS = {"claude", "claude code", "chatgpt", "gemini", "perplexity"}  # page_source, lowercased
+CHATS = topics.CHATS  # page_source, lowercased: the night file pass's own (CHAT-SORTING §8.5)
 
 
 _SESSION_ID = re.compile(r"(\d{4}-\d{2}-\d{2})-([\w-]+)-\w{8}")
@@ -322,16 +323,21 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
                               else {"n": pairs, "need": learning_eval.MIN_PAIRS}},
                 "domains": sorted(catalog.entries[x].title for x in doms if x in catalog.entries)}
 
-    rows = [assessment(a) for a in planner.assessments(vault) if a["id"] not in private]
+    raw = [a for a in planner.assessments(vault) if a["id"] not in private]
+    rows = [assessment(a) for a in raw]
+    # only tests with a day still ahead; undated and past ones are `unsettled`, asked about
     coming = [a for a in rows if a["outcome"] == "pending"
-              and (a["days_left"] is None or a["days_left"] >= 0)]
+              and a["days_left"] is not None and a["days_left"] >= 0]
+    unsettled = [{**r, "title": plain(r["title"]) or r["id"]}
+                 for r in planner.unsettled(raw, today_d, planner.overdue_plans(vault, today_d))
+                 if r["id"] not in private]
     # a plan's real deadline sits beside the exams (plan steps themselves have no dates)
     coming += [{"id": d["id"], "company": plain(d["title"]) or d["id"], "kind": "deadline",
                 "date": d["date"], "days_left": d["days"], "outcome": "pending", "score": None,
                 "readiness": {"solid": 0, "total": 0, "share": None, "weighted": None,
                               "forecast": None, "calibrating": None}, "domains": []}
                for d in planner.deadlines(vault, today_d)]
-    coming.sort(key=lambda a: (a["days_left"] is None, a["days_left"] or 0))
+    coming.sort(key=lambda a: a["days_left"])
 
     mtitle = {n.id: _title(n) for n in notes["mistake"]}
     mistakes = sorted(({"id": m.id, "title": mtitle.get(m.id, m.id), "count": m.count,
@@ -441,7 +447,9 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
         return sum(1 for m in mstates.values() if m.id not in private and m.status == status
                    and getattr(before.get(m.id), "status", None) != status)
 
-    pages, clusters = _pages(vault, notes, hidden, catalog, pc, memo)
+    from keepfold.night import cards  # chats a Review card set aside leave the ring
+    pages, clusters = _pages(vault, notes, hidden, catalog, pc, memo,
+                             frozenset(cards.answers(events)["aside"]))
     if memo is not None:
         memo["parts"] = {"notes": notes, "events": events, "states": states, "hidden": hidden,
                          "private": private, "catalog": catalog, "items": items}
@@ -477,6 +485,8 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
         # Start here; only someone who does not study is asked (a body scan: ~20 µs a page)
         "imported": not study and any(map(_imported, pages)),
         "assessments": coming,
+        # tests that need a date or a result and plans past their deadline (planner.unsettled)
+        "unsettled": unsettled,
         # R31: calendar events that look like exams, offered on Home's board to add as one
         "exam_suggestions": exam_suggestions(notes, today_d, private | hidden),
         "mistakes": mistakes,
@@ -688,8 +698,8 @@ def _help() -> dict:
             "glossary_md": "\n".join(rows) or None}
 
 
-def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | None = None
-           ) -> tuple[dict[str, str], list[dict]]:
+def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | None = None,
+           aside=frozenset()) -> tuple[dict[str, str], list[dict]]:
     """Page id -> its brain lobe id, and the lobes [{id, title, kind, count}], biggest first.
     A lobe is a top hub (no parent, or a child of the topic map; never the map itself) under its
     hub id, a catalog domain as `domain:<id>`, a GROUPS lobe, or `unfiled`. A hub sits in its
@@ -698,7 +708,8 @@ def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | No
     their group; any other page in the lobe of its first hub under a top hub, else (projects,
     decisions, loops, people, media and chat resources) in a group; the rest are unfiled.
     A group lobe id that a hub already uses gets a `-group` suffix. `facts`: each page's
-    `_facts`, when the caller kept them."""
+    `_facts`, when the caller kept them. `aside`: chats a Review card set aside (night.cards),
+    unfiled rather than in the Unsorted chats group."""
     facts = facts or {i: _facts(n) for i, n in keep.items()}
     idx = {i: {"kind": n.kind, "title": facts[i][0], "fields": n.fields} for i, n in keep.items()}
     t = topics.tree(SimpleNamespace(_notes=idx))  # tree reads only `_notes`; no search index
@@ -730,8 +741,8 @@ def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | No
             hubs = (h for h in dict.fromkeys(facts[i][1]) if h in t.parent)  # page_hubs
             lobe[i] = next((x for x in map(top, hubs) if x != topics.ROOT), None) \
                 or gid.get(facts[i][2])
-        if lobe[i] in (None, topics.ROOT):
-            lobe[i] = UNFILED
+        if lobe[i] in (None, topics.ROOT) or (lobe[i] == gid["chats"] and i in aside):
+            lobe[i] = UNFILED  # a chat the owner set aside leaves the Unsorted chats ring
 
     titles = {gid[g]: title for g, title in GROUP_TITLES.items()}
 
@@ -759,8 +770,10 @@ def _facts(n) -> tuple[str, list[str], str | None]:
         src = topics.page_source(n.body).lower()
         tags = f.get("tags")
         tags = tags if isinstance(tags, list) else str(tags or "").replace(",", " ").split()
+        # a coding-agent session is project work: the Projects group until a Projects hub
+        # files it (night.file), never the "Unsorted chats" ring it would sit in for ever
         group = "media" if src in MEDIA or MEDIA & {str(x).lstrip("#").lower() for x in tags} \
-            else "chats" if src in CHATS else None
+            else "projects" if src in topics.CODING else "chats" if src in CHATS else None
     return _title(n), _edge_targets(f.get("related") or []), group
 
 
@@ -771,15 +784,15 @@ def _prop(v):
 
 
 def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
-           memo: dict | None = None) -> tuple[list[dict], list[dict]]:
+           memo: dict | None = None, aside=frozenset()) -> tuple[list[dict], list[dict]]:
     """Every non-private note for the reader view (`raw/` is not a kind), and
-    the brain lobes (`_lobes`). With `memo`, the same note objects and catalog give the same
-    result, and a note object seen before keeps its row (the app's home reuses unchanged
-    notes; a changed file is a new object)."""
+    the brain lobes (`_lobes`; `aside` as there). With `memo`, the same note objects, catalog
+    and `aside` give the same result, and a note object seen before keeps its row (the app's
+    home reuses unchanged notes; a changed file is a new object)."""
     flat = [n for ns in notes.values() for n in ns]
     hit = memo.get("pages") if memo is not None else None
-    if (hit and hit[1] == catalog.entries and hit[2] == hidden and len(hit[0]) == len(flat)
-            and all(map(operator.is_, hit[0], flat, strict=True))):
+    if (hit and hit[1] == catalog.entries and hit[2] == hidden and hit[4] == aside
+            and len(hit[0]) == len(flat) and all(map(operator.is_, hit[0], flat, strict=True))):
         return hit[3]
     keep = {}
     for n in flat:
@@ -790,7 +803,7 @@ def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
     for i, n in keep.items():
         hit = old.get(n.path)
         got[i] = hit if hit is not None and hit[0] is n else (n, *_row(vault, n), None)
-    lobe, clusters = _lobes(keep, catalog, hidden, pc, {i: g[3] for i, g in got.items()})
+    lobe, clusters = _lobes(keep, catalog, hidden, pc, {i: g[3] for i, g in got.items()}, aside)
     rows, pages = {}, []
     for i, (n, base, raw, facts, last) in got.items():
         links = [x for x in raw if x in keep and x != i]
@@ -800,7 +813,7 @@ def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
         pages.append(row)
     if memo is not None:
         memo["rows"] = rows
-        memo["pages"] = (flat, catalog.entries, hidden, (pages, clusters))
+        memo["pages"] = (flat, catalog.entries, hidden, (pages, clusters), aside)
     return pages, clusters
 
 
@@ -823,12 +836,21 @@ def _row(vault: Vault, n) -> tuple[dict, list[str], tuple]:
                   if k not in TOOL_PROPS | {"id", "title", "summary", "private"}},
         "body": body,
         "links": None,
-        "path": n.path.relative_to(vault.root).as_posix(),
+        "path": _rel(n.path, vault.root),
         # the 04:00 Keepfold day, so a page saved at 1 a.m. counts as that night's Today
         "updated": local_day(datetime.fromtimestamp(n.path.stat().st_mtime).astimezone()),
         "date": topics.page_date(n.id, f, n.body) or None,
         "source": plain(topics.page_source(n.body)) or None,
         "cluster": None}, list(dict.fromkeys(link_targets(text))), facts
+
+
+def _rel(path: Path, root: Path) -> str:
+    """path.relative_to(root).as_posix(), by string slicing when `path` starts with `root`
+    as spelled (relative_to took a fifth of a page row's time)."""
+    s, r = str(path), str(root)
+    if s.startswith(r) and s[len(r):len(r) + 1] == os.sep:
+        return s[len(r) + 1:].replace(os.sep, "/")
+    return path.relative_to(root).as_posix()
 
 
 def _today_ids(pages: list[dict], notes: list, day: str) -> list[str]:

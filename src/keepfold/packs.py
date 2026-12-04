@@ -54,7 +54,8 @@ USE_TEXT = "\n".join([
     "`next` line Keepfold sends back.",
     f"- {TOPIC_LINE}",
     "- Save what matters as it happens: topics and concepts you covered, sources, decisions, "
-    "insights and facts about the user. Then say in one line what you saved.",
+    "dated tests, study plans, insights and facts about the user. Then say in one line what "
+    "you saved.",
     "- What the user says about themselves is saved as their own words; your guesses stay "
     "guesses until they agree.",
     f"- {SAFE_LINE}",

@@ -52,6 +52,7 @@ from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
 from keepfold.app.routes.night import NightRoutes
 from keepfold.app.routes.playbooks import PlaybooksRoutes
+from keepfold.app.routes.receipts import ReceiptsRoutes
 from keepfold.app.routes.review import ReviewRoutes
 from keepfold.app.routes.setup import SetupRoutes
 from keepfold.app.routes.system import SystemRoutes
@@ -281,7 +282,7 @@ class Jobs:
 
 
 class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes):
+          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes, ReceiptsRoutes):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
@@ -298,6 +299,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.stop = threading.Event()
         self.desktop = None  # desktop.Desktop (window and tray) in the desktop app, else None
         self.private_until = 0.0  # the Private switch: ?private=1 applies until this monotonic
+        self.private_refused_until = 0.0  # a Chat reply's refused Hello prompt holds till then
         self.update_ready: dict | None = None  # a newer release, prepared by the quiet check
         self.homes = (threading.Lock(), {})  # vault root -> its HomeCache
         # X-ray's dry runs and compares: one read-only Index, one request at a time (_dry_index)
@@ -347,6 +349,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             PICTURE: self.brain_picture,
             "/api/home/unlock": self.unlock, "/api/home/lock": self.lock,
             "/api/home/check/answer": self.cold_answer, "/api/home/date": self.home_date,
+            "/api/home/settle": self.home_settle,
             "/api/home/layout": self.home_layout, "/api/home/fact": self.home_fact,
             "/api/vault/doctor": self.doctor, "/api/vault/git": self.git_settings,
             "/api/config/restore": self.config_restore,
@@ -440,6 +443,10 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         if ok:
             self.private_until = time.monotonic() + PRIVATE_S
         return {"unlocked": ok, "message": why}
+
+    def refuse_private(self) -> None:
+        """A Chat reply's Hello prompt was refused: replies stop asking for PRIVATE_S."""
+        self.private_refused_until = time.monotonic() + PRIVATE_S
 
     @staticmethod
     def _today() -> str:
@@ -775,6 +782,7 @@ def _handler(app: App):
                 # configured local model may start, as for every Chat turn
                 files = app.files.get(body.get("files"))
                 chat.reply(vault, cid, text, localllm.find, emit, cancel, files=files,
+                           settings=app.reply_settings(emit),  # D-16: the Hello pass
                            pages=body.get("pages"))  # UX-B: ids picked with "#"
             except Exception as e:  # noqa: BLE001  (the type only: a message could quote a page)
                 emit({"t": "err", "code": "internal",
@@ -1017,6 +1025,14 @@ def start_migrations(app: App) -> dict | None:
     return app.jobs.start("Upgrading the notes", "status", run)
 
 
+def _warm(root: Path | None) -> None:
+    """The app's first search does not wait on the model: it loads at start, as the MCP
+    server's does after its handshake (never a download; off in tests, WARM_EMBEDDER)."""
+    from keepfold import mcp_server
+    if mcp_server.WARM_EMBEDDER:
+        mcp_server._warm_embedder(root)
+
+
 def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
           ) -> tuple[ThreadingHTTPServer, App, str]:
     """The app's server, app.json and its watch and auto-import threads, not yet serving: the
@@ -1056,6 +1072,8 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             start_migrations(app)
         except Exception:  # noqa: BLE001  (a too_new or busy vault: tried at the next start)
             _log_exc()
+        threading.Thread(target=_warm, args=(app.root,), daemon=True,
+                         name="keepfold-app-embedder").start()
     from keepfold.night import health, passes
 
     def watch():

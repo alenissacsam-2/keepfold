@@ -93,7 +93,7 @@ def test_contract_arrays_and_mesh(made):
     d = dashboard.build_data(Vault(root), now=NOW)
     b = d["brain"]
     assert set(b) == {"version", "legend", "nodes", "lobes", "mesh", "fibres", "tracts", "near",
-                      "beacons", "stats"}
+                      "beacons", "stats", "groups"}
     assert b["version"] == 3 and b["legend"].startswith("lobe = a topic")
     assert "bright fibres = your links; faint fibres = similar meaning" in b["legend"]
     ids = b["nodes"]["ids"]
@@ -117,6 +117,7 @@ def test_contract_arrays_and_mesh(made):
     assert len(w) == n and (w >= 0).all() and (w <= 1).all()
     assert w[ids.index("hub-0")] > np.percentile(w, 90)  # the most linked weigh most
     assert _arr(b["nodes"]["embedded"], "u1").tolist() == [1] * n
+    assert _arr(b["nodes"]["group"], "u1").tolist() == [255] * n and b["groups"] == []  # lobes < 60
     near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
     assert near.max() < n and all(r not in row for r, row in enumerate(near))
     assert b["stats"] == {"embedded": n, "unembedded": 0, "relayout": True, "vectors": True}
@@ -250,10 +251,10 @@ def test_pages_in_a_lobe_keep_their_neighbours(made):
     assert ok and brainmap.preservation(xyz, vec, has, lobe, skip=ring) >= 0.6
 
 
-def test_regions_are_round_with_their_hubs_inside(made):
+def test_regions_are_round(made):
     """Each region (its share of the volume samples) is a rounded cloud, not a slab: v3's
-    fixed sites left cells down to 0.22 smallest-to-largest axis (mean 0.36); and each lobe's
-    hub page sits nearer its lobe's centre than the median page."""
+    fixed sites left cells down to 0.22 smallest-to-largest axis (mean 0.36). (Hubs are no
+    longer pulled to the centre: they sit by meaning.)"""
     root, _ = made
     b = _brain(root)
     st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))
@@ -265,14 +266,6 @@ def test_regions_are_round_with_their_hubs_inside(made):
             ev = np.linalg.eigvalsh(np.cov(p[lab == k].T))
             ratio.append(np.sqrt(ev[0] / ev[2]))
     assert len(ratio) >= 12 and min(ratio) > 0.33 and np.mean(ratio) > 0.5
-    ids = b["nodes"]["ids"]
-    xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
-    lobe = _arr(b["nodes"]["lobe"], "<u2")
-    for k in range(LOBES):
-        r = ids.index(f"hub-{k}")
-        own = xyz[lobe == lobe[r]]
-        c = own.mean(0)
-        assert np.linalg.norm(xyz[r] - c) < np.median(np.linalg.norm(own - c, axis=1))
 
 
 def test_unsorted_chats_form_the_ring_with_beacons(made):
@@ -359,7 +352,7 @@ def test_lobe_colours_are_distinct_and_touching_regions_differ(made):
     assert r == g == bb  # the archive is grey
 
 
-def test_fibres_are_the_links_and_three_nearest(made):
+def test_fibres_are_the_links_mutual_nearest_and_bridges(made):
     root, _ = made
     for i in range(3):  # a few cross-lobe links, one of them written twice
         p = root / "notes" / f"p-3-{i:02d}.md"
@@ -372,7 +365,7 @@ def test_fibres_are_the_links_and_three_nearest(made):
     f = {k: _arr(b["fibres"][k], t) for k, t in (("a", "<u4"), ("b", "<u4"), ("k", "u1"))}
     ctrl = _arr(b["fibres"]["c"], "<f4").reshape(-1, 3)
     m = len(f["k"])
-    assert len(f["a"]) == len(f["b"]) == len(ctrl) == m and set(f["k"].tolist()) == {0, 1}
+    assert len(f["a"]) == len(f["b"]) == len(ctrl) == m and set(f["k"].tolist()) <= {0, 1, 2}
     assert max(f["a"].max(), f["b"].max()) < n and (f["a"] != f["b"]).all()
     assert np.isfinite(ctrl).all()
     pair = [(min(a, c), max(a, c)) for a, c in zip(f["a"].tolist(), f["b"].tolist(), strict=True)]
@@ -380,13 +373,13 @@ def test_fibres_are_the_links_and_three_nearest(made):
             for c in (at[x] for x in p["links"] if x in at) if a != c}
     linked = [x for x, k in zip(pair, f["k"], strict=True) if k == 0]
     similar = [x for x, k in zip(pair, f["k"], strict=True) if k == 1]
+    bridges = [x for x, k in zip(pair, f["k"], strict=True) if k == 2]
     assert len(linked) == len(set(linked)) and set(linked) == wiki
     assert len(similar) == len(set(similar)) and not set(similar) & wiki
+    assert not set(bridges) & (wiki | set(similar))
     near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
-    src = f["a"][f["k"] == 1]
-    assert np.bincount(src, minlength=n).max() <= 3
-    for a, c in zip(src, f["b"][f["k"] == 1], strict=True):
-        assert c in near[a, :3]
+    for a, c in zip(f["a"][f["k"] == 1], f["b"][f["k"] == 1], strict=True):  # mutual nearest
+        assert c in near[a, :brainmap.N_SIMILAR] and a in near[c, :brainmap.N_SIMILAR]
     xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
     mid = (xyz[f["a"]] + xyz[f["b"]]) / 2  # a control point bends its fibre, never far
     assert np.linalg.norm(ctrl - mid, axis=1).max() < 1.0
@@ -478,6 +471,40 @@ def test_old_pages_do_not_move(made, tmp_path):
     assert (twin / brainmap.LAYOUT).read_text(encoding="utf-8") == text  # deterministic
 
 
+def _overlaps(b: dict) -> int:
+    """Pairs of pages whose discs overlap as drawn: radii as brain3d.js sizes them, each lobe
+    TIGHT of the way to its centre (distances here over 1 - TIGHT, as the radii are)."""
+    lobe = _arr(b["nodes"]["lobe"], "<u2").astype(np.int64)
+    cen = np.array([lb["centre"] for lb in b["lobes"]])[lobe]
+    xyz = (_arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3).astype(float)
+           + brainmap.TIGHT / (1 - brainmap.TIGHT) * cen)
+    k = _arr(b["fibres"]["k"], "u1")
+    ends = np.r_[_arr(b["fibres"]["a"], "<u4")[k == 0], _arr(b["fibres"]["b"], "<u4")[k == 0]]
+    rad = brainmap._radii(_arr(b["nodes"]["weight"], "<f4"),
+                          np.bincount(ends.astype(np.int64), minlength=len(xyz)), lobe)
+    d = np.linalg.norm(xyz[:, None] - xyz[None], axis=2)
+    np.fill_diagonal(d, np.inf)
+    return int((d < rad[:, None] + rad[None]).sum() // 2)
+
+
+@pytest.mark.parametrize("px", [1, 2])
+def test_no_two_pages_overlap_after_a_layout_or_adds(made, monkeypatch, px):
+    """At rest no two pages' drawn discs overlap (hubs included, the ring too): after a full
+    layout and after pages added one by one; without the apart pass they would."""
+    root, vecs = made
+    monkeypatch.setattr(brainmap, "DRAWN_PX", brainmap.DRAWN_PX * px)
+    assert _overlaps(_brain(root)) == 0
+    for i in range(6):  # near-copies of a page beside a hub, then pages linking the hub
+        _note(root, "notes", f"copy-{i}", {"kind": "note", "related": '["[[hub-0]]"]'})
+        vecs[f"copy-{i}"] = _unit(vecs["p-0-05"] + 1e-3 * i)
+        _write_vectors(root, vecs)
+        b = _brain(root, auto_relayout=False)
+        assert not b["stats"]["relayout"] and _overlaps(b) == 0
+    if px > 1:  # at twice the size, hubs crowd this small vault
+        monkeypatch.setattr(brainmap, "_apart", lambda p, *a, **k: p)
+        assert _overlaps(_brain(root, relayout=True)) > 0
+
+
 @pytest.mark.perf
 def test_placing_20k_points_is_fast():
     """Batch placement (nearest 3 by one block matmul) and room for 20k new points among 5k
@@ -506,6 +533,36 @@ def test_placing_20k_points_is_fast():
     assert len(np.unique(brainmap._pairs(out, 0.3 * s, fresh)[0])) <= new // 1000
     assert not len(brainmap._pairs(out, 0.2 * s, fresh)[0])
     assert took < 4, took
+
+
+def test_a_cold_start_reads_the_stored_blob_while_nothing_changed(made, monkeypatch):
+    """A build with a memo (the app's home) stores its blob under a digest of what it was built
+    from; the next process's first build reads it back, a fresh build's blob byte for byte,
+    without laying anything out; a changed vector or constant builds again. Nothing moves
+    and no two discs overlap."""
+    root, vecs = made
+    first = _brain(root, memo={})
+    blob = root / brainmap.BLOB
+    key = json.loads(blob.read_text(encoding="utf-8"))["key"]
+    fresh = _brain(root)  # no memo: built, the stored blob neither read nor written
+
+    def boom(*a, **k):
+        raise AssertionError("laid out again")
+    with monkeypatch.context() as m:
+        m.setattr(brainmap, "_geometry", boom)
+        m.setattr(brainmap, "_near", boom)
+        got = _brain(root, memo={})
+    assert json.dumps(got) == json.dumps(fresh) and not got["stats"]["relayout"]
+    assert _xyz(got) == _xyz(first) and _overlaps(got) == 0
+    vecs["p-0-01"] = _unit(vecs["p-0-01"] + 0.1)
+    _write_vectors(root, vecs)
+    again = _brain(root, memo={})
+    assert json.dumps(again) == json.dumps(_brain(root)) and _overlaps(again) == 0
+    assert json.loads(blob.read_text(encoding="utf-8"))["key"] != key
+    key = json.loads(blob.read_text(encoding="utf-8"))["key"]
+    monkeypatch.setattr(brainmap, "N_BRIDGES", 1)
+    _brain(root, memo={})
+    assert json.loads(blob.read_text(encoding="utf-8"))["key"] != key
 
 
 def test_cli_relayout(made, monkeypatch):
@@ -579,3 +636,12 @@ def test_born_is_stamped_once_in_the_layout_and_never_in_a_note(made):
     (root / brainmap.LAYOUT).write_text(json.dumps(st), encoding="utf-8")
     b = _brain(root)
     assert not b["stats"]["relayout"] and _born(b)["reborn"] == "2025-03-10"
+
+
+def test_a_lobe_colour_ends_even_when_every_darker_shade_is_taken():
+    # The old loop made a clashing lobe a shade darker until it was unique. A grey lobe darkens
+    # to black, which never becomes unique, so with that many grey lobes the build never ended.
+    taken = [brainmap._hex(light / 100, 0, 0) for light in range(-110, 80)]
+    assert brainmap._shade(0.70, 0, 0, taken) in taken  # it ends; a repeat beats a hang
+    assert brainmap._shade(0.70, 0, 0, []) == brainmap._hex(0.70, 0, 0)  # no clash: unchanged
+    assert brainmap._shade(0.70, 0, 0, [brainmap._hex(0.70, 0, 0)]) == brainmap._hex(0.67, 0, 0)
