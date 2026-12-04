@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import bisect
 import copy
+import heapq
 import json
 import logging
 import math
@@ -1742,8 +1743,10 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
     and such a page is a hit only through a keyword match of at least MIN_KW_COVER of the
     query's terms, or phonetic terms), plus graph
     neighbours of the seeds within `hops` (score x0.5 per hop, `via` names the edge). Up to a
-    quarter of the `limit` slots go to linked pages. Returns
-    [{id, kind, title, summary, score, match: similar|keyword|linked, via?, at?}], best first;
+    quarter of the `limit` slots go to linked pages. With `near` and `chats`, a question with a
+    hit fills its free slots with the best other pages, scored without the floors and listed
+    after every hit (match "near"). Returns
+    [{id, kind, title, summary, score, match: similar|keyword|linked|near, via?, at?}], best first;
     `at` is the start of the page's best chunk in its filled body (absent for chunk 0).
     Imported chat pages (`is_chat`) score x the fusion's `chat` after the floors, unless `chats`;
     `quiet` ({id: weight}, harvest.quiet) overrides that weight, and weight 0 drops the page,
@@ -1840,6 +1843,26 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         if len(hits) >= limit:
             break
         hits.setdefault(i, (score[i], match(i), None))
+    # LoCoMo (4 Dec): over chats, a question's answer sits in a long dialog chunk that scores
+    # under the floor, so keepfold_recall's list stopped at a hit or two. Once a question has a
+    # hit, the free slots go to the best of the rest without the floors, after every hit and
+    # marked "near"; a question with no hit still gets none.
+    if near and chats and use_cos and hits and len(hits) < limit:
+        def unfloored(i: str) -> float:
+            return w_cos * raw_cos.get(i, 0.0) + w_kw * raw_kw.get(i, 0.0) \
+                + w_ph * raw_ph.get(i, 0.0)
+
+        # shortcut: weighs only the 4 x limit best before their weights (at most x1.3:
+        # CURRENT_BOOST); weigh every page if a page further down ever belongs
+        pool = heapq.nlargest(4 * limit, (i for i in set(raw_cos) | set(raw_kw) | set(raw_ph)
+                                          if i not in hits and i in index._notes
+                                          and (keep is None or keep(i))),
+                              key=lambda i: (unfloored(i), i))
+        rest = {i: s for i in pool
+                if (s := unfloored(i) * _weight(index, i, chats, quiet, now, older)) > 0}
+        last, top = min(v[0] for v in hits.values()), max(rest.values(), default=1.0)
+        for i in sorted(rest, key=lambda i: (-rest[i], i))[:limit - len(hits)]:
+            hits[i] = (last * DECAY * rest[i] / top, "near", None)
     out = []
     for i, (sc, how, via) in sorted(hits.items(), key=lambda kv: (-kv[1][0], kv[0])):
         n = index._notes[i]
