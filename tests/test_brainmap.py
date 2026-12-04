@@ -535,6 +535,36 @@ def test_placing_20k_points_is_fast():
     assert took < 4, took
 
 
+def test_a_cold_start_reads_the_stored_blob_while_nothing_changed(made, monkeypatch):
+    """A build with a memo (the app's home) stores its blob under a digest of what it was built
+    from; the next process's first build reads it back, a fresh build's blob byte for byte,
+    without laying anything out; a changed vector or constant builds again. Nothing moves
+    and no two discs overlap."""
+    root, vecs = made
+    first = _brain(root, memo={})
+    blob = root / brainmap.BLOB
+    key = json.loads(blob.read_text(encoding="utf-8"))["key"]
+    fresh = _brain(root)  # no memo: built, the stored blob neither read nor written
+
+    def boom(*a, **k):
+        raise AssertionError("laid out again")
+    with monkeypatch.context() as m:
+        m.setattr(brainmap, "_geometry", boom)
+        m.setattr(brainmap, "_near", boom)
+        got = _brain(root, memo={})
+    assert json.dumps(got) == json.dumps(fresh) and not got["stats"]["relayout"]
+    assert _xyz(got) == _xyz(first) and _overlaps(got) == 0
+    vecs["p-0-01"] = _unit(vecs["p-0-01"] + 0.1)
+    _write_vectors(root, vecs)
+    again = _brain(root, memo={})
+    assert json.dumps(again) == json.dumps(_brain(root)) and _overlaps(again) == 0
+    assert json.loads(blob.read_text(encoding="utf-8"))["key"] != key
+    key = json.loads(blob.read_text(encoding="utf-8"))["key"]
+    monkeypatch.setattr(brainmap, "N_BRIDGES", 1)
+    _brain(root, memo={})
+    assert json.loads(blob.read_text(encoding="utf-8"))["key"] != key
+
+
 def test_cli_relayout(made, monkeypatch):
     root, _ = made
     monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)

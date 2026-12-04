@@ -13,8 +13,9 @@ A big lobe splits into groups by meaning when they are stable over seeds, named 
 words and kept a little apart in a full layout. Fibres are the wikilinks, the closest mutual
 neighbours by meaning (CSLS) and a few bridges (each pair of lobes' closest pages), at most
 MAX_AUTO automatic ones a page, as quadratic Béziers bundled toward the regions' centres. The
-layout persists in `.keepfold/brain-layout.json` and grows incrementally. It only reads the
-vector cache: it never embeds and never downloads a model.
+layout persists in `.keepfold/brain-layout.json` and grows incrementally; the app's last blob
+in `.keepfold/brain-blob.json`, read back by a cold start whose inputs are the same. It only
+reads the vector cache: it never embeds and never downloads a model.
 
 Builder choices (measured on the real vault, see the report of 17 Nov 2026):
 - the mesh is surface nets (dual marching cubes, no case table): one vertex per crossed cell,
@@ -68,6 +69,8 @@ import math
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 
 import numpy as np
 
@@ -165,6 +168,14 @@ PARAMS_HASH = hashlib.sha256(json.dumps(
      GROUP_JACCARD, GROUP_AGREE, DOT, HUB_SHARE, DRAWN_PX, TIGHT, APART_ROUNDS,
      APART_SLACK, APART_SPOTS]
 ).encode()).hexdigest()[:16]
+# the last blob the app's home built and a digest of everything it was built from (inputs,
+# constants, this file, the release), so a cold start whose digest matches reads it instead
+# of building again (a view cache, as LAYOUT is)
+BLOB = ".keepfold/brain-blob.json"
+try:
+    _CODE = [hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), version("keepfold")]
+except (OSError, PackageNotFoundError):  # a frozen build: the constants and inputs still count
+    _CODE = []
 
 
 @lru_cache(maxsize=1 << 16)  # read-only arrays (frombuffer of bytes), so sharing them is safe
@@ -320,7 +331,12 @@ def _assign(p: np.ndarray, s: np.ndarray, w: np.ndarray):
     n, k = len(p), len(s)
     if k < 2:
         return np.full(n, 0 if k else -1), np.full(n, np.inf)
-    cost = ((p[:, None, :] - s[None]) ** 2).sum(2) - w
+    d = p[:, None, 0] - s[None, :, 0]  # ((p - s) ** 2).sum(2) bit for bit, no N x k x 3 temp
+    cost = d * d
+    for c in (1, 2):
+        d = p[:, None, c] - s[None, :, c]
+        cost += d * d
+    cost -= w
     r = np.arange(n)
     a = np.argmin(cost, axis=1)
     c1 = cost[r, a]
@@ -522,32 +538,50 @@ def _hues(want: np.ndarray, adj: np.ndarray, order: list[int]) -> dict[int, int]
     deg = {k: int(adj[k, order].sum()) for k in order}
     hue: dict[int, int] = {}
     steps = [0]
+    # seen[k, h]: lobes j in `hue` with adj[k, j] and hue h, kept as `hue` changes, so a step
+    # reads a lobe's touching hues in one row (rescanning `hue` made 160 lobes take minutes)
+    seen, sat = np.zeros((len(adj), 360), np.int32), np.zeros(len(adj), np.int64)
+    near = [np.flatnonzero(adj[:, k]) for k in range(len(adj))]
+
+    def put(k, h):
+        hue[k] = h
+        seen[near[k], h] += 1
+        sat[near[k]] += seen[near[k], h] == 1
+
+    def drop(k):
+        h = hue.pop(k)
+        seen[near[k], h] -= 1
+        sat[near[k]] -= seen[near[k], h] == 0
+
+    # most distinct touching hues, then most touching lobes, then `order`: digits base b
+    b = len(adj) + 1
+    tie = np.zeros(len(adj), np.int64)
+    tie[order] = [deg[k] * b + b - 1 - rank[k] for k in order]
 
     def nxt(left):
-        return max(left, key=lambda k: (len({hue[j] for j in hue if adj[k, j]}), deg[k],
-                                        -rank[k]))
+        return left[int(np.argmax(sat[left] * (b * b) + tie[left]))]
 
     def search(left):  # shortcut: recursion depth = lobe count, fine below ~900 lobes
         if not left:
             return True
         k = nxt(left)
-        used = {hue[j] for j in hue if adj[k, j]}
-        for h in sorted((int(h) for h in slot if h not in used),
-                        key=lambda h: (_hd(h, want[k]), h)):
+        used = set(np.flatnonzero(seen[k]).tolist())
+        for _, h in sorted((o, h) for o, h in zip(_hd(slot, want[k]).tolist(), slot.tolist(),
+                                                 strict=True) if h not in used):
             steps[0] += 1
             if steps[0] > 20000:
                 return False
-            hue[k] = h
+            put(k, h)
             if search([j for j in left if j != k]):
                 return True
-            del hue[k]
+            drop(k)
         return False
 
     def pick(k, apart=False):
-        js = [j for j in hue if j != k]
-        d = _HD[[hue[j] for j in js]]  # whole degrees, so these sums are exact in any order
-        every = d.min(0, initial=np.inf)
-        short = (np.maximum(HUE_GAP - d, 0) * adj[k, js][:, None]).sum(0)
+        # whole degrees, so these sums are exact in any order; each other hue once for `every`
+        every = _HD[sorted({h for j, h in hue.items() if j != k})].min(0, initial=np.inf)
+        short = np.maximum(HUE_GAP - _HD[[h for j, h in hue.items() if adj[k, j] and j != k]],
+                           0).sum(0)
         off = _hd(cand, want[k])
         ok = short == 0
         if ok.any():
@@ -558,14 +592,16 @@ def _hues(want: np.ndarray, adj: np.ndarray, order: list[int]) -> dict[int, int]
 
     if not search(list(order)):
         hue.clear()
+        seen[:], sat[:] = 0, 0
         left = list(order)
         while left:
             k = nxt(left)
             left.remove(k)
-            hue[k] = pick(k)
+            put(k, pick(k))
         for _ in range(20):
-            bad = [k for k in order if any(adj[k, j] and _hd(hue[k], h) < HUE_GAP
-                                           for j, h in hue.items())]
+            js = list(hue)
+            close = _HD[[hue[j] for j in js]] < HUE_GAP  # whole degrees, as _hd gives them
+            bad = [k for k in order if (adj[k, js] & close[:, hue[k]]).any()]
             for k in bad:
                 hue[k] = pick(k)
     for _ in range(2):
@@ -1120,6 +1156,39 @@ def _parse_layout(root) -> tuple[str, dict | None]:
     return text, st if ok else None
 
 
+def _blob_key(inputs: tuple, pages: list[dict]) -> str:
+    """The digest of what a blob is built from: `build`'s memo inputs, the pages' titles and
+    dates (group names, a new page's day), every public constant here (a test may change one)
+    and `_CODE`."""
+    consts = {k: v for k, v in globals().items() if k.isupper() and not k.startswith("_")
+              and isinstance(v, (int, float, str, tuple, set))}
+    return hashlib.sha256(json.dumps(
+        [_CODE, consts, inputs, [(p["title"], p.get("date")) for p in pages]],
+        sort_keys=True, default=sorted).encode()).hexdigest()
+
+
+def _read_blob(root, key: str) -> dict | None:
+    """The stored blob when its digest is `key`: its `added` cut to the last ADDED_DAYS days
+    now, and no relayout (its layout is stored); None otherwise."""
+    try:
+        got = json.loads((root / BLOB).read_text(encoding="utf-8"))
+        if not isinstance(got, dict) or got.get("key") != key:
+            return None
+        out = got["out"]
+        return {**out, "nodes": {**out["nodes"], "added": _recent(got["added"])},
+                "stats": {**out["stats"], "relayout": False}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _write_blob(vault, key: str, out: dict, added: dict) -> None:
+    try:
+        vault.write_text(vault.root / BLOB, json.dumps({"key": key, "added": added, "out": out},
+                                                       separators=(",", ":")))
+    except (VaultError, OSError) as e:  # a view cache: the next cold start builds the brain
+        log.warning("brain blob not saved: %s", e)
+
+
 def _now() -> str:
     """An `added` stamp: UTC to the millisecond, as JavaScript's toISOString writes it."""
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -1305,8 +1374,10 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     `auto_relayout=False` (the app's live home) never lays the brain out again by itself,
     however much changed: placed pages keep their place and new ones join their neighbours;
     `relayout` still does. `memo` is a dict the caller keeps between builds: the same inputs
-    then give the same blob object, and the vector cache, the parsed layout, the lobe geometry
-    and the nearest-page search are reused while their inputs stay the same."""
+    then give the same blob object, and the vector cache, the parsed layout, the lobe geometry,
+    each lobe's groups and the nearest-page search are reused while their inputs stay the same.
+    With `memo` the blob is also stored in BLOB under a digest of its inputs (`_blob_key`),
+    and a process's first build returns the stored one when the digests match."""
     root, n, nl = vault.root, len(pages), len(clusters)
     inputs = None
     if memo is not None and not relayout:
@@ -1315,6 +1386,11 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
                   semantic.stamp(root), _stamp(root / LAYOUT))
         if memo.get("inputs") == inputs:
             return memo["out"]
+        if "out" not in memo:  # this process's first build: the stored blob, if it is this one
+            key = _blob_key(inputs, pages)
+            if (got := _read_blob(root, key)) is not None:
+                memo["inputs"], memo["out"], memo["blob"] = inputs, got, key
+                return got
     ids = [p["id"] for p in pages]
     at = {i: k for k, i in enumerate(ids)}
     lid = [c["id"] for c in clusters]
@@ -1394,11 +1470,15 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     # groups inside each big lobe, by meaning; a page with no vector joins its most linked
     # embedded neighbour's in the lobe
     grp = np.full(n, -1, np.int64)
+    # `memo` keeps each lobe's groups by its id and its rows' vectors: an embedding saved in
+    # one lobe redoes only that lobe's seeded runs
+    was_g, by_g = (memo.get("groups", {}) if memo is not None else {}), {}
     for k in range(nl):
         rows = np.flatnonzero((pl == k) & has)
         if ring[k] or len(rows) < GROUP_MIN:
             continue
-        got = _groups(vec[rows], lid[k])
+        gk = (lid[k], hashlib.blake2b(vec[rows].tobytes(), digest_size=16).digest())
+        got = by_g[gk] = was_g[gk] if gk in was_g else _groups(vec[rows], lid[k])
         if got is None:
             continue
         grp[rows] = got
@@ -1406,6 +1486,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             nb = [x for x in nbrs[r] if pl[x] == k and has[x]]
             if nb:
                 grp[r] = grp[max(nb, key=lambda x: (deg[x], -x))]
+    if memo is not None:
+        memo["groups"] = by_g
     kind = [c["kind"] for c in clusters]
     gkey = json.dumps([lobes, lid, kind], sort_keys=True)
     hit = memo.get("geometry") if memo is not None else None
@@ -1728,6 +1810,10 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     }
     if inputs is not None:  # the layout as it is now on disk: this build may have written it
         memo["inputs"], memo["out"] = (*inputs[:4], _stamp(root / LAYOUT)), out
+        key = _blob_key(memo["inputs"], pages)
+        if memo.get("blob") != key:
+            _write_blob(vault, key, out, st["added"])
+            memo["blob"] = key
     return out
 
 
