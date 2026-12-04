@@ -1109,9 +1109,10 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
              r10: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Each pair of lobes' best page pair by CSLS (2 cos - r10(a) - r10(b), `r10` by page)
     across them that is not a link (`rows`: the pages that may take part, in lobe order), among
-    pairs of cosine BRIDGE_MIN or more; the N_BRIDGES best: (a, b, CSLS), best first. Row blocks
-    of one full matmul, each row's best per lobe by reduceat (a matmul per lobe pair, or per lobe
-    against the later ones, was 6x slower)."""
+    pairs of cosine BRIDGE_MIN or more; the N_BRIDGES best: (a, b, CSLS), best first. A matmul
+    of the later lobes' rows against each lobe's (the upper triangle in wide blocks: one dense
+    matmul of 1024-row blocks and a CSLS matrix was 3-4x slower at 20k pages), only the entries
+    near BRIDGE_MIN or above scored; the result is the dense one's to the bit."""
     x, nr, rr = vec[rows], len(rows), r10[rows].astype(np.float32)
     new = np.r_[True, np.diff(pl[rows]) != 0] if nr else np.zeros(0, bool)
     seg, lab = np.flatnonzero(new), np.cumsum(new) - 1  # each lobe's first row; each row's lobe
@@ -1121,22 +1122,46 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
     la, lb = at[links[:, 0]], at[links[:, 1]]
     ok = (la >= 0) & (lb >= 0)
     la, lb = np.concatenate([la[ok], lb[ok]]), np.concatenate([lb[ok], la[ok]])
-    best, arg = np.full((ns, ns), -np.inf, np.float32), np.zeros((ns, ns), np.int64)
-    for s in range(0, nr, 1024):
-        m = x[s:s + 1024] @ x.T
-        hit = (la >= s) & (la < s + len(m))
-        m[la[hit] - s, lb[hit]] = -np.inf
-        m = np.where(m >= BRIDGE_MIN, 2 * m - rr[s:s + len(m), None] - rr[None], -np.inf)
-        top = np.maximum.reduceat(m, seg, axis=1)  # each row's best in each lobe
-        for a in np.unique(lab[s:s + len(m)]).tolist():
-            r = np.flatnonzero(lab[s:s + len(m)] == a)
-            i = top[r].argmax(0)
-            v = top[r[i], np.arange(ns)]
-            up = v > best[a]  # ties: the first row
-            best[a, up], arg[a, up] = v[up], s + r[i[up]]
+    # a float32 cosine of unit rows moves by less than `d` with the matmul's shape (its sum order),
+    # a CSLS by less than `big`: a lobe pair whose best row could move with it is settled by the
+    # dense 1024-row blocks' own cosines, as before (tests/test_brain_groups.py's _old_bridges)
+    d = 4 * x.shape[1] * 2.0 ** -24
+    big = 2 * d + 1e-6
+    hits = [(np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.float32))]
+    for a in range(ns):  # the later lobes' rows against each lobe's, in blocks
+        for c in range(seg[a], ends[a], 1024):
+            for s in range(ends[a], nr, 8192):
+                m = x[s:s + 8192] @ x[c:min(c + 1024, ends[a])].T
+                j, i = np.nonzero(m >= BRIDGE_MIN - d)
+                hits.append((i + c, j + s, m[j, i]))
+    i, j, v = (np.concatenate(h) for h in zip(*hits, strict=True))
+    keep = ~np.isin(i * max(nr, 1) + j, la * max(nr, 1) + lb)
+    i, j, v = i[keep], j[keep], v[keep]
+    pair, score = lab[i] * ns + lab[j], 2 * v - rr[i] - rr[j]
+    o = np.lexsort((i, -score, pair))  # each pair's entries, best first
+    pair, i, v, score = pair[o], i[o], v[o], score[o]
+    first = np.r_[True, pair[1:] != pair[:-1]] if len(o) else np.zeros(0, bool)
+    top, g = np.flatnonzero(first), np.cumsum(first) - 1  # each pair's best entry; each entry's
+    near = (i != i[top][g]) & (score >= score[top][g] - big)  # another row as good, give or take
+    sure = v[top] >= BRIDGE_MIN + d
+    if len(top):
+        sure &= ~np.logical_or.reduceat(near, top)
+    best = dict(zip(pair[top][sure].tolist(), i[top][sure].tolist(), strict=True))
+    u, alt, s = ~sure[g], {}, -1
+    for r, p in sorted(set(zip(i[u].tolist(), pair[u].tolist(), strict=True))):
+        if r // 1024 * 1024 != s:
+            s = r // 1024 * 1024
+            m = x[s:s + 1024] @ x.T
+            hit = (la >= s) & (la < s + len(m))
+            m[la[hit] - s, lb[hit]] = -np.inf
+        c = m[r - s, seg[p % ns]:ends[p % ns]]
+        c = np.where(c >= BRIDGE_MIN, 2 * c - rr[r] - rr[seg[p % ns]:ends[p % ns]], -np.inf)
+        if c.max() > alt.get(p, (-np.inf,))[0]:  # rows in order: ties, the first row
+            alt[p] = (c.max(), r)
+    best.update((p, r) for p, (_, r) in alt.items())
     out = []
-    for a, b in zip(*np.nonzero(np.triu(np.isfinite(best), 1)), strict=True):
-        r = arg[a, b]
+    for p, r in sorted(best.items()):
+        b = p % ns
         c = x[seg[b]:ends[b]] @ x[r]
         c = np.where(c >= BRIDGE_MIN, 2 * c - rr[r] - rr[seg[b]:ends[b]], -np.inf)
         mine = lb[la == r]

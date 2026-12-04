@@ -308,3 +308,75 @@ def test_the_process_that_read_the_blob_reads_its_memo_back(grouped, monkeypatch
         assert json.dumps(b) == json.dumps(build())
         calls.clear()
         assert "secret" not in path.read_text(encoding="utf-8")
+
+
+def _old_bridges(vec, rows, pl, links, n, r10):
+    """`_bridges` as it was before 4 Dec (a dense CSLS matrix and reduceat), for the check
+    below."""
+    x, nr, rr = vec[rows], len(rows), r10[rows].astype(np.float32)
+    new = np.r_[True, np.diff(pl[rows]) != 0] if nr else np.zeros(0, bool)
+    seg, lab = np.flatnonzero(new), np.cumsum(new) - 1
+    ends, ns = np.r_[seg[1:], nr], len(seg)
+    at = np.full(n, -1, np.int64)
+    at[rows] = np.arange(nr)
+    la, lb = at[links[:, 0]], at[links[:, 1]]
+    ok = (la >= 0) & (lb >= 0)
+    la, lb = np.concatenate([la[ok], lb[ok]]), np.concatenate([lb[ok], la[ok]])
+    best, arg = np.full((ns, ns), -np.inf, np.float32), np.zeros((ns, ns), np.int64)
+    for s in range(0, nr, 1024):
+        m = x[s:s + 1024] @ x.T
+        hit = (la >= s) & (la < s + len(m))
+        m[la[hit] - s, lb[hit]] = -np.inf
+        m = np.where(m >= brainmap.BRIDGE_MIN, 2 * m - rr[s:s + len(m), None] - rr[None], -np.inf)
+        top = np.maximum.reduceat(m, seg, axis=1)
+        for a in np.unique(lab[s:s + len(m)]).tolist():
+            r = np.flatnonzero(lab[s:s + len(m)] == a)
+            i = top[r].argmax(0)
+            v = top[r[i], np.arange(ns)]
+            up = v > best[a]
+            best[a, up], arg[a, up] = v[up], s + r[i[up]]
+    out = []
+    for a, b in zip(*np.nonzero(np.triu(np.isfinite(best), 1)), strict=True):
+        r = arg[a, b]
+        c = x[seg[b]:ends[b]] @ x[r]
+        c = np.where(c >= brainmap.BRIDGE_MIN, 2 * c - rr[r] - rr[seg[b]:ends[b]], -np.inf)
+        mine = lb[la == r]
+        c[mine[(mine >= seg[b]) & (mine < ends[b])] - seg[b]] = -np.inf
+        j = int(np.argmax(c))
+        out.append((-float(c[j]), int(rows[r]), int(rows[seg[b] + j])))
+    out = sorted(out)[:brainmap.N_BRIDGES]
+    return (np.array([a for _, a, _ in out], np.int64), np.array([b for _, _, b in out], np.int64),
+            np.array([-c for c, _, _ in out]))
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_bridges_match_the_dense_computation(seed, monkeypatch):
+    """The sparse `_bridges` gives what the dense one gave, bit for bit: across row blocks, with
+    links, pages left out, duplicate pages and equal r10 (equal-score ties) and a BRIDGE_MIN that
+    some cosine meets exactly. The near ties are the hard part: a matmul's float32 sums move with
+    its shape (seed 2 differs when the sparse cosines are trusted as they come, with OpenBLAS on
+    a Ryzen 7)."""
+    rng = np.random.default_rng(seed)
+    n, k, dim = 2600, 12, 384
+    c = rng.normal(size=(6, dim))
+    vec = c[rng.integers(0, 6, n)] + 0.35 * rng.normal(size=(n, dim))
+    vec = (vec / np.linalg.norm(vec, axis=1, keepdims=True)).astype(np.float32)
+    to = rng.integers(0, n, 600)
+    vec[to] = vec[rng.integers(0, n, 600)]  # duplicates, half of them a rounding error apart
+    vec[to[:300]] += (rng.normal(size=(300, dim)) * 3e-8).astype(np.float32)
+    pl = rng.integers(0, k, n)
+    r10 = np.round(rng.random(n), 1).astype(np.float32)  # few values: more ties
+    rows = np.flatnonzero(rng.random(n) > 0.1)
+    rows = rows[np.argsort(pl[rows], kind="stable")]
+    m = vec[rows[:1024]] @ vec[rows].T
+    monkeypatch.setattr(brainmap, "BRIDGE_MIN", float(np.quantile(m[m < 0.999], 0.99,
+                                                                  method="lower")))
+    links = rng.integers(0, n, (4000, 2))
+    want, got = _old_bridges(vec, rows, pl, links, n, r10), brainmap._bridges(
+        vec, rows, pl, links, n, r10)
+    assert len(want[0]) == brainmap.N_BRIDGES
+    for w, g in zip(want, got, strict=True):
+        assert w.dtype == g.dtype and w.tobytes() == g.tobytes()
+    one = rows[pl[rows] == pl[rows[0]]]  # one lobe, and no rows: no bridges
+    for r in (one, rows[:0]):
+        assert all(len(a) == 0 for a in brainmap._bridges(vec, r, pl, links, n, r10))
