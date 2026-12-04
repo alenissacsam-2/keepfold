@@ -3593,16 +3593,20 @@ void main() {
 
     /* ---- peel and spread: lobes slide out from the brain's centre on springs (about 55 numbers, never
        a page each); the pages, labels, fibres and comets follow through LX ---- */
-    function stepLobes(dt) {  // one semi-implicit Euler step; true while a lobe still moves
-      const h = Math.min(dt, 1 / 30);
+    function stepLobes(dt) {  // semi-implicit Euler steps of at most 1/30 s (a slow frame takes up to 3); true while a lobe still moves
       let moving = false;
-      for (let k = 0; k < L; k++) {
-        const T = lobeGoal(k);
-        if (LM[k] === T && !LMV[k]) continue;
-        let v = reduced ? 0 : LMV[k] + (LOBE_K * (T - LM[k]) - LOBE_C * LMV[k]) * h, x = reduced ? T : LM[k] + v * h;
-        if (Math.abs(T - x) < 1e-5 && Math.abs(v) < 1e-4) { x = T; v = 0; } else moving = true;
-        LM[k] = x; LMV[k] = v;
-        for (let d = 0; d < 3; d++) LX[k * 4 + d] = LU[k * 3 + d] * x;
+      for (let left = dt; left > 1e-6; left -= 1 / 30) {
+        const h = Math.min(left, 1 / 30);
+        moving = false;
+        for (let k = 0; k < L; k++) {
+          const T = lobeGoal(k);
+          if (LM[k] === T && !LMV[k]) continue;
+          let v = reduced ? 0 : LMV[k] + (LOBE_K * (T - LM[k]) - LOBE_C * LMV[k]) * h, x = reduced ? T : LM[k] + v * h;
+          if (Math.abs(T - x) < 1e-5 && Math.abs(v) < 1e-4) { x = T; v = 0; } else moving = true;
+          LM[k] = x; LMV[k] = v;
+          for (let d = 0; d < 3; d++) LX[k * 4 + d] = LU[k * 3 + d] * x;
+        }
+        if (!moving) break;
       }
       lobeGen++;
       lobeMoving = moving;
