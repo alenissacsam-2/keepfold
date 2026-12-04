@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from conftest import FakeEmbed, events, git, note, run
 
-from keepfold import prime, prime_hook, semantic, taint, topics
+from keepfold import logwriter, prime, prime_hook, semantic, taint, topics
 from keepfold.mcp_server import PRIME_MAX, Keepfold
 from keepfold.vault import Vault
 
@@ -61,6 +61,7 @@ def test_prime_serves_matching_preferences_contract_and_recalls(vault, monkeypat
     assert out["touch"] == ["topic-cars"]  # the root map never counts
     assert "kind='touch'" in out["next"] and "user_confirmed=true" in out["next"]
     # stores nothing: no event, no recall-log row with the prompt, nothing to commit
+    logwriter.flush()
     assert events(vault) == [] and not (vault / ".keepfold/recall-log.jsonl").exists()
     assert git(vault, "status", "--porcelain") == ""
 

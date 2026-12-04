@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import git
 
-from keepfold import backup, events, recall_log, session, taint
+from keepfold import backup, events, logwriter, recall_log, session, taint
 from keepfold.app import actions, server, status, targets, wizard
 from keepfold.catalog import Catalog, resolve_or_inbox
 from keepfold.vault import Vault, VaultError
@@ -78,6 +78,7 @@ def test_recall_log_rows_eval_set_and_cap(root, monkeypatch):
     assert len(recall_log.rows(v)) == 3  # a torn line is skipped, not fatal
     monkeypatch.setattr(recall_log, "CAP", 2)
     recall_log.log_open(v, other, "lc-1")
+    logwriter.flush()
     lines = (root / recall_log.FILE).read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2 and recall_log.rows(v)[-1]["id"] == "lc-1"  # the oldest go first
 

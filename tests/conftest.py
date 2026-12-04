@@ -325,6 +325,17 @@ def _status_probes_fresh(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _log_rows_land(monkeypatch):
+    """A test's queued X-ray and recall-log rows (keepfold.logwriter) are written before its
+    patches are undone and its temp folder can go; tests that read those files directly call
+    logwriter.flush() first."""
+    from keepfold import logwriter
+
+    yield
+    logwriter.flush()
+
+
+@pytest.fixture(autouse=True)
 def _no_auto_stamp(monkeypatch):
     """`keepfold init` and the app write no format stamp in tests, so a vault holds only the
     files a test expects; tests/test_vault_format.py turns it on."""

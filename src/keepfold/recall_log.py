@@ -9,15 +9,12 @@ returned ids were later opened; `evaluate` replays the queries through each rank
 from __future__ import annotations
 
 import json
-import logging
 from datetime import UTC, datetime
 
 from ulid import ULID
 
-from keepfold import semantic
-from keepfold.vault import Vault, VaultError
-
-log = logging.getLogger(__name__)
+from keepfold import logwriter, semantic
+from keepfold.vault import Vault
 
 FILE = ".keepfold/recall-log.jsonl"
 CAP = 5000  # rows kept
@@ -27,15 +24,14 @@ VARIANTS = ("current", "rrf", "no-downrank")  # last: current, chats=True
 
 
 def _append(vault: Vault, row: dict) -> None:
-    path = vault.root / FILE
-    line = json.dumps({"ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **row},
-                      ensure_ascii=False, separators=(",", ":"))
-    try:
-        with vault.lock():  # the lock creates .keepfold/
-            old = path.read_text("utf-8").splitlines() if path.is_file() else []
-            vault.write_text(path,"\n".join([*old, line][-CAP:]) + "\n")
-    except (VaultError, OSError) as e:  # usage stats: never fail the tool over them
-        log.warning("recall log not written: %s", e)
+    """Queue the row for keepfold.logwriter, which writes it after the tool answers."""
+    logwriter.put(vault, FILE, json.dumps(
+        {"ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **row},
+        ensure_ascii=False, separators=(",", ":")), _cap)
+
+
+def _cap(lines: list[str]) -> list[str]:
+    return lines[-CAP:]
 
 
 def log_recall(vault: Vault, tool: str, query: str, ids: list[str]) -> str:
@@ -53,6 +49,7 @@ def log_open(vault: Vault, rid: str, id: str) -> None:
 
 
 def rows(vault: Vault) -> list[dict]:
+    logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / FILE
     out = []
     for line in path.read_text("utf-8").splitlines() if path.is_file() else []:
