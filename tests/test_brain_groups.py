@@ -353,13 +353,17 @@ def _old_bridges(vec, rows, pl, links, n, r10):
 def test_bridges_match_the_dense_computation(seed, monkeypatch):
     """The sparse `_bridges` gives what the dense one gave, bit for bit: across row blocks, with
     links, pages left out, duplicate pages and equal r10 (equal-score ties) and a BRIDGE_MIN that
-    some cosine meets exactly (in the dense matmul's float32 sums, which another shape changes)."""
+    some cosine meets exactly. The near ties are the hard part: a matmul's float32 sums move with
+    its shape (seed 2 differs when the sparse cosines are trusted as they come, with OpenBLAS on
+    a Ryzen 7)."""
     rng = np.random.default_rng(seed)
-    n, k, dim = 2600, 12, 96
+    n, k, dim = 2600, 12, 384
     c = rng.normal(size=(6, dim))
     vec = c[rng.integers(0, 6, n)] + 0.35 * rng.normal(size=(n, dim))
-    vec[rng.integers(0, n, 300)] = vec[rng.integers(0, n, 300)]  # duplicates: ties
     vec = (vec / np.linalg.norm(vec, axis=1, keepdims=True)).astype(np.float32)
+    to = rng.integers(0, n, 600)
+    vec[to] = vec[rng.integers(0, n, 600)]  # duplicates, half of them a rounding error apart
+    vec[to[:300]] += (rng.normal(size=(300, dim)) * 3e-8).astype(np.float32)
     pl = rng.integers(0, k, n)
     r10 = np.round(rng.random(n), 1).astype(np.float32)  # few values: more ties
     rows = np.flatnonzero(rng.random(n) > 0.1)
