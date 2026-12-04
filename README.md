@@ -25,14 +25,17 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 0.8.0: search, rebuilt.** Keepfold now reads the dates ("last week", "in May", "the first time"), sites ("on YouTube") and lists or counts in a question before it searches, in English, Hindi and Malayalam, typed in their own script or in English letters. You can also choose the search model in Setup: **Fast** (the default, English first) or **Best for meaning** (better at meaning and at Hindi and Malayalam, with a bigger download). The numbers are in [Search quality](#search-quality), and a [one-minute film](https://youtu.be/QB6aCrqcx60) shows how it all fits together.
+> **Coming in 0.9.0.** This README describes `main`, where 0.9.0 is being finished. Anything marked *(0.9.0)* is not in the current release yet. The AI apps that use your memory now search better: a date in a question is a soft range, so a note from the day after "last week" still shows, marked as outside it. On 150 questions from the public LongMemEval benchmark, `keepfold_recall` now finds a chat holding the answer in its top 10 for 92% of them with keyword search and 93% with Fast (85% for both before). Chinese search works, and a search no longer waits while new pages are embedded. Night filing sorts your chats into topics, the app shows what each AI app saved to your memory with Undo on each, and ID numbers such as Aadhaar and PAN are hidden from cloud AI apps. The numbers are in [How well it works](#how-well-it-works).
 >
-> **Known issues in 0.8.0:**
-> - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो", but "radio" does not find "रेडियो", and when your notes have both spellings, each one finds only its own pages by sound.
-> - Thai, Lao, Khmer and Burmese words are not split, so a word inside a longer run of text may not be found.
-> - Best for meaning has been checked on Windows only so far.
-> - Keepfold's developer wrote the benchmark questions, so your own data will score differently.
-> - The search index takes longer to build at start than in 0.7.0: with 5,000 notes, about 3 seconds from its saved copy instead of 1.5 ([Start-up and indexing](#start-up-and-indexing)). It builds in the background.
+> **New in 0.8.0, the current release: search, rebuilt.** Keepfold now reads the dates ("last week", "in May", "the first time"), sites ("on YouTube") and lists or counts in a question before it searches, in English, Hindi and Malayalam, typed in their own script or in English letters. You can also choose the search model in Setup: **Fast** (the default, English first) or **Best for meaning** (better at meaning and at Hindi and Malayalam, with a bigger download). The numbers are in [Search quality](#search-quality), and a [one-minute film](https://youtu.be/QB6aCrqcx60) shows how it all fits together.
+>
+> **Known issues:**
+> - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो". *(0.9.0)* 92 common loanwords such as "radio" also find their Hindi and Malayalam spellings, but a word not on that list, like "keyboard", does not find "कीबोर्ड". When your notes have both "biryani" and "biriyani", each spelling finds only its own pages.
+> - Thai, Lao, Khmer and Burmese words are not split, so a word inside a longer run of text may not be found. Chinese has no list of common words such as 的 and 了 yet, and no Chinese dates such as 上周.
+> - Search sometimes returns too few results. On the public LoCoMo benchmark, search with Fast returned nothing for 98 of 1,536 questions ([Long chat histories](#long-chat-histories)).
+> - An AI app waits about 3 seconds for Keepfold after starting it, and most of that is the MCP library's own import ([Start-up and indexing](#start-up-and-indexing)).
+> - The brain on the Home screen can still draw pages over each other on a large vault. The Brain screen does not.
+> - Keepfold's developer wrote the search benchmark's questions, so your own data will score differently.
 
 *Keepfold was called Cortex before 0.6.2. Version 0.6.2 moves your settings, your vault folder and your AI-app connections over by itself the first time it runs; see [Coming from Cortex](docs/INSTALL.md#coming-from-cortex).*
 
@@ -283,7 +286,7 @@ Everything below is detail: what each part does, the full privacy rules, measure
 Keepfold keeps a picture of you and a store of what you know, in a folder of plain text files (Markdown notes and JSONL logs, the *vault*) that any editor can open. A software engineer can ask what they decided about a payments retry; a PhD student can ask which papers they read on contrastive learning; a student can ask what to revise tonight.
 
 - **It remembers what you do.** Notes, decisions, projects, sources you read and facts about you are linked pages in the vault, and search finds them by meaning as well as by words.
-- **Every AI app starts with your context.** In Claude Code, your first real message brings in your profile, your pinned core lines, the preferences that fit the message and a few related pages. Cursor, VS Code and Codex get your core lines in their rules file (the file that tells an app how to behave), and each app reads only what its profile allows.
+- **Every AI app starts with your context.** In Claude Code, your first real message brings in your profile, your pinned core lines, the preferences that fit the message and a few related pages. Cursor, VS Code and Codex get your core lines in their rules file (the file that tells an app how to behave), and each app reads only what its profile allows. *(0.9.0)* Your own lines about allergies, diet, accessibility or medical needs (at most 3) and your current goal go into every chat, and later in a chat a message that matches one of your project or decision pages brings that page in too.
 - **It saves your AI chats.** Claude Code, Cowork and Claude desktop chats are saved as pages by themselves, with no model involved; coding sessions become short summaries, never code. You can import older exports from claude.ai, ChatGPT, Gemini and Perplexity.
 - **It brings in the rest of your history.** Notes (Obsidian, Notion, any folder), calendars, documents (PDF, Word), your git projects, reading highlights (Kindle, Readwise, Pocket), sent mail, notes to yourself, Google activity (Search, YouTube and Chrome), location by city, photo dates, Spotify listening, voice memos (transcribed on your computer) and your browser history.
 - **It tidies by itself.** What a chat infers about you is saved at once as a guess that AI apps see marked "(ask)". Near-duplicate lines collapse into one, and a newer line replaces the one it says it replaces. Each change can be undone. **Review** asks you about at most five things a day.
@@ -295,14 +298,15 @@ Keepfold keeps a picture of you and a store of what you know, in a folder of pla
 
 Keepfold is its own Windows app: a window and a tray icon. The window shows a page served on this computer only (at 127.0.0.1, an address that no other computer can reach, with a key that changes each launch); `keepfold app` opens the same page in a browser. [docs/GUIDE.md](docs/GUIDE.md) describes every section in full.
 
-- **Private switch** (header, Windows Hello): shows private notes and private browsing on the home page for 10 minutes; minimising the window locks it again. Chat answers from private notes without it, unless you turn off **Private notes and browsing** in Chat settings.
+- **Private switch** (header, Windows Hello): shows private notes and private browsing on the home page for 10 minutes; minimising the window locks it again. *(0.9.0)* Chat's **Private notes and browsing** setting, a private page that Chat cites, a backup that holds private pages and `keepfold ask --private` ask for it too. If you say no in Chat, it answers without your private notes, says so, and does not ask again for 10 minutes. A vault with nothing private never asks.
 - **Saved chats:** past and new Claude Code, Desktop Code and Cowork chats become pages every 5 minutes, with no model. In the Claude desktop app's Chat tab, Claude logs each chat as it goes, and a safety net records topics a chat forgot to log.
 - **Setup:** vault, connect AI apps, search model (Fast, a one-time download of about 65 MB, or Best for meaning, about 200 MB; without one, search uses keywords only), add your history, local model, try it. Keepfold never changes notes already in the folder you pick.
 - **Add your history:** when a claude.ai, ChatGPT or Google Takeout export lands in your Downloads folder, Home offers to import it in one click.
 - **Browsing:** after your first import, new history comes in by itself every 10 minutes while the app runs, since browsers keep only about 90 days. The local model checks new page titles only while the computer is idle and the model is already loaded.
 - **Chat:** never uses a cloud model. **Attach a file** to ask about a PDF, Word or text file; **Save to your brain** imports it. Questions about your own record ("what's due?", "summarize my week", "which sites did I visit this month?") are answered from Keepfold's data, even with no model.
 - **Review:** at most five cards a day (**Today's 5**): lines that may steer an AI, teaching rules a chat suggested, lines that clash, corrections you repeated, decisions from your commit messages. Keys: J and K move, Y approves, N dismisses.
-- **Tonight** (the start page between 8 p.m. and 4 a.m.): your day hour by hour, Today's 5, what each AI app saved today with one **Undo** per chat, and what is due tomorrow.
+- **Night filing** *(0.9.0, off until you run `keepfold night on`)*: while the app is open, it files new pages and imported chats it is sure about into your topics, and a coding agent's session goes with your projects. The rest become **Unsorted chats** cards in Review: approve, rename or decline a new topic, file chats in a batch, or choose a topic for one chat. Nothing on a card changes until you click.
+- **Tonight** (the start page between 8 p.m. and 4 a.m.): your day hour by hour, Today's 5, what each AI app saved today with one **Undo** per chat, and what is due tomorrow. *(0.9.0)* When an AI app saves something to your memory, a note pops up with **Undo** for an hour, and Tonight's **Saves** list keeps every save of the day with its own **Undo**.
 - **Agent X-ray:** what Keepfold told each AI app in its first calls. **Pin** a line to serve it in every chat, **Mute** one to never serve it, choose what each app may read, and **Dry run** a message.
 - **Local model:** pick, load, test and download models; an optional slower **Model for background work** handles browsing imports.
 - **Home page tabs** (also `keepfold dashboard`): Home, Brain, Library, You, Timeline, Ideas, Help, and Study once your vault has a concept, a test or a grade. **Export snapshot** saves an offline copy of your non-private pages with no network access (content security policy `default-src 'none'`).
@@ -346,12 +350,13 @@ Type `/keepfold [mode] [topic]` for a deliberate session. The main modes:
 | `keepfold app` | Open the Keepfold app (`--no-open` prints the link only; `--port N` picks the port and stops if it is busy) |
 | `keepfold today --minutes 30` | Today's plan, cut to 30 minutes |
 | `keepfold import <file>` | Import a chat export, notes, a calendar, Google activity, documents, git projects, highlights and more; `--dry-run` shows counts, `--tier private` keeps imported pages private |
-| `keepfold ask "question"` | Answer from your notes, saved AI chats and browsing with your local model, with sources; `--private` adds private notes and private browsing (run it yourself, not through an AI app) |
+| `keepfold ask "question"` | Answer from your notes, saved AI chats and browsing with your local model, with sources; `--private` adds private notes and private browsing (run it yourself, not through an AI app; *0.9.0:* after Windows Hello) |
 | `keepfold recall "query"` | Search your vault by meaning and keywords |
 | `keepfold doctor` | Health check, with a fix for each problem |
 | `keepfold backup` | Zip the whole vault, history included |
 | `keepfold undo <session>` | Revert one chat's changes |
 | `keepfold exclude add <folder>` | Turn Keepfold off for chats in a folder |
+| `keepfold night on` | *(0.9.0)* Turn on night filing of your chats into topics (`night status` shows it, `night off` stops it) |
 
 `keepfold --help` lists every command, and [docs/GUIDE.md](docs/GUIDE.md#4-terminal-commands-worth-knowing) explains the useful ones. The MCP tools and event schemas are in [docs/tools.md](docs/tools.md).
 
@@ -367,6 +372,8 @@ Keepfold is local-first: it works on your computer, not in a cloud. [docs/PRIVAC
 - **What reaches the internet:** the one-time search model download; in the app, downloading Ollama or a local model when you click; and the app's update check, which asks GitHub for the latest Keepfold release a minute after the app starts and every 6 hours (an installed Keepfold downloads a newer installer in the background, and nothing is installed until you click **Restart to update**). Installing or upgrading fetches Python packages as usual.
 - **Servers listen on 127.0.0.1 only**, an address no other computer can reach. The app needs a key that changes each launch. The MCP server talks to the AI app directly, not over the network.
 - **What the AI model sees.** Whatever a Keepfold tool returns goes to the AI app you are chatting with (Anthropic, when you use Claude). Pages marked `private: true` are left out of search, recall and context. `keepfold exclude add <folder>` turns Keepfold off for chats in one folder.
+- **ID numbers stay off cloud AI apps** *(0.9.0)*. Aadhaar, PAN, passport and card numbers on your pages are replaced with a note such as "[Aadhaar ending 9012, hidden from cloud apps]" in everything Claude, ChatGPT, Gemini and other cloud apps get from Keepfold. Your vault and your local model keep the full numbers. An Aadhaar or card number must pass its check digit, and a passport number must sit near the word "passport", so most other long numbers are left alone; still, about 1 in 10 plain 12-digit numbers that start with 91 also passes the Aadhaar check and is hidden. It is on by default, with its switch on the **Connect AI apps** page.
+- **Your vault is yours alone** *(0.9.0)*. A new vault is readable by your account only (folder mode 700 on macOS and Linux). `keepfold doctor` warns when an existing vault is open to others, and `keepfold doctor --fix-permissions` fixes it. A vault that is synced, on a network drive, on another drive than your home folder, on a drive without NTFS or owned by another account is left as it is, with a warning. Tested on Windows so far.
 - **Browsing has three settings per category.** *Don't save* (adult, by default), *Local AI only* (health, money, betting, dating, sexuality, drugs and self-harm start here: only a model on this computer may read them), or *Cloud AI apps can read*. Nothing from browsing is visible to cloud AI apps until you turn that switch on. Sign-in, payment and bank pages that Keepfold's built-in lists recognise are dropped and never stored. Add any other site to `deny_domains`.
 - **The cloud model is off by default.** If you opt in, it may sort and summarise only the *Cloud AI apps can read* categories. It needs an HTTPS address, reads its API key from an environment variable you name (a setting of your computer; the app never takes a key), sends at most 500 requests a run unless you change the cap, refuses a request that looks like it holds a secret, and logs counts only. It never sees a skipped or local-only category, and if no local model is running, local-only data is skipped rather than sent.
 - **Local models stay local.** Keepfold talks to Ollama or LM Studio (programs that run models on your computer) on this computer only, ignores proxy settings and refuses models whose name marks them as cloud models (Ollama's `-cloud`).
@@ -374,7 +381,7 @@ Keepfold is local-first: it works on your computer, not in a cloud. [docs/PRIVAC
 
 ## How well it works
 
-Every number in this section is measured by scripts in this repository on made-up data in a temp folder, never on a real vault. One command runs them all again and redraws the charts and tables below:
+Every number in this section is measured by scripts in this repository on made-up data or public benchmark data in a temp folder, never on a real vault. One command runs most of them again and redraws the charts and tables below:
 
 ```
 uv run python scripts/readme_numbers.py && uv run python scripts/readme_charts.py
@@ -383,7 +390,7 @@ uv run python scripts/readme_numbers.py && uv run python scripts/readme_charts.p
 The first script writes [docs/benchmarks/results.json](docs/benchmarks/results.json) (numbers only, with each benchmark's exact arguments); the second draws the charts and fills in the tables of this section.
 
 <!-- numbers:machine -->
-Measured on 2026-11-30 at commit `412464f`, on AMD Ryzen 7 7435HS (16 logical cores), Windows-11-10.0.26200-SP0, Python 3.14.0; each time is the median of 3 runs.
+Measured on 2026-12-04 at commit `44fbd6e`, on AMD Ryzen 7 7435HS (16 logical cores), Windows-11-10.0.26300-SP0, Python 3.14.0; each time is the median of 3 runs. The processor was 50% busy before the runs (median of the samples; other programs were running), so these times are likely slower than on an idle machine.
 <!-- /numbers:machine -->
 
 ### Start-up and indexing
@@ -391,14 +398,14 @@ Measured on 2026-11-30 at commit `412464f`, on AMD Ryzen 7 7435HS (16 logical co
 When an AI app starts Keepfold, it can call Keepfold's tools once the MCP server has answered its first message. The first time Keepfold opens a vault it builds a search index of every note; after that it starts from a saved snapshot and reads only the notes that changed. Script: [scripts/bench_index.py](scripts/bench_index.py) (a vault with the mix of note kinds and lengths of a real one).
 
 <!-- numbers:startup -->
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/startup-dark.svg"><img src="docs/images/charts/startup-light.svg" alt="Index and MCP start time by vault size: 1,000 notes: cold build 4.2 s, from the snapshot 590 ms, MCP server ready 3.6 s; 2,500 notes: cold build 10.1 s, from the snapshot 1.4 s, MCP server ready 3.5 s; 5,000 notes: cold build 20.5 s, from the snapshot 3.0 s, MCP server ready 3.6 s; 10,000 notes: cold build 39.6 s, from the snapshot 6.3 s, MCP server ready 3.4 s"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/startup-dark.svg"><img src="docs/images/charts/startup-light.svg" alt="Index and MCP start time by vault size: 1,000 notes: cold build 3.4 s, from the snapshot 230 ms, MCP server ready 2.9 s; 2,500 notes: cold build 8.4 s, from the snapshot 580 ms, MCP server ready 3.0 s; 5,000 notes: cold build 16.8 s, from the snapshot 1.1 s, MCP server ready 2.9 s; 10,000 notes: cold build 33.5 s, from the snapshot 2.4 s, MCP server ready 2.9 s"></picture>
 
 | Notes | Cold index build | Index from its snapshot | MCP ready, first start | MCP ready, later starts |
 |---|---|---|---|---|
-| 1,000 | 4.2 s | 590 ms | 3.7 s | 3.6 s |
-| 2,500 | 10.1 s | 1.4 s | 4.1 s | 3.5 s |
-| 5,000 | 20.5 s | 3.0 s | 4.8 s | 3.6 s |
-| 10,000 | 39.6 s | 6.3 s | 5.8 s | 3.4 s |
+| 1,000 | 3.4 s | 230 ms | 3.0 s | 2.9 s |
+| 2,500 | 8.4 s | 580 ms | 2.9 s | 3.0 s |
+| 5,000 | 16.8 s | 1.1 s | 2.9 s | 2.9 s |
+| 10,000 | 33.5 s | 2.4 s | 3.0 s | 2.9 s |
 <!-- /numbers:startup -->
 
 ### Search by meaning
@@ -406,28 +413,42 @@ When an AI app starts Keepfold, it can call Keepfold's tools once the MCP server
 Search by meaning scores every chunk of every page against your question. Adding a page embeds only that page, so the store stays current as you write. These runs use a fast stand-in for the search model, so they time Keepfold's own vector store and scoring; the real model adds the time it takes to embed your question. Script: [scripts/bench_scale.py](scripts/bench_scale.py) `vectors`.
 
 <!-- numbers:semantic -->
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/semantic-dark.svg"><img src="docs/images/charts/semantic-light.svg" alt="Semantic search time by vault size: 1,011 pages: search 11 ms, first search after a start 80 ms, add one page 28 ms; 2,511 pages: search 23 ms, first search after a start 196 ms, add one page 61 ms; 5,011 pages: search 41 ms, first search after a start 372 ms, add one page 104 ms; 10,011 pages: search 85 ms, first search after a start 753 ms, add one page 233 ms"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/semantic-dark.svg"><img src="docs/images/charts/semantic-light.svg" alt="Semantic search time by vault size: 1,011 pages: search 5 ms, first search after a start 58 ms, add one page 38 ms; 2,511 pages: search 6 ms, first search after a start 136 ms, add one page 60 ms; 5,011 pages: search 11 ms, first search after a start 266 ms, add one page 126 ms; 10,011 pages: search 22 ms, first search after a start 537 ms, add one page 246 ms"></picture>
 
 | Pages | Chunks | Search by meaning (warm) | First search after a start | Add one page |
 |---|---|---|---|---|
-| 1,011 | 10,011 | 11 ms | 80 ms | 28 ms |
-| 2,511 | 25,011 | 23 ms | 196 ms | 61 ms |
-| 5,011 | 50,011 | 41 ms | 372 ms | 104 ms |
-| 10,011 | 100,011 | 85 ms | 753 ms | 233 ms |
+| 1,011 | 10,011 | 5 ms | 58 ms | 38 ms |
+| 2,511 | 25,011 | 6 ms | 136 ms | 60 ms |
+| 5,011 | 50,011 | 11 ms | 266 ms | 126 ms |
+| 10,011 | 100,011 | 22 ms | 537 ms | 246 ms |
 <!-- /numbers:semantic -->
 
 ### Search quality
 
-How often does search put the right pages first? The benchmark has 312 made-up notes, AI chats and YouTube visits, and 116 questions with graded answers: in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on 30 Nov 2026 on the laptop above, CPU only.
+How often does search put the right pages first? The benchmark has 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers: in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on `main` on 4 Dec.
 
 | Search | All 116 | English (53) | Hindi (30) | Malayalam (31) | Time per question (median) |
 |---|---|---|---|---|---|
 | Keepfold 0.7.0 | 0.638 | 0.743 | 0.548 | 0.524 | 17 ms |
-| 0.8.0, **Fast** (the default) | **0.743** | 0.752 | 0.720 | 0.732 | 18 ms |
-| 0.8.0, **Best for meaning** | **0.855** | 0.869 | 0.856 | 0.821 | 58 ms |
+| 0.8.0, **Fast** (the default) | 0.743 | 0.752 | 0.720 | 0.732 | 18 ms |
+| 0.8.0, **Best for meaning** | 0.855 | 0.869 | 0.856 | 0.821 | 58 ms |
 | 0.8.0, words only (no model downloaded) | 0.735 | 0.749 | 0.686 | 0.742 | 1 ms |
+| *(0.9.0)* **Fast** | **0.785** | 0.790 | 0.788 | 0.761 | 13 ms |
+| *(0.9.0)* **Best for meaning** | **0.870** | 0.871 | 0.870 | 0.862 | 46 ms |
+| *(0.9.0)* words only | 0.757 | 0.738 | 0.755 | 0.776 | 1 ms |
 
-38 held-out questions, written after this tuning, score about the same (Fast 0.735, Best for meaning 0.884). [docs/benchmarks/search.md](docs/benchmarks/search.md) has them, the scores as an AI app and Chat get them, what the benchmark does not show, and how to run it on your own tool.
+On the 23 Chinese questions, 0.9.0 scores 0.947 with Fast, 0.975 with Best for meaning and 0.952 with words only.
+
+38 more questions, written after the 0.8.0 tuning, score about the same (Fast 0.771, Best for meaning 0.891 on `main`). Their scores were read while choosing 0.9.0's word list, so they are no longer fully held out. [docs/benchmarks/search.md](docs/benchmarks/search.md) has them, the scores as an AI app and Chat get them, what the benchmark does not show, and how to run it on your own tool.
+
+What changes in 0.9.0:
+- Hindi and Malayalam words like "की" (of) and "എന്തൊക്കെ" (what all) no longer count as search words, so a page that shares only them is no longer a match.
+- 92 common loanwords (radio, bus, camera and others) meet their Hindi and Malayalam spellings, and words students write in Hindi or Malayalam script, such as इंटरव्यू and അൽഗോരിതം, find English notes on the same thing.
+- "My most recent mock interview" puts the pages clearly about it first. Before, every match was sorted by date, so a weak match from last week came first. "The first show I watched on JioHotstar" lists that service's pages oldest first.
+- For `keepfold_recall`, a date in a question is a soft range: pages from that range come first, and pages from other days follow, marked as outside it. Chat stays strict: a question about a day shows only that day's pages, or says it found none.
+- Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, Fast went from 0.329 to 0.947 and Best for meaning from 0.867 to 0.966.
+- Chat ranks pages the way `keepfold_recall` does, and a search no longer waits while new pages are embedded: that happens in the background.
+- `keepfold_recall` and `keepfold_find` answer first and write their Agent X-ray and usage rows afterwards. On the test vault with both logs full, a recall went from 86 ms to 5 ms (median) and a find from 49 ms to 2 ms.
 
 What changed in 0.8.0:
 - A question is read once, before any search: its dates, sites, and whether it asks for a list, a count, or the first or latest time. Lists and counts are answered by code from your data.
@@ -458,20 +479,20 @@ Either way, Keepfold downloads the model and builds its index at low priority. S
 Questions such as "which sites did I visit this week?", "summarize my day" or "what's due?" are answered from Keepfold's records, not by a model. The vault here is heavy on purpose: 90 days of browsing with 2,000 sites a day, 10,000 notes and 20,000 study events. The first call after an import also reads the data into memory; later calls reuse it. In this run "Summarize my day" is the first question that needs the notes, so its first call also builds the search index of all 10,000 notes from scratch, which Keepfold does once per vault (see [Start-up and indexing](#start-up-and-indexing)). Script: [scripts/bench_chat_data.py](scripts/bench_chat_data.py).
 
 <!-- numbers:chat-data -->
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/chat-data-dark.svg"><img src="docs/images/charts/chat-data-light.svg" alt="Chat's answers from your own data: Every site I visited 680 ms; Sites on one day 60 ms; Sites in one browser 1.1 s; Summarize my day 730 ms; Summarize my week 840 ms; What should I study today? 930 ms; What's due? 170 ms; Where am I weak? 190 ms; How am I doing? 190 ms; A whole Chat reply (site question) 150 ms"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/chat-data-dark.svg"><img src="docs/images/charts/chat-data-light.svg" alt="Chat's answers from your own data: Every site I visited 590 ms; Sites on one day 50 ms; Sites in one browser 930 ms; Summarize my day 590 ms; Summarize my week 700 ms; What should I study today? 750 ms; What's due? 140 ms; Where am I weak? 150 ms; How am I doing? 150 ms; A whole Chat reply (site question) 140 ms"></picture>
 
 | Question | First call after an import | Later calls |
 |---|---|---|
-| Every site I visited | 670 ms | 680 ms |
-| Sites on one day | 60 ms | 60 ms |
-| Sites in one browser | 1.1 s | 1.1 s |
-| Summarize my day | 60.2 s | 730 ms |
-| Summarize my week | 960 ms | 840 ms |
-| What should I study today? | 920 ms | 930 ms |
-| What's due? | 180 ms | 170 ms |
-| Where am I weak? | 200 ms | 190 ms |
-| How am I doing? | 190 ms | 190 ms |
-| A whole Chat reply (site question) | 160 ms | 150 ms |
+| Every site I visited | 610 ms | 590 ms |
+| Sites on one day | 50 ms | 50 ms |
+| Sites in one browser | 920 ms | 930 ms |
+| Summarize my day | 53.7 s | 590 ms |
+| Summarize my week | 820 ms | 700 ms |
+| What should I study today? | 740 ms | 750 ms |
+| What's due? | 130 ms | 140 ms |
+| Where am I weak? | 150 ms | 150 ms |
+| How am I doing? | 160 ms | 150 ms |
+| A whole Chat reply (site question) | 130 ms | 140 ms |
 <!-- /numbers:chat-data -->
 
 ### The Chat test
@@ -479,21 +500,21 @@ Questions such as "which sites did I visit this week?", "summarize my day" or "w
 The Chat test asks Chat 60 questions about a made-up person and scores each answer in code, with no AI judge (`keepfold chat eval`, or **Run Chat test** in the app). These runs never load a model, so only the questions Keepfold answers from its own data (counts, first and last dates, study states, an empty month, a private project with Private off) can run. The others are shown as needing a local model, not as failures. Source: [src/keepfold/chat_eval.py](src/keepfold/chat_eval.py), run by `readme_numbers.py` as `keepfold chat eval --no-model` does.
 
 <!-- numbers:chat-test -->
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/chat-test-dark.svg"><img src="docs/images/charts/chat-test-light.svg" alt="The Chat test with no model: 24 of 27 data questions passed, 33 need a local model. An exact name: 3 pass, 1 fail, 4 need a model; Plain words: 10 pass, 0 fail, 8 need a model; Other words: 1 pass, 0 fail, 5 need a model; Several pages: 4 pass, 2 fail, 5 need a model; A changed history: 3 pass, 0 fail, 5 need a model; An outdated fact: 0 pass, 0 fail, 2 need a model; Nothing to find: 3 pass, 0 fail, 4 need a model"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/charts/chat-test-dark.svg"><img src="docs/images/charts/chat-test-light.svg" alt="The Chat test with no model: 27 of 27 data questions passed, 33 need a local model. An exact name: 4 pass, 0 fail, 4 need a model; Plain words: 10 pass, 0 fail, 8 need a model; Other words: 1 pass, 0 fail, 5 need a model; Several pages: 6 pass, 0 fail, 5 need a model; A changed history: 3 pass, 0 fail, 5 need a model; An outdated fact: 0 pass, 0 fail, 2 need a model; Nothing to find: 3 pass, 0 fail, 4 need a model"></picture>
 
 | The search a question needs | Pass | Fail | Needs a local model |
 |---|---|---|---|
-| An exact name | 3 | 1 | 4 |
+| An exact name | 4 | 0 | 4 |
 | Plain words | 10 | 0 | 8 |
 | Other words | 1 | 0 | 5 |
-| Several pages | 4 | 2 | 5 |
+| Several pages | 6 | 0 | 5 |
 | A changed history | 3 | 0 | 5 |
 | An outdated fact | 0 | 0 | 2 |
 | Nothing to find | 3 | 0 | 4 |
-| **All 60** | **24** | **3** | **33** |
+| **All 60** | **27** | **0** | **33** |
 <!-- /numbers:chat-test -->
 
-Since 0.8.0, Keepfold answers some of the model questions itself, so more questions run here. The 3 that fail are known. Two ask two things at once, such as "what does my WAL checkpoints note say and how many times did I visit sqlite.org in October 2026?": with no model, Keepfold counts the visits and says the note half needs the search model. The third is "Summarize what I worked on in July 2026". Keepfold's own summary has every expected fact, but it lists the notes without citing them as sources, and the test asks for a citation.
+Since 0.8.0, Keepfold answers some of the model questions itself, so more questions run here. *(0.9.0)* All 27 pass. In 0.8.0, 3 failed: two asked two things at once, such as "what does my WAL checkpoints note say and how many times did I visit sqlite.org in October 2026?", and "Summarize what I worked on in July 2026" listed the notes without citing them as sources.
 
 ### Browsing history
 
@@ -502,15 +523,31 @@ The first import reads a whole year of history once. After that the app reads on
 <!-- numbers:browse -->
 | Browsing history (synthetic, 5,000 sites over a year) | Time |
 |---|---|
-| First import of 50,000 visits | 66.1 s |
-| The next import with nothing new | 89 ms |
-| A live read of 50 new visits (the app does this every 10 minutes) | 4.0 s |
+| First import of 50,000 visits | 57.8 s |
+| The next import with nothing new | 82 ms |
+| A live read of 50 new visits (the app does this every 10 minutes) | 3.4 s |
 <!-- /numbers:browse -->
+
+### Long chat histories
+
+Two public benchmarks test whether search finds the right part of a long chat history. Both scripts import each history as chat pages in a throwaway vault, one page per chat session, and score retrieval only: there is no reader and no AI judge, so they measure no answer accuracy. Their data is downloaded into the git-ignored `.bench/` folder and never committed. They are run by hand, not by `readme_numbers.py`. Measured on 4 Dec 2026 on the laptop above, CPU only, on `main` *(0.9.0)*.
+
+| Benchmark | Questions | Keyword only | Fast |
+|---|---|---|---|
+| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 150 (a sample, seed 1) | 0.923 (0.852 before the soft date range) | 0.930 (0.852 before) |
+| [LoCoMo](https://github.com/snap-research/locomo): share of a question's evidence sessions in `keepfold_recall`'s top 5 / top 10 | 1,536 (categories 1 to 4) | 0.708 / 0.763 | 0.720 / 0.766 |
+
+- A LoCoMo conversation has 19 to 32 sessions, so a random order already puts 0.185 of the evidence in the top 5 and 0.371 in the top 10.
+- Mem0, Zep, Letta and others publish LoCoMo answer accuracy judged by an AI model, which is a different measure and does not compare with these numbers.
+- On LoCoMo many misses come from short result lists: search with Fast returned fewer than 10 sessions on 266 of its 392 misses, and none at all on 98 questions, so longer result lists are the next fix.
+- Scripts: [scripts/bench_longmemeval.py](scripts/bench_longmemeval.py) and [scripts/bench_locomo.py](scripts/bench_locomo.py). LoCoMo's data is CC BY-NC 4.0.
+
+*(0.9.0)* After a restart with nothing changed, Home and the Brain open from the brain the app last drew: on a made-up 5,000-page vault in 2.4 s instead of 7.2 s, and on 20,000 pages in 9.0 s instead of 27.0 s ([scripts/bench_scale.py](scripts/bench_scale.py) `home`, run once on 4 Dec with the processor busy).
 
 ### Tests
 
 <!-- numbers:tests -->
-6,498 automated tests (`uv run pytest --collect-only -q`).
+6,989 automated tests (`uv run pytest --collect-only -q`).
 <!-- /numbers:tests -->
 They use only made-up data in `tests/fixtures/` and temp folders.
 
@@ -520,7 +557,8 @@ They use only made-up data in `tests/fixtures/` and temp folders.
 - The real search model's time to embed a question or a page (the vector runs use a fast stand-in).
 - How fast chat exports, notes, documents and the other sources import.
 - Memory and disk use (beyond the snapshot size), the app's page load and the 3D brain's frame rate.
-- macOS and Linux: every number above comes from one Windows laptop.
+- macOS and Linux: every time above comes from one Windows laptop. *(0.9.0)* Best for meaning's search scores are also checked on macOS (Apple silicon) and Ubuntu by a GitHub workflow anyone can run, and they match Windows.
+- Answer accuracy on LongMemEval and LoCoMo: those runs score retrieval only.
 - Whether the study plan and readiness forecasts predict real test results.
 
 ## How Keepfold differs
@@ -690,6 +728,7 @@ uv run ruff check
 Always run Python through `uv run`. Tests use only synthetic data in `tests/fixtures/`; two read-only smoke tests run against a real vault only when `KEEPFOLD_REAL_VAULT` is set. The rules for contributors and AI agents are in [CLAUDE.md](CLAUDE.md), and [filemap.md](filemap.md) describes every file.
 
 - **README numbers:** `uv run python scripts/readme_numbers.py && uv run python scripts/readme_charts.py` re-measures everything in [How well it works](#how-well-it-works) on made-up data, redraws the charts and rewrites its tables. Run it on a quiet machine. `readme_numbers.py --quick` is a fast smoke run with small sizes.
+- **Long chat benchmarks:** `uv run python scripts/bench_longmemeval.py --data .bench/longmemeval/longmemeval_s_cleaned.json` and `uv run python scripts/bench_locomo.py --download` score retrieval on LongMemEval-S and LoCoMo (see [Long chat histories](#long-chat-histories)). Their data stays in the git-ignored `.bench/`.
 - **Windows installer:** `uv run python installer/build.py` builds `dist/KeepfoldSetup.exe` (Windows only). The sources are in [installer/](installer/).
 - **The `/keepfold` skill:** edit `skills/keepfold/`, then run `uv run python scripts/build_skills.py` to refresh the plugin copy and `dist/keepfold-skill.zip`.
 - **A demo vault:** `uv run keepfold init <folder>` then `uv run python scripts/make_demo_vault.py <folder>` fills a throwaway vault with Sam, the made-up student, and made-up study history, as in the screenshots. Never point it at a real vault.
