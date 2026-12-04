@@ -7,7 +7,7 @@ from conftest import FakeEmbed
 from test_semantic import ids, idx, root  # noqa: F401  (test_semantic's seeded vault)
 from typer.testing import CliRunner
 
-from keepfold import recall_log, semantic
+from keepfold import logwriter, recall_log, semantic
 from keepfold.cli import app
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -16,6 +16,7 @@ pytestmark = pytest.mark.usefixtures("home")
 
 
 def logged(root):  # noqa: F811
+    logwriter.flush()
     return [json.loads(x) for x in (root / recall_log.FILE).read_text("utf-8").splitlines()]
 
 

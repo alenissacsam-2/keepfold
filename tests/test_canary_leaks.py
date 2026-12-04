@@ -46,6 +46,7 @@ from keepfold import (
     cloudllm,
     dashboard,
     localllm,
+    logwriter,
     mcp_server,
     prime_hook,
     semantic,
@@ -395,6 +396,7 @@ def cli_outputs(root, monkeypatch) -> dict[str, str]:
 def file_outputs(root, opener) -> dict[str, str]:
     cli("browse", "deepen", "--vault", root)  # the cloud runner: cloud-audience sites only
     keepfold = root / ".keepfold"
+    logwriter.flush()
     out = {"Today.md": (root / "Today.md").read_text(encoding="utf-8"),
            "index.md": (root / "index.md").read_text(encoding="utf-8"),
            "export snapshot": dashboard.snapshot(Vault(root), now=NOW),

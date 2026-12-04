@@ -14,7 +14,7 @@ from test_chat_log import lines, live, serve, turn
 from test_quick_capture import app, cap  # noqa: F401 (app: a fixture)
 from test_safety_net import NOW, chat
 
-from keepfold import chat_import, chats, prime_hook, tags
+from keepfold import chat_import, chats, logwriter, prime_hook, tags
 from keepfold import fact_harvest as fh
 from keepfold import safety_net as sn
 from keepfold.events import EventLog
@@ -99,6 +99,7 @@ def test_mcp_off_serves_nothing(root):
     assert out == {"context": "", "next": prime_hook.OFF_LINE}  # no `chat`: nothing to log with
     assert core.excluded is None
     assert len(events(root)) == before
+    logwriter.flush()
     assert not (root / ".keepfold/xray.jsonl").exists()
     # a model's //off in the middle of a line is no //off
     fresh = Keepfold(Vault(root))

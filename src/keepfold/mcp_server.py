@@ -1847,3 +1847,5 @@ def serve(vault: Vault, role: str = "owner", excluded: str | None = None, *,
                 logging.getLogger(__name__).exception("closing the session on exit failed")
         if (index := server.keepfold._index) is not None and index.dirty:
             index.save_snapshot()  # logs, never raises
+        from keepfold import logwriter
+        logwriter.at_exit()  # the X-ray and recall-log rows still queued (atexit would too)

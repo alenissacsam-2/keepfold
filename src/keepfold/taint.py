@@ -495,7 +495,8 @@ def main() -> None:
         out = brain_client.prime(raw, client or "claude-code")  # D12 B2: the running app first
         cold = out is None  # no app to ask, or it refused before acting: the cold path
         if cold:
-            from keepfold import prime_hook
+            from keepfold import logwriter, prime_hook
+            logwriter.EXIT_S = 1.0  # its X-ray rows wait at most this at exit, after the answer
             out, pending = prime_hook.answer(raw, *([client] if client else []), budget=max(
                 prime_hook.BUDGET - (time.monotonic() - start), 0.5))
         if out:
@@ -508,6 +509,7 @@ def main() -> None:
                 "ms": round((time.monotonic() - start) * 1000)})
         if pending is not None and pending.is_alive():
             sys.stdout.flush()  # a prime still running past its budget must not hold the exit
+            logwriter.at_exit()  # os._exit skips atexit: the late X-ray row first
             os._exit(0)
         return
     if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
