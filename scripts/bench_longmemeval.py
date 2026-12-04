@@ -6,7 +6,9 @@ vault in a temp dir gets its haystack the way a real imported AI chat arrives: e
 written as a ChatGPT export conversation (`chats._save`, what `keepfold import-chats <export>`
 does), every turn stamped with the session's haystack date, and `chat_import.run` (what
 `keepfold import-chats --auto` and the app do) turns them into chat pages, so a page holds the
-user's turns only, as shipped. "Today" (recency, keepfold.query's date words) is the
+user's turns only, as shipped. The import runs with every sensitive category pinned cloud
+and none skipped (`taint.pinned`; the data is public), so no session is written private or
+dropped and left out of the index. "Today" (recency, keepfold.query's date words) is the
 question_date. Then each question runs through the shipped surfaces, chats=True since a chat is
 the only source here:
 - search: `semantic.recall` (limit 10, near, as keepfold_recall ranks an unfiltered question);
@@ -49,7 +51,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_search as bs  # noqa: E402  (scripts/: the model loading)
 
-from keepfold import chat_import, chats, semantic  # noqa: E402
+from keepfold import chat_import, chats, semantic, taint  # noqa: E402
+from keepfold.browse import lists  # noqa: E402
 from keepfold.catalog import Catalog  # noqa: E402
 from keepfold.events import EventLog, local_day  # noqa: E402
 from keepfold.index import Index  # noqa: E402
@@ -153,7 +156,12 @@ def make_vault(tmp: Path, q: dict) -> tuple[Path, dict[str, str], dict]:
         convs.append((cid, t.timestamp(), [(x["role"], t.isoformat(), x["content"])
                                            for x in turns]))
     # the user's own folders never: the import reads only this question's export
-    with env(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home), LOCALAPPDATA=str(home),
+    # every category cloud and none skipped: under the default settings a session the import
+    # judges sensitive (health, sexuality) is written private and an adult one is not stored,
+    # so neither enters the index; the data is public
+    with taint.pinned({"browse": {"cloud_categories": list(lists.CATEGORIES),
+                                  "skip_categories": []}}), \
+         env(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home), LOCALAPPDATA=str(home),
              CODEX_HOME=str(home), GEMINI_CLI_HOME=str(home), COPILOT_HOME=str(home),
              KEEPFOLD_CHATS_DIR=str(home / "projects"),
              KEEPFOLD_CHAT_EXPORT_DIR=str(tmp / "exports")):
