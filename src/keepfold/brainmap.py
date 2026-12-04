@@ -497,6 +497,17 @@ def _adjacent(lab: np.ndarray, nl: int) -> np.ndarray:
 
 # ---- colour --------------------------------------------------------------------------------
 
+def _shade(light: float, chroma: float, hue: float, used: list[str]) -> str:
+    """The lobe's colour, a shade darker per clash with `used` (a hue shared by lobes that do
+    not touch). Below lightness -1 every shade is black, so the search stops there and the
+    colour may repeat; without that stop, many grey lobes never ended the build."""
+    c = _hex(light, chroma, hue)
+    while c in used and light > -1:
+        light -= 0.03
+        c = _hex(light, chroma, hue)
+    return c
+
+
 @lru_cache(maxsize=1 << 12)  # a recolour after a lobe reorder asks again for the same shades
 def _hex(light: float, chroma: float, hue: float) -> str:
     """OKLCH to an sRGB hex colour; chroma is reduced until it fits the gamut."""
@@ -1357,11 +1368,7 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
     for k in range(nl):
         light, chroma = ((0.74, 0.07 if kind[k] == "group" else 0.19) if k in hue
                          else (0.55 if ring[k] else 0.70, 0))
-        c = _hex(light, chroma, hue.get(k, 0))
-        while c in color:  # a hue shared by lobes that do not touch: a shade darker
-            light -= 0.03
-            c = _hex(light, chroma, hue.get(k, 0))
-        color.append(c)
+        color.append(_shade(light, chroma, hue.get(k, 0), color))
     return regions, centre, anchor, normal, area, mesh, color
 
 

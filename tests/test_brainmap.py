@@ -636,3 +636,12 @@ def test_born_is_stamped_once_in_the_layout_and_never_in_a_note(made):
     (root / brainmap.LAYOUT).write_text(json.dumps(st), encoding="utf-8")
     b = _brain(root)
     assert not b["stats"]["relayout"] and _born(b)["reborn"] == "2025-03-10"
+
+
+def test_a_lobe_colour_ends_even_when_every_darker_shade_is_taken():
+    # The old loop made a clashing lobe a shade darker until it was unique. A grey lobe darkens
+    # to black, which never becomes unique, so with that many grey lobes the build never ended.
+    taken = [brainmap._hex(light / 100, 0, 0) for light in range(-110, 80)]
+    assert brainmap._shade(0.70, 0, 0, taken) in taken  # it ends; a repeat beats a hang
+    assert brainmap._shade(0.70, 0, 0, []) == brainmap._hex(0.70, 0, 0)  # no clash: unchanged
+    assert brainmap._shade(0.70, 0, 0, [brainmap._hex(0.70, 0, 0)]) == brainmap._hex(0.67, 0, 0)
