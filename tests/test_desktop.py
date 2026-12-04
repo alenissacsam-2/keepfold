@@ -222,7 +222,8 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
     # the hotkey: Windows, a Mac (a FakeCarbon), not Linux off GNOME (conftest: no GNOME here)
     key = {"win32": " (Ctrl+Alt+Space)", "darwin": " (Ctrl+Option+Space)"}.get(sys.platform, "")
     assert seen["menu"] == [("Open Keepfold", True), (f"Quick capture{key}", False),
-                            (desktop.autostart_label(), False), ("Quit", False)]
+                            (desktop.SAVES, False), (desktop.autostart_label(), False),
+                            ("Quit", False)]
     # D-11: nothing starts at login without a click (the guide's box), not even the first start
     assert FakeIcon.made[0].stopped.is_set() and _no_real_run_key == {}
     assert not server.state_file().exists() and server.running_url() is None
@@ -601,8 +602,8 @@ def test_no_tray_host_on_linux_closing_quits_and_the_menu_has_the_tray_items(
     lines = []
     desktop.run(vault, echo=lines.append)
     assert FakeIcon.made == [] and any("no tray icon" in s for s in lines)
-    assert seen["menu"] == ("Keepfold", ["Open Keepfold", "Quick capture", "Start at login",
-                                         None, "Quit"])
+    assert seen["menu"] == ("Keepfold", ["Open Keepfold", "Quick capture", desktop.SAVES,
+                                         "Start at login", None, "Quit"])
     assert seen["closing"] == [True] and seen["quit"] is True
     assert seen["icon"] == str(desktop.ICON_PNG)
     assert not server.state_file().exists()  # the app ended: app.json removed
@@ -951,7 +952,7 @@ def test_label_per_os(monkeypatch, gui):
         assert desktop.autostart_label() == want
         assert desktop.autostart_state()["label"] == want  # the page's label
         icon = desktop._tray(d)  # the tray's item
-        assert [FakeIcon.text(i) for i in icon.menu.items][2] == want
+        assert [FakeIcon.text(i) for i in icon.menu.items][3] == want
         icon.stop()
 
 
