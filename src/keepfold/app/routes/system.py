@@ -248,7 +248,10 @@ class SystemRoutes:
         return {"welcome_done": True}
 
     def backup(self, body: dict) -> dict:
+        from keepfold import backup as backup_mod
         root = self.need_root()
+        if backup_mod.private_files(root):  # D-16: a copy that holds private notes
+            self.need_private()
         return self.jobs.start("Backing up the vault", "vault",
                                lambda job: actions.backup(job, root))
 

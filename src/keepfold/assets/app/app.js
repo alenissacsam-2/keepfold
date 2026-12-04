@@ -793,14 +793,15 @@
         + (cov.off && cov.off.length ? ` · switched off: ${cov.off.join(', ')}` : '') }) : '');
   }
   // the exact passage a source stands for (GET /api/chat/passage, under the switches of now)
-  function passageView(s, p, close) {
+  function passageView(s, p, close, unlock) {
     const kids = p.error ? [h('p', { class: 'ink-3 small', text: p.error })]
       : !p.data ? [h('p', { class: 'thinking', text: 'Opening the passage…' })]
         : [h('div', { class: 'pv-where' }, h('span', { class: 'tag', text: KIND[p.data.kind] || p.data.kind }),
           h('strong', { text: p.data.title || s.path }), p.data.heading ? h('span', { class: 'ink-3', text: `› ${p.data.heading}` }) : ''),
         h('div', { class: 'pv-text', text: p.data.text || '(this part of the page is empty now)' })];
     return h('div', { class: 'passage', role: 'region', 'aria-label': `Passage ${s.n || ''}`.trim() }, ...kids,
-      h('div', { class: 'msg-acts' }, btn('Open the page in Obsidian', () => post('/api/open', { what: 'page', path: s.path }), 'btn quiet'),
+      h('div', { class: 'msg-acts' }, p.data && p.data.locked ? btn('Unlock Private', unlock, 'btn quiet')
+        : btn('Open the page in Obsidian', () => post('/api/open', { what: 'page', path: s.path }), 'btn quiet'),
         btn('Close', close, 'btn quiet')));
   }
   function botMsg(m) {  // {text, sources, searched, model, stopped, facts, coverage, unquoted}; returns the element and its updater
@@ -848,7 +849,9 @@
       };
       el.replaceChildren(who, m.off && !streaming ? offLine(m.off) : '', m.facts ? factsBox(m.facts) : '', body, copy, sourceRow(m.sources, m.searched, open, shown) || '',
         ...evidenceRows(m, streaming, pageLink),
-        shown ? passageView(shown, p, () => open(shown)) : '',
+        shown ? passageView(shown, p, () => open(shown), () => post('/api/home/unlock', {}, (u) => {
+          if (u.unlocked) { const s = shown; shown = p = null; open(s); } else toast(u.message || 'Private items stay hidden.', true);
+        })) : '',
         cov && !streaming ? h('p', { class: 'ink-3 small cov', text: `Read ${cov.read} of ${cov.matched}${cov.more ? '+' : ''} match${cov.matched === 1 && !cov.more ? '' : 'es'}`
           + (cov.also && cov.also.length ? ` · also searched: ${cov.also.join(', ')}` : '') }) : '',
         // quotes no cited passage holds: the model may have made them up

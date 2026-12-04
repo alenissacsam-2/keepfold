@@ -714,7 +714,7 @@ def test_a_citation_opens_its_exact_passage(vault):
     later = chat.passage(vault, "notes/engines.md", at, 100, ask.SOURCES)
     assert later["heading"] == "Gearbox" and later["text"].startswith("Shifting gears")
     browse = next(x for x in found if x["kind"] == "browse")
-    got = chat.passage(vault, browse["path"], browse["at"], browse["len"], ask.SOURCES)
+    got = chat.passage(vault, browse["path"], browse["at"], browse["len"], ask.SOURCES, True)
     assert got["kind"] == "browse" and got["text"]
     assert got["text"] in browse["text"].replace("\r\n", "\n")  # the view drops line ends
     for bad in ("../outside.md", "/etc/x.md", "notes/engines.txt", "notes\\engines.md"):
@@ -742,11 +742,11 @@ def test_a_deep_passage_opens_at_its_own_copy_of_a_repeated_line(vault, monkeypa
 def test_the_passage_view_keeps_to_the_switches(vault):
     _secret(vault)
     on = dict(ask.SOURCES)
-    assert "zanzibarquux" in chat.passage(vault, SECRET, 0, 700, on)["text"]
+    assert "zanzibarquux" in chat.passage(vault, SECRET, 0, 700, on, True)["text"]
     with pytest.raises(PermissionError):
         chat.passage(vault, SECRET, 0, 700, dict(on, private=False))
     priv = "browse/private/browse-private-2026-11-15.md"
-    assert chat.passage(vault, priv, 0, 700, on)["text"]
+    assert chat.passage(vault, priv, 0, 700, on, True)["text"]
     with pytest.raises(PermissionError):
         chat.passage(vault, priv, 0, 700, dict(on, private=False))
     with pytest.raises(PermissionError):

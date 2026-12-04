@@ -777,6 +777,7 @@ def _handler(app: App):
                 # configured local model may start, as for every Chat turn
                 files = app.files.get(body.get("files"))
                 chat.reply(vault, cid, text, localllm.find, emit, cancel, files=files,
+                           settings=app.reply_settings(emit),  # D-16: the Hello pass
                            pages=body.get("pages"))  # UX-B: ids picked with "#"
             except Exception as e:  # noqa: BLE001  (the type only: a message could quote a page)
                 emit({"t": "err", "code": "internal",

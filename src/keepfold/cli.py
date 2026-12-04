@@ -2726,6 +2726,12 @@ def ask_cmd(question: str, vault: VaultOpt = None,
                    "--private` yourself in a terminal window, or ask without --private.",
                    err=True)
         raise typer.Exit(1)
+    if private:  # D-16: reading private notes needs the Hello pass (this process: one prompt)
+        from keepfold.app import hello
+        ok, why = hello.verify()
+        if not ok:
+            typer.echo(f"Refused: {why}", err=True)
+            raise typer.Exit(1)
     try:
         out = ask.ask(_vault(vault), question, private=private)
     except ValueError as e:  # localllm refuses a cloud model or a non-loopback url in config

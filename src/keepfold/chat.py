@@ -1286,7 +1286,10 @@ def _clean(text: str) -> str:
     return "\n".join(render.plain(ln, 10_000) for ln in text.splitlines()).strip()
 
 
-def passage(vault: Vault, path, at, size, sources: dict) -> dict:
+LOCKED_PASSAGE = "Something in your private notes matches. Unlock to see it."
+
+
+def passage(vault: Vault, path, at, size, sources: dict, unlocked: bool = False) -> dict:
     """The passage an answer cited (`ask._passages`' path, at and len): {path, title, kind,
     heading (the last heading above it, "" at the top), text}, at most ask.PASSAGE characters
     from `at` of the page's body, links and images stripped. Under Chat's switches of now, as an
@@ -1324,6 +1327,10 @@ def passage(vault: Vault, path, at, size, sources: dict) -> dict:
     kind = "browse" if path.startswith("browse/") else "chat" if semantic.is_chat(n) else "note"
     if not sources.get(ask._switch({"path": path, "kind": kind, "private": private})):
         raise PermissionError("That page is under a source switch that is off in Chat now.")
+    if (private or path.startswith(PRIVATE_BROWSE_DIR + "/")) and not unlocked:
+        # D-16: the Hello lock (`unlocked`) gates a private page's text; the model read it anyway
+        return {"path": path, "title": "", "kind": kind, "heading": "", "text": LOCKED_PASSAGE,
+                "locked": True}
     body = n["body"]
     heads = [m for m in _HEADING.finditer(body) if m.start() <= at]
     return {"path": path, "title": chat_study._title(n["title"]), "kind": kind,

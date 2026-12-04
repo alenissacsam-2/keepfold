@@ -733,6 +733,8 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
     assert r.exit_code == 1 and "only in a real terminal" in r.output and seen == [False]
     from keepfold import cli as cli_mod
     monkeypatch.setattr(cli_mod, "_tty", lambda: True)
+    from keepfold.app import hello
+    monkeypatch.setattr(hello, "verify", lambda *a: (True, None))  # D-16: the Hello pass
     run("ask", "x", "--private", "--vault", vault)
     assert seen == [False, True]  # private notes and browsing only with --private, at a TTY
     monkeypatch.setattr(ask, "ask", lambda v, q, private: {"error": "no_local_model",

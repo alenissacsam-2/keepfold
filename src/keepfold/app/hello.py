@@ -99,11 +99,12 @@ def _linux_verify(message: str) -> tuple[bool, str | None]:
 
 
 def _front(stop: threading.Event) -> None:
-    """Bring Windows Hello's prompt in front of the app window (it can open behind it): this
-    process lets any process take the foreground, then raises the prompt once it appears."""
+    """Bring Windows Hello's prompt in front of the app window (it can open behind it). This
+    process holds the foreground (the user just clicked its window), so it may raise the prompt
+    itself once it appears; no other process is given the right. If Windows still refuses, the
+    prompt's taskbar button flashes."""
     import ctypes
     user32 = ctypes.windll.user32
-    user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
     end = time.monotonic() + 5
     while not stop.is_set() and time.monotonic() < end:
         hwnd = user32.FindWindowW(HOST, None)
