@@ -8,7 +8,11 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 
 The certificate is issued to SignPath Foundation, so Windows will show "SignPath Foundation" as the publisher, not Keepfold.
 
-## What is signed
+## What is signed today
+
+Nothing is signed with a certificate. The Windows installer has no signature. The Mac app has only an ad-hoc signature (no developer identity, and Apple has not notarized it). The installer and the Mac and Ubuntu release files are published with a `.sha256` checksum, and the app's **Update now** checks the installer against it. The PyPI package is published from GitHub Actions through PyPI trusted publishing.
+
+## What is signed once approved
 
 Once signing is approved, only files built from this repository's own source, by a release build that runs on GitHub-hosted runners from a tagged commit of [alenissacsam-2/keepfold](https://github.com/alenissacsam-2/keepfold). Third-party files that ship inside the installer (Python packages and their libraries) are not signed with this certificate. The Mac and Ubuntu builds are not covered by SignPath.
 
