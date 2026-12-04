@@ -1111,7 +1111,7 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
     across them that is not a link (`rows`: the pages that may take part, in lobe order), among
     pairs of cosine BRIDGE_MIN or more; the N_BRIDGES best: (a, b, CSLS), best first. A matmul
     of the later lobes' rows against each lobe's (the upper triangle in wide blocks: one dense
-    matmul of 1024-row blocks and a CSLS matrix was 6x slower at 20k pages), only the entries
+    matmul of 1024-row blocks and a CSLS matrix was 3-4x slower at 20k pages), only the entries
     near BRIDGE_MIN or above scored; the result is the dense one's to the bit."""
     x, nr, rr = vec[rows], len(rows), r10[rows].astype(np.float32)
     new = np.r_[True, np.diff(pl[rows]) != 0] if nr else np.zeros(0, bool)
