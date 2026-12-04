@@ -54,6 +54,18 @@ def test_two_conversations_scored_per_session(tmp_path):
     assert b.NOTE in md and "| 2 temporal | 1 | 1.000 |" in md
 
 
+def test_a_session_on_a_sensitive_topic_is_still_indexed(tmp_path):
+    """Under the default settings the import writes a health or sexuality session private and
+    out of the index (35 of LoCoMo's 272); the bench pins every category cloud."""
+    b = _bench()
+    conv = json.loads((ROOT / "fixtures" / "locomo_tiny.json").read_text("utf-8"))[0]
+    conv["conversation"]["session_1"][0]["text"] += " The vet wrote down her symptoms."
+    row = b.run_conversation(conv, [("bm25", None, None)], tmp_path / "c")
+    page = next((tmp_path / "c" / "vault").rglob("chat-2023-05-08-*.md")).read_text("utf-8")
+    assert "symptoms" in page and "private: true" not in page
+    assert row["questions"][0]["runs"]["bm25"]["search"]["got"][0] == "conv-a_s1"
+
+
 def test_scores_and_evidence_parsing():
     b = _bench()
     assert b.scores(["x", "a"], ["a", "b"]) == {"R@5": 0.5, "R_all@5": 0.0,

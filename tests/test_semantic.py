@@ -735,6 +735,23 @@ def test_the_low_floor_counts_only_once_a_page_reaches_the_floor(idx, monkeypatc
     assert "pasta" not in ids(hits) and ex["floor"] == 1.5  # nothing at 1.5: no low floor
 
 
+def test_a_chats_search_with_a_hit_fills_its_list_with_near_pages(idx):
+    """LoCoMo: over chats a dialog chunk scores under the floor, so keepfold_recall's list
+    (`near`, `chats`) stopped at its hits. Once a question has a hit, the free slots go to the
+    best of the rest, after every hit, marked near; a question with no hit still gets none."""
+    hits = semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, chats=True, near=True)
+    assert ids(hits) == ["engines", "pasta"]  # pasta: cosine ~0.2, no "motor": under the floors
+    assert [h["match"] for h in hits] == ["similar", "near"]
+    assert hits[1]["score"] < hits[0]["score"]
+    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, near=True)) \
+        == ["engines"]  # not a chats search
+    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, chats=True)) \
+        == ["engines"]  # not keepfold_recall's ranked list
+    assert semantic.recall(idx, "quantum", FakeEmbed(), hops=0, chats=True, near=True) == []
+    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, chats=True,
+                               near=True, keep=lambda i: i != "pasta")) == ["engines"]
+
+
 def test_an_english_model_ranks_a_question_in_another_script_by_its_words(idx, monkeypatch):
     """SEARCH4b: bge-small's cosine for a Devanagari or Malayalam question is noise, so recall
     ranks it by the keyword and phonetic arms alone; a multilingual model keeps its cosine."""
