@@ -1,4 +1,17 @@
 {
+  "0.9.0": {
+    "items": [
+      "AI apps search your memory better. A date in a question is a soft range, so a note from just outside \"last week\" still shows, marked as outside it. \"kal raat maine kya dekha\" and \"innale njan enthokke kandu\" list the day's pages as \"what did I watch yesterday\" does, and \"my most recent mock interview\" puts the pages clearly about it first.",
+      "Chinese search works: a word inside a longer run of characters is found, and Traditional and Simplified characters find each other.",
+      "ID numbers such as Aadhaar, PAN, passport and card numbers are hidden from cloud AI apps. Your vault and your local model keep the full numbers. The switch is on the Connect AI apps page.",
+      "Windows Hello also guards Chat's private notes setting, private pages that Chat cites, backups that hold private pages and keepfold ask --private.",
+      "The app lists what each AI app saved to your memory, with Undo on each. keepfold night on files new chats into your topics while the app is open; the rest wait as cards in Review.",
+      "Faster: a search no longer waits while new pages are embedded, AI apps get Keepfold's tools sooner after starting it, and the brain redraws quickly after a restart."
+    ],
+    "do": [
+      "Restart Claude and your other AI apps once after updating."
+    ]
+  },
   "0.8.0": {
     "items": [
       "Search reads your question before it searches: dates (\"last week\", \"in May\", \"the first time\"), sites (\"on YouTube\"), and whether you want a list or a count. This works in English, Hindi and Malayalam, typed in their own script or in English letters.",
