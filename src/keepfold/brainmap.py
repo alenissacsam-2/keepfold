@@ -14,7 +14,8 @@ words and kept a little apart in a full layout. Fibres are the wikilinks, the cl
 neighbours by meaning (CSLS) and a few bridges (each pair of lobes' closest pages), at most
 MAX_AUTO automatic ones a page, as quadratic Béziers bundled toward the regions' centres. The
 layout persists in `.keepfold/brain-layout.json` and grows incrementally; the app's last blob
-in `.keepfold/brain-blob.json`, read back by a cold start whose inputs are the same. It only
+in `.keepfold/brain-blob.json`, read back by a cold start whose inputs are the same, and what
+its build kept between builds in `.keepfold/brain-memo.json`, for that process's next. It only
 reads the vector cache: it never embeds and never downloads a model.
 
 Builder choices (measured on the real vault, see the report of 17 Nov 2026):
@@ -172,6 +173,9 @@ PARAMS_HASH = hashlib.sha256(json.dumps(
 # constants, this file, the release), so a cold start whose digest matches reads it instead
 # of building again (a view cache, as LAYOUT is)
 BLOB = ".keepfold/brain-blob.json"
+# what that build kept in `memo` (the lobe geometry, each lobe's groups, the nearest pages), under
+# the same digest: the process that read the blob reads it back for its next build (a view cache)
+MEMO = ".keepfold/brain-memo.json"
 try:
     _CODE = [hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), version("keepfold")]
 except (OSError, PackageNotFoundError):  # a frozen build: the constants and inputs still count
@@ -840,6 +844,15 @@ def _apart(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
     return p
 
 
+def _digests(x: np.ndarray) -> np.ndarray:
+    """Each row's 16-byte digest (N x 16 uint8): MEMO keeps these in place of the rows. Two
+    sums of the row's 32-bit words times seeded odd numbers, modulo 2^64: a changed row keeps
+    both with odds of about 2^-66 (a blake2b a row took 7 µs, this 0.5)."""
+    w = np.ascontiguousarray(x).view(np.uint32).astype(np.uint64)
+    mix = np.random.default_rng(7).integers(0, 1 << 63, (w.shape[1], 2), np.uint64) * 2 + 1
+    return np.ascontiguousarray(w @ mix).astype("<u8").view(np.uint8).reshape(-1, 16)
+
+
 def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int
           ) -> tuple[np.ndarray, np.ndarray]:
     """_knn's indices and dot products for rows named `keys`. With `memo`, when only a few rows
@@ -848,6 +861,15 @@ def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int
     Ties are by index, as in _knn; a near-tie may order differently from a full search (the dot
     products come from a different matrix product, equal only to the last bit or so)."""
     old = memo.get("knn") if memo is not None else None
+    if old is not None and old[2].dtype == np.uint8:  # from MEMO: the rows' digests, not rows
+        # an old row is its key's new row while their digests agree, else NaN (it changed)
+        at = {key: i for i, key in enumerate(keys)}
+        j = np.array([at.get(key, -1) for key in old[1]], np.int64)
+        ok = j >= 0
+        ok[ok] = (old[2][ok] == _digests(x[j[ok]])).all(1)
+        rows = np.full((len(j), x.shape[1]), np.nan, x.dtype)
+        rows[ok] = x[j[ok]]
+        old = memo["knn"] = (old[0], old[1], rows, old[3], old[4])
     n = len(keys)
     k = max(0, min(k, n - 1))
     fresh = gone = None
@@ -1200,6 +1222,63 @@ def _write_blob(vault, key: str, out: dict, added: dict) -> None:
         log.warning("brain blob not saved: %s", e)
 
 
+def _memo_text(data) -> str:
+    return json.dumps(data, separators=(",", ":"))
+
+
+def _write_memo(vault, key: str, memo: dict) -> None:
+    """MEMO for the blob stored under `key`: `memo`'s lobe geometry (its mesh is the blob's),
+    each lobe's groups and nearest-page search (its rows' digests; its keys are the blob's
+    embedded pages), and a digest of all that, so a file changed since (a forget's sweep) is not
+    read."""
+    regions, centre, anchor, normal, area, _, color, vol = memo["geometry"][1]
+    k, _, x, idx, sim = memo["knn"]
+    body = {b: [_b64(s, "<f8"), _b64(wt, "<f8")] for b, _, s, wt, _ in regions.values()}
+    text = _memo_text({
+        "geometry": [memo["geometry"][0], body,
+                     [[r, b, j, _b64(q, "<f8")] for r, (b, j, _, _, q) in regions.items()],
+                     *(_b64(a, "<f8") for a in (centre, anchor, normal, area)), color, vol],
+        "groups": [[i, d.hex(), None if g is None else _b64(g, "<i8")]
+                   for (i, d), g in memo["groups"].items()],
+        "knn": [k, _b64(_digests(x), "u1"), _b64(idx, "<u4"), _b64(sim, "<f4")]})
+    try:
+        vault.write_text(vault.root / MEMO, f'{{"key":"{key}","sum":"'
+                         f'{hashlib.sha256(text.encode()).hexdigest()}","memo":{text}}}')
+    except (VaultError, OSError) as e:  # a view cache: the next first build computes them
+        log.warning("brain memo not saved: %s", e)
+
+
+def _read_memo(root, memo: dict) -> None:
+    """MEMO back into `memo` when it was stored with the blob this process read (`memo["blob"]`,
+    `memo["out"]`) and is unchanged since; nothing otherwise."""
+    def arr(s, dtype, *shape):
+        return np.frombuffer(base64.b64decode(s), dtype).reshape(*shape).astype(dtype.lstrip("<"))
+    try:
+        got = json.loads((root / MEMO).read_text(encoding="utf-8"))
+        data = got["memo"]
+        if got["key"] != memo["blob"] or got["sum"] != hashlib.sha256(
+                _memo_text(data).encode()).hexdigest():
+            return
+        gkey, body, regs, centre, anchor, normal, area, color, vol = data["geometry"]
+        sw = {b: (arr(s, "<f8", -1, 3), arr(w, "<f8", -1)) for b, (s, w) in body.items()}
+        regions = {r: (b, j, *sw[b], arr(q, "<f8", -1, 3)) for r, b, j, q in regs}
+        geometry = (gkey, (regions, *(arr(a, "<f8", -1, 3) for a in (centre, anchor, normal)),
+                           arr(area, "<f8", -1), memo["out"]["mesh"], color, vol))
+        groups = {(i, bytes.fromhex(d)): None if g is None else arr(g, "<i8", -1)
+                  for i, d, g in data["groups"]}
+        nodes = memo["out"]["nodes"]
+        has = np.frombuffer(base64.b64decode(nodes["embedded"]), "u1").astype(bool).tolist()
+        keys = [i for i, h in zip(nodes["ids"], has, strict=True) if h]
+        k, rows, idx, sim = data["knn"]
+        knn = (k, keys, arr(rows, "u1", len(keys), 16), arr(idx, "<u4", len(keys), k)
+               .astype(np.int64), arr(sim, "<f4", len(keys), k))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        if not isinstance(e, FileNotFoundError):
+            log.warning("brain memo unreadable, computing it again: %s", e)
+        return
+    memo["geometry"], memo["groups"], memo["knn"] = geometry, groups, knn
+
+
 def _now() -> str:
     """An `added` stamp: UTC to the millisecond, as JavaScript's toISOString writes it."""
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -1303,7 +1382,8 @@ def _sited(lobes: dict, memo: dict | None = None):
 def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = None):
     """What the stored lobes alone decide: each sited lobe's region (pool, cell index, the
     pool's sites and weights, interior samples), the lobes' centres, anchors, normals and areas,
-    the mesh (each vertex takes the lobe of its region in its pool) and the lobe colours."""
+    the mesh (each vertex takes the lobe of its region in its pool), the lobe colours and the
+    volume a sample stands for."""
     nl = len(lid)
     li = {c: k for k, c in enumerate(lid)}
     ring = np.array([lobes[i]["body"] == "ring" for i in lid], bool)
@@ -1369,7 +1449,7 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
         light, chroma = ((0.74, 0.07 if kind[k] == "group" else 0.19) if k in hue
                          else (0.55 if ring[k] else 0.70, 0))
         color.append(_shade(light, chroma, hue.get(k, 0), color))
-    return regions, centre, anchor, normal, area, mesh, color
+    return regions, centre, anchor, normal, area, mesh, color, _samples()[2]
 
 
 # ---- the blob ------------------------------------------------------------------------------
@@ -1384,7 +1464,9 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     then give the same blob object, and the vector cache, the parsed layout, the lobe geometry,
     each lobe's groups and the nearest-page search are reused while their inputs stay the same.
     With `memo` the blob is also stored in BLOB under a digest of its inputs (`_blob_key`),
-    and a process's first build returns the stored one when the digests match."""
+    and a process's first build returns the stored one when the digests match; the memo's
+    geometry, groups and nearest-page search go to MEMO with it, and come back for the next
+    build of the process that read the blob."""
     root, n, nl = vault.root, len(pages), len(clusters)
     inputs = None
     if memo is not None and not relayout:
@@ -1397,7 +1479,10 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             key = _blob_key(inputs, pages)
             if (got := _read_blob(root, key)) is not None:
                 memo["inputs"], memo["out"], memo["blob"] = inputs, got, key
+                memo["restore"] = True  # MEMO, read by the next build that needs it
                 return got
+    if memo is not None and memo.pop("restore", False):
+        _read_memo(root, memo)
     ids = [p["id"] for p in pages]
     at = {i: k for k, i in enumerate(ids)}
     lid = [c["id"] for c in clusters]
@@ -1502,8 +1587,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         hit = (gkey, _geometry(lobes, lid, kind, memo))
         if memo is not None:
             memo["geometry"] = hit
-    regions, centre, anchor, normal, area, mesh, color = hit[1]
-    vol = _samples()[2]
+    regions, centre, anchor, normal, area, mesh, color, vol = hit[1]
 
     # place every page that has no stored position
     pos = np.full((n, 3), np.nan)
@@ -1820,6 +1904,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         key = _blob_key(memo["inputs"], pages)
         if memo.get("blob") != key:
             _write_blob(vault, key, out, st["added"])
+            _write_memo(vault, key, memo)
             memo["blob"] = key
     return out
 
