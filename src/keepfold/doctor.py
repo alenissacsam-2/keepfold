@@ -131,13 +131,25 @@ def _volume(path: Path) -> tuple[str, int, str] | None:
     return root.value, kind, fs.value
 
 
-def _owner_only(sddl: str, me: str) -> bool:
+def _as_me(me: str | None) -> set[str]:
+    """The names this account takes in SDDL: its SID, and "LA" when it is the built-in
+    Administrator (RID 500), which Windows writes by that alias (GitHub's Windows runners)."""
+    return {me, "LA"} if me and me.endswith("-500") else {me} if me else set()
+
+
+def _others(sddl: str, me: str | None) -> list[str]:
+    """The accounts besides `me`, SYSTEM, Administrators and OWNER RIGHTS that the DACL allows."""
+    aces = sddl.partition("D:")[2].partition("(")[2]
+    allowed = {sid for kind, sid in _ACE.findall("(" + aces) if kind.endswith("A")}
+    return sorted(allowed - _as_me(me) - {"SY", _SYSTEM, "BA", _ADMINS, "OW", "S-1-3-4"})
+
+
+def _owner_only(sddl: str, me: str | None) -> bool:
     """The DACL keeps no inherited entry (P) and allows only `me`, SYSTEM, Administrators and
     OWNER RIGHTS (the owner, as Python's `os.mkdir(mode=0o700)` grants it)."""
     flags, _, aces = sddl.partition("D:")[2].partition("(")
     allowed = {sid for kind, sid in _ACE.findall("(" + aces) if kind.endswith("A")}
-    return "P" in flags and me in allowed and allowed <= {
-        me, "SY", _SYSTEM, "BA", _ADMINS, "OW", "S-1-3-4"}
+    return "P" in flags and bool(allowed & _as_me(me)) and not _others(sddl, me)
 
 
 def _acl_plan(root: Path) -> tuple[str | None, str | None]:
@@ -162,7 +174,7 @@ def _acl_plan(root: Path) -> tuple[str | None, str | None]:
     if vol[2] != "NTFS":
         return f"its drive uses {vol[2] or 'a file system'} without NTFS permissions", me
     owner = re.match(r"O:([A-Z]{2}|S-[\d-]+)", _sddl(root))
-    if not me or not owner or owner.group(1) not in (me, "BA", _ADMINS):
+    if not me or not owner or owner.group(1) not in (*_as_me(me), "BA", _ADMINS):
         return "your Windows account does not own it", me
     return None, me
 
@@ -191,9 +203,10 @@ def lock_down(root: Path) -> str | None:
                         f"{(r.stdout + r.stderr).strip()}")
     except (OSError, subprocess.SubprocessError) as e:
         return f"Could not change the permissions of {root}: {e}"
-    if not _owner_only(_sddl(root), me):
-        return (f"Other accounts still have their own entries on {root}; remove them in the "
-                "folder's Properties > Security.")
+    if not _owner_only(sddl := _sddl(root), me):
+        who = f" ({', '.join(o)})" if (o := _others(sddl, me)) else ""
+        return (f"Other accounts still have their own entries on {root}{who}; remove them in "
+                "the folder's Properties > Security.")
     return None
 
 

@@ -4,6 +4,7 @@ generation, one query vector per text, and the model kept while the app's window
 
 import json
 import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -35,11 +36,14 @@ def test_a_search_embeds_no_page_and_the_background_fill_does(vault, monkeypatch
     idx = Index(vault, Catalog.load(vault))
     fake = FakeEmbed()
     started = []
-    real = semantic.fill_later
+    real, real_fill, go = semantic.fill_later, semantic._fill, threading.Event()
     monkeypatch.setattr(semantic, "fill_later", lambda *a: started.append(real(*a)))
+    # the fill thread waits for the checks below, or it may embed pages before they run
+    monkeypatch.setattr(semantic, "_fill", lambda *a: go.wait(10) and real_fill(*a))
     hits = semantic.recall(idx, "vehicle", fake, hops=0)
     assert fake.texts == [Q]  # the query only: no page embedded while the user waits
     assert {h["match"] for h in hits} == {"keyword"} and "pasta" in [h["id"] for h in hits]
+    go.set()
     started[0].join(10)  # the fill thread embeds the missing chunks and saves them
     fake.texts.clear()
     hits = semantic.recall(idx, "vehicle", fake, hops=0)

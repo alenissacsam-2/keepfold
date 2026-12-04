@@ -49,6 +49,7 @@ PROBE = r"""
   await sleep(100);
   out.up = ph();
   await sleep(1500);
+  await until(() => !ph().held && ph().far <= 0.0306);  // a slow runner's springs take longer
   out.released = ph();
   out.cursorAfter = box.style.cursor;
   out.selAfter = b.selected;

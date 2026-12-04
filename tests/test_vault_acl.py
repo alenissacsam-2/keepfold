@@ -47,7 +47,8 @@ def test_vault_acl_new_vault_is_owner_only(tmp_path):
         # pytest's own temp folder adds OWNER RIGHTS (its os.mkdir(mode=0o700)); a folder in
         # the profile has only the three
         sids = {s for _, s in doctor._ACE.findall(doctor._sddl(root))}
-        assert {doctor._my_sid(), "SY", "BA"} <= sids <= {doctor._my_sid(), "SY", "BA", "OW"}
+        mine = doctor._as_me(doctor._my_sid())
+        assert sids & mine and {"SY", "BA"} <= sids <= mine | {"SY", "BA", "OW"}
         aces = icacls(root)
         assert len(aces) == len(sids) and all("(I)" not in a for a in aces), aces  # no inherit
         assert all(a.endswith("(OI)(CI)(F)") for a in aces), aces
@@ -128,7 +129,8 @@ def test_another_owner_is_left_as_it_is(tmp_path, monkeypatch):
 
 @posix_only
 def test_posix_another_owner_is_left_as_it_is(tmp_path, monkeypatch):
-    monkeypatch.setattr(doctor.os, "getuid", lambda: os.getuid() + 1)
+    uid = os.getuid()  # doctor.os is os: the patch must not call itself
+    monkeypatch.setattr(doctor.os, "getuid", lambda: uid + 1)
     root = tmp_path / "v"
     root.mkdir(mode=0o755)
     os.chmod(root, 0o755)
@@ -146,6 +148,10 @@ def test_owner_only_reads_the_dacl():
     assert doctor._owner_only(ok + "(A;OICI;FA;;;OW)", me)  # OWNER RIGHTS: the owner
     assert not doctor._owner_only(f"O:{me}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", me)  # not you
     assert not doctor._owner_only("", me)
+    # the built-in Administrator (RID 500) is written "LA", as on GitHub's Windows runners
+    admin, la = "S-1-5-21-1-2-3-500", "O:BAD:PAI(A;OICI;FA;;;LA)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    assert doctor._owner_only(la, admin) and not doctor._owner_only(la, me)
+    assert doctor._others(la, me) == ["LA"] and doctor._others(la, admin) == []
 
 
 @win_only

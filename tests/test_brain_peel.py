@@ -19,10 +19,14 @@ PROBE = r"""
   const box = document.querySelector('.brain-host').firstElementChild;
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
   const lb = () => b.lobes;
-  // every sample of one number for `ms`: the values seen, the largest, the last state
+  // every sample of one number for `ms`, then on while a lobe still moves (up to 8 s: a slow
+  // runner draws under 30 frames a second, and each frame steps the springs at most 1/30 s):
+  // the values seen, the largest, the last state
   const watch = async (key, ms) => {
     const seen = [];
-    for (const t0 = performance.now(); performance.now() - t0 < ms;) { await sleep(10); seen.push(lb()[key]); }
+    for (const t0 = performance.now(); performance.now() - t0 < ms || (lb().moving && performance.now() - t0 < 8000);) {
+      await sleep(10); seen.push(lb()[key]);
+    }
     return { seen, peak: Math.max(...seen), end: lb() };
   };
   const at = (id) => { const r = box.getBoundingClientRect(), s = b.screenOf(id); return s && [r.left + s.x, r.top + s.y]; };
@@ -48,6 +52,7 @@ PROBE = r"""
   click(at(hub));
   out.click = { sel: b.selected, comets: lb().comets, flares: lb().flares };
   await sleep(1300);
+  await until(() => !lb().comets && !lb().flares);
   out.clickAfter = { comets: lb().comets, flares: lb().flares };
   // a double-click peels its lobe out, then the moved page still picks and grabs
   dbl(at(hub));
@@ -75,6 +80,7 @@ PROBE = r"""
     break;
   }
   await sleep(900);
+  await until(() => !lb().moving);
   out.second = { found: !!second, l: lb(), first: hubLobe };
   esc();
   out.esc = { peeled: lb().peeled, sel: b.selected };
@@ -85,6 +91,7 @@ PROBE = r"""
   await until(() => !b.busy);
   dbl(at(hub));
   await sleep(900);
+  await until(() => !lb().moving);
   out.again = lb();
   dbl(at(hub));
   out.toggle = await watch('max', 900);
@@ -106,7 +113,7 @@ PROBE = r"""
 """  # noqa: E501  (JavaScript)
 
 PEEL = 0.35
-NEAR = 2e-3  # 0.9 s into a ~0.5 s spring: within 0.2 % of the radius (it snaps a little later)
+NEAR = 2e-3  # a settled spring: within 0.2 % of the radius (it snaps a little later)
 
 
 def _near(a, b):
