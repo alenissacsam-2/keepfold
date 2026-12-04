@@ -25,7 +25,7 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 0.9.0, the current release: AI apps search your memory better.** Anything marked *(0.9.0)* is new in it. A date in a question is a soft range, so a note from the day after "last week" still shows, marked as outside it. On 150 questions from the public LongMemEval benchmark, `keepfold_recall` finds a chat holding the answer in its top 10 for 94% of them with keyword search and 96% with Fast, and on LoCoMo's 1,536 questions it puts 90% of the evidence in its top 10. Chinese search works, and a search no longer waits while new pages are embedded. Night filing sorts your chats into topics, the app shows what each AI app saved to your memory with Undo on each, and ID numbers such as Aadhaar and PAN are hidden from cloud AI apps. The numbers are in [How well it works](#how-well-it-works).
+> **New in 0.9.0, the current release: AI apps search your memory better.** Anything marked *(0.9.0)* is new in it. A date in a question is a soft range, so a note from the day after "last week" still shows, marked as outside it. On the 142 answerable questions of a 150-question sample from the public LongMemEval benchmark, `keepfold_recall` finds a chat holding the answer in its top 10 for 94% of them with keyword search and 96% with Fast, and on LoCoMo's 1,536 questions it puts 90% of the evidence in its top 10. Chinese search works, and a search no longer waits while new pages are embedded. Night filing sorts your chats into topics, the app shows what each AI app saved to your memory with Undo on each, and ID numbers such as Aadhaar and PAN are hidden from cloud AI apps. The numbers are in [How well it works](#how-well-it-works).
 >
 > **0.8.0 rebuilt search.** Keepfold reads the dates ("last week", "in May", "the first time"), sites ("on YouTube") and lists or counts in a question before it searches, in English, Hindi and Malayalam, typed in their own script or in English letters. You can also choose the search model in Setup: **Fast** (the default, English first) or **Best for meaning** (better at meaning and at Hindi and Malayalam, with a bigger download). The numbers are in [Search quality](#search-quality), and a [one-minute film](https://youtu.be/QB6aCrqcx60) shows how it all fits together.
 >
@@ -539,7 +539,7 @@ Two public benchmarks test whether search finds the right part of a long chat hi
 
 | Benchmark | Questions | Keyword only | Fast |
 |---|---|---|---|
-| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 150 (a sample, seed 1) | 0.944 | 0.965 |
+| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 142 with an answer, of a 150-question sample (seed 1) | 0.944 | 0.965 |
 | [LoCoMo](https://github.com/snap-research/locomo): share of a question's evidence sessions in `keepfold_recall`'s top 5 / top 10 | 1,536 (categories 1 to 4) | 0.824 / 0.892 | 0.840 / 0.902 |
 
 - A LoCoMo conversation has 19 to 32 sessions, so a random order already puts 0.185 of the evidence in the top 5 and 0.371 in the top 10.
