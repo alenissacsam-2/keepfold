@@ -5,7 +5,8 @@ or the app saved, a chat an import saved, a Night shift entry, and every logged 
 A receipt is one client's writes within a minute (`WINDOW`) of the receipt's first. Nothing is
 stored: receipts are read from the events since a time, and Undo (`undo.undo_receipt`) only
 appends, so an undone receipt reads as undone. Session bookkeeping (open, close, a `keyed`
-dedupe mark, the vault's format stamp) and Undo's own entries are on no receipt.
+dedupe mark, the vault's format stamp), a night proposal (a Review card: nothing changes until
+the owner clicks) and Undo's own entries are on no receipt.
 
 Shown text follows Tonight (`tonight._shown`): a line or page on a private page, a hidden
 subject or a private browse page is counted, never named; a guess reads "(ask)". A night
@@ -26,6 +27,7 @@ UNDO_FOR = 3600  # seconds: the toast's Undo (PLAN 4.1); the feed's has no limit
 LINES_MAX = 5  # shown lines per receipt; the counts hold the rest
 NOTES = ("added", "patched")  # a change event that wrote (`keyed`, `format`: bookkeeping)
 READS = ("access",)  # log kinds that record a read (keepfold_as_me's audit), never a write
+PROPOSED = ("proposed",)  # a night proposal writes no page: Review approves or dismisses it
 
 
 def _payload(e: dict) -> dict:
@@ -41,7 +43,7 @@ def writes(e: dict) -> bool:
     p = _payload(e)
     if kind == "change":
         return p.get("note") in NOTES and isinstance(p.get("change"), dict)
-    return not (kind == "log" and p.get("kind") in READS)
+    return not (kind == "log" and p.get("kind") in READS + PROPOSED)
 
 
 def client(e: dict, apps: dict) -> str:
