@@ -1,0 +1,47 @@
+[
+  {
+    "_note": "Made up for tests/test_bench_locomo.py in LoCoMo's locomo10.json shape; not from the real dataset.",
+    "sample_id": "conv-a",
+    "conversation": {
+      "speaker_a": "Asha",
+      "speaker_b": "Ben",
+      "session_1_date_time": "1:56 pm on 8 May, 2023",
+      "session_1": [
+        {"speaker": "Asha", "dia_id": "D1:1", "text": "I adopted a grey kitten named Pebble last weekend."},
+        {"speaker": "Ben", "dia_id": "D1:2", "text": "Lovely! Does Pebble chase string?"}
+      ],
+      "session_2_date_time": "7:10 pm on 20 May, 2023",
+      "session_2": [
+        {"speaker": "Ben", "dia_id": "D2:1", "text": "I finally finished the marathon in Lisbon.",
+         "blip_caption": "a runner crossing a finish line"},
+        {"speaker": "Asha", "dia_id": "D2:2", "text": "Congratulations, that course is hilly."}
+      ],
+      "session_3_date_time": "9:00 am on 2 June, 2023",
+      "session_3": []
+    },
+    "qa": [
+      {"question": "What is the name of Asha's kitten?", "answer": "Pebble", "evidence": ["D1:1"], "category": 4},
+      {"question": "Where did Ben run a marathon?", "answer": "Lisbon", "evidence": ["D2:1"], "category": 4},
+      {"question": "Which pets and races came up?", "answer": "a kitten and a marathon", "evidence": ["D1:1; D2:1"], "category": 1},
+      {"question": "What is Ben's favourite colour?", "adversarial_answer": "grey", "evidence": [], "category": 5}
+    ]
+  },
+  {
+    "sample_id": "conv-b",
+    "conversation": {
+      "speaker_a": "Chen",
+      "speaker_b": "Dara",
+      "session_1_date_time": "10:00 am on 1 March, 2023",
+      "session_1": [
+        {"speaker": "Chen", "dia_id": "D1:1", "text": "My violin recital is next Friday."}
+      ],
+      "session_2_date_time": "4:30 pm on 15 March, 2023",
+      "session_2": [
+        {"speaker": "Dara", "dia_id": "D2:1", "text": "I planted tomatoes and basil in the garden."}
+      ]
+    },
+    "qa": [
+      {"question": "What did Dara plant in the garden?", "answer": "tomatoes and basil", "evidence": ["D2:1"], "category": 2}
+    ]
+  }
+]
