@@ -4,6 +4,7 @@
 - `docs/tools.md`: MCP tool and event schemas
 - `docs/GUIDE.md`, `docs/INSTALL.md`, `docs/SETUP.md`, `docs/PRIVACY.md`: the user guide, install, setup details and privacy
 - `docs/CONNECT.md`: connecting each AI app on a new laptop (Claude Desktop, the Code tab, Claude Code in a terminal, Cursor, VS Code, Codex CLI, Gemini CLI, the rest): what to install first, what Keepfold writes, the instructions to paste (`packs.USE_TEXT`), a check and fixes per app
+- `docs/STABILITY.md`: what 1.x keeps the same (vault format, events, config keys, CLI, rules-file markers, the MCP contract snapshot) and the deprecation rule; `tests/test_docs_claims.py` checks every command, config key, tool and file it names exists
 - `docs/images/`: README screenshots, from the made-up demo vault (`scripts/make_demo_vault.py`)
 - `pyproject.toml`: project metadata, dependencies, `keepfold` console script, ruff config; the sdist is an allow-list and the PyPI README gets absolute GitHub links (hatch-fancy-pypi-readme)
 - `server.json`: the MCP Registry entry (`mcp-publisher publish`): the PyPI package run as `keepfold mcp`; README.md's `mcp-name` line proves the PyPI ownership. The client is asked for the vault folder (`KEEPFOLD_VAULT`, required), as a registry install has no config

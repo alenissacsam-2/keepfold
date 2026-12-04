@@ -33,6 +33,8 @@ While the app runs, it asks GitHub for the newest Keepfold version a minute afte
 - **Keepfold 0.1.0** has no update button. Download the newest `KeepfoldSetup.exe` from the **Releases** page once and run it; it updates in place, and from then on the button works.
 - **Installed from the repository (sections 3 and 4):** the button shows the command to run instead: `git pull` in your Keepfold-app folder, then `uv tool install --editable . --reinstall` (section 11). A fixed (non-editable) copy installed with `uv tool install --force --reinstall "<folder>"` gets the same command with that line, so it stays a fixed copy.
 
+What stays the same between versions, and how long a feature is kept before it goes, is in [STABILITY.md](STABILITY.md).
+
 ### Coming from Cortex
 
 Keepfold was called Cortex before 0.6.2. The old names stop working (there are no aliases), and 0.6.2 moves what you had over by itself the first time it runs.
