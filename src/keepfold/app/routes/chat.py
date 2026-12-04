@@ -38,6 +38,21 @@ class ChatRoutes:
         if not self.private_unlocked and not (r := self.unlock({}))["unlocked"]:
             raise ValueError(r["message"] or "Private items stay hidden.")
 
+    def reply_settings(self, emit) -> dict | None:
+        """The settings one Chat reply runs with. Chat's saved private switch outlives the
+        session, so the first reply of a locked session asks for the pass; refused, it runs
+        with private off and says so. None: the saved settings as they are."""
+        from keepfold import chat
+        s = chat.get_settings()
+        if not s["sources"]["private"] or self.private_unlocked:
+            return None
+        try:
+            self.need_private()
+            return None
+        except ValueError as e:
+            emit({"t": "step", "s": f"{e} Answering without your private notes"})
+            return {**s, "sources": {**s["sources"], "private": False}}
+
     def chat_state(self) -> dict:
         """What the Chat page needs to open: the missing pieces (search model, local model),
         the model's name, the settings and the past chats."""

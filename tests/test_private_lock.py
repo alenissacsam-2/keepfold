@@ -112,3 +112,30 @@ def test_ask_private_needs_the_unlock(vault_app, prompts, monkeypatch):
     prompts.asked = 0
     assert CliRunner().invoke(cli_mod.app, ["ask", "x", "--vault", str(vault_app.root)]
                               ).exit_code == 0 and prompts.asked == 0  # public: no prompt
+
+
+def _reply(app, runner, emit):
+    import threading
+    from datetime import date
+    chat.reply(app._vault(), None, "car motor", runner, emit, threading.Event(),
+               settings=app.reply_settings(emit), today=date(2026, 11, 18))
+
+
+def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages(
+        vault_app, prompts):
+    from test_chat import Stream
+    app, events = vault_app, []
+    assert chat.get_settings()["sources"]["private"] is True  # saved from an earlier session
+    s = Stream("ollama", ["It is in [1]."])
+    try:
+        prompts.answer = (False, "Cancelled; private items stay hidden.")
+        _reply(app, s.runner(), events.append)
+        assert prompts.asked == 1 and "zanzibarquux" not in str(s.bodies[-1])
+        assert any("Answering without your private notes" in e.get("s", "") for e in events)
+        prompts.answer = (True, None)
+        _reply(app, s.runner(), events.append)
+        assert prompts.asked == 2 and "zanzibarquux" in str(s.bodies[-1])
+        _reply(app, s.runner(), events.append)  # unlocked: no second prompt
+        assert prompts.asked == 2
+    finally:
+        s.close()
