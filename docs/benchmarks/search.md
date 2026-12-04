@@ -62,6 +62,23 @@ Until now the benchmark had no browsing history, so Chat's answers from it score
 
 Chat now ranks pages the way `keepfold_recall` does, with one difference: with Fast, `keepfold_recall`'s own list also takes near misses (pages a little under the meaning floor, once some page clears it), while Chat keeps the floor, because near misses cost Chat on the tuning questions. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
 
+## Long chats: LoCoMo (4 Dec 2026)
+
+[`scripts/bench_locomo.py`](../../scripts/bench_locomo.py) imports each of LoCoMo's 10 long conversations as chat pages, one page per session, and checks whether `keepfold_recall` with `chats=true` puts a question's evidence sessions in its top 5 and top 10 (R@5 and R@10, 1,536 questions in categories 1 to 4, retrieval only). Fast returned fewer than 10 sessions on many questions. There were two causes.
+
+- **The benchmark hid sessions.** The chat import judged 35 of the 272 sessions sensitive (22 health, 13 sexuality) and, under the default privacy settings, wrote them as private pages, which search never sees. So 273 questions had evidence in a session that no search could return, and in one conversation only 2 of 19 sessions could be found. These private sessions explain 280 of the 392 questions (all categories) where Fast search found no evidence session at all. The data is public and made up, so the benchmark now imports it with every category allowed. Keepfold's own privacy defaults did not change.
+- **The meaning floor cut the lists.** A question rarely reaches Fast's floor (0.62) against a long dialog passage, so a search over chats often stopped at its one or two keyword hits. Now, when a search with `chats=true` has at least one hit, the free places in its list go to the best other pages, scored without the floors, after every hit and marked `near`. A question with no hit still gets none, and a search without `chats=true` is unchanged.
+
+| `keepfold_recall`, R@5 / R@10 | Keyword only | Fast |
+|---|---|---|
+| Before (published) | 0.708 / 0.763 | 0.720 / 0.766 |
+| Every session searchable | 0.824 / 0.892 | 0.838 / 0.898 |
+| And the near places | 0.824 / 0.892 | **0.840 / 0.902** |
+
+Search alone with Fast went from 0.808 / 0.876 to 0.814 / 0.895 with the near places. Keyword only has no meaning floor, so it did not move. A random order scores 0.185 / 0.371. Run files: `locomo-20261204-223006-df3ece3` (every session searchable) and `locomo-20261204-220409` (the near places), with the published run as the first row.
+
+On this page's benchmark the default search (`chats=false`) did not change on any model or surface (`search-20261204-211556` and `search-20261204-220256`). Run with `--chats`, Fast search alone went from 0.814 to 0.818 on all 134 questions with an answer (+0.004, 95% interval [+0.001, +0.009], 4 up and none down), and the share of no-answer questions with no hits stayed the same (`search-20261204-211842` and `search-20261204-222603`). The near places add about 0.5 ms to a search at the median, measured by alternating the two versions question by question on the same vaults.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
