@@ -66,6 +66,7 @@ SECRET_RES = [
     # .env lines: UPPER_CASE names ending in KEY / TOKEN / SECRET / PASSWORD, or PASSWORD alone
     re.compile(r"^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)"
                + _qv(12), re.MULTILINE),
+    re.compile(r"\bkft_[A-Za-z0-9_-]{43}"),  # a Keepfold Business team token (TEAM-SERVER §6.2)
 ]
 
 

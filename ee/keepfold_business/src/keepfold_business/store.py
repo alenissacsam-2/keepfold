@@ -1,0 +1,390 @@
+"""Server state in `server/team.db` (design §2.1): users, identities, local credentials, web
+sessions, tokens, spaces, grants and settings. Never a vault: nothing an AI app writes can change
+policy.
+
+Every call opens its own connection (WAL, secure_delete=ON, foreign_keys=ON) and reads in
+autocommit, so a change made by another process (the CLI) is seen on the next call. Every write
+that changes who may see what bumps `policy_gen` in the same transaction; `policy.view_for` and
+`tokens.Verifier` key their caches on it.
+
+Times are UTC text, `YYYY-MM-DDTHH:MM:SSZ`, which sorts as it compares."""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+from ulid import ULID
+
+ROLES = ("admin", "member", "viewer")
+STATUSES = ("invited", "active", "disabled", "deleted")
+PERMS = ("read", "write", "steward")  # each includes the ones before it
+SPACE_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,80}$")  # vault.ID_RE
+RESERVED = ("users", "server")
+USER_RE = re.compile(r"^u-[0-9a-z]{26}$")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL CHECK (role IN ('admin','member','viewer')),
+  status TEXT NOT NULL CHECK (status IN ('invited','active','disabled','deleted')),
+  created_at TEXT NOT NULL, disabled_at TEXT);
+CREATE TABLE IF NOT EXISTS identities (
+  issuer TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
+  email_at_bind TEXT, created_at TEXT NOT NULL, PRIMARY KEY (issuer, subject));
+CREATE TABLE IF NOT EXISTS local_creds (
+  user_id TEXT PRIMARY KEY REFERENCES users(id), pw TEXT, totp_secret TEXT,
+  totp_on INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0, locked_until TEXT);
+CREATE TABLE IF NOT EXISTS web_sessions (
+  id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), csrf TEXT NOT NULL,
+  created TEXT NOT NULL, last_seen TEXT NOT NULL, expires TEXT NOT NULL, ip TEXT);
+CREATE TABLE IF NOT EXISTS tokens (
+  id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL REFERENCES users(id),
+  label TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL,
+  expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT, revoked_by TEXT);
+CREATE TABLE IF NOT EXISTS spaces (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, retention_days INTEGER, created_at TEXT NOT NULL,
+  deleted_at TEXT);
+CREATE TABLE IF NOT EXISTS grants (
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, principal TEXT NOT NULL,
+  perm TEXT NOT NULL CHECK (perm IN ('read','write','steward')), granted_by TEXT NOT NULL,
+  granted_at TEXT NOT NULL, PRIMARY KEY (space_id, principal));
+CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
+CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
+CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
+CREATE INDEX IF NOT EXISTS grants_principal ON grants(principal);
+"""
+
+_READY: set[Path] = set()
+_ready_lock = threading.Lock()
+local_bumps = 0  # policy_gen bumps made by this process: lets caches drop at once, no query
+
+
+def now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def db_path(root: Path) -> Path:
+    return Path(root) / "server" / "team.db"
+
+
+class Store:
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.path = db_path(root)
+
+    # ---- plumbing ---------------------------------------------------------------------------
+
+    def _con(self) -> sqlite3.Connection:
+        con = sqlite3.connect(self.path, timeout=10, isolation_level=None)  # autocommit reads
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys=ON")
+        con.execute("PRAGMA secure_delete=ON")
+        if self.path not in _READY:
+            with _ready_lock:
+                con.execute("PRAGMA journal_mode=WAL")
+                con.executescript(SCHEMA)
+                _READY.add(self.path)
+        return con
+
+    def _one(self, sql: str, *args) -> dict | None:
+        with closing(self._con()) as con:
+            row = con.execute(sql, args).fetchone()
+        return dict(row) if row else None
+
+    def _all(self, sql: str, *args) -> list[dict]:
+        with closing(self._con()) as con:
+            return [dict(r) for r in con.execute(sql, args)]
+
+    @contextmanager
+    def tx(self, bump: bool = False) -> Iterator[sqlite3.Connection]:
+        """One write transaction (BEGIN IMMEDIATE); `bump` raises policy_gen inside it."""
+        global local_bumps
+        with closing(self._con()) as con:
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                yield con
+                if bump:
+                    _bump(con)
+                con.execute("COMMIT")
+            except BaseException:
+                if con.in_transaction:
+                    con.execute("ROLLBACK")
+                raise
+        if bump:
+            local_bumps += 1
+
+    # ---- settings, policy_gen ---------------------------------------------------------------
+
+    def get(self, key: str, default: str | None = None) -> str | None:
+        row = self._one("SELECT value FROM settings WHERE key=?", key)
+        return row["value"] if row else default
+
+    def set(self, key: str, value: str, bump: bool = False) -> None:
+        with self.tx(bump=bump) as con:
+            con.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, str(value)))
+
+    def gen(self) -> int:
+        return int(self.get("policy_gen", "0"))
+
+    def bump(self) -> int:
+        with self.tx(bump=True):
+            pass
+        return self.gen()
+
+    def active_count(self) -> int:
+        return self._one("SELECT count(*) AS n FROM users WHERE status='active'")["n"]
+
+    # ---- users ------------------------------------------------------------------------------
+
+    def _seat(self) -> None:
+        """Refuse one more active user past the seats or the evaluation cap (design §7.3); no
+        current user is cut off. shortcut: two activations at the same instant can both pass;
+        it is a seat count, not an access boundary."""
+        from keepfold_business import license
+        from keepfold_business.policy import Denied
+        if not license.can_activate(self.root, self.active_count()):
+            raise Denied("license")
+
+    def users_add(self, email: str, name: str = "", role: str = "member",
+                  status: str = "active") -> str:
+        """A new user (`u-` + a ULID, never reused); `status="invited"` for one who has not
+        signed in yet. An active one takes a seat (Denied("license") past the cap)."""
+        email = email.strip().lower()
+        if "@" not in email or role not in ROLES or status not in STATUSES:
+            raise ValueError("a user needs an email, a known role and a known status")
+        if status == "active":
+            self._seat()
+        uid = f"u-{str(ULID()).lower()}"
+        try:
+            with self.tx(bump=True) as con:
+                con.execute("INSERT INTO users (id, email, name, role, status, created_at) "
+                            "VALUES (?, ?, ?, ?, ?, ?)", (uid, email, name, role, status, now()))
+        except sqlite3.IntegrityError as e:
+            raise ValueError("a user with that email exists") from e
+        return uid
+
+    def users_get(self, user_id: str) -> dict | None:
+        return self._one("SELECT * FROM users WHERE id=?", user_id)
+
+    def users_by_email(self, email: str) -> dict | None:
+        return self._one("SELECT * FROM users WHERE email=? AND status != 'deleted'",
+                         email.strip().lower())
+
+    def users_list(self, status: str | None = None) -> list[dict]:
+        if status:
+            return self._all("SELECT * FROM users WHERE status=? ORDER BY created_at", status)
+        return self._all("SELECT * FROM users ORDER BY created_at")
+
+    def users_set(self, user_id: str, *, role: str | None = None, status: str | None = None,
+                  name: str | None = None) -> bool:
+        """Change a user's role, status or name. Activating checks the seat cap; disabling or
+        deleting ends their web sessions in the same transaction. False: no such user."""
+        old = self.users_get(user_id)
+        if old is None:
+            return False
+        if (role and role not in ROLES) or (status and status not in STATUSES):
+            raise ValueError("unknown role or status")
+        if old["status"] == "deleted" and status not in (None, "deleted"):
+            raise ValueError("a deleted user stays deleted; add them again for a new id")
+        if status == "active" and old["status"] != "active":
+            self._seat()
+        with self.tx(bump=True) as con:
+            if role:
+                con.execute("UPDATE users SET role=? WHERE id=?", (role, user_id))
+            if name is not None:
+                con.execute("UPDATE users SET name=? WHERE id=?", (name, user_id))
+            if status:
+                off = status in ("disabled", "deleted")
+                con.execute("UPDATE users SET status=?, disabled_at=? WHERE id=?",
+                            (status, now() if off else None, user_id))
+                if off:
+                    con.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,))
+        return True
+
+    def users_delete(self, user_id: str) -> bool:
+        """Mark a user deleted: the row and id stay, so the id is never given out again."""
+        return self.users_set(user_id, status="deleted")
+
+    # ---- identities, local credentials, web sessions (B4) ----------------------------------
+
+    def identities_bind(self, issuer: str, subject: str, user_id: str, email: str) -> None:
+        try:
+            with self.tx() as con:
+                con.execute("INSERT INTO identities VALUES (?, ?, ?, ?, ?)",
+                            (issuer, subject, user_id, email.strip().lower(), now()))
+        except sqlite3.IntegrityError as e:
+            raise ValueError("that identity is bound already, or the user is unknown") from e
+
+    def identities_get(self, issuer: str, subject: str) -> dict | None:
+        return self._one("SELECT * FROM identities WHERE issuer=? AND subject=?", issuer, subject)
+
+    def identities_for(self, user_id: str) -> list[dict]:
+        return self._all("SELECT * FROM identities WHERE user_id=?", user_id)
+
+    def identities_remove(self, issuer: str, subject: str) -> bool:
+        with self.tx() as con:
+            return con.execute("DELETE FROM identities WHERE issuer=? AND subject=?",
+                               (issuer, subject)).rowcount > 0
+
+    CRED_FIELDS = ("pw", "totp_secret", "totp_on", "failures", "locked_until")
+
+    def creds_get(self, user_id: str) -> dict | None:
+        return self._one("SELECT * FROM local_creds WHERE user_id=?", user_id)
+
+    def creds_set(self, user_id: str, **fields) -> None:
+        """Insert or update the named fields of a user's local credentials."""
+        if not fields or set(fields) - set(self.CRED_FIELDS):
+            raise ValueError(f"credential fields are {self.CRED_FIELDS}")
+        cols = ", ".join(fields)
+        sets = ", ".join(f"{k}=excluded.{k}" for k in fields)
+        with self.tx() as con:
+            con.execute(f"INSERT INTO local_creds (user_id, {cols}) VALUES (?{', ?' * len(fields)})"
+                        f" ON CONFLICT(user_id) DO UPDATE SET {sets}",
+                        (user_id, *fields.values()))
+
+    def sessions_add(self, id_hash: str, user_id: str, csrf: str, expires: str,
+                     ip: str | None = None) -> None:
+        t = now()
+        with self.tx() as con:
+            con.execute("INSERT INTO web_sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (id_hash, user_id, csrf, t, t, expires, ip))
+
+    def sessions_get(self, id_hash: str) -> dict | None:
+        return self._one("SELECT * FROM web_sessions WHERE id_hash=?", id_hash)
+
+    def sessions_touch(self, id_hash: str) -> None:
+        with self.tx() as con:
+            con.execute("UPDATE web_sessions SET last_seen=? WHERE id_hash=?", (now(), id_hash))
+
+    def sessions_remove(self, *, id_hash: str | None = None, user_id: str | None = None) -> int:
+        if (id_hash is None) == (user_id is None):
+            raise ValueError("give one of id_hash or user_id")
+        col, val = ("id_hash", id_hash) if id_hash else ("user_id", user_id)
+        with self.tx() as con:
+            return con.execute(f"DELETE FROM web_sessions WHERE {col}=?", (val,)).rowcount
+
+    # ---- tokens (tokens.py) -----------------------------------------------------------------
+
+    def tokens_add(self, token_id: str, hash_: str, user_id: str, label: str, created_by: str,
+                   expires_at: str) -> None:
+        with self.tx() as con:
+            con.execute("INSERT INTO tokens (id, hash, user_id, label, created_at, created_by, "
+                        "expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (token_id, hash_, user_id, label, now(), created_by, expires_at))
+
+    def tokens_check(self, hash_: str) -> dict | None:
+        """The token row with its user's status and the kill switch, in one read."""
+        return self._one(
+            "SELECT t.*, u.status AS user_status, "
+            "(SELECT value FROM settings WHERE key='kill') AS kill "
+            "FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash=?", hash_)
+
+    def tokens_used(self, token_id: str) -> None:
+        with self.tx() as con:
+            con.execute("UPDATE tokens SET last_used_at=? WHERE id=?", (now(), token_id))
+
+    def tokens_list(self, user_id: str | None = None, live: bool = False) -> list[dict]:
+        """Tokens (never their hashes), newest first; `live`: not revoked and not expired."""
+        sql = ("SELECT id, user_id, label, created_at, created_by, expires_at, last_used_at, "
+               "revoked_at, revoked_by FROM tokens WHERE 1=1")
+        args: list = []
+        if user_id:
+            sql, args = sql + " AND user_id=?", [user_id]
+        if live:
+            sql, args = sql + " AND revoked_at IS NULL AND expires_at > ?", [*args, now()]
+        return self._all(sql + " ORDER BY created_at DESC, id DESC", *args)
+
+    def tokens_revoke(self, by: str, *, token_id: str | None = None,
+                      user_id: str | None = None, all: bool = False) -> list[str]:  # noqa: A002
+        if sum((token_id is not None, user_id is not None, bool(all))) != 1:
+            raise ValueError("give exactly one of token_id, user_id or all")
+        where, args = (("id=?", (token_id,)) if token_id else
+                       ("user_id=?", (user_id,)) if user_id else ("1=1", ()))
+        with self.tx(bump=True) as con:
+            ids = [r["id"] for r in con.execute(
+                f"SELECT id FROM tokens WHERE {where} AND revoked_at IS NULL", args)]
+            con.executemany("UPDATE tokens SET revoked_at=?, revoked_by=? WHERE id=?",
+                            [(now(), by, i) for i in ids])
+        return ids
+
+    # ---- spaces and grants ------------------------------------------------------------------
+
+    def spaces_add(self, sid: str, name: str, retention_days: int | None = None) -> None:
+        if not SPACE_RE.match(sid) or sid in RESERVED or sid.startswith("u-"):
+            raise ValueError("a space id is a lowercase slug, not users, server or u-…")
+        try:
+            with self.tx(bump=True) as con:
+                con.execute("INSERT INTO spaces VALUES (?, ?, ?, ?, NULL)",
+                            (sid, name, retention_days, now()))
+        except sqlite3.IntegrityError as e:
+            raise ValueError("that space id is taken (ids are never reused)") from e
+
+    def spaces_get(self, sid: str) -> dict | None:
+        return self._one("SELECT * FROM spaces WHERE id=?", sid)
+
+    def spaces_list(self, include_deleted: bool = False) -> list[dict]:
+        where = "" if include_deleted else " WHERE deleted_at IS NULL"
+        return self._all(f"SELECT * FROM spaces{where} ORDER BY id")
+
+    def spaces_set(self, sid: str, **fields) -> bool:
+        """Change a space's `name` and/or `retention_days` (None: keep forever)."""
+        if not fields or set(fields) - {"name", "retention_days"}:
+            raise ValueError("a space's name and retention_days can change")
+        sets = ", ".join(f"{k}=?" for k in fields)
+        with self.tx(bump=True) as con:
+            return con.execute(f"UPDATE spaces SET {sets} WHERE id=?",
+                               (*fields.values(), sid)).rowcount > 0
+
+    def spaces_delete(self, sid: str) -> bool:
+        """Mark a space deleted (its id is never reused); its grants stop counting at once."""
+        with self.tx(bump=True) as con:
+            return con.execute("UPDATE spaces SET deleted_at=? WHERE id=? AND deleted_at IS NULL",
+                               (now(), sid)).rowcount > 0
+
+    def grants_add(self, sid: str, principal: str, perm: str, by: str) -> None:
+        """Grant `perm` on space `sid` to a user id or `*` (every active user); replaces the
+        principal's earlier grant on that space."""
+        if perm not in PERMS or not (principal == "*" or USER_RE.match(principal)):
+            raise ValueError("a grant is read, write or steward, to u-… or *")
+        try:
+            with self.tx(bump=True) as con:
+                con.execute("INSERT OR REPLACE INTO grants VALUES (?, ?, ?, ?, ?)",
+                            (sid, principal, perm, by, now()))
+        except sqlite3.IntegrityError as e:
+            raise ValueError("no such space") from e
+
+    def grants_remove(self, sid: str, principal: str) -> bool:
+        with self.tx(bump=True) as con:
+            return con.execute("DELETE FROM grants WHERE space_id=? AND principal=?",
+                               (sid, principal)).rowcount > 0
+
+    def grants_list(self, sid: str | None = None) -> list[dict]:
+        if sid:
+            return self._all("SELECT * FROM grants WHERE space_id=? ORDER BY principal", sid)
+        return self._all("SELECT * FROM grants ORDER BY space_id, principal")
+
+    def view_rows(self, user_id: str) -> tuple[int, dict | None, list[dict]]:
+        """(policy_gen, the user, their grants on live spaces, `*` included), read together."""
+        with closing(self._con()) as con:
+            con.execute("BEGIN")  # one snapshot for the three reads
+            try:
+                g = con.execute("SELECT value FROM settings WHERE key='policy_gen'").fetchone()
+                u = con.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+                grants = con.execute(
+                    "SELECT g.space_id, g.perm FROM grants g JOIN spaces s ON s.id = g.space_id "
+                    "WHERE s.deleted_at IS NULL AND g.principal IN (?, '*')", (user_id,)).fetchall()
+            finally:
+                con.execute("COMMIT")
+        return int(g[0]) if g else 0, dict(u) if u else None, [dict(r) for r in grants]
+
+
+def _bump(con: sqlite3.Connection) -> None:
+    con.execute("INSERT INTO settings VALUES ('policy_gen', '1') ON CONFLICT(key) DO UPDATE "
+                "SET value = CAST(value AS INTEGER) + 1")
