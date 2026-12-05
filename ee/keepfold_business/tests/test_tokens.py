@@ -189,5 +189,11 @@ def test_cli(team_root, capsys, monkeypatch):
     assert tokens.cli_token(["issue", "bob@firm.test"]) == 1
     assert cli_users(["list"]) == 0 and "disabled" in capsys.readouterr().out
     assert tokens.cli_token(["issue", "nobody@firm.test"]) == 1
+    from keepfold_business.cli import app  # `keepfold business token|kill|users` reach these
+    from typer.testing import CliRunner
+    out = CliRunner().invoke(app, ["kill", "status", "--root", str(team_root)])
+    assert out.exit_code == 0 and "off" in out.output
+    assert CliRunner().invoke(app, ["users", "list", "--root", str(team_root)]).exit_code == 0
+    assert CliRunner().invoke(app, ["token", "list", "--root", str(team_root)]).exit_code == 0
     monkeypatch.setenv("KEEPFOLD_TEAM_ROOT", str(team_root / "nowhere"))
     assert tokens.cli_kill(["status"]) == 2

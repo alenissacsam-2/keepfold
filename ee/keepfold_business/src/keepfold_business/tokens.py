@@ -177,6 +177,11 @@ class Verifier:
 
 # ---- the CLI (`keepfold business token ...` and `kill ...`, through cli.py) ---------------------
 
+ROOT = argparse.ArgumentParser(add_help=False)  # `--root` before or after the subcommand
+ROOT.add_argument("--root", default=argparse.SUPPRESS,
+                  help="The team root (default: KEEPFOLD_TEAM_ROOT or this folder).")
+
+
 def cli_store(root: str | None) -> Store | None:
     from keepfold_business.license import _team_root
     found = _team_root(Path(root) if root else None)
@@ -191,24 +196,23 @@ def cli_user(store: Store, who: str) -> dict | None:
 
 
 def cli_token(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="keepfold business token",
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business token",
                                  description="Issue, list and revoke member tokens.")
-    ap.add_argument("--root", help="The team root (default: KEEPFOLD_TEAM_ROOT or this folder).")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("issue", help="Make a token for a user; it is shown once.")
+    p = sub.add_parser("issue", help="Make a token for a user; it is shown once.", parents=[ROOT])
     p.add_argument("user", help="The user's id (u-...) or email.")
     p.add_argument("--label", default="cli", help="Where it will be used, e.g. laptop.")
     p.add_argument("--days", type=int, default=TTL_DAYS)
-    p = sub.add_parser("list", help="List tokens (never the tokens themselves).")
+    p = sub.add_parser("list", help="List tokens (never the tokens themselves).", parents=[ROOT])
     p.add_argument("--user", help="Only this user's (id or email).")
     p.add_argument("--live", action="store_true", help="Only those not revoked or expired.")
-    p = sub.add_parser("revoke", help="Revoke a token, a user's tokens, or all.")
+    p = sub.add_parser("revoke", help="Revoke a token, a user's tokens, or all.", parents=[ROOT])
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("token_id", nargs="?", help="The token's id (t-...).")
     g.add_argument("--user", help="Every token of this user (id or email).")
     g.add_argument("--all", action="store_true", help="Every token of every user.")
     a = ap.parse_args(args)
-    if (store := cli_store(a.root)) is None:
+    if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
     if a.cmd == "issue":
         if (u := cli_user(store, a.user)) is None:
@@ -246,12 +250,11 @@ def cli_token(args: list[str]) -> int:
 
 
 def cli_kill(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="keepfold business kill",
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business kill",
                                  description="The kill switch: refuse every token at once.")
     ap.add_argument("state", choices=("on", "off", "status"))
-    ap.add_argument("--root", help="The team root (default: KEEPFOLD_TEAM_ROOT or this folder).")
     a = ap.parse_args(args)
-    if (store := cli_store(a.root)) is None:
+    if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
     if a.state != "status":
         kill(store, a.state == "on", by="cli")

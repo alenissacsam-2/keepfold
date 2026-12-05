@@ -8,26 +8,25 @@ import argparse
 
 from keepfold_business.policy import Denied
 from keepfold_business.store import ROLES
-from keepfold_business.tokens import audit, cli_store, cli_user
+from keepfold_business.tokens import ROOT, audit, cli_store, cli_user
 
 
 def cli_users(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="keepfold business users",
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business users",
                                  description="Add, list, disable and enable users; set roles.")
-    ap.add_argument("--root", help="The team root (default: KEEPFOLD_TEAM_ROOT or this folder).")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("add", help="Add an active user (takes a seat).")
+    p = sub.add_parser("add", help="Add an active user (takes a seat).", parents=[ROOT])
     p.add_argument("email")
     p.add_argument("--name", default="")
     p.add_argument("--role", choices=ROLES, default="member")
-    sub.add_parser("list", help="List users.")
-    p = sub.add_parser("role", help="Set a user's role.")
+    sub.add_parser("list", help="List users.", parents=[ROOT])
+    p = sub.add_parser("role", help="Set a user's role.", parents=[ROOT])
     p.add_argument("user", help="The user's id (u-...) or email.")
     p.add_argument("role", choices=ROLES)
     for cmd in ("disable", "enable"):
-        sub.add_parser(cmd, help=f"{cmd.title()} a user.").add_argument("user")
+        sub.add_parser(cmd, help=f"{cmd.title()} a user.", parents=[ROOT]).add_argument("user")
     a = ap.parse_args(args)
-    if (store := cli_store(a.root)) is None:
+    if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
     if a.cmd == "list":
         for u in store.users_list():
