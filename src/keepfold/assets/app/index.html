@@ -26,6 +26,7 @@
       <option value="llm">Local model</option>
       <option value="browse">Browsing</option>
       <option value="about">About you</option>
+      <option value="business" id="business-option" hidden>Business</option>
     </optgroup>
     <optgroup label="Check">
       <option value="status">Status</option>
@@ -64,6 +65,7 @@
       <button type="button" data-s="llm">Local model</button>
       <button type="button" data-s="browse">Browsing</button>
       <button type="button" data-s="about">About you</button>
+      <button type="button" data-s="business" id="nav-business" hidden>Business</button>
     </div>
     <p class="side-head" id="side-check">Check</p>
     <div class="side-group" role="group" aria-labelledby="side-check">
@@ -122,6 +124,11 @@
       <h1 tabindex="-1">About you</h1>
       <p class="lede">What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.</p>
       <div id="about"></div>
+    </section>
+    <section id="s-business" hidden tabindex="-1">
+      <h1 tabindex="-1">Business</h1>
+      <p class="lede">Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.</p>
+      <div id="business"></div>
     </section>
     <section id="s-vault" hidden tabindex="-1">
       <h1 tabindex="-1">Dashboard and vault</h1>

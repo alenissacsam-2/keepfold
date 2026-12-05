@@ -11,7 +11,18 @@
   history.replaceState(null, '', '/manage' + location.hash);
   const $ = (id) => document.getElementById(id);
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about'];
+  const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about', 'business'];
+  // PLAN §10: what you use Keepfold for. Unasked or unknown reads as student, today's app. The
+  // Business screen is in the menu only for business; the choice never changes a note.
+  const EDITIONS = [['student', 'Studying', 'Exams, courses and placements: reviews, tests and your next question.'],
+    ['personal', 'My own life and work', 'One memory for every AI app: today, open loops, people, chats and your journal.'],
+    ['business', 'My team or company', 'Everything in Personal, plus a team server your firm’s AI apps share.']];
+  let EDITION = 'student';
+  const biz = { choice: null };  // what the Business screen did last (Status's card says it)
+  function setEdition(e) {
+    EDITION = EDITIONS.some((x) => x[0] === e) ? e : 'student';
+    for (const id of ['nav-business', 'business-option']) if ($(id)) $(id).hidden = EDITION !== 'business';
+  }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // resolves once the page shows (now if it does): hidden (the tray, minimised), nothing polls
   const shown = () => new Promise((r) => {
@@ -535,6 +546,7 @@
     put('status', wn.show && wn.show.length ? newsBoard(wn.show, true) : null,
       board('This computer', { note: ['checked ', dm(hm, 2, hm)], btn: ['Check again', () => load('status', true)] },
         ...(rows.length ? rows : [note('Nothing to check yet. Check again in a moment.')])),
+      editionBoard(),
       d.first_run ? null : chatImportBoard(d.chat_import !== false),
       d.first_run ? null : quickCaptureBoard(),
       d.update ? updatesBoard(d.update, wn.current) : null,
@@ -542,6 +554,18 @@
         h('summary', { text: 'Where Keepfold connects' }),
         h('ul', { class: 'pad' }, d.connects.map((t) => h('li', { text: t })))) : null,
       d.issue_url ? reportBoard(d.issue_url) : null);
+  }
+  // Status's card for Personal and Business: which Keepfold this is, and where to change it
+  // (Student is today's app and shows no card)
+  const BIZ_WORDS = { solo: 'Just you for now', server: 'The team server was set up on this computer', joined: 'You joined a team' };
+  function editionBoard() {
+    if (EDITION === 'student') return null;
+    const [, name, what] = EDITIONS.find((x) => x[0] === EDITION);
+    const sub = `${what} Study and placement screens are off; your notes are unchanged.`
+      + (EDITION === 'business' && BIZ_WORDS[biz.choice] ? ` ${BIZ_WORDS[biz.choice]}.` : '');
+    return board('Edition', {}, row(name, EDITION === 'business' ? 'Business' : 'Personal', sub, [
+      btn('Change', () => show('about', true)),
+      EDITION === 'business' ? btn('Business screen', () => show('business', true)) : null].filter(Boolean)));
   }
   /* Something not working?: the details come from the server (no paths or notes); nothing is sent from here */
   // the text is fetched with the board, so the click only writes the clipboard (a fetch first
@@ -2753,7 +2777,7 @@
   // since, ticks: the last screen's start and the X-ray calls seen after it; autostart, updates:
   // its two boxes (null until Setup's answer gives their defaults)
   const wg = { step: 1, d: null, open: false, done: false, mine: false, job: null, at: 0, path: null,
-    picks: [], touched: false, answers: {}, saved: false, embed: false, embedded: false, embedWait: false, after: null,
+    picks: [], edition: null, touched: false, answers: {}, saved: false, embed: false, embedded: false, embedWait: false, after: null,
     unticked: [], running: [], later: [], restarted: [], cn: null, pickup: null,
     since: null, ticks: { a: null, b: null }, timer: 0, gen: 0, autostart: null, updates: null };
   async function wgJob(path, body) {
@@ -2779,6 +2803,14 @@
     wg.picks = wg.picks.includes(id) ? wg.picks.filter((p) => p !== id) : [...wg.picks, id];
     wgDraw();
   }
+  // the first question, asked once: the user's pick; else the answer already in the config; else
+  // mapped from the picks (studying or learning is Student, any other pick Personal; intent.edition_for)
+  function wgEdition(d) {
+    if (wg.edition) return wg.edition;
+    if (d && d.edition && d.edition.asked) return d.edition.value;
+    return !wg.picks.length ? null : wg.picks.includes('student') || wg.picks.includes('learning') ? 'student' : 'personal';
+  }
+  function wgEditionPick(id) { wg.edition = id; wgDraw(); }
   const wgEnter = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); wgNext(); } };
   function wgYou(d) {
     if (!d) return [note('Loading…')];
@@ -2813,7 +2845,8 @@
     const d = wg.d;
     if (!d) return null;
     const answers = Object.fromEntries(wgAsks(d).map((p) => [p, (wg.answers[p] || '').trim()]).filter((x) => x[1]));
-    const save = () => post('/api/setup/intent', { picks: wg.picks, answers }, () => { wg.saved = true; wgMove(1); });
+    const ed = wgEdition(d);
+    const save = () => post('/api/setup/intent', { picks: wg.picks, answers, ...(ed ? { edition: ed } : {}) }, () => { if (ed) setEdition(ed); wg.saved = true; wgMove(1); });
     if (d.vault.done) return save();
     wg.after = save;
     return wgJob('/api/setup/vault', { path: wg.path ?? (d.vault.moved ? '' : d.vault.path || d.vault.default) });
@@ -3016,12 +3049,21 @@
     else p.textContent = `${j.name}: done.`;
     return p;
   }
+  // "What will you use Keepfold for?": one choice; it sets Home and the screens, never a note
+  function wgEditionGroup(d) {
+    const now = wgEdition(d), w = EDITIONS.find((x) => x[0] === now);
+    return h('div', { class: 'wg-edition' },
+      h('p', { class: 'wg-lead', text: 'What will you use Keepfold for?' }),
+      h('div', { class: 'wg-picks', role: 'group', 'aria-label': 'What will you use Keepfold for?' }, EDITIONS.map(([id, label]) =>
+        btn(label, () => wgEditionPick(id), 'chip', { id: 'wg-ed-' + id, 'aria-pressed': String(now === id) }))),
+      h('p', { class: 'help', id: 'wg-ed-help', text: (w ? w[2] + ' ' : '') + 'You can change this later in About you.' }));
+  }
   function wgSteps(d) {
     const wait = [note('Loading…')];
     return [
       // PLAN §13.1: the picks, at most two follow-ups, the notes folder and the search model box
       ['What brings you to Keepfold?', 'Keepfold keeps what you tell it in a folder on this computer. You own it. Nothing is sent anywhere.',
-        !!d && d.vault.done, [h('p', { class: 'help', text: '(pick any)' }),
+        !!d && d.vault.done, [wgEditionGroup(d), h('p', { class: 'help', text: '(pick any)' }),
           h('div', { class: 'wg-picks', role: 'group', 'aria-label': 'What brings you to Keepfold?' }, WG_PICKS.map(([id, label]) =>
             btn(label, () => wgPick(id), 'chip', { id: 'wg-pick-' + id, 'aria-pressed': String(wg.picks.includes(id)) }))),
           ...wgYou(d)]],
@@ -3069,18 +3111,21 @@
 
   /* ---- About you (PLAN §13.1): the picks, the goal lines and the starter playbooks. Every
      text a note or a template holds is set as text. The picks stay on this page. ---- */
-  const about = { d: null, picks: null, ticks: null, edit: null };
+  const about = { d: null, picks: null, ticks: null, edit: null, edition: null };
   async function aboutDo(path, body, said) {
     const r = await post(path, body);
     if (!r) return;
     if (r.picks) about.d.picks = r.picks;
     if (r.goals) about.d.goals = r.goals;
+    if (r.edition) { about.d.edition = r.edition; about.edition = r.edition; setEdition(r.edition); }
     about.edit = null;
     if (said) toast.ok(said);
     renderAbout(about.d);
   }
   function renderAbout(d) {
     about.d = d;
+    setEdition(d.edition);
+    about.edition = about.edition || d.edition;
     about.picks = about.picks || [...d.picks];
     about.ticks = about.ticks || new Set(d.playbooks.filter((p) => p.ticked).map((p) => p.id));
     const chips = WG_PICKS.map(([id, label]) => btn(label, () => {
@@ -3119,10 +3164,44 @@
         for (const p of d.playbooks) if (about.ticks.has(p.id) && await post('/api/playbooks/copy', { id: p.id })) n++;
         if (n) toast.ok(n === 1 ? 'Copied 1 playbook.' : `Copied ${n} playbooks.`);
       }, 'btn lit')));
-    put('about', picks, goalBoard, gallery);
+    const editions = board('What you use Keepfold for', {},
+      h('p', { class: 'help pad', text: 'This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.' }),
+      h('div', { class: 'wg-picks pad', role: 'group', 'aria-label': 'What will you use Keepfold for?' }, EDITIONS.map(([id, label]) =>
+        btn(label, () => { about.edition = id; renderAbout(d); }, 'chip', { id: 'about-ed-' + id, 'aria-pressed': String(about.edition === id) }))),
+      h('p', { class: 'help pad', text: EDITIONS.find((x) => x[0] === about.edition)[2] }),
+      h('div', { class: 'pad' }, btn('Save', () => aboutDo('/api/about/edition', { edition: about.edition }, 'Saved. Home changes the next time you open it.'), 'btn lit', { disabled: about.edition === d.edition })));
+    put('about', editions, picks, goalBoard, gallery);
   }
 
-  const RENDER = { tonight: renderTonight, setup: renderSetup, chat: renderChat, status: renderStatus, review: renderReview, xray: renderXray, connect: renderConnect, llm: renderLlm, browse: renderBrowse, vault: renderVault, about: renderAbout };
+  /* ---- Business (PLAN §10, C3): three choices for a team. Nothing is installed from here; the
+     team server and the join flow are the business package's. ---- */
+  const BIZ = { url: '', code: '' };
+  function renderBusiness(d) {
+    setEdition(d.edition);
+    biz.choice = d.choice;
+    const url = h('input', { type: 'text', id: 'biz-url', value: BIZ.url, placeholder: 'https://team.example.com:8443', spellcheck: 'false', 'aria-label': 'The team’s address' });
+    const code = h('input', { type: 'text', id: 'biz-code', value: BIZ.code, placeholder: 'The join code from the team page', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Join code' });
+    url.addEventListener('input', () => { BIZ.url = url.value; });
+    code.addEventListener('input', () => { BIZ.code = code.value; });
+    const need = d.installed ? null : row('The team server is a separate package', null,
+      'The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.', null);
+    const server = row('Run the team server on this computer', d.choice === 'server' ? 'Set up' : null,
+      `Makes the team folder ${d.root}, starts the server and shows the link for the first admin. Other people join with its address.`,
+      [btn('Set up the team server', () => confirmDialog('Run the team server here?', 'Set up', [
+        h('p', { class: 'ink-2', text: `Keepfold will make ${d.root}, start the team server on this computer and show the link that sets up the first admin.` })],
+      () => job('/api/business/server', {})), 'btn lit', { disabled: !d.installed })]);
+    const join = !d.installed || d.join ? row('Join a team', d.choice === 'joined' ? 'Joined' : null,
+      'Paste the team’s address and the join code its admin gave you. Your AI apps then use the team’s memory.',
+      [btn('Join', () => job('/api/business/join', { url: BIZ.url, code: BIZ.code }), 'btn lit', { disabled: !d.installed })])
+      : row('Join a team', null, 'Coming in this release.', null);
+    const joinFields = d.installed && d.join ? h('div', { class: 'pad field' }, url, code) : null;
+    const solo = row('Just me for now', d.choice === 'solo' ? 'Chosen' : null,
+      'Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready.',
+      [btn('Just me for now', () => post('/api/business/solo', {}, () => { toast.ok('Saved.'); load('business'); }))]);
+    put('business', board('Your team', {}, need, server, join, joinFields, solo));
+  }
+
+  const RENDER = { tonight: renderTonight, setup: renderSetup, chat: renderChat, status: renderStatus, review: renderReview, xray: renderXray, connect: renderConnect, llm: renderLlm, browse: renderBrowse, vault: renderVault, about: renderAbout, business: renderBusiness };
 
   /* ---- Local only (PLAN 4.3, G19): the header badge and what can leave this PC ---- */
   // words the owner has yet to approve (LOCAL run 2's commit message lists them)
@@ -3212,6 +3291,7 @@
     if (other) other.addEventListener('close', () => { if (!wg.open && !wg.done) wgAuto(); }, { once: true });
     else wgOpen(1, d);
   };
+  api('/api/business').then((b) => { setEdition(b.edition); biz.choice = b.choice || null; }, () => {});
   api('/api/app/welcome').then((w) => {
     // the nav's Review count, only once a vault exists (without one /api/review answers 400)
     if (w.vault && current !== 'review') api('/api/review').then((d) => badge(d.count), () => {});

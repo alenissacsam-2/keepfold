@@ -60,17 +60,20 @@ class HomeRoutes:
     def _home_prefs(self, home: dict) -> dict:
         """`home_layout` and `first_run_hidden` from config.yaml; while Get started shows,
         `connected`: an AI app is connected, as Setup's Connect step reads it."""
-        from keepfold import dashboard, intent
+        from keepfold import dashboard, flags, intent
         from keepfold.app import desktop
         from keepfold.vault import Vault
         a = desktop._app_cfg()
         picks = intent.load(Vault(self.need_root()))
+        edition = flags.edition()
         out = {"home_layout": dashboard.home_layout({"app": a}),
                "first_run_hidden": a.get("first_run_hidden") is True,
                # PLAN §13.1: the picks order Home's boards and show Study from day one; they
                # stay in this answer (the page's own), never in prime, context or the X-ray
-               "pick_order": intent.group_order(picks)}
-        if "student" in picks or "learning" in picks:
+               "pick_order": intent.group_order(picks),
+               # PLAN §10: Personal and Business get their own Home and no Study
+               "edition": edition}
+        if edition == "student" and ("student" in picks or "learning" in picks):
             out["studies"] = True
         if home.get("get_started") and not out["first_run_hidden"]:
             entry = self.entry()
@@ -104,7 +107,8 @@ class HomeRoutes:
 
     # ---- Settings, About you (PLAN §13.1): the picks, the goal lines and the playbook gallery ----
     GET = {"/api/about": "about"}
-    POST = {"/api/about/picks": "about_picks", "/api/about/goal": "about_goal"}
+    POST = {"/api/about/picks": "about_picks", "/api/about/goal": "about_goal",
+            "/api/about/edition": "about_edition"}
 
     @staticmethod
     def _goals(v) -> list[dict]:
@@ -113,15 +117,24 @@ class HomeRoutes:
                 if r["page"] == "goals" and r["section"].lower() == "now" and r["status"] == "live"]
 
     def about(self) -> dict:
-        from keepfold import intent
+        from keepfold import flags, intent
         from keepfold.app.routes.playbooks import templates
         from keepfold.vault import Vault
         v = Vault(self.need_root())
         picks = intent.load(v)
         ticks = intent.playbook_ticks(picks)
-        return {"picks": picks, "goals": self._goals(v), "max_chars": intent.MAX_CHARS,
+        return {"picks": picks, "edition": flags.edition(), "goals": self._goals(v),
+                "max_chars": intent.MAX_CHARS,
                 "playbooks": [{"id": i, "title": t, "summary": s, "ticked": i in ticks}
                               for i, (t, s, _) in templates().items()]}
+
+    def about_edition(self, body: dict) -> dict:
+        """Change the edition (Settings): config.yaml only. Notes and events are never touched,
+        so switching back brings every screen back as it was."""
+        from keepfold import flags
+        if not isinstance(body, dict) or set(body) != {"edition"}:
+            raise ValueError("send edition only.")
+        return {"edition": flags.set_edition(body["edition"])}
 
     def about_picks(self, body: dict) -> dict:
         """Change the picks: only `.keepfold/intent.json`, through keepfold.vault."""

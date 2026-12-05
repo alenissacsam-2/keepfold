@@ -37,6 +37,19 @@ The Claude desktop **Chat tab** gets the same tools but no automatic prime, so t
 
 **Cursor** has hooks too, but its prompt hook can only allow or block a message, not add to it, so Cursor still relies on its rules file to call `keepfold_prime`.
 
+### Which Keepfold: Studying, My own life and work, or My team or company
+
+The first run asks one question, "What will you use Keepfold for?", and you can change the answer any time under **About you** in the app. It is stored as `edition:` in `~/.keepfold/config.yaml`. If you never answered, Keepfold behaves as **Studying**, exactly as before.
+
+| | Studying | My own life and work | My team or company |
+|---|---|---|---|
+| Home | reviews, tests coming up, the next question, placements | what you did today, open loops, people, recent AI chats, your journal | the same as My own life and work |
+| Study tab and placements | on (when you study) | off | off |
+| Tools your AI apps are offered | all | all except `keepfold_start`, `keepfold_ask`, `keepfold_grade`, `keepfold_end` | the same as My own life and work |
+| Business screen in the app | no | no | yes: run the team server on this computer, join a team, or just you for now |
+
+Switching never touches your notes or history. It changes what Home and the app show and which tools `tools/list` names (a tool called by name still works), so switching back brings everything back as it was. The team server is a separate package (`keepfold-business`); Keepfold never installs it by itself.
+
 ---
 
 ## 2. The `/keepfold` commands

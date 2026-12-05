@@ -1638,8 +1638,14 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     if hooks is not None:
         add_instructions(server, hooks.instructions)
     # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
-    add_profile(server, lambda client: profiles.tools(vault, client),
-                lambda profile, out: _shape(profile, out, _study_open(core)),
+    def shape(profile: str, out: dict) -> None:
+        _shape(profile, out, _study_open(core))
+        # PLAN §10: no study tools listed in Personal and Business (a team server reads no
+        # home folder, so only the local server asks)
+        if hooks is None and "tools" in out and (off := profiles.unlisted()):
+            out["tools"] = [t for t in out["tools"] if t.get("name") not in off]
+
+    add_profile(server, lambda client: profiles.tools(vault, client), shape,
                 lambda pick, name, args: route(name, args, lambda: pick() == "five"))
     add_contract(server)  # D7 §4.1: an unknown argument is refused, never dropped
     return server

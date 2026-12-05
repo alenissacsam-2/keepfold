@@ -26,6 +26,7 @@ from keepfold import (
     brainmap,
     chat_pages,
     claims,
+    flags,
     index,
     know,
     learning_eval,
@@ -144,7 +145,10 @@ def studies(vault: Vault, events: list[dict], notes: dict | None = None) -> bool
     """Whether the person studies: any concept, track (study plan) or assessment page, private
     ones too, or any grade not voided (a removed sample's seed grades are voided). A fold over
     pages and events, never stored. `notes`, build_data's parsed notes by kind; without them
-    the kind folders are only listed."""
+    the kind folders are only listed. Never in the Personal or Business edition (flags.edition):
+    the study layer is off there, and the notes and events stay as they are."""
+    if flags.edition() != "student":
+        return False
     if any(notes[k] if notes is not None else vault.note_paths(k) for k in STUDY_KINDS):
         return True
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
