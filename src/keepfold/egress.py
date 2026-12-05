@@ -9,8 +9,10 @@ call; its last run on this machine is kept in ~/.keepfold/egress-runs.json, neve
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
+import sys
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -148,3 +150,76 @@ def summary() -> list[str]:
             whens.setdefault((e.dest, e.what), []).append(e.when)
     return [f"{dest}: {what}. {(w := ', or '.join(ws))[0].upper()}{w[1:]}."
             for (dest, what), ws in whens.items()]
+
+
+# ---- the zero-egress guard (Business edition, design §1.7) ---------------------------------
+# A process that must never reach the internet (the team server) calls `guard()`: from then on a
+# connect to an address outside the private ranges raises EgressBlocked. It watches the
+# interpreter's `socket.connect` audit event, so it covers every library that connects through a
+# Python socket; DNS goes to the OS resolver untouched. shortcut: asyncio's Windows default loop
+# connects with ConnectEx, which raises no such event; the team server makes no outbound asyncio
+# connections, and its one outbound call (OIDC) uses urllib.
+
+PRIVATE = tuple(ipaddress.ip_network(n) for n in (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+    "::1/128", "fe80::/10", "fc00::/7"))
+
+
+class EgressBlocked(OSError):
+    """A connection outside loopback, RFC 1918, link-local and fc00::/7 while the guard is on."""
+
+
+def is_private(host: str) -> bool:
+    """Is the address literal `host` inside the private ranges? A name is not (resolve it first)."""
+    try:
+        ip = ipaddress.ip_address(host.split("%")[0].strip("[]"))
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return any(ip in n for n in PRIVATE)
+
+
+_depth = 0
+_hooked = False
+_glock = threading.Lock()
+
+
+def _audit(event: str, args: tuple) -> None:
+    if _depth and event == "socket.connect":
+        addr = args[1]
+        host = str(addr[0]) if isinstance(addr, tuple) and addr else None  # not AF_UNIX
+        if host is not None and host != "localhost" and not is_private(host):
+            raise EgressBlocked(f"zero egress: a connection to {host} was blocked")
+
+
+class _Guard:
+    """What `guard()` returns: active from creation until `release()` (or the end of a `with`)."""
+
+    def __init__(self) -> None:
+        global _depth, _hooked
+        with _glock:
+            if not _hooked:  # an audit hook cannot be removed; `_depth` switches it
+                sys.addaudithook(_audit)
+                _hooked = True
+            _depth += 1
+        self.live = True
+
+    def release(self) -> None:
+        global _depth
+        with _glock:
+            if self.live:
+                self.live = False
+                _depth -= 1
+
+    def __enter__(self) -> _Guard:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.release()
+
+
+def guard() -> _Guard:
+    """Turn the guard on for this process. Call it for good (the team server), or use it as a
+    context manager (`with egress.guard():`) to switch it off again."""
+    return _Guard()

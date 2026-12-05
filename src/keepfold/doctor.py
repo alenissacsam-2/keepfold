@@ -18,7 +18,7 @@ from keepfold.clients import claude_desktop_config_paths
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX_CHARS
 from keepfold.events import EventLog
 from keepfold.session import _git, git_choice, git_exe
-from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault
+from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError
 
 
 def connects() -> list[str]:
@@ -226,6 +226,65 @@ def check_vault_acl(root: Path) -> tuple[str, str, str, str]:
     if why:
         return "WARN", ACL_NAME, f"{detail}; Keepfold leaves it as it is: {why}", ""
     return "WARN", ACL_NAME, detail, f"{ACL_FIX}; then {who} can open it."
+
+
+# ---- full-disk encryption, and a business vault with no business package -----------
+
+def is_business(root: Path) -> bool:
+    """Is `root` a Keepfold Business vault (a team space)? shortcut: reads the marker directly
+    until seams.py (C1) lands; then call seams.business_mode."""
+    return (Path(root) / ".keepfold" / "business.json").is_file()
+
+
+def check_fde(path: Path, what: str, *, strict: bool = False, runner=None,
+              system: str | None = None) -> tuple[str, str, str, str]:
+    """Is the disk under `path` encrypted (BitLocker, FileVault, LUKS/dm-crypt, ZFS)? PASS when on;
+    otherwise WARN (FAIL when `strict`: a business vault, which the team server refuses to run
+    from). Unknown (a probe that cannot tell) counts as off. `what` names the folder."""
+    from keepfold import fde
+
+    name = f"Disk encryption ({what})"
+    s = fde.status(path, **({"runner": runner} if runner else {}), system=system)
+    if s.on:
+        return "PASS", name, f"{s.method}: {s.detail}", ""
+    return ("FAIL" if strict else "WARN", name,
+            f"{s.state}: {s.detail}. Anyone holding a lost or retired disk could read it",
+            fde.how_to(system))
+
+
+def check_business(root: Path, *, runner=None, system: str | None = None
+                   ) -> list[tuple[str, str, str, str]]:
+    """The rows for `keepfold doctor`: disk encryption for the vault and for the backup folder
+    (when one can be named), and, for a business vault, whether the business package that
+    enforces its permissions is installed."""
+    from importlib.metadata import entry_points
+
+    from keepfold import backup
+
+    root = Path(root).resolve()
+    strict = is_business(root)
+    rows = [check_fde(root, "vault", strict=strict, runner=runner, system=system)]
+    try:
+        rows.append(check_fde(backup.folder(root), "backups", strict=strict, runner=runner,
+                              system=system))
+    except VaultError:  # backup.folder is inside the vault: the backup rows say so
+        pass
+    if strict:
+        name = "Business package"
+        found = entry_points(group="keepfold.business", name="filter")
+        loads = False
+        for ep in found:
+            try:
+                ep.load()
+                loads = True
+            except Exception:  # any failure to load means no enforcement
+                pass
+        rows.append(("PASS", name, "keepfold-business is installed", "") if loads else
+                    ("FAIL", name, f"{root} is a business vault with no business package: "
+                     "nothing in it can be read",
+                     "Install keepfold-business, or release the vault with "
+                     "`keepfold vault release <path>`"))
+    return rows
 
 
 def _old_repo(root: Path) -> bool:
