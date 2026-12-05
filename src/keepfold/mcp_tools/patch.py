@@ -7,7 +7,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from keepfold import access, chats, claims, loops, render, review, voice
+from keepfold import access, chats, claims, loops, planner, render, review, voice
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day
 from keepfold.index import _wrap, link_targets
@@ -308,6 +308,9 @@ class PatchTools:
                 if not text.strip().isdigit():
                     raise invalid("current_day must be a whole number.")
                 value = int(text)
+            elif kind == "application" and target in planner.RULE_FIELDS:
+                value = planner.check_rules({target: text})[target]
+                value = ", ".join(value) if isinstance(value, list) else value  # one string
             self.vault.set_field(kind, nid, target, value)
         else:
             changed = self.vault.check_item(kind, nid, target, text)

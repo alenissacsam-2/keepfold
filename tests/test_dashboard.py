@@ -32,7 +32,7 @@ KEYS = {"as_of", "day", "plans", "counts", "today", "plan_cleared", "first_run",
         "mistakes", "graph", "details", "history", "vault_name", "pages", "owner", "clusters",
         "counts_by_kind", "loops", "follow_ups", "resurface", "you", "help", "brain",
         "confidence", "today_ids", "studies", "imported", "leeches", "exam_suggestions",
-        "signals", "recent_signals", "get_started", "unsettled"}
+        "signals", "recent_signals", "get_started", "unsettled", "applications", "oa_errors"}
 ASSETS = Path(dashboard.__file__).parent / "assets"
 JS = (ASSETS / "dashboard.js").read_text(encoding="utf-8")
 # its header comment names the sinks it avoids; comments are not code
