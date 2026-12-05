@@ -12,7 +12,8 @@ REPO = Path(__file__).resolve().parents[2]
 SKILL = ("skills", "keepfold", "SKILL.md")  # a checkout only: the wheel does not ship the skill
 HOOK_TEMPLATES = ("HEAD", "NEXT", "TAGGED", "NUDGE")  # keepfold.prime_hook's output
 HINTS = ("OFFER", "MOCK_BRIEF", "ASK_FOCUS")  # mcp_server `next` text not named *_NEXT
-ADD_HINTS = ("NO_DATE", "EXAM_HINT", "PLAN_HINT")  # mcp_tools.add: a wrong-kind or undated add
+# mcp_tools.add: a wrong-kind or undated add, and an application whose eligibility is unknown
+ADD_HINTS = ("NO_DATE", "EXAM_HINT", "PLAN_HINT", "PROFILE_ASK")
 # The channels that reach an app (by profiles.norm name): MCP reaches every client; the Claude
 # Code plugin (skill and hooks) only Claude; Connect's rule file Cursor, VS Code and Codex.
 PLUGIN_APPS = ("claude",)

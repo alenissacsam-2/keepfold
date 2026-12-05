@@ -1764,7 +1764,8 @@ def today(minutes: Annotated[int | None, typer.Option(
         today=items, assessments=planner.assessments(v),
         as_of=local_day(now), cues=planner.last_questions(v),
         deadlines=planner.deadlines(v, local_day(now)),
-        overdue=planner.overdue_plans(v, local_day(now))))
+        overdue=planner.overdue_plans(v, local_day(now)),
+        applications=planner.applications(v, local_day(now))))
 
 
 @app.command()

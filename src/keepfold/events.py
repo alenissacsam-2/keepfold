@@ -517,8 +517,9 @@ def check_assessment_result(score, day) -> None:
 def log_assessment(log: EventLog, *, session: str, source: str, assessment: str, outcome: str,
                    score=None, company: str | None = None, kind: str | None = None,
                    date: str | None = None, felt_weak: list[str] | None = None,
-                   key: str | None = None, **stamp) -> dict:
+                   key: str | None = None, error_type: str | None = None, **stamp) -> dict:
     """assessment_result (§15a.5): create the note if missing, set outcome/score, log the event.
+    `error_type` (planner.ERROR_TYPES, checked by the caller) stays in the event only.
 
     `stamp` (mode, grader, now) passes through to EventLog.append.
     """
@@ -527,7 +528,7 @@ def log_assessment(log: EventLog, *, session: str, source: str, assessment: str,
         raise invalid("company must be text.")
     payload = {"kind": "assessment_result", "assessment": assessment, "outcome": outcome}
     for name, value in (("score", score), ("company", company), ("assessment_kind", kind),
-                        ("date", date), ("felt_weak", felt_weak)):
+                        ("date", date), ("felt_weak", felt_weak), ("error_type", error_type)):
         if value not in (None, "", []):
             payload[name] = value
     fields = {"object": f"assessment:{assessment}", "payload": payload}

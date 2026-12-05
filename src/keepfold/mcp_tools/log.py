@@ -556,6 +556,9 @@ class LogTools:
         if not aid or not ID_RE.fullmatch(str(aid)):
             raise invalid("Pass payload.assessment (an id), or company, assessment_kind and date.")
         check_assessment_result(p.get("score"), p.get("date"))  # before felt_weak hits the inbox
+        err = p.get("error_type")
+        if err is not None and (not isinstance(err, str) or err not in planner.ERROR_TYPES):
+            raise invalid("error_type must be approach, time, edge_case or careless.")
         weak = []
         felt = p.get("felt_weak") or []
         # a bare string ("None", "DP") was iterated letter by letter into the inbox
@@ -570,8 +573,10 @@ class LogTools:
         log_assessment(self.log, session=self.session.id, source="tutor", assessment=str(aid),
                        outcome=outcome, score=p.get("score"), company=p.get("company"),
                        kind=akind, date=p.get("date"), felt_weak=weak or None, key=key,
-                       mode=self.session.mode, grader=self._grader(), now=self._now())
-        return f"Assessment {render.esc(aid)}: {outcome}"
+                       error_type=err, mode=self.session.mode, grader=self._grader(),
+                       now=self._now())
+        return f"Assessment {render.esc(aid)}: {outcome}" + (
+            f" ({planner.ERROR_TYPES[err]})" if err else "")
 
     def _log_problem(self, p: dict, key: str | None) -> str:
         status, h = p.get("status"), p.get("hints")

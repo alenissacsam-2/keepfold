@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, loops, people, planner
+from keepfold import access, loops, people, planner, render
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
@@ -41,6 +41,24 @@ PLAN_HINT = ("A study plan or sprint is a track (kind=track), not a {kind}: if s
              "and set this one's status dropped (a project: archived). ")
 # fields.kind spellings seen in a vault, folded to the four an assessment takes
 ASSESSMENT_KIND_FOLD = {"online assessment": "oa", "aptitude": "oa", "exam": "test"}
+
+
+PROFILE_ASK = ("Ask the user, then save each as a me/profile line such as 'CGPA: 8.2', "
+               "'Branch: CSE' or 'Backlogs: 0' (keepfold_patch, user_confirmed=true). ")
+
+
+def eligible_next(vault, fields: dict, today: str) -> str:
+    """The `next` text for an application with eligibility rules (planner.eligibility against
+    me/profile); "" without rules."""
+    e = planner.eligibility(planner.check_rules(fields), planner.student(vault, today))
+    if e is None:
+        return ""
+    why = render.esc(e["why"], 200)
+    if e["verdict"] == "eligible":
+        return "Eligible: the profile meets every rule. "
+    if e["verdict"] == "not eligible":
+        return f"Not eligible: {why}. Tell the user. "
+    return f"Eligibility unknown: {why}. " + PROFILE_ASK
 
 
 def kind_hint(kind: str, title: str) -> str:
@@ -112,6 +130,8 @@ class AddTools:
         path = self.vault.path_for(kind, nid).relative_to(self.vault.root).as_posix()
         left += kind_hint(kind, title) + (NO_DATE if kind == "assessment"
                                           and not fields.get("date") else "")
+        if kind == "application" and access.scope_page(self._scopes(), "profile"):
+            left += eligible_next(self.vault, fields, local_day(self._now()))
         out = {"id": nid, "path": path, "next": left + self._next(MORE_NEXT) + hint}
         if kind in ("resource", "note"):
             auto = self._auto_topic(kind, nid, fields)
@@ -174,6 +194,8 @@ class AddTools:
             raise invalid(f"scope must be one of {', '.join(access.SCOPES)}.")  # G4 playbooks
         if kind == "assessment":
             check_assessment_result(fields.get("score"), fields.get("date"))
+        if kind == "application":
+            fields = planner.check_rules(fields)
         if kind in WIKI_DEFAULTS:
             fields = self._wiki_fields(kind, fields, raw_text)
         if kind == "problem" and fields.get("concepts") is not None:  # B9: unknown -> did_you_mean

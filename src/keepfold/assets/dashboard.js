@@ -3416,6 +3416,20 @@
       c.append(acts);
       coming.append(c);
     }
+    // W1: the placement pipeline (dashboard `applications`), those missing a next stage first
+    const apps = D.applications || [];
+    if (apps.length) {
+      const box = el('div', 'board settle-box');
+      box.append(el('h3', 'feed-subj', 'Applications'));
+      for (const p of apps) {
+        const e = p.eligibility;
+        const ok = e && (e.verdict === 'eligible' ? 'eligible' : `${e.verdict === 'unknown' ? 'eligibility unknown' : e.verdict}: ${e.why}`);
+        box.append(brow({ id: p.id, title: p.title, sub: [p.stage_word, ok, p.why].filter(Boolean).join(' · ') }));
+      }
+      coming.append(box);
+    }
+    const errs = D.oa_errors || [];
+    if (errs.length) coming.append(el('p', 'small muted', 'Where test marks went: ' + errs.map((x) => `${x.label} (${x.n})`).join(' · ')));
     const om = $('open-mistakes');
     const open = D.mistakes.filter((m) => m.status === 'open').slice(0, 5);
     if (!open.length) om.append(el('p', 'empty', 'No open mistakes. A wrong answer in a graded check shows up here until it is fixed.'));

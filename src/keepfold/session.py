@@ -792,7 +792,8 @@ def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked,
     vault.write_text(vault.root / "Today.md", render.today_md(
         today=today, assessments=planner.assessments(vault), as_of=as_of,
         cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of),
-        overdue=planner.overdue_plans(vault, as_of)))
+        overdue=planner.overdue_plans(vault, as_of),
+        applications=planner.applications(vault, as_of)))
     try:  # log.md is a view too; it must never break close
         vault.append_log(local_day(ended), "session", f"{mode}, {len(changes)} changes")
     except Exception:

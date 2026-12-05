@@ -487,6 +487,13 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
         "assessments": coming,
         # tests that need a date or a result and plans past their deadline (planner.unsettled)
         "unsettled": unsettled,
+        # W1: the placement pipeline, those missing a next stage first, and where test marks went
+        "applications": [{**r, "title": plain(r["title"]) or r["id"],
+                          "why": plain(r["why"]) if r["why"] else None,
+                          "eligibility": r["eligibility"] and {
+                              **r["eligibility"], "why": plain(r["eligibility"]["why"], 200)}}
+                         for r in planner.applications(vault, day)],
+        "oa_errors": planner.oa_errors(events),
         # R31: calendar events that look like exams, offered on Home's board to add as one
         "exam_suggestions": exam_suggestions(notes, today_d, private | hidden),
         "mistakes": mistakes,
