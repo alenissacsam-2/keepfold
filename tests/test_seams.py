@@ -356,3 +356,13 @@ def test_g9_the_gate_costs_a_lookup_on_an_unmarked_vault(tmp_path, monkeypatch, 
     assert check < 3e-6
     assert per_parse * check < 0.05 * p1
     assert per_recall * check < 0.01 * r1
+
+
+def test_the_prime_hook_thread_reads_as_the_caller(root, monkeypatch):
+    """The hook's worker thread carries the caller: a team server runs it once per member."""
+    from keepfold import prime_hook
+    register(monkeypatch, "test_seams:Allow")
+    mark(root)
+    with seams.acting_as("alice"):
+        assert prime_hook._light(root, "a pasta recipe", budget=10) is not None
+    assert (root, "read", "alice") in Allow.asked

@@ -27,6 +27,7 @@ app gives itself over MCP (keepfold.profiles), as keepfold_prime scopes it for t
 
 from __future__ import annotations
 
+import contextvars
 import json
 import re
 import threading
@@ -444,7 +445,8 @@ def _light(root, prompt: str, seen: set[str] | None = None,
         except Exception:  # noqa: BLE001  (no traceback on the hook's stderr; nudge instead)
             pass
 
-    t = threading.Thread(target=work, daemon=True)
+    # the caller's context goes with it: a team server's read gate asks who reads (seams)
+    t = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True)
     start = time.monotonic()
     t.start()
     t.join(BUDGET if budget is None else budget)

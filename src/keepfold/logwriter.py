@@ -24,6 +24,7 @@ the prime hook stays light.
 from __future__ import annotations
 
 import atexit
+import contextvars
 import logging
 import threading
 from collections.abc import Callable
@@ -40,8 +41,9 @@ RETRY_S = (0.2, 5.0)  # the wait after a failed write: the first, and the longes
 PASSING = ("vault_locked", "vault_upgrading", "busy")  # VaultError codes a retry can get past
 
 Trim = Callable[[list[str]], list[str]]
+Row = tuple[Vault, str, str, Trim, contextvars.Context]
 _cv = threading.Condition()
-_rows: list[tuple[Vault, str, str, Trim]] = []  # (vault, file under root, line, trim), in order
+_rows: list[Row] = []  # (vault, file under root, line, trim, the caller's context), in order
 _thread: threading.Thread | None = None
 _failing: set = set()  # roots of the vaults whose last write failed: their rows wait to retry
 
@@ -53,7 +55,8 @@ def put(vault: Vault, rel: str, line: str, trim: Trim) -> None:
         if not _cv.wait_for(lambda: len(_rows) < MAX, PUT_WAIT_S):
             log.warning("a %s row was dropped: %d rows wait to be written", rel, len(_rows))
             return
-        _rows.append((vault, rel, line, trim))
+        # the caller's context: on a business vault the read gate asks who writes (seams)
+        _rows.append((vault, rel, line, trim, contextvars.copy_context()))
         if _thread is None or not _thread.is_alive():
             _thread = threading.Thread(target=_run, name="keepfold-logwriter", daemon=True)
             _thread.start()
@@ -94,7 +97,7 @@ def rewrite(vault: Vault, fix: Callable[[str], str | None]) -> int:
             new = fix(r[2]) if r[0].root == vault.root else r[2]
             n += new != r[2]
             if new is not None:
-                out.append(r if new == r[2] else (r[0], r[1], new, r[3]))
+                out.append(r if new == r[2] else (r[0], r[1], new, r[3], r[4]))
         _rows[:] = out
         _cv.notify_all()
     return n
@@ -119,7 +122,7 @@ def _run() -> None:
         wait = min(wait * 2, RETRY_S[1]) if failed else RETRY_S[0]
 
 
-def _write(batch: list[tuple[Vault, str, str, Trim]]) -> tuple[set[int], str, set]:
+def _write(batch: list[Row]) -> tuple[set[int], str, set]:
     """Write `batch` (one vault lock per vault): the ids of the rows written or dropped, the
     type of a passing error that left rows for a retry ("" when none did), and the roots of the
     vaults it left rows of. A vault that failed last time goes last, so its lock wait (up to
@@ -137,7 +140,7 @@ def _write(batch: list[tuple[Vault, str, str, Trim]]) -> tuple[set[int], str, se
             log.warning("%d log rows dropped: their vault folder is gone", n)
             done.update(id(r) for rows in files.values() for r in rows)
             continue
-        try:
+        def land(vault=vault, files=files):
             with vault.lock():  # the lock creates .keepfold/
                 with _cv:  # a row `rewrite` replaced or dropped meanwhile is not written
                     live = {id(r) for r in _rows}
@@ -149,6 +152,9 @@ def _write(batch: list[tuple[Vault, str, str, Trim]]) -> tuple[set[int], str, se
                     vault.write_text(path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)]))
                                      + "\n")
                     done.update(id(r) for r in rows)
+
+        try:  # as the newest row's caller: a vault's rows come from callers who may write it
+            [r for rows in files.values() for r in rows][-1][4].copy().run(land)
         except VaultError as e:
             if e.code in PASSING:
                 error = f"VaultError {e.code}"

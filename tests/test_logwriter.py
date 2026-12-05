@@ -190,3 +190,23 @@ def test_a_row_rewritten_while_the_writer_waits_for_the_lock_lands_rewritten(tmp
     assert n == 2
     logwriter.at_exit()
     assert [r["id"] for r in recall_log.rows(v)] == ["kept"]
+
+
+def test_rows_are_written_as_the_caller_that_queued_them(tmp_path, monkeypatch):
+    """On a business vault the read gate asks who writes. The writer thread runs each vault's
+    rows as the caller that queued them, so a team member's own log rows land (B7)."""
+    from test_seams import Allow, register
+
+    from keepfold import seams
+    register(monkeypatch, "test_seams:Allow")
+    Allow.asked = []
+    try:
+        v = Vault(tmp_path)
+        seams.mark(v.root, {"team": "t-test", "kind": "space"})
+        with seams.acting_as("alice"):
+            xray.record(v, "keepfold_find", "c", {"found": ["p1"]}, {}, 1)
+            assert logwriter.flush(v)
+            assert [r["served"]["found"] for r in xray.rows(v)] == [["p1"]]
+        assert (v.root, "write", "alice") in Allow.asked
+    finally:
+        seams.filter.cache_clear()
