@@ -379,6 +379,71 @@ def test_a_person_forget_redacts_every_mention_of_the_name(root):
     assert _texts_in(root, "asha") == []
 
 
+def test_a_forget_takes_the_short_name_out_of_imported_chats_too(root, monkeypatch):
+    """Lifecycle w6: a chat names the forgotten thing in fewer words than the forgotten line
+    ("Hunter 350" for "Royal Enfield Hunter 350", "Farah Siddiqui" for "My therapist is Dr Farah
+    Siddiqui", "spare key Ramesh bhaiya" from a page's body); after the forget, recall with
+    chats=true serves none of it, and a chat line with only a lone word of it stays whole."""
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    keep = ["Ramesh from the office sent the report", "Hunter boots for the trek",
+            "Mr Siddiqui the landlord called"]
+    got = {}
+
+    async def body(call):
+        for t in ("- I ride a Royal Enfield Hunter 350", "- My therapist is Dr Farah Siddiqui"):
+            await call("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
+                                          "target": "Brief", "text": t,
+                                          "user_confirmed": True})
+        got["key"] = await call("keepfold_add", {"kind": "note", "title": "Spare key",
+                                                 "fields": {"summary": "Where the key is"}})
+        await call("keepfold_patch", {"id": got["key"]["id"], "op": "append_to_section",
+                                      "target": "Notes", "text": "- Spare key Ramesh bhaiya "
+                                      "ke paas hai, gali ke kirana shop pe."})
+        for said in ("Hunter 350 ka seat height kitna hai? Helmet for my bike?",
+                     "Farah Siddiqui ma'am ke saath session acha tha, my therapist",
+                     "Ghar ki spare key Ramesh bhaiya ke paas rakhi hai", *keep):
+            p = await call("keepfold_prime", {"prompt": said})
+            await call("keepfold_log", {"kind": "chat_turn", "payload": {
+                "chat": p["chat"], "user": said, "gist": "noted"}})
+
+    serve(root, body)
+    assert chat_import.run(Vault(root), now=time.time() + 10**5)["saved"] == 6
+    gone = ("Hunter 350", "Farah Siddiqui", "Ramesh bhaiya")
+    assert len(_texts_in(root, *gone)) > 3  # the chat pages and the transcripts hold them
+
+    v = Vault(root)
+    said = tags.apply_in(v, [("forget", "Royal Enfield Hunter 350", "2026-11-03")],
+                         said=tags.SAID["hook"])
+    assert said[0].startswith("//forget retired a line"), said
+    assert forget.run_due(v)  # the //forget tag, as the app's pass runs it
+    (cid,) = [r["id"] for r in claims.rows(v) if "Siddiqui" in r["text"]]
+    forget.forget(v, f"me/profile^{cid}")  # a claim line
+    forget.forget(v, got["key"]["id"])  # a page: its body's names
+    assert _texts_in(root, *gone) == []
+
+    async def ask(call):
+        for q, lacks in (("helmet for my bike", "Hunter 350"), ("who is my therapist",
+                         "Siddiqui ma'am"), ("spare key kiske paas hai", "Ramesh bhaiya")):
+            out = await call("keepfold_recall", {"query": q, "chats": True})
+            assert lacks.casefold() not in json.dumps(out).casefold(), (q, out)
+
+    serve(root, ask)
+    for t in keep:  # an unrelated chat that shares one word keeps it
+        assert len(_texts_in(root, t)) >= 2, t  # its chat page and its transcript
+    said = _said(root)
+    assert "ka seat height kitna hai" in said and "ke paas rakhi hai" in said  # only the names
+
+
+def test_phrases_are_names_never_a_lone_or_vague_word():
+    assert forget._phrases("Royal Enfield Hunter 350") >= {"Hunter 350", "Enfield Hunter 350"}
+    assert "Farah Siddiqui" in forget._phrases("My therapist is Dr Farah Siddiqui")
+    assert forget._phrases("Spare key Ramesh bhaiya ke paas hai", pairs=False) >= {
+        "key Ramesh bhaiya"}
+    for vague in ("Python is it for me", "I moved there in October 2026", "It is in the US",
+                  "Met Ramesh.", "My therapist is Dr. X", "- ## Notes"):
+        assert forget._phrases(vague) == set(), vague
+
+
 def test_a_forgotten_page_from_a_watched_folder_stays_forgotten(root, tmp_path):
     from keepfold import watch
 
