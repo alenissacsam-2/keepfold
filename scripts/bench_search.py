@@ -27,7 +27,9 @@ pages, so a question it routes there scores the videos its answer names, in its 
 
 The held-out split (heldout.jsonl, 38 questions over the same documents, written after 0.8.0's
 tuning by an AI agent; see the fixture's README) runs every time and is reported in its own
-section, never mixed into the questions above.
+section, never mixed into the questions above. So does the no-answer set (negatives-5dec.jsonl:
+32 near-miss questions, 8 each in English, Hindi, Malayalam and Chinese, that no document
+answers), scored only in Empty.
 
 Reported per slice (lang, script, type): Recall@5, Recall@10, MRR@10, nDCG@10 and, for the
 zero-hit questions, Empty (the share answered with no hits); per model: download size, peak
@@ -106,6 +108,7 @@ PATH_TYPES = ("date", "extreme", "watch")
 METRICS = ("R@5", "R@10", "MRR@10", "nDCG@10")
 PATHS = ("recall", "prime", "chat")  # --paths: keepfold_recall, prime's Related, Chat
 HELD = "h-"  # the held-out questions' ids (heldout.jsonl)
+NEG = "neg-"  # the no-answer questions' ids (negatives-5dec.jsonl): scored only in Empty
 
 
 def load(name: str) -> list[dict]:
@@ -327,11 +330,11 @@ def scores(got: list[str], rel: dict[str, int]) -> dict[str, float]:
 
 def slices(q: dict) -> list[str]:
     """The groups a question counts in; even-numbered ids fit the fusion (semantic.FUSION),
-    odd ones are held out (the held-out split's questions have no such half)."""
+    odd ones are held out (the held-out split's and the no-answer set's have no such half)."""
     path = q["type"] in PATH_TYPES
     out = ["all", "path questions" if path else "retrieval questions", f"lang {q['lang']}",
            f"script {q['lang']}-{q['script']}", f"type {q['type']}" + (" (path)" if path else "")]
-    if not q["id"].startswith(HELD):
+    if not q["id"].startswith((HELD, NEG)):
         half = "fit (even ids)" if int(q["id"].rsplit("-", 1)[1]) % 2 == 0 \
             else "held out (odd ids)"
         out += [half, f"{half}, lang {q['lang']}"]
@@ -441,7 +444,7 @@ def embedder(key: str):
 
 def one_model(key: str, modes: list[str], questions: list[dict],
               chats: bool = False, paths: bool = False, fills: tuple = (1.0,)) -> dict:
-    docs, held = load("docs.jsonl"), load("heldout.jsonl")
+    docs, held, negs = load("docs.jsonl"), load("heldout.jsonl"), load("negatives-5dec.jsonl")
     name = MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
         idx = make_vault(Path(tmp) / "vault", docs)
@@ -464,9 +467,11 @@ def one_model(key: str, modes: list[str], questions: list[dict],
                     rows = run(idx, questions, embed, float(floor) if floor else None, fuse,
                                chats, name)
                     h = run(idx, held, embed, float(floor) if floor else None, fuse, chats, name)
+                    n = run(idx, negs, embed, float(floor) if floor else None, fuse, chats, name)
                 runs.append({"mode": mode if fill >= 1 else f"{mode} fill {fill:g}",
                              "rows": rows, "summary": summarise(rows, questions),
-                             "heldout": {"rows": h, "summary": summarise(h, held)}})
+                             "heldout": {"rows": h, "summary": summarise(h, held)},
+                             "negatives": {"rows": n, "summary": summarise(n, negs)}})
         ends = []  # after every search-only run: these paths write events into the vault
         for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name)
                         if paths else {}).items():
@@ -537,6 +542,12 @@ def report(results: list[dict], n_questions: int) -> str:
         if have:
             out += _table(f"Held-out split ({have[0][1]['all']['n']} questions): nDCG@10 per "
                           f"slice, {mode}", have)
+    for mode in modes:  # near-miss questions no page answers: the share answered empty
+        have = [(r["model"], x["negatives"]["summary"]) for r in results for x in r["runs"]
+                if x["mode"] == mode and "negatives" in x]
+        if have:
+            out += _table(f"No-answer set ({have[0][1]['all']['n']} questions): Empty per "
+                          f"slice, {mode}", have, "Empty")
     for r in results:
         out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): every metric per slice", ""]
         for x in r["runs"]:

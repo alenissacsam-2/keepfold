@@ -80,6 +80,26 @@ def test_the_heldout_split_is_whole_and_apart():
     assert s["all"]["n"] == len(held) and not any(g.startswith(("fit", "held out")) for g in s)
 
 
+def test_the_no_answer_set_is_whole_and_apart():
+    b = _bench()
+    negs, others = b.load("negatives-5dec.jsonl"), b.load("questions.jsonl") + b.load(
+        "heldout.jsonl")
+    assert len({q["id"] for q in negs}) == len(negs) == 32
+    assert all(q["id"].startswith(b.NEG) and q["rel"] == {} for q in negs)
+    assert {lang: sum(q["lang"] == lang for q in negs) for lang in ("en", "hi", "ml", "zh")} \
+        == {"en": 8, "hi": 8, "ml": 8, "zh": 8}
+    assert not {q["q"].lower() for q in negs} & {q["q"].lower() for q in others}
+    s = b.summarise([{"id": q["id"], "got": [], "ms": 1.0} for q in negs], negs)
+    assert s["all"] == {"n": 32, "Empty": 1.0}  # scored only in Empty, in no fit half
+    assert not any(g.startswith(("fit", "held out")) for g in s)
+    md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
+                    "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0,
+                    "runs": [{"mode": "weighted", "summary": s,
+                              "negatives": {"summary": s}}]}], 32)
+    assert "## No-answer set (32 questions): Empty per slice, weighted" in md
+    assert "| lang zh | 8 | 1.000 |" in md
+
+
 def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     from keepfold import chat
 
