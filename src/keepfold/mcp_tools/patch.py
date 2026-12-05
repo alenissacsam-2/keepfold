@@ -322,7 +322,8 @@ class PatchTools:
         if claim:
             change.update(claim=claim, **self._tier(user_confirmed, said == "yes"))
             if update and isinstance(claim, str):  # the pair the app's Review shows
-                change["update_of"] = {"page": update["page"], "claim": update["id"]}
+                change["update_of"] = {"page": update["page"], "claim": update["id"],
+                                       "rule": review.RULE}
             if sup and isinstance(claim, str):  # RR-4: explicit pairs, shown alike
                 change["supersedes"] = sup
         elif kind == "note":  # G4, R5b: a playbook is withheld until a confirmed write

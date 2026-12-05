@@ -245,8 +245,9 @@ def held(vault: Vault, events, today: str, rows: list[dict] | None = None) -> se
     non-private pages; prime and keepfold_context serve only the newer line until the user keeps
     both or one. Not the owner's own line of a guessed `update_of` pair whose newer line is
     inferred: an AI app's guess never hides what the owner said (D2; lifecycle bench w1-sup-08).
-    Nor of a guessed pair today's rule would not make (review.still_guessed: one recorded before
-    5 Dec, or by meaning while no model is in memory); its Review card stays.
+    Nor of a guessed pair recorded with no `rule` (before 5 Dec) that today's rule would not make
+    (review.still_guessed); its Review card stays. A guess made under review.RULE is trusted as
+    recorded, even by meaning with no model in memory.
     G6: every line review.unsafe_lines flags, until Keep. R5a: every line review.outside_lines
     finds (changed outside Keepfold) until Keep, by its claim id and by its card key
     (`me/setup` lines that are no claim, `claim_items`). Every serving path (prime,
@@ -265,17 +266,19 @@ def held(vault: Vault, events, today: str, rows: list[dict] | None = None) -> se
     hidden = {n.id for n in vault.iter_notes("me") if is_private(n)}
     lines = [r for r in claims.rows(vault) if claims.is_live(r, today) and r["page"] not in hidden]
     live = {(r["page"], r["id"]) for r in lines}
-    waiting = [(old, new, why) for old, new, why in pairs.values() if old in live and new in live]
+    waiting = [(old, new, why, rule) for old, new, why, rule in pairs.values()
+               if old in live and new in live]
     tier = {}
-    if any(why == "update" for *_, why in waiting):
+    if any(p[2] == "update" for p in waiting):
         tier = {(r["page"], r["id"]): r for r in (
             claims.tiers(vault, events) if rows is None else rows)}
 
-    def holds(old, new, why) -> bool:  # a weak guess holds nothing: both lines are served
+    def holds(old, new, why, rule) -> bool:  # a weak guess holds nothing: both lines are served
         return why != "update" or ((not review.owned(tier.get(old, {}))  # an inferred line's
                                     or review.owned(tier.get(new, {})))  # guess vs the owner's
-                                   and review.still_guessed(old, new, lines))  # today's rule
-    return out | {xray.claim(old[1]) for old, new, why in waiting if holds(old, new, why)}
+                                   and (rule == review.RULE  # made by today's rule, as recorded
+                                        or review.still_guessed(old, new, lines)))
+    return out | {xray.claim(w[0][1]) for w in waiting if holds(*w)}
 
 
 def _app(name) -> str:

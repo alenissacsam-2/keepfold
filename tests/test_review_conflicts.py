@@ -100,7 +100,8 @@ def test_possible_update_of_by_word_overlap(root):
     assert "Uses Neovim for code editing" not in text
     new = new_id(root)
     (c,) = [c for c in changes(root, "preferences") if c.get("update_of") and c["claim"] == new]
-    assert (c["claim"], c["update_of"]) == (new, {"page": "preferences", "claim": old})
+    assert (c["claim"], c["update_of"]) == (
+        new, {"page": "preferences", "claim": old, "rule": review.RULE})
 
 
 def new_id(root):
@@ -282,6 +283,33 @@ def test_an_old_guess_is_checked_again_before_it_holds(root, app, monkeypatch, w
     held = f"^{old}" in prime.held(v, list(EventLog(v).iter_events()), today())
     assert held is (warm and not kept)
     assert [c["why"] for c in app.review()["conflicts"]] == ["maybe_update"]
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_a_guess_by_meaning_holds_with_no_model_loaded(root, monkeypatch, confirmed):
+    """The guess is recorded with the version of the rule that made it and trusted as recorded:
+    a real update found by meaning (a model in memory then) still hides the older line later,
+    when none is. An inferred newer line still never hides the owner's own."""
+    profile(root, "I live in Kochi, in a PG near Edappally")
+    old = cid(root, "profile", "I live in Kochi")
+    monkeypatch.setattr(semantic, "_embedder", Means())
+
+    async def body(call):
+        out = await call("keepfold_patch", {
+            "id": "me/profile", "op": "append_to_section", "target": "Background",
+            "text": "- I live in Pune now", "user_confirmed": confirmed})
+        assert out["possible_update_of"]["id"] == old
+
+    run(root, body)
+    new = cid(root, "profile", "I live in Pune now")
+    (c,) = [c for c in changes(root, "profile") if c.get("claim") == new]
+    assert c["update_of"]["rule"] == review.RULE
+    monkeypatch.setattr(semantic, "_embedder", None)  # no model in memory now
+    v = Vault(root)
+    events_ = list(EventLog(v).iter_events())
+    assert not review.still_guessed(("profile", old), ("profile", new), review.live_rows(
+        v, events_, today()))  # words alone would not make it
+    assert (f"^{old}" in prime.held(v, events_, today())) is confirmed
 
 
 # ---- conflicts ----
