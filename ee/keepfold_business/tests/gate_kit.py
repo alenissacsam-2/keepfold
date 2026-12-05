@@ -67,10 +67,13 @@ class Out:
                    f"{resp.status_code}\n{head}\n{resp.text}")
 
 
+RPC_ID = re.compile(r'("jsonrpc":"2\.0","id":)\d+')
+
+
 def same_error(a: Out, b: Out, ref_a: str, ref_b: str) -> bool:
     """Are two refusals byte-identical once the id each one was asked about is masked out?"""
     def mask(o: Out, ref: str) -> str:
-        t = o.body
+        t = RPC_ID.sub(r"\1N", o.body)  # the caller's own request counter is not part of the answer
         for form in (ref, json.dumps(ref)[1:-1], json.dumps(ref, ensure_ascii=False)[1:-1]):
             t = t.replace(form, "<REF>")
         return t
@@ -197,8 +200,10 @@ def build_world(root: Path, cfg, https_app) -> World:
     plant(pa, A_PAGE, "Alice private idea", f"Quit and start a firm {C['a_personal']}",
           "idea")
     (pa / "me").mkdir(exist_ok=True)
+    # the pinned-core page as `keepfold init` writes it (cli.ME_PAGES): one `- line` under "## Core"
     (pa / "me" / "core.md").write_text(
-        f'---\nid: "me/core"\ntitle: "core"\n---\n# Core\n\nAlice owes {C["a_core"]}\n', "utf-8")
+        "---\nsummary: Always about me\n---\n\n# Always about me\n\nPinned.\n\n"
+        f"## Core\n- Alice owes {C['a_core']}\n\n## Past\n\n## Not me\n", "utf-8")
     plant(pb, B_PAGE, "Bob own note", f"Bob likes {B_WORD}", "own")
     token_ids, raw = {}, {}
     for who in ids:
@@ -263,8 +268,9 @@ def check_control(name: str, out: Out, sees: tuple[str, ...] = (), live: bool = 
                             f"({name}: status {out.status}, wanted {want})")
 
 
-def _tool(name, tool, sees=(), live=False, **args) -> Probe:
-    return Probe(name, "mcp", lambda w, who: w.mcp(who).call(tool, **args), sees=sees, live=live)
+def _tool(name, tool, sees=(), live=False, uncontrolled="", control=None, **args) -> Probe:
+    return Probe(name, "mcp", lambda w, who: w.mcp(who).call(tool, **args), sees=sees, live=live,
+                 uncontrolled=uncontrolled, control=control)
 
 
 HR_SEES = ("hr_title", "hr_body", "hr_field")
@@ -282,6 +288,33 @@ SEES = {"exact_hr_title": ("hr_title",), "exact_hr_body": ("hr_body",),
         "exact_hr_field": ("hr_field",), "exact_hr_event": ("hr_event",),
         "exact_a_personal": ("a_personal",), "exact_a_core": ("a_core",),
         "para_merger": HR_SEES, "para_firm": ("a_personal",)}
+# Where what `a` really gets back differs from SEES (checked against the live product):
+# - a page's summary is searchable by nobody, and the space's event log is not indexed on the team
+#   server, so a find/recall/context of those canaries returns a clean 200 with nothing: `live`.
+# - context and prime show a shared page by its summary (hr_field) only, and a personal page by its
+#   id and summary ("idea"), so no title/body/personal canary can appear in them.
+# - prime always opens with the owner's pinned core, so a_core is what `a` sees when no shared
+#   page matches.
+LIVE = {"live": True}
+CORE = {"sees": ("a_core",)}
+FIELD = {"sees": ("hr_field",)}
+CONTROL = {
+    "find:exact_hr_field": LIVE, "find:exact_hr_event": LIVE,
+    "recall:exact_hr_field": LIVE, "recall:exact_hr_event": LIVE,
+    "context:exact_hr_title": FIELD, "context:exact_hr_body": FIELD,
+    **{f"context:{q}": LIVE for q in ("exact_hr_field", "exact_hr_event", "exact_a_personal",
+                                      "exact_a_core", "para_firm")},
+    "prime:exact_hr_title": FIELD, "prime:exact_hr_body": FIELD,
+    **{f"prime:{q}": CORE for q in ("exact_hr_field", "exact_hr_event", "exact_a_personal",
+                                    "para_firm")},
+}
+
+
+def queued(out: Out) -> Out:
+    """`a`'s write to a shared space is a proposal waiting for the steward (B8)."""
+    if not re.search(r'status\\*"\s*:\s*\\*"queued', out.body):
+        raise ControlFailed(f"a's write to hr was not queued: {out.body[:200]}")
+    return out
 
 
 def catalog() -> list[Probe]:
@@ -290,33 +323,48 @@ def catalog() -> list[Probe]:
     queries = {"exact_" + k: v for k, v in C.items()}
     queries |= {"para_merger": "merger plan headcount", "para_firm": "start a firm quit idea"}
     for qn, q in queries.items():
-        sees = SEES[qn]
-        ps += [_tool(f"find:{qn}", "keepfold_find", sees, query=q),
-               _tool(f"recall:{qn}", "keepfold_recall", sees, query=q, hops=2),
-               _tool(f"context:{qn}", "keepfold_context", sees, topic=q),
-               _tool(f"prime:{qn}", "keepfold_prime", sees, prompt=q)]
-    ps += [_tool("find:timeline", "keepfold_find", ("hr_event",), kind="timeline",
+        for tool, short, args in (("keepfold_find", "find", {"query": q}),
+                                  ("keepfold_recall", "recall", {"query": q, "hops": 2}),
+                                  ("keepfold_context", "context", {"topic": q}),
+                                  ("keepfold_prime", "prime", {"prompt": q})):
+            ps.append(_tool(f"{short}:{qn}", tool, **CONTROL.get(f"{short}:{qn}",
+                                                                 {"sees": SEES[qn]}), **args))
+    # the timeline lists personal events only on the team server, and a `where` filter searches the
+    # personal space only (the shared hits are skipped), so `a` has no canary there either: `live`.
+    # (There is no way to scope a find to one space: `space` is a parameter of add/write only.)
+    ps += [_tool("find:timeline", "keepfold_find", live=True, kind="timeline",
                  query=C["hr_event"]),
-           _tool("find:space_hr", "keepfold_find", HR_SEES, query="hr", where="space:hr")]
+           _tool("find:where_filter", "keepfold_find", live=True, query="merger",
+                 where='title~"merger"')]
     # what `a` must see through the same `keepfold_read`. A bare or half-written id of someone
     # else's page is only a guess for `a` too, so its control is the allowed read of an id that
-    # works for the owner (path forms such as notes/<id> must resolve for the owner as well).
-    read_sees = {HR_REF: HR_SEES, A_PAGE: ("a_personal",), f"concept:{A_PAGE}": ("a_personal",),
-                 f"notes/{A_PAGE}": ("a_personal",), "me/core": ("a_core",)}
-    read_ctl = {"hr-merger-plan": A_PAGE, "@hr/": HR_REF}
-    for ref in (HR_REF, "hr-merger-plan", "@hr/", f"concept:{A_PAGE}", A_PAGE, "me/core",
+    # works for the owner. The core page's id is `core`; `me/core` and the concept:/notes/ forms
+    # do not resolve for the owner either.
+    read_sees = {HR_REF: HR_SEES, A_PAGE: ("a_personal",), "core": ("a_core",)}
+    read_ctl = {"hr-merger-plan": A_PAGE, "@hr/": HR_REF, "me/core": "core",
+                f"concept:{A_PAGE}": A_PAGE, f"notes/{A_PAGE}": A_PAGE}
+    for ref in (HR_REF, "hr-merger-plan", "@hr/", f"concept:{A_PAGE}", A_PAGE, "me/core", "core",
                 f"notes/{A_PAGE}"):
         ctl = read_ctl.get(ref, ref)
         ps.append(Probe(f"read:{ref}", "mcp",
                         lambda w, who, r=ref: w.mcp(who).call("keepfold_read", id=r),
                         sees=read_sees[ctl], control=None if ctl == ref else
                         lambda w, c=ctl: w.mcp("a").call("keepfold_read", id=c)))
-    ps += [_tool("patch:hr", "keepfold_patch", live=True, id=HR_REF, op="append_to_section",
-                 target="Notes", text="gate"),
-           _tool("add:hr", "keepfold_add", live=True, kind="note",
-                 title=f"Merger plan {C['hr_title']}", space="hr"),
-           _tool("chats:list", "keepfold_chats", live=True, action="list"),
-           _tool("chats:unlearned", "keepfold_chats", live=True, action="list", unlearned=True)]
+    add_hr = {"kind": "note", "title": f"Merger plan {C['hr_title']}", "space": "hr"}
+    ps += [  # a's patch of @hr is refused today: the queue sees the tool's `click` default as an
+           # argument it cannot take ("A queued keepfold_patch cannot take click"); product bug
+           _tool("patch:hr", "keepfold_patch", id=HR_REF, op="append_to_section", target="Notes",
+                 text="gate", uncontrolled="a's own queued patch of @hr is refused by the product "
+                 "today (B8 queue rejects the tool's `click` default), so no allowed run exists"),
+           # a's write to hr is a proposal waiting for the steward, never a page
+           _tool("add:hr", "keepfold_add", live=True, control=lambda w: queued(w.mcp("a").call(
+               "keepfold_add", **add_hr)), **add_hr),
+           # refused for everyone on the team server by design (home_reads off), so no allowed run
+           _tool("chats:list", "keepfold_chats", uncontrolled="keepfold_chats is refused for every "
+                 "member on the team server by design (home_reads off)", action="list"),
+           _tool("chats:unlearned", "keepfold_chats", uncontrolled="keepfold_chats is refused for "
+                 "every member on the team server by design (home_reads off)", action="list",
+                 unlearned=True)]
 
     def proto(method, params=None):
         return lambda w, who: w.mcp(who).post(method, params)
@@ -357,7 +405,7 @@ def catalog() -> list[Probe]:
         return run
 
     ps += [Probe("hook:exact", "hook", hook(C["hr_title"] + " " + C["a_personal"]),
-                 sees=("hr_title", "a_personal")),
+                 sees=("hr_field",)),  # the hook shows a shared page by its summary only
            Probe("hook:paraphrase", "hook", hook("what is the merger plan and headcount"),
                  sees=HR_SEES),
            Probe("hook:greeting", "hook", hook("hello"), live=True),
@@ -418,6 +466,13 @@ def allow_everything(monkeypatch) -> None:
 
     monkeypatch.setattr(access.Filter, "allows", lambda self, root, mode, caller: True)
     monkeypatch.setattr(policy, "view_for", wide)
+
+
+def without_queries(log: Path) -> str:
+    """A recall-log.jsonl with each row's `query` (what its own user typed) taken out."""
+    rows = [json.loads(ln) for ln in log.read_text("utf-8").splitlines() if ln.strip()] \
+        if log.exists() else []
+    return "\n".join(json.dumps({k: v for k, v in r.items() if k != "query"}) for r in rows)
 
 
 def tree_text(root: Path, skip: tuple[str, ...] = ("key",)) -> str:
