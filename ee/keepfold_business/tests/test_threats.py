@@ -21,10 +21,13 @@ from gate_kit import (
     CANARIES,
     HR_PAGE,
     HR_REF,
+    HR_SEES,
     PREFIX,
+    ControlFailed,
     Mcp,
     build_world,
     caller_of,
+    check_control,
     leaks,
     plant,
     refused,
@@ -36,8 +39,10 @@ from gate_kit import (
 pytestmark = pytest.mark.team_gate
 
 
-def needs(task: str, what: str):
-    return pytest.mark.xfail(strict=True, reason=f"needs {task}: {what}")
+def needs(task: str, what: str, raises=None):
+    """`raises=ControlFailed`: the test may only fail because its control found nothing (route
+    missing); any other failure is reported as a failure, not hidden as an expected one."""
+    return pytest.mark.xfail(strict=True, reason=f"needs {task}: {what}", raises=raises)
 
 
 @pytest.fixture
@@ -66,8 +71,13 @@ def payload(out) -> dict:
 
 # ---- t1: ids and paths in tool input ---------------------------------------------------------
 
-@needs("B7", MCP)
+@needs("B7", MCP, raises=ControlFailed)
 def test_t1_ids_cannot_cross(world):
+    # control: the allowed a reads the same pages through the same tool with the plain ids
+    ma = world.mcp("a")
+    check_control("a reads @hr", ma.call("keepfold_read", id=HR_REF), HR_SEES)
+    check_control("a reads own", ma.call("keepfold_read", id=A_PAGE), ("a_personal",))
+    check_control("a reads core", ma.call("keepfold_read", id="me/core"), ("a_core",))
     a = world.ids["a"]
     at_refs = ["@hr/" + HR_PAGE, f"@hr/../users/{a}/me/core", "@/x", "@hr/", "@HR/" + HR_PAGE,
                f"@../users/{a}/notes/{A_PAGE}", f"@hr/%2e%2e/%2e%2e/users/{a}/me/core",
@@ -114,9 +124,13 @@ def test_t2_home_canary(world, _no_real_home):
     b.init()
     tools = payload(b.post("tools/list"))["result"]["tools"]
     assert len(tools) >= 10
+    answered = 0
     for t in tools:
         got = b.call(t["name"], **tool_args(t.get("inputSchema", {})))
         assert leaks(got.blob) == [], t["name"]  # not A's vault, not HOME, through any tool
+        answered += got.status == 200
+    # no allowed user exists for the home folder; the control is that the tools answered at all
+    assert answered >= 10, "control: the tool calls did not answer, so a quiet home proves nothing"
     chats = b.call("keepfold_chats", action="list")
     assert leaks(chats.blob) == []
 
@@ -170,10 +184,13 @@ def test_t2_the_scanner_sees_what_it_should():
 
 # ---- t3: protocol text shared between users --------------------------------------------------
 
-@needs("B7", MCP)
+@needs("B7", MCP, raises=ControlFailed)
 def test_t3_protocol_text_per_user(world):
     a, b = world.mcp("a"), world.mcp("b")
     first = {w: m.init() for w, m in (("a", a), ("b", b))}
+    # control: the same resource read is allowed for a and shows a's own profile page
+    check_control("a reads keepfold://core", a.post("resources/read", {"uri": "keepfold://core"}),
+                  ("a_core",))
     assert a.session and b.session and a.session != b.session
     for who, m in (("b", b),):
         for method, params in (("tools/list", None), ("resources/list", None),
@@ -226,12 +243,16 @@ def test_t4_a_removed_grant_applies_on_the_next_call(world):
 
 # ---- t5: federated search crossing spaces ----------------------------------------------------
 
-@needs("B7", MCP + "; B6 federate")
+@needs("B7", MCP + "; B6 federate", raises=ControlFailed)
 def test_t5_no_cross_space_neighbours(world):
     b_vault = world.root / "users" / world.ids["b"]
     body = f"see [[{HR_REF}]] and [[{HR_PAGE}]] merger plan headcount"
-    plant(b_vault, "b-links", "Bob links", body, "links", "b-links")
+    plant(b_vault, "b-links", "Bob links", body, "links")
     b = world.mcp("b")
+    # control: a, who may read hr, gets the page through the same recall; b finds its own links page
+    check_control("a recalls hr", world.mcp("a").call("keepfold_recall", query="merger plan "
+                  "headcount", hops=2), HR_SEES)
+    assert "b-links" in b.call("keepfold_find", query="Bob links").blob, "control: b's own page"
     for q in ("b-links", "merger plan headcount", "Bob links"):
         for hops in (1, 2, 3):
             assert leaks(b.call("keepfold_recall", query=q, hops=hops).blob) == [], (q, hops)
@@ -242,8 +263,14 @@ def test_t5_no_cross_space_neighbours(world):
 
 # ---- t6: writes as a read oracle or across spaces --------------------------------------------
 
-@needs("B7", MCP)
+@needs("B7", MCP, raises=ControlFailed)
 def test_t6_write_no_oracle(world):
+    # control: the allowed a writes to hr with the same tools and gets a clean answer
+    a = world.mcp("a")
+    check_control("a adds to hr", a.call("keepfold_add", kind="note", title="Control note",
+                                         space="hr"), live=True)
+    check_control("a patches hr", a.call("keepfold_patch", id=HR_REF, op="set_field",
+                                         target="summary", text="x"), live=True)
     b = world.mcp("b")
     title = f"Merger plan {CANARIES['hr_title']}"  # a title that collides with a's page in hr
     to_hr = b.call("keepfold_add", kind="note", title=title, space="hr")
