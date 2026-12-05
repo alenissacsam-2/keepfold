@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-from keepfold import claims, prime, xray
+from keepfold import claims, prime, seams, xray
 from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA, _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold.vault import HEADING_RE, VaultError, is_private
@@ -138,6 +138,8 @@ def _books(vault) -> dict:
     read again (a private one left out), a gone one dropped. shortcut: a page tagged a playbook
     after the server last saved its snapshot is not seen here (keepfold_prime sees it); scan the
     notes folder if that ever matters. {} with no readable snapshot."""
+    if not seams.allowed(vault.root, "read"):  # the snapshot holds the pages' text
+        return {}
     try:
         snap = json.loads((vault.root / SNAPSHOT).read_text(encoding="utf-8"))
         files = snap["files"] if snap["schema"] == SNAPSHOT_SCHEMA else {}

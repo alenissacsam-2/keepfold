@@ -24,7 +24,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from keepfold import translit
+from keepfold import seams, translit
 from keepfold.levels import GLYPH
 from keepfold.textnorm import (
     HAN_RE,
@@ -136,6 +136,8 @@ def snapshot_lookup(vault: Vault, kinds):
     than the YAML parses it saves (~4.5 ms a note against ~10 ms a MB of snapshot)."""
     from keepfold import vault as vault_mod
 
+    if not seams.allowed(vault.root, "read"):
+        return None
     cold = sum(p not in vault_mod._PARSED for k in kinds for p in vault.note_paths(k))
     try:
         if not cold or (vault.root / SNAPSHOT).stat().st_size > cold * 200_000:
@@ -453,6 +455,8 @@ class Index:
     def refresh(self) -> int:
         """Re-index files whose (mtime_ns, size) changed, and drop deleted ones. Pages under a
         private domain or area count as private (planner.hidden, the views' rule)."""
+        if not seams.allowed(self.vault.root, "read"):  # an empty listing would drop every page
+            return 0
         self._parsed = self._refolded = 0
         n = self._refresh()
         if self._snap:  # entries for files that are gone
@@ -538,7 +542,7 @@ class Index:
 
     def _load_snapshot(self) -> dict:
         p = self.snapshot_path
-        if not p.is_file():
+        if not p.is_file() or not seams.allowed(self.vault.root, "read"):
             return {}
         try:
             data = json.loads(p.read_bytes())  # JSON, never pickle: loading runs no vault code
@@ -745,6 +749,8 @@ class Index:
              syntax: bool = False) -> list[dict]:
         """FTS hits, or a state list; `keep(id)` (a date or source filter) is applied before
         the limit."""
+        if not seams.allowed(self.vault.root, "read"):  # at each use: an Index may be shared
+            return []
         if kind is not None and kind not in NOTE_KINDS + STATE_KINDS:
             raise VaultError("invalid_argument", f"kind must be one of "
                              f"{', '.join(NOTE_KINDS + STATE_KINDS)}.")
@@ -783,6 +789,8 @@ class Index:
                  ) -> list[dict]:
         """Problems, todo first, then attempted, then solved. A query keeps the problems whose
         own text matches or that link a concept (`concepts:`) whose title or id matches."""
+        if not seams.allowed(self.vault.root, "read"):
+            return []
         ids = [i for i, n in self._notes.items() if n["kind"] == "problem"]
         if match := fts_query(query, syntax=syntax):
             hit = {r[0] for r in self.db.execute(
@@ -804,7 +812,7 @@ class Index:
         (prefix, any case); bodies are not searched, so a note that merely mentions the words
         is no match."""
         match = fts_query(title)
-        if not match:
+        if not match or not seams.allowed(self.vault.root, "read"):
             return []
         return [r[0] for r in self.db.execute(
             "SELECT id FROM fts WHERE fts MATCH ?" + (" AND kind = ?" if kind else "")
@@ -845,6 +853,8 @@ class Index:
 
     def linked_mistakes(self, id: str) -> list[str]:
         """Ids the note's `mistakes:` names, then mistake notes whose `concepts:` name it."""
+        if not seams.allowed(self.vault.root, "read"):
+            return []
         mistakes = self._ids_where("SELECT dst FROM edges WHERE src = ? AND type = ?",
                                    id, "mistakes")
         return mistakes + [m for m in self._ids_where(
@@ -858,6 +868,8 @@ class Index:
         `window` (characters) read a part of it (RR-12). A read cut short ends with the rest's
         headings and gives `next_at`, the offset to read on from (not for `sections`). `drop`
         (body -> body) takes lines out first, so offsets, windows and sections see the rest."""
+        if not seams.allowed(self.vault.root, "read"):  # as a missing page, with no suggestions
+            raise VaultError("unknown_id", f"No note '{id}'; check the id with find.")
         id = self._resolve(str(id))
         n = self._notes[id]
         body = drop(n["body"]) if drop else n["body"]
