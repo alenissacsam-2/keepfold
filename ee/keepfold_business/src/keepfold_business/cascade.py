@@ -1,0 +1,292 @@
+"""Deleting across a team root (design §3, §5 G4, §8 B8): forget a page everywhere, remove a user,
+retention, and the periodic //forget sweep. Every function here runs the core's own
+`forget.forget` (one honest forget per vault) as the maintenance caller, after its own role check.
+
+Who may forget where (a scope key is a space id, or a user id `u-…` for a personal space):
+- a shared space: an admin, or a steward of it (from the grants, so it works with the license
+  expired: deleting is never held hostage);
+- a personal space: its owner, or an admin for a disabled or deleted user only. An admin never
+  forgets from an active user's personal space, as they never read it.
+`scope="all"` means every vault the View's user may forget from; a list of keys must all be
+allowed, or `Denied("policy")` (the same for a space that does not exist).
+
+Each vault forgotten from writes one `forget.page` audit record (hashed page id, never text);
+`remove_user` writes `forget.user`, the retention pass `retention.pass`, the sweep `forget.due`.
+Callers must not write a second record. The merged receipt keeps the core's `left` lines, adds
+the team's own (the exports folder) and, for another user's personal space, drops the lines that
+quote text."""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections import Counter
+from pathlib import Path
+
+from keepfold import forget as core_forget
+from keepfold import seams, taint
+from keepfold.vault import Vault, VaultError
+from keepfold_business import access, audit, exports, queue, spaces
+from keepfold_business.policy import Denied
+from keepfold_business.store import Store
+
+log = logging.getLogger(__name__)
+GONE = ("disabled", "deleted")
+QUOTES = ("Too short", "Your own pages that still mention it", "Every mention of")
+RETENTION_PAGES = 100  # pages one pass removes from one space; the next pass carries on
+FORGET_EVERY, RETENTION_EVERY, EXPORTS_EVERY = 3600.0, 21600.0, 3600.0
+
+
+def _via() -> str:
+    c = seams.caller()
+    return getattr(getattr(c, "principal", None), "via", None) or "system"
+
+
+def _marked(path: Path) -> bool:
+    return path.is_dir() and (path / seams.MARKER).is_file()
+
+
+def _allowed(root: Path, view, st: Store, key: str) -> Path | None:
+    """The vault `key` names if `view`'s user may forget from it, else None."""
+    try:
+        if key.startswith("u-"):
+            path = spaces.personal_root(root, key)
+            row = None if key == view.user_id else st.users_get(key)
+            ok = key == view.user_id or (view.role == "admin" and row
+                                         and row["status"] in GONE)
+        else:
+            path = spaces.space_root(root, key)
+            sp = st.spaces_get(key)
+            ok = sp and not sp["deleted_at"] and (
+                view.role == "admin" or exports.steward_of(root, view, key))
+    except (ValueError, AttributeError, TypeError):
+        return None
+    return path if ok and _marked(path) else None
+
+
+def _targets(root: Path, view, scope) -> dict[str, Path]:
+    """{key: vault} in `scope` that the View's user may forget from (see the module doc)."""
+    st = Store(root)
+    if scope == "all":
+        keys = [s["id"] for s in st.spaces_list()] + [
+            p.name for p in sorted((root / "users").glob("u-*")) if p.is_dir()]
+        return {k: p for k in keys if (p := _allowed(root, view, st, k))}
+    if isinstance(scope, str) or not isinstance(scope, list | tuple | set | frozenset):
+        raise Denied("policy")
+    out = {k: _allowed(root, view, st, k) for k in scope}
+    if not out or not all(out.values()):
+        raise Denied("policy")
+    return out
+
+
+def _ref(page_ref) -> tuple[str | None, str]:
+    """(the one space a `@space/page` ref names or None, the bare page id)."""
+    if not isinstance(page_ref, str) or not page_ref.strip():
+        raise Denied("policy")
+    if (got := spaces.parse_ref(page_ref.strip())):
+        return got
+    return None, page_ref.strip()
+
+
+def find_everywhere(root, view, page_ref: str) -> list[dict]:
+    """Where page `page_ref` (a bare id) exists among the vaults `view`'s user may forget from:
+    [{"vault": key, "kind": "space"|"personal", "what": "note page notes/x.md"}], no text."""
+    root = Path(root).resolve()
+    only, pid = _ref(page_ref)
+    found = []
+    with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
+        for key, path in _targets(root, view, [only] if only else "all").items():
+            try:
+                what = core_forget.check(Vault(path), pid)
+            except VaultError:
+                continue
+            found.append({"vault": key, "kind": "personal" if key.startswith("u-") else "space",
+                          "what": what})
+    return found
+
+
+def forget(root, view, scope, page_ref: str) -> dict:
+    """Forget page `page_ref` from every vault in `scope` that holds it (`core forget.forget` in
+    each: page, events, caches, snapshot, vectors, compacted stores). Returns the merged receipt:
+    {"what", "vaults" (where it was found), "removed" (summed counts), "notes", "left", "skipped"
+    (vaults the page is not in)}; "error" when it was found nowhere. `left` lists what the team
+    cannot remove, the exports and backups among it (G4)."""
+    root = Path(root).resolve()
+    only, pid = _ref(page_ref)
+    targets = _targets(root, view, [only] if only else scope)
+    removed, notes, left, hit, skipped = Counter(), [], [], [], []
+    with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
+        for key, path in targets.items():
+            try:
+                r = core_forget.forget(Vault(path), pid)
+            except VaultError as e:
+                if e.code not in ("unknown_id", "invalid_argument"):
+                    raise
+                skipped.append(key)
+                continue
+            other = key.startswith("u-") and key != view.user_id
+            removed.update(r["removed"])
+            notes += [] if other else r["notes"]
+            left += [x for x in r["left"] if not (other and x.startswith(QUOTES))]
+            hit.append(key)
+            audit.record(root, "forget.page", actor=view.user_id, via=_via(), space=key,
+                         ids=[pid.rsplit("/", 1)[-1]],
+                         meta={"removed": sum(r["removed"].values())})
+    if not hit:
+        return {"error": "unknown_id", "message": "No such page in that scope.",
+                "skipped": skipped}
+    if zs := exports.listing(root):
+        left.append(f"Exports: {len(zs)} zip{'s' * (len(zs) != 1)} in {root / 'server' / 'exports'}"
+                    f" made earlier may hold it (they are deleted after {exports.KEEP_DAYS} days; "
+                    "delete them now to remove it).")
+    left.append("Backups of the team root (`keepfold business backup --to`) hold the page as it "
+                "was until you delete them.")
+    return {"what": f"page {pid}", "vaults": hit, "removed": dict(removed),
+            "notes": list(dict.fromkeys(notes)), "left": list(dict.fromkeys(left)),
+            "skipped": skipped}
+
+
+# ---- offboarding -----------------------------------------------------------------------------
+
+def _drop_proposals(root: Path, who, result: str) -> int:
+    """Delete (text and file) the open proposals of every live space for which `who(record)` is
+    true, closing each with `result`. Runs as the maintenance caller."""
+    n = 0
+    for sp in Store(root).spaces_list():
+        path = root / "spaces" / sp["id"]
+        if not _marked(path):
+            continue
+        vault = Vault(path)
+        for p in queue._files(vault):
+            rec = queue._load(vault, p)
+            if rec is None or who(rec):
+                qid = p.stem
+                vault.remove(p)
+                queue._event(vault, "queue_done", {"ref": qid, "result": result, "by": "system"},
+                             "system")
+                n += 1
+    return n
+
+
+def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict:
+    """Offboard a user who is already disabled (or deleted): their personal space is zipped first
+    (`export`: the path is returned), then removed with its SQLite stores compacted; their open
+    proposals are deleted, their tokens revoked and grants removed, and the user is marked deleted
+    (the row and id stay, so the id is never reused). The caller has checked `by` is an admin.
+    Their pages and events in shared spaces stay: they belong to the space."""
+    root = Path(root).resolve()
+    try:
+        path = spaces.personal_root(root, user_id)
+    except ValueError:
+        return {"error": "unknown_id", "message": "No such user."}
+    row = store.users_get(user_id)
+    if row is None:
+        return {"error": "unknown_id", "message": "No such user."}
+    if row["status"] not in GONE:
+        return {"error": "invalid_argument", "message": "Disable the user first."}
+    zipped = None
+    with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
+        if export and _marked(path):
+            zipped = exports.archive(root, path, f"personal-{user_id}")
+        dropped = _drop_proposals(root, lambda r: r["by"] == user_id, "withdrawn")
+    grants = [g for g in store.grants_list() if g["principal"] == user_id]
+    for g in grants:
+        store.grants_remove(g["space_id"], user_id)
+    store.tokens_revoke(by, user_id=user_id)
+    spaces.delete_personal(root, user_id)
+    if row["status"] != "deleted":
+        store.users_set(user_id, status="deleted")
+    audit.record(root, "forget.user", actor=by, via=_via(),
+                 meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants)})
+    return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,
+            "proposals": dropped, "grants": len(grants)}
+
+
+# ---- the jobs --------------------------------------------------------------------------------
+
+def _old_pages(vault: Vault, days: float) -> list[str]:
+    """Ids of the pages not changed for `days` days (the file's time), oldest first."""
+    cut = time.time() - days * 86400
+    found = []
+    for kind in vault.KIND_DIRS:
+        if kind in core_forget.NOT_PAGES:
+            continue
+        for p in vault.note_paths(kind):
+            try:
+                if (t := p.stat().st_mtime) < cut:
+                    found.append((t, p.stem))
+            except OSError:
+                continue
+    return [i for _, i in sorted(found)]
+
+
+def retention_pass(root, store) -> list[dict]:
+    """For each live space with `retention_days`: forget the pages unchanged for that long (the
+    core's full forget, at most RETENTION_PAGES per pass) and delete the open proposals older
+    than that. Returns [{"space", "pages", "proposals"}] for the spaces that lost something; one
+    `retention.pass` record each, with counts and hashed ids."""
+    root, out = Path(root).resolve(), []
+    with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
+        for sp in store.spaces_list():
+            days, path = sp["retention_days"], root / "spaces" / sp["id"]
+            if not days or not _marked(path):
+                continue
+            vault, gone = Vault(path), []
+            for pid in _old_pages(vault, days)[:RETENTION_PAGES]:
+                try:
+                    core_forget.forget(vault, pid)
+                    gone.append(pid)
+                except VaultError as e:
+                    log.warning("retention: %s not removed: %s", sp["id"], e.code)
+            cut = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+            props = 0
+            for p in queue._files(vault):
+                rec = queue._load(vault, p)
+                if rec is None or rec["ts"] < cut:
+                    vault.remove(p)
+                    queue._event(vault, "queue_done", {"ref": p.stem, "result": "expired",
+                                                       "by": "system"}, "system")
+                    props += 1
+            if gone or props:
+                out.append({"space": sp["id"], "pages": len(gone), "proposals": props})
+                audit.record(root, "retention.pass", actor="system", via="job", space=sp["id"],
+                             ids=gone, meta={"pages": len(gone), "proposals": props,
+                                             "days": days})
+    return out
+
+
+def forget_due_pass(root, store) -> int:
+    """Run the core's `//forget` sweep (`forget.run_due`) in every live vault: each user's personal
+    space and each shared space. Returns the number of lines swept; one `forget.due` record per
+    vault that had any. A vault that fails is logged by type only and the rest go on."""
+    root, total = Path(root).resolve(), 0
+    keys = [s["id"] for s in store.spaces_list()] + [
+        u["id"] for u in store.users_list() if u["status"] != "deleted"]
+    with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
+        for key in keys:
+            path = root / ("users" if key.startswith("u-") else "spaces") / key
+            if not _marked(path):
+                continue
+            try:
+                n = len(core_forget.run_due(Vault(path)))
+            except Exception as e:  # noqa: BLE001  (a page's text can be in the message)
+                log.error("forget sweep failed: %s", type(e).__name__)
+                continue
+            if n:
+                total += n
+                audit.record(root, "forget.due", actor="system", via="job", space=key,
+                             meta={"lines": n})
+    return total
+
+
+def team_parts(root, cfg) -> tuple[list, list]:
+    """No routes; the three jobs: the //forget sweep, retention and the exports clean-up. None
+    runs at start, so a server that has just come up does no deleting before it is asked."""
+    from keepfold_business.server import Job
+    return [], [
+        Job("cascade.forget_due", lambda: forget_due_pass(root, Store(root)),
+            every=FORGET_EVERY, on_start=False),
+        Job("cascade.retention", lambda: retention_pass(root, Store(root)),
+            every=RETENTION_EVERY, on_start=False),
+        Job("cascade.exports", lambda: exports.expire(root), every=EXPORTS_EVERY,
+            on_start=False)]
