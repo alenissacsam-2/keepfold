@@ -60,11 +60,18 @@ class HomeRoutes:
     def _home_prefs(self, home: dict) -> dict:
         """`home_layout` and `first_run_hidden` from config.yaml; while Get started shows,
         `connected`: an AI app is connected, as Setup's Connect step reads it."""
-        from keepfold import dashboard
+        from keepfold import dashboard, intent
         from keepfold.app import desktop
+        from keepfold.vault import Vault
         a = desktop._app_cfg()
+        picks = intent.load(Vault(self.need_root()))
         out = {"home_layout": dashboard.home_layout({"app": a}),
-               "first_run_hidden": a.get("first_run_hidden") is True}
+               "first_run_hidden": a.get("first_run_hidden") is True,
+               # PLAN §13.1: the picks order Home's boards and show Study from day one; they
+               # stay in this answer (the page's own), never in prime, context or the X-ray
+               "pick_order": intent.group_order(picks)}
+        if "student" in picks or "learning" in picks:
+            out["studies"] = True
         if home.get("get_started") and not out["first_run_hidden"]:
             entry = self.entry()
             out["connected"] = any(t["connected"] for t in status.kept(
@@ -94,6 +101,67 @@ class HomeRoutes:
             return a
         desktop._merge_app(merge)
         return self._home_prefs({})
+
+    # ---- Settings, About you (PLAN §13.1): the picks, the goal lines and the playbook gallery ----
+    GET = {"/api/about": "about"}
+    POST = {"/api/about/picks": "about_picks", "/api/about/goal": "about_goal"}
+
+    @staticmethod
+    def _goals(v) -> list[dict]:
+        from keepfold import claims
+        return [{"id": r["id"], "text": claims.bare(r["text"])} for r in claims.rows(v)
+                if r["page"] == "goals" and r["section"].lower() == "now" and r["status"] == "live"]
+
+    def about(self) -> dict:
+        from keepfold import intent
+        from keepfold.app.routes.playbooks import templates
+        from keepfold.vault import Vault
+        v = Vault(self.need_root())
+        picks = intent.load(v)
+        ticks = intent.playbook_ticks(picks)
+        return {"picks": picks, "goals": self._goals(v), "max_chars": intent.MAX_CHARS,
+                "playbooks": [{"id": i, "title": t, "summary": s, "ticked": i in ticks}
+                              for i, (t, s, _) in templates().items()]}
+
+    def about_picks(self, body: dict) -> dict:
+        """Change the picks: only `.keepfold/intent.json`, through keepfold.vault."""
+        from keepfold import intent
+        from keepfold.vault import Vault
+        if not isinstance(body, dict) or set(body) != {"picks"}:
+            raise ValueError("send picks only.")
+        picks = intent.check(body["picks"])
+        intent.save(Vault(self.need_root()), picks)
+        return {"picks": picks}
+
+    def about_goal(self, body: dict) -> dict:
+        """Add, reword or retire a `## Now` goal line of me/goals.md: user-confirmed, through
+        keepfold_patch's own code path (append_to_section, revise, retire)."""
+        from keepfold import intent
+        from keepfold.vault import Vault
+        op, cid, text = body.get("op"), body.get("id"), body.get("text", "")
+        if op not in ("add", "revise", "retire") or not isinstance(text, str):
+            raise ValueError("op must be add, revise or retire.")
+        text = " ".join(text.split()).removeprefix("- ")
+        if op != "retire" and not text:
+            raise ValueError("Write the goal first.")
+        if len(text) > intent.MAX_CHARS:
+            raise ValueError(f"Keep each goal to {intent.MAX_CHARS} characters.")
+        if op != "add" and cid not in {g["id"] for g in self._goals(Vault(self.need_root()))}:
+            raise ValueError("That goal is not in your list.")
+        args = {"add": {"op": "append_to_section", "target": "Now", "text": text},
+                "revise": {"op": "revise", "target": cid, "text": text},
+                "retire": {"op": "retire", "target": cid}}[op]
+
+        def write(core) -> dict:
+            if op == "add":
+                core._ensure_section("goals", "Now")
+            out = core._call("keepfold_patch", core.keepfold_patch,
+                             {"id": "me/goals", "user_confirmed": True, **args})
+            if "error" in out:
+                raise ValueError(out.get("message") or out["error"])
+            return out
+        self._with_core(write, "About you in the Keepfold app")
+        return {"goals": self._goals(Vault(self.need_root()))}
 
     def home_fact(self, body: dict) -> dict:
         """Get started's one line about you, saved as a `//fact:` typed in a chat is (tags:

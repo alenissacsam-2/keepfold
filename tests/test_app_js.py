@@ -765,15 +765,16 @@ def test_the_sidebar_and_the_narrow_select_group_the_same_sections():
     names = [(head, re.findall(r">([^<>\n]+)(?:<span|</)", body)) for _, head, body in groups]
     assert names == [
         ("Every day", ["Home", "Tonight", "Chat", "Review"]),
-        ("Your setup", ["Setup", "Connect AI apps", "Local model", "Browsing"]),
+        ("Your setup", ["Setup", "Connect AI apps", "Local model", "Browsing", "About you"]),
         ("Check", ["Status", "Agent X-ray", "Dashboard and vault"])]
     assert re.findall(r'data-s="(\w+)"', nav) == [
-        "tonight", "chat", "review", "setup", "connect", "llm", "browse", "status", "xray", "vault"]
+        "tonight", "chat", "review", "setup", "connect", "llm", "browse", "about", "status", "xray",
+        "vault"]
     sel = re.search(r'<select class="section-select".*?</select>', html, re.S)[0]
     opts = re.findall(r'<optgroup label="([^"]+)">(.*?)</optgroup>', sel, re.S)
     assert [(a, re.findall(r'value="(\w+)"', b)) for a, b in opts] == [
         ("Every day", ["home", "tonight", "chat", "review"]),
-        ("Your setup", ["setup", "connect", "llm", "browse"]),
+        ("Your setup", ["setup", "connect", "llm", "browse", "about"]),
         ("Check", ["status", "xray", "vault"])]
 
 
