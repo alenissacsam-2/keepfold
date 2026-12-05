@@ -29,3 +29,22 @@ def mcp_tools() -> str:
     """`mcp.tools`: which MCP tools are offered ("all" by default)."""
     v = _get(taint.config().get("mcp"), "tools")
     return v if isinstance(v, str) and v else "all"
+
+
+EDITIONS = ("student", "personal", "business")
+
+
+def edition() -> str:
+    """`edition`: which Keepfold the person uses. Unset or odd reads as "student", so an app
+    that never asked keeps today's behaviour. It picks Home, the screens and the MCP tools
+    offered; it never changes a note or an event."""
+    v = taint.config().get("edition")
+    return v if v in EDITIONS else "student"
+
+
+def set_edition(value) -> str:
+    """Store the edition in config.yaml (the app's own click only); ValueError for another."""
+    if value not in EDITIONS:
+        raise ValueError(f"edition must be one of {', '.join(EDITIONS)}.")
+    taint.write_config({"edition": value})
+    return value

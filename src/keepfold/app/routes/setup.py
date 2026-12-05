@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -23,8 +24,109 @@ from keepfold.app.routes._common import (
     skill_url,
 )
 
+BUSINESS_CHOICES = ("solo", "server", "joined")  # app.business_choice: the screen's last action
+
+
+def business_package() -> dict:
+    """What the installed business package carries, read without importing it here beyond what
+    the CLI already loaded: {"installed", "join"} (`join`: its join flow has landed). A package
+    that is missing or does not load is "not installed"."""
+    from keepfold import seams
+    for name, sub in seams.plugins("keepfold.cli"):
+        if name != "business":
+            continue
+        join = False
+        try:
+            cb = next(c.callback for c in sub.registered_commands if c.name == "join")
+            mod = sys.modules.get(cb.__module__)
+            join = bool(mod and Path(mod.__file__).with_name("join.py").is_file())
+        except (StopIteration, AttributeError, TypeError, OSError):
+            pass
+        return {"installed": True, "join": join}
+    return {"installed": False, "join": False}
+
+
+def team_root() -> Path:
+    """Where "Run the team server on this computer" keeps its files: ~/.keepfold/team."""
+    return Path.home() / ".keepfold" / "team"
+
 
 class SetupRoutes:
+    GET = {"/api/business": "business"}
+    POST = {"/api/business/server": "business_server", "/api/business/join": "business_join",
+            "/api/business/solo": "business_solo"}
+
+    def business(self) -> dict:
+        """The Business screen and the nav: the edition, what the business package can do and
+        what this screen did last. Nothing is installed from here."""
+        from keepfold import flags
+        from keepfold.app import desktop
+        choice = desktop._app_cfg().get("business_choice")
+        return {"edition": flags.edition(), **business_package(),
+                "choice": choice if choice in BUSINESS_CHOICES else None,
+                "root": str(team_root())}
+
+    @staticmethod
+    def _choose(choice: str) -> None:
+        from keepfold.app import desktop
+        desktop._merge_app(lambda a: {**a, "business_choice": choice})
+
+    def business_server(self, body: dict) -> dict:
+        """"Run the team server on this computer": `keepfold business init` on ~/.keepfold/team
+        (its lines, with the first-admin link, show on the page), then `serve` as a process of
+        its own that keeps running after the job ends."""
+        from keepfold import clients
+        if not isinstance(body, dict) or body:
+            raise ValueError("send nothing.")
+        if not business_package()["installed"]:
+            raise ValueError("Install the business package first (keepfold-business).")
+        root = team_root()
+
+        def run(job):
+            exe = clients.mcp_command()
+            out = actions.run_proc(job, [exe, "business", "init", str(root)])
+            if not out["ok"]:
+                return out
+            job.say("Starting the team server")
+            actions._popen([exe, "business", "serve", str(root)], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=actions.NO_WINDOW, start_new_session=True)
+            self._choose("server")
+            return out
+        return self.jobs.start("Setting up the team server", "business", run)
+
+    def business_join(self, body: dict) -> dict:
+        """"Join a team": the team's URL and the join code, handed to `keepfold business join`
+        once the package carries it."""
+        from keepfold import clients
+        if not isinstance(body, dict) or set(body) != {"url", "code"}:
+            raise ValueError("send url and code only.")
+        pkg = business_package()
+        if not pkg["installed"]:
+            raise ValueError("Install the business package first (keepfold-business).")
+        if not pkg["join"]:
+            raise ValueError("Joining a team is coming in this release.")
+        url, code = body["url"], body["code"]
+        if not isinstance(url, str) or not re.fullmatch(r"https://\S{1,300}", url.strip()):
+            raise ValueError("The team address starts with https://.")
+        if not isinstance(code, str) or not re.fullmatch(r"[\w.~-]{4,200}", code.strip()):
+            raise ValueError("Paste the join code exactly as the team page shows it.")
+
+        def run(job):
+            out = actions.run_proc(job, [clients.mcp_command(), "business", "join", url.strip(),
+                                         "--code", code.strip()])
+            if out["ok"]:
+                self._choose("joined")
+            return {**out, "lines": [ln for ln in out["lines"] if code.strip() not in ln]}
+        return self.jobs.start("Joining the team", "business", run)
+
+    def business_solo(self, body: dict) -> dict:
+        """"Just me for now": remember the choice; nothing starts and nothing is installed."""
+        if not isinstance(body, dict) or body:
+            raise ValueError("send nothing.")
+        self._choose("solo")
+        return {"choice": "solo"}
+
     def setup(self) -> dict:
         from keepfold import chats, cli, importers
         from keepfold.app import desktop
@@ -34,11 +136,14 @@ class SetupRoutes:
         sw = getattr(self, "search_switch", None)  # (job, preset) of the last Use this model
         job, preset = sw if sw is not None and sw[0] is self.jobs.cur else (None, None)
         st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
-        from keepfold import intent, packs
+        from keepfold import flags, intent, packs, taint
         from keepfold.vault import Vault
         cfg = desktop._app_cfg()
-        return {**st, "intent": {"picks": intent.load(Vault(self.root)) if self.entry() else [],
-                                 "follow": list(intent.FOLLOW)},
+        picks = intent.load(Vault(self.root)) if self.entry() else []
+        return {**st, "intent": {"picks": picks, "follow": list(intent.FOLLOW)},
+                # the first question, asked once: `asked` when the config holds an answer
+                "edition": {"value": flags.edition(), "suggest": intent.edition_for(picks),
+                            "asked": taint.config().get("edition") in flags.EDITIONS},
                 # the guide's last screen: its two boxes (D-11, D-20), applied on Finish only
                 "switches": {"autostart": {**desktop.autostart_state(),
                                            "asked": cfg.get("autostart_asked") is True},
@@ -453,13 +558,17 @@ class SetupRoutes:
         """First-run screen 1 (PLAN §13.1): the picks to .keepfold/intent.json, and each answered
         follow-up as a user-confirmed me/ line in the user's own words, through the app's shared
         core (`keepfold undo` takes them back). Nothing is written when a line is refused."""
-        from keepfold import intent
+        from keepfold import flags, intent
         from keepfold.vault import Vault
-        if not isinstance(body, dict) or set(body) - {"picks", "answers"}:
-            raise ValueError("send picks and answers only.")
+        if not isinstance(body, dict) or set(body) - {"picks", "answers", "edition"}:
+            raise ValueError("send picks, answers and edition only.")
         picks = intent.check(body.get("picks", []))
         todo = intent.lines(picks, body.get("answers", {}))
+        if "edition" in body and body["edition"] not in flags.EDITIONS:
+            raise ValueError(f"edition must be one of {', '.join(flags.EDITIONS)}.")
         intent.save(Vault(self.need_root()), picks)
+        if "edition" in body:  # the first question's answer: config only, no note changes
+            flags.set_edition(body["edition"])
 
         def write(core) -> None:
             for page, section, line in todo:

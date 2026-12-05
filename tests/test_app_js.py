@@ -765,16 +765,18 @@ def test_the_sidebar_and_the_narrow_select_group_the_same_sections():
     names = [(head, re.findall(r">([^<>\n]+)(?:<span|</)", body)) for _, head, body in groups]
     assert names == [
         ("Every day", ["Home", "Tonight", "Chat", "Review"]),
-        ("Your setup", ["Setup", "Connect AI apps", "Local model", "Browsing", "About you"]),
+        ("Your setup", ["Setup", "Connect AI apps", "Local model", "Browsing", "About you",
+                        "Business"]),
         ("Check", ["Status", "Agent X-ray", "Dashboard and vault"])]
     assert re.findall(r'data-s="(\w+)"', nav) == [
-        "tonight", "chat", "review", "setup", "connect", "llm", "browse", "about", "status", "xray",
+        "tonight", "chat", "review", "setup", "connect", "llm", "browse", "about", "business",
+        "status", "xray",
         "vault"]
     sel = re.search(r'<select class="section-select".*?</select>', html, re.S)[0]
     opts = re.findall(r'<optgroup label="([^"]+)">(.*?)</optgroup>', sel, re.S)
     assert [(a, re.findall(r'value="(\w+)"', b)) for a, b in opts] == [
         ("Every day", ["home", "tonight", "chat", "review"]),
-        ("Your setup", ["setup", "connect", "llm", "browse", "about"]),
+        ("Your setup", ["setup", "connect", "llm", "browse", "about", "business"]),
         ("Check", ["status", "xray", "vault"])]
 
 
@@ -974,6 +976,9 @@ const posted = (p) => fetched.filter((f) => f.path === p && f.method === 'POST')
       out.you.asked = labels();
       out.you.examples = ['goals', 'student'].map((p) => $('wg-a-' + p).getAttribute('placeholder'));
       out.you.pressed = $('wg-body').querySelectorAll('.chip').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+      out.you.mapped = ['student', 'personal', 'business'].map((e) => $('wg-ed-' + e).getAttribute('aria-pressed'));  // studying picks: Studying
+      $('wg-ed-personal').fire('click');  // the user's own answer wins
+      await tick();
       $('wg-a-goals').value = ' Clear the GATE exam by Feb 2027 ';
       $('wg-a-goals').fire('input');
       $('wg-embed').checked = true;
@@ -1135,15 +1140,18 @@ def test_the_welcome_guide_opens_once_walks_its_screens_and_uses_setups_routes(
     model = (f"Also download the search model ({setup['embed']['size']}, from "
              f"{setup['embed']['source']}). It lets AI apps find notes by meaning. It downloads "
              "in the background.")
+    editions = ["Studying", "My own life and work", "My team or company"]
     picks = ["I’m a student", "Learning something new", "Working on something", "Researching",
              "I have goals to reach", "I want my AI apps to remember me"]
     assert out["you"] == {
-        "picks": [[p, "false"] for p in picks], "labels": [model], "embed": False,
+        "picks": [[p, "false"] for p in [*editions, *picks]], "labels": [model], "embed": False,
         "asked": ["One goal, with a date if it has one", "What are you studying?", model],
         "examples": ["Clear the GATE exam by Feb 2027", "B.Tech biotech, 3rd year"],
-        "pressed": ["I’m a student", "Working on something", "I have goals to reach"],
+        "mapped": ["true", "false", "false"],
+        "pressed": ["Studying", "I’m a student", "Working on something", "I have goals to reach"],
         "posts": [{"picks": ["working", "goals", "student"],
-                   "answers": {"goals": "Clear the GATE exam by Feb 2027"}}],
+                   "answers": {"goals": "Clear the GATE exam by Feb 2027"},
+                   "edition": "personal"}],
         "embedNow": 0}
     assert out["embedAtLast"] == [{}] and out["embedOnce"] == 1  # the ticked model, once
     assert [(s["count"], s["title"], s["next"], s["back"]) for s in out["walk"]] == [
