@@ -113,7 +113,7 @@ def test_picks_never_reach_prime_context_or_the_xray(fresh):
                          isinstance(n, (ast.Import, ast.ImportFrom)) and "intent" in [
                              a.name.split(".")[-1] for a in n.names]
                          for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))))
-    assert readers == ["app/routes/setup.py", "intent.py"]
+    assert readers == ["app/routes/home.py", "app/routes/setup.py", "intent.py"]  # the app's pages
 
 
 def test_follow_up_lines_keep_prime_under_2000_characters(fresh):

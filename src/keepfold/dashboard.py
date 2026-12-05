@@ -182,15 +182,19 @@ def _label(p: dict) -> str:
     return x
 
 
-def signals(pages: list[dict], events: list[dict], day: str, study: bool) -> dict:
+def signals(pages: list[dict], events: list[dict], day: str, study: bool,
+            recent: dict | None = None) -> dict:
     """How much of the vault serves study, build and research: pages and events, those of the
     last RECENT_DAYS days counted twice. Study: concept, track and assessment pages and taught,
     ask, grade and self-report events, 0 for someone who does not study (`studies`). Build:
     project, decision and loop pages, coding apps' chats and repo pages, chats opened from a
     coding app. Research: resources saved by hand or from a research source, and notes that
-    link one. A fold over the page rows and events, never stored."""
+    link one. A fold over the page rows and events, never stored. `recent`, if given, receives
+    each group's count of last-RECENT_DAYS items (PLAN §13.1: Home's order by activity)."""
     cut = (date.fromisoformat(day) - timedelta(days=RECENT_DAYS)).isoformat()
     out = dict.fromkeys(HOME_GROUPS, 0)
+    new = recent if recent is not None else {}
+    new.update(out)
     by_kind = {**dict.fromkeys(STUDY_KINDS, "study"), **dict.fromkeys(BUILD_KINDS, "build")}
     found, notes = set(), []  # research resources' ids; notes that may link one (counted after)
     for p in pages:  # one plain pass: it runs over every page on each build
@@ -206,10 +210,12 @@ def signals(pages: list[dict], events: list[dict], day: str, study: bool) -> dic
             if k == "note" and p["links"]:
                 notes.append(p)
             continue
-        out[g] += 2 if (p["date"] or p["updated"]) > cut else 1  # both ISO day strings
+        out[g] += 1 + (r := (p["date"] or p["updated"]) > cut)  # both ISO day strings
+        new[g] += r
     for p in notes if found else ():
         if not found.isdisjoint(p["links"]):
-            out["research"] += 2 if (p["date"] or p["updated"]) > cut else 1
+            out["research"] += 1 + (r := (p["date"] or p["updated"]) > cut)
+            new["research"] += r
     coding: dict[str, bool] = {}  # client name -> a coding app's, asked once per name
     for e in events:
         if (k := e.get("kind")) in STUDY_EVENTS:
@@ -225,9 +231,10 @@ def signals(pages: list[dict], events: list[dict], day: str, study: bool) -> dic
                 continue
         else:
             continue
-        out[g] += 2 if str(e.get("day") or "") > cut else 1
+        out[g] += 1 + (r := str(e.get("day") or "") > cut)
+        new[g] += r
     if not study:
-        out["study"] = 0
+        out["study"] = new["study"] = 0
     return out
 
 
@@ -477,7 +484,8 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
         # study features (the Study tab, exams, Tomorrow) show only for someone who studies
         "studies": study,
         # UX-E: what Home's boards are ordered by, and a new vault's Get started
-        "signals": signals(pages, events, day, study),
+        "signals": signals(pages, events, day, study, recent_signals := {}),
+        "recent_signals": recent_signals,  # the same, last 30 days only (Home's order by picks)
         "get_started": get_started(pages, known),
         # concepts forgotten LEECH_LAPSES+ times after they were learned, most lapses first
         "leeches": leeches,

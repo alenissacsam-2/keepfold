@@ -11,7 +11,7 @@
   history.replaceState(null, '', '/manage' + location.hash);
   const $ = (id) => document.getElementById(id);
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault'];
+  const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about'];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // resolves once the page shows (now if it does): hidden (the tray, minimised), nothing polls
   const shown = () => new Promise((r) => {
@@ -3067,7 +3067,62 @@
   $('welcome').addEventListener('close', wgClosed);  // Esc closes it as Skip does
   $('welcome-open').addEventListener('click', () => wgOpen(1));
 
-  const RENDER = { tonight: renderTonight, setup: renderSetup, chat: renderChat, status: renderStatus, review: renderReview, xray: renderXray, connect: renderConnect, llm: renderLlm, browse: renderBrowse, vault: renderVault };
+  /* ---- About you (PLAN §13.1): the picks, the goal lines and the starter playbooks. Every
+     text a note or a template holds is set as text. The picks stay on this page. ---- */
+  const about = { d: null, picks: null, ticks: null, edit: null };
+  async function aboutDo(path, body, said) {
+    const r = await post(path, body);
+    if (!r) return;
+    if (r.picks) about.d.picks = r.picks;
+    if (r.goals) about.d.goals = r.goals;
+    about.edit = null;
+    if (said) toast.ok(said);
+    renderAbout(about.d);
+  }
+  function renderAbout(d) {
+    about.d = d;
+    about.picks = about.picks || [...d.picks];
+    about.ticks = about.ticks || new Set(d.playbooks.filter((p) => p.ticked).map((p) => p.id));
+    const chips = WG_PICKS.map(([id, label]) => btn(label, () => {
+      about.picks = about.picks.includes(id) ? about.picks.filter((p) => p !== id) : [...about.picks, id];
+      renderAbout(d);
+    }, 'chip', { id: 'about-pick-' + id, 'aria-pressed': String(about.picks.includes(id)) }));
+    const same = about.picks.length === d.picks.length && about.picks.every((p, i) => p === d.picks[i]);
+    const picks = board('What brings you here', {},
+      h('p', { class: 'help pad', text: 'Your picks only choose the order of Home. AI apps never see them.' }),
+      h('div', { class: 'wg-picks pad', role: 'group', 'aria-label': 'What brings you to Keepfold?' }, chips),
+      h('div', { class: 'pad' }, btn('Save picks', () => aboutDo('/api/about/picks', { picks: about.picks }, 'Saved.'), 'btn lit', { disabled: same })));
+    const goals = d.goals.map((g) => {
+      if (about.edit === g.id) {
+        const i = h('input', { type: 'text', id: 'about-goal-edit', value: g.text, maxlength: String(d.max_chars), 'aria-label': 'Reword this goal', spellcheck: 'true' });
+        return h('div', { class: 'brow' }, h('div', { class: 't field' }, i),
+          h('div', { class: 'acts' }, btn('Save', () => aboutDo('/api/about/goal', { op: 'revise', id: g.id, text: i.value }, 'Saved.'), 'btn lit'),
+            btn('Cancel', () => { about.edit = null; renderAbout(d); })));
+      }
+      return row(g.text, null, null, [btn('Edit', () => { about.edit = g.id; renderAbout(d); }),
+        btn('Retire', () => aboutDo('/api/about/goal', { op: 'retire', id: g.id }, 'Goal retired.'))]);
+    });
+    const add = h('input', { type: 'text', id: 'about-goal-new', maxlength: String(d.max_chars), placeholder: 'Clear the GATE exam by Feb 2027', 'aria-label': 'Add a goal', spellcheck: 'true' });
+    const addBtn = btn('Add goal', () => aboutDo('/api/about/goal', { op: 'add', text: add.value }, 'Goal added.'), 'btn lit');
+    add.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addBtn.click(); } });
+    const goalBoard = board('Your goals', {}, ...goals, goals.length ? null : note('No goals yet.'),
+      h('div', { class: 'pad field' }, add), h('div', { class: 'pad' }, addBtn));
+    const gallery = board('Starter playbooks', {},
+      h('p', { class: 'help pad', text: 'A copy is your own page. Change it however you like.' }),
+      ...d.playbooks.map((p) => {
+        const box = h('input', { type: 'checkbox', id: 'about-pb-' + p.id, checked: about.ticks.has(p.id) });
+        box.addEventListener('change', () => { box.checked ? about.ticks.add(p.id) : about.ticks.delete(p.id); });
+        return h('label', { class: 'check pad', for: box.id }, box, h('span', {}, h('b', { text: p.title }), ' ', p.summary));
+      }),
+      h('div', { class: 'pad' }, btn('Copy ticked playbooks', async () => {
+        let n = 0;
+        for (const p of d.playbooks) if (about.ticks.has(p.id) && await post('/api/playbooks/copy', { id: p.id })) n++;
+        if (n) toast.ok(n === 1 ? 'Copied 1 playbook.' : `Copied ${n} playbooks.`);
+      }, 'btn lit')));
+    put('about', picks, goalBoard, gallery);
+  }
+
+  const RENDER = { tonight: renderTonight, setup: renderSetup, chat: renderChat, status: renderStatus, review: renderReview, xray: renderXray, connect: renderConnect, llm: renderLlm, browse: renderBrowse, vault: renderVault, about: renderAbout };
 
   /* ---- Local only (PLAN 4.3, G19): the header badge and what can leave this PC ---- */
   // words the owner has yet to approve (LOCAL run 2's commit message lists them)
