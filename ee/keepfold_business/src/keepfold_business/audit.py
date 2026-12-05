@@ -16,7 +16,10 @@ Reads (`mcp.read`, `web.read`) are group-committed: buffered, then written in on
 `audit.flush` job every 200 ms (or by the next record call after 200 ms). Every other action is
 written and fsynced before `record` returns, together with whatever reads were waiting before it.
 shortcut: a crash can lose up to 200 ms of buffered reads, never a security record. A line torn
-by a crash makes the next `record` raise until the chain is repaired by hand."""
+by a crash (the last line of the newest segment: no newline, or not a record) is repaired by the
+next write: its bytes move to `torn-<stamp>.jsonl`, the segment is cut back to the last complete
+line, and an `audit.repair` record says how many bytes and which file. Damage anywhere before the
+last line is not repaired: `verify` names it."""
 
 from __future__ import annotations
 
@@ -37,7 +40,7 @@ from pathlib import Path
 from keepfold import atomic
 
 # The functions in this file that write directly (B1's kbt/test_writes.py ALLOWED list):
-DIRECT_WRITES = ("_key", "_append", "_write_json", "export", "trim", "_filelock")
+DIRECT_WRITES = ("_key", "_repair", "_append", "_write_json", "export", "trim", "_filelock")
 
 GENESIS = "0" * 64
 BATCH_SECONDS = 0.2
@@ -54,7 +57,7 @@ ACTIONS = frozenset(BATCHED | {
     "mcp.write",
     "queue.propose", "queue.approve", "queue.reject",
     "forget.page", "forget.due", "forget.user",
-    "retention.pass", "retention.trim",
+    "retention.pass", "retention.trim", "audit.repair",
     "export.space", "export.personal", "audit.export",
 })
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
@@ -182,7 +185,7 @@ def _last_line(path: Path) -> str:
 
 def _tail(root: Path) -> tuple[int, str]:
     """(seq, hash) of the last record: the end of the newest segment, else the last trim."""
-    segs = _segments(root)
+    segs = [g for g in _segments(root) if g.stat().st_size]  # a repair can leave one empty
     if segs:
         line = _last_line(segs[-1])
         try:
@@ -209,6 +212,49 @@ def _iter(root: Path, segs: list[Path] | None = None) -> Iterator[tuple[Path, in
 
 # ---- writing -------------------------------------------------------------------------------------
 
+def _repair(root: Path) -> dict | None:
+    """Self-repair of a crash-torn last line of the newest segment (caller holds _filelock): move
+    its bytes to server/audit/torn-<stamp>.jsonl (0600), cut the segment back to the last complete
+    line, fsync both. Returns the meta for the `audit.repair` record, or None if none was torn."""
+    segs = _segments(root)
+    if not segs:
+        return None
+    seg = segs[-1]
+    size = seg.stat().st_size
+    base = max(0, size - (1 << 20))
+    with open(seg, "rb") as f:
+        f.seek(base)
+        data = f.read()
+    if not data.strip():
+        return None
+    nl = data.endswith(b"\n")
+    body = data[:-1] if nl else data
+    cut = body.rfind(b"\n") + 1  # start of the last line, in `data`
+    if cut == 0 and base > 0:
+        return None  # the last line is longer than the window: leave it to verify
+    last = body[cut:]
+    if nl:
+        try:
+            rec = json.loads(last)
+            if isinstance(rec, dict) and "seq" in rec and "hash" in rec:
+                return None  # a complete, parseable line
+        except ValueError:
+            pass
+    torn = data[cut:]
+    stamp = _now().astimezone(UTC).strftime("%Y%m%dT%H%M%S%f")
+    name = f"torn-{stamp}.jsonl"
+    fd = os.open(_dir(root) / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(torn)
+        f.flush()
+        os.fsync(f.fileno())
+    with open(seg, "r+b") as f:
+        f.truncate(base + cut)
+        f.flush()
+        os.fsync(f.fileno())
+    return {"bytes": len(torn), "file": name}
+
+
 def _write_json(path: Path, obj: dict) -> None:
     atomic.replace(path, _canon(obj))
 
@@ -216,6 +262,9 @@ def _write_json(path: Path, obj: dict) -> None:
 def _append(root: Path, rows: list[dict]) -> None:
     """Chain `rows` after the current tail and append them (O_APPEND), fsync, then move head.json.
     The caller holds _filelock."""
+    if torn := _repair(root):
+        rows = [{"ts": _stamp(), "action": "audit.repair", "actor": "system", "via": "system",
+                 "space": None, "ids": [], "result": "ok", "meta": torn}, *rows]
     seq, prev = _tail(root)
     fds: dict[str, int] = {}
     try:

@@ -324,12 +324,12 @@ def test_the_flush_job_writes_buffered_reads(https_app, team_root, team_cfg):
 
 # ---- the closed list and what may be in a record -----------------------------
 
-REQUIRED = {"server.start", "server.stop", "license.state", "auth.signin", "auth.fail",
-            "auth.lockout", "token.create", "token.revoke", "kill.on", "kill.off", "user.create",
-            "user.role", "user.disable", "space.create", "grant.add", "grant.remove", "mcp.read",
-            "mcp.write", "queue.propose", "queue.approve", "queue.reject", "forget.page",
-            "retention.pass", "export.space", "export.personal", "audit.export", "license.install",
-            "license.check"}
+REQUIRED = {"audit.repair", "server.start", "server.stop", "license.state", "auth.signin",
+            "auth.fail", "auth.lockout", "token.create", "token.revoke", "kill.on", "kill.off",
+            "user.create", "user.role", "user.disable", "space.create", "grant.add",
+            "grant.remove", "mcp.read", "mcp.write", "queue.propose", "queue.approve",
+            "queue.reject", "forget.page", "retention.pass", "export.space", "export.personal",
+            "audit.export", "license.install", "license.check"}
 
 
 def test_closed_action_list(team_root):
@@ -428,3 +428,86 @@ def test_cli_list_and_export(log, tmp_path, capsys):
     assert len(out.read_text("utf-8").splitlines()) == 20
     assert audit.cli_audit(["verify", str(log / "nope")]) == 2
     assert audit.cli_audit([]) == 2
+
+
+# ---- a crash-torn last line repairs itself -----------------------------------------------------
+
+def _tear(root, tail: bytes):
+    """Leave `tail` after the last complete line."""
+    with open(seg_files(root)[-1], "ab") as h:
+        h.write(tail)
+
+
+def _repaired(root, nbytes):
+    torn = sorted((root / "server" / "audit").glob("torn-*.jsonl"))
+    assert len(torn) == 1 and torn[0].stat().st_size == nbytes
+    r = audit.rows(root, {"action": "audit.repair"}, 0, 5)
+    assert len(r) == 1 and r[0]["meta"] == {"bytes": nbytes, "file": torn[0].name}
+    assert r[0]["actor"] == "system"
+    if sys.platform != "win32":
+        assert (torn[0].stat().st_mode & 0o777) == 0o600
+    return torn[0]
+
+
+@pytest.mark.parametrize("action", ["token.revoke", "mcp.read"])
+def test_a_torn_tail_without_a_newline_repairs_itself(log, action):
+    complete = lines(log)
+    half = complete[-1][:60].encode()  # half a record, no newline
+    _tear(log, half)
+    assert not audit.verify(log)["ok"]  # verify reports it and does not touch it
+    rec(log, action)
+    audit.flush(log)
+    assert _repaired(log, len(half)).read_bytes() == half
+    assert lines(log)[:20] == complete  # every complete line is untouched
+    v = audit.verify(log)
+    assert v["ok"] and v["records"] == 22  # 20 + the repair + the new record
+    rec(log, "token.create")
+    assert audit.verify(log)["ok"]
+
+
+def test_a_torn_tail_that_is_not_json_repairs_itself(log):
+    junk = b"\x00\x00garbage {not json\n"
+    _tear(log, junk)
+    rec(log, "kill.on")
+    _repaired(log, len(junk))
+    assert audit.verify(log)["ok"]
+    assert [r["action"] for r in audit.rows(log, None, 0, 2)] == ["kill.on", "audit.repair"]
+
+
+def test_a_last_record_cut_short_but_given_a_newline_is_moved_whole(log):
+    last = lines(log)[-1].encode()
+    f = seg_files(log)[-1]
+    with open(f, "r+b") as h:
+        h.truncate(f.stat().st_size - 8)
+        h.seek(0, os.SEEK_END)
+        h.write(b"\n")
+    rec(log, "token.create")
+    _repaired(log, len(last) - 6)
+    v = audit.verify(log)
+    assert v["ok"], v
+    assert v["records"] == 21  # 19 kept + repair + new
+
+
+def test_a_file_that_is_only_a_torn_line_repairs_itself(team_root):
+    d = team_root / "server" / "audit"
+    d.mkdir(parents=True)
+    (d / "2026-12.jsonl").write_bytes(b'{"seq":0,"act')
+    rec(team_root, "token.create")
+    _repaired(team_root, 13)
+    v = audit.verify(team_root)
+    assert v["ok"] and v["records"] == 2
+
+
+def test_damage_before_the_last_line_is_not_repaired_and_verify_names_it(log):
+    _edit(log, lambda ls: ls.__setitem__(4, "garbage\n"))
+    rec(log, "token.create")  # does not raise, and does not "repair" the middle
+    assert not list((log / "server" / "audit").glob("torn-*"))
+    assert audit.rows(log, {"action": "audit.repair"}, 0, 5) == []
+    bad = audit.verify(log)
+    assert not bad["ok"] and bad["error"]["line"] == 5
+
+
+def test_an_intact_tail_is_never_touched(log):
+    rec(log, "token.create")
+    assert not list((log / "server" / "audit").glob("torn-*"))
+    assert audit.verify(log)["records"] == 21
