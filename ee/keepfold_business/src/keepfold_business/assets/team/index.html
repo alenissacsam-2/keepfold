@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Keepfold team</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/auth/app.css">
+<link rel="stylesheet" href="/team/team.css">
+<script src="/team/team.js" defer></script>
+<script src="/team/admin.js" defer></script>
+</head>
+<body>
+<div class="chrome">
+<header class="top" id="top">
+  <div class="brand"><span class="greet">Keepfold team</span></div>
+  <div class="hright">
+    <span id="who"></span>
+    <button class="btn" id="signout" type="button">Sign out</button>
+  </div>
+</header>
+<p class="readonly" id="banner" role="status" hidden></p>
+</div>
+<div class="shell" id="shell">
+  <nav class="side" id="nav" aria-label="Sections">
+    <p class="side-head" id="side-you">You</p>
+    <div class="side-group" id="nav-you" role="group" aria-labelledby="side-you"></div>
+    <p class="side-head" id="side-admin" hidden>Admin</p>
+    <div class="side-group" id="nav-admin" role="group" aria-labelledby="side-admin" hidden></div>
+  </nav>
+  <main id="main">
+    <section id="view" tabindex="-1">
+      <h1 id="title" tabindex="-1"></h1>
+      <div id="body"></div>
+    </section>
+    <p class="foot" id="msg" role="status" aria-live="polite"></p>
+  </main>
+</div>
+</body>
+</html>

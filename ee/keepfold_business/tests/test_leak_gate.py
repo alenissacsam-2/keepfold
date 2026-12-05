@@ -208,13 +208,11 @@ def test_mutation_the_probes_catch_a_filter_that_allows_everything(world, monkey
     assert got, "the probes found no canary even with every gate open: they prove nothing"
 
 
-@needs("B9", "the team web routes (with B4 sessions, B8 queue and exports)")
 def test_b_gets_no_canary_from_any_team_web_route(web_world):
     got = leaked(web_world, "b", ("web",))
     assert got == {}, got
 
 
-@needs("B9", "/api/team/spaces: the served route that shows b's session is real")
 def test_b_signed_in_still_gets_no_chat_or_app(web_world):
     # control: the session is real, b's cookie opens a route that is served
     check_control("signed-in b", web_world.request("b", "GET", "/api/team/spaces"), live=True)
@@ -267,8 +265,6 @@ def test_after_the_probes_nothing_is_left_in_b_s_files_the_logs_home_or_the_audi
     nothing_is_left(web_world, team_root, _no_real_home, MCP_GROUPS + ("hook",))
 
 
-@needs("B9", "the team web routes, so the web probes' controls hold (with B4 sessions, B8 queue)",
-       raises=ControlFailed)
 def test_after_the_web_probes_nothing_is_left_either(web_world, team_root, _no_real_home):
     nothing_is_left(web_world, team_root, _no_real_home, ("web",))
 

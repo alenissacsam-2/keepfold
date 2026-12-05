@@ -323,7 +323,6 @@ PUBLIC = ("/auth/", "/login", "/healthz")
 BEARER = ("/mcp", "/api/team/hook")
 
 
-@needs("B9", "the team web routes and their `need` checks (with B4 sessions)")
 def test_t8_web_routes(web_world):
     from keepfold_business import server
     routes, _ = server.collect(web_world.root, web_world.cfg)
@@ -331,7 +330,7 @@ def test_t8_web_routes(web_world):
     posts = 0
     for r in routes:
         path = getattr(r, "path", "")
-        if not path or path.startswith(PUBLIC) or path in BEARER:  # bearer tokens, no cookie
+        if not path or path.startswith(PUBLIC):
             continue
         for method in sorted(getattr(r, "methods", None) or {"GET"}):
             if method in ("HEAD", "OPTIONS"):
@@ -339,7 +338,7 @@ def test_t8_web_routes(web_world):
             url = path.replace("{", "x").replace("}", "")
             anon = web_world.client.request(method, url)
             assert anon.status_code in (401, 403), (method, path)  # every route has its `need`
-            if method != "POST":
+            if method != "POST" or path in BEARER:  # bearer tokens: no cookie, so no CSRF checks
                 continue
             posts += 1
             good = {"X-Keepfold-CSRF": w["csrf"], "Origin": "https://team.test",

@@ -1,0 +1,64 @@
+/* The team pages: only what the core app's stylesheet (app.css, "Night Platform") lacks. It is read
+   after app.css, uses its tokens and adds no colour; danger reuses --refresh. */
+
+/* the sign-in page (login.html): a bare <main> under <body>, styled like the app's fields */
+body > main { max-width: 460px; margin: 0 auto; padding: 24px 20px 48px; }
+body > main p { margin: 0 0 12px; }
+body > main label { font-weight: 600; font-size: 13px; }
+body > main ul { padding-left: 18px; }
+input[type="email"], input[type="password"], input:not([type]) {
+  background: var(--panel); border: 1px solid var(--field-edge); border-radius: 2px;
+  padding: 6px 10px; color: var(--ink); min-width: 0; width: 100%;
+}
+body > main button {
+  border: 1px solid var(--lit); background: none; color: var(--lit); border-radius: 2px;
+  padding: 4px 14px; font-size: 12.5px; font-weight: 600;
+}
+
+/* the header and the notices under it */
+#who { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#banner.expired { border-bottom-color: var(--refresh); }
+#msg { min-height: 1.45em; margin: 0; border-top: 0; }
+#msg.bad { color: var(--refresh); }
+
+/* forms and rows */
+.board form, .board .formrow { margin: 0; }
+.board .field input[type="text"], .board .field input[type="number"], .board .field select,
+.board .field textarea { width: 100%; max-width: 520px; }
+.board .field input[type="number"] { width: 8em; }
+.board .field textarea { max-width: 100%; }
+.formrow { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; padding: 10px 12px;
+  border-bottom: 1px solid var(--rule); }
+.formrow:last-child { border-bottom: 0; }
+.formrow label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.brow .ttl .linkbtn { font-size: 14px; font-weight: 600; text-align: left; }
+.edit { display: grid; gap: 8px; margin-top: 8px; }
+.edit label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.edit textarea { min-height: 96px; }
+
+/* tables: a table's own buttons sit in one flowing cell */
+.board table { margin: 0; }
+td .btn, td select, td input[type="text"] { margin: 2px 6px 2px 0; }
+td.wrap { overflow-wrap: anywhere; max-width: 22em; }
+.cell-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* a page's text is untrusted: plain text, never links or images */
+.pagetext { margin: 0; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* the one-time join code */
+.joincode { margin: 8px 0; padding: 10px 12px; background: var(--ground); border: 1px solid var(--lit);
+  border-radius: 2px; font-family: ui-monospace, Consolas, "SF Mono", monospace; font-size: 12.5px;
+  overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+
+/* the danger zone and its buttons */
+.board.danger { border-color: var(--refresh); }
+.board.danger .band { color: var(--refresh); border-bottom-color: var(--refresh); }
+.board.danger .band h2 { color: var(--refresh); }
+.btn.danger { border-color: var(--refresh); color: var(--refresh); }
+.btn.danger:hover:not(:disabled) { border-color: var(--refresh); color: var(--ink); }
+.state-bad { color: var(--refresh); font-weight: 600; }
+
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .side { position: static; }
+}

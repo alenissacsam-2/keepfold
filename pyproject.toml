@@ -127,6 +127,9 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "ee/**/cli.py" = ["B008"]  # typer's option defaults are calls by design
+"ee/**/test_web_*.py" = ["E501"]  # long one-line request assertions
+"ee/**/test_team_js.py" = ["E501"]
+"ee/**/webkit.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)
