@@ -56,6 +56,7 @@ def corpus() -> dict[str, str]:
         "json_token": '"auth_' + 'token": "' + "Zq9xLm2PvT7wKd4R" + '"',
         "env_key": "export STRIPE_" + "SECRET=" + "a1b2c3d4e5f6g7h8",
         "env_token": "SERVICE_API_" + "TOKEN='" + "q9w8e7r6t5y4u3i2" + "'",
+        "keepfold_team": "my token " + "kf" + "t_" + "A1b2-c3_D" * 4 + "e5f6g7h" + " here",
     }
 
 
@@ -95,6 +96,7 @@ PROSE = [
     "SendGrid and Discord and Telegram all issue bot tokens.",
     "AccountKey is the name Azure gives the storage key.",
     "Cookie: theme=dark; lang=en",
+    "A kft_ token is shown once; revoke kft_old_laptop_token from the team page.",
 ]
 
 
