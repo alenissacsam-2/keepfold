@@ -253,6 +253,17 @@ def test_a_lately_line_is_never_served_twice_in_a_chat(tmp_path):
     assert "Codes graphs in Java" not in text and "^c-bbbbb" not in ids
 
 
+def test_the_hook_keeps_a_devanagari_word_whole(tmp_path):
+    from keepfold import delta
+
+    prompt = "मेरा प्रोजेक्ट कैसा चल रहा है"
+    assert "प्रोजेक्ट" in prime.terms(prompt)  # \w+ cut it into प, र, ज, क, ट
+    _me(tmp_path, "preferences", "# P\n\n## Work\n- प्रोजेक्ट नोट्स हिंदी में ^c-aaaaa\n")
+    v = Vault(tmp_path)
+    text, ids = delta.lines(v, prompt, prime.core(v, prompt, [], NOW)[0], set())
+    assert "प्रोजेक्ट नोट्स" in text and ids == ["^c-aaaaa"]
+
+
 def test_a_guess_never_outranks_an_owner_line(tmp_path):
     _me(tmp_path, "preferences", "# P\n\n## Coding\n- Uses Python daily. ^c-aaaaa\n"
         "- Python and Rust for every systems project ^c-bbbbb\n## Food\n- Vegetarian ^c-ccccc\n")

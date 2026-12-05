@@ -30,6 +30,7 @@ from keepfold import chat_pages, chat_study, planner
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.index import STOPWORDS, _wrap
+from keepfold.textnorm import WORD_RE
 
 SOURCES = ("notes", "chats", "journal", "browsing", "study")  # the order facts list them in
 NOUN = {"notes": "note", "chats": "saved AI chat", "journal": "journal line",
@@ -127,7 +128,7 @@ def _subject(x: str) -> str:
 def words(term: str) -> list[str]:
     """The words an item must all hold to match `term`: stopwords out, a plural's s off."""
     out = []
-    for w in re.findall(r"\w+", term.lower()):
+    for w in WORD_RE.findall(term.lower()):
         if w not in STOPWORDS:
             out.append(w[:-1] if w.endswith("s") and len(w) > 3 else w)
     return out
@@ -216,8 +217,8 @@ def route(text: str, got, today: date) -> dict | None:
 
 def _matcher(ws: list[str]):
     # whole words, their plurals ("clas" from "class": classes) and a version (python3), so
-    # "java" is not JavaScript
-    rxs = [re.compile(r"\b" + re.escape(w) + r"(?:s|es|ses)?\d*\b", re.I) for w in ws]
+    # "java" is not JavaScript; (?!\w), not \b: a Hindi word may end in a vowel sign (not \w)
+    rxs = [re.compile(r"\b" + re.escape(w) + r"(?:s|es|ses)?\d*(?!\w)", re.I) for w in ws]
     return (lambda hay: all(rx.search(hay) for rx in rxs)), rxs
 
 

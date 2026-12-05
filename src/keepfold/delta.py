@@ -13,7 +13,7 @@ import json
 import re
 
 from keepfold import claims, prime, xray
-from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA, STOPWORDS, _plain, _wrap
+from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA, _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold.vault import HEADING_RE, VaultError, is_private
 
@@ -82,10 +82,7 @@ def lines(vault, prompt: str, parts: list[str], seen) -> tuple[str, list[str]]:
     """The wrapped block of the claim lines in `parts` whose ids are not in `seen` and that
     share a word with `prompt` (prime's terms: no stop or task words, abbreviations expanded),
     whole lines within MAX chars, and their ids; ("", []) when none."""
-    words = re.findall(r"\w+", prompt.lower())
-    terms = {t for t in words if len(t) > 2 and t not in STOPWORDS
-             and t not in prime.TASK_WORDS} | {x for w in words
-                                               for x in prime.ABBREVIATIONS.get(w, ())}
+    terms = prime.terms(prompt)
     keep, ids = [], []
     for cid, ln in claim_lines(vault, parts):
         text = _key(ln).lower()

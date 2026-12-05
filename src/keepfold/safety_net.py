@@ -63,6 +63,7 @@ from keepfold import chat_import, localllm, planner, tags, topics
 from keepfold.catalog import Catalog, page_slug, slugify
 from keepfold.events import EventLog, live, local_day, parse_ts, void_event
 from keepfold.index import STOPWORDS, Index
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import Vault, VaultError, is_private, secret_pattern
 
 log = logging.getLogger(__name__)
@@ -213,7 +214,7 @@ def clean_name(raw, text: str | None = None) -> str | None:
     if text is None:
         return name
     low = text.casefold()
-    words = [w for w in re.findall(r"\w+", name.casefold()) if len(w) >= 4 and w not in GENERIC]
+    words = [w for w in WORD_RE.findall(name.casefold()) if len(w) >= 4 and w not in GENERIC]
     return name if any(re.search(rf"(?<!\w){re.escape(w)}", low) for w in words) else None
 
 

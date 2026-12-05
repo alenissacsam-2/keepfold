@@ -219,6 +219,8 @@ def test_junk_names_are_refused():
                 KEY, "[[x]]", "http://x.y", "Quantum gravity", 42, "binary\nsearch"):
         assert sn.clean_name(bad, text + " gravity " + KEY) is None or bad == "Quantum gravity"
     assert sn.clean_name("Quantum gravity", text) is None  # not in the chat
+    # a script name's words whole: \w+ cut them into pieces under 4 letters, so none counted
+    assert sn.clean_name("प्रोजेक्ट प्रबंधन", "आज प्रोजेक्ट प्रबंधन पढ़ा") == "प्रोजेक्ट प्रबंधन"
     chat_ = sn.Chat("c", "t", [text], None, None, DAY)
     assert sn.ask_model(Runner("no json here"), chat_) == []
     assert sn.ask_model(Runner({"concepts": "Binary search"}), chat_) == []

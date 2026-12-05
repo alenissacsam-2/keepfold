@@ -18,6 +18,7 @@ from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
 from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
 from keepfold.render import plain
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import Vault, is_private
 
 MAX_FINDINGS = 30
@@ -153,7 +154,7 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
 
 
 def _words(text) -> set[str]:
-    return {w for w in re.findall(r"\w+", str(text or "").lower()) if w not in STOPWORDS}
+    return {w for w in WORD_RE.findall(str(text or "").lower()) if w not in STOPWORDS}
 
 
 def weak_summary(fields: Mapping) -> str:

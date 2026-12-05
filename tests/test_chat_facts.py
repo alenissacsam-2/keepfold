@@ -324,7 +324,10 @@ def test_a_private_subject_is_counted_only_under_the_private_switch(vault):
     ("pointers", "two-pointers drill", True), ("pointer", "Pointers again", True),
     ("process", "child processes", True), ("class", "classes in Python", True),
     ("node.js", "Node.js streams", True), ("kubernetes", "kubernetes/kubernetes", True),
-    ("python", "python3 venv", True), ("java", "java8 lambdas", True)])
+    ("python", "python3 venv", True), ("java", "java8 lambdas", True),
+    # script words whole, not their pieces anywhere (किताब's क, त and ब are in "बाकी तो"), and
+    # one ending in a vowel sign or anusvara (not \w) still matches before a space
+    ("किताब", "बाकी तो ठीक है", False), ("हिंदी", "हिंदी गाने", True), ("മലയാളം", "മലയാളം സിനിമ", True)])
 def test_terms_match_whole_words_with_a_plural(term, hay, hit):
     """Audit 21 Nov C3: "java" is not JavaScript, "git" not GitHub, "c" not every c-word."""
     assert chat_facts._matcher(chat_facts.words(term))[0](hay) is hit

@@ -18,6 +18,7 @@ from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import _VIEWS, EventLog, local_day
 from keepfold.index import STOPWORDS, TRUNCATED, _edge_targets, _neutralise, _wrap
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
 
 CONTEXT_MAX = 2400  # characters, about 600 tokens
@@ -118,7 +119,7 @@ def me(vault: Vault, id: str):
 def terms(prompt: str) -> set[str]:
     """The prompt's content words prime matches lines by: no stop or task words, study
     abbreviations expanded (a line matches a term it holds as a substring)."""
-    words = re.findall(r"\w+", prompt.lower())
+    words = WORD_RE.findall(prompt.lower())
     return ({t for t in words if len(t) > 2 and t not in STOPWORDS and t not in TASK_WORDS}
             | {x for w in words for x in ABBREVIATIONS.get(w, ())})
 
@@ -387,10 +388,7 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
     client's `scopes` (None: all) lack, is out, and so is each `withheld_playbooks` one (R5b:
     an agent's until the owner confirms it). keepfold_prime and the prime hook's later-turn
     delta (keepfold.delta.playbooks) both select with this."""
-    words = re.findall(r"\w+", prompt.lower())
-    terms = {t for t in words if len(t) > 2 and t not in STOPWORDS
-             and t not in TASK_WORDS}
-    terms |= {x for w in words for x in ABBREVIATIONS.get(w, ())}
+    want = terms(prompt)
     rank = {h["id"]: n for n, h in enumerate(hits) if h.get("match") != "linked"}
     found = []
     for i, n in notes.items():
@@ -401,7 +399,7 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
         if not access.scope_own(scopes, f.get("scope")):
             continue
         summary = render.plain(str(f.get("summary") or ""), PLAYBOOK_SUMMARY)
-        shared = sum(t in f"{n['title']} {summary}".lower() for t in terms)
+        shared = sum(t in f"{n['title']} {summary}".lower() for t in want)
         if i in rank or shared:
             found.append((rank.get(i, len(rank)), -shared, i, n["title"], summary))
     found.sort()

@@ -122,6 +122,8 @@ def test_clusters_wait_for_regrowth_and_old_cards_leave_the_view(vault, monkeypa
 def test_names_and_linkage():
     assert cards._name(["Kafka one", "kafka two", "Other"], ["kafka", "one"]) == ("Kafka", False)
     assert cards._name(["Aa bb", "Cc dd", "Ee"], ["bb", "dd", "ee"]) == ("Bb Dd", True)
+    # TINY counts script words whole (\w+ counted प्रोजेक्ट as 5)
+    assert len(cards.WORD.findall("मेरा प्रोजेक्ट " * 20)) == 40
     import numpy as np
     X = np.array([[1, 0], [1, 0], [0, 1]], dtype=np.float32)
     assert sorted(map(sorted, cards.average_linkage(X, 0.719))) == [[0, 1], [2]]

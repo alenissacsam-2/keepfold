@@ -1404,7 +1404,7 @@ def _best_page(vault: Vault, q: str, got, sources: dict, today: date) -> list[di
             got[0].isoformat(), min(got[1], today).isoformat()) if past else None,
             topic=topic(q, got[2]) if got else "")
     # shortcut: words only ignores the half's dates; filter by ask._note_day if one misleads
-    words = {w for w in re.findall(r"\w+", q.lower()) if len(w) > 2
+    words = {w for w in WORD_RE.findall(q.lower()) if len(w) > 2
              and w not in semantic.STOPWORDS}
     with _INDEX_LOCK:
         idx = _index(vault)
@@ -1416,7 +1416,7 @@ def _best_page(vault: Vault, q: str, got, sources: dict, today: date) -> list[di
         ok = [i for i, n in pages.items() if n and _may_read(idx, i, paths, sources)]
 
     def held(i: str) -> int:
-        have = set(re.findall(r"\w+", f"{pages[i]['title']}\n{pages[i]['body']}".lower()))
+        have = set(WORD_RE.findall(f"{pages[i]['title']}\n{pages[i]['body']}".lower()))
         return len(words & have)
     best = sorted(ok, key=held, reverse=True)[:1]  # stable: BM25's order breaks a tie
     return _page_passages(vault, [i for i in best if held(i)])

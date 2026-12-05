@@ -50,6 +50,7 @@ from keepfold import render, topics
 from keepfold.catalog import page_slug
 from keepfold.events import local_day
 from keepfold.night import record
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import VaultError, is_private, scan_secrets
 
 log = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ REGROW = 100  # D8 §5.2: cluster again once the leftovers grew by this many
 TITLES = ".keepfold/proposals/chat-cards.json"
 TITLE_CHARS = 120
 NAME_CHARS = 80
-WORD = re.compile(r"\w+")
+WORD = WORD_RE  # r"\w+" counted a Hindi or Malayalam word as several pieces
 
 
 # ---- the plan -----------------------------------------------------------------------------

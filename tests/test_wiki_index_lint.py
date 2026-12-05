@@ -254,6 +254,9 @@ def test_lint_weak_summary(root):
         "summary mostly repeats the title"
     assert weak_summary({"title": "Graphs", "summary": "Graphs are nodes joined by edges, "
                                                        "walked breadth or depth first"}) == ""
+    # the overlap is of script words whole: \w+ compared pieces such as प, र, ज, क, ट
+    from keepfold.lint import _words
+    assert _words("प्रोजेक्ट प्रबंधन") == {"प्रोजेक्ट", "प्रबंधन"}
     assert weak_summary({"title": "T"}) == ""  # no summary: no_summary's job, if any
     note(root, "notes", "dup", 'title: "Graph walks in BFS order"\n'
          'summary: "Graph walks, in BFS order of course"\nrelated: ["[[two-pointers]]"]\n')

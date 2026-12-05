@@ -1755,6 +1755,20 @@ def test_without_the_search_model_the_other_half_is_found_by_words(vault, monkey
                            + chat.PARTIAL[chat.NO_SEARCH_MODEL])
 
 
+@pytest.mark.parametrize("q, path", [
+    ("मेरा प्रोजेक्ट प्रबंधन कैसा है", "notes/hi.md"),
+    ("എന്റെ പ്രോജക്റ്റ് മാനേജ്മെന്റ്", "notes/ml.md")])
+def test_words_only_best_page_keeps_script_words_whole(vault, monkeypatch, q, path):
+    # \w+ split these at their vowel signs into pieces the len > 2 filter dropped: no page
+    monkeypatch.setattr(semantic, "_embedder", None)
+    monkeypatch.setattr(semantic, "load_embedder", lambda: None)
+    note(vault.root, "notes/hi.md", "title: प्रोजेक्ट\n", "# प्रोजेक्ट\n\nप्रोजेक्ट प्रबंधन के नोट्स.")
+    note(vault.root, "notes/ml.md", "title: പ്രോജക്റ്റ്\n",
+         "# പ്രോജക്റ്റ്\n\nപ്രോജക്റ്റ് മാനേജ്മെന്റ് കുറിപ്പുകൾ.")
+    off = dict(ask.SOURCES, private=False)
+    assert [p["path"] for p in chat._best_page(vault, q, None, off, TODAY)] == [path]
+
+
 def test_unrouted_halves_take_half_the_passages_each(vault, stream, monkeypatch):
     s = stream("ollama", ["Answer [1]."])
     asked = []
