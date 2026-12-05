@@ -12,8 +12,9 @@ def test_package_imports_and_matches_the_core_version():
     assert keepfold_business.__version__ == version("keepfold")
 
 
-def test_cli_lists_every_command_and_later_ones_exit_2():
+def test_cli_lists_every_command_and_later_ones_exit_2(monkeypatch):
     r = CliRunner()
+    monkeypatch.setattr("keepfold_business.cli._later", lambda module, func: None)  # nothing built
     names = {c.name or c.callback.__name__ for c in app.registered_commands} | {
         g.name for g in app.registered_groups}
     assert names >= {"init", "serve", "service", "doctor", "license", "bridge", "join", "hook",
