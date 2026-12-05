@@ -6,11 +6,12 @@ the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers."""
 
 from __future__ import annotations
 
+import inspect
 import logging
 import sys
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Annotated, Any
 
 SDK_NAMES = ("Context", "Elicit", "ElicitationResult", "MCPServer", "Resolve")
 FIX_NEXT = "Fix the call as the message says and retry."  # mcp_server's default error `next`
@@ -32,6 +33,19 @@ def inject_sdk_names(cls: type) -> None:
     names = {n: getattr(sdk, n) for n in SDK_NAMES}
     for c in cls.__mro__[:-1]:  # not `object`
         vars(sys.modules[c.__module__]).update(names)
+
+
+def add_params(tool, fn, extra: dict[str, tuple[Any, Any, str]]) -> None:
+    """Give the wrapper `tool` of `fn` the keyword-only arguments `extra` ({name: (type,
+    default, help)}, a team server's ServerHooks.params) after `fn`'s own: MCPServer builds the
+    tool's arguments and its tools/list schema from `tool.__signature__`."""
+    from pydantic import Field
+
+    sig = inspect.signature(fn, eval_str=True)
+    tool.__signature__ = sig.replace(parameters=[*sig.parameters.values(), *(
+        inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY, default=d,
+                          annotation=Annotated[t, Field(description=h)])
+        for k, (t, d, h) in extra.items())])
 
 
 def client_name(ctx: Any) -> str:

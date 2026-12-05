@@ -22,7 +22,7 @@ import typer
 from keepfold import backup as backup_mod
 from keepfold import dashboard as dashboard_mod
 from keepfold import doctor as doctor_mod
-from keepfold import levels, planner, render, taint, vault_format
+from keepfold import levels, planner, render, seams, taint, vault_format
 from keepfold import session as session_mod
 from keepfold._proc import NO_WINDOW, proxy_env
 from keepfold.catalog import Catalog, page_slug, resolve_or_inbox
@@ -525,6 +525,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
                doctor_mod.check_ai_apps(), *doctor_mod.check_skills()]
     try:
         root = _vault(vault, upgrade=False).root
+        results += doctor_mod.check_business(root)  # first: a team vault denies the rest
         results += [doctor_mod.check_onedrive(root), doctor_mod.check_vault_acl(root),
                     doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
@@ -2258,6 +2259,29 @@ def kill(off: Annotated[bool, typer.Option("--off", help="Turn the switch off.")
                "are refused (`keepfold kill --off` to undo)")
 
 
+vault_app = typer.Typer(no_args_is_help=True, help="A vault as a whole (a team vault's release).")
+app.add_typer(vault_app, name="vault")
+
+
+@vault_app.command("release")
+@_errors
+def vault_release(path: Path) -> None:
+    """Turn a Keepfold Business team vault back into a plain vault, with no business package or
+    key needed. You type the path again to confirm."""
+    root = path.expanduser().resolve()
+    if not (root / seams.MARKER).is_file():
+        raise VaultError("invalid_argument", f"{root} is not a team vault; nothing to release.")
+    typer.echo(f"Team permissions will stop applying to {root}: anyone who can open the "
+               "folder can read all of it, and Keepfold opens it as a plain vault.")
+    typed = typer.prompt("Type the path again to confirm")
+    if os.path.normcase(Path(typed.strip().strip('"')).expanduser().resolve()) != \
+            os.path.normcase(root):
+        typer.echo("The paths differ; nothing was changed.", err=True)
+        raise typer.Exit(1)
+    seams.release(root)
+    typer.echo(f"Released {root}: permissions no longer apply to this folder.")
+
+
 exclude_app = typer.Typer(no_args_is_help=True, help="Folders where Claude Code sessions get "
                           "no priming and no Keepfold tools (a client's repo, cloned code).")
 app.add_typer(exclude_app, name="exclude")
@@ -3832,3 +3856,14 @@ def llm_test() -> None:
     took = time.perf_counter() - t
     typer.echo(f"answer: {got[0]} (confidence {got[1]:.2f})" if got else "answer: none valid")
     typer.echo(f"time: {took:.2f} s")
+
+
+def mount_plugins(target: typer.Typer) -> None:
+    """TEAM-SERVER-DESIGN §7.2 part 3: each installed `keepfold.cli` entry point that is a Typer
+    becomes a sub-app (the business package's `keepfold business ...`); none: nothing changes."""
+    for name, sub in seams.plugins("keepfold.cli"):
+        if isinstance(sub, typer.Typer):
+            target.add_typer(sub, name=name)
+
+
+mount_plugins(app)

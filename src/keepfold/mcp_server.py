@@ -7,6 +7,7 @@ Every tool returns a dict with a `next` line; a VaultError becomes {"error", "me
 
 from __future__ import annotations
 
+import contextvars
 import functools
 import json
 import logging
@@ -18,7 +19,7 @@ import time
 from datetime import date, datetime
 from importlib.metadata import version as _version
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 import anyio
 from pydantic import BaseModel, Field
@@ -40,6 +41,7 @@ from keepfold import (
     prime,
     profiles,
     render,
+    seams,
     share,
     tools5,
     vault_format,
@@ -54,6 +56,7 @@ from keepfold.mcp_adapter import (
     add_contract,
     add_instructions,
     add_middleware,
+    add_params,
     add_profile,
     client_name,
     inject_sdk_names,
@@ -609,16 +612,27 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._ready = threading.Event()
         self._start_lock = threading.Lock()
         self._build_later = build is None  # build_server's: see start_index
+        # build_server's hooks (C2): its threads run in a copy of `_ctx` (its builder's context,
+        # so seams.caller), its tool bodies in a worker thread under `_lock`; `home_reads` False:
+        # nothing from this computer's home (keepfold_chats, the live chat log, unlearned chats)
+        self._ctx: contextvars.Context | None = None
+        self._lock: threading.Lock | None = None
+        self.home_reads = True
         if build:  # dry_prime builds its own, read-only index
             threading.Thread(target=self._build_index, name="keepfold-index", daemon=True).start()
-        # (tool, key) -> (first result, whether an event holds the key)
-        self._done: dict[tuple[str, str], tuple[dict, bool]] = {}
+        # (tool, key, business mode) -> (first result, whether an event holds the key)
+        self._done: dict[tuple[str, str, bool], tuple[dict, bool]] = {}
         self._recalls: list[tuple[float, str, list[str]]] = []  # (monotonic, rid, ids) recent
         self._chat: tuple[str, float] | None = None  # the live chat log: (id, monotonic last)
         self._chat_last: dict[str, str] = {}  # live chat id -> its last user turn logged
         self._chat_served: dict[str, set[str]] = {}  # G3: live chat id -> claim ids served
         self._seen_at: dict[str, float] = {}  # client -> monotonic time of its SEEN write
         self._reset()
+
+    def _thread_ctx(self) -> contextvars.Context | None:
+        """A new thread's context: with build_server's hooks a copy of its builder's, else None
+        (threading's default)."""
+        return self._ctx.copy() if self._ctx is not None else None
 
     @functools.cached_property
     def catalog(self) -> Catalog:
@@ -689,7 +703,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             if self._build_later:
                 self._build_later = False
                 threading.Thread(target=self._build_index, name="keepfold-index",
-                                 daemon=True).start()
+                                 daemon=True, context=self._thread_ctx()).start()
 
     @property
     def index(self) -> Index:
@@ -722,8 +736,10 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         if refused := self._gate(name, kwargs) or self._harvest_gate(name, kwargs, label):
             return refused
         key = kwargs.get("key")
-        if key is not None and (perm, key) in self._done:
-            out, logged = self._done[(perm, key)]
+        # a result kept from before the vault was marked for a team must not skip the read gate
+        done = (perm, key, seams.business_mode(self.vault.root))
+        if key is not None and done in self._done:
+            out, logged = self._done[done]
             if not logged or self._logged(key):  # verdict #17: `keepfold undo` removed it
                 return out
         try:
@@ -762,7 +778,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             out["notice"] = " ".join(filter(None, (st.detail, ERROR_NEXT["vault_too_new"],
                                                    out.get("notice"))))
         if key is not None:
-            self._done[(perm, key)] = (out, self._logged(key))
+            self._done[done] = (out, self._logged(key))
         return out
 
     def _logged(self, key: str) -> bool:
@@ -796,6 +812,10 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
                     f"{self.excluded} is excluded in ~/.keepfold/config.yaml, so {what} is "
                     "refused.", "next": "Excluded folder: do not call Keepfold tools here; the "
                     "user lifts it with `keepfold exclude remove <path>`."}
+        if name == "keepfold_chats" and not self.home_reads:
+            return {"error": "role_refused", "message": "This Keepfold server does not read "
+                    "past chats from this computer, so keepfold_chats is refused.",
+                    "next": "Do not retry; past chats are read from the user's own Keepfold."}
         if share.killed(self.vault) and (self.role != "owner" or name == "keepfold_as_me"):
             return {"error": "killed", "message": "The kill switch is on: Keepfold does not act "
                     "as the user" + (" and this server's role is off" if self.role != "owner"
@@ -868,7 +888,8 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         new one (the Chat tab runs one server for every chat, so a full prime starts each).
         Returns the chat id, or None when nothing is logged."""
         client = (self.sessions.client or "").lower()
-        if self.role != "owner" or "claude" not in client or "claude-code" in client:
+        if self.role != "owner" or not self.home_reads or "claude" not in client \
+                or "claude-code" in client:
             return None
         now = time.monotonic()
         if isinstance(chat, str) and chats.LIVE_ID.fullmatch(chat) and (
@@ -1419,13 +1440,47 @@ def _browse_search(vault: Vault):
     return keepfold_browse_search
 
 
+class ServerHooks(Protocol):
+    """What a team server (the business package's TeamHooks) adds to build_server's tools
+    (TEAM-SERVER-DESIGN §7.2 part 2). `kwargs` are the tool's arguments as the SDK passes them:
+    `ctx` (the SDK Context) and the `params` ones included."""
+    home_reads: bool  # False: refuse keepfold_chats, no live chat log, 0 unlearned chats
+
+    def before(self, name: str, kwargs: dict) -> dict | None:
+        """A result to return instead of running the tool, or None to run it."""
+
+    def after(self, name: str, kwargs: dict, out: dict) -> dict:
+        """The result to return, from the tool's own `out`."""
+
+    def params(self, name: str) -> dict[str, tuple[object, object, str]]:
+        """Extra arguments of tool `name`, {argument: (type, default, help)}, in tools/list."""
+
+    def instructions(self, client: str) -> str:
+        """Text added to the server instructions for MCP client `client` ("" for none)."""
+
+
+async def _serial(core: Keepfold, fn):
+    """`fn()` on the event loop as before, or with build_server's hooks in a worker thread (the
+    request's context goes along) under the core's lock, so its calls never overlap."""
+    if core._lock is None:
+        return fn()
+
+    def locked():
+        with core._lock:
+            return fn()
+    return await anyio.to_thread.run_sync(locked)
+
+
 def build_server(vault: Vault, role: str = "owner", excluded: str | None = None, *,
-                 private: bool = False) -> MCPServer:
+                 private: bool = False, hooks: ServerHooks | None = None) -> MCPServer:
     """Build the server with one core. The index build and the owner's start-up work (the
     format stamp, then the orphan sweep and catalog sync: `_start_work`) run on threads once
     `initialize` is answered; a reader writes nothing at start-up.
     `excluded`: the `exclude:` folder it runs in; a reader that refuses every tool.
-    `private` (`keepfold mcp --private`, local models only) adds `keepfold_browse_search`."""
+    `private` (`keepfold mcp --private`, local models only) adds `keepfold_browse_search`.
+    `hooks` (a team server's ServerHooks): its threads run in this call's context (seams.caller),
+    each tool call runs in a worker thread under one lock per core, between `hooks.before` and
+    `hooks.after`. None: exactly the personal server."""
     if excluded:
         role = "reader"
     from mcp.server import mcpserver as sdk
@@ -1434,6 +1489,9 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     inject_sdk_names(Keepfold)
     core = Keepfold(vault, role, build=None)  # the index build waits for the handshake
     core.excluded = excluded
+    if hooks is not None:
+        core._ctx, core._lock = contextvars.copy_context(), threading.Lock()
+        core.home_reads = hooks.home_reads
     server = sdk.MCPServer("keepfold", version=_version("keepfold"),
                            instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS)
     server.keepfold = core  # serve() closes its open session when the client goes
@@ -1441,16 +1499,26 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     for name, desc in {**DESCRIPTIONS, "keepfold_write": FIVE_DESCRIPTIONS["keepfold_write"]
                        }.items():
         fn = getattr(core, name)
+        extra = hooks.params(name) if hooks is not None else {}
 
         # async so tools run on the event-loop thread, one at a time (the index is sqlite)
-        async def tool(*, _name=name, _fn=fn, **kwargs):
+        async def tool(*, _name=name, _fn=fn, _extra=extra, **kwargs):
             if not await _until_ready(core):
                 return {"error": "vault_locked", "message": "Keepfold is still indexing the "
                         "vault; try again in a minute.", "next": ERROR_NEXT["vault_locked"]}
             ctx = kwargs.get("ctx")  # _call pops it
             client = client_name(ctx)
             was = _study_open(core)
-            out = core._call(_name, _fn, kwargs)
+            if hooks is None:
+                out = core._call(_name, _fn, kwargs)
+            else:
+                def body():
+                    if (got := hooks.before(_name, dict(kwargs))) is not None:
+                        return got
+                    out = core._call(_name, _fn, {k: v for k, v in kwargs.items()
+                                                  if k not in _extra})
+                    return hooks.after(_name, dict(kwargs), out)
+                out = await _serial(core, body)
             study = _study_open(core)
             # TOOLS5: under "five", Keepfold's lines naming a tool it does not list name the five
             # call (tools5.result); option A: a study session opened or closed changes the list
@@ -1465,6 +1533,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             return out
 
         functools.update_wrapper(tool, fn)  # MCPServer reads the signature from __wrapped__
+        if extra:
+            add_params(tool, fn, extra)
         server.add_tool(tool, name=name, description=desc, annotations=ToolAnnotations(
             read_only_hint=name in READ_ONLY_TOOLS, open_world_hint=False))
     if private and not excluded:  # `keepfold mcp --private`: the CLI checked browse.private_mcp
@@ -1500,12 +1570,14 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         out = await call_next(ctx)
         if WARM_EMBEDDER and core.warming is None and ctx.method != "initialize":
             core.warming = threading.Thread(target=_warm_embedder, args=(core.vault.root,),
-                                            name="keepfold-embedder", daemon=True)
+                                            name="keepfold-embedder", daemon=True,
+                                            context=core._thread_ctx())
             core.warming.start()
         # D7 §1.3 and WB5: the owner's start-up work, off the handshake's path
         if role == "owner" and core.stamping is None and ctx.method != "initialize":
             core.stamping = threading.Thread(target=_start_work, args=(vault,), daemon=True,
-                                             name="keepfold-start-work")
+                                             name="keepfold-start-work",
+                                             context=core._thread_ctx())
             core.stamping.start()
         return out
 
@@ -1563,6 +1635,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             add_middleware(server, core_rules)
             add_instructions(server, core_instructions)  # outside add_profile: after _shape
         _add_resources(server, core, private)
+    if hooks is not None:
+        add_instructions(server, hooks.instructions)
     # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
     add_profile(server, lambda client: profiles.tools(vault, client),
                 lambda profile, out: _shape(profile, out, _study_open(core)),
@@ -1764,7 +1838,8 @@ def _add_resources(server: MCPServer, core: Keepfold, private: bool = False) -> 
 
     def reader(uri: str):
         async def read() -> str:  # async: on the event-loop thread, as the tools run
-            return _read_resource(core, uri, () if private else idmask.active())
+            return await _serial(core, lambda: _read_resource(
+                core, uri, () if private else idmask.active()))
         return read
 
     for uri, (name, title, desc) in RESOURCES.items():
