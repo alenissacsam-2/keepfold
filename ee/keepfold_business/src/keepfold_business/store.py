@@ -170,6 +170,20 @@ class Store:
             raise ValueError("a user with that email exists") from e
         return uid
 
+    def users_erase(self, user_id: str) -> bool:
+        """For a deleted user: blank the email and name, drop their sign-in bindings and local
+        password, and keep the row and id (audit records name the id, which is never reused).
+        False when the user is unknown or not deleted."""
+        old = self.users_get(user_id)
+        if old is None or old["status"] != "deleted":
+            return False
+        with self.tx(bump=True) as con:
+            con.execute("UPDATE users SET email=?, name='' WHERE id=?",
+                        (f"erased+{user_id}@invalid", user_id))
+            con.execute("DELETE FROM identities WHERE user_id=?", (user_id,))
+            con.execute("DELETE FROM local_creds WHERE user_id=?", (user_id,))
+        return True
+
     def users_get(self, user_id: str) -> dict | None:
         return self._one("SELECT * FROM users WHERE id=?", user_id)
 

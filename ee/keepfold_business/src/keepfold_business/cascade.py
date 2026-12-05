@@ -172,7 +172,8 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     """Offboard a user who is already disabled (or deleted): their personal space is zipped first
     (`export`: the path is returned), then removed with its SQLite stores compacted; their open
     proposals are deleted, their tokens revoked and grants removed, and the user is marked deleted
-    (the row and id stay, so the id is never reused). The caller has checked `by` is an admin.
+    (the row and id stay, so the id is never reused; their email, name and sign-in bindings are
+    erased). The caller has checked `by` is an admin.
     Their pages and events in shared spaces stay: they belong to the space."""
     root = Path(root).resolve()
     try:
@@ -196,6 +197,7 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     spaces.delete_personal(root, user_id)
     if row["status"] != "deleted":
         store.users_set(user_id, status="deleted")
+    store.users_erase(user_id)  # their email, name and sign-ins: personal data
     audit.record(root, "forget.user", actor=by, via=_via(),
                  meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants)})
     return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,

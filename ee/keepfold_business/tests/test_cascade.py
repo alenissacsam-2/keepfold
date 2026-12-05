@@ -156,12 +156,16 @@ def test_remove_user_exports_then_removes_everything_of_theirs(w):
     with seams.acting_as(policy.Caller(kit.principal(w.gone), pv)):
         sent = queue.propose(w.root, pv, "s1", "keepfold_add",
                              {"kind": "note", "title": f"Queued {C}"}, "app")
+    w.st.identities_bind("https://idp.firm.test", "sub-gone", w.gone, "gone@firm.test")
+    w.st.creds_set(w.gone, pw="scrypt$x")
     w.st.users_set(w.gone, status="disabled")
     out = cascade.remove_user(w.root, w.st, w.gone, w.admin, export=True)
     assert out["ok"] and out["proposals"] == 1 and out["grants"] == 1
     assert not w.pg.exists() and not (w.root / "spaces" / "s1" / ".keepfold" / "queue"
                                       / f"{sent['id']}.json").exists()
-    assert w.st.users_get(w.gone)["status"] == "deleted"
+    row = w.st.users_get(w.gone)
+    assert row["status"] == "deleted" and row["name"] == "" and row["email"].endswith("@invalid")
+    assert w.st.identities_for(w.gone) == [] and w.st.creds_get(w.gone) is None
     assert w.st.tokens_list(w.gone, live=True) == []
     assert not [g for g in w.st.grants_list() if g["principal"] == w.gone]
     assert C in zipfile_text(out["export"])  # the export has their data; the server has none
