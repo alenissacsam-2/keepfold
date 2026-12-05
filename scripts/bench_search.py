@@ -645,6 +645,7 @@ def main() -> None:
     if not results:
         raise SystemExit("no model ran")
     md = report(results, len(questions))
+    sys.stdout.reconfigure(encoding="utf-8")  # a Windows console is cp1252
     print(md)
     raw.with_suffix(".md").write_text(md + "\n", encoding="utf-8")
     print(f"\nwritten to {raw.with_suffix('.md')} and .json", file=sys.stderr)

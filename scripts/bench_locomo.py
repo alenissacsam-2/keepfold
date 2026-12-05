@@ -283,6 +283,7 @@ def main() -> None:
     raw.write_text(json.dumps(res), encoding="utf-8")
     md = report(res)
     raw.with_suffix(".md").write_text(md + "\n", encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # a Windows console is cp1252
     print(md)
     print(f"\nwritten to {raw.with_suffix('.md')} and .json", file=sys.stderr)
 
