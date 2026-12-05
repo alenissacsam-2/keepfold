@@ -2,6 +2,9 @@
 ZFS) with a faked command runner; unknown counts as off; doctor's rows follow."""
 
 import plistlib
+import sys
+
+import pytest
 
 from keepfold import doctor, fde
 
@@ -21,6 +24,11 @@ def fake(table):
 MANAGE_BDE = "Conversion Status:    Fully Encrypted\n  Encryption Method:    XTS-AES 256\n"
 
 
+WINDOWS = pytest.mark.skipif(sys.platform != "win32",
+                             reason="the Windows probe needs a real Windows path")
+
+
+@WINDOWS
 def test_windows_bitlocker(tmp_path):
     on = fde.status(tmp_path, runner=fake({"powershell": (0, "1\r\n"),
                                            "manage-bde": (0, MANAGE_BDE)}), system="Windows")
@@ -35,6 +43,7 @@ def test_windows_bitlocker(tmp_path):
         assert s.state == "unknown" and not s.on
 
 
+@WINDOWS
 def test_windows_asks_about_the_drive_of_the_path(tmp_path):
     run = fake({"powershell": (0, "1\n")})
     fde.status(tmp_path, runner=run, system="Windows")
@@ -86,6 +95,7 @@ def test_runner_survives_a_missing_command():
     assert fde.run(["keepfold-no-such-command-x"]) == (127, "")
 
 
+@WINDOWS
 def test_doctor_rows(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
