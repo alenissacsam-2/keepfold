@@ -14,7 +14,10 @@ SRC = Path(keepfold_business.__file__).parent
 MODES = set("wax+")
 SHUTIL = {"move", "copy", "copy2", "copyfile", "copytree"}
 # module (relative to kb/): why it writes without keepfold.vault. Server state, never a vault.
-ALLOWED: dict[str, str] = {}
+ALLOWED: dict[str, str] = {
+    "audit.py": "server/audit/: the hash-chained log appends with O_APPEND and fsync, the HMAC key "
+                "is created O_EXCL 0600, a torn tail is moved aside (audit.DIRECT_WRITES)",
+}
 
 
 def _mode(node: ast.Call, at: int) -> str:
