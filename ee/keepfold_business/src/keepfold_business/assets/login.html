@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Keepfold: sign in</title>
+<script src="/auth/login.js" defer></script>
+</head>
+<body>
+<main>
+<h1>Keepfold</h1>
+<p id="msg" role="status" aria-live="polite"></p>
+
+<section id="signin" aria-labelledby="signin-h">
+<h2 id="signin-h">Sign in</h2>
+<form id="local" method="post" action="/auth/login">
+<p><label for="email">Email</label><br>
+<input id="email" name="email" type="email" autocomplete="username" required></p>
+<p><label for="password">Password</label><br>
+<input id="password" name="password" type="password" autocomplete="current-password" required></p>
+<p><label for="code">Code from your authenticator app</label><br>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></p>
+<p><button type="submit">Sign in</button></p>
+</form>
+<div id="sso" hidden>
+<h2>Or sign in with</h2>
+<ul id="providers"></ul>
+</div>
+</section>
+
+<section id="bootstrap" aria-labelledby="bootstrap-h" hidden>
+<h2 id="bootstrap-h">Set up the first admin</h2>
+<form id="boot" method="post" action="/auth/bootstrap">
+<p><label for="b-email">Email</label><br>
+<input id="b-email" name="email" type="email" autocomplete="username" required></p>
+<p><label for="b-name">Name</label><br>
+<input id="b-name" name="name" autocomplete="name"></p>
+<p><label for="b-password">Password (at least 12 characters)</label><br>
+<input id="b-password" name="password" type="password" autocomplete="new-password" minlength="12" required></p>
+<p><button type="submit">Create the admin account</button></p>
+</form>
+<div id="totp" hidden>
+<p>Add this key to your authenticator app now. It is shown only this once.</p>
+<p><code id="secret"></code></p>
+<p><a id="otpauth">Open it in an authenticator app on this device</a></p>
+<p><a href="/login">Then sign in</a></p>
+</div>
+</section>
+</main>
+</body>
+</html>

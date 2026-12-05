@@ -1,0 +1,133 @@
+"""Zero egress for the business package (design §1.7, G5): the only outbound call kb/ may make is
+to the firm's OIDC provider, through `keepfold_business.egress.fetch`. A scan of kb/ fails for any
+other module that imports a network library or calls one, and `fetch` itself refuses what it must
+before any request is made."""
+
+from __future__ import annotations
+
+import ast
+import urllib.request
+from pathlib import Path
+
+import keepfold_business
+import pytest
+from keepfold_business import egress
+
+SRC = Path(keepfold_business.__file__).parent
+NET_MODULES = {"urllib.request", "http.client", "socket", "ssl", "requests", "httpx", "aiohttp",
+               "websocket", "websockets", "ftplib", "smtplib", "urllib3"}
+NET_CALLS = {"urlopen", "HTTPConnection", "HTTPSConnection", "create_connection",
+             "build_opener", "PyJWKClient"}
+# module: why it is flagged though it sends nothing out (so it is not in egress.REGISTRY)
+ALLOWED = {
+    "root.py": "socket.gethostname() names this PC in team.yaml's default hosts; no connection",
+    "server.py": "socket.getaddrinfo() asks the OS resolver whether an OIDC issuer is private "
+                 "(the one lookup zero egress allows); no connection",
+    "tls.py": "ssl builds the server's own TLS 1.3 listening context; it connects nowhere",
+}
+
+
+def _net(name: str) -> bool:
+    return any(name == m or name.startswith(m + ".") for m in NET_MODULES)
+
+
+def _hits(path: Path):
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            yield from ((f"import {a.name}", node.lineno) for a in node.names if _net(a.name))
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            yield from ((f"from {node.module} import {a.name}", node.lineno) for a in node.names
+                        if _net(node.module) or _net(f"{node.module}.{a.name}"))
+        elif isinstance(node, ast.Call):
+            f = node.func
+            name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+            if name in NET_CALLS:
+                yield name, node.lineno
+
+
+def _flagged(src: Path) -> dict[str, list]:
+    return {p.relative_to(src).as_posix(): h for p in sorted(src.rglob("*.py"))
+            if (h := list(_hits(p)))}
+
+
+def test_only_registered_modules_reach_the_network():
+    known = {e.module for e in egress.REGISTRY} | set(ALLOWED)
+    bad = {m: h for m, h in _flagged(SRC).items() if m not in known}
+    assert not bad, f"kb/ code that can reach the network outside kb/egress.py: {bad}"
+
+
+def test_the_registry_is_oidc_only_and_still_reached():
+    flagged = _flagged(SRC)
+    assert [e.module for e in egress.REGISTRY] == ["egress.py"]
+    assert "OIDC" in egress.REGISTRY[0].dest
+    assert all(m in flagged for m in ALLOWED), "drop stale ALLOWED entries"
+
+
+def test_the_scan_finds_a_new_network_module(tmp_path):
+    (tmp_path / "leak.py").write_text("import httpx\nfrom urllib.request import urlopen\n"
+                                      "urlopen('https://x.invalid')\n", encoding="utf-8")
+    (tmp_path / "fine.py").write_text("from urllib.parse import quote\n", encoding="utf-8")
+    assert _flagged(tmp_path) == {"leak.py": [("import httpx", 1),
+                                              ("from urllib.request import urlopen", 2),
+                                              ("urlopen", 3)]}
+
+
+class _Never:
+    def open(self, req, timeout=None):
+        raise AssertionError(f"no request may be made: {req.full_url}")
+
+
+@pytest.fixture
+def never(monkeypatch):
+    monkeypatch.setattr(egress, "_OPENER", _Never())
+
+
+@pytest.mark.parametrize("url", ["http://idp.lan/x", "ftp://idp.lan/x", "file:///etc/passwd",
+                                 "https://user:pw@idp.lan/x", "https:///nohost"])
+def test_fetch_refuses_anything_but_plain_https(never, url):
+    with pytest.raises(egress.EgressError):
+        egress.fetch(url, zero_egress=False)
+
+
+def test_zero_egress_refuses_a_public_host_before_connecting(never, monkeypatch):
+    with pytest.raises(egress.EgressError, match="zero_egress"):
+        egress.fetch("https://8.8.8.8/.well-known/openid-configuration")
+    seen = []
+    monkeypatch.setattr(egress, "_private", lambda u: seen.append(u) or False)
+    with pytest.raises(egress.EgressError):
+        egress.fetch("https://idp.example/x")
+    assert seen == ["https://idp.example/x"]
+
+
+def test_fetch_caps_the_answer_and_wants_a_json_object(monkeypatch):
+    class Big:
+        def __init__(self, body):
+            self.body = body
+
+        def open(self, req, timeout=None):
+            import io
+
+            class R(io.BytesIO):
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    pass
+            return R(self.body)
+
+    for body, why in ((b"x" * (egress.MAX_BYTES + 5), "too_large"), (b"[1]", "not_json"),
+                      (b"<html>", "not_json")):
+        monkeypatch.setattr(egress, "_OPENER", Big(body))
+        with pytest.raises(egress.EgressError, match=why):
+            egress.fetch("https://10.0.0.5/x")
+    monkeypatch.setattr(egress, "_OPENER", Big(b'{"ok": 1}'))
+    assert egress.fetch("https://10.0.0.5/x") == {"ok": 1}
+
+
+def test_no_proxy_and_no_redirects():
+    from keepfold.localllm import _NoRedirect
+    handlers = egress._OPENER.handlers
+    assert any(isinstance(h, _NoRedirect) for h in handlers)
+    # ProxyHandler({}) replaces the default one (which reads the system proxy) and, having no
+    # proxies, registers nothing: no request can go through a proxy
+    assert not [h for h in handlers if isinstance(h, urllib.request.ProxyHandler) and h.proxies]
