@@ -218,7 +218,7 @@ def test_b_gets_no_canary_from_any_team_web_route(web_world):
     assert got == {}, got
 
 
-@needs("B4", "web sessions, so the request is a signed-in b and not just a 401")
+@needs("B9", "/api/team/spaces: the served route that shows b's session is real")
 def test_b_signed_in_still_gets_no_chat_or_app(web_world):
     # control: the session is real, b's cookie opens a route that is served
     check_control("signed-in b", web_world.request("b", "GET", "/api/team/spaces"), live=True)
