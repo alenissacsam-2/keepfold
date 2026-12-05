@@ -267,8 +267,9 @@ class Dispatcher(_Auth):
 
 def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client: str) -> str:
     """The core prime hook on the member's personal space, plus the shared spaces' prime block
-    added to an answer it gave. Runs as the caller, under the pinned config with `vault:` naming
-    the personal space (so the hook's root is that space, never the team root)."""
+    for a real prompt (the client's prompt event, a valid session id, not a machine line, the
+    chat not turned off). Runs as the caller, under the pinned config with `vault:` naming the
+    personal space (so the hook's root is that space, never the team root)."""
     from keepfold import idmask, prime_hook
     from keepfold_business import federate
     with seams.acting_as(Caller(p, view)), taint.pinned({**taint.config(),
@@ -278,11 +279,16 @@ def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client
         n = 0
         try:
             hook = json.loads(raw)
+            ask = prime_hook.CLIENTS[client][1]
             prompt = hook.get("prompt") if isinstance(hook, dict) else None
-            got = json.loads(out) if out.startswith("{") else None
-            spec = got.get("hookSpecificOutput") if isinstance(got, dict) else None
-            # shortcut: shared hits ride on an answer the core gave; a turn it left silent stays so
-            if isinstance(spec, dict) and isinstance(prompt, str) and prompt.strip() and view.read:
+            real = (isinstance(prompt, str) and prompt.strip() and hook.get("hook_event_name")
+                    == ask and isinstance(sid := hook.get("session_id"), str)
+                    and prime_hook.SID_RE.fullmatch(sid) and not prime_hook.MACHINE.match(prompt)
+                    and prime_hook.OFF_LINE not in out)
+            got = json.loads(out) if out.startswith("{") else {
+                "hookSpecificOutput": {"hookEventName": ask, "additionalContext": ""}}
+            spec = got.get("hookSpecificOutput")
+            if real and view.read and isinstance(spec, dict):
                 if block := federate.prime_block(view, indexes, prompt):
                     spec["additionalContext"] = "\n\n".join(filter(None, (
                         spec.get("additionalContext"), idmask.mask(block, idmask.active()))))

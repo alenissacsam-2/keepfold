@@ -103,8 +103,11 @@ class Mcp:
         return Out.of(r)
 
     def init(self) -> Out:
+        # ADAPTER (B7): a member's app as Claude Desktop names itself. The core's default
+        # profiles give an app no profile names ("gate") only the pinned core, so a's own
+        # canaries would be withheld from a too and every personal control would fail.
         out = self.post("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                       "clientInfo": {"name": "gate", "version": "1"}})
+                                       "clientInfo": {"name": "claude-ai", "version": "1"}})
         self.post("notifications/initialized", notify=True)
         return out
 

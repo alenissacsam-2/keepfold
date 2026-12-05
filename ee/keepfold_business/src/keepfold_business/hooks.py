@@ -18,6 +18,7 @@ keepfold_chats and reads no live chat log."""
 from __future__ import annotations
 
 import importlib
+import re
 import logging
 from pathlib import Path
 
@@ -51,6 +52,43 @@ def _error(code: str, message: str) -> dict:
     """A refusal shaped as the core's `_call` shapes a VaultError."""
     return {"error": code, "message": message,
             "next": ERROR_NEXT.get(code, "Fix the call as the message says and retry.")}
+
+
+ECHO_KEYS = ("message", "next", "notice", "searched")  # the lines where the core quotes input
+ASKED = "(as asked)"
+TOPIC_LINE = re.compile(r"^## Topic: .*$", re.M)
+
+
+def unecho(name: str, kwargs: dict, out):
+    """`out` without the caller's own input quoted back (design §4: a reply that repeats the
+    query would make every leak probe find what it sent). The arguments' text, whole and word by
+    word, is replaced in an error result, in the lines where the core quotes input (ECHO_KEYS)
+    and in keepfold_context's `## Topic:` line; page text and ids are left as they are."""
+    if not isinstance(out, dict):
+        return out
+    said = [v.strip() for k, v in kwargs.items() if k != "ctx" and isinstance(v, str)
+            and len(v.strip()) >= 3]
+    if not said:
+        return out
+    words = re.compile("|".join(sorted({re.escape(w) for v in said
+                                        for w in [v, *re.findall(r"\w{3,}", v)]},
+                                       key=len, reverse=True)), re.I)
+
+    def scrub(x):
+        if isinstance(x, str):
+            return words.sub(ASKED, x)
+        if isinstance(x, dict):
+            return {k: scrub(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [scrub(v) for v in x]
+        return x
+
+    if "error" in out:
+        return scrub(out)
+    out = {k: scrub(v) if k in ECHO_KEYS else v for k, v in out.items()}
+    if name == "keepfold_context" and isinstance(out.get("context"), str):
+        out["context"] = TOPIC_LINE.sub(f"## Topic: {ASKED}", out["context"])
+    return out
 
 
 def _missing(ref: str) -> dict:
@@ -89,14 +127,15 @@ class TeamHooks:
             self._audit(name, {"error": "denied"}, code=getattr(e, "code", "policy"))
             return dict(DENIED)
         ref = str(kwargs.get("id") or "")
+        out = None
         if name == "keepfold_read" and ref.startswith("@"):
-            return self._read(ref, kwargs)
-        if name in WRITE_TOOLS and kwargs.get("space") is not None:
-            return self._propose(name, kwargs, str(kwargs["space"]), ref=None)
-        if name in ("keepfold_patch", "keepfold_write") and ref.startswith("@"):
+            out = self._read(ref, kwargs)
+        elif name in WRITE_TOOLS and kwargs.get("space") is not None:
+            out = self._propose(name, kwargs, str(kwargs["space"]), ref=None)
+        elif name in ("keepfold_patch", "keepfold_write") and ref.startswith("@"):
             found = spaces.parse_ref(ref)
-            return self._propose(name, kwargs, found[0] if found else None, ref=ref)
-        return None
+            out = self._propose(name, kwargs, found[0] if found else None, ref=ref)
+        return None if out is None else unecho(name, kwargs, out)
 
     def after(self, name: str, kwargs: dict, out: dict) -> dict:
         n = 0
@@ -107,7 +146,7 @@ class TeamHooks:
             except Exception as e:  # noqa: BLE001  (the personal answer stands; type only)
                 log.error("shared results for %s failed: %s", name, type(e).__name__)
         self._audit(name, out, shared=n)
-        return out
+        return unecho(name, kwargs, out)
 
     def params(self, name: str) -> dict[str, tuple[object, object, str]]:
         return {"space": (str | None, None, self.space_help())} if name in WRITE_TOOLS else {}
