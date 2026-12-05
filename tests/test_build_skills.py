@@ -87,9 +87,12 @@ def test_help_lists_every_mode_and_command():
     for mode in re.findall(r"^\| `(\w+)` \|", core, re.M):
         if mode != "home":  # home is plain /keepfold
             assert f"/keepfold {mode}" in help_text, mode
+    from keepfold import seams
+
+    plugins = {name for name, _ in seams.plugins("keepfold.cli")}  # e.g. business: its own docs
     cmd = typer.main.get_command(app)
     for name, c in cmd.commands.items():
-        if not c.hidden:
+        if not c.hidden and name not in plugins:
             assert f"`{name}" in help_text or f" {name}" in help_text, name
 
 
