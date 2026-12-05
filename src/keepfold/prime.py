@@ -239,15 +239,20 @@ def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = No
     return out
 
 
-def held(vault: Vault, events, today: str) -> set[str]:
+def held(vault: Vault, events, today: str, rows: list[dict] | None = None) -> set[str]:
     """The `^c-…` ids of lines held back while a Review card waits. R3-3: the older line of
     each recorded pair (claims.recorded_pairs: `update_of`, `supersedes`), both lines live on
     non-private pages; prime and keepfold_context serve only the newer line until the user keeps
-    both or one. G6: every line review.unsafe_lines flags, until Keep. R5a: every line
-    review.outside_lines finds (changed outside Keepfold) until Keep, by its claim id and by its
-    card key (`me/setup` lines that are no claim, `claim_items`). Every serving path (prime,
+    both or one. Not the owner's own line of a guessed `update_of` pair whose newer line is
+    inferred: an AI app's guess never hides what the owner said (D2; lifecycle bench w1-sup-08).
+    Nor of a guessed pair today's rule would not make (review.still_guessed: one recorded before
+    5 Dec, or by meaning while no model is in memory); its Review card stays.
+    G6: every line review.unsafe_lines flags, until Keep. R5a: every line review.outside_lines
+    finds (changed outside Keepfold) until Keep, by its claim id and by its card key
+    (`me/setup` lines that are no claim, `claim_items`). Every serving path (prime,
     keepfold_context, the delta, packs and rules files, Chat's About block) mutes these.
-    Derived from events at read time; nothing stored."""
+    Derived from events at read time; nothing stored. `rows`: claims.tiers' result when the
+    caller has it."""
     events = list(events)
     out = {xray.claim(x["id"]) for x in review.unsafe_lines(vault, events)}
     for x in review.outside_lines(vault, events):
@@ -258,10 +263,19 @@ def held(vault: Vault, events, today: str) -> set[str]:
     if not pairs:
         return out
     hidden = {n.id for n in vault.iter_notes("me") if is_private(n)}
-    live = {(r["page"], r["id"]) for r in claims.rows(vault)
-            if claims.is_live(r, today) and r["page"] not in hidden}
-    return out | {xray.claim(old[1]) for old, new, _ in pairs.values()
-                  if old in live and new in live}
+    lines = [r for r in claims.rows(vault) if claims.is_live(r, today) and r["page"] not in hidden]
+    live = {(r["page"], r["id"]) for r in lines}
+    waiting = [(old, new, why) for old, new, why in pairs.values() if old in live and new in live]
+    tier = {}
+    if any(why == "update" for *_, why in waiting):
+        tier = {(r["page"], r["id"]): r for r in (
+            claims.tiers(vault, events) if rows is None else rows)}
+
+    def holds(old, new, why) -> bool:  # a weak guess holds nothing: both lines are served
+        return why != "update" or ((not review.owned(tier.get(old, {}))  # an inferred line's
+                                    or review.owned(tier.get(new, {})))  # guess vs the owner's
+                                   and review.still_guessed(old, new, lines))  # today's rule
+    return out | {xray.claim(old[1]) for old, new, why in waiting if holds(old, new, why)}
 
 
 def _app(name) -> str:
@@ -733,7 +747,7 @@ def _folds(vault: Vault, events: list[dict], day: str) -> dict:
     known = review.known_texts(vault)
     again = review.reinforced(events, known)
     f = {"rows": rows, "served": served_claims(vault, events, rows), "xs": xray.settings(vault),
-         "ids": claim_ids(vault), "held": held(vault, events, day), "known": known,
+         "ids": claim_ids(vault), "held": held(vault, events, day, rows), "known": known,
          "again": again, "back": {xray.claim(c): x["last"] for c, x in again.items()},
          "cross": {}, "rules": None, "use_n": None}
     if key is not None:

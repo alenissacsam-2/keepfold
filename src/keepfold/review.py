@@ -67,6 +67,9 @@ SHOWN = 300  # characters of a line shown
 _CONFIRMED = re.compile(r"\(confirmed (\d{4}-\d\d-\d\d)\)")
 COS = 0.72  # cosine (warm embedder) from which two lines say about the same thing
 JACCARD = 0.6  # the same for word overlap, when the embedder is not loaded
+# `collision`'s cosine guess must beat the page's next line by this much: lifecycle bench (5
+# Dec), real updates led by 0.11 or more, a wrong top line ("Ippo yoga…" / "Ippo notes…") by 0.06
+MARGIN = 0.1
 SHOWN_PAIRS = 3  # conflict pairs shown at a time (D2)
 INFERRED = ("agent", "exposed")  # D1/D2: the tiers of a line a chat inferred (claims.tiers)
 TIDY_MAX = 200  # D1/D2: automatic retires in one sweep
@@ -254,14 +257,14 @@ def _warm(texts: list[str]) -> list | None:
         return None
 
 
-def scorer(texts: list[str], loose: bool = False):
+def scorer(texts: list[str]):
     """(score(i, j), cut) over `texts`: cosine and COS with a warm embedder, else the Jaccard
     of `_bag`s and JACCARD. A pair scoring at least `cut` says about the same thing; an
-    `apart` pair scores 0 unless `loose` (`collision`'s guess, which the agent settles)."""
+    `apart` pair scores 0."""
     bags = [_bag(t) for t in texts]
 
     def off(i: int, j: int) -> bool:
-        return not loose and bool(bags[i] - bags[j]) and bool(bags[j] - bags[i])
+        return bool(bags[i] - bags[j]) and bool(bags[j] - bags[i])
 
     vecs = _warm([claims.norm(t) for t in texts])
     if vecs is not None:
@@ -271,20 +274,65 @@ def scorer(texts: list[str], loose: bool = False):
 
 
 def collision(vault, page: str, text: str, today: str) -> dict | None:
-    """The live line of a non-private claim page (on a tie, `page`'s own) that `text`, a line
-    about to be appended to me/<page>, most likely updates: {page, id, text (raw note text),
-    apart}, or None under the cut (`scorer`, loose). An `apart` guess is left to the agent:
-    `settle` never retires either line for it."""
+    """The live line of a non-private claim page that `text`, a line about to be appended to
+    me/<page>, most likely updates: {page, id, text (raw note text), apart}, or None. By words
+    (`_bag`'s Jaccard at JACCARD) on any page, as a line pinned to Core says the same as its
+    preferences copy (on a tie, `page`'s own); else by meaning (`_by_meaning`) on `page` alone:
+    a goal never updates a fact, nor a preference (bench w5: a goal naming the employer hid "I
+    work at …"). An `apart` guess is left to the agent: `settle` never retires either line."""
     hidden = _private(vault)
     live = [r for r in claims.rows(vault) if claims.is_live(r, today) and r["page"] not in hidden]
-    if not live or not claims.norm(text):
-        return None
-    score, cut = scorer([text, *(r["text"] for r in live)], loose=True)
-    k = max(range(len(live)), key=lambda k: (score(0, k + 1), live[k]["page"] == page))
-    if score(0, k + 1) < cut:
+    if not claims.norm(text) or (k := _updates(text, page, live)) is None:
         return None
     return {"page": live[k]["page"], "id": live[k]["id"], "text": live[k]["text"],
             "apart": apart(text, live[k]["text"])}
+
+
+def _updates(text: str, page: str, live: list[dict]) -> int | None:
+    """`collision`'s rule: the index of the row of `live` that `text`, a line of me/<page>,
+    most likely updates, or None."""
+    if not live:
+        return None
+    new = _bag(text)
+    words = [len(new & b) / (len(new | b) or 1) for b in map(_bag, (r["text"] for r in live))]
+    k = max(range(len(live)), key=lambda k: (words[k], live[k]["page"] == page))
+    if words[k] >= JACCARD:
+        return k
+    own = [k for k, r in enumerate(live) if r["page"] == page]
+    m = _by_meaning(text, [live[k]["text"] for k in own])
+    return None if m is None else own[m]
+
+
+def still_guessed(old: tuple, new: tuple, live: list[dict]) -> bool:
+    """Would `collision` still pair (page, id) `new` with `old` among the `live` rows (`new`
+    left out)? A recorded guess the rule no longer makes (one from before 5 Dec, or by meaning
+    with no model in memory) holds nothing back (prime.held)."""
+    line = next((r["text"] for r in live if (r["page"], r["id"]) == new), None)
+    rest = [r for r in live if (r["page"], r["id"]) != new]
+    k = None if line is None else _updates(line, new[0], rest)
+    return k is not None and (rest[k]["page"], rest[k]["id"]) == old
+
+
+def _by_meaning(text: str, olds: list[str]) -> int | None:
+    """The index of the line of `olds` that the loaded model puts at least its own cut
+    (semantic.Fusion.update) from `text` and MARGIN ahead of the next line, counting only lines
+    whose cosine means something to it (semantic.cosine_counts: bge-small reads no Devanagari,
+    Malayalam or Han, and scores any two such lines 0.7-0.97); None without a warm model."""
+    sem = sys.modules.get("keepfold.semantic")
+    cut = sem.fusion().update if sem is not None else None
+    if cut is None or not sem.cosine_counts(text):
+        return None
+    idx = [i for i, t in enumerate(olds) if sem.cosine_counts(t)]
+    vecs = _warm([claims.norm(t) for t in (text, *(olds[i] for i in idx))]) if idx else None
+    if vecs is None:
+        return None
+    cos = sorted(((float(vecs[0] @ v), i) for v, i in zip(vecs[1:], idx, strict=True)),
+                 reverse=True)
+    # a guess holds the older line back until Review (prime.held), so a weak one is no guess:
+    # under the cut, or as close to another line of the page (no telling which one it updates)
+    if cos[0][0] < cut or (len(cos) > 1 and cos[0][0] - cos[1][0] < MARGIN):
+        return None
+    return cos[0][1]
 
 
 def pair_key(a: dict, b: dict) -> str:
