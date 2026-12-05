@@ -565,7 +565,12 @@ def test_prime_hook_marks_chats_opened_together_and_skips_a_busy_lock(vault, mon
     try:
         out = prime_hook.run(payload(sid="busy"))
     finally:
-        lock.unlink()
+        for _ in range(100):  # Windows: the log writer may have the lock file open for a try
+            try:
+                lock.unlink()
+                break
+            except PermissionError:
+                time.sleep(0.1)
     assert out
     assert "busy" not in (vault / prime_hook.STATE).read_text("utf-8").split()
 

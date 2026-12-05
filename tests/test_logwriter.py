@@ -88,6 +88,43 @@ def test_a_reader_holding_the_vault_lock_does_not_wait(tmp_path):
     assert [r["served"] for r in xray.rows(v)] == [{"found": ["a"]}]
 
 
+
+def test_one_vault_failing_never_holds_up_or_cuts_short_another(tmp_path, monkeypatch):
+    """A vault another process keeps locked (its rows wait for a retry) neither delays another
+    vault's rows nor makes that vault's reader go on before its rows land (CI, 5 Dec: one test's
+    held lock left later tests in the worker reading empty X-ray files)."""
+    a, b = Vault(tmp_path / "a"), Vault(tmp_path / "b")
+    (tmp_path / "b").mkdir()
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with a.lock(timeout=1):
+            held.set()
+            release.wait(30)
+    t = threading.Thread(target=hold)
+    t.start()
+    try:
+        assert held.wait(5)
+        monkeypatch.setattr(Vault, "lock", _quick_lock(Vault.lock))
+        xray.record(a, "keepfold_find", "c", {"found": ["a"]}, {}, 1)
+        assert logwriter.flush(a, timeout=10) is False  # a's write failed: its reader goes on
+        xray.record(b, "keepfold_find", "c", {"found": ["b"]}, {}, 1)
+        assert logwriter.flush(b, timeout=3)  # a is retried last and its back-off wakes for b
+        assert [r["served"] for r in xray.rows(b)] == [{"found": ["b"]}]
+    finally:
+        release.set()
+        t.join(10)
+    logwriter.at_exit()  # a reader of a still goes on at once; exit waits through the retry
+    assert [r["served"] for r in xray.rows(a)] == [{"found": ["a"]}]
+
+
+def _quick_lock(real):
+    """Vault.lock with a 0.2 s wait: the writer's try on a held vault fails fast."""
+    def lock(self, timeout=5.0):
+        return real(self, timeout=min(timeout, 0.2))
+    return lock
+
+
 EXIT = """
 import sys, time
 sys.path.insert(0, {src!r})
