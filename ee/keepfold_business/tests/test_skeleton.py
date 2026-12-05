@@ -1,5 +1,7 @@
 """The package imports, its CLI mounts, and the three shared fixtures work."""
 
+from pathlib import Path
+
 import keepfold_business
 from keepfold_business.cli import app
 from starlette.responses import PlainTextResponse
@@ -34,3 +36,21 @@ def test_fixtures(team_root, team_cfg, https_app):
     assert client.get("/ping").text == "pong"
     assert client.get("/ping", headers={"host": "evil.test"}).status_code == 400
     assert seen == [1]  # the wrong Host never reached the route
+
+
+def test_license_commands_pass_the_team_root(tmp_path, monkeypatch):
+    from keepfold_business import cli
+    calls = []
+    monkeypatch.setattr(cli, "_later", lambda m, f: lambda *a, **kw: calls.append((f, a, kw)))
+    r = CliRunner()
+    assert r.invoke(app, ["license", "install", "KFB1.x.y", "--root", str(tmp_path)]).exit_code == 0
+    assert r.invoke(app, ["license", "status", "--root", str(tmp_path)]).exit_code == 0
+    monkeypatch.setenv("KEEPFOLD_TEAM_ROOT", str(tmp_path / "env"))
+    assert r.invoke(app, ["license", "remove"]).exit_code == 0
+    monkeypatch.delenv("KEEPFOLD_TEAM_ROOT")
+    monkeypatch.chdir(tmp_path)
+    assert r.invoke(app, ["license", "status"]).exit_code == 0
+    assert calls == [("cli_install", ("KFB1.x.y",), {"root": tmp_path}),
+                     ("cli_status", (), {"root": tmp_path}),
+                     ("cli_remove", (), {"root": tmp_path / "env"}),
+                     ("cli_status", (), {"root": Path.cwd()})]
