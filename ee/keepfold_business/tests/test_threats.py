@@ -389,7 +389,6 @@ def test_t9_side_channels(world, team_root):
 
 # ---- t10: identity mix-ups -------------------------
 
-@needs("B4", "kb/oidc.py binding on (issuer, sub), single-use bootstrap, ULID user ids (with B2)")
 def test_t10_identity_binding(team_root):
     from keepfold_business import oidc, web_auth
     from keepfold_business import store as storemod
