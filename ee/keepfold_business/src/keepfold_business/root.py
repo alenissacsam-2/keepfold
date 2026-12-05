@@ -1,0 +1,183 @@
+"""The team root as a thing on disk: `init` (folders, team id, evaluation start, bootstrap link),
+the service unit text, and `doctor` (what `serve` would refuse on). `serve` itself is server.py."""
+
+from __future__ import annotations
+
+import hashlib
+import platform
+import secrets
+import shutil
+import socket
+import sqlite3
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import typer
+from ulid import ULID
+
+from keepfold import doctor as core_doctor
+from keepfold import fde
+from keepfold_business import config as cfgmod
+from keepfold_business import tls
+
+DIRS = ("server", "server/audit", "server/tls", "server/logs", "server/exports", "users", "spaces")
+EVAL_DAYS = 30  # the evaluation length (design §7.3); license.py (B3) owns the rules
+BOOTSTRAP_HOURS = 72
+
+
+def db_path(root: Path) -> Path:
+    return Path(root) / "server" / "team.db"
+
+
+def _db(root: Path) -> sqlite3.Connection:
+    """`server/team.db` with the settings table. shortcut: the table is created here as the
+    design's `settings(key, value)` until kb/store.py (B2) owns the schema; B2 must keep that
+    shape and use CREATE TABLE IF NOT EXISTS."""
+    con = sqlite3.connect(db_path(root))
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA secure_delete=ON")
+    con.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    return con
+
+
+def setting(root: Path, key: str) -> str | None:
+    with _db(root) as con:
+        row = con.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> None:
+    verb = "INSERT OR REPLACE" if replace else "INSERT OR IGNORE"
+    with _db(root) as con:  # `with` commits
+        con.execute(f"{verb} INTO settings (key, value) VALUES (?, ?)", (key, value))
+
+
+def audit(root: Path, action: str, **meta) -> None:
+    """One audit record by the server itself. shortcut: kb/audit.py is B5's; until it lands the
+    server log (written by the caller) is the only trace. Its closed action list must hold
+    `server.start` (meta `unencrypted_disk`) and `server.stop`."""
+    try:
+        from keepfold_business import audit as chain
+    except ModuleNotFoundError as e:
+        if e.name != "keepfold_business.audit":
+            raise
+        return
+    chain.record(root, action, actor="system", via="cli", meta=meta or None)
+
+
+def base_url(cfg: cfgmod.TeamConfig) -> str:
+    port = "" if cfg.port == 443 else f":{cfg.port}"
+    return f"https://{cfg.hosts[0]}{port}"
+
+
+def init_root(root: Path, hosts: list[str] | None = None, port: int = cfgmod.DEFAULT_PORT) -> int:
+    """Make (or re-open) a team root. Safe to repeat: the team id and evaluation start stay; each
+    run prints a fresh single-use bootstrap link (the old one stops working)."""
+    root = Path(root).resolve()
+    for d in DIRS:
+        (root / d).mkdir(parents=True, exist_ok=True)
+    if not cfgmod.path(root).exists():
+        names = [h for h in (hosts or []) if h] or [socket.gethostname(), "localhost", "127.0.0.1"]
+        cfgmod.save(root, cfgmod.TeamConfig(hosts=tuple(names), port=port))
+    cfg = cfgmod.load(root)
+    set_setting(root, "team_id", f"t-{str(ULID()).lower()}", replace=False)
+    set_setting(root, "eval_started", datetime.now(UTC).strftime("%Y-%m-%d"), replace=False)
+    code = secrets.token_urlsafe(24)
+    set_setting(root, "bootstrap_hash", hashlib.sha256(code.encode()).hexdigest())
+    expires = (datetime.now(UTC) + timedelta(hours=BOOTSTRAP_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    set_setting(root, "bootstrap_expires", expires)
+    material = tls.ensure(root, cfg)
+    if warn := core_doctor.lock_down(root / "server"):
+        typer.echo(f"warning: {warn}", err=True)
+    typer.echo(f"Team root:      {root}")
+    typer.echo(f"Team id:        {setting(root, 'team_id')}")
+    typer.echo(f"Evaluation:     {EVAL_DAYS} days from {setting(root, 'eval_started')}, "
+               "up to 5 users, until a license key is installed")
+    if material.ca:
+        typer.echo(f"CA fingerprint: {tls.fingerprint(material.ca)}")
+    typer.echo(f"Start it:       keepfold business serve {root}")
+    typer.echo(f"Set up the first admin (once, within {BOOTSTRAP_HOURS} hours):")
+    typer.echo(f"  {base_url(cfg)}/auth/bootstrap#{code}")
+    return 0
+
+
+def disks(root: Path, cfg: cfgmod.TeamConfig,
+          runner: Callable = fde.run, system: str | None = None) -> list[str]:
+    """Why each volume that must be encrypted is not (empty: all good). The team root's volume and
+    the backup folder's (design §6.1); unknown counts as off."""
+    out = []
+    targets = [("team root", Path(root))] + (
+        [("backup folder", Path(cfg.backup_dir))] if cfg.backup_dir else [])
+    for what, p in targets:
+        s = fde.status(p, runner=runner, system=system)
+        if not s.on:
+            out.append(f"The {what} is not on an encrypted disk ({s.state}): {s.detail}. "
+                       f"{fde.how_to(system)}")
+    return out
+
+
+def service_unit(root: Path) -> str:
+    """The text of a unit that runs `serve` at boot on this OS; nothing is installed."""
+    root = Path(root).resolve()
+    exe = shutil.which("keepfold") or "keepfold"
+    system = platform.system()
+    if system == "Linux":
+        return (f"# /etc/systemd/system/keepfold-business.service\n"
+                "[Unit]\nDescription=Keepfold Business team server\n"
+                "After=network-online.target\n\n"
+                f"[Service]\nExecStart={exe} business serve {root}\nRestart=on-failure\n"
+                f"User=keepfold\nUMask=0077\nNoNewPrivileges=true\nProtectHome=true\n\n"
+                f"[Install]\nWantedBy=multi-user.target\n")
+    if system == "Darwin":
+        return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<plist version="1.0"><dict>\n'
+                "<key>Label</key><string>com.keepfold.business</string>\n"
+                f"<key>ProgramArguments</key><array><string>{exe}</string><string>business"
+                f"</string><string>serve</string><string>{root}</string></array>\n"
+                "<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>\n</dict></plist>\n")
+    return (f'schtasks /Create /TN "Keepfold Business" /SC ONSTART /RU SYSTEM /RL HIGHEST '
+            f'/TR "\\"{exe}\\" business serve \\"{root}\\"" /F\n')
+
+
+Row = tuple[str, str, str, str]
+
+
+def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = None) -> list[Row]:
+    """(status, name, detail, fix) rows for a team root, like the core doctor's."""
+    root = Path(root).resolve()
+    try:
+        cfg = cfgmod.load(root)
+    except cfgmod.ConfigError as e:
+        return [("FAIL", "team.yaml", str(e), "Fix team.yaml or run `keepfold business init`.")]
+    rows: list[Row] = [("PASS", "team.yaml", f"{', '.join(cfg.hosts)} on port {cfg.port}", "")]
+    if not (root / "server").is_dir():
+        rows.append(("FAIL", "Team root", f"{root} has no server/ folder",
+                     f"Run `keepfold business init {root}`."))
+    problems = disks(root, cfg, runner, system)
+    rows += [("FAIL", "Disk encryption", p,
+              "Or start with --accept-unencrypted-disk (audited, shown as a banner).")
+             for p in problems]
+    if not problems:
+        rows.append(("PASS", "Disk encryption",
+                     "the team root and backup folder are encrypted", ""))
+    try:
+        m = tls.ensure(root, cfg) if (root / "server").is_dir() else None
+        rows.append(("PASS", "TLS", "TLS 1.3 only" + (
+            f"; CA fingerprint {tls.fingerprint(m.ca)}" if m and m.ca else ""), ""))
+    except (OSError, ValueError, cfgmod.ConfigError) as e:
+        rows.append(("FAIL", "TLS", f"{type(e).__name__}", "Check team.yaml's tls settings."))
+    rows.append(("PASS" if cfg.zero_egress else "WARN", "Zero egress",
+                 "on: no connection outside the private network" if cfg.zero_egress
+                 else "off: the server may reach the internet", ""))
+    return rows
+
+
+def doctor(root: Path) -> int:
+    rows = doctor_rows(root)
+    for status, name, detail, fix in rows:
+        typer.echo(f"{status:<4}  {name}: {detail}")
+        if fix:
+            typer.echo(f"      fix: {fix}")
+    return 1 if any(r[0] == "FAIL" for r in rows) else 0
+

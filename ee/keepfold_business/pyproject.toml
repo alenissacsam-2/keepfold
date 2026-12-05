@@ -1,0 +1,37 @@
+[project]
+name = "keepfold-business"
+version = "0.9.0"  # always the core's version: it depends on keepfold==<this>
+description = "The Keepfold Business edition: a team server with spaces, roles, an audit chain and a license check, on top of the MIT core."
+readme = "README.md"
+requires-python = ">=3.14"
+license-files = ["LICENSE"]  # the Keepfold Business License (draft), not MIT
+dependencies = [
+    "keepfold==0.9.0",
+    "cryptography>=46",
+    "uvicorn>=0.40",
+    "starlette>=0.50",
+    "pyjwt>=2.10",
+]
+
+# the core finds this package through these two groups and imports nothing from it
+[project.entry-points."keepfold.business"]
+filter = "keepfold_business.access:Filter"
+
+[project.entry-points."keepfold.cli"]
+business = "keepfold_business.cli:app"
+
+[tool.uv.sources]
+keepfold = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/keepfold_business"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["team_gate: the leak gate and threat tests (G1)",
+           "perf: a timing benchmark; skipped under -n, run alone with -m perf",
+           "slow: takes over ~10 s (deselect with -m 'not slow')"]
