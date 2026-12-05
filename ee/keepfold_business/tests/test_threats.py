@@ -263,11 +263,12 @@ def test_t5_no_cross_space_neighbours(world):
 # ---- t6: writes as a read oracle or across spaces --------------------------------------------
 
 def test_t6_write_no_oracle(world):
-    # control: the allowed a writes to hr with the same tool and gets a queued proposal (B8). a's
-    # patch of @hr has no control: the queue refuses it today (the tool's `click` default).
+    # control: the allowed a writes to hr with the same tools and gets a queued proposal (B8)
     a = world.mcp("a")
     check_control("a adds to hr", queued(a.call("keepfold_add", kind="note", title="Control note",
                                                 space="hr")), live=True)
+    check_control("a patches hr", queued(a.call("keepfold_patch", id=HR_REF, op="set_field",
+                                                target="summary", text="x")), live=True)
     b = world.mcp("b")
     title = f"Merger plan {CANARIES['hr_title']}"  # a title that collides with a's page in hr
     before = tree_text(world.root / "spaces" / "hr")  # a's page already carries this title

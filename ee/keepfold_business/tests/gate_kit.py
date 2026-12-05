@@ -351,11 +351,10 @@ def catalog() -> list[Probe]:
                         sees=read_sees[ctl], control=None if ctl == ref else
                         lambda w, c=ctl: w.mcp("a").call("keepfold_read", id=c)))
     add_hr = {"kind": "note", "title": f"Merger plan {C['hr_title']}", "space": "hr"}
-    ps += [  # a's patch of @hr is refused today: the queue sees the tool's `click` default as an
-           # argument it cannot take ("A queued keepfold_patch cannot take click"); product bug
-           _tool("patch:hr", "keepfold_patch", id=HR_REF, op="append_to_section", target="Notes",
-                 text="gate", uncontrolled="a's own queued patch of @hr is refused by the product "
-                 "today (B8 queue rejects the tool's `click` default), so no allowed run exists"),
+    patch_hr = {"id": HR_REF, "op": "append_to_section", "target": "Notes", "text": "gate"}
+    ps += [  # a's patch of @hr is a proposal waiting for the steward, as a's add is
+           _tool("patch:hr", "keepfold_patch", live=True, control=lambda w: queued(
+               w.mcp("a").call("keepfold_patch", **patch_hr)), **patch_hr),
            # a's write to hr is a proposal waiting for the steward, never a page
            _tool("add:hr", "keepfold_add", live=True, control=lambda w: queued(w.mcp("a").call(
                "keepfold_add", **add_hr)), **add_hr),

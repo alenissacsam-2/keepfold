@@ -103,9 +103,10 @@ def _clean(tool: str, args) -> tuple[dict | None, dict | None]:
     if not isinstance(args, dict):
         return None, _err("invalid_argument", "The call's arguments must be an object.")
     # an argument left at its default (None, False, "") is dropped; one that matters but is not
-    # accepted here is refused, never silently ignored
+    # accepted here is refused, never silently ignored. `click` is no caller argument: the SDK
+    # fills it with Keepfold's own dialog answer (me/ pages only; a shared page has none)
     bad = [k for k, v in args.items() if k not in ARGS[tool] and v not in (None, False, "", [], {})
-           and k not in ("ctx", "key")]
+           and k not in ("ctx", "key", "click")]
     if bad:
         return None, _err("invalid_argument",
                           f"A queued {tool} cannot take {', '.join(sorted(bad))}.")

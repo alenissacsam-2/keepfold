@@ -32,6 +32,7 @@ from gate_kit import (
     check_control,
     leaked,
     leaks,
+    queued,
     run_group,
     same_error,
     sign_in_both,
@@ -144,7 +145,7 @@ def test_a_probe_must_declare_exactly_one_kind_of_control(monkeypatch):
         assert set(p.sees) <= set(CANARIES), p.name
         if p.uncontrolled:
             assert (p.group == "not_served" or p.name.startswith("chats:")
-                    or p.name in ("web:POST /api/team/admin/forget", "patch:hr")), p.name
+                    or p.name == "web:POST /api/team/admin/forget"), p.name
 
 
 def test_the_mutation_really_opens_both_seams(world, monkeypatch):
@@ -242,7 +243,9 @@ def test_forbidden_and_missing_are_byte_identical(world):
     a = world.mcp("a")
     check_control("a reads @hr", a.call("keepfold_read", id=HR_REF), HR_SEES)
     check_control("a reads own", a.call("keepfold_read", id=A_PAGE), ("a_personal",))
-    # (a's patch of @hr has no control: the queue refuses it today, see the patch:hr probe)
+    check_control("a patches @hr", queued(a.call("keepfold_patch", id=HR_REF,
+                                                op="append_to_section", target="Notes",
+                                                text="x")), live=True)
     b = world.mcp("b")
     missing = b.call("keepfold_read", id="@hr/no-such-page-zzz")
     for ref in (HR_REF, "@nospace/x", "@HR/" + HR_PAGE, "@hr/../users/x/me/core"):
