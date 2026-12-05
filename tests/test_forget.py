@@ -417,7 +417,9 @@ def test_a_forget_takes_the_short_name_out_of_imported_chats_too(root, monkeypat
     assert said[0].startswith("//forget retired a line"), said
     assert forget.run_due(v)  # the //forget tag, as the app's pass runs it
     (cid,) = [r["id"] for r in claims.rows(v) if "Siddiqui" in r["text"]]
-    forget.forget(v, f"me/profile^{cid}")  # a claim line
+    receipt = forget.forget(v, f"me/profile^{cid}")  # a claim line
+    # the receipt names the short names it swept, so the person sees what left other chats
+    assert any('"Farah Siddiqui"' in n for n in receipt["notes"]), receipt["notes"]
     forget.forget(v, got["key"]["id"])  # a page: its body's names
     assert _texts_in(root, *gone) == []
 

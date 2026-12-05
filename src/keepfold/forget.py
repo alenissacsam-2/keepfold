@@ -706,6 +706,13 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
     pat = _pattern(own, refs)
     notes = [f'Every mention of "{n}" was redacted, including other people with that name.'
              for n in sorted(_texts((), names)[0])]
+    # the short names swept with it (`_phrases`), so the person sees what left other chats too
+    if short := sorted({p for t in texts for p in _phrases(str(t))}
+                       | {p for t in more for p in _phrases(str(t), pairs=False)}):
+        shown = ", ".join(f'"{p}"' for p in short[:10])
+        notes.append(f"Short names from it were redacted wherever they appear, chats included: "
+                     f"{shown}" + (f" and {len(short) - 10} more" if len(short) > 10 else "")
+                     + ". A chat that used them for something else lost them there too.")
     left = list(extra)
     if (root / ".git").exists():
         spec = " ".join(f'--path "{p}"' for p in paths)
