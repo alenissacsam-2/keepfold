@@ -24,6 +24,10 @@ ALLOWED = {
     "server.py": "socket.getaddrinfo() asks the OS resolver whether an OIDC issuer is private "
                  "(the one lookup zero egress allows); no connection",
     "tls.py": "ssl builds the server's own TLS 1.3 listening context; it connects nowhere",
+    # B7: not the server's egress at all. The bridge runs on a member's PC and connects only to
+    # the team server URL in ~/.keepfold/team.json (MCP JSON-RPC with the member's token, TLS
+    # 1.3, the pinned CA), while an AI app runs `keepfold business bridge`.
+    "bridge.py": "member-side: MCP to the firm's own team server only, while an app runs it",
 }
 
 
