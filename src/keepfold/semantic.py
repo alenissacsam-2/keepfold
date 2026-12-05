@@ -1509,9 +1509,10 @@ def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
 
 
 # Chinese question words and sentence-final particles (Simplified and Traditional), glued to
-# the content in a Han run; idea from textfold. Longest first.
+# the content in a Han run; idea from textfold. Longest first; a particle only at the run's
+# end, so 吗啡 (morphine) and 呢子 (woollen cloth) stay whole.
 ZH_QUESTION = re.compile("为什么|為什麼|为何|為何|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|如何|什么|什麼|"
-                         "哪里|哪裡|哪儿|哪兒|哪个|哪個|哪些|多少|吗|嗎|呢")
+                         "哪里|哪裡|哪儿|哪兒|哪个|哪個|哪些|多少|(?:吗|嗎|呢)$")
 
 
 def _words(query: str) -> list[str]:

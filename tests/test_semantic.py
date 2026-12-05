@@ -805,3 +805,4 @@ def test_chinese_question_words_leave_the_query_terms():
     assert semantic._terms("什么是闭包") == semantic._terms("是闭包")
     assert semantic._terms("如何配置Redis吗") == semantic._terms("配置Redis")
     assert semantic._words("什么") == ["什么"]  # nothing else left: kept, as QUESTION_WORDS are
+    assert semantic._words("吗啡副作用") == ["吗啡副作用"]  # a particle only at the end
