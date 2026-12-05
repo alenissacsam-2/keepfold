@@ -99,29 +99,34 @@ license_app = typer.Typer(no_args_is_help=True, help="The offline license key (t
 app.add_typer(license_app, name="license")
 
 
-def _license(fn: str, *args: str) -> None:
+ROOT_OPT = typer.Option(None, "--root", envvar="KEEPFOLD_TEAM_ROOT",
+                        help="The team root folder (default: this folder).")
+
+
+def _license(fn: str, root: Path | None, *args: str) -> None:
     f = _later("license", fn)
     if f is None:
         raise _not_built("license")
-    raise typer.Exit(f(*args) or 0)
+    raise typer.Exit(f(*args, root=Path(root) if root else Path.cwd()) or 0)
 
 
 @license_app.command("install")
-def license_install(key: str = typer.Argument(..., help="The key text, or a file holding it.")):
+def license_install(key: str = typer.Argument(..., help="The key text, or a file holding it."),
+                    root: Path = ROOT_OPT):
     """Install the firm's signed license key."""
-    _license("cli_install", key)
+    _license("cli_install", root, key)
 
 
 @license_app.command("status")
-def license_status():
+def license_status(root: Path = ROOT_OPT):
     """Show the license state, firm, seats and days left."""
-    _license("cli_status")
+    _license("cli_status", root)
 
 
 @license_app.command("remove")
-def license_remove():
+def license_remove(root: Path = ROOT_OPT):
     """Remove the installed key (back to the evaluation, if it has days left)."""
-    _license("cli_remove")
+    _license("cli_remove", root)
 
 
 @app.command("bridge")

@@ -29,7 +29,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from keepfold import atomic, vault_format
+from keepfold import atomic, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 from keepfold.pids import alive as _pid_alive  # session.py and tests use the old name
 from keepfold.secret_rules import SECRET_RES  # noqa: F401  (re-exported)
@@ -454,6 +454,7 @@ class Vault:
     # ---- reading ----------------------------------------------------------
 
     def _parse(self, path: Path, kind: str, snap=None) -> Note:
+        seams.check(self.root, "read")  # before the cache: it may hold a page from before the mark
         st = path.stat()  # before the read: a change after it misses the cache next time
         key = (st.st_ino, st.st_mtime_ns, st.st_size)  # an atomic replace gets a new file id
         hit = _PARSED.get(path)
@@ -473,7 +474,7 @@ class Vault:
 
     def read(self, kind: str, id: str) -> Note:
         path = self.path_for(kind, id)
-        if not path.is_file():
+        if not path.is_file() or not seams.allowed(self.root, "read"):
             raise VaultError("unknown_id", f"No {kind} note '{id}'; check the id with find.")
         try:
             return self._parse(path, kind)
@@ -484,7 +485,7 @@ class Vault:
     def read_path(self, path: Path) -> Note:
         """Read a vault file outside the kind folders, such as BRIEF.md, Today.md or inbox.md."""
         p = self._contained(path)
-        if not p.is_file():
+        if not p.is_file() or not seams.allowed(self.root, "read"):
             raise VaultError("unknown_id", f"{p.name} does not exist in the vault.")
         kinds = {d: k for k, d in self.KIND_DIRS.items()}
         extra = {d: k for k, ds in self.EXTRA_DIRS.items() for d in ds}
@@ -504,6 +505,8 @@ class Vault:
         """The directory entries of a kind folder's .md files: the one folder rule of
         note_paths and the index's scan. browse/ is read recursively (the site pages sit in
         browse/sites/<category>/) except its private/ subfolder, which is never entered."""
+        if not seams.allowed(self.root, "read"):
+            return
         deep = kind == "browse"
         hidden = os.path.normcase(self.root / PRIVATE_BROWSE_DIR)
         todo = [str(self.root / d) for d in reversed(
@@ -694,6 +697,8 @@ class Vault:
     def _atomic_write(self, path: Path, text: str | bytes,
                       expect: os.stat_result | None = None) -> bool:
         """Temp file + os.replace with retry. Returns False if the file changed since `expect`."""
+        seams.check(self.root, "write")
+
         def unchanged() -> bool:
             st = path.stat()
             return (st.st_mtime_ns, st.st_size) == (expect.st_mtime_ns, expect.st_size)
@@ -709,6 +714,7 @@ class Vault:
 
     def _mutate(self, path: Path, change: Callable[[str], str]) -> bool:
         """Lock, read, apply `change`, write; reread and reapply if the file changed meanwhile."""
+        seams.check(self.root, "write")  # before the read: `change`'s errors may quote the page
         with self.lock():
             for _ in range(5):
                 try:
@@ -824,6 +830,7 @@ class Vault:
     def create_note(self, kind: str, id: str, fields: dict, body: str,
                     folder: str | None = None) -> Path:
         """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind)."""
+        seams.check(self.root, "write")  # before the clash checks, which name existing pages
         path = self.path_for(kind, id)
         if folder is not None:
             if folder not in self.dirs(kind):
@@ -882,6 +889,11 @@ class Vault:
     def remove(self, path: Path) -> bool:
         """Delete one vault file under the lock, retrying a Windows sharing error. False if it
         was not there."""
+        seams.check(self.root, "write")
+        return self._remove(path)
+
+    def _remove(self, path: Path) -> bool:
+        """`remove` without the business gate: for seams.release alone."""
         p = self._contained(path)
         with self.lock():
             _PARSED.pop(p, None)
@@ -904,7 +916,8 @@ class Vault:
         than `older_than` seconds, in the vault folder, `.keepfold/` and the kind folders (one
         scandir each, not a walk of the vault), under the vault lock. A vault that refuses
         writes, or a busy lock, leaves them. Returns how many were deleted."""
-        if vault_format.state(self.root).status not in ("current", "needs_upgrade"):
+        if not seams.allowed(self.root, "write") or \
+                vault_format.state(self.root).status not in ("current", "needs_upgrade"):
             return 0
         folders = [self.root, self.root / ".keepfold",
                    *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k))]
@@ -933,6 +946,7 @@ class Vault:
         """Move one vault file under the lock: `dst` written atomically with `src`'s bytes and
         mtime, then `src` removed. A crash between leaves the same bytes in both, and a rerun
         finishes; VaultError when `dst` already holds something else."""
+        seams.check(self.root, "write")
         src, dst = self._contained(src), self._contained(dst)
         with self.lock():
             st, data = src.stat(), src.read_bytes()

@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from ulid import ULID
 
-from keepfold import logwriter, semantic
+from keepfold import logwriter, seams, semantic
 from keepfold.vault import Vault
 
 FILE = ".keepfold/recall-log.jsonl"
@@ -49,6 +49,8 @@ def log_open(vault: Vault, rid: str, id: str) -> None:
 
 
 def rows(vault: Vault) -> list[dict]:
+    if not seams.allowed(vault.root, "read"):  # the rows hold queries and page ids
+        return []
     logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / FILE
     out = []

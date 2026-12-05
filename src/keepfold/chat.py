@@ -37,6 +37,7 @@ from keepfold import (
     localllm,
     prime,
     render,
+    seams,
     semantic,
     taint,
     xray,
@@ -264,6 +265,8 @@ def new() -> str:
 def load(vault: Vault, id: str) -> list:
     """The messages of chat `id` ([] for a new one); torn or odd lines are skipped."""
     p = _path(vault, id)
+    if not seams.allowed(vault.root, "read"):  # a business vault: list() shows none either
+        return []
     with _LIVE_LOCK:
         live = _live.get(id)
     if live is not None:
