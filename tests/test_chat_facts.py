@@ -327,7 +327,9 @@ def test_a_private_subject_is_counted_only_under_the_private_switch(vault):
     ("python", "python3 venv", True), ("java", "java8 lambdas", True),
     # script words whole, not their pieces anywhere (किताब's क, त and ब are in "बाकी तो"), and
     # one ending in a vowel sign or anusvara (not \w) still matches before a space
-    ("किताब", "बाकी तो ठीक है", False), ("हिंदी", "हिंदी गाने", True), ("മലയാളം", "മലയാളം സിനിമ", True)])
+    ("किताब", "बाकी तो ठीक है", False), ("हिंदी", "हिंदी गाने", True), ("മലയാളം", "മലയാളം സിനിമ", True),
+    # nor a piece that starts or ends at a vowel sign inside a longer word
+    ("जेक्ट", "मेरा प्रोजेक्ट", False), ("प्रो", "प्रोजेक्ट", False), ("സിനി", "സിനിമ", False)])
 def test_terms_match_whole_words_with_a_plural(term, hay, hit):
     """Audit 21 Nov C3: "java" is not JavaScript, "git" not GitHub, "c" not every c-word."""
     assert chat_facts._matcher(chat_facts.words(term))[0](hay) is hit

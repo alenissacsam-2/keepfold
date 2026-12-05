@@ -30,8 +30,9 @@ from keepfold import chat_pages, chat_study, planner
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.index import STOPWORDS, _wrap
-from keepfold.textnorm import WORD_RE
+from keepfold.textnorm import MARKS, WORD_RE
 
+_EDGE_L, _EDGE_R = rf"(?<![\w{MARKS}])", rf"(?![\w{MARKS}])"  # a whole word's two edges
 SOURCES = ("notes", "chats", "journal", "browsing", "study")  # the order facts list them in
 NOUN = {"notes": "note", "chats": "saved AI chat", "journal": "journal line",
         "browsing": "visit", "study": "study event"}
@@ -217,8 +218,9 @@ def route(text: str, got, today: date) -> dict | None:
 
 def _matcher(ws: list[str]):
     # whole words, their plurals ("clas" from "class": classes) and a version (python3), so
-    # "java" is not JavaScript; (?!\w), not \b: a Hindi word may end in a vowel sign (not \w)
-    rxs = [re.compile(r"\b" + re.escape(w) + r"(?:s|es|ses)?\d*(?!\w)", re.I) for w in ws]
+    # "java" is not JavaScript; edges are word characters or marks, not \b: a vowel sign is not
+    # \w, so \b would end हिंदी early and start a match mid-word (जेक्ट inside प्रोजेक्ट)
+    rxs = [re.compile(_EDGE_L + re.escape(w) + r"(?:s|es|ses)?\d*" + _EDGE_R, re.I) for w in ws]
     return (lambda hay: all(rx.search(hay) for rx in rxs)), rxs
 
 
