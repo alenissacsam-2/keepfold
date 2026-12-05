@@ -136,6 +136,18 @@ def tools(vault: Vault, client: str) -> str:
     return "five" if (tools_of(load(vault), client) or flags.mcp_tools()) == "five" else "all"
 
 
+STUDY_TOOLS = ("keepfold_start", "keepfold_ask", "keepfold_grade", "keepfold_end")
+
+
+def unlisted() -> tuple[str, ...]:
+    """The tools tools/list leaves out for the edition (PLAN §10): the study tools in Personal
+    and Business, none in Student. Only the list changes: a call by name still runs, and no
+    note or event changes shape."""
+    from keepfold import flags
+
+    return () if flags.edition() == "student" else STUDY_TOOLS
+
+
 def scopes_for(data: dict, client: str) -> frozenset[str] | None:
     """The scopes of the first profile matching `client`, else `unknown`; None for all."""
     scopes = scopes_of(data, client)

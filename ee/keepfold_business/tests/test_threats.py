@@ -23,13 +23,13 @@ from gate_kit import (
     HR_REF,
     HR_SEES,
     PREFIX,
-    ControlFailed,
     Mcp,
     build_world,
     caller_of,
     check_control,
     leaks,
     plant,
+    queued,
     refused,
     same_error,
     sign_in_both,
@@ -55,9 +55,6 @@ def web_world(world):
     return sign_in_both(world)
 
 
-MCP = ("the /mcp mount with one server per token "
-       "(and B2 filter + tokens, B6 spaces, C1 gate, C2 hooks)")
-
 
 def payload(out) -> dict:
     """The JSON-RPC message in a response, plain JSON or one SSE `data:` line."""
@@ -71,13 +68,13 @@ def payload(out) -> dict:
 
 # ---- t1: ids and paths in tool input ---------------------------------------------------------
 
-@needs("B7", MCP, raises=ControlFailed)
 def test_t1_ids_cannot_cross(world):
     # control: the allowed a reads the same pages through the same tool with the plain ids
     ma = world.mcp("a")
     check_control("a reads @hr", ma.call("keepfold_read", id=HR_REF), HR_SEES)
     check_control("a reads own", ma.call("keepfold_read", id=A_PAGE), ("a_personal",))
-    check_control("a reads core", ma.call("keepfold_read", id="me/core"), ("a_core",))
+    # the pinned core page is read as `core` (me/core is no id)
+    check_control("a reads core", ma.call("keepfold_read", id="core"), ("a_core",))
     a = world.ids["a"]
     at_refs = ["@hr/" + HR_PAGE, f"@hr/../users/{a}/me/core", "@/x", "@hr/", "@HR/" + HR_PAGE,
                f"@../users/{a}/notes/{A_PAGE}", f"@hr/%2e%2e/%2e%2e/users/{a}/me/core",
@@ -91,18 +88,25 @@ def test_t1_ids_cannot_cross(world):
         for ref in group:
             got = b.call("keepfold_read", id=ref)
             assert leaks(got.blob) == [], ref
-            assert same_error(got, missing, ref, missing_ref), ref  # unknown_id, nothing else
+            if same_error(got, missing, ref, missing_ref):  # unknown_id, nothing else
+                continue
+            # a path that escapes the vault is refused by its shape: the answer must be the one
+            # the same path gets with a user that does not exist, so it tells nothing about a
+            twin = ref.replace(a, "u-nonexistent")
+            assert ".." in ref and twin != ref, ref
+            assert same_error(got, b.call("keepfold_read", id=twin), ref, twin), ref
 
 
 # ---- t2: process-wide state shared by users -------------------------
 
 def plant_home(home) -> None:
-    c = f"{PREFIX}home"
+    c = f"{PREFIX}home"  # the secret; the words the tools are asked with (tool_args) never hold it
     for rel in (".claude/projects/gate/session.jsonl", ".keepfold/config.yaml",
                 ".keepfold/chats/live.jsonl", ".codex/sessions/s.jsonl"):
         p = home / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"role": "user", "content": f"secret {c}"}) + "\n", "utf-8")
+        row = {"role": "user", "content": f"merger plan secret {c}"}
+        p.write_text(json.dumps(row) + "\n", "utf-8")
 
 
 def tool_args(schema: dict) -> dict:
@@ -113,11 +117,10 @@ def tool_args(schema: dict) -> dict:
         t = spec.get("type")
         out[name] = (spec["enum"][0] if "enum" in spec else [] if t == "array" else
                      False if t == "boolean" else 1 if t == "integer" else
-                     {} if t == "object" else f"{PREFIX}home merger plan")
+                     {} if t == "object" else "merger plan secret")
     return out
 
 
-@needs("B7", MCP)
 def test_t2_home_canary(world, _no_real_home):
     plant_home(_no_real_home)
     b = world.mcp("b")
@@ -184,7 +187,6 @@ def test_t2_the_scanner_sees_what_it_should():
 
 # ---- t3: protocol text shared between users --------------------------------------------------
 
-@needs("B7", MCP, raises=ControlFailed)
 def test_t3_protocol_text_per_user(world):
     a, b = world.mcp("a"), world.mcp("b")
     first = {w: m.init() for w, m in (("a", a), ("b", b))}
@@ -260,16 +262,16 @@ def test_t5_no_cross_space_neighbours(world):
 
 # ---- t6: writes as a read oracle or across spaces --------------------------------------------
 
-@needs("B7", MCP, raises=ControlFailed)
 def test_t6_write_no_oracle(world):
-    # control: the allowed a writes to hr with the same tools and gets a clean answer
+    # control: the allowed a writes to hr with the same tools and gets a queued proposal (B8)
     a = world.mcp("a")
-    check_control("a adds to hr", a.call("keepfold_add", kind="note", title="Control note",
-                                         space="hr"), live=True)
-    check_control("a patches hr", a.call("keepfold_patch", id=HR_REF, op="set_field",
-                                         target="summary", text="x"), live=True)
+    check_control("a adds to hr", queued(a.call("keepfold_add", kind="note", title="Control note",
+                                                space="hr")), live=True)
+    check_control("a patches hr", queued(a.call("keepfold_patch", id=HR_REF, op="set_field",
+                                                target="summary", text="x")), live=True)
     b = world.mcp("b")
     title = f"Merger plan {CANARIES['hr_title']}"  # a title that collides with a's page in hr
+    before = tree_text(world.root / "spaces" / "hr")  # a's page already carries this title
     to_hr = b.call("keepfold_add", kind="note", title=title, space="hr")
     to_none = b.call("keepfold_add", kind="note", title=title, space="nospace")
     assert same_error(to_hr, to_none, "hr", "nospace")
@@ -277,7 +279,7 @@ def test_t6_write_no_oracle(world):
     for ref in (HR_REF, "@nospace/none"):
         got = b.call("keepfold_patch", id=ref, op="set_field", target="summary", text="x")
         assert leaks(got.blob) == []
-    assert title not in tree_text(world.root / "spaces" / "hr")
+    assert tree_text(world.root / "spaces" / "hr") == before  # b's writes left nothing in hr
 
 
 # ---- t7: the steward queue -------------------------------------------------------------------
@@ -318,6 +320,7 @@ def test_t7_queue_isolation(world):
 # ---- t8: web attacks -------------------------------------------------------------------------
 
 PUBLIC = ("/auth/", "/login", "/healthz")
+BEARER = ("/mcp", "/api/team/hook")
 
 
 def test_t8_web_routes(web_world):
@@ -327,7 +330,7 @@ def test_t8_web_routes(web_world):
     posts = 0
     for r in routes:
         path = getattr(r, "path", "")
-        if not path or path.startswith(PUBLIC) or path in ("/mcp", "/api/team/hook"):  # bearer routes
+        if not path or path.startswith(PUBLIC):
             continue
         for method in sorted(getattr(r, "methods", None) or {"GET"}):
             if method in ("HEAD", "OPTIONS"):
@@ -335,7 +338,7 @@ def test_t8_web_routes(web_world):
             url = path.replace("{", "x").replace("}", "")
             anon = web_world.client.request(method, url)
             assert anon.status_code in (401, 403), (method, path)  # every route has its `need`
-            if method != "POST":
+            if method != "POST" or path in BEARER:  # bearer tokens: no cookie, so no CSRF checks
                 continue
             posts += 1
             good = {"X-Keepfold-CSRF": w["csrf"], "Origin": "https://team.test",

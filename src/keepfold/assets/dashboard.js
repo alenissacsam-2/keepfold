@@ -805,7 +805,11 @@
 
   /* ---- sections and routing ---- */
   // Study only for someone who studies (dashboard.studies), decided once per page load
-  const STUDIES = D.studies !== false;
+  // PLAN §10: Personal and Business get their own Home (the live home's `edition`) and no Study,
+  // decided once per page load
+  const EDITION = ['personal', 'business'].includes(D.edition) ? D.edition : 'student';
+  const PERSONAL = EDITION !== 'student';
+  const STUDIES = D.studies !== false && !PERSONAL;
   const SECTIONS = ['home', 'brain', 'library', 'you', 'timeline', 'ideas', 'study', 'help']
     .filter((s) => STUDIES || s !== 'study');
   if (!STUDIES) { $('tab-study').remove(); $('view-study').remove(); }
@@ -1831,7 +1835,8 @@
     return isNaN(t) ? '' : `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   };
   function feedRows() {
-    const items = (D.feed && D.feed[feedRange]) || [];
+    // Personal and Business show no study rows (an old quiz, say) in the feed
+    const items = ((D.feed && D.feed[feedRange]) || []).filter((i) => !PERSONAL || !['ask', 'taught', 'quiz', 'result', 'problem'].includes(i.kind));
     if (!items.length) {
       return [el('p', 'empty', `${feedRange === 'today' ? 'Nothing yet today' : 'Nothing earlier this week'}. `
         + 'What you save, study and ask shows up here.')];
@@ -1893,7 +1898,7 @@
     };
     api('/api/chat').then((s) => {
       if ((s.missing || []).includes('llm')) {
-        need.replaceChildren(setUp('llm', 'No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.'));
+        need.replaceChildren(setUp('llm', 'No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing' + (PERSONAL ? '.' : ' and study.')));
       } else if (s.loads) {  // set up, not loaded: LM Studio loads it on the first question
         const p = el('p', 'qc-need', `${s.loads} is set up; LM Studio loads it into memory when you ask. To turn it off: `), a = el('a', null, 'Local model');
         a.href = '/manage#llm';
@@ -2371,7 +2376,11 @@
     const boards = { study: examsBoard, build: loops, research: back };
     const g = homeGroups().map((k) => boards[k]).filter(Boolean);
     const rowA = $('home-row-a'), rowB = $('home-row-b');
-    const cols = (n) => 'home-row ' + ['one', 'one', 'two', 'three'][n];
+    const cols = (n) => 'home-row ' + ['one', 'one', 'two', 'three'][Math.min(n, 3)];
+    // Personal and Business: Today (Next up, the feed), then recent AI chats beside the feed and
+    // open loops, people and the journal below, all from what Home already serves
+    const mine = PERSONAL ? personalBoards(loops) : null;
+    if (PERSONAL) g.splice(0, g.length, ...(LIVE ? mine.below : [loops, mine.people]));
     if (!LIVE) {  // the snapshot has no feed and no chat
       rowA.className = cols(g.length);
       rowA.replaceChildren(...g);
@@ -2380,7 +2389,7 @@
     }
     // as Home always was: one group board (or the first of three) between the feed and the
     // chat, the others in the row below
-    const mid = g.length % 2 ? g.shift() : null;
+    const mid = PERSONAL ? mine.chats : g.length % 2 ? g.shift() : null;
     rowA.className = cols(mid ? 3 : 2);
     // the quick chat is built once: a live update never takes its text or focus
     if (!chatBoard) chatBoard = quickChat();
@@ -2391,7 +2400,21 @@
     rowB.hidden = !g.length;
     rowB.replaceChildren(...g);
     if (refocus) refocus();
-    pinLink();
+    if (!PERSONAL) pinLink();  // the groups' order is the student Home's
+  }
+  // PLAN §10's Personal Home, built from the page rows and the week's feed (every text is set as text)
+  function personalBoards(loops) {
+    // the feed's `today` and `week` (earlier days) together: the last seven days
+    const week = (kind) => [...((D.feed && D.feed.today) || []), ...((D.feed && D.feed.week) || [])].filter((i) => i.kind === kind);
+    const feedRow = (i) => brow({ id: i.id, title: i.title, sub: [fmtDay(i.day), i.detail].filter(Boolean).join(' · ') });
+    const people = D.pages.filter((p) => p.kind === 'person').sort((a, c) => (c.updated || '').localeCompare(a.updated || ''));
+    const peopleB = boardList(board('People'), people.map(onHome((p) => brow({ id: p.id, title: p.title, sub: p.summary || '', brainId: p.id }))), 5,
+      'No people to show. People pages stay private unless a page says private: false.', ['Library', 'library']);
+    const chats = boardList(board('Recent AI chats'), week('chat').map(feedRow), 5,
+      'No AI chats saved this week. Chats you import or save show up here.', ['Timeline', 'timeline']);
+    const journal = boardList(board('Journal'), week('journal').map(feedRow), 5,
+      "Nothing in your journal this week. Say 'add to my journal…' in any AI chat.", ['Timeline', 'timeline']);
+    return { people: peopleB, chats, below: [loops, peopleB, journal] };
   }
 
   /* UX-E: Home's group boards (Exams and deadlines: study; Open loops: build; Back on your mind:

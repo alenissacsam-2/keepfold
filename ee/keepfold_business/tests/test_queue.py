@@ -254,3 +254,13 @@ def test_each_step_writes_one_audit_record_without_text(w):
     assert sorted(r["action"] for r in rows) == ["queue.approve", "queue.propose",
                                                  "queue.propose", "queue.reject"]
     assert "zebraquartz" not in json.dumps(rows) and audit.verify(w.root)["ok"]
+
+
+def test_a_queued_patch_ignores_the_sdk_filled_dialog_answer(w):
+    # the MCP SDK fills keepfold_patch's `click` with Keepfold's own dialog answer; it is no
+    # caller argument, so a steward's own patch of a shared page still queues
+    class Answer:
+        action = "accept"
+    args = {"id": "plan", "op": "append_to_section", "target": "Notes", "text": "x",
+            "click": Answer()}
+    assert "id" in w.propose(tool="keepfold_patch", args=args)

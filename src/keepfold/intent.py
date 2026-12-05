@@ -98,3 +98,12 @@ def group_order(picks: list[str]) -> list[str]:
 def playbook_ticks(picks: list[str]) -> list[str]:
     """Playbook ids the picks pre-tick, in pick order, each once."""
     return list(dict.fromkeys(t for p in picks for t in PLAYBOOKS.get(p, ())))
+
+
+def edition_for(picks: list[str]) -> str | None:
+    """The edition the first-run question starts on, from the picks already saved: studying or
+    learning is Student, any other pick is Personal, no picks no suggestion (the page's
+    mapping is the same three lines)."""
+    if not picks:
+        return None
+    return "student" if "student" in picks or "learning" in picks else "personal"

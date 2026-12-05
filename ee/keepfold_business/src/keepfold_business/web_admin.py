@@ -44,7 +44,7 @@ def _user(st, uid: str, *, other_than: str | None = None) -> dict:
     return u
 
 
-# ---- people ---------------------------------------------------------------------------------------
+# ---- people ----------------------------------------------------------------------------------
 
 def _users(request, p, view, body):
     st = store(request)
@@ -96,7 +96,7 @@ def _user_remove(request, p, view, body):
     return done(out, proposals=out.get("proposals", 0), grants=out.get("grants", 0))
 
 
-# ---- spaces, grants, retention --------------------------------------------------------------------
+# ---- spaces, grants, retention ---------------------------------------------------------------
 
 def _spaces(request, p, view, body):
     st = store(request)
@@ -157,7 +157,7 @@ def _ungrant(request, p, view, body):
     return {"ok": True}
 
 
-# ---- tokens and the kill switch -------------------------------------------------------------------
+# ---- tokens and the kill switch --------------------------------------------------------------
 
 def _tokens(request, p, view, body):
     st = store(request)
@@ -188,7 +188,7 @@ def _kill(request, p, view, body):
     return r
 
 
-# ---- audit ----------------------------------------------------------------------------------------
+# ---- audit -----------------------------------------------------------------------------------
 
 def _filters(request) -> dict:
     keys = {"actor": "actor", "action": "action", "hid": "hid", "since": "from", "until": "to"}
@@ -221,7 +221,7 @@ def _audit_export(request, p, view, body):
         "content-disposition": 'attachment; filename="keepfold-audit.jsonl"'})
 
 
-# ---- exports, forget, license, settings -----------------------------------------------------------
+# ---- exports, forget, license, settings ------------------------------------------------------
 
 def _exports(request, p, view, body):
     return {"exports": [{"name": z.parent.name, "bytes": z.stat().st_size,
@@ -255,7 +255,8 @@ def _settings(request, p, view, body):
     root, cfg = request.app.state.root, request.app.state.cfg
     pem = tls.folder(root) / "ca.pem" if cfg.tls == "generated" else Path(cfg.tls_cert)
     disk = fde.status(Path(root))
-    return {"tls": {"mode": cfg.tls, "fingerprint": tls.fingerprint(pem) if pem.is_file() else None},
+    fingerprint = tls.fingerprint(pem) if pem.is_file() else None
+    return {"tls": {"mode": cfg.tls, "fingerprint": fingerprint},
             "disk": {"state": disk.state, "method": disk.method},
             "zero_egress": cfg.zero_egress,
             "oidc": [{"id": o.id, "name": o.name, "issuer": o.issuer}

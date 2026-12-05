@@ -58,7 +58,7 @@ def test_the_steward_routes_refuse_a_member_who_is_not_one(w):
     assert call(w, "a", "GET", "/api/team/queue?space=hr").status_code == 200
 
 
-# ---- me and spaces --------------------------------------------------------------------------------
+# ---- me and spaces ---------------------------------------------------------------------------
 
 def test_me_names_the_caller_and_the_license(w):
     me = call(w, "a", "GET", "/api/team/me").json()
@@ -72,7 +72,7 @@ def test_spaces_lists_only_what_the_caller_may_read(w):
     assert call(w, "b", "GET", "/api/team/spaces").json() == {"spaces": []}
 
 
-# ---- search and read --------------------------------------------------------------------------------
+# ---- search and read ---------------------------------------------------------------------------
 
 def test_search_finds_a_page_for_a_reader_and_nothing_for_anyone_else(w):
     hits = call(w, "a", "GET", f"/api/team/search?q={CANARIES['hr_title']}").json()["results"]
@@ -116,7 +116,7 @@ def test_errors_never_repeat_the_input(w):
         assert ECHO not in r.text, path
 
 
-# ---- the queue ----------------------------------------------------------------------------------------
+# ---- the queue -----------------------------------------------------------------------------------
 
 def test_a_steward_sees_proposals_approves_and_undoes(w):
     qid = propose(w, "Onboarding checklist")
@@ -153,7 +153,7 @@ def test_receipts_need_read_access_to_the_space(w):
     assert call(w, "a", "GET", "/api/team/receipts?space=hr").status_code == 200
 
 
-# ---- tokens ------------------------------------------------------------------------------------------
+# ---- tokens -------------------------------------------------------------------------------------
 
 def test_create_list_and_revoke_a_token(w):
     st = Store(w.root)
@@ -175,7 +175,7 @@ def test_create_list_and_revoke_a_token(w):
     assert state[tid] == "revoked"
 
 
-# ---- export ------------------------------------------------------------------------------------------
+# ---- export -------------------------------------------------------------------------------------
 
 def zip_text(resp) -> tuple[str, str]:
     z = zipfile.ZipFile(io.BytesIO(resp.content))
@@ -196,7 +196,7 @@ def test_a_space_export_is_for_its_stewards_and_admins(w):
         assert r.status_code == 200 and CANARIES["hr_body"] in zip_text(r)[1]
 
 
-# ---- the page shell ----------------------------------------------------------------------------------
+# ---- the page shell -----------------------------------------------------------------------------
 
 def test_the_shell_sends_the_anonymous_to_the_login(w):
     r = call(w, None, "GET", "/team/")

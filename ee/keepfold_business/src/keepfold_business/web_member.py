@@ -156,7 +156,7 @@ def _spaces(request, p, view, body):
     return {"spaces": out}
 
 
-# ---- search and read ------------------------------------------------------------------------------
+# ---- search and read -------------------------------------------------------------------------
 
 def plain(wrapped: str) -> str:
     """The text inside the `<untrusted_note>` wrapper `federate` puts on it for AI apps."""
@@ -195,7 +195,7 @@ def _read(request, p, view, body):
     return {"id": ref, "title": out["title"], "space": out.get("space"), "text": plain(out["text"])}
 
 
-# ---- the queue and my proposals -------------------------------------------------------------------
+# ---- the queue and my proposals --------------------------------------------------------------
 
 def _item(st: Store, r: dict) -> dict:
     return {"id": r["id"], "space": r["space"], "tool": r["tool"], "who": who(st, r["client"]),
@@ -220,7 +220,7 @@ def _queue_act(fn):
     return work
 
 
-# ---- receipts -------------------------------------------------------------------------------------
+# ---- receipts --------------------------------------------------------------------------------
 
 def _receipts(request, p, view, body):
     sid, st = arg(request, "space"), store(request)
@@ -234,7 +234,7 @@ def _receipts(request, p, view, body):
         for r in rows[:50]]}
 
 
-# ---- tokens ---------------------------------------------------------------------------------------
+# ---- tokens ----------------------------------------------------------------------------------
 
 def token_row(r: dict) -> dict:
     return {**{k: r[k] for k in ("id", "label", "created_at", "expires_at", "last_used_at",
@@ -262,7 +262,7 @@ def _token_revoke(request, p, view, body):
     return {"ok": True}
 
 
-# ---- export ---------------------------------------------------------------------------------------
+# ---- export ----------------------------------------------------------------------------------
 
 def _export(request, p, view, body):
     """A zip download: a space (a steward or an admin), else the caller's own space."""
@@ -273,7 +273,7 @@ def _export(request, p, view, body):
     return FileResponse(path, media_type="application/zip", filename=path.name)
 
 
-# ---- the page shell -------------------------------------------------------------------------------
+# ---- the page shell --------------------------------------------------------------------------
 
 def _asset(name: str, media: str, public: Path | None = None):
     def handler(request: Request) -> Response:

@@ -3,9 +3,6 @@ kill switch from the page (G2), and that nothing here shows page text or repeats
 
 from __future__ import annotations
 
-import io
-import zipfile
-
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -81,7 +78,7 @@ def test_disabling_a_person_ends_their_session(w):
     assert call(w, "b", "GET", "/api/team/me").status_code == 401
 
 
-# ---- spaces, grants, retention ------------------------------------------------------------------------
+# ---- spaces, grants, retention -------------------------------------------------------------------
 
 def test_spaces_grants_and_retention(w):
     st = Store(w.root)
@@ -108,7 +105,7 @@ def test_spaces_grants_and_retention(w):
     assert call(w, "admin", "POST", A + "spaces/retention", {"id": "nope", "days": 3}).status_code == 404
 
 
-# ---- tokens and the kill switch -------------------------------------------------------------------------
+# ---- tokens and the kill switch --------------------------------------------------------------------
 
 def test_all_tokens_and_revoking_one(w):
     st = Store(w.root)
@@ -147,7 +144,7 @@ def test_the_kill_switch_ends_mcp_and_every_web_session_and_resumes(w):
     assert w.mcp("a").call("keepfold_find", query="hr").status == 200
 
 
-# ---- audit ------------------------------------------------------------------------------------------------
+# ---- audit -------------------------------------------------------------------------------------------
 
 def test_the_audit_shows_hashed_ids_filters_verifies_and_exports(w):
     call(w, "a", "GET", f"/api/team/read?ref={HR_REF}")  # a web.read record with a hashed id
@@ -179,7 +176,7 @@ def test_a_broken_chain_is_named_by_its_record(w):
     assert v["ok"] is False and v["broken"]["seq"] == 1
 
 
-# ---- exports and forget ----------------------------------------------------------------------------------
+# ---- exports and forget -----------------------------------------------------------------------------
 
 def test_exports_list_and_forget_across_spaces(w):
     assert call(w, "admin", "GET", A + "exports").json() == {"exports": []}
@@ -197,7 +194,7 @@ def test_exports_list_and_forget_across_spaces(w):
     assert call(w, "a", "GET", f"/api/team/read?ref={HR_REF}").status_code == 404
 
 
-# ---- license and settings --------------------------------------------------------------------------------
+# ---- license and settings ---------------------------------------------------------------------------
 
 def test_license_state_and_install(w, monkeypatch):
     s = call(w, "admin", "GET", A + "license").json()
@@ -225,7 +222,7 @@ def test_settings_are_read_only_facts(w, monkeypatch):
     assert call(w, "admin", "POST", A + "settings").status_code == 405
 
 
-# ---- nothing here is a page --------------------------------------------------------------------------------
+# ---- nothing here is a page ---------------------------------------------------------------------------
 
 def test_no_admin_answer_holds_a_canary(w, monkeypatch):
     monkeypatch.setattr(fde, "status", lambda p: fde.Status("unknown", "", ""))

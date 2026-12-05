@@ -33,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import brainmap, dashboard, planner, recall_log, semantic, topics
+from keepfold import brainmap, dashboard, flags, planner, recall_log, semantic, topics
 from keepfold.access import Audience, audience_of_note, audience_of_study, may_see
 from keepfold.browse import store
 from keepfold.catalog import CATALOG
@@ -152,7 +152,8 @@ def _scan(root: Path, day: str) -> dict:
     return {"events": tuple(_events(r)), "notes": notes,
             **{k: _stat(os.path.join(r, *f.split("/"))) for k, f in FILES.items()},
             "vectors": _stat(vec), "vectors_wal": _stat(vec + "-wal"),
-            "browse": (_stat(db), _stat(db + "-wal")), "day": day}
+            "browse": (_stat(db), _stat(db + "-wal")), "day": day,
+            "edition": flags.edition()}  # a switch in Settings rebuilds Home
 
 
 def _hash(scan: dict) -> str:
@@ -331,7 +332,7 @@ class HomeCache:
 
     def _build(self, scan: dict, now: datetime) -> None:
         old = self._scan or {}
-        learn = ("events", "notes", "catalog", "inbox", "day")
+        learn = ("events", "notes", "catalog", "inbox", "day", "edition")
         served = _Served(self.vault, self._load(scan["notes"]))
         if self._data is None or any(scan[k] != old.get(k) for k in learn):
             data = dashboard.build_data(served, now=now, auto_relayout=False, memo=self._memo)
