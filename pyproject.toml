@@ -100,9 +100,11 @@ replacement = '](https://github.com/alenissacsam-2/keepfold#'
 # an allow-list: a build from a checkout with untracked or local-only files (docs/design, the
 # full-history branch) must not ship them; this is what the wheel's build needs
 only-include = ["src", "skills", "docs/GUIDE.md", "README.md", "LICENSE"]
+exclude = ["ee"]  # the Keepfold Business package is its own wheel under its own license
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/keepfold"]
+exclude = ["ee"]
 
 [tool.hatch.build.targets.wheel.force-include]
 # the dashboard's Help tab and glossary; the repo files stay the one source (dashboard._help)
@@ -111,6 +113,11 @@ packages = ["src/keepfold"]
 # the skill an installed Keepfold compares Claude's copies with (doctor.skill_copies)
 "skills/keepfold" = "keepfold/assets/skill"
 
+# the Keepfold Business package (source-available, its own license) lives in ee/; the core never
+# imports it and its wheel and sdist never hold it (`uv sync --all-packages` installs both)
+[tool.uv.workspace]
+members = ["ee/keepfold_business"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py314"
@@ -118,6 +125,10 @@ target-version = "py314"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.per-file-ignores]
+"ee/**/cli.py" = ["B008"]  # typer's option defaults are calls by design
+
 [tool.pytest.ini_options]
+testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)
 markers = ["slow: takes over ~10 s (deselect with -m 'not slow')",
            "perf: a timing benchmark; skipped under -n, run alone with -m perf"]
