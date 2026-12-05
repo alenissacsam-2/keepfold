@@ -390,9 +390,11 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
 
     def note(i: str, at: int = 0, **extra) -> dict:
         n, p = idx._notes[i], paths[i]
+        # a page with no vector yet has no cosine, which is not a low one (as recall ranks it)
+        cos = {"_cos": ex["cos"][i]} if i in ex.get("cos", {}) else {}
         return _note(vault, i, n, p, semantic._chunk_text(n, at), "browse" if p.startswith(
             "browse/") else "chat" if semantic.is_chat(n) else "note", _at=at,
-            _id=i, _cos=ex.get("cos", {}).get(i, 0.0), _cover=max(  # words or their sound
+            _id=i, **cos, _cover=max(  # words or their sound
                 ex.get("cover", {}).get(i, 0.0), ex.get("ph_cover", {}).get(i, 0.0)), **extra)
     notes = [note(h["id"], h.get("at", 0), title=h["title"]) for h in hits if h["id"] in paths]
     private = _private_hits(vault, idx, seek, want) if src["private"] else []
@@ -477,8 +479,12 @@ def _passages(vault: Vault, question: str, k: int, *, between: tuple[str, str] |
     floor = semantic.min_cos()
     for p in out:
         # R3f for one passage: under the floor and few of the question's terms (a day's page
-        # listed for no topic has no score): `results` leaves it out
-        if p.get("_cos", floor) < floor and p.get("_cover", 0.0) < ABSTAIN_COVER:
+        # listed for no topic has no score): `results` leaves it out. Only when the search's
+        # cosine counted, as R3f: a question mostly in Devanagari, Malayalam, Arabic or Han
+        # under the English-only model has none and no cover, so every passage was noise and
+        # Chat with no local model found nothing (bench, 3 to 5 Dec: hi-deva .830 -> .062)
+        if ex.get("cos") and p.get("_cos", floor) < floor \
+                and p.get("_cover", 0.0) < ABSTAIN_COVER:
             p["noise"] = True
         for key in ("_id", "_cos", "_cover"):
             p.pop(key, None)
