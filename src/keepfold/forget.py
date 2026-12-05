@@ -44,7 +44,10 @@ A page's id is never swept as a substring: only a string that equals it, or its 
 ([[id]], [[id|...]], <folder>/<id>). A title, a line's text or a //forget's words are swept
 only when specific (`_texts`: MIN_CHAT characters, or MIN_TEXT and two words or more; from
 chats, MIN_CHAT); a person's name from MIN_TEXT everywhere, one word too, and the receipt
-says so. The receipt names what was left unswept. Copies in other words are not found.
+says so. The name phrases in the forgotten text (and a page's body) are swept everywhere too,
+however short (`_phrases`: "Hunter 350", "Farah Siddiqui", "key Ramesh bhaiya"; never a lone
+word), so a chat that names the thing in fewer words loses it. The receipt names what was left
+unswept. Copies in other words are not found.
 Each file is checked outside the vault lock and replaced under it, one at a time, so AI
 apps' writes (which wait 5 s for the lock) never wait for the whole sweep.
 """
@@ -129,18 +132,20 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     chats = _chat_ledger(vault, note.id)
     if kind == "person":
         removed.update(people.drop_voice(vault, people.PREFIX + note.id))
+    # its names, from chats too; a chat page's own chat goes whole (`_drop_chats`)
+    more = () if chats else (str(note.fields.get("summary") or ""), note.body)
     removed["page"] = int(vault.remove(path))
     if kind == "person":
         relink.apply(vault, relink.people_fixes(vault))  # drop it from the hub
     if chats:
         removed["chats"] = _drop_chats(vault, chats)
     _drop_night(vault, [note.id, *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats)])
-    removed.update(_sweep(vault, texts, refs=refs, names=names))
+    removed.update(_sweep(vault, texts, refs=refs, names=names, more=more))
     removed.update(_finish(vault))
     raw = str(note.fields.get("source") or "")
     return _receipt(f"{kind} page {rel}", removed, vault, [rel], texts,
                     [raw] if raw.startswith("raw/") else [], chats, rules=_refresh_rules(vault),
-                    refs=refs, names=names)
+                    refs=refs, names=names, more=more)
 
 
 def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ()) -> dict:
@@ -256,16 +261,72 @@ def _chat_ledger(vault: Vault, pid: str) -> list[dict]:
 
 # ---- sweeping ---------------------------------------------------------------------------------
 
-def _texts(texts, names=()) -> tuple[set[str], set[str]]:
+def _texts(texts, names=(), more=()) -> tuple[set[str], set[str]]:
     """(texts swept from Keepfold's own files, from chats). A free text is swept only when it is
     specific: MIN_CHAT characters, or MIN_TEXT and two words or more ("Python" alone would
     hit years of chats); from chats, MIN_CHAT. A person's name (`names`) is swept everywhere
-    from MIN_TEXT, one word too: forgetting a person means every mention of them."""
+    from MIN_TEXT, one word too: forgetting a person means every mention of them. The name
+    phrases (`_phrases`) of `texts` and of `more` (a forgotten page's body: no bare pairs, as
+    its other names are forgotten only in its own words) are swept from both, however short:
+    a chat says "Hunter 350" where the forgotten line said "Royal Enfield Hunter 350"."""
     def norm(t):
         return " ".join(str(t).split())
     names = {n for n in map(norm, names) if len(n) >= MIN_TEXT}
     own = {t for t in map(norm, texts) if len(t) >= MIN_CHAT or (len(t) >= MIN_TEXT and " " in t)}
-    return own | names, {t for t in own if len(t) >= MIN_CHAT} | names
+    found = {p for t in texts for p in _phrases(str(t))} | {
+        p for t in more for p in _phrases(str(t), pairs=False)}
+    return own | names | found, {t for t in own if len(t) >= MIN_CHAT} | names | found
+
+
+# a capitalized word is a name, but a month or a weekday ("in October 2026" is no name)
+CALENDAR = frozenset("january february march april may june july august september october "
+                     "november december monday tuesday wednesday thursday friday saturday "
+                     "sunday".split())
+TITLES = frozenset({"dr", "mr", "mrs", "ms", "prof", "st"})  # "Dr. Farah": no sentence end
+EDGE = "\"'“”‘’()[]{}<>,;:.!?*_`"
+MAX_PHRASES = 400
+
+
+def _phrases(text: str, pairs: bool = True) -> set[str]:
+    """The name phrases of a forgotten text: each run of 2 to 4 words inside one clause that
+    holds a name word (capitalized but not first in its sentence, not a stopword, month,
+    weekday or a title like Dr alone): two words only when both are names or numbers ("Farah
+    Siddiqui", "Hunter 350"), three or four when two of them are not stopwords ("key Ramesh
+    bhaiya"). A lone word never
+    ("Ramesh", "Pune": another chat's Ramesh is someone else), nor a run of small words around
+    one ("in the US"), so a chat keeps what does not carry the forgotten thing.
+    shortcut: the first MAX_PHRASES (a long page's body); a later name is left in chats."""
+    from keepfold.index import STOPWORDS
+
+    out: list[str] = []
+    for line in text.splitlines():
+        words, first = [], True  # (word, "name" | "num" | "", a stopword); first: sentence start
+        clauses = [words]
+        for tok in line.split():
+            core = tok.strip(EDGE)
+            if tok[0] in EDGE and words:
+                clauses.append(words := [])
+            if re.search(r"\w", core):  # not a bullet or a heading's marks
+                low = core.casefold()
+                kind = ("num" if any(c.isdigit() for c in core) else
+                        "name" if core[0].isupper() and not first and len(core) > 1
+                        and low not in STOPWORDS and low not in CALENDAR else "")
+                words.append((core, kind, low in STOPWORDS))
+                first = False
+            if tok[-1] in ".!?" and core.casefold() not in TITLES:
+                first = True
+            if tok[-1] in EDGE and words:
+                clauses.append(words := [])
+        for ws in clauses:
+            for n in (2, 3, 4)[not pairs:]:
+                for i in range(len(ws) - n + 1):
+                    run = ws[i:i + n]
+                    if not any(k == "name" and w.casefold() not in TITLES for w, k, _ in run):
+                        continue
+                    if (all(k for _, k, _ in run) if n == 2 else
+                            sum(not s for _, _, s in run) >= 2):
+                        out.append(" ".join(w for w, _, _ in run))
+    return set(out[:MAX_PHRASES])
 
 
 def _pattern(texts, refs=None, exact: bool = True) -> re.Pattern | None:
@@ -363,11 +424,11 @@ def _rewrite(vault: Vault, p: Path, fix, needles) -> int:
     return 0
 
 
-def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=()) -> dict:
+def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=()) -> dict:
     """Every store's copies of `texts` (those `_texts` keeps), `hashes` and the pages `refs`,
     one file at a time; counts."""
     root, out = vault.root, {}
-    own, chat = _texts(texts, names)
+    own, chat = _texts(texts, names, more)
     pat, chat_pat = _pattern(own, refs), _pattern(chat, refs, exact=False)
     if pat is None and not hashes:
         return out
@@ -637,14 +698,21 @@ REMOVED = (("page", "the page"), ("lines", "claim lines"), ("samples", "voice sa
 
 def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
              raw: list[str] = (), chats_: list[dict] = (), extra: list[str] = (),
-             rules: list[str] = (), refs=(), names=()) -> dict:
+             rules: list[str] = (), refs=(), names=(), more=()) -> dict:
     root = vault.root
     idx = removed.pop("index", None)
     removed = {**removed, "rules": len(rules)}
-    own, chat = _texts(texts, names)
+    own, chat = _texts(texts, names, more)
     pat = _pattern(own, refs)
     notes = [f'Every mention of "{n}" was redacted, including other people with that name.'
              for n in sorted(_texts((), names)[0])]
+    # the short names swept with it (`_phrases`), so the person sees what left other chats too
+    if short := sorted({p for t in texts for p in _phrases(str(t))}
+                       | {p for t in more for p in _phrases(str(t), pairs=False)}):
+        shown = ", ".join(f'"{p}"' for p in short[:10])
+        notes.append(f"Short names from it were redacted wherever they appear, chats included: "
+                     f"{shown}" + (f" and {len(short) - 10} more" if len(short) > 10 else "")
+                     + ". A chat that used them for something else lost them there too.")
     left = list(extra)
     if (root / ".git").exists():
         spec = " ".join(f'--path "{p}"' for p in paths)
