@@ -1508,11 +1508,20 @@ def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
     return best, start[rows[first]]
 
 
+# Chinese question words and sentence-final particles (Simplified and Traditional), glued to
+# the content in a Han run; idea from textfold. Longest first.
+ZH_QUESTION = re.compile("为什么|為什麼|为何|為何|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|如何|什么|什麼|"
+                         "哪里|哪裡|哪儿|哪兒|哪个|哪個|哪些|多少|吗|嗎|呢")
+
+
 def _words(query: str) -> list[str]:
-    """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS."""
+    """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS
+    (and the Chinese question words inside a Han word, ZH_QUESTION)."""
     words = [t for t in WORD_RE.findall(normalize_for_search((query or "").lower()))
              if t not in STOPWORDS]
-    return [t for t in words if t not in QUESTION_WORDS] or words
+    kept = [t for t in words if t not in QUESTION_WORDS]
+    kept = [s for t in kept if (s := ZH_QUESTION.sub("", t) if HAN_RE.search(t) else t)]
+    return kept or words
 
 
 def _quoted(words) -> list[str]:
