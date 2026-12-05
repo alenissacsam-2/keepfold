@@ -320,7 +320,6 @@ def test_t7_queue_isolation(world):
 PUBLIC = ("/auth/", "/login", "/healthz")
 
 
-@needs("B9", "the team web routes and their `need` checks (with B4 sessions)")
 def test_t8_web_routes(web_world):
     from keepfold_business import server
     routes, _ = server.collect(web_world.root, web_world.cfg)
@@ -328,7 +327,7 @@ def test_t8_web_routes(web_world):
     posts = 0
     for r in routes:
         path = getattr(r, "path", "")
-        if not path or path.startswith(PUBLIC) or path == "/mcp":
+        if not path or path.startswith(PUBLIC) or path in ("/mcp", "/api/team/hook"):  # bearer routes
             continue
         for method in sorted(getattr(r, "methods", None) or {"GET"}):
             if method in ("HEAD", "OPTIONS"):

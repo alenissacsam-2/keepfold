@@ -1,0 +1,281 @@
+"""The team web pages, admin side (design §3, §8 B9): `/api/team/admin/*`, every route
+`need="admin"`. It shows names, emails, roles, counts, dates and hashed ids, never page text, and
+it is not a vault read (the one reach into a vault, a forget, goes through `cascade`, which does
+its own role checks and returns counts).
+
+Each change is audited here (`user.*`, `space.*`, `grant.*`, `license.install`, `kill.*` and token
+records come from `tokens`); `cascade.remove_user` and `cascade.forget` write their own records.
+An admin cannot change their own role or status, or remove themselves, so the team is never left
+without one. The kill switch also ends every web session, the admin's own included."""
+
+from __future__ import annotations
+
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from keepfold import fde
+from keepfold_business import audit, cascade, exports, license, oidc, spaces, tls, tokens, web_auth
+from keepfold_business.store import PERMS, ROLES
+from keepfold_business.web_member import (
+    Refuse,
+    arg,
+    done,
+    endpoint,
+    note,
+    store,
+    text,
+    token_row,
+)
+
+AUDIT_PAGE = 200
+
+
+def _user(st, uid: str, *, other_than: str | None = None) -> dict:
+    """The live user `uid`; 404 for none or a deleted one, 400 when it is `other_than` (you)."""
+    u = st.users_get(uid) if isinstance(uid, str) else None
+    if u is None or u["status"] == "deleted":
+        raise Refuse(404, "unknown_id")
+    if uid == other_than:
+        raise Refuse(400, "yourself")
+    return u
+
+
+# ---- people ---------------------------------------------------------------------------------------
+
+def _users(request, p, view, body):
+    st = store(request)
+    live: dict[str, int] = {}
+    for t in st.tokens_list(live=True):
+        live[t["user_id"]] = live.get(t["user_id"], 0) + 1
+    return {"users": [{**{k: u[k] for k in ("id", "email", "name", "role", "status", "created_at")},
+                       "tokens": live.get(u["id"], 0)}
+                      for u in st.users_list() if u["status"] != "deleted"],
+            "roles": list(ROLES)}
+
+
+def _user_add(request, p, view, body):
+    # with a sign-in provider, the person is invited and takes a seat at their first sign-in
+    status = "invited" if request.app.state.cfg.oidc else "active"
+    uid = store(request).users_add(text(body, "email", 120), str(body.get("name") or "")[:80],
+                                   str(body.get("role") or "member"), status)
+    note(request.app.state.root, "user.create", p.user_id, user=uid, role=body.get("role"))
+    return {"ok": True, "id": uid}
+
+
+def _user_role(request, p, view, body):
+    st = store(request)
+    u = _user(st, body.get("id"), other_than=p.user_id)
+    role = str(body.get("role"))
+    st.users_set(u["id"], role=role)  # ValueError for an unknown role
+    note(request.app.state.root, "user.role", p.user_id, user=u["id"], role=role)
+    return {"ok": True}
+
+
+def _user_status(request, p, view, body):
+    st, status = store(request), body.get("status")
+    if status not in ("active", "disabled"):
+        raise ValueError("status")
+    u = _user(st, body.get("id"), other_than=p.user_id)
+    st.users_set(u["id"], status=status)  # Denied("license") when no seat is left
+    note(request.app.state.root, "user.enable" if status == "active" else "user.disable",
+         p.user_id, user=u["id"])
+    return {"ok": True}
+
+
+def _user_remove(request, p, view, body):
+    """Offboard a disabled user: only when the email typed is theirs."""
+    st = store(request)
+    u = _user(st, body.get("id"), other_than=p.user_id)
+    if text(body, "email", 120).lower() != u["email"]:
+        raise Refuse(400, "email_mismatch")
+    out = cascade.remove_user(request.app.state.root, st, u["id"], p.user_id)
+    return done(out, proposals=out.get("proposals", 0), grants=out.get("grants", 0))
+
+
+# ---- spaces, grants, retention --------------------------------------------------------------------
+
+def _spaces(request, p, view, body):
+    st = store(request)
+    names = {u["id"]: u["name"] or u["email"] for u in st.users_list() if u["status"] != "deleted"}
+    grants: dict[str, list] = {}
+    for g in st.grants_list():
+        grants.setdefault(g["space_id"], []).append(
+            {"user": g["principal"], "who": "Everyone" if g["principal"] == "*"
+             else names.get(g["principal"], "Removed person"), "perm": g["perm"]})
+    return {"spaces": [{"id": s["id"], "name": s["name"], "retention_days": s["retention_days"],
+                        "grants": grants.get(s["id"], [])} for s in st.spaces_list()],
+            "people": [{"id": i, "name": n} for i, n in names.items()
+                       if st.users_get(i)["status"] == "active"],
+            "perms": list(PERMS)}
+
+
+def _space_add(request, p, view, body):
+    sid = text(body, "id", 80)
+    root = request.app.state.root
+    spaces.create(root, store(request), sid, str(body.get("name") or sid)[:80], by=p.user_id)
+    note(root, "space.create", p.user_id, space=sid)
+    return {"ok": True}
+
+
+def _space_row(st, sid) -> dict:
+    row = st.spaces_get(sid) if isinstance(sid, str) else None
+    if row is None or row["deleted_at"]:
+        raise Refuse(404, "unknown_id")
+    return row
+
+
+def _retention(request, p, view, body):
+    st, days = store(request), body.get("days")
+    sid = _space_row(st, body.get("id"))["id"]
+    if days is not None and not (isinstance(days, int) and 1 <= days <= 3650):
+        raise ValueError("days")
+    st.spaces_set(sid, retention_days=days)
+    note(request.app.state.root, "space.update", p.user_id, space=sid, retention_days=days)
+    return {"ok": True}
+
+
+def _grant(request, p, view, body):
+    st, who = store(request), body.get("user")
+    sid, perm = _space_row(st, body.get("space"))["id"], body.get("perm")
+    if who != "*":
+        _user(st, who)
+    st.grants_add(sid, who, perm, p.user_id)  # ValueError for an unknown permission
+    note(request.app.state.root, "grant.add", p.user_id, space=sid, user=who, perm=perm)
+    return {"ok": True}
+
+
+def _ungrant(request, p, view, body):
+    st, who = store(request), body.get("user")
+    sid = _space_row(st, body.get("space"))["id"]
+    if not (isinstance(who, str) and st.grants_remove(sid, who)):
+        raise Refuse(404, "unknown_id")
+    note(request.app.state.root, "grant.remove", p.user_id, space=sid, user=who)
+    return {"ok": True}
+
+
+# ---- tokens and the kill switch -------------------------------------------------------------------
+
+def _tokens(request, p, view, body):
+    st = store(request)
+    names = {u["id"]: u["name"] or u["email"] for u in st.users_list()}
+    return {"killed": tokens.killed(st),
+            "tokens": [{**token_row(t), "who": names.get(t["user_id"], "Removed person")}
+                       for t in st.tokens_list()]}
+
+
+def _token_revoke(request, p, view, body):
+    if not tokens.revoke(store(request), token_id=text(body, "id"), by=p.user_id, via="web"):
+        raise Refuse(404, "unknown_id")
+    return {"ok": True}
+
+
+def _kill(request, p, view, body):
+    st = store(request)
+    if body.get("off") is True:
+        tokens.kill(st, False, p.user_id, via="web")
+        return {"ok": True, "killed": False}
+    if body.get("confirm") != "STOP":
+        raise Refuse(400, "confirm")
+    tokens.kill(st, True, p.user_id, via="web")  # ends the MCP servers at once (on_revoke)
+    for u in st.users_list():
+        st.sessions_remove(user_id=u["id"])  # every web session, this admin's too
+    r = JSONResponse({"ok": True, "killed": True})
+    r.delete_cookie(web_auth.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
+    return r
+
+
+# ---- audit ----------------------------------------------------------------------------------------
+
+def _filters(request) -> dict:
+    keys = {"actor": "actor", "action": "action", "hid": "hid", "since": "from", "until": "to"}
+    return {k: v for k, q in keys.items() if (v := arg(request, q, 80))}
+
+
+def _audit(request, p, view, body):
+    try:
+        offset = max(0, int(arg(request, "offset") or 0))
+    except ValueError:
+        offset = 0
+    rows = audit.rows(request.app.state.root, _filters(request), offset, AUDIT_PAGE)
+    return {"rows": [{k: r[k] for k in ("ts", "action", "actor", "via", "space", "ids", "result",
+                                        "meta")} for r in rows]}
+
+
+def _audit_verify(request, p, view, body):
+    r = audit.verify(request.app.state.root)
+    return {"ok": r["ok"], "records": r.get("records"), "broken": r["error"]}
+
+
+def _audit_export(request, p, view, body):
+    root = request.app.state.root
+    with tempfile.TemporaryDirectory(dir=Path(root) / "server") as d:
+        out = Path(d) / "audit.jsonl"
+        audit.export(root, out, str(body.get("from") or "")[:80] or None,
+                     str(body.get("to") or "")[:80] or None, actor=p.user_id, via="web")
+        data = out.read_bytes()
+    return Response(data, media_type="application/x-ndjson", headers={
+        "content-disposition": 'attachment; filename="keepfold-audit.jsonl"'})
+
+
+# ---- exports, forget, license, settings -----------------------------------------------------------
+
+def _exports(request, p, view, body):
+    return {"exports": [{"name": z.parent.name, "bytes": z.stat().st_size,
+                         "made": datetime.fromtimestamp(z.stat().st_mtime, UTC).strftime(
+                             "%Y-%m-%d %H:%M")} for z in exports.listing(request.app.state.root)]}
+
+
+def _forget(request, p, view, body):
+    ref, _reason = text(body, "ref"), text(body, "reason")  # a reason is asked for, not kept
+    out = cascade.forget(request.app.state.root, view, "all", ref)
+    done(out)
+    return {"ok": True, "vaults": out["vaults"], "removed": out["removed"],
+            "left": [x for x in out["left"] if not x.startswith(cascade.QUOTES)]}
+
+
+def _license(request, p, view, body):
+    return {**license.state(request.app.state.root)}
+
+
+def _license_install(request, p, view, body):
+    root = request.app.state.root
+    try:
+        st = license.install(root, text(body, "key", 4000))
+    except license.LicenseError:
+        raise Refuse(400, "bad_key") from None
+    note(root, "license.install", p.user_id, mode=st["mode"])
+    return {"ok": True, **st}
+
+
+def _settings(request, p, view, body):
+    root, cfg = request.app.state.root, request.app.state.cfg
+    pem = tls.folder(root) / "ca.pem" if cfg.tls == "generated" else Path(cfg.tls_cert)
+    disk = fde.status(Path(root))
+    return {"tls": {"mode": cfg.tls, "fingerprint": tls.fingerprint(pem) if pem.is_file() else None},
+            "disk": {"state": disk.state, "method": disk.method},
+            "zero_egress": cfg.zero_egress,
+            "oidc": [{"id": o.id, "name": o.name, "issuer": o.issuer}
+                     for o in oidc.providers(cfg)]}
+
+
+def routes() -> list:
+    g, po = ["GET"], ["POST"]
+    table = [("users", g, _users), ("users", po, _user_add), ("users/role", po, _user_role),
+             ("users/status", po, _user_status), ("users/remove", po, _user_remove),
+             ("spaces", g, _spaces), ("spaces", po, _space_add),
+             ("spaces/retention", po, _retention), ("grants", po, _grant),
+             ("grants/remove", po, _ungrant), ("tokens", g, _tokens),
+             ("tokens/revoke", po, _token_revoke), ("kill", po, _kill), ("audit", g, _audit),
+             ("audit/verify", g, _audit_verify), ("audit/export", po, _audit_export),
+             ("exports", g, _exports), ("forget", po, _forget), ("license", g, _license),
+             ("license", po, _license_install), ("settings", g, _settings)]
+    return [Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
+            for path, m, work in table]
+
+
+def team_parts(root, cfg) -> tuple[list, list]:
+    return routes(), []

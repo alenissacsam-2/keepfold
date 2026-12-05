@@ -264,6 +264,16 @@ def _note(root: Path, st: dict, event: str) -> None:
                   seats=st["seats"], used=st["used"], days_left=st["days_left"])
 
 
+def install(root: Path, key: str) -> dict:
+    """Install `key` (its text) as the team's license; LicenseError for one that is not validly
+    signed for this team, and nothing changes. Returns the new `state`."""
+    root, key = Path(root), key.strip()
+    check_key(root, key)
+    atomic.replace(root / "server" / KEY_FILE, key + "\n")
+    _note(root, st := state(root), "install")
+    return st
+
+
 def daily_check(root: Path) -> None:
     """The once-a-day job (and at start): re-read the key and the clock, log, audit a change."""
     st = state(root)
@@ -318,12 +328,10 @@ def cli_install(key: str, root: Path | None = None) -> int:
     except OSError:
         text = key
     try:
-        check_key(root, text.strip())
+        install(root, text)
     except LicenseError as e:
         typer.echo(f"Not installed: {e}.", err=True)
         return 1
-    atomic.replace(root / "server" / KEY_FILE, text.strip() + "\n")
-    _note(root, state(root), "install")
     _show(root)
     return 0
 
