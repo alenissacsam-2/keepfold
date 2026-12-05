@@ -797,3 +797,11 @@ def test_a_hindi_or_malayalam_query_finds_its_passage_line():
         body = first * 60 + "\n\n" + line + "\n"  # the line lies past the passage window
         at, text = semantic.passage({"body": body, "title": "t"}, 0, query)
         assert (at, text) == (body.index(line), line), query
+
+
+def test_chinese_question_words_leave_the_query_terms():
+    # a question word glued to the content must not add terms ("么学", "什么") to BM25 and cover
+    assert semantic._terms("怎么学习Python") == semantic._terms("学习Python")
+    assert semantic._terms("什么是闭包") == semantic._terms("是闭包")
+    assert semantic._terms("如何配置Redis吗") == semantic._terms("配置Redis")
+    assert semantic._words("什么") == ["什么"]  # nothing else left: kept, as QUESTION_WORDS are
