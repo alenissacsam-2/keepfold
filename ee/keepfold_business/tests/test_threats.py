@@ -285,7 +285,7 @@ def test_t6_write_no_oracle(world):
 
 # ---- t7: the steward queue -------------------------------------------------------------------
 
-@needs("B8", "kb/queue.py propose/pending/mine/approve (with B2, B6)")
+@needs("B7", MCP + "; the queue itself (B8) is built, a's live search is the control")
 def test_t7_queue_isolation(world):
     from keepfold_business import queue, spaces, tokens
 
@@ -313,8 +313,10 @@ def test_t7_queue_isolation(world):
     # approval into another space is refused, and the proposal stays where it was
     assert refused(lambda: queue.approve(world.root, va, "hr", qid))
     assert (world.root / "spaces" / "ops" / ".keepfold" / "queue" / f"{qid}.json").exists()
-    # pending text is never indexed: a's search finds nothing yet
-    assert queued not in world.mcp("a").call("keepfold_find", query=queued).blob
+    # pending text is never indexed: a's search finds nothing yet (once a's search is proven live)
+    ma = world.mcp("a")
+    check_control("a finds hr", ma.call("keepfold_find", query=CANARIES["hr_title"]), HR_SEES)
+    assert queued not in ma.call("keepfold_find", query=queued).blob
 
 
 # ---- t8: web attacks -------------------------------------------------------------------------
@@ -362,11 +364,13 @@ def test_t8_web_routes(web_world):
 
 # ---- t9: side channels -----------------------------------------------------------------------
 
-@needs("B8", "kb/exports.py space/personal (with B2, B6, B7 for the log scan)")
+@needs("B7", MCP + "; exports (B8) are built, B's calls and a's live search are the log scan")
 def test_t9_side_channels(world, team_root):
     from keepfold_business import audit, exports
 
     from keepfold import seams
+    check_control("a finds hr", world.mcp("a").call("keepfold_find", query=CANARIES["hr_title"]),
+                  HR_SEES)
     a = caller_of(world, "a")
     with seams.acting_as(a):
         z_space = exports.space(world.root, a.view, "hr", world.ids["a"])

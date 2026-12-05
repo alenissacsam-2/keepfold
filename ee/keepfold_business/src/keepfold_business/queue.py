@@ -107,7 +107,8 @@ def _clean(tool: str, args) -> tuple[dict | None, dict | None]:
     bad = [k for k, v in args.items() if k not in ARGS[tool] and v not in (None, False, "", [], {})
            and k not in ("ctx", "key")]
     if bad:
-        return None, _err("invalid_argument", f"A queued {tool} cannot take {', '.join(sorted(bad))}.")
+        return None, _err("invalid_argument",
+                          f"A queued {tool} cannot take {', '.join(sorted(bad))}.")
     out = {k: args[k] for k in ARGS[tool] if k in args and args[k] is not None}
     try:
         if tool == "keepfold_add":

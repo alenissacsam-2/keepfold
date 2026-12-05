@@ -1,4 +1,4 @@
-"""kb/queue.py (B8): the steward queue. Built on the real Store, View, filter and spaces (kit.py)."""
+"""kb/queue.py (B8): the steward queue, on the real Store, View, filter and spaces (kit.py)."""
 
 from __future__ import annotations
 

@@ -7,7 +7,7 @@ We never hold data hostage: the role check below reads team.db directly, not the
 
 - `space`: a steward of the space (a grant, not the View) or an admin. An admin's export is in the
   audit as such (`meta.admin`), which is how the space's stewards are shown it.
-- `personal`: the owner of the vault, or an admin for a disabled or deleted user, with a typed reason.
+- `personal`: the owner of the vault, or an admin for a disabled or deleted user, with a reason.
 
 Each zips exactly one vault root, run as the maintenance caller after the check. Refusals raise
 `Denied("policy")`, the same for a space that does not exist and one the caller may not export."""
