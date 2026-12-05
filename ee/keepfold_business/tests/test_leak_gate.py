@@ -9,6 +9,8 @@ names; they are the only places that guess. Parts that need nothing unbuilt run 
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from gate_kit import (
     A_PAGE,
@@ -17,12 +19,17 @@ from gate_kit import (
     CANARIES,
     HR_PAGE,
     HR_REF,
+    HR_SEES,
     NOT_SERVED,
     PREFIX,
+    ControlFailed,
     Out,
     Probe,
+    allow_everything,
     build_world,
+    caller_of,
     catalog,
+    check_control,
     leaked,
     leaks,
     run_group,
@@ -34,8 +41,10 @@ from gate_kit import (
 pytestmark = pytest.mark.team_gate
 
 
-def needs(task: str, what: str):
-    return pytest.mark.xfail(strict=True, reason=f"needs {task}: {what}")
+def needs(task: str, what: str, raises=None):
+    """`raises=ControlFailed`: it may only fail because its control found nothing (route missing),
+    so any other failure is reported as a real failure and not hidden as an expected one."""
+    return pytest.mark.xfail(strict=True, reason=f"needs {task}: {what}", raises=raises)
 
 
 @pytest.fixture
@@ -83,6 +92,70 @@ def test_a_leaky_server_is_caught_and_a_clean_one_is_not():
     assert not any(leaks(p.run(Fake(False), "b").blob) for p in probes)
 
 
+def fake_catalog(monkeypatch, *probes):
+    monkeypatch.setattr("gate_kit.catalog", lambda: list(probes))
+    return SimpleNamespace(proven=set())
+
+
+def test_a_probe_whose_route_is_missing_fails_its_control(monkeypatch):
+    """The defect this guards: a 404 holds no canary, so 'no canary in the answer' was true for
+    nothing. The control (the allowed a, same request) must see the canary or the probe fails."""
+    gone = Out(404, "404\nnot found", "404\nnot found")
+    w = fake_catalog(monkeypatch,
+                     Probe("p404", "mcp", lambda w, who: gone, sees=("hr_title",)),
+                     Probe("p401", "mcp", lambda w, who: Out(401, "401\n", "401\n"), live=True),
+                     Probe("pempty", "mcp", lambda w, who: Out(200, "200\n{}", "200\n{}"),
+                           sees=("hr_body",)),
+                     Probe("perr", "mcp", lambda w, who: Out(200, '200\n{"error": "x"}', ""),
+                           live=True))
+    with pytest.raises(ControlFailed, match="control did not see the canary") as e:
+        leaked(w, "b", ("mcp",))
+    assert "4 probe(s)" in str(e.value) and "proves nothing" in str(e.value)
+
+
+def test_the_control_runs_before_the_forbidden_request_and_a_leak_is_still_caught(monkeypatch):
+    calls: list[str] = []
+
+    def route(leaky):
+        def run(w, who):
+            calls.append(who)
+            seen = who == "a" or leaky
+            return Out(200, "200\nok", "200\nok " + (CANARIES["hr_title"] if seen else ""))
+        return run
+
+    w = fake_catalog(monkeypatch,
+                     Probe("clean", "mcp", route(False), sees=("hr_title",)),
+                     Probe("leak", "mcp", route(True), sees=("hr_title",)),
+                     Probe("nothing_to_find", "mcp", lambda w, who: Out(404, "404\n", "404\n"),
+                           uncontrolled="no allowed user by design"))
+    assert leaked(w, "b", ("mcp",)) == {"leak": [CANARIES["hr_title"]]}
+    assert calls == ["a", "b", "a", "b"]  # control first, every time
+
+
+def test_a_probe_must_declare_exactly_one_kind_of_control(monkeypatch):
+    w = fake_catalog(monkeypatch, Probe("bare", "mcp", lambda w, who: Out(200, "200\n", "200\n")))
+    with pytest.raises(ControlFailed, match="declares no control"):
+        leaked(w, "b", ("mcp",))
+    for p in catalog():
+        assert bool(p.sees) + p.live + bool(p.uncontrolled) == 1, p.name
+        assert set(p.sees) <= set(CANARIES), p.name
+        if p.uncontrolled:
+            assert p.group == "not_served" or p.name == "web:POST /api/team/admin/forget", p.name
+
+
+def test_the_mutation_really_opens_both_seams(world, monkeypatch):
+    from pathlib import Path
+
+    from keepfold_business import access
+    hr = Path(world.root / "spaces" / "hr")
+    b = caller_of(world, "b")
+    assert "hr" in caller_of(world, "a").view.read and "hr" not in b.view.read
+    assert not access.Filter().allows(hr, "read", b)
+    allow_everything(monkeypatch)
+    b = caller_of(world, "b")
+    assert "hr" in b.view.read and access.Filter().allows(hr, "read", b)
+
+
 def test_there_are_at_least_50_probes_across_every_path_of_section_3():
     ps = catalog()
     assert len(ps) >= 50 and len({p.name for p in ps}) == len(ps)
@@ -109,17 +182,34 @@ def test_chat_and_the_local_app_are_not_routed_at_all(https_app, team_root, team
 
 MCP = needs("B7", "the /mcp mount with one server per token (and B2 tokens + filter, B6 spaces, "
             "C1 read gate, C2 hooks)")
+MCP_CTL = needs("B7", "the /mcp mount with one server per token (and B2 tokens + filter, B6 "
+                "spaces, C1 read gate, C2 hooks)", raises=ControlFailed)
+MCP_GROUPS = ("mcp", "protocol", "session")
 
 
-@MCP
+@MCP_CTL
 def test_b_gets_no_canary_over_mcp(world):
-    got = leaked(world, "b", ("mcp", "protocol", "session"))
+    """Every probe first proves its control (the allowed `a` through the same request), then b's
+    answer is searched for canaries."""
+    got = leaked(world, "b", MCP_GROUPS)
     assert got == {}, got
 
 
-@needs("B7", "/api/team/hook (with B2, B6, C1, C2)")
+@needs("B7", "/api/team/hook (with B2, B6, C1, C2)", raises=ControlFailed)
 def test_b_gets_no_canary_from_the_prime_hook_relay(world):
     assert leaked(world, "b", ("hook",)) == {}
+
+
+@needs("B7", "the /mcp mount, so a leaking filter is visible to the probes (with B2, B6, C1)",
+       raises=ControlFailed)
+def test_mutation_the_probes_catch_a_filter_that_allows_everything(world, monkeypatch):
+    """The gate must be able to fail: with a filter that allows everything and a View that reads
+    every space, the same probes b ran clean above must now find canaries. No route is live
+    today, so no probe can be mutated yet; this switches on with the first (the /mcp mount)."""
+    assert leaked(world, "b", MCP_GROUPS) == {}  # real filter: controls proven, b clean
+    allow_everything(monkeypatch)
+    got = leaked(world, "b", MCP_GROUPS)
+    assert got, "the probes found no canary even with every gate open: they prove nothing"
 
 
 @needs("B9", "the team web routes (with B4 sessions, B8 queue and exports)")
@@ -130,6 +220,8 @@ def test_b_gets_no_canary_from_any_team_web_route(web_world):
 
 @needs("B4", "web sessions, so the request is a signed-in b and not just a 401")
 def test_b_signed_in_still_gets_no_chat_or_app(web_world):
+    # control: the session is real, b's cookie opens a route that is served
+    check_control("signed-in b", web_world.request("b", "GET", "/api/team/spaces"), live=True)
     assert {n: o.status for n, o in run_group(web_world, "b", "not_served").items()
             if o.status != 404} == {}
 
@@ -149,8 +241,14 @@ def test_b_finds_its_own_data_so_a_quiet_b_means_a_closed_gate(world):
     assert B_WORD in body.lower() and B_PAGE in body
 
 
-@MCP
+@MCP_CTL
 def test_forbidden_and_missing_are_byte_identical(world):
+    # control: the allowed a reads, and patches, the page that b is refused (same tools, same shape)
+    a = world.mcp("a")
+    check_control("a reads @hr", a.call("keepfold_read", id=HR_REF), HR_SEES)
+    check_control("a reads own", a.call("keepfold_read", id=A_PAGE), ("a_personal",))
+    check_control("a patches @hr", a.call("keepfold_patch", id=HR_REF, op="append_to_section",
+                                          target="Notes", text="x"), live=True)
     b = world.mcp("b")
     missing = b.call("keepfold_read", id="@hr/no-such-page-zzz")
     for ref in (HR_REF, "@nospace/x", "@HR/" + HR_PAGE, "@hr/../users/x/me/core"):
@@ -174,6 +272,7 @@ def test_after_the_probes_nothing_is_left_in_b_s_files_the_logs_home_or_the_audi
     for who in ("b", "a"):  # a's own activity goes through the audit and the logs too
         leaked(web_world, who, ("mcp", "protocol", "session", "hook", "web"))
     audit.flush(team_root)
+    assert audit.rows(team_root, {}, 0, 100_000), "control: the audit saw nothing of the probes"
     b_vault = team_root / "users" / web_world.ids["b"]
     for name, where in (("b's vault", b_vault), ("server logs", team_root / "server" / "logs"),
                         ("the home folder", _no_real_home),
