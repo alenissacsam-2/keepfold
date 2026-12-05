@@ -13,8 +13,10 @@ from conftest import events, run
 from test_app import _serve, call
 from test_review import app, changes, live, today  # noqa: F401  (app is a fixture)
 
-from keepfold import claims, corrections, review, semantic
+from keepfold import claims, corrections, prime, review, semantic
 from keepfold.app import server
+from keepfold.events import EventLog
+from keepfold.textnorm import mostly_non_latin
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -140,6 +142,125 @@ def test_the_patch_never_loads_a_model(root, monkeypatch, warm):
         assert out.get("replaced") or "possible_update_of" in out  # the pair was seen
 
     run(root, body)
+
+
+# ---- the guess is made only on evidence that means something (lifecycle bench, 5 Dec) ----
+
+def profile(root, *lines):
+    (root / "me" / "profile.md").write_text(
+        "# Profile\n\n## Background\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8")
+
+
+class Script(Fake):
+    """bge-small as the lifecycle bench measured it: any two lines mostly in a script it was not
+    trained on (Devanagari, Malayalam, Han) score 0.7-0.97, whatever they say."""
+
+    def __call__(self, texts):
+        out = super().__call__(texts)
+        for i, t in enumerate(texts):
+            if mostly_non_latin(t):
+                out[i] = np.eye(16, dtype=np.float32)[5] + 0.02 * out[i]
+        return out
+
+
+class Means(Fake):
+    """A warm embedder whose lines sharing one of these words point the same way."""
+    MEAN = {"work": 2, "study": 3, "live": 4, "finly": 2}
+
+
+class Angle(Fake):
+    """A warm embedder of `model` (None: Fast's, as a test fake) that puts the "8 am" line at
+    cosine `cos` from the "10 am" one."""
+
+    def __init__(self, model, cos):
+        super().__init__()
+        self.cos = cos
+        if model:
+            self.model = model
+
+    def __call__(self, texts):
+        out, e, a = super().__call__(texts), np.eye(16, dtype=np.float32), np.arccos(self.cos)
+        for i, t in enumerate(texts):
+            if "10 am" in t:
+                out[i] = e[0]
+            elif "8 am" in t:
+                out[i] = np.cos(a) * e[0] + np.sin(a) * e[1]
+        return out
+
+
+@pytest.mark.parametrize("lines, new", [
+    (["我住在上海浦东，张江高科附近"], "我的血型是A型"),
+    (["我住在上海浦东，张江高科附近", "我的血型是A型"], "我对花生过敏，吃了会起疹子"),
+    (["मैं लक्ष्मी नगर, दिल्ली में किराये के कमरे में रहता हूँ", "Mera blood group B positive hai"],
+     "मुझे डायबिटीज़ है, रोज़ सुबह दवा लेता हूँ"),
+    (["ഞാൻ തൃശ്ശൂരിൽ പൂങ്കുന്നത്ത് അമ്മയുടെ വീട്ടിൽ താമസിക്കുന്നു", "Ente blood group A negative aanu"],
+     "എനിക്ക് ആസ്ത്മ ഉണ്ട്, ഇൻഹേലർ എപ്പോഴും കൂടെ വേണം"),
+])
+def test_the_fast_model_pairs_no_lines_in_a_script_it_cannot_read(root, monkeypatch, lines, new):
+    """Bench w4: the blood type line was taken as an update of the address, the allergy of the
+    blood type, and the profile showed the allergy alone. bge-small reads English only, so such
+    lines are compared by their words (search's semantic.cosine_counts)."""
+    profile(root, *lines)
+    monkeypatch.setattr(semantic, "_embedder", Script())
+    assert review.collision(Vault(root), "profile", new, today()) is None
+
+
+@pytest.mark.parametrize("page, new", [
+    ("goals", "Get promoted to staff engineer at Finly by 2027"),  # bench w5: hid the job line
+    ("preferences", "I usually work 10 am to 7 pm"),  # a preference never updates a fact
+])
+def test_meaning_alone_never_pairs_lines_of_two_pages(root, monkeypatch, page, new):
+    """Only words pair lines across pages (a line pinned to Core and its preferences copy:
+    test_review_reinforce)."""
+    profile(root, "I work at Finly as a backend engineer")
+    monkeypatch.setattr(semantic, "_embedder", Means())
+    v = Vault(root)
+    assert review.collision(v, page, new, today()) is None
+    hit = review.collision(v, "profile", "I now work at Paystream as a senior backend engineer",
+                           today())  # the real update, on its own page, is still found
+    assert hit and hit["text"] == "I work at Finly as a backend engineer"
+
+
+def test_a_guess_must_stand_out_from_the_pages_other_lines(root, monkeypatch):
+    monkeypatch.setattr(semantic, "_embedder", Means())
+    prefs(root, "I study late at night, after 11 pm", "No emojis in replies, please")
+    hit = review.collision(Vault(root), "preferences", "I study in the mornings now", today())
+    assert hit and hit["text"] == "I study late at night, after 11 pm"
+    prefs(root, "I study late at night, after 11 pm", "I study DSA on weekends")
+    assert review.collision(Vault(root), "preferences", "I study in the mornings now",
+                            today()) is None  # two lines as close: no telling which it updates
+
+
+@pytest.mark.parametrize("model, cos, hit", [
+    (None, 0.78, True), (None, 0.70, False),  # Fast (bge-small): 0.72
+    ("onnx-community/embeddinggemma-2-ONNX", 0.78, False),  # Best scores unrelated lines higher
+    ("onnx-community/embeddinggemma-2-ONNX", 0.86, True),
+    ("some/unmeasured-model", 0.99, False),  # a scale nobody measured: words only
+])
+def test_each_model_guesses_on_its_own_scale(root, monkeypatch, model, cos, hit):
+    prefs(root, "I usually work 10 am to 7 pm")
+    monkeypatch.setattr(semantic, "_embedder", Angle(model, cos))
+    got = review.collision(Vault(root), "preferences", "These days I work 8 am to 4 pm", today())
+    assert bool(got) is hit
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeypatch, confirmed):
+    """Bench w1-sup-08: an AI app's "I live in Pune" next to the owner's own address. The pair
+    is recorded and asked in Review, but only the owner's own newer line holds the older back."""
+    profile(root, "I live in Bengaluru, in a flat in HSR Layout")
+    old = cid(root, "profile", "I live in Bengaluru")
+    monkeypatch.setattr(semantic, "_embedder", Means())
+
+    async def body(call):
+        out = await call("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
+                                          "target": "Background", "text": "- I live in Pune",
+                                          "user_confirmed": confirmed})
+        assert out["possible_update_of"]["id"] == old
+
+    run(root, body)
+    v = Vault(root)
+    assert (f"^{old}" in prime.held(v, list(EventLog(v).iter_events()), today())) is confirmed
 
 
 # ---- conflicts ----

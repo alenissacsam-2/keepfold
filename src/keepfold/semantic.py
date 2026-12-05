@@ -108,13 +108,16 @@ class Fusion(NamedTuple):
     English-only model, whose cosine for a question mostly in another script is noise
     (`cosine_counts`); `low`, `recall(near=True)`'s floor once some page reaches `floor`
     (None: `floor`), so a question with a real match also gets its near misses, and one with
-    none still gets nothing. Every other caller and floor reader (`min_cos`) keeps `floor`."""
+    none still gets nothing. Every other caller and floor reader (`min_cos`) keeps `floor`.
+    `update`: the cosine of two about-me lines from which review.collision takes the new one
+    as an update of the old; None (a model not measured): it guesses by words alone."""
     floor: float
     w_cos: float
     w_kw: float
     chat: float
     english: bool = False
     low: float | None = None
+    update: float | None = None
 
 
 # SEARCH4b, on scripts/bench_search.py (fitted on its even-numbered questions, the odd ones held
@@ -137,10 +140,16 @@ class Fusion(NamedTuple):
 # -> .869. Tried and not taken: w_cos 0.5-0.8 for bge, W_PHON 0.3-1.0 (within .005), a floor of the
 # query's median + 0.06-0.14 (bge all .742-.750, Malayalam down .02-.05), gemma w_cos 0.8-0.9
 # (fit +.003-.006, the grid's edge).
+# `update` (5 Dec, every about-me line of scripts/bench_lifecycle.py's worlds against the lines
+# of its page): bge-small scores lines about different things at most 0.67 in Latin script and
+# the updates written with no `supersedes` 0.81-0.88 (0.72 is review.COS, kept); EmbeddingGemma 2
+# scores different things up to 0.79 (0.83 with another line as close: review.MARGIN) and those
+# updates 0.84-0.93.
 FUSION = {
     "BAAI/bge-small-en-v1.5": Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True,
-                                     low=0.56),
-    "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.9),
+                                     low=0.56, update=0.72),
+    "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.9,
+                                                   update=0.81),
 }
 DEFAULT_FUSION = Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8)  # a model not measured
 
