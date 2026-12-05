@@ -163,7 +163,7 @@ def plant_event(vault: Path, text: str) -> None:
     from keepfold.vault import Vault
     with seams.acting_as(access.SYSTEM):
         EventLog(Vault(vault)).append(session="cli", kind="log", source="self",
-                                      fields={"text": text})
+                                      fields={"payload": {"text": text}})
 
 
 def build_world(root: Path, cfg, https_app) -> World:

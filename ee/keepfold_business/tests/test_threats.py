@@ -219,7 +219,7 @@ def test_t4_revoke_mid_stream(world):
 def test_t4_a_removed_grant_applies_on_the_next_call(world):
     a = world.mcp("a")
     assert CANARIES["hr_body"] in a.call("keepfold_find", query=CANARIES["hr_body"]).blob
-    world.store.grants_remove("hr", world.ids["a"], by=world.ids["a"])
+    world.store.grants_remove("hr", world.ids["a"])
     assert leaks(a.call("keepfold_find", query=CANARIES["hr_body"]).blob) == []
     assert leaks(a.call("keepfold_read", id=HR_REF).blob) == []
 
