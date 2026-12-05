@@ -92,11 +92,13 @@ def test_doctor_rows(tmp_path, monkeypatch):
     vault = tmp_path / "v"
     vault.mkdir()
     on, off = fake({"powershell": (0, "1\n")}), fake({"powershell": (0, "0\n")})
-    rows = doctor.check_business(vault, runner=on, system="Windows")
-    assert [r[0] for r in rows] == ["PASS", "PASS"]
-    assert [r[1] for r in rows] == ["Disk encryption (vault)", "Disk encryption (backups)"]
+    rows = doctor.check_business(vault, runner=on, system="Windows")  # a personal vault: one row
+    assert [(r[0], r[1]) for r in rows] == [("PASS", "Disk encryption (vault)")]
     rows = doctor.check_business(vault, runner=off, system="Windows")
-    assert [r[0] for r in rows] == ["WARN", "WARN"] and "BitLocker" in rows[0][3]
+    assert [r[0] for r in rows] == ["WARN"] and "BitLocker" in rows[0][3]
+    # a probe that cannot tell adds no row to a personal vault's doctor (no noise)
+    unknown = fake({"powershell": (1, "")})
+    assert doctor.check_business(vault, runner=unknown, system="Windows") == []
 
 
 def test_a_business_vault_with_no_business_package(tmp_path, monkeypatch):

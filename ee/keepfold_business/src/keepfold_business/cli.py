@@ -51,7 +51,8 @@ def _passthrough(command: str, module: str, help_: str) -> None:
 def init(root: Path = typer.Argument(..., help="The team root folder (made if missing)."),
          host: list[str] = typer.Option([], "--host", help="A name or address the server answers "
                                         "to (repeatable); the first is used in links."),
-         port: int = typer.Option(8443, "--port")) -> None:
+         port: int = typer.Option(8443, "--port",
+                                  help="The HTTPS port the team server listens on.")) -> None:
     """Make a team root: folders, a team id, the evaluation start and a bootstrap link."""
     fn = _later("root", "init_root")
     if fn is None:

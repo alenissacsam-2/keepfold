@@ -237,14 +237,14 @@ def is_business(root: Path) -> bool:
 
 
 def check_fde(path: Path, what: str, *, strict: bool = False, runner=None,
-              system: str | None = None) -> tuple[str, str, str, str]:
+              system: str | None = None, status=None) -> tuple[str, str, str, str]:
     """Is the disk under `path` encrypted (BitLocker, FileVault, LUKS/dm-crypt, ZFS)? PASS when on;
     otherwise WARN (FAIL when `strict`: a business vault, which the team server refuses to run
     from). Unknown (a probe that cannot tell) counts as off. `what` names the folder."""
     from keepfold import fde
 
     name = f"Disk encryption ({what})"
-    s = fde.status(path, **({"runner": runner} if runner else {}), system=system)
+    s = status or fde.status(path, **({"runner": runner} if runner else {}), system=system)
     if s.on:
         return "PASS", name, f"{s.method}: {s.detail}", ""
     return ("FAIL" if strict else "WARN", name,
@@ -263,6 +263,11 @@ def check_business(root: Path, *, runner=None, system: str | None = None
 
     root = Path(root).resolve()
     strict = is_business(root)
+    if not strict:  # a personal vault: one row, none when the probe cannot tell (no noise)
+        from keepfold import fde
+
+        s = fde.status(root, **({"runner": runner} if runner else {}), system=system)
+        return [] if s.state == "unknown" else [check_fde(root, "vault", status=s, system=system)]
     rows = [check_fde(root, "vault", strict=strict, runner=runner, system=system)]
     try:
         rows.append(check_fde(backup.folder(root), "backups", strict=strict, runner=runner,
