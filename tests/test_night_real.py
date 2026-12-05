@@ -31,8 +31,11 @@ def test_the_night_runs_on_a_copy_of_the_real_vault(tmp_path, monkeypatch):
     lines = []
     app.echo = lines.append
     before = {p: p.stat().st_mtime_ns for p in Path(REAL).rglob("*") if p.is_file()}
-    for _ in range(3):
-        passes.run_new(app)
-    assert not lines, lines  # no pass failed
-    Vault(work).note_paths("resource")  # still opens
+    try:
+        for _ in range(3):
+            passes.run_new(app)
+        assert not lines, lines  # no pass failed
+        Vault(work).note_paths("resource")  # still opens
+    finally:  # private notes: never left in the test temp folder after the run
+        shutil.rmtree(work, ignore_errors=True)
     assert {p: p.stat().st_mtime_ns for p in Path(REAL).rglob("*") if p.is_file()} == before
