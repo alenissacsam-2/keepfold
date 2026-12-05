@@ -263,6 +263,27 @@ def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeyp
     assert (f"^{old}" in prime.held(v, list(EventLog(v).iter_events()), today())) is confirmed
 
 
+@pytest.mark.parametrize("warm", [False, True])
+@pytest.mark.parametrize("new, kept", [("My blood group is O positive", True),
+                                       ("I live in Pune now", False)])
+def test_an_old_guess_is_checked_again_before_it_holds(root, app, monkeypatch, warm,  # noqa: F811
+                                                       new, kept):
+    """A guess recorded before 5 Dec (the blood type as an update of the address) no longer
+    hides the address; its Review card stays. A real update still holds while the model that
+    found it is in memory; with none, only words would, so the older line is served."""
+    profile(root, "I live in Kochi, in a PG near Edappally", new)
+    old = cid(root, "profile", "I live in Kochi")
+    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
+        "payload": {"change": {"tool": "patch", "id": "profile", "claim": cid(
+            root, "profile", new), "update_of": {"page": "profile", "claim": old}}}})
+    if warm:
+        monkeypatch.setattr(semantic, "_embedder", Means())
+    v = Vault(root)
+    held = f"^{old}" in prime.held(v, list(EventLog(v).iter_events()), today())
+    assert held is (warm and not kept)
+    assert [c["why"] for c in app.review()["conflicts"]] == ["maybe_update"]
+
+
 # ---- conflicts ----
 
 def test_conflict_pairs_and_the_three_buttons(root, app):  # noqa: F811

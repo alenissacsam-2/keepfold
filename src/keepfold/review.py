@@ -282,18 +282,35 @@ def collision(vault, page: str, text: str, today: str) -> dict | None:
     work at …"). An `apart` guess is left to the agent: `settle` never retires either line."""
     hidden = _private(vault)
     live = [r for r in claims.rows(vault) if claims.is_live(r, today) and r["page"] not in hidden]
-    if not live or not claims.norm(text):
+    if not claims.norm(text) or (k := _updates(text, page, live)) is None:
+        return None
+    return {"page": live[k]["page"], "id": live[k]["id"], "text": live[k]["text"],
+            "apart": apart(text, live[k]["text"])}
+
+
+def _updates(text: str, page: str, live: list[dict]) -> int | None:
+    """`collision`'s rule: the index of the row of `live` that `text`, a line of me/<page>,
+    most likely updates, or None."""
+    if not live:
         return None
     new = _bag(text)
     words = [len(new & b) / (len(new | b) or 1) for b in map(_bag, (r["text"] for r in live))]
     k = max(range(len(live)), key=lambda k: (words[k], live[k]["page"] == page))
-    if words[k] < JACCARD:
-        own = [k for k, r in enumerate(live) if r["page"] == page]
-        if (m := _by_meaning(text, [live[k]["text"] for k in own])) is None:
-            return None
-        k = own[m]
-    return {"page": live[k]["page"], "id": live[k]["id"], "text": live[k]["text"],
-            "apart": apart(text, live[k]["text"])}
+    if words[k] >= JACCARD:
+        return k
+    own = [k for k, r in enumerate(live) if r["page"] == page]
+    m = _by_meaning(text, [live[k]["text"] for k in own])
+    return None if m is None else own[m]
+
+
+def still_guessed(old: tuple, new: tuple, live: list[dict]) -> bool:
+    """Would `collision` still pair (page, id) `new` with `old` among the `live` rows (`new`
+    left out)? A recorded guess the rule no longer makes (one from before 5 Dec, or by meaning
+    with no model in memory) holds nothing back (prime.held)."""
+    line = next((r["text"] for r in live if (r["page"], r["id"]) == new), None)
+    rest = [r for r in live if (r["page"], r["id"]) != new]
+    k = None if line is None else _updates(line, new[0], rest)
+    return k is not None and (rest[k]["page"], rest[k]["id"]) == old
 
 
 def _by_meaning(text: str, olds: list[str]) -> int | None:

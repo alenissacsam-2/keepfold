@@ -192,17 +192,30 @@ class Live:
             logwriter.flush(Vault(self.root))  # the server's buffered forget_due, as written
             forget_mod.run_due(Vault(self.root))
             return
-        if what == "hook":  # the prime hook's //tags (tags.apply_in), on the live core's clock
+        if what == "hook":  # the prime hook's //tags as it sends them: tags.apply_in, a core of
+            # its own (the owner's words, never the live chat's "was it said" check), on the
+            # world's clock
+            from unittest import mock
+
             from keepfold import tags
             from keepfold.events import local_day
 
+            clock = self.clock
+
+            class Hook(mcp_server.Keepfold):
+                def __init__(self, *a, **k):
+                    super().__init__(*a, **k)
+                    self.sessions.clock = lambda: clock[0]
+
+            logwriter.flush(Vault(self.root))
             refused: list[str] = []
-            said = tags.apply(self.k, [(t, x, local_day(self.clock[0])) for t, x in
-                                       tags.find(s["prompt"])], said=tags.SAID["hook"],
-                              refused=refused)
+            with mock.patch.object(mcp_server, "Keepfold", Hook):
+                said = tags.apply_in(Vault(self.root), [(t, x, local_day(clock[0])) for t, x in
+                                                        tags.find(s["prompt"])], refused=refused)
             if refused or not said or any("nothing changed" in x or "Approve" in x
                                           for x in said):
                 raise SystemExit(f"hook {s['prompt']!r}: {refused or said}")
+            self.k._refresh_index()  # the live server sees the other core's writes
             return
         out = self.call(what, **self.ref(s.get("args", {})))
         if "error" in out:
