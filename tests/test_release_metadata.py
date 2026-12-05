@@ -62,3 +62,13 @@ def test_plugin_runs_only_keepfold():
             assert all(set(n.split("|")) == {"keepfold", "plugin_keepfold_keepfold",
                                              "ccd_[^_]*", "visualize",
                                              "scheduled-tasks", "savvy-progress"} for n in names)
+
+
+def test_core_wheel_and_sdist_hold_nothing_from_ee():
+    """The Keepfold Business package (ee/, its own license) is a separate wheel: the core's
+    allow-list names no ee path and both targets exclude it. `uv build` was checked by hand."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    targets = pyproject["tool"]["hatch"]["build"]["targets"]
+    assert not [p for p in targets["sdist"]["only-include"] if p.startswith("ee")]
+    assert "ee" in targets["sdist"]["exclude"] and "ee" in targets["wheel"]["exclude"]
+    assert pyproject["tool"]["uv"]["workspace"]["members"] == ["ee/keepfold_business"]
