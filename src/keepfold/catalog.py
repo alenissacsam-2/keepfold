@@ -20,6 +20,7 @@ from pathlib import Path
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from keepfold import seams
 from keepfold.events import local_day
 from keepfold.index import _edge_targets
 from keepfold.vault import ID_RE, Vault, VaultError, _to_yaml, is_private, parse_error
@@ -100,6 +101,7 @@ class Catalog:
 
     @classmethod
     def load(cls, vault: Vault) -> Catalog:
+        seams.check(vault.root, "read")  # its save goes through vault.write_text, gated there
         path = vault.root / CATALOG
         if not path.is_file():
             return cls(vault)

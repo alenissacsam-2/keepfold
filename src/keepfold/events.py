@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
+from keepfold import seams
 from keepfold.vault import ID_RE, Vault, VaultError, check_day, invalid, scan_secrets
 
 log = logging.getLogger(__name__)
@@ -328,6 +329,8 @@ class EventLog:
         so the events are never older than the key. A file is statted only when its (mtime, size)
         in the folder listing changed (or RESTAT_S passed): on Windows os.scandir gives those
         without a system call, and only the inode needs a stat."""
+        # every read of the log (iter_events, signature, the key map) lists the files here
+        seams.check(self.vault.root, "read")
         # shortcut: names match case-sensitively (glob did not on Windows); Keepfold's files
         # and the sync tools' conflict copies keep `<session>*.jsonl` as written
         prefix = session or ""
@@ -407,6 +410,7 @@ class EventLog:
                mode: str | None = None, key: str | None = None,
                predicted_p: float | None = None, grader: dict | None = None,
                now: datetime | None = None) -> dict:
+        seams.check(self.vault.root, "write")  # before the key map, which returns old events
         if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
             raise invalid("session must be s_<ULID>, cli or import.")
         if kind not in KINDS:

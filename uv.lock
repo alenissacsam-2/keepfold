@@ -2,6 +2,12 @@ version = 1
 revision = 3
 requires-python = ">=3.14"
 
+[manifest]
+members = [
+    "keepfold",
+    "keepfold-business",
+]
+
 [[package]]
 name = "altgraph"
 version = "0.17.5"
@@ -704,6 +710,27 @@ dev = [
     { name = "pytest" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff" },
+]
+
+[[package]]
+name = "keepfold-business"
+version = "0.9.0"
+source = { editable = "ee/keepfold_business" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "keepfold" },
+    { name = "pyjwt" },
+    { name = "starlette" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=46" },
+    { name = "keepfold", editable = "." },
+    { name = "pyjwt", specifier = ">=2.10" },
+    { name = "starlette", specifier = ">=0.50" },
+    { name = "uvicorn", specifier = ">=0.40" },
 ]
 
 [[package]]

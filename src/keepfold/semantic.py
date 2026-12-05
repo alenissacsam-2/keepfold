@@ -59,7 +59,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from keepfold import quarantine, translit, vecstore
+from keepfold import quarantine, seams, translit, vecstore
 from keepfold.events import local_day
 from keepfold.index import (
     BM25,
@@ -1156,6 +1156,8 @@ def heads(root: Path, model: str | None = None) -> tuple[list[str], np.ndarray]:
     """(ids, float32 chunk-0 vectors) of every page in the store of `model` (None: the one
     search uses), read now (the brain map's input: one row per page, not the whole matrix).
     FileNotFoundError without a store."""
+    if not seams.allowed(root, "read"):
+        return [], np.zeros((0, 0), np.float32)
     p = root / store_rel(CACHE, model or active_model(root))
     if not p.is_file():
         raise FileNotFoundError(p)
@@ -1267,6 +1269,8 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
     The store is read lazily: the whole of it on a process's first call, then only the rows
     other processes saved since (its change stamp); a save writes the changed pages only."""
     root = index.vault.root
+    if not seams.allowed(root, "read"):  # nor a save: with no pages every stored row looks gone
+        return vecstore.stack({}, dim)
     model = model_of(embed, dim)
     pages = _pages(index)
     st, cache, stack = _MEM.get(_mem_key(root, model), (None, {}, None))
@@ -1391,6 +1395,8 @@ def search_vectors(index: Index, embed, dim: int, save: bool = True):
     `fill_later` embeds what is missing. The same Index with no page changed (`Index.gen`) and
     an unchanged store (its stamp) gets the last stack as it is, with no walk over the pages."""
     root, model = index.vault.root, model_of(embed, dim)
+    if not seams.allowed(root, "read"):  # before _MEM, which holds the last search's stack
+        return vecstore.stack({}, dim)
     key, gen = _mem_key(root, model), index.gen
     f, mem = _FAST.get(key), _MEM.get(key)
     # mem must be the very one this index's last search left (another Index may hold other pages)
@@ -1720,6 +1726,9 @@ def linked(index: Index, ids: list[str], quiet: dict[str, float] | None = None,
     saying another's name (`_names`) and another saying the page's name (`_says`). `ids`,
     quiet pages (weight 0), pages the index lacks and the pages Keepfold builds over many
     others (rollups, topic hubs: they link everything) are left out."""
+    if not seams.allowed(index.vault.root, "read"):
+        return []
+
     def words(i: str) -> list[str]:
         return _WORD.findall(index._notes[i]["body"].lower())
 
@@ -1788,6 +1797,8 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
           explain: dict | None = None, save: bool = True, near: bool = False,
           keep=None) -> list[dict]:
+    if not seams.allowed(index.vault.root, "read"):
+        return []
     fu = fusion(embed)
     floor = fu.floor
     kw = raw_kw = _keyword(index, query)
@@ -1925,6 +1936,8 @@ def explained(index: Index, explain: dict, hits: list[dict],
     for the phonetic arm, `_phonetic`), fused (the arms' weighted sum after the floors),
     weight, factors (`_factors`, whose product is the weight), score, at,
     chunk (its text without the title line), via?, reason (misses only)}. Read-only."""
+    if not seams.allowed(index.vault.root, "read"):  # its recall returned before `explain`
+        return [], []
     raw_cos, kw, cover = explain["cos"], explain["kw"], explain["cover"]
     ph, ph_cover, fused = explain["ph"], explain["ph_cover"], explain["fused"]
     score, (w_cos, w_kw) = explain["score"], explain["w"]

@@ -28,7 +28,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from keepfold import logwriter
+from keepfold import logwriter, seams
 from keepfold.textnorm import MARKS, normalize_for_search
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
 
@@ -89,6 +89,8 @@ def _trim(lines: list[str]) -> list[str]:
 
 
 def rows(vault: Vault) -> list[dict]:
+    if not seams.allowed(vault.root, "read"):  # the rows quote what was served
+        return []
     logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / RING
     out = []

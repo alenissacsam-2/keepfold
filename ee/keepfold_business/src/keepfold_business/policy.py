@@ -1,0 +1,103 @@
+"""Who may see what (design §2.2, §9): `Principal` (who), `View` (what, recomputed for every
+call), `Caller` (what `seams.acting_as` carries) and `Denied`.
+
+The View: `read` = live spaces granted to the user or to `*`; `write` ⊆ `read`; `steward` ⊆
+`write`. Admin is not a read grant. A viewer is capped at read in shared spaces; their personal
+space stays theirs. With the license expired the three shared sets are empty and the personal
+space is kept (§7.3)."""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from keepfold_business import license
+from keepfold_business.store import PERMS, Store
+
+LICENSE_TTL = 60.0  # seconds a license answer is reused; it changes by the day, not the call
+
+
+@dataclass(frozen=True)
+class Principal:
+    user_id: str
+    via: str  # "mcp" (a bearer token) | "web" (a session)
+    token_id: str | None
+    label: str
+
+
+@dataclass(frozen=True)
+class View:
+    user_id: str
+    role: str
+    personal: Path
+    read: frozenset[str]
+    write: frozenset[str]
+    steward: frozenset[str]
+    gen: int
+
+
+@dataclass(frozen=True)
+class Caller:
+    principal: Principal
+    view: View
+
+
+class Denied(Exception):
+    """Refused. `code`: auth | disabled | killed | policy | license. The text never says more
+    than the code, so a refusal is no oracle."""
+    CODES = ("auth", "disabled", "killed", "policy", "license")
+
+    def __init__(self, code: str):
+        if code not in self.CODES:
+            code = "policy"
+        super().__init__(code)
+        self.code = code
+
+
+_shared: dict[Path, tuple[float, bool]] = {}
+
+
+def _shared_allowed(root: Path) -> bool:
+    """license.shared_allowed, reused for LICENSE_TTL (its check reads team.db several times and
+    verifies a signature: about 7 ms). A license error denies. Tests that move the license clock
+    set LICENSE_TTL = 0."""
+    hit = _shared.get(root)
+    if hit and time.monotonic() < hit[0]:
+        return hit[1]
+    try:
+        ok = license.shared_allowed(root) is True
+    except Exception:  # noqa: BLE001  (fail closed: no shared spaces)
+        ok = False
+    _shared[root] = (time.monotonic() + LICENSE_TTL, ok)
+    return ok
+
+
+def view_for(root: Path, p: Principal) -> View:
+    """The View of `p` now, from one snapshot of team.db (policy_gen, the user, their grants), so
+    a change from any process applies on the next call; `View.gen` tells a holder whether its
+    View is stale. Denied("auth") for an unknown user, ("disabled") for one not active,
+    ("policy") when team.db cannot be read."""
+    root = Path(root).resolve()
+    try:
+        gen, user, grants = Store(root).view_rows(p.user_id)
+    except sqlite3.Error as e:
+        raise Denied("policy") from e
+    if user is None:
+        raise Denied("auth")
+    if user["status"] != "active":
+        raise Denied("disabled")
+    rank: dict[str, int] = {}
+    for g in grants if _shared_allowed(root) else ():
+        rank[g["space_id"]] = max(PERMS.index(g["perm"]), rank.get(g["space_id"], -1))
+    if user["role"] == "viewer":
+        rank = dict.fromkeys(rank, 0)
+    return View(user_id=p.user_id, role=user["role"], personal=root / "users" / p.user_id,
+                read=frozenset(rank), write=frozenset(s for s, r in rank.items() if r >= 1),
+                steward=frozenset(s for s, r in rank.items() if r >= 2), gen=gen)
+
+
+def can(view: View, perm: str, sid: str) -> bool:
+    """May the view's user `perm` (read | write | steward) the shared space `sid`?"""
+    return sid in {"read": view.read, "write": view.write, "steward": view.steward}.get(perm, ())

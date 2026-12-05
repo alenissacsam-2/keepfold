@@ -41,7 +41,7 @@ from contextlib import closing, nullcontext
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import quarantine, vault_format
+from keepfold import quarantine, seams, vault_format
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, sqlite_ro_uri
 
 # the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
@@ -153,6 +153,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     vault or has less free space than twice the vault's size. `private` False leaves out the
     private pages and stores (module docstring)."""
     root = Path(root).resolve()
+    seams.check(root, "read")
     keep = KEEP[reason]
     v = Vault(root)
     if not (root / vault_format.STAMP).exists():

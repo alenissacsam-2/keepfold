@@ -1,0 +1,143 @@
+KEEPFOLD BUSINESS LICENSE
+
+*** DRAFT FOR LAWYER REVIEW, not yet in force. ***
+*** This text has not been reviewed by a lawyer and does not yet name the licensor. Nobody may ***
+*** rely on it, and nothing in it is an offer, until the owner has had it reviewed, has named  ***
+*** the licensor below, and has removed this notice.                                            ***
+
+Licensor: [LICENSOR: legal entity to be named by the owner]
+
+Version: draft 1, December 2026
+
+This license covers the code and files in the folder ee/keepfold_business/ ("the Software"). It
+does not cover the Keepfold core (everything under src/keepfold/ and the rest of the repository),
+which stays under the MIT License in the repository's top-level LICENSE file. The core never
+needs the Software, and the Software never changes the MIT terms of the core.
+
+1. Words used
+
+"You" means the person or organization using the Software. "Business" means any organization,
+company, firm, institution or self-employed person that uses the Software as part of its work.
+"Active User" means a person who has an active account on a Keepfold Business server that you
+run, counted as that server counts them. "Production Use" means running the Software to serve
+real work for a Business, as opposed to reading, evaluating or developing it. "Subscription"
+means a paid agreement with the Licensor that covers a number of Active Users for a period and
+that has produced a license key for your team. "License Key" means the signed key text the
+Software checks. "Your Data" means everything stored on your servers and in your vaults by you
+and your users: pages, events, notes, exports, backups and audit files.
+
+2. What you may do without paying
+
+You may, free of charge:
+(a) read, copy and study the Software's source code;
+(b) run the Software to evaluate it, in the evaluation mode the Software itself provides (30
+    days and up to 5 Active Users from the start of the evaluation, as the Software states);
+(c) run, modify and test the Software for development and testing, including to build and test
+    changes you plan to contribute or to build your own integrations, as long as the server
+    holds no real business data and serves no real work;
+(d) make a modified copy for the uses in (b) and (c), and share your changes with the Licensor.
+
+3. Production Use needs a Subscription
+
+You may use the Software in Production Use only while you hold a Subscription that covers at
+least as many Active Users as you have, and only with the License Key issued under it. A
+Subscription is paid for by the number of Active Users and the period, at the Licensor's price
+list or your agreement with the Licensor. The Software checks the License Key offline and
+applies the limits in section 4; those limits do not replace this section. If your Active Users
+exceed what you pay for, you owe the Licensor the difference for the period.
+
+4. What the Software does when the license ends
+
+The Software moves between four states: licensed, a grace period of 14 days after a paid key
+runs out, evaluation, and expired. When it is expired, shared spaces stop being served and no
+new user can be activated. Section 7 says what always keeps working. These limits are a
+convenience and a record, not a technical guarantee, and they do not give you permission to
+use the Software without a Subscription.
+
+5. What you may not do
+
+You may not:
+(a) host or offer the Software, or a service whose value comes mostly from the Software, to
+    third parties as a hosted, managed or software-as-a-service product, whether or not you
+    charge for it. Running it for your own Business and your own people is allowed with a
+    Subscription. Running it for another organization that does not pay the Licensor for it is
+    not;
+(b) remove, disable, bypass, or work around the License Key check, the evaluation limits, the
+    seat limits, or the clock check, or tell or help others to do so, or change the Software to
+    make it accept a key that the Licensor did not issue, or to ignore the key's dates, team or
+    seat count;
+(c) issue, forge, share or sell License Keys, or use a License Key for a team other than the
+    one it was issued for, or on more than one team root;
+(d) remove or hide the Licensor's copyright, license or trademark notices, or the licensing
+    banners the Software shows;
+(e) move any part of the Software into the MIT-licensed core, or into another project, in a way
+    that would let others use it outside this license;
+(f) use the Licensor's names and logos except to say truthfully that you use the Software.
+
+6. Contributions
+
+If you send the Licensor a change to the Software, you grant the Licensor a worldwide, free,
+permanent, irrevocable license to use, change and sell it under this license or any other, and
+you confirm you have the right to do so. The Licensor may ask you to sign a separate agreement
+first. Contributions to the MIT core are covered by the core's own license.
+
+7. Your Data is yours, and you can always take it with you
+
+Your Data belongs to you. The Licensor has no right to it and the Software does not send it
+anywhere. Whatever state the Software is in, and whether or not you hold a Subscription:
+(a) every user may export their own personal space;
+(b) administrators and stewards may export shared spaces;
+(c) every vault is stored as plain Markdown and JSONL files that you can open, search, copy and
+    back up with ordinary tools;
+(d) you may run `keepfold vault release` (part of the MIT core) on any vault. That turns it back
+    into a plain vault that the free core opens normally, with no key and no Software needed;
+(e) sign-in and every user's personal space keep working.
+Nothing in this license, and no end of this license, takes away these rights. The Licensor will
+not hold Your Data back because of a dispute or a late payment.
+
+8. The Software, the key and tamper evidence
+
+The Software is source-available. You understand that the License Key check is a legal and
+practical boundary and not a lock that cannot be picked, and you agree not to pick it (section
+5). The Software records the start of the evaluation so that a reset can be seen.
+
+9. Term and ending
+
+This license lasts as long as you follow it. If you break section 3 or 5 and do not fix it
+within 30 days of a written notice, or at once for a deliberate breach of section 5(a), (b) or
+(c), the license for Production Use ends. Sections 2(a), 5, 7, 10, 11 and 12 survive. When a
+Subscription ends, you may keep reading the Software and keep using it as section 2 allows, and
+section 7 applies in full.
+
+10. No warranty
+
+The Software is provided "as it is", without any promise that it is correct, secure or fit for
+a purpose, unless a Subscription agreement says otherwise in writing. The Licensor does not
+promise that the Software will meet your legal, security or compliance needs; you are
+responsible for those, including for backups and for who you give access to.
+
+11. Limit of liability
+
+To the most that the law allows, the Licensor is not liable for lost profits, lost data, loss
+of business, or indirect or consequential damage, and the Licensor's total liability for any
+claim is limited to the fees you paid for the Subscription in the 12 months before the claim.
+Nothing here limits liability that the law does not allow to be limited.
+
+12. General
+
+This license, together with any Subscription agreement, is the whole agreement about the
+Software. If a part is found unenforceable, the rest stays in force. You may not transfer the
+license except together with the whole Business to which it belongs and with the Licensor's
+written agreement. The Licensor may offer a new version of this license for new versions of the
+Software; versions already released stay under the license they came with. The law that governs
+this license and the court that decides disputes: [GOVERNING LAW AND COURT: to be named by the
+owner and the lawyer].
+
+Contact: [LICENSOR CONTACT: to be named by the owner]
+
+Notes for the reviewing lawyer (delete before release): modelled on the structure of a
+source-available "production use needs a subscription" license (as GitLab's enterprise license)
+plus the no-hosting and no-circumvention ideas of the Elastic License 2.0, in fresh words. Please
+check in particular section 5(a) (what counts as a hosted service), section 7 (the data
+guarantees, which are also a promise to buyers), section 6 (contributions and the CLA) and the
+governing law.

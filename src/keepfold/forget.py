@@ -59,7 +59,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import logwriter
+from keepfold import logwriter, seams
 from keepfold.vault import CHAT_ARCHIVE, ID_RE, Vault, VaultError, invalid
 
 log = logging.getLogger(__name__)
@@ -99,6 +99,7 @@ CLAIM_RE = re.compile(r"^(?:me/(?P<page>[a-z-]+))?\s*#?\^?(?P<id>c-[a-z2-7]{5})$
 
 def check(vault: Vault, id: str) -> str:
     """What `forget(vault, id)` would forget, in words; VaultError when it cannot."""
+    seams.check(vault.root, "read")
     if m := CLAIM_RE.match(id.strip()):
         rows = _claim_rows(vault, m["page"], m["id"])
         return f"the line \"{rows[0]['text']}\" on me/{rows[0]['page']}"
@@ -117,6 +118,7 @@ def forget(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
 def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     from keepfold import people, relink
 
+    seams.check(vault.root, "write")
     kind, path = _page(vault, id)
     note = vault.read_path(path)
     rel = path.relative_to(vault.root).as_posix()
@@ -144,6 +146,7 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
 def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ()) -> dict:
     from keepfold import claims, review
 
+    seams.check(vault.root, "write")
     rows = _claim_rows(vault, page_, cid)
     pg = rows[0]["page"]
     path = vault.root / "me" / f"{pg}.md"
@@ -205,6 +208,7 @@ def browse(vault: Vault, rule, what: str) -> dict:
     from keepfold.browse import forget as bf
     from keepfold.browse import sites
 
+    seams.check(vault.root, "write")
     removed = Counter(bf.purge(vault, rule))
     removed.update({k: n for k, n in _finish(vault).items() if k != "index"})  # adds
     with sites.busy(vault, bf.FORGET_WAIT_S):
