@@ -139,7 +139,8 @@ class StudyTools:
         late = (date.fromisoformat(today_s) - timedelta(days=LOOP_LATE_DAYS)).isoformat()
         week = planner.week_summary(self.vault, self.catalog, now=s.started)
         moved = [c for c in week["changed"] if c["after"] == "solid" and c["id"] not in hide]
-        unlearned = chats.unlearned_count(self._learned())  # G3: past chats to learn from
+        # G3: past chats to learn from; none on a team server (they are this computer's)
+        unlearned = chats.unlearned_count(self._learned()) if self.home_reads else 0
         display = render.home_card(
             domains=[(self._title(d), *n) for d, n in ranked],
             due=[self._title(cid) for cid, _ in due],
