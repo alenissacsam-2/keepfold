@@ -939,6 +939,25 @@ def test_no_model_lists_as_many_as_recall_a_model_reads_the_setting(vault, strea
     assert ev[-2]["coverage"]["read"] == chat.DEFAULTS["passages"]
 
 
+@pytest.mark.parametrize("q, page", [("राजमा कितनी देर भिगोना चाहिए", "notes/rajma.md"),
+                                     ("സദ്യയ്ക്ക് അവിയൽ എങ്ങനെ ഉണ്ടാക്കാം", "notes/sadya.md")],
+                         ids=["devanagari", "malayalam"])
+def test_no_model_lists_the_page_for_a_question_in_another_script(vault, q, page):
+    """Under the English-only model a question mostly in Devanagari or Malayalam script has no
+    cosine (`semantic.cosine_counts`), so recall ranks it by its words. Chat with no local
+    model read that as a cosine under the floor and dropped every passage as noise ("I
+    couldn't find that"; bench 3 to 5 Dec: hi-deva .830 -> .062, ml-mlym .769 -> .065)."""
+    assert semantic.fusion().english  # the fast model, as Chat runs it
+    note(vault.root, "notes/rajma.md", 'title: "राजमा"\n',
+         "# राजमा\n\nराजमा को रात भर भिगोना चाहिए, फिर कुकर में पकाएँ.")
+    note(vault.root, "notes/sadya.md", 'title: "സദ്യ"\n',
+         "# സദ്യ\n\nഅവിയൽ ഉണ്ടാക്കാൻ പച്ചക്കറികൾ തേങ്ങയും തൈരും ചേർത്ത് വേവിക്കുക.")
+    _, ev = _turn(vault, None, q, None)
+    assert ev[-2]["no_model"] is True and ev[-2]["sources"][0]["path"] == page
+    said = "".join(e["s"] for e in ev if e["t"] == "tok")
+    assert not said.startswith("I couldn't find")
+
+
 class Silent(Stream):
     """Streams `first` to the first request and `then` to every later one."""
 
@@ -1953,3 +1972,17 @@ def test_a_search_of_only_noise_serves_nothing(vault, monkeypatch, cos, n):
     monkeypatch.setattr(ask.vectors, "search", lambda *a, **k: [hit])
     # R3f: no note matches; the one browse page (no floor) is under semantic.MIN_COS at 0.3
     assert len(ask._passages(vault, "what is quantum foam?", 8, sources=ask.SOURCES)) == n
+
+
+def test_a_page_with_no_vector_yet_is_not_noise(vault, monkeypatch):
+    """Right after an import a page may have no vector yet: no cosine is not a low one, so a
+    keyword match holding few of the question's words is served, as recall ranks it."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    monkeypatch.setattr(semantic, "FILL_LATER", True)
+    monkeypatch.setattr(semantic, "fill_later", lambda *a: None)  # nothing embedded meanwhile
+    semantic.vectors(Index(vault, Catalog.load(vault)), semantic._embedder, 4,
+                     only={"kitchen-day"})  # engines (1 of the 6 words: "motor") has none
+    got = ask._passages(vault, "motor quantum foam lattice spin glass", 8, sources=ask.SOURCES)
+    assert ("notes/engines.md", None) in [(p["path"], p.get("noise")) for p in got]
