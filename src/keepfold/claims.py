@@ -624,9 +624,11 @@ def pair_key(a: tuple[str, str], b: tuple[str, str]) -> str:
 
 
 def recorded_pairs(events) -> tuple[dict, set]:
-    """({key: (old (page, id), new (page, id), why)}, kept keys): each pair a change event
+    """({key: (old (page, id), new (page, id), why, rule)}, kept keys): each pair a change event
     recorded, unvoided and not kept both: keepfold_patch's `update_of` (why `update`) and RR-4's
-    `supersedes` (why `supersedes`), old first; and the keys of the app's Keep both clicks.
+    `supersedes` (why `supersedes`), old first; `rule`: the version of review.collision's rule
+    that guessed an `update` (None: one recorded before versions, or a `supersedes`); and the
+    keys of the app's Keep both clicks.
     Whether both lines are still live is the caller's to check."""
     events = list(events)
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
@@ -645,6 +647,6 @@ def recorded_pairs(events) -> tuple[dict, set]:
             if isinstance(u, dict) and isinstance(u.get("claim"), str):
                 old, new = (u.get("page"), u["claim"]), (c.get("id"), c["claim"])
                 if old != new:
-                    out.setdefault(pair_key(old, new), (old, new, why))
+                    out.setdefault(pair_key(old, new), (old, new, why, u.get("rule")))
     return {k: v for k, v in out.items() if k not in kept}, kept
 

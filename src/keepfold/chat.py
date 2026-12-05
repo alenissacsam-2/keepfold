@@ -1644,7 +1644,7 @@ def _conflicts(vault: Vault, ps: list[dict]) -> list[tuple[dict, dict]]:
 
     pairs, _ = claims.recorded_pairs(events.EventLog(vault).iter_events())
     out, seen = [], set()
-    for old, new, _ in pairs.values():
+    for old, new, *_ in pairs.values():
         a, b = me.get(old[0]), me.get(new[0])
         if a is None or b is None or a is b or (two := frozenset((a["path"], b["path"]))) in seen:
             continue

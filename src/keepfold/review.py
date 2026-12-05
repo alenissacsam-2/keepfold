@@ -70,6 +70,9 @@ JACCARD = 0.6  # the same for word overlap, when the embedder is not loaded
 # `collision`'s cosine guess must beat the page's next line by this much: lifecycle bench (5
 # Dec), real updates led by 0.11 or more, a wrong top line ("Ippo yoga…" / "Ippo notes…") by 0.06
 MARGIN = 0.1
+# the version of `collision`'s rule, recorded with each guess it makes (change.update_of.rule):
+# prime.held trusts a guess of this version as recorded; one with none is checked again
+RULE = 2
 SHOWN_PAIRS = 3  # conflict pairs shown at a time (D2)
 INFERRED = ("agent", "exposed")  # D1/D2: the tiers of a line a chat inferred (claims.tiers)
 TIDY_MAX = 200  # D1/D2: automatic retires in one sweep
@@ -419,7 +422,7 @@ def settle(rows: list[dict], events, known: dict | None = None, skip=frozenset()
         gone.add(i)
 
     asks = []  # W1b: guessed updates left alone: a card, so prime.held's hold on the older ends
-    for old, new, why in recorded.values():
+    for old, new, why, _ in recorded.values():
         o, n = at.get(old), at.get(new)
         if o is None or n is None or o in gone or n in gone or not free(o, n):
             continue
