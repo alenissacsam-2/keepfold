@@ -46,7 +46,7 @@ CHAT_ARCHIVE = "archive/chats"
 SET_FIELD_WHITELIST = {
     "problem": {"status", "solved_on"},
     "assessment": {"date", "outcome", "score", "summary"},
-    "application": {"status"},
+    "application": {"status", "min_cgpa", "branches", "max_backlogs"},
     "track": {"current_day", "status", "deadline", "summary"},
     "resource": {"status", "summary", "url"},
     "note": {"summary"},
@@ -59,7 +59,9 @@ ENUMS = {
     ("problem", "status"): {"todo", "attempted", "solved"},
     # taken: the test is done and the result is not out yet; only pending counts as coming up
     ("assessment", "outcome"): {"pending", "taken", "pass", "fail", "unknown"},
-    ("application", "status"): {"applied", "oa", "interview", "offer", "rejected", "withdrawn"},
+    # planner.STAGES in order (interview: the rounds), then the two that end an application
+    ("application", "status"): {"applied", "oa", "interview", "offer", "accepted", "joining_letter",
+                                "rejected", "withdrawn"},
     # phase4-wiki.md §2, §2a
     ("resource", "resource_type"): {"book", "paper", "course", "video", "repo", "article", "other"},
     ("resource", "status"): {"queued", "reading", "done", "reference"},

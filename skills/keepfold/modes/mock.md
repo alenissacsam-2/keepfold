@@ -11,7 +11,7 @@ Only the user starts it: `/keepfold mock`, or asking for a mock interview in any
 3. Interview in role: no teaching, no talk of grades, a hint only when asked or clearly stuck. "pause" steps out of role.
 4. Record each phase as it closes (rubric below). Hold the `display` lines until the debrief.
 5. **Debrief:** one strength and one fix per phase, then the held display lines. For each miss, 2–3 lines of explanation and `keepfold_log(kind="taught", payload={concept, summary})`. Run `keepfold_recall(<their project claims>, check=true)` and show its flags as "what a real interviewer would drill".
-6. `keepfold_log(kind="assessment_result", payload={assessment: "mock-<YYYY-MM-DD>-<round>", assessment_kind: "mock", date, outcome, felt_weak}, key="mock-<stamp>-result")`: `outcome` is your hire call (`pass` or `fail`); `felt_weak` holds at most 5 concept ids with a wrong or partial phase; no `score`.
+6. `keepfold_log(kind="assessment_result", payload={assessment: "mock-<YYYY-MM-DD>-<round>", assessment_kind: "mock", date, outcome, felt_weak}, key="mock-<stamp>-result")`: `outcome` is your hire call (`pass` or `fail`); `felt_weak` holds at most 5 concept ids with a wrong or partial phase; `error_type` is where most marks went (`approach`, `time`, `edge_case` or `careless`); no `score`.
 7. `keepfold_end(summary)`.
 
 ## Rubric: one row is one graded item
@@ -44,7 +44,7 @@ A timed practice paper aimed at the weak spots for the next test. `keepfold_star
 1. Say first that this is **practice, not an official exam**, and give the time.
 2. Write one question per item, in order, sized to its `minutes`. With an `anchor`, base it on that problem or resource (read it unseen; restate a problem, never show its title or URL); else write your own on the concept.
 3. Every question goes through `keepfold_ask(concept, item_type, question, answer_key?, key="mock-<stamp>-q<n>")` before it is shown, and `keepfold_grade(item_id, learner_answer, verdict, confidence)` after, so it counts as evidence. No teaching or talk of grades until the end.
-4. **Post-mortem:** one sentence per wrong answer. Then offer to file each as a mistake note; only on the student's yes, `keepfold_add(kind="mistake", title, fields={concepts: ["[[<concept>]]"], summary: <the sentence>})`. Never file one silently.
+4. **Post-mortem:** one sentence per wrong answer, and say where most marks went (wrong approach, time, an edge case or a careless slip). Then offer to file each as a mistake note; only on the student's yes, `keepfold_add(kind="mistake", title, fields={concepts: ["[[<concept>]]"], summary: <the sentence>})`. Never file one silently.
 5. `keepfold_end(summary)`.
 
 ## Story bank (`/keepfold mock bank`)

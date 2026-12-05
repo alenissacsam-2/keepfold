@@ -78,7 +78,8 @@ class StudyTools:
             assessments=planner.assessments(self.vault),
             open_mistakes=[(titles.get(m.id, m.id), m.count) for m in open_m], date=today_s,
             deadlines=planner.deadlines(self.vault, today_s),
-            overdue=planner.overdue_plans(self.vault, today_s))
+            overdue=planner.overdue_plans(self.vault, today_s),
+            applications=self._applications(today_s))
         extra = {}
         if mode == "week":
             w = extra["week"] = planner.week_summary(self.vault, self.catalog, now=s.started)
@@ -161,7 +162,8 @@ class StudyTools:
             undated=self._undated(today_s), studies=dashboard.studies(self.vault, events),
             overdue=[p["id"] for p in planner.overdue_plans(self.vault, today_s)],
             late_loops=sum(1 for r in open_loops if r["loop_type"] != "idea" and r["due"]
-                           and r["due"][:10] < late))
+                           and r["due"][:10] < late),
+            next_stage=[r["id"] for r in self._applications(today_s) if r["why"]])
         return {"session": s.id, "mode": "home", "display": display, "unlearned": unlearned,
                 "contract": self._contract(None, []),
                 "preferences": self._home_preferences(),
@@ -189,6 +191,17 @@ class StudyTools:
                 "forecast": planner.recall_on_day(self.vault, self.catalog, states, up[0], now)
                 if ok else None,
                 "calibrating": None if ok else {"n": pairs, "need": learning_eval.MIN_PAIRS}}
+
+    def _applications(self, today_s: str) -> list[dict]:
+        """The placement pipeline (planner.applications) this client may see: none without the
+        career scope, and no eligibility (read from me/profile) without the profile's."""
+        scopes = self._scopes()
+        if not access.scope_kind(scopes, "application"):
+            return []
+        rows = planner.applications(self.vault, today_s)
+        if access.scope_page(scopes, "profile"):
+            return rows
+        return [{**r, "eligibility": None} for r in rows]
 
     def _undated(self, today_s: str) -> list[str]:
         """Non-private tests that need a date or a result (planner.unsettled): the exam clock

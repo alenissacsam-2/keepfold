@@ -78,3 +78,23 @@ def load(vault: Vault) -> list[str]:
 def save(vault: Vault, picks: list[str]) -> None:
     with vault.lock():  # the lock creates .keepfold/
         vault.write_text(vault.root / FILE, json.dumps({"picks": check(picks)}) + "\n")
+
+
+# pick -> Home's board group (dashboard.HOME_GROUPS); goals and remember have none
+GROUP = {"student": "study", "learning": "study", "working": "build", "research": "research"}
+# pick -> the starter playbooks (assets/playbooks ids) the gallery ticks first
+PLAYBOOKS = {"student": ("study-session", "explain-at-my-level"),
+             "learning": ("study-session", "explain-at-my-level"),
+             "working": ("review-code-my-way", "debug-with-me", "write-in-my-voice"),
+             "research": ("explain-at-my-level", "weekly-review"),
+             "goals": ("weekly-review",), "remember": ("write-in-my-voice",)}
+
+
+def group_order(picks: list[str]) -> list[str]:
+    """Home's board groups in the order the picks name them, each once."""
+    return list(dict.fromkeys(GROUP[p] for p in picks if p in GROUP))
+
+
+def playbook_ticks(picks: list[str]) -> list[str]:
+    """Playbook ids the picks pre-tick, in pick order, each once."""
+    return list(dict.fromkeys(t for p in picks for t in PLAYBOOKS.get(p, ())))

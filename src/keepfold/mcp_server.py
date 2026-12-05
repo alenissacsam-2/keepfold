@@ -111,7 +111,7 @@ ADD_FIELDS = {
     "assessment": {"company", "kind", "date", "outcome", "score", "application", "tests",
                    "tested_concepts", "summary", "concepts"},
     "application": {"company", "role", "status", "applied_on", "ctc", "assessments", "assessment",
-                    "summary"},
+                    "summary", "min_cgpa", "branches", "max_backlogs"},  # planner.RULE_FIELDS
     "mistake": {"concepts", "summary"},
     # docs/design/phase4-wiki.md §2: wiki kinds; not catalog kinds, never in the FSRS queue
     "resource": {"resource_type", "url", "source", "status", "covers", "summary", "related",
@@ -1241,7 +1241,8 @@ DESCRIPTIONS = {
                     "with concept and key on the call and no other fields.",
     "keepfold_log": "Record evidence outside a live question. payload by kind: assessment_result "
                   "{assessment (its page id; else company+assessment_kind+date), outcome "
-                  "pending|taken|pass|fail|unknown, score?, felt_weak?}; "
+                  "pending|taken|pass|fail|unknown, score?, felt_weak?, error_type? (where most "
+                  "marks went: approach|time|edge_case|careless)}; "
                   "self_report {concept, verdict, hints?, note?}; taught {concept, summary}; "
                   "an unknown concept (or felt_weak name) is created and linked; "
                   "problem_status {problem, status, hints?, concepts?} (an unknown problem is "
@@ -1289,7 +1290,10 @@ DESCRIPTIONS = {
                   "lines under ## Steps; when it ends, set_field status done (or dropped) and "
                   "add the next one. An assessment's "
                   "fields.concepts (names) become its tested concepts (unknown ones created); "
-                  "an application links the same company's assessments. Near-duplicates return "
+                  "an application links the same company's assessments; its fields.status is "
+                  "the stage (applied|oa|interview|offer|accepted|joining_letter, or rejected|"
+                  "withdrawn) and min_cgpa, branches, max_backlogs are its eligibility rules, "
+                  "checked against me/profile. Near-duplicates return "
                   "duplicate_suggested; force=true overrides. person (fields.relation tag, "
                   "tier close|work|public, private: false makes it searchable) makes a page "
                   "people/<slug>, private by default.",
@@ -1330,7 +1334,9 @@ FIVE_DESCRIPTIONS = {
                       "line); a loop takes fields.loop_type commitment|question|idea, due, status; "
                       "an exam or interview is an assessment with fields.date, not a loop; a "
                       "sprint or study plan is a track ('- [ ] ' steps under ## Steps; set_field "
-                      "status done when it ends); "
+                      "status done when it ends); an application takes fields.status "
+                      "applied|oa|interview|offer|accepted|joining_letter|rejected|withdrawn and "
+                      "eligibility rules min_cgpa, branches, max_backlogs; "
                       "raw_text saves pasted source text once; note_type fleeting goes to "
                       "inbox.md, permanent needs fields.related; a person page is private by "
                       "default; near-duplicates return duplicate_suggested (force=true "

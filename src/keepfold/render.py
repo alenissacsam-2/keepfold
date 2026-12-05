@@ -129,6 +129,25 @@ def _unsettled(assessments: list[dict], today: str, overdue: list[dict]) -> list
             for r in unsettled(assessments, today[:10], overdue)]
 
 
+def _eligible(e: Mapping | None) -> str:
+    """planner.eligibility's verdict as shown, with its why after a failed or missing one."""
+    if not e:
+        return ""
+    word = "eligibility unknown" if e["verdict"] == "unknown" else e["verdict"]
+    return f"{word}: {esc(e['why'], 200)}" if e["why"] else word
+
+
+def _applications(apps: list[dict]) -> list[str]:
+    """`[[id]] · stage · eligibility` per planner.applications row (the placement pipeline)."""
+    return [" · ".join(filter(None, (f"[[{esc(r['id'])}]]", esc(r["stage_word"]),
+                                     _eligible(r.get("eligibility"))))) for r in apps]
+
+
+def _next_stage(apps: list[dict]) -> list[str]:
+    """`[[id]] (why)` per application missing its next stage (planner.applications' `why`)."""
+    return [f"[[{esc(r['id'])}]] ({esc(r['why'])})" for r in apps if r.get("why")]
+
+
 def _unchecked_titles(today: list[dict]) -> list[str]:
     return [esc(i["title"]) for i in today if i.get("kind") == "unchecked"]
 
@@ -150,7 +169,7 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
               resolved: int = 0, unconfirmed: int = 0, revisit: list[str] = (),
               edits: list[Mapping] = (), unlearned: int = 0,
               undated: list[str] = (), studies: bool = True, overdue: list[str] = (),
-              late_loops: int = 0) -> str:
+              late_loops: int = 0, next_stage: list[str] = ()) -> str:
     """The lean /keepfold card, at most 10 lines (UX-7). `domains` are (title, in_progress, solid,
     not_started); `due` the due concept titles, most urgent first; `coming_up` an assessment
     dict with `days`, `solid`, `total`, `more` and an optional `forecast` (recall on its
@@ -159,7 +178,8 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
     Solid / came back from Needs refresh this week; `revisit` decision ids; `edits` ambient
     contract/profile edits {session, day, pages}, latest first;
     `undated` ids of tests that need a date or a result (planner.unsettled); `overdue` ids of
-    plans past their deadline; `late_loops` open loops long past due; without `studies`
+    plans past their deadline; `late_loops` open loops long past due; `next_stage` ids of
+    applications missing their next stage (planner.applications' `why`); without `studies`
     (dashboard.studies) no concept map, Due line or study menu.
     Optional lines show only when non-empty; every item is raw text, escaped here."""
     parts = [f"{t} {GLYPH['learning']} {a} {GLYPH['solid']} {b} {GLYPH['not_started']} {c}"
@@ -202,6 +222,10 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
             *([f"plan{'s' * (len(overdue) != 1)} past {'their' if len(overdue) != 1 else 'its'}"
                " deadline: " + ", ".join(f"[[{esc(i)}]]" for i in overdue[:HOME_SHOWN])
                + " (done?)"] if overdue else []),
+            *([f"{len(next_stage)} application{'s' * (len(next_stage) != 1)} "
+               f"need{'s' * (len(next_stage) == 1)} a next stage: "
+               + ", ".join(f"[[{esc(i)}]]" for i in next_stage[:HOME_SHOWN])]
+              if next_stage else []),
             *([f"{late_loops} loop{'s' * (late_loops != 1)} past due: done?"]
               if late_loops else []),
             *([f"{unlearned} past chat{'s' * (unlearned != 1)} to learn from"]
@@ -224,11 +248,13 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
 
 def start_card(*, mode: str, today: list[dict], assessments: list[dict],
                open_mistakes: list[tuple[str, int]], date: str,
-               deadlines: list[dict] = (), overdue: list[dict] = ()) -> str:
+               deadlines: list[dict] = (), overdue: list[dict] = (),
+               applications: list[dict] = ()) -> str:
     """Plan steps carry no day or date (v8: a plan is an ordered list per subject); only
     assessments and plan deadlines (planner.deadlines) under Coming up have dates. Tests with
     no date, a past one or no result yet, and `overdue` plans (planner.overdue_plans) are
-    one Needs a date or a result line."""
+    one Needs a date or a result line. `applications` (planner.applications) are the
+    Applications line, and those missing a next stage one Needs a next stage line."""
     head = ["Keepfold", MODE_LABEL.get(mode, esc(mode))]
     if mode == "sweep" and today:  # dogfood r4 #7: the plan's length, not a promised 10
         head[1] += f" ({len(today)} cold question{'s' if len(today) > 1 else ''})"
@@ -255,6 +281,11 @@ def start_card(*, mode: str, today: list[dict], assessments: list[dict],
     if ask:
         more = f" +{len(ask) - COMING_UP} more" if len(ask) > COMING_UP else ""
         lines.append("**Needs a date or a result:** " + "; ".join(ask[:COMING_UP]) + more)
+    for name, rows in (("Applications", _applications(applications)),
+                       ("Needs a next stage", _next_stage(applications))):
+        if rows:
+            more = f" +{len(rows) - COMING_UP} more" if len(rows) > COMING_UP else ""
+            lines.append(f"**{name}:** " + "; ".join(rows[:COMING_UP]) + more)
     if open_mistakes:
         lines.append("**Open mistakes:** " + ", ".join(
             f"⚑ {esc(t)} ({n}×)" for t, n in open_mistakes[:MISTAKES_SHOWN]))
@@ -340,10 +371,11 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
 
 def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
              cues: Mapping[str, str] | None = None, deadlines: list[dict] = (),
-             overdue: list[dict] = ()) -> str:
+             overdue: list[dict] = (), applications: list[dict] = ()) -> str:
     """`cues` maps concept -> last question asked on it (raw); re-check items show it.
     `deadlines` (planner.deadlines) join the assessments under Coming up; tests that need a
-    date or a result and `overdue` plans (planner.overdue_plans) get their own section."""
+    date or a result and `overdue` plans (planner.overdue_plans) get their own section, and so
+    do `applications` (planner.applications) and those missing a next stage."""
     cues = cues or {}
     lines = [TODAY_HEADER, f"# Today · {esc(as_of)}", "", "## Plan"]
     for i in today:
@@ -371,6 +403,10 @@ def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
     ask = _unsettled(assessments, as_of, overdue)
     if ask:
         lines += ["", "## Needs a date or a result"] + [f"- {c}" for c in ask]
+    for name, rows in (("Applications", _applications(applications)),
+                       ("Needs a next stage", _next_stage(applications))):
+        if rows:
+            lines += ["", f"## {name}"] + [f"- {c}" for c in rows]
     lines += ["", "Refresh with /keepfold or `keepfold brief`", ""]
     return "\n".join(lines)
 

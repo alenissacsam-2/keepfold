@@ -2361,7 +2361,7 @@
     const eb = STUDIES ? board('Exams and deadlines') : null;
     if (eb) settleList(eb.body, 'home', 4);  // above the dated rows
     const examsBoard = eb ? boardList(eb, exams.map(onHome(examRow)), 4,
-      (D.unsettled || []).length ? null : 'Nothing scheduled. Tell any Claude chat about a test and its date.', ['Study', 'study']) : null;
+      (D.unsettled || []).length ? null : 'Add an exam date. Tell any Claude chat about a test and its date.', ['Study', 'study']) : null;
     const refocus = eb && LIVE ? dateExtras(eb) : null;  // the snapshot cannot add a date
     const loops = boardList(board('Open loops'), D.loops.map(onHome(loopRow)), 5,
       "No open loops. Say 'remind me to…' in any Claude chat.", ['Ideas', 'ideas']);
@@ -2401,9 +2401,15 @@
   const HOME_GROUPS = ['study', 'build', 'research'];
   let PIN = Array.isArray(D.home_layout) ? D.home_layout.filter((k) => HOME_GROUPS.includes(k)) : null;
   function homeOrder() {
-    const s = D.signals || {};
-    return PIN ? [...PIN, ...HOME_GROUPS.filter((k) => !PIN.includes(k))]
-      : HOME_GROUPS.slice().sort((a, b) => (s[b] || 0) - (s[a] || 0));
+    const s = D.signals || {}, r = D.recent_signals || {};
+    if (PIN) return [...PIN, ...HOME_GROUPS.filter((k) => !PIN.includes(k))];
+    const by = HOME_GROUPS.slice().sort((a, b) => (s[b] || 0) - (s[a] || 0));
+    const picked = (D.pick_order || []).filter((k) => HOME_GROUPS.includes(k));
+    if (!picked.length) return by;
+    // the picks (Settings, About you): groups with activity in the last 30 days by that activity,
+    // then the rest in pick order; no picks leaves the order above
+    const lit = by.filter((k) => r[k] > 0).sort((a, b) => r[b] - r[a]);
+    return [...lit, ...picked.filter((k) => !lit.includes(k)), ...by.filter((k) => !lit.includes(k) && !picked.includes(k))];
   }
   function homeGroups() {
     const s = D.signals || {}, none = HOME_GROUPS.every((k) => !s[k]);
@@ -3416,6 +3422,20 @@
       c.append(acts);
       coming.append(c);
     }
+    // W1: the placement pipeline (dashboard `applications`), those missing a next stage first
+    const apps = D.applications || [];
+    if (apps.length) {
+      const box = el('div', 'board settle-box');
+      box.append(el('h3', 'feed-subj', 'Applications'));
+      for (const p of apps) {
+        const e = p.eligibility;
+        const ok = e && (e.verdict === 'eligible' ? 'eligible' : `${e.verdict === 'unknown' ? 'eligibility unknown' : e.verdict}: ${e.why}`);
+        box.append(brow({ id: p.id, title: p.title, sub: [p.stage_word, ok, p.why].filter(Boolean).join(' · ') }));
+      }
+      coming.append(box);
+    }
+    const errs = D.oa_errors || [];
+    if (errs.length) coming.append(el('p', 'small muted', 'Where test marks went: ' + errs.map((x) => `${x.label} (${x.n})`).join(' · ')));
     const om = $('open-mistakes');
     const open = D.mistakes.filter((m) => m.status === 'open').slice(0, 5);
     if (!open.length) om.append(el('p', 'empty', 'No open mistakes. A wrong answer in a graded check shows up here until it is fixed.'));

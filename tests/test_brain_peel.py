@@ -19,12 +19,12 @@ PROBE = r"""
   const box = document.querySelector('.brain-host').firstElementChild;
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
   const lb = () => b.lobes;
-  // every sample of one number for `ms`, then on while a lobe still moves (up to 8 s: a slow
+  // every sample of one number for `ms`, then on while a lobe still moves (up to 20 s: a slow
   // runner draws under 30 frames a second, and each frame steps the springs at most 1/30 s):
   // the values seen, the largest, the last state
   const watch = async (key, ms) => {
     const seen = [];
-    for (const t0 = performance.now(); performance.now() - t0 < ms || (lb().moving && performance.now() - t0 < 8000);) {
+    for (const t0 = performance.now(); performance.now() - t0 < ms || (lb().moving && performance.now() - t0 < 20000);) {
       await sleep(10); seen.push(lb()[key]);
     }
     return { seen, peak: Math.max(...seen), end: lb() };
