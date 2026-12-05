@@ -1,0 +1,32 @@
+{"id": "neg-01", "q": "docker multi-stage build to shrink the image size", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-02", "q": "kubernetes ingress TLS certificate renewal", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-03", "q": "SQL stored procedure with a cursor loop", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-04", "q": "passport photo size rules for a US visa application", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-05", "q": "bike insurance claim process after an accident", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-06", "q": "laptop battery replacement cost", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-07", "q": "train ticket refund after the chart is prepared", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-08", "q": "transformer positional encoding sine cosine formula", "lang": "en", "script": "latin", "type": "adversarial", "rel": {}}
+{"id": "neg-09", "q": "राजमा की खेती कैसे करें", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-10", "q": "पापा की ब्लड टेस्ट रिपोर्ट में क्या आया", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-11", "q": "पासपोर्ट खो जाने पर FIR कैसे लिखवाएँ", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-12", "q": "दिवाली पर पटाखे जलाने के नियम", "lang": "hi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-13", "q": "bike ka puncture khud kaise theek karein", "lang": "hi", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-14", "q": "Goa mein parasailing ka rate kitna hai", "lang": "hi", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-15", "q": "interview mein salary negotiation kaise karein", "lang": "hi", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-16", "q": "chai ki dukaan kholne ke liye license", "lang": "hi", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-17", "q": "പുട്ടുകുറ്റി എവിടെ വാങ്ങാം", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {}}
+{"id": "neg-18", "q": "ഓണം ബമ്പർ ലോട്ടറി ഫലം", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {}}
+{"id": "neg-19", "q": "KSEB പുതിയ കണക്ഷൻ എടുക്കാൻ എന്തൊക്കെ രേഖകൾ വേണം", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {}}
+{"id": "neg-20", "q": "മീൻ പിടിക്കാൻ ലൈസൻസ് വേണോ", "lang": "ml", "script": "mlym", "type": "adversarial", "rel": {}}
+{"id": "neg-21", "q": "Munnar il paragliding undo", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-22", "q": "KSRTC student concession pass engane kittum", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-23", "q": "veedu vangaan home loan eligibility ethra", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-24", "q": "chicken curry il ethra calories undu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-25", "q": "背包旅行装备清单", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-26", "q": "猫咪绝育手术费用", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-27", "q": "Redis集群主从切换", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-28", "q": "雅思口语第二部分话题", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-29", "q": "考研政治复习资料推荐", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-30", "q": "TCP拥塞控制慢启动", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-31", "q": "React Native打包安卓应用", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-32", "q": "毕业旅行去云南的路线", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
