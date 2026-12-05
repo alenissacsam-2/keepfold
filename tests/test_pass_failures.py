@@ -344,7 +344,8 @@ THREADS = {
     "handshake; its steps through night.health (WB5)",
     ("logwriter.py", "_run"): "writes the X-ray and recall-log rows after the tool answers",
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
-    ("prime_hook.py", "work"): "the prime hook's work, joined with a time budget",
+    ("prime_hook.py", "contextvars.copy_context().run"): "the prime hook's work, as the caller, "
+    "joined with a time budget",
     ("semantic.py", "loop"): "unloads an idle model",
     ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
     ("app/server.py", "_warm"): "loads the search model at the app's start",

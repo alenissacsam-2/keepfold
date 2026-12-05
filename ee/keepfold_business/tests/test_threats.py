@@ -282,7 +282,6 @@ def test_t6_write_no_oracle(world):
 
 # ---- t7: the steward queue -------------------------------------------------------------------
 
-@needs("B7", MCP + "; the queue itself (B8) is built, a's live search is the control")
 def test_t7_queue_isolation(world):
     from keepfold_business import queue, spaces, tokens
 
@@ -361,7 +360,6 @@ def test_t8_web_routes(web_world):
 
 # ---- t9: side channels -----------------------------------------------------------------------
 
-@needs("B7", MCP + "; exports (B8) are built, B's calls and a's live search are the log scan")
 def test_t9_side_channels(world, team_root):
     from keepfold_business import audit, exports
 
@@ -384,8 +382,10 @@ def test_t9_side_channels(world, team_root):
     b.call("keepfold_read", id=CANARIES["hr_title"])
     b.call("keepfold_find", query=CANARIES["hr_body"])
     audit.flush(team_root)
-    assert leaks(tree_text(team_root / "server" / "logs")) == []
-    assert leaks(tree_text(team_root / "server" / "audit")) == []
+    logs = tree_text(team_root / "server" / "logs")
+    trail = tree_text(team_root / "server" / "audit")
+    assert trail, "control: the audit recorded b's calls, so the scan reads something"
+    assert leaks(logs) == [] and leaks(trail) == []
 
 
 # ---- t10: identity mix-ups -------------------------
