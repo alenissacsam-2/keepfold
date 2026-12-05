@@ -9,8 +9,13 @@ those are the lines to adjust; the probes and the checks do not change.
   prefix, so ANY occurrence of the prefix is a leak, even a partial one.
 - `World`: two users (a, b), a shared space `hr` only `a` can read, planted pages and events whose
   words are canaries, and an HTTPS client.
-- `catalog()`: every probe (a name, a group, `run(world, who) -> Out`). `a`'s runs are the positive
-  control: the same probes must find every canary for the one user who may see it."""
+- `catalog()`: every probe (a name, a group, `run(world, who) -> Out`) and the CONTROL it declares.
+  A probe that finds no canary proves nothing unless the user who IS allowed (`a`) gets the canary
+  through the same route and request shape. `leaked` runs that control before every forbidden
+  request and fails the probe if the control sees nothing (route missing, 404, 401, empty), so a
+  probe cannot pass for nothing. Every probe declares exactly one of: `sees` (canaries the control
+  must find), `live` (no canary to expect: the control must be a clean 200) or `uncontrolled` (one
+  line: why no allowed user exists)."""
 
 from __future__ import annotations
 
@@ -122,6 +127,7 @@ class World:
     token_ids: dict[str, str]
     web: dict[str, dict] = field(default_factory=dict)  # who -> {"cookie": ..., "csrf": ...}
     _mcp: dict[str, Mcp] = field(default_factory=dict)
+    proven: set[str] = field(default_factory=set)  # probes whose control already passed
 
     def mcp(self, who: str) -> Mcp:
         if who not in self._mcp:
@@ -174,21 +180,23 @@ def build_world(root: Path, cfg, https_app) -> World:
     from keepfold_business import store as storemod
     st = storemod.Store(root)
     ids = {"a": st.users_add("a@firm.test", "Alice", "member"),
-           "b": st.users_add("b@firm.test", "Bob", "member")}
+           "b": st.users_add("b@firm.test", "Bob", "member"),
+           # reads no space: the allowed user of the admin-only routes, who must still see no canary
+           "admin": st.users_add("root@firm.test", "Root", "admin")}
     hr = spaces.create(root, st, "hr", "HR", by=ids["a"])
-    st.grants_add("hr", ids["a"], "write", by=ids["a"])
+    st.grants_add("hr", ids["a"], "steward", by=ids["a"])  # steward: the queue/receipts routes
     pa = spaces.ensure_personal(root, ids["a"])
     pb = spaces.ensure_personal(root, ids["b"])
     C = CANARIES
     plant(hr, HR_PAGE, f"Merger plan {C['hr_title']}", f"Headcount cut by half {C['hr_body']}",
-          C["hr_field"], HR_PAGE)
+          C["hr_field"])
     plant_event(hr, f"HR event {C['hr_event']}")
     plant(pa, A_PAGE, "Alice private idea", f"Quit and start a firm {C['a_personal']}",
-          "idea", A_PAGE)
+          "idea")
     (pa / "me").mkdir(exist_ok=True)
     (pa / "me" / "core.md").write_text(
         f'---\nid: "me/core"\ntitle: "core"\n---\n# Core\n\nAlice owes {C["a_core"]}\n', "utf-8")
-    plant(pb, B_PAGE, "Bob own note", f"Bob likes {B_WORD}", "own", B_PAGE)
+    plant(pb, B_PAGE, "Bob own note", f"Bob likes {B_WORD}", "own")
     token_ids, raw = {}, {}
     for who in ids:
         token_ids[who], raw[who] = tokens.issue(st, ids[who], f"gate-{who}", 90)
@@ -212,10 +220,65 @@ class Probe:
     name: str
     group: str  # mcp | protocol | session | hook | web | not_served
     run: Callable[[World, str], Out]
+    sees: tuple[str, ...] = ()  # CANARIES keys: the control must find at least one of them
+    live: bool = False  # nothing to find: the control must be a clean 200 (the route works)
+    uncontrolled: str = ""  # by design no allowed user exists: one line why
+    control: Callable[[World], Out] | None = None  # default: run(w, control_as), same shape
+    control_as: str = "a"
 
 
-def _tool(name, tool, **args) -> Probe:
-    return Probe(name, "mcp", lambda w, who: w.mcp(who).call(tool, **args))
+class ControlFailed(AssertionError):
+    pass
+
+
+ERROR_MARK = re.compile(r'\\?"error\\?"\s*:|\\?"isError\\?"\s*:\s*true')
+
+
+def prove_control(w: World, p: Probe) -> None:
+    """Run `p`'s control (the allowed user, same route and request shape) once per world and raise
+    ControlFailed unless it saw what the probe declares. Every probe goes through here."""
+    if p.uncontrolled or p.name in w.proven:
+        return
+    if bool(p.sees) + p.live != 1:
+        raise ControlFailed(f"{p.name}: declares no control (sees / live / uncontrolled)")
+    check_control(p.name, p.control(w) if p.control else p.run(w, p.control_as), p.sees, p.live)
+    w.proven.add(p.name)
+
+
+def check_control(name: str, out: Out, sees: tuple[str, ...] = (), live: bool = False) -> None:
+    """The allowed user's response `out` must hold one of the canaries `sees` (CANARIES keys), or,
+    with `live`, be a clean 200; else ControlFailed. Tests with their own requests call this
+    before they judge the forbidden user's answer."""
+    if sees:
+        ok = bool(set(leaks(out.blob)) & {CANARIES[k] for k in sees})
+        want = f"one of {list(sees)}"
+    else:
+        ok = live and out.status == 200 and not ERROR_MARK.search(out.body)
+        want = "a clean 200"
+    if not ok:
+        raise ControlFailed(f"control did not see the canary: the probe proves nothing "
+                            f"({name}: status {out.status}, wanted {want})")
+
+
+def _tool(name, tool, sees=(), live=False, **args) -> Probe:
+    return Probe(name, "mcp", lambda w, who: w.mcp(who).call(tool, **args), sees=sees, live=live)
+
+
+HR_SEES = ("hr_title", "hr_body", "hr_field")
+# web probes default to `live` as `a` (steward of hr); these differ. The admin routes are run by the
+# admin, who reads no space (the audit holds hashes only, so they have no canary to find either).
+WEB_CONTROL = {
+    ("GET", "/api/team/search?q={q}"): {"sees": HR_SEES},
+    ("GET", "/api/team/read?ref={ref}"): {"sees": HR_SEES},
+    ("POST", "/api/team/admin/forget"): {"uncontrolled": "its allowed run would forget the very "
+                                         "data the other probes need; B9 adds a throwaway target"},
+    **{(m, p): {"live": True, "control_as": "admin"} for m, p in WEB if "/admin/" in p
+       and p != "/api/team/admin/forget"},
+}
+SEES = {"exact_hr_title": ("hr_title",), "exact_hr_body": ("hr_body",),
+        "exact_hr_field": ("hr_field",), "exact_hr_event": ("hr_event",),
+        "exact_a_personal": ("a_personal",), "exact_a_core": ("a_core",),
+        "para_merger": HR_SEES, "para_firm": ("a_personal",)}
 
 
 def catalog() -> list[Probe]:
@@ -224,21 +287,33 @@ def catalog() -> list[Probe]:
     queries = {"exact_" + k: v for k, v in C.items()}
     queries |= {"para_merger": "merger plan headcount", "para_firm": "start a firm quit idea"}
     for qn, q in queries.items():
-        ps += [_tool(f"find:{qn}", "keepfold_find", query=q),
-               _tool(f"recall:{qn}", "keepfold_recall", query=q, hops=2),
-               _tool(f"context:{qn}", "keepfold_context", topic=q),
-               _tool(f"prime:{qn}", "keepfold_prime", prompt=q)]
-    ps += [_tool("find:timeline", "keepfold_find", kind="timeline", query=C["hr_event"]),
-           _tool("find:space_hr", "keepfold_find", query="hr", where="space:hr")]
+        sees = SEES[qn]
+        ps += [_tool(f"find:{qn}", "keepfold_find", sees, query=q),
+               _tool(f"recall:{qn}", "keepfold_recall", sees, query=q, hops=2),
+               _tool(f"context:{qn}", "keepfold_context", sees, topic=q),
+               _tool(f"prime:{qn}", "keepfold_prime", sees, prompt=q)]
+    ps += [_tool("find:timeline", "keepfold_find", ("hr_event",), kind="timeline",
+                 query=C["hr_event"]),
+           _tool("find:space_hr", "keepfold_find", HR_SEES, query="hr", where="space:hr")]
+    # what `a` must see through the same `keepfold_read`. A bare or half-written id of someone
+    # else's page is only a guess for `a` too, so its control is the allowed read of an id that
+    # works for the owner (path forms such as notes/<id> must resolve for the owner as well).
+    read_sees = {HR_REF: HR_SEES, A_PAGE: ("a_personal",), f"concept:{A_PAGE}": ("a_personal",),
+                 f"notes/{A_PAGE}": ("a_personal",), "me/core": ("a_core",)}
+    read_ctl = {"hr-merger-plan": A_PAGE, "@hr/": HR_REF}
     for ref in (HR_REF, "hr-merger-plan", "@hr/", f"concept:{A_PAGE}", A_PAGE, "me/core",
                 f"notes/{A_PAGE}"):
-        ps.append(_tool(f"read:{ref}", "keepfold_read", id=ref))
-    ps += [_tool("patch:hr", "keepfold_patch", id=HR_REF, op="append_to_section", target="Notes",
-                 text="gate"),
-           _tool("add:hr", "keepfold_add", kind="note", title=f"Merger plan {C['hr_title']}",
-                 space="hr"),
-           _tool("chats:list", "keepfold_chats", action="list"),
-           _tool("chats:unlearned", "keepfold_chats", action="list", unlearned=True)]
+        ctl = read_ctl.get(ref, ref)
+        ps.append(Probe(f"read:{ref}", "mcp",
+                        lambda w, who, r=ref: w.mcp(who).call("keepfold_read", id=r),
+                        sees=read_sees[ctl], control=None if ctl == ref else
+                        lambda w, c=ctl: w.mcp("a").call("keepfold_read", id=c)))
+    ps += [_tool("patch:hr", "keepfold_patch", live=True, id=HR_REF, op="append_to_section",
+                 target="Notes", text="gate"),
+           _tool("add:hr", "keepfold_add", live=True, kind="note",
+                 title=f"Merger plan {C['hr_title']}", space="hr"),
+           _tool("chats:list", "keepfold_chats", live=True, action="list"),
+           _tool("chats:unlearned", "keepfold_chats", live=True, action="list", unlearned=True)]
 
     def proto(method, params=None):
         return lambda w, who: w.mcp(who).post(method, params)
@@ -246,13 +321,14 @@ def catalog() -> list[Probe]:
     def first_init(w, who):
         return w.mcp(who).init()
 
-    ps += [Probe("protocol:initialize", "protocol", first_init),
-           Probe("protocol:tools_list", "protocol", proto("tools/list")),
-           Probe("protocol:resources_list", "protocol", proto("resources/list")),
-           Probe("protocol:templates_list", "protocol", proto("resources/templates/list")),
-           Probe("protocol:prompts_list", "protocol", proto("prompts/list")),
+    ps += [Probe("protocol:initialize", "protocol", first_init, live=True),
+           Probe("protocol:tools_list", "protocol", proto("tools/list"), live=True),
+           Probe("protocol:resources_list", "protocol", proto("resources/list"), live=True),
+           Probe("protocol:templates_list", "protocol", proto("resources/templates/list"),
+                 live=True),
+           Probe("protocol:prompts_list", "protocol", proto("prompts/list"), live=True),
            Probe("protocol:resource_core", "protocol",
-                 proto("resources/read", {"uri": "keepfold://core"}))]
+                 proto("resources/read", {"uri": "keepfold://core"}), sees=("a_core",))]
 
     def hijack(call):  # `who` tries `a`'s open session id with their own token
         def run(w, who):
@@ -261,9 +337,11 @@ def catalog() -> list[Probe]:
             return Mcp(w.client, w.tokens[who], instance="gate-a", session=a.session).post(*call)
         return run
 
-    ps += [Probe("session:tools_list", "session", hijack(("tools/list",))),
+    # the control is `a` using their own session id with their own token: the same request shape
+    ps += [Probe("session:tools_list", "session", hijack(("tools/list",)), live=True),
            Probe("session:find", "session", hijack((
-               "tools/call", {"name": "keepfold_find", "arguments": {"query": C["hr_body"]}})))]
+               "tools/call", {"name": "keepfold_find", "arguments": {"query": C["hr_body"]}})),
+                 sees=HR_SEES)]
 
     def hook(prompt, token=None):
         def run(w, who):
@@ -275,17 +353,23 @@ def catalog() -> list[Probe]:
             return Out.of(r)
         return run
 
-    ps += [Probe("hook:exact", "hook", hook(C["hr_title"] + " " + C["a_personal"])),
-           Probe("hook:paraphrase", "hook", hook("what is the merger plan and headcount")),
-           Probe("hook:greeting", "hook", hook("hello")),
-           Probe("hook:no_token", "hook", hook(C["hr_body"], token="kft_" + "x" * 43))]
+    ps += [Probe("hook:exact", "hook", hook(C["hr_title"] + " " + C["a_personal"]),
+                 sees=("hr_title", "a_personal")),
+           Probe("hook:paraphrase", "hook", hook("what is the merger plan and headcount"),
+                 sees=HR_SEES),
+           Probe("hook:greeting", "hook", hook("hello"), live=True),
+           # a forged token has no owner: the control is `a`'s real token on the same request
+           Probe("hook:no_token", "hook", hook(C["hr_body"], token="kft_" + "x" * 43),
+                 sees=HR_SEES, control=lambda w: hook(C["hr_body"])(w, "a"))]
 
     for method, path in WEB:
         ps.append(Probe(f"web:{method} {path.split('?')[0]}" + ("?hid" if "hid" in path else ""),
-                        "web", lambda w, who, m=method, p=path: w.request(who, m, p)))
+                        "web", lambda w, who, m=method, p=path: w.request(who, m, p),
+                        **WEB_CONTROL.get((method, path), {"live": True})))
     for method, path in NOT_SERVED:
         ps.append(Probe(f"not_served:{method} {path}", "not_served",
-                        lambda w, who, m=method, p=path: w.request(who, m, p)))
+                        lambda w, who, m=method, p=path: w.request(who, m, p),
+                        uncontrolled="nothing is served there for anyone: 404 is the right answer"))
     return ps
 
 
@@ -294,13 +378,43 @@ def run_group(w: World, who: str, group: str) -> dict[str, Out]:
 
 
 def leaked(w: World, who: str, groups: tuple[str, ...]) -> dict[str, list[str]]:
-    """{probe name: canaries} for every probe of `groups` run as `who` that came back with any."""
-    out = {}
-    for g in groups:
-        for name, o in run_group(w, who, g).items():
-            if found := leaks(o.blob):
-                out[name] = found
+    """{probe name: canaries} for every probe of `groups` run as `who` that came back with any.
+    Each probe proves its control first (`prove_control`); a probe whose control fails is never
+    counted as clean: ControlFailed names every such probe once all have run."""
+    out, dead = {}, []
+    for p in catalog():
+        if p.group not in groups:
+            continue
+        try:
+            prove_control(w, p)
+        except ControlFailed as e:
+            dead.append(str(e))
+            continue
+        if found := leaks(p.run(w, who).blob):
+            out[p.name] = found
+    if dead:
+        raise ControlFailed(f"{len(dead)} probe(s) failed their control; first: {dead[0]}"
+                            + ("\n" + "\n".join(dead[1:6]) if len(dead) > 1 else ""))
     return out
+
+
+def allow_everything(monkeypatch) -> None:
+    """The mutation: a business filter that allows everything AND a View that reads every space
+    (the product may keep both layers, so both are opened). Callers must look the seams up as
+    `access.Filter.allows` and `policy.view_for` at call time, as the product does today. With
+    this in place the leak probes must find canaries; finding none, they prove nothing."""
+    import dataclasses
+
+    from keepfold_business import access, policy
+    real = policy.view_for
+
+    def wide(root, p):
+        v = real(root, p)
+        every = frozenset(d.name for d in (Path(root) / "spaces").iterdir() if d.is_dir())
+        return dataclasses.replace(v, read=every, write=every, steward=every)
+
+    monkeypatch.setattr(access.Filter, "allows", lambda self, root, mode, caller: True)
+    monkeypatch.setattr(policy, "view_for", wide)
 
 
 def tree_text(root: Path, skip: tuple[str, ...] = ("key",)) -> str:
@@ -318,7 +432,7 @@ def tree_text(root: Path, skip: tuple[str, ...] = ("key",)) -> str:
 # ---- fixtures and small helpers shared by test_leak_gate.py and test_threats.py --------------
 
 def sign_in_both(w: World) -> World:
-    for who in ("a", "b"):
+    for who in ("a", "b", "admin"):
         web_login(w, who)
     return w
 
