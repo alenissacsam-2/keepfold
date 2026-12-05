@@ -87,6 +87,9 @@ def init_root(root: Path, hosts: list[str] | None = None, port: int = cfgmod.DEF
     set_setting(root, "bootstrap_hash", hashlib.sha256(code.encode()).hexdigest())
     expires = (datetime.now(UTC) + timedelta(hours=BOOTSTRAP_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     set_setting(root, "bootstrap_expires", expires)
+    from keepfold_business import spaces  # lazy: spaces imports the core's cli
+
+    spaces.mark_team_root(root)  # a Vault(team_root) must not read members' vaults
     material = tls.ensure(root, cfg)
     if warn := core_doctor.lock_down(root / "server"):
         typer.echo(f"warning: {warn}", err=True)
