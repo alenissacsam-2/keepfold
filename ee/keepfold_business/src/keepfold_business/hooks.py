@@ -18,8 +18,8 @@ keepfold_chats and reads no live chat log."""
 from __future__ import annotations
 
 import importlib
-import re
 import logging
+import re
 from pathlib import Path
 
 import anyio
@@ -71,7 +71,7 @@ def unecho(name: str, kwargs: dict, out):
     if not said:
         return out
     words = re.compile("|".join(sorted({re.escape(w) for v in said
-                                        for w in [v, *re.findall(r"\w{3,}", v)]},
+                                        for w in [v, *re.findall(r"\w{5,}", v)]},
                                        key=len, reverse=True)), re.I)
 
     def scrub(x):

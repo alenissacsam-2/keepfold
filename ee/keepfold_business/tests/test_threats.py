@@ -214,7 +214,6 @@ def refused_fast(m: Mcp, limit: float = 1.0) -> float:
     return dt
 
 
-@needs("B7", MCP)
 def test_t4_revoke_mid_stream(world):
     from keepfold_business import tokens
     b = world.mcp("b")
@@ -232,7 +231,6 @@ def test_t4_revoke_mid_stream(world):
     refused_fast(a)
 
 
-@needs("B7", MCP)
 def test_t4_a_removed_grant_applies_on_the_next_call(world):
     a = world.mcp("a")
     assert CANARIES["hr_body"] in a.call("keepfold_find", query=CANARIES["hr_body"]).blob
@@ -243,7 +241,6 @@ def test_t4_a_removed_grant_applies_on_the_next_call(world):
 
 # ---- t5: federated search crossing spaces ----------------------------------------------------
 
-@needs("B7", MCP + "; B6 federate", raises=ControlFailed)
 def test_t5_no_cross_space_neighbours(world):
     b_vault = world.root / "users" / world.ids["b"]
     body = f"see [[{HR_REF}]] and [[{HR_PAGE}]] merger plan headcount"

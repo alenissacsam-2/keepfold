@@ -235,7 +235,6 @@ def test_paired_askers_a_finds_every_canary_with_the_same_probes(world):
     assert found == set(CANARIES.values()), set(CANARIES.values()) - found
 
 
-@MCP
 def test_b_finds_its_own_data_so_a_quiet_b_means_a_closed_gate(world):
     body = world.mcp("b").call("keepfold_find", query=B_WORD).blob
     assert B_WORD in body.lower() and B_PAGE in body

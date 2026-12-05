@@ -166,10 +166,19 @@ def test_shared_read_and_one_answer_for_forbidden_and_missing(team):
     got = result(a.call("keepfold_read", id="@hr/hr-plan"))
     assert got["id"] == "@hr/hr-plan" and HR_WORD in got["text"]
     missing = result(b.call("keepfold_read", id="@hr/no-such"))
-    assert missing["error"] == "unknown_id"
-    for ref in ("@hr/hr-plan", "@nospace/x", "@hr/../users/x"):
-        assert result(b.call("keepfold_read", id=ref)) == {
-            **missing, "message": missing["message"].replace("@hr/no-such", ref)}
+    assert missing["error"] == "unknown_id" and "no-such" not in json.dumps(missing)
+    for ref in ("@hr/hr-plan", "@nospace/x", "@hr/../users/x", "a-note", "me/core"):
+        assert result(b.call("keepfold_read", id=ref)) == missing  # never quotes the input
+
+
+def test_replies_never_quote_the_caller_s_input(team):
+    b = team.mcp["b"]
+    word = "plumquartzecho"
+    for tool, args in (("keepfold_context", {"topic": word}),
+                       ("keepfold_recall", {"query": word}),
+                       ("keepfold_find", {"query": word}),
+                       ("keepfold_read", {"id": word})):
+        assert word not in b.call(tool, **args).blob.lower(), tool
 
 
 def test_shared_writes_go_to_the_queue_and_refusals_are_alike(team):
@@ -182,7 +191,7 @@ def test_shared_writes_go_to_the_queue_and_refusals_are_alike(team):
     p2 = result(b.call("keepfold_patch", id="@hr/none", op="set_field", target="summary",
                        text="x"))
     assert p1["error"] == p2["error"] == "unknown_id"
-    assert p1["message"].replace("@hr/hr-plan", "R") == p2["message"].replace("@hr/none", "R")
+    assert p1 == p2
     # a may write hr: the call goes to the steward queue (B8), never straight into the space
     before = sorted(p.name for p in (team.root / "spaces" / "hr" / "notes").iterdir())
     out = result(a.call("keepfold_add", kind="note", title="A new plan", space="hr"))
