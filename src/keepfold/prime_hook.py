@@ -413,7 +413,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
             evs = list(EventLog(vault).iter_events())
             held = profiles.withheld(vault, scopes)
             parts, left = prime.core(vault, prompt, evs, datetime.now(UTC), held, xr, allow,
-                                     client, rank)
+                                     client, rank, seen is None)  # LETTERP: `letter`, first only
             if seen is None:
                 ids = [c for c, _ in delta.claim_lines(vault, parts)]
                 served, trimmed = xr["served"], xr["trimmed"]

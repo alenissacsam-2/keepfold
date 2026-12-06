@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from keepfold import access, cascade, claims, render, review, xray
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
@@ -28,6 +28,12 @@ PRIME_CAPS = {"profile": 250, "preferences": 800, "contract": 400, "related": 45
               "mistakes": 250, "learned": 250}
 # A21 (D2 L1): the newest unconfirmed guesses that match the prompt, outside the preference cap
 LEARNED_HEAD, LEARNED_MAX, LEARNED_PAGES = "Learned lately (ask)", 2, ("profile", "preferences")
+# LETTERP (PLAN §13.2 idea 2): the morning letter's lines (night.letter: counts and public hub
+# titles) once a day, in Learned lately after its guesses, whole lines within LETTER_MAX
+LETTER_MAX, LETTER_SAYS = 350, "The user's morning letter, served once today:"
+LETTER_ONLY = "Learned lately"  # the block's head with the letter and no guess (no "(ask)")
+LETTER_ID = "me/letter"  # its X-ray id: a prime that served it records served.letter
+NIGHT_SOURCE, NIGHT_FACTS = "night", "night_facts"  # night.record.SOURCE, night.extract.FACTS
 # me/core.md: the user's pinned lines, first in every prime, whole lines within this many chars
 CORE_MAX, CORE_HEAD = 500, "Core"
 # D19 §4.3: the owner's own safety lines, right after Core in every prime, whole lines within
@@ -821,9 +827,38 @@ def _use(vault: Vault, f: dict, events: list[dict], day: str) -> dict[str, int]:
     return {xray.claim(c): k.bit_length() for c, k in n.items() if k}
 
 
+def letter_lines(vault: Vault, events: list[dict], now: datetime) -> list[str]:
+    """LETTERP: the morning letter's lines for `now`'s Keepfold day (night.letter.build, then
+    Sunday's weekly line) as "- " lines; [] when a prime served them today already
+    (delta.letter_served) or the night wrote no event in the days the letter folds (the day
+    before; on a Sunday the week before). That check comes first, as the letter's fold pulls
+    numpy, which the hook's usual path never loads. shortcut: so a letter that holds only a
+    pass error (no night event) is not served; the Morning card and Status still show it."""
+    today = date.fromisoformat(local_day(now))
+    days = {(today - timedelta(days=k)).isoformat()
+            for k in range(1, 8 if today.weekday() == 6 else 2)}
+    if not any(e.get("day") in days and (e.get("source") == NIGHT_SOURCE or (
+            e.get("kind") == "change" and isinstance(p := e.get("payload"), dict)
+            and isinstance(c := p.get("change"), dict) and c.get("producer") == NIGHT_FACTS))
+               for e in events):
+        return []
+    from keepfold import delta
+    from keepfold.night import letter
+
+    try:
+        if delta.letter_served(vault, now):
+            return []
+        lt = letter.build(vault, now, events=events)
+    except Exception:  # noqa: BLE001  (the prime goes on without its letter)
+        return []
+    week = (lt.get("week") or {}).get("text")
+    return [f"- {ln['text']}" for ln in lt["lines"]] + ([f"- {week}"] if week else [])
+
+
 def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
          withheld: set[str] = frozenset(), xr: dict | None = None, allow=None,
-         client: str | None = None, rank: str | None = None) -> tuple[list[str], list[int]]:
+         client: str | None = None, rank: str | None = None,
+         letter: bool = False) -> tuple[list[str], list[int]]:
     """keepfold_prime's blocks before Related, and the budget left: (parts, [chars left]).
     Order: Core, Always (D19 §4.3, `always_lines`, out of the preferences cap), Profile, Goals
     (`goal_lines`, GOALS_MAX, outside the preferences cap),
@@ -836,7 +871,10 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     if given, gets the `served` and `trimmed` ids by block (keepfold.xray). `client`: the AI app
     asking (R5d, `cross_app`; None: not known). `rank` (D12 B4): "words" ranks Preferences by
     words even with a warm embedder; else (None, "meaning") by meaning when this process has
-    it (`similarity`). `xr` also gets the `rank` used."""
+    it (`similarity`). `xr` also gets the `rank` used. `letter` (LETTERP; the owner's full
+    prime and the hook's first; never with `allow`): the morning letter's lines
+    (`letter_lines`) follow Learned lately's guesses, inside their own untrusted_note, once a
+    day: `xr`'s `served.letter` marks them served (delta.letter_served)."""
     prompt = prompt[:PRIME_PROMPT]
     parts: list[str] = []
     left = [PRIME_MAX]
@@ -864,6 +902,17 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     slot = [c for _, c in got[:len(new)]]
     room = len(f"## {LEARNED_HEAD}\n{_wrap('me', chr(10).join(new))}") + 2 if new else 0
     left[0] -= room
+    # LETTERP: the letter's room is kept from the start too, its first whole lines that fit
+    keep: list[str] = []
+    # it covers the whole vault, so an app with its own profile (`allow`) gets none
+    for ln in letter_lines(vault, events, now) if letter and allow is None else ():
+        say = f"{LETTER_SAYS}\n{_wrap('letter', chr(10).join([*keep, ln]))}"
+        if len(f"## {LETTER_ONLY}\n{say}") + 2 > min(LETTER_MAX, left[0]):
+            break
+        keep.append(ln)
+    say = f"{LETTER_SAYS}\n{_wrap('letter', chr(10).join(keep))}" if keep else ""
+    lroom = len(f"## {LETTER_ONLY}\n{say}") + 2 if say else 0
+    left[0] -= lroom
     summary = "" if "profile" in withheld else profile_summary(
         vault, local_day(now), served, waits | set(slot) | kept, prompt)
     if summary:
@@ -910,9 +959,15 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
             more(len(rows) - len(prefs), "preference"))
     elif n := len(withheld & {"preferences", "personality"}):
         put("Preferences", WITHHELD.format(n=n))  # no "not recorded" nag: /keepfold home asks
-    left[0] += room
+    left[0] += room + lroom
     if new:
         put(LEARNED_HEAD, "\n".join(new), "me", PRIME_CAPS["learned"])
+    if say and new and parts and parts[-1].startswith(f"## {LEARNED_HEAD}\n"):
+        parts[-1] += f"\n{say}"  # Keepfold's own line, then the letter in its own note
+        left[0] -= len(say) + 1
+    elif say:
+        parts.append(f"## {LETTER_ONLY}\n{say}")
+        left[0] -= len(parts[-1]) + 2
     if attempt:
         put(ATTEMPT_HEAD, attempt)
     if xr is not None:
@@ -927,6 +982,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
                         "always": [c for _, c, _ in always if c] * (ALWAYS_HEAD in heads),
                         "profile": lines or ["me/profile"] * ("Profile" in heads),
                         "learned": slot,
+                        "letter": [LETTER_ID] if say else [],
                         "goals": [c for _, c in goals if c] * (GOALS_HEAD in heads),
                         "preferences": [r[6] for r in rows[:len(prefs)] if r[6]],
                         "contract": ["me/teaching-contract"] * (

@@ -213,7 +213,7 @@ class PrimeTools:
         evs = list(self.log.iter_events())
         parts, left = ([], [PRIME_MAX]) if related_only else prime.core(
             self.vault, prompt, evs, self._now(), self._withheld(), xr, self._allow(),
-            self.sessions.client)
+            self.sessions.client, letter=self.role == "owner")  # LETTERP: never a reader
         put = prime.putter(parts, left)
         self._refresh_index()
         # RR-5: the coverage line goes last, its room kept from the start

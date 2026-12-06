@@ -13,6 +13,7 @@ import json
 import re
 
 from keepfold import claims, prime, seams, xray
+from keepfold.events import local_day, parse_ts
 from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA, _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold.vault import HEADING_RE, VaultError, is_private
@@ -117,6 +118,27 @@ def playbooks(vault, prompt: str, seen, scopes, events: list[dict]) -> tuple[str
     legend = f" {prime.LEGEND}" if any(ln.endswith(_ASK) for ln in keep) else ""
     body = _wrap("playbooks", "\n".join(keep))
     return f"{BOOK_HEAD}{legend}\n{body}\n{prime.PLAYBOOK_SAYS}", ids
+
+
+def letter_served(vault, now) -> bool:
+    """LETTERP: did a prime already serve the morning letter on `now`'s Keepfold day? A fold
+    over the X-ray ring: a prime that reached the app records `served.letter`
+    (prime.LETTER_ID), and only the owner's full keepfold_prime and the hook's first prime
+    serve it (a later turn's delta and the app's dry run record none), so nothing new is
+    stored. shortcut: past xray.CAP calls in one day that row leaves the ring and the letter
+    comes once more; keep a day marker if that ever matters."""
+    day = local_day(now)
+    for r in reversed(xray.rows(vault)):
+        try:
+            when = local_day(parse_ts(str(r.get("ts"))))
+        except (TypeError, ValueError):
+            continue
+        if when < day:  # the ring is in time order: the rest is older
+            return False
+        s = r.get("served")
+        if when == day and isinstance(s, dict) and s.get("letter"):
+            return True
+    return False
 
 
 def related(pairs: list[tuple[str, str]]) -> tuple[str, list[str]]:
