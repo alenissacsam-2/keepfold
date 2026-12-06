@@ -42,6 +42,8 @@ ALLOWED = {
                  "copies removed by Uninstall Keepfold…",
     "zotero.py": "copies Zotero's database into a temp folder to read it; never the vault",
     "anki.py": "copies Anki's collection into a temp folder to read it; never the vault",
+    "hermes_import.py": "copies Hermes' state.db and its WAL into a tempfile.TemporaryDirectory to "
+                        "read them; never the vault",
 }
 
 
