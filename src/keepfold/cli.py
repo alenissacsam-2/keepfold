@@ -2077,11 +2077,13 @@ def restore(zip_path: Annotated[Path, typer.Argument(metavar="ZIP", help="A back
             = None,
             vault: VaultOpt = None) -> None:
     """Unpack a backup zip into a new or empty folder, never over a vault; the restored vault
-    gets its own vault id."""
+    gets its own vault id, and what you forgot in the vault it is restored beside stays
+    forgotten."""
     if dest is None:
         root = _vault(vault).root
         dest = root.parent / f"{root.name}-restored-{datetime.now():%Y%m%d-%H%M}"
-    out = backup_mod.restore(zip_path, dest)
+    beside = _tomb_vault(vault)  # its forget ledger (R17b); none on a device with no vault yet
+    out = backup_mod.restore(zip_path, dest, ledger_from=beside.root if beside else None)
     typer.echo(f"Restored to {out}. To use it, open the Keepfold app, Notes folder, Use this "
                f'folder; or run: keepfold init "{out}" --default')
 

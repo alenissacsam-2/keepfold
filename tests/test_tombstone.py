@@ -1,4 +1,4 @@
-"""R17: a forget leaves a tombstone of hashes, and every import path asks it first, so importing the
+"""R17: a forget leaves fingerprints, and every import path asks them first, so importing the
 same chat export, notes, calendar or browsing history again never brings the text back."""
 
 import json
@@ -39,6 +39,11 @@ def _files_with(root, home, *needles):
                 if any(n.lower().encode() in data for n in needles):
                     out.append(p.relative_to(base.parent).as_posix())
     return sorted(out)
+
+
+def _ledger_text(root) -> str:
+    """The forget ledger's files (events/YYYY/MM/redact.jsonl), as they are on disk."""
+    return "".join(p.read_text("utf-8") for p in sorted(root.glob("events/*/*/redact.jsonl")))
 
 
 def _export(tmp_path):
@@ -98,13 +103,16 @@ def test_a_forgotten_page_and_phrase_stay_gone_when_the_export_is_imported_again
     (bike,) = chats.export_root().rglob("bbbbbbbb-2222.jsonl")
     assert "graph theory" in bike.read_text("utf-8")  # the rest of that chat came in again
 
-    # the tombstone: a prefix and a hash each, no text
-    raw = (root / tombstone.FILE).read_text("utf-8")
-    assert all(re.fullmatch(r"[aolsch]\d*:[0-9a-f]{16,24}", e) for e in json.loads(raw)["gone"])
+    # the ledger: a prefix and a keyed fingerprint each, no text
+    raw = _ledger_text(root)
+    fps = [x for ln in raw.splitlines() for x in json.loads(ln)["payload"]["fp"]]
+    assert fps and all(re.fullmatch(r"[aolschpkw]\d*:[0-9a-f]{24}", e) for e in fps)
     assert not re.search(r"enfield|siddiqui|hunter|farah", raw, re.I)
 
-    # without the tombstone the same import brings the text back: the test is not vacuous
-    (root / tombstone.FILE).unlink()
+    # without the ledger the same import brings the text back: the test is not vacuous
+    for p in root.glob("events/*/*/redact.jsonl"):
+        p.unlink()
+    tombstone._LEDGER.clear()
     _import(v, z)
     assert _files_with(root, home, PHRASE, ALONE)
 
@@ -191,7 +199,7 @@ def test_a_forgotten_site_is_not_imported_again(root, home, tmp_path):
     run()
     assert _files_with(root, home, "lichess", "new study") == []
     assert _files_with(root, home, "chess.com")  # the other site is kept
-    assert not re.search(r"lichess", (root / tombstone.FILE).read_text("utf-8"), re.I)
+    assert not re.search(r"lichess", _ledger_text(root), re.I)
 
 
 def test_a_forgotten_category_site_is_not_imported_again(root, home, tmp_path):

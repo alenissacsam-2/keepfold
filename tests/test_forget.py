@@ -176,6 +176,8 @@ def test_redacted_events_still_fold_void_and_undo(root):
     assert "1 events redacted" in out
     after = list(EventLog(Vault(root)).iter_events())
     assert CANARY not in json.dumps(after) and _levels(root) == lv
+    assert {e["session"] for e in after if e["kind"] == "redact"} == {"redact"}  # the ledger
+    after = [e for e in after if e["kind"] != "redact"]
     assert [{k: e[k] for k in sorted(e) if k != "payload"} for e in after] == [
         {k: e[k] for k in sorted(e) if k != "payload"} for e in before]
     graded = next(e for e in after if e["id"] == ev1)

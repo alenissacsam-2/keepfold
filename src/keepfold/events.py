@@ -1,6 +1,9 @@
 """Append-only evidence log: events/YYYY/MM/<session>.jsonl (docs/tools.md "Event").
 
-Server-stamped fields never come from `fields`; reads skip torn or invalid lines.
+Server-stamped fields never come from `fields`; reads skip torn or invalid lines. Every read
+honours the redaction ledger (R17b, keepfold.tombstone: the `redact` events of session
+"redact"): text a forget took is served as "[forgotten]", also in events another device or a
+restored backup brought in before that device saw the forget.
 """
 
 from __future__ import annotations
@@ -16,14 +19,14 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
-from keepfold import seams
+from keepfold import seams, tombstone
 from keepfold.vault import ID_RE, Vault, VaultError, check_day, invalid, scan_secrets
 
 log = logging.getLogger(__name__)
 
 SOURCES = {"tutor", "self", "external", "imported", "run", "safety_net", "night"}
 KINDS = {"ask", "grade", "log", "taught", "void", "remap", "resume", "close", "open",
-         "change"}
+         "change", "redact"}  # redact: the forget ledger (keepfold.tombstone), never a client's
 MODES = {"home", "learn", "short", "review", "log", "about", "week", "ambient", "capture",
          "reflect",
          "project", "save", "history", "sweep", "mock",
@@ -35,7 +38,7 @@ STUDY_MODES = frozenset({"home", "learn", "short", "review", "log", "reflect",
 _ID = ID_RE.pattern[1:-1]
 OBJECT_RE = re.compile(
     rf"^(concept|problem|assessment|application|mistake|inbox|area|domain):{_ID}$")
-SESSION_RE = re.compile(r"^(s_[0-9A-HJKMNP-TV-Z]{26}|cli|import)$")
+SESSION_RE = re.compile(r"^(s_[0-9A-HJKMNP-TV-Z]{26}|cli|import|redact)$")
 
 SERVER_FIELDS = {"id", "key", "ts", "day", "session", "kind", "mode", "source",
                  "predicted_p", "grader", "schema"}
@@ -251,6 +254,62 @@ def _extend(path: Path, key, p: _Parsed, data: bytes, skip: int) -> _Parsed:
 
 
 _WARNED: set[str] = set()  # conflict copies already warned about: once per file
+# event file -> (tombstone, {id(event): (event, its redaction)}): each event is redacted once
+# per ledger in a process, not on every read
+_RED: dict[str, tuple[tombstone.Tombstone, dict[int, tuple[dict, dict]]]] = {}
+_LOCKED: set[frozenset] = set()  # missing key ids already warned about
+# an event file unchanged this long that holds nothing forgotten is recorded so (tombstone.clean)
+# and not read for it again; a busy one (today's appends) is checked in each process
+STABLE_S = 600
+
+
+def _ledger(files) -> tombstone.Tombstone:
+    """The tombstone of the ledger events in `files` (the redact*.jsonl ones), under this
+    device's keys."""
+    t = tombstone.of(ev for path, _, view in files
+                     if os.path.basename(path).startswith(tombstone.SESSION) for ev in view)
+    if t.missing and t.missing not in _LOCKED:
+        _LOCKED.add(t.missing)
+        log.warning("this device lacks the redaction key %s, so events another device brought "
+                    "in are served unchecked", ", ".join(sorted(t.missing)))
+    return t
+
+
+def _redacted(path: str, evs: list[dict], tomb: tombstone.Tombstone) -> list[dict]:
+    """`evs` (file `path`'s) as `tomb` redacts them: an event redacted for an earlier view under
+    the same ledger is reused (the memo holds it, so its id() is not reused meanwhile)."""
+    old, memo = _RED.get(path, (None, {}))
+    if old is not tomb:
+        memo = {}
+    new, out = {}, []
+    for ev in evs:
+        hit = memo.get(id(ev))
+        if hit is None or hit[0] is not ev:
+            hit = (ev, tomb.event(ev))
+        new[id(ev)] = hit
+        out.append(hit[1])
+    _RED[path] = (tomb, new)
+    return out
+
+
+def _unforgotten(root: Path, files, tomb: tombstone.Tombstone) -> list:
+    """`files` with each view as `tomb` redacts it, but the files this device found holding
+    nothing forgotten under the same ledger before (`tombstone.clean`): they are not looked at.
+    A file found clean and unchanged for STABLE_S joins that record."""
+    known = tombstone.clean(root, tomb)
+    out, rec, grew, old = [], {}, False, (time.time() - STABLE_S) * 1e9
+    for path, key, view in files:
+        if known.get(path) == list(key):
+            rec[path] = list(key)
+        else:
+            red = _redacted(path, view, tomb)
+            if key[1] < old and red == view:
+                rec[path], grew = list(key), True
+            view = red
+        out.append((path, key, view))
+    if grew:  # files gone or changed leave the record
+        tombstone.clean(root, tomb, rec)
+    return out
 
 
 def _merged(files: list[tuple[str, tuple, list[dict]]], session: str | None = None) -> list[dict]:
@@ -306,14 +365,17 @@ class EventLog:
         # shortcut: shallow copies of each event guard top-level edits only; nested dicts are
         # shared and no caller mutates them. Deep-copy here if one ever must.
         if session is not None:  # its few files: merged and sorted afresh
-            out = [dict(ev) for ev in _merged(self._files(session), session)]
+            tomb = (tombstone.Tombstone() if session == tombstone.SESSION
+                    else _ledger(self._files(tombstone.SESSION)))
+            out = [tomb.event(ev) for ev in _merged(self._files(session), session)]
             out.sort(key=lambda e: (e["ts"], e["id"]))
             return iter(out)
         files = self._files()
-        sig = tuple((path, key) for path, key, _ in files)
+        tomb = _ledger(files)
+        sig = tuple((path, key) for path, key, _ in files) + ((tomb.ident,) if tomb else ())
         view = _VIEWS.get(str(self._dir()))
         if view is None or view[0] != sig:
-            evs = _merged(files)
+            evs = _merged(_unforgotten(self.vault.root, files, tomb) if tomb else files)
             evs.sort(key=lambda e: (e["ts"], e["id"]))
             _VIEWS[str(self._dir())] = view = (sig, evs)
         return map(dict.copy, view[1])  # copied as read: a cached view is never changed
@@ -415,6 +477,8 @@ class EventLog:
             raise invalid("session must be s_<ULID>, cli or import.")
         if kind not in KINDS:
             raise invalid(f"kind must be one of {', '.join(sorted(KINDS))}.")
+        if (kind == tombstone.KIND) != (session == tombstone.SESSION):  # the ledger stands apart
+            raise invalid("Only a forget writes redact events, and only to the redact session.")
         if source not in SOURCES:
             raise invalid(f"source must be one of {', '.join(sorted(SOURCES))}.")
         if mode is not None and mode not in MODES:
@@ -443,7 +507,8 @@ class EventLog:
                 if _what(old) != _what({"kind": kind, **fields}):  # a retry repeats the call
                     raise invalid("This key is already used by a different call; use a new "
                                   "key (or none).")
-                return dict(old)  # a copy: the cached event is shared
+                # a copy (the cached event is shared), redacted as every read is
+                return _ledger(self._files(tombstone.SESSION)).event(old)
             eid = self._new_id(now)
             event = {"id": eid, "key": eid if key is None else key,
                      "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "day": local_day(now),
@@ -457,6 +522,8 @@ class EventLog:
             if grader is not None:
                 event["grader"] = grader
             event["schema"] = 1
+            if kind != tombstone.KIND:  # what a forget took is not written again either
+                event = tombstone.of(tombstone.ledger(self.vault)).event(event)
             self._write(event)
         return event
 

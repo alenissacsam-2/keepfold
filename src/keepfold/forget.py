@@ -40,9 +40,11 @@ Where a page's or line's text can sit, and how a forget clears it:
   Cursor, VS Code, Codex's AGENTS.md): rewritten through `targets.refresh_rules`, and the
   backup that rewrite makes is deleted (it holds only the old block beyond what the file
   keeps); older backups are named in `left` while they hold the text.
-- the tombstone (`keepfold.tombstone`, .keepfold/tombstones.json): hashes of the swept phrases,
-  the page's imported sha and origin, its chats and a browse forget's hosts, written first and
-  kept out of the sweep, so importing the same export, notes or history again leaves it out; the
+- the ledger (`keepfold.tombstone`, R17b: `redact` events in events/YYYY/MM/redact.jsonl):
+  keyed fingerprints of the swept phrases, the page's path, imported sha and origin, a claim
+  line's id, its chats and a browse forget's hosts, written first and kept out of the sweep, so
+  importing the same export, notes or history again leaves it out, every event read redacts by
+  it, and a restore or another device's sync re-applies it (`reapply`, `reapply_due`); the
   receipt says so. It never holds text.
 A page's id is never swept as a substring: only a string that equals it, or its link forms
 ([[id]], [[id|...]], <folder>/<id>). A title, a line's text or a //forget's words are swept
@@ -73,19 +75,16 @@ log = logging.getLogger(__name__)
 
 MARK = "[forgotten]"
 MIN_TEXT, MIN_CHAT = 4, 12  # characters; a page title like "Math" is never swept from chats
-# event fields kept as written: the ids levels, voids and the review fold over, at any depth
-# (a payload's `concept` too) ...
-FOLD = frozenset({"kind", "ref", "object", "also", "problem", "mistakes", "targets_mistakes",
-                  "concept", "assessment", "claim"})
-# ... and at the top the server-stamped fields and the event's place
-KEEP = FOLD | {"id", "ts", "day", "session", "mode", "source", "schema", "predicted_p",
-               "grader"}
+# event fields kept as written (the fold's ids, the server-stamped fields): one list, shared
+# with the redaction every event read makes
+FOLD, KEEP = tombstone.FOLD, tombstone.KEEP
 OWN_DIRS = ("sessions", "rollups")  # pages Keepfold writes itself (chat pages: from the ledger)
 OWN_FILES = ("log.md", "Today.md", "index.md", "inbox.md")
 SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are named in `left`)
 # the snapshot is written again; watch-files.json keys each watched file by its path, and a
 # dropped key would read the file as new and bring a forgotten page back (`left` says so)
-UNSWEPT = ("index-snapshot.json", "watch-files.json", "tombstones.json")
+UNSWEPT = ("index-snapshot.json", "watch-files.json")
+APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids applied here}
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
 NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
 DBS = (".keepfold/vectors.db", STATE, NIGHT)
@@ -134,7 +133,8 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     refs = {rel.removesuffix(".md"): kind}  # people/<slug> for a person
     removed: dict = {}
     chats = _chat_ledger(vault, note.id)
-    held = tombstone.add(vault, _page_hashes(note, chats))  # before its page or chats go
+    held = tombstone.add(vault, {*_page_hashes(note, chats), tombstone.page_entry(rel)},
+                         "page")  # before its page or chats go
     if kind == "person":
         removed.update(people.drop_voice(vault, people.PREFIX + note.id))
     # its names, from chats too; a chat page's own chat goes whole (`_drop_chats`)
@@ -162,6 +162,7 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     pg = rows[0]["page"]
     path = vault.root / "me" / f"{pg}.md"
     gone: list[dict] = []
+    tombstone.add(vault, [tombstone.claim_entry(pg, cid)], "line")  # a restore drops it again
 
     def change(text: str) -> str:
         new, got = claims.drop(text, pg, cid)
@@ -197,6 +198,7 @@ def run_due(vault: Vault) -> list[dict]:
     Keepfold app's periodic pass runs this. The receipts."""
     from keepfold.events import EventLog
 
+    reapply_due(vault)  # another device's forgets, synced in, first
     evlog, out = EventLog(vault), []
     for e in due(evlog.iter_events()):
         p = e["payload"]
@@ -220,10 +222,10 @@ def browse(vault: Vault, rule, what: str) -> dict:
     from keepfold.browse import sites
 
     seams.check(vault.root, "write")
-    held = tombstone.add(vault, tombstone.host_entries(rule.hosts))  # before an import can run
+    held = tombstone.add(vault, tombstone.host_entries(rule.hosts), "browse")  # before an import
     dropped: set[str] = set()  # a category's sites: their hosts join the tombstone
     removed = Counter(bf.purge(vault, rule, hosts=dropped))
-    held += tombstone.add(vault, tombstone.host_entries(dropped))
+    held += tombstone.add(vault, tombstone.host_entries(dropped), "browse")
     removed.update({k: n for k, n in _finish(vault).items() if k != "index"})  # adds
     with sites.busy(vault, bf.FORGET_WAIT_S):
         removed["compacted"] += sum(_compact(p) for p in _stores(vault.root, BROWSE_DBS))
@@ -453,25 +455,34 @@ def _rewrite(vault: Vault, p: Path, fix, needles) -> int:
 def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=()) -> dict:
     """Every store's copies of `texts` (those `_texts` keeps), `hashes` and the pages `refs`,
     one file at a time; counts."""
-    root, out = vault.root, {}
+    out = {}
     own, chat = _texts(texts, names, more)
     pat, chat_pat = _pattern(own, refs), _pattern(chat, refs, exact=False)
-    if n := tombstone.add(vault, tombstone.phrases(own, chat)):  # first: an import then skips it
+    # first: an import then skips it
+    if n := tombstone.add(vault, tombstone.phrases(own, chat), "phrases"):
         out["tombstone"] = n
     if pat is None and not hashes:
         return out
-    needles = _needles(own, refs, hashes)
 
     def event(ev):
         if not isinstance(ev, dict):
             return pat.sub(MARK, ev) if pat else ev
+        if ev.get("kind") == tombstone.KIND:  # the ledger: fingerprints, never text
+            return ev
         return {k: v if k in KEEP else _scrub(v, pat, hashes, FOLD) for k, v in ev.items()}
 
+    return out | _walk(vault, event, pat, chat_pat, hashes, _needles(own, refs, hashes),
+                       _needles(chat, refs))
+
+
+def _walk(vault: Vault, event, pat, chat_pat, hashes, needles, chat_needles) -> dict:
+    """`_sweep`'s pass over every store, one file at a time: each event through `event`, the
+    rest by `pat` (`chat_pat` for chats) and `hashes`; `needles` skip files unread. Counts."""
+    root, out = vault.root, {}
     ledger = _ledger_pages(vault)  # before the events are rewritten: a warm parse, not a re-read
     for p in sorted((root / "events").glob("*/*/*.jsonl")):
         if n := _rewrite(vault, p, event, needles):
             out["events"] = out.get("events", 0) + n
-    chat_needles = _needles(chat, refs)
     mine = [*(root / f for f in OWN_FILES),
             *(p for d in OWN_DIRS for p in (root / d).rglob("*.md"))]
     chat_pages = [*(root / CHAT_ARCHIVE).glob("*.md"), *ledger]
@@ -547,6 +558,100 @@ def _cache_fix(pat, hashes):
     """`_lines`'s fix for a .keepfold JSONL cache: an object scrubbed, a bare text swept."""
     return lambda o: _scrub(o, pat, hashes) if not isinstance(o, str) else (
         pat.sub(MARK, o) if pat else o)
+
+
+# ---- the ledger again (R17b) ------------------------------------------------------------------
+
+class _Gone:
+    """A tombstone standing in for `_walk`'s regex: `sub` redacts, `search` tells; a bare id
+    stays, as `Tombstone.scrub` keeps it."""
+
+    def __init__(self, tomb: tombstone.Tombstone, chat: bool):
+        self.tomb, self.chat = tomb, chat
+
+    def sub(self, _mark: str, s: str) -> str:
+        return s if ID_RE.fullmatch(s) else self.tomb.redact(s, self.chat)
+
+    def search(self, s: str) -> bool:
+        return self.sub(MARK, s) != s
+
+
+def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
+    """The ledger applied again to a vault that may still hold what it took (a restored backup,
+    another device's files): pages a forget took and claim lines it dropped go again, each
+    forgotten phrase is swept from the stores a forget sweeps (`_walk`), and the index
+    snapshot and vectors are made again. Counts; nothing to do with an empty ledger.
+    VaultError(key_missing) when this device lacks a key the ledger names. The AI apps' rules
+    files are left alone: a restore's folder is not the vault they point at."""
+    from keepfold import claims, people, relink
+
+    seams.check(vault.root, "write")
+    tomb = tomb or tombstone.load(vault)
+    if not tomb:
+        return {}
+    out, root = Counter(), vault.root
+    for kind in vault.KIND_DIRS:
+        for d in vault.dirs(kind):
+            for p in sorted((root / d).glob("*.md")):
+                if kind in NOT_PAGES or not tomb.page(p.relative_to(root).as_posix()):
+                    continue
+                if kind == "person":
+                    out.update(people.drop_voice(vault, people.PREFIX + vault.read_path(p).id))
+                out["page"] += vault.remove(p)
+                if kind == "person":
+                    relink.apply(vault, relink.people_fixes(vault))
+    for r in claims.rows(vault):
+        if tomb.claim(r["page"], r["id"]):
+            vault.update_text(root / "me" / f"{r['page']}.md",
+                              lambda t, r=r: claims.drop(t, r["page"], r["id"])[0])
+            out["lines"] += 1
+    out.update(_walk(vault, lambda ev: tomb.event(ev) if isinstance(ev, dict)
+                     else tomb.redact(ev), _Gone(tomb, False), _Gone(tomb, True), frozenset(),
+                     None, None))
+    fin = _finish(vault)
+    fin.pop("index")
+    return {k: n for k, n in (out + Counter(fin)).items() if n}
+
+
+def _applied() -> tuple[Path, dict]:
+    p = Path.home() / ".keepfold" / APPLIED
+    try:
+        data = json.loads(p.read_text("utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return p, data if isinstance(data, dict) else {}
+
+
+def mark_applied(vault: Vault, ids) -> None:
+    """Ledger events this device has applied to `vault` (written by its own forget, or
+    re-applied), so `reapply_due` passes them by. Per device, so outside the vault."""
+    from keepfold import atomic
+
+    p, data = _applied()
+    have = set(data.get(str(vault.root)) or [])
+    if set(ids) - have:
+        data[str(vault.root)] = sorted(have | set(ids))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        atomic.replace(p, json.dumps(data))
+
+
+def reapply_due(vault: Vault) -> dict:
+    """`reapply` when the ledger holds events this device neither wrote nor applied (another
+    device's forget, synced in): the app's periodic pass, through `run_due`. Counts; {} when
+    there is none, or when this device lacks the key (imports are refused meanwhile)."""
+    todo = {e["id"] for e in tombstone.ledger(vault)} - set(
+        _applied()[1].get(str(vault.root)) or [])
+    if not todo:
+        return {}
+    try:
+        out = reapply(vault)
+    except VaultError as e:
+        if e.code != "key_missing":
+            raise
+        log.warning("forget: %s", e)
+        return {}
+    mark_applied(vault, todo)
+    return out
 
 
 # ---- chats ------------------------------------------------------------------------------------
@@ -678,8 +783,12 @@ def _finish(vault: Vault) -> dict:
     went or changed deleted, the SQLite stores compacted, damaged copies of them deleted."""
     from keepfold import quarantine, semantic
     from keepfold.catalog import Catalog
+    from keepfold.events import EventLog
     from keepfold.index import Index
 
+    # one read under the new ledger, so later reads (the prime hook's too) skip the files it
+    # finds clean (events.STABLE_S)
+    EventLog(vault).iter_events()
     idx = Index(vault, Catalog.load(vault))
     idx.save_snapshot()
     return {"snapshot": 1, "vectors": semantic.prune(vault),  # VACUUM: its own DB lock only
@@ -745,8 +854,9 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
                      f"{shown}" + (f" and {len(short) - 10} more" if len(short) > 10 else "")
                      + ". A chat that used them for something else lost them there too.")
     if held:
-        notes.append(TOMBSTONED + "Keepfold keeps hashes of it, never its text "
-                     "(.keepfold/tombstones.json).")
+        notes.append(TOMBSTONED + "Restoring an older backup beside this vault, or syncing "
+                     "another of your devices, forgets it again. Keepfold keeps fingerprints of "
+                     "it, never its text, locked with a key kept outside the vault.")
     left = list(extra)
     if (root / ".git").exists():
         spec = " ".join(f'--path "{p}"' for p in paths)
