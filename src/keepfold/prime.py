@@ -14,7 +14,7 @@ import re
 import sys
 from datetime import UTC, date, datetime, timedelta
 
-from keepfold import access, cascade, claims, render, review, xray
+from keepfold import access, cascade, claims, render, review, tombstone, xray
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import _VIEWS, EventLog, local_day
@@ -940,7 +940,7 @@ def handoff_block(vault: Vault, scopes, client: str | None, now: datetime,
     no scope, no text. `take` removes each note it serves (the removal that succeeds serves
     it, so two apps priming at once cannot both get it); a dry run leaves them. Note text is
     untrusted: wrapped."""
-    lines = []
+    lines, tomb = [], tombstone.read(vault)  # a note left before a forget loses those words too
     for name, row in _handoff_rows(vault, now):
         if len(lines) == HANDOFF_SERVE:
             break
@@ -949,7 +949,8 @@ def handoff_block(vault: Vault, scopes, client: str | None, now: datetime,
         if take and not vault.remove(vault.root / HANDOFF_DIR / name):
             continue
         who = f"from {row['from']}, " if row.get("from") else ""
-        lines.append(f"- {who}{row['at'][:10]}: {row['text']}")
+        text = tomb.redact(row["text"]) if tomb else row["text"]
+        lines.append(f"- {who}{row['at'][:10]}: {text}")
     if not lines:
         return "", 0
     block = f"## {HANDOFF_HEAD}\n{HANDOFF_SAYS}\n{_wrap('handoff', chr(10).join(lines))}"

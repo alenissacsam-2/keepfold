@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from keepfold import prime, xray
+from keepfold import prime, tombstone, xray
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
@@ -221,3 +221,11 @@ def test_five_profile_write_op_create_routes_to_the_same_save(v):
     assert tool == "keepfold_add"
     out = c._call(tool, getattr(c, tool), args)
     assert "error" not in out and len(files(v)) == 1
+
+
+def test_a_note_left_before_a_forget_is_served_without_the_words(v):
+    """A forget after the note was saved still keeps its words out of the next app's prime."""
+    save(app(v, "chatgpt"), "Ask about the Quokka-7h3k study group plan")
+    tombstone.add(v, tombstone.phrases({"Quokka-7h3k"}, {"Quokka-7h3k"}))
+    text = ctx(app(v, "claude-ai"))
+    assert "Quokka-7h3k" not in text and "[forgotten]" in text and "study group plan" in text
