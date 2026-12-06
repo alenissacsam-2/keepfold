@@ -342,6 +342,8 @@ THREADS = {
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
     "handshake; its steps through night.health (WB5)",
+    ("forget.py", "run"): "applies the forgets another device synced in, off the MCP server's "
+    "start (sweep_synced, wait=False)",
     ("logwriter.py", "_run"): "writes the X-ray and recall-log rows after the tool answers",
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
     ("prime_hook.py", "contextvars.copy_context().run"): "the prime hook's work, as the caller, "
