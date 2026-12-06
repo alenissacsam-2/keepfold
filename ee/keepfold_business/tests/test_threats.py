@@ -153,13 +153,18 @@ CORE_HOME_CALLERS = {
     "keepfold.chats:codex_files", "keepfold.chats:copilot_files", "keepfold.chats:cowork_files",
     "keepfold.chats:export_root", "keepfold.chats:gemini_files", "keepfold.chats:log_live",
     "keepfold.chats:path_for", "keepfold.chats:root", "keepfold.chats:source_of",
-    "keepfold.egress:_runs_file", "keepfold.forget:_drop_chats", "keepfold.forget:_transcripts",
+    "keepfold.egress:_runs_file", "keepfold.forget:_applied", "keepfold.forget:_drop_chats",
+    "keepfold.forget:_transcripts",
     "keepfold.mcp_server:Keepfold._chat_log", "keepfold.mcp_tools.log:LogTools._chat_turns",
     "keepfold.mcp_tools.log:LogTools._turn_chat", "keepfold.mcp_tools.patch:PatchTools._user_turns",
     "keepfold.secret_rules:_tilde", "keepfold.semantic:models_dir", "keepfold.session:extra_path",
     "keepfold.session:no_hooks", "keepfold.taint:_config_path", "keepfold.taint:_inside.norm",
     "keepfold.taint:_same_dir.norm", "keepfold.taint:excluded",
     "keepfold.taint:joined_team"}  # C3: the CLI's prime-hook goes quiet on a joined computer
+# forget:_applied reads the per-device ledger of applied forgets (on purpose not in the vault). Its
+# callers: the CLI (forget, restore), the app's periodic pass, and mcp_server.serve's start-up sweep,
+# the personal stdio entry (role owner) that a team server (build_server with hooks) never calls;
+# no tool handler reaches it.
 # the member-side commands read ~/.keepfold/team.json on the member's own computer, never a server
 MEMBER_SIDE = {"keepfold_business.join", "keepfold_business.hook", "keepfold_business.bridge"}
 
