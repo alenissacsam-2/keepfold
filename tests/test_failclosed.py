@@ -15,6 +15,7 @@ MIT test code) and the same core finds the canaries."""
 
 import json
 import threading
+import time
 import zipfile
 from datetime import UTC, date, datetime, timedelta
 
@@ -383,3 +384,17 @@ def test_an_allow_all_filter_serves_the_canaries(marked, tmp_path, monkeypatch):
         assert CANARY in out[k].lower(), (k, out[k])
     assert "kfcanary-event" in out["events"].lower()
     assert "kfcanary-body" in out["backup"].lower()
+
+
+def test_a_fresh_cached_chat_index_is_not_served_once_marked(marked):
+    """Chat keeps an index per vault and reuses it unrefreshed for FRESH seconds ("#" list); a
+    vault marked inside that window must still serve none of the pages it holds."""
+    v = Vault(marked)
+    assert chat._INDEX[v.root]._notes, "the Chat in warm() left its index behind"
+    chat._REFRESHED[v.root] = time.monotonic()
+    sources = chat.get_settings()["sources"]
+    for q in ("", "pasta"):
+        try:
+            assert chat.pick_list(v, q, sources) == []
+        except VaultError:
+            pass  # refusing is as closed as serving nothing

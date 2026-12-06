@@ -797,6 +797,8 @@ def _index(vault: Vault, max_age: float = 0.0):
     from keepfold.catalog import Catalog
     from keepfold.index import Index
 
+    if not seams.allowed(vault.root, "read"):  # a business vault: keep none of its pages, fresh or not
+        _INDEX.pop(vault.root, None)
     idx, now = _INDEX.get(vault.root), time.monotonic()
     if idx is not None and now - _REFRESHED.get(vault.root, -1e9) < max_age:
         return idx
