@@ -1,0 +1,164 @@
+{
+ "rows": {
+  "1,000": {
+   "pages": 1000,
+   "cap_gb": null,
+   "write_s": 1.1248091000015847,
+   "build": {
+    "index_build_s": 3.828100999991875,
+    "ws_mb": 58.35546875,
+    "private_mb": 528.18359375,
+    "peak_ws_mb": 65.4296875,
+    "peak_private_mb": 535.03515625
+   },
+   "run": {
+    "cold_start_s": 1.8370429999777116,
+    "find": {
+     "p50_ms": 1.8726999987848103,
+     "p95_ms": 2.6285449654096738,
+     "n": 30
+    },
+    "prime": {
+     "p50_ms": 46.36134998872876,
+     "p95_ms": 60.26064001489431,
+     "n": 30
+    },
+    "vector_build_s": 0.3459734999923967,
+    "chunks": 2011,
+    "recall_vectors": {
+     "p50_ms": 4.390899994177744,
+     "p95_ms": 5.4333249921910465,
+     "n": 30
+    },
+    "ws_mb": 75.3359375,
+    "private_mb": 574.19140625,
+    "peak_ws_mb": 79.58203125,
+    "peak_private_mb": 577.48046875
+   },
+   "md_mb": 1.627208,
+   "vault_mb": 6.261065,
+   "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.0",
+   "date": "2026-12-06"
+  },
+  "10,000": {
+   "pages": 10000,
+   "cap_gb": null,
+   "write_s": 8.084272000007331,
+   "build": {
+    "index_build_s": 45.12042999995174,
+    "ws_mb": 166.44140625,
+    "private_mb": 637.3828125,
+    "peak_ws_mb": 224.515625,
+    "peak_private_mb": 699.125
+   },
+   "run": {
+    "cold_start_s": 3.2588376000057906,
+    "find": {
+     "p50_ms": 2.848800038918853,
+     "p95_ms": 6.802574984612875,
+     "n": 30
+    },
+    "prime": {
+     "p50_ms": 69.08029998885468,
+     "p95_ms": 147.2186699946178,
+     "n": 30
+    },
+    "vector_build_s": 2.6936237000045367,
+    "chunks": 20011,
+    "recall_vectors": {
+     "p50_ms": 13.799000007566065,
+     "p95_ms": 17.48604001768399,
+     "n": 30
+    },
+    "ws_mb": 192.5234375,
+    "private_mb": 692.2265625,
+    "peak_ws_mb": 211.08203125,
+    "peak_private_mb": 692.2265625
+   },
+   "md_mb": 16.290008,
+   "vault_mb": 62.285951,
+   "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.0",
+   "date": "2026-12-06"
+  },
+  "50,000": {
+   "pages": 50000,
+   "cap_gb": null,
+   "write_s": 43.422294299991336,
+   "build": {
+    "index_build_s": 208.95287799998187,
+    "ws_mb": 644.0546875,
+    "private_mb": 1119.96484375,
+    "peak_ws_mb": 920.66015625,
+    "peak_private_mb": 1428.9765625
+   },
+   "run": {
+    "cold_start_s": 12.988707199983764,
+    "find": {
+     "p50_ms": 6.066150002880022,
+     "p95_ms": 25.777624995680526,
+     "n": 30
+    },
+    "prime": {
+     "p50_ms": 247.04235000535846,
+     "p95_ms": 1097.2307649964932,
+     "n": 30
+    },
+    "vector_build_s": 14.677282299962826,
+    "chunks": 100011,
+    "recall_vectors": {
+     "p50_ms": 84.69044999219477,
+     "p95_ms": 118.37408000137657,
+     "n": 30
+    },
+    "ws_mb": 709.08203125,
+    "private_mb": 1213.390625,
+    "peak_ws_mb": 796.09765625,
+    "peak_private_mb": 1280.609375
+   },
+   "md_mb": 81.614008,
+   "vault_mb": 311.865832,
+   "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.0",
+   "date": "2026-12-06"
+  },
+  "50,000, 8 GB cap": {
+   "pages": 50000,
+   "cap_gb": 8.0,
+   "write_s": 38.09041050000815,
+   "build": {
+    "index_build_s": 194.36264780000784,
+    "ws_mb": 644.25,
+    "private_mb": 1119.4921875,
+    "peak_ws_mb": 920.11328125,
+    "peak_private_mb": 1428.33203125
+   },
+   "run": {
+    "cold_start_s": 13.125484000018332,
+    "find": {
+     "p50_ms": 6.10420000157319,
+     "p95_ms": 22.796869976446033,
+     "n": 30
+    },
+    "prime": {
+     "p50_ms": 256.91555000958033,
+     "p95_ms": 1099.0408149955329,
+     "n": 30
+    },
+    "vector_build_s": 16.34889939997811,
+    "chunks": 100011,
+    "recall_vectors": {
+     "p50_ms": 90.48625000286847,
+     "p95_ms": 98.56010004004929,
+     "n": 30
+    },
+    "ws_mb": 708.83984375,
+    "private_mb": 1213.42578125,
+    "peak_ws_mb": 797.0078125,
+    "peak_private_mb": 1282.7578125
+   },
+   "md_mb": 81.614008,
+   "vault_mb": 311.882216,
+   "machine": "Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs, 24 GB RAM, Python 3.14.0",
+   "date": "2026-12-06"
+  }
+ }
+}

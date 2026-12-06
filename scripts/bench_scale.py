@@ -15,6 +15,15 @@
     uv run python scripts/bench_scale.py browse [--visits 200000]
     uv run python scripts/bench_scale.py vault [--pages 10000] [--keep]
     uv run python scripts/bench_scale.py home [--pages 10000] [--runs 5] [--keep | --vault DIR]
+    uv run python scripts/bench_scale.py baseline --pages 1000 [--cap-gb 8] [--tmp DIR]
+
+  baseline (R53) a vault of --pages synthetic pages (`scale_vault`: a Zipf vocabulary, so a
+           query matches some pages, not all), then two fresh processes: the index build (its
+           time and peak memory), then a cold start (import + open + first find), the warm
+           p50/p95 of find, prime and recall's vector part (fake embedder) and peak memory.
+           --cap-gb caps both processes' committed memory with a Windows job object. The row
+           goes into docs/benchmarks/scale.json and the table in docs/benchmarks/scale.md.
+           --tmp (or KEEPFOLD_BENCH_TMP) is where the temp vault and HOME go.
 
 To compare with an older checkout: `git archive <rev> src | tar -x -C build/old`, then run
 this with PYTHONPATH=build/old/src.
@@ -23,8 +32,13 @@ this with PYTHONPATH=build/old/src.
 from __future__ import annotations
 
 import argparse
+import ctypes
+import json
 import os
+import platform
 import shutil
+import statistics
+import subprocess
 import sys
 import tempfile
 import time
@@ -392,9 +406,236 @@ def bench_home(tmp: Path, pages: int, runs: int, vault: Path | None,
     print(f"  vault at {root}")
 
 
+# ---- baseline (R53: today's code, before R71's persistent index) --------------------------
+
+DOCS = HERE.parent / "docs" / "benchmarks"
+_SYL = "ka lo mi ne ru sa te vi zo ba de fi gu ho ja ku le mo nu pi".split()
+VOCAB = np.array(sorted({a + b + c for a in _SYL for b in _SYL for c in _SYL}))[:4000]
+
+
+def scale_vault(root: Path, pages: int, seed: int = 3) -> None:
+    """`pages` notes and resources of ~1.5 KB each (Zipf-drawn words from VOCAB, so a query
+    word is common or rare as in real text), linked in chains of ten as `bench_vault`'s. Fast
+    enough for --pages 1000000 (numpy draws, one write per page; ~6 ms a page on Windows)."""
+    rng = np.random.default_rng(seed)
+    for d in ("notes", "resources"):
+        (root / d).mkdir(exist_ok=True)
+    for i in range(pages):
+        kind = "note" if i % 2 else "resource"
+        link = f'related: ["[[page-{i - 1}]]"]\n' if i % 10 else ""
+        words = VOCAB[(rng.zipf(1.2, 216) - 1) % len(VOCAB)]
+        body = "\n".join(" ".join(words[j:j + 12]) for j in range(0, 216, 12))
+        (root / f"{kind}s" / f"page-{i}.md").write_text(
+            f'---\nid: page-{i}\ntitle: "Page {i}"\nkind: {kind}\n{link}---\n'
+            f"# Page {i}\n\n{body}\n", encoding="utf-8")
+
+
+def _queries(n: int) -> list[str]:
+    """n two-word queries of mid-frequency words (Zipf ranks 20-400): each matches some pages."""
+    rng = np.random.default_rng(5)
+    return [f"{VOCAB[a]} {VOCAB[b]}" for a, b in rng.integers(20, 400, (n, 2))]
+
+
+class _Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    _fields_ = [("user_time", ctypes.c_int64), ("job_time", ctypes.c_int64),
+                ("flags", ctypes.c_uint32), ("min_ws", ctypes.c_size_t),
+                ("max_ws", ctypes.c_size_t), ("active", ctypes.c_uint32),
+                ("affinity", ctypes.c_size_t), ("priority", ctypes.c_uint32),
+                ("scheduling", ctypes.c_uint32), ("io", ctypes.c_uint64 * 6),
+                ("process_limit", ctypes.c_size_t), ("job_limit", ctypes.c_size_t),
+                ("peak_process", ctypes.c_size_t), ("peak_job", ctypes.c_size_t)]
+
+
+def _cap_memory(gb: float):
+    """Put this process in a Windows job whose per-process committed memory is capped at `gb`
+    (JOB_OBJECT_LIMIT_PROCESS_MEMORY): past it an allocation fails. Returns the job handle."""
+    if sys.platform != "win32":
+        raise SystemExit("--cap-gb needs Windows (a job object)")
+    assert ctypes.sizeof(_Limits) == 144, ctypes.sizeof(_Limits)  # the 64-bit layout
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+                                          ctypes.c_uint32]
+    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    job = k.CreateJobObjectW(None, None)
+    lim = _Limits(flags=0x100, process_limit=int(gb * 2 ** 30))
+    if not (job and k.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim))
+            and k.AssignProcessToJobObject(job, k.GetCurrentProcess())):
+        raise OSError(ctypes.get_last_error(), "the job object's memory cap failed")
+    return job
+
+
+def _memory() -> dict:
+    """This process's working set, private bytes and their peaks in MB (memory_probe's
+    GetProcessMemoryInfo; peak private is the peak commit charge)."""
+    sys.path.insert(0, str(HERE))
+    from memory_probe import MB, _Counters
+
+    if sys.platform != "win32":
+        return {}
+    k = ctypes.WinDLL("kernel32")
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+    c = _Counters()
+    c.cb = ctypes.sizeof(c)
+    k.K32GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
+    return {"ws_mb": c.ws / MB, "private_mb": c.private / MB, "peak_ws_mb": c.peak_ws / MB,
+            "peak_private_mb": c.peak_pagefile / MB}
+
+
+def _lat(fn, items) -> dict:
+    """One warm-up call, then each item timed: p50 and p95 in ms."""
+    fn(items[0])
+    xs = []
+    for x in items[1:]:
+        t = time.perf_counter()
+        fn(x)
+        xs.append((time.perf_counter() - t) * 1000)
+    return {"p50_ms": statistics.median(xs), "p95_ms": statistics.quantiles(xs, n=20)[18],
+            "n": len(xs)}
+
+
+def baseline_build(root: Path) -> dict:
+    """A fresh process: the index build (catalog + Index, as `bench_vault`; it saves the
+    snapshot a later start reads) and this process's peak memory."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.vault import Vault
+
+    t = time.perf_counter()
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    return {"index_build_s": time.perf_counter() - t, **_memory()}
+
+
+def baseline_run(root: Path, n: int) -> dict:
+    """A fresh process, as an MCP server's start on a built vault: the cold start (import +
+    open + first find; numpy is already imported by this script), then warm find, prime (no
+    embedder loaded: the keyword arm) and recall's vector part (FastEmbed vectors, the cache
+    built first), and peak memory."""
+    t = time.perf_counter()
+    from keepfold.mcp_server import Keepfold
+    from keepfold.vault import Vault
+
+    core = Keepfold(Vault(root))
+    qs = _queries(n + 2)
+    core.keepfold_find(qs[0])
+    out: dict = {"cold_start_s": time.perf_counter() - t}
+    assert core.keepfold_find(qs[1]).get("hits"), "a mid-frequency query finds pages"
+    out["find"] = _lat(core.keepfold_find, qs[1:])
+    out["prime"] = _lat(lambda q: core.keepfold_prime(f"what do I know about {q}?"), qs[1:])
+
+    from keepfold import semantic
+    embed = FastEmbed()
+    t = time.perf_counter()
+    ids, _, _, m = semantic.vectors(core.index, embed, DIM)
+    out["vector_build_s"], out["chunks"] = time.perf_counter() - t, len(m)
+
+    def vector_part(q):
+        qv = np.asarray(embed([q])[0], np.float32)
+        ids, page, start, m = semantic.vectors(core.index, embed, DIM, semantic.RECALL_BUDGET,
+                                               heads=semantic.HEAD_BUDGET)
+        return semantic.best_chunks(page, start, m @ qv, len(ids))
+    out["recall_vectors"] = _lat(vector_part, qs[1:])
+    return {**out, **_memory()}
+
+
+def _du(root: Path) -> tuple[float, float]:
+    """(markdown pages, whole vault incl. .keepfold) in MB, by file size."""
+    md = total = 0
+    for p in root.rglob("*"):
+        if p.is_file():
+            s = p.stat().st_size
+            total += s
+            md += s if p.suffix == ".md" else 0
+    return md / 1e6, total / 1e6
+
+
+def _machine() -> str:
+    class _Status(ctypes.Structure):  # MEMORYSTATUSEX
+        _fields_ = [("len", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
+            (f, ctypes.c_uint64) for f in ("phys", "avail", "pf", "pf_avail", "virt",
+                                           "virt_avail", "ext")]
+    ram = ""
+    if sys.platform == "win32":
+        s = _Status(len=ctypes.sizeof(_Status))
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
+        ram = f", {s.phys / 2 ** 30:.0f} GB RAM"
+    return (f"{platform.system()} {platform.release()} {platform.machine()}, "
+            f"{platform.processor() or '?'}, {os.cpu_count()} logical CPUs{ram}, "
+            f"Python {platform.python_version()}")
+
+
+def _table(rows: dict) -> str:
+    def p(d):
+        return f"{d['p50_ms']:.1f} / {d['p95_ms']:.1f}"
+    head = ("| pages | write s | index build s | build peak WS / private MB | cold start s "
+            "| find p50 / p95 ms | prime p50 / p95 ms | recall vectors p50 / p95 ms "
+            "| run peak WS / private MB | vault MB (md / all) |\n" + "|---" * 10 + "|\n")
+    return head + "".join(
+        f"| {k} | {r['write_s']:.1f} | {r['build']['index_build_s']:.2f} "
+        f"| {r['build'].get('peak_ws_mb', 0):.0f} / {r['build'].get('peak_private_mb', 0):.0f} "
+        f"| {r['run']['cold_start_s']:.2f} | {p(r['run']['find'])} | {p(r['run']['prime'])} "
+        f"| {p(r['run']['recall_vectors'])} | {r['run'].get('peak_ws_mb', 0):.0f} / "
+        f"{r['run'].get('peak_private_mb', 0):.0f} | {r['md_mb']:.0f} / {r['vault_mb']:.0f} |\n"
+        for k, r in sorted(rows.items(), key=lambda kv: (kv[1]["pages"], kv[0])))
+
+
+def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
+                   tmp_root: str | None) -> None:
+    """One --pages row: the vault written here, then the build and run children (fresh
+    processes); the row merged into scale.json and scale.md's table (between its markers)."""
+    import compileall
+    import sysconfig
+
+    import keepfold
+    # bytecode compiled once, as an installed Keepfold has it: with PYTHONDONTWRITEBYTECODE
+    # (or uv's default of no compile) every cold start compiled ~1,000 modules (~3 s)
+    for d in (Path(keepfold.__file__).parent, Path(sysconfig.get_paths()["purelib"])):
+        compileall.compile_dir(d, quiet=2)
+    root = _vault(tmp)
+    t = time.perf_counter()
+    scale_vault(root, pages)
+    write_s = time.perf_counter() - t
+    print(f"  wrote {pages} pages in {write_s:.1f} s")
+    flags = ["--vault", str(root), "--queries", str(n)] + (
+        ["--tmp", tmp_root] if tmp_root else []) + (["--cap-gb", str(cap_gb)] if cap_gb else [])
+
+    def child(what):
+        r = subprocess.run([sys.executable, __file__, what, *flags], capture_output=True,
+                           text=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+        if r.returncode:
+            raise SystemExit(f"{what} failed:\n{r.stderr}")
+        got = json.loads(r.stdout.strip().splitlines()[-1])
+        print(f"  {what}: {json.dumps(got)}")
+        return got
+    build, run = child("baseline-build"), child("baseline-run")
+    md_mb, vault_mb = _du(root)
+    label = f"{pages:,}" + (f", {cap_gb:g} GB cap" if cap_gb else "")
+    row = {"pages": pages, "cap_gb": cap_gb, "write_s": write_s, "build": build, "run": run,
+           "md_mb": md_mb, "vault_mb": vault_mb, "machine": _machine(),
+           "date": date.today().isoformat()}
+    path = DOCS / "scale.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"rows": {}}
+    data["rows"][label] = row
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    md = DOCS / "scale.md"
+    a, b = "<!-- table -->\n", "<!-- /table -->"
+    if md.is_file() and a in (text := md.read_text(encoding="utf-8")):
+        md.write_text(text[:text.index(a) + len(a)] + _table(data["rows"])
+                      + text[text.index(b):], encoding="utf-8")
+    print(_table({label: row}))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once"))
+    ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once",
+                                     "baseline", "baseline-build", "baseline-run"))
+    ap.add_argument("--cap-gb", type=float, help="baseline: cap committed memory (Windows)")
+    ap.add_argument("--queries", type=int, default=30, help="baseline: warm queries per kind")
+    ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"),
+                    help="the folder for temp vaults and HOMEs (default: the system temp)")
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--vault", type=Path, help="home: reuse a vault an earlier --keep left")
     ap.add_argument("--edit", action="store_true", help=argparse.SUPPRESS)
@@ -406,19 +647,30 @@ def main() -> None:
     ap.add_argument("--no-relayout", action="store_true",
                     help="home: keep the stored layout (no first-layout start)")
     args = ap.parse_args()
-    tmp = Path(tempfile.mkdtemp(prefix="keepfold-bench-scale-"))
+    if args.tmp:
+        Path(args.tmp).mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="keepfold-bench-scale-", dir=args.tmp))
     _home(tmp)
+    if args.cap_gb and args.what.startswith("baseline-"):
+        job = _cap_memory(args.cap_gb)  # noqa: F841  (held: the job lives as long as its handle)
     try:
+        if args.what == "baseline-build":
+            print(json.dumps(baseline_build(args.vault)))
+            return
+        if args.what == "baseline-run":
+            print(json.dumps(baseline_run(args.vault, args.queries)))
+            return
         import keepfold
         print(f"{args.what} with {Path(keepfold.__file__).parent}")
-        if args.what == "vectors":
+        if args.what == "baseline":
+            bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp)
+        elif args.what == "vectors":
             bench_vectors(tmp, args.notes)
         elif args.what == "vault":
             bench_vault(tmp, args.pages)
         elif args.what == "home":
             bench_home(tmp, args.pages, args.runs, args.vault, not args.no_relayout)
         elif args.what == "home-once":
-            import json
             print(json.dumps(_home_once(args.vault, args.edit, args.miss)))
         else:
             bench_browse(tmp, args.visits)
