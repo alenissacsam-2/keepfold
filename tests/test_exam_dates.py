@@ -13,11 +13,13 @@ from keepfold.events import EventLog, local_day
 from keepfold.home import HomeCache
 from keepfold.vault import Vault
 
-TODAY = date.fromisoformat(local_day(datetime.now(UTC)))
+
+def _today() -> date:  # at call time: a suite that runs past the day boundary stays right
+    return date.fromisoformat(local_day(datetime.now(UTC)))
 
 
 def _day(n: int) -> str:
-    return (TODAY + timedelta(days=n)).isoformat()
+    return (_today() + timedelta(days=n)).isoformat()
 
 
 @pytest.fixture
@@ -116,5 +118,5 @@ def test_suggestions_are_exam_like_calendar_events_not_yet_added(app):
 def test_suggestions_skip_a_page_under_a_private_subject(root_committed):
     _calendar(root_committed, "calendar-2099-02", [f"- {_day(4)} all day · Physics exam"])
     notes = {"assessment": [], "resource": list(Vault(root_committed).iter_notes("resource"))}
-    assert dashboard.exam_suggestions(notes, TODAY, set())[0]["title"] == "Physics exam"
-    assert dashboard.exam_suggestions(notes, TODAY, {"calendar-2099-02"}) == []
+    assert dashboard.exam_suggestions(notes, _today(), set())[0]["title"] == "Physics exam"
+    assert dashboard.exam_suggestions(notes, _today(), {"calendar-2099-02"}) == []

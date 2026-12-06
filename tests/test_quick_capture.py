@@ -14,7 +14,9 @@ from keepfold.app import desktop, server
 from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault
 
-TODAY = date.fromisoformat(local_day(datetime.now(UTC)))
+
+def _today() -> date:  # at call time: a suite that runs past the day boundary stays right
+    return date.fromisoformat(local_day(datetime.now(UTC)))
 PREFS = ("---\nsummary: My preferences\n---\n\n# My preferences\n\n## Coding\n\n"
          "- Uses tabs for indentation\n- Writes Python with type hints\n\n## Past\n\n"
          "## Not me\n")
@@ -35,7 +37,7 @@ def cap(app, text, **kw):
 
 def journal(root) -> str:
     """Today's journal lines, without the session summaries a closed session adds."""
-    p = Vault(root).path_for("journal", TODAY.isoformat())
+    p = Vault(root).path_for("journal", _today().isoformat())
     lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
     return "\n".join(x for x in lines if x.startswith("- ") and " session " not in x)
 
@@ -61,7 +63,7 @@ def test_a_plain_line_is_a_journal_line_with_its_dates_pinned(app):
     assert code == 200 and out["kind"] == "journal"
     assert out["said"].startswith("Added to today's journal ")
     page = journal(app.root)
-    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    tomorrow = (_today() + timedelta(days=1)).isoformat()
     assert f"call mom tomorrow ({tomorrow})" in page  # pinned once (L1)
     assert page.count(tomorrow) == 1 and "4321" not in page and "<private>" not in page
     # keepfold_log's own change, in a session closed at once: `keepfold undo` takes it back
@@ -71,8 +73,8 @@ def test_a_plain_line_is_a_journal_line_with_its_dates_pinned(app):
 def test_a_fact_and_a_pref_take_the_tag_path_with_the_real_date(app):
     code, out, _, _ = cap(app, "//fact: exam next Friday")
     assert code == 200 and out == {"kind": "tag", "said": "//fact saved to me/profile"}
-    assert dates.pin("exam next Friday", TODAY) in me(app.root, "profile")
-    assert dates.pin("exam next Friday", TODAY) != "exam next Friday"
+    assert dates.pin("exam next Friday", _today()) in me(app.root, "profile")
+    assert dates.pin("exam next Friday", _today()) != "exam next Friday"
     code, out, _, _ = cap(app, "//pref: Short answers please")
     assert code == 200 and out["said"] == "//pref saved to me/preferences"
     assert "Short answers please" in me(app.root, "preferences")

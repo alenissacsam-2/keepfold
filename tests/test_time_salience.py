@@ -20,7 +20,8 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-NOW = dt.datetime.now(dt.UTC)
+def _now() -> dt.datetime:  # at call time: a suite that runs past the day boundary stays right
+    return dt.datetime.now(dt.UTC)
 
 
 def _ring(root, *calls):
@@ -89,7 +90,7 @@ def test_core_rules_files_and_the_hook_drop_the_stamp(root):
         "# Core\n\n## Core\n- Keep answers short. (since 2026-11-01)\n", encoding="utf-8")
     page(root, "preferences", ["Uses Helix for code (since 2026-11-02)"])
     v, xr = Vault(root), {}
-    parts, _ = prime.core(v, "code answers", [], NOW, xr=xr)
+    parts, _ = prime.core(v, "code answers", [], _now(), xr=xr)
     text = "\n".join(parts) + packs.rule_block(v)
     assert "Keep answers short." in text and "Uses Helix for code" in text
     assert "(since" not in text
@@ -155,7 +156,7 @@ def test_prime_orders_a_section_by_use_before_today(root):
     k = {t: r["id"] for t, r in live(root, "preferences").items()}
 
     def order():
-        parts, _ = prime.core(v, "hello", events(root), NOW)
+        parts, _ = prime.core(v, "hello", events(root), _now())
         block = next(p for p in parts if p.startswith("## Preferences"))
         return [ln.split("] ")[1] for ln in block.splitlines() if ln.startswith("- [")]
 
@@ -168,7 +169,7 @@ def test_prime_orders_a_section_by_use_before_today(root):
     used = review.use(v, events(root), today())
     assert used == {vim: {"n": 4, "last": ago(1)}, tabs: {"n": 1, "last": ago(1)}}
     assert review.use(v, events(root))[dark] == {"n": 10, "last": today()}
-    EventLog(v).append(session="cli", kind="log", source="tutor", now=NOW - dt.timedelta(days=1),
+    EventLog(v).append(session="cli", kind="log", source="tutor", now=_now() - dt.timedelta(days=1),
                        fields={"payload": {"kind": "reconfirm", "claim": dark, "verdict": "yes"}})
     assert review.use(v, events(root), today())[dark] == {"n": 1, "last": ago(1)}
 
@@ -179,7 +180,7 @@ def _guess(root, name, text, days, tier="agent"):
     """`text` on me/<name> as an AI app's guess (`tier`) written `days` days ago; its id."""
     i = cid(root, name, text)
     EventLog(Vault(root)).append(
-        session="cli", kind="change", source="tutor", now=NOW - dt.timedelta(days=days),
+        session="cli", kind="change", source="tutor", now=_now() - dt.timedelta(days=days),
         fields={"payload": {"change": {"tool": "patch", "id": name, "kind": "me",
                                        "op": "append_to_section", "tier": tier, "claim": i}}})
     return i
