@@ -30,6 +30,7 @@ if TYPE_CHECKING:  # the SDK takes ~1.6 s to import, so build_server imports it:
 
 from keepfold import (
     access,
+    cascade,
     chats,
     claims,
     idmask,
@@ -463,17 +464,21 @@ def _hit_ids(hits) -> list[str]:
         if isinstance(hits, list) else []
 
 
-def _find_out(hits: list[dict]) -> dict:
+def _find_out(hits: list[dict], asks: dict | None = None) -> dict:
     """keepfold_find's result: ids, kinds and states as data; titles, summaries, snippets and
-    loop fields (note text) as one `<untrusted_note id="find">` block, one line per hit."""
-    lines = []
+    loop fields (note text) as one `<untrusted_note id="find">` block, one line per hit. A hit
+    resting on a changed premise (`asks`: Keepfold._cascade) says why in its row (`ask`) and
+    line."""
+    lines, asks = [], asks or {}
     for h in hits:
         tag = ", ".join(str(x) for x in (h.get("status"), h.get("loop_type"),
                                          h.get("due") and f"due {h['due']}") if x)
         lines.append(f"- [[{h['id']}]] {h['title']}" + (f" ({tag})" if tag else "")
+                     + cascade.line(asks.get(h["id"]))
                      + (f" — {h['summary']}" if h.get("summary") else "")
                      + (f"\n  {h['snippet']}" if h.get("snippet") else ""))
-    return {"hits": [{k: h[k] for k in ("id", "kind", "state", "glyph") if k in h}
+    return {"hits": [{**{k: h[k] for k in ("id", "kind", "state", "glyph") if k in h},
+                      **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                      for h in hits], "text": _wrap("find", "\n".join(lines)) if hits else ""}
 
 
@@ -1102,6 +1107,26 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         evs = list(self.log.iter_events())
         return (prime.held(self.vault, evs, local_day(self._now()))
                 | prime.cross_app(self.vault, evs, self.sessions.client))
+
+    def _cascade(self) -> dict[str, tuple[str, str]]:
+        """cascade.pages over the index (refreshed by the caller) and the log: {page id: (why,
+        detail)} of the pages resting on a changed premise. One fold per change: kept while the
+        index generation, the day and the log stay the same."""
+        evs = list(self.log.iter_events())
+        key = (self.index.gen, local_day(self._now()), len(evs), evs[-1]["id"] if evs else None)
+        if (memo := getattr(self, "_cascaded", None)) is not None and memo[0] == key:
+            return memo[1]
+        rows, waits = claims.rows(self.vault), self._held()
+        live = {(r["page"], r["id"]): r["text"] for r in rows if r["status"] == "live"}
+        # shortcut: an old line counts as changed when held for any reason while its pair waits
+        held = {old: live[new] for old, new, _, _ in claims.recorded_pairs(evs)[0].values()
+                if xray.claim(old[1]) in waits and old in live and new in live}
+        edges = self.index.db.execute(
+            "SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.dst "
+            "WHERE n.kind IN ('assessment', 'decision')").fetchall()
+        flags = cascade.pages(self.index._notes, edges, rows, evs, held)
+        self._cascaded = (key, flags)
+        return flags
 
     def _served_claims(self, events: list[dict] | None = None) -> dict:
         """keepfold.prime.served_claims over `events`, else one read of the log."""

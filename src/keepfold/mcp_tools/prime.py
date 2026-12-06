@@ -40,6 +40,7 @@ from keepfold.vault import VaultError, invalid, scan_secrets
 
 PRIME_VISITS = 3  # SEARCH3: visit items a prime adds
 SETTLE_IDS = 2  # tests or plans a full prime asks about, at most
+CASCADE_ASKS = 3  # plans resting on a changed premise a full prime asks about, at most
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -154,8 +155,10 @@ class PrimeTools:
 
     def _settle_ask(self) -> str:
         """A full prime's one ask per chat: at most SETTLE_IDS tests that need a date or a
-        result, then plans past their deadline (planner.unsettled); "" when there are none.
-        The owner only, and tests only for a client whose profile has learning pages."""
+        result, then plans past their deadline (planner.unsettled), then at most CASCADE_ASKS
+        plans resting on a changed premise (Keepfold._cascade: "Is [[plan]] still on? [[test]]
+        is done."); "" when there are none. The owner only, and tests only for a client whose
+        profile has learning pages."""
         from keepfold import access, planner
 
         if self.role != "owner":
@@ -164,8 +167,13 @@ class PrimeTools:
         tests = access.scope_kind(self._scopes(), "assessment")
         rows = planner.unsettled(planner.assessments(self.vault) if tests else [], day,
                                  planner.overdue_plans(self.vault, day))[:SETTLE_IDS]
+        notes, asked = self.index._notes, {r["id"] for r in rows}
+        on = [f"Is [[{render.esc(i)}]] still on? {why}." for i, (why, _) in sorted(
+            self._cascade().items()) if notes.get(i, {}).get("kind") == "track"
+            and i not in asked][:CASCADE_ASKS]
+        still = " ".join([*on, "If not, record it: set_field status done or dropped."])
         if not rows:
-            return ""
+            return f" If it fits, ask once: {still}" if on else ""
         t = [f"[[{render.esc(r['id'])}]]" for r in rows if r["kind"] == "assessment"]
         p = [f"[[{render.esc(r['id'])}]]" for r in rows if r["kind"] == "track"]
         asks = ([f"how {' and '.join(t)} went (or {'its date' if len(t) == 1 else 'their dates'})"]
@@ -174,7 +182,8 @@ class PrimeTools:
         how = ["keepfold_log assessment_result", "set_field date"] if t else []
         how += ["set_field status done"] if p else []
         return (f" If it fits, ask once {' and '.join(asks)} and record it: "
-                f"{', '.join(how[:-1]) + ', or ' if len(how) > 1 else ''}{how[-1]}.")
+                f"{', '.join(how[:-1]) + ', or ' if len(how) > 1 else ''}{how[-1]}."
+                + (f" Ask too: {still}" if on else ""))
 
     def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True
                       ) -> tuple[list[str], dict, list[dict]]:
