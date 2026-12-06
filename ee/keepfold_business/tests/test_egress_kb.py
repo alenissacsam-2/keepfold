@@ -28,6 +28,11 @@ ALLOWED = {
     # the team server URL in ~/.keepfold/team.json (MCP JSON-RPC with the member's token, TLS
     # 1.3, the pinned CA), while an AI app runs `keepfold business bridge`.
     "bridge.py": "member-side: MCP to the firm's own team server only, while an app runs it",
+    # C3: also on a member's PC, never on the server: `join` fetches the TLS certificate of the one
+    # URL the member typed, checks the token there, and pins the CA the member confirmed; `hook`
+    # POSTs the app's prompt hook to the joined team server (3 s) over that pinned CA.
+    "join.py": "member-side: the typed team server only, once, to pin its CA and check the token",
+    "hook.py": "member-side: the joined team server only, over the pinned CA, per prompt",
 }
 
 
