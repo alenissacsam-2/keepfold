@@ -13,7 +13,8 @@ all (a watchdog cuts the sockets, so a slow drip ends too), 1 request a second p
 process (a longer robots.txt Crawl-delay, at most 30 s, replaces the second). Before every hop the
 site's robots.txt is asked (webrobots, W3; it is fetched through the same hops, with no check of
 its own, and a refusal is a plain sentence). Only text/html, application/xhtml+xml, text/plain
-and text/markdown come back. No proxy: pinning needs a direct connection (docs/NETWORK.md).
+and text/markdown come back, and application/pdf (20 MB caps) when the caller asks (`pdf=True`).
+No proxy: pinning needs a direct connection (docs/NETWORK.md).
 shortcut: the system resolver call has no
 timeout of its own, so a DNS server that never answers is cut off only at the next hop or return.
 Every error is a `WebFetchError` whose text is a plain sentence and never holds the URL.
@@ -39,6 +40,7 @@ from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 from keepfold import egress, taint, webrobots
 
 MAX_BYTES = 10 * 1024 * 1024  # on the wire, and again after decompression
+PDF_BYTES = 20 * 1024 * 1024  # the same two caps for a PDF (`pdf=True`)
 CONNECT_SECONDS = 10.0
 TOTAL_SECONDS = 30.0
 MAX_HOPS = 5  # redirects followed
@@ -46,6 +48,7 @@ PER_HOST_SECONDS = 1.0
 MAX_URL = 2048
 PORTS = (None, 80, 443)
 TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown")
+PDF = "application/pdf"
 REDIRECTS = (301, 302, 303, 307, 308)
 ENCODINGS = ("identity", "gzip", "x-gzip", "deflate")
 _CHUNK = 64 * 1024
@@ -69,6 +72,7 @@ class Page:
     text: str
     encrypted: bool
     notice: str | None  # set when the page came over plain http
+    data: bytes = b""  # a PDF's raw bytes (`text` is then empty); never decoded here
 
 
 def agent_fetch_on() -> bool:
@@ -203,22 +207,23 @@ def _charset(raw: bytes, header: str | None, html: bool) -> str:
     return raw.decode("utf-8", "replace").lstrip("﻿")
 
 
-def _body(resp, deadline: float, limit: int = 0) -> bytes:
-    """The body, at most MAX_BYTES on the wire and MAX_BYTES after gzip or deflate. With `limit`
+def _body(resp, deadline: float, limit: int = 0, cap: int = MAX_BYTES) -> bytes:
+    """The body, at most `cap` on the wire and `cap` after gzip or deflate. With `limit`
     (robots.txt) the first `limit` bytes are returned and the rest is not read."""
+    mb = f"{cap // 2**20} MB"
     enc = (resp.headers.get("Content-Encoding") or "identity").strip().lower()
     if enc not in ENCODINGS:
         raise WebFetchError("The site sent the page in a form Keepfold cannot read.")
     size = resp.headers.get("Content-Length", "")
-    if size.isdigit() and int(size) > MAX_BYTES:
-        raise WebFetchError("That page is larger than 10 MB, so Keepfold did not fetch it.")
+    if size.isdigit() and int(size) > cap:
+        raise WebFetchError(f"That page is larger than {mb}, so Keepfold did not fetch it.")
     inflate = None
     out = bytearray()
     wire = 0
     while chunk := resp.read(_CHUNK):
         wire += len(chunk)
-        if wire > MAX_BYTES:
-            raise WebFetchError("That page is larger than 10 MB, so Keepfold stopped.")
+        if wire > cap:
+            raise WebFetchError(f"That page is larger than {mb}, so Keepfold stopped.")
         if _clock() > deadline:
             raise WebFetchError("The page took too long, so Keepfold stopped.")
         if enc == "identity":
@@ -232,9 +237,9 @@ def _body(resp, deadline: float, limit: int = 0) -> bytes:
             inflate = zlib.decompressobj(31 if enc != "deflate" else 15 if wrapped else -15)
         data = chunk
         while data:  # `max_length` keeps a bomb from filling memory in one step
-            out += inflate.decompress(data, MAX_BYTES + 1 - len(out))
-            if len(out) > MAX_BYTES:
-                raise WebFetchError("That page is larger than 10 MB once unpacked, so Keepfold "
+            out += inflate.decompress(data, cap + 1 - len(out))
+            if len(out) > cap:
+                raise WebFetchError(f"That page is larger than {mb} once unpacked, so Keepfold "
                                     "stopped.")
             data = inflate.unconsumed_tail
         if limit and len(out) >= limit:
@@ -242,13 +247,20 @@ def _body(resp, deadline: float, limit: int = 0) -> bytes:
     return bytes(out)
 
 
-def _read(resp, url: str, deadline: float, robots: bool = False) -> Page:
+def _read(resp, url: str, deadline: float, robots: bool = False, pdf: bool = False) -> Page:
     raw_type = resp.headers.get("Content-Type")
     ctype = resp.headers.get_content_type() if raw_type else ""
-    if ctype not in TYPES and not robots:  # a robots.txt is text whatever the site calls it
-        raise WebFetchError("That is not a web page or text file, so Keepfold did not fetch it.")
-    raw = _body(resp, deadline, webrobots.MAX_BYTES if robots else 0)
+    is_pdf = pdf and ctype == PDF
+    if ctype not in TYPES and not robots and not is_pdf:  # robots.txt is text, whatever its type
+        raise WebFetchError("That is not a web page, text file or PDF, so Keepfold did not fetch "
+                            "it." if pdf else "That is not a web page or text file, so Keepfold "
+                            "did not fetch it.")
+    raw = _body(resp, deadline, webrobots.MAX_BYTES if robots else 0,
+                PDF_BYTES if is_pdf else MAX_BYTES)
     https = url.startswith("https:")
+    if is_pdf:
+        return Page(url, resp.status, ctype, "", https,
+                    None if https else "This page came over plain http, without encryption.", raw)
     return Page(url, resp.status, ctype,
                 _charset(raw, resp.headers.get_content_charset(), ctype != "text/plain"),
                 https, None if https else "This page came over plain http, without encryption.")
@@ -290,7 +302,8 @@ def _gap(url: str, deadline: float, socks: list, expired) -> float:
     return max(PER_HOST_SECONDS, rules.delay)
 
 
-def _follow(start: str, deadline: float, socks: list, expired, *, robots: bool = False) -> Page:
+def _follow(start: str, deadline: float, socks: list, expired, *, robots: bool = False,
+            pdf: bool = False) -> Page:
     """Request `start` (already checked) and follow redirects, each hop checked again. A page
     hop first asks robots.txt; a robots hop (`robots=True`) does not, takes no per-host slot,
     accepts any content type and returns an error status as a Page instead of raising."""
@@ -303,13 +316,13 @@ def _follow(start: str, deadline: float, socks: list, expired, *, robots: bool =
         if not robots:
             _wait(urlsplit(cur).hostname, deadline, gap)
         req = urllib.request.Request(cur, headers={
-            "User-Agent": _agent(), "Accept": ", ".join(TYPES) + ";q=0.9, */*;q=0.1",
+            "User-Agent": _agent(), "Accept": ", ".join(TYPES + (PDF,) * pdf) + ";q=0.9, */*;q=0.1",
             "Accept-Encoding": "gzip, deflate"})
         req.policy = egress.Policy(public_only=True, allow_http=True, deadline=deadline,
                                    track=socks)
         try:
             with _OPENER.open(req, timeout=CONNECT_SECONDS) as resp:
-                page = _read(resp, cur, deadline, robots)
+                page = _read(resp, cur, deadline, robots, pdf)
             if expired.is_set():  # the watchdog cut the socket: a short read is not a page
                 raise _explain(TimeoutError(), True)
             return page
@@ -335,8 +348,9 @@ def _follow(start: str, deadline: float, socks: list, expired, *, robots: bool =
     raise AssertionError("unreachable")
 
 
-def fetch(url: str) -> Page:
-    """Fetch one page. WebFetchError, with a plain sentence, for every refusal and failure."""
+def fetch(url: str, pdf: bool = False) -> Page:
+    """Fetch one page. WebFetchError, with a plain sentence, for every refusal and failure. With
+    `pdf=True` an application/pdf answer is allowed too (up to 20 MiB, raw bytes in `Page.data`)."""
     deadline = _clock() + TOTAL_SECONDS
     socks: list = []
     expired = threading.Event()
@@ -344,7 +358,7 @@ def fetch(url: str) -> Page:
     dog.daemon = True
     dog.start()
     try:
-        return _follow(check_url(url), deadline, socks, expired)
+        return _follow(check_url(url), deadline, socks, expired, pdf=pdf)
     except WebFetchError:
         raise
     except (OSError, http.client.HTTPException, zlib.error, ValueError) as e:

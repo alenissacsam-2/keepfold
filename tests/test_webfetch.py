@@ -572,3 +572,76 @@ def test_property_userinfo_or_a_bad_port_is_always_refused():
                 check_url(f"{scheme}://{host}.example:{port}/{p}")
         assert check_url(f"{scheme}://{host}.example/{p}").startswith(f"{scheme}://")
     prop()
+
+
+# ---- a PDF (W9) ----------------------------------------------------------------------------------
+
+def refused_pdf(url):
+    with pytest.raises(WebFetchError) as e:
+        fetch(url, pdf=True)
+    return str(e.value)
+
+
+def test_a_pdf_is_refused_unless_it_is_asked_for(net):
+    net.page("/a.pdf", b"%PDF-1.4 x", "application/pdf")
+    assert "not a web page" in refused("http://pub.example/a.pdf")
+
+
+def test_a_pdf_comes_back_as_raw_bytes_when_asked(net):
+    raw = b"%PDF-1.4\xff\xfe\x00binary"
+    net.page("/a.pdf", raw, "application/pdf")
+    p = fetch("http://pub.example/a.pdf", pdf=True)
+    assert p.data == raw and p.text == "" and p.content_type == "application/pdf"
+    assert "application/pdf" in net.hits[0][1]["Accept"]
+    net.page("/h", b"<html>hi</html>")
+    q = fetch("http://pub.example/h", pdf=True)  # a page still comes back as text
+    assert q.text == "<html>hi</html>" and q.data == b""
+
+
+def test_any_other_type_is_refused_with_pdf_asked_too(net):
+    net.page("/i.png", b"x", "image/png")
+    assert "PDF" in refused_pdf("http://pub.example/i.png")
+
+
+def test_a_pdf_may_be_up_to_20_mib_and_a_page_still_only_10(net):
+    net.page("/ok.pdf", b"x" * webfetch.PDF_BYTES, "application/pdf")
+    assert len(fetch("http://pub.example/ok.pdf", pdf=True).data) == webfetch.PDF_BYTES
+    net.page("/big.txt", b"x" * (webfetch.MAX_BYTES + 1), "text/plain")
+    assert "larger than 10 MB" in refused_pdf("http://pub.example/big.txt")
+
+
+def test_a_pdf_over_20_mib_is_refused_by_its_declared_size(net):
+    net.routes["/big.pdf"] = lambda h: send(h, None, "application/pdf",
+                                            Content_Length=str(21 * 2**20))
+    assert "larger than 20 MB" in refused_pdf("http://pub.example/big.pdf")
+
+
+def test_a_pdf_over_20_mib_stops_the_read_early(net):
+    sent = []
+
+    def stream(h):  # no Content-Length: the server would send 40 MiB
+        send(h, None, "application/pdf")
+        try:
+            for _ in range(40 * 16):
+                h.wfile.write(b"x" * 65536)
+                sent.append(1)
+        except OSError:
+            pass
+    net.routes["/big.pdf"] = stream
+    assert "larger than 20 MB" in refused_pdf("http://pub.example/big.pdf")
+    assert len(sent) < 40 * 16
+
+
+def test_a_pdf_redirect_is_checked_like_a_page(net):
+    net.routes["/go"] = lambda h: send(h, b"", status=302, Location="http://169.254.169.254/a.pdf")
+    assert "private or internal" in refused_pdf("http://pub.example/go")
+    assert net.connected == [(PUBLIC, 80)]
+
+
+def test_a_pdf_asks_robots_txt_first(net, monkeypatch):
+    monkeypatch.setattr(webfetch, "_ROBOTS", True)
+    net.routes["/robots.txt"] = lambda h: send(h, b"User-agent: *\nDisallow: /private/\n",
+                                               "text/plain")
+    net.page("/private/a.pdf", b"%PDF", "application/pdf")
+    assert "robots.txt" in refused_pdf("http://pub.example/private/a.pdf")
+    assert "/private/a.pdf" not in net.paths()

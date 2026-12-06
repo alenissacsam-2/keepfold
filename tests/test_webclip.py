@@ -5,7 +5,7 @@ from urllib.parse import parse_qsl
 
 import pytest
 
-from keepfold import sources, tombstone, webclip, webfetch
+from keepfold import more_sources, sources, tombstone, webclip, webfetch
 from keepfold.vault import Vault, is_private
 from keepfold.webfetch import Page, WebFetchError
 
@@ -29,7 +29,7 @@ class Net:
         self.calls: list[str] = []
         monkeypatch.setattr(webfetch, "fetch", self.fetch)
 
-    def fetch(self, url):
+    def fetch(self, url, pdf=False):
         self.calls.append(url)
         got = self.pages[url]
         if isinstance(got, Exception):
@@ -175,8 +175,8 @@ def test_an_unreadable_page_is_skipped_with_a_reason(v, net):
 def test_a_fetch_error_is_a_skip_with_its_sentence(v, net):
     net.pages[URL] = WebFetchError("The site answered with an error (404).")
     r = webclip.clip(v, [URL])
-    assert not pages(v) and r["reasons"] == {webclip.NO_TEXT: 0, webclip.TOO_BIG: 0,
-                                             "The site answered with an error (404).": 1}
+    assert not pages(v) and r["reasons"].pop("The site answered with an error (404).") == 1
+    assert not any(r["reasons"].values())
 
 
 def test_a_page_over_5_mb_is_a_skip(v, net):
@@ -349,3 +349,113 @@ def test_each_bad_address_is_its_own_skip(v, net):
     r = webclip.clip(v, ["not a url", "ftp://example.org/x"])
     assert net.calls == ["not a url", "ftp://example.org/x"]
     assert r["reasons"]["That is not a web page address."] == 2
+
+
+# ---- a PDF from a URL (W9) -----------------------------------------------------------------------
+
+PDF_URL = "https://www.example.org/files/My%20Paper.pdf"
+
+
+def make_pdf(body="Retrieval practice beats rereading for long term memory.", title=None):
+    """A one-page text PDF written by hand (the xref offsets are computed)."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({body}) Tj ET".encode()
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    if title:
+        objs.append(f"<< /Title ({title}) >>".encode())
+    out, offs = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offs)
+    out += b"trailer\n<< /Size %d /Root 1 0 R%s >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objs) + 1, b" /Info 6 0 R" if title else b"", x)
+    return bytes(out)
+
+
+def put_pdf(net, url, data, final=None):
+    https = (final or url).startswith("https:")
+    net.pages[url] = Page(final or url, 200, "application/pdf", "", https, None, data)
+
+
+def test_a_pdf_is_saved_like_a_page_with_its_title_and_text(v, net):
+    put_pdf(net, PDF_URL, make_pdf(title="Retrieval Notes"))
+    r = webclip.clip(v, [PDF_URL])
+    assert (r["imported"], r["private"]) == (1, 0)
+    (p,) = pages(v)
+    t = text(p)
+    assert "From: https://example.org/files/My%20Paper.pdf" in t
+    assert "Retrieval practice beats rereading" in t
+    assert v.read_path(p).fields["title"] == "Retrieval Notes"
+
+
+def test_a_pdf_without_a_title_uses_the_file_name_then_the_host(v, net):
+    put_pdf(net, PDF_URL, make_pdf())
+    put_pdf(net, "https://example.net/", make_pdf("Other words about sleep and memory."))
+    webclip.clip(v, [PDF_URL, "https://example.net/"])
+    assert sorted(v.read_path(p).fields["title"] for p in pages(v)) == ["My Paper", "example.net"]
+
+
+def test_a_pdf_clipped_twice_is_one_page(v, net):
+    put_pdf(net, PDF_URL, make_pdf())
+    webclip.clip(v, [PDF_URL])
+    r = webclip.clip(v, [PDF_URL])
+    assert len(pages(v)) == 1 and r["imported"] == 0
+
+
+def test_a_pdf_is_parsed_in_the_child_not_here(v, net, monkeypatch):
+    calls = []
+    real = more_sources._Parser
+
+    class Spy(real):
+        def __call__(self, kind, data):
+            calls.append((kind, self.proc is None))
+            return super().__call__(kind, data)
+    monkeypatch.setattr(webclip, "_parser", Spy)
+    monkeypatch.setattr(more_sources, "_pdf", lambda d: pytest.fail("parsed in this process"))
+    put_pdf(net, PDF_URL, make_pdf())
+    webclip.clip(v, [PDF_URL])
+    assert calls == [("pdf", True)] and len(pages(v)) == 1
+
+
+class Fake:
+    def __init__(self, got):
+        self.got, self.closed = got, False
+
+    def __call__(self, kind, data):
+        return self.got
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("got", ["parse timed out", "encrypted", "unreadable",
+                                 ("", "", [" "], 1, None)])
+def test_a_pdf_that_cannot_be_read_is_a_skip(v, net, monkeypatch, got):
+    f = Fake(got)
+    monkeypatch.setattr(webclip, "_parser", lambda: f)
+    put_pdf(net, PDF_URL, b"%PDF-1.4")
+    r = webclip.clip(v, [PDF_URL])
+    assert not pages(v) and r["imported"] == 0 and sum(r["reasons"].values()) == 1 and f.closed
+
+
+def test_a_pdf_on_a_forgotten_host_is_not_written_and_a_secret_is_redacted(v, net):
+    tombstone.add(v, tombstone.host_entries(["gone.example.net"]))
+    body = "key AKIAIOSFODNN7EXAMPLE and more words to read."
+    put_pdf(net, PDF_URL, make_pdf(body), final="https://gone.example.net/a.pdf")
+    r = webclip.clip(v, [PDF_URL])
+    assert not pages(v) and r["reasons"][sources.FORGOTTEN] == 1
+    put_pdf(net, PDF_URL, make_pdf(body))
+    webclip.clip(v, [PDF_URL])
+    assert "AKIAIOSFODNN7EXAMPLE" not in text(pages(v)[0])
+
+
+def test_a_pdf_from_a_sign_in_site_is_private(v, net):
+    u = "https://login.example.org/signin/a.pdf"
+    put_pdf(net, u, make_pdf())
+    assert webclip.clip(v, [u])["private"] == 1

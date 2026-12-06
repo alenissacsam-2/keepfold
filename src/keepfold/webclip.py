@@ -18,13 +18,22 @@ is applied only when it is stricter. The page is untrusted text: `sources.scrub`
 in it, webclean has already removed hidden text and links. The vault keeps ID numbers in full
 (idmask only guards what goes to a cloud app), as for every import. A page that came over plain
 http says so in its text and in the report.
+
+A PDF (fetched with `pdf=True`, 20 MB) is parsed only by `more_sources._Parser`, the documents
+import's child process, then saved the same way: same canonical address, tier, scrub and
+tombstone checks; its key is the sha256 of its text. A parse timeout, an encrypted PDF or one
+with no text is a skip.
 """
 from __future__ import annotations
 
+import dataclasses
+import hashlib
+import time
 from datetime import UTC, date, datetime
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from pathlib import Path, PurePosixPath
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 
-from keepfold import importers, sources, tombstone, webclean, webfetch
+from keepfold import importers, more_sources, sources, tombstone, webclean, webfetch
 from keepfold.browse import lists, privacy
 from keepfold.vault import Vault
 from keepfold.webfetch import WebFetchError
@@ -32,10 +41,13 @@ from keepfold.webfetch import WebFetchError
 LABEL = "Web"
 NO_TEXT = "no readable text on the page"
 TOO_BIG = "the page text is over 5 MB"
+PDF_SKIPS = ("encrypted", "scanned or no text", "unreadable", "parse timed out")
 # shortcut: names only; a secret inside a path or a value of an unlisted name stays in `From:`
 _TRACKING = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "ref", "ref_src"})
 _SECRET = lists.SECRET_KEYS | {"api_key", "sid", "signature"}
 _DEFAULT_PORT = {"http": 80, "https": 443}
+_UNTITLED = "keepfold untitled pdf"  # the stem `more_sources._doc_items` gives a PDF with no title
+_parser = more_sources._Parser  # tests replace it
 
 
 def _drops(name: str) -> bool:
@@ -99,6 +111,23 @@ def _private(typed: str, final: str, title: str) -> bool:
     return privacy.category(u.hostname or "", u.path, title)[0] is not None
 
 
+def _pdf_item(page, parse):
+    """A fetched PDF as an Item (or a skip reason), read by the documents import's own code in
+    its child process (`parse`, never this process). Title: the PDF's, else the file name in the
+    address, else the host. The key is the sha256 of the extracted text."""
+    data = page.data
+    name = _UNTITLED + ".pdf"
+    got = next(more_sources._doc_items(Path(name), [(name, len(data), time.time(),
+                                                              lambda: data)], (), parse))
+    if isinstance(got, str):
+        return got
+    u = urlsplit(page.url)
+    stem = PurePosixPath(unquote(u.path)).stem
+    title = (stem or u.hostname or "") if got.title == _UNTITLED else got.title
+    return sources.Item(title, got.date, got.text, "",
+                        key=hashlib.sha256(got.text.encode()).hexdigest())
+
+
 def source(urls, stats: dict | None = None) -> sources.Source:
     """One page per address in `urls`. A page that cannot be saved is a skip reason, never an
     error. `stats["http"]` counts the pages that came over plain http."""
@@ -106,6 +135,13 @@ def source(urls, stats: dict | None = None) -> sources.Source:
     stats.setdefault("http", 0)
 
     def items():
+        parse = _parser()
+        try:
+            yield from pages(parse)
+        finally:
+            parse.close()
+
+    def pages(parse):
         tomb = tombstone.load(src.vault)
         seen = set()
         for url in urls:
@@ -120,32 +156,42 @@ def source(urls, stats: dict | None = None) -> sources.Source:
                 yield sources.FORGOTTEN  # before the fetch: a forgotten site is never visited
                 continue
             try:
-                page = webfetch.fetch(url)
-                c = webclean.clean(page.text, page.url)
+                page = webfetch.fetch(url, pdf=True)
+                c = None if page.data else webclean.clean(page.text, page.url)
             except WebFetchError as e:
                 yield str(e)
                 continue
             except webclean.PageTooLarge:
                 yield TOO_BIG
                 continue
-            if c.unreadable:
+            if c is None:
+                got = _pdf_item(page, parse)
+                if isinstance(got, str):
+                    yield got
+                    continue
+            elif c.unreadable:
                 yield NO_TEXT
                 continue
-            origin = _origin(page.url, c.canonical)
+            origin = _origin(page.url, c.canonical if c else "")
             host = urlsplit(origin).hostname or ""
             if tomb and tomb.host(host):
                 yield sources.FORGOTTEN
                 continue
-            text = c.markdown.strip()
+            text = (c.markdown if c else got.text).strip()
             if page.notice:
                 stats["http"] += 1
                 text += f"\n\nNote: {page.notice}"
-            title = c.title or host
-            yield sources.Item(title, _day(c.published), text, origin,
-                               private=_private(typed, page.url, title),
+            title = (c.title if c else got.title) or host
+            private = _private(typed, page.url, title)
+            if c is None:
+                yield dataclasses.replace(got, title=title, text=text, origin=origin,
+                                          private=private)
+                continue
+            yield sources.Item(title, _day(c.published), text, origin, private=private,
                                key=f"web {origin}", summary=c.description)
 
-    src = sources.Source("web", LABEL, "file", items, prefix="web", skips=(NO_TEXT, TOO_BIG),
+    src = sources.Source("web", LABEL, "file", items, prefix="web",
+                         skips=(NO_TEXT, TOO_BIG, *PDF_SKIPS),
                          updates=True, keeps_edits=True)
     return src
 
