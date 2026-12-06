@@ -10,8 +10,11 @@ followed by urllib (egress.NoRedirect); Location is read from the error and chec
 
 Caps: 10 MB on the wire and 10 MB after gzip or deflate (a bomb fails), 10 s to connect, 30 s in
 all (a watchdog cuts the sockets, so a slow drip ends too), 1 request a second per host in this
-process. Only text/html, application/xhtml+xml, text/plain and text/markdown come back. No proxy:
-pinning needs a direct connection (docs/NETWORK.md). shortcut: the system resolver call has no
+process (a longer robots.txt Crawl-delay, at most 30 s, replaces the second). Before every hop the
+site's robots.txt is asked (webrobots, W3; it is fetched through the same hops, with no check of
+its own, and a refusal is a plain sentence). Only text/html, application/xhtml+xml, text/plain
+and text/markdown come back. No proxy: pinning needs a direct connection (docs/NETWORK.md).
+shortcut: the system resolver call has no
 timeout of its own, so a DNS server that never answers is cut off only at the next hop or return.
 Every error is a `WebFetchError` whose text is a plain sentence and never holds the URL.
 """
@@ -33,7 +36,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
-from keepfold import egress, taint
+from keepfold import egress, taint, webrobots
 
 MAX_BYTES = 10 * 1024 * 1024  # on the wire, and again after decompression
 CONNECT_SECONDS = 10.0
@@ -46,6 +49,7 @@ TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown")
 REDIRECTS = (301, 302, 303, 307, 308)
 ENCODINGS = ("identity", "gzip", "x-gzip", "deflate")
 _CHUNK = 64 * 1024
+_ROBOTS = True  # the tests of the bare fetcher turn this off; nothing else does
 _OPENER = egress.opener()
 _clock = time.monotonic  # tests replace these two
 _sleep = time.sleep
@@ -137,12 +141,15 @@ def check_url(url) -> str:
 
 # ---- one request per hop ---------------------------------------------------------------------
 
-def _wait(host: str, deadline: float) -> None:
-    """At most one request a second to `host` from this process: take the next free slot."""
+def _wait(host: str, deadline: float, gap: float = PER_HOST_SECONDS) -> None:
+    """At most one request a second to `host` from this process (`gap` seconds when its
+    robots.txt asks for a longer Crawl-delay): take the next free slot. A robots.txt request
+    takes no slot, so a long Crawl-delay never makes the first page of a fetch time out."""
     with _rate:
         now = _clock()
-        at = max(now, _last.get(host, -PER_HOST_SECONDS) + PER_HOST_SECONDS)
-        if len(_last) > 256:  # a slot older than a second is free anyway
+        at = max(now, _last.get(host, -gap) + gap)
+        if len(_last) > 256:  # a slot older than a second is free
+            # shortcut: a Crawl-delay host is forgotten too, once 256 other hosts were fetched
             for h in [h for h, t in _last.items() if t < now - PER_HOST_SECONDS]:
                 del _last[h]
         _last[host] = at
@@ -196,8 +203,9 @@ def _charset(raw: bytes, header: str | None, html: bool) -> str:
     return raw.decode("utf-8", "replace").lstrip("﻿")
 
 
-def _body(resp, deadline: float) -> bytes:
-    """The body, at most MAX_BYTES on the wire and MAX_BYTES after gzip or deflate."""
+def _body(resp, deadline: float, limit: int = 0) -> bytes:
+    """The body, at most MAX_BYTES on the wire and MAX_BYTES after gzip or deflate. With `limit`
+    (robots.txt) the first `limit` bytes are returned and the rest is not read."""
     enc = (resp.headers.get("Content-Encoding") or "identity").strip().lower()
     if enc not in ENCODINGS:
         raise WebFetchError("The site sent the page in a form Keepfold cannot read.")
@@ -215,6 +223,8 @@ def _body(resp, deadline: float) -> bytes:
             raise WebFetchError("The page took too long, so Keepfold stopped.")
         if enc == "identity":
             out += chunk
+            if limit and len(out) >= limit:
+                return bytes(out[:limit])
             continue
         if inflate is None:  # gzip has its own header; deflate is a zlib stream, or a bare one
             head = chunk[0] * 256 + chunk[1] if len(chunk) > 1 else 0  # CMF and FLG
@@ -227,19 +237,102 @@ def _body(resp, deadline: float) -> bytes:
                 raise WebFetchError("That page is larger than 10 MB once unpacked, so Keepfold "
                                     "stopped.")
             data = inflate.unconsumed_tail
+        if limit and len(out) >= limit:
+            return bytes(out[:limit])
     return bytes(out)
 
 
-def _read(resp, url: str, deadline: float) -> Page:
+def _read(resp, url: str, deadline: float, robots: bool = False) -> Page:
     raw_type = resp.headers.get("Content-Type")
     ctype = resp.headers.get_content_type() if raw_type else ""
-    if ctype not in TYPES:
+    if ctype not in TYPES and not robots:  # a robots.txt is text whatever the site calls it
         raise WebFetchError("That is not a web page or text file, so Keepfold did not fetch it.")
-    raw = _body(resp, deadline)
+    raw = _body(resp, deadline, webrobots.MAX_BYTES if robots else 0)
     https = url.startswith("https:")
     return Page(url, resp.status, ctype,
                 _charset(raw, resp.headers.get_content_charset(), ctype != "text/plain"),
                 https, None if https else "This page came over plain http, without encryption.")
+
+
+def _origin(url: str) -> tuple[str, str]:
+    """(the cache key scheme://host:port, the robots.txt address) of a checked URL."""
+    p = urlsplit(url)
+    return f"{p.scheme}://{p.hostname}:{p.port or (443 if p.scheme == 'https' else 80)}", \
+        f"{p.scheme}://{p.netloc}/robots.txt"
+
+
+def _robots_text(url: str, deadline: float, socks: list, expired) -> tuple[int, str]:
+    """robots.txt through the same hops as a page (pin, policy, caps, at most 5 redirects) but
+    with no robots check of its own. (status, text); status 0 is a failed request."""
+    try:
+        page = _follow(url, deadline, socks, expired, robots=True)
+        return page.status, page.text
+    except (WebFetchError, OSError, http.client.HTTPException, zlib.error, ValueError) as e:
+        if expired.is_set():
+            raise _explain(TimeoutError(), True) from None
+        r = e.reason if isinstance(e, urllib.error.URLError) else e
+        if isinstance(r, egress.EgressDenied):  # the page would be refused the same way: say so
+            raise _explain(e, False) from None
+        return 0, ""
+
+
+def _gap(url: str, deadline: float, socks: list, expired) -> float:
+    """Check robots.txt for `url`: WebFetchError if it asks us to stay away, else the wait
+    between requests to this host (1 s, or its Crawl-delay if longer, at most 30 s)."""
+    key, robots = _origin(url)
+    p = urlsplit(url)
+    rules = webrobots.rules_for(key, lambda: _robots_text(robots, deadline, socks, expired))
+    if rules is webrobots.DENY_ALL:  # its robots.txt failed (a 5xx, a timeout): treated as closed
+        raise WebFetchError("Keepfold could not read this site's robots.txt, so it did not "
+                            "fetch the page.")
+    if not rules.allows(p.path + (f"?{p.query}" if p.query else "")):
+        raise WebFetchError("This site's robots.txt asks automated tools not to fetch this page.")
+    return max(PER_HOST_SECONDS, rules.delay)
+
+
+def _follow(start: str, deadline: float, socks: list, expired, *, robots: bool = False) -> Page:
+    """Request `start` (already checked) and follow redirects, each hop checked again. A page
+    hop first asks robots.txt; a robots hop (`robots=True`) does not, takes no per-host slot,
+    accepts any content type and returns an error status as a Page instead of raising."""
+    cur = start
+    seen = {cur}
+    for hop in range(MAX_HOPS + 1):
+        gap = PER_HOST_SECONDS
+        if not robots and _ROBOTS:
+            gap = _gap(cur, deadline, socks, expired)
+        if not robots:
+            _wait(urlsplit(cur).hostname, deadline, gap)
+        req = urllib.request.Request(cur, headers={
+            "User-Agent": _agent(), "Accept": ", ".join(TYPES) + ";q=0.9, */*;q=0.1",
+            "Accept-Encoding": "gzip, deflate"})
+        req.policy = egress.Policy(public_only=True, allow_http=True, deadline=deadline,
+                                   track=socks)
+        try:
+            with _OPENER.open(req, timeout=CONNECT_SECONDS) as resp:
+                page = _read(resp, cur, deadline, robots)
+            if expired.is_set():  # the watchdog cut the socket: a short read is not a page
+                raise _explain(TimeoutError(), True)
+            return page
+        except urllib.error.HTTPError as e:
+            where = e.headers.get("Location") if e.code in REDIRECTS else None
+            code = e.code
+            e.close()
+            if robots and not where:
+                return Page(cur, code, "", "", cur.startswith("https:"), None)
+            if code in REDIRECTS and not where:
+                raise WebFetchError("The site sent a redirect with no address.") from None
+            if not where:
+                raise WebFetchError(f"The site answered with an error ({code}).") from None
+        if hop == MAX_HOPS:
+            raise WebFetchError("The page redirected more than 5 times, so Keepfold stopped.")
+        nxt = check_url(urljoin(cur, where.strip()) if len(where) <= MAX_URL else "")
+        if cur.startswith("https:") and nxt.startswith("http:"):
+            raise WebFetchError("A secure page sent Keepfold to plain http, so it stopped.")
+        if nxt in seen:
+            raise WebFetchError("The page redirects in a circle, so Keepfold stopped.")
+        seen.add(nxt)
+        cur = nxt
+    raise AssertionError("unreachable")
 
 
 def fetch(url: str) -> Page:
@@ -251,39 +344,7 @@ def fetch(url: str) -> Page:
     dog.daemon = True
     dog.start()
     try:
-        cur = check_url(url)
-        seen = {cur}
-        for hop in range(MAX_HOPS + 1):
-            host = urlsplit(cur).hostname
-            _wait(host, deadline)
-            req = urllib.request.Request(cur, headers={
-                "User-Agent": _agent(), "Accept": ", ".join(TYPES) + ";q=0.9, */*;q=0.1",
-                "Accept-Encoding": "gzip, deflate"})
-            req.policy = egress.Policy(public_only=True, allow_http=True, deadline=deadline,
-                                       track=socks)
-            try:
-                with _OPENER.open(req, timeout=CONNECT_SECONDS) as resp:
-                    page = _read(resp, cur, deadline)
-                if expired.is_set():  # the watchdog cut the socket: a short read is not a page
-                    raise _explain(TimeoutError(), True)
-                return page
-            except urllib.error.HTTPError as e:
-                where = e.headers.get("Location") if e.code in REDIRECTS else None
-                code = e.code
-                e.close()
-                if code in REDIRECTS and not where:
-                    raise WebFetchError("The site sent a redirect with no address.") from None
-                if not where:
-                    raise WebFetchError(f"The site answered with an error ({code}).") from None
-            if hop == MAX_HOPS:
-                raise WebFetchError("The page redirected more than 5 times, so Keepfold stopped.")
-            nxt = check_url(urljoin(cur, where.strip()) if len(where) <= MAX_URL else "")
-            if cur.startswith("https:") and nxt.startswith("http:"):
-                raise WebFetchError("A secure page sent Keepfold to plain http, so it stopped.")
-            if nxt in seen:
-                raise WebFetchError("The page redirects in a circle, so Keepfold stopped.")
-            seen.add(nxt)
-            cur = nxt
+        return _follow(check_url(url), deadline, socks, expired)
     except WebFetchError:
         raise
     except (OSError, http.client.HTTPException, zlib.error, ValueError) as e:

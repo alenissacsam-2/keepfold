@@ -66,6 +66,7 @@ class Net:
         monkeypatch.setattr(ssl.SSLContext, "wrap_socket",
                             lambda ctx, sock, **kw: self.wrap(sock, **kw))
         monkeypatch.setattr(webfetch, "_sleep", self.sleeps.append)
+        monkeypatch.setattr(webfetch, "_ROBOTS", False)  # robots.txt has tests/test_webrobots.py
         webfetch._last.clear()
 
     def resolve(self, host, port):
