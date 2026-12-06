@@ -195,7 +195,7 @@ async function admin() {
   out.removed = posts().filter((p) => p.path === '/api/team/admin/users/remove').map((p) => p.body);
   // the kill switch: only the exact word arms the button
   await nav('Tokens and kill switch');
-  const stop = byText('button', 'Stop all access now', $('body')), word = all('input', $('body'))[0];
+  const stop = byText('button', 'Stop every AI app now', $('body')), word = all('input', $('body'))[0];
   out.stop = [stop.disabled];
   word.value = 'stop'; word.fire('input'); out.stop.push(stop.disabled);
   word.value = 'STOP'; word.fire('input'); out.stop.push(stop.disabled);

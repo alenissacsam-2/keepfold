@@ -116,7 +116,7 @@
   KF.add("admin", "killswitch", "Tokens and kill switch", async (box) => {
     const list = el("div");
     const typed = el("input", { type: "text", autocomplete: "off" });
-    const stop = btn("Stop all access now", async () => {
+    const stop = btn("Stop every AI app now", async () => {
       const r = await api("POST", A + "kill", { confirm: typed.value });
       if (!r.ok) return bad(r);
       window.location.assign("/login"); // every web session ended, this one too
@@ -126,14 +126,14 @@
       stop.disabled = typed.value !== "STOP";
     });
     const zone = board("Danger zone", null,
-      el("p", { class: "pad", text: "This ends every app's access and every web sign-in, yours too, until you resume." }),
+      el("p", { class: "pad", text: "Every app's token is refused until you resume, and everyone is signed out of these pages, you too. People can sign in here again; their AI apps stay stopped." }),
       el("div", { class: "formrow" }, labelled("Type STOP to confirm", typed), stop));
     zone.setAttribute("class", "board danger");
 
     async function load() {
       const r = await api("GET", A + "tokens");
       if (!r.ok) return list.replaceChildren(empty("Could not load tokens."));
-      const resume = r.data.killed ? board("Access is stopped", null,
+      const resume = r.data.killed ? board("AI apps are stopped", null,
         row("Every token is refused.", ["Resume to let the apps in again."],
           btn("Resume access", () => post("kill", { off: true }, "Access resumed.", load)))) : null;
       list.replaceChildren(resume, board("All tokens", String(r.data.tokens.length), r.data.tokens.length ? table(
