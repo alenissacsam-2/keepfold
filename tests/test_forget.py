@@ -218,9 +218,15 @@ def _texts_in(root, *texts):
     """The files under the vault (but .git) and the chat exports holding one of `texts`."""
     from keepfold import chats
 
+    def data(p):  # a lock or temp file can go between the walk and the read
+        try:
+            return p.read_bytes().lower()
+        except FileNotFoundError:
+            return b""
+
     return sorted(p.name for base in (root, chats.export_root()) for p in base.rglob("*")
                   if p.is_file() and ".git" not in p.relative_to(base).parts
-                  and any(t.lower().encode() in p.read_bytes().lower() for t in texts))
+                  and any(t.lower().encode() in data(p) for t in texts))
 
 
 def _said(root):
