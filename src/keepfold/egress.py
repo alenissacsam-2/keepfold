@@ -9,11 +9,15 @@ call; its last run on this machine is kept in ~/.keepfold/egress-runs.json, neve
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import logging
+import socket
 import sys
 import threading
+import urllib.request
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -157,8 +161,8 @@ def summary() -> list[str]:
 # connect to an address outside the private ranges raises EgressBlocked. It watches the
 # interpreter's `socket.connect` audit event, so it covers every library that connects through a
 # Python socket; DNS goes to the OS resolver untouched. shortcut: asyncio's Windows default loop
-# connects with ConnectEx, which raises no such event; the team server makes no outbound asyncio
-# connections, and its one outbound call (OIDC) uses urllib.
+# connects with ConnectEx, which raises no such event, so `_patch_asyncio` checks asyncio's
+# `sock_connect` too (tests/test_egress_pin.py); outbound calls use sync clients (R75).
 
 PRIVATE = tuple(ipaddress.ip_network(n) for n in (
     "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
@@ -177,6 +181,7 @@ def is_private(host: str) -> bool:
         return False
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
+    # a NAT64 address (64:ff9b::/96) is never private here: it leaves for the translator
     return any(ip in n for n in PRIVATE)
 
 
@@ -185,12 +190,34 @@ _hooked = False
 _glock = threading.Lock()
 
 
+def _check_connect(addr) -> None:
+    """Raise EgressBlocked for a connect to `addr` outside the private ranges (not AF_UNIX)."""
+    host = str(addr[0]) if isinstance(addr, tuple) and addr else None
+    if host is not None and host != "localhost" and not is_private(host):
+        raise EgressBlocked(f"zero egress: a connection to {host} was blocked")
+
+
 def _audit(event: str, args: tuple) -> None:
     if _depth and event == "socket.connect":
-        addr = args[1]
-        host = str(addr[0]) if isinstance(addr, tuple) and addr else None  # not AF_UNIX
-        if host is not None and host != "localhost" and not is_private(host):
-            raise EgressBlocked(f"zero egress: a connection to {host} was blocked")
+        _check_connect(args[1])
+
+
+def _wrap_sock_connect(orig):
+    async def sock_connect(self, sock, address):
+        if _depth and sock.family != getattr(socket, "AF_UNIX", None):
+            _check_connect(address)
+        return await orig(self, sock, address)
+    return sock_connect
+
+
+def _patch_asyncio() -> None:
+    """asyncio's Windows loop connects with ConnectEx, which raises no audit event, so an async
+    client would walk past `_audit`. Every asyncio connect ends in `sock_connect` (create_connection
+    and open_connection resolve first, then call it with the address), so check there while the
+    guard is on. shortcut: UDP (`create_datagram_endpoint`) is not covered; nothing sends UDP."""
+    from asyncio import proactor_events, selector_events
+    for cls in (selector_events.BaseSelectorEventLoop, proactor_events.BaseProactorEventLoop):
+        cls.sock_connect = _wrap_sock_connect(cls.sock_connect)
 
 
 class _Guard:
@@ -201,6 +228,7 @@ class _Guard:
         with _glock:
             if not _hooked:  # an audit hook cannot be removed; `_depth` switches it
                 sys.addaudithook(_audit)
+                _patch_asyncio()
                 _hooked = True
             _depth += 1
         self.live = True
@@ -223,3 +251,133 @@ def guard() -> _Guard:
     """Turn the guard on for this process. Call it for good (the team server), or use it as a
     context manager (`with egress.guard():`) to switch it off again."""
     return _Guard()
+
+
+# ---- the address check and the pinned connection (R75, H4) ---------------------------------
+# A URL somebody else chose (an AI app's client id, a cloud base_url) can name a host whose DNS
+# answers an inside address, or answers a public one now and an inside one a moment later (DNS
+# rebinding). `opener()` closes both: its https handler resolves the name once, checks every
+# address, then connects to a checked address itself, so the name is never resolved again between
+# the check and the connect. TLS still runs against the host name (SNI and certificate).
+
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_METADATA_V6 = ipaddress.ip_address("fd00:ec2::254")  # AWS IPv6 metadata (IPv4 is link-local)
+
+
+class EgressDenied(OSError):
+    """A refused outbound call. `reason` is a word (link_local, loopback, multicast, not_public,
+    host_not_allowed, unresolved, https_only); the text never holds the URL."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def inner_v4(ip):
+    """The IPv4 address inside a NAT64 (64:ff9b::/96) or IPv4-mapped (::ffff:0:0/96) address, so
+    a private or metadata address cannot hide in IPv6 clothes; any other address as it is."""
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            return ip.ipv4_mapped
+        if ip in NAT64:
+            return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip
+
+
+def denied(addr: str, *, public_only: bool) -> str | None:
+    """Why a connection to the address literal `addr` must be refused, else None. Link-local
+    (169.254/16, fe80::/10: the cloud metadata address), the unspecified address, multicast and
+    the IPv6 metadata address are refused always; `public_only` (a URL somebody else chose) also
+    refuses loopback, private and every other non-global address."""
+    try:
+        ip = inner_v4(ipaddress.ip_address(addr.split("%")[0].strip("[]")))
+    except ValueError:
+        return "unresolved"
+    if ip.is_link_local or ip == _METADATA_V6:
+        return "link_local"
+    if ip.is_unspecified or (public_only and ip.is_loopback):
+        return "loopback"
+    if ip.is_multicast:
+        return "multicast"
+    return "not_public" if public_only and not ip.is_global else None
+
+
+def resolve(host: str, port: int) -> list[str]:
+    """The addresses `host` resolves to, in order (tests replace this: no network in them)."""
+    return list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(host, port)))
+
+
+def check(host: str, port: int, *, public_only: bool) -> list[str]:
+    """Resolve `host` once and return its addresses when every one passes `denied`; raise
+    EgressDenied for the first that does not, and for a name that gives none (fail closed)."""
+    host = host.strip("[]")
+    try:
+        ipaddress.ip_address(host.split("%")[0])
+        found = [host]
+    except ValueError:
+        try:
+            found = resolve(host, port)
+        except OSError:
+            raise EgressDenied("unresolved") from None
+    for a in found:
+        if why := denied(a, public_only=public_only):
+            raise EgressDenied(why)
+    if not found:
+        raise EgressDenied("unresolved")
+    return found
+
+
+def host_allowed(host: str, hosts: tuple[str, ...]) -> bool:
+    """Is `host` one of `hosts`? An entry is a name, or `*.name` for any host below it."""
+    h = host.lower().rstrip(".")
+    return any(h == p.lower() or (p.startswith("*.") and h.endswith(p[1:].lower()))
+               for p in hosts)
+
+
+@dataclass(frozen=True)
+class Policy:
+    """What one outbound request may reach. The default is the strict one: public addresses only,
+    any host. `hosts` is an allowlist of names (None: any name)."""
+    public_only: bool = True
+    hosts: tuple[str, ...] | None = None
+
+
+def _pin(policy: Policy):
+    def create(address, timeout, source_address=None):  # http.client always passes a timeout
+        host, port = address
+        if policy.hosts is not None and not host_allowed(host, policy.hosts):
+            raise EgressDenied("host_not_allowed")
+        last: OSError | None = None
+        for a in check(host, port, public_only=policy.public_only):
+            try:
+                return socket.create_connection((a, port), timeout, source_address)
+            except OSError as e:
+                last = e
+        raise last or EgressDenied("unresolved")
+    return create
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    """https only through `_pin`. A request carries its `Policy` as `req.policy` (none: strict)."""
+
+    def https_open(self, req):
+        policy = getattr(req, "policy", None) or Policy()
+
+        def conn(host, **kw):
+            c = http.client.HTTPSConnection(host, **kw)
+            c._create_connection = _pin(policy)
+            return c
+        return self.do_open(conn, req, context=self._context)
+
+
+class _NoHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        raise EgressDenied("https_only")
+
+
+def opener(*handlers) -> urllib.request.OpenerDirector:
+    """A sync urllib opener that sends https only, never through a proxy, with each connection
+    pinned to the address that passed `Policy` (set `req.policy`). Pass a redirect handler that
+    refuses (localllm._NoRedirect) in `handlers`."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoHTTP,
+                                       _PinnedHTTPSHandler, *handlers)

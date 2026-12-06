@@ -26,6 +26,9 @@ NET_COMMANDS = {"winget", "brew", "curl", "wget", "Invoke-WebRequest"}
 NET_VERBS = {"push", "fetch", "clone", "pull", "marketplace"}
 # module: why it is flagged though nothing leaves the PC (so it is not in REGISTRY)
 ALLOWED = {
+    "egress.py": "the address check and the pinned opener (R75): it connects only for a caller "
+                 "that is itself registered (cloudllm.py), and the zero-egress guard's own "
+                 "sockets stay inside the private ranges",
     "vault.py": "socket.gethostname() names this PC in the vault lock; no connection",
     "migrate.py": "asks 127.0.0.1 only whether an old Cortex app still runs, and names this "
                   "PC in the old lock (socket.gethostname()); nothing leaves the PC",

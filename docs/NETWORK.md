@@ -1,0 +1,49 @@
+# Network exposure
+
+This page lists, for each feature, what can reach Keepfold from the network (inbound), which hosts Keepfold calls (outbound), and what data leaves your computer. [PRIVACY.md](PRIVACY.md) explains the promises behind it. The code behind the outbound list is the registry in `src/keepfold/egress.py`; a test fails when the code and the registry disagree.
+
+## Features on your own computer
+
+| Feature | Inbound | Outbound hosts | What data leaves |
+|---|---|---|---|
+| The app page (`keepfold app`) | 127.0.0.1 only, a random port. Every request needs a key that changes each launch, and the Host and Origin must be the app's own. | None | Nothing |
+| The brain port (hooks, warm prime) | 127.0.0.1 only, a random port, after a mutual HMAC check. | None | Nothing |
+| The MCP server (`keepfold mcp`) | None. It talks to the AI app through standard input and output. | None | Nothing. The AI app sees what the tools return and sends it to its own AI provider. |
+| The browsing receiver | None (no port since 0.3.2) | None | Nothing |
+| Local model (Ollama, LM Studio) | None | 127.0.0.1 only (Ollama on port 11434, or LM Studio's port) | Nothing leaves this computer. Your question and the notes it needs go to the model on this computer. |
+| Search, recall, prime, dashboard, hooks, Chat, Review, imports | None | None | Nothing |
+
+## Features that call out
+
+| Feature | Inbound | Outbound hosts | What data leaves | When |
+|---|---|---|---|---|
+| Update check and update download | None | api.github.com, github.com, objects.githubusercontent.com, release-assets.githubusercontent.com | Nothing about you, not even your Keepfold version. | A minute after the app starts, every 6 hours, and when you click. Off with Check for updates automatically. |
+| Setup downloads (Ollama, Git, a local model) | None | ollama.com, registry.ollama.ai, git-scm.com, Homebrew, LM Studio's catalogue | The name of a local model, to look up its size. | Only when you click Install, Download or Get. |
+| Search model | None | huggingface.co | Nothing about you. Hugging Face's telemetry is off. | Only from `keepfold model download` or Setup. |
+| Voice memo model | None | pypi.org, huggingface.co | Nothing about you. | Only from `keepfold model download --voice` or its button. |
+| Cloud model for browsing titles | None | The one address you set in `cloudllm` | Titles of browsed pages and their sites, for categories you set to cloud, with your API key. | Only when you turn on cloud processing. |
+| Claude Code plugin | None | github.com, through Claude Code | Nothing about you. Claude Code downloads the plugin. | Only when you connect Claude Code or say yes in setup. |
+| Installing and upgrading | None | pypi.org, files.pythonhosted.org, github.com, through uv | Nothing about you. | When you install or apply an update. |
+
+## Business edition
+
+| Feature | Inbound | Outbound hosts | What data leaves | When |
+|---|---|---|---|---|
+| Team server | The address and port in `team.yaml` (default 0.0.0.0, port 8443), TLS 1.3 only. A request needs a Host from the allowlist and a token or session. | None, with zero egress on (the default). The server refuses any connection outside the private network. | Nothing | Always |
+| Sign in with the firm's provider | The browser's return to the server | The firm's own OIDC provider (set by an admin; private addresses allowed) | The sign-in code with its PKCE verifier and the client id | Only when someone signs in through it |
+| An AI app signs in by browser | The browser's return to the server | The AI app's client metadata document, the https address the app chose as its client id | Nothing about the person or the team. It is one GET of that document. | Only when zero egress is off |
+| Member side (`join`, `hook`, `bridge`) | None | The team server the member joined, and no other | The member's prompt and tool calls, to the firm's own server | While an AI app runs them |
+
+## The rules every outbound call follows
+
+These apply to the calls above that use `keepfold.egress.opener`: the cloud model and the Business edition's two fetches. The update check and the setup downloads go to hosts that Keepfold fixes itself, follow your system's proxy setting, and are not pinned. Nobody else chooses those addresses.
+
+- **A host allowlist.** A request carries a policy. The cloud model's policy allows only the host you configured. A host outside the allowlist is refused before any name lookup.
+- **One lookup, then pin.** The name is looked up once, every address in the answer is checked, and the connection goes to an address that passed. The name is never looked up again between the check and the connect, so a name that answers a public address now and an inside address a moment later (DNS rebinding) gets nowhere. TLS still checks the certificate and the server name against the host name.
+- **Addresses always refused.** Link-local addresses (169.254.0.0/16, which holds the cloud metadata address, and fe80::/10), the IPv6 metadata address fd00:ec2::254, the unspecified address and multicast.
+- **Addresses refused for a URL somebody else chose.** Also loopback, private and every other address that is not public. This covers an AI app's client metadata address and a cloud base address. Setting `local_server: true` on the cloud model allows an address inside your network, never a link-local one.
+- **NAT64 and IPv4 in IPv6.** An address in 64:ff9b::/96 (NAT64) or ::ffff:0:0/96 (IPv4 mapped) is judged by the IPv4 address inside it, so 64:ff9b::a9fe:a9fe is the metadata address and is refused. The zero egress guard on the team server never counts a NAT64 address as private, because it leaves for the translator.
+- **https only, no proxy, no redirect.** The opener refuses plain http, ignores proxy settings and treats a redirect as an error.
+- **Sync clients only.** Outbound calls use urllib. A test fails when code under `src/keepfold` or the Business package imports an async HTTP client (aiohttp, httpx) or opens an async connection. The one exception is the member side `bridge`, which connects only to the team server the member joined. With the zero egress guard on, an asyncio connect to an address outside the private network is refused too, on Windows as well (asyncio's Windows loop raises no audit event, so the guard checks `sock_connect`).
+
+Tests: `tests/test_egress_pin.py` (the address rules, the pin, NAT64, the async checks, the cloud model with the guard on), `tests/test_cloudllm.py`, `tests/test_egress_guard.py`, and `ee/keepfold_business/tests/test_egress_kb.py` (the two Business fetches, with the guard on).

@@ -43,6 +43,8 @@ Every place in Keepfold's code that can reach the network is listed in one regis
 - **The AI apps you connect** (Claude, Cursor, Codex, Gemini CLI and the others): what Keepfold hands them, which they send to their own AI provider. Your pinned lines also go into their rules files and into the Keepfold tool description they read. Change it under Connect AI apps → Agent profiles, stop it per folder with `keepfold exclude add`, or remove an app under Connect.
 - **pypi.org, files.pythonhosted.org and github.com, through uv**: Python and Keepfold's packages, when you install Keepfold or apply an update.
 
+For each feature, what can reach Keepfold, which hosts it calls and what leaves your computer, see [NETWORK.md](NETWORK.md). Calls to an address that somebody else chose, such as the cloud model's address, go only to a public address that Keepfold checked once and connected to directly, so a name that changes its answer cannot send them to your network or to a cloud metadata address.
+
 Local model calls and the app's own page stay on 127.0.0.1. Windows' text recognition for scanned PDFs runs on this computer and makes no connection. A test (`tests/test_egress.py`) scans the code and fails when a module that can reach the network has no entry in the registry, and another (`tests/test_egress_runtime.py`) runs indexing, prime, recall, Chat, Review, an import and the dashboard with every outside connection blocked.
 
 ## What the AI model sees

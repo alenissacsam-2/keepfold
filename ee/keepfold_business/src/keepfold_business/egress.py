@@ -19,6 +19,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 from urllib.parse import urlencode, urlsplit
 
+from keepfold import egress as core
 from keepfold.localllm import _NoRedirect
 
 
@@ -41,7 +42,7 @@ REGISTRY: tuple[Egress, ...] = (
 
 MAX_BYTES = 1_000_000
 TIMEOUT = 10.0
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+_OPENER = core.opener(_NoRedirect())
 
 
 class EgressError(Exception):
@@ -55,13 +56,10 @@ def _private(url: str) -> bool:
 
 def public(url: str) -> bool:
     """Does the host of `url` resolve only to public (global) addresses? Unresolvable: no."""
-    import ipaddress
-    import socket
-    host = urlsplit(url).hostname or ""
     try:
-        found = {a[4][0] for a in socket.getaddrinfo(host, 443)}
-        return bool(found) and all(ipaddress.ip_address(a.split("%")[0]).is_global for a in found)
-    except (OSError, ValueError):
+        core.check(urlsplit(url).hostname or "", 443, public_only=True)
+        return True
+    except OSError:
         return False
 
 
@@ -69,9 +67,10 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
           zero_egress: bool = True, private: Callable[[str], bool] | None = None,
           public_only: bool = False, max_bytes: int = MAX_BYTES) -> dict:
     """GET `url` (or POST `data` form-encoded) and return its JSON object. `public_only` (a URL an
-    outsider chose: SSRF) refuses a host with any loopback, private or reserved address.
-    shortcut: the address is checked, then urllib resolves again (a DNS rebind can slip between);
-    pin the checked address in the connection if outsiders' URLs ever matter more."""
+    outsider chose: SSRF) refuses a host with any loopback, private or reserved address. The
+    opener pins each connection to an address that passed `core.denied` (a NAT64 or IPv4-mapped
+    address counts as the IPv4 inside), so a DNS rebind cannot slip between check and connect;
+    link-local (cloud metadata) is refused for every fetch, public_only or not."""
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
         raise EgressError("https_only")
@@ -82,6 +81,7 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
     body = urlencode(data).encode() if data is not None else None
     req = urllib.request.Request(url, data=body, headers={"Accept": "application/json",
                                                          **(headers or {})})
+    req.policy = core.Policy(public_only=public_only)
     # TIMEOUT bounds each socket wait; the deadline bounds the whole answer, so a server that
     # trickles a byte every few seconds cannot hold the thread (read1: one socket read at most)
     deadline, raw = time.monotonic() + TIMEOUT, b""

@@ -238,6 +238,7 @@ def resolver(monkeypatch):
 @pytest.mark.parametrize("host", [
     "169.254.169.254", "10.0.0.5", "172.16.0.1", "192.168.1.10", "127.0.0.1", "localhost",
     "[::1]", "[fe80::1]", "[fd00::1]", "0.0.0.0", "224.0.0.1", "100.64.0.1", "[::ffff:10.0.0.1]",
+    "[64:ff9b::a9fe:a9fe]", "[64:ff9b::a00:1]", "[64:ff9b::7f00:1]",
     "metadata.example", "rebind.example", "v6.example"])
 def test_private_and_link_local_hosts_are_refused(key, opener, resolver, host):
     resolver.update({"localhost": ["127.0.0.1", "::1"], "metadata.example": ["169.254.169.254"],

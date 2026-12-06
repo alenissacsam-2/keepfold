@@ -18,7 +18,6 @@ import json
 import logging
 import os
 import re
-import socket
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -39,7 +38,7 @@ PRESETS = {
 MAX_ITEMS = 500
 LOG = ".keepfold/cloud-log.jsonl"
 _REFUSED = "cloudllm: only https to the configured host is allowed"
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), localllm._NoRedirect())
+_OPENER = egress.opener(localllm._NoRedirect())
 # r1 S10: the name of a secret, so PATH, HOME or USERPROFILE are never sent as a bearer token
 _ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 
@@ -71,14 +70,15 @@ def _check(url) -> str:
 
 def _resolve(host: str, port: int) -> list[str]:
     """The addresses `host` resolves to (tests replace this: no network in them)."""
-    return [i[4][0] for i in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
+    return egress.resolve(host, port)
 
 
 def _public(url: str) -> None:
     """Raise ValueError when url's host is, or resolves to, a non-global address (private,
-    loopback, link-local, multicast, reserved, unspecified). A name that does not resolve passes:
-    the request then fails by itself. shortcut: the connection resolves again, so a name that
-    changes between the two lookups gets through; pin the address if that ever matters."""
+    loopback, link-local, multicast, reserved, unspecified; a NAT64 or IPv4-mapped address by the
+    IPv4 inside it). A name that does not resolve passes: the request then fails by itself. This
+    early check gives the plain message; the connection itself is pinned to an address that passed
+    the same check (egress.opener), so a name that changes between the lookups gets nowhere."""
     parts = urlsplit(url)
     host = parts.hostname or ""
     try:
@@ -88,12 +88,9 @@ def _public(url: str) -> None:
             addrs = _resolve(host, parts.port or 443)
         except OSError:
             return
-    for a in addrs:
-        ip = ipaddress.ip_address(a.split("%")[0])  # a link-local IPv6 carries a %zone
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if not ip.is_global or ip.is_multicast:
-            raise ValueError(_REFUSED + "; this host is on a private or local address (set "
-                             "cloudllm: {local_server: true} if that is on purpose)")
+    if any(egress.denied(a, public_only=True) for a in addrs):
+        raise ValueError(_REFUSED + "; this host is on a private or local address (set "
+                         "cloudllm: {local_server: true} if that is on purpose)")
 
 
 @dataclass
@@ -126,6 +123,9 @@ class CloudRunner(localllm.Runner):
             _public(_check(url))
         req = urllib.request.Request(_check(url), data=json.dumps(body).encode(), headers={
             "Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
+        # the one host the person configured; link-local stays refused even for a local server
+        req.policy = egress.Policy(public_only=not self.local_server,
+                                   hosts=(urlsplit(self.base).hostname or "",))
         with _OPENER.open(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8", "replace"))
 
