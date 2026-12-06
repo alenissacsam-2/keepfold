@@ -40,6 +40,10 @@ Where a page's or line's text can sit, and how a forget clears it:
   Cursor, VS Code, Codex's AGENTS.md): rewritten through `targets.refresh_rules`, and the
   backup that rewrite makes is deleted (it holds only the old block beyond what the file
   keeps); older backups are named in `left` while they hold the text.
+- the tombstone (`keepfold.tombstone`, .keepfold/tombstones.json): hashes of the swept phrases,
+  the page's imported sha and origin, its chats and a browse forget's hosts, written first and
+  kept out of the sweep, so importing the same export, notes or history again leaves it out; the
+  receipt says so. It never holds text.
 A page's id is never swept as a substring: only a string that equals it, or its link forms
 ([[id]], [[id|...]], <folder>/<id>). A title, a line's text or a //forget's words are swept
 only when specific (`_texts`: MIN_CHAT characters, or MIN_TEXT and two words or more; from
@@ -62,7 +66,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import logwriter, seams
+from keepfold import logwriter, seams, tombstone
 from keepfold.vault import CHAT_ARCHIVE, ID_RE, Vault, VaultError, invalid
 
 log = logging.getLogger(__name__)
@@ -81,7 +85,7 @@ OWN_FILES = ("log.md", "Today.md", "index.md", "inbox.md")
 SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are named in `left`)
 # the snapshot is written again; watch-files.json keys each watched file by its path, and a
 # dropped key would read the file as new and bring a forgotten page back (`left` says so)
-UNSWEPT = ("index-snapshot.json", "watch-files.json")
+UNSWEPT = ("index-snapshot.json", "watch-files.json", "tombstones.json")
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
 NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
 DBS = (".keepfold/vectors.db", STATE, NIGHT)
@@ -130,6 +134,7 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     refs = {rel.removesuffix(".md"): kind}  # people/<slug> for a person
     removed: dict = {}
     chats = _chat_ledger(vault, note.id)
+    held = tombstone.add(vault, _page_hashes(note, chats))  # before its page or chats go
     if kind == "person":
         removed.update(people.drop_voice(vault, people.PREFIX + note.id))
     # its names, from chats too; a chat page's own chat goes whole (`_drop_chats`)
@@ -141,8 +146,9 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
         removed["chats"] = _drop_chats(vault, chats)
     _drop_night(vault, [note.id, *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats)])
     removed.update(_sweep(vault, texts, refs=refs, names=names, more=more))
+    removed["tombstone"] = removed.get("tombstone", 0) + held
     removed.update(_finish(vault))
-    raw = str(note.fields.get("source") or "")
+    raw =str(note.fields.get("source") or "")
     return _receipt(f"{kind} page {rel}", removed, vault, [rel], texts,
                     [raw] if raw.startswith("raw/") else [], chats, rules=_refresh_rules(vault),
                     refs=refs, names=names, more=more)
@@ -214,12 +220,18 @@ def browse(vault: Vault, rule, what: str) -> dict:
     from keepfold.browse import sites
 
     seams.check(vault.root, "write")
-    removed = Counter(bf.purge(vault, rule))
+    held = tombstone.add(vault, tombstone.host_entries(rule.hosts))  # before an import can run
+    dropped: set[str] = set()  # a category's sites: their hosts join the tombstone
+    removed = Counter(bf.purge(vault, rule, hosts=dropped))
+    held += tombstone.add(vault, tombstone.host_entries(dropped))
     removed.update({k: n for k, n in _finish(vault).items() if k != "index"})  # adds
     with sites.busy(vault, bf.FORGET_WAIT_S):
         removed["compacted"] += sum(_compact(p) for p in _stores(vault.root, BROWSE_DBS))
-    left = ["Your browsers still hold their recent history: add it to browse.deny_domains (or "
-            "set the category to skip) so the next import leaves it out."]
+    removed["tombstone"] = held
+    left = ["Your browsers still hold their recent history: " + (
+        "Keepfold leaves these sites out of every import from now on."
+        if held else "add it to browse.deny_domains (or set the category to skip) so the next "
+        "import leaves it out.")]
     return _receipt(what, removed, vault, ["browse"], set(), extra=left)
 
 
@@ -248,6 +260,20 @@ def _claim_rows(vault: Vault, page_: str | None, cid: str) -> list[dict]:
         raise VaultError("unknown_id", f"No claim line ^{cid}" + (f" on me/{page_}" if page_
                          else "") + "; read the me/ page and use a line's ^c-xxxxx id.")
     return rows
+
+
+def _page_hashes(note, chats_: list[dict]) -> set[str]:
+    """What an import must not bring back of a page that goes whole (hashes, `tombstone`): its
+    chats, the sha and origin an imported page's header carries, and its list lines (a month
+    page's events)."""
+    from keepfold import sources
+
+    out = {tombstone.chat_entry(str(c.get("source")), str(c.get("chat_id"))) for c in chats_}
+    out |= {tombstone.sha_entry(h) for h in sources._HASH.findall(note.body)}
+    if (m := sources.HEADER.search(note.body)) and m[3]:
+        out |= tombstone.lines([m[3]])
+    return out | tombstone.lines(ln for ln in note.body.splitlines()
+                                 if ln.startswith("- ") and len(tombstone.words(ln)) >= 3)
 
 
 def _chat_ledger(vault: Vault, pid: str) -> list[dict]:
@@ -430,6 +456,8 @@ def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=()) 
     root, out = vault.root, {}
     own, chat = _texts(texts, names, more)
     pat, chat_pat = _pattern(own, refs), _pattern(chat, refs, exact=False)
+    if n := tombstone.add(vault, tombstone.phrases(own, chat)):  # first: an import then skips it
+        out["tombstone"] = n
     if pat is None and not hashes:
         return out
     needles = _needles(own, refs, hashes)
@@ -685,6 +713,8 @@ def _compact(path: Path) -> bool:
 
 # ---- the receipt ------------------------------------------------------------------------------
 
+TOMBSTONED = ("Future imports skip it: importing the same chat export, notes, calendar or "
+              "browsing history again leaves it out. ")
 REMOVED = (("page", "the page"), ("lines", "claim lines"), ("samples", "voice samples"),
            ("drafts", "voice drafts"), ("events", "events redacted (their ids, kinds, days "
                                                   "and grades kept)"),
@@ -701,6 +731,7 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
              rules: list[str] = (), refs=(), names=(), more=()) -> dict:
     root = vault.root
     idx = removed.pop("index", None)
+    held = removed.pop("tombstone", 0)
     removed = {**removed, "rules": len(rules)}
     own, chat = _texts(texts, names, more)
     pat = _pattern(own, refs)
@@ -713,6 +744,9 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         notes.append(f"Short names from it were redacted wherever they appear, chats included: "
                      f"{shown}" + (f" and {len(short) - 10} more" if len(short) > 10 else "")
                      + ". A chat that used them for something else lost them there too.")
+    if held:
+        notes.append(TOMBSTONED + "Keepfold keeps hashes of it, never its text "
+                     "(.keepfold/tombstones.json).")
     left = list(extra)
     if (root / ".git").exists():
         spec = " ".join(f'--path "{p}"' for p in paths)
@@ -739,7 +773,9 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
     if watch.watched(vault):
         left.append("Watched folders and Zotero keep their files, and Keepfold keeps their paths "
                     "(.keepfold/watch-files.json) so an unchanged file is not read again; a file "
-                    "that changes comes in again: delete it there, or stop watching its folder.")
+                    "that changes comes in again without the forgotten text (the page, file path "
+                    "and phrases are in the tombstone); delete it there, or stop watching its "
+                    "folder.")
     for c in chats_:
         if c.get("source") == "claude-code":
             left.append(f"Claude Code keeps its own transcript of chat {c.get('chat_id')} in "

@@ -544,7 +544,8 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
         return {"ok": True, "kind": "import-preview", "found": r["new"], "tier": t.value,
                 "lines": [f"Found {r['events']:,} event{_s(r['events'])} in {r['months']:,} "
                           f"month{_s(r['months'])}, {r['new']:,} of them new."]}
-    got, new, old = _readable(chats.import_export, path, None, True)
+    got, new, old = _readable(chats.import_export, path, None, True,
+                              _vault(root) if root else None)
     n = new + old
     name = chats.GUIDES[got]["name"]
     lines = [f"Found {n:,} {name} conversation{_s(n)}"
@@ -641,7 +642,7 @@ def import_run(job, source: str, path: Path, root: Path | None = None,
                             + _skipped_rows(rows), GOOGLE_NOTE]
         return out
     job.say("importing the conversations")
-    res = _readable(chats.import_export, path)
+    res = _readable(chats.import_export, path, None, False, _vault(root) if root else None)
     got, n = res
     where = chats.export_root() / chats.EXPORT_DIRS[got][0]
     return {"ok": True, "kind": "import", "counts": {"conversations": n}, "lines": [

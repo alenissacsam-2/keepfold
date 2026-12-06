@@ -253,7 +253,7 @@ def test_c2_forget_a_site_from_the_cli(vault, hist, home, fake_embed):
     out = CliRunner().invoke(cli.app, ["browse", "forget", "--site", "lichess.org",
                                        "--vault", str(vault)])
     assert out.exit_code == 0, out.output
-    assert "forgot lichess.org:" in out.output and "deny_domains" in out.output
+    assert "forgot lichess.org:" in out.output and "Future imports skip it" in out.output
     assert "chess openings" not in out.output.lower()  # counts only
     every = every_byte(vault)
     assert b"lichess" not in every and b"chess openings for beginners" not in every

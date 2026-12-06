@@ -49,11 +49,22 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from contextlib import closing
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from keepfold import chat_archive, chats, prime_hook, quarantine, render, tags, taint, topics
+from keepfold import (
+    chat_archive,
+    chats,
+    prime_hook,
+    quarantine,
+    render,
+    tags,
+    taint,
+    tombstone,
+    topics,
+)
 from keepfold.browse import privacy
 from keepfold.catalog import slugify
 from keepfold.events import EventLog, local_day
@@ -96,6 +107,9 @@ _ME = re.compile(r"^\*\*Me:\*\*(.*)$", re.M)
 _SOURCE = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
 _DATE = re.compile(r"Date: (\d{4}-\d{2}-\d{2})")
 EXPORT = chats.EXPORT_DIRS["claude"]  # (folder, source) of claude.ai export conversations
+# R17: the vault's tombstone while `one` reads a transcript: `Chat.turn` replaces each forgotten
+# phrase (a Claude Code transcript Keepfold cannot edit may still hold one)
+_GONE: ContextVar[tombstone.Tombstone | None] = ContextVar("keepfold_gone", default=None)
 # the live log starts at keepfold_prime, seconds after the first message; 15 minutes allows a slow
 # first call or a skewed clock, while two chats opening alike that close are rare (and ambiguous)
 SAME_CHAT = timedelta(minutes=15)
@@ -269,6 +283,8 @@ class Chat:
 
     def turn(self, ts: str, text: str) -> None:
         r = chats.redact(strip_thinking(text))
+        if gone := _GONE.get():
+            r = gone.redact(r, chat=True)
         t = r[:chats.LINE_CHARS + 1]  # redact, then cut
         w = _when(ts)
         # R3-5: the owner's own words; `one` acts on them. Only a tag that starts a line: one
@@ -998,7 +1014,20 @@ def _rewrite(vault: Vault, path: Path, page: Page, was: str, private: bool) -> N
 def one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
         prev: dict | None = None, pace: Callable[[], None] = lambda: None) -> tuple[str, dict]:
     """Write or update one transcript's page from its STATE record `prev`; returns what
-    happened (a count's name) and the new record."""
+    happened (a count's name) and the new record. R17: a chat the owner forgot is skipped, first
+    of all, and its turns lose each forgotten phrase (`_GONE`)."""
+    tomb = tombstone.load(vault)
+    if tomb.chat(source, chats._cid(path)):
+        return "forgotten", {"adopted": "forgotten"}
+    token = _GONE.set(tomb or None)
+    try:
+        return _one(vault, evlog, ctx, ledger, source, path, prev, pace)
+    finally:
+        _GONE.reset(token)
+
+
+def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
+         prev: dict | None, pace: Callable[[], None]) -> tuple[str, dict]:
     cid = chats._cid(path)
     had = ledger.get((source, cid))
     if had is UNDONE:  # the owner undid its import: never brought back

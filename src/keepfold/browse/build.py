@@ -1002,9 +1002,11 @@ def _read_and_save(vault: Vault, con, srcs, settings: Settings, tz, now: datetim
     and the archive is read in once the same way; then its partly expired oldest days are
     kept as they are (`store.partial`) and its cursor leaves the meta. The state's cursor
     rows of the sources read (for `status`)."""
+    from keepfold import tombstone
     from keepfold.browse import store
 
     cursors: dict = {}
+    tomb = tombstone.load(vault)  # R17: hosts the owner forgot are never stored again
     ran = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     with ExitStack() as copies, store.bulk(con):
         got = []
@@ -1035,14 +1037,15 @@ def _read_and_save(vault: Vault, con, srcs, settings: Settings, tz, now: datetim
             read = new = 0
             try:
                 for chunk in rd.chunks(store.CHUNK):
-                    c = store.ingest(con, chunk, settings, tz, quiet_until=quiet, seen=seen)
+                    c = store.ingest(con, chunk, settings, tz, quiet_until=quiet, seen=seen,
+                                     tomb=tomb)
                     # the cursor follows each chunk (rows come oldest first, so every row
                     # before it is saved), without the file's stat: a stop goes on from here
                     with con:
                         store.set_cursor(con, s.key, rd.top_id, rd.top_time, None, now)
                     read += len(chunk)
                     new += c["new"]
-                    report["dropped"] += c["dropped"]
+                    report["dropped"] += c["dropped"] + c["forgotten"]
                     phase(2, min(done + read, total), total)
                     if pause:
                         time.sleep(pause)
@@ -1080,10 +1083,10 @@ def _read_and_save(vault: Vault, con, srcs, settings: Settings, tz, now: datetim
     if takeout:
         for v in takeout:
             v.native = store.native_of(v.start.isoformat(), v.url, v.title, v.source)
-        c = store.ingest(con, takeout, settings, tz)
+        c = store.ingest(con, takeout, settings, tz, tomb=tomb)
         have = store.browsing_days(con)
         report["takeout"] = sum(1 for v in takeout if local_day(v.start, tz) not in have)
-        report["dropped"] += c["dropped"]
+        report["dropped"] += c["dropped"] + c["forgotten"]
     phase(2, total, total)
     return cursors
 

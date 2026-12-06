@@ -205,6 +205,15 @@ def _vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
     return _opened[-1]
 
 
+def _tomb_vault(path: Path | None) -> Vault | None:
+    """The vault whose tombstone a chat-export import checks (R17); none when no vault is set
+    (the export folder does not need one)."""
+    try:
+        return _vault(path, upgrade=False)
+    except VaultError:
+        return None
+
+
 def _refuse_excluded(action: str) -> None:
     """Commands that print me/ text refuse inside an `exclude:` folder, as the server does:
     an agent there could otherwise read the user's lines through Bash."""
@@ -1234,7 +1243,7 @@ def import_chats_cmd(export: Annotated[Path | None, typer.Argument(
         return
     if export is None:
         raise VaultError("invalid_argument", "Give the export to import, or --auto.")
-    got = chats.import_export(export, source)
+    got = chats.import_export(export, source, vault=_tomb_vault(vault))
     source, n = got
     typer.echo(f"Imported {n} {chats.GUIDES[source]['name']} conversation{'s' * (n != 1)} "
                f"into {chats.export_root()}. Run /keepfold to learn from them.")
@@ -1313,7 +1322,7 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
     not shown again. Runs only when you ask; local search only, no model."""
     from datetime import date
 
-    from keepfold import digest, harvest, semantic
+    from keepfold import digest, harvest, semantic, tombstone
     from keepfold.index import Index
 
     if since is not None:
@@ -1324,7 +1333,7 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
                 from None
     v = _vault(vault)
     events = list(EventLog(v).iter_events())
-    rows = digest.new_chats(digest.reviewed(events), limit, since)
+    rows = digest.new_chats(digest.reviewed(events), limit, since, tombstone.load(v))
     if not rows:
         typer.echo("No new imported chats since your last digest.")
         return
@@ -1420,7 +1429,7 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
     for kind in kinds:
         if kind == "chats":
             got = chats.import_export(path, source if source in chats.EXPORT_DIRS else None,
-                                      dry_run)
+                                      dry_run, _tomb_vault(vault))
             name = chats.GUIDES[got[0]]["name"]
             typer.echo(f"{name}: {got[1]} new conversations, {got[2]} already imported{dry}"
                        if dry_run else f"{name}: {got[1]} conversations imported into "

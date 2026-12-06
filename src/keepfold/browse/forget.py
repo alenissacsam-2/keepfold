@@ -483,10 +483,11 @@ def private_in_history(root) -> int:
 
 
 def purge(vault: Vault, rule: Rule, *, settings: Settings | None = None,
-          write: bool = True, say=None) -> Counter:
+          write: bool = True, say=None, hosts: set | None = None) -> Counter:
     """Take what `rule` matches out of every store. `write`: then redo the site pages and the
     browse index (with `settings`, default the saved ones) and prune the vectors; `build.run`
-    passes False and does those itself. Counts only."""
+    passes False and does those itself. `hosts` (R17) is filled with the hosts of the visits
+    whose whole site the rule dropped (the tombstone). Counts only."""
     with sites.busy(vault, FORGET_WAIT_S):  # an import or deepen pass would undo it
         say = say or (lambda s: None)
         from keepfold.browse import legacy
@@ -497,7 +498,7 @@ def purge(vault: Vault, rule: Rule, *, settings: Settings | None = None,
         llm = sites.load_cache(vault)["llm"]
         rule = replace(rule, verdicts=sites.load_verdicts(vault), llm=llm)
         c = _days(vault, rule, llm, gone_titles, gone)
-        c.update(store.forget_rows(vault, rule, gone, _sig))
+        c.update(store.forget_rows(vault, rule, gone, _sig, hosts))
         c.update(_pages(vault, rule, gone))
         c.update(_inbox(vault, rule))
         c.update(_cache(vault, rule, gone_titles))

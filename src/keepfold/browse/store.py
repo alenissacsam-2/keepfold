@@ -49,6 +49,7 @@ from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlsplit
 
+from keepfold import tombstone
 from keepfold.browse import privacy, sites
 from keepfold.browse.privacy import Kept, Settings
 from keepfold.events import local_day
@@ -278,8 +279,16 @@ def _memo(con: sqlite3.Connection, keys: list[str]) -> dict[str, Kept]:
     return out
 
 
+def _host(url: str) -> str:
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
+
+
 def ingest(con: sqlite3.Connection, visits: list, settings: Settings, tz, *,
-           quiet_until: float | None = None, seen: dict | None = None) -> Counter:
+           quiet_until: float | None = None, seen: dict | None = None,
+           tomb: tombstone.Tombstone | None = None) -> Counter:
     """Filter `visits` (sources.Visit with `.source` and `.native`) and save the ones kept,
     CHUNK per transaction. A new or changed row marks its day dirty, except a row no newer
     than `quiet_until` (epoch seconds: a vault imported before the store existed already has
@@ -287,8 +296,13 @@ def ingest(con: sqlite3.Connection, visits: list, settings: Settings, tz, *,
     is pure, so a record is judged once). The store's memo (table judged) keeps `judge`'s
     verdict before the user's domain lists by a hash of the record, for kept records only (a
     record that is not stored leaves no trace), so a record read again in a later run is not
-    judged again. Counts: "dropped" (never stored), "new" (rows new or changed)."""
+    judged again. `tomb` (R17, keepfold.tombstone): a visit to a host the owner forgot is
+    dropped first of all. Counts: "dropped" (never stored), "forgotten" (dropped by `tomb`),
+    "new" (rows new or changed)."""
     c: Counter = Counter()
+    if tomb:
+        kept = [v for v in visits if not tomb.host(_host(v.url))]
+        c["forgotten"], visits = len(visits) - len(kept), kept
     seen = {} if seen is None else seen
     if len(seen) > SEEN_CAP:  # bounded however long the history: judged again after
         seen.clear()
@@ -372,7 +386,8 @@ def ingest_files(con: sqlite3.Connection, vault: Vault, settings: Settings, tz, 
                 for v in vs:
                     v.native = native_of(r.get("start"), r["url"], r.get("title") or "")
                 visits += vs
-            c.update(ingest(con, visits, settings, tz, quiet_until=quiet_until))
+            c.update(ingest(con, visits, settings, tz, quiet_until=quiet_until,
+                            tomb=tombstone.load(vault)))
             with con:
                 con.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (name, stat))
     return c
@@ -905,12 +920,13 @@ def forget_zips(vault: Vault, rule) -> Counter:
     return c
 
 
-def forget_rows(vault: Vault, rule, gone: dict, text_sig) -> Counter:
+def forget_rows(vault: Vault, rule, gone: dict, text_sig, hosts: set | None = None) -> Counter:
     """Delete the visits a forget rule matches (forget.purge): a host it names or the
     settings' lists drop, a title, search term or site in one of its categories. The days they
     sat on are made again on the next import; `gone[day]` gets each removed text's
     `text_sig`, so the day pages lose those lines now. A row the settings now keep private
-    loses its excerpt."""
+    loses its excerpt. `hosts` (R17) gets the host of each dropped visit whose whole site the
+    rule drops (not one title on a site that stays), for the tombstone."""
     c: Counter = Counter()
     if not exists(vault):
         return c
@@ -927,6 +943,8 @@ def forget_rows(vault: Vault, rule, gone: dict, text_sig) -> Counter:
                 blank.append(rid)
             if goes:
                 drop.append(rid)
+                if hosts is not None and (rule.host(host) or rule.site(site, cat or "", llm)):
+                    hosts.add(host)
                 days_.add(day)
                 pairs.add((day, items.key_of(url, video)))
                 for t in (title, search):

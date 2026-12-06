@@ -123,7 +123,7 @@ def test_canary_leaves_every_store(root, home, tmp_path, monkeypatch):
     out = cli("forget", got["add"]["id"], "--vault", root)
     assert "removed the page; 3 events redacted" in out, out  # 2 changes, the close summary
     out = cli("browse", "forget", "--site", "lichess.org", "--vault", root)
-    assert "forgot lichess.org:" in out and "deny_domains" in out
+    assert "forgot lichess.org:" in out and "Future imports skip it" in out
     assert hits(root, home) == [], [(h, [ln for ln in (root.parent / h).read_text(
         "utf-8", "replace").splitlines() if CANARY in ln][:3]) for h in hits(root, home)]
     assert git(root, "status", "--porcelain") == ""  # each forget is committed

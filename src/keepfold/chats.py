@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime, timedelta
 from itertools import chain, islice
 from pathlib import Path
 
-from keepfold import atomic
+from keepfold import atomic, tombstone
 from keepfold.events import live
 from keepfold.secret_rules import mask
 from keepfold.vault import VaultError
@@ -124,13 +124,13 @@ class Got(tuple):
     """import_export's result; `skipped` counts Takeout HTML rows whose date was unreadable.
     The import report (importers.report_line): `files` read, conversations `read`,
     `duplicate` (one id twice in the export: the latest kept) and `empty` (no text or id)."""
-    skipped = files = read = duplicate = empty = 0
+    skipped = files = read = duplicate = empty = forgotten = 0
 
     def report(self) -> dict:
         n = self[1] if len(self) == 2 else self[1] + self[2]
         return {"read": self.read, "imported": n, "private": 0, "duplicate": self.duplicate,
-                "reasons": {"no text or no id": self.empty,
-                            "unreadable date": self.skipped}, "files": self.files}
+                "reasons": {"no text or no id": self.empty, "unreadable date": self.skipped,
+                            "you forgot it (tombstone)": self.forgotten}, "files": self.files}
 
 
 def _stamp(t) -> float:
@@ -157,12 +157,15 @@ def _latest(convs, got: Got) -> list:
     return list(best.values())
 
 
-def import_export(src: Path, source: str | None = None, dry_run: bool = False) -> tuple:
+def import_export(src: Path, source: str | None = None, dry_run: bool = False,
+                  vault=None) -> tuple:
     """Convert a chat export (claude.ai, ChatGPT, Gemini Takeout or Perplexity Markdown; the
     .zip, a folder or one file) into one redacted transcript per conversation under
     export_root()/<source folder>/; re-importing overwrites (dedupe on source and id).
     `source` forces the service when detection fails. Returns (source, conversations); with
-    `dry_run`, writes nothing and returns (source, new, already imported)."""
+    `dry_run`, writes nothing and returns (source, new, already imported). R17: with the
+    `vault`, a chat the owner forgot is not written, and each forgotten phrase a chat names
+    is replaced by "[forgotten]" (keepfold.tombstone)."""
     src = Path(src)
     if source is not None and source not in EXPORT_DIRS:
         raise VaultError("invalid_argument", f"--source must be one of {', '.join(EXPORT_DIRS)}.")
@@ -197,7 +200,7 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False) -
     name = name if len(js) == 1 else src.name
     if pplx:
         got.files = len(mds)
-        out = Got(_save("perplexity", _latest(_perplexity(mds), got), dry_run, got))
+        out = Got(_save("perplexity", _latest(_perplexity(mds), got), dry_run, got, vault))
         out.__dict__.update(got.__dict__)
         return out
     rows = chain.from_iterable(parts)  # C11: a big file's rows stream in as they convert
@@ -215,7 +218,7 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False) -
                          "google-activity instead.")
     convs = {"claude": _claude, "chatgpt": _chatgpt, "gemini": _gemini,
              "perplexity": _perplexity_json}[source](data)
-    out = Got(_save(source, _latest(convs, got), dry_run, got))
+    out = Got(_save(source, _latest(convs, got), dry_run, got, vault))
     out.__dict__.update(got.__dict__, skipped=skipped)
     return out
 
@@ -407,8 +410,11 @@ def _pplx_key(turns) -> str | None:
     return "\0".join([a, *qs]) if qs and qs[0] else None
 
 
-def _save(source: str, convs, dry_run: bool = False, got: Got | None = None) -> tuple:
-    out = export_root() / EXPORT_DIRS[source][0]
+def _save(source: str, convs, dry_run: bool = False, got: Got | None = None,
+          vault=None) -> tuple:
+    folder, label = EXPORT_DIRS[source]
+    tomb = tombstone.load(vault) if vault else tombstone.Tombstone()
+    out = export_root() / folder
     if not dry_run:
         out.mkdir(parents=True, exist_ok=True)
     n = old = 0
@@ -419,7 +425,12 @@ def _save(source: str, convs, dry_run: bool = False, got: Got | None = None) -> 
             known.setdefault(_pplx_key((r, t) for r, _, t in _turns(p)), p.stem)
         known.pop(None, None)
     for cid, updated, turns in convs:
-        lines = [json.dumps({"type": r, "message": {"content": redact(t)}, "timestamp": ts})
+        if isinstance(cid, str) and tomb.chat(label, f"{folder}/{cid}"):  # R17: forgotten whole
+            if got is not None:
+                got.forgotten += 1
+            continue
+        lines = [json.dumps({"type": r, "message": {"content": tomb.redact(redact(t), chat=True)},
+                             "timestamp": ts})
                  for r, ts, t in turns if isinstance(t, str) and t.strip()]
         if known and isinstance(cid, str):
             key = _pplx_key((r, redact(t)) for r, _, t in turns

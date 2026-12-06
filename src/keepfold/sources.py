@@ -50,7 +50,7 @@ from pathlib import Path, PurePosixPath
 
 from ruamel.yaml.comments import CommentedMap
 
-from keepfold import chats
+from keepfold import chats, tombstone
 from keepfold.access import Audience
 from keepfold.catalog import slugify
 from keepfold.vault import Vault, VaultError, _dump_fm, _to_yaml, is_private
@@ -66,6 +66,7 @@ HEADER = re.compile(r"^Source: (.+?) · Date: (\S+)(?: · From: (.*?))?"
                     r"(?: · body: ([0-9a-f]{16}))? · sha: [0-9a-f]{16}$", re.M)
 SHOWN_EDITED = 5  # Review cards of hand-edited imported pages shown at a time
 EDITED = "you edited the page; it was left as it is"  # a `keeps_edits` source's skip reason
+FORGOTTEN = "you forgot it (tombstone)"  # R17: any source's skip reason for a forgotten item
 _WIKI = re.compile(r"(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 # "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once
@@ -333,11 +334,30 @@ def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD,
     return r
 
 
+def _forgotten(it: Item, src: Source, tomb: tombstone.Tombstone) -> bool:
+    """R17: is this item one a forget took out (the tombstone: its sha, its file, its month line,
+    a title that is wholly forgotten)? Else its text and names lose each forgotten phrase, the
+    dedupe key staying the text as it was (a page left as the owner wrote it still matches)."""
+    if (tomb.sha(_sha(it.key or it.text)) if src.page == "item" else tomb.line(it.text)) or (
+            it.origin and tomb.line(it.origin)) or tomb.redact(it.title).strip() == tombstone.MARK:
+        return True
+    if (text := tomb.redact(it.text)) != it.text:
+        it.key, it.text = it.key or it.text, text
+    it.title, it.origin, it.who, it.summary = (tomb.redact(x) for x in (
+        it.title, it.origin, it.who, it.summary))
+    it.aliases = [tomb.redact(a) for a in it.aliases]
+    return False
+
+
 def _read(src: Source, r: dict, walked: set[str] | None = None):
+    tomb = tombstone.load(src.vault) if src.vault else tombstone.Tombstone()
     for it in src.items():
         r["read"] += 1
         if isinstance(it, str):
             r["reasons"][it] = r["reasons"].get(it, 0) + 1
+            continue
+        if tomb and _forgotten(it, src, tomb):
+            r["reasons"][FORGOTTEN] = r["reasons"].get(FORGOTTEN, 0) + 1
             continue
         if walked is not None:  # every origin the walk saw, a gated item's too
             walked.add(scrub(it.origin, src))

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from keepfold import chats, render, semantic
+from keepfold import chats, render, semantic, tombstone
 from keepfold.events import EventLog, live
 
 MAX_CONCEPTS = 3  # concepts proposed per chat
@@ -33,23 +33,27 @@ def reviewed(events: Iterable[dict]) -> set[str]:
     return out
 
 
-def new_chats(seen: set[str], limit: int = LIMIT, since: str | None = None) -> list[dict]:
-    """Imported chats not in `seen`, newest first: {id, source, updated, title, query}."""
+def new_chats(seen: set[str], limit: int = LIMIT, since: str | None = None,
+              tomb: tombstone.Tombstone | None = None) -> list[dict]:
+    """Imported chats not in `seen`, newest first: {id, source, updated, title, query}. R17:
+    with `tomb` (keepfold.tombstone), a forgotten chat is left out and a forgotten phrase cut."""
+    tomb = tomb or tombstone.Tombstone()
     out = []
     for p in chats._files():
         if len(out) >= limit:
             break
         source, cid = chats.source_of(p), chats._cid(p)
-        if source == "claude-code" or cid in seen:
+        if source == "claude-code" or cid in seen or tomb.chat(source, cid):
             continue
         ts = chats.turns(p)
         users = [t for r, _, t in ts if r == "user"]
         if not users or (since and ts[-1][1][:10] < since):
             continue
         out.append({"id": cid, "source": source, "updated": ts[-1][1],
-                    "title": render.plain(chats.redact(users[0].strip().splitlines()[0]),
-                                          chats.FIRST_LINE_CHARS),
-                    "query": chats.redact(" ".join(" ".join(users).split()))[:QUERY_CHARS]})
+                    "title": render.plain(tomb.redact(chats.redact(
+                        users[0].strip().splitlines()[0]), chat=True), chats.FIRST_LINE_CHARS),
+                    "query": tomb.redact(chats.redact(" ".join(" ".join(users).split())),
+                                         chat=True)[:QUERY_CHARS]})
     return out
 
 

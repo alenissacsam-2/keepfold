@@ -74,7 +74,18 @@ from collections import Counter
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
-from keepfold import chat_import, claims, flags, harvest, localllm, loops, planner, review, tags
+from keepfold import (
+    chat_import,
+    claims,
+    flags,
+    harvest,
+    localllm,
+    loops,
+    planner,
+    review,
+    tags,
+    tombstone,
+)
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day, parse_ts
@@ -514,6 +525,7 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]], *, producer: st
     from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
 
     counts: Counter = Counter()
+    tomb = tombstone.load(vault)  # R17: a line holding a phrase the owner forgot is never saved
     core = Keepfold(vault, build=False)  # me/ pages only: no index (as tags.apply_in)
     core._ready.set()
     core.session = core.sessions.start("harvest")
@@ -521,6 +533,9 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]], *, producer: st
     sid = core.session.id
     try:
         for chat, page, fact, held in found:
+            if tomb and tomb.redact(fact) != fact:
+                counts["forgotten"] += 1
+                continue
             core.sessions.stamp = {"producer": producer, "chat": chat, **(stamp or {})}
             section = STYLE if page == "preferences" and _style(fact) else PAGES[page]
             try:
