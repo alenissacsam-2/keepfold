@@ -34,7 +34,7 @@ def _files_with(root, home, *needles):
             if p.is_file() and ".git" not in p.relative_to(base).parts:
                 try:
                     data = p.read_bytes().lower()
-                except FileNotFoundError:  # a lock or temp file gone between walk and read
+                except (FileNotFoundError, PermissionError):  # gone, or being replaced
                     continue
                 if any(n.lower().encode() in data for n in needles):
                     out.append(p.relative_to(base.parent).as_posix())

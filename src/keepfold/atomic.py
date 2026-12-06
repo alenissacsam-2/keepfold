@@ -42,3 +42,19 @@ def replace(path: Path, data: str | bytes, *, fsync: bool = True, encoding: str 
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def read_text(path: Path, encoding: str = "utf-8") -> str:
+    """`path`'s text, or "" when it is missing. A PermissionError (Windows: a reader that opens
+    the file while another process os.replace()s it) is retried as `replace` retries; one that
+    lasts every try also gives "", so a ring's reader sees no rows instead of failing."""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            return path.read_text(encoding)
+        except FileNotFoundError:
+            return ""
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                return ""
+            time.sleep(0.05 * 2**attempt)
+    return ""  # unreachable

@@ -3175,7 +3175,9 @@
 
   /* ---- About you (PLAN §13.1): the picks, the goal lines and the starter playbooks. Every
      text a note or a template holds is set as text. The picks stay on this page. ---- */
-  const about = { d: null, picks: null, ticks: null, edit: null, edition: null };
+  const about = { d: null, picks: null, ticks: null, copied: null, edit: null, edition: null };
+  // each board's Save is quiet (btn) until that board has unsaved edits, then filled (btn lit)
+  const aboutLit = (b, dirty) => { b.className = dirty ? 'btn lit' : 'btn'; return b; };
   async function aboutDo(path, body, said) {
     const r = await post(path, body);
     if (!r) return;
@@ -3192,6 +3194,7 @@
     about.edition = about.edition || d.edition;
     about.picks = about.picks || [...d.picks];
     about.ticks = about.ticks || new Set(d.playbooks.filter((p) => p.ticked).map((p) => p.id));
+    about.copied = about.copied || new Set(about.ticks);  // the ticks as last copied (or shown)
     const chips = WG_PICKS.map(([id, label]) => btn(label, () => {
       about.picks = about.picks.includes(id) ? about.picks.filter((p) => p !== id) : [...about.picks, id];
       renderAbout(d);
@@ -3200,40 +3203,45 @@
     const picks = board('What brings you here', {},
       h('p', { class: 'help pad', text: 'Your picks only choose the order of Home. AI apps never see them.' }),
       h('div', { class: 'wg-picks pad', role: 'group', 'aria-label': 'What brings you to Keepfold?' }, chips),
-      h('div', { class: 'pad' }, btn('Save picks', () => aboutDo('/api/about/picks', { picks: about.picks }, 'Saved.'), 'btn lit', { disabled: same })));
+      h('div', { class: 'pad' }, btn('Save picks', () => aboutDo('/api/about/picks', { picks: about.picks }, 'Saved.'), same ? 'btn' : 'btn lit', { disabled: same })));
     const goals = d.goals.map((g) => {
       if (about.edit === g.id) {
         const i = h('input', { type: 'text', id: 'about-goal-edit', value: g.text, maxlength: String(d.max_chars), 'aria-label': 'Reword this goal', spellcheck: 'true' });
+        const save = btn('Save', () => aboutDo('/api/about/goal', { op: 'revise', id: g.id, text: i.value }, 'Saved.'));
+        i.addEventListener('input', () => aboutLit(save, i.value !== g.text));
         return h('div', { class: 'brow' }, h('div', { class: 't field' }, i),
-          h('div', { class: 'acts' }, btn('Save', () => aboutDo('/api/about/goal', { op: 'revise', id: g.id, text: i.value }, 'Saved.'), 'btn lit'),
+          h('div', { class: 'acts' }, save,
             btn('Cancel', () => { about.edit = null; renderAbout(d); })));
       }
       return row(g.text, null, null, [btn('Edit', () => { about.edit = g.id; renderAbout(d); }),
         btn('Retire', () => aboutDo('/api/about/goal', { op: 'retire', id: g.id }, 'Goal retired.'))]);
     });
     const add = h('input', { type: 'text', id: 'about-goal-new', maxlength: String(d.max_chars), placeholder: 'Clear the GATE exam by Feb 2027', 'aria-label': 'Add a goal', spellcheck: 'true' });
-    const addBtn = btn('Add goal', () => aboutDo('/api/about/goal', { op: 'add', text: add.value }, 'Goal added.'), 'btn lit');
+    const addBtn = btn('Add goal', () => aboutDo('/api/about/goal', { op: 'add', text: add.value }, 'Goal added.'));
+    add.addEventListener('input', () => aboutLit(addBtn, add.value.trim() !== ''));
     add.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addBtn.click(); } });
     const goalBoard = board('Your goals', {}, ...goals, goals.length ? null : note('No goals yet.'),
       h('div', { class: 'pad field' }, add), h('div', { class: 'pad' }, addBtn));
+    const ticked = () => about.ticks.size !== about.copied.size || [...about.ticks].some((id) => !about.copied.has(id));
+    const copyBtn = aboutLit(btn('Copy ticked playbooks', async () => {
+      let n = 0;
+      for (const p of d.playbooks) if (about.ticks.has(p.id) && await post('/api/playbooks/copy', { id: p.id })) n++;
+      if (n) { toast.ok(n === 1 ? 'Copied 1 playbook.' : `Copied ${n} playbooks.`); about.copied = new Set(about.ticks); aboutLit(copyBtn, false); }
+    }), ticked());
     const gallery = board('Starter playbooks', {},
       h('p', { class: 'help pad', text: 'A copy is your own page. Change it however you like.' }),
       ...d.playbooks.map((p) => {
         const box = h('input', { type: 'checkbox', id: 'about-pb-' + p.id, checked: about.ticks.has(p.id) });
-        box.addEventListener('change', () => { box.checked ? about.ticks.add(p.id) : about.ticks.delete(p.id); });
+        box.addEventListener('change', () => { box.checked ? about.ticks.add(p.id) : about.ticks.delete(p.id); aboutLit(copyBtn, ticked()); });
         return h('label', { class: 'check pad', for: box.id }, box, h('span', {}, h('b', { text: p.title }), ' ', p.summary));
       }),
-      h('div', { class: 'pad' }, btn('Copy ticked playbooks', async () => {
-        let n = 0;
-        for (const p of d.playbooks) if (about.ticks.has(p.id) && await post('/api/playbooks/copy', { id: p.id })) n++;
-        if (n) toast.ok(n === 1 ? 'Copied 1 playbook.' : `Copied ${n} playbooks.`);
-      }, 'btn lit')));
+      h('div', { class: 'pad' }, copyBtn));
     const editions = board('What you use Keepfold for', {},
       h('p', { class: 'help pad', text: 'This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.' }),
       h('div', { class: 'wg-picks pad', role: 'group', 'aria-label': 'What will you use Keepfold for?' }, EDITIONS.map(([id, label]) =>
         btn(label, () => { about.edition = id; renderAbout(d); }, 'chip', { id: 'about-ed-' + id, 'aria-pressed': String(about.edition === id) }))),
       h('p', { class: 'help pad', text: EDITIONS.find((x) => x[0] === about.edition)[2] }),
-      h('div', { class: 'pad' }, btn('Save', () => aboutDo('/api/about/edition', { edition: about.edition }, 'Saved. Home changes the next time you open it.'), 'btn lit', { disabled: about.edition === d.edition })));
+      h('div', { class: 'pad' }, btn('Save', () => aboutDo('/api/about/edition', { edition: about.edition }, 'Saved. Home changes the next time you open it.'), about.edition === d.edition ? 'btn' : 'btn lit', { disabled: about.edition === d.edition })));
     put('about', editions, picks, goalBoard, gallery);
   }
 

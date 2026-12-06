@@ -28,7 +28,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from keepfold import logwriter, seams
+from keepfold import atomic, logwriter, seams
 from keepfold.textnorm import MARKS, normalize_for_search
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
 
@@ -94,7 +94,7 @@ def rows(vault: Vault) -> list[dict]:
     logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / RING
     out = []
-    for line in path.read_text("utf-8").splitlines() if path.is_file() else []:
+    for line in atomic.read_text(path).splitlines():
         try:
             r = json.loads(line)
         except ValueError:

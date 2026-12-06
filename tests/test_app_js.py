@@ -3504,6 +3504,74 @@ def test_tonight_night_shift_empty_says_what_shows_and_when(tmp_path):
                           "chats, it shows here the next morning."]
 
 
+ABOUT_SAVES = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+const lit = () => $('about').querySelectorAll('button').filter((b) => b.className.split(' ').includes('lit')).map((b) => b.textContent);
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'about').fire('click');
+    await tick();
+    out.load = lit();
+    out.saves = $('about').querySelectorAll('button').filter((b) => !b.className.includes('chip')).map((b) => [b.textContent, b.className]);
+    $('about-pick-learning').fire('click');
+    await tick();
+    out.pick = lit();
+    $('about-pick-learning').fire('click');  // back as saved: quiet again
+    await tick();
+    out.unpick = lit();
+    $('about-ed-personal').fire('click');
+    await tick();
+    out.edition = lit();
+    $('about-ed-student').fire('click');
+    await tick();
+    const add = $('about-goal-new');
+    add.value = 'Pass OS';
+    add.fire('input');
+    out.goal = lit();
+    add.value = ' ';
+    add.fire('input');
+    out.blank = lit();
+    const box = $('about-pb-p2');
+    box.checked = true;
+    box.fire('change');
+    out.tick = lit();
+    $('about').querySelectorAll('button').find((b) => b.textContent === 'Copy ticked playbooks').fire('click');
+    await tick();
+    out.copied = lit();
+    out.posts = fetched.filter((f) => f.method === 'POST').map((f) => [f.path, f.body]);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path):
+    """About you: each board's Save is the quiet `btn` on load; an edit on one board fills
+    (`btn lit`) only that board's Save; undoing the edit or a successful save makes it quiet."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    about = {"picks": ["student"], "edition": "student", "goals": [], "max_chars": 200,
+             "playbooks": [{"id": "p1", "title": "One", "summary": "s", "ticked": True},
+                           {"id": "p2", "title": "Two", "summary": "s", "ticked": False}]}
+    out = _run(node, tmp_path, "aboutsaves", ABOUT_SAVES, {
+        "routes": {"/api/about": about, "/api/status": STATUS,
+                   "/api/playbooks/copy": {"ok": True}}, "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["load"] == []
+    assert out["saves"] == [["Save", "btn"], ["Save picks", "btn"], ["Add goal", "btn"],
+                            ["Copy ticked playbooks", "btn"]]
+    assert out["pick"] == ["Save picks"] and out["unpick"] == []
+    assert out["edition"] == ["Save"]
+    assert out["goal"] == ["Add goal"] and out["blank"] == []
+    assert out["tick"] == ["Copy ticked playbooks"]
+    assert out["copied"] == []
+    assert [p[0] for p in out["posts"]] == ["/api/playbooks/copy"] * 2
+
+
 # ---- A28 (D-9): plain words in everything the learner reads ----
 
 OLD_WORDS = re.compile(r"\bvaults?\b|\blobes?\b|\bclaims?\b|\bharvest\w*|\bleech\w*|X-ray",

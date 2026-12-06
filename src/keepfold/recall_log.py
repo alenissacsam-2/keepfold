@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from ulid import ULID
 
-from keepfold import logwriter, seams, semantic
+from keepfold import atomic, logwriter, seams, semantic
 from keepfold.vault import Vault
 
 FILE = ".keepfold/recall-log.jsonl"
@@ -54,7 +54,7 @@ def rows(vault: Vault) -> list[dict]:
     logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / FILE
     out = []
-    for line in path.read_text("utf-8").splitlines() if path.is_file() else []:
+    for line in atomic.read_text(path).splitlines():
         try:
             out.append(json.loads(line))
         except ValueError:

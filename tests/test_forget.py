@@ -37,13 +37,22 @@ def test_forget_yes_skips_prompt_and_prints_receipt(root):
     assert not page.exists()
 
 
+def _data(p):
+    """`p`'s bytes, lowercased; b"" for a lock or temp file that goes between the walk and the
+    read, or one Windows will not open while another process replaces it."""
+    try:
+        return p.read_bytes().lower()
+    except (FileNotFoundError, PermissionError):
+        return b""
+
+
 def hits(root, home):
     """Every file under the vault (but .git) and the temp home (.keepfold, the AI apps' rules
     files and their backups) holding the canary."""
     out = []
     for base in (root, home):
         out += [p.relative_to(base.parent).as_posix() for p in base.rglob("*") if p.is_file()
-                and ".git" not in p.relative_to(base).parts and CANARY.encode() in p.read_bytes()]
+                and ".git" not in p.relative_to(base).parts and CANARY.encode() in _data(p)]
     return sorted(out)
 
 
@@ -209,7 +218,7 @@ def test_app_forget_card_forgets_and_returns_the_receipt(root):
     assert view["forget"] == [] and "events redacted" in " ".join(forget.lines(view["receipt"]))
     assert view["receipt_lines"] == forget.lines(view["receipt"])  # what the Review board shows
     assert not [p for p in root.rglob("*") if p.is_file() and ".git" not in p.parts
-                and b"writes python" in p.read_bytes().lower()]
+                and b"writes python" in _data(p)]
     assert "Writes Rust" in (root / "me" / "preferences.md").read_text(encoding="utf-8")
     assert git(root, "status", "--porcelain") == ""
 
@@ -218,15 +227,9 @@ def _texts_in(root, *texts):
     """The files under the vault (but .git) and the chat exports holding one of `texts`."""
     from keepfold import chats
 
-    def data(p):  # a lock or temp file can go between the walk and the read
-        try:
-            return p.read_bytes().lower()
-        except FileNotFoundError:
-            return b""
-
     return sorted(p.name for base in (root, chats.export_root()) for p in base.rglob("*")
                   if p.is_file() and ".git" not in p.relative_to(base).parts
-                  and any(t.lower().encode() in data(p) for t in texts))
+                  and any(t.lower().encode() in _data(p) for t in texts))
 
 
 def _said(root):

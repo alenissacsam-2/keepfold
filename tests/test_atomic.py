@@ -1,6 +1,7 @@
 """atomic.replace: temp + fsync + os.replace with retry, and no temp left behind."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -52,3 +53,24 @@ def test_newline_follows_the_open_meaning(tmp_path):
     assert path.read_bytes() == b"a\nb\n"
     atomic.replace(path, "a\nb\n", newline=None)
     assert path.read_bytes() == b"a" + os.linesep.encode() + b"b" + os.linesep.encode()
+
+
+def test_read_text_retries_a_sharing_violation(tmp_path, monkeypatch):
+    path, real, calls, sleeps = tmp_path / "ring.jsonl", Path.read_text, [], []
+    path.write_text('{"a": 1}\n', encoding="utf-8")
+    fails = 2
+
+    def flaky(self, *a, **k):  # Windows: another process is os.replace()ing the file
+        calls.append(self)
+        if len(calls) <= fails:
+            raise PermissionError(13, "in use")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", flaky)
+    monkeypatch.setattr(atomic.time, "sleep", sleeps.append)
+    assert atomic.read_text(path) == '{"a": 1}\n' and len(calls) == 3 and sleeps == [0.05, 0.1]
+    assert atomic.read_text(tmp_path / "gone.jsonl") == ""
+    calls.clear()
+    fails = atomic.REPLACE_TRIES
+    assert atomic.read_text(path) == ""  # held past every try: the ring's reader sees no rows
+    assert len(calls) == atomic.REPLACE_TRIES

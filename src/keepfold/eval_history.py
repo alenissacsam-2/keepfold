@@ -16,7 +16,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from keepfold import learning_eval, recall_log
+from keepfold import atomic, learning_eval, recall_log
 from keepfold.session import _git
 from keepfold.vault import Vault
 
@@ -58,7 +58,7 @@ def rows(recall: dict, n_queries: int, k: int, learning: dict, *, date: str, sha
 def read(vault: Vault) -> list[dict]:
     path = vault.root / FILE
     out = []
-    for line in path.read_text("utf-8").splitlines() if path.is_file() else []:
+    for line in atomic.read_text(path).splitlines():
         try:
             out.append(json.loads(line))
         except ValueError:
