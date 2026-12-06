@@ -49,7 +49,7 @@ In every license state, including expired:
 
 ## Run the tests
 
-`uv run --package keepfold-business pytest ee/keepfold_business/tests`
+`uv run --all-packages pytest ee/keepfold_business/tests`
 
 Signing keys are made on the owner's machine with `ee/tools/issue_key.py`; the private key never
 enters the repo (a core test fails if a tracked file holds one).
