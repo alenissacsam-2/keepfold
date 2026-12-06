@@ -204,6 +204,7 @@ def test_every_config_write_follows_a_shown_plan():
         (t, "edit_json", "write"), (t, "Rules._rule_write", "write"),
         (t, "Hooks._hook_write", "write"), (t, "Gemini.apply", "write"),
         (t, "Gemini.remove", "write"), (t, "CodexToml._do", "write"),
+            (t, "HermesYaml._do", "write"),
         (t, "JsonTarget.plan", "edit_json"), (t, "JsonTarget.apply", "edit_json"),
         (t, "JsonTarget.remove", "edit_json"), (t, "CodexToml.snippet", "codex_text"),
         (t, "CodexToml._change", "codex_text"),

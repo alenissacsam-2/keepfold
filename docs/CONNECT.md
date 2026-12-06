@@ -48,6 +48,7 @@ Where each app needs it:
 | Cursor | Yes, for every project | User Rules |
 | VS Code (Copilot) | Only in Copilot sessions, if it doesn't call Keepfold | Chat: Open Customizations → Instructions |
 | Codex CLI, Gemini CLI | No | Keepfold writes `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md` and adds hooks |
+| Hermes Agent | No | Keepfold writes `SOUL.md` in Hermes's home folder |
 | GitHub Copilot CLI | Yes | `~/.copilot/copilot-instructions.md` |
 
 ## Claude Desktop (Chat)
@@ -170,6 +171,24 @@ Keepfold's hooks work whether Claude Code runs them in Git Bash or, without Git,
 - **Codex ignores the Keepfold block.** If `~/.codex/AGENTS.override.md` exists and is not empty, Codex reads it instead of `AGENTS.md`: paste the instructions there.
 - **`keepfold` times out at start.** Codex waits 10 seconds by default. Add `startup_timeout_sec = 30` under `[mcp_servers.keepfold]` in `~/.codex/config.toml`.
 - **You set `CODEX_HOME`.** Codex then reads that folder, not `~/.codex`, and Keepfold writes only to `~/.codex`. Copy Keepfold's entries over, or unset `CODEX_HOME`.
+
+## Hermes Agent
+
+**Install first:** [Hermes Agent](https://github.com/NousResearch/hermes-agent). Run it once, so its home folder exists: `~/.hermes`, or `%LOCALAPPDATA%\hermes` on Windows. If you set `HERMES_HOME`, Keepfold uses that folder.
+
+**In Keepfold:** **Connect AI apps**, tick **Hermes Agent**, then **Apply…**. Keepfold adds `keepfold` under `mcp_servers` in `config.yaml`. Your comments and your other servers stay as they are. It also adds a Keepfold block to `SOUL.md` in the same folder (your pinned core lines and the `keepfold_prime` line). Hermes reads `SOUL.md` at the start of every chat, in every folder.
+
+**Then:** start a new Hermes chat, or type `/reload mcp` in a running one.
+
+**How to check it works:** run `hermes mcp list`, or ask "what do you know about me?". The first answer uses your Keepfold context.
+
+**If it doesn't work:**
+
+- **Hermes does not see Keepfold.** You may use a profile. Keepfold writes the default home only: copy the `mcp_servers.keepfold` entry and the block into the profile's folder.
+- **Keepfold's block is missing from the chat.** Check that `SOUL.md` still holds the block between the `keepfold:start` and `keepfold:end` lines, then **Apply…** again.
+- **Keepfold left `config.yaml` alone.** The file is not valid YAML. Fix it, or paste the entry from **What this changes**.
+
+More about Hermes, including a memory plugin and what is sent where: [HERMES.md](HERMES.md).
 
 ## Gemini CLI
 

@@ -751,6 +751,157 @@ class Codex(Hooks, Rules, CodexToml):
                 "PostToolUse": [{"matcher": "^mcp__", "hooks": [hook("taint", 10)]}]}
 
 
+def hermes_home() -> Path:
+    """Hermes's home folder, as Hermes picks it. Facts, read in the MIT clone D:\\tmp\\skills-src\\
+    hermes-agent: hermes_constants.py `get_hermes_home` (the HERMES_HOME env var first, expanded
+    with expandvars and expanduser as `_expand_hermes_home` does) and
+    `_platform_default_hermes_home`
+    (win32: %LOCALAPPDATA%\\hermes; elsewhere ~/.hermes). The docs name ~/.hermes on every OS
+    (website/docs/user-guide/features/mcp.md), so on Windows an existing ~/.hermes is the
+    fallback when %LOCALAPPDATA%\\hermes is missing."""
+    env = os.environ.get("HERMES_HOME", "").strip()
+    if env:
+        return Path(os.path.expanduser(os.path.expandvars(env)))
+    dot = Path.home() / ".hermes"
+    if sys.platform != "win32":
+        return dot
+    base = os.environ.get("LOCALAPPDATA", "").strip()
+    win = (Path(base) if base else Path.home() / "AppData" / "Local") / "hermes"
+    return win if win.is_dir() or not dot.is_dir() else dot
+
+
+def _yaml():
+    from ruamel.yaml import YAML
+    y = YAML()  # round trip: keeps comments, order and quotes
+    y.preserve_quotes = True
+    y.width = 4096  # never fold a long path onto two lines
+    return y
+
+
+def hermes_text(old: str, entry: dict | None) -> str:
+    """`config.yaml` text with `mcp_servers.keepfold` set to `entry` (None: dropped), every other
+    key, server and comment kept. Unchanged text comes back byte for byte (the caller compares).
+    ValueError when the file is not a YAML map."""
+    from io import StringIO
+
+    from ruamel.yaml import YAMLError
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq
+    y = _yaml()
+    try:
+        data = y.load(old) if old.strip() else CommentedMap()
+    except YAMLError:
+        raise ValueError("is not valid YAML; Keepfold left it untouched. Fix it, or add the "
+                         "entry by hand.") from None
+    if data is None:
+        data = CommentedMap()
+    if not isinstance(data, dict):
+        raise ValueError("is not a YAML map; Keepfold left it untouched.")
+    servers = data.get("mcp_servers")
+    if servers is None:
+        servers = CommentedMap()
+    if not isinstance(servers, dict):
+        raise ValueError("has an mcp_servers that is not a map; Keepfold left it untouched.")
+    if entry is None:
+        if NAME not in servers:
+            return old
+        del servers[NAME]
+    else:
+        want = CommentedMap(entry)
+        if isinstance(want.get("args"), list):
+            args = CommentedSeq(want["args"])
+            args.fa.set_flow_style()
+            want["args"] = args
+        if dict(servers.get(NAME) or {}) == entry:
+            return old
+        servers[NAME] = want
+    if servers:
+        data["mcp_servers"] = servers
+    elif "mcp_servers" in data:
+        del data["mcp_servers"]
+    out = StringIO()
+    y.dump(data, out)
+    return out.getvalue() if data else ""  # an empty map would dump as "{}"
+
+
+class HermesYaml:
+    """Hermes Agent: `mcp_servers.keepfold` in `<hermes home>/config.yaml` (clone:
+    website/docs/user-guide/features/mcp.md, "mcp_servers" with command and args; the
+    `hermes mcp add` command writes the same shape)."""
+
+    id, label = "hermes", "Hermes Agent"
+    note = "Start a new Hermes chat, or run /reload mcp inside Hermes."
+
+    def path(self) -> Path:
+        return hermes_home() / "config.yaml"
+
+    def paths(self) -> list[Path]:
+        return [self.path()]
+
+    def detect(self) -> bool:
+        return hermes_home().is_dir() or _which("hermes") is not None
+
+    def _data(self) -> dict:
+        try:
+            data = _yaml().load(_read(self.path()) or "")
+        except Exception:  # noqa: BLE001  (unreadable or bad YAML: not connected)
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def connected(self) -> bool:
+        s = self._data().get("mcp_servers")
+        return isinstance(s, dict) and NAME in s
+
+    def snippet(self, base: dict) -> str:
+        from io import StringIO
+        out = StringIO()
+        _yaml().dump({"mcp_servers": {NAME: {**base}}}, out)
+        return out.getvalue().strip()
+
+    def _change(self, entry: dict | None) -> tuple[str, str | None]:
+        old = _read(self.path()) or ""
+        try:
+            new = hermes_text(old, entry)
+        except ValueError as e:
+            raise ValueError(f"{self.path()} {e}") from None
+        if new == old:
+            return "none", None
+        if self.path().is_file() and b"\r\n" in self.path().read_bytes():
+            new = new.replace("\n", "\r\n")  # a Windows file keeps its line ends
+        return ("remove" if entry is None else "update" if self.connected() else "add"), new
+
+    def plan(self, add: bool, base: dict | None = None) -> list[dict]:
+        try:
+            change = self._change(base if add else None)[0]
+        except (OSError, ValueError) as e:
+            return [_row(self.path(), "error", str(e))]
+        return [] if change == "none" else [_row(self.path(), change)]
+
+    def _do(self, entry: dict | None) -> list[dict]:
+        change, new = self._change(entry)
+        if new is not None:
+            write(self.path(), new)
+        return [_row(self.path(), change)]
+
+    def apply(self, base: dict) -> list[dict]:
+        return self._do(base)
+
+    def remove(self) -> list[dict]:
+        return self._do(None)
+
+
+class Hermes(Rules, HermesYaml):
+    """Hermes Agent, plus the Keepfold block in SOUL.md. Hermes loads `<hermes home>/SOUL.md` into
+    the system prompt of every chat, in every folder (clone: agent/prompt_builder.py, the SOUL.md
+    loader near line 1547). It is the user's own file, so a hit in Hermes's injection scan warns
+    but still loads (same file, lines 88 to 100). AGENTS.md is not used: Hermes reads it only
+    from the git root down to the current folder (same file, `AGENTS.md` chain near line 1637),
+    so no AGENTS.md covers every chat. CLIENT is empty: no known MCP client name, so the default
+    profile applies."""
+
+    def rule_path(self) -> Path:
+        return hermes_home() / "SOUL.md"
+
+
 # Plan v9 item 8: the rules files that carry the Keepfold block. Cursor documents no global
 # rules file (its User Rules live in its settings database; `.cursor/rules` is per project),
 # so Keepfold keeps an always-applied rule at ~/.cursor/rules/keepfold.mdc: Cursor applies it in
@@ -1033,6 +1184,7 @@ def targets() -> list:
         Windsurf(),
         LMStudio(),
         Codex(),
+        Hermes(),
         Zed(),
         # Cline in VS Code: globalStorage/<extension id>/settings/cline_mcp_settings.json, key
         # mcpServers: https://docs.cline.bot/mcp/configuring-mcp-servers and github.com/cline/cline
