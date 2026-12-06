@@ -65,6 +65,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |
 | `backup` | Zip the whole notes folder |
 | `restore` | Unpack a backup zip into a new or empty folder, never over a notes folder |
+| `retire-key` | Give up a forget key that is lost for good, so restores and imports are no longer refused for it; text forgotten under it can come back |
 | `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
 | `vault release` | Turn a Keepfold Business team folder back into a plain notes folder |
 | `migrate` | Move what Cortex (0.6.1 and older) left: settings, notes folder, AI-app connections |
