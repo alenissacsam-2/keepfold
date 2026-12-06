@@ -241,7 +241,8 @@ def test_the_tonight_section_and_y_on_a_card(tmp_path, studies):
         "after": after, "stream": []})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     # no Tomorrow board for someone who does not study
-    assert out["boards"] == ["Today", "Today’s 5", "What AI apps learned today", "Saves",
+    assert out["boards"] == ["Today", "Today’s 5", "Night shift", "What AI apps learned today",
+                             "Saves",
                              *(["Tomorrow"] if studies else [])]
     assert out["cells"] == [["img", "04:00–05:00: 0 events", "pcell l0"],
                             ["img", "05:00–06:00: 0 events", "pcell l0"],
