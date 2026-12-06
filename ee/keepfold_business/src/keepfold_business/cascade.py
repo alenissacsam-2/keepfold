@@ -115,6 +115,7 @@ def forget(root, view, scope, page_ref: str) -> dict:
     only, pid = _ref(page_ref)
     targets = _targets(root, view, [only] if only else scope)
     removed, notes, left, hit, skipped = Counter(), [], [], [], []
+    via = _via()  # before SYSTEM takes over: the record names how the person reached us
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
         for key, path in targets.items():
             try:
@@ -129,7 +130,7 @@ def forget(root, view, scope, page_ref: str) -> dict:
             notes += [] if other else r["notes"]
             left += [x for x in r["left"] if not (other and x.startswith(QUOTES))]
             hit.append(key)
-            audit.record(root, "forget.page", actor=view.user_id, via=_via(), space=key,
+            audit.record(root, "forget.page", actor=view.user_id, via=via, space=key,
                          ids=[pid.rsplit("/", 1)[-1]],
                          meta={"removed": sum(r["removed"].values())})
     if not hit:
@@ -139,11 +140,65 @@ def forget(root, view, scope, page_ref: str) -> dict:
         left.append(f"Exports: {len(zs)} zip{'s' * (len(zs) != 1)} in {root / 'server' / 'exports'}"
                     f" made earlier may hold it (they are deleted after {exports.KEEP_DAYS} days; "
                     "delete them now to remove it).")
-    left.append("Backups of the team root (`keepfold business backup --to`) hold the page as it "
+    left.append("Backups of the team root (`keepfold business backup`) hold the page as it "
                 "was until you delete them.")
     return {"what": f"page {pid}", "vaults": hit, "removed": dict(removed),
             "notes": list(dict.fromkeys(notes)), "left": list(dict.fromkeys(left)),
             "skipped": skipped}
+
+
+def cli_forget(args: list[str]) -> int:
+    """`keepfold business forget <page-ref> [--yes] [--root DIR]`: the twin of the admin Forget
+    page. `cascade.forget` over every space and every removed person's space (`@space/page-id`
+    limits it); it shows where the page was found and asks for the ref to be typed, unless --yes."""
+    import argparse
+
+    import typer
+
+    from keepfold_business.tokens import ROOT, cli_store
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business forget",
+                                 description="Forget a page everywhere in the team: its page, "
+                                 "events and caches in every space (@space/page-id: one space). "
+                                 "It cannot be undone.")
+    ap.add_argument("ref", help="The page id, or @space/page-id.")
+    ap.add_argument("--yes", action="store_true", help="Do not ask to type the ref to confirm.")
+    a = ap.parse_args(args)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    root, ref = store.root.resolve(), a.ref.strip()
+    op = exports.operator(root)
+    try:
+        with seams.acting_as(op):
+            found = find_everywhere(root, op.view, ref)
+            if not found:
+                typer.echo("Nothing to forget: that page is in no space you may forget from.",
+                           err=True)
+                return 1
+            typer.echo(f"Found {ref} in {len(found)} place(s):")
+            for f in found:
+                typer.echo(f"  {f['vault']} ({f['kind']}): {f['what']}")
+            if not a.yes:
+                typed = typer.prompt("Forgetting cannot be undone. Type the page ref to confirm",
+                                     default="", show_default=False)
+                if typed.strip() != ref:
+                    typer.echo("Not confirmed: nothing was forgotten.", err=True)
+                    return 1
+            out = forget(root, op.view, "all", ref)
+    except Denied:
+        typer.echo("Not forgotten: no such space, or the page is not a page id.", err=True)
+        return 1
+    except typer.Abort:
+        typer.echo("Not confirmed: nothing was forgotten.", err=True)
+        return 1
+    if "error" in out:
+        typer.echo(f"Not forgotten: {out['message']}", err=True)
+        return 1
+    typer.echo(f"Forgotten from: {', '.join(out['vaults'])}")
+    typer.echo("Removed: " + (", ".join(f"{n} {k}" for k, n in sorted(out["removed"].items()))
+                             or "nothing counted"))
+    for line in [*out["notes"], *(x for x in out["left"] if not x.startswith(QUOTES))]:
+        typer.echo(f"  - {line}")
+    return 0
 
 
 # ---- offboarding -----------------------------------------------------------------------------

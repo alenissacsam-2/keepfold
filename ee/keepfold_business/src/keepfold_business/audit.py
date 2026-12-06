@@ -30,6 +30,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 import time
@@ -40,7 +41,8 @@ from pathlib import Path
 from keepfold import atomic
 
 # The functions in this file that write directly (B1's kbt/test_writes.py ALLOWED list):
-DIRECT_WRITES = ("_key", "_repair", "_append", "_write_json", "export", "trim", "_filelock")
+DIRECT_WRITES = ("_key", "_repair", "_append", "_write_json", "export", "trim", "_filelock",
+                 "copy_to")
 
 GENESIS = "0" * 64
 BATCH_SECONDS = 0.2
@@ -59,7 +61,7 @@ ACTIONS = frozenset(BATCHED | {
     "queue.propose", "queue.approve", "queue.reject",
     "forget.page", "forget.due", "forget.user",
     "retention.pass", "retention.trim", "audit.repair",
-    "export.space", "export.personal", "audit.export",
+    "export.space", "export.personal", "audit.export", "backup.create",
 })
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
 _BINARY = getattr(os, "O_BINARY", 0)
@@ -478,6 +480,15 @@ def trim(root: Path, before: str, *, actor: str = "system", via: str = "cli") ->
         for seg in old:
             seg.unlink()
     return [s.name for s in old]
+
+
+def copy_to(root: Path, dest: Path) -> None:
+    """Copy server/audit/ into `dest` (a new folder) for a backup: the buffered reads are written
+    first and the chain lock is held while copying, so the copy is one whole chain (a record is
+    in it together with head.json, never half). The lock file is left out."""
+    flush(root)
+    with _filelock(root):
+        shutil.copytree(_dir(root), dest, ignore=shutil.ignore_patterns("lock"))
 
 
 # ---- server and CLI ------------------------------------------------------------------------------

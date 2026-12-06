@@ -22,7 +22,7 @@ from pathlib import Path
 
 from keepfold import backup, seams
 from keepfold_business import access, audit, spaces
-from keepfold_business.policy import Denied
+from keepfold_business.policy import Caller, Denied, Principal, View
 from keepfold_business.store import Store
 
 KEEP_DAYS = 7
@@ -101,6 +101,62 @@ def listing(root) -> list[Path]:
     """The zips in server/exports, oldest first."""
     d = Path(root) / "server" / "exports"
     return sorted(d.glob("*/keepfold-*.zip")) if d.is_dir() else []
+
+
+# ---- the command line ------------------------------------------------------------------------
+
+def operator(root) -> Caller:
+    """The person at the server machine as the engines see them: an admin named `cli` who reaches
+    through the command line (their records say `cli`). Like `users link`, the machine itself is
+    the trust: whoever can run this can read the disk. No grants, so no shared space is read."""
+    view = View("cli", "admin", Path(root).resolve() / "users" / "cli", frozenset(), frozenset(),
+                frozenset(), 0)
+    return Caller(Principal("cli", "cli", None, "cli"), view)
+
+
+def cli_export(args: list[str]) -> int:
+    """`keepfold business export <space-id | email> [--reason TEXT] [--out FILE] [--root DIR]`:
+    the twin of the pages' exports, with the same engines and rules (`space`, `personal`)."""
+    import argparse
+    import shutil
+
+    import typer
+
+    from keepfold_business.tokens import ROOT, cli_store, cli_user
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business export",
+                                 description="Export a shared space, or a person's personal space "
+                                 "(an admin's export of someone else's needs --reason and a "
+                                 "disabled or removed person). Works in every license state.")
+    ap.add_argument("what", help="A space id, or a person's email or id (u-...).")
+    ap.add_argument("--reason", default="", help="Why, for another person's personal space.")
+    ap.add_argument("--out", type=Path, help="Also copy the zip to this new file.")
+    a = ap.parse_args(args)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    root, who = store.root.resolve(), a.what.strip()
+    if a.out and a.out.exists():
+        typer.echo(f"Not exported: {a.out} exists.", err=True)
+        return 1
+    op = operator(root)
+    personal_of = "@" in who or who.startswith("u-")
+    if personal_of and (u := cli_user(store, who)) is None:
+        return 1
+    try:
+        with seams.acting_as(op):
+            zp = (personal(root, op.view, u["id"], a.reason) if personal_of
+                  else space(root, op.view, who, "cli"))
+    except Denied:
+        typer.echo("Not exported: there is no such space, or it is a personal space of someone "
+                   "still active or without --reason. An admin exports another person's personal "
+                   "space only after they are disabled or removed, with --reason.", err=True)
+        return 1
+    typer.echo(f"Exported to {zp}")
+    typer.echo(f"It stays in server/exports for {KEEP_DAYS} days. It is a plain zip, not "
+               "encrypted: take it where it should go, then delete it.")
+    if a.out:
+        shutil.copyfile(zp, a.out)
+        typer.echo(f"Copied to {a.out.resolve()}")
+    return 0
 
 
 def expire(root, days: float = KEEP_DAYS) -> int:

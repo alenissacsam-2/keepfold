@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[3]
 TEXT = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
 SRC = Path(cli.__file__).parent
 # the commands that parse their own arguments: their words are checked against the module's source
-PASS = {"users": "users.py", "token": "tokens.py", "kill": "tokens.py", "audit": "audit.py"}
+PASS = {"users": "users.py", "token": "tokens.py", "kill": "tokens.py", "audit": "audit.py",
+        "backup": "rootbackup.py", "export": "exports.py", "forget": "cascade.py"}
+SUBCOMMANDS = {"users", "token", "kill", "audit"}  # the others take a path, a space id or a ref
 
 
 def _commands() -> list[list[str]]:
@@ -42,7 +44,7 @@ def test_every_command_and_option_exists():
             for w in rest:
                 if w.startswith("--"):
                     assert w[2:] in src, f"`{cmd.name}` has no option {w}"
-                elif re.fullmatch(r"[a-z]+", w) and w == rest[0]:
+                elif cmd.name in SUBCOMMANDS and re.fullmatch(r"[a-z]+", w) and w == rest[0]:
                     assert f'"{w}"' in src, f"`{cmd.name}` has no word {w}"
             continue
         have = {o for p in cmd.params for o in getattr(p, "opts", [])}
@@ -78,11 +80,19 @@ def test_numbers_the_page_states():
     assert tuple(queue.KINDS) == ("note", "resource", "project", "decision", "loop")
 
 
+def test_the_page_no_longer_says_the_operator_commands_are_missing():
+    for stale in ("says it is not built", "no `backup` command",
+                  "`backup`, `export` and `forget` command"):
+        assert stale not in TEXT
+    for cmd in ("backup", "export", "forget"):  # each has an example the claim check reads
+        assert any(w[0] == cmd for w in _commands()), cmd
+
+
 def test_audit_actions_it_names_exist():
     prefixes = {a.split(".")[0] for a in audit.ACTIONS}
     words = re.findall(r"([a-z]+[.][a-z]+)", TEXT)
     named = {n for n in words if n.split(".")[0] in prefixes and n != "audit.jsonl"}
-    assert {"retention.pass", "token.create"} <= named
+    assert {"retention.pass", "token.create", "backup.create"} <= named
     assert named <= audit.ACTIONS, named - audit.ACTIONS
 
 

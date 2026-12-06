@@ -109,15 +109,19 @@ def disks(root: Path, cfg: cfgmod.TeamConfig,
           runner: Callable = fde.run, system: str | None = None) -> list[str]:
     """Why each volume that must be encrypted is not (empty: all good). The team root's volume and
     the backup folder's (design §6.1); unknown counts as off."""
-    out = []
     targets = [("team root", Path(root))] + (
         [("backup folder", Path(cfg.backup_dir))] if cfg.backup_dir else [])
-    for what, p in targets:
-        s = fde.status(p, runner=runner, system=system)
-        if not s.on:
-            out.append(f"The {what} is not on an encrypted disk ({s.state}): {s.detail}. "
-                       f"{fde.how_to(system)}")
-    return out
+    return [p for what, path in targets if (p := disk_problem(what, path, runner, system))]
+
+
+def disk_problem(what: str, path: Path, runner: Callable = fde.run,
+                 system: str | None = None) -> str | None:
+    """Why the volume holding `path` is not known to be encrypted, or None when it is."""
+    s = fde.status(path, runner=runner, system=system)
+    if s.on:
+        return None
+    return (f"The {what} is not on an encrypted disk ({s.state}): {s.detail}. "
+            f"{fde.how_to(system)}")
 
 
 def service_unit(root: Path) -> str:

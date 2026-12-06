@@ -258,7 +258,7 @@ keepfold business leave
 
 ## The audit trail and exports
 
-The server writes an **audit trail**: one line per sign-in, failed sign-in, token, user or space change, grant, proposal, approval, read, write, export, forget and license change. Each line says what, who, how (web, AI app, command line or the server itself), which space, and the result. It never holds a query, a title or any page text. A page is stored only as a keyed hash, so you can follow one page through the trail without the trail ever naming it. Each line also holds the hash of the line before it, so a changed or removed line shows.
+The server writes an **audit trail**: one line per sign-in, failed sign-in, token, user or space change, grant, proposal, approval, read, write, export, backup, forget and license change. Each line says what, who, how (web, AI app, command line or the server itself), which space, and the result. It never holds a query, a title or any page text. A page is stored only as a keyed hash, so you can follow one page through the trail without the trail ever naming it. Each line also holds the hash of the line before it, so a changed or removed line shows.
 
 On the **Audit** page admins can filter, **Verify chain** and export. On the server machine:
 
@@ -269,18 +269,36 @@ keepfold business audit export /srv/keepfold-team audit.jsonl --since 2026-12-01
 keepfold business audit trim /srv/keepfold-team --before 2026-06
 ```
 
-`trim` removes whole old monthly files; `verify` still passes afterwards. The audit files are in `server/audit/` in the team root, and the key that hashes page ids is in the same folder. Keep a copy of the folder with your backups, or old hashes cannot be matched later.
+`trim` removes whole old monthly files; `verify` still passes afterwards. The audit files are in `server/audit/` in the team root, and the key that hashes page ids is in the same folder. `keepfold business backup` copies this folder with the rest, so old hashes can still be matched after a restore.
 
 **Exports.** An export is a zip of one space, made with the core's backup code.
 - Any member can export their **own** personal space (**My export**).
 - A steward of a space, or an admin, can export that space. An admin's export is written to the audit trail as an admin export.
 - Exports sit in `server/exports/` for 7 days and are then deleted. They are plain zips, not encrypted: take the file where it should go, then remove it.
 
+On the server machine, the command line does the same with the same rules:
+
+```
+keepfold business export hr --out hr.zip --root /srv/keepfold-team
+keepfold business export gus@firm.example --reason offboarding --root /srv/keepfold-team
+```
+
+The first exports the shared space `hr` and also copies the zip to a new file, `hr.zip`. The zip stays in `server/exports/` for its 7 days either way. The second exports a person's personal space. For anyone but its owner, the person must be disabled or removed, and you must give a `--reason`, as on the pages. An admin never exports an active person's personal space. The command prints where the zip is. The audit trail records these as made by `cli`.
+
 **Export always works**, in every license state, including after the license has lapsed. See [The license](#the-license).
 
 ## Forget and removing a person
 
 **Forget a page.** The **Forget** page (admins) removes one page, its events and its caches from every space, and every removed person's space. Write `@space/page-id` to limit it to one space. It cannot be undone, and shows a receipt of where it was removed. Admins and stewards have the right in code; the pages offer it to admins only. Lines a person types as `//forget` in their own notes are swept every hour in every vault.
+
+On the server machine you can do the same without a browser:
+
+```
+keepfold business forget merger-plan --root /srv/keepfold-team
+keepfold business forget @hr/merger-plan --yes --root /srv/keepfold-team
+```
+
+The command lists where it found the page, asks you to type the page ref to confirm, forgets it and prints the receipt. `--yes` skips the question, for a script. It uses the same code and has the same reach as the page: every shared space, and the personal space of a disabled or removed person, never an active person's. The audit trail records it as made by `cli`. Backups and exports made earlier still hold the page, and the receipt says so.
 
 **Remove a person.** First **Disable** them on the People page (this ends their sign-ins and frees their seat). Then type their email to **Remove** them. The server first zips their personal space into `server/exports/` (kept 7 days), then deletes it, revokes their tokens and grants, drops their open proposals, and erases their email, name and sign-in details. Their id stays, and is never reused. Their pages in shared spaces stay, because they belong to the space. An admin never reads an active person's personal space.
 
@@ -308,13 +326,30 @@ The license is a legal and practical boundary, not copy protection. Someone coul
 
 ## Backup and recovery
 
-There is no `backup` command that works yet (`keepfold business backup` is listed, but says it is not built). Until it is:
+One command copies the whole team root, on the server machine, while the server keeps running:
 
+```
+keepfold business backup /mnt/backup/keepfold-2026-12-06 --root /srv/keepfold-team
+```
+
+The folder must be new or empty, outside the team root, and on an encrypted disk. It is the same check as `serve`, so an unreadable disk counts as not encrypted. `--accept-unencrypted-disk` goes ahead anyway and writes that choice to the audit trail. Use it for a test, not for real work.
+
+How the copy stays whole while people work:
+- `team.db` and the search stores inside each vault are copied with SQLite's own online backup, so you never get a half-written database.
+- Each space and personal space is copied while holding its lock, the one every write takes. Its pages and events are from one moment. Different spaces are copied at slightly different moments.
+- The audit trail is copied in one piece, then checked: the command verifies the chain on the copy. If it does not verify, the command says so, keeps no backup and exits with an error.
+- Everything else is copied as it is: `team.yaml`, `server/tls/`, the license key, the audit key and any exports.
+- The copy is built beside its folder and renamed at the end, so a folder that is there is a whole backup.
+
+The command writes a `backup.create` record with counts of files, databases and spaces, never a page or a path.
+
+A backup holds every space in plain files, and every key. Keep it on a disk as protected as the server's. A page you forget stays in older backups until you delete them.
+
+**To restore**, by hand. Nothing ever writes over a team root for you.
 1. Stop the server.
-2. Copy the **whole team root** to a backup disk that is encrypted: `server/` (the database, the audit trail and its key, the TLS files, the license key), `users/`, `spaces/` and `team.yaml`.
-3. Start the server again.
-
-Do not copy `team.db` while the server runs: it is a database that is being written. To restore, stop the server, put the copy back as the team root, and start it. Keep the copy on a disk as protected as the server's.
+2. Move the damaged team root aside.
+3. Put the backup's contents where the team root was.
+4. Run `keepfold business audit verify /srv/keepfold-team`, then start the server.
 
 If you lose `server/tls/`, members will have to join again, because the certificate authority changes. If you lose the audit key, the trail still verifies, but old page hashes can no longer be matched.
 
@@ -328,5 +363,6 @@ If you lose `server/tls/`, members will have to join again, because the certific
 - Legal hold on retention, two-steward approval, and per-app policy set by the admin.
 - Passphrase-encrypted exports and backups, and a QR code for the authenticator.
 - Encryption by Keepfold itself. It relies on the operating system's full-disk encryption.
-- Deleting a space, a `keepfold business backup`, `export` and `forget` command, and an admin export of a removed person's space from the pages. The pages cover the others, as described above.
+- Deleting a space. The pages also cannot export a disabled person's personal space: `keepfold business export` does that one.
+- A command that restores a backup. Restore is by hand, as described above.
 - Running on a real Mac or Linux server has not been tried yet.
