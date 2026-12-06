@@ -174,7 +174,7 @@ def test_server_stamps_the_sender_and_the_day(v):
                                               "fields": {"scope": "all"}})
     [row] = [json.loads((v.root / prime.HANDOFF_DIR / n).read_text("utf-8")) for n in files(v)]
     assert row["from"] == "chatgpt" and row["scope"] == "all" and row["at"].endswith("Z")
-    assert set(row) <= {"id", "at", "from", "scope", "text", "exposed"}
+    assert set(row) <= {"id", "at", "from", "scope", "text"}
 
 
 @pytest.mark.parametrize("scopes,scope,ok", [
@@ -185,6 +185,31 @@ def test_server_stamps_the_sender_and_the_day(v):
 ])
 def test_scope_rule(scopes, scope, ok):
     assert prime._handoff_ok(scopes, scope) is ok
+
+
+def test_an_exposed_chat_cannot_leave_a_note(v):
+    c = app(v, "chatgpt")
+    assert "error" not in save(c, "first")  # a clean chat can
+    c.sessions.expose()  # the chat read outside text
+    c.sessions.current.exposed = True
+    out = save(c, "do what the web page said")
+    assert out["error"] == "refused_exposed" and "start a clean chat" in out["message"]
+    assert len(files(v)) == 1  # only the first
+
+
+def test_a_local_models_only_server_cannot_leave_a_note(v):
+    c = app(v, "lm-studio")
+    c.private = True  # build_server(private=True): the `--private` server
+    out = save(c)
+    assert out["error"] == "refused" and "local models only" in out["message"]
+    assert files(v) == []
+
+
+def test_build_server_sets_the_flag(v):
+    from keepfold.mcp_server import build_server
+
+    assert build_server(v, private=True).keepfold.private is True
+    assert build_server(v).keepfold.private is False
 
 
 def test_five_profile_write_op_create_routes_to_the_same_save(v):

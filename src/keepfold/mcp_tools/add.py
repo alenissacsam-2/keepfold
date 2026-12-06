@@ -153,9 +153,18 @@ class AddTools:
         sender is the session's client, stamped here; the text is never logged."""
         if parent or raw_text is not None or set(fields) - {"scope"}:
             raise invalid("A handoff takes only title (its text) and fields.scope.")
+        # fail closed: another app would read the note, so outside text or private browsing
+        # must not be able to write one
+        if self.session.exposed:
+            raise VaultError("refused_exposed", "This chat has read outside text (a source, a "
+                             "raw file or a past chat), so it cannot leave a handoff note; ask "
+                             "the user to leave the note themselves or to start a clean chat.")
+        if self.private:
+            raise VaultError("refused", "This server is for local models only and reads private "
+                             "browsing, so it cannot leave a note for other AI apps; ask the "
+                             "user to leave the note themselves.")
         hid = prime.handoff_save(self.vault, text, fields.get("scope", "all"),
-                                 self.sessions.client, self._now(),
-                                 exposed=self.session.exposed)
+                                 self.sessions.client, self._now())
         hint = self.sessions.note("added")
         return {"id": hid, "next": "Saved. The user's next AI app gets it once, in its first "
                 f"prime, within {prime.HANDOFF_DAYS} days; this app does not. " + hint}

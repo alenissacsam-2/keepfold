@@ -602,6 +602,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.vault = vault
         self.role = role
         self.excluded: str | None = None  # build_server(): an `exclude:` folder; every tool refused
+        self.private = False  # build_server(): `keepfold mcp --private` (local models only)
         # plan 5a: set only by the Keepfold app (app/server.py), whose every write is the user's own
         # click (Approve, Dismiss, Still true, Retire); never set from tool input
         self.app_clicks = False
@@ -1526,6 +1527,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     inject_sdk_names(Keepfold)
     core = Keepfold(vault, role, build=None)  # the index build waits for the handshake
     core.excluded = excluded
+    core.private = private
     if hooks is not None:
         core._ctx, core._lock = contextvars.copy_context(), threading.Lock()
         core.home_reads = hooks.home_reads

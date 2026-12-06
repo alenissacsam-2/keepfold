@@ -900,8 +900,7 @@ def _handoff_rows(vault: Vault, now: datetime) -> list[tuple[str, dict]]:
     return sorted(out, key=lambda x: x[1]["at"], reverse=True)
 
 
-def handoff_save(vault: Vault, text: str, scope: str, client: str | None, now: datetime,
-                 exposed: bool = False) -> str:
+def handoff_save(vault: Vault, text: str, scope: str, client: str | None, now: datetime) -> str:
     """Write one handoff note and return its id. `text` is checked here: one plain line of at
     most HANDOFF_TEXT characters, no injection phrase (claims.unsafe), no secret; at most
     HANDOFF_WAITING wait at once. `scope` is one of access.SCOPES."""
@@ -920,7 +919,7 @@ def handoff_save(vault: Vault, text: str, scope: str, client: str | None, now: d
     from ulid import ULID  # lazy: minting is rare, and the hook never mints
     hid = str(ULID.from_datetime(now)).lower()
     row = json.dumps({"id": hid, "at": now.strftime(_TS), "from": (client or "")[:100],
-                      "scope": scope, "text": text, **({"exposed": True} if exposed else {})})
+                      "scope": scope, "text": text})
     scan_secrets(row)  # write_text skips the scan under .keepfold/
     vault.write_text(vault.root / HANDOFF_DIR / f"{hid}.json", row)
     return hid
