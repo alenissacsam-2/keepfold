@@ -141,6 +141,8 @@ def test_query_reads_chinese_questions():
     q = query.parse("关于订单服务数据库最近的决定", TODAY)
     assert (q.lo, q.sort, q.bare) == (None, "new", False)
     assert query.parse("我最早的面试记录", TODAY).sort == "old"
+    q = query.parse("第一次世界大战的笔记", TODAY)  # sorts, and keeps the words, like "first"
+    assert q.sort == "old" and "第一次世界大战" in q.topic
     q = query.parse("最近三天做了什么", TODAY)  # a date phrase, not "latest"
     assert (q.lo, q.sort, q.bare) == ("2026-12-03", None, True)
     q = query.parse("2026年9月之前订单服务用的是什么数据库", TODAY)
