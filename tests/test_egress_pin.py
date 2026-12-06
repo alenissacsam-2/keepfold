@@ -33,13 +33,20 @@ PUBLIC = "93.184.216.34"
     ("64:ff9b::7f00:1", "loopback"), ("::ffff:127.0.0.1", "loopback"),
     ("64:ff9b::a00:1", "not_public"), ("::ffff:10.0.0.1", "not_public"),
     ("64:ff9b::c0a8:101", "not_public"), ("[64:ff9b::a00:1]", "not_public"),
+    # IPv6 that is not global unicast, 6to4 (IPv4 in bits 16 to 47) and Teredo (2001::/32)
+    ("fec0::1", "not_public"), ("::10.0.0.1", "not_public"), ("::a9fe:a9fe", "not_public"),
+    ("2002:c0a8:101::1", "not_public"), ("2002:a9fe:a9fe::1", "link_local"),
+    ("2002:7f00:1::1", "loopback"), ("2001:0:4136:e378:8000:63bf:3fff:fdd2", "not_public"),
+    # metadata addresses outside 169.254/16
+    ("100.100.100.200", "link_local"), ("192.0.0.192", "link_local"),
+    ("64:ff9b::6464:64c8", "link_local"),
     ("not an address", "unresolved")])
 def test_a_user_supplied_url_may_not_reach_these(addr, why):
     assert egress.denied(addr, public_only=True) == why
 
 
 @pytest.mark.parametrize("addr", [PUBLIC, "8.8.8.8", "2606:4700::1111", "64:ff9b::808:808",
-                                  "::ffff:8.8.8.8"])
+                                  "::ffff:8.8.8.8", "2002:808:808::1"])
 def test_public_addresses_pass_including_nat64_of_a_public_one(addr):
     assert egress.denied(addr, public_only=True) is None
 
@@ -47,10 +54,12 @@ def test_public_addresses_pass_including_nat64_of_a_public_one(addr):
 def test_link_local_is_refused_even_when_private_addresses_are_allowed():
     """public_only=False is for the firm's own OIDC provider: inside addresses are fine, the
     cloud metadata address (also inside NAT64 or IPv4-mapped) is not."""
-    for ok in ("10.0.0.5", "127.0.0.1", "192.168.1.1", "::1", "64:ff9b::a00:1"):
+    for ok in ("10.0.0.5", "127.0.0.1", "192.168.1.1", "::1", "64:ff9b::a00:1", "fec0::1",
+               "::10.0.0.1", "2002:c0a8:101::1"):
         assert egress.denied(ok, public_only=False) is None, ok
     for no in ("169.254.169.254", "fe80::1", "64:ff9b::a9fe:a9fe", "::ffff:169.254.1.1",
-               "fd00:ec2::254", "0.0.0.0", "224.0.0.1"):
+               "fd00:ec2::254", "0.0.0.0", "224.0.0.1", "100.100.100.200", "192.0.0.192",
+               "2002:a9fe:a9fe::1", "64:ff9b::c000:c0"):
         assert egress.denied(no, public_only=False), no
 
 
@@ -64,6 +73,7 @@ def test_inner_v4():
     import ipaddress as ip
     assert egress.inner_v4(ip.ip_address("64:ff9b::a00:1")) == ip.ip_address("10.0.0.1")
     assert egress.inner_v4(ip.ip_address("::ffff:1.2.3.4")) == ip.ip_address("1.2.3.4")
+    assert egress.inner_v4(ip.ip_address("2002:c0a8:101::1")) == ip.ip_address("192.168.1.1")
     assert egress.inner_v4(ip.ip_address("64:ff9b:1::1")) == ip.ip_address("64:ff9b:1::1")
     assert egress.inner_v4(ip.ip_address("2606:4700::1")) == ip.ip_address("2606:4700::1")
 
@@ -91,6 +101,7 @@ def test_the_host_allowlist():
     hosts = ("api.example.com", "*.cdn.example.com")
     assert egress.host_allowed("api.example.com", hosts)
     assert egress.host_allowed("API.Example.com.", hosts)
+    assert egress.host_allowed("api.example.com", ("API.example.com.",))  # a dot on the pattern too
     assert egress.host_allowed("a.cdn.example.com", hosts)
     for no in ("example.com", "cdn.example.com", "evilcdn.example.com", "api.example.com.evil.io",
                "x.api.example.com", ""):
@@ -127,7 +138,7 @@ def _open(url, **policy):
     req = urllib.request.Request(url)
     if policy:
         req.policy = egress.Policy(**policy)
-    return egress.opener(localllm._NoRedirect()).open(req, timeout=1)
+    return egress.opener().open(req, timeout=1)
 
 
 def test_the_connection_goes_to_the_checked_address_and_tls_keeps_the_name(monkeypatch):
@@ -206,9 +217,61 @@ def test_the_first_unreachable_address_falls_through_to_the_next(monkeypatch):
 
 
 def test_no_proxy_and_no_redirect_handlers():
-    o = egress.opener(localllm._NoRedirect())
-    assert any(isinstance(h, localllm._NoRedirect) for h in o.handlers)
+    o = egress.opener()
+    assert any(isinstance(h, localllm._NoRedirect) for h in o.handlers)  # one class, shared
     assert not [h for h in o.handlers if isinstance(h, urllib.request.ProxyHandler) and h.proxies]
+    # the default redirect, file, ftp and data handlers are gone, not just joined by new ones
+    kinds = [type(h) for h in o.handlers]
+    for default in (urllib.request.HTTPRedirectHandler, urllib.request.FileHandler,
+                    urllib.request.FTPHandler, urllib.request.DataHandler):
+        assert default not in kinds
+
+
+@pytest.mark.parametrize("url", ["file:///etc/hostname", "file://localhost/C:/Windows/win.ini",
+                                 "ftp://ftp.example.com/x", "data:text/plain;base64,aGk=",
+                                 "http://example.com/x", "gopher://example.com/"])
+def test_a_bare_opener_refuses_every_scheme_but_https(monkeypatch, url):
+    net = Net(monkeypatch, [PUBLIC])
+    with pytest.raises(OSError):  # EgressDenied, or URLError for a scheme urllib does not know
+        egress.opener().open(url, timeout=1)
+    assert net.looked_up == [] and net.connected == []
+
+
+def test_a_bare_opener_does_not_follow_a_redirect(monkeypatch):
+    """A 302 would copy Authorization to the next host and drop the request's policy: it is an
+    HTTPError that still carries Location, for a caller that checks each hop itself."""
+    import http.client
+    import io
+    sent = []
+
+    class Conn:
+        def __init__(self, host, **kw):
+            pass
+
+        sock = None
+
+        def set_debuglevel(self, level):
+            pass
+
+        def request(self, method, selector, body=None, headers=None, **kw):
+            sent.append((method, selector, dict(headers or {})))
+
+        def getresponse(self):
+            r = http.client.HTTPResponse(socket.socket())
+            r.fp = io.BytesIO(b"HTTP/1.1 302 Found\r\nLocation: https://169.254.169.254/x\r\n"
+                              b"Content-Length: 0\r\n\r\n")
+            r.begin()
+            return r
+
+        def close(self):
+            pass
+    o = egress.opener()  # built before the patch: its handler reads HTTPSConnection.debuglevel
+    monkeypatch.setattr(http.client, "HTTPSConnection", Conn)
+    req = urllib.request.Request("https://api.example.com/a", headers={"Authorization": "Bearer k"})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        o.open(req, timeout=1)
+    assert e.value.code == 302 and e.value.headers["Location"] == "https://169.254.169.254/x"
+    assert len(sent) == 1  # only the first hop was sent
 
 
 # ---- the cloud model, with the guard on -----------------------------------------------------

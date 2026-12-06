@@ -6,6 +6,7 @@ before any request is made."""
 from __future__ import annotations
 
 import ast
+import socket
 import time
 import urllib.request
 from pathlib import Path
@@ -84,6 +85,24 @@ def test_the_scan_finds_a_new_network_module(tmp_path):
                                               ("urlopen", 3)]}
 
 
+class _Wire:
+    """DNS and connect, recorded; the real opener runs, nothing is sent. Each lookup gets the next
+    answer (a name that changes its mind), the last one repeating."""
+
+    def __init__(self, monkeypatch, *answers):
+        self.answers, self.looked_up, self.connected = list(answers), [], []
+        monkeypatch.setattr(core, "resolve", self.resolve)
+        monkeypatch.setattr(socket, "create_connection", self.connect)
+
+    def resolve(self, host, port):
+        self.looked_up.append(host)
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+    def connect(self, address, timeout=None, source_address=None):
+        self.connected.append(address)
+        raise OSError("stop here: nothing is sent in a test")
+
+
 class _Never:
     def open(self, req, timeout=None):
         raise AssertionError(f"no request may be made: {req.full_url}")
@@ -111,22 +130,24 @@ def test_zero_egress_refuses_a_public_host_before_connecting(never, monkeypatch)
     assert seen == ["https://idp.example/x"]
 
 
-@pytest.mark.parametrize("addrs", [["127.0.0.1"], ["10.0.0.5"], ["169.254.169.254"], ["::1"],
-                                   ["93.184.216.34", "192.168.1.9"], ["0.0.0.0"], []])
-def test_public_only_refuses_any_non_public_address_before_connecting(never, monkeypatch, addrs):
+@pytest.mark.parametrize("addrs, why", [
+    (["127.0.0.1"], "loopback"), (["10.0.0.5"], "not_public"), (["169.254.169.254"], "link_local"),
+    (["::1"], "loopback"), (["93.184.216.34", "192.168.1.9"], "not_public"),
+    (["0.0.0.0"], "loopback"), ([], "unresolved")])
+def test_public_only_refuses_any_non_public_address_before_connecting(monkeypatch, addrs, why):
     """An AI app's client metadata URL is the app's choice (SSRF): one non-public address, or none
-    at all, refuses it."""
-    import socket
-    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(0, 0, 0, "", (a, p)) for a in addrs])
-    with pytest.raises(egress.EgressError, match="not_public"):
+    at all, refuses it. The opener's own single lookup does it (no second, early lookup)."""
+    wire = _Wire(monkeypatch, addrs)
+    with pytest.raises(egress.EgressError, match=why):
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
+    assert wire.connected == [] and len(wire.looked_up) == 1
 
 
-def test_public_only_lets_a_public_host_through_to_the_request(never, monkeypatch):
-    import socket
-    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(0, 0, 0, "", ("93.184.216.34", p))])
-    with pytest.raises(AssertionError, match="no request may be made"):
+def test_public_only_lets_a_public_host_through_to_the_connect(monkeypatch):
+    wire = _Wire(monkeypatch, ["93.184.216.34"])
+    with pytest.raises(egress.EgressError, match="URLError"):  # the recorder stops it
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
+    assert wire.connected == [("93.184.216.34", 443)]
 
 
 def test_fetch_caps_the_answer_and_wants_a_json_object(monkeypatch):
@@ -189,25 +210,26 @@ def test_no_proxy_and_no_redirects():
 
 
 # ---- R75: the address is pinned, NAT64 counts as the IPv4 inside, and the guard stays on -------
-
-@pytest.mark.parametrize("addrs", [["64:ff9b::a9fe:a9fe"], ["64:ff9b::a00:1"], ["64:ff9b::7f00:1"],
-                                   ["::ffff:169.254.169.254"], ["fd00:ec2::254"]])
-def test_public_only_sees_the_ipv4_inside_nat64_and_mapped_addresses(never, monkeypatch, addrs):
-    import socket
-    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(0, 0, 0, "", (a, p)) for a in addrs])
-    with pytest.raises(egress.EgressError, match="not_public"):
+@pytest.mark.parametrize("addr, why", [
+    ("64:ff9b::a9fe:a9fe", "link_local"), ("64:ff9b::a00:1", "not_public"),
+    ("64:ff9b::7f00:1", "loopback"), ("::ffff:169.254.169.254", "link_local"),
+    ("fd00:ec2::254", "link_local"), ("2002:a9fe:a9fe::1", "link_local"),
+    ("2002:c0a8:101::1", "not_public"), ("fec0::1", "not_public"),
+    ("::a9fe:a9fe", "not_public"), ("100.100.100.200", "link_local")])
+def test_public_only_sees_the_ipv4_inside_nat64_6to4_and_mapped_addresses(monkeypatch, addr, why):
+    wire = _Wire(monkeypatch, [addr])
+    with pytest.raises(egress.EgressError, match=why):
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
+    assert wire.connected == []
 
 
-def test_nat64_of_a_public_address_is_still_public(never, monkeypatch):
-    import socket
-    monkeypatch.setattr(socket, "getaddrinfo",
-                        lambda h, p: [(0, 0, 0, "", ("64:ff9b::808:808", p))])
-    with pytest.raises(AssertionError, match="no request may be made"):
+def test_nat64_of_a_public_address_is_still_public(monkeypatch):
+    wire = _Wire(monkeypatch, ["64:ff9b::808:808"])
+    with pytest.raises(egress.EgressError, match="URLError"):
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
+    assert wire.connected == [("64:ff9b::808:808", 443)]
 
 
-class _Wire:
     """DNS and connect, recorded; the real opener runs, nothing is sent."""
 
     def __init__(self, monkeypatch, *answers):
@@ -225,32 +247,47 @@ class _Wire:
         raise OSError("stop here: nothing is sent in a test")
 
 def test_the_client_metadata_fetch_is_pinned_against_a_rebind(monkeypatch):
-    """R20: the AI app's client id is its own choice. The early check sees a public address, the
-    next lookup (the old connect) would see the metadata address: nothing is connected."""
+    """R20: the AI app's client id is its own choice. The name answers a public address, then the
+    metadata address on a second lookup. There is one lookup, and the connection goes to its
+    answer, so the second answer never matters."""
     wire = _Wire(monkeypatch, ["93.184.216.34"], ["169.254.169.254"])
-    with pytest.raises(egress.EgressError, match="URLError"):
-        egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
-    assert len(wire.looked_up) == 2 and wire.connected == []
-
-
-def test_the_connection_uses_the_one_answer_it_checked(monkeypatch):
-    wire = _Wire(monkeypatch, ["93.184.216.34"], ["169.254.169.254"])
-    monkeypatch.setattr(egress, "public", lambda url: True)  # skip the early lookup
-    with pytest.raises(egress.EgressError, match="URLError"):
+    with pytest.raises(egress.EgressError, match="URLError"):  # the recorder stops the connect
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
     assert wire.connected == [("93.184.216.34", 443)] and len(wire.looked_up) == 1
 
 
-@pytest.mark.parametrize("addrs", [["169.254.169.254"], ["127.0.0.1"], ["10.0.0.5"],
-                                   ["64:ff9b::a9fe:a9fe"], ["93.184.216.34", "10.0.0.5"]])
-def test_the_pinned_connection_itself_refuses_when_the_early_check_was_fooled(monkeypatch, addrs):
-    """Even if `public` said yes (a rebind between it and the connect), the opener's own lookup
-    is checked again and no connection is made."""
-    wire = _Wire(monkeypatch, addrs)
-    monkeypatch.setattr(egress, "public", lambda url: True)
-    with pytest.raises(egress.EgressError, match="URLError"):
+def test_a_redirect_is_an_error_not_a_second_request(monkeypatch):
+    """A 302 to the metadata address would be followed, with the token header, by the default
+    handler; here it ends the fetch."""
+    import http.client
+    import io
+
+    class Conn:
+        sock = None
+
+        def __init__(self, host, **kw):
+            pass
+
+        def set_debuglevel(self, level):
+            pass
+
+        def request(self, *a, **k):
+            pass
+
+        def getresponse(self):
+            r = http.client.HTTPResponse(socket.socket())
+            r.fp = io.BytesIO(b"HTTP/1.1 302 Found\r\nLocation: https://169.254.169.254/x\r\n"
+                              b"Content-Length: 0\r\n\r\n")
+            r.begin()
+            return r
+
+        def close(self):
+            pass
+    opener = core.opener()
+    monkeypatch.setattr(http.client, "HTTPSConnection", Conn)
+    monkeypatch.setattr(egress, "_OPENER", opener)
+    with pytest.raises(egress.EgressError, match="HTTPError"):
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
-    assert wire.connected == []
 
 
 def test_the_oidc_fetch_may_reach_the_inside_but_never_the_metadata_address(monkeypatch):

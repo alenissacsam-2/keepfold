@@ -20,7 +20,6 @@ from typing import NamedTuple
 from urllib.parse import urlencode, urlsplit
 
 from keepfold import egress as core
-from keepfold.localllm import _NoRedirect
 
 
 class Egress(NamedTuple):
@@ -42,7 +41,7 @@ REGISTRY: tuple[Egress, ...] = (
 
 MAX_BYTES = 1_000_000
 TIMEOUT = 10.0
-_OPENER = core.opener(_NoRedirect())
+_OPENER = core.opener()
 
 
 class EgressError(Exception):
@@ -52,15 +51,6 @@ class EgressError(Exception):
 def _private(url: str) -> bool:
     from keepfold_business.server import issuer_is_private
     return issuer_is_private(url)
-
-
-def public(url: str) -> bool:
-    """Does the host of `url` resolve only to public (global) addresses? Unresolvable: no."""
-    try:
-        core.check(urlsplit(url).hostname or "", 443, public_only=True)
-        return True
-    except OSError:
-        return False
 
 
 def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
@@ -76,8 +66,6 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
         raise EgressError("https_only")
     if zero_egress and not (private or _private)(url):
         raise EgressError("zero_egress")
-    if public_only and not public(url):
-        raise EgressError("not_public")
     body = urlencode(data).encode() if data is not None else None
     req = urllib.request.Request(url, data=body, headers={"Accept": "application/json",
                                                          **(headers or {})})
@@ -94,7 +82,10 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
                     break
                 raw += chunk
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise EgressError(type(e).__name__) from None
+        # a refused address names its reason word (not_public, link_local ...)
+        why = e if isinstance(e, core.EgressDenied) else getattr(e, "reason", None)
+        raise EgressError(why.reason if isinstance(why, core.EgressDenied)
+                          else type(e).__name__) from None
     if len(raw) > max_bytes:
         raise EgressError("too_large")
     try:

@@ -38,7 +38,7 @@ PRESETS = {
 MAX_ITEMS = 500
 LOG = ".keepfold/cloud-log.jsonl"
 _REFUSED = "cloudllm: only https to the configured host is allowed"
-_OPENER = egress.opener(localllm._NoRedirect())
+_OPENER = egress.opener()
 # r1 S10: the name of a secret, so PATH, HOME or USERPROFILE are never sent as a bearer token
 _ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 

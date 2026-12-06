@@ -16,6 +16,7 @@ import logging
 import socket
 import sys
 import threading
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -261,7 +262,11 @@ def guard() -> _Guard:
 # the check and the connect. TLS still runs against the host name (SNI and certificate).
 
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
-_METADATA_V6 = ipaddress.ip_address("fd00:ec2::254")  # AWS IPv6 metadata (IPv4 is link-local)
+SIX_TO_FOUR = ipaddress.ip_network("2002::/16")
+GLOBAL_UNICAST_V6 = ipaddress.ip_network("2000::/3")
+# cloud metadata addresses outside 169.254/16: AWS IPv6, Alibaba, Oracle
+_METADATA = frozenset(ipaddress.ip_address(a) for a in ("fd00:ec2::254", "100.100.100.200",
+                                                         "192.0.0.192"))
 
 
 class EgressDenied(OSError):
@@ -274,32 +279,39 @@ class EgressDenied(OSError):
 
 
 def inner_v4(ip):
-    """The IPv4 address inside a NAT64 (64:ff9b::/96) or IPv4-mapped (::ffff:0:0/96) address, so
-    a private or metadata address cannot hide in IPv6 clothes; any other address as it is."""
+    """The IPv4 address inside a NAT64 (64:ff9b::/96), IPv4-mapped (::ffff:0:0/96) or 6to4
+    (2002::/16, the IPv4 is bits 16 to 47) address, so a private or metadata address cannot hide
+    in IPv6 clothes; any other address as it is. (Teredo, 2001::/32, hides its IPv4 xor-ed;
+    Python counts the whole block as not global, so `public_only` refuses it.)"""
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped:
             return ip.ipv4_mapped
         if ip in NAT64:
             return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        if ip in SIX_TO_FOUR:
+            return ipaddress.IPv4Address((int(ip) >> 80) & 0xFFFFFFFF)
     return ip
 
 
 def denied(addr: str, *, public_only: bool) -> str | None:
     """Why a connection to the address literal `addr` must be refused, else None. Link-local
-    (169.254/16, fe80::/10: the cloud metadata address), the unspecified address, multicast and
-    the IPv6 metadata address are refused always; `public_only` (a URL somebody else chose) also
-    refuses loopback, private and every other non-global address."""
+    (169.254/16, fe80::/10), the metadata addresses outside it (AWS IPv6, Alibaba, Oracle), the
+    unspecified address and multicast are refused always; `public_only` (a URL somebody else
+    chose) also refuses loopback, private and every other non-global address, and any IPv6
+    address outside global unicast (2000::/3), which keeps out fec0::/10 and ::a.b.c.d."""
     try:
         ip = inner_v4(ipaddress.ip_address(addr.split("%")[0].strip("[]")))
     except ValueError:
         return "unresolved"
-    if ip.is_link_local or ip == _METADATA_V6:
+    if ip.is_link_local or ip in _METADATA:
         return "link_local"
     if ip.is_unspecified or (public_only and ip.is_loopback):
         return "loopback"
     if ip.is_multicast:
         return "multicast"
-    return "not_public" if public_only and not ip.is_global else None
+    if public_only and not (ip.is_global and (ip.version == 4 or ip in GLOBAL_UNICAST_V6)):
+        return "not_public"
+    return None
 
 
 def resolve(host: str, port: int) -> list[str]:
@@ -330,8 +342,8 @@ def check(host: str, port: int, *, public_only: bool) -> list[str]:
 def host_allowed(host: str, hosts: tuple[str, ...]) -> bool:
     """Is `host` one of `hosts`? An entry is a name, or `*.name` for any host below it."""
     h = host.lower().rstrip(".")
-    return any(h == p.lower() or (p.startswith("*.") and h.endswith(p[1:].lower()))
-               for p in hosts)
+    pats = [p.lower().rstrip(".") for p in hosts]
+    return any(h == p or (p.startswith("*.") and h.endswith(p[1:])) for p in pats)
 
 
 @dataclass(frozen=True)
@@ -370,14 +382,38 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(conn, req, context=self._context)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error (an HTTPError whose headers hold Location): following one would
+    copy the Authorization header to another host and lose the request's `Policy`. A caller that
+    must follow redirects reads Location from the error and checks each hop as a new request."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+
 class _NoHTTP(urllib.request.HTTPHandler):
     def http_open(self, req):
         raise EgressDenied("https_only")
 
 
+class _NoFile(urllib.request.FileHandler):
+    def file_open(self, req):
+        raise EgressDenied("https_only")
+
+
+class _NoFTP(urllib.request.FTPHandler):
+    def ftp_open(self, req):
+        raise EgressDenied("https_only")
+
+
+class _NoData(urllib.request.DataHandler):
+    def data_open(self, req):
+        raise EgressDenied("https_only")
+
+
 def opener(*handlers) -> urllib.request.OpenerDirector:
-    """A sync urllib opener that sends https only, never through a proxy, with each connection
-    pinned to the address that passed `Policy` (set `req.policy`). Pass a redirect handler that
-    refuses (localllm._NoRedirect) in `handlers`."""
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoHTTP,
-                                       _PinnedHTTPSHandler, *handlers)
+    """A sync urllib opener that sends https only (http, file, ftp and data are refused, as is
+    any other scheme), never through a proxy, never follows a redirect, with each connection
+    pinned to the address that passed `Policy` (set `req.policy`; none means strict)."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoHTTP, _NoFile, _NoFTP,
+                                       _NoData, NoRedirect, _PinnedHTTPSHandler, *handlers)

@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from keepfold.egress import NoRedirect as _NoRedirect  # a redirect is an error (R75)
+
 _REFUSED = "localllm: only a loopback runner is allowed"
 _CLOUD = "localllm: a cloud model is refused; browsing never leaves this machine"
 # (kind, base url, models path); the first answer wins. Tests replace this list. Only Ollama:
@@ -37,14 +39,6 @@ _MAX_TEXT = 1500
 _TIMEOUT = 30
 # an OpenAI-compatible runner gets room for a reasoning model's thinking before the answer
 _OA_TOKENS = {"classify": 600, "summarise": 800, "site": 900}
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A loopback runner must not bounce a request to another host: redirects are errors."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
-
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
