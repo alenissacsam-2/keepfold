@@ -20,7 +20,7 @@ TEAM = targets.Override("C:\\k\\keepfold.exe", ["business", "bridge"], "business
 @pytest.fixture(autouse=True)
 def _fake_apps(home, monkeypatch):
     monkeypatch.setattr(targets, "_which", lambda c: None)  # never the real `claude` or `gemini`
-    for d in (".claude", ".codex", ".gemini", ".cursor", "XDG_CONFIG_HOME/Claude",
+    for d in (".claude", ".codex", ".gemini", ".cursor", ".config/Claude",
               "LOCALAPPDATA/Claude-Data/claude_ab12", "Library/Application Support/Claude"):
         (home / d).mkdir(parents=True)
 
