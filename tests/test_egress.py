@@ -180,8 +180,9 @@ def test_doctor_names_the_web_fetcher_and_its_switch():
     assert "keepfold clip" in line and "web.agent_fetch" in line
 
 
-def test_only_the_web_fetcher_may_send_plain_http():
-    """`allow_http` is a privilege: webfetch.py (which says so to the person) is the one caller."""
+def test_only_two_callers_may_send_plain_http():
+    """`allow_http` is a privilege: webfetch.py (which says so to the person) and localllm.py (a
+    runner on this PC: its `_check_url` refuses any address but loopback) are the callers."""
     users = [p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")
              if "allow_http=True" in p.read_text(encoding="utf-8")]
-    assert users == ["webfetch.py"]
+    assert sorted(users) == ["localllm.py", "webfetch.py"]

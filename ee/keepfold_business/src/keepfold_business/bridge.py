@@ -59,6 +59,8 @@ async def relay(url: str, token: str, ca: str | None, app_read, app_write,
                 instance: str | None = None) -> None:
     """Pump messages between the app's streams (`app_read` yields SessionMessage or Exception,
     `app_write` takes SessionMessage) and the server, until the app's side ends."""
+    # skips egress.opener on purpose: the SDK transport is async httpx, it connects only to the one
+    # team server the member joined (pinned CA, TLS 1.3); docs/NETWORK.md names this exception
     import httpx2
     from mcp.client.streamable_http import streamable_http_client
     from mcp.shared.message import ClientMessageMetadata, SessionMessage
