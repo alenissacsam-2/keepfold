@@ -1584,3 +1584,115 @@ def test_save_picture_draws_shape_and_light_only(tmp_path, demo_vault, canvas2d)
     assert p["live"] == "Picture saved to your downloads."
     assert p["in2d"]
     assert "Save a picture of your brain" in p["label"] and "nothing private" in p["label"]
+
+
+# ---- NUI: the Night shift on screen ---------------------------------------------------------
+
+HOSTILE = "<img src=x onerror=alert(1)> [[secret-page]] ![x](http://e.x/a.png)"
+FROM_CHAT_PROBE = r"""
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const r = document.getElementById('reader'), out = {};
+  const until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await sleep(50); return f(); };
+  await __T.go('library');
+  const open = await until(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Chat chat-cache'));
+  open.click();
+  await until(() => r.querySelector('.backlinks li button.btn'));
+  const head = [...r.querySelectorAll('h4')].find((h) => h.textContent === 'From this chat');
+  const box = head.parentNode, rows = () => [...box.querySelectorAll('li')];
+  out.rows = rows().map((li) => [li.querySelector('span').textContent, li.querySelector('.muted').textContent,
+    [...li.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('aria-label')])]);
+  out.tags = [...box.querySelectorAll('*')].map((e) => e.tagName.toLowerCase());
+  out.imgs = document.querySelectorAll('img').length;
+  const bg = () => getComputedStyle(r).backgroundColor;
+  out.themes = [[document.documentElement.dataset.theme, bg()]];
+  document.getElementById('theme').click();
+  out.themes.push([document.documentElement.dataset.theme, bg()]);
+  document.getElementById('theme').click();
+  rows()[0].querySelector('button').click();
+  await until(() => !rows()[0].querySelector('button'));
+  out.after = rows().map((li) => [li.querySelector('.muted').textContent, li.querySelectorAll('button').length]);
+  return out;
+})()
+"""  # noqa: E501  (JavaScript)
+
+
+def _night_server(tmp_path, monkeypatch):
+    """The app on a vault_mini copy with a chat page and a hub titled with hostile text; no
+    runner, process or browser opens. Returns (root, _serve)."""
+    from conftest import note
+    from test_app import _serve
+    from test_home import FIXTURES as HOME_FIXTURES
+    from test_safety_net import chat
+
+    from keepfold import localllm
+    from keepfold.app import server
+
+    def no_runner(*a, **k):
+        raise OSError("no runner in tests")
+
+    monkeypatch.setattr(localllm, "_request", no_runner)
+    monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
+    monkeypatch.setattr(server, "_open", lambda url: None)
+    root = tmp_path / "vault"
+    shutil.copytree(HOME_FIXTURES / "vault_mini", root)
+    (root / ".keepfold").mkdir()
+    chat(root, "chat-cache", "We decided to go with SQLite for the cache.")
+    note(root, "notes/topic-cache.md", f"title: {json.dumps(HOSTILE)}\nkind: note\n"
+         'tags: ["topic"]\nrelated: []\n', "# Cache\n")
+    return root, _serve
+
+
+def test_from_this_chat_lists_the_night_items_as_text_with_undo(tmp_path, monkeypatch):
+    """NUI part 1 (D8 §10): a chat page's reader on the live home shows "From this chat" from
+    GET /api/page/from: Filed under <hub title> and Linked: <pages>, each still in place with
+    its own Undo; a hostile hub title stays text (no img, no link). Undo posts {event, page} to
+    /api/night/undo and the row redraws as undone. Both themes draw the reader."""
+    from collections import Counter
+
+    from keepfold import undo
+    root, serve = _night_server(tmp_path, monkeypatch)
+    undone = []
+
+    def from_page(vault, page, events=None):
+        return [{"event": "e1", "day": "2026-12-05", "kind": "filed", "in_effect": not undone,
+                 "hubs": ["topic-cache"]},
+                {"event": "e2", "day": "2026-12-05", "kind": "linked", "in_effect": True,
+                 "add": ["no-such-page"]},
+                {"event": "e0", "day": "2026-12-04", "kind": "filed", "in_effect": False,
+                 "hubs": ["two-pointers"]}] if page == "chat-cache" else []
+
+    def undo_event(vault, ev, page=None, **k):
+        undone.append((ev, page))
+        return Counter(undone=1, kept=0)
+
+    monkeypatch.setattr(undo, "from_page", from_page)
+    monkeypatch.setattr(undo, "undo_event", undo_event)
+    srv, app = serve(root)
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    try:
+        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}",
+                   probe=FROM_CHAT_PROBE, shots=[
+                       ["document.documentElement.dataset.theme = 'night'",
+                        str(shots / "from-this-chat-night.png")],
+                       ["document.documentElement.dataset.theme = 'day'",
+                        str(shots / "from-this-chat-day.png")]])
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert out["errors"] == []
+    p = out["probe"]
+    filed, linked, old = p["rows"]
+    assert filed[0] == "Filed under secret-page"  # the home's plain title: tag, image gone
+    assert filed[1] == "Night shift, 5 Dec" and filed[2] == [["Undo", f"Undo: {filed[0]}"]]
+    assert linked == ["Linked: no-such-page", "Night shift, 5 Dec",
+                      [["Undo", "Undo: Linked: no-such-page"]]]
+    assert old == ["Filed under Two pointers", "Night shift, 4 Dec · undone or changed since", []]
+    assert set(p["tags"]) <= {"h4", "ul", "li", "span", "div", "button"} and p["imgs"] == 0
+    assert p["themes"][0][1] != p["themes"][1][1]  # the reader drawn in both themes
+    assert undone == [("e1", "chat-cache")]
+    assert p["after"][:2] == [["Night shift, 5 Dec · undone or changed since", 0],
+                              ["Night shift, 5 Dec", 1]]
+    assert all((shots / f).stat().st_size > 0 for f in ("from-this-chat-night.png",
+                                                        "from-this-chat-day.png"))

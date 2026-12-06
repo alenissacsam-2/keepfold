@@ -2234,10 +2234,28 @@
       el.querySelector('.t').append(shown(c));
       return el;
     }
+    // NUI (D8 §10): a night proposal as a diff card, its Why and its chats; every text is set as text
+    const NIGHT_ASK = { decision: 'Save this decision from your chats?', project: 'Start this project from your chats?' };
+    function nightCard(p) {
+      const ask = NIGHT_ASK[p.type] || 'Add this from your chats?';
+      const say = (answer, said) => act('/api/review/night', { pid: p.pid, answer }, said);
+      const y = kb('Create', () => say('create', 'Created.'), 'btn lit', `Create: ${p.after}`);
+      const n = kb('Not now', () => say('dismiss', 'Dismissed. It will not be suggested again.'), null, `Not now: ${p.after}`);
+      const el = card(ask, `from ${chats(p.sources.length)}`, null, [y[0], n[0]], two(y, n), `night:${p.pid}`);
+      el.setAttribute('aria-label', `${ask} ${p.after}`);
+      el.querySelector('.t').append(
+        p.before ? h('span', { class: 'sub mono', text: `− ${p.before}` }) : '',
+        h('span', { class: 'sub mono', text: `+ ${p.after}` }),
+        p.why ? h('span', { class: 'sub', text: `Why: you wrote “${p.why}” in a chat.` }) : '',
+        h('span', { class: 'sub', text: `Sources: ${p.sources.join(', ')}` }));
+      return el;
+    }
     const more = h('details', { class: 'review-more', open: reviewMoreOpen },
       h('summary', { text: `More, only if you want (${folded})` }));
     more.addEventListener('toggle', () => { reviewMoreOpen = more.open; });
     more.append(
+      board('From your chats', { note: String((d.night || []).length) }, ...list((d.night || []).map((p) => nightCard(p)),
+      'Nothing from your chats yet. Decisions and projects the Night shift finds in your chats wait here the morning after.')),
       board('Waiting for your approval', { note: String(pending.length) }, ...list(pending.map((p) => pendingCard(p)),
       'Nothing is waiting.')),
       board('Past their end date', { note: String(d.expired.length) }, ...list(d.expired.map((x) => {

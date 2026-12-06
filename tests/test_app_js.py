@@ -3310,3 +3310,73 @@ def test_id_switch_lives_on_connect_not_browsing():
     browse = js[js.index("function renderBrowse"):]
     assert "Hide ID numbers" not in browse[:browse.index("\n  function ", 10)]
     assert js.count("Hide ID numbers from cloud AI apps") == 1
+
+
+NIGHT_REVIEW_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
+    await tick();
+    const boardOf = (t) => $('review').querySelectorAll('.board').find((b) => b.querySelector('h2').textContent === t);
+    const night = boardOf('From your chats');
+    out.note = night.querySelector('.band-note').textContent;
+    const cards = night.querySelectorAll('.rcard');
+    out.cards = cards.map((c) => [c.querySelector('.ttl').textContent, c.querySelector('.val').textContent,
+      c.querySelectorAll('.sub').map((s) => s.textContent), c.querySelectorAll('button').map((b) => b.textContent),
+      c.getAttribute('aria-label')]);
+    out.tags = cards.map((c) => [...c.walk()].map((e) => e.tagName.toLowerCase()).filter((t) => !['div', 'span', 'button'].includes(t)));
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Create').fire('click');
+    await tick();
+    out.after = boardOf('From your chats').querySelector('p').textContent;
+    out.afterNote = boardOf('From your chats').querySelector('.band-note').textContent;
+    out.posted = fetched.filter((f) => f.path === '/api/review/night').map((f) => f.body);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+HOSTILE = "<img src=x onerror=alert(1)> [[secret-page]] ![x](http://e.x/a.png)"
+STATUS = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+          "update": {"current": "0.1.0", "mode": "installer"}}
+
+
+def _review_view(**more):
+    view = {k: [] for k in ("pending", "expired", "stale", "conflicts", "rules", "decisions",
+                            "forget", "imports", "crowded", "unused", "outside", "unsafe",
+                            "today", "chats", "night")}
+    return {**view, "count": 0, "more": 0, **more}
+
+
+def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path):
+    """NUI part 1 (D8 §10): Review's "From your chats" board draws each night proposal as a
+    diff card (− before, + after), its Why and its chats' titles, every text as text even when
+    hostile; Create posts {pid, answer: create} to /api/review/night and the board redraws from
+    the answer, its empty state saying what will show and when."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    night = [{"pid": "p1", "type": "decision", "day": "2026-12-05", "before": None,
+              "after": HOSTILE, "why": "decided", "sources": [HOSTILE, "Cache talk"]},
+             {"pid": "p2", "type": "project", "day": "2026-12-05", "before": "Old <b>name</b>",
+              "after": "Keepfold site", "why": "", "sources": ["One"]}]
+    out = _run(node, tmp_path, "nightreview", NIGHT_REVIEW_JS, {
+        "routes": {"/api/review": _review_view(night=night, more=2), "/api/status": STATUS,
+                   "/api/review/night": _review_view()},
+        "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["note"] == "2"
+    first, second = out["cards"]
+    assert first[:2] == ["Save this decision from your chats?", "from 2 chats"]
+    assert first[2] == [f"+ {HOSTILE}", "Why: you wrote “decided” in a chat.",
+                        f"Sources: {HOSTILE}, Cache talk"]
+    assert first[3] == ["Create", "Not now"]
+    assert first[4] == f"Save this decision from your chats? {HOSTILE}"
+    assert second[:3] == ["Start this project from your chats?", "from 1 chat",
+                          ["− Old <b>name</b>", "+ Keepfold site", "Sources: One"]]
+    assert out["tags"] == [[], []]  # no img, a or b: the hostile text made no element
+    assert out["posted"] == [{"pid": "p1", "answer": "create"}]
+    assert out["afterNote"] == "0" and out["after"].startswith("Nothing from your chats yet.")

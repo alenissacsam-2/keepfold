@@ -198,3 +198,19 @@ def test_a_proposal_whose_quote_left_its_chat_waits_no_more(app, vault):  # noqa
     p.write_text(p.read_text(encoding="utf-8").replace("SQLite", "Redis"), encoding="utf-8")
     assert waiting(vault) == []
     assert _click(app, {"pid": pid, "answer": "create"})[0] == 404
+
+
+def test_review_lists_waiting_proposals_as_shown_text(app, vault):  # noqa: F811
+    """NUI: GET /api/review's `night` (Review's "From your chats"): each waiting proposal's
+    pid, type, diff, why and its chats' plain titles, counted in `more`; gone once answered."""
+    chat(vault, "c1", SAID)
+    extract.run(Vault(vault))
+    pid = waiting(vault)[0]["pid"]
+    status, view, _, _ = call(app, "GET", "/api/review")
+    assert status == 200
+    (card,) = view["night"]
+    assert card["pid"] == pid and card["type"] == "decision" and card["before"] is None
+    assert "SQLite" in card["after"] and card["sources"] == ["Chat c1"] and card["why"]
+    assert view["more"] >= 1
+    status, after, _, _ = _click(app, {"pid": pid, "answer": "dismiss"})
+    assert status == 200 and after["night"] == []

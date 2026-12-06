@@ -622,9 +622,46 @@
     reader.append(acts);
     if (n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area')) reader.append(...conceptDetails(n));
     if (p) reader.append(...pageView(p));
+    if (LIVE && id.startsWith('chat-')) reader.append(fromChat(id));
     G.setCurrent(id);
     if (keep) reader.scrollTop = top;
     else reader.querySelector('.close').focus({ preventScroll: true });
+  }
+  // NUI (D8 §10): what the Night shift did with this chat (GET /api/page/from: ids, days and
+  // states), each item still in place with its own Undo; names are the home's titles, set as text
+  const titleOf = (id) => (PAGES.get(id) || GN.get(id) || { title: id }).title;
+  function fromChat(id) {
+    const box = el('div');
+    const draw = async () => {
+      let rows;
+      try { rows = (await api('/api/page/from?id=' + encodeURIComponent(id))).rows || []; } catch (e) { return; }
+      if (readerId !== id) return;
+      const out = [el('h4', null, 'From this chat')];
+      if (!rows.length) out.push(el('p', 'empty', 'Nothing yet. When the Night shift files or links this chat, it shows here with Undo.'));
+      else {
+        const ul = el('ul', 'backlinks');
+        for (const r of rows) {
+          const what = r.kind === 'filed' ? `Filed under ${(r.hubs || []).map(titleOf).join(', ')}`
+            : r.kind === 'linked' ? `Linked: ${(r.add || []).map(titleOf).join(', ')}` : r.kind;
+          const li = el('li');
+          li.append(el('span', null, what), el('div', 'muted small', `Night shift, ${fmtDay(r.day)}` + (r.in_effect ? '' : ' · undone or changed since')));
+          if (r.in_effect) {
+            const u = button('btn', 'Undo', async () => {
+              u.disabled = true;
+              try { await api('/api/night/undo', { event: r.event, page: id }); } catch (e) { u.disabled = false; li.append(el('div', 'muted small', e.message)); return; }
+              live('Undone.');
+              draw();
+            }, `Undo: ${what}`);
+            li.append(u);
+          }
+          ul.append(li);
+        }
+        out.push(ul);
+      }
+      box.replaceChildren(...out);
+    };
+    draw();
+    return box;
   }
   function obsidianBtn(p) {
     const a = el('a', 'btn', null);
