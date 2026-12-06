@@ -128,3 +128,30 @@ def test_the_first_backup_since_is_the_file_before_the_change(home):
     assert targets.first_backup_since(f, start).read_text("utf-8") == "{}"
     assert targets.first_backup_since(f, "29990101-000000") is None
     assert targets.undo_files(targets.by_id()["gemini-cli"])  # Undo still finds the newest
+
+
+@pytest.mark.skipif(targets.sys.platform != "win32", reason="the Windows shells")
+def test_the_hook_command_runs_under_the_shell_each_app_uses_with_spaces_in_the_path(tmp_path):
+    """Claude Code (bash) and Codex (cmd.exe) run `"exe" args`, Gemini (PowerShell) `& 'exe'
+    args`; each is run for real, from a folder with a space in its name. A form in the wrong
+    shell fails, which is why each app has its own."""
+    import shutil
+    import subprocess
+    src = Path(targets.sys.executable).parent / "keepfold.exe"  # a launcher that finds its Python
+    bash = shutil.which("bash")
+    if not src.is_file() or not bash:
+        pytest.skip("no keepfold.exe launcher or no bash here")
+    exe = tmp_path / "Program Files" / "Keep fold" / "keepfold.exe"
+    exe.parent.mkdir(parents=True)
+    shutil.copy2(src, exe)
+    base = {"command": str(exe), "args": []}
+    plain = targets.hook_command(base, "--help --client claude-code")
+    ps = targets.hook_command(base, "--help --client gemini", powershell=True)
+
+    def ran(argv) -> bool:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+        return "Usage: keepfold" in r.stdout + r.stderr
+
+    assert ran(f'cmd.exe /s /c "{plain}"') and ran([bash, "-c", plain])
+    assert ran(["powershell.exe", "-NoProfile", "-Command", ps])
+    assert not ran(["powershell.exe", "-NoProfile", "-Command", plain])  # PowerShell's own form

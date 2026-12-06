@@ -144,7 +144,7 @@ def join(url: str = typer.Argument(..., help="The team server's URL."),
          fingerprint: str = typer.Option(None, "--fingerprint", help="The server's SHA-256 "
                                          "fingerprint from the team admin's Settings page; without "
                                          "it, you are shown the server's and asked y/N.")):
-    """Join a team (the join code comes from stdin, never an argument) and point your AI apps at it."""
+    """Join a team (the join code comes from stdin, never an argument); point your AI apps at it."""
     fn = _later("join", "cli_join")
     if fn is None:
         raise _not_built("join")

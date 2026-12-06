@@ -111,7 +111,7 @@ def test_a_refusing_or_missing_server_falls_back_too(joined, _no_real_home):
     _team(_no_real_home, "https://127.0.0.1:1", "kft_" + "a" * 43)  # nothing listens
     assert _context(hook.answer(_payload())) == ph.NUDGE
     (_no_real_home / ".keepfold" / "team.json").unlink()  # not joined
-    assert _context(hook.answer(_payload())) == ph.NUDGE
+    assert _context(hook.answer(_payload(session_id="s-2"))) == ph.NUDGE
 
 
 def test_a_token_the_server_refuses_falls_back(joined, live):
@@ -123,9 +123,9 @@ def test_a_certificate_that_is_not_the_pinned_one_is_not_talked_to(joined, membe
     from cryptography.hazmat.primitives import serialization
     from keepfold_business import tls
     other = tls._make_ca()[0].public_bytes(serialization.Encoding.PEM).decode()
-    for ca in (other, None):  # another CA pinned, and the system's store (the team CA is not in it)
+    for i, ca in enumerate((other, None)):  # another CA pinned; the system's store (no team CA)
         _team(joined, live[0], member, ca)
-        assert _context(hook.answer(_payload())) == ph.NUDGE
+        assert _context(hook.answer(_payload(session_id=f"c-{i}"))) == ph.NUDGE
 
 
 def test_the_fallback_is_the_core_hooks_own_words(dead):
@@ -160,3 +160,34 @@ def test_the_cli_command_takes_the_client(monkeypatch):
     assert CliRunner().invoke(cli.app, ["hook", "--client", "gemini"]).exit_code == 0
     assert CliRunner().invoke(cli.app, ["hook"]).exit_code == 0
     assert got == [("hook", "run", ("gemini",)), ("hook", "run", ("claude-code",))]
+
+
+def test_the_nudge_is_said_once_per_chat_not_on_every_prompt(dead):
+    first = hook.answer(_payload(), budget=0.2)
+    assert _context(first) == ph.NUDGE
+    for prompt in ("and another question about quokkabridge", "one more, please explain it"):
+        assert hook.answer(_payload(prompt), budget=0.2) == ""  # the same chat: said already
+    assert _context(hook.answer(_payload(session_id="s-other"), budget=0.2)) == ph.NUDGE
+    # a chat compacted or resumed starts again once
+    start = _payload(event="SessionStart", prompt=None, source="compact")
+    assert _context(hook.answer(start, budget=0.2)).startswith(ph.AGAIN_NUDGE[:20])
+    assert hook.answer(start, budget=0.2) == ""
+    state = json.loads(Path.home().joinpath(".keepfold", "team-hook.json").read_text("utf-8"))
+    assert state == {"s-1": "nudged", "s-other": "nudged", "s-1/start": "nudged"}
+
+
+def test_a_chat_the_team_primed_gets_no_nudge_when_the_server_goes_down(joined, member, live):
+    assert _context(hook.answer(_payload())) != ph.NUDGE  # served by the server
+    assert json.loads(Path.home().joinpath(".keepfold", "team-hook.json").read_text(
+        "utf-8")) == {"s-1": "ok"}
+    _team(joined, "https://127.0.0.1:1", member)  # the server is gone
+    assert hook.answer(_payload("a later prompt in the same chat")) == ""
+    assert _context(hook.answer(_payload(session_id="s-new"))) == ph.NUDGE  # a new chat is told
+
+
+def test_only_the_last_chats_are_remembered(dead, monkeypatch):
+    monkeypatch.setattr(hook, "KEEP", 3)
+    for i in range(5):
+        hook.answer(_payload(session_id=f"k-{i}"), budget=0.1)
+    state = json.loads(Path.home().joinpath(".keepfold", "team-hook.json").read_text("utf-8"))
+    assert list(state) == ["k-2", "k-3", "k-4"]

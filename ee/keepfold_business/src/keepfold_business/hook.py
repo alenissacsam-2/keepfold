@@ -6,8 +6,9 @@ server does not answer in `BUDGET` seconds, refuses, or anything else fails, it 
 nudge the local prime hook prints when it cannot prime (`prime_hook.NUDGE`). It never fails (exit
 0) and never prints the token.
 
-shortcut: the nudge fallback keeps no state, so while the server is down every substantive prompt
-gets it (the local hook says it once per chat); add a per-chat marker if that turns out noisy."""
+The nudge is said once per chat, as the local hook says it: `~/.keepfold/team-hook.json` holds the
+last `KEEP` chat ids, each "ok" (the server answered it) or "nudged" (the nudge was printed), and a
+chat in either state gets no nudge again. A chat the server already primed is never nudged."""
 
 from __future__ import annotations
 
@@ -15,10 +16,13 @@ import http.client
 import json
 import sys
 import threading
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 BUDGET = 3.0  # seconds, as the core hook's
 HOOK_PATH = "/api/team/hook"
+STATE = (".keepfold", "team-hook.json")
+KEEP = 200  # chats remembered
 
 
 def post(mcp_url: str, token: str, ca: str | None, path: str, body: str,
@@ -39,27 +43,67 @@ def post(mcp_url: str, token: str, ca: str | None, path: str, body: str,
         conn.close()
 
 
+def _state() -> dict:
+    try:
+        got = json.loads(Path.home().joinpath(*STATE).read_text("utf-8"))
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _remember(key: str, value: str) -> None:
+    """`key` is `value` from now on, unless it already is; only the last KEEP keys stay."""
+    from keepfold import atomic
+    state = _state()
+    if state.get(key) == value:
+        return
+    state.pop(key, None)
+    state[key] = value
+    path = Path.home().joinpath(*STATE)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic.replace(path, json.dumps(dict(list(state.items())[-KEEP:])), fsync=False)
+    except OSError:  # no state: the nudge may be said again, which is harmless
+        pass
+
+
+def _chat(raw: str) -> str | None:
+    """The chat's id in the payload, when it is a valid one."""
+    from keepfold import prime_hook as ph
+    try:
+        sid = json.loads(raw).get("session_id")
+    except (ValueError, AttributeError):
+        return None
+    return sid if isinstance(sid, str) and ph.SID_RE.fullmatch(sid) else None
+
+
 def nudge(raw: str, client: str) -> str:
     """The core hook's fallback for this payload: its plain nudge as the hook's JSON output (a
-    substantive prompt, or the SessionStart after a compaction, resume or clear), else ""."""
+    substantive prompt, or the SessionStart after a compaction, resume or clear), else "". Once
+    per chat (and once per start of a chat); a chat the server primed gets none."""
     from keepfold import delta
     from keepfold import prime_hook as ph
     try:
         _, ask = ph.CLIENTS[client]
-        hook = json.loads(raw)
-        if not (isinstance(sid := hook.get("session_id"), str) and ph.SID_RE.fullmatch(sid)):
+        hook, sid = json.loads(raw), _chat(raw)
+        if sid is None:
             return ""
         event, prompt = hook.get("hook_event_name"), hook.get("prompt")
+        key, out = sid, ""
         if event == ask:
             if isinstance(prompt, str) and prompt.strip() and not ph.MACHINE.match(prompt) \
                     and not delta.trivial(prompt):
-                return ph._out(ask, ph.NUDGE)
+                out = ph._out(ask, ph.NUDGE)
         elif event == "SessionStart" and hook.get("source") in ph.AGAIN_SOURCES:
-            return ph._out("SessionStart", ph.AGAIN_NUDGE.format(
+            key = sid + "/start"
+            out = ph._out("SessionStart", ph.AGAIN_NUDGE.format(
                 source=ph.AGAIN_SOURCES[hook["source"]]))
+        if not out or key in _state():
+            return ""
+        _remember(key, "nudged")
+        return out
     except Exception:  # noqa: BLE001  (garbage in: nothing out)
-        pass
-    return ""
+        return ""
 
 
 def answer(raw: str, client: str = "claude-code", *, budget: float = BUDGET,
@@ -82,6 +126,8 @@ def answer(raw: str, client: str = "claude-code", *, budget: float = BUDGET,
             status, text = post(url, token, ca, f"{HOOK_PATH}?client={quote(client, safe='')}",
                                 raw, budget)
             box.append(text if status == 200 else None)
+            if status == 200 and (sid := _chat(raw)):
+                _remember(sid, "ok")  # the team served this chat: a later outage needs no nudge
         except Exception:  # noqa: BLE001  (refused, timed out, no team.json: the nudge)
             box.append(None)
 

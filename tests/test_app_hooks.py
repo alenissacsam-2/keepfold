@@ -9,6 +9,7 @@ import re
 import statistics
 import sys
 import time
+from pathlib import Path
 
 import pytest
 from conftest import note
@@ -94,6 +95,24 @@ def test_console_entry_takes_the_client(vault, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(taint, "read_stdin", lambda: gemini("Revise DBMS please", tmp_path))
     taint.main()
     assert context(capsys.readouterr().out, "BeforeAgent").startswith(prime_hook.HEAD)
+
+
+def test_a_joined_computers_local_prime_hook_stays_silent(vault, tmp_path, monkeypatch, capsys):
+    """The Claude Code plugin's `keepfold prime-hook` and a team's `keepfold business hook` would
+    prime one prompt twice: once ~/.keepfold/team.json exists only the team's runs."""
+    monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
+    monkeypatch.setattr(taint, "read_stdin", lambda: gemini("Revise DBMS please", tmp_path))
+    team = Path.home() / ".keepfold" / "team.json"
+    team.parent.mkdir(exist_ok=True)
+    team.write_text("{}", "utf-8")
+    from keepfold import brain_client
+    monkeypatch.setattr(brain_client, "prime", lambda *a: pytest.fail("the app was asked"))
+    taint.main()
+    assert capsys.readouterr().out == ""
+    team.unlink()  # left the team: the local hook primes again
+    monkeypatch.setattr(brain_client, "prime", lambda raw, client: None)
+    taint.main()
+    assert "additionalContext" in capsys.readouterr().out
 
 
 def test_taint_maps_each_apps_tool_names(vault, tmp_path):
