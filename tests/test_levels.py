@@ -688,7 +688,7 @@ def test_unknown_kinds_and_fields(root):
     assert canary not in json.dumps(after)
     assert [e["id"] for e in after if e["kind"] == "future_kind"] == [e["id"] for e in future]
     assert all(e["y_future"] == [1, 2] and e["x_future"] == {"label": MARK, "n": 3}
-               for e in after)
+               for e in after if e["kind"] != "redact")  # the forget ledger has no client fields
 
     # the writer stays strict
     with pytest.raises(Exception, match="kind must be one of"):
