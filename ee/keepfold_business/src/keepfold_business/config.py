@@ -33,6 +33,7 @@ class TeamConfig:
     session_idle_minutes: int = 30
     session_hours: int = 8
     max_body_bytes: int = 1_000_000
+    oauth_dcr: bool = False  # AI apps may register themselves (RFC 7591, deprecated): oauth.py
     extra: dict = field(default_factory=dict)  # keys this version does not know (kept on save)
 
 
@@ -49,6 +50,9 @@ def _check(c: TeamConfig) -> TeamConfig:
         raise ConfigError("team.yaml: tls must be 'generated' or 'files'")
     if c.tls == "files" and not (c.tls_cert and c.tls_key):
         raise ConfigError("team.yaml: tls: files needs tls_cert and tls_key")
+    for key in ("zero_egress", "oauth_dcr"):  # `zero_egress: fasle` is a string, and truthy
+        if not isinstance(getattr(c, key), bool):
+            raise ConfigError(f"team.yaml: {key} must be true or false")
     if min(c.token_ttl_days, c.session_idle_minutes, c.session_hours, c.max_body_bytes) < 1:
         raise ConfigError("team.yaml: ttl, session and body limits must be positive")
     return c

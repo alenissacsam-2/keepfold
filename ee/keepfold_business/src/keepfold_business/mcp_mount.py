@@ -2,8 +2,9 @@
 
 `/mcp` (streamable HTTP) and `/api/team/hook` take `Authorization: Bearer kft_…`. Each request:
 1. the token is checked (`tokens.Verifier`: team.db, a 1 s cache any local change drops); unknown,
-   expired, revoked, a disabled user or the kill switch → 401 with `WWW-Authenticate`, and a
-   rate-limited `auth.fail` audit record;
+   expired, revoked, a disabled user or the kill switch → 401 with `WWW-Authenticate` (naming the
+   OAuth resource metadata, so an app can sign in by browser: oauth.py), and a rate-limited
+   `auth.fail` audit record;
 2. `policy.view_for` gives the View (an error → 403);
 3. the rest runs inside `seams.acting_as(Caller(principal, view))`.
 
@@ -12,6 +13,9 @@ member's personal space, with `hooks.TeamHooks`) and its own `StreamableHTTPSess
 (token id, `X-Keepfold-Instance`), run in the app's lifespan task group. So an `Mcp-Session-Id`
 only exists inside one token's server: another token naming it gets 404. At most MAX_PER_TOKEN
 servers per token (least recently used closed first), and a server idle for IDLE_S is closed.
+An AI app's browser sign-in (oauth.py) is one `tokens` row whose hash each refresh rotates, so
+its token id is the grant's: refreshes keep the same server, and the sweep keeps it from the
+access token's expiry to the refresh while the grant's refresh token is live.
 
 `Registry.close(token_ids)` is wired to `tokens.on_revoke`: a revoke or the kill switch in this
 process ends those servers (and their open streams) at once. A revoke from another process (the
@@ -40,6 +44,7 @@ from keepfold_business import audit, policy, spaces, tokens
 from keepfold_business.hooks import TeamHooks
 from keepfold_business.policy import Caller, Denied, Principal, View
 from keepfold_business.store import Store
+from keepfold_business.store import now as store_now
 
 log = logging.getLogger("keepfold_business.server")
 
@@ -51,6 +56,8 @@ IDLE_S = 20 * 60.0
 SWEEP_S = 1.0
 AUTH_FAIL_EVERY = 10.0  # seconds between two auth.fail records (one per burst)
 REALM = 'Bearer realm="keepfold"'
+PRM_PATH = "/.well-known/oauth-protected-resource"  # + MCP_PATH: where an app finds oauth.py
+HOST_RE = re.compile(r"^[A-Za-z0-9.\-\[\]:]{1,255}$")  # a Host fit to quote back in a URL
 
 
 @dataclass(eq=False)
@@ -168,8 +175,16 @@ class Registry:
         if not entries:
             return 0
         now = time.monotonic() if now is None else now
-        live = {} if tokens.killed(self.store) else {
+        killed = tokens.killed(self.store)
+        live = {} if killed else {
             t["id"]: t["user_id"] for t in self.store.tokens_list(live=True)}
+        if not killed:
+            # an app's sign-in (oauth.py: one tokens row per grant, its hash rotated at each
+            # refresh) keeps its server from its access token's expiry to its next refresh
+            live |= {r["id"]: r["user_id"] for r in self.store._all(
+                "SELECT t.id, t.user_id FROM tokens t JOIN oauth_codes c ON c.token_id = t.id "
+                "AND c.kind = 'refresh' AND c.used_at IS NULL AND c.expires_at > ? "
+                "WHERE t.revoked_at IS NULL", store_now())}
         active = {u["id"] for u in self.store.users_list("active")}
         stale = {e.key[0] for e in entries if live.get(e.key[0]) not in active}
         idle = [e.key for e in entries if not e.busy and now - e.last > IDLE_S]
@@ -185,7 +200,7 @@ class Registry:
 _fails: dict[Path, float] = {}
 
 
-def _unauthorized(root: Path, code: str, given: bool) -> Response:
+def _unauthorized(root: Path, code: str, given: bool, host: str = "") -> Response:
     t = time.monotonic()
     if t - _fails.get(root, -AUTH_FAIL_EVERY) >= AUTH_FAIL_EVERY:
         _fails[root] = t
@@ -196,7 +211,13 @@ def _unauthorized(root: Path, code: str, given: bool) -> Response:
             log.error("audit record failed: %s", type(e).__name__)
     return JSONResponse({"error": "unauthorized", "message": "A valid team token is needed."},
                         401, headers={"WWW-Authenticate": REALM + (
+                            f', resource_metadata="https://{host}{PRM_PATH}{MCP_PATH}"'
+                            if HOST_RE.fullmatch(host) else "") + (
                             ', error="invalid_token"' if given else "")})
+
+
+def _host(scope) -> str:
+    return next((v.decode("latin-1") for k, v in scope.get("headers", ()) if k == b"host"), "")
 
 
 def _bearer(scope) -> str | None:
@@ -212,9 +233,9 @@ class _Auth:
         self.root, self.store = Path(root).resolve(), store
         self.verifier = tokens.Verifier(store)
 
-    def _who(self, raw: str) -> tuple[Principal, View] | Denied:
+    def _who(self, raw: str, resource: str | None) -> tuple[Principal, View] | Denied:
         try:
-            p = self.verifier.principal(raw)
+            p = self.verifier.principal(raw, resource)
         except Denied as d:
             return d
         try:
@@ -224,13 +245,15 @@ class _Auth:
 
     async def check(self, scope) -> tuple[Principal, View] | Response:
         """(Principal, View) of the request's bearer token, or the 401/403 to send."""
-        raw = _bearer(scope)
-        got = await anyio.to_thread.run_sync(self._who, raw or "")
+        raw, host = _bearer(scope), _host(scope)
+        # the URL this token is used at: an AI app's token is bound to one (RFC 8707, oauth.py)
+        resource = f"https://{host.lower()}{scope['path']}" if HOST_RE.fullmatch(host) else None
+        got = await anyio.to_thread.run_sync(self._who, raw or "", resource)
         if isinstance(got, Denied):
             if got.code == "policy" and raw is not None:
                 return JSONResponse({"error": "forbidden"}, 403)
             return await anyio.to_thread.run_sync(_unauthorized, self.root, got.code,
-                                                  raw is not None)
+                                                  raw is not None, host)
         scope.setdefault("state", {})["user_id"] = got[0].user_id  # for the access log
         return got
 
@@ -254,7 +277,8 @@ class Dispatcher(_Auth):
         with seams.acting_as(Caller(p, view)):
             e = await self.registry.get(scope["app"].state.task_group, p, view, instance)
             if e.closed:  # revoked between the check and here
-                return await _unauthorized(self.root, "auth", True)(scope, receive, send)
+                return await _unauthorized(self.root, "auth", True, _host(scope))(
+                    scope, receive, send)
             e.busy += 1
             try:
                 await e.mgr.handle_request(scope, receive, send)

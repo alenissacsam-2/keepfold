@@ -169,7 +169,7 @@ def build_app(root: Path, cfg: TeamConfig, routers: Iterable = (),
 
 # ---- serve ---------------------------------------------------------------------------------------
 
-PARTS = ("web_auth", "mcp_mount", "web_member", "web_admin", "license", "audit", "cascade",
+PARTS = ("web_auth", "mcp_mount", "oauth", "web_member", "web_admin", "license", "audit", "cascade",
          "spaces")
 
 

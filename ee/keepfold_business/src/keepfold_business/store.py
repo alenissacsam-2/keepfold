@@ -1,6 +1,6 @@
 """Server state in `server/team.db` (design §2.1): users, identities, local credentials, web
-sessions, tokens, spaces, grants and settings. Never a vault: nothing an AI app writes can change
-policy.
+sessions, tokens, spaces, grants, settings and the OAuth sign-ins of AI apps (oauth.py). Never
+a vault: nothing an AI app writes can change policy.
 
 Every call opens its own connection (WAL, secure_delete=ON, foreign_keys=ON) and reads in
 autocommit, so a change made by another process (the CLI) is seen on the next call. Every write
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS web_sessions (
 CREATE TABLE IF NOT EXISTS tokens (
   id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL REFERENCES users(id),
   label TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL,
-  expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT, revoked_by TEXT);
+  expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT, revoked_by TEXT, resource TEXT);
 CREATE TABLE IF NOT EXISTS spaces (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, retention_days INTEGER, created_at TEXT NOT NULL,
   deleted_at TEXT);
@@ -55,6 +55,13 @@ CREATE TABLE IF NOT EXISTS grants (
   space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, principal TEXT NOT NULL,
   perm TEXT NOT NULL CHECK (perm IN ('read','write','steward')), granted_by TEXT NOT NULL,
   granted_at TEXT NOT NULL, PRIMARY KEY (space_id, principal));
+CREATE TABLE IF NOT EXISTS oauth_clients (id TEXT PRIMARY KEY, info TEXT NOT NULL,
+  created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  hash TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('request','code','refresh')),
+  client_id TEXT NOT NULL, user_id TEXT, token_id TEXT, data TEXT NOT NULL,
+  expires_at TEXT NOT NULL, used_at TEXT);
+CREATE INDEX IF NOT EXISTS oauth_codes_token ON oauth_codes(token_id);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
@@ -90,6 +97,11 @@ class Store:
             with _ready_lock:
                 con.execute("PRAGMA journal_mode=WAL")
                 con.executescript(SCHEMA)
+                if "resource" not in {r[1] for r in con.execute("PRAGMA table_info(tokens)")}:
+                    try:  # a team.db from before oauth.py: the audience of an app's token
+                        con.execute("ALTER TABLE tokens ADD COLUMN resource TEXT")
+                    except sqlite3.OperationalError:
+                        pass  # another process added it first
                 _READY.add(self.path)
         return con
 

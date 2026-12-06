@@ -6,6 +6,7 @@ before any request is made."""
 from __future__ import annotations
 
 import ast
+import time
 import urllib.request
 from pathlib import Path
 
@@ -65,10 +66,10 @@ def test_only_registered_modules_reach_the_network():
     assert not bad, f"kb/ code that can reach the network outside kb/egress.py: {bad}"
 
 
-def test_the_registry_is_oidc_only_and_still_reached():
+def test_the_registry_is_oidc_and_client_metadata_only_and_still_reached():
     flagged = _flagged(SRC)
-    assert [e.module for e in egress.REGISTRY] == ["egress.py"]
-    assert "OIDC" in egress.REGISTRY[0].dest
+    assert [e.module for e in egress.REGISTRY] == ["egress.py", "egress.py"]
+    assert "OIDC" in egress.REGISTRY[0].dest and "client metadata" in egress.REGISTRY[1].dest
     assert all(m in flagged for m in ALLOWED), "drop stale ALLOWED entries"
 
 
@@ -108,6 +109,24 @@ def test_zero_egress_refuses_a_public_host_before_connecting(never, monkeypatch)
     assert seen == ["https://idp.example/x"]
 
 
+@pytest.mark.parametrize("addrs", [["127.0.0.1"], ["10.0.0.5"], ["169.254.169.254"], ["::1"],
+                                   ["93.184.216.34", "192.168.1.9"], ["0.0.0.0"], []])
+def test_public_only_refuses_any_non_public_address_before_connecting(never, monkeypatch, addrs):
+    """An AI app's client metadata URL is the app's choice (SSRF): one non-public address, or none
+    at all, refuses it."""
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(0, 0, 0, "", (a, p)) for a in addrs])
+    with pytest.raises(egress.EgressError, match="not_public"):
+        egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
+
+
+def test_public_only_lets_a_public_host_through_to_the_request(never, monkeypatch):
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(0, 0, 0, "", ("93.184.216.34", p))])
+    with pytest.raises(AssertionError, match="no request may be made"):
+        egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
+
+
 def test_fetch_caps_the_answer_and_wants_a_json_object(monkeypatch):
     class Big:
         def __init__(self, body):
@@ -131,6 +150,31 @@ def test_fetch_caps_the_answer_and_wants_a_json_object(monkeypatch):
             egress.fetch("https://10.0.0.5/x")
     monkeypatch.setattr(egress, "_OPENER", Big(b'{"ok": 1}'))
     assert egress.fetch("https://10.0.0.5/x") == {"ok": 1}
+
+
+def test_a_trickling_answer_hits_the_total_deadline(monkeypatch):
+    """Each read is quick (under the socket timeout), but the whole answer is bounded."""
+    class Trickle:
+        reads = 0
+
+        def open(self, req, timeout=None):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def read1(self, n):
+            Trickle.reads += 1
+            time.sleep(0.02)
+            return b" "
+    monkeypatch.setattr(egress, "TIMEOUT", 0.2)
+    monkeypatch.setattr(egress, "_OPENER", Trickle())
+    with pytest.raises(egress.EgressError, match="timeout"):
+        egress.fetch("https://10.0.0.5/x")
+    assert Trickle.reads < 50  # stopped at the deadline, not at max_bytes
 
 
 def test_no_proxy_and_no_redirects():

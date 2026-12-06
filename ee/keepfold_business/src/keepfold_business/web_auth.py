@@ -19,6 +19,8 @@ cookie, CSRF, and `require(request, need)`, which every team web handler calls f
   `invite:<user-id>`, so a new link for that person voids the old one). Spending it sets a new
   password and TOTP secret (`local_auth.enroll`); an invited person takes a seat only at their
   first sign-in after that.
+- **AI app sign-in:** `/login?next=/oauth/consent?id=…` (oauth.py) lands back on that consent
+  view after a local or OIDC sign-in; any other `next` lands on HOME.
 
 Refusals are plain 401/403/415/429 with fixed text; sign-in failures all read the same."""
 
@@ -27,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import html
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -45,6 +48,8 @@ from keepfold_business.tokens import audit
 
 COOKIE = "kf_session"
 OIDC_COOKIE = "kf_oidc"
+NEXT_COOKIE = "kf_next"  # an AI app's consent view to come back to after an OIDC sign-in
+NEXT_RE = re.compile(r"^/oauth/consent\?id=[A-Za-z0-9_-]{16,128}$")
 CSRF_HEADER = "x-keepfold-csrf"
 HOME = "/team/"  # where a sign-in lands: the team web pages (B9)
 SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -161,11 +166,16 @@ def require(request: Request, need: str = "signed_in") -> tuple[Principal, View]
     return p, view
 
 
-def _signed_in(request: Request, user_id: str) -> JSONResponse:
+def next_page(raw) -> str:
+    """Where a sign-in lands: an AI app's consent view (oauth.py) when asked for, else HOME."""
+    return raw if isinstance(raw, str) and NEXT_RE.fullmatch(raw) else HOME
+
+
+def _signed_in(request: Request, user_id: str, next_: str = HOME) -> JSONResponse:
     cfg = _cfg(request)
     raw, csrf = new_session(_store(request), user_id, _ip(request),
                             old=request.cookies.get(COOKIE) or None, cfg=cfg)
-    r = JSONResponse({"ok": True, "csrf": csrf, "next": HOME})
+    r = JSONResponse({"ok": True, "csrf": csrf, "next": next_})
     _set_session(r, raw, cfg)
     return r
 
@@ -303,7 +313,7 @@ async def _login(request: Request) -> Response:
             b.get("code"), ip=_ip(request))
     except local_auth.SignInFailed:
         return JSONResponse({"ok": False, "error": "Sign-in failed."}, 401)
-    return _signed_in(request, uid)
+    return _signed_in(request, uid, next_page(b.get("next")))
 
 
 async def _logout(request: Request) -> Response:
@@ -377,6 +387,9 @@ def _oidc_start(request: Request) -> Response:
     # Lax, not Strict: it must come back on the provider's cross-site redirect to the callback
     r.set_cookie(OIDC_COOKIE, state, max_age=oidc.PENDING_SECONDS, path="/auth/oidc/",
                  secure=True, httponly=True, samesite="lax")
+    if (nxt := next_page(request.query_params.get("next"))) != HOME:
+        r.set_cookie(NEXT_COOKIE, nxt, max_age=oidc.PENDING_SECONDS, path="/auth/oidc/",
+                     secure=True, httponly=True, samesite="lax")
     return r
 
 
@@ -403,11 +416,12 @@ def _oidc_callback(request: Request) -> Response:
                              old=request.cookies.get(COOKIE) or None, cfg=cfg)
         # a same-origin page moves on, so the browser sends the Strict cookie on the next request
         # (a redirect from here would still count as the provider's cross-site navigation)
+        to = html.escape(next_page(request.cookies.get(NEXT_COOKIE)))
         r = HTMLResponse(f'<!doctype html><title>Keepfold</title><meta http-equiv="refresh" '
-                         f'content="0;url={html.escape(HOME)}"><p><a href="{html.escape(HOME)}">'
-                         "Continue</a></p>")
+                         f'content="0;url={to}"><p><a href="{to}">Continue</a></p>')
         _set_session(r, raw, cfg)
-    r.delete_cookie(OIDC_COOKIE, path="/auth/oidc/", secure=True, httponly=True, samesite="lax")
+    for c in (OIDC_COOKIE, NEXT_COOKIE):
+        r.delete_cookie(c, path="/auth/oidc/", secure=True, httponly=True, samesite="lax")
     return r
 
 

@@ -42,6 +42,7 @@ MAX_DAYS = 366
 LABEL_RE = re.compile(r"^[A-Za-z0-9][\w.-]{0,39}$")  # it ends up in grader.client, user/label
 TOKEN_RE = re.compile(r"^kft_[A-Za-z0-9_-]{43}$")
 USED_EVERY = 60  # seconds between last_used_at writes for one token
+MAX_HITS = 10_000  # Verifier cache entries before it starts over
 
 _on_revoke: list[Callable[[list[str]], None]] = []
 
@@ -94,10 +95,11 @@ def issue(store: Store, user_id: str, label: str, ttl_days: int = TTL_DAYS, *,
     return tid, raw
 
 
-def verify(store: Store, raw: str) -> Principal:
+def verify(store: Store, raw: str, resource: str | None = None) -> Principal:
     """The Principal of a bearer token, read fresh from team.db; else Denied: auth (unknown,
-    revoked, expired, malformed), disabled (the user is not active), killed (the kill switch),
-    policy (team.db unreadable)."""
+    revoked, expired, malformed, or an AI app's token bound to another `resource` than the URL it
+    is used at: RFC 8707, oauth.py), disabled (the user is not active), killed (the kill switch),
+    policy (team.db unreadable). A CLI token is bound to no resource."""
     if not isinstance(raw, str) or not TOKEN_RE.match(raw):
         raise Denied("auth")
     h = _hash(raw)
@@ -108,7 +110,8 @@ def verify(store: Store, raw: str) -> Principal:
     if row is None or not hmac.compare_digest(row["hash"], h):
         raise Denied("auth")
     t = storemod.now()
-    if row["revoked_at"] or row["expires_at"] <= t:
+    if row["revoked_at"] or row["expires_at"] <= t or (row["resource"] and not (
+            resource and hmac.compare_digest(row["resource"], resource))):
         raise Denied("auth")
     if row["user_status"] != "active":
         raise Denied("disabled")
@@ -156,23 +159,28 @@ class Verifier:
         self.store, self.ttl = store, ttl
         self._hits: dict[str, tuple[float, int, Principal]] = {}
 
-    def principal(self, raw: str) -> Principal:
-        key = _hash(raw) if isinstance(raw, str) else ""
+    def principal(self, raw: str, resource: str | None = None) -> Principal:
+        key = (_hash(raw) if isinstance(raw, str) else "", resource)
         hit = self._hits.get(key)
         if hit and hit[1] == storemod.local_bumps and time.monotonic() < hit[0]:
             return hit[2]
         self._hits.pop(key, None)
+        if len(self._hits) > MAX_HITS:  # the resource half comes from the Host header (any port)
+            self._hits.clear()
         bumps = storemod.local_bumps
-        p = verify(self.store, raw)
+        p = verify(self.store, raw, resource)
         self._hits[key] = (time.monotonic() + self.ttl, bumps, p)
         return p
 
-    async def verify_token(self, token: str) -> AccessToken | None:
+    async def verify_token(self, token: str, resource: str | None = None) -> AccessToken | None:
+        """The SDK's TokenVerifier: `resource` is the URL the token is used at (the MCP mount
+        passes its own), and an AI app's token bound elsewhere is refused."""
         try:
-            p = await anyio.to_thread.run_sync(self.principal, token)
+            p = await anyio.to_thread.run_sync(self.principal, token, resource)
         except Denied:
             return None
-        return AccessToken(token=token, client_id=p.token_id or "", scopes=[], subject=p.user_id)
+        return AccessToken(token=token, client_id=p.token_id or "", scopes=[], subject=p.user_id,
+                           resource=resource)
 
 
 # ---- the CLI (`keepfold business token ...` and `kill ...`, through cli.py) ---------------------

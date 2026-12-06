@@ -12,12 +12,13 @@ The commands here are the ones the package has today. Where something is not bui
 
 Every space is a normal Keepfold vault: Markdown notes and JSONL events in plain files on that machine's disk. You can open, search, back up and take them with you.
 
-**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. It has no SAML, no SCIM and no OAuth sign-in for AI apps yet (see [What is not in 1.0](#what-is-not-in-10)).
+**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. It has no SAML and no SCIM yet (see [What is not in 1.0](#what-is-not-in-10)).
 
 **What stays on the machine.**
 - Pages, events, tokens, sign-in data and the audit trail never leave it. The server makes no update check, downloads no model and calls no cloud model.
 - It reads nothing from the home folder of the account it runs under while serving a request: no chat transcripts, no browsing history, no watched folders.
 - The one outside connection it can make is to your own sign-in provider (OIDC), when someone signs in through it. With `zero_egress` on, which is the default, even that is refused unless the provider sits on your private network.
+- With `zero_egress` off, it can also fetch an AI app's public client metadata document when that app signs in by browser (see [AI apps that sign in by browser](#ai-apps-that-sign-in-by-browser)).
 
 **Zero egress mode.** `zero_egress: true` in `team.yaml` is the default. `serve` then stops any connection to an address outside your private network (loopback, 10.x, 172.16 to 31.x, 192.168.x, link-local and `fc00::/7`). `serve` refuses to start if `team.yaml` names a cloud model or an OIDC issuer outside those ranges. Name lookups go to the computer's own resolver. The search model, if you want one, is downloaded with `keepfold model download` before you start the server.
 
@@ -100,6 +101,7 @@ The settings are in `team.yaml` in the team root. Edit it and restart `serve`. T
 | `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
 | `token_ttl_days` | `90` | How long a new token lives by default. |
 | `session_idle_minutes`, `session_hours` | `30`, `8` | When a web sign-in ends: after this much quiet, or this long in all. |
+| `oauth_dcr` | `false` | Lets AI apps register themselves for browser sign-in (an older, deprecated way). See [AI apps that sign in by browser](#ai-apps-that-sign-in-by-browser). |
 
 If you change `hosts`, the server makes a new certificate for the new names the next time it starts. The certificate authority stays, so members do not have to trust anything again.
 
@@ -223,6 +225,17 @@ keepfold business kill off --root /srv/keepfold-team
 ```
 
 The command-line `kill on` stops the AI app tokens. Only the page version also signs people out of the pages.
+
+### AI apps that sign in by browser
+
+An AI app that supports MCP sign-in can connect to `https://<your server>/mcp` with no pasted token. The app opens a browser at the team server. The person signs in there as usual (password and authenticator code, or your OIDC provider), sees which app is asking and where it will send them back, and clicks **Allow** or **Deny**.
+
+- The app gets an ordinary team token for the server's `/mcp` endpoint only; the server's other endpoints refuse it. It carries no permissions of its own: it sees exactly what that person may see, like a token made on **Apps and tokens**. It lives one hour, and the app renews it with a refresh token that works once and lasts 30 days. However often it renews, a sign-in ends after `token_ttl_days` (90 by default), and the person signs in again.
+- Each app sign-in is one entry on **Apps and tokens** and in `keepfold business token list`, labelled `oauth-<app name>`. Revoking it ends the app's access and its refresh token. The kill switch stops it too, until you resume.
+- The app must send the browser back to an `https://` address or to `http://localhost` on the person's own computer. An app that only has its own kind of link (such as `cursor://`) cannot sign in by browser here; give it a team token instead.
+- An app names itself with the web address of its own public description (a client metadata document). The server fetches that once per sign-in, so it needs `zero_egress: false`. With `zero_egress` on, AI apps sign in by browser only with `oauth_dcr: true`; otherwise, use a token.
+- `oauth_dcr: true` turns on the older way, where an app registers itself first. It is deprecated, so leave it off unless an app needs it.
+- The server keeps only hashes of the codes and tokens. The audit trail records, with the caller's network address, `oauth.register`, `oauth.approve`, `oauth.deny`, `oauth.grant`, `oauth.refresh`, `oauth.reuse` (a used code or refresh token came back, so that sign-in was ended) and `oauth.fail` (a refused app, return address or PKCE check; at most one line every 10 seconds), and a revoke from the app as `token.revoke`.
 
 ## Joining from a member's computer
 
@@ -355,7 +368,6 @@ If you lose `server/tls/`, members will have to join again, because the certific
 
 ## What is not in 1.0
 
-- OAuth sign-in for AI apps. They use tokens through `keepfold business bridge`. Planned for 1.1.
 - SAML, SCIM, and groups beyond Everyone.
 - Chat, the dashboard and the brain on the team server. The server has no route for them.
 - Connectors that mirror other systems' permissions.

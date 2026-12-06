@@ -320,7 +320,12 @@ def test_t7_queue_isolation(world):
 
 # ---- t8: web attacks -------------------------------------------------------------------------
 
-PUBLIC = ("/auth/", "/login", "/healthz")
+PUBLIC = ("/auth/", "/login", "/healthz",
+          # oauth.py: the browser sign-in an AI app starts before anyone is signed in (the
+          # metadata, /authorize, the PKCE-checked /token and /revoke, and the consent page,
+          # whose two calls /oauth/pending and /oauth/approve need a session like the rest)
+          "/.well-known/oauth-", "/authorize", "/token", "/revoke", "/register",
+          "/oauth/consent")
 BEARER = ("/mcp", "/api/team/hook")
 
 
