@@ -253,29 +253,6 @@ def test_request_paths_never_save_but_the_system_job_does(team, hr):
     assert snap.is_file() and spaces.save_snapshots(team) == 0  # unchanged: not written again
 
 
-def test_snapshot_job_reuses_live_index(team, hr, monkeypatch):
-    """R71a (M5): with a live `Indexes` for the space, the 300 s job refreshes that index and
-    writes its snapshot; it builds no new `Index`. The request index still saves nothing."""
-    st = kit.store(team)
-    a = kit.user(st)
-    st.grants_add("hr", a, "read", a)
-    ix = spaces.Indexes(team)
-    snap = hr / ".keepfold" / "index-snapshot.json"
-    with seams.acting_as(kit.caller(team, a)):
-        index, _ = ix.get(view(team, a), "hr")
-    plant(hr, "plan-b", "Plan B", "beta body", "second")  # changed after the live index was built
-
-    def no_build(*args, **kw):
-        raise AssertionError("the job built a new Index")
-
-    monkeypatch.setattr(spaces, "Index", no_build)
-    assert spaces.save_snapshots(team) == 1
-    assert index.save is False and not index.dirty  # still a request index; its file is written
-    files = json.loads(snap.read_text("utf-8"))["files"]
-    assert any("plan-b" in rel for rel in files) and any("plan-a" in rel for rel in files)
-    assert spaces.save_snapshots(team) == 0  # nothing changed: not written again
-
-
 def test_the_job_skips_unmarked_folders_and_survives_a_bad_space(team, hr, monkeypatch):
     (team / "spaces" / "loose").mkdir()
     plant(team / "spaces" / "loose", "x", "X", "x", "x")

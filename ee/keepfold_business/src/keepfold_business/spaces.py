@@ -12,7 +12,6 @@ delete_personal, Indexes and save_snapshots."""
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import re
 import shutil
@@ -242,28 +241,13 @@ def _save_one(path: Path) -> bool:
     True when the snapshot file changed."""
     from keepfold import semantic
     before = _stamp(path)
-    slot = next((s for ix in list(_LIVE)
-                 if (s := ix._slots.get(path)) and s.index is not None), None)
-    # M5: a live index (a request path made it, save=False) is refreshed and saved in place; a
-    # fresh build of the whole space every 300 s was the cost. Under the slot lock, so no request
-    # reads it half refreshed. shortcut: the vectors also run under that lock (up to ~2 x
-    # VECTOR_SECONDS), upgrade when a request is seen to wait on it.
-    with slot.lock if slot else contextlib.nullcontext():
-        idx = slot.index if slot else None
-        if idx is not None:
-            idx.catalog = Catalog.load(idx.vault)
-            idx.refresh()
-            if idx.dirty:
-                idx.save_snapshot(force=True)
-        else:  # no live index (dropped meanwhile, or none yet): build one, as before
-            v = Vault(path)
-            idx = Index(v, Catalog.load(v))  # a build of 50+ pages saves itself
-            if idx.dirty:
-                idx.save_snapshot()
-        if (embed := semantic.embedder_at(path)) is not None:
-            dim = len(embed(["keepfold"])[0])
-            semantic.vectors(idx, embed, dim, VECTOR_SECONDS, heads=VECTOR_SECONDS,
-                             save_every=5.0)
+    v = Vault(path)
+    idx = Index(v, Catalog.load(v))  # a build of 50+ pages saves itself
+    if idx.dirty:
+        idx.save_snapshot()
+    if (embed := semantic.embedder_at(path)) is not None:
+        dim = len(embed(["keepfold"])[0])
+        semantic.vectors(idx, embed, dim, VECTOR_SECONDS, heads=VECTOR_SECONDS, save_every=5.0)
     return _stamp(path) != before
 
 

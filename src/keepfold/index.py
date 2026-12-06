@@ -598,11 +598,10 @@ class Index:
         return {"schema": SNAPSHOT_SCHEMA, "files": files,
                 **({"phon": {"stamp": stamp, "rows": rows}} if stamp else {})}
 
-    def save_snapshot(self, force: bool = False) -> None:
+    def save_snapshot(self) -> None:
         """Write the snapshot under the vault lock; a failure only logs (the next build redoes
-        the parse). `force` writes even a `save=False` index: only the team server's SYSTEM
-        job passes it (ee spaces.py), so a request path still never writes."""
-        if not self.save and not force:
+        the parse)."""
+        if not self.save:
             return
         try:
             with self.vault.lock():  # the lock creates .keepfold/
