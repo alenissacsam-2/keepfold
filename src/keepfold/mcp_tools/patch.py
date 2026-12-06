@@ -7,7 +7,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from keepfold import access, chats, claims, loops, planner, render, review, voice
+from keepfold import access, cascade, chats, claims, loops, planner, render, review, voice
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day
 from keepfold.index import _wrap, link_targets
@@ -28,7 +28,7 @@ from keepfold.mcp_server import (
     _Yes,
 )
 from keepfold.reflect import UNCONFIRMED
-from keepfold.vault import ID_RE, VaultError, invalid, scan_secrets
+from keepfold.vault import ID_RE, VaultError, invalid, is_private, scan_secrets
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context, ElicitationResult, Resolve
@@ -326,6 +326,9 @@ class PatchTools:
                                        "rule": review.RULE}
             if sup and isinstance(claim, str):  # RR-4: explicit pairs, shown alike
                 change["supersedes"] = sup
+            if (update or sup) and isinstance(claim, str):
+                change.update(self._rests(nid, [update["id"]] if update else
+                                          [s["claim"] for s in sup], text.removeprefix("- ")))
         elif kind == "note":  # G4, R5b: a playbook is withheld until a confirmed write
             change.update(self._tier(user_confirmed, said == "yes"))
         if self.app_clicks:
@@ -342,6 +345,21 @@ class PatchTools:
                   "one replaces them; `keepfold undo` brings them back); say so in one line. "
                   if gone else "") + self._next(MORE_NEXT) + hint}
         return _update_of(None if gone else shown, self._held_command(out, f"{target}\n{text}"))
+
+    def _rests(self, page: str, olds: list[str], new: str | None) -> dict[str, Any]:
+        """The change's `rests` when lines `olds` (claim ids) of me/<page> change into `new`
+        (None: retired): the active plans a loaded model puts on them (cascade.guess) under
+        cascade.RULE; {} for another page or nothing guessed."""
+        if page not in cascade.PAGES:
+            return {}
+        rows = claims.rows(self.vault)
+        text = {r["id"]: claims.bare(r["text"]) for r in rows if r["page"] == page}
+        tracks = {n.id: f"{n.fields.get('title') or n.id}: {n.fields.get('summary') or ''}"
+                  for n in self.vault.iter_notes("track")
+                  if not is_private(n) and not planner.ended(n)}
+        on = {o: ids for o in olds if o in text and (ids := cascade.guess(
+            text[o], claims.bare(new) if new else None, rows, tracks))}
+        return {"rests": {"rule": cascade.RULE, "on": on}} if on else {}
 
     def _held_command(self, out: dict[str, Any], text: str) -> dict[str, Any]:
         """G5b-6: `out` with HELD_NEXT first in its `next` when the claim line it names is held
@@ -616,6 +634,8 @@ class PatchTools:
             change["lines"] = [review.line_hash(f"- {claims._ANY_ID.sub('', line)}")]
         if claim:
             change.update(claim=claim, **self._tier(confirmed, clicked))
+        if op in ("revise", "retire"):
+            change.update(self._rests(nid, [target.strip().lstrip("^")], line))
         if self.app_clicks:
             change["confirm"] = "clicked"
         hint = self.sessions.note("patched", change=change)

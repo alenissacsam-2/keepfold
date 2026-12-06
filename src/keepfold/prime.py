@@ -13,7 +13,7 @@ import re
 import sys
 from datetime import UTC, datetime
 
-from keepfold import access, claims, render, review, xray
+from keepfold import access, cascade, claims, render, review, xray
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import _VIEWS, EventLog, local_day
@@ -230,10 +230,16 @@ def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = No
     """PHASE3 H3: {(page, section, text): (label, score)} for each live claim, by tier alone.
     The user's own lines (typed, legacy, confirmed) are served plain; (ask) for agent or
     exposed, or a yes the model relayed from claims.RELAYED_FROM, ranked below plain lines.
+    A me/goals line that rests on a changed one (cascade.goal_lines) is (ask) too.
     `rows`: claims.tiers' result when the caller has it."""
     out = {}
+    every = claims.rows(vault)
+    hidden = {n.id for n in vault.iter_notes("me") if is_private(n)} if any(
+        r["status"] == "past" and r["page"] in cascade.PAGES for r in every) else set()
+    stale = cascade.goal_lines(every, hidden)
     for r in claims.tiers(vault, events) if rows is None else rows:
-        ask = claims.late_relay(r) or r["tier"] in ("agent", "exposed")
+        ask = claims.late_relay(r) or r["tier"] in ("agent", "exposed") or (
+            r["page"] == cascade.GOALS and r["id"] in stale)
         out[r["page"], r["section"], r["text"]] = (" (ask)" if ask else "",
                                                    0.5 * (ASK_WEIGHT if ask else 1))
     return out

@@ -110,7 +110,9 @@ class Fusion(NamedTuple):
     (None: `floor`), so a question with a real match also gets its near misses, and one with
     none still gets nothing. Every other caller and floor reader (`min_cos`) keeps `floor`.
     `update`: the cosine of two about-me lines from which review.collision takes the new one
-    as an update of the old; None (a model not measured): it guesses by words alone."""
+    as an update of the old; None (a model not measured): it guesses by words alone. `rests`:
+    the cosine from which cascade.guess takes a plan as resting on a changed about-me line;
+    None: words alone."""
     floor: float
     w_cos: float
     w_kw: float
@@ -118,6 +120,7 @@ class Fusion(NamedTuple):
     english: bool = False
     low: float | None = None
     update: float | None = None
+    rests: float | None = None
 
 
 # SEARCH4b, on scripts/bench_search.py (fitted on its even-numbered questions, the odd ones held
@@ -145,9 +148,14 @@ class Fusion(NamedTuple):
 # the updates written with no `supersedes` 0.81-0.88 (0.72 is review.COS, kept); EmbeddingGemma 2
 # scores different things up to 0.79 (0.83 with another line as close: review.MARGIN) and those
 # updates 0.84-0.93.
+# `rests` (6 Dec, each changed me/profile or me/goals line of the lifecycle worlds, and the goal
+# lines naming what it dropped, against every plan's "title: summary"): bge-small puts plans that
+# do not rest on the line at most 0.59 (the anti-trap "Clinical skills revision" against the
+# dropped NCLEX goal), the ones that do 0.62-0.72; with review.MARGIN only the top plan of a line
+# can pass. EmbeddingGemma 2 is not measured: words alone.
 FUSION = {
     "BAAI/bge-small-en-v1.5": Fusion(floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True,
-                                     low=0.56, update=0.72),
+                                     low=0.56, update=0.72, rests=0.62),
     "onnx-community/embeddinggemma-2-ONNX": Fusion(floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.9,
                                                    update=0.81),
 }

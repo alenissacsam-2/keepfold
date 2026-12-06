@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import (
     access,
+    cascade,
     chats,
     claims,
     levels,
@@ -291,7 +292,7 @@ class ReadTools:
                 found = {h["id"] for h in self.index.find(query, kind, 8, syntax=True)}
                 rows = [r for r in rows if r["id"] in found]
             hits = rows[:max(1, min(limit, 8))]
-            return {**_find_out(hits), "next": self._next(
+            return {**_find_out(hits, self._cascade()), "next": self._next(
                 "Call keepfold_read on an id for details." if hits else "No loops.")}
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             hits = [h for h in self.index.problems(query, 10**6, syntax=True)
@@ -314,7 +315,7 @@ class ReadTools:
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
-            return self._said(q, {**_find_out(hits), **more, "next": self._next(
+            return self._said(q, {**_find_out(hits, self._cascade()), **more, "next": self._next(
                 "Call keepfold_read on an id for details.")})
         s = self._searched(("concept",) if kind in ("due", "ready", "weak") else
                            (kind,) if kind else (), keep, "where filter" if listing else "keyword")
@@ -411,12 +412,14 @@ class ReadTools:
         if not check:  # a check is a draft to vet, not a search: no eval row
             self._note_recall("keepfold_recall", query, [h["id"] for h in hits])
         outside = session_mod.exposed_pages(self.log.iter_events()) if hits else set()
+        asks = self._cascade() if hits and not check else {}
         lines = "\n".join(f"- [[{h['id']}]] {h['title']}"
                           + (" (from outside text)" if h["id"] in outside else "")
                           + (" (outside the dates asked)" if h.get("outside") else "")
+                          + cascade.line(asks.get(h["id"]))
                           + (f" — {h['summary']}" if h["summary"] else "") for h in hits)
-        out = {"hits": [{k: h[k] for k in ("id", "kind", "score", "match", "via", "outside")
-                         if k in h}
+        out = {"hits": [{**{k: h[k] for k in ("id", "kind", "score", "match", "via", "outside")
+                            if k in h}, **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                         for h in hits],
                "text": _wrap("recall", lines) if hits else ""}
         if not check:  # RR-12: the evidence of the top hits, where in the page and what
@@ -682,7 +685,9 @@ class ReadTools:
                              + (f" · open mistakes: {', '.join(mistakes)}" if mistakes else ""))
             put(f"Topic: {render.esc(topic)}", "\n".join(lines) or "No matching concepts.",
                 cap=CONTEXT_CAPS["topic"])
-            rel = [f"- [[{h['id']}]] — {h.get('summary') or h['title']}" for h in hits]
+            asks = self._cascade()
+            rel = [f"- [[{h['id']}]]{cascade.line(asks.get(h['id']))} — "
+                   f"{h.get('summary') or h['title']}" for h in hits]
             while rel and len(_wrap("related", "\n".join(rel))) + 12 > min(
                     CONTEXT_CAPS["related"], left[0]):  # 12: the "## Related\n" head
                 rel.pop()  # trim whole lines, last (least relevant) first
@@ -726,13 +731,17 @@ class ReadTools:
 
     def _plan_lines(self) -> list[tuple[str, list[str]]]:
         """keepfold_context's ("Plans", up to 3 lines) and ("Coming up", up to 3 lines): the
-        active tracks with their deadline and next step, and the pending tests from today."""
+        active tracks with their deadline and next step, the ones resting on a changed premise
+        last and marked (ask) (cascade), and the pending tests from today."""
         today = local_day(self._now())
         dead = {d["id"]: d["date"] for d in planner.deadlines(self.vault, today)}
-        plans = [f"- [[{p['id']}]] {p['title']}"
+        self._refresh_index()
+        asks = self._cascade()
+        plans = [f"- [[{p['id']}]] {p['title']}" + cascade.line(asks.get(p["id"]))
                  + (f" (deadline {dead[p['id']]})" if p["id"] in dead else "")
                  + (f" · next: {p['steps'][0]['title']}" if p["steps"] else "")
-                 for p in planner.plans(self.vault, self.catalog)]
+                 for p in sorted(planner.plans(self.vault, self.catalog),
+                                 key=lambda p: p["id"] in asks)]
         soon = [f"- [[{a['id']}]] " + " ".join(filter(None, (a["company"], a["kind"], a["date"])))
                 for a in planner.assessments(self.vault) if not a["private"]
                 and a["outcome"] in (None, "pending") and (a["date"] or "")[:10] >= today]
