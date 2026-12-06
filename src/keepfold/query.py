@@ -2,7 +2,7 @@
 `keepfold ask`, keepfold_recall, keepfold_find, keepfold_context and prime's related pages): its
 topic, its date range, earliest or latest first, the services it is scoped to and what it asks
 for, and `explain`, one line of what was searched, so a misread shows at once. The dates are
-keepfold.dates' rules (English, Hindi and Malayalam): this module adds no date grammar."""
+keepfold.dates' rules (English, Hindi, Malayalam and Chinese): this module adds no date grammar."""
 
 from __future__ import annotations
 
@@ -40,18 +40,25 @@ SERVICES = (
     (r"sun\s*nxt", "Sun NXT", ("sunnxt.com",)),
     (r"manorama\s*max", "ManoramaMAX", ("manoramamax.com",)),
 )
+# Chinese: earliest and latest ("最近" alone; "最近三天" is a date phrase, read first)
+_ZE = "最早|最初|起初|第一次|第一个"
+_ZL = "最近|最新|最后|最晚"
+# Chinese words that name no topic: "I", "what", "wrote", "did", "of" ("我写了什么")
+_ZH_FILLER = re.compile("我们|我|写了|写过|写|做了|做过|做|什么|啥|干了|看了|看过|看|学了|学过|学"
+                        "|读了|读|记了|记|了|过|的|是|吗|呢|都|有哪些|哪些|有|发生|在|关于"
+                        f"|{_ZE}|{_ZL}")
 # earliest and latest, read outside the date phrase ("last" in "last week" is a date)
 EARLY = re.compile(rf"\b(?:earliest|first|oldest)\b|{_B}(?:sabse\s+pe?h?le|sabse\s+pahle"
                    rf"|pehli\s+baar|pahli\s+baar|सबसे\s+पहले|पहली\s+बार|aadyam|aadyamayi|ആദ്യം"
-                   rf"|ആദ്യമായി){_E}", re.I)
+                   rf"|ആദ്യമായി){_E}|{_ZE}", re.I)
 LATE = re.compile(rf"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b"
-                  rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}",
-                  re.I)
+                  rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}"
+                  rf"|{_ZL}", re.I)
 # the sort words that never name a topic ("first" and "last" can: "first-order logic")
 _SORT_ONLY = re.compile(rf"\b(?:earliest|oldest|latest|newest|most\s+recent(?:ly)?)\b|{_B}(?:"
                         rf"sabse\s+pe?h?le|sabse\s+pahle|pehli\s+baar|pahli\s+baar|सबसे\s+पहले"
                         rf"|पहली\s+बार|aadyam|aadyamayi|ആദ്യം|ആദ്യമായി|aakhri|akhri|आखिरी|आख़िरी"
-                        rf"|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}", re.I)
+                        rf"|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}|{_ZE}|{_ZL}", re.I)
 HOW_MANY = re.compile(rf"\bhow\s+many\b|\bnumber\s+of\b|\bcount\b"
                       rf"|{_B}(?:kitne|kitni|kitna|कितने|कितनी|कितना|ethra|എത്ര){_E}", re.I)
 _LIST = re.compile(rf"\blist\b|\bwhat\s+(?:did|have)\s+i\s+(?:watch|see|seen|visit|read)\w*"
@@ -88,9 +95,9 @@ _GENERIC = frozenset(
 _GENERIC_IN = frozenset(normalize_for_search(w) for w in (
     "maine mainne main humne hamne mujhe mera meri mere kya kiya kiye kaun kaunsa kaunsi kaunse "
     "konsa konsi konse se si sa ne dekha dekhi dekhe padha padhi padhe likha likhi seekha sikha "
-    "suna raat "
+    "suna raat ko tha thi the "
     "मैंने मैं हमने मुझे मेरा मेरी मेरे क्या किया किए कौन कौनसा कौनसी कौनसे से सी सा ने देखा देखी देखे "
-    "पढ़ा पढ़ी पढ़े लिखा लिखी सीखा सुना रात "
+    "पढ़ा पढ़ी पढ़े लिखा लिखी सीखा सुना रात को था थी थे "
     "njan njaan ente enikku enthokke entha enthanu enthu ethu ethokke kandu kandath kandathu "
     "kanda cheythu vaayichu ezhuthi padichu kettu raathri "
     "ഞാൻ എന്റെ എനിക്ക് എന്തൊക്കെ എന്ത് എന്താണ് ഏത് ഏതൊക്കെ കണ്ടു കണ്ടത് കണ്ട ചെയ്തു വായിച്ചു "
@@ -248,7 +255,8 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     # a plain "first" or "last" that set the order stays in the words, yet names no topic
     plain = {min(said)[2].lower()} if said and not strong else set()
     kinds = _KINDS if _SAW.search(rest) else frozenset()
-    bare = not {w for w in WORD_RE.findall(normalize_for_search(words.lower()))  # words whole
+    held = normalize_for_search(_ZH_FILLER.sub(" ", words.lower()))
+    bare = not {w for w in WORD_RE.findall(held)  # words whole
                 if not w.isdigit()} - STOPWORDS - _GENERIC - _GENERIC_IN - kinds - plain
     return Query(text, words or text.strip(), lo, hi, sort, named, intent, future, bare,
                  got[2] if got else None)

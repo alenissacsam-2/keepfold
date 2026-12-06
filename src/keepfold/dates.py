@@ -1,8 +1,8 @@
 """Date phrases. `when` reads the day or range a question names (the app's Chat and its
-helpers, moved here from chat.py; `keepfold.query` for every other search), in English and in
-Hindi and Malayalam (their scripts and romanised); `pin` stamps a durable statement's relative dates
-("met the recruiter yesterday", "exam next Monday") with the ISO day they meant when it was
-written, so the line still says it a month later."""
+helpers, moved here from chat.py; `keepfold.query` for every other search), in English, in
+Hindi and Malayalam (their scripts and romanised) and in Chinese; `pin` stamps a durable
+statement's relative dates ("met the recruiter yesterday", "exam next Monday") with the ISO
+day they meant when it was written, so the line still says it a month later."""
 
 from __future__ import annotations
 
@@ -174,6 +174,10 @@ _FUTURE = re.compile(
     r"|आएगा|देखूंगा|देखेंगे|पढ़ूंगा)(?![ऀ-ॿ])", re.I)
 _IWORDS = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5,
            "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5,
+           "chhe": 6, "chheh": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
+           "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
+           "aaru": 6, "ezhu": 7, "ettu": 8, "onpathu": 9, "pathu": 10, "ആറ്": 6, "ആറു": 6,
+           "ഏഴ്": 7, "ഏഴു": 7, "എട്ട്": 8, "എട്ടു": 8, "ഒമ്പത്": 9, "ഒൻപത്": 9, "പത്ത്": 10,
            "oru": 1, "onnu": 1, "randu": 2, "rendu": 2, "moonnu": 3, "munnu": 3, "naalu": 4,
            "nalu": 4, "anchu": 5, "ഒരു": 1, "ഒന്ന്": 1, "രണ്ട്": 2, "രണ്ടു": 2, "മൂന്ന്": 3,
            "മൂന്നു": 3, "നാല്": 4, "നാലു": 4, "അഞ്ച്": 5, "അഞ്ചു": 5}
@@ -187,7 +191,33 @@ for _i, _forms in enumerate((
         "सितंबर सितम्बर സെപ്റ്റംബർ സെപ്റ്റംബറിൽ", "अक्टूबर अक्तूबर ഒക്ടോബർ ഒക്ടോബറിൽ",
         "नवंबर नवम्बर നവംബർ നവംബറിൽ", "दिसंबर दिसम्बर ഡിസംബർ ഡിസംബറിൽ"), 1):
     _IMONTHS |= dict.fromkeys(_forms.split(), _i)
+# Malayalam "in X" (-il) and "of/to X" (-inu) forms of each month name: a chillu becomes its
+# consonant, a final virama is dropped, a final vowel takes "y" (മാർച്ച് -> മാർച്ചിൽ, ഒക്ടോബർ ->
+# ഒക്ടോബറിൽ). മെയ് is left out: its "-il" form is "mail".
+_CHILLU_BASE = {"ർ": "റ", "ൽ": "ല", "ൺ": "ണ", "ൻ": "ന", "ൾ": "ള"}
+for _i, _w in enumerate(("ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ", "ജൂലൈ", "ഓഗസ്റ്റ്",
+                         "സെപ്റ്റംബർ", "ഒക്ടോബർ", "നവംബർ", "ഡിസംബർ"), 1):
+    _stem = (_w[:-1] + _CHILLU_BASE[_w[-1]] + "ി" if _w[-1] in _CHILLU_BASE
+             else _w[:-1] + "ി" if _w[-1] == "്" else _w + "യി")
+    _IMONTHS |= dict.fromkeys((_stem + "ൽ", _stem + "ന്"), _i)
 _IMON = "|".join(sorted(_IMONTHS, key=len, reverse=True))
+# English or Indic month name: "सितंबर 2026 से पहले", "September 2026 se pehle"
+_ANYM = rf"(?:{_IMON}|{_M})"
+
+
+def _mon(name: str) -> int:
+    return _IMONTHS[name] if name in _IMONTHS else _MONTHS.index(name.lower()[:3]) + 1
+
+
+# weekday names: Hindi in script and roman, Malayalam in script and roman
+_IWEEKDAYS = {w: i for i, forms in enumerate((
+    "सोमवार somvar somvaar thinkalazhcha തിങ്കളാഴ്ച", "मंगलवार mangalvar mangalwar chovvazhcha ചൊവ്വാഴ്ച",
+    "बुधवार budhvar budhwar budhanazhcha ബുധനാഴ്ച",
+    "गुरुवार बृहस्पतिवार guruvar guruwar brihaspativar vyazhazhcha വ്യാഴാഴ്ച",
+    "शुक्रवार shukravar shukrvar velliyazhcha വെള്ളിയാഴ്ച",
+    "शनिवार shanivar shanivaar shaniyazhcha ശനിയാഴ്ച",
+    "रविवार इतवार ravivar itvar njayarazhcha ഞായറാഴ്ച")) for w in forms.split()}
+_IWD = "|".join(sorted(_IWEEKDAYS, key=len, reverse=True))
 _WEEK = "hafte|hafta|haftay|हफ्ते|हफ़्ते|हफ़्ते|हफ्ता|हफ़्ता|सप्ताह"
 
 
@@ -204,11 +234,63 @@ def _last_month(m, t: date) -> tuple[date, date]:
     return _month(_MONTHS[(t.month - 2) % 12], str(t.year - (t.month == 1)), t)
 
 
+def _ymd(y: int | None, mon: int, d: int, t: date) -> date:
+    """A day with no year is the last one on or before `t` (as `_day`)."""
+    r = date(y or t.year, mon, d)
+    return r.replace(year=r.year - 1) if y is None and r > t else r
+
+
+def _ibefore(m, t: date) -> tuple[None, date]:
+    return None, _month(_MONTHS[_mon(m[2]) - 1], m[1] or m[3], t)[0] - _D
+
+
+def _iafter(m, t: date) -> tuple[date, date]:
+    lo = _month(_MONTHS[_mon(m[2]) - 1], m[1] or m[3], t)[1] + _D
+    if lo > t:
+        raise ValueError(lo)
+    return lo, t
+
+
+def _iday(m, t: date) -> tuple[date, date]:
+    d = _ymd(int(m[3]) if m[3] else None, _mon(m[2]), int(m[1]), t)
+    return d, d
+
+
+def _iweekday(m, t: date) -> tuple[date, date]:
+    """As `_weekday`: the most recent such day; "pichhle somvar" on a Monday is a week ago."""
+    back = (t.weekday() - _IWEEKDAYS[m[2]]) % 7 or 7 * bool(m[1])
+    return (t - back * _D,) * 2
+
+
+_PREV = r"(?:pichh?l[ea]|पिछले|पिछला|kazhinja|കഴിഞ്ഞ)"
+_AGO = []  # "3 din pehle", "2 haftay pehle", "oru maasam munpu"; "pichhle 3 din", "കഴിഞ്ഞ 3 ദിവസം"
+for _u, _hi, _ml in (("day", "din|दिन", "divasam|dhivasam|ദിവസം"), ("week", _WEEK,
+                     "aazhcha|azhcha|ആഴ്ച"), ("month", "mahine|mahina|महीने|महीना",
+                                              "maasam|masam|മാസം")):
+    _AGO += [
+        (rf"{_B}{_INUM}\s+(?:{_hi})\s+(?:pehle|pahle|pehele|पहले){_E}",
+         lambda m, t, u=_u: _around(_inum(m[1]), u, t)),
+        (rf"{_B}{_INUM}\s+(?:{_ml})\s+(?:munpu|munpe|mumbu|mumpu|munp|മുമ്പ്|മുൻപ്){_E}",
+         lambda m, t, u=_u: _around(_inum(m[1]), u, t)),
+        (rf"{_B}{_PREV}\s+{_INUM}\s+(?:{_hi}|{_ml}){_E}",
+         lambda m, t, u=_u: _last(_inum(m[1]), u, t)),
+    ]
+
+# before or after a month, its year either side; ahead of the English month rules, which
+# would read "September 2026 se pehle" as the month
+_IBA = [
+    # "सितंबर 2026 से पहले", "2026 ഒക്ടോബറിന് മുമ്പ്": before or after a month, year either side
+    (rf"{_B}(?:(\d{{4}})\s+)?({_ANYM})(?:\s+(\d{{4}}))?\s*(?:से\s+|se\s+|ke\s+)?"
+     rf"(?:pehle|pahle|पहले|munpu|mumbu|mumpu|munp|മുമ്പ്|മുൻപ്){_E}", _ibefore),
+    (rf"{_B}(?:(\d{{4}})\s+)?({_ANYM})(?:\s+(\d{{4}}))?\s*(?:के\s+|ke\s+)?"
+     rf"(?:baad|बाद|shesham|ശേഷം){_E}", _iafter),
+]
+
 _INDIC = [
-    (rf"{_B}{_INUM}\s+(?:din|दिन)\s+(?:pehle|pahle|pehele|पहले){_E}",
-     lambda m, t: _around(_inum(m[1]), "day", t)),
-    (rf"{_B}{_INUM}\s+(?:divasam|dhivasam|ദിവസം)\s+(?:munpu|munpe|mumbu|mumpu|munp|മുമ്പ്|മുൻപ്)"
-     rf"{_E}", lambda m, t: _around(_inum(m[1]), "day", t)),
+    *_AGO,
+    (rf"{_B}(\d{{1,2}})\s+({_ANYM})(?:\s+(\d{{4}}))?{_E}", _iday),
+    (rf"{_B}({_PREV}\s+)?({_IWD}){_E}", _iweekday),
+    (rf"{_B}(\d{{4}})\s+({_IMON}){_E}", lambda m, t: _month(_MONTHS[_mon(m[2]) - 1], m[1], t)),
     (rf"{_B}(?:parson|parso|परसों|परसो){_E}", _kal(2)),
     (rf"{_B}(?:mininjaannu|mininjannu|മിനിഞ്ഞാന്ന്){_E}", lambda m, t: (t - 2 * _D,) * 2),
     (rf"{_B}(?:innale|ഇന്നലെ|ഇന്നലത്തെ){_E}", lambda m, t: (t - _D,) * 2),
@@ -226,6 +308,81 @@ _INDIC = [
     (rf"{_B}(?:ee|ഈ)\s+(?:maasam|masam|മാസം|മാസത്തിൽ){_E}", lambda m, t: (t.replace(day=1), t)),
     (rf"{_B}({_IMON})(?:\s+(\d{{4}}))?{_E}",
      lambda m, t: _month(_MONTHS[_IMONTHS[m[1]] - 1], m[2], t)),
+]
+
+# ---- Chinese: no spaces and no word boundaries, so plain substrings ---------------------------
+_ZN = r"[0-9〇零一二两三四五六七八九十]+"  # a number: 3, 三, 十二, 二十三, 两
+_ZC = rf"(?:{_ZN}|几|幾)"  # a count, which may be vague: 几天前
+_ZY = r"(\d{4}|[〇零一二三四五六七八九]{4})"  # a year: 2026, 二〇二六
+_ZWK = "周|週|星期|礼拜|禮拜"
+_ZWD = {c: i for i, c in enumerate("一二三四五六日")} | {"天": 6}
+_ZDIGIT = {c: i for i, c in enumerate("〇一二三四五六七八九")} | {"零": 0, "两": 2}
+
+
+def _zn(s: str) -> int:
+    """Arabic digits or a Chinese numeral: 12, 十二, 二十三, positional 二〇二六, 两, 几 (3)."""
+    if s in "几幾":
+        return 3
+    if "十" in s:
+        a, _, b = s.partition("十")
+        return (_zn(a) if a else 1) * 10 + (_zn(b) if b else 0)
+    return int("".join(str(int(c) if c.isdigit() else _ZDIGIT[c]) for c in s))
+
+
+def _zunit(u: str) -> str:
+    return "month" if "月" in u else "day" if u in ("天", "日") else "week"
+
+
+def _zweekday(m, t: date) -> tuple[date, date]:
+    """"周一" is the most recent Monday; "上周一", "这周一" and "下周一" are that day of the
+    week before, this and next one."""
+    idx, base = _ZWD[m[2]], _monday(t)
+    d = {"上": base - 7 * _D, "下": base + 7 * _D, "这": base, "這": base, "本": base}.get(
+        m[1], t - (t.weekday() - idx) % 7 * _D)
+    d = d + idx * _D if m[1] else d
+    return d, d
+
+
+def _zdate(m, t: date) -> tuple[date | None, date]:
+    """2026年3月5日, 3月5号, 三月, 2026年9月, each with an optional 之前/之后/以来."""
+    y = _zn(m[1]) if m[1] else None
+    mon = _zn(m[2])
+    if not 1 <= mon <= 12:
+        raise ValueError(mon)
+    if m[3]:
+        lo = hi = _ymd(y, mon, _zn(m[3]), t)
+    else:
+        lo, hi = _month(_MONTHS[mon - 1], str(y) if y else None, t)
+    if m[4] in ("之前", "以前"):
+        return None, lo - _D
+    if m[4] in ("之后", "以后", "之後", "以後"):
+        if hi + _D > t:
+            raise ValueError(hi)
+        return hi + _D, t
+    return (lo, t) if m[4] else (lo, hi)
+
+
+def _zfixed(words: str, n: int):
+    return (rf"(?:{words})", lambda m, t: (t + n * _D,) * 2)
+
+
+_ZH = [
+    _zfixed("大前天", -3), _zfixed("前天", -2), _zfixed("昨天|昨日|昨晚|昨夜", -1),
+    _zfixed("今天|今日|今晚|今早|今晨|今夜", 0), _zfixed("明天|明日|明晚|明早", 1),
+    _zfixed("大后天|大後天", 3), _zfixed("后天|後天", 2),
+    (rf"({_ZC})\s*(天|日|(?:个|個)?(?:{_ZWK})|(?:个|個)月)\s*(?:以|之)?前",
+     lambda m, t: _around(_zn(m[1]), _zunit(m[2]), t)),
+    (rf"(?:过去|過去|最近|近|这|這)\s*({_ZC})\s*(?:个|個)?(天|日|{_ZWK}|月)",
+     lambda m, t: _last(_zn(m[1]), _zunit(m[2]), t)),
+    (r"上(?:个|個)?周末", lambda m, t: _last_weekend(t)),
+    (r"(?:(?:这|這|本)(?:个|個)?)?周末", lambda m, t: _weekend(t)),
+    (rf"(?<!每)(?:(上|这|這|本|下)(?:个|個)?)?(?:{_ZWK})([一二三四五六日天])", _zweekday),
+    (rf"上(?:个|個)?(?:{_ZWK})", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
+    (rf"(?:这|這|本)(?:个|個)?(?:{_ZWK})", lambda m, t: (_monday(t), t)),
+    (r"上(?:个|個)?月", _last_month),
+    (r"(?:这|這|本|当)(?:个|個)?月", lambda m, t: (t.replace(day=1), t)),
+    (rf"(?:{_ZY}\s*年\s*)?({_ZN})\s*月(?:份)?(?:\s*({_ZN})\s*[日号號])?\s*"
+     r"(之前|以前|之后|以后|之後|以後|以来|以來|开始|開始)?", _zdate),
 ]
 
 _D = timedelta(days=1)
@@ -260,6 +417,7 @@ _RULES = [  # first match wins. "last week" is the Monday-to-Sunday week before 
     (r"\blast\s+week\b", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
     (r"\bthis\s+month\b", lambda m, t: (t.replace(day=1), t)),
     (r"\blast\s+month\b", _last_month),
+    *_IBA,
     # a bare month is past-biased ("in May" asked in February: last May) and counts only after
     # one of these words, with a year, or before Hindi "mein": "what may break" is no month
     (rf"\b(?:in|during|from|of)\s+({_M})(?:\s+(\d{{4}}))?(?![\w-])(?!\s*\d)", _in_month),
@@ -270,6 +428,7 @@ _RULES = [  # first match wins. "last week" is the Monday-to-Sunday week before 
      lambda m, t: (_monday(_day(m[1], t)), _monday(_day(m[1], t)) + 6 * _D)),
     (rf"\b(?:on\s+)?({_DATE})", _on_day),
     *_INDIC,
+    *_ZH,
 ]
 _RULES = [(re.compile(p, re.I), f) for p, f in _RULES]
 
