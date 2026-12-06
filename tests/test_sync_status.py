@@ -80,6 +80,7 @@ def test_second_probe_opens_nothing_and_a_change_is_reread(tmp_path, monkeypatch
     assert sync_copies.unreadable(d) == 0 and len(opens) == 1
 
 
+@pytest.mark.perf  # timing: a busy CI runner can make the second probe slower; behaviour is above
 def test_perf_note_two_probes_on_3000_files(tmp_path, capsys):
     import time
     for i in range(3000):
