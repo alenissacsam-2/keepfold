@@ -191,3 +191,10 @@ def test_only_the_last_chats_are_remembered(dead, monkeypatch):
         hook.answer(_payload(session_id=f"k-{i}"), budget=0.1)
     state = json.loads(Path.home().joinpath(".keepfold", "team-hook.json").read_text("utf-8"))
     assert list(state) == ["k-2", "k-3", "k-4"]
+
+
+def test_the_hook_goes_through_the_pinned_opener_and_refuses_the_metadata_address():
+    from keepfold import egress as core
+    with pytest.raises(core.EgressDenied) as e:  # an IP literal: refused before any connect
+        hook.post("https://169.254.169.254", "kft_" + "a" * 43, None, hook.HOOK_PATH, "{}")
+    assert e.value.reason == "link_local"

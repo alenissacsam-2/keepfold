@@ -444,11 +444,11 @@ class _NoData(urllib.request.DataHandler):
         raise EgressDenied("https_only")
 
 
-def opener(*handlers) -> urllib.request.OpenerDirector:
+def opener(*handlers, context=None) -> urllib.request.OpenerDirector:
     """A sync urllib opener that sends https only (http is refused unless `req.policy.allow_http`;
     file, ftp, data and any other scheme always are), never through a proxy, never follows a
     redirect, with each connection pinned to the address that passed `Policy` (set `req.policy`;
-    none means strict)."""
+    none means strict). `context`: the ssl context for https (a pinned CA); none: the default."""
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHTTPHandler,
-                                       _NoFile, _NoFTP,
-                                       _NoData, NoRedirect, _PinnedHTTPSHandler, *handlers)
+                                       _NoFile, _NoFTP, _NoData, NoRedirect,
+                                       _PinnedHTTPSHandler(context=context), *handlers)

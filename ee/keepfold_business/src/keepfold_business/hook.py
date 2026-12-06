@@ -12,12 +12,15 @@ chat in either state gets no nudge again. A chat the server already primed is ne
 
 from __future__ import annotations
 
-import http.client
 import json
 import sys
 import threading
+import urllib.error
+import urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlsplit
+
+from keepfold import egress as core
 
 BUDGET = 3.0  # seconds, as the core hook's
 HOOK_PATH = "/api/team/hook"
@@ -32,15 +35,20 @@ def post(mcp_url: str, token: str, ca: str | None, path: str, body: str,
     certificate that does not match, a timeout) or http.client.HTTPException."""
     from keepfold_business import bridge
     u = urlsplit(mcp_url)
-    conn = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=timeout,
-                                       context=bridge._tls(ca))
+    # the core opener: https only, no proxy, no redirect, the connect pinned to a checked address
+    # (a team server is inside the network, so not public_only; link-local stays refused)
+    req = urllib.request.Request(
+        f"https://{u.netloc.rpartition('@')[2]}{path}", body.encode("utf-8"), {
+            "Authorization": f"Bearer {token}", "Content-Type": "application/json"}, method="POST")
+    req.policy = core.Policy(public_only=False)
     try:
-        conn.request("POST", path, body.encode("utf-8"), {
-            "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-        r = conn.getresponse()
-        return r.status, r.read().decode("utf-8", "replace")
-    finally:
-        conn.close()
+        with core.opener(context=bridge._tls(ca)).open(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:  # a 401 or 403 is an answer, as with http.client
+        with e:
+            return e.code, e.read().decode("utf-8", "replace")
+    except urllib.error.URLError as e:  # a refused or failed connect: an OSError, as before
+        raise (e.reason if isinstance(e.reason, OSError) else e) from None
 
 
 def _state() -> dict:
