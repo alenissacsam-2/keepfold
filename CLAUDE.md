@@ -23,6 +23,7 @@
   - escape it in cards, `Today.md` and the dashboard, and strip links and images;
   - the dashboard keeps CSP `default-src 'none'`.
 
+- **Only `keepfold clip`, and `keepfold_clip` when `web.agent_fetch` is on, fetch web pages, and only through `webfetch`.**
 - **Only `keepfold model download` fetches the embedding model** (into `~/.keepfold/models`). Tool calls never download; tests inject a fake embedder and need no model.
 - **The `mcp` SDK is 2.x.** FastMCP was renamed `MCPServer` there, so do not copy 1.x `from mcp.server.fastmcp import FastMCP` examples.
 - **The Claude desktop config lives at `%LOCALAPPDATA%\Claude-Data\<profile>\claude_desktop_config.json`** for the Store app, not at `%APPDATA%\Claude`.

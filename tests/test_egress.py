@@ -169,3 +169,19 @@ def test_summary_is_one_line_per_outside_destination():
     assert len(plugin) == 1 and "you say yes, or when you connect Claude Code" in plugin[0]
     assert all(not e.dest.startswith("localhost") for e in outside)
     assert any(s.startswith("github.com") for s in lines)
+
+
+def test_doctor_names_the_web_fetcher_and_its_switch():
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+    r = CliRunner().invoke(app, ["doctor", "--privacy"])
+    line = next(s for s in r.output.splitlines() if "the site you ask for" in s)
+    assert "keepfold clip" in line and "web.agent_fetch" in line
+
+
+def test_only_the_web_fetcher_may_send_plain_http():
+    """`allow_http` is a privilege: webfetch.py (which says so to the person) is the one caller."""
+    users = [p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")
+             if "allow_http=True" in p.read_text(encoding="utf-8")]
+    assert users == ["webfetch.py"]

@@ -20,7 +20,7 @@ from conftest import FakeEmbed
 from test_egress import NET_COMMANDS, NET_VERBS
 from test_egress_runtime import offline  # noqa: F401  (fixture)
 
-from keepfold import cloudllm, egress, semantic, update, voice_memos
+from keepfold import cloudllm, egress, semantic, update, voice_memos, webfetch
 from keepfold.app import server, status, targets, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -123,6 +123,19 @@ def cloud_on(e):
     cloud_run(e)
 
 
+def web_off(e):
+    _config(LOCAL_ONLY + "web:\n  agent_fetch: false\n")
+    assert not webfetch.agent_fetch_on()
+    tick_passes(e)  # no background pass fetches a page
+
+
+def web_on(e):
+    _config(LOCAL_ONLY + "web:\n  agent_fetch: true\n")
+    assert webfetch.agent_fetch_on()
+    with pytest.raises(webfetch.WebFetchError):  # `keepfold clip` or the agent tool: offline here
+        webfetch.fetch("http://example.com/")
+
+
 # ---- click-only entries: no click, nothing; the click, its attempt -----------------------------
 
 def no_click(e):
@@ -170,6 +183,7 @@ def click_targets(e, monkeypatch):
 SWITCHES = {
     "update.py": (update_off, update_on),
     "cloudllm.py": (cloud_off, cloud_on),
+    "webfetch.py": (web_off, web_on),
     "app/wizard.py": (no_click, click_wizard),
     "voice_memos.py": (no_click, click_voice),
     "semantic.py": (no_click, click_semantic),
@@ -177,6 +191,7 @@ SWITCHES = {
     "app/targets.py": (no_click, click_targets),
 }
 WANT = {"update.py": "api.github.com", "cloudllm.py": "api.openai.com",
+        "webfetch.py": "example.com",
         "app/wizard.py": "registry.ollama.ai", "voice_memos.py": "pip install",
         "semantic.py": "huggingface.co",
         "cli.py": "marketplace add", "app/targets.py": "marketplace add"}
@@ -218,11 +233,15 @@ def test_switch_off_means_no_attempt_and_on_means_one(module, env, monkeypatch):
 def test_allowed_reads_each_switch_and_fails_closed(env):
     assert egress.allowed("update.py") and not egress.allowed("cloudllm.py")  # the defaults
     assert not egress.allowed("app/wizard.py")  # a click entry never runs by itself
+    assert not egress.allowed("webfetch.py")  # web.agent_fetch is off until it is true
     assert egress.allowed("localllm.py")  # loopback: nothing leaves
     _config("app:\n  update_check: false\nbrowse:\n  cloud_processing: true\n")
     assert not egress.allowed("update.py") and egress.allowed("cloudllm.py")
     _config("app: [unclosed\n")  # unreadable: every switch off
     assert not egress.allowed("update.py") and not egress.allowed("cloudllm.py")
+    assert not egress.allowed("webfetch.py")
+    _config("web:\n  agent_fetch: true\n")
+    assert egress.allowed("webfetch.py")
     with pytest.raises(KeyError):
         egress.allowed("nowhere.py")
 
@@ -387,8 +406,9 @@ def test_the_badge_says_local_only_or_names_what_is_on_and_counts_the_apps(tmp_p
     apps = "Connected AI apps: "
     assert badges[0] == [False, "local-badge", "Local only", apps + "2"]
     assert badges[1] == [False, "local-badge egress-on", "Local, plus update check", apps + "0"]
-    assert badges[2] == [False, "local-badge egress-on", "Local, plus update check and cloud model",
-                         apps + "1"]
+    # an entry the badge has no short word for (webfetch.py) shows its destination
+    assert badges[2] == [False, "local-badge egress-on", "Local, plus update check and cloud "
+                         "model and the site you ask for", apps + "1"]
     assert badges[3][0] is True and badges[4][0] is True  # no route yet: no badge
     by = {e.module: p for e, p in zip(egress.REGISTRY, panel, strict=True)}
     assert by["update.py"][:2] == ["github.com", "On"]

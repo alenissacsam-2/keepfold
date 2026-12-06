@@ -471,6 +471,8 @@ Once a local model runs (Ollama or LM Studio; Qwen 3.5 2B is enough), talk with 
   `cloudllm: {provider: openrouter, model: <model>, api_key_env: OPENROUTER_API_KEY}`
   Providers: `openai`, `openrouter`, `gemini`, `anthropic`, or your own `https://` `base_url`. At most `max_items` calls a run (default 500); each run adds a counts-only line to `.keepfold/cloud-log.jsonl`.
 
+**Web pages.** `web.agent_fetch: true` (under `web:` in `~/.keepfold/config.yaml`; default `false`) lets an AI app ask Keepfold to fetch a web page for you. It is off until you set it. Your own `keepfold clip` does not need it. Pages come only from public sites on port 80 or 443, never from an address inside your network, and Keepfold ignores your proxy setting for them (see NETWORK.md).
+
 **Google activity.** `keepfold browse import --takeout <Takeout zip or folder>` also reads your Google Search, YouTube and Chrome activity (Takeout → My Activity, as HTML or JSON), through the same filter. `keepfold import <the .zip>` does the same. Rows on days your browsers already hold are skipped, so nothing counts twice.
 
 ---

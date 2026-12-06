@@ -124,3 +124,21 @@ def test_the_app_status_board_makes_no_outbound_connection(vault, offline):
         srv.server_close()
     assert d["connects"] and all(isinstance(x, str) for x in d["connects"])
     assert not offline, "outbound connections:\n" + "\n".join(f"{h}\n{st}" for h, st in offline)
+
+
+def test_the_web_fetcher_refuses_an_inside_address_before_any_lookup_or_connect(offline):
+    from keepfold import webfetch
+    for url in ("http://127.0.0.1/", "http://[::1]/", "https://169.254.169.254/",
+                "http://10.0.0.1/"):
+        with pytest.raises(webfetch.WebFetchError, match="private or internal"):
+            webfetch.fetch(url)
+    assert not offline, "outbound connections:\n" + "\n".join(f"{h}\n{st}" for h, st in offline)
+
+
+def test_the_web_fetcher_reaches_the_resolver_only_for_a_name_and_nothing_connects(offline):
+    """A name is looked up once (the guard records and refuses it): the fetch ends in a plain
+    sentence, and no socket is opened."""
+    from keepfold import webfetch
+    with pytest.raises(webfetch.WebFetchError, match="could not find that site"):
+        webfetch.fetch("http://pages.example/a")
+    assert [h for h, _ in offline] == ["pages.example"]

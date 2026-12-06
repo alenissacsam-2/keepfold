@@ -274,6 +274,44 @@ def test_a_bare_opener_does_not_follow_a_redirect(monkeypatch):
     assert len(sent) == 1  # only the first hop was sent
 
 
+def test_a_policy_with_allow_http_pins_plain_http_the_same_way(monkeypatch):
+    """The web fetcher's hook: http goes through the same check and connect, never around it."""
+    net = Net(monkeypatch, [PUBLIC])
+    with pytest.raises(urllib.error.URLError):  # no real server: the recorder's socket is unbound
+        _open("http://page.example/x", allow_http=True)
+    assert net.connected == [(PUBLIC, 80)] and net.looked_up == ["page.example"]
+    net = Net(monkeypatch, ["169.254.169.254"])
+    with pytest.raises(urllib.error.URLError) as e:
+        _open("http://page.example/x", allow_http=True)
+    assert e.value.reason.reason == "link_local" and net.connected == []
+    net = Net(monkeypatch, [PUBLIC])  # the default policy still refuses http, before any lookup
+    with pytest.raises(egress.EgressDenied, match="https_only"):
+        _open("http://page.example/x")
+    with pytest.raises(egress.EgressDenied, match="https_only"):
+        _open("http://page.example/x", public_only=False, hosts=("page.example",))
+    assert net.looked_up == [] and net.connected == []
+
+
+def test_a_policy_deadline_cuts_a_connect_and_track_collects_sockets(monkeypatch):
+    import time
+    net = Net(monkeypatch, [PUBLIC])
+    with pytest.raises(urllib.error.URLError) as e:  # already past: no connect is tried
+        _open("http://page.example/", allow_http=True, deadline=time.monotonic() - 1)
+    assert isinstance(e.value.reason, TimeoutError) and net.connected == []
+    seen = []
+
+    def connect(address, timeout=None, source_address=None):
+        seen.append(timeout)
+        return socket.socket()
+    monkeypatch.setattr(socket, "create_connection", connect)
+    track = []
+    with pytest.raises(urllib.error.URLError):  # the recorder's socket is not connected: the
+        _open("http://page.example/", allow_http=True,  # request fails, but connect() ran
+              deadline=time.monotonic() + 3, track=track)
+    assert seen and 0 < seen[0] <= 1  # the open() timeout of 1 s is below the 3 s left
+    assert len(track) == 1 and isinstance(track[0], socket.socket)
+
+
 # ---- the cloud model, with the guard on -----------------------------------------------------
 
 CLOUD = {"cloudllm": {"provider": "custom", "model": "m", "base_url": "https://cloud.example/v1",

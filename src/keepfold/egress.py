@@ -16,6 +16,7 @@ import logging
 import socket
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -67,6 +68,11 @@ REGISTRY: tuple[Egress, ...] = (
     Egress("app/targets.py", "github.com (through Claude Code)",
            "Claude Code's download of the Keepfold plugin",
            "when you connect Claude Code in Connect AI apps", switch="click"),
+    Egress("webfetch.py", "the site you ask for",
+           "the address of a web page you ask Keepfold to save (public sites only, with a "
+           "Keepfold user agent, and no cookies, sign in or notes)",
+           "when you run `keepfold clip`, and when an AI app asks for a page if you turned on "
+           "web.agent_fetch", switch="web.agent_fetch"),
     Egress("localllm.py", "localhost (Ollama or LM Studio)",
            "your question and the notes it needs, to the local model on this PC",
            "when you use Chat or a local-model feature", loopback=True),
@@ -352,9 +358,15 @@ def host_allowed(host: str, hosts: tuple[str, ...]) -> bool:
 @dataclass(frozen=True)
 class Policy:
     """What one outbound request may reach. The default is the strict one: public addresses only,
-    any host. `hosts` is an allowlist of names (None: any name)."""
+    any host, https only. `hosts` is an allowlist of names (None: any name). `allow_http` lets a
+    plain http request through the same pin (the web fetcher). `deadline` is a time.monotonic()
+    value after which no connect is tried and a connect's timeout is cut to the time left;
+    `track`, when a list, collects each socket connected so a watchdog can cut it off."""
     public_only: bool = True
     hosts: tuple[str, ...] | None = None
+    allow_http: bool = False
+    deadline: float | None = None
+    track: list | None = None
 
 
 def _pin(policy: Policy):
@@ -364,6 +376,11 @@ def _pin(policy: Policy):
             raise EgressDenied("host_not_allowed")
         last: OSError | None = None
         for a in check(host, port, public_only=policy.public_only):
+            if policy.deadline is not None:
+                left = policy.deadline - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError("deadline")
+                timeout = min(timeout, left) if isinstance(timeout, int | float) else left
             try:
                 return socket.create_connection((a, port), timeout, source_address)
             except OSError as e:
@@ -372,17 +389,35 @@ def _pin(policy: Policy):
     return create
 
 
+def _conn(cls, policy: Policy):
+    class Conn(cls):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self._create_connection = _pin(policy)
+
+        def connect(self):
+            super().connect()
+            if policy.track is not None:  # urllib drops `self.sock` once the reply starts
+                policy.track.append(self.sock)
+    return Conn
+
+
 class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     """https only through `_pin`. A request carries its `Policy` as `req.policy` (none: strict)."""
 
     def https_open(self, req):
         policy = getattr(req, "policy", None) or Policy()
+        return self.do_open(_conn(http.client.HTTPSConnection, policy), req, context=self._context)
 
-        def conn(host, **kw):
-            c = http.client.HTTPSConnection(host, **kw)
-            c._create_connection = _pin(policy)
-            return c
-        return self.do_open(conn, req, context=self._context)
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    """http is refused unless the request's `Policy` has `allow_http`; then it is pinned too."""
+
+    def http_open(self, req):
+        policy = getattr(req, "policy", None) or Policy()
+        if not policy.allow_http:
+            raise EgressDenied("https_only")
+        return self.do_open(_conn(http.client.HTTPConnection, policy), req)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -392,11 +427,6 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
-
-
-class _NoHTTP(urllib.request.HTTPHandler):
-    def http_open(self, req):
-        raise EgressDenied("https_only")
 
 
 class _NoFile(urllib.request.FileHandler):
@@ -415,8 +445,10 @@ class _NoData(urllib.request.DataHandler):
 
 
 def opener(*handlers) -> urllib.request.OpenerDirector:
-    """A sync urllib opener that sends https only (http, file, ftp and data are refused, as is
-    any other scheme), never through a proxy, never follows a redirect, with each connection
-    pinned to the address that passed `Policy` (set `req.policy`; none means strict)."""
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoHTTP, _NoFile, _NoFTP,
+    """A sync urllib opener that sends https only (http is refused unless `req.policy.allow_http`;
+    file, ftp, data and any other scheme always are), never through a proxy, never follows a
+    redirect, with each connection pinned to the address that passed `Policy` (set `req.policy`;
+    none means strict)."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHTTPHandler,
+                                       _NoFile, _NoFTP,
                                        _NoData, NoRedirect, _PinnedHTTPSHandler, *handlers)
