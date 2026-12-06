@@ -386,6 +386,28 @@ def test_an_allow_all_filter_serves_the_canaries(marked, tmp_path, monkeypatch):
     assert "kfcanary-body" in out["backup"].lower()
 
 
+def test_a_cached_home_is_not_served_once_marked(root, monkeypatch):
+    """The app keeps one HomeCache per vault and answers from it while no file changed; marking
+    changes none of the files it scans, so a vault marked while the app runs must still serve
+    none of the pages, feed or brain it holds."""
+    from keepfold.home import HomeCache
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    plant(root)
+    cache = HomeCache(Vault(root))
+    assert CANARY in json.dumps(cache.get(False)).lower()  # built and kept
+    v = cache.get(False)["v"]
+    seams.mark(root, {"team": "t-test", "kind": "personal"})
+    for private in (False, True):
+        with pytest.raises(VaultError):
+            cache.get(private)
+        with pytest.raises(VaultError):
+            cache.delta(v, private)
+    # nothing built is left in memory (the folder listing it scanned holds file names only)
+    assert cache._data is None and not cache._items and not any(cache._homes.values())
+    register(monkeypatch, "test_failclosed:AllowAll")  # opened to the caller: it builds again
+    assert CANARY in json.dumps(cache.get(False)).lower()
+
+
 def test_a_fresh_cached_chat_index_is_not_served_once_marked(marked):
     """Chat keeps an index per vault and reuses it unrefreshed for FRESH seconds ("#" list); a
     vault marked inside that window must still serve none of the pages it holds."""

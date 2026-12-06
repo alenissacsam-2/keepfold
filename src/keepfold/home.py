@@ -33,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import brainmap, dashboard, flags, planner, recall_log, semantic, topics
+from keepfold import brainmap, dashboard, flags, planner, recall_log, seams, semantic, topics
 from keepfold.access import Audience, audience_of_note, audience_of_study, may_see
 from keepfold.browse import store
 from keepfold.catalog import CATALOG
@@ -195,6 +195,9 @@ class HomeCache:
         self.vault = vault
         self._clock = clock or (lambda: datetime.now(UTC))
         self._lock = threading.Lock()
+        self._reset()
+
+    def _reset(self) -> None:
         # kind -> (its listing, {relpath: ((mtime_ns, size), Note)}, its notes in order)
         self._notes: dict[str, tuple] = {}
         self._memo: dict = {}  # dashboard.build_data's
@@ -306,6 +309,13 @@ class HomeCache:
         return out
 
     def _current(self, private: bool) -> dict:
+        try:
+            seams.check(self.vault.root, "read")
+        except VaultError:
+            # a business vault: keep none of its pages. Marking changes no file the scan reads,
+            # so without this the kept home would go on being served
+            self._reset()
+            raise
         now = self._clock()
         scan = _scan(self.vault.root, local_day(now))
         v = _hash(scan)
