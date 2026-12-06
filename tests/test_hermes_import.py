@@ -186,6 +186,16 @@ def test_a_session_that_grew_updates_its_page(root_plain, hh):
     assert "networks exam" in Vault(root_plain).read("resource", pid).body
 
 
+def test_a_broken_timestamp_skips_the_turn_not_the_import(root_plain, hh):
+    with closing(sqlite3.connect(hh / "state.db")) as con:
+        con.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES "
+                    "('s1', 'user', 'A turn from the far future', 1e15)")
+        con.commit()
+    r = _go(root_plain, hh)
+    (pid,) = _pages(root_plain, "resource")
+    assert r["imported"] >= 1 and "far future" not in Vault(root_plain).read("resource", pid).body
+
+
 def test_dry_run_writes_nothing_and_leaves_hermes_alone(root_plain, hh):
     snap = {p: p.read_bytes() for p in hh.rglob("*") if p.is_file()}
     before = {p: p.read_bytes() for p in root_plain.rglob("*") if p.is_file()}

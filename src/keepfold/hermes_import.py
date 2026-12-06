@@ -288,7 +288,9 @@ def sessions(home: Path) -> tuple[list[tuple[str, list[tuple[str, str]]]], Count
                 for sid, ts, text in con.execute(
                         "SELECT session_id, timestamp, content FROM messages WHERE role = 'user'"
                         f"{live}{squash} ORDER BY timestamp, id"):
-                    if isinstance(text, str) and text.strip() and isinstance(ts, int | float):
+                    # seconds, as Hermes writes them; a broken stamp skips the turn, not the run
+                    if (isinstance(text, str) and text.strip() and isinstance(ts, int | float)
+                            and 0 < ts < 4e9):
                         turns.setdefault(sid, []).append((_iso(ts), text))
         except sqlite3.Error as e:
             raise VaultError("invalid_argument", f"Cannot read {DB}: {e}") from None
@@ -304,6 +306,12 @@ def _add_sessions(vault: Vault, home: Path, dry: bool, r: dict, settings) -> Non
         r["reasons"][why] = r["reasons"].get(why, 0) + n
     if not found:
         return
+    # the app's own chat import writes the same ledger: one pass at a time
+    with vault.job_lock(chat_import.LOCK, 0, chat_import.BUSY):
+        _land_sessions(vault, found, dry, r, settings)
+
+
+def _land_sessions(vault: Vault, found: list, dry: bool, r: dict, settings) -> None:
     evlog, ctx = EventLog(vault), chat_import.Ctx(vault, settings)
     ledger = chat_import._ledger(evlog.iter_events())
     for sid, turns in found:
