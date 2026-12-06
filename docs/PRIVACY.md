@@ -213,3 +213,5 @@ Everything above is about Keepfold on your own computer, and none of it changes.
 ## Reporting a problem
 
 To report a security or privacy problem, use GitHub's private vulnerability reporting, as [SECURITY.md](../SECURITY.md) explains. Never open a public issue for a privacy bug.
+
+For a security review, see the [trust centre](trust/README.md): the shared responsibility model, the AI-CAIQ answers and the control list, each line tied to the code that backs it.
