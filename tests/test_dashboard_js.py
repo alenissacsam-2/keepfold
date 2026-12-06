@@ -66,11 +66,17 @@ const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', 
   '--disable-background-networking', '--mute-audio', '--window-size=1400,900', 'about:blank'], { stdio: 'ignore' });
 const out = { errors: [], scopes: {}, walk: {} };
 let cur = 'load';
-// a page that hangs must not hold node and the browser until pytest's timeout: kill both
-setTimeout(() => {
+// a page that hangs must not hold node and the browser until pytest's timeout: kill both. The
+// limit is on one step with no progress (cur changes at every step), not on the whole run: the
+// sweep clicks ~460 controls, which takes 110 s on a fast machine and over 300 s on a loaded CI
+// runner, and a slow run is not a hung one
+let seen = cur, since = Date.now();
+setInterval(() => {
+  if (cur !== seen) { seen = cur; since = Date.now(); return; }
+  if (Date.now() - since < (cfg.limit || 300) * 1000) return;
   try { proc.kill(); } catch (e) { /* already gone */ }
-  process.stdout.write(J({ fatal: `watchdog: no finish in ${cfg.limit || 300} s (at ${cur})` }) + '\n', () => process.exit(3));
-}, (cfg.limit || 300) * 1000).unref();
+  process.stdout.write(J({ fatal: `watchdog: no progress in ${cfg.limit || 300} s (at ${cur})` }) + '\n', () => process.exit(3));
+}, 250).unref();
 (async () => {
   // a cold CI runner can take well over 20 s to start the browser; an empty file means "not yet"
   let port = null;
@@ -498,7 +504,8 @@ def _run(tmp_path, page: Path | None, **cfg) -> dict:
         "browser": BROWSER, "profile": str(run / "profile"), "page": str(page or ""),
         "helpers": str(run / "helpers.js"), **cfg}), encoding="utf-8")
     r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
-                       text=True, encoding="utf-8", timeout=600, env=BROWSER_ENV)
+                       text=True, encoding="utf-8", env=BROWSER_ENV,
+                       timeout=1200)  # a last resort: the driver's watchdog ends a hang
     # Node 22-24 on Windows can abort in process.exit while the browser's pipe or socket handle
     # closes (libuv's `!(handle->flags & UV_HANDLE_CLOSING)` in src\win\async.c), after the
     # result line was flushed; that crash is forgiven, a cut-off result still fails to parse
@@ -569,6 +576,12 @@ def test_every_control_does_something_visible(tmp_path, demo_page):
                 assert not bad["check"], where
     assert dead == []
     assert copies >= 10
+
+
+def test_the_watchdog_ends_a_step_that_makes_no_progress(tmp_path, demo_page):
+    # (a cold browser start may use up the 10 s itself: either way a stuck step is ended and named)
+    with pytest.raises(AssertionError, match=r"no progress in 10 s \(at (load|probe)\)"):
+        _run(tmp_path, demo_page, probe="new Promise(() => {})", limit=10)
 
 
 def test_tab_reaches_every_control_with_a_focus_ring(tmp_path, demo_page):
