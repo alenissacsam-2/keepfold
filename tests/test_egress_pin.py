@@ -34,7 +34,7 @@ PUBLIC = "93.184.216.34"
     ("64:ff9b::a00:1", "not_public"), ("::ffff:10.0.0.1", "not_public"),
     ("64:ff9b::c0a8:101", "not_public"), ("[64:ff9b::a00:1]", "not_public"),
     # IPv6 that is not global unicast, 6to4 (IPv4 in bits 16 to 47) and Teredo (2001::/32)
-    ("fec0::1", "not_public"), ("::10.0.0.1", "not_public"), ("::a9fe:a9fe", "not_public"),
+    ("fec0::1", "not_public"), ("::10.0.0.1", "not_public"), ("::a9fe:a9fe", "link_local"),
     ("2002:c0a8:101::1", "not_public"), ("2002:a9fe:a9fe::1", "link_local"),
     ("2002:7f00:1::1", "loopback"), ("2001:0:4136:e378:8000:63bf:3fff:fdd2", "not_public"),
     # metadata addresses outside 169.254/16
@@ -59,7 +59,7 @@ def test_link_local_is_refused_even_when_private_addresses_are_allowed():
         assert egress.denied(ok, public_only=False) is None, ok
     for no in ("169.254.169.254", "fe80::1", "64:ff9b::a9fe:a9fe", "::ffff:169.254.1.1",
                "fd00:ec2::254", "0.0.0.0", "224.0.0.1", "100.100.100.200", "192.0.0.192",
-               "2002:a9fe:a9fe::1", "64:ff9b::c000:c0"):
+               "2002:a9fe:a9fe::1", "64:ff9b::c000:c0", "::a9fe:a9fe"):
         assert egress.denied(no, public_only=False), no
 
 

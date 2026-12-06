@@ -279,10 +279,11 @@ class EgressDenied(OSError):
 
 
 def inner_v4(ip):
-    """The IPv4 address inside a NAT64 (64:ff9b::/96), IPv4-mapped (::ffff:0:0/96) or 6to4
-    (2002::/16, the IPv4 is bits 16 to 47) address, so a private or metadata address cannot hide
-    in IPv6 clothes; any other address as it is. (Teredo, 2001::/32, hides its IPv4 xor-ed;
-    Python counts the whole block as not global, so `public_only` refuses it.)"""
+    """The IPv4 address inside a NAT64 (64:ff9b::/96), IPv4-mapped (::ffff:0:0/96), 6to4
+    (2002::/16, the IPv4 is bits 16 to 47) or IPv4-compatible (::a.b.c.d, all of ::/96 but ::
+    and ::1) address, so a private or metadata address cannot hide in IPv6 clothes; any other
+    address as it is. (Teredo, 2001::/32, hides its IPv4 xor-ed; Python counts the whole block
+    as not global, so `public_only` refuses it.)"""
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped:
             return ip.ipv4_mapped
@@ -290,6 +291,8 @@ def inner_v4(ip):
             return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
         if ip in SIX_TO_FOUR:
             return ipaddress.IPv4Address((int(ip) >> 80) & 0xFFFFFFFF)
+        if int(ip) >> 32 == 0 and int(ip) > 1:  # :: and ::1 keep their own meaning
+            return ipaddress.IPv4Address(int(ip))
     return ip
 
 
@@ -298,7 +301,7 @@ def denied(addr: str, *, public_only: bool) -> str | None:
     (169.254/16, fe80::/10), the metadata addresses outside it (AWS IPv6, Alibaba, Oracle), the
     unspecified address and multicast are refused always; `public_only` (a URL somebody else
     chose) also refuses loopback, private and every other non-global address, and any IPv6
-    address outside global unicast (2000::/3), which keeps out fec0::/10 and ::a.b.c.d."""
+    address outside global unicast (2000::/3), which keeps out fec0::/10."""
     try:
         ip = inner_v4(ipaddress.ip_address(addr.split("%")[0].strip("[]")))
     except ValueError:
