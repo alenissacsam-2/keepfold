@@ -179,12 +179,13 @@ def test_a_device_without_the_key_refuses_imports_and_restores_until_it_has_it(
     a_keys = tombstone.export_keys()
 
     _device(monkeypatch, tmp_path / "b-home")  # the vault synced, the key not
-    for call in (lambda: importers.import_notes(v, notes),
-                 lambda: backup.restore(zp, tmp_path / "r")):
-        with pytest.raises(VaultError) as e:
-            call()
-        assert e.value.code == "key_missing" and "key this device does not have" in str(e.value)
-    assert not (tmp_path / "r").exists() and not list(tmp_path.glob("r.partial-*"))
+    with pytest.raises(VaultError) as e:
+        importers.import_notes(v, notes)
+    assert e.value.code == "key_missing" and "key this device does not have" in str(e.value)
+    assert "keepfold retire-key" in str(e.value)  # the way out is named
+    warned: list[str] = []  # a restore is not refused: the zip's forgets were swept before it
+    assert _holding(backup.restore(zp, tmp_path / "r0", warn=warned), "siddiqui") == []
+    assert len(warned) == 1 and "retire-key" in warned[0]
     assert list(EventLog(v).iter_events())  # reads still work
     assert not list((root / "resources").glob("*.md"))
 
@@ -207,6 +208,80 @@ def test_a_device_without_the_key_refuses_imports_and_restores_until_it_has_it(
         tombstone.import_keys(b"short")
 
 
+def test_a_lost_key_does_not_lock_restores_and_imports_for_ever(root, tmp_path, monkeypatch):
+    notes = tmp_path / "Notes"
+    notes.mkdir()
+    (notes / "Therapy plan.md").write_text(
+        "# Therapy plan\n\nSessions with Dr Farah Siddiqui every second Tuesday.\n", "utf-8")
+    v = Vault(root)
+    assert importers.import_notes(v, notes)["new"] == 1
+    (plan,) = (root / "resources").glob("*.md")
+    forget.forget(v, plan.stem, also=("Farah Siddiqui",))  # device A
+    zp = backup.backup(root)
+    (a_key,) = tombstone.keys()
+
+    _device(monkeypatch, tmp_path / "b-home")  # device B: fresh home, A's laptop is dead
+    warned: list[str] = []
+    r = Vault(backup.restore(zp, tmp_path / "restored", warn=warned))
+    assert len(warned) == 1 and tombstone.key_id(a_key) in warned[0]
+    with pytest.raises(VaultError) as e:  # an import is still refused ...
+        importers.import_notes(r, notes)
+    assert e.value.code == "key_missing" and tombstone.key_id(a_key) in str(e.value)
+    with pytest.raises(VaultError, match="does not need"):  # only a key the ledger names
+        tombstone.retire(r, ["0" * 16])
+    assert tombstone.retire(r, tombstone.lost(r)) == [tombstone.key_id(a_key)]  # ... until retired
+    assert tombstone.lost(r) == [] and len(tombstone.keys()) == 1  # B minted its own key
+    assert importers.import_notes(r, notes)["new"] == 1  # the cost: A's phrase came back
+    (again,) = (r.root / "resources").glob("*.md")
+    forget.forget(r, again.stem, also=("Farah Siddiqui",))  # a forget on B still blocks
+    assert importers.import_notes(r, notes)["reasons"].get(sources.FORGOTTEN) == 1
+    assert not list((r.root / "resources").glob("*.md"))
+    assert tombstone.retire(r, []) == []  # nothing left to retire
+
+
+def test_a_forget_newer_than_the_zip_under_a_lost_key_still_refuses_the_restore(
+        root, tmp_path, monkeypatch):
+    v = Vault(root)
+    _seed(v)
+    forget.forget(v, "bike-notes", also=(PHRASE,))
+    zp = backup.backup(root)
+    forget.forget(v, "lc-1")  # after the zip, under device A's key
+    a_key = tombstone.key_id(tombstone.keys()[0])
+
+    _device(monkeypatch, tmp_path / "b-home")
+    with pytest.raises(VaultError) as e:
+        backup.restore(zp, tmp_path / "restored", ledger_from=root)
+    assert e.value.code == "key_missing" and a_key in str(e.value) and "retire-key" in str(e.value)
+    assert not (tmp_path / "restored").exists() and not list(tmp_path.glob("restored.partial-*"))
+    # the zip alone goes ahead; once the key is retired here the newer forget no longer stops it
+    assert backup.restore(zp, tmp_path / "plain")
+    tombstone.retire(Vault(root), [a_key])
+    assert backup.restore(zp, tmp_path / "restored", ledger_from=root)
+
+
+def test_a_ledger_event_without_a_key_name_locks_nothing_and_a_partial_key_set_still_applies(
+        root, tmp_path, monkeypatch):
+    v = Vault(root)
+    assert tombstone.of([{"id": "01ABC", "kind": "redact", "payload": {"fp": []}}]).missing == set()
+    assert tombstone.of([{"id": "01ABD", "kind": "redact",
+                          "payload": {"fp": [], "key": "not a key id"}}]).missing == set()
+    forget.forget(v, _seed(v), also=(PHRASE,))  # under A's key
+    month = next((root / "events").glob("*/*"))
+    late = {"id": "01KZZZZZZZZZZZZZZZZZZZZZZ1", "key": "b2", "ts": "2026-12-06T10:00:00Z",
+            "day": "2026-12-06", "session": "cli", "kind": "log", "source": "self",
+            "payload": {"kind": "note_saved", "text": f"rode the {PHRASE} too"}, "schema": 1}
+    (month / "cli.sync-conflict-20261206-101010-ABCDEFG.jsonl").write_text(  # logged elsewhere
+        json.dumps(late) + "\n", "utf-8")
+    a_keys = tombstone.export_keys()
+    _device(monkeypatch, tmp_path / "b-home")
+    forget.forget(v, "lc-1")  # B's own key: the ledger names two keys, B holds one
+    assert len(tombstone.lost(v)) == 1
+    assert forget.reapply_due(v) == {}  # A's forget waits for its key; nothing runs again ...
+    tombstone.import_keys(a_keys)  # ... and the key's arrival applies it
+    assert tombstone.lost(v) == [] and forget.reapply_due(v)["events"] >= 1
+    assert _holding(root) == []
+
+
 def test_only_a_forget_writes_the_ledger(root):
     log = EventLog(Vault(root))
     for session, kind in (("cli", "redact"), ("redact", "log")):
@@ -216,7 +291,7 @@ def test_only_a_forget_writes_the_ledger(root):
 
 # ---- properties -------------------------------------------------------------------------------
 
-WORDS = ["alpha", "Beta", "gamma", "Pune", "350", "हम"]
+WORDS = ["alpha", "Beta", "gamma", "Pune", "350", chr(0x939) + chr(0x92E)]  # the last: Devanagari
 word = st.sampled_from(WORDS)
 phrase = st.lists(word, min_size=1, max_size=3).map(" ".join)
 # "Note " first: text, never a bare id or slug, which a redaction keeps as structure

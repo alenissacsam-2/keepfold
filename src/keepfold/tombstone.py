@@ -33,6 +33,13 @@ A device without a key the ledger names refuses every import (`load` raises key_
 cannot tell a forgotten phrase, and an import would bring it back into pages and events, and
 from there to every synced copy, where nothing could tell it apart later. Waiting for the key
 costs only time. Reads still work: events it cannot check are served as stored, with a warning.
+A key that is gone for good (a dead laptop, a Windows reinstall that broke DPAPI) must not lock
+imports for ever: `retire` (`keepfold retire-key <id>`) appends a ledger event that names it, and
+`of` then leaves it out of `missing`. It costs one thing: phrases forgotten under that key can
+come back through an import. A restore is never refused for a key the zip's own ledger names:
+those forgets were swept before the zip was written (`backup.restore` warns); it is refused only
+for a forget newer than the zip, copied in from the vault beside it, that names a key this
+device lacks.
 
 Every import path asks first: `chats.import_export` and `chat_import` (turns), `sources.run`
 (items), `browse.store.ingest` (visits). `forget` writes it (`add`) from the same sets it sweeps.
@@ -61,9 +68,12 @@ OLD_FILE = ".keepfold/tombstones.json"  # R17's plain hashes: deleted by the nex
 SESSION = KIND = "redact"
 MARK = "[forgotten]"  # forget.MARK
 KEY_BYTES = 32
+KID = re.compile(r"[0-9a-f]{16}")  # the shape of key_id()
 MISSING = ("This vault's forget list is locked with a key this device does not have, so "
            "Keepfold will not import here: an import could bring forgotten text back. Import on "
-           "the device where you forgot it.")
+           "the device where you forgot it. If that key is gone for good, run `keepfold "
+           "retire-key <id>` (the keys it lacks: {ids}); then phrases forgotten under that key "
+           "can come back through an import.")
 # event fields a redaction keeps as written: the ids levels, voids and the review fold over, at
 # any depth (a payload's `concept` too) ...
 FOLD = frozenset({"kind", "ref", "object", "also", "problem", "mistakes", "targets_mistakes",
@@ -73,7 +83,7 @@ KEEP = FOLD | {"id", "ts", "day", "session", "mode", "source", "schema", "predic
                "grader"}
 # letters, digits, and the combining marks of the scripts Keepfold reads (Indic, Arabic, Thai)
 _TOK = re.compile(
-    r"[\ẁ-ًͯ-ٟऀ-ॣ०-෿฀-๿‌‍]+")
+    r"[\w\u0300-\u036f\u064b-\u065f\u0900-\u0963\u0966-\u0dff\u0e00-\u0e7f\u200c\u200d]+")
 RESTAT_S = 2.0  # a vault's ledger is trusted this long in a process (events.RESTAT_S)
 _LEDGER: dict[Path, tuple[float, list[dict]]] = {}
 # ~/.keepfold: {vault folder: [ledger digest, {event file: stat key}]}, the event files this
@@ -352,6 +362,18 @@ def ledger(vault: Vault) -> list[dict]:
     return evs
 
 
+def names(payloads: Iterable[dict]) -> tuple[set[str], set[str]]:
+    """(the key ids the ledger `payloads` name, those they retire): only strings shaped like a
+    key id count, so an event with no key, or a made-up one, locks nothing."""
+    named, retired = set(), set()
+    for p in payloads:
+        if isinstance(k := p.get("key"), str) and KID.fullmatch(k):
+            named.add(k)
+        if isinstance(r := p.get("retired"), list):
+            retired |= {x for x in r if isinstance(x, str) and KID.fullmatch(x)}
+    return named, retired
+
+
 def of(events: Iterable[dict]) -> Tombstone:
     """The tombstone of ledger `events` under this device's keys (an unreadable key file: none),
     the same object while both are unchanged."""
@@ -365,9 +387,9 @@ def of(events: Iterable[dict]) -> Tombstone:
     ck = (tuple(sorted(evs)), ks)
     if (t := _OF.get(ck)) is None:
         have = set(map(key_id, ks))
+        named, retired = names(evs.values())
         t = Tombstone((x for p in evs.values() if isinstance(fp := p.get("fp"), list)
-                       for x in fp if isinstance(x, str)), ks,
-                      {str(p.get("key")) for p in evs.values()} - have)
+                       for x in fp if isinstance(x, str)), ks, named - have - retired)
         if len(_OF) > 16:
             _OF.clear()
         _OF[ck] = t
@@ -409,8 +431,44 @@ def load(vault: Vault) -> Tombstone:
     ledger names a key this device lacks (see the top)."""
     t = of(ledger(vault))
     if t.missing:
-        raise VaultError("key_missing", MISSING)
+        raise VaultError("key_missing", MISSING.format(ids=", ".join(sorted(t.missing))))
     return t
+
+
+def applicable(events: Iterable[dict], tomb: Tombstone) -> set[str]:
+    """The ids of the ledger `events` this device can apply: those under a key it holds or that
+    was retired, or under none."""
+    return {e["id"] for e in events if isinstance(e.get("payload"), dict)
+            and not names([e["payload"]])[0] & tomb.missing}
+
+
+def lost(vault: Vault) -> list[str]:
+    """The ids of the keys the ledger names that this device lacks and nobody retired."""
+    return sorted(of(ledger(vault)).missing)
+
+
+def retire(vault: Vault, ids: Iterable[str]) -> list[str]:
+    """Give up on keys that are gone for good: one ledger event (scope `retire`, no fingerprints,
+    this device's newest key, one minted when it has none) names them, so imports are no longer
+    refused for them. Only ids the ledger names and this device lacks count; VaultError
+    (invalid_argument) when one is not among them. The ids retired."""
+    from keepfold import forget
+    from keepfold.events import EventLog
+
+    _LEDGER.pop(vault.root, None)
+    ids, gone = sorted(set(ids)), lost(vault)
+    if bad := [i for i in ids if i not in gone]:
+        raise VaultError("invalid_argument", f"The forget list does not need {', '.join(bad)}. "
+                         f"The keys it lacks: {', '.join(gone) or 'none'}.")
+    if not ids:
+        return []
+    ks = keys()
+    key = ks[-1] if ks else _mint()
+    ev = EventLog(vault).append(session=SESSION, kind=KIND, source="self", fields={
+        "payload": {"fp": [], "key": key_id(key), "scope": "retire", "retired": ids}})
+    _LEDGER.pop(vault.root, None)
+    forget.mark_applied(vault, [ev["id"]])
+    return ids
 
 
 def add(vault: Vault, entries: Iterable[tuple[str, bytes]], scope: str = "phrases") -> int:

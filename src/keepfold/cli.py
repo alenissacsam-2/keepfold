@@ -2083,7 +2083,11 @@ def restore(zip_path: Annotated[Path, typer.Argument(metavar="ZIP", help="A back
         root = _vault(vault).root
         dest = root.parent / f"{root.name}-restored-{datetime.now():%Y%m%d-%H%M}"
     beside = _tomb_vault(vault)  # its forget ledger (R17b); none on a device with no vault yet
-    out = backup_mod.restore(zip_path, dest, ledger_from=beside.root if beside else None)
+    warned: list[str] = []
+    out = backup_mod.restore(zip_path, dest, ledger_from=beside.root if beside else None,
+                             warn=warned)
+    for line in warned:
+        typer.echo(f"Warning: {line}", err=True)
     typer.echo(f"Restored to {out}. To use it, open the Keepfold app, Notes folder, Use this "
                f'folder; or run: keepfold init "{out}" --default')
 
@@ -2258,6 +2262,27 @@ def forget(
                       "undone.", abort=True)
     for line in forget_.lines(forget_.forget(v, id)):
         typer.echo(line)
+
+
+@app.command("retire-key")
+@_errors
+def retire_key(
+    key_id: Annotated[str, typer.Argument(metavar="KEY_ID", help="A key id from the message "
+                                          "that refused an import or a restore.")],
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Give up on a forget key that is gone for good (a lost device, a reinstall that broke the
+    key's lock), so imports are no longer refused for it. Phrases forgotten under that key can
+    come back through an import."""
+    from keepfold import tombstone
+
+    v = _vault(vault)
+    if not yes:
+        typer.confirm(f"Retire key {key_id}? Phrases you forgot under it can come back through "
+                      "an import. This cannot be undone.", abort=True)
+    for kid in tombstone.retire(v, [key_id]):
+        typer.echo(f"Retired key {kid}. Imports here are no longer refused for it.")
 
 
 @app.command()

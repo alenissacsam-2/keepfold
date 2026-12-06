@@ -580,13 +580,14 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     """The ledger applied again to a vault that may still hold what it took (a restored backup,
     another device's files): pages a forget took and claim lines it dropped go again, each
     forgotten phrase is swept from the stores a forget sweeps (`_walk`), and the index
-    snapshot and vectors are made again. Counts; nothing to do with an empty ledger.
-    VaultError(key_missing) when this device lacks a key the ledger names. The AI apps' rules
-    files are left alone: a restore's folder is not the vault they point at."""
+    snapshot and vectors are made again. Counts; nothing to do with an empty ledger. A forget
+    under a key this device lacks cannot be applied (its fingerprints cannot be told); the rest
+    is, so one lost key never stops the others. The AI apps' rules files are left alone: a
+    restore's folder is not the vault they point at."""
     from keepfold import claims, people, relink
 
     seams.check(vault.root, "write")
-    tomb = tomb or tombstone.load(vault)
+    tomb = tomb or tombstone.of(tombstone.ledger(vault))
     if not tomb:
         return {}
     out, root = Counter(), vault.root
@@ -638,19 +639,19 @@ def mark_applied(vault: Vault, ids) -> None:
 def reapply_due(vault: Vault) -> dict:
     """`reapply` when the ledger holds events this device neither wrote nor applied (another
     device's forget, synced in): the app's periodic pass, through `run_due`. Counts; {} when
-    there is none, or when this device lacks the key (imports are refused meanwhile)."""
-    todo = {e["id"] for e in tombstone.ledger(vault)} - set(
-        _applied()[1].get(str(vault.root)) or [])
-    if not todo:
+    there is none. An event under a key this device lacks waits (it is not marked applied, and
+    does not start a sweep by itself); the ones under keys it has are applied now."""
+    evs = tombstone.ledger(vault)
+    tomb = tombstone.of(evs)
+    done = set(_applied()[1].get(str(vault.root)) or [])
+    ready = ({e["id"] for e in evs} - done) & tombstone.applicable(evs, tomb)
+    if not ready:
         return {}
-    try:
-        out = reapply(vault)
-    except VaultError as e:
-        if e.code != "key_missing":
-            raise
-        log.warning("forget: %s", e)
-        return {}
-    mark_applied(vault, todo)
+    out = reapply(vault, tomb)
+    mark_applied(vault, ready)
+    if tomb.missing:
+        log.warning("forget: this device lacks the key(s) %s, so what was forgotten under them "
+                    "is not applied here", ", ".join(sorted(tomb.missing)))
     return out
 
 

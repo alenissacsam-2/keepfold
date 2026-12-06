@@ -252,15 +252,20 @@ def _zip_stamp(z: zipfile.ZipFile) -> dict | None:
     return stamp
 
 
-def restore(zp: Path, dest: Path, ledger_from: Path | None = None) -> Path:
+def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
+            warn: list[str] | None = None) -> Path:
     """Unpack backup zip `zp` into `dest`, a new or empty folder. Every member is checked first
     (`_check`; the total against MAX_TOTAL and the free space), a zip stamped by a newer
     Keepfold is refused, the zip unpacks into a .partial folder beside `dest` that is then
     renamed, and the restored vault gets a new vault_id, `restored_from` naming the old one.
     R17b: the forget ledger of `ledger_from` (the vault restored beside, which may hold forgets
     newer than the zip) joins the zip's, and the whole ledger is applied again before the
-    rename (`_relay`), so nothing forgotten comes back. Nothing outside `dest` and its .partial
-    folder is written but this device's record of the ledger applied. Returns `dest`."""
+    rename (`_relay`), so nothing forgotten comes back. A key the zip's own ledger names that
+    this device lacks does not stop the restore (those forgets were swept before the zip was
+    made): a warning is appended to `warn` and logged. A forget newer than the zip, from
+    `ledger_from`, under a key this device lacks does stop it (key_missing). Nothing outside
+    `dest` and its .partial folder is written but this device's record of the ledger applied.
+    Returns `dest`."""
     zp, dest = Path(zp).resolve(), Path(dest).resolve()
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
         raise _refuse(f"{dest} is not an empty folder. Restore only into a new or empty folder, "
@@ -296,7 +301,7 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None) -> Path:
                 with z.open(i) as src, open(out, "xb") as dst:
                     shutil.copyfileobj(src, dst)
             _restamp(partial, zp, old)
-            applied = _relay(partial, ledger_from)
+            applied = _relay(partial, ledger_from, warn)
             if dest.exists():
                 dest.rmdir()
             os.replace(partial, dest)
@@ -310,23 +315,49 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None) -> Path:
     return dest
 
 
-def _relay(root: Path, src: Path | None) -> list[str]:
+def _relay(root: Path, src: Path | None, warn: list[str] | None = None) -> list[str]:
     """R17b: the ledger events of the vault at `src` that the vault unpacked at `root` lacks,
     copied in as they are (ids and stamps kept, as a merge keeps them), then the whole ledger
-    applied again (`forget.reapply`). Refused, and with it the restore, when this device lacks
-    a key the ledger names. The ids of the ledger applied."""
+    applied again (`forget.reapply`). Refused, and with it the restore, when an event copied
+    in from `src` names a key this device lacks and nobody retired: that forget is newer than
+    the zip and cannot be applied. A key only the zip's own ledger names is a warning (added to
+    `warn`, and logged): its forgets were swept before the zip was made. The ids of the ledger
+    events applied here (those under a key this device holds)."""
     from keepfold import forget, tombstone
 
     v = Vault(root)
-    have = {e["id"] for e in tombstone.ledger(v)}
+    zipped = tombstone.ledger(v)
+    have = {e["id"] for e in zipped}
+    added: list[dict] = []
     new: dict[Path, list[str]] = {}
     if src is not None and Path(src).resolve() != v.root:
         for e in tombstone.ledger(Vault(src)):
             if e["id"] not in have and isinstance(day := e.get("day"), str):
                 have.add(e["id"])
+                added.append(e)
                 p = v.root / "events" / day[:4] / day[5:7] / f"{tombstone.SESSION}.jsonl"
                 new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False,
                                                         separators=(",", ":")))
+    tomb = tombstone.of([*zipped, *added])
+    if lacking := sorted(tombstone.names(e["payload"] for e in added
+                                         if isinstance(e.get("payload"), dict))[0]
+                         & tomb.missing):
+        raise VaultError("key_missing", "A forget you made after this backup is locked with a "
+                         f"key this device does not have ({', '.join(lacking)}), so Keepfold "
+                         "will not restore here: forgotten text would come back. Restore on "
+                         "the device where you forgot it, or, if that key is gone for good, "
+                         f"run `keepfold retire-key {lacking[0]}` first; then phrases forgotten "
+                         "under it can come back through an import.")
+    if tomb.missing:
+        msg = (f"This backup's forget list names a key this device does not have "
+               f"({', '.join(sorted(tomb.missing))}). What was forgotten under it was removed "
+               "before the backup was made, so the restore went ahead. Keepfold will not import "
+               "into the restored vault until you carry the key here or run `keepfold "
+               "retire-key <id>`; then phrases forgotten under that key can come back through "
+               "an import.")
+        log.warning("%s", msg)
+        if warn is not None:
+            warn.append(msg)
     for p, rows in new.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         old = p.read_text("utf-8") if p.is_file() else ""
@@ -335,16 +366,8 @@ def _relay(root: Path, src: Path | None) -> list[str]:
     tombstone._LEDGER.pop(v.root, None)
     if not have:
         return []
-    try:
-        forget.reapply(v)
-    except VaultError as e:
-        if e.code != "key_missing":
-            raise
-        raise VaultError("key_missing", "This backup's forget list is locked with a key this "
-                         "device does not have, so Keepfold will not restore it here: "
-                         "forgotten text would come back. Restore it on the device where you "
-                         "forgot it.") from None
-    return sorted(have)
+    forget.reapply(v, tomb)
+    return sorted(tombstone.applicable([*zipped, *added], tomb))
 
 
 def _restamp(root: Path, zp: Path, old: dict | None) -> None:
