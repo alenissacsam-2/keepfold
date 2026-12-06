@@ -66,7 +66,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_opener = urllib.request.build_opener(_NoRedirect).open
+def _https_opener():
+    """https through the system proxy (a corporate network allows nothing else, so this call is
+    not pinned), no redirect; http, file, ftp and data have no handler, so urllib refuses them."""
+    o = urllib.request.OpenerDirector()
+    for h in (urllib.request.ProxyHandler(), urllib.request.HTTPSHandler(), _NoRedirect(),
+              urllib.request.HTTPErrorProcessor(), urllib.request.HTTPDefaultErrorHandler(),
+              urllib.request.UnknownHandler()):
+        o.add_handler(h)
+    return o.open
+
+
+_opener = _https_opener()
 
 
 def parse_version(tag) -> tuple[int, ...]:

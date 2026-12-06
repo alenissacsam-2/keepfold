@@ -692,3 +692,11 @@ def test_trash_uses_nsfilemanager(monkeypatch, tmp_path):
     ok[0] = False
     with pytest.raises(OSError, match="denied"):
         update._trash(tmp_path / "Keepfold.app")
+
+
+@pytest.mark.parametrize("url", ["file:///etc/hosts", "ftp://x.example/a", "data:text/plain,a",
+                                 "http://api.github.com/x"])
+def test_the_real_opener_speaks_https_only(url):
+    import urllib.request
+    with pytest.raises(URLError, match="unknown url type"):
+        update._opener(urllib.request.Request(url), timeout=1)
