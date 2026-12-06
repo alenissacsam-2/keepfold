@@ -830,8 +830,8 @@ class ClaudeCode:
         return Path.home() / ".claude" / "settings.json"
 
     def hook_groups(self, base: dict) -> dict:
-        """C3: a joined team's prompt hooks, written into settings.json (the plugin's own run
-        `keepfold prime-hook`); the app runs them as the plugin's."""
+        """C3: a joined team's prompt hooks, written into settings.json only without the plugin
+        (with it, the plugin's own `keepfold prime-hook` runs the team's hook)."""
         def hook(s: int) -> dict:
             return {"type": "command", "timeout": s,
                     "command": hook_command(base, f"{_prime(base)} --client claude-code")}
@@ -850,6 +850,8 @@ class ClaudeCode:
     def plan(self, add: bool, base: dict | None = None) -> list[dict]:
         settings = Path.home() / ".claude" / "settings.json"
         if add and hasattr(base, "hook"):  # a joined team: the entry and hooks, never the plugin
+            if self._plugin_on():  # its `keepfold mcp` and `prime-hook` hand over to the team
+                return []
             return self.json.plan(True, base) + self._team_hooks(self.hook_groups(base), True)
         if add:
             if self._plugin_on():
@@ -874,6 +876,8 @@ class ClaudeCode:
 
     def apply(self, base: dict) -> list[dict]:
         if hasattr(base, "hook"):  # a joined team: ~/.claude.json and settings.json
+            if self._plugin_on():  # the plugin carries the team (taint.to_team): one server
+                return []
             hook_change(self.hook_path(), self.hook_groups(base))  # unreadable: stop before writing
             return self.json.apply(base) + self._team_hooks(self.hook_groups(base))
         if self._plugin_on():

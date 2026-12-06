@@ -489,8 +489,13 @@ def main() -> None:
         run(raw)
         return  # exit 0, nothing on stdout
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
-        if joined_team():  # a joined team primes through `keepfold business hook`: never twice
-            read_stdin()
+        if joined_team():  # C3: the plugin's hook primes from the team, as `business hook`
+            try:
+                utf8_stdio()  # as the CLI's callback does for `keepfold business hook`
+                if to_team(["hook", "--client", client or "claude-code"]) is None:
+                    read_stdin()  # no business package: nothing to prime from, and no split
+            except Exception:  # noqa: BLE001  (a hook never fails the chat)
+                pass
             return
         from keepfold import brain_client
         raw, pending = read_stdin(), None
@@ -533,9 +538,25 @@ def main() -> None:
 
 def joined_team() -> bool:
     """This computer joined a team (`keepfold business join` wrote ~/.keepfold/team.json): the
-    apps' prompt hooks run `keepfold business hook`, and the Claude Code plugin's own local
-    `prime-hook` stays silent so one prompt is primed once, by the team."""
+    core commands the Claude Code plugin runs hand over to the team (`prime-hook` runs `business
+    hook`, `mcp` without a vault serves `business bridge`), so its AI apps see one Keepfold."""
     return (Path.home() / ".keepfold" / "team.json").is_file()
+
+
+def to_team(args: list[str]) -> int | None:
+    """Run `keepfold business <args>` in this process through the `keepfold.cli` seam (the core
+    never imports the business package): its exit code, or None when the package is not
+    installed. In-process, not a child: Windows has no exec, so a child would sit behind this
+    process's stdio for the app's whole session and pay the start-up a second time."""
+    from keepfold import seams
+    sub = dict(seams.plugins("keepfold.cli")).get("business")
+    if sub is None:
+        return None
+    try:
+        sub(args, prog_name="keepfold business")
+    except SystemExit as e:  # typer ends every command with one
+        return e.code if isinstance(e.code, int) else int(e.code is not None)
+    return 0
 
 
 def utf8_stdio() -> None:

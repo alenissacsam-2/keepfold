@@ -1936,10 +1936,21 @@ def _start_work(vault: Vault) -> None:
 
 def main(vault: Path | None, role: str = "owner", private: bool = False) -> None:
     """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
-    the CLI (keepfold.taint.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's."""
+    the CLI (keepfold.taint.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
+    neither on a joined computer, `keepfold business bridge` serves the team instead."""
     from keepfold import taint
     from keepfold.vault import vault_dir
 
+    if vault is None and taint.joined_team():  # C3: the plugin's `keepfold mcp` serves the team
+        code = taint.to_team(["bridge"])
+        if code is None:  # never the local vault instead: that splits the memory in two
+            raise VaultError("not_set_up", "This computer joined a Keepfold team (~/.keepfold/"
+                             "team.json), but the Keepfold Business package that serves it is "
+                             "not installed: install it, or serve a local vault with `keepfold "
+                             "mcp --vault <path>`.")
+        if code:
+            raise SystemExit(code)
+        return
     if role not in ROLES:
         raise VaultError("invalid_argument", f"--role must be one of {', '.join(ROLES)}.")
     if private:
