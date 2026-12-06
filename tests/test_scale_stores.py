@@ -188,10 +188,10 @@ def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
     p.write_text(json.dumps(DAYS), encoding="utf-8")
     srv, app, _ = server.start(root, idle=False, echo=lambda s: None)
     try:
-        for _ in range(600):
-            if not app.jobs.running():
-                break
+        end = time.monotonic() + 120  # a loaded Windows CI runner took longer than 30 s once
+        while app.jobs.running() and time.monotonic() < end:
             time.sleep(0.05)
+        assert not app.jobs.running(), "the upgrade job was still running after 120 s"
         assert app.jobs.cur is not None and app.jobs.cur.name == "Upgrading the notes"
         assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).is_file()
         assert sites.load_days(Vault(root))[0] == DAYS
