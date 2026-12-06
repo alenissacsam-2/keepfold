@@ -2234,10 +2234,28 @@
       el.querySelector('.t').append(shown(c));
       return el;
     }
+    // NUI (D8 §10): a night proposal as a diff card, its Why and its chats; every text is set as text
+    const NIGHT_ASK = { decision: 'Save this decision from your chats?', project: 'Start this project from your chats?' };
+    function nightCard(p) {
+      const ask = NIGHT_ASK[p.type] || 'Add this from your chats?';
+      const say = (answer, said) => act('/api/review/night', { pid: p.pid, answer }, said);
+      const y = kb('Create', () => say('create', 'Created.'), 'btn lit', `Create: ${p.after}`);
+      const n = kb('Not now', () => say('dismiss', 'Dismissed. It will not be suggested again.'), null, `Not now: ${p.after}`);
+      const el = card(ask, `from ${chats(p.sources.length)}`, null, [y[0], n[0]], two(y, n), `night:${p.pid}`);
+      el.setAttribute('aria-label', `${ask} ${p.after}`);
+      el.querySelector('.t').append(
+        p.before ? h('span', { class: 'sub mono', text: `− ${p.before}` }) : '',
+        h('span', { class: 'sub mono', text: `+ ${p.after}` }),
+        p.why ? h('span', { class: 'sub', text: `Why: you wrote “${p.why}” in a chat.` }) : '',
+        h('span', { class: 'sub', text: `Sources: ${p.sources.join(', ')}` }));
+      return el;
+    }
     const more = h('details', { class: 'review-more', open: reviewMoreOpen },
       h('summary', { text: `More, only if you want (${folded})` }));
     more.addEventListener('toggle', () => { reviewMoreOpen = more.open; });
     more.append(
+      board('From your chats', { note: String((d.night || []).length) }, ...list((d.night || []).map((p) => nightCard(p)),
+      'Nothing from your chats yet. Decisions and projects the Night shift finds in your chats wait here the morning after.')),
       board('Waiting for your approval', { note: String(pending.length) }, ...list(pending.map((p) => pendingCard(p)),
       'Nothing is waiting.')),
       board('Past their end date', { note: String(d.expired.length) }, ...list(d.expired.map((x) => {
@@ -2307,6 +2325,51 @@
      text is the server's shown text, set with textContent. */
   let lastTonight = null;
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  /* NUI (D8 §10): the Night shift on Tonight: last night's events (the tonight view's `night`)
+     with Undo last night, each background step's health (GET /api/night) and, on Sundays, the
+     week's line (GET /api/night/letter). Counts, names and times only, set as text. */
+  let nightCache = null;  // { of: the tonight view's night, health, letter }: one fetch per load
+  const NIGHT_DID = { filed: (n) => `Filed ${plural(n, 'chat')}`, linked: (n) => `Linked ${plural(n, 'chat')} to pages`,
+    proposed: () => 'Found a page for Review', change: () => 'Saved a guess about you' };
+  const NIGHT_WAIT = { wait_idle: 'Waiting for the PC to be idle and plugged in.', wait_model: 'Waiting for the search model. Setup can download it.' };
+  const hhmm = (s) => { const t = new Date(s * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+  function passRow(p) {
+    const [s, word, sub] = p.fails ? [p.state === 'ok' ? 'warn' : p.state, 'Failed', `Failed ${plural(p.fails, 'time')} in a row since ${hhmm(p.first_fail)} (${p.last_error}). Keepfold tries again on its next pass.`]
+      : p.waiting ? ['warn', 'Waiting', NIGHT_WAIT[p.waiting] || 'Waiting for its next chance to run.']
+      : p.last_ok != null ? ['ok', 'Done', `Last done ${hhmm(p.last_ok)}`] : ['off', 'Not run yet', 'Runs on its own when Keepfold is open.'];
+    return h('div', { class: 'brow srow' }, stateCell(s, word),
+      h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: p.label })), h('span', { class: 'sub', text: sub })));
+  }
+  function nightBoards(d) {
+    const box = h('div', {});
+    const draw = () => {
+      const n = d.night || { events: [] }, c = nightCache, week = c.letter && c.letter.week;
+      const live = n.events.reduce((k, e) => k + e.in_effect, 0);
+      const undo = btn(n.undo || 'Undo last night', () => confirmDialog('Undo last night?', 'Undo',
+        [h('p', { class: 'ink-2', text: `Everything the Night shift did on ${n.day} that is still in place goes back. Anything you changed since stays as you made it. Pages you approved stay.` })],
+        () => post('/api/night/undo', {}, (r) => {
+          toast.ok(`Undone: ${plural(r.undone, 'change')}.` + (r.kept ? ` ${r.kept} you changed since stayed as you made them.` : ''));
+          load('tonight');
+        })), null, { 'aria-label': `Undo last night (${n.day})`, disabled: !live });
+      const events = n.events.map((e) => row((NIGHT_DID[e.kind] || ((k) => `Made ${plural(k, 'change')}`))(e.n), e.time,
+        e.in_effect >= e.n ? null : e.in_effect ? `${e.in_effect} of ${e.n} still in place` : 'Undone or changed since'));
+      box.replaceChildren(
+        week ? board('This week', { note: 'Sunday' }, note(week.text)) : '',
+        board(n.title || 'Night shift', { note: n.day },
+          ...list(events, 'Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.'),
+          n.events.length ? h('div', { class: 'pad inline' }, undo) : '',
+          ...(c.health && c.health.passes ? c.health.passes.map(passRow) : [note('Step health is not available right now.')])));
+    };
+    if (nightCache && nightCache.of === d.night) draw();
+    else {
+      box.append(note('Loading…'));
+      Promise.all([api('/api/night').catch(() => null), api('/api/night/letter').catch(() => null)]).then(([health, letter]) => {
+        nightCache = { of: d.night, health, letter };
+        draw();
+      });
+    }
+    return box;
+  }
   function renderTonight(d) {
     lastTonight = d;
     const rv = d.review || {}, c = d.counts;
@@ -2334,6 +2397,7 @@
     put('tonight',
       board('Today', { note: d.day }, ...pulse),
       five,
+      nightBoards(d),
       board('What AI apps learned today', { note: String(d.learned.reduce((n, g) => n + g.rows.length, 0)) },
         ...list(learned, 'No AI app saved anything today.')),
       savesBoard(),

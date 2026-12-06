@@ -34,7 +34,32 @@ class ReviewRoutes:
         from keepfold.night.ledger import legacy
         v = self._vault()
         evs = list(EventLog(v).iter_events())
-        return self._related(v, review.view(v, evs, self._today(), legacy(v)), evs)
+        view = review.view(v, evs, self._today(), legacy(v))
+        view["night"] = self._night_cards(v, evs, view)
+        view["more"] += len(view["night"])
+        return self._related(v, view, evs)
+
+    def _night_cards(self, v, evs: list, view: dict) -> list[dict]:
+        """NUI: Review's "From your chats" (D8 §10): the night proposals that wait
+        (night.proposals.pending), none while RR-10 paused them; shown text only, each source
+        as its chat's plain title."""
+        from keepfold import render
+        from keepfold.night import proposals
+        from keepfold.vault import VaultError
+        if proposals.PRODUCER in {p["producer"] for p in view["paused"]}:
+            return []
+
+        def title(s: str) -> str:
+            try:
+                return render.plain(str(v.read("resource", s).fields.get("title") or s), 80)
+            except VaultError:
+                return s
+        return [{"pid": p["pid"], "type": p["type"], "day": p.get("day"),
+                 "before": render.plain(p["before"]) if p.get("before") else None,
+                 "after": render.plain(str(p.get("after") or p.get("title") or "")),
+                 "why": render.plain(str(p.get("why") or ""), 80),
+                 "sources": [title(s) for s in p.get("sources") or ()]}
+                for p in proposals.pending(v, evs)]
 
     # ---- UX-B: "#" pages in Chat, related pages beside Review cards ----
     RELATED = 3

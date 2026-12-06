@@ -338,7 +338,8 @@ def test_the_badge_and_the_review_page(tmp_path):
                    "/api/app/welcome": {"vault": "V", "welcome_done": True}}, "stream": []})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["badge"] == ["1", False, "Review (1)"]  # D4: only Today's 5 cards left
-    assert out["boards"] == ["Forgotten", "Today’s 5", "Waiting for your approval",
+    assert out["boards"] == ["Forgotten", "Today’s 5", "From your chats",
+                             "Waiting for your approval",
                              "Past their end date", "Still true?",
                              "Rarely reach your apps: still worth keeping?",
                              "Still how you do this?", "Unsorted chats",

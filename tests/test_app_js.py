@@ -3310,3 +3310,192 @@ def test_id_switch_lives_on_connect_not_browsing():
     browse = js[js.index("function renderBrowse"):]
     assert "Hide ID numbers" not in browse[:browse.index("\n  function ", 10)]
     assert js.count("Hide ID numbers from cloud AI apps") == 1
+
+
+NIGHT_REVIEW_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
+    await tick();
+    const boardOf = (t) => $('review').querySelectorAll('.board').find((b) => b.querySelector('h2').textContent === t);
+    const night = boardOf('From your chats');
+    out.note = night.querySelector('.band-note').textContent;
+    const cards = night.querySelectorAll('.rcard');
+    out.cards = cards.map((c) => [c.querySelector('.ttl').textContent, c.querySelector('.val').textContent,
+      c.querySelectorAll('.sub').map((s) => s.textContent), c.querySelectorAll('button').map((b) => b.textContent),
+      c.getAttribute('aria-label')]);
+    out.tags = cards.map((c) => [...c.walk()].map((e) => e.tagName.toLowerCase()).filter((t) => !['div', 'span', 'button'].includes(t)));
+    cards[0].querySelectorAll('button').find((b) => b.textContent === 'Create').fire('click');
+    await tick();
+    out.after = boardOf('From your chats').querySelector('p').textContent;
+    out.afterNote = boardOf('From your chats').querySelector('.band-note').textContent;
+    out.posted = fetched.filter((f) => f.path === '/api/review/night').map((f) => f.body);
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+HOSTILE = "<img src=x onerror=alert(1)> [[secret-page]] ![x](http://e.x/a.png)"
+STATUS = {"first_run": False, "rows": [], "vault": "V", "land": "status",
+          "update": {"current": "0.1.0", "mode": "installer"}}
+
+
+def _review_view(**more):
+    view = {k: [] for k in ("pending", "expired", "stale", "conflicts", "rules", "decisions",
+                            "forget", "imports", "crowded", "unused", "outside", "unsafe",
+                            "today", "chats", "night")}
+    return {**view, "count": 0, "more": 0, **more}
+
+
+def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path):
+    """NUI part 1 (D8 §10): Review's "From your chats" board draws each night proposal as a
+    diff card (− before, + after), its Why and its chats' titles, every text as text even when
+    hostile; Create posts {pid, answer: create} to /api/review/night and the board redraws from
+    the answer, its empty state saying what will show and when."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    night = [{"pid": "p1", "type": "decision", "day": "2026-12-05", "before": None,
+              "after": HOSTILE, "why": "decided", "sources": [HOSTILE, "Cache talk"]},
+             {"pid": "p2", "type": "project", "day": "2026-12-05", "before": "Old <b>name</b>",
+              "after": "Keepfold site", "why": "", "sources": ["One"]}]
+    out = _run(node, tmp_path, "nightreview", NIGHT_REVIEW_JS, {
+        "routes": {"/api/review": _review_view(night=night, more=2), "/api/status": STATUS,
+                   "/api/review/night": _review_view()},
+        "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    assert out["note"] == "2"
+    first, second = out["cards"]
+    assert first[:2] == ["Save this decision from your chats?", "from 2 chats"]
+    assert first[2] == [f"+ {HOSTILE}", "Why: you wrote “decided” in a chat.",
+                        f"Sources: {HOSTILE}, Cache talk"]
+    assert first[3] == ["Create", "Not now"]
+    assert first[4] == f"Save this decision from your chats? {HOSTILE}"
+    assert second[:3] == ["Start this project from your chats?", "from 1 chat",
+                          ["− Old <b>name</b>", "+ Keepfold site", "Sources: One"]]
+    assert out["tags"] == [[], []]  # no img, a or b: the hostile text made no element
+    assert out["posted"] == [{"pid": "p1", "answer": "create"}]
+    assert out["afterNote"] == "0" and out["after"].startswith("Nothing from your chats yet.")
+
+
+NIGHT_TONIGHT_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
+const out = { errors };
+(async () => {
+  try {
+    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
+    await tick();
+    nav.querySelectorAll('button').find((b) => b.dataset.s === 'tonight').fire('click');
+    await tick();
+    const boardOf = (t) => $('tonight').querySelectorAll('.board').find((b) => b.querySelector('h2').textContent === t);
+    const read = () => {
+      const n = boardOf('Night shift'), w = boardOf('This week');
+      return { note: n.querySelector('.band-note').textContent,
+        rows: n.querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent, (r.querySelector('.val') || {}).textContent || null,
+          (r.querySelector('.state') || {}).textContent || null, (r.querySelector('.sub') || {}).textContent || null]),
+        empty: n.querySelectorAll('p').map((p) => p.textContent),
+        buttons: n.querySelectorAll('button').map((b) => [b.textContent, !!b.disabled]),
+        week: w ? w.querySelector('p').textContent : null,
+        tags: [...(w ? w.walk() : [])].map((e) => e.tagName.toLowerCase()) };
+    };
+    out.before = read();
+    const undo = boardOf('Night shift').querySelectorAll('button').find((b) => b.textContent === 'Undo last night');
+    if (undo) {
+      undo.fire('click');
+      await tick();
+      out.confirm = [$('confirm-title').textContent, $('confirm-ok').textContent];
+      DATA.routes['/api/tonight'] = DATA.after;
+      $('confirm-ok').onclick();
+      await tick();
+      out.posted = fetched.filter((f) => f.path === '/api/night/undo').map((f) => f.body);
+      out.toast = $('toast-msg').textContent;
+      out.after = read();
+    }
+  } catch (e) { errors.push(String(e && e.stack || e)); }
+  out.sinks = sinks;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})();
+"""  # noqa: E501  (JavaScript)
+
+
+def _tonight(events):
+    return {"day": "2026-12-06", "hour": 9, "pulse": [{"from": f"{i:02d}:00", "to": "", "n": 0,
+                                                        "level": 0} for i in range(24)],
+            "night": {"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05",
+                      "events": events},
+            "counts": {"added": 0, "changed": 0, "chat_turns": 0, "recorded": 0},
+            "sources": [], "learned": [], "tomorrow": [], "tomorrow_day": "2026-12-07",
+            "studies": False, "review": _review_view()}
+
+
+def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(tmp_path):
+    """NUI part 2 (D8 §10): Tonight's Night shift board lists last night's events with their
+    counts, each step's health (done, failing with its error's type name, waiting, not run) and
+    no Run now or Retry; Undo last night asks first, posts {} to /api/night/undo, says what it
+    did and the rows redraw from the fresh view. On a Sunday the week's line shows as text
+    even with a hostile hub title in it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    t = datetime(2026, 12, 6, 3, 58).timestamp()
+    passes = [{"name": "file", "label": "File into topics", "last_ok": t, "fails": 0,
+               "first_fail": None, "last_error": None, "waiting": None, "state": "ok"},
+              {"name": "extract", "label": "Read chats", "last_ok": None, "fails": 3,
+               "first_fail": t, "last_error": "PermissionError", "waiting": None,
+               "state": "warn"},
+              {"name": "live_import", "label": "Live import", "last_ok": None, "fails": 0,
+               "first_fail": None, "last_error": None, "waiting": "wait_idle", "state": "ok"},
+              {"name": "updates", "label": "Update check", "last_ok": None, "fails": 0,
+               "first_fail": None, "last_error": None, "waiting": None, "state": "ok"}]
+    week = f"This week in your brain: 12 chats read. {HOSTILE} grew most (+4 chats)."
+    events = [{"id": "e1", "kind": "filed", "time": "02:10", "n": 3, "in_effect": 3},
+              {"id": "e2", "kind": "linked", "time": "02:40", "n": 2, "in_effect": 1}]
+    gone = [{**e, "in_effect": 0} for e in events]
+    out = _run(node, tmp_path, "tonight", NIGHT_TONIGHT_JS, {
+        "routes": {"/api/tonight": _tonight(events), "/api/status": STATUS,
+                   "/api/night": {"passes": passes},
+                   "/api/night/letter": {"lines": [], "morning": False,
+                                         "week": {"text": week, "page": "2026-W49"}},
+                   "/api/night/undo": {"ok": True, "undone": 3, "kept": 1}},
+        "after": _tonight(gone), "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    b = out["before"]
+    assert b["note"] == "2026-12-05" and b["week"] == week
+    assert b["tags"] == ["div", "h2", "span", "p"]  # the band and one text line: no img, no a
+    hm = datetime.fromtimestamp(t).strftime("%H:%M")
+    assert b["rows"][:2] == [["Filed 3 chats", "02:10", None, None],
+                             ["Linked 2 chats to pages", "02:40", None, "1 of 2 still in place"]]
+    assert [r[0] for r in b["rows"][2:]] == ["File into topics", "Read chats", "Live import",
+                                             "Update check"]
+    assert [r[2].strip()[2:] for r in b["rows"][2:]] == ["Done", "Failed", "Waiting",
+                                                         "Not run yet"]
+    assert b["rows"][2][3].endswith(hm) and "(PermissionError)" in b["rows"][3][3]
+    assert b["rows"][4][3] == "Waiting for the PC to be idle and plugged in."
+    assert b["buttons"] == [["Undo last night", False]]  # no Run now, no Retry
+    assert out["confirm"] == ["Undo last night?", "Undo"]
+    assert out["posted"] == [{}]
+    assert out["toast"] == "Undone: 3 changes. 1 you changed since stayed as you made them."
+    a = out["after"]
+    assert [r[3] for r in a["rows"][:2]] == ["Undone or changed since"] * 2
+    assert a["buttons"] == [["Undo last night", True]]
+
+
+def test_tonight_night_shift_empty_says_what_shows_and_when(tmp_path):
+    """NUI part 2: no night events, no Sunday line: the Night shift board says what will show
+    and when, offers no Undo, and no This week card is drawn."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    out = _run(node, tmp_path, "tonight0", NIGHT_TONIGHT_JS, {
+        "routes": {"/api/tonight": _tonight([]), "/api/status": STATUS,
+                   "/api/night": {"passes": []},
+                   "/api/night/letter": {"lines": [], "morning": False, "week": None}},
+        "stream": []})
+    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
+    b = out["before"]
+    assert b["week"] is None and b["buttons"] == [] and b["rows"] == []
+    assert b["empty"] == ["Nothing from last night. When the Night shift files or reads your "
+                          "chats, it shows here the next morning."]

@@ -622,9 +622,46 @@
     reader.append(acts);
     if (n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area')) reader.append(...conceptDetails(n));
     if (p) reader.append(...pageView(p));
+    if (LIVE && id.startsWith('chat-')) reader.append(fromChat(id));
     G.setCurrent(id);
     if (keep) reader.scrollTop = top;
     else reader.querySelector('.close').focus({ preventScroll: true });
+  }
+  // NUI (D8 §10): what the Night shift did with this chat (GET /api/page/from: ids, days and
+  // states), each item still in place with its own Undo; names are the home's titles, set as text
+  const titleOf = (id) => (PAGES.get(id) || GN.get(id) || { title: id }).title;
+  function fromChat(id) {
+    const box = el('div');
+    const draw = async () => {
+      let rows;
+      try { rows = (await api('/api/page/from?id=' + encodeURIComponent(id))).rows || []; } catch (e) { return; }
+      if (readerId !== id) return;
+      const out = [el('h4', null, 'From this chat')];
+      if (!rows.length) out.push(el('p', 'empty', 'Nothing yet. When the Night shift files or links this chat, it shows here with Undo.'));
+      else {
+        const ul = el('ul', 'backlinks');
+        for (const r of rows) {
+          const what = r.kind === 'filed' ? `Filed under ${(r.hubs || []).map(titleOf).join(', ')}`
+            : r.kind === 'linked' ? `Linked: ${(r.add || []).map(titleOf).join(', ')}` : r.kind;
+          const li = el('li');
+          li.append(el('span', null, what), el('div', 'muted small', `Night shift, ${fmtDay(r.day)}` + (r.in_effect ? '' : ' · undone or changed since')));
+          if (r.in_effect) {
+            const u = button('btn', 'Undo', async () => {
+              u.disabled = true;
+              try { await api('/api/night/undo', { event: r.event, page: id }); } catch (e) { u.disabled = false; li.append(el('div', 'muted small', e.message)); return; }
+              live('Undone.');
+              draw();
+            }, `Undo: ${what}`);
+            li.append(u);
+          }
+          ul.append(li);
+        }
+        out.push(ul);
+      }
+      box.replaceChildren(...out);
+    };
+    draw();
+    return box;
   }
   function obsidianBtn(p) {
     const a = el('a', 'btn', null);
@@ -2291,6 +2328,23 @@
   }
 
   let flicked = false;
+  // NUI (D8 §7): the Morning card, the night's letter (GET /api/night/letter: counts and public
+  // hub titles, set as text), from 04:00 to noon; no card when the night did nothing
+  let morningEl = null, morningAsked = false;
+  async function morningCard() {
+    let L;
+    try { L = await api('/api/night/letter'); } catch (e) { return; }
+    if (!L.morning || !(L.lines || []).length) return;
+    const b = board(L.title || 'While you were away', { cls: 'morning' });
+    for (const ln of L.lines) b.body.append(brow({ title: ln.text }));
+    const f = el('div', 'foot');
+    const link = (href, text) => { const a = el('a', 'linkbtn', text); a.href = href; return a; };
+    if (L.lines.some((ln) => ln.k || ln.id === 'stale' || ln.id === 'pages')) f.append(link('/manage#review', 'Answer them in Review'), ' · ');
+    f.append(link('/manage#tonight', 'Undo last night on Tonight'));
+    b.root.append(f);
+    morningEl = b.root;
+    $('departures').prepend(morningEl);
+  }
   function renderHome() {
     const items = nextUp(), host = $('departures');
     const coldBtn = LIVE && D.cold_check ? button('band-btn', '90-second check', openCold,
@@ -2343,7 +2397,8 @@
       b.root.append(k);
     }
     // an open 90-second check stays where it is (a live update never takes its focus or clock)
-    for (const c of [...host.children]) if ((!cold || c !== cold.root) && c !== pickupEl) c.remove();
+    for (const c of [...host.children]) if ((!cold || c !== cold.root) && c !== pickupEl && c !== morningEl) c.remove();
+    if (LIVE && !morningAsked) { morningAsked = true; morningCard(); }
     // `imported` is computed only for someone who does not study; Get started, when it shows, is
     // the one first-run board
     const started = getStarted();

@@ -1584,3 +1584,264 @@ def test_save_picture_draws_shape_and_light_only(tmp_path, demo_vault, canvas2d)
     assert p["live"] == "Picture saved to your downloads."
     assert p["in2d"]
     assert "Save a picture of your brain" in p["label"] and "nothing private" in p["label"]
+
+
+# ---- NUI: the Night shift on screen ---------------------------------------------------------
+
+HOSTILE = "<img src=x onerror=alert(1)> [[secret-page]] ![x](http://e.x/a.png)"
+FROM_CHAT_PROBE = r"""
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const r = document.getElementById('reader'), out = {};
+  const until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await sleep(50); return f(); };
+  await __T.go('library');
+  const open = await until(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Chat chat-cache'));
+  open.click();
+  await until(() => r.querySelector('.backlinks li button.btn'));
+  const head = [...r.querySelectorAll('h4')].find((h) => h.textContent === 'From this chat');
+  const box = head.parentNode, rows = () => [...box.querySelectorAll('li')];
+  out.rows = rows().map((li) => [li.querySelector('span').textContent, li.querySelector('.muted').textContent,
+    [...li.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('aria-label')])]);
+  out.tags = [...box.querySelectorAll('*')].map((e) => e.tagName.toLowerCase());
+  out.imgs = document.querySelectorAll('img').length;
+  const bg = () => getComputedStyle(r).backgroundColor;
+  out.themes = [[document.documentElement.dataset.theme, bg()]];
+  document.getElementById('theme').click();
+  out.themes.push([document.documentElement.dataset.theme, bg()]);
+  document.getElementById('theme').click();
+  rows()[0].querySelector('button').click();
+  await until(() => !rows()[0].querySelector('button'));
+  out.after = rows().map((li) => [li.querySelector('.muted').textContent, li.querySelectorAll('button').length]);
+  return out;
+})()
+"""  # noqa: E501  (JavaScript)
+
+
+def _night_server(tmp_path, monkeypatch):
+    """The app on a vault_mini copy with a chat page and a hub titled with hostile text; no
+    runner, process or browser opens. Returns (root, _serve)."""
+    from conftest import note
+    from test_app import _serve
+    from test_home import FIXTURES as HOME_FIXTURES
+    from test_safety_net import chat
+
+    from keepfold import localllm
+    from keepfold.app import server
+
+    def no_runner(*a, **k):
+        raise OSError("no runner in tests")
+
+    monkeypatch.setattr(localllm, "_request", no_runner)
+    monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
+    monkeypatch.setattr(server, "_open", lambda url: None)
+    root = tmp_path / "vault"
+    shutil.copytree(HOME_FIXTURES / "vault_mini", root)
+    (root / ".keepfold").mkdir()
+    chat(root, "chat-cache", "We decided to go with SQLite for the cache.")
+    note(root, "notes/topic-cache.md", f"title: {json.dumps(HOSTILE)}\nkind: note\n"
+         'tags: ["topic"]\nrelated: []\n', "# Cache\n")
+    return root, _serve
+
+
+def test_from_this_chat_lists_the_night_items_as_text_with_undo(tmp_path, monkeypatch):
+    """NUI part 1 (D8 §10): a chat page's reader on the live home shows "From this chat" from
+    GET /api/page/from: Filed under <hub title> and Linked: <pages>, each still in place with
+    its own Undo; a hostile hub title stays text (no img, no link). Undo posts {event, page} to
+    /api/night/undo and the row redraws as undone. Both themes draw the reader."""
+    from collections import Counter
+
+    from keepfold import undo
+    root, serve = _night_server(tmp_path, monkeypatch)
+    undone = []
+
+    def from_page(vault, page, events=None):
+        return [{"event": "e1", "day": "2026-12-05", "kind": "filed", "in_effect": not undone,
+                 "hubs": ["topic-cache"]},
+                {"event": "e2", "day": "2026-12-05", "kind": "linked", "in_effect": True,
+                 "add": ["no-such-page"]},
+                {"event": "e0", "day": "2026-12-04", "kind": "filed", "in_effect": False,
+                 "hubs": ["two-pointers"]}] if page == "chat-cache" else []
+
+    def undo_event(vault, ev, page=None, **k):
+        undone.append((ev, page))
+        return Counter(undone=1, kept=0)
+
+    monkeypatch.setattr(undo, "from_page", from_page)
+    monkeypatch.setattr(undo, "undo_event", undo_event)
+    srv, app = serve(root)
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    try:
+        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}",
+                   probe=FROM_CHAT_PROBE, shots=[
+                       ["document.documentElement.dataset.theme = 'night'",
+                        str(shots / "from-this-chat-night.png")],
+                       ["document.documentElement.dataset.theme = 'day'",
+                        str(shots / "from-this-chat-day.png")]])
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert out["errors"] == []
+    p = out["probe"]
+    filed, linked, old = p["rows"]
+    assert filed[0] == "Filed under secret-page"  # the home's plain title: tag, image gone
+    assert filed[1] == "Night shift, 5 Dec" and filed[2] == [["Undo", f"Undo: {filed[0]}"]]
+    assert linked == ["Linked: no-such-page", "Night shift, 5 Dec",
+                      [["Undo", "Undo: Linked: no-such-page"]]]
+    assert old == ["Filed under Two pointers", "Night shift, 4 Dec · undone or changed since", []]
+    assert set(p["tags"]) <= {"h4", "ul", "li", "span", "div", "button"} and p["imgs"] == 0
+    assert p["themes"][0][1] != p["themes"][1][1]  # the reader drawn in both themes
+    assert undone == [("e1", "chat-cache")]
+    assert p["after"][:2] == [["Night shift, 5 Dec · undone or changed since", 0],
+                              ["Night shift, 5 Dec", 1]]
+    assert all((shots / f).stat().st_size > 0 for f in ("from-this-chat-night.png",
+                                                        "from-this-chat-day.png"))
+
+
+MORNING_PROBE = r"""
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const out = {};
+  let b;
+  for (let i = 0; i < 400 && !(b = document.querySelector('.board.morning')); i++) await sleep(50);
+  out.first = document.getElementById('departures').firstElementChild === b;
+  out.title = b.querySelector('h2').textContent;
+  out.rows = [...b.querySelectorAll('.ttl')].map((e) => e.textContent);
+  out.links = [...b.querySelectorAll('.foot a')].map((a) => [a.textContent, a.getAttribute('href')]);
+  out.tags = [...new Set([...b.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()))].sort();
+  const bg = () => getComputedStyle(b).backgroundColor;
+  out.themes = [bg()];
+  document.getElementById('theme').click();
+  out.themes.push(bg());
+  document.getElementById('theme').click();
+  return out;
+})()
+"""  # noqa: E501  (JavaScript)
+
+NIGHT_SHOT = ("document.documentElement.dataset.theme = {theme!r}; "
+              "window.scrollTo(0, 0); "
+              "new Promise((r) => setTimeout(r, 300))")
+
+
+def test_the_morning_card_shows_the_letter_as_text_in_both_themes(tmp_path, monkeypatch):
+    """NUI part 2 (D8 §7): the live Home opens with the Morning card above Next up: the
+    letter's title and lines (a hostile hub title stays text: no img, no link from it) and a
+    foot linking to Review (something waits) and to Tonight's Undo last night."""
+    from keepfold.app import server
+    letter = {"day": "2026-12-05", "title": "While you slept", "morning": True, "week": None,
+              "lines": [{"id": "filed", "n": 140, "text": "Filed 140 chats into 9 topics."},
+                        {"id": "found", "n": 23, "k": 5,
+                         "text": "Found 23 things about you (5 to confirm)."},
+                        {"id": "grew", "n": 14, "text": f'Your brain grew a "{HOSTILE}" lobe.'},
+                        {"id": "backlog", "n": 340, "text": "340 chats left to read."}]}
+    monkeypatch.setattr(server.App, "night_letter", lambda self: letter)
+    root, serve = _night_server(tmp_path, monkeypatch)
+    srv, app = serve(root)
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    try:
+        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}",
+                   probe=MORNING_PROBE, shots=[
+                       [NIGHT_SHOT.format(theme=t),
+                        str(shots / f"morning-{t}.png")] for t in ("night", "day")])
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert out["errors"] == []
+    p = out["probe"]
+    assert p["first"] and p["title"] == "While you slept"
+    assert p["rows"] == [ln["text"] for ln in letter["lines"]]
+    assert p["links"] == [["Answer them in Review", "/manage#review"],
+                          ["Undo last night on Tonight", "/manage#tonight"]]
+    assert "img" not in p["tags"] and p["tags"].count("a") == 1  # the two foot links only
+    assert p["themes"][0] != p["themes"][1]
+
+
+MANAGE_PROBE = r"""
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await sleep(50); return f(); };
+  const boardOf = (t) => [...document.querySelectorAll('.board')].find((b) => b.querySelector('h2').textContent === t);
+  const out = {};
+  location.hash = '#review';
+  await until(() => boardOf('From your chats'));
+  document.querySelector('#review details.review-more').open = true;
+  const nb = boardOf('From your chats');
+  nb.id = 'nui-review';
+  out.review = [...nb.querySelectorAll('.rcard')].map((c) => c.textContent);
+  out.reviewImgs = nb.querySelectorAll('img, a').length;
+  location.hash = '#tonight';
+  await until(() => boardOf('Night shift') && boardOf('This week'));
+  boardOf('This week').id = 'nui-week';
+  boardOf('Night shift').id = 'nui-night';
+  out.week = boardOf('This week').textContent;
+  out.night = [...boardOf('Night shift').querySelectorAll('.ttl')].map((e) => e.textContent);
+  out.tonightImgs = document.querySelectorAll('#tonight img, #tonight a').length;
+  const bg = () => getComputedStyle(boardOf('Night shift')).backgroundColor;
+  document.documentElement.dataset.theme = 'night';
+  out.themes = [bg()];
+  document.documentElement.dataset.theme = 'day';
+  out.themes.push(bg());
+  return out;
+})()
+"""  # noqa: E501  (JavaScript)
+
+
+def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path, monkeypatch):
+    """NUI parts 1 and 2 in a real browser: the app page's From your chats card, This week and
+    the Night shift board draw hostile proposal text and a hostile hub title as text (no img,
+    no link) in both themes."""
+    from test_app_js import _review_view, _tonight
+
+    from keepfold.app import server
+    night = [{"pid": "p1", "type": "decision", "day": "2026-12-05", "before": None,
+              "after": f"Use SQLite for the cache {HOSTILE}", "why": "decided",
+              "sources": [f"Cache talk {HOSTILE}", "Storage plans"]}]
+    t = time.time() - 3600
+    passes = [{"name": "file", "label": "File into topics", "last_ok": t, "fails": 0,
+               "first_fail": None, "last_error": None, "waiting": None, "state": "ok"},
+              {"name": "rules_refresh", "label": "Rules files", "last_ok": None, "fails": 12,
+               "first_fail": t, "last_error": "PermissionError", "waiting": None,
+               "state": "warn"}]
+    week = f"This week in your brain: 612 chats read. {HOSTILE} grew most (+38 chats)."
+    tonight = _tonight([{"id": "e1", "kind": "filed", "time": "02:10", "n": 140,
+                         "in_effect": 140},
+                        {"id": "e2", "kind": "linked", "time": "03:12", "n": 12,
+                         "in_effect": 9}])
+    monkeypatch.setattr(server.App, "review",
+                        lambda self: _review_view(night=night, more=1))
+    monkeypatch.setattr(server.App, "tonight", lambda self: tonight)
+    monkeypatch.setattr(server.App, "night", lambda self: {"passes": passes})
+    monkeypatch.setattr(server.App, "night_letter", lambda self: {
+        "lines": [], "morning": False, "week": {"text": week, "page": "2026-W49"}})
+    root, serve = _night_server(tmp_path, monkeypatch)
+    srv, app = serve(root)
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    url = f"http://127.0.0.1:{app.port}/manage?t={app.token}"
+    show = ("location.hash = {h!r}; new Promise((r) => setTimeout(r, 600)).then(() => {{ "
+            "const d = document.querySelector('#review details.review-more'); "
+            "if (d) d.open = true; "
+            "const b = [...document.querySelectorAll('.board')].find((x) => x.querySelector('h2')"
+            ".textContent === {t!r}); document.documentElement.dataset.theme = {theme!r}; "
+            "for (const g of document.querySelectorAll('dialog[open]')) g.close(); "
+            "b.scrollIntoView({{ block: 'center' }}); "
+            "return new Promise((r) => setTimeout(r, 300)); }})")
+    try:
+        out = _run(tmp_path, None, url=url, probe=MANAGE_PROBE, shots=[
+            [show.format(h=h, t=title, theme=theme), str(shots / f"{name}-{theme}.png")]
+            for h, title, name in (("#review", "From your chats", "review-from-your-chats"),
+                                   ("#tonight", "Night shift", "tonight-night-shift"))
+            for theme in ("night", "day")])
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert out["errors"] == []
+    p = out["probe"]
+    (card,) = p["review"]
+    assert HOSTILE in card and "Why: you wrote “decided” in a chat." in card
+    assert p["reviewImgs"] == 0 and p["tonightImgs"] == 0
+    assert HOSTILE in p["week"]
+    assert p["night"] == ["Filed 140 chats", "Linked 12 chats to pages", "File into topics",
+                          "Rules files"]
+    assert p["themes"][0] != p["themes"][1]
