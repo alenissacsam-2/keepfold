@@ -96,25 +96,32 @@ class SetupRoutes:
         return self.jobs.start("Setting up the team server", "business", run)
 
     def business_join(self, body: dict) -> dict:
-        """"Join a team": the team's URL and the join code, handed to `keepfold business join`
-        once the package carries it."""
+        """"Join a team": the team's URL, the join code and the server fingerprint the person
+        typed from the admin's Settings page, handed to `keepfold business join`. The code goes
+        in on its stdin, never as an argument (the process list and the job's first line show
+        arguments)."""
         from keepfold import clients
-        if not isinstance(body, dict) or set(body) != {"url", "code"}:
-            raise ValueError("send url and code only.")
+        if not isinstance(body, dict) or set(body) != {"url", "code", "fingerprint"}:
+            raise ValueError("send url, code and fingerprint only.")
         pkg = business_package()
         if not pkg["installed"]:
             raise ValueError("Install the business package first (keepfold-business).")
         if not pkg["join"]:
             raise ValueError("Joining a team is coming in this release.")
-        url, code = body["url"], body["code"]
+        url, code, fp = body["url"], body["code"], body["fingerprint"]
         if not isinstance(url, str) or not re.fullmatch(r"https://\S{1,300}", url.strip()):
             raise ValueError("The team address starts with https://.")
         if not isinstance(code, str) or not re.fullmatch(r"[\w.~-]{4,200}", code.strip()):
             raise ValueError("Paste the join code exactly as the team page shows it.")
+        if not isinstance(fp, str) or not re.fullmatch(r"(?:[0-9a-fA-F]{2}:?){32}", fp.strip()):
+            raise ValueError("The server fingerprint is 64 hex characters (with or without "
+                             "colons), from the team admin's Settings page.")
+        fp = fp.replace(":", "").strip().lower()
 
         def run(job):
             out = actions.run_proc(job, [clients.mcp_command(), "business", "join", url.strip(),
-                                         "--code", code.strip()])
+                                         "--fingerprint", fp],
+                                   input=code.strip().encode() + b"\n")
             if out["ok"]:
                 self._choose("joined")
             return {**out, "lines": [ln for ln in out["lines"] if code.strip() not in ln]}

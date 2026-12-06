@@ -141,22 +141,33 @@ def bridge(url: str = typer.Argument(None, help="The server's URL (default: the 
 
 @app.command("join")
 def join(url: str = typer.Argument(..., help="The team server's URL."),
-         code: str = typer.Option(..., "--code", help="The join code from the team page."),
-         fingerprint: str = typer.Option(None, "--fingerprint", help="The CA fingerprint.")):
-    """Join a team: pin its CA and point your AI apps at the bridge (task C3)."""
-    fn = _later("join", "connect")
+         fingerprint: str = typer.Option(None, "--fingerprint", help="The server's SHA-256 "
+                                         "fingerprint from the team admin's Settings page; without "
+                                         "it, you are shown the server's and asked y/N.")):
+    """Join a team (the join code comes from stdin, never an argument) and point your AI apps at it."""
+    fn = _later("join", "cli_join")
     if fn is None:
         raise _not_built("join")
-    typer.echo(fn(url, code, None, fingerprint))
+    raise typer.Exit(fn(url, fingerprint) or 0)
+
+
+@app.command("leave")
+def leave():
+    """Leave the team: put your AI apps back from their backups and delete team.json (task C3)."""
+    fn = _later("join", "cli_leave")
+    if fn is None:
+        raise _not_built("leave")
+    raise typer.Exit(fn() or 0)
 
 
 @app.command("hook")
-def hook():
+def hook(client: str = typer.Option("claude-code", "--client",
+                                    help="The app: claude-code, codex or gemini.")):
     """The prime hook for a joined team: ask the server, fall back to the nudge (task C3)."""
     fn = _later("hook", "run")
     if fn is None:
         raise _not_built("hook")
-    raise typer.Exit(fn() or 0)
+    raise typer.Exit(fn(client) or 0)
 
 
 _passthrough("users", "users", "Add, list, disable and delete users and set roles (task B2/B9).")

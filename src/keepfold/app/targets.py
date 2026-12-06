@@ -257,15 +257,31 @@ class Rules:
 
 def _hook_re(name: str) -> re.Pattern:
     """A hook command that runs the `name` executable (in any folder, quoted or not, `.exe` or
-    not) with `prime-hook` or `taint` and `--client <app>`, as hook_command writes it."""
-    return re.compile(r"""(?:^|[\\/\s"'&])""" + name + r"""[\w.-]*['"]?\s(?:prime-hook|taint) """
-                      r"--client (?:codex|gemini)$", re.I)
+    not) with `prime-hook`, `taint` or (a joined team) `business hook`, and `--client <app>`, as
+    hook_command writes it."""
+    return re.compile(r"""(?:^|[\\/\s"'&])""" + name + r"""[\w.-]*['"]?\s(?:prime-hook|taint|"""
+                      r"business hook) --client (?:codex|gemini|claude-code)$", re.I)
 
 
 # R7: Keepfold's hooks in an app's config: any hook whose command runs `keepfold prime-hook` or
 # `keepfold taint` with `--client <app>` (hook_command writes it so). The new name only: the old
 # one is migrate_old_entries' (OLD_HOOK).
 _OURS = _hook_re(NAME)
+
+
+class Override(dict):
+    """A different entry for the apps (C3, a joined team): `command` and `args` as `server_entry`
+    makes them (a plain dict in every file it is written to), and `hook`, the subcommand the
+    apps' prompt hooks run instead of `prime-hook` (`business hook`)."""
+
+    def __init__(self, command: str, args: list[str], hook: str):
+        super().__init__(command=command, args=list(args))
+        self.hook = hook
+
+
+def _prime(base: dict) -> str:
+    """The subcommand of an app's prompt hook: `prime-hook`, or an Override's."""
+    return getattr(base, "hook", None) or "prime-hook"
 
 
 def hook_command(base: dict, args: str, powershell: bool = False) -> str:
@@ -547,7 +563,7 @@ class Gemini(Hooks, JsonTarget):
             return {"name": name, "type": "command",
                     "command": hook_command(base, f"{args} --client gemini", powershell=True),
                     "timeout": ms}
-        prime = hook("keepfold-prime", "prime-hook", 30000)
+        prime = hook("keepfold-prime", _prime(base), 30000)
         return {"BeforeAgent": [{"hooks": [prime]}],
                 "SessionStart": [{"hooks": [dict(prime)]}],  # the hook skips `startup`
                 "AfterTool": [{"matcher": self.TAINT,
@@ -728,9 +744,9 @@ class Codex(Hooks, Rules, CodexToml):
         def hook(args: str, s: int) -> dict:
             return {"type": "command",
                     "command": hook_command(base, f"{args} --client codex"), "timeout": s}
-        return {"UserPromptSubmit": [{"hooks": [hook("prime-hook", 30)]}],
+        return {"UserPromptSubmit": [{"hooks": [hook(_prime(base), 30)]}],
                 "SessionStart": [{"matcher": "compact|resume|clear",
-                                  "hooks": [hook("prime-hook", 30)]}],
+                                  "hooks": [hook(_prime(base), 30)]}],
                 # its hosted web search fires no hook; Keepfold's own tools: taint.EXCLUDED
                 "PostToolUse": [{"matcher": "^mcp__", "hooks": [hook("taint", 10)]}]}
 
@@ -810,8 +826,31 @@ class ClaudeCode:
             return "\n".join("claude " + " ".join(c) for c in self.commands())
         return self.json.snippet(base)
 
+    def hook_path(self) -> Path:
+        return Path.home() / ".claude" / "settings.json"
+
+    def hook_groups(self, base: dict) -> dict:
+        """C3: a joined team's prompt hooks, written into settings.json (the plugin's own run
+        `keepfold prime-hook`); the app runs them as the plugin's."""
+        def hook(s: int) -> dict:
+            return {"type": "command", "timeout": s,
+                    "command": hook_command(base, f"{_prime(base)} --client claude-code")}
+        return {"UserPromptSubmit": [{"hooks": [hook(30)]}],
+                "SessionStart": [{"matcher": "compact|resume|clear", "hooks": [hook(30)]}],
+                "PreCompact": [{"hooks": [hook(10)]}]}
+
+    def _team_hooks(self, groups: dict | None, dry_run: bool = False) -> list[dict]:
+        """The settings.json rows for a team's hooks (`groups`; None: taken out again). A file that
+        is not plain JSON is left, and says so: no team hook then, which the join reports."""
+        if not dry_run:
+            return Hooks._hook_write(self, groups)
+        change, new = hook_change(self.hook_path(), groups)
+        return [_row(self.hook_path(), change, "the Keepfold hooks")] if new is not None else []
+
     def plan(self, add: bool, base: dict | None = None) -> list[dict]:
         settings = Path.home() / ".claude" / "settings.json"
+        if add and hasattr(base, "hook"):  # a joined team: the entry and hooks, never the plugin
+            return self.json.plan(True, base) + self._team_hooks(self.hook_groups(base), True)
         if add:
             if self._plugin_on():
                 return []
@@ -823,7 +862,8 @@ class ClaudeCode:
             return self.json.plan(True, base)
         out = [_row(settings, "remove", f"runs: claude plugin uninstall {self.PLUGIN}")] \
             if self._plugin_on() and _which("claude") else []
-        return out + self.json.plan(False)
+        return out + self.json.plan(False) + (
+            self._team_hooks(None, True) if self._has_team_hooks() else [])
 
     def _claude(self, args: list[str]) -> dict:
         ok, out = _run([str(_which("claude")), *args])
@@ -833,6 +873,9 @@ class ClaudeCode:
                     "claude " + " ".join(args))
 
     def apply(self, base: dict) -> list[dict]:
+        if hasattr(base, "hook"):  # a joined team: ~/.claude.json and settings.json
+            hook_change(self.hook_path(), self.hook_groups(base))  # unreadable: stop before writing
+            return self.json.apply(base) + self._team_hooks(self.hook_groups(base))
         if self._plugin_on():
             return []
         if self._plugin_route():
@@ -844,7 +887,18 @@ class ClaudeCode:
     def remove(self) -> list[dict]:
         out = [self._claude(["plugin", "uninstall", self.PLUGIN])] \
             if self._plugin_on() and _which("claude") else []
-        return out + [r for r in self.json.remove() if r["change"] != "none"]
+        return out + self.remove_team()
+
+    def remove_team(self) -> list[dict]:
+        """Keepfold's `~/.claude.json` entry and settings.json hooks out; the plugin stays."""
+        return [r for r in self.json.remove() if r["change"] != "none"] + (
+            self._team_hooks(None) if self._has_team_hooks() else [])
+
+    def _has_team_hooks(self) -> bool:
+        try:
+            return hook_change(self.hook_path(), None)[1] is not None
+        except (OSError, ValueError):
+            return False
 
 
 CLINE_ID = "saoudrizwan.claude-dev"  # Cline's VS Code extension id (publisher.name)
@@ -1102,6 +1156,27 @@ def _app_files(t) -> list[Path]:
     return list(dict.fromkeys(files))
 
 
+def _backups(f: Path) -> list[tuple[str, int, str]]:
+    """(stamp, number, file name) of each `<f>.keepfold-<stamp>.bak` beside `f`, oldest first."""
+    pat = re.compile(re.escape(f.name) + r"\.keepfold-(\d{8}-\d{6})(?:-(\d+))?\.bak")
+    try:
+        names = os.listdir(f.parent)
+    except OSError:
+        return []
+    return sorted((m[1], int(m[2] or 0), n) for n in names if (m := pat.fullmatch(n)))
+
+
+def _newest_backup(f: Path) -> tuple[str, int, str] | None:
+    return (_backups(f) or [None])[-1]
+
+
+def first_backup_since(f: Path, stamp: str) -> Path | None:
+    """The first backup of `f` made at or after `stamp` (`datetime.now().strftime(_STAMP)`
+    taken before a change): the file as it was before that change, even when the change wrote
+    it twice (an MCP entry, then hooks, in one second)."""
+    return next((f.parent / n for s, _, n in _backups(f) if s >= stamp), None)
+
+
 def undo_files(t) -> list[tuple[Path, Path, str]]:
     """(file, its newest `<file>.keepfold-<stamp>.bak`, stamp) for the last change to app `t`:
     the files whose newest backup is within a minute of the newest backup of any of them (one
@@ -1110,14 +1185,7 @@ def undo_files(t) -> list[tuple[Path, Path, str]]:
     when the owner asks Undo to delete what Apply created (record created files at write time)."""
     found = []
     for f in _app_files(t):
-        pat = re.compile(re.escape(f.name) + r"\.keepfold-(\d{8}-\d{6})(?:-(\d+))?\.bak")
-        try:
-            names = os.listdir(f.parent)
-        except OSError:
-            continue
-        best = max(((m[1], int(m[2] or 0), n) for n in names if (m := pat.fullmatch(n))),
-                   default=None)
-        if best:
+        if best := _newest_backup(f):
             found.append((f, f.parent / best[2], best[0]))
     if not found:
         return []

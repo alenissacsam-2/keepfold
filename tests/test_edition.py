@@ -180,13 +180,14 @@ def biz(study, monkeypatch):
     pkg = {"installed": True, "join": False}
     monkeypatch.setattr(setup_routes, "business_package", lambda: dict(pkg))
     ran = []
-    monkeypatch.setattr(actions, "run_proc", lambda job, args, env=None: (
-        ran.append(args), {"ok": True, "lines": ["Team root: x", "https://h:8443/auth/bootstrap#C"]}
-    )[1])
+    stdin = []  # what each run_proc call was given on its standard input
+    monkeypatch.setattr(actions, "run_proc", lambda job, args, env=None, input=None: (
+        ran.append(args), stdin.append(input), job.say("running: " + " ".join(args)),
+        {"ok": True, "lines": ["Team root: x", "https://h:8443/auth/bootstrap#C"]})[-1])
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: ran.append(("popen", *a)))
     flags.set_edition("business")
     srv, app = _serve(study)
-    app.ran, app.pkg = ran, pkg
+    app.ran, app.pkg, app.stdin = ran, pkg, stdin
     try:
         yield app
     finally:
@@ -221,21 +222,79 @@ def test_without_the_package_nothing_starts_and_the_page_says_how(biz):
     assert "Keepfold never installs it by itself" in js
 
 
+FP = ":".join(["ab", "cd", "ef", "01", "23", "45", "67", "89"] * 4)
+BODY = {"url": "https://h:8443", "code": "kft_secretcode1234", "fingerprint": FP}
+
+
 def test_join_says_it_is_coming_until_the_package_carries_it(biz):
-    body = {"url": "https://h:8443", "code": "abcd1234"}
-    code, out, _, _ = call(biz, "POST", "/api/business/join", body)
+    code, out, _, _ = call(biz, "POST", "/api/business/join", BODY)
     assert code == 400 and "coming in this release" in out["error"]
     assert biz.ran == []
+
+
+@pytest.mark.parametrize("bad", [
+    {**BODY, "url": "http://h"}, {**BODY, "code": "a b"}, {"url": "https://h", "code": "abcd1234"},
+    {k: v for k, v in BODY.items() if k != "fingerprint"},
+    {**BODY, "fingerprint": ""}, {**BODY, "fingerprint": FP[:-3]},
+    {**BODY, "fingerprint": "zz" * 32},
+    {**BODY, "fingerprint": FP + ":00"}, {**BODY, "fingerprint": 5}, {**BODY, "extra": 1}])
+def test_join_refuses_a_missing_or_malformed_body(biz, bad):
     biz.pkg["join"] = True
-    for bad in ({"url": "http://h", "code": "abcd1234"}, {"url": "https://h", "code": "a b"},
-                {"url": "https://h"}):
-        assert call(biz, "POST", "/api/business/join", bad)[0] == 400
-    assert call(biz, "POST", "/api/business/join", {"url": "https://h:8443",
-                                                    "code": "abcd1234"})[0] == 200
+    assert call(biz, "POST", "/api/business/join", bad)[0] == 400
+    assert biz.ran == []
+
+
+@pytest.mark.parametrize("fp", [FP, FP.replace(":", ""), FP.upper(), " " + FP + " "])
+def test_join_takes_the_fingerprint_with_or_without_colons(biz, fp):
+    biz.pkg["join"] = True
+    assert call(biz, "POST", "/api/business/join", {**BODY, "fingerprint": fp})[0] == 200
+    _wait(biz)
+    assert biz.ran[0][-2:] == ["--fingerprint", FP.replace(":", "")]  # one form, lower case
+
+
+def test_join_passes_the_code_on_stdin_never_in_the_arguments_or_the_job_lines(biz):
+    biz.pkg["join"] = True
+    assert call(biz, "POST", "/api/business/join", BODY)[0] == 200
     job = _wait(biz)
-    assert biz.ran[0][1:] == ["business", "join", "https://h:8443", "--code", "abcd1234"]
+    (args,) = biz.ran
+    assert args[1:4] == ["business", "join", "https://h:8443"] and "--code" not in args
+    assert BODY["code"] not in " ".join(args)  # the process list and the "running:" line show these
+    assert biz.stdin == [b"kft_secretcode1234\n"]
     assert job.error is None
+    # the job's lines (what the page polls) and its result never hold the code
+    assert job.lines and all(BODY["code"] not in ln for ln in job.lines)
+    assert BODY["code"] not in json.dumps(call(biz, "GET", "/api/job")[1])
+    assert BODY["code"] not in json.dumps(job.result)
     assert call(biz, "GET", "/api/business")[1]["choice"] == "joined"
+
+
+def test_run_proc_hands_its_input_to_the_child_on_stdin_only(tmp_path):
+    """The real thing: the child reads the secret from stdin; its command line holds none."""
+    import sys
+    script = tmp_path / "child.py"
+    script.write_text("import sys\nprint('argv', sys.argv[1:])\nprint('stdin', sys.stdin.read())\n",
+                      encoding="utf-8")
+    job = server.Job("t", "business", False)
+    out = actions.run_proc(job, [sys.executable, str(script), "join"], input=b"kft_s3cret\n")
+    assert out["ok"] and "stdin kft_s3cret" in out["lines"]
+    assert "argv ['join']" in out["lines"] and "kft_s3cret" not in job.lines[0]  # "running: …"
+    # without input the child's stdin is closed, as before
+    none = actions.run_proc(job, [sys.executable, str(script)])
+    assert none["ok"] and "stdin" in none["lines"]
+
+
+def test_the_job_drops_any_line_that_echoes_the_code(biz, monkeypatch):
+    biz.pkg["join"] = True
+    monkeypatch.setattr(actions, "run_proc", lambda job, args, env=None, input=None: {
+        "ok": True, "lines": ["Joined", "oops " + BODY["code"]]})
+    call(biz, "POST", "/api/business/join", BODY)
+    assert _wait(biz).result["lines"] == ["Joined"]
+
+
+def test_the_join_form_has_the_fingerprint_field_and_sends_it():
+    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
+    assert "Server fingerprint (from your admin’s Settings page)" in js
+    assert "{ url: BIZ.url, code: BIZ.code, fingerprint: BIZ.fingerprint }" in js
 
 
 def test_running_the_server_inits_the_team_folder_then_serves_in_its_own_process(biz):
