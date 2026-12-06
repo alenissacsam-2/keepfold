@@ -350,8 +350,9 @@ class Tombstone:
                 runs[-1][1] = max(runs[-1][1], b)
             else:
                 runs.append([a, b])
-        if runs and ID_RE.fullmatch(text) and runs != [[0, len(text)]]:
-            return text  # a live id that merely holds forgotten words (`farah-siddiqui-sessions`)
+        if runs and ID_RE.fullmatch(text) and any(
+                not any(a <= s and e <= b for a, b in runs) for _, s, e in words(text)):
+            return text  # a live id that also holds other words (`farah-siddiqui-sessions`)
         for a, b in reversed(runs):
             text = text[:a] + MARK + text[b:]
         return text

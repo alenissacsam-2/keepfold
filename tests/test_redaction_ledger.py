@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 from conftest import FIXTURES, FakeEmbed
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 from test_tombstone import _ledger_text
 from typer.testing import CliRunner
@@ -701,6 +701,7 @@ def _gone(t: str, ps) -> bool:
 
 @settings(deadline=None, suppress_health_check=QUICK)
 @given(st.sets(phrase, max_size=3), text, st.booleans())
+@example({"alpha"}, "alpha-", False)  # id-shaped, but nothing in it outlives the forget
 def test_redact_is_idempotent_and_leaves_no_forgotten_phrase(ps, t, chat):
     tomb = _tomb(ps, ps if chat else ())
     once = tomb.redact(t, chat)
@@ -708,6 +709,13 @@ def test_redact_is_idempotent_and_leaves_no_forgotten_phrase(ps, t, chat):
     assert _gone(once, ps)
     s = tomb.scrub({"a": [t, {"b": t, t: 1}], "concept": t}, chat)
     assert tomb.scrub(s, chat) == s and s["concept"] == t and s["a"][0] == once
+
+
+def test_an_id_made_only_of_forgotten_words_is_redacted_a_live_id_is_kept():
+    tomb = _tomb({"alpha", "royal enfield"}, ())
+    assert tomb.redact("alpha-") == "[forgotten]-"
+    assert tomb.redact("royal-enfield") == "[forgotten]"
+    assert tomb.redact("alpha-sessions") == "alpha-sessions"  # a live page's id
 
 
 def _vault(tmp_path_factory) -> Vault:
