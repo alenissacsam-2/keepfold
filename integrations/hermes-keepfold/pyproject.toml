@@ -1,0 +1,13 @@
+[project]
+name = "hermes-keepfold"
+version = "0.1.0"
+description = "Keepfold as Hermes Agent's memory provider: local notes in, local turn log out."
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+requires-python = ">=3.11"
+# Hermes itself pins mcp 2.3.0; this only asks for the 2.x client API.
+dependencies = ["mcp>=2"]
+
+[project.urls]
+Homepage = "https://github.com/alenissacsam-2/keepfold/tree/main/integrations/hermes-keepfold"

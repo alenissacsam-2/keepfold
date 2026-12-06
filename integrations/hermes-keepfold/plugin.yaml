@@ -1,0 +1,10 @@
+name: keepfold
+version: 0.1.0
+description: "Keepfold as Hermes's memory provider. Reads your notes at the start of each turn and logs each turn to Keepfold. Each turn's text goes to a Keepfold server that runs on this computer, started and stopped with Hermes. Nothing leaves it."
+author: Keepfold
+license: MIT
+homepage: https://github.com/alenissacsam-2/keepfold/tree/main/integrations/hermes-keepfold
+requires_hermes: ">=0.23.6"
+tags:
+  - memory
+  - local
