@@ -3222,7 +3222,7 @@ def test_free_name_model_size_comes_from_the_registry_on_click(app, monkeypatch)
     ollama.com, asked once (on the click), never a download."""
     import urllib.error
 
-    seen = []
+    seen, policies = [], []
 
     class Resp(io.BytesIO):
         def __enter__(self):
@@ -3233,13 +3233,14 @@ def test_free_name_model_size_comes_from_the_registry_on_click(app, monkeypatch)
 
     def urlopen(req, timeout=None):
         seen.append((req.full_url, req.get_header("Accept")))
+        policies.append(req.policy.hosts)
         if "nosuch" in req.full_url:
             raise urllib.error.HTTPError(req.full_url, 404, "not found", {}, None)
         if "offline" in req.full_url:
             raise urllib.error.URLError("no network")
         return Resp(json.dumps({"config": {"size": 500}, "layers": [
             {"size": 3_400_000_000}, {"size": 1_000}]}).encode())
-    monkeypatch.setattr(wizard.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(wizard._OPENER, "open", urlopen)
     monkeypatch.setattr(wizard, "_SIZES", {})
     assert call(app, "POST", "/api/llm/size", {"name": "qwen3.5:4b"})[1] == {
         "name": "qwen3.5:4b", "bytes": 3 * 10**9, "size": "about 3.0 GB", "source": "ollama.com"}
@@ -3248,6 +3249,7 @@ def test_free_name_model_size_comes_from_the_registry_on_click(app, monkeypatch)
     assert js["bytes"] == 3_400_001_500 and js["size"] == "about 3.4 GB"
     assert seen == [("https://registry.ollama.ai/v2/library/llama3.2/manifests/latest",
                      "application/vnd.docker.distribution.manifest.v2+json")]
+    assert policies == [("registry.ollama.ai",)]  # pinned to the registry's name
     assert wizard.ollama_size("llama3.2") == 3_400_001_500 and len(seen) == 1  # remembered
     wizard.ollama_size("someone/model:7b")
     assert seen[-1][0].endswith("/v2/someone/model/manifests/7b")

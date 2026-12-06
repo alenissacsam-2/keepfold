@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from keepfold import session, update
+from keepfold import egress, session, update
 from keepfold._proc import proxy_env
 from keepfold.app import actions, status, targets
 
@@ -772,6 +772,7 @@ def ollama_name(name) -> str:
     return name
 
 
+_OPENER = egress.opener()  # the size lookup: pinned, https only, no proxy, no redirect
 _SIZES: dict[str, int] = {}  # a model's download size, once the registry told it
 
 
@@ -789,8 +790,9 @@ def ollama_size(name: str) -> int:
     repo = repo if "/" in repo else "library/" + repo
     req = urllib.request.Request(f"{REGISTRY}/v2/{repo}/manifests/{tag or 'latest'}", headers={
         "Accept": "application/vnd.docker.distribution.manifest.v2+json"})
+    req.policy = egress.Policy(hosts=(urlsplit(REGISTRY).hostname,))  # a manifest never redirects
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with _OPENER.open(req, timeout=15) as r:
             data = json.loads(r.read(1_000_000))
         total = sum(int(x.get("size") or 0)
                     for x in [data.get("config") or {}, *(data.get("layers") or [])])

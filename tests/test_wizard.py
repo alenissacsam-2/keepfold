@@ -615,3 +615,19 @@ def test_setup_trusts_a_model_server_at_localllm_url(runners):
     assert wizard.state(None)["test"]["done"]
     taint.write_config({"localllm": {"enabled": True, "model": "my-model"}})  # no url, no list
     assert not wizard.state(None)["test"]["done"]
+
+
+def test_the_size_lookup_opener_refuses_file_http_and_other_hosts(monkeypatch):
+    import urllib.request
+
+    from keepfold import egress
+    for url in ("file:///etc/hosts", "ftp://x.example/a", "data:text/plain,a",
+                "http://registry.ollama.ai/v2/x"):
+        with pytest.raises(egress.EgressDenied):
+            wizard._OPENER.open(urllib.request.Request(url), timeout=1)
+    monkeypatch.setattr(egress, "resolve", lambda h, p: ["93.184.216.34"])  # never the network
+    req = urllib.request.Request("https://other.example/v2/x")
+    req.policy = egress.Policy(hosts=("registry.ollama.ai",))
+    with pytest.raises(urllib.error.URLError) as e:  # urllib wraps a refused connect
+        wizard._OPENER.open(req, timeout=1)
+    assert e.value.reason.reason == "host_not_allowed"
