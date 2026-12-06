@@ -1,6 +1,6 @@
 # hermes-keepfold
 
-Keepfold as the memory provider of Hermes Agent. Hermes asks Keepfold for what it knows about you at the start of a turn, and logs each finished turn back to Keepfold.
+Keepfold as the memory provider of Hermes Agent. Hermes asks Keepfold for what it knows about you at the start of a turn and passes each finished turn to Keepfold, so the `//pref:`, `//fact:` and `//forget:` lines you type are saved. The chats themselves come into Keepfold through `keepfold import hermes`.
 
 Hermes runs one memory provider at a time, next to its own `MEMORY.md` and `USER.md`. This one takes that slot. It is not in Hermes's plugin catalog.
 
