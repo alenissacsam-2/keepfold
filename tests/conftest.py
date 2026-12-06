@@ -146,6 +146,15 @@ def _no_real_home(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _keep_model_settings(monkeypatch):
+    """`keepfold model build` sets semantic.ARENA for its own process; in a test run that
+    would reach every later test in the worker. Each test starts from, and restores, the default."""
+    from keepfold import semantic
+
+    monkeypatch.setattr(semantic, "ARENA", semantic.ARENA)
+
+
+@pytest.fixture(autouse=True)
 def _launch_has_tty(monkeypatch):
     """pytest's captured stderr is no terminal: off Windows `launch._log_to` would then send a
     test's output, and sys.stdout for the rest of the run, to the log file."""
