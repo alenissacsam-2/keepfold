@@ -6,7 +6,7 @@ Hermes Agent runs on your computer and keeps its own small memory files. Keepfol
 
 **1. The Connect target (start here).** In Keepfold, open **Connect AI apps**, tick **Hermes Agent** and **Apply…**. Keepfold adds its MCP server to Hermes's `config.yaml` and a short block to `SOUL.md`. Hermes can then call the Keepfold tools, and the block tells it to start each chat with `keepfold_prime`. Undo and Disconnect work as for every other app. Details: [CONNECT.md](CONNECT.md#hermes-agent).
 
-**2. The memory plugin.** Hermes can run one memory plugin next to its own files. The Keepfold plugin lives in `integrations/hermes-keepfold/`. It primes each turn from Keepfold and logs each turn to it, without the model having to ask. It talks only to the local Keepfold server. Install it from this repository, as the README of that folder says. It is not in Hermes's plugin catalog.
+**2. The memory plugin (not ready yet).** Hermes can run one memory plugin next to its own files. The Keepfold plugin will live in `integrations/hermes-keepfold/`. It primes each turn from Keepfold and logs each turn to it, without the model having to ask. It talks only to the local Keepfold server. Install it from this repository, as the README of that folder says. It is not in Hermes's plugin catalog.
 
 **3. By hand.** Add this to `config.yaml` in Hermes's home folder, with the path to your own `keepfold` and notes folder:
 

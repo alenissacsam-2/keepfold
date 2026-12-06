@@ -406,7 +406,8 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: h))
     for var in ("LOCALAPPDATA", "APPDATA"):
         monkeypatch.setenv(var, str(h / var))
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    for var in ("XDG_CONFIG_HOME", "HERMES_HOME"):  # a real Hermes home is never touched
+        monkeypatch.delenv(var, raising=False)
     return h
 
 
