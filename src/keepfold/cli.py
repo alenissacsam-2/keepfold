@@ -1392,16 +1392,19 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
              "Timeline (location history), a photo folder, a Spotify data export, a "
              "folder of voice memos (transcribed locally), Zotero's data folder or Anki "
              "(an .apkg/.colpkg export or your Anki profile folder). With "
-             "--source zotero it may be left out: Keepfold finds your Zotero library.")] = None,
+             "--source zotero it may be left out: Keepfold finds your Zotero library. "
+             "`keepfold import hermes` reads your Hermes Agent memory, skills and chats.")] = None,
         source: Annotated[str | None, typer.Option(
             help="Force the kind: claude, chatgpt, gemini, perplexity, google-activity, "
                  "obsidian, notion, notes, calendar, docs, repos, highlights, mail, "
                  "selfchat (a WhatsApp chat with yourself, Telegram Saved Messages), "
                  "location (Google Timeline), photos (a photo folder), spotify, "
                  "voice-memos (a folder of recordings), zotero (a Zotero library) or anki "
-                 "(Anki decks).")] = None,
+                 "(Anki decks), hermes (Hermes Agent).")] = None,
         dry_run: Annotated[bool, typer.Option(
             "--dry-run", help="Print counts only; write nothing.")] = False,
+        home: Annotated[Path | None, typer.Option(
+            help="For hermes: the Hermes folder (default: where Hermes keeps it).")] = None,
         private: Annotated[bool, typer.Option(
             "--private", help="The same as --tier private.")] = False,
         tier: Annotated[str | None, typer.Option(
@@ -1423,6 +1426,16 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
     if private and tier not in (None, "private"):
         raise VaultError("invalid_argument", "--private is --tier private; give only one.")
     given = tier or ("private" if private else None)
+    # `keepfold import hermes`: the word is the source unless a folder or file has that name
+    if source == "hermes" or (source is None and path == Path("hermes") and not path.exists()):
+        if given:
+            raise VaultError("invalid_argument", "--tier and --private do not apply to Hermes: "
+                             "its chats are readable by /keepfold like any other chat.")
+        from keepfold import hermes_import
+        r = hermes_import.run(_vault(vault), home, dry_run)
+        for line in hermes_import.report(r, dry_run):
+            typer.echo(line)
+        return
     if path is None and source != "zotero":
         raise VaultError("invalid_argument", "Give the file or folder to import (only --source "
                          "zotero finds its library by itself).")

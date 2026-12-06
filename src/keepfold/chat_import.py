@@ -86,7 +86,8 @@ STATE, LOCK = ".keepfold/chat-import.sqlite", ".keepfold/chat-import.lock"
 BUSY = "A chat import is already running."
 LABELS = {"claude-code": "Claude Code", "claude-chat": "Claude", "chatgpt": "ChatGPT",
           "gemini": "Gemini", "perplexity": "Perplexity", chats.LIVE: "Claude",
-          "codex": "Codex", "gemini-cli": "Gemini CLI", "copilot-cli": "Copilot CLI"}
+          "codex": "Codex", "gemini-cli": "Gemini CLI", "copilot-cli": "Copilot CLI",
+          "hermes": "Hermes"}
 AGENTS = ("claude-code", "codex", "gemini-cli", "copilot-cli")  # coding agents' own sessions
 MINE = "My turns only"  # on the Timeline line: harvest.user_turns ends a turn at `### `
 CODING = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"}
@@ -1053,13 +1054,51 @@ def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pat
             had = had if mine else o
     if c.off or ctx.marked_off(path.stem):  # A24: STATE keeps no text of it either
         return "off_chat", {**rec, "chat": Chat(n=c.n, off=True).dump()} if rec else rec
+    return _land(vault, evlog, ctx, ledger, source, path, c, rec, keys, had)
+
+
+def one_chat(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
+             turns: list[tuple[str, str]], dry_run: bool = False) -> str:
+    """The chat page for a session that is not a transcript file (`keepfold import hermes`):
+    `turns` are the owner's (ISO timestamp, text) in order, `path` a stand-in whose parent name
+    and stem make the chat id. The same ledger, tombstone, category and edit rules as `one`;
+    returns the count's name. `dry_run` writes nothing (and says what would happen)."""
+    tomb = tombstone.load(vault)
+    if tomb.chat(source, chats._cid(path)):
+        return "forgotten"
+    had = ledger.get((source, chats._cid(path)))
+    if had is UNDONE:
+        return "undone"
+    if had is not None and not had.get("auto"):
+        return "saved_by_hand"
+    token = _GONE.set(tomb or None)
+    try:
+        c = Chat()
+        for ts, text in turns:
+            c.turn(ts, text)
+            c.last = ts
+        if not c.n:
+            return "empty"
+        if c.off or ctx.marked_off(path.stem):
+            return "off_chat"
+        return _land(vault, evlog, ctx, ledger, source, path, c, {},
+                     [(source, chats._cid(path))], had, dry_run)[0]
+    finally:
+        _GONE.reset(token)
+
+
+def _land(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
+          c: Chat, rec: dict, keys: list, had: dict | None,
+          dry_run: bool = False) -> tuple[str, dict]:
+    """`_one`'s second half: the built page written, updated or left as it is."""
+    cid = chats._cid(path)
     page = build(source, path, c, ctx)
     cat, audience = ctx.judge(page.text)
     if audience == "skip":
         return "skipped_category", rec
     # D-15: an import is no proof the owner typed a //tag (tags.SAID), so its tags only
     # propose; a private (local-only) chat's stay in its private page, off the shared me/* pages
-    if c.tags and audience != "local":
+    if c.tags and audience != "local" and not dry_run:
         try:
             tags.apply_in(vault, [tuple(t) for t in c.tags], evlog, forget_said=False,
                           said=tags.SAID["import"])
@@ -1074,7 +1113,7 @@ def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pat
     h, md = _hash(page.body), vault.path_for("resource", pid)
 
     def mark() -> None:
-        for s, i in keys:
+        for s, i in keys if not dry_run else ():
             e = ledger.get((s, i))
             if e is None or e.get("hash") != h or _pid(e) != pid:
                 _event(evlog, ledger, s, i, page.title, pid, h,
@@ -1085,7 +1124,8 @@ def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pat
         fields = {"title": page.title, "kind": "resource", "resource_type": "other",
                   "status": "reference", "covers": [], "related": page.related,
                   "date": page.day, **({"private": True} if audience == "local" else {})}
-        vault.create_note("resource", pid, fields, page.body, folder=ctx.folder)
+        if not dry_run:
+            vault.create_note("resource", pid, fields, page.body, folder=ctx.folder)
         mark()
         return "saved", rec
     now = _hash(vault.read("resource", pid).body)
@@ -1095,7 +1135,8 @@ def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pat
     if had is None or had.get("hash") != now:
         return "edited_by_you", rec
     try:
-        _rewrite(vault, md, page, now, audience == "local")
+        if not dry_run:
+            _rewrite(vault, md, page, now, audience == "local")
     except _Edited:
         return "edited_by_you", rec
     mark()

@@ -41,7 +41,7 @@ SOURCES = {**dict.fromkeys(chats.EXPORT_DIRS, "chats"), "google-activity": "take
            "repos": "repos", "highlights": "highlights", "mail": "mail",
            "selfchat": "selfchat", "location": "location", "photos": "photos",
            "spotify": "spotify", "voice-memos": "voice-memos", "zotero": "zotero",
-           "anki": "anki"}
+           "anki": "anki", "hermes": "hermes"}
 
 GUIDES = {
     "notes": {

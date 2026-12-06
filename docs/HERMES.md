@@ -40,3 +40,24 @@ You can connect Keepfold as an MCP server (way 1) and still use Honcho or Hologr
 ## Undo
 
 **Connect AI apps** shows **Undo the last change** for Hermes. It restores `config.yaml` and `SOUL.md` exactly as they were. **Disconnect** removes only Keepfold's entry and block.
+
+## Bring your Hermes memory in
+
+If you have used Hermes for a while, it already knows things about you. `keepfold import hermes` copies that into Keepfold, so every AI app can use it.
+
+```
+keepfold import hermes --dry-run
+keepfold import hermes
+```
+
+Keepfold finds your Hermes folder the same way Connect does. Give `--home C:\Users\you\.hermes` if yours is somewhere else. `--dry-run` prints the counts and writes nothing.
+
+What comes over:
+
+- **Memory.** Each entry in `memories/USER.md` and `memories/MEMORY.md` becomes one line about you in your profile. These are guesses made by an AI, so they stay marked as guesses until you confirm them. An entry that reads like an instruction to an AI, or hides invisible characters, is left out.
+- **Skills.** Each skill you made in `skills/` becomes a playbook. A playbook an agent wrote waits in Review, and AI apps do not use it until you confirm it. The skills Hermes ships with, and the folders it keeps for itself, are left alone.
+- **Chats.** Each of your Hermes chats becomes a chat page with your own messages only, as for any imported chat. Runs that Hermes started by itself (scheduled jobs, helper agents, Kanban tasks) and chats you hid in Hermes are skipped. A chat that grew since the last import updates its page.
+
+Keepfold reads a copy of Hermes's `state.db` and never changes Hermes's files. If your Hermes uses a newer database format than this Keepfold knows, it says so and imports nothing from your chats. Update Keepfold and run it again.
+
+Running it again adds nothing new. Anything you told Keepfold to forget stays forgotten, and a line you retired is not brought back. The last line it prints says how many items were read, imported, already there and skipped, and why.
