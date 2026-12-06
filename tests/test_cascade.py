@@ -197,3 +197,23 @@ def test_a_plan_made_after_the_change_or_marked_done_is_not_asked_about(tmp_path
         not in plans
     assert f"[[{ids['sprint']}]]" not in plans
     assert f"[[{ids['sprint']}]]" not in w("keepfold_prime", prompt="plan my day")["next"]
+
+
+def test_a_client_never_gets_a_why_naming_a_page_outside_its_scopes(tmp_path):
+    from keepfold import profiles
+    w, ids = _world(tmp_path)
+    sprint, oa, host, pg = ids["sprint"], ids["oa"], ids["host"], ids["pg"]
+    asks = {h["id"]: h.get("ask") for h in w("keepfold_find", kind="track")["hits"]}
+    assert asks[sprint] == f"[[{oa}]] is done"  # control: the owner's own call sees them
+    assert asks[ids["gate"]] == "me/goals changed"
+    profiles.save(w.k.vault, {"profiles": [{"match": "gemini", "scopes": ["coding"]}],
+                              "unknown": ["all"]})
+    w.k.over_mcp, w.k.sessions.client = True, "gemini-cli-mcp-client"
+    assert "learning" not in (w.k._scopes() or {"learning"})  # control: the scope is really off
+    # before its index is rebuilt for these scopes, the cached fold is filtered (a test's why)
+    assert sprint not in w.k._cascade() and host in w.k._cascade()
+    out = w("keepfold_find", kind="track")
+    asks = {h["id"]: h.get("ask") for h in out["hits"]}
+    assert asks[sprint] is None and f"[[{oa}]] is done" not in out["text"]
+    assert asks[ids["gate"]] is None  # me/goals is outside the coding scope too
+    assert w.k._cascade() == {host: (f"[[{pg}]] is superseded", "")}  # decisions: every scope

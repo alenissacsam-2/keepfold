@@ -1114,8 +1114,17 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         index generation, the day and the log stay the same."""
         evs = list(self.log.iter_events())
         key = (self.index.gen, local_day(self._now()), len(evs), evs[-1]["id"] if evs else None)
-        if (memo := getattr(self, "_cascaded", None)) is not None and memo[0] == key:
-            return memo[1]
+        if (memo := getattr(self, "_cascaded", None)) is None or memo[0] != key:
+            memo = self._cascaded = (key, self._cascade_fold(evs))
+        # a why that names a page this client may not get (a test, for a client without the
+        # learning scope) is left out: the plan is then served as current to that client
+        scopes, notes = self._scopes(), self.index._notes
+        return {i: f for i, f in memo[1].items() if all(
+            access.scope_kind(scopes, notes.get(j, {}).get("kind", ""))
+            for j in re.findall(r"\[\[([^\]]+)\]\]", f[0]))}
+
+    def _cascade_fold(self, evs: list[dict]) -> dict[str, tuple[str, str]]:
+        """cascade.pages for every client: _cascade caches it and filters it by scope."""
         rows, waits = claims.rows(self.vault), self._held()
         live = {(r["page"], r["id"]): r["text"] for r in rows if r["status"] == "live"}
         # shortcut: an old line counts as changed when held for any reason while its pair waits
@@ -1124,9 +1133,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         edges = self.index.db.execute(
             "SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.dst "
             "WHERE n.kind IN ('assessment', 'decision')").fetchall()
-        flags = cascade.pages(self.index._notes, edges, rows, evs, held)
-        self._cascaded = (key, flags)
-        return flags
+        return cascade.pages(self.index._notes, edges, rows, evs, held)
 
     def _served_claims(self, events: list[dict] | None = None) -> dict:
         """keepfold.prime.served_claims over `events`, else one read of the log."""
