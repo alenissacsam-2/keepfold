@@ -39,6 +39,21 @@ Keepfold finds its block by those lines when it updates or removes it. To remove
 
 **The set of tools.** The set of tools is not final. The setting `mcp.tools` picks `all` (the default) or `five`, a short list that an AI app lists instead. Both lists are in the snapshot, and the contract rules above cover both. This page does not promise which tools `all` lists in a later 1.x, or that `five` stays the short option. It does not name individual tools. The snapshot is the list.
 
+## What plugins can rely on: the seams
+
+An add-on such as the Business edition (`keepfold-business`, a separate package) plugs into Keepfold through one small module, `src/keepfold/seams.py`. The core never imports an add-on. This is the one part of the Python code that is promised, and only the parts named here. Every other import stays not promised.
+
+**The version.** `seams.API` is the number of this interface, today 1. A filter built for another number is refused, and a team vault that has no working filter serves nothing, so a mismatch denies; it never serves a vault unfiltered. Within 1.x, API 1 only adds, as the rest of this page does. A change that breaks it needs a new number and follows the deprecation rule below.
+
+**What stays the same in API 1.**
+- **Two entry-point groups.** `keepfold.business`, where an add-on registers exactly one entry named `filter`, and `keepfold.cli`, where it registers a Typer app that appears as `keepfold <name>`.
+- **The filter.** An object with an `api` number and a method `allows(root, mode, caller)`. `mode` is `"read"` or `"write"`. Only a result of exactly `True` allows it; anything else, or an error, denies. `caller` is whatever the add-on put in `seams.acting_as`; the core never looks inside it.
+- **The marker.** A vault that holds the file `.keepfold/business.json` belongs to a team. Every store a read ends in asks the filter each time, not once when it opens.
+- **The functions.** `seams.check`, `seams.allowed`, `seams.acting_as`, `seams.caller`, `seams.business_mode`, `seams.mark`, `seams.release` and `seams.plugins`, with the meaning they have today.
+- **The way out.** `keepfold vault release` makes a team vault a plain one again, with no add-on and no key. It keeps working in every 1.x.
+
+**Not promised.** What a caller object holds, the contents of the marker beyond its existing keys, how long a vault's marked state is cached, and the private parts of that module. An add-on's own commands, pages and files are covered by that add-on's documentation. A later API number may add things, such as a per-page filter for connectors.
+
 ## Not promised
 
 - The app's own web API and how the app looks.

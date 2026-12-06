@@ -112,3 +112,25 @@ def test_stability_is_linked():
     for rel, link in (("README.md", "docs/STABILITY.md"), ("docs/INSTALL.md", "STABILITY.md")):
         assert f"]({link})" in (ROOT / rel).read_text(encoding="utf-8"), rel
     assert "docs/STABILITY.md" in (ROOT / "filemap.md").read_text(encoding="utf-8")
+
+
+def test_stability_seams_section_names_real_seams():
+    from keepfold import seams
+    assert seams.API == 1 and "`seams.API`" in TEXT and "today 1" in TEXT
+    assert f"`{seams.GROUP}`" in TEXT and f"`{seams.MARKER}`" in TEXT
+    for name in re.findall(r"`seams\.([a-z_]+)`", TEXT):
+        assert hasattr(seams, name), f"seams has no {name}"
+    for name in ("check", "allowed", "acting_as", "caller", "business_mode", "mark", "release",
+                 "plugins"):
+        assert f"`seams.{name}`" in TEXT, f"the page does not name seams.{name}"
+    assert "allows(root, mode, caller)" in TEXT and "keepfold.cli" in TEXT
+
+
+def test_team_guide_is_linked():
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    for rel, link in (("README.md", "docs/TEAM.md"), ("docs/PRIVACY.md", "TEAM.md")):
+        assert f"]({link})" in (ROOT / rel).read_text(encoding="utf-8"), rel
+    assert "docs/TEAM.md" in (ROOT / "filemap.md").read_text(encoding="utf-8")
+    for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", team):
+        if not target.startswith("http"):
+            assert (ROOT / "docs" / target).exists(), target
