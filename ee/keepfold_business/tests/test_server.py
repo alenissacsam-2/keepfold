@@ -299,9 +299,18 @@ def test_init_makes_the_root_and_a_single_use_link(tmp_path, capsys):
     assert rootmod.setting(root, "bootstrap_hash") == hashlib.sha256(m2[1].encode()).hexdigest()
 
 
-def test_service_unit_names_the_root(tmp_path):
+def runs_serve(text: str) -> bool:
+    """The unit runs `business serve`: a launchd plist (macOS) lists the arguments as separate
+    <string> entries, systemd and schtasks write them as one command line."""
+    return "business serve" in text.replace("</string><string>", " ")
+
+
+@pytest.mark.parametrize("system", ["Linux", "Darwin", "Windows"])
+def test_service_unit_names_the_root(tmp_path, monkeypatch, system):
+    monkeypatch.setattr("platform.system", lambda: system)
     text = rootmod.service_unit(tmp_path)
-    assert "business serve" in text and str(tmp_path.resolve()) in text
+    assert runs_serve(text) and str(tmp_path.resolve()) in text
+    assert ("<plist" in text) == (system == "Darwin")
 
 
 def test_doctor_rows(made):
@@ -317,4 +326,4 @@ def test_cli_init_and_doctor(tmp_path):
     r = CliRunner().invoke(cli.app, ["service", str(tmp_path / "x")])
     assert r.exit_code == 2  # only --print is built
     r = CliRunner().invoke(cli.app, ["service", str(tmp_path / "x"), "--print"])
-    assert r.exit_code == 0 and "business serve" in r.output
+    assert r.exit_code == 0 and runs_serve(r.output)
