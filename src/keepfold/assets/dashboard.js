@@ -2328,6 +2328,23 @@
   }
 
   let flicked = false;
+  // NUI (D8 §7): the Morning card, the night's letter (GET /api/night/letter: counts and public
+  // hub titles, set as text), from 04:00 to noon; no card when the night did nothing
+  let morningEl = null, morningAsked = false;
+  async function morningCard() {
+    let L;
+    try { L = await api('/api/night/letter'); } catch (e) { return; }
+    if (!L.morning || !(L.lines || []).length) return;
+    const b = board(L.title || 'While you were away', { cls: 'morning' });
+    for (const ln of L.lines) b.body.append(brow({ title: ln.text }));
+    const f = el('div', 'foot');
+    const link = (href, text) => { const a = el('a', 'linkbtn', text); a.href = href; return a; };
+    if (L.lines.some((ln) => ln.k || ln.id === 'stale' || ln.id === 'pages')) f.append(link('/manage#review', 'Answer them in Review'), ' · ');
+    f.append(link('/manage#tonight', 'Undo last night on Tonight'));
+    b.root.append(f);
+    morningEl = b.root;
+    $('departures').prepend(morningEl);
+  }
   function renderHome() {
     const items = nextUp(), host = $('departures');
     const coldBtn = LIVE && D.cold_check ? button('band-btn', '90-second check', openCold,
@@ -2380,7 +2397,8 @@
       b.root.append(k);
     }
     // an open 90-second check stays where it is (a live update never takes its focus or clock)
-    for (const c of [...host.children]) if ((!cold || c !== cold.root) && c !== pickupEl) c.remove();
+    for (const c of [...host.children]) if ((!cold || c !== cold.root) && c !== pickupEl && c !== morningEl) c.remove();
+    if (LIVE && !morningAsked) { morningAsked = true; morningCard(); }
     // `imported` is computed only for someone who does not study; Get started, when it shows, is
     // the one first-run board
     const started = getStarted();

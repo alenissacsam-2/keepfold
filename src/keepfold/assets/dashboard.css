@@ -217,7 +217,7 @@ section:focus { outline: none; }
 .home-pin { margin-top: 16px; font-size: 12.5px; }
 .home-pin .linkbtn { color: var(--ink-2); }
 /* the 90-second check (the live home): above Next up while open */
-.board.cold { margin-bottom: 24px; }
+.board.cold, .board.morning { margin-bottom: 24px; }
 .cold-timer { margin: 0; padding: 8px 12px; color: var(--ink-2); font-size: 12.5px;
   border-bottom: 1px solid var(--rule); }
 .cold-item { padding: 10px 12px; border-bottom: 1px solid var(--rule); }
