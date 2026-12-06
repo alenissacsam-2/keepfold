@@ -169,21 +169,34 @@ CODING_CLIENTS = ("claudecode", "cursor", "codex", "visualstudiocode", "copilot"
 RESEARCH_LABELS = ("", "Zotero", "Documents", "Highlights", "Pocket", "Obsidian", "Notion",
                    "Notes")
 NEW_PAGES = 10  # Get started: a vault with fewer pages of its own is new
-# page id -> (its row's body, its import `Source:` label): a build reuses an unchanged page's
-# row and body, so `signals` scans each body once (the scan cost ~8 ms on 5k pages every build)
-_LABELS: dict[str, tuple[str, str]] = {}
+# a body -> its import `Source:` label: a build reuses an unchanged page's row and body (the same
+# string), so `signals` scans each body once (the scan cost ~8 ms on 5k pages every build)
+class _ByBody(dict):
+    """`fn(body)` kept for each body: `memo[body]` computes it on the first look (no `.get` and
+    None check in the per-page loop)."""
+
+    def __init__(self, fn):
+        super().__init__()
+        self.fn = fn
+
+    def __missing__(self, body: str):
+        if len(self) > 100_000:  # many vaults in one process (tests): start again
+            self.clear()
+        v = self[body] = self.fn(body)
+        return v
+
+
+# a page's Home group by its kind, and by its `Source:` label (coding wins over research)
+_KIND_GROUP = {**dict.fromkeys(STUDY_KINDS, "study"), **dict.fromkeys(BUILD_KINDS, "build")}
+_LABEL_GROUP = {**dict.fromkeys(RESEARCH_LABELS, "research"),
+                **dict.fromkeys(CODING_LABELS, "build")}
+_LABELS = _ByBody(lambda body: (
+    "Source: " in body and (m := _IMPORTED.search(body)) and m[1]) or "")
+_BODY_GROUP = _ByBody(lambda body: _LABEL_GROUP.get(_LABELS[body]))  # a resource's, by its body
 
 
 def _label(p: dict) -> str:
-    body = p["body"]
-    hit = _LABELS.get(p["id"])
-    if hit is not None and hit[0] is body:  # the same string object: the page did not change
-        return hit[1]
-    if len(_LABELS) > 100_000:  # many vaults in one process (tests): start again
-        _LABELS.clear()
-    x = ("Source: " in body and (m := _IMPORTED.search(body)) and m[1]) or ""
-    _LABELS[p["id"]] = (body, x)
-    return x
+    return _LABELS[p["body"]]
 
 
 def signals(pages: list[dict], events: list[dict], day: str, study: bool,
@@ -199,32 +212,42 @@ def signals(pages: list[dict], events: list[dict], day: str, study: bool,
     out = dict.fromkeys(HOME_GROUPS, 0)
     new = recent if recent is not None else {}
     new.update(out)
-    by_kind = {**dict.fromkeys(STUDY_KINDS, "study"), **dict.fromkeys(BUILD_KINDS, "build")}
-    found, notes = set(), []  # research resources' ids; notes that may link one (counted after)
-    for p in pages:  # one plain pass: it runs over every page on each build
-        g = by_kind.get(k := p["kind"])
-        if g is None and ((res := k == "resource") or p["source"]):
-            x = p["source"] or _label(p)  # a resource or chat page's `Source:` label
-            if x in CODING_LABELS:
+    kind_of, label_of, body_group = _KIND_GROUP.get, _LABEL_GROUP.get, _BODY_GROUP
+    if len(_LABELS) > 2 * len(pages) + 1000:  # edits leave old bodies behind: drop them
+        _LABELS.clear()
+        _BODY_GROUP.clear()
+    res, notes = [], []  # research resources; notes that may link one (counted after)
+    for p in pages:  # one plain pass over every page on each build: keep it to few lookups
+        if (k := p["kind"]) == "resource":  # most pages; its `Source:` label: the row's or body's
+            if (g := label_of(x) if (x := p["source"]) else body_group[p["body"]]) == "research":
+                res.append(p)
+        elif (g := kind_of(k)) is None:
+            if p["source"] in CODING_LABELS:  # a chat or repo page of a coding app
                 g = "build"
-            elif res and x in RESEARCH_LABELS:
-                g = "research"
-                found.add(p["id"])
-        if g is None:
-            if k == "note" and p["links"]:
+            elif k == "note" and p["links"]:
                 notes.append(p)
+        if g is None:
             continue
-        out[g] += 1 + (r := (p["date"] or p["updated"]) > cut)  # both ISO day strings
-        new[g] += r
-    for p in notes if found else ():
-        if not found.isdisjoint(p["links"]):
-            out["research"] += 1 + (r := (p["date"] or p["updated"]) > cut)
-            new["research"] += r
+        out[g] += 1  # both dates are ISO day strings; a recent page counts twice (below)
+        if (p["date"] or p["updated"]) > cut:
+            new[g] += 1
+    if notes and res:  # the research resources the notes link, found without a set of all of them
+        found = set().union(*[p["links"] for p in notes]).intersection(
+            map(operator.itemgetter("id"), res))
+        for p in notes:
+            if not found.isdisjoint(p["links"]):
+                out["research"] += 1
+                if (p["date"] or p["updated"]) > cut:
+                    new["research"] += 1
     coding: dict[str, bool] = {}  # client name -> a coding app's, asked once per name
+    taught = recent_taught = 0  # study events, the most of them: plain counters, not dict items
     for e in events:
         if (k := e.get("kind")) in STUDY_EVENTS:
-            g = "study"
-        elif k in ("log", "open") and isinstance(pl := e.get("payload"), dict):
+            taught += 1
+            if str(e.get("day") or "") > cut:
+                recent_taught += 1
+            continue
+        if k in ("log", "open") and isinstance(pl := e.get("payload"), dict):
             if k == "log" and pl.get("kind") == "self_report":
                 g = "study"
             elif k == "open" and isinstance(c := pl.get("client"), str) and (
@@ -235,8 +258,13 @@ def signals(pages: list[dict], events: list[dict], day: str, study: bool,
                 continue
         else:
             continue
-        out[g] += 1 + (r := str(e.get("day") or "") > cut)
-        new[g] += r
+        out[g] += 1
+        if str(e.get("day") or "") > cut:
+            new[g] += 1
+    out["study"] += taught
+    new["study"] += recent_taught
+    for g in out:  # a recent page or event counts twice
+        out[g] += new[g]
     if not study:
         out["study"] = new["study"] = 0
     return out
