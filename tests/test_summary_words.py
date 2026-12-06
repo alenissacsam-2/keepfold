@@ -43,3 +43,13 @@ def test_title_outranks_summary_only(root):
     note(root, "notes/a.md", "title: Plain\nsummary: Zanzibar spice trade\n", "# Plain\n\nx")
     note(root, "notes/b.md", "title: Zanzibar\n", "# Zanzibar\n\nx")
     assert [h["id"] for h in find(root, "zanzibar")][:2] == ["b", "a"]
+
+
+def test_a_snapshot_keeps_the_summary_folds_so_nothing_folds_again(root):
+    note(root, "notes/s.md", "title: Plain page\nsummary: रसोई की किताब\n", "# Plain page\n\nx")
+    v = Vault(root)
+    Index(v, Catalog.load(v)).save_snapshot()
+    idx = Index(v, Catalog.load(v))
+    assert idx._parsed == 0 and idx._refolded == 0 and not idx._pre  # every fold reused
+    from keepfold import semantic
+    assert semantic._phonetic(idx, "rasoi") == {"s": 1.0}  # the summary's phonetic shadow

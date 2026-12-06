@@ -70,9 +70,8 @@ FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # BM25 column weights (id, kind, title, aliases, headings, body): an alias is a name like the
 # title (R13d), so it weighs the same; then hnames and hbody, the Han bigrams of the names and of
 # the rest (textnorm.han_text, empty for pages without Han), weighted like their twins; last the
-# frontmatter `summary`, weighed like the body (3, like headings, flipped
-# a lifecycle reversion question); its Han bigrams and phonetic shadow ride in hbody and
-# phon's body
+# frontmatter `summary`, weighted like the body (3, like headings, lost a lifecycle question);
+# its Han bigrams and phonetic shadow ride in hbody and phon's body
 BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1, 10, 1, 1)"
 # SEARCH3b: the phonetic shadow of fts (translit.columns), its row sharing the fts rowid: the
 # Latin skeletons of a page's Devanagari and Malayalam words in its names and body, and of its
@@ -674,9 +673,9 @@ class Index:
             rest = f"{cols[2]} {summ} {cols[3]}"
             cols += [han_text(f"{cols[0]} {cols[1]}"), han_text(rest), summ]
             pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
-            # shortcut: the snapshot's phon rows hold no summary, so a page with one folds again
-            *phon, words = pre[1] if pre and pre[0] is note.body and not summ else \
-                translit.columns(f"{cols[0]} {cols[1]}", rest)
+            # the rows were folded with the summary (an older index.py's rows fail _folds' stamp)
+            *phon, words = pre[1] if pre and pre[0] is note.body else translit.columns(
+                f"{cols[0]} {cols[1]}", rest)
             self._derived[note.id] = (note.body, names, cols, phon, words)
         rowid = self._rowid[note.id] = self.db.execute(
             f"INSERT INTO fts VALUES (?, ?{', ?' * len(cols)})", (note.id, note.kind, *cols)
