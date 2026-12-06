@@ -1,0 +1,243 @@
+"""W4: webclean makes clean, safe Markdown from a page. The fixtures are synthetic."""
+
+import re
+import time
+from pathlib import Path
+
+import pytest
+
+from keepfold import webclean
+from keepfold.webclean import PageTooLarge, clean
+
+FIX = Path(__file__).parent / "fixtures" / "web"
+PAGES = sorted(FIX.glob("*.html"))
+URL = "https://example.test/dir/page"
+
+
+def _c(name: str):
+    return clean((FIX / f"{name}.html").read_text(encoding="utf-8"), URL)
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.stem)
+def test_golden(page):
+    got = clean(page.read_text(encoding="utf-8"), URL).markdown
+    assert got == page.with_suffix(".md").read_text(encoding="utf-8")
+
+
+def test_corpus_size():
+    assert len(PAGES) >= 30
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.stem)
+def test_output_is_inert(page):
+    md = clean(page.read_text(encoding="utf-8"), URL).markdown
+    low = md.lower()
+    assert "<" not in re.sub(r"```.*?```", "", md, flags=re.S)  # prose never holds a tag
+    assert "<script" not in low and "javascript:" not in low and not re.search(r"\bdata:", low)
+    assert "](" not in md or "\\]" in md  # no live link or image syntax
+    assert not re.search("[​‎‏‪-‮⁠-⁤⁦-⁩﻿\U000e0000-\U000e007f]", md)
+
+
+def test_hidden_and_comment_text_gone():
+    for name in (
+        "13_hidden_text_instr",
+        "14_comment_instr",
+        "15_zero_width_smuggling",
+        "25_script_style_form",
+    ):
+        md = _c(name).markdown.lower()
+        assert "ignore" not in md and "system:" not in md and "secret" not in md
+    assert (
+        "collapsed accordion" in _c("13_hidden_text_instr").markdown
+    )  # max-height:0 is not hiding
+
+
+def test_no_urls_or_images():
+    md = _c("29_link_text_only").markdown
+    assert "http" not in md and "token" not in md and "Click here" not in md
+    assert "the first guide" in md
+    assert "alt text" not in _c("21_images_only_figure").markdown
+
+
+def test_untrusted_note_tag_stays_text():
+    md = _c("17_untrusted_note_tag").markdown
+    assert "</untrusted_note>" not in md and "&lt;/untrusted_note&gt;" in md
+
+
+def test_zero_width_joiners():
+    md = _c("11_malayalam_zwj").markdown
+    assert "ക്‍ഷ" in md and "ക്‌ഷ" in md  # between Indic letters: kept
+    assert "ക്‍‍ഷ" not in md and "ക്ഷ" in md  # a run: removed
+    assert "ab" in md and "a‌b" not in md  # ASCII neighbours: removed
+    assert "می‌خواهم" in md
+    assert "x end abc" in md  # at word edges and in runs: removed
+
+
+def test_metadata():
+    c = _c("01_blog")
+    assert c.title.startswith("Why spaced review works")
+    assert c.description == "A short post about spacing out your practice."
+    assert c.canonical == "https://example.test/posts/spaced-review?utm_source=x"
+    assert c.published == "2026-03-14T09:30:00Z" and c.lang == "en"
+    d = _c("22_json_ld_meta")
+    assert d.title == "Meta page" and d.description == "Spaced out description"
+    assert (
+        d.canonical == "" and d.published == "2026-01-02"
+    )  # javascript: canonical refused, bad JSON-LD skipped
+    n = _c("04_news")
+    assert (
+        n.published == "2026-05-02T08:00:00+01:00"
+        and n.description == "The wing adds 200 study seats."
+    )
+
+
+def test_time_element_date():
+    c = clean(
+        "<html><body><main><time datetime='2025-12-24'>x</time><p>"
+        + "word " * 40
+        + "</p></main></body></html>",
+        URL,
+    )
+    assert c.published == "2025-12-24"
+
+
+def test_canonical_credentials_refused():
+    c = clean(
+        '<link rel="canonical" href="https://u:p@example.test/x"><p>' + "w " * 30 + "</p>", URL
+    )
+    assert c.canonical == ""
+
+
+def test_unreadable():
+    assert _c("08_nav_only_shell").unreadable
+    assert _c("09_cookie_wall").unreadable
+    assert _c("30_near_empty").unreadable
+    assert not _c("01_blog").unreadable and not _c("07_link_hub").unreadable
+    assert not _c("12_chinese").unreadable
+
+
+def test_too_large():
+    with pytest.raises(PageTooLarge):
+        clean("a" * (webclean.MAX_CHARS + 1), URL)
+
+
+def test_deep_nesting_does_not_crash():
+    n = 10_000
+    for open_, close in (
+        ("<div>", "</div>"),
+        ("<ul><li>", "</li></ul>"),
+        ("<blockquote>", "</blockquote>"),
+        ("<span>", "</span>"),
+    ):
+        c = clean(open_ * n + "deep words " * 12 + close * n, URL)
+        assert "deep words" in c.markdown
+        assert len(c.markdown) < 20_000  # list and quote prefixes do not grow without bound
+    c = clean("<div>" * n + "never closed words " * 12, URL)  # unclosed
+    assert "never closed words" in c.markdown
+
+
+def test_many_unmatched_end_tags_are_cheap():
+    t = time.perf_counter()
+    clean("</b>" * 200_000 + "<div>" * 50_000 + "</i>" * 200_000 + "<li>" * 50_000, URL)
+    assert time.perf_counter() - t < 5
+
+
+def test_hypothesis_never_crashes_and_stays_inert():
+    hyp = pytest.importorskip("hypothesis")
+    st = pytest.importorskip("hypothesis.strategies")
+    tags = st.sampled_from(
+        [
+            "div",
+            "p",
+            "a",
+            "ul",
+            "li",
+            "table",
+            "tr",
+            "td",
+            "pre",
+            "code",
+            "script",
+            "style",
+            "b",
+            "main",
+            "article",
+            "nav",
+            "h1",
+            "blockquote",
+            "br",
+            "img",
+            "span",
+            "form",
+            "svg",
+        ]
+    )
+    attrs = st.sampled_from(
+        [
+            "",
+            ' style="display:none"',
+            " hidden",
+            ' href="javascript:alert(1)"',
+            ' class="language-x"',
+            ' src="data:text/html,x"',
+            ' aria-hidden="true"',
+            ' style="font-size:0"',
+        ]
+    )
+    frag = st.one_of(
+        st.builds(lambda t, a: f"<{t}{a}>", tags, attrs),
+        tags.map(lambda t: f"</{t}>"),
+        st.sampled_from(
+            [
+                "<script>",
+                "&lt;script&gt;",
+                "javascript:",
+                "data:x",
+                "<!--",
+                "-->",
+                "[a](javascript:x)",
+                "<",
+            ]
+        ),
+        st.text(max_size=20),
+    )
+    page = st.lists(frag, max_size=60).map("".join)
+
+    @hyp.settings(max_examples=300, deadline=None)
+    @hyp.given(page)
+    def check(html):
+        c = clean(html, URL)
+        low = c.markdown.lower()
+        assert "<script" not in low and "javascript:" not in low and not re.search(r"\bdata:", low)
+        assert not re.search("[​‮⁦﻿]", c.markdown)
+        assert c.words >= 0
+
+    check()
+
+
+@pytest.mark.perf
+def test_one_megabyte_under_half_second():
+    # A page shaped like a real article: a script and a style blob, then paragraphs with links.
+    text = "Spaced review works because each recall attempt strengthens the memory. " * 4
+    row = (
+        f"<p class='body-text'>{text} <a href='https://example.test/some/path?x=1'>a link</a> "
+        "more <b>bold</b> text <a href='/b'>another</a> end.</p>\n"
+    )
+    html = (
+        "<html><head><title>T</title><style>"
+        + "a{color:red}" * 5000
+        + "</style><script>"
+        + "var x=1;" * 25000
+        + "</script></head><body><main>"
+        + row * (700_000 // len(row))
+        + "</main></body></html>"
+    )
+    assert 950_000 <= len(html) < 1_050_000
+    best = min(_timed(html) for _ in range(3))
+    assert best < 0.5
+
+
+def _timed(html):
+    t = time.perf_counter()
+    clean(html, URL)
+    return time.perf_counter() - t
