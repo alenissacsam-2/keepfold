@@ -1,7 +1,10 @@
-name: Slow tests
+name: Full suite
 
-# The tests marked `slow`, which ci.yml leaves out of its quick loop (-m "not slow"), once a week
-# on Windows. No secrets: tests use only tests/fixtures/ and temp folders.
+# The whole suite (slow tests included), the business package's tests and ruff, on Windows, Linux
+# and macOS: weekly and on dispatch. ci.yml runs only the quick loop (-m "not slow"). A release
+# publishes only after a green run of this workflow on the release commit (publish.yml).
+# Each job uploads its junit xml as the artifact junit-<os>. No secrets: tests use only
+# tests/fixtures/ and temp folders.
 on:
   schedule:
     - cron: "17 4 * * 1"  # Mondays, 04:17 UTC
@@ -11,17 +14,32 @@ permissions:
   contents: read
 
 jobs:
-  slow:
-    name: slow (windows-latest)
-    runs-on: windows-latest
-    timeout-minutes: 120
+  full:
+    name: full (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv sync --locked
-      # the browser tests alone: on a 4-core runner they time out beside the other workers
-      - run: uv run pytest -n auto --dist loadgroup -m slow -q --ignore=tests/test_dashboard_js.py --ignore=tests/test_home_layout.py --ignore=tests/test_motion.py
+      - run: uv run ruff check
+      # the core suite without the business package installed, as ci.yml runs it; the browser
+      # tests alone after: on a 4-core runner they time out beside the other workers
+      - run: uv run pytest -n auto --dist loadgroup -q --junitxml=junit/core.xml --ignore=tests/test_dashboard_js.py --ignore=tests/test_home_layout.py --ignore=tests/test_motion.py
       - if: ${{ !cancelled() }}
-        run: uv run pytest -n 1 --dist loadgroup -m slow -q tests/test_dashboard_js.py tests/test_home_layout.py tests/test_motion.py
+        run: uv run pytest -n 1 --dist loadgroup -q --junitxml=junit/browser.xml tests/test_dashboard_js.py tests/test_home_layout.py tests/test_motion.py
+      # the business package's tests, as its README runs them; --all-packages installs it
+      - if: ${{ !cancelled() }}
+        run: uv run --locked --all-packages pytest ee/keepfold_business/tests -n auto --dist loadgroup -q --junitxml=junit/ee.xml
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ matrix.os }}
+          path: junit/
+          if-no-files-found: warn

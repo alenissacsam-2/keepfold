@@ -5,6 +5,7 @@ name: Publish to PyPI and the MCP Registry
 # on a push or a tag. No token is stored: PyPI trusts this workflow through a "trusted
 # publisher" (owner alenissacsam-2, repo keepfold, workflow publish.yml, environment pypi),
 # and the MCP Registry trusts GitHub's OIDC login for the io.github.alenissacsam-2 namespace.
+# Release gate: run this only after a green "Full suite" run (slow.yml, all 3 OSes) on the same commit.
 on:
   workflow_dispatch:
     inputs:
