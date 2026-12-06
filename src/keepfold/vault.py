@@ -795,8 +795,10 @@ class Vault:
 
         self._mutate(self.path_for(kind, id), change)
 
-    def check_item(self, kind: str, id: str, section: str, item_text: str) -> bool:
-        """Tick the one unchecked item in `section` containing `item_text`.
+    def check_item(self, kind: str, id: str, section: str, item_text: str,
+                   ask: str = "") -> bool:
+        """Tick the one unchecked item in `section` containing `item_text`; `ask` (an AI app's
+        tick, DONEW: " (ask)") is appended to the item, for the user to remove when they agree.
 
         Returns False if it was already ticked; raises invalid_argument if none or several match.
         """
@@ -820,7 +822,9 @@ class Vault:
                     return full
                 raise VaultError("invalid_argument", f"No unchecked item in '{section}' "
                                  "matches; check the item text.")
-            lines[hits[0]] = lines[hits[0]].replace("[ ]", "[x]", 1)
+            line = lines[hits[0]].replace("[ ]", "[x]", 1)
+            body = line.rstrip("\r\n")
+            lines[hits[0]] = body + ask + line[len(body):]
             changed = True
             return prefix + "".join(lines)
 

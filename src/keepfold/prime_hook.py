@@ -419,8 +419,8 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 served, trimmed = xr["served"], xr["trimmed"]
                 rel = _related(vault, prompt, cwd, scopes, held)
                 cap = prime.PRIME_CAPS["related"]
-                if lines := prime.fit([f"- [[{i}]] — {t}" for i, t in rel], "related", cap,
-                                      left[0]):
+                if lines := prime.fit_tails([f"- [[{i}]] — {t}" for i, t in rel], "related", cap,
+                                           left[0]):
                     prime.putter(parts, left)("Related", "\n".join(lines), "related", cap)
                 served["related"] = [i for i, _ in rel[:len(lines)]] if parts and parts[
                     -1].startswith("## Related\n") else []
@@ -517,8 +517,11 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(),
         except (VaultError, OSError):  # gone, renamed or unreadable since the snapshot
             continue
         if not is_private(n):
+            # DONEW: the repo's project also lists its open Done when items (a `\n  ` tail the
+            # caller drops before it drops a page, prime.fit_tails)
+            tail = prime.done_when(n.body) if i == here else ""
             out.append((i, " ".join(str(n.fields.get("summary") or n.fields.get("title")
-                                        or i).split())))
+                                        or i).split()) + ("\n" + tail if tail else "")))
     return out
 
 

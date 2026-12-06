@@ -30,6 +30,10 @@ from keepfold.mcp_server import (
 from keepfold.reflect import UNCONFIRMED
 from keepfold.vault import ID_RE, VaultError, invalid, is_private, scan_secrets
 
+# DONEW: after an AI app ticks a project's Done when item
+ASK_TICK_NEXT = ("The tick reads (ask): the user agrees by removing it. Save what shows it is "
+                 "done with append_to_section. ")
+
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context, ElicitationResult, Resolve
 
@@ -193,7 +197,7 @@ class PatchTools:
                            + ", me/".join(claims.PAGES) + ".")
             return self._held_command(
                 self._claim_op(nid, op, target, text, user_confirmed, until, said == "yes"), text)
-        changed = True
+        changed, ask = True, ""
         day = local_day(self._now())
         if sup is None and self.app_clicks and claim_page and op == "append_to_section":
             sup = self._proposed_supersedes(nid, text)  # Approve: the proposal's own pair
@@ -313,7 +317,11 @@ class PatchTools:
                 value = ", ".join(value) if isinstance(value, list) else value  # one string
             self.vault.set_field(kind, nid, target, value)
         else:
-            changed = self.vault.check_item(kind, nid, target, text)
+            # DONEW: an AI app's tick of a project's Done when item waits for the user's yes
+            if kind == "project" and target.lstrip("#").strip() == "Done when" \
+                    and not self.app_clicks:
+                ask = " (ask)"
+            changed = self.vault.check_item(kind, nid, target, text, ask)
         change = {"tool": "patch", "id": nid, "kind": kind, "op": op, "target": target}
         if kind == "me" and nid in review.GUARDED and op == "append_to_section":
             # R5a: what Keepfold wrote here, so review.outside_lines knows it from an outside edit
@@ -343,7 +351,8 @@ class PatchTools:
                "next": (SUPERSEDES_NEXT if sup else "")
                + ("Keepfold retired the line(s) in `replaced` (they said nearly the same or this "
                   "one replaces them; `keepfold undo` brings them back); say so in one line. "
-                  if gone else "") + self._next(MORE_NEXT) + hint}
+                  if gone else "")
+               + (ASK_TICK_NEXT if ask and changed else "") + self._next(MORE_NEXT) + hint}
         return _update_of(None if gone else shown, self._held_command(out, f"{target}\n{text}"))
 
     def _rests(self, page: str, olds: list[str], new: str | None) -> dict[str, Any]:

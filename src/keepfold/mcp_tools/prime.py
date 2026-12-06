@@ -269,10 +269,15 @@ class PrimeTools:
         lat = prime.fit([f"- [[{i}]] — {notes[i]['title']}" for i in recent], "lately",
                         min(PRIME_CAPS["related"] // 2, PRIME_CAPS["related"] - pcost), left[0])
         cost = pcost + (len(_wrap("lately", "\n".join(lat))) + len(LATELY_HEAD) + 6 if lat else 0)
-        rel = prime.fit([f"- [[{i}]] — " + (said.get(i) or notes[i]["fields"].get("summary")
-                                            or notes[i]["title"]) for i in ids],
-                        "related", PRIME_CAPS["related"] - cost, left[0] - cost + pcost,
-                        "related")
+        # DONEW: a project page also lists its open Done when items (notes holds no private,
+        # hidden or withheld page; fit_tails drops the tail before it drops a page)
+        rel = prime.fit_tails([f"- [[{i}]] — " + (said.get(i) or notes[i]["fields"].get("summary")
+                                                  or notes[i]["title"])
+                               + (("\n" + t) if notes[i]["kind"] == "project" and (
+                                   t := prime.done_when(notes[i]["body"])) else "")
+                               for i in ids],
+                              "related", PRIME_CAPS["related"] - cost, left[0] - cost + pcost,
+                              "related")
         if lat:  # before Related: it holds for the day, Related is this prompt's
             put(LATELY_HEAD, "\n".join(lat), "lately", cost)
         xr["served"]["lately"] = recent[:len(lat)]
