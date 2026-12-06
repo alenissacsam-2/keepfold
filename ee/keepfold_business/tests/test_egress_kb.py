@@ -215,7 +215,7 @@ def test_no_proxy_and_no_redirects():
     ("64:ff9b::7f00:1", "loopback"), ("::ffff:169.254.169.254", "link_local"),
     ("fd00:ec2::254", "link_local"), ("2002:a9fe:a9fe::1", "link_local"),
     ("2002:c0a8:101::1", "not_public"), ("fec0::1", "not_public"),
-    ("::a9fe:a9fe", "not_public"), ("100.100.100.200", "link_local")])
+    ("::a9fe:a9fe", "link_local"), ("100.100.100.200", "link_local")])
 def test_public_only_sees_the_ipv4_inside_nat64_6to4_and_mapped_addresses(monkeypatch, addr, why):
     wire = _Wire(monkeypatch, [addr])
     with pytest.raises(egress.EgressError, match=why):
