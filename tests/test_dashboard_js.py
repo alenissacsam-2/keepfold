@@ -1315,11 +1315,11 @@ LEECH_PROBE = r"""
   location.hash = 'study';
   await sleep(150);
   const line = $('plan').firstElementChild;
-  const tags = [...$('plan').querySelectorAll('.row .label')].filter((t) => t.textContent === 'leech');
+  const tags = [...$('plan').querySelectorAll('.row .label')].filter((t) => t.textContent === 'keeps slipping');
   const out = { line: line.textContent, tag: tags.map((t) => [t.className, t.title]) };
   line.querySelector('button').click();
   await sleep(150);
-  out.reader = document.body.innerText.includes('Leech: forgotten 5 times');
+  out.reader = document.body.innerText.includes('A topic you keep forgetting: forgotten 5 times');
   return out;
 })()
 """  # noqa: E501  (JavaScript)
@@ -1336,7 +1336,8 @@ def test_a_leech_row_is_tagged_and_the_line_opens_it(tmp_path):
     out = _run(tmp_path, page, probe=LEECH_PROBE)
     assert out["errors"] == []
     p = out["probe"]
-    why = "Leech: forgotten 5 times after you learned it. Simplify or split its note."
+    why = ("A topic you keep forgetting: forgotten 5 times after you learned it. "
+           "Simplify or split its note.")
     assert p["line"] == "1 concept keeps slipping: simplify its note.", p
     assert p["tag"] in ([], [["label muted", why]]), p  # tagged when it is in today's plan
     assert p["reader"], p
@@ -1751,8 +1752,8 @@ def test_the_morning_card_shows_the_letter_as_text_in_both_themes(tmp_path, monk
     p = out["probe"]
     assert p["first"] and p["title"] == "While you slept"
     assert p["rows"] == [ln["text"] for ln in letter["lines"]]
-    assert p["links"] == [["Answer them in Review", "/manage#review"],
-                          ["Undo last night on Tonight", "/manage#tonight"]]
+    assert p["links"] == [["Answer them in Needs you", "/manage#review"],
+                          ["Undo last night in Today’s wrap-up", "/manage#tonight"]]
     assert "img" not in p["tags"] and p["tags"].count("a") == 1  # the two foot links only
     assert p["themes"][0] != p["themes"][1]
 

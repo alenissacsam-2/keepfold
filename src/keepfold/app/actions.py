@@ -145,7 +145,7 @@ def run_proc(job, args: list[str], env: dict | None = None, input: bytes | None 
 APP_FIX = {"Search model": "Setup → Search model → Use this model.",
            "AI app connected": "Setup → Connect AI apps.",
            "Local model": "Setup → Local model → Start.",
-           "Vault": "Setup → Vault."}
+           "Vault": "Setup → Notes folder."}
 
 
 def doctor(job, root: Path | None) -> dict:

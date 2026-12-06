@@ -91,7 +91,7 @@ def test_a_forget_retires_its_one_line_or_makes_a_review_card(app):
     assert code == 200 and out["said"].startswith("//forget retired a line on me/preferences")
     assert "tabs for indentation" in me(app.root, "preferences").split("## Past")[1]
     code, out, _, _ = cap(app, "//forget: my bicycle")
-    assert code == 200 and "Review" in out["said"] and "nothing changed" in out["said"]
+    assert code == 200 and "Needs you" in out["said"] and "nothing changed" in out["said"]
     code, view, _, _ = call(app, "GET", "/api/review")
     assert "my bicycle" in {c["text"] for c in view["forget"]}
 

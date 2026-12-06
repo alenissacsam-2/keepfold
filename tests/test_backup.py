@@ -292,7 +292,8 @@ def test_update_backs_up_first_unless_a_day_old(tmp_path, home):
     SystemRoutes._backup_first(me, job)
     (first,) = backup.zips(backup.folder(root), "update")
     SystemRoutes._backup_first(me, job)  # under a day old: no second zip
-    assert backup.zips(backup.folder(root)) == [first] and said == ["backing up the vault first"]
+    assert backup.zips(backup.folder(root)) == [first] and (
+        said == ["backing up your notes folder first"])
     os.utime(first, (first.stat().st_atime, first.stat().st_mtime - 2 * 86400))
     first.rename(first.with_name("keepfold-20000101-000000-update.zip"))  # a new name this second
     SystemRoutes._backup_first(me, job)

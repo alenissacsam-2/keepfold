@@ -1706,7 +1706,7 @@ def voice_measure(propose: Annotated[bool, typer.Option(
         n = voice.propose(v, m)
         typer.echo(f"me/voice: {n.get('proposed', 0)} proposed, {n.get('kept', 0)} kept, "
                    f"{n.get('withdrawn', 0)} withdrawn; they wait for your Approve in the Keepfold "
-                   "app (Review).")
+                   "app (Needs you).")
 
 
 # ---- brief ----------------------------------------------------------------------

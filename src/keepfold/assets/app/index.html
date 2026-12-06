@@ -16,9 +16,9 @@
   <select class="section-select" id="section-select" aria-label="Section">
     <optgroup label="Every day">
       <option value="home">Home</option>
-      <option value="tonight">Tonight</option>
+      <option value="tonight">Today’s wrap-up</option>
       <option value="chat">Chat</option>
-      <option value="review" id="review-option">Review</option>
+      <option value="review" id="review-option">Needs you</option>
     </optgroup>
     <optgroup label="Your setup">
       <option value="setup">Setup</option>
@@ -30,8 +30,8 @@
     </optgroup>
     <optgroup label="Check">
       <option value="status">Status</option>
-      <option value="xray">Agent X-ray</option>
-      <option value="vault">Dashboard and vault</option>
+      <option value="xray">What AI apps were told</option>
+      <option value="vault">Dashboard and notes folder</option>
     </optgroup>
   </select>
   <div class="hright">
@@ -54,9 +54,9 @@
     <p class="side-head" id="side-day">Every day</p>
     <div class="side-group" role="group" aria-labelledby="side-day">
       <a href="/">Home</a>
-      <button type="button" data-s="tonight">Tonight</button>
+      <button type="button" data-s="tonight">Today’s wrap-up</button>
       <button type="button" data-s="chat">Chat</button>
-      <button type="button" data-s="review">Review<span class="badge" id="review-badge" hidden></span></button>
+      <button type="button" data-s="review">Needs you<span class="badge" id="review-badge" hidden></span></button>
     </div>
     <p class="side-head" id="side-setup">Your setup</p>
     <div class="side-group" role="group" aria-labelledby="side-setup">
@@ -70,13 +70,13 @@
     <p class="side-head" id="side-check">Check</p>
     <div class="side-group" role="group" aria-labelledby="side-check">
       <button type="button" data-s="status">Status</button>
-      <button type="button" data-s="xray">Agent X-ray</button>
-      <button type="button" data-s="vault">Dashboard and vault</button>
+      <button type="button" data-s="xray">What AI apps were told</button>
+      <button type="button" data-s="vault">Dashboard and notes folder</button>
     </div>
   </nav>
   <main id="main">
     <section id="s-tonight" hidden tabindex="-1">
-      <h1 tabindex="-1">Tonight</h1>
+      <h1 tabindex="-1">Today’s wrap-up</h1>
       <p class="lede">Close the day: what happened, what waits for you, what comes tomorrow.</p>
       <div id="tonight"></div>
     </section>
@@ -96,12 +96,12 @@
       <div id="status"></div>
     </section>
     <section id="s-review" hidden tabindex="-1">
-      <h1 tabindex="-1">Review</h1>
+      <h1 tabindex="-1">Needs you</h1>
       <p class="lede">Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.</p>
       <div id="review"></div>
     </section>
     <section id="s-xray" hidden tabindex="-1">
-      <h1 tabindex="-1">Agent X-ray</h1>
+      <h1 tabindex="-1">What AI apps were told</h1>
       <p class="lede">What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.</p>
       <div id="xray"></div>
     </section>
@@ -131,8 +131,8 @@
       <div id="business"></div>
     </section>
     <section id="s-vault" hidden tabindex="-1">
-      <h1 tabindex="-1">Dashboard and vault</h1>
-      <p class="lede">Your notes folder (the vault), its dashboard, backups and health checks.</p>
+      <h1 tabindex="-1">Dashboard and notes folder</h1>
+      <p class="lede">Your notes folder, its dashboard, backups and health checks.</p>
       <div id="vault"></div>
     </section>
   </main>

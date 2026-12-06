@@ -421,7 +421,7 @@ def test_first_run_without_a_vault():
         _, js, _, _ = call(a, "GET", "/api/status")
         assert js["first_run"] is True and js["rows"][0]["state"] == "off"
         code, body, _, _ = call(a, "POST", "/api/vault/backup", {})
-        assert code == 400 and "vault" in body["error"]
+        assert code == 400 and "notes folder" in body["error"]
     finally:
         srv.shutdown()
         srv.server_close()
@@ -3143,8 +3143,8 @@ def test_git_is_offered_and_doctor_warns_without_it(app, vault, monkeypatch):
     call(app, "POST", "/api/setup/git", {})
     job = wait_job(app)
     assert job["section"] == "setup" and job["result"]["ok"]
-    assert job["result"]["lines"][-2:] == ["git init",
-                                          "Git is installed and your vault's history has started."]
+    assert job["result"]["lines"][-2:] == [
+        "git init", "Git is installed and your notes folder's history has started."]
     assert [(r.resolve(), d) for r, d in inits] == [(vault.resolve(), False)]
     assert "Quit Keepfold" not in json.dumps(job)
     assert started[0][0] == g["install"]["run"] and "creationflags" in started[0][1]

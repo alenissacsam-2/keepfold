@@ -373,7 +373,7 @@ def vault_path(path) -> Path:
     from keepfold import taint
     from keepfold.vault import in_temp_folder
     if not isinstance(path, str) or not path.strip():
-        raise ValueError("Choose a folder for the vault.")
+        raise ValueError("Choose a folder for your notes.")
     root = Path(path.strip().strip("\"'")).expanduser()
     if not root.is_absolute():
         example = {"win32": "C:\\Users\\you\\Keepfold", "darwin": "/Users/you/Keepfold"}.get(
@@ -518,7 +518,7 @@ def install_git(job, scope: str = "user", root: Path | None = None) -> dict:
         return out
     if session.git_exe() is None:
         out["lines"].append("Git is installed, but Keepfold cannot find it yet. Quit Keepfold and "
-                            "open it again, then click Use this folder under Vault.")
+                            "open it again, then click Use this folder under Notes folder.")
         return out
     if root is None or not session.git_choice()[0] or not (root / ".keepfold").is_dir():
         out["lines"].append("Git is installed.")
@@ -528,11 +528,12 @@ def install_git(job, scope: str = "user", root: Path | None = None) -> dict:
     try:
         did, _, warned = cli._init(root)
     except VaultError as e:
-        out["lines"].append(f"Git is installed, but starting your vault's history failed: {e} "
-                            "Click Use this folder under Vault to try again.")
+        out["lines"].append(f"Git is installed, but starting your notes folder's history failed: "
+                            f"{e} "
+                            "Click Use this folder under Notes folder to try again.")
         return out
     out["lines"] += [str(x) for x in [*did, *warned]]
-    out["lines"].append("Git is installed and your vault's history has started.")
+    out["lines"].append("Git is installed and your notes folder's history has started.")
     return out
 
 

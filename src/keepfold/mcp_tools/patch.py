@@ -249,14 +249,14 @@ class PatchTools:
                     "summary": "proposed for me teaching-contract; waiting for your Approve in "
                                "the Keepfold app",
                     "next": "Tell the user the rule is waiting for their Approve in the Keepfold "
-                            "app (Review); it does not apply until then, and repeating the "
+                            "app (Needs you); it does not apply until then, and repeating the "
                             "patch does not apply it." + hint})
             return _update_of(shown, {
                 "changed": False, "queued": True,
                 **({"supersedes": [s["claim"] for s in sup]} if sup else {}),
                 "summary": f"proposed for {kind} {nid}; awaits the user's OK",
                 "next": "Saved as unconfirmed; it waits for the user's Approve in the Keepfold app "
-                        "(Review). Say so in one line; don't stop to ask." + hint})
+                        "(Needs you). Say so in one line; don't stop to ask." + hint})
         replaced: list[dict] = []
         if op == "append_to_section" and claim_page and not user_confirmed:
             if (not target.strip() or "\n" in target or "\r" in target
@@ -585,7 +585,7 @@ class PatchTools:
         self.sessions.note("patched", change={
             "tool": "resume", "id": "review", "kind": "review", "op": "resume",
             "producer": producer, "confirm": "clicked"})
-        return {"changed": True, "summary": f"resumed {producer} in Review"}
+        return {"changed": True, "summary": f"resumed {producer} in Needs you"}
 
     def _claim_op(self, nid: str, op: str, target: str, text: str,
                   confirmed: bool, until: str | None = None,

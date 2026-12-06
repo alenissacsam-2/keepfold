@@ -4,12 +4,15 @@ with the server's own /api/setup. The page boots into Setup, renders the steps i
 order, never uses innerHTML (static and runtime), and the upload progress event moves the
 <progress> bar in place. Skipped without node."""
 
+import ast
 import json
 import re
 import shutil
 import subprocess
 import sys
 from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 
@@ -531,7 +534,7 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     assert out["wordmark"] == 1
     assert setup["order"] == ["vault", "connect", "embed", "history", "llm"]
     # the "(optional)" moved out of the title into its own "Optional" label (U1)
-    assert out["steps"] == ["Vault", "Connect AI apps", "Search model",
+    assert out["steps"] == ["Notes folder", "Connect AI apps", "Search model",
                             "Add your history", "Local model", "Try it"]
     # one step at a time: the vault is done (collapsed, check mark), Connect is current and
     # the only one expanded, the rest wait collapsed under "Later"
@@ -637,7 +640,7 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
                                     "https://github.com/o/r/releases/tag/v0.2.0"]]]
     assert out["updAfter"]["gone"].startswith("Keepfold is closing to install the update.")
     assert out["quit"] == {"title": "Stop Keepfold?", "ok": "Quit", "before": False, "after": True,
-                           "body": "Running jobs are cancelled; your vault is not affected."}
+                           "body": "Running jobs are cancelled; your notes folder is not affected."}
     # QA fixes: after the app stops only the banner stays live; a refetch marks the old board
     assert out["inertBefore"] == [False] * 3 and out["inertAfter"] == [True] * 3
     assert out["refresh"] == ["refreshing", "true", "", "false"]
@@ -649,7 +652,7 @@ def test_app_js_boots_into_setup_and_upload_progress(root_committed, tmp_path, m
     # audit fix 17: shown as plain text, never as markup
     assert out["stale"] == ["Claude Desktop: re-upload <b>keepfold-skill.zip</b>"]
     assert out["whatLines"] == [["Files:", "Commands Keepfold runs:"],  # found apps first
-                                ["Set up a vault first; the entry points at it."]]
+                                ["Set up a notes folder first; the entry points at it."]]
     assert out["paste"] == [[  # a found app needing a paste: its line and Copy instructions
         ["Claude Code", ["Found on this computer; not connected.", "Paste into CLAUDE.md."],
          ["Copy instructions"]],
@@ -764,10 +767,10 @@ def test_the_sidebar_and_the_narrow_select_group_the_same_sections():
                         nav, re.S)
     names = [(head, re.findall(r">([^<>\n]+)(?:<span|</)", body)) for _, head, body in groups]
     assert names == [
-        ("Every day", ["Home", "Tonight", "Chat", "Review"]),
+        ("Every day", ["Home", "Today’s wrap-up", "Chat", "Needs you"]),
         ("Your setup", ["Setup", "Connect AI apps", "Local model", "Browsing", "About you",
                         "Business"]),
-        ("Check", ["Status", "Agent X-ray", "Dashboard and vault"])]
+        ("Check", ["Status", "What AI apps were told", "Dashboard and notes folder"])]
     assert re.findall(r'data-s="(\w+)"', nav) == [
         "tonight", "chat", "review", "setup", "connect", "llm", "browse", "about", "business",
         "status", "xray",
@@ -1413,7 +1416,7 @@ const out = { errors };
     DATA.busy = 'Wait: Importing new history is still running.';
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'vault').fire('click');
     await tick();
-    $('vault').querySelectorAll('button').find((b) => b.textContent === 'Back up vault').fire('click');
+    $('vault').querySelectorAll('button').find((b) => b.textContent === 'Back up notes folder').fire('click');
     await tick();
     out.after = { name: $('job-name').textContent, line: $('job-line').textContent,
       cancel: !$('job-cancel').hidden, toast: $('toast-msg').textContent };
@@ -1677,7 +1680,7 @@ async function hit(s, key, fail) {
     // a job that fails says so in an error toast, and the job line takes the error tint
     DATA.routes['/api/job'] = { job: { name: 'Back up', section: 'vault', running: false, seconds: 2, error: 'disk full', result: null } };
     await navTo('vault');
-    controls('vault').find((c) => c.key === 'Back up vault').el.fire('click');
+    controls('vault').find((c) => c.key === 'Back up notes folder').el.fire('click');
     await tick();
     out.jobFail = { toast: [$('toast').className, $('toast-msg').getAttribute('role'), $('toast-msg').textContent], line: $('jobline').className };
     // the toast's close button hides it; the error stays 6 s otherwise
@@ -1788,10 +1791,10 @@ SENDS = {
         "Run self-test": [["/api/browse/selftest", {}]],
         "Open private folder in Obsidian": [["/api/open", {"what": "private"}]]},
     "vault": {
-        "Open vault in Obsidian": [["/api/open", {"what": "vault"}]],
-        "Open folder: Vault": [["/api/open", {"what": "folder"}]],
+        "Open notes folder in Obsidian": [["/api/open", {"what": "vault"}]],
+        "Open folder: Notes folder": [["/api/open", {"what": "folder"}]],
         "Export snapshot": [["/api/vault/export", {}]],
-        "Back up vault": [["/api/vault/backup", {}]],
+        "Back up notes folder": [["/api/vault/backup", {}]],
         "Check for problems": [["/api/vault/doctor", {}]],
         "Save: History": [["/api/vault/git", {"enabled": True, "private_browsing": False}]]},
     "chat": {
@@ -2521,8 +2524,8 @@ def test_uninstall_button_only_in_the_mac_and_linux_app(root_committed, tmp_path
         return
     title, ok, body, early = out["ask"]
     assert (title, ok, early) == ("Uninstall Keepfold?", "Uninstall", False)
-    assert "AI app" in body and "login" in body and "Your vault and your Keepfold settings are " \
-        "kept." in body
+    assert "AI app" in body and "login" in body and (
+        "Your notes folder and your Keepfold settings are kept." in body)
     assert out["posts"] == ["/api/app/uninstall"]
     if removed:
         assert out["gone"].startswith("Keepfold was removed.")
@@ -3083,9 +3086,9 @@ const posts = () => fetched.filter((f) => f.path === '/api/setup/vault').map((f)
     await tick();
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'vault').fire('click');
     await tick();
-    out.closed = !field() && !!btnIn('Change folder: Vault');
+    out.closed = !field() && !!btnIn('Change folder: Notes folder');
     out.noWarning = !$('vault').textContent.includes('temporary folder');
-    btnIn('Change folder: Vault').fire('click');
+    btnIn('Change folder: Notes folder').fire('click');
     await tick();
     out.open = [!!field(), field().querySelector('label').textContent, input().getAttribute('placeholder'),
       field().querySelector('.help').textContent, btnIn('Use this folder').disabled === true];
@@ -3101,11 +3104,11 @@ const posts = () => fetched.filter((f) => f.path === '/api/setup/vault').map((f)
     out.posted = posts();
     out.toast = [$('toast').className, $('toast-msg').textContent];
     out.closedAfter = !field();
-    btnIn('Change folder: Vault').fire('click');
+    btnIn('Change folder: Notes folder').fire('click');
     await tick();
     field().fire('keydown', { key: 'Escape' });
     out.escaped = !field();
-    btnIn('Change folder: Vault').fire('click');
+    btnIn('Change folder: Notes folder').fire('click');
     await tick();
     btnIn('Cancel').fire('click');
     out.cancelled = !field();
@@ -3116,9 +3119,9 @@ const posts = () => fetched.filter((f) => f.path === '/api/setup/vault').map((f)
     await tick();
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'vault').fire('click');
     await tick();
-    const warn = [...$('vault').querySelectorAll('.brow')].find((r) => (r.querySelector('.ttl') || {}).textContent === 'This vault is in a temporary folder');
+    const warn = [...$('vault').querySelectorAll('.brow')].find((r) => (r.querySelector('.ttl') || {}).textContent === 'This notes folder is in a temporary folder');
     out.warn = warn ? [warn.querySelector('.sub').textContent, warn.querySelectorAll('button').map((b) => b.textContent)] : null;
-    btnIn('Change folder: temporary vault').fire('click');
+    btnIn('Change folder: temporary notes folder').fire('click');
     await tick();
     out.warnOpens = !!field();
   } catch (e) { errors.push(String(e && e.stack || e)); }
@@ -3138,7 +3141,7 @@ const row = () => $('vault').querySelectorAll('.brow').find((r) => (r.querySelec
     await tick();
     nav.querySelectorAll('button').find((b) => b.dataset.s === 'vault').fire('click');
     await tick();
-    btnIn('Change folder: Vault').fire('click');
+    btnIn('Change folder: Notes folder').fire('click');
     await tick();
     $('vault').querySelectorAll('input')[0].value = 'D:\\New';
     $('vault').querySelectorAll('input')[0].fire('input');
@@ -3258,13 +3261,13 @@ def test_backups_row_names_the_folder_outside_the_vault(root_committed, tmp_path
         v.update(backups=backups, last_backup=last, backup_folder=where)
         out = _run(node, tmp_path, "labels", LABELS, {"routes": routes, "stream": []})
         assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-        assert out["backups"][1:] == [False, ["Back up vault"]]
+        assert out["backups"][1:] == [False, ["Back up notes folder"]]
         lines.append(out["backups"][0])
     assert lines == [f"No backup yet; they go to {folder}",
                      f"1 backup, the last on 2026-11-28 10:00, in {folder}",
                      f"3 backups, the last on 2026-11-29 09:15, in {folder}",
-                     "backup.folder in config.yaml points inside the vault; pick a folder "
-                     "outside it"]
+                     "backup.folder in config.yaml points inside your notes folder; pick a "
+                     "folder outside it"]
 
 
 def test_change_folder_opens_a_field_that_runs_the_setup_job(root_committed, tmp_path,
@@ -3280,17 +3283,17 @@ def test_change_folder_opens_a_field_that_runs_the_setup_job(root_committed, tmp
     out = _run(node, tmp_path, "change", CHANGE, {"routes": routes, "stream": []})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["closed"] and out["noWarning"]
-    assert out["open"] == [True, "Use another folder for your notes", "C:\\Notes\\MyVault",
+    assert out["open"] == [True, "Use another folder for your notes", "C:\\Notes\\MyNotes",
                            "Keepfold adds its own folders and a git history there, and never "
-                           "changes notes you already have. Obsidian can open it as a vault. "
-                           "Your current vault stays where it is.", True]
+                           "changes notes you already have. Obsidian can open it too. "
+                           "Your current notes folder stays where it is.", True]
     assert out["focused"] and out["enabled"]
     assert out["posted"] == [{"path": "D:\\Notes\\MyVault"}]
     assert out["toast"] == ["toast on ok", "Keepfold now uses D:\\Notes\\MyVault."]
     assert out["closedAfter"] and out["escaped"] and out["cancelled"]
     assert out["postsAfter"] == 1  # Cancel and Escape send nothing
     assert out["warn"] == ["Windows can empty it at any time. Use Change folder to pick your "
-                           "real vault.", ["Change folder"]]
+                           "real notes folder.", ["Change folder"]]
     assert out["warnOpens"]
 
 
@@ -3499,3 +3502,76 @@ def test_tonight_night_shift_empty_says_what_shows_and_when(tmp_path):
     assert b["week"] is None and b["buttons"] == [] and b["rows"] == []
     assert b["empty"] == ["Nothing from last night. When the Night shift files or reads your "
                           "chats, it shows here the next morning."]
+
+
+# ---- A28 (D-9): plain words in everything the learner reads ----
+
+OLD_WORDS = re.compile(r"\bvaults?\b|\blobes?\b|\bclaims?\b|\bharvest\w*|\bleech\w*|X-ray",
+                       re.IGNORECASE)
+OLD_PLACES = re.compile(r"\bTonight\b|\bReview\b")  # case matters: "review" is also a plain verb
+# the few places an old word is not a place name: a job name the page matches on, Obsidian's own
+# word for a folder of notes, and the playbook pack for code review
+ALLOWED_WORDS = {"Setting up the vault", "An Obsidian vault, a Notion export or a folder of .md "
+                 "and .txt notes.", "Review"}
+JS_TOKEN = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`"""
+                      r"""|//[^\n]*|/\*.*?\*/""", re.DOTALL)
+ASSETS_DIR = server.ASSETS.parent
+
+
+class _Visible(HTMLParser):
+    """The text nodes of a page and its aria-label, title, placeholder and alt attributes."""
+
+    def __init__(self):
+        super().__init__()
+        self.texts, self.skip = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        self.skip += tag in ("script", "style")
+        self.texts += [v for k, v in attrs
+                       if k in ("aria-label", "title", "placeholder", "alt") and v]
+
+    def handle_endtag(self, tag):
+        self.skip -= tag in ("script", "style")
+
+    def handle_data(self, data):
+        if not self.skip and data.strip():
+            self.texts.append(data)
+
+
+def _js_texts(path):
+    """The string literals of a script that are words, not identifiers, routes or class names."""
+    out = []
+    for m in JS_TOKEN.finditer(path.read_text(encoding="utf-8")):
+        tok = m.group(0)
+        if tok[0] not in "'\"`":
+            continue
+        s = re.sub(r"\$\{[^}]*\}", " ", tok[1:-1])  # a template's code is not its text
+        if (re.fullmatch(r"[a-z][\w.:-]*", s) or s.startswith(("/", "#", ".", "keepfold "))
+                or "://" in s or ";" in s):  # an identifier, a route, a URL or shader code
+            continue
+        out.append(s)
+    return out
+
+
+def test_no_old_words_in_visible_text():
+    texts = []
+    for p in (server.ASSETS / "index.html", server.ASSETS / "capture.html",
+              ASSETS_DIR / "dashboard.html.tmpl"):
+        v = _Visible()
+        v.feed(p.read_text(encoding="utf-8"))
+        texts += v.texts
+    for p in (APP_JS, server.ASSETS / "capture.js", ASSETS_DIR / "dashboard.js",
+              ASSETS_DIR / "brain3d.js"):
+        texts += _js_texts(p)
+    # Status rows and the setup helper's lines are the server's words in the same pages
+    for p in (status.__file__, wizard.__file__):
+        tree = ast.parse(Path(p).read_text(encoding="utf-8"))
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body
+                and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+        texts += [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
+                  and isinstance(n.value, str) and id(n) not in docs and " " in n.value
+                  and "--vault" not in n.value and "keepfold.vault" not in n.value]
+    left = sorted({t.strip()[:100] for t in texts if t.strip() not in ALLOWED_WORDS
+                   and (OLD_WORDS.search(t) or OLD_PLACES.search(t))})
+    assert left == []

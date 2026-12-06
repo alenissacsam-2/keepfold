@@ -849,12 +849,13 @@ def _leech(root):
 def test_a_leech_is_tagged_and_listed_for_someone_who_studies(root, monkeypatch):
     _leech(root)
     d = dashboard.build_data(Vault(root), now=NOW)
-    why = "Leech: forgotten 5 times after you learned it. Simplify or split its note."
+    why = ("A topic you keep forgetting: forgotten 5 times after you learned it. "
+           "Simplify or split its note.")
     assert d["leeches"] == [{"id": "arrays-basics", "title": "Array basics", "lapses": 5}]
     assert d["details"]["arrays-basics"]["leech"] == why
     assert "leech" not in d["details"]["two-pointers"]
     assert all(i["why"] == why for i in d["today"] if i["id"] == "arrays-basics")
-    assert "keep slipping: simplify their notes." in JS and "'leech'" in JS
+    assert "keep slipping: simplify their notes." in JS and "'keeps slipping'" in JS
     monkeypatch.setattr(dashboard, "studies", lambda *a, **k: False)
     d = dashboard.build_data(Vault(root), now=NOW)
     assert d["leeches"] == [] and "leech" not in d["details"]["arrays-basics"]

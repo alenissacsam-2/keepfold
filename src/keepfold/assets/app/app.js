@@ -389,7 +389,7 @@
       if (j.result && j.result.launched) gone('Keepfold is closing to install the update. It reopens by itself when it is done; you can close this tab.');
     } else if (j.section === 'uninstall' && j.result) {  // server.app_uninstall's job
       const r = j.result, apps = r.steps_failed ? ' Some AI apps could not be changed; check their settings.' : '';
-      if (r.removed) gone(`Keepfold was removed. Your vault and your Keepfold settings are kept.${apps}`);
+      if (r.removed) gone(`Keepfold was removed. Your notes folder and your Keepfold settings are kept.${apps}`);
       else toast(r.note + apps, true, 'error');
     }
     else {
@@ -447,7 +447,7 @@
   function chatEvalNodes(r) {
     const blocked = r.blocked ? `${r.blocked} blocked${r.model ? '' : ` (${r.model_note})`}` : 'none blocked';
     return [
-      row('Score', `${r.result}: ${r.passed} of ${r.ran} passed`, `${blocked} · the bar is ${r.bar} of ${r.total}${r.model ? ` · model ${r.model}` : ''}${r.stopped ? ' · stopped early' : ''} · vault ${r.manifest}`, null),
+      row('Score', `${r.result}: ${r.passed} of ${r.ran} passed`, `${blocked} · the bar is ${r.bar} of ${r.total}${r.model ? ` · model ${r.model}` : ''}${r.stopped ? ' · stopped early' : ''} · notes folder ${r.manifest}`, null),
       row('By query kind', null, Object.entries(r.queries).map(([k, v]) => `${k} ${v}`).join(' · '), null),
       row('Misses', null, Object.entries(r.misses).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(' · '), null),
       row('Blockers', null, r.blockers.map((b) => `${b.state}: ${b.name}`).join(' · '), null),
@@ -534,7 +534,7 @@
         h('div', { class: 'acts' }, r.count != null ? noteCount(r.count) : null,
           r.import && r.import.length ? btn('Import new history now', () => job('/api/browse/import', { sources: r.import, from: 'browse' }), 'btn lit') : null,
           r.login_hint ? loginBtn() : null,
-          r.resume ? btn('Resume', () => post('/api/review/resume', { producer: r.resume }, () => { toast.ok('Resumed: Review offers these cards again.'); load('status'); }), 'btn lit', { 'aria-label': `Resume: ${r.value}` }) : null,
+          r.resume ? btn('Resume', () => post('/api/review/resume', { producer: r.resume }, () => { toast.ok('Resumed: Needs you offers these cards again.'); load('status'); }), 'btn lit', { 'aria-label': `Resume: ${r.value}` }) : null,
           r.fix ? btn(r.fix.label, () => post(r.fix.post, {}, (d) => { toast.ok(d.say); load('status', true); }), 'btn lit', { 'aria-label': `${r.fix.label}: ${r.value}` }) : null,
           r.install ? btn(r.install.label, () => job('/api/setup/git', { from: 'status' }), 'btn lit') : null,
           r.install ? ext(r.install.license, 'License') : null,
@@ -685,7 +685,7 @@
     if (u.mode === 'app') {  // the Mac and Linux app only; Windows keeps Apps & Features
       out.push(h('div', { class: 'pad' }, btn('Uninstall Keepfold…', () => confirmDialog('Uninstall Keepfold?', 'Uninstall', [
         h('p', { class: 'ink-2', text: 'Keepfold is removed from every AI app it is connected to, stops starting at login, and the app itself is removed.' }),
-        h('p', { class: 'ink-2', text: 'Your vault and your Keepfold settings are kept.' })],
+        h('p', { class: 'ink-2', text: 'Your notes folder and your Keepfold settings are kept.' })],
       () => job('/api/app/uninstall', {})))));
     }
     const b = board('Updates', { note: say(u.auto !== false) }, ...out);
@@ -907,7 +907,7 @@
     return h('div', { class: 'board' }, note(why || 'Chat needs two things on this computer. Still missing:'),
       keys.map((k) => {
         const [title, value, help, label] = MISSING[k];
-        return row(title, value, help, [btn(label, () => { opened.add(k); show('setup', true); }, 'btn lit')]);
+        return row(title, value, help, [btn(label, () => { opened.add(k); show('setup', true); }, 'btn')]);
       }));
   }
 
@@ -1102,7 +1102,7 @@
           h('p', { class: 'help', text: 'Off: new chats are forgotten when the app stops; nothing is written.' })),
         h('div', { class: 'field' }, btn('Delete all chats', wipe)),
         h('div', { class: 'field' }, btn('Run Chat test', () => job('/api/chat/eval', {})),
-          h('p', { class: 'help', text: 'Asks Chat 40 questions about a made-up vault and scores the answers. Your own notes and browsing are not used.' }),
+          h('p', { class: 'help', text: 'Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.' }),
           ...(outputs.chat ? outputs.chat.nodes : []))));
     det.addEventListener('toggle', () => { chatS.setOpen = det.open; });
     return det;
@@ -1119,7 +1119,7 @@
         if (chatS.id === c.id) { dropFiles(); Object.assign(chatS, { id: null, msgs: [], remembers: 0 }); }
         load('chat');
       }), 'chat-del', { 'aria-label': `Delete chat: ${c.title}` }))));
-    side.replaceChildren(btn('New chat', () => openChat(null), 'btn lit chat-new'),
+    side.replaceChildren(btn('New chat', () => openChat(null), 'btn chat-new'),
       chats.length ? list : h('p', { class: 'ink-3 small', text: 'No chats yet. Ask something to start one.' }));
     pick.replaceChildren(h('option', { value: '', text: 'New chat' }),
       ...chats.map((c) => h('option', { value: c.id, text: `${c.title} · ${daysAgo(c.updated)}` })));
@@ -1131,7 +1131,7 @@
     if (chatS.busy) return;  // never rebuild under a streaming answer
     if (!d.vault) {
       chatS.ask = false;
-      $('chat').replaceChildren(board('Chat', {}, row('No vault yet', null, 'Set one up first.', [btn('Open Setup', () => show('setup', true))])));
+      $('chat').replaceChildren(board('Chat', {}, row('No notes folder yet', null, 'Set one up first.', [btn('Open Setup', () => show('setup', true))])));
       return;
     }
     const pick = h('select', { class: 'chat-pick', id: 'chat-pick', 'aria-label': 'Chat' });
@@ -1341,7 +1341,7 @@
       const what = h('details', { class: 'what' }, h('summary', { text: 'What this changes' }),
         t.files.length ? [h('p', { text: 'Files:' }), h('ul', { class: 'files' }, t.files.map((f) => h('li', { class: 'mono', text: f })))] : null,
         t.snippet ? [h('p', { text: t.commands ? 'Commands Keepfold runs:' : 'The entry Keepfold adds:' }), h('pre', { text: t.snippet })]
-          : h('p', { text: 'Set up a vault first; the entry points at it.' }),
+          : h('p', { text: 'Set up a notes folder first; the entry points at it.' }),
         t.note ? h('p', { text: t.note }) : null);
       // apps whose own instructions Keepfold cannot write: the "use Keepfold every time" text to paste
       const paste = t.paste && (t.detected || t.connected);
@@ -1377,7 +1377,7 @@
     const seen = board('What cloud AI apps see', { btn: ['Save', () => post('/api/privacy', { hide_ids: ids.checked },
       () => { toast.ok('Saved.'); load('connect'); }), { 'aria-label': 'Save: What cloud AI apps see' }] },
     h('div', { class: 'field' }, h('label', { class: 'check' }, ids, h('span', { text: 'Hide ID numbers from cloud AI apps' })),
-      h('p', { class: 'help', text: 'On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your vault and your local model keep the full numbers.' })));
+      h('p', { class: 'help', text: 'On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.' })));
     const skill = board('Claude Desktop skill', {},
       row('keepfold-skill.zip', d.skill_zip_found ? d.skill_zip : null, SKILL_HOW,
         d.skill_zip_found ? [btn('Open folder', () => post('/api/open', { what: 'skill_zip' }), null, { 'aria-label': 'Open folder: Claude Desktop skill' }),
@@ -1387,7 +1387,7 @@
         h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: 'A skill copy is older than this Keepfold' })),
           h('span', { class: 'sub', text: m })))));
     put('connect', board('AI apps', { note: `${found} found · ${on} connected`, btn: ['Apply…', apply] }, ...rows,
-      h('div', { class: 'foot', text: d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a vault first (Setup); each entry points at it.' })), seen, skill,
+      h('div', { class: 'foot', text: d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a notes folder first (Setup); each entry points at it.' })), seen, skill,
       d.packs ? packsBoard(d.packs) : null, d.profiles ? profilesBoard(d.profiles, d.scopes) : null);
   }
   // plan v9 item 8: context packs for web chats with no MCP; Copy, else the text is selected
@@ -1891,7 +1891,7 @@
       ...autoImportRows(d.history, s, d.login), ...historyRows(d.history, 'browse'));
     const acts = board('Actions', { note: `processed ${d.last_processed || 'never'}` },
       row('Process now', null, 'Turns new browser history into your private day pages.', [btn('Process now', () => job('/api/browse/process', {}))]),
-      row('Self-test', null, 'Runs the whole import on made-up history in a temp folder; your vault and browsers are not touched.', [btn('Run self-test', () => job('/api/browse/selftest', {}))]),
+      row('Self-test', null, 'Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched.', [btn('Run self-test', () => job('/api/browse/selftest', {}))]),
       row('Private pages', null, 'Your browsing pages are for you only: open them in Obsidian.', [btn('Open private folder in Obsidian', () => post('/api/open', { what: 'private' }, noObsidian))]));
     put('browse', ...parts, privateChatsBoard(), ...(d.cloud ? cloudBoard(d.cloud) : []), past, recv, acts);
   }
@@ -1947,12 +1947,12 @@
   // Change folder: the inline field in the Vault board (the same job Setup's Vault step runs)
   const vaultChange = { open: false, text: '', focus: false, d: null, reconnect: false };
   const RECONNECT = 'Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.';
-  const VAULT_HELP = 'Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it as a vault. Your current vault stays where it is.';
+  const VAULT_HELP = 'Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is.';
   function openChange() { vaultChange.open = true; vaultChange.focus = true; renderVault(vaultChange.d); }
   function closeChange() { vaultChange.open = false; vaultChange.text = ''; renderVault(vaultChange.d); }
   function changeField() {
     const use = btn('Use this folder', () => job('/api/setup/vault', { path: path.value.trim() }), 'btn lit', { disabled: !vaultChange.text.trim() });
-    const path = h('input', { type: 'text', id: 'vault-change-path', value: vaultChange.text, placeholder: 'C:\\Notes\\MyVault', 'aria-label': 'Use another folder for your notes', spellcheck: 'false' });
+    const path = h('input', { type: 'text', id: 'vault-change-path', value: vaultChange.text, placeholder: 'C:\\Notes\\MyNotes', 'aria-label': 'Use another folder for your notes', spellcheck: 'false' });
     path.addEventListener('input', () => { vaultChange.text = path.value; use.disabled = !path.value.trim(); });
     path.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !use.disabled) { e.preventDefault(); use.click(); } });
     const f = h('div', { class: 'field', id: 'vault-change' }, h('label', { for: 'vault-change-path', text: 'Use another folder for your notes' }),
@@ -1965,25 +1965,25 @@
   // the Backups row's line: the zips live outside the vault (D7 §6); backup_folder is null when
   // backup.folder points inside it
   function backupsLine(d) {
-    if (!d.backup_folder) return 'backup.folder in config.yaml points inside the vault; pick a folder outside it';
+    if (!d.backup_folder) return 'backup.folder in config.yaml points inside your notes folder; pick a folder outside it';
     if (!d.backups) return `No backup yet; they go to ${d.backup_folder}`;
     return `${d.backups} backup${d.backups === 1 ? '' : 's'}, the last on ${d.last_backup}, in ${d.backup_folder}`;
   }
   function renderVault(d) {
     vaultChange.d = d;
     if (!d.ok) {
-      put('vault', board('Vault', {}, row('No vault yet', d.path || '', 'Set one up first.', [btn('Open Setup', () => show('setup', true))])));
+      put('vault', board('Notes folder', {}, row('No notes folder yet', d.path || '', 'Set one up first.', [btn('Open Setup', () => show('setup', true))])));
       return;
     }
-    put('vault', board('Vault', {},
-      row('Folder', d.path, 'Your notes live here as Markdown files.', [btn('Open vault in Obsidian', () => post('/api/open', { what: 'vault' }, noObsidian)),
-        btn('Open folder', () => post('/api/open', { what: 'folder' }), null, { 'aria-label': 'Open folder: Vault' }),
-        btn('Change folder', openChange, null, { 'aria-label': 'Change folder: Vault', 'aria-expanded': String(vaultChange.open) })]),
+    put('vault', board('Notes folder', {},
+      row('Folder', d.path, 'Your notes live here as Markdown files.', [btn('Open notes folder in Obsidian', () => post('/api/open', { what: 'vault' }, noObsidian)),
+        btn('Open folder', () => post('/api/open', { what: 'folder' }), null, { 'aria-label': 'Open folder: Notes folder' }),
+        btn('Change folder', openChange, null, { 'aria-label': 'Change folder: Notes folder', 'aria-expanded': String(vaultChange.open) })]),
       vaultChange.open ? changeField() : null,
       d.temp ? h('div', { class: 'brow srow' }, stateCell('warn'),
-        h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: 'This vault is in a temporary folder' })),
-          h('span', { class: 'sub', text: 'Windows can empty it at any time. Use Change folder to pick your real vault.' })),
-        h('div', { class: 'acts' }, btn('Change folder', openChange, 'btn lit', { 'aria-label': 'Change folder: temporary vault' }))) : null,
+        h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: 'This notes folder is in a temporary folder' })),
+          h('span', { class: 'sub', text: 'Windows can empty it at any time. Use Change folder to pick your real notes folder.' })),
+        h('div', { class: 'acts' }, btn('Change folder', openChange, 'btn lit', { 'aria-label': 'Change folder: temporary notes folder' }))) : null,
       vaultChange.reconnect ? h('div', { class: 'brow srow' }, stateCell('warn'),
         h('div', { class: 't' }, h('div', { class: 'line1' }, h('span', { class: 'ttl', text: 'Your AI apps still use your old folder' })),
           h('span', { class: 'sub', text: 'Open Connect AI apps and click Apply to move them.' })),
@@ -1992,7 +1992,7 @@
         h('span', { class: 'sub', text: `Last indexed ${d.last_index || 'not yet'}.` })), h('div', { class: 'acts' }, noteCount(d.notes))),
       row('Snapshot', null, 'One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.',
         [btn('Export snapshot', exportSnapshot)]),
-      row('Backups', null, backupsLine(d), [btn('Back up vault', () => job('/api/vault/backup', {}))]),
+      row('Backups', null, backupsLine(d), [btn('Back up notes folder', () => job('/api/vault/backup', {}))]),
       row('Health', null, 'Checks that Keepfold and your notes folder are working, and finds common problems.', [btn('Check for problems', () => job('/api/vault/doctor', {}))])),
       gitBoard(d.git || { enabled: true, private_browsing: false }));
   }
@@ -2002,7 +2002,7 @@
     on.addEventListener('change', () => { priv.disabled = !on.checked; });
     const save = () => post('/api/vault/git', { enabled: on.checked, private_browsing: priv.checked }, () => { toast.ok('Saved.'); load('vault'); });
     return board('History', { btn: ['Save', save, { 'aria-label': 'Save: History' }] },
-      h('div', { class: 'field' }, h('label', { class: 'check' }, on, h('span', { text: 'Keep the vault’s history in git (lets you undo sessions; uses more disk as the vault grows)' })),
+      h('div', { class: 'field' }, h('label', { class: 'check' }, on, h('span', { text: 'Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)' })),
         h('p', { class: 'help', text: 'On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.' })),
       h('div', { class: 'field' }, h('label', { class: 'check' }, priv, h('span', { text: 'Include private browsing pages in git history' })),
         h('p', { class: 'help', text: 'Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits.' })));
@@ -2017,7 +2017,7 @@
     if (k && was && was !== String(k)) crossFade(b, was);
     b.hidden = !k;
     b.setAttribute('aria-label', `${k} waiting`);
-    if (o) o.textContent = k ? `Review (${k})` : 'Review';
+    if (o) o.textContent = k ? `Needs you (${k})` : 'Needs you';
   }
   const PAGE = { 'teaching-contract': 'Teaching rule', preferences: 'Preferences', personality: 'Personality',
     goals: 'Goals', profile: 'Profile', voice: 'Voice', portrait: 'Portrait', core: 'Core',
@@ -2301,7 +2301,7 @@
         return [card(`//forget: ${x.text}`, x.candidates.length ? 'Retire the line you meant' : 'No line matched', null, [n[0]], { n }),
           ...x.candidates.map((c) => {
             // R10: retiring a //forget card's line sweeps it from every store; the receipt shows above Today's 5
-            const r = kb('Forget it', () => act('/api/review/retire', { id: c.id }, 'Forgotten everywhere Keepfold keeps it. The receipt is at the top of Review.'), null, `Forget: ${c.text}`);
+            const r = kb('Forget it', () => act('/api/review/retire', { id: c.id }, 'Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'), null, `Forget: ${c.text}`);
             return m.guessed(card(c.text, where(c), null, [r[0]], { r }), c);
           })];
       }), 'Nothing to forget.')),
@@ -2330,7 +2330,7 @@
      week's line (GET /api/night/letter). Counts, names and times only, set as text. */
   let nightCache = null;  // { of: the tonight view's night, health, letter }: one fetch per load
   const NIGHT_DID = { filed: (n) => `Filed ${plural(n, 'chat')}`, linked: (n) => `Linked ${plural(n, 'chat')} to pages`,
-    proposed: () => 'Found a page for Review', change: () => 'Saved a guess about you' };
+    proposed: () => 'Found a page that needs you', change: () => 'Saved a guess about you' };
   const NIGHT_WAIT = { wait_idle: 'Waiting for the PC to be idle and plugged in.', wait_model: 'Waiting for the search model. Setup can download it.' };
   const hhmm = (s) => { const t = new Date(s * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
   function passRow(p) {
@@ -2386,8 +2386,8 @@
       d.sources.length ? h('div', { class: 'pad inline' }, d.sources.map((s) => h('span', { class: 'chip', text: `${s.source}: ${s.n}` }))) : null];
     const five = todayBoard(rv, reviewCards(act));
     const paused = rv.paused || [];
-    five.append(h('div', { class: 'pad inline' }, btn('Open Review', () => show('review', true), 'linkbtn')),
-      paused.length ? note(`Review stopped offering ${paused.map((p) => p.label).join(', ')}; Status has Resume.`) : '');
+    five.append(h('div', { class: 'pad inline' }, btn('Open Needs you', () => show('review', true), 'linkbtn')),
+      paused.length ? note(`Needs you stopped offering ${paused.map((p) => p.label).join(', ')}; Status has Resume.`) : '');
     const learned = d.learned.map((g) => h('div', { role: 'group', 'aria-label': `${g.client}: ${plural(g.rows.length, 'change')}` },
       row(g.client, plural(g.rows.length, 'change'), `Session ${g.session}`, [
         btn('Undo', () => confirmDialog(`Undo ${g.client}’s session?`, 'Undo',
@@ -2430,7 +2430,7 @@
       if (first || !r) return;  // the page just opened: only what is saved from now on
       const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
       toast(r.text, true, null, ['Undo', () => (Date.now() < until ? undoReceipt(r)
-        : toast('Too late to undo here; Tonight’s Saves list still can.'))]);
+        : toast('Too late to undo here; the Saves list in Today’s wrap-up still can.'))]);
     }, () => {});
   }
   function savesBoard() {
@@ -2709,13 +2709,13 @@
 
     // moved: the config names a folder that is gone; ask, never prefill (that would make a new, empty vault)
     const moved = d.vault.moved, gi = d.git;
-    const path = h('input', { type: 'text', id: 'vault-path', value: moved ? '' : d.vault.path || d.vault.default, placeholder: moved ? 'The folder’s new location' : null, 'aria-label': 'Vault folder', spellcheck: 'false' });
-    const sVault = step('vault', 'Vault', d.vault.done, [
-      moved ? row('Did you move your vault?', null, `Keepfold used ${d.vault.path}, which is not there any more. Paste the folder’s new location below, or a new folder to start an empty vault.`, null) : null,
+    const path = h('input', { type: 'text', id: 'vault-path', value: moved ? '' : d.vault.path || d.vault.default, placeholder: moved ? 'The folder’s new location' : null, 'aria-label': 'Notes folder', spellcheck: 'false' });
+    const sVault = step('vault', 'Notes folder', d.vault.done, [
+      moved ? row('Did you move your notes folder?', null, `Keepfold used ${d.vault.path}, which is not there any more. Paste the folder’s new location below, or a new folder to start an empty notes folder.`, null) : null,
       h('div', { class: 'field' }, h('label', { for: 'vault-path', text: 'The folder for your notes' }),
         h('div', { class: 'inline' }, path, btn('Use this folder', () => job('/api/setup/vault', { path: path.value }), 'btn lit')),
-        h('p', { class: 'help', text: 'Keepfold adds its own folders and a history there, and never changes notes you already have. Obsidian can open it as a vault.' })),
-      gi && !gi.found && gi.enabled !== false ? row('Git (history and undo)', 'not installed', 'Without git, Keepfold keeps no history of your vault, so undo does nothing. Free.',
+        h('p', { class: 'help', text: 'Keepfold adds its own folders and a history there, and never changes notes you already have. Obsidian can open it too.' })),
+      gi && !gi.found && gi.enabled !== false ? row('Git (history and undo)', 'not installed', 'Without git, Keepfold keeps no history of your notes folder, so undo does nothing. Free.',
         gi.install.run ? [btn(`Install Git (${gi.install.size}, via ${gi.install.source})`, () => job('/api/setup/git', {})), ext(gi.install.license, 'License')] : [ext(gi.install.page, 'Get Git')]) : null,
       gi && !gi.found && gi.enabled !== false && !gi.install.run && gi.install.show ? h('div', { class: 'pad' }, h('span', { class: 'sub', text: 'Run this yourself:' }),
         h('pre', { text: gi.install.show })) : null], first);
@@ -2808,7 +2808,7 @@
       ...claudeSteps(d)], first);
 
     const sHistory = step('history', 'Add your history (optional)', done.history,
-      d.vault.done ? historyBoard(d) : [note('Set up the vault first.')], first);
+      d.vault.done ? historyBoard(d) : [note('Set up the notes folder first.')], first);
 
     const sFinish = step('finish', 'Try it', false, [
       h('div', { class: 'pad' }, h('p', { class: 'ink-2', text: on.length ? `Restart ${names(on)} first, so it loads Keepfold.${on.some((t) => t.id === 'claude-desktop') ? ' ' + RESTART_DESKTOP : ''} Then try these in Claude:` : 'Connect an AI app first (above) and restart it. Then try these in Claude:' }),
@@ -2894,7 +2894,7 @@
       path.addEventListener('input', () => { wg.path = path.value; });
       path.addEventListener('keydown', wgEnter);
       folder = h('div', { class: 'field' }, h('label', { for: 'wg-path', text: 'Notes folder' }), path,
-        moved ? h('p', { class: 'help', text: `Keepfold used ${d.vault.path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty vault.` }) : null,
+        moved ? h('p', { class: 'help', text: `Keepfold used ${d.vault.path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.` }) : null,
         h('p', { class: 'help', text: 'Keepfold adds its own folders and a history there, and never changes notes you already have.' }));
     }
     // the owner's rule: nothing downloads without a tick naming its size and source; unticked (FIRST)
@@ -3258,7 +3258,7 @@
       () => job('/api/business/server', {})), 'btn lit', { disabled: !d.installed })]);
     const join = !d.installed || d.join ? row('Join a team', d.choice === 'joined' ? 'Joined' : null,
       'Paste the team’s address, the join code and the server fingerprint its admin gave you. Your AI apps then use the team’s memory.',
-      [btn('Join', () => job('/api/business/join', { url: BIZ.url, code: BIZ.code, fingerprint: BIZ.fingerprint }), 'btn lit', { disabled: !d.installed })])
+      [btn('Join', () => job('/api/business/join', { url: BIZ.url, code: BIZ.code, fingerprint: BIZ.fingerprint }), 'btn', { disabled: !d.installed })])
       : row('Join a team', null, 'Coming in this release.', null);
     const joinFields = d.installed && d.join ? h('div', { class: 'pad field' }, url, code, fingerprint) : null;
     const solo = row('Just me for now', d.choice === 'solo' ? 'Chosen' : null,
@@ -3323,7 +3323,7 @@
   dayMq.addEventListener('change', themeBtn);
   themeBtn();
   $('quit').addEventListener('click', () => confirmDialog('Stop Keepfold?', 'Quit',
-    [h('p', { class: 'ink-2', text: 'Running jobs are cancelled; your vault is not affected.' })],
+    [h('p', { class: 'ink-2', text: 'Running jobs are cancelled; your notes folder is not affected.' })],
     () => post('/api/quit', {}, () => gone('The Keepfold app has stopped. You can close this tab.'))));
   $('job-cancel').addEventListener('click', pressable($('job-cancel'), () => post('/api/job/cancel', {})));
   $('toast-x').append(icon('x'));

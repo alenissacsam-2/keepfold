@@ -1882,7 +1882,7 @@ void main() {
     box.tabIndex = 0;
     box.setAttribute('role', 'application');
     box.setAttribute('aria-roledescription', '3D brain');
-    box.setAttribute('aria-label', `Brain of ${SF.toLocaleString('en')} pages in ${L} lobes`
+    box.setAttribute('aria-label', `Brain of ${SF.toLocaleString('en')} pages in ${L} topics`
       + (N > SF ? `, with ${(N - SF).toLocaleString('en')} websites in its stem` : ''));
     box.setAttribute('aria-describedby', keysId);
     box.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G S');

@@ -30,7 +30,7 @@ MODE_LABEL = {
 MODE_HINT = {
     "home": "What would you like to do?",
     "capture": "Share the source; Keepfold files it as a resource with linked notes.",
-    "reflect": "Review what is unconfirmed, emerging or old in the vault.",
+    "reflect": "Review what is unconfirmed, emerging or old in your notes folder.",
     "project": "Name the project to work on; Keepfold loads its notes.",
     "save": "Keepfold files what is worth keeping from this conversation.",
     "history": "Pick past chats to save (ones already saved are marked), or distil imported "

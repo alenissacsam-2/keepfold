@@ -718,7 +718,8 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
 
 
 def leech_why(st) -> str:
-    return f"Leech: forgotten {st.lapses} times after you learned it. Simplify or split its note."
+    return (f"A topic you keep forgetting: forgotten {st.lapses} times after you learned it. "
+            "Simplify or split its note.")
 
 
 def sweep(vault, catalog, states, *, now: datetime, events: list[dict] | None = None,

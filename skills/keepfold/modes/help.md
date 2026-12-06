@@ -24,7 +24,7 @@ No session: do not call `keepfold_start`. `/keepfold help <word>` (for example `
 | Command | What it does |
 |---|---|
 | `/keepfold about <topic>` (or `/keepfold <topic>`) | What you know and have about a topic |
-| "what do I know about X?" | Search your whole vault by meaning; no command needed |
+| "what do I know about X?" | Search your whole notes folder by meaning; no command needed |
 | `/keepfold capture` | Saves a source (article, PDF, video) and the ideas worth keeping |
 | `/keepfold project <name>` | One project: status, decisions, next steps |
 | `/keepfold reflect` | Weekly review: confirm or drop what's waiting about you, idea clusters, spot-checks of how a chat graded you |
@@ -51,22 +51,23 @@ In every chat Keepfold already knows you from your first message, saves what's d
 |---|---|
 | `today` / `brief` | Today's plan / brief, teaching contract and Today |
 | `dashboard` | Opens the Keepfold app's home (starts the app if needed) |
-| `recall "query"` | Searches the vault by meaning and keywords |
+| `recall "query"` | Searches your notes folder by meaning and keywords |
 | `log assessment\|result\|solved\|taught` | Records results by hand |
 | `reflect` | The weekly review pack |
 | `claims` (`--summary`, `--unasked`) | Lines about you: all, how well Keepfold knows you per page, or saved without asking |
 | `chats` / `import-chats` | Past chats / import a claude.ai export |
 | `digest` | Review chats imported since the last digest; each topic you confirm is a touch, never a grade |
-| `harvest status` | Harvest progress and undo commands |
+| `harvest status` | Progress of learning from your old chats, and undo commands |
 | `safety-net` (`--dry-run`, `--undo`) | Record the topics and concepts your recent chats covered that the chat forgot to log |
 | `fact-harvest` | Save facts you stated about yourself in recent chats as guesses about you (needs a local model already loaded) |
 | `export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `pack general\|coding\|writing\|interview\|research\|review` | A context pack (≤ 1,500 characters, or 5,000 with `--chars 5000`) to paste into a web chat |
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |
-| `backup` | Zip the whole vault |
-| `restore` | Unpack a backup zip into a new or empty folder, never over a vault |
-| `doctor` / `lint` / `relink` | Health check / vault problems / fix Obsidian links |
-| `migrate` | Move what Cortex (0.6.1 and older) left: settings, vault folder, AI-app connections |
+| `backup` | Zip the whole notes folder |
+| `restore` | Unpack a backup zip into a new or empty folder, never over a notes folder |
+| `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
+| `vault release` | Turn a Keepfold Business team folder back into a plain notes folder |
+| `migrate` | Move what Cortex (0.6.1 and older) left: settings, notes folder, AI-app connections |
 | `agent-text` | Every fixed text Keepfold shows an AI app, with its size per app |
 | `rollups` (`--since YYYY-MM`) | Write the week, month and year summary pages (code only, no model) |
 | `eval` (`all`, `learning`, `recall`) | How well search and the study forecasts are doing |
@@ -79,6 +80,6 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `watch add\|list\|remove` | Folders (or Zotero) the app imports by itself: their new and changed files, every 10 minutes |
 | `voice import` / `forget` / `kill` / `access` | Your writing samples / delete a person's page / emergency stop / what was read as you |
 | `session close\|sweep` | Close leftover sessions |
-| `setup` / `init` / `sample remove` / `mcp` / `uninstall` | Install, create a vault, remove the sample, run the server, remove the app (the vault stays) |
+| `setup` / `init` / `sample remove` / `mcp` / `uninstall` | Install, create a notes folder, remove the sample, run the server, remove the app (your notes folder stays) |
 
 `keepfold --help` prints every command; `docs/GUIDE.md` explains each in detail.

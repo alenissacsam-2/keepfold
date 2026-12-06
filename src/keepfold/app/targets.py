@@ -1113,7 +1113,7 @@ def plan_all(want: dict, base: dict | None) -> list[dict]:
                 continue
             if add and base is None:
                 rows.append({"id": t.id, "label": t.label, "op": "add", "file": "",
-                             "change": "error", "detail": "Set up a vault first."})
+                             "change": "error", "detail": "Set up a notes folder first."})
                 continue
             if want[t.id] == "private" and (not isinstance(t, LMStudio) or not private_mcp()):
                 rows.append({"id": t.id, "label": t.label, "op": "add", "file": "",

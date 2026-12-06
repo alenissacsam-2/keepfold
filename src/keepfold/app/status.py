@@ -23,8 +23,8 @@ from pathlib import Path
 
 from keepfold.vault import VaultError, in_temp_folder
 
-TEMP_VAULT = ("This vault is in a temporary folder. Windows can empty it at any time. "
-              "Use Change folder to pick your real vault.")
+TEMP_VAULT = ("This notes folder is in a temporary folder. Windows can empty it at any time. "
+              "Use Change folder to pick your real notes folder.")
 
 log = logging.getLogger(__name__)
 LOGIN_TASK = "Keepfold browse receiver"
@@ -464,8 +464,9 @@ def login_text(root: Path) -> str:
     from keepfold import clients
     args = [clients.keepfold_command(), "browse", "serve", "--vault", str(root)]
     if any(re.search(r"[\x00-\x1f\x7f]", a) for a in args):  # a newline would add a directive
-        raise ValueError("Start at login is not offered for a vault path holding a line break "
-                         "or another control character; move the vault to a plainer folder.")
+        raise ValueError("Start at login is not offered for a notes folder path holding a line "
+                         "break or another control character; move the notes folder to a "
+                         "plainer location.")
     kind = login_file().suffix
     return render_login(kind, LOGIN_ID if kind == ".plist" else LOGIN_TASK, args)
 
@@ -555,17 +556,17 @@ def rows(root: Path | None) -> list[dict]:
     """One row per check: {id, label, state: ok|warn|off, value, detail, action}."""
     v, out = vault(root), []
     if not v["path"]:
-        out.append({"id": "vault", "label": "Vault", "state": "off", "value": "not set",
+        out.append({"id": "vault", "label": "Notes folder", "state": "off", "value": "not set",
                     "detail": "Keepfold keeps your notes in a folder you choose.",
                     "action": _go("setup", "Set up")})
     else:
         hot = v["ok"] and v["temp"]
-        out.append({"id": "vault", "label": "Vault",
+        out.append({"id": "vault", "label": "Notes folder",
                     "state": "ok" if v["ok"] and not hot else "warn",
                     "value": v["path"], "count": v["notes"],
                     "detail": (TEMP_VAULT if hot else
                                f"Last indexed {v['last_index'] or 'not yet'}."
-                               if v["ok"] else "This folder is not a Keepfold vault yet."),
+                               if v["ok"] else "This folder is not a Keepfold notes folder yet."),
                     "action": _go("vault", "Change folder") if hot else
                     None if v["ok"] else _go("setup", "Set up")})
     if v["ok"] and (row := archive_row(root)):
@@ -594,7 +595,7 @@ def rows(root: Path | None) -> list[dict]:
                 "Without one, nothing reads or records anything.",
                 "action": _go("connect", "Open" if on else "Connect")})
     if any(t["connected"] and t.get("stale") for t in ts):
-        out[-1].update(state="warn", detail="An AI app still uses your old vault folder. Open "
+        out[-1].update(state="warn", detail="An AI app still uses your old notes folder. Open "
                        "Connect AI apps and click Apply.", action=_go("connect", "Open"))
     if stale := targets.ClaudeDesktop().other_copy():  # uncached: Apply fixes it at once
         out[-1].update(state="warn", value="Claude Desktop runs a different copy of Keepfold",
@@ -742,7 +743,7 @@ def sync_rows(root: Path) -> list[dict]:
         out.append({
             "id": "sync", "label": "Sync", "state": "warn", "action": _go("vault", "Change folder"),
             "value": (svc or "cloud sync") + files,
-            "detail": ("Right-click the vault folder in File Explorer and choose Always keep on "
+            "detail": ("Right-click your notes folder in File Explorer and choose Always keep on "
                        "this device: Keepfold reads a page or event only once the sync app has "
                        "downloaded it. " if off else "")
             + (f"Your notes folder is in {svc}. Keepfold works best outside synced folders."
@@ -787,7 +788,7 @@ def moved_row(root: Path | None) -> dict:
     from keepfold import migrate
     state, value, detail = migrate.status(root)
     return {"id": "moved", "label": "Moved from Cortex", "state": state, "value": value,
-            "detail": detail or ("Your Cortex settings and vault folder now use the Keepfold "
+            "detail": detail or ("Your Cortex settings and notes folder now use the Keepfold "
                                  "names." if value == "done" else "No Cortex folders here."),
             "action": None}
 
@@ -860,14 +861,15 @@ def git_row() -> dict:
     row = {"id": "git", "label": "Git", "action": None}
     if not session.git_choice()[0]:
         return {**row, "state": "off", "value": "off in settings",
-                "detail": "Your choice: Keepfold keeps no history of the vault, so undo is off.",
+                "detail": "Your choice: Keepfold keeps no history of your notes folder, so undo is "
+                          "off.",
                 "action": _go("vault", "Open")}
     if session.git_exe():
         return {**row, "state": "ok", "value": "installed",
-                "detail": "Keeps your vault's history, so undo works."}
+                "detail": "Keeps your notes folder's history, so undo works."}
     plan = wizard.git_plan()
     return {**row, "state": "off", "value": "not installed",
-            "detail": "Without git, Keepfold keeps no history of your vault, so undo does "
+            "detail": "Without git, Keepfold keeps no history of your notes folder, so undo does "
                       "nothing. Free.",
             "install": {"label": f"Install Git ({plan['size']}, via {plan['source']})",
                         "license": plan["license"]} if plan["run"] else None,

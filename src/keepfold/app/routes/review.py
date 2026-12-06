@@ -141,7 +141,7 @@ class ReviewRoutes:
             finally:
                 core.sessions.stamp = {}
             return out
-        out = self._with_core(run, "Review in the Keepfold app")
+        out = self._with_core(run, "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         # R3-7: the rules-file block; R5a: a Keep or Remove on a line changed outside Keepfold
@@ -494,7 +494,7 @@ class ReviewRoutes:
             raise NotFound
         out = self._with_core(lambda core: core._call(
             "keepfold_patch", lambda: cards.answer(core, item, yes, name, picks), {}),
-            "Review in the Keepfold app")
+            "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         return self.review()
@@ -515,7 +515,8 @@ class ReviewRoutes:
             raise NotFound
         tool = "keepfold_add" if create else "keepfold_patch"
         out = self._with_core(lambda core: core._call(
-            tool, lambda: proposals.answer(core, item, create), {}), "Review in the Keepfold app")
+            tool, lambda: proposals.answer(core, item, create), {}),
+            "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         return self.review()

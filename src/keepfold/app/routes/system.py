@@ -65,7 +65,7 @@ class SystemRoutes:
                  "detail": (f"Keepfold stopped adding these after you undid {x['reject']} of the "
                             f"last {x['accept'] + x['reject']}." if p in night else
                             f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
-                            "of these cards, so Review stopped offering them."), "resume": p}
+                            "of these cards, so Needs you stopped offering them."), "resume": p}
                 for p, x in led.items() if x["paused"]]
         if undone["paused"] and not led[fact_harvest.PRODUCER]["paused"]:
             n = undone["accept"] + undone["reject"]
@@ -201,7 +201,7 @@ class SystemRoutes:
         last = backup.last(self.root)
         if last is not None and time.time() - last.stat().st_mtime < 86400:
             return
-        job.say("backing up the vault first")
+        job.say("backing up your notes folder first")
         backup.backup(self.root, reason="update")
 
     def _swap(self, job, info: dict, out: dict, said, close: list[int]) -> dict:
@@ -254,7 +254,7 @@ class SystemRoutes:
         # D-16: a copy that holds private notes or private browsing
         if backup_mod.private_files(root) or any((root / PRIVATE_BROWSE_DIR).rglob("*.md")):
             self.need_private()
-        return self.jobs.start("Backing up the vault", "vault",
+        return self.jobs.start("Backing up your notes folder", "vault",
                                lambda job: actions.backup(job, root))
 
     def git_settings(self, body: dict) -> dict:

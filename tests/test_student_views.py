@@ -197,10 +197,10 @@ def test_settle_writes_through_the_core_in_an_app_session(app, id, body, field, 
 
 
 @pytest.mark.parametrize(("body", "said"), [
-    ({"id": "nope", "outcome": "pass"}, "not in your vault"),
-    ({"id": "hidden", "outcome": "pass"}, "not in your vault"),  # private: as if unknown
-    ({"id": "../me/profile", "outcome": "pass"}, "not in your vault"),
-    ({"id": 5, "outcome": "pass"}, "not in your vault"),
+    ({"id": "nope", "outcome": "pass"}, "not in your notes folder"),
+    ({"id": "hidden", "outcome": "pass"}, "not in your notes folder"),  # private: as if unknown
+    ({"id": "../me/profile", "outcome": "pass"}, "not in your notes folder"),
+    ({"id": 5, "outcome": "pass"}, "not in your notes folder"),
     ({"id": "old-sprint", "outcome": "pass"}, "Only a test"),
     ({"id": "past", "plan": "done"}, "Only a plan"),
     ({"id": "past", "outcome": "pending"}, "taken, pass, fail or unknown"),

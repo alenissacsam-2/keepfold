@@ -36,7 +36,7 @@ PROBE = r"""
   const dbl = (p) => box.dispatchEvent(new MouseEvent('dblclick', { clientX: p[0], clientY: p[1], bubbles: true, cancelable: true }));
   const esc = () => box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   // the slider: a real range with a label, 0 at the start
-  const r = document.querySelector('#brain-tools input[type="range"][aria-label="Spread lobes"]');
+  const r = document.querySelector('#brain-tools input[type="range"][aria-label="Spread topics"]');
   out.slider = r && { min: r.min, max: r.max, value: r.value, text: r.closest('label').textContent };
   const slide = (v) => { r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true })); };
   out.rest0 = lb();
@@ -131,7 +131,7 @@ def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F8
     p = out["probe"]
     s = p["slider"]
     assert s and s["min"] == "0" and s["max"] == "100" and s["value"] == "0", s
-    assert "Spread lobes" in s["text"]
+    assert "Spread topics" in s["text"]
     assert p["rest0"]["max"] == 0 and p["rest0"]["peeled"] is None and not p["rest0"]["moving"]
     # 50 % and 100 % of the slider: every movable lobe at 0.175 and 0.35 of the radius, no wobble
     for k, want in (("half", PEEL / 2), ("full", PEEL)):

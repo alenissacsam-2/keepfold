@@ -353,7 +353,7 @@ class HomeRoutes:
         if set(body) - {"id", "outcome", "date", "plan"} or len(acts) != 1:
             raise ValueError("Send the id and one of outcome, date or plan.")
         act, value, sid = acts[0], body[acts[0]], body.get("id")
-        missing = ValueError("That test or plan is not in your vault.")
+        missing = ValueError("That test or plan is not in your notes folder.")
         if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
             raise missing
         root = self.need_root()

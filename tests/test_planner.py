@@ -104,9 +104,9 @@ def test_a_leech_keeps_its_place_and_says_to_rewrite_its_note(v):
     items = plan(v, states)
     assert [i["id"] for i in items] == before  # order, cap and interleave unchanged
     why = {i["id"]: i["why"] for i in items}
-    assert why["c02"] == ("Leech: forgotten 6 times after you learned it. "
+    assert why["c02"] == ("A topic you keep forgetting: forgotten 6 times after you learned it. "
                           "Simplify or split its note.")
-    assert not why["c03"].startswith("Leech")  # 4 lapses: not yet
+    assert not why["c03"].startswith("A topic you keep forgetting")  # 4 lapses: not yet
 
 
 def test_cap_holds_with_40_due(v):

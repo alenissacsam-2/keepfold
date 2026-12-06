@@ -291,27 +291,12 @@
   const kindWord = (k) => KIND_WORD[k] || k;
   const linkIds = (v) => [].concat(v || []).flatMap((s) => [...String(s).matchAll(/\[\[([^\]|#^]+)/g)])
     .map((m) => m[1].trim());
-  const SMALL = new Set(['and', 'of', 'the', 'a', 'an', 'in', 'on', 'for', 'to', 'with']);
-  const CODES = new Map();
-  function code(title) {  // a station-style code: a short first word, else initials, else 4 letters
-    if (!CODES.has(title)) {
-      const words = String(title).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
-      let c = '';
-      if (words.length && words[0].length <= 5) c = words[0];
-      else {
-        const sig = words.filter((w) => !SMALL.has(w.toLowerCase()));
-        c = sig.length > 1 ? sig.map((w) => w[0]).join('').slice(0, 5) : (sig[0] || words[0] || '').slice(0, 4);
-      }
-      CODES.set(title, c || '—');
-    }
-    return CODES.get(title);
-  }
   function lobeChip(clusterId) {
     const c = LOBES.get(clusterId);
     if (!c) return el('span', 'code', '—');
-    const s = el('span', 'code', code(c.title));
+    const s = el('span', 'code', c.title);
     s.title = c.title;
-    s.setAttribute('aria-label', 'Lobe: ' + c.title);
+    s.setAttribute('aria-label', 'Topic: ' + c.title);
     return s;
   }
   const pageLobe = (id) => (PAGES.has(id) ? PAGES.get(id).cluster : null);
@@ -608,7 +593,6 @@
     if (p) {
       const lobe = LOBES.get(p.cluster);
       meta.append(lobeChip(p.cluster));
-      if (lobe) meta.append(el('span', null, lobe.title));
       if (p.date) meta.append(el('span', null, fmtDay(p.date) + ' ' + p.date.slice(0, 4)));
       if (p.source) meta.append(el('span', null, p.source));
     }
@@ -725,7 +709,6 @@
     panel(id, p.title, true);
     const meta = el('div', 'rmeta'), lobe = LOBES.get(p.cluster), st = GN.has(id) ? GN.get(id).state : null;
     meta.append(el('span', null, kindWord(p.kind)), lobeChip(p.cluster));
-    if (lobe) meta.append(el('span', null, lobe.title));
     if (p.kind === 'concept' && st) meta.append(stateWord(st));
     if (dateOf(p)) meta.append(el('span', null, fmtDay(dateOf(p)) + ' ' + dateOf(p).slice(0, 4)));
     const acts = el('div', 'ractions'), open = button('btn', 'Open page', () => openReader(id));
@@ -1846,7 +1829,7 @@
   // TOPIC: the subject's lobe chip, else a chip of the subject's own title
   function platChip(it) {
     if (!it.subject || LOBES.has(it.lobe)) return lobeChip(it.lobe);
-    const s = el('span', 'code', code(it.subject.title));
+    const s = el('span', 'code', it.subject.title);
     s.title = it.subject.title;
     s.setAttribute('aria-label', 'Subject: ' + it.subject.title);
     return s;
@@ -2339,8 +2322,8 @@
     for (const ln of L.lines) b.body.append(brow({ title: ln.text }));
     const f = el('div', 'foot');
     const link = (href, text) => { const a = el('a', 'linkbtn', text); a.href = href; return a; };
-    if (L.lines.some((ln) => ln.k || ln.id === 'stale' || ln.id === 'pages')) f.append(link('/manage#review', 'Answer them in Review'), ' · ');
-    f.append(link('/manage#tonight', 'Undo last night on Tonight'));
+    if (L.lines.some((ln) => ln.k || ln.id === 'stale' || ln.id === 'pages')) f.append(link('/manage#review', 'Answer them in Needs you'), ' · ');
+    f.append(link('/manage#tonight', 'Undo last night in Today’s wrap-up'));
     b.root.append(f);
     morningEl = b.root;
     $('departures').prepend(morningEl);
@@ -2415,7 +2398,7 @@
     }
 
     const lobes = D.clusters.filter((c) => c.count > 0).length;
-    $('lobe-line').textContent = `${D.pages.length.toLocaleString('en')} pages in ${plural(lobes, 'lobe')}`;
+    $('lobe-line').textContent = `${D.pages.length.toLocaleString('en')} pages in ${plural(lobes, 'topic')}`;
 
     const exams = (D.exams || D.assessments.filter((a) => isDay(a.date))).slice().sort((a, c) => a.days_left - c.days_left);
     const eb = STUDIES ? board('Exams and deadlines') : null;
@@ -2622,7 +2605,7 @@
     if (m === 'mastery') {
       const sw = el('div', 'sw');
       for (const s of STATES) sw.append(stateWord(s));
-      lg.append(sw, el('p', null, 'Concepts take their state; study lobes are tinted from Needs refresh to Solid; other lobes are grey.'));
+      lg.append(sw, el('p', null, 'Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.'));
     } else if (m === 'growth') {
       lg.append(el('p', null, 'Pages appear month by month, dated by the source, not by when it was saved.'));
     } else lg.append(el('p', null, 'A halo marks a page saved or changed in the last 7 days.'));
@@ -2642,7 +2625,7 @@
       }
       if (key.childElementCount) lg.append(key);
     }
-    lg.append(el('p', null, 'drag to turn · scroll to zoom · click a lobe name for its pages · click a point to inspect it · double-click a point to peel its topic out (again, or Esc, puts it back) · double-click empty space for the overview'));
+    lg.append(el('p', null, 'drag to turn · scroll to zoom · click a topic name for its pages · click a point to inspect it · double-click a point to peel its topic out (again, or Esc, puts it back) · double-click empty space for the overview'));
     lg.append(el('p', null, 'keys: Esc back · [ ] step (Today: ← → too) · Backspace previous · F frame · 0 reset · arrows turn · + − zoom · A M G modes · S spin'
       + (HAS_STYLE ? ' · L look' : '')));
   }
@@ -2704,7 +2687,7 @@
       ri.setAttribute('aria-expanded', 'true');
       const rg = addGroup(ri);
       for (const l of ls) {
-        const li = treeItem('lobe', 2, [icon('chevron'), el('span', 'code', code(l.title)), el('span', 'nm', l.title),
+        const li = treeItem('lobe', 2, [icon('chevron'), el('span', 'nm', l.title),
           el('span', 'n', l.count.toLocaleString('en'))], rg);
         li.dataset.id = l.id;
         li.title = `${l.title} · ${l.count.toLocaleString('en')}`;
@@ -2728,7 +2711,7 @@
         li.setAttribute('aria-selected', 'false');
       }
     }
-    if (!lobes.length) tree.after(el('p', 'empty', 'No lobes yet. Pages you save gather into lobes here.'));
+    if (!lobes.length) tree.after(el('p', 'empty', 'No topics yet. Pages you save gather into topics here.'));
     const f = brain && brain.focused;  // a refill keeps the focused lobe marked
     $('all-lobes').setAttribute('aria-pressed', String(!f));
     for (const li of tree.querySelectorAll('.lobe')) li.setAttribute('aria-selected', String(li.dataset.id === f));
@@ -2778,9 +2761,9 @@
   // Spread lobes: 0-100 % moves every lobe out of the brain together (0 is rest; never saved)
   let lobeSpread = 0;
   function spreadLobes() {
-    const lab = el('label', 'spread', 'Spread lobes'), r = el('input'), out = el('output', null, '0%');
+    const lab = el('label', 'spread', 'Spread topics'), r = el('input'), out = el('output', null, '0%');
     r.type = 'range'; r.min = '0'; r.max = '100'; r.step = '5'; r.value = '0';
-    r.setAttribute('aria-label', 'Spread lobes');
+    r.setAttribute('aria-label', 'Spread topics');
     r.setAttribute('aria-valuetext', '0%');
     r.addEventListener('input', () => {
       lobeSpread = +r.value / 100;
@@ -2970,7 +2953,7 @@
     lob.replaceChildren(lob.options[0]);  // All lobes
     for (const c of D.clusters) {
       if (!c.count) continue;
-      const o = el('option', null, `${code(c.title)} · ${c.title} (${c.count})`);
+      const o = el('option', null, `${c.title} (${c.count})`);
       o.value = c.id;
       lob.append(o);
     }
@@ -2991,7 +2974,7 @@
     chip.hidden = !lobe;
     chip.replaceChildren();
     if (lobe) {
-      const x = button('chip', null, () => filterLibraryLobe(''), 'Clear the lobe filter');
+      const x = button('chip', null, () => filterLibraryLobe(''), 'Clear the topic filter');
       x.append('Filtered by ' + lobe.title + ' ', icon('close'));
       chip.append(x);
     }
@@ -3004,7 +2987,7 @@
       + (rows.length > LIB.shown ? `, showing the first ${LIB.shown.toLocaleString('en')}` : '');
     if (!rows.length) {
       $('ltable').replaceChildren(el('p', 'empty', D.pages.length
-        ? 'No pages match. Clear the search, preset, lobe or tag to see more.'
+        ? 'No pages match. Clear the search, preset, topic or tag to see more.'
         : 'No pages yet. Import your chats or notes, or save something from a Claude chat.'));
       $('lmore').hidden = true;
       return;
@@ -3454,7 +3437,7 @@
         mid.append(PAGES.has(i.id) || GN.has(i.id) ? button('linkbtn', i.title, () => openReader(i.id)) : i.title);
         if (i.state) mid.append(el('span', 'label muted', LABEL[i.state]));
         if (leech.has(i.id)) {
-          const tag = el('span', 'label muted', 'leech');
+          const tag = el('span', 'label muted', 'keeps slipping');
           tag.title = i.why;
           mid.append(tag);
         }
@@ -3647,8 +3630,8 @@
     } else host.append(el('p', 'empty', 'Run /keepfold help in Claude for every command.'));
     host.append(el('h2', null, 'This dashboard'));
     const SAY = { home: 'what is due today, what is coming, open loops and what changed this week',
-      brain: 'every page as a point in a 3D brain, one lobe per topic; also the 2D concept map and its list',
-      library: 'every page as a sortable timetable, with presets, lobes and tags',
+      brain: 'every page as a point in a 3D brain, one region per topic; also the 2D concept map and its list',
+      library: 'every page as a sortable timetable, with presets, topics and tags',
       you: 'what Keepfold knows about you, lines waiting for your yes, and your me/ pages',
       timeline: 'pages by the day they were written, month by month',
       ideas: 'open loops, decisions to revisit, ideas coming back and recent notes',

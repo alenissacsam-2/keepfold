@@ -68,10 +68,10 @@ WARM_STATUS = True  # `start` asks Status's slow probes at once (tests turn it o
 PIGGYBACK = True  # C8: a fact-harvest pass after each Chat turn (tests turn it off: conftest)
 MAX_BODY = 64 * 1024
 # D7 §2.6: the banner on a vault this Keepfold must not change (fixed text, no note text)
-READ_ONLY = {"too_new": "This vault was made by a newer Keepfold. It is read-only here until "
-                        "you update.",
-             "unreadable": "Keepfold can't read this vault's format file, so it won't change "
-                           "your notes. Run keepfold doctor."}
+READ_ONLY = {"too_new": "This notes folder was made by a newer Keepfold. It is read-only here "
+                        "until you update.",
+             "unreadable": "Keepfold can't read this notes folder's format file, so it won't "
+                           "change your notes. Run keepfold doctor."}
 PICTURE ="/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
 PICTURE_MAX = 8 * 1024 * 1024  # decoded bytes
 MAX_UPLOAD = 4 * 2**30
@@ -413,7 +413,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
 
     def need_root(self) -> Path:
         if self.root is None or not (self.root / ".keepfold").is_dir():
-            raise ValueError("Set up a vault first (Setup, step 1).")
+            raise ValueError("Set up a notes folder first (Setup, step 1).")
         return self.root
 
     def read_only(self) -> str:
@@ -558,7 +558,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             if p is None or Path(rel).is_absolute() or not p.is_relative_to(root) \
                     or p.suffix != ".md" or not p.is_file() \
                     or p.relative_to(root).parts[0].startswith("."):
-                raise ValueError("not a page in this vault")
+                raise ValueError("not a page in this notes folder")
             return _open_note(p)
         if what == "skill_zip":
             p = _checkout() / "dist"

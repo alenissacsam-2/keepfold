@@ -109,7 +109,7 @@ def test_report_holds_no_path_user_name_or_notes(fake_home):
         words = [w for w in n.split() if len(w) > 8 and w.isalpha()]
         assert not any(w in out for w in words[:20])
     assert out.startswith(f"Keepfold {update.current()} (")
-    assert "Status:\n- Vault: Ready" in out and "- Local model: off" in out
+    assert "Status:\n- Notes folder: Ready" in out and "- Local model: off" in out
     assert "Optional parts:" in out and "Browsing import: no" in out
     assert "Python 3." in out
 
@@ -133,7 +133,7 @@ def test_status_warns_when_an_ai_app_names_the_old_vault(fake_home, monkeypatch)
     targets.apply_all({"windsurf": True}, clients.server_entry("keepfold", home / "old vault"))
     apps = next(r for r in status.rows(vault) if r["id"] == "apps")
     assert apps["state"] == "warn" and apps["action"] == {"go": "connect", "label": "Open"}
-    assert apps["detail"] == ("An AI app still uses your old vault folder. Open Connect AI apps "
+    assert apps["detail"] == ("An AI app still uses your old notes folder. Open Connect AI apps "
                               "and click Apply.")
     assert "- AI apps: Needs attention" in status.report(vault)
     targets.apply_all({"windsurf": True}, clients.server_entry("keepfold", vault))
@@ -205,7 +205,7 @@ def test_status_board_copies_the_servers_text_and_links_the_issue_form(root_comm
     if node is None:
         pytest.skip("node is not installed")
     routes = _sweep_routes(root_committed, monkeypatch)
-    routes["/api/status/report"] = {"text": "Keepfold 9.9.9 (uv)\nStatus:\n- Vault: Ready"}
+    routes["/api/status/report"] = {"text": "Keepfold 9.9.9 (uv)\nStatus:\n- Notes folder: Ready"}
     out = _run(node, tmp_path, "report", BOARD, {"routes": routes, "stream": []})
     assert out["errors"] == [] and out["sinks"] == [], out["errors"]
     assert out["board"] and out["copyLabel"] == "Copy details"

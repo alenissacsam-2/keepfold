@@ -305,7 +305,7 @@ ASK_LONG = 280
 ASK_FOCUS = (" This question is long or asks two things; next time ask one focused, precise "
              "question (modes/grading.md).")
 MORE_NEXT = "Continue, or call keepfold_end with a short summary when done."
-HELD_NEXT = ("Saved, but AI apps don't get it until the owner keeps it in Keepfold's Review: it "
+HELD_NEXT = ("Saved, but AI apps don't get it until the owner keeps it in Keepfold's Needs you: it "
              "holds a command to run. ")  # G5b-6
 # B11: keepfold_log kinds that write files, not keyed events; their key goes on a `keyed` marker
 FILE_LOG_KINDS = frozenset({"journal", "capture", "voice_sample"})

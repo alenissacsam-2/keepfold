@@ -222,7 +222,7 @@ def _forget(core, text: str, day: str, said: bool) -> dict:
         {"page": r["page"], "id": r["id"]} for r in shown]}})
     return {"changed": False, "queued": True,
             "summary": f"//forget matched {len(strong) or 'no'} line{'s' * (len(strong) != 1)}"
-                       " strongly: nothing changed; the Keepfold app's Review lists "
+                       " strongly: nothing changed; the Keepfold app's Needs you lists "
                        f"{len(shown)} to pick from"}
 
 

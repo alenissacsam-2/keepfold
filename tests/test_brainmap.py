@@ -94,7 +94,7 @@ def test_contract_arrays_and_mesh(made):
     b = d["brain"]
     assert set(b) == {"version", "legend", "nodes", "lobes", "mesh", "fibres", "tracts", "near",
                       "beacons", "stats", "groups"}
-    assert b["version"] == 3 and b["legend"].startswith("lobe = a topic")
+    assert b["version"] == 3 and b["legend"].startswith("each colour = a topic")
     assert "bright fibres = your links; faint fibres = similar meaning" in b["legend"]
     ids = b["nodes"]["ids"]
     n, nl = len(ids), len(b["lobes"])
