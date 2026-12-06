@@ -5,6 +5,10 @@ zero-width and bidi characters) is removed before any Markdown is written. Image
 are dropped and links become their text, so no URL reaches the output. Text is
 escaped so it can never become a tag or a link. The walk is iterative: a page
 nested 10,000 deep cannot overflow the stack.
+
+Known limit: the standard library parser is the bottleneck. A 1 MB article-shaped page
+takes about 0.3 to 0.45 s, but a tag-dense 1 MB page (one tag per 17 bytes) takes about
+1.5 to 2.2 s, of which about 0.9 s is html.parser alone. Pages over 5 MB are refused.
 """
 
 from __future__ import annotations
@@ -85,7 +89,7 @@ _LEAD1 = re.compile(r"^([#+\-*])(?=\s|$)")
 _LEAD2 = re.compile(r"^(\d+)([.)])(?=\s|$)")
 _LEAD3 = re.compile(r"^(?=([-=*_])\1{2,}\s*$)")
 # last line of defence on the whole output: no script tag, no script-scheme text
-_NEUT = re.compile(r"<(?=/?\s*script)|\b(javascript|vbscript|data):", re.I)
+_NEUT = re.compile(r"<(?=/?\s*script)|\b(javascript|vbscript|data):(?=\S)", re.I)
 _LANG = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ][0-9:.,+\-Zz ]{0,40})?")
 _CODELANG = re.compile(r"(?:^|\s)(?:language|lang)-([\w+#.\-]{1,30})")
@@ -107,12 +111,16 @@ def _neutral(s: str) -> str:
 
 def _zw(m: re.Match) -> str:
     s, i, j = m.string, m.start(), m.end()
-    if j - i > 1 or i == 0 or j == len(s):
-        return ""  # runs and word edges go; a lone one between letters stays
-    a, b = s[i - 1], s[j]
-    # Kept only between non-ASCII letters or marks (Indic, Persian); ASCII could hide a word.
+    if j - i > 1 or i == 0:
+        return ""  # runs and a joiner at the start go
+    a = s[i - 1]
+    if unicodedata.name(a, "").endswith("VIRAMA"):
+        return m.group()  # old-style chillu (n, virama, ZWJ) needs it even at a word end
+    if j == len(s):
+        return ""
+    # Otherwise kept only between non-ASCII letters or marks (Persian); ASCII could hide a word.
     ok = lambda c: not c.isascii() and (c.isalpha() or unicodedata.category(c)[0] == "M")  # noqa: E731
-    return m.group() if ok(a) and ok(b) else ""
+    return m.group() if ok(a) and ok(s[j]) else ""
 
 
 def _clean(s: str) -> str:

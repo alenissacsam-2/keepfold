@@ -12,6 +12,7 @@ from keepfold.webclean import PageTooLarge, clean
 FIX = Path(__file__).parent / "fixtures" / "web"
 PAGES = sorted(FIX.glob("*.html"))
 URL = "https://example.test/dir/page"
+_SCHEME = re.compile(r"\b(javascript|vbscript|data):(?=\S)")
 
 
 def _c(name: str):
@@ -33,7 +34,7 @@ def test_output_is_inert(page):
     md = clean(page.read_text(encoding="utf-8"), URL).markdown
     low = md.lower()
     assert "<" not in re.sub(r"```.*?```", "", md, flags=re.S)  # prose never holds a tag
-    assert "<script" not in low and "javascript:" not in low and not re.search(r"\bdata:", low)
+    assert "<script" not in low and not _SCHEME.search(low)
     assert "](" not in md or "\\]" in md  # no live link or image syntax
     assert not re.search("[​‎‏‪-‮⁠-⁤⁦-⁩﻿\U000e0000-\U000e007f]", md)
 
@@ -208,7 +209,7 @@ def test_hypothesis_never_crashes_and_stays_inert():
     def check(html):
         c = clean(html, URL)
         low = c.markdown.lower()
-        assert "<script" not in low and "javascript:" not in low and not re.search(r"\bdata:", low)
+        assert "<script" not in low and not _SCHEME.search(low)
         assert not re.search("[​‮⁦﻿]", c.markdown)
         assert c.words >= 0
 
@@ -241,3 +242,30 @@ def _timed(html):
     t = time.perf_counter()
     clean(html, URL)
     return time.perf_counter() - t
+
+
+def _page(body: str) -> str:
+    return f"<html><body><main><p>{body}</p><p>{'filler words here ' * 20}</p></main></body></html>"
+
+
+def test_chillu_joiner_after_virama_kept():
+    n, virama, zwj, ka = chr(0x0D28), chr(0x0D4D), chr(0x200D), chr(0x0D15)
+    chillu = n + virama + zwj
+    end_of_word = clean(_page(f"{ka} {chillu} {ka}"), URL).markdown
+    assert f"{ka} {chillu} {ka}" in end_of_word  # word end
+    mid_word = clean(_page(f"{ka}{chillu}{ka}"), URL).markdown
+    assert f"{ka}{chillu}{ka}" in mid_word  # mid word
+    end_of_text = clean(f"<p>{'filler words here ' * 20}{chillu}</p>", URL).markdown
+    assert end_of_text.rstrip().endswith(chillu)  # end of text
+    # a joiner after a plain letter at a word end still goes, and so does a run after a virama
+    assert zwj not in clean(_page(f"{ka}{zwj} {ka}"), URL).markdown
+    assert zwj not in clean(_page(f"{n}{virama}{zwj}{zwj} {ka}"), URL).markdown
+
+
+def test_scheme_defused_only_before_non_space():
+    md = clean(
+        _page("Data: results, javascript: none, data:text/html,x and javascript:alert(1)"), URL
+    ).markdown
+    assert "Data: results" in md and "javascript: none" in md
+    assert "data&#58;text/html,x" in md and "javascript&#58;alert(1)" in md
+    assert "<script" not in clean(_page("&lt;script&gt;"), URL).markdown.lower()
