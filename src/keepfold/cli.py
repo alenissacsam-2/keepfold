@@ -1502,6 +1502,64 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
             typer.echo(importers.report_line("calendar", r))
 
 
+CLIP_FILE_MAX = 1 << 20
+
+
+def _clip_urls(path: Path) -> list[str]:
+    """The addresses in a `clip --file`: one per line (blank lines and `#` lines skipped), or
+    the Url or Link column of a CSV with a header (a Zotero or Pocket export)."""
+    import csv
+    import io
+
+    try:
+        with path.open("rb") as f:
+            raw = f.read(CLIP_FILE_MAX + 1)
+    except OSError:
+        raise VaultError("invalid_argument", f"Cannot read {path.name}.") from None
+    if len(raw) > CLIP_FILE_MAX:
+        raise VaultError("invalid_argument", f"{path.name} is over 1 MB; split the list.")
+    lines = [s for s in (x.strip() for x in raw.decode("utf-8-sig", "replace").splitlines())
+             if s and not s.startswith("#")]
+    head = next(csv.reader(lines[:1]), [])
+    col = next((i for i, h in enumerate(head) if h.strip().lower() in ("url", "link")), None)
+    if col is None:
+        return lines
+    rows = csv.reader(io.StringIO("\n".join(lines)))
+    next(rows, None)
+    return [r[col].strip() for r in rows if len(r) > col and r[col].strip()]
+
+
+@app.command("clip")
+@_errors
+def clip_cmd(urls: Annotated[list[str] | None, typer.Argument(
+        help="Web addresses (http or https) to save, one page each.")] = None,
+        file: Annotated[Path | None, typer.Option(
+            "--file", help="A text file of addresses, one per line (# lines are skipped), or "
+                           "a Zotero or Pocket CSV export with a Url column.")] = None,
+        dry_run: Annotated[bool, typer.Option(
+            "--dry-run", help="Fetch and count; write nothing.")] = False,
+        tier: Annotated[str | None, typer.Option(
+            help="private (local models only), normal or skip. Counts only when it is "
+                 "stricter than the web source's default; a page from a sign-in, payment or "
+                 "sensitive site is private anyway.")] = None,
+        vault: VaultOpt = None) -> None:
+    """Save web pages as pages in your vault. Keepfold fetches only public sites, honours
+    robots.txt, and keeps the clean text (no images, scripts or links). Each site's own
+    terms of use still apply to what you save. Needs no web.agent_fetch setting: you typed it."""
+    from keepfold import sources, webclip
+
+    if tier is not None and tier not in sources.WORDS:
+        raise VaultError("invalid_argument", f"--tier must be one of {', '.join(sources.WORDS)}.")
+    todo = [*(urls or ()), *(_clip_urls(file) if file else ())]
+    if not todo:
+        raise VaultError("invalid_argument", "Give at least one web address, or --file.")
+    v = _vault(vault)
+    if not dry_run:
+        _sweep(v)
+    r = webclip.clip(v, todo, tier=tier, dry_run=dry_run)
+    typer.echo(webclip.report_line(r) + (" (dry run: nothing written)" if dry_run else ""))
+
+
 watch_app = typer.Typer(no_args_is_help=True, help="Folders (and Zotero) that come in by "
                         "themselves: the app reads their new and changed files every 10 "
                         "minutes while it runs.")

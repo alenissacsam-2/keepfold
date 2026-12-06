@@ -1,7 +1,8 @@
 """W5: a web page saved as a vault page. `clip(vault, urls)` fetches each address with
 `webfetch.fetch`, cleans it with `webclean.clean` and writes it through `sources.run` as a `web`
 source, so it gets the same secret redaction, quality gate, tombstone check, tier, dedupe and
-vault write as every other import. No command and no tool call this yet.
+vault write as every other import. `keepfold clip` (cli) and the opt-in `keepfold_clip`
+tool (mcp_server, only with web.agent_fetch on) call it.
 
 A page is `web-<title>`: `Source: Web · Date: <published, else today> · From: <canonical address>`,
 then the facts and the clean Markdown. The dedupe key is the canonical address (not the text), so
@@ -188,9 +189,12 @@ def source(urls, stats: dict | None = None) -> sources.Source:
             yield sources.Item(title, _day(c.published), text, origin, private=private,
                                key=f"web {origin}", summary=c.description)
 
+    def made(vault, it, nid, hidden, r):  # a page written or rewritten, never in a dry run
+        stats.setdefault("ids", []).append(nid)
+
     src = sources.Source("web", LABEL, "file", items, prefix="web",
                          skips=(NO_TEXT, TOO_BIG, *PDF_SKIPS),
-                         updates=True, keeps_edits=True)
+                         updates=True, keeps_edits=True, made=made)
     return src
 
 
@@ -205,6 +209,7 @@ def clip(vault: Vault, urls, *, tier: str | None = None, dry_run: bool = False) 
     given = sources.tier(tier) if tier is not None else picked
     r = sources.run(vault, src, max(picked, given, key=sources._STRICT.index), dry_run)
     r["http"] = stats["http"]
+    r["ids"] = stats.get("ids", [])  # the pages written or rewritten
     return r
 
 
