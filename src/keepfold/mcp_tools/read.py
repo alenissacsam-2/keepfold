@@ -436,16 +436,16 @@ class ReadTools:
         # linked hits only); a range's own pages, listed for a question with no words, are not.
         # When the cosine does not count (no model, or Fast on a Hindi question), every hit is
         # a keyword one, so a word in no page and a thin top decide it (semantic.weak_word).
+        # With the model, a name in no page is weak too: a near miss clears the floor.
         words = q.topic if q else query
         embed = semantic.embedder_at(self.vault.root)
         # a sort or a range listing ("dated") answers by the filter, not by the words
         listed = bool(q and q.sort) or any(h["match"] == "dated" for h in hits)
         gap = "" if check or listed else semantic.weak_word(self.index, words, hits, embed)
+        weak = bool(gap)
         if embed is not None and semantic.cosine_counts(words, embed):
-            weak = bool(hits) and not notice and all(h["match"] not in ("similar", "dated")
-                                                     for h in hits)
-        else:
-            weak = bool(gap)
+            weak = weak or bool(hits) and not notice and all(
+                h["match"] not in ("similar", "dated") for h in hits)
         if hits and not weak:
             out["next"] = self._next("Call keepfold_read on an id for details (with a hit's at= "
                                      "to read around its passage); cite pages as [[id]].")

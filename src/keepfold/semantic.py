@@ -71,7 +71,15 @@ from keepfold.index import (
     aliases,
     han_terms,
 )
-from keepfold.textnorm import HAN_RE, MARKS, WORD_RE, mostly_non_latin, normalize_for_search
+from keepfold.textnorm import (
+    HAN_RE,
+    MARKS,
+    WORD_RE,
+    han_bigrams,
+    han_fold,
+    mostly_non_latin,
+    normalize_for_search,
+)
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
 
@@ -1628,30 +1636,64 @@ just really because since though although while before after during until unless
 tomorrow yesterday tonight now later soon already still yet morning evening night week""".split())
 
 
+def _units(word: str) -> list[str]:
+    """`word` as weak_word weighs it: a word with Han as its Latin bits and its Han runs'
+    bigrams, the terms the index matches (`han_terms`). Whole, an unspaced Chinese question is
+    one word, and some page always holds one of its bigrams, so it could never be missing."""
+    if not HAN_RE.search(word):
+        return [word]
+    return [u for i, p in enumerate(re.split(f"({HAN_RE.pattern})", word)) if p
+            for u in (han_bigrams(han_fold(p)) if i % 2 else [p])]
+
+
+def _capitalised(query: str) -> set[str]:
+    """The query's words written with a capital (Amazon, KPMG, GraphQL), lowercased as `_words`
+    has them: names, which a page about the same thing would hold, by letters or sound."""
+    return {t.lower() for t in WORD_RE.findall(HAN_RE.sub(" ", normalize_for_search(query)))
+            if t[0].isupper()}
+
+
 def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
-    """For words alone (no model, or one whose cosine does not count for `query`): a query word
-    of 4+ letters that no page has, by letters or sound, when none of the top 3 `hits` holds
-    WEAK_COVER of the query's IDF weight or a query word in its title ("" otherwise, and always
-    with a counting cosine). Measured on the bench (2 Dec): it flags 3 of the 5 no-answer
+    """A query word of 4+ letters (a Han bigram counts as one, `_units`) that no page has, by
+    letters or sound, when none of the top 3 `hits` holds WEAK_COVER of the query's IDF weight
+    or a query word in its title (a Han title: 3 characters of the query in a row) ("" otherwise).
+    A name in no page (`_capitalised`) ends the title escape: "when is my Amazon interview" shares
+    only "interview" with the title "Infosys interview". With a counting cosine only such a
+    name counts, since the cosine of a near miss clears the floor (R12, 6 Dec: the lifecycle
+    bench's "did I ever" questions, 12 of 17 words-only fails by the title escape, 3 Chinese
+    with no missing word ever). Measured on the bench (2 Dec): it flags 3 of the 5 no-answer
     questions that get hits ("piano class fees" in Malayalam) and 3 of 135 answered ones,
     where "any word in no page" alone flagged 48. A label only: the hits stay."""
-    if not hits or embed is not None and cosine_counts(query, embed):
+    if not hits:
         return ""
     words = list(dict.fromkeys(w for w in _words(query) if w not in INSTRUCTION_WORDS))
     words = [w for w in words if w not in CHAT_WORDS] or words
-    has ={w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
-    gap = next((w for w in words if len(w) >= 4 and not has[w]), "")
-    if not gap:
+    runs = [r for w in words for r in HAN_RE.findall(han_fold(w))]
+    words = list(dict.fromkeys(u for w in words for u in _units(w)))
+    names = _capitalised(query)
+    counting = embed is not None and cosine_counts(query, embed)
+    if counting and not names.intersection(words):
+        return ""
+    has = {w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
+    gaps = [w for w in words if not has[w] and len(w) * (1 + bool(HAN_RE.match(w))) >= 4]
+    name = next((w for w in gaps if w in names), "")
+    if not gaps or counting and not name:
         return ""
     n = len(index._notes)
     idf = {w: math.log((n + 1) / (1 + len(p))) for w, p in has.items()}
     total = sum(idf.values()) or 1.0
+    # a Han title shares 3+ characters: 阿里 of 阿里巴巴 (Alibaba) is in 阿里云 (Aliyun)
+    tris = {r[i:i + 3] for r in runs for i in range(len(r) - 2)}
     for h in hits[:3]:
         got = [w for w in words if h["id"] in has[w]]
         title = normalize_for_search(index._notes.get(h["id"], {}).get("title", "").lower())
-        if sum(idf[w] for w in got) / total >= WEAK_COVER or any(w in title for w in got):
+        if sum(idf[w] for w in got) / total >= WEAK_COVER:
             return ""
-    return gap
+        title = han_fold(title) if tris else title
+        if not name and (any(w in title for w in got if not HAN_RE.match(w))
+                         or any(t in title for t in tris)):
+            return ""
+    return name or gaps[0]
 
 
 def _keyword(index: Index, query: str) -> dict[str, float]:

@@ -309,7 +309,10 @@ def grade(out: dict, ex: dict, resolve) -> list[str]:
 # ---- the stores a forgotten fact must leave -----------------------------------------------
 
 def _hay(p: Path) -> bytes:
-    data = p.read_bytes()
+    try:
+        data = p.read_bytes()
+    except FileNotFoundError:  # a write's temp file, renamed between the walk and the read
+        return b""
     if p.suffix == ".zip":
         with contextlib.suppress(zipfile.BadZipFile), zipfile.ZipFile(io.BytesIO(data)) as z:
             data += b"".join(z.read(n) for n in z.namelist())

@@ -93,6 +93,34 @@ def test_words_alone_label_a_thin_match_weak(vault):
         assert "searched" not in c.keepfold_recall(q), q
 
 
+def test_a_name_in_no_page_ends_the_title_escape(vault, monkeypatch):
+    """R12: a "did I ever" question names what no page has. A capitalised word in no page
+    ("Tesla") makes the hits weak though a top hit's title shares another word ("Car note"),
+    with words alone and with a model whose cosine clears the floor. In lower case the title
+    escape stands, and a name some page has ("Engines") is no gap."""
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("my Tesla car")
+    assert out["hits"] and 'No page has "tesla"' in out["next"]
+    assert "searched" not in c.keepfold_recall("my tesla car")
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    out = c.keepfold_recall("my Tesla car")
+    assert any(h["match"] == "similar" for h in out["hits"]) and out["searched"]
+    assert out["next"].startswith("Only weak matches") and 'No page has "tesla"' in out["next"]
+    assert "searched" not in c.keepfold_recall("my Engines car")
+
+
+def test_a_chinese_question_can_miss_a_word(vault):
+    """R12: an unspaced Chinese question is weighed by its bigrams (whole, some page always
+    held one of them), and a title must share 3 characters of it in a row: "阿里" in "阿里云"
+    (Aliyun) is not "阿里巴巴" (Alibaba)."""
+    note(vault, "notes/tencent.md", "title: 腾讯面试\n", "# 腾讯面试\n\n腾讯面试准备")
+    note(vault, "notes/cloud.md", "title: MySQL部署在阿里云\n", "# MySQL部署在阿里云\n\n数据库")
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("我参加过阿里巴巴的面试吗")
+    assert {"tencent", "cloud"} <= set(ids(out)) and out["next"].startswith("Only weak matches")
+    assert "searched" not in c.keepfold_recall("腾讯面试结果怎么样")
+
+
 def test_prime_names_its_sources_and_their_dates(vault, monkeypatch):
     """RR-5: one wrapped line of the visible sources and their months, then what absence
     means; never a private page's source."""
