@@ -25,13 +25,13 @@ Every space is a normal Keepfold vault: Markdown notes and JSONL events in plain
 
 On the machine that will be the server:
 
-1. Install Keepfold, then install `keepfold-business` into the same environment. With a `uv tool` install:
+1. Install Keepfold and `keepfold-business` into the same environment. `keepfold-business` is not on PyPI yet, so it comes from a checkout of the repository, at the same version as Keepfold. From the checkout's folder:
 
 ```
-uv tool install keepfold --with keepfold-business
+uv tool install . --with ./ee/keepfold_business
 ```
 
-   `keepfold-business` always has the same version as Keepfold. If your copy of Keepfold came from a checkout of the repository, install the `ee/keepfold_business` folder of that checkout instead. This route has not been tried on a clean machine yet.
+   `keepfold-business` always has the same version as Keepfold. This route has not been tried on a clean machine yet.
 
 2. Check that the command is there:
 
