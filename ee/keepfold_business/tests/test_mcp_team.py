@@ -274,9 +274,15 @@ def test_the_kill_switch_from_another_process_is_refused_within_1s(team):
             "from keepfold_business.store import Store\n"
             "tokens.kill(Store(Path(sys.argv[1])), True, 'cli')\n")
     subprocess.run([sys.executable, "-c", code, str(team.root)], check=True, timeout=60)
-    t0 = time.monotonic()
-    assert a.call("keepfold_find", query="x").status == 401
-    assert time.monotonic() - t0 < 1.0
+    # Another process leaves no local bump, so the token cache (TTL 1 s, filled by the call above)
+    # may still pass the app for a moment: 200, or 404 once the sweep job has ended its server and
+    # the old session id names nothing. The guarantee is 401 within the cache's TTL, not at once.
+    t0, seen = time.monotonic(), []
+    while not seen or seen[-1] != 401:
+        assert time.monotonic() - t0 < tokens.Verifier.TTL, seen
+        seen.append(a.call("keepfold_find", query="x").status)
+        time.sleep(0.02)
+    assert set(seen) <= {200, 404, 401}, seen
     assert gone(team.reg)  # the sweep job ends the open server too
 
 
