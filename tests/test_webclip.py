@@ -408,6 +408,16 @@ def test_a_pdf_clipped_twice_is_one_page(v, net):
     assert len(pages(v)) == 1 and r["imported"] == 0
 
 
+def test_a_changed_pdf_at_the_same_address_updates_its_page(v, net):
+    put_pdf(net, PDF_URL, make_pdf("First version of the notes."))
+    webclip.clip(v, [PDF_URL])
+    put_pdf(net, PDF_URL, make_pdf("Second version with new words."))
+    webclip.clip(v, [PDF_URL])
+    (p,) = pages(v)
+    t = text(p)
+    assert "Second version" in t and "First version" not in t
+
+
 def test_a_pdf_is_parsed_in_the_child_not_here(v, net, monkeypatch):
     calls = []
     real = more_sources._Parser

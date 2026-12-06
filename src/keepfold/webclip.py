@@ -21,13 +21,12 @@ http says so in its text and in the report.
 
 A PDF (fetched with `pdf=True`, 20 MB) is parsed only by `more_sources._Parser`, the documents
 import's child process, then saved the same way: same canonical address, tier, scrub and
-tombstone checks; its key is the sha256 of its text. A parse timeout, an encrypted PDF or one
-with no text is a skip.
+tombstone checks; its key is its address, as for a page, so a changed PDF updates its page.
+A parse timeout, an encrypted PDF or one with no text is a skip.
 """
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import time
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
@@ -114,7 +113,7 @@ def _private(typed: str, final: str, title: str) -> bool:
 def _pdf_item(page, parse):
     """A fetched PDF as an Item (or a skip reason), read by the documents import's own code in
     its child process (`parse`, never this process). Title: the PDF's, else the file name in the
-    address, else the host. The key is the sha256 of the extracted text."""
+    address, else the host. The caller sets the key (the address)."""
     data = page.data
     name = _UNTITLED + ".pdf"
     got = next(more_sources._doc_items(Path(name), [(name, len(data), time.time(),
@@ -124,8 +123,7 @@ def _pdf_item(page, parse):
     u = urlsplit(page.url)
     stem = PurePosixPath(unquote(u.path)).stem
     title = (stem or u.hostname or "") if got.title == _UNTITLED else got.title
-    return sources.Item(title, got.date, got.text, "",
-                        key=hashlib.sha256(got.text.encode()).hexdigest())
+    return sources.Item(title, got.date, got.text, "")
 
 
 def source(urls, stats: dict | None = None) -> sources.Source:
@@ -185,7 +183,7 @@ def source(urls, stats: dict | None = None) -> sources.Source:
             private = _private(typed, page.url, title)
             if c is None:
                 yield dataclasses.replace(got, title=title, text=text, origin=origin,
-                                          private=private)
+                                          private=private, key=f"web {origin}")
                 continue
             yield sources.Item(title, _day(c.published), text, origin, private=private,
                                key=f"web {origin}", summary=c.description)
