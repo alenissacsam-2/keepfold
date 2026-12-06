@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, loops, people, planner, render
+from keepfold import access, loops, people, planner, prime, render
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
@@ -74,7 +74,7 @@ class AddTools:
 
     def keepfold_add(self, kind: Literal["domain", "area", "concept", "problem", "assessment",
                                        "application", "mistake", "resource", "note", "project",
-                                       "decision", "loop", "person", "track"],
+                                       "decision", "loop", "person", "track", "handoff"],
                    title: str, parent: str | None = None, areas: list[str] | None = None,
                    fields: dict[str, Any] | None = None, raw_text: str | None = None,
                    force: bool = False, key: str | None = None,
@@ -82,6 +82,8 @@ class AddTools:
         # L1: a <private> span is never written; relative dates get their day
         title, raw_text = _unprivate(title), _unprivate(raw_text)
         fields = {k: _unprivate(v) for k, v in (fields or {}).items()}
+        if kind == "handoff":
+            return self._add_handoff(title, parent, raw_text, fields)
         if kind in PIN_KINDS and (today := _pin_day(self)):
             from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             title = dates.pin(title, today)
@@ -143,6 +145,20 @@ class AddTools:
         if adopted:
             out["adopted"] = True  # the hand-made note was registered in the catalog as is
         return out
+
+    def _add_handoff(self, text: str, parent, raw_text, fields: dict) -> dict[str, Any]:
+        """HANDOFF: a short note for the user's next AI app (title is its text; fields.scope,
+        default all, limits it to apps whose profile has that scope). Not a page: one file
+        under .keepfold/handoff/ (prime.handoff_save), served once, gone after 7 days. The
+        sender is the session's client, stamped here; the text is never logged."""
+        if parent or raw_text is not None or set(fields) - {"scope"}:
+            raise invalid("A handoff takes only title (its text) and fields.scope.")
+        hid = prime.handoff_save(self.vault, text, fields.get("scope", "all"),
+                                 self.sessions.client, self._now(),
+                                 exposed=self.session.exposed)
+        hint = self.sessions.note("added")
+        return {"id": hid, "next": "Saved. The user's next AI app gets it once, in its first "
+                f"prime, within {prime.HANDOFF_DAYS} days; this app does not. " + hint}
 
     def _auto_topic(self, kind: str, nid: str, fields: dict) -> dict:
         """REVIEW-1005 §5.4: file a new public resource or note under its nearest topic hub

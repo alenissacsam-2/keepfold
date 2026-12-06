@@ -211,9 +211,17 @@ class PrimeTools:
 
         xs, xr = xray.settings(self.vault), {"served": {}, "trimmed": {}}
         evs = list(self.log.iter_events())
-        parts, left = ([], [PRIME_MAX]) if related_only else prime.core(
+        # HANDOFF: notes other apps left lead the prime, once, for the owner only (never a
+        # reader); a dry run (save False) leaves them, and its room is kept from the start
+        hand, room = ("", 0) if self.role != "owner" else prime.handoff_block(
+            self.vault, self._scopes(), self.sessions.client, self._now(), take=save)
+        parts, left = ([], [PRIME_MAX - room]) if related_only else prime.core(
             self.vault, prompt, evs, self._now(), self._withheld(), xr, self._allow(),
-            self.sessions.client, letter=self.role == "owner")  # LETTERP: never a reader
+            self.sessions.client, letter=self.role == "owner",  # LETTERP: never a reader
+            reserve=room)
+        if hand:
+            parts.insert(0, hand)
+            xr["served"]["handoff"] = [prime.HANDOFF_ID]
         put = prime.putter(parts, left)
         self._refresh_index()
         # RR-5: the coverage line goes last, its room kept from the start

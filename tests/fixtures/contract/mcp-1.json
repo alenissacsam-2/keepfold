@@ -299,7 +299,9 @@
         "project",
         "decision",
         "loop",
-        "person"
+        "person",
+        "track",
+        "handoff"
        ],
        "type": "string"
       },
@@ -788,7 +790,9 @@
         "project",
         "decision",
         "loop",
-        "person"
+        "person",
+        "track",
+        "handoff"
        ],
        "type": "string"
       },
@@ -879,7 +883,9 @@
         "project",
         "decision",
         "loop",
-        "person"
+        "person",
+        "track",
+        "handoff"
        ],
        "type": "string"
       },
@@ -1089,6 +1095,7 @@
         "decision",
         "journal",
         "loop",
+        "track",
         "due",
         "ready",
         "weak",
@@ -1518,7 +1525,9 @@
         "project",
         "decision",
         "loop",
-        "person"
+        "person",
+        "track",
+        "handoff"
        ],
        "type": "string"
       },
@@ -1749,6 +1758,7 @@
         "decision",
         "journal",
         "loop",
+        "track",
         "due",
         "ready",
         "weak",
@@ -2178,7 +2188,9 @@
         "project",
         "decision",
         "loop",
-        "person"
+        "person",
+        "track",
+        "handoff"
        ],
        "type": "string"
       },
@@ -2388,6 +2400,7 @@
         "decision",
         "journal",
         "loop",
+        "track",
         "due",
         "ready",
         "weak",

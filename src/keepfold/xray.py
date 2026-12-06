@@ -157,7 +157,8 @@ def resolve_token(vault: Vault, tok: str) -> str | None:
 CLIENTS = {"claude-ai": "Claude Desktop", "claude-code": "Claude Code", "cursor": "Cursor"}
 ME_TITLES = {"me/profile": "Profile", "me/core": "Core lines",
              "me/teaching-contract": "Teaching contract",
-             "me/letter": "Morning letter"}  # LETTERP: prime.LETTER_ID, not a page
+             # LETTERP, HANDOFF: prime.LETTER_ID and HANDOFF_ID, not pages
+             "me/letter": "Morning letter", "me/handoff": "Note from another app"}
 PER_CLIENT = 20  # calls shown per AI app; the ring keeps CAP in all
 PRIVATE = "a private page"
 OFTEN = 5  # "served most often" rows per AI app

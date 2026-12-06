@@ -723,7 +723,7 @@
     "readOnlyHint": false,
     "title": null
    },
-   "description": "Create a domain, area, concept, problem, assessment, application, mistake, resource, note, project, decision or loop (fields.loop_type commitment|question|idea, due, status open|done|dropped) or track; give fields.summary (one line). A resource can save pasted source text once with raw_text. note_type fleeting goes to inbox.md; permanent needs fields.related. An exam, test, OA or interview is an assessment (fields.date, fields.kind oa|mock|interview|test), not a loop; once it is over, keepfold_log assessment_result. A study plan or sprint is a track (fields.deadline, subject): its steps are '- [ ] ' lines under ## Steps; when it ends, set_field status done (or dropped) and add the next one. An assessment's fields.concepts (names) become its tested concepts (unknown ones created); an application links the same company's assessments; its fields.status is the stage (applied|oa|interview|offer|accepted|joining_letter, or rejected|withdrawn) and min_cgpa, branches, max_backlogs are its eligibility rules, checked against me/profile. Near-duplicates return duplicate_suggested; force=true overrides. person (fields.relation tag, tier close|work|public, private: false makes it searchable) makes a page people/<slug>, private by default.",
+   "description": "Create a domain, area, concept, problem, assessment, application, mistake, resource, note, project, decision or loop (fields.loop_type commitment|question|idea, due, status open|done|dropped) or track; give fields.summary (one line). A resource can save pasted source text once with raw_text. note_type fleeting goes to inbox.md; permanent needs fields.related. An exam, test, OA or interview is an assessment (fields.date, fields.kind oa|mock|interview|test), not a loop; once it is over, keepfold_log assessment_result. A study plan or sprint is a track (fields.deadline, subject): its steps are '- [ ] ' lines under ## Steps; when it ends, set_field status done (or dropped) and add the next one. An assessment's fields.concepts (names) become its tested concepts (unknown ones created); an application links the same company's assessments; its fields.status is the stage (applied|oa|interview|offer|accepted|joining_letter, or rejected|withdrawn) and min_cgpa, branches, max_backlogs are its eligibility rules, checked against me/profile. Near-duplicates return duplicate_suggested; force=true overrides. person (fields.relation tag, tier close|work|public, private: false makes it searchable) makes a page people/<slug>, private by default. handoff leaves one short note (title is its text, up to 300 characters; fields.scope limits it to apps with that scope) for the user's next AI app: it gets it once at the top of its first prime, within 7 days.",
    "execution": null,
    "icons": null,
    "inputSchema": {
@@ -760,7 +760,8 @@
        "decision",
        "loop",
        "person",
-       "track"
+       "track",
+       "handoff"
       ],
       "type": "string"
      },

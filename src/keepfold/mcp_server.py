@@ -1349,7 +1349,10 @@ DESCRIPTIONS = {
                   "checked against me/profile. Near-duplicates return "
                   "duplicate_suggested; force=true overrides. person (fields.relation tag, "
                   "tier close|work|public, private: false makes it searchable) makes a page "
-                  "people/<slug>, private by default.",
+                  "people/<slug>, private by default. handoff leaves one short note (title is "
+                  "its text, up to 300 characters; fields.scope limits it to apps with that "
+                  "scope) for the user's next AI app: it gets it once at the top of its first "
+                  "prime, within 7 days.",
     "keepfold_end": "Close the session: writes the session note and Today.md, commits. Show "
                   "`display` verbatim.",
     "keepfold_as_me": "Call before writing anything the user will send as themself (email, "
@@ -1392,10 +1395,12 @@ FIVE_DESCRIPTIONS = {
                       "eligibility rules min_cgpa, branches, max_backlogs; "
                       "raw_text saves pasted source text once; note_type fleeting goes to "
                       "inbox.md, permanent needs fields.related; a person page is private by "
-                      "default; near-duplicates return duplicate_suggested (force=true "
-                      "overrides). Any other op edits the page id: append_to_section (target: "
-                      "the heading), set_field (target: the field), check_item, revise, retire, "
-                      "reject, set_topics (text: 0-4 topic hub ids). On me/* pages "
+                      "default; handoff leaves one short note for the user's next AI app, once "
+                      "(title is its text); near-duplicates return duplicate_suggested "
+                      "(force=true overrides). Any other op edits the page id: "
+                      "append_to_section (target: the heading), set_field (target: the "
+                      "field), check_item, revise, retire, reject, set_topics (text: 0-4 "
+                      "topic hub ids). On me/* pages "
                       "user_confirmed=true is for the user's own words; without it your "
                       "inference is saved as a guess, served (ask), and a line that clashes "
                       "with one they gave is not saved. supersedes: up to 3 ^c-… ids the new "
