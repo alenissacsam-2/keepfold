@@ -3,8 +3,10 @@ The kits other tasks add sit beside this file: `kit.py` (B2), `idp.py` (B4)."""
 
 from __future__ import annotations
 
+import os
 from contextlib import ExitStack
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,6 +31,19 @@ def _no_real_home(tmp_path_factory, monkeypatch):
 def _no_acl_changes(monkeypatch):
     """`init` locks server/ down with icacls on Windows; tests leave temp folders' ACLs alone."""
     monkeypatch.setattr("keepfold.doctor.lock_down", lambda root: None)
+
+
+@pytest.fixture(autouse=True)
+def _windows_probe_sees_a_drive(monkeypatch):
+    """The tests fake the BitLocker probe with `system="Windows"` and a fake runner. The real
+    Windows probe first asks for the path's drive letter, which a Linux or mac temp path has not,
+    so there it answers "unknown" before the fake runner is asked. Give every path drive C: there
+    (the probe uses `os` for nothing else on the Windows branch)."""
+    if os.name == "nt":
+        return
+    from keepfold import fde
+    monkeypatch.setattr(fde, "os", SimpleNamespace(path=SimpleNamespace(
+        splitdrive=lambda p: ("C:", str(p)))))
 
 
 @pytest.fixture
