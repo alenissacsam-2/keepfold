@@ -620,3 +620,13 @@ def test_traditional_and_simplified_find_each_other_and_full_width_finds_ascii(v
     assert ids(idx.find("api")) == ids(idx.find("ＡＰＩ")) == ["p3"]
     assert ids(idx.find("ＲＥＳＴ")) == ids(idx.find("rest")) == ["p3"]
     assert ids(idx.find("2026")) == ids(idx.find("２０２６")) == ["p3"]
+
+
+# ---- R71a: ranked ties are by page id -----------------------------------------------------------
+
+def test_rank_ties_are_by_id(vault):
+    for pid in ("zulu-tie", "alpha-tie", "mike-tie"):  # written in an order that is not id order
+        _page(vault, f"notes/{pid}.md", "title: Tied page\n", "# Tied page\n\nsame words here")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("tied page")) == ["alpha-tie", "mike-tie", "zulu-tie"]
+    assert idx.title_matches("tied page", None) == ["alpha-tie", "mike-tie", "zulu-tie"]

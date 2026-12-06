@@ -598,10 +598,11 @@ class Index:
         return {"schema": SNAPSHOT_SCHEMA, "files": files,
                 **({"phon": {"stamp": stamp, "rows": rows}} if stamp else {})}
 
-    def save_snapshot(self) -> None:
+    def save_snapshot(self, force: bool = False) -> None:
         """Write the snapshot under the vault lock; a failure only logs (the next build redoes
-        the parse)."""
-        if not self.save:
+        the parse). `force` writes even a `save=False` index: only the team server's SYSTEM
+        job passes it (ee spaces.py), so a request path still never writes."""
+        if not self.save and not force:
             return
         try:
             with self.vault.lock():  # the lock creates .keepfold/
@@ -790,7 +791,7 @@ class Index:
             return []
         sql = (f"SELECT id, kind, title, {SNIP} FROM fts "
                "WHERE fts MATCH ?" + (" AND kind = ?" if kind else "") +
-               f" ORDER BY {BM25}")
+               f" ORDER BY {BM25}, id")
         if keep is None:
             sql += " LIMIT ?"
         args = (match, kind) if kind else (match,)
@@ -829,7 +830,7 @@ class Index:
             return []
         return [r[0] for r in self.db.execute(
             "SELECT id FROM fts WHERE fts MATCH ?" + (" AND kind = ?" if kind else "")
-            + f" ORDER BY {BM25} LIMIT ?",
+            + f" ORDER BY {BM25}, id LIMIT ?",
             (f"{{title aliases}} : ({match})", *([kind] if kind else []), limit))]
 
     def related(self, query: str, limit: int = 5) -> list[dict]:

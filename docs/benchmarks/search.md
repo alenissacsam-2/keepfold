@@ -66,6 +66,16 @@ Until now the benchmark had no browsing history, so Chat's answers from it score
 
 Chat now ranks pages the way `keepfold_recall` does, with one difference: with Fast, `keepfold_recall`'s own list also takes near misses (pages a little under the meaning floor, once some page clears it), while Chat keeps the floor, because near misses cost Chat on the tuning questions. With no local chat model it shows 10 results, as `keepfold_recall` lists; a local model still reads 5 passages, because a small model has a small context. Before, Chat scored 0.564 with Fast: its private-browsing search, which has no meaning floor, also ranked ordinary browsing pages, so questions typed in Hindi or Malayalam script brought back unrelated pages.
 
+**Ties and the rank dump (6 Dec 2026).** Every ranked query now breaks a tie by page id (the BM25 queries, the mentioned-by lookup and the near-miss pool), so two pages that score the same always come in the same order, whatever order they were indexed in. No list changed: on the current fixture (343 documents, 139 questions, 40 held-out, 32 no-answer) every top-50 list of every question matches the run just before the change, for words only, a fake embedder, Fast and Best for meaning, in the search runs and on all three `--paths` surfaces. The scores are unchanged to the last digit. nDCG@10 after the change, which is the same as before it:
+
+| nDCG@10, all 139 questions | Search alone | keepfold_recall | prime's Related | Chat | Held-out search / recall |
+|---|---|---|---|---|---|
+| Words only | 0.789 | 0.842 | 0.765 | | 0.751 / 0.811 |
+| Fast | 0.812 | 0.858 | 0.789 | 0.845 | 0.780 / 0.830 |
+| Best for meaning | 0.888 | 0.935 | 0.853 | 0.931 | 0.896 / 0.936 |
+
+(The tables above were measured on the 116 questions the fixture had then; the fixture has since grown, so this table is the one to compare with.) `bench_search.py --dump FILE` writes the top 50 ids and scores of every question, mode and model; `docs/benchmarks/ranks/` holds the dumps for words only and for the fake embedder (`--models fake`, a hash of the words, no download), which a later change to search must reproduce id for id.
+
 ## Long chats: LoCoMo (4 Dec 2026)
 
 [`scripts/bench_locomo.py`](../../scripts/bench_locomo.py) imports each of LoCoMo's 10 long conversations as chat pages, one page per session, and checks whether `keepfold_recall` with `chats=true` puts a question's evidence sessions in its top 5 and top 10 (R@5 and R@10, 1,536 questions in categories 1 to 4, retrieval only). Fast returned fewer than 10 sessions on many questions. There were two causes.

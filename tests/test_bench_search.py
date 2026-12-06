@@ -159,3 +159,22 @@ def test_metrics_and_prefixes():
     f = b.prefixed(lambda t: seen.extend(t) or t, "query: ", "passage: ")
     f([semantic.QUERY_PREFIX + "dp", "a page"])
     assert seen == ["query: dp", "passage: a page"]
+
+
+def test_bench_dump_stable(tmp_path):
+    """--dump: two runs over the fake embedder write the same bytes, 50 deep at most."""
+    b = _bench()
+    qs = b.load("questions.jsonl")[:6]
+    idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
+    outs = []
+    for n in (1, 2):
+        p = tmp_path / f"dump{n}.jsonl"
+        with p.open("w", encoding="utf-8", newline="\n") as f:
+            b.run(idx, qs, b.fake_embed, name="fake-hash", dump=f, key="fake", mode="weighted")
+            b.run(idx, qs, None, dump=f, key="bm25", mode="weighted")
+        outs.append(p.read_bytes())
+    assert outs[0] == outs[1] and outs[0]
+    rows = [json.loads(x) for x in outs[0].decode().splitlines()]
+    assert len(rows) == 12 and {r["model"] for r in rows} == {"fake", "bm25"}
+    assert all(len(r["ids"]) == len(r["scores"]) <= 50 for r in rows) and any(
+        len(r["ids"]) > 10 for r in rows)  # deeper than recall's limit of 10

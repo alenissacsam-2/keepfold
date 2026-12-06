@@ -41,7 +41,14 @@ results go to stdout and .bench/results/.
 
     uv run python scripts/bench_search.py [--models bm25,bge-small,e5-small]
                                           [--modes weighted,rrf@0] [--questions 110]
-                                          [--paths] [--fill 1,0.5,0.1]
+                                          [--paths] [--fill 1,0.5,0.1] [--dump FILE]
+
+`--dump FILE` also writes the rank dump the R71 plan guards search with: one JSON line per
+question, mode and model, {mode, model, question, ids[:50], scores[:50]}, ids best first (a
+tie by page id), scores unrounded. The search runs go through semantic._rank at limit 50 (hops
+1, near, as `run`), each --paths surface through its own list (at most 10; prime has no scores).
+`--models fake` is a deterministic hash embedder (no model download), so a rank dump of it can
+be committed: docs/benchmarks/ranks/.
 """
 
 from __future__ import annotations
@@ -58,6 +65,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -81,6 +89,7 @@ MAX_GB = 2.5
 # only the leading dimensions (Matryoshka). name None: no embedder, keyword search only.
 MODELS = {
     "bm25": {"name": None},
+    "fake": {"name": "fake-hash"},  # embedder() below: a word-hash bag, no download
     "bge-small": {"name": "BAAI/bge-small-en-v1.5", "query": semantic.QUERY_PREFIX},
     "e5-small": {"name": "intfloat/multilingual-e5-small", "query": "query: ",
                  "passage": "passage: ",
@@ -240,11 +249,26 @@ def partial(fill: float):
         semantic.search_vectors = full
 
 
+def dump_line(out, key: str, mode: str, q: dict, hits: list[dict], explain: dict | None = None
+              ) -> None:
+    """One rank-dump line (--dump): the top 50 ids and scores of `hits`; a score of `explain`
+    (recall's unrounded fused-and-weighted scores) wins over the hit's rounded one."""
+    if out is None:
+        return
+    s = (explain or {}).get("score", {})
+    hits = hits[:50]
+    out.write(json.dumps({"mode": mode, "model": key, "question": q["id"],
+                          "ids": [h["id"] for h in hits],
+                          "scores": [s.get(h["id"], h.get("score")) for h in hits]}) + "\n")
+
+
 def run(idx: Index, questions: list[dict], embed,
         floor: float | None = None, fuse: str = "weighted",
-        chats: bool = False, name: str | None = None) -> list[dict]:
+        chats: bool = False, name: str | None = None, dump=None, key: str = "",
+        mode: str = "") -> list[dict]:
     """Each question through `semantic.recall` as keepfold_recall ranks an unfiltered question
-    (`near`): {id, got (ranked ids), ms}."""
+    (`near`): {id, got (ranked ids), ms}. With `dump` (a file), each also goes through
+    `semantic._rank` at limit 50 (untimed) into the rank dump."""
     out = []
     with patched(name, floor):
         semantic.recall(idx, "warm up", embed, LIMIT, fuse=fuse, chats=chats)
@@ -254,11 +278,16 @@ def run(idx: Index, questions: list[dict], embed,
                                    near=True)
             out.append({"id": q["id"], "got": [h["id"] for h in hits],
                         "ms": (time.perf_counter() - t) * 1000})
+            if dump is not None:
+                ex: dict = {}
+                deep = semantic._rank(idx, q["q"], embed, 50, 1, fuse, chats, explain=ex,
+                                      near=True)
+                dump_line(dump, key, mode, q, deep, ex)
     return out
 
 
-def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
-              ) -> dict[str, list[dict]]:
+def run_paths(root: Path, questions: list[dict], embed, name: str | None = None,
+              dump=None, key: str = "") -> dict[str, list[dict]]:
     """Each question through the product's own paths over the vault at `root` (--paths; see
     the module's docstring): {"recall"|"prime"|"chat": rows as `run`'s}, a Chat row with
     "watch" when Chat routes it to its watch list. No Chat rows without an embedder."""
@@ -284,10 +313,13 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
                 out["recall"].append({"id": q["id"], "got": [h["id"] for h in hits],
                                       "ms": (time.perf_counter() - t) * 1000,
                                       "outside": [h["id"] for h in hits if h.get("outside")]})
+                dump_line(dump, key, "paths:recall", q, hits)
                 t = time.perf_counter()
                 xr = k._prime_select(q["q"], save=False)[1]  # keepfold_prime's selection
                 out["prime"].append({"id": q["id"], "got": xr["served"].get("related", []),
                                      "ms": (time.perf_counter() - t) * 1000})
+                dump_line(dump, key, "paths:prime", q,
+                          [{"id": i} for i in xr["served"].get("related", [])])
                 if embed is None:  # Chat answers "download the search model"
                     continue
                 ev: list[dict] = []
@@ -307,6 +339,7 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None
                             said = (said if e["t"] == "tok" else "") + e["s"]
                     got = _listed(said, titles) or got
                 out["chat"].append({"id": q["id"], "got": got, "ms": ms, "watch": watch})
+                dump_line(dump, key, "paths:chat", q, [{"id": i} for i in got])
     finally:
         semantic.load_embedder = old
     return {p: rows for p, rows in out.items() if rows}
@@ -402,7 +435,21 @@ def _fetch_note(name: str, gb: float | None) -> None:
           file=sys.stderr, flush=True)
 
 
+def fake_embed(texts):
+    """A deterministic stand-in for a model (--models fake): a 64-dim bag of the words' crc32
+    buckets, unit length, so a page and a question that share words are close. Stable across
+    runs and machines (crc32, not hash())."""
+    out = np.zeros((len(texts), 64), np.float32)
+    for k, t in enumerate(texts):
+        for w in re.findall(r"\w+", t.lower()):
+            out[k, zlib.crc32(w.encode()) % 64] += 1
+        out[k] /= max(float(np.linalg.norm(out[k])), 1e-9)
+    return out
+
+
 def embedder(key: str):
+    if key == "fake":
+        return fake_embed
     from fastembed import TextEmbedding
     spec = MODELS[key]
     if c := spec.get("custom"):
@@ -443,7 +490,8 @@ def embedder(key: str):
 
 
 def one_model(key: str, modes: list[str], questions: list[dict],
-              chats: bool = False, paths: bool = False, fills: tuple = (1.0,)) -> dict:
+              chats: bool = False, paths: bool = False, fills: tuple = (1.0,),
+              dump=None) -> dict:
     docs, held, negs = load("docs.jsonl"), load("heldout.jsonl"), load("negatives-5dec.jsonl")
     name = MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
@@ -464,16 +512,17 @@ def one_model(key: str, modes: list[str], questions: list[dict],
             for mode in modes:
                 fuse, _, floor = mode.partition("@")
                 with partial(fill):
-                    rows = run(idx, questions, embed, float(floor) if floor else None, fuse,
-                               chats, name)
-                    h = run(idx, held, embed, float(floor) if floor else None, fuse, chats, name)
-                    n = run(idx, negs, embed, float(floor) if floor else None, fuse, chats, name)
+                    at = float(floor) if floor else None
+                    label = mode if fill >= 1 else f"{mode} fill {fill:g}"
+                    rows = run(idx, questions, embed, at, fuse, chats, name, dump, key, label)
+                    h = run(idx, held, embed, at, fuse, chats, name, dump, key, label)
+                    n = run(idx, negs, embed, at, fuse, chats, name, dump, key, label)
                 runs.append({"mode": mode if fill >= 1 else f"{mode} fill {fill:g}",
                              "rows": rows, "summary": summarise(rows, questions),
                              "heldout": {"rows": h, "summary": summarise(h, held)},
                              "negatives": {"rows": n, "summary": summarise(n, negs)}})
         ends = []  # after every search-only run: these paths write events into the vault
-        for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name)
+        for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name, dump, key)
                         if paths else {}).items():
             main = [r for r in rows if not r["id"].startswith(HELD)]
             ends.append({"path": p, "rows": rows, "summary": summarise(main, questions),
@@ -615,14 +664,20 @@ def main() -> None:
     ap.add_argument("--fill", default="1",
                     help="shares of the chunk vectors stored, comma separated: search as right "
                          "after an import, the rest not embedded yet (fill_later's order)")
+    ap.add_argument("--dump", help="also write the rank dump (JSON lines) to this file")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
     questions = load("questions.jsonl")[:a.questions or None]
     modes, fills = a.modes.split(","), tuple(float(f) for f in a.fill.split(","))
     if a.one:
-        print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths, fills)))
+        with contextlib.ExitStack() as st:
+            f = st.enter_context(open(a.dump, "a", encoding="utf-8", newline="\n")) \
+                if a.dump else None
+            print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths, fills, f)))
         return
     (BENCH / "results").mkdir(parents=True, exist_ok=True)
+    if a.dump:
+        Path(a.dump).write_text("", encoding="utf-8")  # the children append, model after model
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
     raw = BENCH / "results" / f"search-{stamp}.json"
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-home-") as home:
@@ -635,6 +690,7 @@ def main() -> None:
                                 "--modes", a.modes, "--questions", str(a.questions),
                                 "--fill", a.fill,
                                 *(["--chats"] if a.chats else []),
+                                *(["--dump", a.dump] if a.dump else []),
                                 *(["--paths"] if a.paths else [])],
                                env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
             if p.returncode:

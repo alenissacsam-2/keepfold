@@ -1764,7 +1764,7 @@ def _says(index: Index, name: tuple[str, ...]) -> list[str]:
     # word characters only: no FTS syntax
     phrase = " ".join(WORD_RE.findall(normalize_for_search(" ".join(name))))
     return [] if not phrase else [i for (i,) in index.db.execute(
-        "SELECT id FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ?",
+        "SELECT id FROM fts WHERE fts MATCH ? ORDER BY rank, id LIMIT ?",
         (f'body : "{phrase}"', MENTIONED_BY))]
 
 
@@ -1945,7 +1945,8 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # shortcut: the candidates are each arm's 4 x limit best (a full pass that sums the
         # arms per page cost ~20 ms on 5,000 pages); sum over every page if one ever belongs
         k = 4 * limit + len(hits)
-        pool = {i for d in (raw_cos, raw_kw, raw_ph) for i in heapq.nlargest(k, d, key=d.get)}
+        pool = {i for d in (raw_cos, raw_kw, raw_ph)
+                for i in heapq.nsmallest(k, d, key=lambda i: (-d[i], i))}  # ties: by id
         rest = {i: s for i in pool
                 if i not in hits and i in index._notes and (keep is None or keep(i))
                 and (s := (w_cos * raw_cos.get(i, 0.0) + w_kw * raw_kw.get(i, 0.0)
