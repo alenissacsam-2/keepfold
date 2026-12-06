@@ -251,3 +251,118 @@ def test_the_page_builds_no_html_from_text_and_has_no_inline_code(web):
                 "new Function"):
         assert bad not in js.text, bad
     assert re.findall(r"\son[a-z]+=", page.text) == []
+
+
+# ---- sign-in links (an admin's new person, or a reset) -------------------------------------------
+
+def _invite(client, code, password=PW):
+    return client.post("/auth/invite", json={"code": code, "password": password},
+                       headers={"Origin": ORIGIN})
+
+
+@pytest.fixture
+def invited(https_app, team_root):
+    st = kit.store(team_root)
+    boss = kit.user(st, "boss", role="admin")
+    uid = kit.user(st, "cy", status="invited")
+    client = https_app([web_auth.routes(), PROBE])
+    return client, st, boss, uid
+
+
+def test_a_sign_in_link_works_once_and_the_seat_is_taken_at_first_sign_in(invited, team_root):
+    client, st, boss, uid = invited
+    code = web_auth.invite_code(st, uid, by=boss)
+    assert len(code) >= 22  # at least 128 bits
+    page = client.get("/auth/invite")
+    assert page.status_code == 200 and 'id="invite"' in page.text
+    assert _invite(client, code, "short").status_code == 400  # refused before the code is spent
+    seats = st.active_count()
+    r = _invite(client, code)
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert got["otpauth"].startswith("otpauth://totp/") and len(got["totp_secret"]) == 32
+    assert st.users_get(uid)["status"] == "invited" and st.active_count() == seats
+    again = _invite(client, code)
+    assert again.status_code == 401
+    assert sign_in(client, got["totp_secret"], "cy@firm.test").status_code == 200
+    assert st.users_get(uid)["status"] == "active" and st.active_count() == seats + 1
+    audit.flush(team_root)
+    rows = audit.rows(team_root, {}, 0, 100)
+    assert {"auth.invite", "auth.enroll", "auth.signin"} <= {x["action"] for x in rows}
+    inv = next(x for x in rows if x["action"] == "auth.invite")
+    assert inv["actor"] == boss and inv["meta"]["user"] == uid and inv["meta"]["reset"] is False
+    assert any(x["action"] == "auth.fail" and x["meta"].get("method") == "invite" for x in rows)
+
+
+def test_wrong_used_and_expired_links_read_the_same(invited):
+    client, st, boss, uid = invited
+    used = web_auth.invite_code(st, uid, by=boss)
+    assert _invite(client, used).status_code == 200
+    expired = web_auth.invite_code(st, uid, by=boss)
+    h, _, _ = st.get(web_auth.INVITE + uid).partition(" ")
+    st.set(web_auth.INVITE + uid, f"{h} 2000-01-01T00:00:00Z")
+    bodies = set()
+    for code in (used, expired, "x" * 32, "", None, 7):
+        r = _invite(client, code)
+        assert r.status_code == 401, code
+        bodies.add(r.text)
+    assert len(bodies) == 1 and web_auth.INVITE_FAILED in bodies.pop()
+    assert st.get(web_auth.INVITE + uid) is None  # the expired row is gone too
+
+
+def test_a_new_link_voids_the_old_one(invited):
+    client, st, boss, uid = invited
+    first = web_auth.invite_code(st, uid, by=boss)
+    second = web_auth.invite_code(st, uid, by=boss)
+    assert _invite(client, first).status_code == 401
+    assert _invite(client, second).status_code == 200
+
+
+def test_a_disabled_persons_link_is_refused(invited):
+    client, st, boss, uid = invited
+    code = web_auth.invite_code(st, uid, by=boss)
+    st.users_set(uid, status="disabled")
+    assert _invite(client, code).status_code == 401
+    assert st.creds_get(uid) is None
+
+
+def test_no_seat_left_refuses_the_first_sign_in(invited, team_root, monkeypatch):
+    client, st, boss, uid = invited
+    secret = _invite(client, web_auth.invite_code(st, uid, by=boss)).json()["totp_secret"]
+    from keepfold_business import license
+    monkeypatch.setattr(license, "can_activate", lambda root, n: False)
+    r = sign_in(client, secret, "cy@firm.test")
+    assert r.status_code == 401 and r.json()["error"] == "Sign-in failed."
+    assert st.users_get(uid)["status"] == "invited"
+    audit.flush(team_root)
+    assert any(x["action"] == "auth.fail" and x["meta"].get("reason") == "no_seat"
+               for x in audit.rows(team_root, {}, 0, 100))
+
+
+def test_the_invite_post_has_the_bootstrap_checks_and_a_per_ip_limit(invited, monkeypatch):
+    client = invited[0]
+    assert client.post("/auth/invite", json={}, headers={"Origin": "https://evil.test"}
+                       ).status_code == 403
+    assert client.post("/auth/invite", data={"code": "x"}, headers={"Origin": ORIGIN}
+                       ).status_code == 415
+    monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=2, window=60))
+    for _ in range(2):
+        _invite(client, "x" * 32)
+    assert _invite(client, "x" * 32).status_code == 429
+
+
+def test_the_code_and_password_never_reach_the_audit_db_or_logs(invited, team_root, caplog):
+    client, st, boss, uid = invited
+    caplog.set_level("INFO", logger="keepfold_business")
+    code = web_auth.invite_code(st, uid, by=boss)
+    assert _invite(client, code).status_code == 200
+    _invite(client, code)  # a refused reuse is logged and audited too
+    audit.flush(team_root)
+    trail = b"".join(p.read_bytes() for p in (team_root / "server" / "audit").rglob("*")
+                     if p.is_file())
+    db = b"".join(p.read_bytes() for p in db_path(team_root).parent.glob("team.db*"))
+    # controls: each scan reads something real
+    assert b"auth.enroll" in trail and b"/auth/invite" in caplog.text.encode()
+    assert web_auth._h(code).encode() not in db  # spent: even its hash is gone
+    for blob in (trail, db, caplog.text.encode()):
+        assert code.encode() not in blob and PW.encode() not in blob

@@ -360,6 +360,43 @@ def test_t8_web_routes(web_world):
             assert bad not in text, (f.name, bad)
 
 
+def test_t8_sign_in_links(web_world):
+    """A sign-in link is issued only by an admin (never the anonymous or a member) and spent only
+    with its exact code; every refusal of the public invite post reads the same."""
+    from keepfold_business import audit, web_auth
+    w, path = web_world, "/api/team/admin/users/link"
+    victim = w.ids["a"]
+    assert w.client.post(path, json={"id": victim}, headers={"Origin": "https://team.test"}
+                         ).status_code == 401
+    member = w.request("b", "POST", path)
+    assert member.status == 403
+    assert w.store.get(web_auth.INVITE + victim) is None  # nothing was issued for a
+    check_control("signed-in b", w.request("b", "GET", "/api/team/spaces"), live=True)
+    invite = {"Origin": "https://team.test"}
+    bodies = set()
+    assert w.client.post("/auth/invite", json={}, headers=invite).status_code == 400  # no password
+    for code in ("", "x" * 32, ["x"], None):
+        r = w.client.post("/auth/invite", json={"code": code, "password": "a long new password"},
+                          headers=invite)
+        assert r.status_code == 401, code
+        bodies.add(r.text)
+    assert len(bodies) == 1
+    # the control: the admin's link does work, once
+    sid, csrf = web_auth.new_session(w.store, w.ids["admin"])
+    got = w.client.post(path, json={"id": victim}, cookies={"kf_session": sid}, headers={
+        "Origin": "https://team.test", "X-Keepfold-CSRF": csrf})
+    assert got.status_code == 200
+    code = got.json()["link"].split("#", 1)[1]
+    ok = w.client.post("/auth/invite", json={"code": code, "password": "a long new password"},
+                       headers=invite)
+    assert ok.status_code == 200
+    again = w.client.post("/auth/invite", json={"code": code, "password": "a long new password"},
+                          headers=invite)
+    assert again.status_code == 401 and again.text in bodies
+    audit.flush(w.root)
+    assert code not in json.dumps(audit.rows(w.root, {}, 0, 1000))
+
+
 # ---- t9: side channels -----------------------------------------------------------------------
 
 def test_t9_side_channels(world, team_root):

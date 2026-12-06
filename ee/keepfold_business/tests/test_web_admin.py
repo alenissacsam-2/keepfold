@@ -23,7 +23,8 @@ def w(team_root, team_cfg, https_app):
 
 
 GETS = ["users", "spaces", "tokens", "audit", "audit/verify", "exports", "license", "settings"]
-POSTS = ["users", "users/role", "users/status", "users/remove", "spaces", "spaces/retention",
+POSTS = ["users", "users/role", "users/status", "users/remove", "users/link", "spaces",
+         "spaces/retention",
          "grants", "grants/remove", "tokens/revoke", "kill", "audit/export", "forget", "license"]
 
 
@@ -50,7 +51,10 @@ def test_people_add_change_disable_and_remove(w):
     added = call(w, "admin", "POST", A + "users", {"email": "c@firm.test", "name": "Cy", "role": "viewer"})
     assert added.status_code == 200
     cid = added.json()["id"]
-    assert st.users_get(cid)["role"] == "viewer" and st.users_get(cid)["status"] == "active"
+    # no sign-in provider: invited (no seat yet) with a one-time link, the code in the fragment
+    assert st.users_get(cid)["role"] == "viewer" and st.users_get(cid)["status"] == "invited"
+    assert added.json()["link"].startswith("/auth/invite#") and len(added.json()["link"]) > 35
+    call(w, "admin", "POST", A + "users/status", {"id": cid, "status": "active"})
     assert call(w, "admin", "POST", A + "users", {"email": "c@firm.test"}).status_code == 400
     assert call(w, "admin", "POST", A + "users", {"email": f"x@{ECHO}.test", "role": ECHO}).status_code == 400
     assert call(w, "admin", "POST", A + "users/role", {"id": cid, "role": "member"}).status_code == 200
@@ -70,6 +74,66 @@ def test_people_add_change_disable_and_remove(w):
     assert call(w, "admin", "POST", A + "users/remove", body).status_code == 200
     assert st.users_get(cid)["status"] == "deleted"
     assert cid not in {u["id"] for u in call(w, "admin", "GET", A + "users").json()["users"]}
+
+
+def test_a_new_link_resets_an_active_person_but_keeps_their_tokens(w):
+    st = Store(w.root)
+    b = w.ids["b"]
+    st.creds_set(b, pw="scrypt$x", totp_secret="v1$x", totp_on=1)  # b signs in locally
+    assert call(w, "b", "GET", "/api/team/me").status_code == 200
+    r = call(w, "admin", "POST", A + "users/link", {"id": b})
+    assert r.status_code == 200 and r.json()["link"].startswith("/auth/invite#")
+    assert call(w, "b", "GET", "/api/team/me").status_code == 401  # signed out
+    assert st.creds_get(b) is None  # password and TOTP gone
+    assert [t["id"] for t in st.tokens_list(b, live=True)] == [w.token_ids["b"]]  # tokens kept
+    assert st.users_get(b)["status"] == "active"
+    code = r.json()["link"].split("#", 1)[1]
+    assert web_auth.use_invite(st, code, "a long new password")["otpauth"]
+    audit.flush(w.root)
+    rows = audit.rows(w.root, {"action": "auth.invite"}, 0, 50)
+    assert any(x["meta"] == {"user": b, "reset": True} for x in rows)
+    assert all(code not in str(x) for x in audit.rows(w.root, {}, 0, 500))
+
+
+def test_a_new_link_for_an_invited_person_voids_the_old_one(w):
+    st = Store(w.root)
+    cid = call(w, "admin", "POST", A + "users", {"email": "c@firm.test"}).json()["id"]
+    users = {u["id"]: u for u in call(w, "admin", "GET", A + "users").json()["users"]}
+    assert users[cid]["link"] is True and users[w.ids["admin"]]["link"] is True
+    old = Store(w.root).get(web_auth.INVITE + cid)
+    r = call(w, "admin", "POST", A + "users/link", {"id": cid})
+    assert r.status_code == 200 and st.get(web_auth.INVITE + cid) != old
+    assert st.users_get(cid)["status"] == "invited"
+
+
+def test_who_cannot_get_a_new_link(w, monkeypatch):
+    st = Store(w.root)
+    me = call(w, "admin", "POST", A + "users/link", {"id": w.ids["admin"]})
+    assert me.status_code == 400 and me.json()["error"] == "yourself"
+    assert call(w, "admin", "POST", A + "users/link", {"id": "u-" + "0" * 26}).status_code == 404
+    st.users_set(w.ids["a"], status="disabled")
+    off = call(w, "admin", "POST", A + "users/link", {"id": w.ids["a"]})
+    assert off.status_code == 400 and off.json()["error"] == "disabled"
+    assert st.get(web_auth.INVITE + w.ids["a"]) is None
+
+
+def test_with_a_sign_in_provider_there_is_no_link_except_a_local_reset(w):
+    import dataclasses
+    st = Store(w.root)
+    app = w.client.app
+    app.state.cfg = dataclasses.replace(app.state.cfg, oidc=(
+        {"issuer": "https://idp.test", "client_id": "kf", "name": "Firm"},))
+    added = call(w, "admin", "POST", A + "users", {"email": "c@firm.test"})
+    assert added.status_code == 200 and "link" not in added.json()
+    cid = added.json()["id"]
+    assert st.users_get(cid)["status"] == "invited" and st.get(web_auth.INVITE + cid) is None
+    r = call(w, "admin", "POST", A + "users/link", {"id": cid})
+    assert r.status_code == 400 and r.json()["error"] == "uses_provider"
+    # someone who already signs in with a local password can still be reset
+    st.creds_set(w.ids["b"], pw="scrypt$x", totp_on=1)
+    users = {u["id"]: u for u in call(w, "admin", "GET", A + "users").json()["users"]}
+    assert users[w.ids["b"]]["link"] is True and users[w.ids["a"]]["link"] is False
+    assert call(w, "admin", "POST", A + "users/link", {"id": w.ids["b"]}).status_code == 200
 
 
 def test_disabling_a_person_ends_their_session(w):

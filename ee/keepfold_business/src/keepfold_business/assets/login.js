@@ -94,7 +94,38 @@
     $("totp").hidden = false;
   }
 
+  async function invite(ev, code) {
+    ev.preventDefault();
+    const f = ev.target;
+    say("Setting up...");
+    const r = await post("/auth/invite", { code: code, password: field(f, "password") });
+    if (!r.ok) {
+      say(r.status === 429 ? "Too many attempts. Wait a few minutes." : String(r.data.error || "Setup failed."));
+      return;
+    }
+    f.hidden = true;
+    say("Your password is set.");
+    $("i-secret").textContent = String(r.data.totp_secret || "");
+    const link = String(r.data.otpauth || "");
+    if (link.startsWith("otpauth://")) {
+      $("i-otpauth").setAttribute("href", link);
+    }
+    $("i-totp").hidden = false;
+  }
+
   function main() {
+    if (window.location.pathname === "/auth/invite") {
+      const code = window.location.hash.slice(1);
+      // keep the code out of the address bar and history once read
+      window.history.replaceState(null, "", "/auth/invite");
+      $("signin").hidden = true;
+      $("invite").hidden = false;
+      $("inv").addEventListener("submit", (ev) => invite(ev, code));
+      if (!code) {
+        say("This sign-in link has no code. Use the full link your admin sent.");
+      }
+      return;
+    }
     if (window.location.pathname === "/auth/bootstrap") {
       const code = window.location.hash.slice(1);
       // keep the code out of the address bar and history once read
