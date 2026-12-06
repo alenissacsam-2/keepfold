@@ -82,7 +82,7 @@ for (const m of html.matchAll(/<(\w+)([^>]*?)\sid="([^"]+)"([^>]*)>/g)) {
 globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length - 1; };
 globalThis.clearTimeout = (i) => { if (timers[i]) timers[i].live = false; };
 Object.assign(globalThis, {
-  window: globalThis, location: { hash: '', assign: (p) => assigned.push(p) },
+  window: globalThis, location: { hash: '', origin: 'https://team.test', assign: (p) => assigned.push(p) },
   addEventListener: (t, fn) => (winL[t] = winL[t] || []).push(fn),
   document: {
     body, activeElement: null,
@@ -193,6 +193,26 @@ async function admin() {
   out.remove.push(remove.disabled);
   remove.click(); await tick();
   out.removed = posts().filter((p) => p.path === '/api/team/admin/users/remove').map((p) => p.body);
+  // a new sign-in link for an active person asks twice, then shows the link once with Copy
+  const bea = all('tr', $('body')).find((r) => r.textContent.includes('b@x.test'));
+  const nl = byText('button', 'New sign-in link', bea);
+  const n0 = posts().length;
+  nl.click(); await tick();
+  out.link1 = [nl.textContent, posts().length === n0];
+  nl.click(); await tick();
+  out.link2 = posts().filter((p) => p.path === '/api/team/admin/users/link').map((p) => p.body);
+  out.link = [$('signinlink') && $('signinlink').textContent, all('p', $('body')).some((p) => p.textContent === 'Send this link to them. Works once, for 72 hours.')];
+  byText('button', 'Copy', $('body')).click(); await tick();
+  out.linkClip = clipboard.slice();
+  out.linkButtons = Object.fromEntries(all('tr', $('body')).slice(1).map((r) => [r.childNodes[1].textContent, all('button', r).map((b) => b.textContent)]));
+  // adding a person shows their link
+  const inputs = all('input', $('body'));
+  inputs[0].value = 'new@x.test';
+  byText('button', 'Add person', $('body')).click(); await tick();
+  out.added = [posts().filter((p) => p.path === '/api/team/admin/users').map((p) => p.body.email), $('signinlink') && $('signinlink').textContent];
+  await nav('Spaces and access');
+  await nav('People');
+  out.linkAgain = $('signinlink');
   // the kill switch: only the exact word arms the button
   await nav('Tokens and kill switch');
   const stop = byText('button', 'Stop every AI app now', $('body')), word = all('input', $('body'))[0];
@@ -334,11 +354,15 @@ def test_member_pages(tmp_path):
 
 def test_admin_pages(tmp_path):
     user = lambda i, name, email, status: {"id": i, "name": name, "email": email, "role": "member",  # noqa: E731
-                                           "status": status, "created_at": "2026-12-01", "tokens": 0}
+                                           "status": status, "created_at": "2026-12-01", "tokens": 0,
+                                           "link": status != "disabled"}
     rts = routes("admin", **{
         "GET /api/team/queue/mine": {"items": []},
         "GET /api/team/admin/users": {"roles": ["admin", "member", "viewer"], "users": [
-            user("u-1", "Alice", "a@x.test", "active"), user("u-2", "Dee", "d@x.test", "disabled")]},
+            user("u-1", "Alice", "a@x.test", "active"), user("u-2", "Dee", "d@x.test", "disabled"),
+            user("u-6", "Bea", "b@x.test", "active"),
+            user("u-3", "Ivy", "i@x.test", "invited"), user("u-4", "Sso", "s@x.test", "invited")
+            | {"link": False}]},
         "GET /api/team/admin/tokens": {"killed": False, "tokens": [{
             "id": "t-1", "who": EVIL, "label": "laptop", "last_used_at": None, "state": "live"}]},
         "GET /api/team/admin/audit": {"rows": [{"ts": "2026-12-01T00:00:00Z", "action": "kill.on",
@@ -350,6 +374,8 @@ def test_admin_pages(tmp_path):
                                          "disk": {"state": "on", "method": "BitLocker"},
                                          "zero_egress": True, "oidc": []}})
     for k, v in {"POST /api/team/admin/users/remove": {"ok": True},
+                 "POST /api/team/admin/users/link": {"ok": True, "link": "/auth/invite#CODE1"},
+                 "POST /api/team/admin/users": {"ok": True, "id": "u-5", "link": "/auth/invite#CODE2"},
                  "POST /api/team/admin/kill": {"ok": True, "killed": True},
                  "POST /api/team/admin/forget": {"ok": True, "vaults": ["hr"],
                                                  "removed": {"notes": 1}, "left": ["Backups"]}}.items():
@@ -360,6 +386,16 @@ def test_admin_pages(tmp_path):
                                  "Exports", "Forget", "License", "Settings"]
     assert o["remove"] == [True, True, False]  # armed only by the person's own email
     assert o["removed"] == [{"id": "u-2", "email": "D@X.test"}]
+    assert o["link1"] == ["Confirm reset", True] and o["link2"] == [{"id": "u-6"}]
+    assert o["link"] == ["https://team.test/auth/invite#CODE1", True]
+    assert o["linkClip"] == ["https://team.test/auth/invite#CODE1"]
+    # not for yourself (u-1) or a disabled person; none for one the provider signs in ("link": false)
+    assert o["linkButtons"]["a@x.test"] == [] and o["linkButtons"]["s@x.test"] == ["Disable"]
+    assert o["linkButtons"]["i@x.test"] == ["Disable", "New sign-in link"]
+    assert o["linkButtons"]["b@x.test"] == ["Disable", "New sign-in link"]
+    assert o["linkButtons"]["d@x.test"] == ["Enable", "Remove"]
+    assert o["added"] == [["new@x.test"], "https://team.test/auth/invite#CODE2"]
+    assert o["linkAgain"] is None
     assert o["stop"] == [True, True, False]  # armed only by the exact word STOP
     assert o["kill"] == [[{"confirm": "STOP"}], "/login"]  # then the page shows the login
     assert any(EVIL in t for t in o["tokens"])  # a person's name is text too

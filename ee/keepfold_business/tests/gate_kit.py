@@ -41,7 +41,8 @@ WEB = [("GET", "/api/team/spaces"), ("GET", "/api/team/search?q={q}"),
        ("GET", "/api/team/tokens"), ("POST", "/api/team/export"),
        ("GET", "/api/team/admin/audit"), ("GET", "/api/team/admin/audit?hid={hid}"),
        ("POST", "/api/team/admin/audit/export"), ("GET", "/api/team/admin/users"),
-       ("POST", "/api/team/admin/forget"), ("GET", "/api/team/admin/exports")]
+       ("POST", "/api/team/admin/forget"), ("GET", "/api/team/admin/exports"),
+       ("POST", "/api/team/admin/users/link")]
 NOT_SERVED = [("GET", "/"), ("GET", "/app"), ("GET", "/api/chat"), ("POST", "/api/chat"),
               ("POST", "/api/chat/send"), ("GET", "/api/app/state"), ("GET", "/api/dashboard"),
               ("GET", "/brain"), ("GET", "/api/brain"), ("POST", "/api/import")]
@@ -274,6 +275,22 @@ def _tool(name, tool, sees=(), live=False, uncontrolled="", control=None, **args
 
 
 HR_SEES = ("hr_title", "hr_body", "hr_field")
+
+
+def _link_control(w: World) -> Out:
+    """The admin issues a sign-in link for a throwaway invited person (not `a` or `b`, whose
+    sessions a reset would end)."""
+    st = w.store
+    u = st.users_by_email("gate-invite@firm.test")
+    uid = u["id"] if u else st.users_add("gate-invite@firm.test", "", "member", "invited")
+    s = w.web["admin"]
+    r = w.client.post("/api/team/admin/users/link", content=json.dumps({"id": uid}),
+                      cookies={"kf_session": s["cookie"]},
+                      headers={"X-Keepfold-CSRF": s["csrf"], "Origin": "https://team.test",
+                               "Content-Type": "application/json"})
+    return Out.of(r)
+
+
 # web probes default to `live` as `a` (steward of hr); these differ. The admin routes are run by the
 # admin, who reads no space (the audit holds hashes only, so they have no canary to find either).
 WEB_CONTROL = {
@@ -283,6 +300,7 @@ WEB_CONTROL = {
                                          "data the other probes need; B9 adds a throwaway target"},
     **{(m, p): {"live": True, "control_as": "admin"} for m, p in WEB if "/admin/" in p
        and p != "/api/team/admin/forget"},
+    ("POST", "/api/team/admin/users/link"): {"live": True, "control": _link_control},
 }
 SEES = {"exact_hr_title": ("hr_title",), "exact_hr_body": ("hr_body",),
         "exact_hr_field": ("hr_field",), "exact_hr_event": ("hr_event",),

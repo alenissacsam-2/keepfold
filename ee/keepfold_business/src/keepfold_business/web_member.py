@@ -40,7 +40,9 @@ MESSAGES = {400: "Check what you entered and try again.", 403: "Forbidden.", 404
             "license": "The license does not allow that.",
             "yourself": "You cannot do that to your own account.",
             "email_mismatch": "That is not this person's email.",
-            "confirm": "Type STOP to confirm.", "bad_key": "That key was not accepted."}
+            "confirm": "Type STOP to confirm.", "bad_key": "That key was not accepted.",
+            "disabled": "Turn this person on first.",
+            "uses_provider": "This person signs in with your sign-in provider."}
 CODE = re.compile(r"^[a-z_]{1,32}$")
 SNIPPET = 240
 RECEIPT_DAYS = 30

@@ -50,6 +50,7 @@ ACTIONS = frozenset(BATCHED | {
     "server.start", "server.stop",
     "license.install", "license.remove", "license.check", "license.state",
     "auth.signin", "auth.fail", "auth.lockout", "auth.signout", "auth.bootstrap",
+    "auth.invite", "auth.enroll",
     "token.create", "token.revoke", "kill.on", "kill.off",
     "user.create", "user.update", "user.role", "user.disable", "user.enable", "user.delete",
     "space.create", "space.update", "space.delete",

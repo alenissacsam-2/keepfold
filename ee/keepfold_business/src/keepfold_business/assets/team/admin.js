@@ -31,6 +31,29 @@
 
   KF.add("admin", "people", "People", async (box) => {
     const list = el("div");
+    const shown = el("div");
+
+    // a sign-in link from the server, shown once with a Copy button
+    function showLink(who, link) {
+      if (typeof link !== "string" || !link.startsWith("/auth/invite#")) return shown.replaceChildren();
+      const url = window.location.origin + link;
+      shown.replaceChildren(board("Sign-in link for " + who, null, el("div", { class: "pad" },
+        el("p", { text: "Send this link to them. Works once, for 72 hours." }),
+        el("div", { class: "joincode", id: "signinlink", text: url }),
+        btn("Copy", async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            say("Copied.");
+          } catch (e) {
+            say("Select the link and copy it.", true);
+          }
+        }))));
+    }
+
+    async function newLink(u, load) {
+      const r = await post("users/link", { id: u.id }, "New sign-in link made.", load);
+      if (r.ok) showLink(u.email, r.data.link);
+    }
     const email = el("input", { type: "text", autocomplete: "off" });
     const name = el("input", { type: "text", autocomplete: "off" });
     const role = el("select", {}, ...opts(["member", "viewer", "admin"]));
@@ -44,8 +67,10 @@
         if (!r.ok) sel.value = u.role;
       });
       const acts = [];
-      if (!me && u.status === "active") acts.push(btn("Disable", () => post("users/status", { id: u.id, status: "disabled" }, "Disabled.", load)));
-      if (!me && u.status !== "active") acts.push(btn("Enable", () => post("users/status", { id: u.id, status: "active" }, "Enabled.", load)));
+      if (!me && u.status !== "disabled") acts.push(btn("Disable", () => post("users/status", { id: u.id, status: "disabled" }, "Disabled.", load)));
+      if (!me && u.status === "disabled") acts.push(btn("Enable", () => post("users/status", { id: u.id, status: "active" }, "Enabled.", load)));
+      if (!me && u.link && u.status === "invited") acts.push(btn("New sign-in link", () => newLink(u, load)));
+      if (!me && u.link && u.status === "active") acts.push(confirmBtn("New sign-in link", "Confirm reset", () => newLink(u, load)));
       if (!me && u.status === "disabled") {
         const typed = el("input", { type: "text", autocomplete: "off", "aria-label": "Type " + u.email + " to remove them" });
         const remove = btn("Remove", () => post("users/remove", { id: u.id, email: typed.value }, "Removed.", load), "danger");
@@ -66,10 +91,14 @@
     }
 
     const add = btn("Add person", async () => {
+      const who = email.value.trim();
       const r = await post("users", { email: email.value, name: name.value, role: role.value }, "Person added.", load);
-      if (r.ok) email.value = name.value = "";
+      if (!r.ok) return;
+      email.value = name.value = "";
+      showLink(who, r.data.link);
     }, "lit");
-    box.append(board("Add a person", null, el("div", { class: "formrow" }, labelled("Email", email), labelled("Name", name), labelled("Role", role), add)), list);
+    box.append(board("Add a person", null, el("div", { class: "formrow" }, labelled("Email", email), labelled("Name", name), labelled("Role", role), add)), shown, list,
+      el("p", { class: "pad ink-2", text: "New sign-in link is for someone who lost their phone or password. It turns off their password and authenticator and signs them out. Their AI app tokens keep working; revoke those under Tokens and kill switch." }));
     await load();
   });
 

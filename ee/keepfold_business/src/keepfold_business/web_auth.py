@@ -13,6 +13,12 @@ cookie, CSRF, and `require(request, need)`, which every team web handler calls f
 - **Bootstrap:** `keepfold business init` prints `/auth/bootstrap#<code>`; the code is in the
   fragment, so it never reaches a log. It works once, within 72 hours, and makes the first admin
   (a password + TOTP account, or one who will sign in through OIDC).
+- **Sign-in links:** with local accounts, an admin's new person, or one who lost their phone or
+  password, gets `/auth/invite#<code>` (`invite_code`, from web_admin). Like the bootstrap code it
+  sits in the fragment, works once, within 72 hours, and only its hash is kept (settings row
+  `invite:<user-id>`, so a new link for that person voids the old one). Spending it sets a new
+  password and TOTP secret (`local_auth.enroll`); an invited person takes a seat only at their
+  first sign-in after that.
 
 Refusals are plain 401/403/415/429 with fixed text; sign-in failures all read the same."""
 
@@ -44,6 +50,9 @@ HOME = "/team/"  # where a sign-in lands: the team web pages (B9)
 SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
 TOUCH_EVERY = 60  # seconds between last_seen writes for one session
 BOOTSTRAP_HOURS = 72
+INVITE_HOURS = 72
+INVITE = "invite:"  # settings key prefix: invite:<user-id> -> "<sha256 of the code> <expires>"
+INVITE_FAILED = "This sign-in link is used, expired or wrong. Ask your admin for a new one."
 ASSETS = Path(__file__).parent / "assets"
 
 limiter = local_auth.Limiter()
@@ -208,6 +217,52 @@ def use_bootstrap(st: Store, code: str, email: str, name: str = "", *,
     return uid
 
 
+# ---- sign-in links -------------------------------------------------------------------------------
+
+def invite_code(st: Store, user_id: str, *, by: str, reset: bool = False,
+                hours: int = INVITE_HOURS) -> str:
+    """A new single-use sign-in link code for `user_id` (their earlier one stops working). Their
+    password and TOTP are cleared and their web sessions end, in the same transaction; their AI app
+    tokens stay. Audited as auth.invite by `by`, never with the code."""
+    code = secrets.token_urlsafe(24)  # 192 bits
+    expires = _stamp(datetime.now(UTC) + timedelta(hours=hours))
+    with st.tx() as con:
+        con.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)",
+                    (INVITE + user_id, f"{_h(code)} {expires}"))
+        con.execute("DELETE FROM local_creds WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,))
+    audit(st.root, "auth.invite", by, "web", user=user_id, reset=reset)
+    return code
+
+
+def use_invite(st: Store, code: str, password: str, *, ip: str | None = None) -> dict:
+    """Spend a sign-in link (once, before it expires) to set its person's password and a new TOTP
+    secret: enroll's answer. WeakPassword before the code is spent; Denied("auth") for a wrong,
+    used or expired code, or a person who is no longer invited or active."""
+    local_auth.check_policy(password)
+    uid = None
+    if isinstance(code, str) and 16 <= len(code) <= 128:
+        want, now = _h(code), _stamp(datetime.now(UTC))
+        with st.tx() as con:
+            gone = []
+            for key, value in con.execute("SELECT key, value FROM settings WHERE key LIKE ?",
+                                          (INVITE + "%",)).fetchall():
+                h, _, expires = value.partition(" ")
+                if expires <= now:
+                    gone.append(key)
+                elif hmac.compare_digest(h, want):
+                    uid = key[len(INVITE):]
+                    gone.append(key)
+            con.executemany("DELETE FROM settings WHERE key=?", [(k,) for k in gone])
+    u = st.users_get(uid) if uid else None
+    if u is None or u["status"] not in ("invited", "active"):
+        audit(st.root, "auth.fail", uid or "unknown", "web", method="invite", ip=ip)
+        raise Denied("auth")
+    out = local_auth.enroll(st, uid, u["email"], password)
+    audit(st.root, "auth.enroll", uid, "web", ip=ip)
+    return out
+
+
 # ---- routes --------------------------------------------------------------------------------------
 
 def _limited(request: Request) -> None:
@@ -291,6 +346,20 @@ async def _bootstrap(request: Request) -> Response:
     return JSONResponse(out)
 
 
+async def _invite(request: Request) -> Response:
+    check_post(request)
+    _limited(request)
+    b = await _json(request)
+    try:
+        out = await run_in_threadpool(use_invite, _store(request), b.get("code"),  # scrypt
+                                      b.get("password"), ip=_ip(request))
+    except local_auth.WeakPassword as e:
+        return JSONResponse({"ok": False, "error": str(e)}, 400)
+    except Denied:
+        return JSONResponse({"ok": False, "error": INVITE_FAILED}, 401)
+    return JSONResponse({"ok": True, **out})
+
+
 def _redirect_uri(request: Request) -> str:
     return f"https://{request.headers['host']}/auth/oidc/callback"
 
@@ -346,6 +415,8 @@ def routes() -> list:
     return [Route("/login", _page, methods=["GET"]),
             Route("/auth/bootstrap", _page, methods=["GET"]),
             Route("/auth/bootstrap", _bootstrap, methods=["POST"]),
+            Route("/auth/invite", _page, methods=["GET"]),
+            Route("/auth/invite", _invite, methods=["POST"]),
             Route("/auth/login.js", _script, methods=["GET"]),
             Route("/auth/providers", _providers, methods=["GET"]),
             Route("/auth/login", _login, methods=["POST"]),

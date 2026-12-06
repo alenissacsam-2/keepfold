@@ -49,6 +49,21 @@
 <p><a href="/login">Then sign in</a></p>
 </div>
 </section>
+
+<section id="invite" aria-labelledby="invite-h" hidden>
+<h2 id="invite-h">Set up your account</h2>
+<form id="inv" method="post" action="/auth/invite">
+<p><label for="i-password">New password (at least 12 characters)</label><br>
+<input id="i-password" name="password" type="password" autocomplete="new-password" minlength="12" required></p>
+<p><button type="submit">Set my password</button></p>
+</form>
+<div id="i-totp" hidden>
+<p>Add this key to your authenticator app now. It is shown only this once.</p>
+<p><code id="i-secret"></code></p>
+<p><a id="i-otpauth">Open it in an authenticator app on this device</a></p>
+<p><a href="/login">Then sign in</a></p>
+</div>
+</section>
 </main>
 </body>
 </html>

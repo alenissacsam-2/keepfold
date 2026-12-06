@@ -6,7 +6,16 @@ its own role checks and returns counts).
 Each change is audited here (`user.*`, `space.*`, `grant.*`, `license.install`, `kill.*` and token
 records come from `tokens`); `cascade.remove_user` and `cascade.forget` write their own records.
 An admin cannot change their own role or status, or remove themselves, so the team is never left
-without one. The kill switch also ends every web session, the admin's own included."""
+without one.
+
+A new person is invited: they take a seat at their first sign-in. With no sign-in provider
+(team.yaml `oidc` empty), adding them also returns a one-time sign-in link (`web_auth.invite_code`),
+and "New sign-in link" (`users/link`) gives an invited person another one, or an active person a
+reset (lost phone or password: password and TOTP cleared, web sessions ended, AI app tokens kept).
+With a provider, the provider signs people in: no link, except a reset for someone who already has
+a local password (the bootstrap admin, say), since local sign-in stays on beside OIDC.
+
+The kill switch also ends every web session, the admin's own included."""
 
 from __future__ import annotations
 
@@ -32,6 +41,7 @@ from keepfold_business.web_member import (
 )
 
 AUDIT_PAGE = 200
+LINK = "/auth/invite#"
 
 
 def _user(st, uid: str, *, other_than: str | None = None) -> dict:
@@ -46,24 +56,45 @@ def _user(st, uid: str, *, other_than: str | None = None) -> dict:
 
 # ---- people ----------------------------------------------------------------------------------
 
+def _linkable(request, st, u) -> bool:
+    """May `u` get a sign-in link: invited or active, and local sign-in is how they get in (no
+    provider, or they already have a local password)."""
+    if u["status"] not in ("invited", "active"):
+        return False
+    c = st.creds_get(u["id"])
+    return not request.app.state.cfg.oidc or bool(c and c["pw"])
+
+
 def _users(request, p, view, body):
     st = store(request)
     live: dict[str, int] = {}
     for t in st.tokens_list(live=True):
         live[t["user_id"]] = live.get(t["user_id"], 0) + 1
     return {"users": [{**{k: u[k] for k in ("id", "email", "name", "role", "status", "created_at")},
-                       "tokens": live.get(u["id"], 0)}
+                       "tokens": live.get(u["id"], 0), "link": _linkable(request, st, u)}
                       for u in st.users_list() if u["status"] != "deleted"],
             "roles": list(ROLES)}
 
 
 def _user_add(request, p, view, body):
-    # with a sign-in provider, the person is invited and takes a seat at their first sign-in
-    status = "invited" if request.app.state.cfg.oidc else "active"
-    uid = store(request).users_add(text(body, "email", 120), str(body.get("name") or "")[:80],
-                                   str(body.get("role") or "member"), status)
+    st = store(request)
+    uid = st.users_add(text(body, "email", 120), str(body.get("name") or "")[:80],
+                       str(body.get("role") or "member"), "invited")
     note(request.app.state.root, "user.create", p.user_id, user=uid, role=body.get("role"))
-    return {"ok": True, "id": uid}
+    if request.app.state.cfg.oidc:
+        return {"ok": True, "id": uid}
+    return {"ok": True, "id": uid, "link": LINK + web_auth.invite_code(st, uid, by=p.user_id)}
+
+
+def _user_link(request, p, view, body):
+    st = store(request)
+    u = _user(st, body.get("id"), other_than=p.user_id)
+    if u["status"] not in ("invited", "active"):
+        raise Refuse(400, "disabled")
+    if not _linkable(request, st, u):
+        raise Refuse(400, "uses_provider")
+    code = web_auth.invite_code(st, u["id"], by=p.user_id, reset=u["status"] == "active")
+    return {"ok": True, "link": LINK + code}
 
 
 def _user_role(request, p, view, body):
@@ -109,7 +140,7 @@ def _spaces(request, p, view, body):
     return {"spaces": [{"id": s["id"], "name": s["name"], "retention_days": s["retention_days"],
                         "grants": grants.get(s["id"], [])} for s in st.spaces_list()],
             "people": [{"id": i, "name": n} for i, n in names.items()
-                       if st.users_get(i)["status"] == "active"],
+                       if st.users_get(i)["status"] in ("active", "invited")],
             "perms": list(PERMS)}
 
 
@@ -267,6 +298,7 @@ def routes() -> list:
     g, po = ["GET"], ["POST"]
     table = [("users", g, _users), ("users", po, _user_add), ("users/role", po, _user_role),
              ("users/status", po, _user_status), ("users/remove", po, _user_remove),
+             ("users/link", po, _user_link),
              ("spaces", g, _spaces), ("spaces", po, _space_add),
              ("spaces/retention", po, _retention), ("grants", po, _grant),
              ("grants/remove", po, _ungrant), ("tokens", g, _tokens),
