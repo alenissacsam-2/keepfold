@@ -158,7 +158,8 @@ CORE_HOME_CALLERS = {
     "keepfold.mcp_tools.log:LogTools._turn_chat", "keepfold.mcp_tools.patch:PatchTools._user_turns",
     "keepfold.secret_rules:_tilde", "keepfold.semantic:models_dir", "keepfold.session:extra_path",
     "keepfold.session:no_hooks", "keepfold.taint:_config_path", "keepfold.taint:_inside.norm",
-    "keepfold.taint:_same_dir.norm", "keepfold.taint:excluded"}
+    "keepfold.taint:_same_dir.norm", "keepfold.taint:excluded",
+    "keepfold.taint:joined_team"}  # C3: the CLI's prime-hook goes quiet on a joined computer
 # the member-side commands read ~/.keepfold/team.json on the member's own computer, never a server
 MEMBER_SIDE = {"keepfold_business.join", "keepfold_business.hook", "keepfold_business.bridge"}
 

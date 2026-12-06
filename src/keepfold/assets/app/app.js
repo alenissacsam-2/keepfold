@@ -3175,14 +3175,16 @@
 
   /* ---- Business (PLAN §10, C3): three choices for a team. Nothing is installed from here; the
      team server and the join flow are the business package's. ---- */
-  const BIZ = { url: '', code: '' };
+  const BIZ = { url: '', code: '', fingerprint: '' };
   function renderBusiness(d) {
     setEdition(d.edition);
     biz.choice = d.choice;
     const url = h('input', { type: 'text', id: 'biz-url', value: BIZ.url, placeholder: 'https://team.example.com:8443', spellcheck: 'false', 'aria-label': 'The team’s address' });
     const code = h('input', { type: 'text', id: 'biz-code', value: BIZ.code, placeholder: 'The join code from the team page', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Join code' });
+    const fingerprint = h('input', { type: 'text', id: 'biz-fingerprint', value: BIZ.fingerprint, placeholder: 'Server fingerprint (from your admin’s Settings page)', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Server fingerprint (from your admin’s Settings page)' });
     url.addEventListener('input', () => { BIZ.url = url.value; });
     code.addEventListener('input', () => { BIZ.code = code.value; });
+    fingerprint.addEventListener('input', () => { BIZ.fingerprint = fingerprint.value; });
     const need = d.installed ? null : row('The team server is a separate package', null,
       'The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.', null);
     const server = row('Run the team server on this computer', d.choice === 'server' ? 'Set up' : null,
@@ -3191,10 +3193,10 @@
         h('p', { class: 'ink-2', text: `Keepfold will make ${d.root}, start the team server on this computer and show the link that sets up the first admin.` })],
       () => job('/api/business/server', {})), 'btn lit', { disabled: !d.installed })]);
     const join = !d.installed || d.join ? row('Join a team', d.choice === 'joined' ? 'Joined' : null,
-      'Paste the team’s address and the join code its admin gave you. Your AI apps then use the team’s memory.',
-      [btn('Join', () => job('/api/business/join', { url: BIZ.url, code: BIZ.code }), 'btn lit', { disabled: !d.installed })])
+      'Paste the team’s address, the join code and the server fingerprint its admin gave you. Your AI apps then use the team’s memory.',
+      [btn('Join', () => job('/api/business/join', { url: BIZ.url, code: BIZ.code, fingerprint: BIZ.fingerprint }), 'btn lit', { disabled: !d.installed })])
       : row('Join a team', null, 'Coming in this release.', null);
-    const joinFields = d.installed && d.join ? h('div', { class: 'pad field' }, url, code) : null;
+    const joinFields = d.installed && d.join ? h('div', { class: 'pad field' }, url, code, fingerprint) : null;
     const solo = row('Just me for now', d.choice === 'solo' ? 'Chosen' : null,
       'Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready.',
       [btn('Just me for now', () => post('/api/business/solo', {}, () => { toast.ok('Saved.'); load('business'); }))]);

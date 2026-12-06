@@ -489,6 +489,9 @@ def main() -> None:
         run(raw)
         return  # exit 0, nothing on stdout
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
+        if joined_team():  # a joined team primes through `keepfold business hook`: never twice
+            read_stdin()
+            return
         from keepfold import brain_client
         raw, pending = read_stdin(), None
         start = time.monotonic()
@@ -526,6 +529,13 @@ def main() -> None:
         return
     from keepfold.cli import app
     app()
+
+
+def joined_team() -> bool:
+    """This computer joined a team (`keepfold business join` wrote ~/.keepfold/team.json): the
+    apps' prompt hooks run `keepfold business hook`, and the Claude Code plugin's own local
+    `prime-hook` stays silent so one prompt is primed once, by the team."""
+    return (Path.home() / ".keepfold" / "team.json").is_file()
 
 
 def utf8_stdio() -> None:

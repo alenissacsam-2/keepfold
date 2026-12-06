@@ -226,6 +226,7 @@ def test_every_config_write_follows_a_shown_plan():
         (t, "Rules.apply", "_rule_write"), (t, "Rules.remove", "_rule_write"),
         (t, "refresh_rules", "_rule_write"), (t, "_mig_old_rule", "_rule_write"),
         (t, "Hooks.apply", "_hook_write"), (t, "Hooks.remove", "_hook_write"),
+        (t, "ClaudeCode._team_hooks", "_hook_write"),  # C3: a joined team's hooks, via apply/remove
         ("app/routes/setup.py", "SetupRoutes.connect_undo", "undo_last")}
     assert _callers({"apply_all", "refresh_rules", "migrate_old_entries", "_rule_write",
                      "_hook_write", "undo_last"}) == entry

@@ -97,17 +97,25 @@ def capture(job, fn, *args, **kwargs) -> dict:
     return {"ok": ok, "lines": lines[-300:]}
 
 
-def run_proc(job, args: list[str], env: dict | None = None) -> dict:
+def run_proc(job, args: list[str], env: dict | None = None, input: bytes | None = None) -> dict:
     """Run a command (a download or an install) with its output as the progress line; Cancel
     terminates it and everything it started (`_proc.Tree`). {"ok", "cancelled", "lines"}.
-    `env`: the child's environment (default ours)."""
+    `env`: the child's environment (default ours). `input`: bytes for its stdin (a secret that
+    must not be an argument: the process list and the job's "running:" line show those)."""
     job.say("running: " + subprocess.list2cmdline(args))
     try:
         p = _popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                   stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, env=env,
+                   stdin=subprocess.DEVNULL if input is None else subprocess.PIPE,
+                   creationflags=NO_WINDOW, env=env,
                    start_new_session=True)  # POSIX: its own process group, for Cancel
     except OSError as e:
         raise ValueError(f"could not start {args[0]}: {e}") from None
+    if input is not None:
+        try:
+            p.stdin.write(input)
+            p.stdin.close()
+        except OSError:  # the child exited without reading it: its exit code tells
+            pass
     tree = job.proc = Tree(p)
     lines, buf = [], b""
     read = getattr(p.stdout, "read1", None) or p.stdout.read
