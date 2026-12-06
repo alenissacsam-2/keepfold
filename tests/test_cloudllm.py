@@ -10,7 +10,7 @@ import pytest
 from test_browse_sites import OWNER, hist, imp, vault  # noqa: F401  (fixtures)
 
 from keepfold import browse_serve as bs
-from keepfold import cloudllm, localllm
+from keepfold import cloudllm, egress, localllm
 from keepfold.vault import Vault
 
 CONFIG = {"cloudllm": {"provider": "openai", "model": "gpt-x", "api_key_env": "TEST_CLOUD_KEY"}}
@@ -180,9 +180,9 @@ def test_requests_off_the_configured_https_host_are_refused(key, opener):
 
 
 def test_redirects_are_refused():
-    assert any(isinstance(h, localllm._NoRedirect) for h in cloudllm._OPENER.handlers)
+    assert any(isinstance(h, egress.NoRedirect) for h in cloudllm._OPENER.handlers)
     with pytest.raises(urllib.error.HTTPError):
-        localllm._NoRedirect().redirect_request(
+        egress.NoRedirect().redirect_request(
             type("R", (), {"full_url": "https://x.org"})(), None, 302, "", {}, "https://y.org")
 
 

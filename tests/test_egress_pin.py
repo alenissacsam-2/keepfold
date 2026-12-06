@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import cloudllm, egress, localllm
+from keepfold import cloudllm, egress
 
 ROOT = Path(__file__).resolve().parent.parent
 EE_SRC = ROOT / "ee" / "keepfold_business" / "src" / "keepfold_business"
@@ -218,7 +218,7 @@ def test_the_first_unreachable_address_falls_through_to_the_next(monkeypatch):
 
 def test_no_proxy_and_no_redirect_handlers():
     o = egress.opener()
-    assert any(isinstance(h, localllm._NoRedirect) for h in o.handlers)  # one class, shared
+    assert any(isinstance(h, egress.NoRedirect) for h in o.handlers)  # one class, shared
     assert not [h for h in o.handlers if isinstance(h, urllib.request.ProxyHandler) and h.proxies]
     # the default redirect, file, ftp and data handlers are gone, not just joined by new ones
     kinds = [type(h) for h in o.handlers]

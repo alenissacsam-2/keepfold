@@ -201,9 +201,8 @@ def test_a_trickling_answer_hits_the_total_deadline(monkeypatch):
 
 
 def test_no_proxy_and_no_redirects():
-    from keepfold.localllm import _NoRedirect
     handlers = egress._OPENER.handlers
-    assert any(isinstance(h, _NoRedirect) for h in handlers)
+    assert any(isinstance(h, core.NoRedirect) for h in handlers)
     # ProxyHandler({}) replaces the default one (which reads the system proxy) and, having no
     # proxies, registers nothing: no request can go through a proxy
     assert not [h for h in handlers if isinstance(h, urllib.request.ProxyHandler) and h.proxies]

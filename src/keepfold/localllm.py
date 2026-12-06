@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from keepfold.egress import NoRedirect as _NoRedirect  # a redirect is an error (R75)
+from keepfold import egress
 
 _REFUSED = "localllm: only a loopback runner is allowed"
 _CLOUD = "localllm: a cloud model is refused; browsing never leaves this machine"
@@ -40,7 +40,10 @@ _TIMEOUT = 30
 # an OpenAI-compatible runner gets room for a reasoning model's thinking before the answer
 _OA_TOKENS = {"classify": 600, "summarise": 800, "site": 900}
 
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+# no proxy, no redirect, no file/ftp/data; plain http to an address `_check_url` found loopback
+# (the pin would refuse link-local and metadata addresses even if one got past it)
+_OPENER = egress.opener()
+_POLICY = egress.Policy(public_only=False, allow_http=True)
 
 
 def _check_url(url: str) -> str:
@@ -75,6 +78,7 @@ def _request(url: str, body: dict | None, timeout: float) -> dict:
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(
         url, data=data, headers={"Content-Type": "application/json"} if data else {})
+    req.policy = _POLICY
     with _OPENER.open(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
 
@@ -248,6 +252,7 @@ class Runner:
                     "temperature": temperature, "max_tokens": max_tokens}
         req = urllib.request.Request(_check_url(url), data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
+        req.policy = _POLICY
         strip = _ThinkStrip()
         try:
             with _OPENER.open(req, timeout=timeout) as resp:

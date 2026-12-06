@@ -687,3 +687,17 @@ def test_lms_is_found_without_exe_and_on_path(tmp_path, monkeypatch):
     (plain.parent / "lms.exe").write_bytes(b"")
     assert localllm._lms_exe({}) == plain.parent / "lms.exe"
     assert localllm._lms_exe({"lms": str(tmp_path / "gone" / "lms.exe")}) is None
+
+
+def test_the_opener_refuses_file_and_link_local_even_for_a_local_runner():
+    import urllib.error
+    import urllib.request
+
+    from keepfold import egress
+    with pytest.raises(egress.EgressDenied):  # no file handler
+        localllm._OPENER.open(urllib.request.Request("file:///etc/hosts"), timeout=1)
+    req = urllib.request.Request("http://169.254.169.254/latest")  # the policy is public_only=False
+    req.policy = localllm._POLICY
+    with pytest.raises(urllib.error.URLError) as e:  # urllib wraps a refused connect
+        localllm._OPENER.open(req, timeout=1)
+    assert e.value.reason.reason == "link_local"
