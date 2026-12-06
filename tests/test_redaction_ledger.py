@@ -490,6 +490,108 @@ def test_a_forget_that_stops_half_way_is_finished_by_the_periodic_pass(root, mon
     assert forget.reapply_due(v) == {}  # and once
 
 
+def test_a_live_id_that_holds_forgotten_words_is_never_mangled(root):
+    v = Vault(root)
+    EventLog(v).append(session="cli", kind="log", source="self", fields={"payload": {
+        "kind": "note_saved", "text": "x"}})
+    ps = {"Farah Siddiqui"}
+    tombstone.add(v, tombstone.phrases(ps, ps))
+    live = {"kind": "chat_saved", "pages": ["farah-siddiqui-sessions"], "change": {
+        "tool": "patch", "id": "farah-siddiqui-sessions", "kind": "note", "op": "add",
+        "update_of": {"page": "farah-siddiqui-sessions"}},
+        "see": "[[farah-siddiqui-sessions]] and notes/farah-siddiqui-sessions.md"}
+    eid = "01KZZZZZZZZZZZZZZZZZZZZZ10"
+    _raw_event(root, "cli.sync-conflict-1.jsonl", "t", live, eid)
+    got = next(e["payload"] for e in EventLog(v).iter_events() if e["id"] == eid)
+    assert got["pages"] == ["farah-siddiqui-sessions"]  # read
+    assert got["change"]["id"] == "farah-siddiqui-sessions"
+    assert got["change"]["update_of"]["page"] == "farah-siddiqui-sessions"
+    assert got["see"] == live["see"]
+    forget.reapply(v)
+    disk = (root / "events" / "2026" / "12" / "cli.sync-conflict-1.jsonl").read_text("utf-8")
+    assert "farah-siddiqui-sessions" in disk and "[forgotten]-" not in disk  # and on disk
+    # a slug that is all forgotten words is still text; a longer id is not
+    t = tombstone.Tombstone({f"{p}:{tombstone._mac(KEY, d)}"
+                             for p, d in tombstone.phrases({"Royal Enfield"}, {"Royal Enfield"})},
+                            [KEY])
+    assert t.redact("royal-enfield") == tombstone.MARK
+    assert t.redact("royal-enfield-mods") == "royal-enfield-mods"
+    assert t.redact("see [[royal-enfield-mods]]") == "see [[royal-enfield-mods]]"
+
+
+def test_an_export_never_holds_a_forgotten_phrase_in_claims_levels_or_text_files(
+        root, tmp_path):
+    v = Vault(root)
+    v.create_note("note", "bike-notes", {"title": "Bike notes"}, f"# Bike\n\nmy {PHRASE}\n")
+    forget.forget(v, "bike-notes", also=(PHRASE,))
+    (root / "resources").mkdir(exist_ok=True)
+    (root / "resources" / "raw.txt").write_text(f"clip: {PHRASE}\n", "utf-8")
+    (root / "resources" / "data.json").write_text(json.dumps({"t": PHRASE}), "utf-8")
+    p = root / "me" / "profile.md"
+    p.write_text(p.read_text("utf-8") + f"- Rides a {PHRASE} daily ^c-abcde\n", "utf-8")
+    v.create_note("concept", "bike-concept", {"title": f"About {PHRASE}"}, "# c\n")
+    out = tmp_path / "out"
+    export_notes.export(v, out, list(EventLog(v).iter_events()), datetime.now(UTC))
+    assert _holding(out) == []
+    assert (out / "resources" / "raw.txt").is_file() and (out / "claims.jsonl").is_file()
+    # the claim line itself, forgotten by its id, is left out whole
+    tombstone.add(v, [tombstone.claim_entry("profile", "c-abcde")], "line")
+    export_notes.export(v, tmp_path / "out2", [], datetime.now(UTC))
+    assert "c-abcde" not in (tmp_path / "out2" / "claims.jsonl").read_text("utf-8")
+
+
+def test_the_synced_sweep_commits_only_what_it_wrote(root, tmp_path, monkeypatch):
+    import subprocess
+    v = Vault(root)
+    v.create_note("note", "bike-notes", {"title": "Bike notes"}, f"# Bike\n\nmy {PHRASE}\n")
+    forget.forget(v, "bike-notes", also=(PHRASE,))
+    _raw_event(root, "cli.sync-conflict-2.jsonl", f"B rode {PHRASE}", None,
+               "01KZZZZZZZZZZZZZZZZZZZZZ20")
+    keys = tombstone.export_keys()
+    _device(monkeypatch, tmp_path / "b-home")
+    tombstone.import_keys(keys)
+    server = Vault(root)  # the one a running server holds
+    server.create_note("note", "live-session-note", {"title": "Live"}, "# live\n\nby the session\n")
+    forget.sweep_synced(server, wait=False).join(120)
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True).stdout
+    assert "keepfold: forget (synced)" in git("log", "-3", "--format=%s")
+    assert "live-session-note" not in git("show", "--name-only", "--format=%s", "HEAD")
+    assert "?? notes/" in git("status", "--short")  # the session's own file stays uncommitted
+
+
+def test_a_sweep_that_loses_the_race_skips_and_a_running_forget_keeps_its_mark(
+        root, tmp_path, monkeypatch):
+    v = Vault(root)
+    forget.forget(v, _seed(v), also=(PHRASE,))
+    _raw_event(root, "cli.sync-conflict-3.jsonl", f"B rode {PHRASE}", None,
+               "01KZZZZZZZZZZZZZZZZZZZZZ30")
+    keys = tombstone.export_keys()
+    _device(monkeypatch, tmp_path / "b-home")
+    tombstone.import_keys(keys)
+    with Vault(root).job_lock(forget.SWEEP_LOCK, 1, "held"):  # another server is sweeping
+        assert forget.sweep_synced(v) == {}
+    assert _holding(root)  # nothing was swept by the loser
+    tombstone.PENDING[v.root] = ["01FORGETINFLIGHT"]  # a forget of this process, mid sweep
+    forget.reapply(v)  # the periodic pass runs meanwhile
+    assert tombstone.PENDING[v.root] == ["01FORGETINFLIGHT"]  # still pending: not marked early
+    tombstone.PENDING.clear()
+    assert forget.sweep_synced(v) and _holding(root) == []
+
+
+def test_an_unreadable_forget_record_is_left_as_it_is(root, monkeypatch):
+    v = Vault(root)
+    pid = _seed(v)
+    backup.backup(root)  # stamps the vault, so its record has a name
+    forget.forget(v, pid, also=(PHRASE,))
+    (mirror,) = (Path.home() / ".keepfold" / tombstone.MIRROR).glob("*.jsonl")
+    before = mirror.read_text("utf-8")
+    monkeypatch.setattr(tombstone.atomic, "read_text", lambda *a, **k: "")  # refused every try
+    forget.forget(v, "lc-1")
+    assert mirror.read_text("utf-8") == before  # not rewritten from nothing
+
+
 def test_a_key_made_without_hard_links_is_never_replaced(monkeypatch):
     def no_link(a, b):
         raise OSError("no hard links here")

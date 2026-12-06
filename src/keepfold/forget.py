@@ -85,6 +85,7 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # the snapshot is written again; watch-files.json keys each watched file by its path, and a
 # dropped key would read the file as new and bring a forgotten page back (`left` says so)
 UNSWEPT = ("index-snapshot.json", "watch-files.json")
+SWEEP_LOCK = ".keepfold/redact-sweep.lock"  # `sweep_synced`: one sweep at a time per vault
 APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids applied here}
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
 NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
@@ -614,7 +615,7 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     out.update(_walk(vault, lambda ev: tomb.event(ev) if isinstance(ev, dict)
                      else tomb.redact(ev), _Gone(tomb, False), _Gone(tomb, True), frozenset(),
                      None, None))
-    fin = _finish(vault)
+    fin = _finish(vault, mark=False)
     fin.pop("index")
     return {k: n for k, n in (out + Counter(fin)).items() if n}
 
@@ -666,13 +667,23 @@ def sweep_synced(vault: Vault, wait: bool = True) -> threading.Thread | dict:
     afterwards. Never raises: a failed sweep is logged and the next pass tries again. `wait`
     False: in a daemon thread (the MCP server's start must not wait for it); the thread."""
     def run() -> dict:
+        # a Vault of its own: the caller's (the MCP server's) `written` map holds the live
+        # session's files, which this commit must never take. One sweep at a time per vault:
+        # servers that start together skip it when another holds the lock.
+        own = Vault(vault.root)
         try:
-            out = reapply_due(vault)
-            if out and vault.writes:
-                from keepfold import session
+            with own.job_lock(SWEEP_LOCK, 0.2, "another sweep runs"):
+                out = reapply_due(own)
+                if out and own.writes:
+                    from keepfold import session
 
-                session._commit(vault, "keepfold: forget (synced)", vault.wrote_since(0))
+                    session._commit(own, "keepfold: forget (synced)", own.wrote_since(0))
             return out
+        except VaultError as e:
+            if e.code == "busy":
+                return {}
+            log.warning("forget: the synced forgets were not applied (%s)", e)
+            return {}
         except Exception as e:  # noqa: BLE001 - a sweep is never worth a crash
             log.warning("forget: the synced forgets were not applied (%s)", e)
             return {}
@@ -807,9 +818,11 @@ def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
 
 # ---- finishing ------------------------------------------------------------------------------
 
-def _finish(vault: Vault) -> dict:
+def _finish(vault: Vault, mark: bool = True) -> dict:
     """The index snapshot written again from the pages as they are, the vectors of pages that
-    went or changed deleted, the SQLite stores compacted, damaged copies of them deleted."""
+    went or changed deleted, the SQLite stores compacted, damaged copies of them deleted. `mark`:
+    the forget this process runs is applied now (a `reapply` is not that forget: it leaves the
+    mark to the forget in flight)."""
     from keepfold import quarantine, semantic
     from keepfold.catalog import Catalog
     from keepfold.events import EventLog
@@ -820,7 +833,7 @@ def _finish(vault: Vault) -> dict:
     EventLog(vault).settle()
     idx = Index(vault, Catalog.load(vault))
     idx.save_snapshot()
-    if ids := tombstone.PENDING.pop(vault.root, None):  # the forget's sweep ended: applied here
+    if mark and (ids := tombstone.PENDING.pop(vault.root, None)):  # its sweep ended: applied
         mark_applied(vault, ids)
     return {"snapshot": 1, "vectors": semantic.prune(vault),  # VACUUM: its own DB lock only
             "compacted": sum(_compact(p) for p in _stores(vault.root, DBS)),

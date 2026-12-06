@@ -38,6 +38,10 @@ from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, 
 FOLDERS = (*dict.fromkeys(Vault.KIND_DIRS.values()), CHAT_ARCHIVE)
 ASK = " (ask)"
 PEOPLE = Vault.KIND_DIRS["person"]  # its files are private as its pages are
+# raw files copied as text, so a forgotten phrase is redacted in them too (a PDF or an image is
+# copied as it is)
+TEXTY = frozenset({".txt", ".json", ".jsonl", ".csv", ".tsv", ".yaml", ".yml", ".xml", ".html",
+                   ".htm", ".ics", ".org", ".rst", ".log"})
 _LINK = re.compile(r"\[\[([^\[\]|#^]+)(?:[#^][^\[\]|]*)?(?:\|([^\[\]]*))?\]\]")
 _LABEL_DROP = re.compile(r'[\[\]"\\\r\n]')  # a label stays one line, valid inside YAML quotes
 _CSV_LEAD = ("=", "+", "-", "@", "\t", "\r")  # a spreadsheet would read these as a formula
@@ -214,7 +218,8 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
                     pages.setdefault(p.stem, (rel, str(note.fields.get("title") or p.stem)))
                 plan.append((p, rel, md))
     out = {rel for _, rel, _ in plan}
-    rows = [r for r in claims.tiers(vault, events) if f"me/{r['page']}.md" in out]
+    rows = [r for r in claims.tiers(vault, events) if f"me/{r['page']}.md" in out
+            and not (tomb and tomb.claim(r["page"], r["id"]))]
     asks: dict[str, list[dict]] = {}
     for r in rows:
         if _ask(r):
@@ -230,6 +235,8 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
                 if plain_links:
                     text = _plain(text, rel, pages)
                 data = tomb.redact(text, lines=True).encode("utf-8")
+            elif tomb and p.suffix.lower() in TEXTY:  # a raw text file: the same, as its text
+                data = tomb.redact(data.decode("utf-8"), lines=True).encode("utf-8")
         except (OSError, UnicodeDecodeError):
             n["unreadable"] += 1
             continue
@@ -252,13 +259,13 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
             _write(dest / p.relative_to(root), data)
             n["event_files"] += 1
     _write(dest / "claims.jsonl", "".join(json.dumps({
-        "page": r["page"], "id": r["id"], "text": claims.bare(r["text"]),
+        "page": r["page"], "id": r["id"], "text": tomb.redact(claims.bare(r["text"])),
         "status": "guess" if _ask(r) else "confirmed" if r["tier"] == "confirmed" else "yours",
         "since": claims.since(r["text"]),
         "until": m[1] if (m := claims._UNTIL.search(r["text"])) else None},
         ensure_ascii=False) + "\n" for r in rows).encode("utf-8"))
     n["claims"] = len(rows)
-    text, n["concepts"] = _levels(vault, events, now, out)
+    text, n["concepts"] = _levels(vault, events, now, out, tomb)
     _write(dest / "levels.csv", text.encode("utf-8"))
     _write(dest / "README.txt", _readme(now, n, include_private).encode("utf-8"))
     return {"dest": str(dest), **{k: n[k] for k in (
@@ -266,8 +273,10 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
         "event_files", "events_left_out")}}
 
 
-def _levels(vault: Vault, events: list[dict], now: datetime, out: set[str]) -> tuple[str, int]:
-    """(levels.csv, its rows): the exported concepts' states, as `keepfold replay` computes."""
+def _levels(vault: Vault, events: list[dict], now: datetime, out: set[str],
+            tomb: tombstone.Tombstone) -> tuple[str, int]:
+    """(levels.csv, its rows): the exported concepts' states, as `keepfold replay` computes;
+    a title is redacted by `tomb` like any text."""
     from keepfold import planner
 
     states, _ = planner.current_states(vault, local_day(now), events=events)
@@ -280,7 +289,8 @@ def _levels(vault: Vault, events: list[dict], now: datetime, out: set[str]) -> t
             continue
         st = states.get(note.id)
         w.writerow([_cell(x) for x in (
-            note.id, note.fields.get("title") or note.id, st.state if st else "not_started",
+            note.id, tomb.redact(str(note.fields.get("title") or note.id)),
+            st.state if st else "not_started",
             st.next_due if st else None, st.last_seen if st else None,
             st.attempts if st else 0)])
         rows += 1

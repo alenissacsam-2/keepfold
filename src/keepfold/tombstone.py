@@ -251,17 +251,14 @@ def _mint() -> bytes:
             os.link(tmp, p)
         except FileExistsError:
             pass
-        except OSError:  # a file system without hard links: made in place, never over a key
-            try:
-                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(
-                    os, "O_BINARY", 0), 0o600)
-            except FileExistsError:
-                pass
-            else:
-                with os.fdopen(fd, "wb") as f:
-                    f.write(tmp.read_bytes())
-                    f.flush()
-                    os.fsync(f.fileno())
+        except OSError:  # a file system without hard links: the finished temp file is renamed
+            # into place (a rename never fails half way, so no half-written key is ever read);
+            # Windows refuses to rename over a key, and elsewhere an existing one is checked for
+            if not p.exists():
+                try:
+                    os.rename(tmp, p)
+                except FileExistsError:
+                    pass
     finally:
         tmp.unlink(missing_ok=True)
     return keys()[-1]
@@ -336,16 +333,29 @@ class Tombstone:
             return MARK
         spans = self._id_spans(text) if self._ids else []
         if any(self.sizes.values()):
-            spans += self._phrase_spans(text, chat)
+            spans += self._whole_ids(text, self._phrase_spans(text, chat))
         runs: list[list[int]] = []  # overlapping spans ("Royal Enfield", "Enfield Hunter") as one
         for a, b in sorted(spans):
             if runs and a <= runs[-1][1]:
                 runs[-1][1] = max(runs[-1][1], b)
             else:
                 runs.append([a, b])
+        if runs and ID_RE.fullmatch(text) and runs != [[0, len(text)]]:
+            return text  # a live id that merely holds forgotten words (`farah-siddiqui-sessions`)
         for a, b in reversed(runs):
             text = text[:a] + MARK + text[b:]
         return text
+
+    @staticmethod
+    def _whole_ids(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+        """`spans` without those that lie inside the id of a link or a path in `text` and do
+        not cover all of it: `[[farah-siddiqui-sessions]]` is a live page's link, however many
+        forgotten words its id holds (a forgotten page's own id is caught by `_id_spans`)."""
+        if not spans:
+            return spans
+        ids = [m.span(g) for m in LINK.finditer(text) for g in (1, 2, 3) if m.group(g)]
+        return [s for s in spans if not any(
+            p[0] <= s[0] and s[1] <= p[1] and s != p for p in ids)]
 
     def _id_spans(self, text: str) -> list[tuple[int, int]]:
         return [m.span() for m in LINK.finditer(text)
@@ -635,12 +645,16 @@ def mirror(vault: Vault) -> None:
     if (vid := _vault_id(vault)) is None or (p := mirror_file(vid)) is None:
         return
     with vault.lock():
+        old = atomic.read_text(p)
+        if not old and p.exists():  # unreadable (read_text gives "" after repeated refusals)
+            log.warning("the forget record %s cannot be read now; left as it is", p)
+            return
         have = {e["id"] for e in mirrored(vid)}
         new = [e for e in ledger(vault) if e["id"] not in have]
         if not new:
             return
         p.parent.mkdir(parents=True, exist_ok=True)
-        atomic.replace(p, atomic.read_text(p) + "".join(
+        atomic.replace(p, old + "".join(
             json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n" for e in new))
 
 
