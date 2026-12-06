@@ -14,7 +14,7 @@ Hermes Agent runs on your computer and keeps its own small memory files. Keepfol
 mcp_servers:
   keepfold:
     command: C:\Users\you\AppData\Local\Programs\Keepfold\bin\keepfold.exe
-    args: [mcp, --vault, D:\Notes]
+    args: [mcp, --vault, C:\Users\you\Notes]
 ```
 
 Then paste the [instructions text](CONNECT.md#the-instructions-to-paste) into `SOUL.md` in the same folder.

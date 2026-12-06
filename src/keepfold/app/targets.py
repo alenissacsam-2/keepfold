@@ -752,8 +752,8 @@ class Codex(Hooks, Rules, CodexToml):
 
 
 def hermes_home() -> Path:
-    """Hermes's home folder, as Hermes picks it. Facts, read in the MIT clone D:\\tmp\\skills-src\\
-    hermes-agent: hermes_constants.py `get_hermes_home` (the HERMES_HOME env var first, expanded
+    """Hermes's home folder, as Hermes picks it. Facts, read in the MIT hermes-agent source:
+    hermes_constants.py `get_hermes_home` (the HERMES_HOME env var first, expanded
     with expandvars and expanduser as `_expand_hermes_home` does) and
     `_platform_default_hermes_home`
     (win32: %LOCALAPPDATA%\\hermes; elsewhere ~/.hermes). The docs name ~/.hermes on every OS
