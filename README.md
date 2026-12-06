@@ -98,6 +98,7 @@ OpenMemory: https://mem0.ai/blog/introducing-openmemory-mcp (2025 announcement: 
   - [Development](#development)
 - [Found a problem?](#found-a-problem)
 - [Thanks](#thanks)
+- [MIT and Business](#mit-and-business)
 - [License](#license)
 
 ## Made for vibe coding
@@ -754,6 +755,15 @@ Keepfold learned from other open-source memory projects. These are the ones an i
 - [Graft](https://github.com/AEndrix03/Graft) and [eidetic](https://github.com/LARIkoz/eidetic): labelling thin matches as weak instead of passing them on as answers. When a search runs on words alone, `keepfold_recall` now marks such hits as weak and names the missing word.
 - [OpenCC](https://github.com/BYVoid/OpenCC): Chinese search uses its Traditional-to-Simplified character table (Apache-2.0), so a Traditional query finds a Simplified note and back.
 
+## MIT and Business
+
+Keepfold has two licenses, and the line between them is a folder.
+
+- **MIT:** everything in `src/keepfold/` and the rest of this repository. That is the app, the student and personal editions, the MCP server, search, the vault format, imports, backup, forget, `keepfold vault release` and the read gate (`seams.py`) that keeps a team's vault closed to anyone the team server has not let in. It is free, and it never needs the Business package.
+- **Keepfold Business License:** only `ee/keepfold_business/`, the separate `keepfold-business` package. It is the team server: sign-in, roles, spaces and grants, the steward queue, the audit trail, the team web pages and the license check. You may read it, try it and develop with it. Running it for a business needs a paid subscription for the active users, and it is free for 30 days and up to 5 users to try. The license text is a draft that a lawyer has not reviewed yet.
+
+The core never imports the Business package. A team vault opened without the team server serves nothing, and `keepfold vault release <path>` turns it back into a plain vault with no key. Your data is never held back: export always works, even when a license has lapsed. [docs/TEAM.md](docs/TEAM.md) explains how to set up and run a team server; [docs/STABILITY.md](docs/STABILITY.md) says what plugins can rely on.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT for everything outside `ee/keepfold_business/`. See [LICENSE](LICENSE). The Business package has its own license, described [above](#mit-and-business).

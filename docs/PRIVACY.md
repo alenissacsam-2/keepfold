@@ -188,6 +188,28 @@ Each line says where it holds.
 - **Location finer than a city**, from location and photo imports. Their coordinates are rounded to about 10 km. Your own notes and calendar keep the places you wrote in them, and browsing keeps the addresses you visit as they are, map links included.
 - **Labels about your health, sexuality, religion or politics.** Keepfold never guesses them. Browsing categories with those names exist only to keep those visits on this computer.
 
+## Team server (Business edition)
+
+Everything above is about Keepfold on your own computer, and none of it changes. This section is only about the team server of the Business edition ([docs/TEAM.md](TEAM.md)), which a firm runs on one of its own machines. If you do not run or join a team server, none of this applies to you.
+
+**Where the data is.** On the firm's server machine, in the team root folder. Nothing goes to Keepfold or to any cloud. The server makes no update check, downloads no model and calls no cloud model. With zero egress on (the default) it refuses any connection outside the private network. The one call it can make is to the firm's own sign-in provider, when someone signs in through it.
+
+**What it stores, and who can read it.**
+- **Spaces.** Each person has a personal space, and each shared space is a vault of plain Markdown and JSONL files. Only that person reads their personal space through the server, and an admin never does while the person is active. A shared space is read by the people granted read, write or steward on it. Being an admin is not a grant to read. Someone who can open the files on the server machine itself can read all of them, which is why the server needs full-disk encryption.
+- **People and grants.** Email, name, role, status and each person's grants are in the server's database. Admins see them on the team pages as names, emails, roles, counts and dates. Admin pages never show page text.
+- **Passwords and sign-in.** A password is kept only as a salted scrypt hash, and the authenticator secret is sealed with a key made from the password, so the database alone gives neither. Web sessions and sign-in links, and the first-admin link, are kept as hashes only. A sign-in link works once and lasts 72 hours.
+- **Tokens.** An AI app's token is shown once to its owner. The server keeps its SHA-256 only, with a label and the dates it was made, last used and revoked. Admins see the list and can revoke any token. The kill switch refuses all of them.
+- **The join code.** It is the same token. On a member's computer it is kept only in `~/.keepfold/team.json`, readable by that account only, and it is deleted by `keepfold business leave`.
+- **The audit trail.** An admin can read it. Each line records what happened, who did it, how, in which space and the result, and never a search query, a title or any page text. A page is recorded only as a keyed hash.
+- **The server log.** Method, path without the query, status, person id and time. Errors are logged by type only.
+- **Exports** are plain zip files in the team root for 7 days, readable by anyone with access to that folder.
+
+**Prompts.** Joining a team points your AI apps at the team server. The hook sends your prompt to the server so it can find related pages, and your AI app's saves go to your personal space there. Prompts from a folder in your `exclude:` list are never sent: your own computer checks the list first. If the server does not answer within 3 seconds, the hook prints a plain reminder instead.
+
+**What the server never reads.** On a request it does not read the home folder of the account it runs under: no chat transcripts, no browsing history, no watched folders, no settings file. It does not serve Chat.
+
+**Limits.** An AI app that you or your firm connects still sees whatever the tools return to it. The team server cannot control what your AI provider does with that. A person with administrator rights on the server machine can read its files, and exports and backups are only as safe as the disk they sit on.
+
 ## Reporting a problem
 
 To report a security or privacy problem, use GitHub's private vulnerability reporting, as [SECURITY.md](../SECURITY.md) explains. Never open a public issue for a privacy bug.

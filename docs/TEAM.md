@@ -1,0 +1,332 @@
+# The team server
+
+This page is for the person who runs a Keepfold team server (the admin) and for the people who join it (members). It covers the Business edition, which is a separate package, `keepfold-business`. The core of Keepfold stays MIT. See [the boundary](../README.md#mit-and-business).
+
+The commands here are the ones the package has today. Where something is not built yet, the page says so.
+
+## What the team server is, and is not
+
+**It is** one program (`keepfold business serve`) on one machine in your office. Your firm's AI apps connect to it with a personal token, and it gives each person:
+- a **personal space**, which only that person can read;
+- access to **shared spaces** they were granted, where an AI app's write waits for a steward to approve it.
+
+Every space is a normal Keepfold vault: Markdown notes and JSONL events in plain files on that machine's disk. You can open, search, back up and take them with you.
+
+**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. It has no SAML, no SCIM and no OAuth sign-in for AI apps yet (see [What is not in 1.0](#what-is-not-in-10)).
+
+**What stays on the machine.**
+- Pages, events, tokens, sign-in data and the audit trail never leave it. The server makes no update check, downloads no model and calls no cloud model.
+- It reads nothing from the home folder of the account it runs under while serving a request: no chat transcripts, no browsing history, no watched folders.
+- The one outside connection it can make is to your own sign-in provider (OIDC), when someone signs in through it. With `zero_egress` on, which is the default, even that is refused unless the provider sits on your private network.
+
+**Zero egress mode.** `zero_egress: true` in `team.yaml` is the default. `serve` then stops any connection to an address outside your private network (loopback, 10.x, 172.16 to 31.x, 192.168.x, link-local and `fc00::/7`). `serve` refuses to start if `team.yaml` names a cloud model or an OIDC issuer outside those ranges. Name lookups go to the computer's own resolver. The search model, if you want one, is downloaded with `keepfold model download` before you start the server.
+
+## Install
+
+On the machine that will be the server:
+
+1. Install Keepfold, then install `keepfold-business` into the same environment. With a `uv tool` install:
+
+```
+uv tool install keepfold --with keepfold-business
+```
+
+   `keepfold-business` always has the same version as Keepfold. If your copy of Keepfold came from a checkout of the repository, install the `ee/keepfold_business` folder of that checkout instead. This route has not been tried on a clean machine yet.
+
+2. Check that the command is there:
+
+```
+keepfold business --help
+```
+
+3. Make the team root, a folder that will hold everything. Give it the names people will use to reach this machine:
+
+```
+keepfold business init /srv/keepfold-team --host keepfold.firm.example --host localhost --port 8443
+```
+
+   `--host` can be repeated, and the first one goes into the links. Without it, `init` uses the computer's name, `localhost` and `127.0.0.1`. The port is 8443 unless you give another. `init` is safe to run again: the team id and the start of the evaluation stay, and it prints a fresh first-admin link each time.
+
+   It prints the team root, the team id, the evaluation dates, the **CA fingerprint** and the first-admin link.
+
+4. Check the machine:
+
+```
+keepfold business doctor /srv/keepfold-team
+```
+
+   `doctor` checks `team.yaml`, disk encryption, TLS and zero egress, and says how to fix what failed.
+
+5. Start the server:
+
+```
+keepfold business serve /srv/keepfold-team
+```
+
+   It runs until you stop it. To start it at boot, print the unit for this operating system and install it yourself. `service` only prints it and never installs anything:
+
+```
+keepfold business service /srv/keepfold-team --print
+```
+
+   On Linux that is a systemd unit, on macOS a launchd plist, on Windows a `schtasks` command.
+
+Developed and tried on Windows. A team server has not been run on a real Mac or Linux machine yet.
+
+### Full-disk encryption
+
+The team root must be on an encrypted disk: BitLocker on Windows, FileVault on a Mac, LUKS (or ZFS encryption) on Linux. If `team.yaml` names a `backup_dir`, that disk must be encrypted too. `serve` refuses to start otherwise, and `doctor` reports a failure. A disk whose state cannot be read counts as not encrypted.
+
+```
+keepfold business serve /srv/keepfold-team --accept-unencrypted-disk
+```
+
+That flag starts the server anyway, shows a warning, and writes the choice to the audit trail. Use it for a test, not for real work. Keepfold does not encrypt the files itself: anyone with an unencrypted disk or backup can read every space.
+
+### team.yaml
+
+The settings are in `team.yaml` in the team root. Edit it and restart `serve`. The keys are:
+
+| Key | Default | What it does |
+|---|---|---|
+| `hosts` | the computer's name, `localhost`, `127.0.0.1` | The names the server answers to. A request for any other name is refused. They also go into the certificate. |
+| `bind` | `0.0.0.0` | The address it listens on. |
+| `port` | `8443` | The HTTPS port. |
+| `tls` | `generated` | `generated` makes its own certificate authority. `files` uses your own certificate. |
+| `tls_cert`, `tls_key` | empty | The PEM files, when `tls` is `files`. |
+| `oidc` | none | Sign-in providers (below). |
+| `zero_egress` | `true` | See above. |
+| `git` | `false` | Whether the vaults use git. Off, because a forget cannot reach git history. |
+| `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
+| `token_ttl_days` | `90` | How long a new token lives by default. |
+| `session_idle_minutes`, `session_hours` | `30`, `8` | When a web sign-in ends: after this much quiet, or this long in all. |
+
+If you change `hosts`, the server makes a new certificate for the new names the next time it starts. The certificate authority stays, so members do not have to trust anything again.
+
+## TLS and trust
+
+The server speaks HTTPS with TLS 1.3 only. With `tls: generated`, `init` makes a certificate authority (CA, valid for 10 years) and a server certificate signed by it. Members' computers pin the CA, so nothing else can pose as your server.
+
+Pinning is only safe if the person checks they pinned the right one. So:
+
+- The **CA fingerprint** (a SHA-256, 32 pairs of hex digits) is printed by `init` and `doctor`, and shown to admins on the **Settings** page of the team pages.
+- Give it to each member **by another route than the server**: say it in person, or send it by a message you already trust. Do not email it from the server.
+- When a member joins, their computer shows the fingerprint it saw and asks if it matches, or checks it against the one they typed. If they differ, nothing is trusted and nothing changes.
+
+With `tls: files`, the Settings page shows the fingerprint of your certificate file instead.
+
+## The first admin
+
+`init` prints a link like `https://keepfold.firm.example:8443/auth/bootstrap#<code>`. Open it in a browser within 72 hours. It works once, makes the first admin, and then stops working. The code sits after the `#`, so browsers do not send it to the server in the address, and it is not in the logs. If it ran out or was used, run `keepfold business init` again for a new one.
+
+The person who opens it chooses an email and, for a local account, a password of at least 12 characters, and sets up an authenticator app. (If you will use OIDC, they can skip the password and sign in through the provider.) The server shows the authenticator's secret as text and as an `otpauth://` link, once. There is no QR image in 1.0: type the secret into the authenticator app.
+
+## People and sign-in
+
+There are two ways to sign in to the team pages. They can be used together.
+
+**Local accounts.** A password (at least 12 characters) and a code from an authenticator app (TOTP). Both are needed every time. After 5 wrong tries in a row the account is locked for 15 minutes. Every refusal reads the same, so a sign-in does not tell anyone which accounts exist.
+
+**Your own OIDC provider.** Add it to `team.yaml`:
+
+```
+oidc:
+  - issuer: https://login.firm.example/realms/firm
+    client_id: keepfold
+    client_secret_file: server/oidc-secret.txt
+    name: Firm sign-in
+    domains: [firm.example]
+```
+
+`issuer` must be exactly what the provider puts in its tokens. `client_secret_file` is optional and is a path inside the team root. `name` and `domains` are optional. Register `https://<your host and port>/auth/oidc/callback` with the provider. People are matched by the provider's issuer and subject, never by email alone. A first sign-in matches only a person an admin already added, with that exact email, when the provider says the email is verified. Nobody is created by signing in.
+
+### Adding a person
+
+On the **People** page, an admin adds a person with an email, a name and a role. The person is *invited*: they take a seat at their first sign-in.
+
+- **With local accounts** (no `oidc` in `team.yaml`), adding a person shows a one-time sign-in link, `https://<host>/auth/invite#<code>`. Send it to them. It works once and lasts 72 hours. They open it, set a password and an authenticator, and they are in. Only a hash of the code is kept, and a new link for the same person cancels the old one.
+- **With OIDC**, the provider signs people in, so there is no link.
+
+### New sign-in link: the reset
+
+For someone who lost their phone or forgot their password, the admin uses **New sign-in link** on the People page. It switches off that person's password and authenticator, signs them out of the pages, and makes a new one-time link. Their **AI app tokens keep working**: revoke those separately if the phone was stolen, on the Tokens and kill switch page. You cannot do this to your own account from the pages.
+
+### The command line
+
+On the server machine you can do the same without a browser. The commands take `--root <team root>`, or the `KEEPFOLD_TEAM_ROOT` environment variable, or work in the current folder if it is the team root.
+
+```
+keepfold business users add ana@example.com --name Ana --role member --root /srv/keepfold-team
+keepfold business users list --root /srv/keepfold-team
+keepfold business users link ana@example.com --root /srv/keepfold-team
+keepfold business users role ana@example.com viewer --root /srv/keepfold-team
+keepfold business users disable ana@example.com --root /srv/keepfold-team
+keepfold business users enable ana@example.com --root /srv/keepfold-team
+```
+
+`users link` prints the one-time link, for a first sign-in or a reset. It is also how **the only admin gets back in** after losing their phone: run it on the server machine for your own email. Anyone who can run commands on that machine can do this, which is why the machine itself must be locked down.
+
+`users add` from the command line makes the person *active* at once, so they take a seat now. The web page invites instead.
+
+## Roles, spaces and grants
+
+**Roles** are set per person:
+- **admin** manages people, spaces, grants, tokens, retention, the audit trail, exports, the license and the kill switch. An admin does **not** read spaces by being admin: reading a space needs a grant, like anyone else. An admin cannot change their own role or status, so a team is never left without one.
+- **member** can read and write where granted, and has a personal space.
+- **viewer** can only read in shared spaces, whatever the grant says. Their personal space stays writable.
+
+**Spaces.** A shared space has an id (lowercase letters, digits, `-` and `.`; not `users`, `server` or one starting `u-`) and a name. Create one on the **Spaces and access** page. A space id is never reused. Shared spaces hold notes, resources, projects, decisions and loops, and no personal `me/` pages. In 1.0 a space cannot be deleted from the pages.
+
+**Grants** give a person (or **Everyone**) one of three levels, each including the ones before:
+- **read**: search and read the space;
+- **write**: also propose pages and changes;
+- **steward**: also approve or reject proposals, and undo an approval.
+
+A change takes effect on the person's next call, not on a timer.
+
+### The steward queue and receipts
+
+An AI app's write to a shared space does not go in directly. It becomes a **proposal** in that space's queue. Members see theirs under **My proposals**. A steward sees the space's proposals on the **Queue** page: they can edit a proposal, approve it, or reject it. Approving runs the normal write, stamped with the proposer's name. A rejected proposal's text is deleted.
+
+Each approval shows up as a **receipt** (the **Receipts** page: the last 30 days of what was saved to a space, with an **Undo**).
+
+Limits: 25 open proposals per person and 500 per space. A proposal holds a page of kind note, resource, project, decision or loop, or an edit that appends to a section, sets a field or ticks an item. Text that looks like a secret is refused. Pending text is kept outside the search index, so nothing unapproved is searchable.
+
+### Retention
+
+On the **Spaces and access** page an admin can set **Delete pages after (days)** for a space (1 to 3650). Every 6 hours the server removes pages not changed for that long, by the file's last change time, at most 100 pages per space per pass, and drops old open proposals. It uses the same full forget as `keepfold forget`, and writes a `retention.pass` record to the audit trail. There is no legal hold in 1.0: retention runs whatever the reason a page is kept.
+
+## Tokens and the kill switch
+
+AI apps authenticate with a **token**: `kft_` and 43 characters. A token carries no permissions. What it may see is looked up again on every call, so a revoke or a grant change applies to the very next call.
+
+- A member makes tokens on the **Apps and tokens** page (a label, such as `laptop`, and how many days, up to 366). The token is shown **once**. The server keeps only its SHA-256.
+- Admins see everyone's tokens (never the tokens themselves), with last use, and can revoke any of them.
+- On the command line:
+
+```
+keepfold business token issue ana@example.com --label laptop --days 90 --root /srv/keepfold-team
+keepfold business token list --live --root /srv/keepfold-team
+keepfold business token revoke t-01example --root /srv/keepfold-team
+keepfold business token revoke --user ana@example.com --root /srv/keepfold-team
+keepfold business token revoke --all --root /srv/keepfold-team
+```
+
+**The kill switch** refuses every token at once, until you resume. Use it if you think a token leaked or an AI app misbehaves.
+- On the **Tokens and kill switch** page, type `STOP` and press the button. Everyone is signed out of the pages, you too. People can sign in again; their AI apps stay stopped. **Resume access** turns it off.
+- On the command line:
+
+```
+keepfold business kill on --root /srv/keepfold-team
+keepfold business kill status --root /srv/keepfold-team
+keepfold business kill off --root /srv/keepfold-team
+```
+
+The command-line `kill on` stops the AI app tokens. Only the page version also signs people out of the pages.
+
+## Joining from a member's computer
+
+You need three things from your admin: the team's address (`https://...`), a **join code**, and the **CA fingerprint** (said to you by another route). The join code is a token you make yourself on the team pages, on **Apps and tokens**. Copy it when it is shown: it is shown once.
+
+**In the Keepfold app:** open the **Business** screen, **Join a team**, and paste the address, the join code and the fingerprint.
+
+**In a terminal:**
+
+```
+keepfold business join https://keepfold.firm.example:8443 --fingerprint AB:CD:...
+```
+
+The join code is read from standard input, never from the command line: a terminal asks for it without showing it, or you can pipe it in. Without `--fingerprint`, the command shows what it saw and asks you to confirm it matches.
+
+Joining:
+1. fetches the server's certificates and pins only the one whose fingerprint you confirmed;
+2. checks the code with the server;
+3. writes `~/.keepfold/team.json` (the address, the code and the pinned certificate), readable by your account only;
+4. points each installed AI app's Keepfold entry at `keepfold business bridge`, and its prompt hook at `keepfold business hook`. Every file it changes is backed up first.
+
+While you are joined, your AI apps use the team server's Keepfold, including your personal space there, instead of the Keepfold on your own computer. Your own vault is not touched, and not used by those apps until you leave.
+
+The hook checks your own `exclude:` folders on your computer first. A prompt from an excluded folder is never sent to the server. If the server does not answer within 3 seconds, the hook falls back to a plain reminder, and your chat goes on.
+
+To go back:
+
+```
+keepfold business leave
+```
+
+`leave` puts each AI app's settings back from the backups made when you joined, removes what the join made, and deletes `team.json`. If an app's file changed since, `leave` takes only Keepfold's entries out of it instead of overwriting your changes. Your personal space stays on the server, with the admin's rules; ask the admin to export or remove it.
+
+## The audit trail and exports
+
+The server writes an **audit trail**: one line per sign-in, failed sign-in, token, user or space change, grant, proposal, approval, read, write, export, forget and license change. Each line says what, who, how (web, AI app, command line or the server itself), which space, and the result. It never holds a query, a title or any page text. A page is stored only as a keyed hash, so you can follow one page through the trail without the trail ever naming it. Each line also holds the hash of the line before it, so a changed or removed line shows.
+
+On the **Audit** page admins can filter, **Verify chain** and export. On the server machine:
+
+```
+keepfold business audit verify /srv/keepfold-team
+keepfold business audit list /srv/keepfold-team --action token.create --limit 20
+keepfold business audit export /srv/keepfold-team audit.jsonl --since 2026-12-01
+keepfold business audit trim /srv/keepfold-team --before 2026-06
+```
+
+`trim` removes whole old monthly files; `verify` still passes afterwards. The audit files are in `server/audit/` in the team root, and the key that hashes page ids is in the same folder. Keep a copy of the folder with your backups, or old hashes cannot be matched later.
+
+**Exports.** An export is a zip of one space, made with the core's backup code.
+- Any member can export their **own** personal space (**My export**).
+- A steward of a space, or an admin, can export that space. An admin's export is written to the audit trail as an admin export.
+- Exports sit in `server/exports/` for 7 days and are then deleted. They are plain zips, not encrypted: take the file where it should go, then remove it.
+
+**Export always works**, in every license state, including after the license has lapsed. See [The license](#the-license).
+
+## Forget and removing a person
+
+**Forget a page.** The **Forget** page (admins) removes one page, its events and its caches from every space, and every removed person's space. Write `@space/page-id` to limit it to one space. It cannot be undone, and shows a receipt of where it was removed. Admins and stewards have the right in code; the pages offer it to admins only. Lines a person types as `//forget` in their own notes are swept every hour in every vault.
+
+**Remove a person.** First **Disable** them on the People page (this ends their sign-ins and frees their seat). Then type their email to **Remove** them. The server first zips their personal space into `server/exports/` (kept 7 days), then deletes it, revokes their tokens and grants, drops their open proposals, and erases their email, name and sign-in details. Their id stays, and is never reused. Their pages in shared spaces stay, because they belong to the space. An admin never reads an active person's personal space.
+
+## The license
+
+Keepfold Business is source-available under its own license, not MIT. It is a draft that has not yet been reviewed by a lawyer or named a licensor, so read `ee/keepfold_business/LICENSE` and ask before relying on it.
+
+- **Evaluation:** a new team root runs free for **30 days and up to 5 active users**, with no key and no network call.
+- **After that, with no key:** shared spaces stop being served. Sign-in, the admin pages and every person's personal space keep working.
+- **A key** is a text starting with `KFB1.`, signed offline. It is tied to one team (your team id) and names a number of seats and an expiry date. After it expires there are **14 days of grace**, with a banner. Activating more people than the seats is refused; nobody already active is cut off.
+- **The check is offline.** The server never contacts anyone about the license. It checks at start and once a day. If the computer's clock goes more than a day behind the last time the server saw, the license counts as expired until the clock is right.
+
+```
+keepfold business license status --root /srv/keepfold-team
+keepfold business license install KFB1.... --root /srv/keepfold-team
+keepfold business license install key.txt --root /srv/keepfold-team
+keepfold business license remove --root /srv/keepfold-team
+```
+
+`status` shows the state (evaluation, licensed, grace or expired), the firm, the people counted against the seats, the days left and the **team id** to ask for a key with. Admins can also see this and install a key on the **License** page. The pages show a banner in evaluation, in grace, after expiry, and in the last 30 days of a key.
+
+**Your data is never held back.** In every state, a person can export their own space and admins and stewards can export shared spaces. Every vault is plain Markdown and JSONL on your disk. To turn a team vault back into a plain one that the free core opens with no key and no business package, run `keepfold vault release <path>`. It asks you to type the path to confirm, and from then on no permissions apply to that folder.
+
+The license is a legal and practical boundary, not copy protection. Someone could change the code to skip the check, and the license forbids it.
+
+## Backup and recovery
+
+There is no `backup` command that works yet (`keepfold business backup` is listed, but says it is not built). Until it is:
+
+1. Stop the server.
+2. Copy the **whole team root** to a backup disk that is encrypted: `server/` (the database, the audit trail and its key, the TLS files, the license key), `users/`, `spaces/` and `team.yaml`.
+3. Start the server again.
+
+Do not copy `team.db` while the server runs: it is a database that is being written. To restore, stop the server, put the copy back as the team root, and start it. Keep the copy on a disk as protected as the server's.
+
+If you lose `server/tls/`, members will have to join again, because the certificate authority changes. If you lose the audit key, the trail still verifies, but old page hashes can no longer be matched.
+
+## What is not in 1.0
+
+- OAuth sign-in for AI apps. They use tokens through `keepfold business bridge`. Planned for 1.1.
+- SAML, SCIM, and groups beyond Everyone.
+- Chat, the dashboard and the brain on the team server. The server has no route for them.
+- Connectors that mirror other systems' permissions.
+- Sending the audit trail to a SIEM.
+- Legal hold on retention, two-steward approval, and per-app policy set by the admin.
+- Passphrase-encrypted exports and backups, and a QR code for the authenticator.
+- Encryption by Keepfold itself. It relies on the operating system's full-disk encryption.
+- Deleting a space, a `keepfold business backup`, `export` and `forget` command, and an admin export of a removed person's space from the pages. The pages cover the others, as described above.
+- Running on a real Mac or Linux server has not been tried yet.
