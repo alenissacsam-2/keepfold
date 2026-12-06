@@ -69,8 +69,11 @@ LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # BM25 column weights (id, kind, title, aliases, headings, body): an alias is a name like the
 # title (R13d), so it weighs the same; then hnames and hbody, the Han bigrams of the names and of
-# the rest (textnorm.han_text, empty for pages without Han), weighted like their twins
-BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1, 10, 1)"
+# the rest (textnorm.han_text, empty for pages without Han), weighted like their twins; last the
+# frontmatter `summary`, weighed like the body (3, like headings, flipped
+# a lifecycle reversion question); its Han bigrams and phonetic shadow ride in hbody and
+# phon's body
+BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1, 10, 1, 1)"
 # SEARCH3b: the phonetic shadow of fts (translit.columns), its row sharing the fts rowid: the
 # Latin skeletons of a page's Devanagari and Malayalam words in its names and body, and of its
 # Latin names. A Latin query searches PHON_SCRIPT only, so English never counts twice.
@@ -79,6 +82,8 @@ BM25 = "bm25(fts, 0, 0, 10, 10, 3, 1, 10, 1)"
 PHON_BM25 = "bm25(phon, 0, 10, 1, 10)"
 PHW_BM25 = "bm25(phw)"
 PHON_SCRIPT = "{names body}"
+SNIP_MARK = "\x01"  # opens a matched word in a body snippet; none: the match was not in the body
+SNIP = f"snippet(fts, 5, '{SNIP_MARK}', '\x02', '…', 16)"
 
 # SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
 # word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).
@@ -86,7 +91,7 @@ PHON_SCRIPT = "{names body}"
 # text), so a tokenizer change needs no on-disk rebuild.
 SCHEMA = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
-                                    body, hnames, hbody,
+                                    body, hnames, hbody, summary,
                                     tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
 CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
                                      tokenize="unicode61 remove_diacritics 2");
@@ -660,15 +665,18 @@ class Index:
         domain = str(f.get("domain") or (entry.domain if entry else "") or "")
         self._notes[note.id] = {"kind": note.kind, "title": title, "fields": _plain(f),
                                 "body": note.body}
-        names = (title, " ".join(aliases(f)))
+        names = (title, " ".join(aliases(f)), str(f.get("summary") or ""))
         if (hit := self._derived.get(note.id)) and hit[0] is note.body and hit[1] == names:
             cols, phon, words = hit[2:]
         else:
-            cols = [*map(normalize_for_search, (*names, " ".join(headings), note.body))]
-            cols += [han_text(f"{cols[0]} {cols[1]}"), han_text(f"{cols[2]} {cols[3]}")]
+            cols = [*map(normalize_for_search, (*names[:2], " ".join(headings), note.body))]
+            summ = normalize_for_search(names[2])
+            rest = f"{cols[2]} {summ} {cols[3]}"
+            cols += [han_text(f"{cols[0]} {cols[1]}"), han_text(rest), summ]
             pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
-            *phon, words = pre[1] if pre and pre[0] is note.body else translit.columns(
-                f"{cols[0]} {cols[1]}", f"{cols[2]} {cols[3]}")
+            # shortcut: the snapshot's phon rows hold no summary, so a page with one folds again
+            *phon, words = pre[1] if pre and pre[0] is note.body and not summ else \
+                translit.columns(f"{cols[0]} {cols[1]}", rest)
             self._derived[note.id] = (note.body, names, cols, phon, words)
         rowid = self._rowid[note.id] = self.db.execute(
             f"INSERT INTO fts VALUES (?, ?{', ?' * len(cols)})", (note.id, note.kind, *cols)
@@ -714,9 +722,15 @@ class Index:
     def _state(self, id: str) -> str:
         return getattr(self.states.get(id), "state", None) or "not_started"
 
-    def _hit(self, id: str, kind: str, title: str, snippet: str) -> dict:
+    def _hit(self, id: str, kind: str, title: str, snippet: str, query: str = "") -> dict:
         state = self._state(id) if kind == "concept" else None
         summary = self._notes[id]["fields"].get("summary")
+        # a snippet with no marked word is a body cut with no match: when the summary holds a
+        # query word (the page was found by it), show the summary instead
+        if snippet and SNIP_MARK not in snippet and summary and any(
+                w.casefold() in str(summary).casefold() for w in re.findall(r"\w+", query)):
+            snippet = str(summary)
+        snippet = snippet.replace(SNIP_MARK, "").replace("\x02", "")
         return {"id": id, "kind": kind, "title": title,
                 **({"summary": _one_line(str(summary))} if summary else {}),
                 "state": state, "glyph": GLYPH.get(state, ""), "snippet": _one_line(snippet)}
@@ -763,7 +777,7 @@ class Index:
             ids = self._state_ids(kind)
             if match:
                 ranked = {r[0]: r[1] for r in self.db.execute(
-                    "SELECT id, snippet(fts, 5, '', '', '…', 16) FROM fts WHERE fts MATCH ? "
+                    f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? "
                     "AND kind = 'concept'", (match,))}
                 ids = [i for i in ids if i in ranked]
             ids = [i for i in ids if keep is None or keep(i)]
@@ -771,18 +785,18 @@ class Index:
             for i in ids[:limit]:
                 n = self._notes[i]
                 hits.append(self._hit(i, n["kind"], n["title"],
-                                      ranked[i] if match else _preview(n["body"])))
+                                      ranked[i] if match else _preview(n["body"]), query))
             return hits
         if not match:
             return []
-        sql = ("SELECT id, kind, title, snippet(fts, 5, '', '', '…', 16) FROM fts "
+        sql = (f"SELECT id, kind, title, {SNIP} FROM fts "
                "WHERE fts MATCH ?" + (" AND kind = ?" if kind else "") +
                f" ORDER BY {BM25}")
         if keep is None:
             sql += " LIMIT ?"
         args = (match, kind) if kind else (match,)
         rows = self.db.execute(sql, (*args, limit) if keep is None else args)
-        return [self._hit(*row) for row in itertools.islice(
+        return [self._hit(*row, query) for row in itertools.islice(
             (r for r in rows if keep is None or keep(r[0])), limit)]
 
     def problems(self, query: str = "", limit: int = MAX_HITS, syntax: bool = False
