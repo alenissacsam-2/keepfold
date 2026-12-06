@@ -24,6 +24,17 @@
            --cap-gb caps both processes' committed memory with a Windows job object. The row
            goes into docs/benchmarks/scale.json and the table in docs/benchmarks/scale.md.
            --tmp (or KEEPFOLD_BENCH_TMP) is where the temp vault and HOME go.
+  R71 modes (each prints one `<mode>: ...` line: a number, or "not available" until the feature
+  it measures exists, detected by import):
+    reopen       process start to first find on an existing store (keepfold.index_store)
+    incremental  edit one page through the vault, then refresh and the next find
+    scan         the stat scan of an unchanged vault (an Index.refresh with nothing to do)
+    brain        a real `keepfold mcp` subprocess: spawn to first keepfold_find answer, cold
+                 and warm brain (keepfold.brain_host, keepfold.mcp_proxy)
+    clients      three proxies on one brain: its working set and private bytes against one
+                 client's (Windows only)
+    forget       forget 100 pages: time and leftover bytes in .keepfold (keepfold.index_store)
+  --pages 1000000 needs --tmp (or KEEPFOLD_BENCH_TMP) on D:; the generator streams its pages.
 
 To compare with an older checkout: `git archive <rev> src | tar -x -C build/old`, then run
 this with PYTHONPATH=build/old/src.
@@ -33,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import importlib.util
 import json
 import os
 import platform
@@ -582,6 +594,17 @@ def _table(rows: dict) -> str:
         for k, r in sorted(rows.items(), key=lambda kv: (kv[1]["pages"], kv[0])))
 
 
+def _child(what: str, flags: list[str]) -> dict:
+    """A fresh process of this script (`what`); its last stdout line is the JSON result."""
+    r = subprocess.run([sys.executable, __file__, what, *flags], capture_output=True,
+                       text=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    if r.returncode:
+        raise SystemExit(f"{what} failed:\n{r.stderr}")
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    print(f"  {what}: {json.dumps(got)}")
+    return got
+
+
 def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
                    tmp_root: str | None) -> None:
     """One --pages row: the vault written here, then the build and run children (fresh
@@ -602,15 +625,7 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
     flags = ["--vault", str(root), "--queries", str(n)] + (
         ["--tmp", tmp_root] if tmp_root else []) + (["--cap-gb", str(cap_gb)] if cap_gb else [])
 
-    def child(what):
-        r = subprocess.run([sys.executable, __file__, what, *flags], capture_output=True,
-                           text=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
-        if r.returncode:
-            raise SystemExit(f"{what} failed:\n{r.stderr}")
-        got = json.loads(r.stdout.strip().splitlines()[-1])
-        print(f"  {what}: {json.dumps(got)}")
-        return got
-    build, run = child("baseline-build"), child("baseline-run")
+    build, run = (_child(w, flags) for w in ("baseline-build", "baseline-run"))
     md_mb, vault_mb = _du(root)
     label = f"{pages:,}" + (f", {cap_gb:g} GB cap" if cap_gb else "")
     row = {"pages": pages, "cap_gb": cap_gb, "write_s": write_s, "build": build, "run": run,
@@ -628,10 +643,243 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
     print(_table({label: row}))
 
 
+# ---- R71 modes ----------------------------------------------------------------------------
+
+def _need(mode: str, *mods: str) -> bool:
+    """False, after printing "not available", while any of keepfold's `mods` does not exist."""
+    missing = [m for m in mods if importlib.util.find_spec(f"keepfold.{m}") is None]
+    if missing:
+        print(f"{mode}: not available (no keepfold.{', keepfold.'.join(missing)} yet)")
+    return not missing
+
+
+def _flags(root: Path, tmp_root: str | None) -> list[str]:
+    return ["--vault", str(root)] + (["--tmp", tmp_root] if tmp_root else [])
+
+
+def _built(tmp: Path, pages: int):
+    """The scale vault written here and its Index built; (Vault, Index)."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.vault import Vault
+
+    root = _vault(tmp)
+    scale_vault(root, pages)
+    v = Vault(root)
+    return v, Index(v, Catalog.load(v))
+
+
+def _kind(i: int) -> str:
+    return "note" if i % 2 else "resource"  # as scale_vault's
+
+
+def bench_scan(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    """Index.refresh() on an unchanged vault: the stat scan alone (no store needed today)."""
+    _, index = _built(tmp, pages)
+    xs = []
+    for _ in range(5):
+        t = time.perf_counter()
+        index.refresh()
+        xs.append((time.perf_counter() - t) * 1000)
+    print(f"scan: pages={pages} refresh_ms_median={statistics.median(xs):.1f} "
+          f"min={min(xs):.1f} max={max(xs):.1f}")
+
+
+def bench_incremental(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    """Edit one page through the vault (set_field), then time Index.refresh and the next find."""
+    v, index = _built(tmp, pages)
+    q = _queries(1)[0]
+    index.find(q)
+    refresh, find = [], []
+    for k in range(5):
+        i = (pages // 7) * (k + 1) % pages
+        v.set_field(_kind(i), f"page-{i}", "summary", f"edit {k}")
+        t = time.perf_counter()
+        n = index.refresh()
+        refresh.append((time.perf_counter() - t) * 1000)
+        assert n >= 1, "the edit is seen"
+        t = time.perf_counter()
+        index.find(q)
+        find.append((time.perf_counter() - t) * 1000)
+    print(f"incremental: pages={pages} refresh_ms_median={statistics.median(refresh):.1f} "
+          f"find_ms_median={statistics.median(find):.1f}")
+
+
+def reopen_run(root: Path) -> dict:
+    """A fresh process: import + open the store + first find."""
+    t = time.perf_counter()
+    from keepfold.mcp_server import Keepfold
+    from keepfold.vault import Vault
+
+    Keepfold(Vault(root)).keepfold_find(_queries(1)[0])
+    return {"reopen_s": time.perf_counter() - t}
+
+
+def bench_reopen(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    if not _need("reopen", "index_store"):
+        return
+    root = _vault(tmp)
+    scale_vault(root, pages)
+    _child("baseline-build", _flags(root, tmp_root))  # builds the store
+    r = _child("reopen-run", _flags(root, tmp_root))
+    print(f"reopen: pages={pages} reopen_s={r['reopen_s']:.2f}")
+
+
+FORGET_N = 100
+
+
+def forget_run(root: Path) -> dict:
+    """A fresh process: plant a marker word in FORGET_N pages (the temp vault only), index
+    them, forget them through keepfold.forget, then count the marker's bytes left in
+    .keepfold."""
+    from keepfold import forget
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.vault import Vault
+
+    v = Vault(root)
+    ids = [(root / f"{_kind(i)}s" / f"page-{i}.md", f"page-{i}") for i in range(FORGET_N)]
+    for path, _ in ids:
+        path.write_text(path.read_text(encoding="utf-8") + "\nzqxforgetmarker\n",
+                        encoding="utf-8")
+    Index(v, Catalog.load(v))  # the marker is in the store now
+    t = time.perf_counter()
+    for _, pid in ids:
+        forget.forget(v, pid)
+    secs = time.perf_counter() - t
+    left = sum(p.read_bytes().count(b"zqxforgetmarker")
+               for p in (root / ".keepfold").rglob("*") if p.is_file())
+    return {"forget_s": secs, "leftover": left}
+
+
+def bench_forget(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    if not _need("forget", "index_store"):
+        return
+    root = _vault(tmp)
+    scale_vault(root, pages)
+    _child("baseline-build", _flags(root, tmp_root))
+    r = _child("forget-run", _flags(root, tmp_root))
+    print(f"forget: pages={pages} n={FORGET_N} forget_s={r['forget_s']:.2f} "
+          f"leftover_bytes={r['leftover']}")
+
+
+class McpClient:
+    """A `keepfold mcp --vault` subprocess spoken to in JSON-RPC lines over stdio."""
+
+    def __init__(self, root: Path):
+        self.p = subprocess.Popen(
+            [sys.executable, "-m", "keepfold", "mcp", "--vault", str(root)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+        self.n = 0
+        self.call("initialize", protocolVersion="2025-06-18", capabilities={},
+                  clientInfo={"name": "bench", "version": "0"})
+        self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def _send(self, msg: dict) -> None:
+        self.p.stdin.write(json.dumps(msg) + "\n")
+        self.p.stdin.flush()
+
+    def call(self, method: str, **params) -> dict:
+        self.n += 1
+        self._send({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params})
+        while line := self.p.stdout.readline():
+            msg = json.loads(line)
+            if msg.get("id") == self.n:
+                return msg
+        raise RuntimeError("the MCP server closed its output")
+
+    def find(self, q: str) -> dict:
+        return self.call("tools/call", name="keepfold_find", arguments={"query": q})
+
+    def close(self) -> None:
+        self.p.stdin.close()
+        try:
+            self.p.wait(10)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+
+
+def _first_find(root: Path) -> tuple[float, McpClient]:
+    """Spawn to the first keepfold_find answer, seconds; the client stays open."""
+    t = time.perf_counter()
+    c = McpClient(root)
+    assert "error" not in c.find(_queries(1)[0]), "keepfold_find answers"
+    return time.perf_counter() - t, c
+
+
+def bench_brain(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    if not _need("brain", "brain_host", "mcp_proxy"):
+        return
+    root = _vault(tmp)
+    scale_vault(root, pages)
+    _child("baseline-build", _flags(root, tmp_root))
+    cold, first = _first_find(root)  # no brain yet: the proxy starts one
+    warm, second = _first_find(root)  # the first client's brain is up
+    for c in (second, first):
+        c.close()
+    print(f"brain: pages={pages} cold_s={cold:.2f} warm_s={warm:.2f}")
+
+
+def _brain_pid() -> int | None:
+    for f in (Path.home() / ".keepfold" / "brains").glob("*.json"):
+        return json.loads(f.read_text(encoding="utf-8")).get("pid")
+    return None
+
+
+def bench_clients(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    if not _need("clients", "brain_host", "mcp_proxy"):
+        return
+    if sys.platform != "win32":
+        print("clients: not available (memory counters are Windows only)")
+        return
+    sys.path.insert(0, str(HERE))
+    from memory_probe import usage
+
+    root = _vault(tmp)
+    scale_vault(root, pages)
+    _child("baseline-build", _flags(root, tmp_root))
+    q = _queries(1)[0]
+
+    def peak(clients, pid):
+        # shortcut: the max of samples after each find, not the counters' own peaks; take
+        # those (GetProcessMemoryInfo peak fields) if a spike between samples ever matters
+        ws = pv = 0.0
+        for _ in range(5):
+            for c in clients:
+                c.find(q)
+                _, w, p = usage(pid)
+                ws, pv = max(ws, w), max(pv, p)
+        return ws, pv
+    _, first = _first_find(root)
+    pid = _brain_pid()
+    assert pid, "the brain's discovery file is under ~/.keepfold/brains"
+    one = peak([first], pid)
+    others = [_first_find(root)[1] for _ in range(2)]
+    three = peak([first, *others], pid)
+    for c in (*others, first):
+        c.close()
+    print(f"clients: pages={pages} one_ws_mb={one[0]:.0f} one_private_mb={one[1]:.0f} "
+          f"three_ws_mb={three[0]:.0f} three_private_mb={three[1]:.0f} "
+          f"private_ratio={three[1] / one[1]:.2f}")
+
+
+def _check_big(pages: int, tmp_root: str | None) -> None:
+    """A big vault goes on D: (or, off Windows, in an explicit --tmp); never the system temp."""
+    if pages >= 100_000 and not (tmp_root and Path(tmp_root).resolve().drive.upper() in ("D:", "")):
+        raise SystemExit("--pages 100000 or more needs --tmp (or KEEPFOLD_BENCH_TMP) on D:")
+
+
+R71 = {"reopen": bench_reopen, "incremental": bench_incremental, "scan": bench_scan,
+       "brain": bench_brain, "clients": bench_clients, "forget": bench_forget}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once",
-                                     "baseline", "baseline-build", "baseline-run"))
+                                     "baseline", "baseline-build", "baseline-run", "reopen",
+                                     "reopen-run", "incremental", "scan", "brain", "clients",
+                                     "forget", "forget-run"))
     ap.add_argument("--cap-gb", type=float, help="baseline: cap committed memory (Windows)")
     ap.add_argument("--queries", type=int, default=30, help="baseline: warm queries per kind")
     ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"),
@@ -647,6 +895,7 @@ def main() -> None:
     ap.add_argument("--no-relayout", action="store_true",
                     help="home: keep the stored layout (no first-layout start)")
     args = ap.parse_args()
+    _check_big(args.pages, args.tmp)
     if args.tmp:
         Path(args.tmp).mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="keepfold-bench-scale-", dir=args.tmp))
@@ -660,10 +909,18 @@ def main() -> None:
         if args.what == "baseline-run":
             print(json.dumps(baseline_run(args.vault, args.queries)))
             return
+        if args.what == "reopen-run":
+            print(json.dumps(reopen_run(args.vault)))
+            return
+        if args.what == "forget-run":
+            print(json.dumps(forget_run(args.vault)))
+            return
         import keepfold
         print(f"{args.what} with {Path(keepfold.__file__).parent}")
         if args.what == "baseline":
             bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp)
+        elif args.what in R71:
+            R71[args.what](tmp, args.pages, args.tmp)
         elif args.what == "vectors":
             bench_vectors(tmp, args.notes)
         elif args.what == "vault":
