@@ -251,14 +251,24 @@ def _mint() -> bytes:
             os.link(tmp, p)
         except FileExistsError:
             pass
-        except OSError:  # a file system without hard links: the finished temp file is renamed
-            # into place (a rename never fails half way, so no half-written key is ever read);
-            # Windows refuses to rename over a key, and elsewhere an existing one is checked for
-            if not p.exists():
+        except OSError:  # a file system without hard links: created in place with O_EXCL, so an
+            # existing key is never overwritten, whatever else runs. Honest limit: a crash (power
+            # loss) between the create and the end of the write leaves a short file, which reads
+            # as damaged and is never replaced (`_read_keys`): the owner restores or deletes it
+            try:
+                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(
+                    os, "O_BINARY", 0), 0o600)
+            except FileExistsError:
+                pass
+            else:
                 try:
-                    os.rename(tmp, p)
-                except FileExistsError:
-                    pass
+                    with os.fdopen(fd, "wb") as f:
+                        f.write(tmp.read_bytes())
+                        f.flush()
+                        os.fsync(f.fileno())
+                except BaseException:  # a failed write: nothing half written stays
+                    p.unlink(missing_ok=True)
+                    raise
     finally:
         tmp.unlink(missing_ok=True)
     return keys()[-1]

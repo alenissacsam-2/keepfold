@@ -3503,6 +3503,9 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
                    f"{got['events_left_out']} events")
     if got["unreadable"]:
         typer.echo(f"could not be read, left out: {got['unreadable']} files", err=True)
+    if got["text_left_out"]:
+        typer.echo("left out, a forgotten phrase could not be taken out of them safely: "
+                   + ", ".join(got["left_out_files"]), err=True)
     if got["copies"]:
         typer.echo(f"sync conflict copies left out: {got['copies']} (`keepfold doctor` names "
                    "them)", err=True)

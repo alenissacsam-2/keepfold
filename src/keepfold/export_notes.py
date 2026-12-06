@@ -221,6 +221,7 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
     rows = [r for r in claims.tiers(vault, events) if f"me/{r['page']}.md" in out
             and not (tomb and tomb.claim(r["page"], r["id"]))]
     asks: dict[str, list[dict]] = {}
+    left_out: list[str] = []  # text files a forgotten phrase could not be taken out of safely
     for r in rows:
         if _ask(r):
             asks.setdefault(f"me/{r['page']}.md", []).append(r)
@@ -235,8 +236,12 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
                 if plain_links:
                     text = _plain(text, rel, pages)
                 data = tomb.redact(text, lines=True).encode("utf-8")
-            elif tomb and p.suffix.lower() in TEXTY:  # a raw text file: the same, as its text
-                data = tomb.redact(data.decode("utf-8"), lines=True).encode("utf-8")
+            elif tomb.entries and p.suffix.lower() in TEXTY:  # a raw text file, by its kind
+                data = _text_file(data, p.suffix.lower(), tomb)
+                if data is None:  # cannot be redacted safely: named, never copied
+                    n["text_left_out"] += 1
+                    left_out.append(rel)
+                    continue
         except (OSError, UnicodeDecodeError):
             n["unreadable"] += 1
             continue
@@ -268,9 +273,55 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
     text, n["concepts"] = _levels(vault, events, now, out, tomb)
     _write(dest / "levels.csv", text.encode("utf-8"))
     _write(dest / "README.txt", _readme(now, n, include_private).encode("utf-8"))
-    return {"dest": str(dest), **{k: n[k] for k in (
+    return {"dest": str(dest), "left_out_files": left_out, **{k: n[k] for k in (
         "pages", "files", "private", "unreadable", "copies", "asks", "claims", "concepts",
-        "event_files", "events_left_out")}}
+        "event_files", "events_left_out", "text_left_out")}}
+
+
+def _scrub_all(tomb: tombstone.Tombstone, v):
+    """JSON `v` with every string, a key too, redacted (no field is kept as written: this is a
+    file, not an event); an entry whose key holds a forgotten phrase is dropped."""
+    if isinstance(v, str):
+        return tomb.redact(v)
+    if isinstance(v, list):
+        return [_scrub_all(tomb, x) for x in v]
+    if isinstance(v, dict):
+        return {k: _scrub_all(tomb, x) for k, x in v.items() if tomb.redact(k) == k}
+    return v
+
+
+def _text_file(data: bytes, suffix: str, tomb: tombstone.Tombstone) -> bytes | None:
+    """A text file's bytes with each forgotten phrase taken out by its structure: JSON and
+    JSON lines parsed and every string redacted, CSV and TSV cell by cell (the same dialect),
+    any other text as lines. A file unchanged is returned as it is. None when it cannot be
+    done safely: not UTF-8, or JSON that does not parse."""
+    try:
+        text = data.decode("utf-8")
+        if suffix in (".json", ".jsonl"):
+            rows = text.splitlines(keepends=True) if suffix == ".jsonl" else [text]
+            out = []
+            for row in rows:
+                if not row.strip():
+                    out.append(row)
+                    continue
+                got = json.loads(row)
+                new = _scrub_all(tomb, got)
+                out.append(row if new == got else json.dumps(new, ensure_ascii=False) + (
+                    row[len(row.rstrip("\r\n")):] if suffix == ".jsonl" else ""))
+            return "".join(out).encode("utf-8")
+        if suffix in (".csv", ".tsv"):
+            delim = "\t" if suffix == ".tsv" else ","
+            rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=delim))
+            new = [[tomb.redact(c) for c in r] for r in rows]
+            if new == rows:
+                return data
+            buf = io.StringIO(newline="")
+            csv.writer(buf, delimiter=delim, lineterminator="\r\n" if "\r\n" in text
+                       else "\n").writerows(new)
+            return buf.getvalue().encode("utf-8")
+        return tomb.redact(text, lines=True).encode("utf-8")
+    except (UnicodeDecodeError, ValueError, RecursionError, csv.Error):
+        return None
 
 
 def _levels(vault: Vault, events: list[dict], now: datetime, out: set[str],
@@ -311,7 +362,8 @@ def _readme(now: datetime, n: Counter, include_private: bool) -> str:
         "events/: the log Keepfold computes levels and history from, one JSON object a line.",
         private,
         f"Pages that could not be read, left out: {n['unreadable']}. Sync conflict copies left "
-        f"out: {n['copies']}.",
+        f"out: {n['copies']}. Text files a forgotten phrase could not be taken out of safely, "
+        f"left out: {n['text_left_out']}.",
         "Not here: .git, .keepfold (Keepfold's own stores) and ~/.keepfold (settings and chat "
         "copies).",
         "Browsing history stays in Keepfold for now.", ""])

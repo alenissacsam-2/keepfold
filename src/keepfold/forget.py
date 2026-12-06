@@ -60,6 +60,7 @@ apps' writes (which wait 5 s for the lock) never wait for the whole sweep.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import re
@@ -105,6 +106,21 @@ CLAIM_RE = re.compile(r"^(?:me/(?P<page>[a-z-]+))?\s*#?\^?(?P<id>c-[a-z2-7]{5})$
 
 # ---- entry points ---------------------------------------------------------------------------
 
+def _flow(fn):
+    """A forget that runs in this process: the ledger events it writes are `tombstone.PENDING`
+    until its sweep ends (`_finish` marks them applied). One that stops half way drops them, so
+    the periodic pass (`reapply_due`) finishes it."""
+    @functools.wraps(fn)
+    def run(vault, *args, **kw):
+        tombstone.PENDING.pop(vault.root, None)
+        try:
+            return fn(vault, *args, **kw)
+        except BaseException:
+            tombstone.PENDING.pop(vault.root, None)
+            raise
+    return run
+
+
 def check(vault: Vault, id: str) -> str:
     """What `forget(vault, id)` would forget, in words; VaultError when it cannot."""
     seams.check(vault.root, "read")
@@ -123,11 +139,11 @@ def forget(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     return page(vault, id, also)
 
 
+@_flow
 def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     from keepfold import people, relink
 
     seams.check(vault.root, "write")
-    tombstone.PENDING.pop(vault.root, None)  # a forget that stopped half way is the pass's
     kind, path = _page(vault, id)
     note = vault.read_path(path)
     rel = path.relative_to(vault.root).as_posix()
@@ -157,11 +173,11 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
                     refs=refs, names=names, more=more)
 
 
+@_flow
 def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ()) -> dict:
     from keepfold import claims, review
 
     seams.check(vault.root, "write")
-    tombstone.PENDING.pop(vault.root, None)
     rows = _claim_rows(vault, page_, cid)
     pg = rows[0]["page"]
     path = vault.root / "me" / f"{pg}.md"
@@ -219,6 +235,7 @@ def run_due(vault: Vault) -> list[dict]:
     return out
 
 
+@_flow
 def browse(vault: Vault, rule, what: str) -> dict:
     """`keepfold browse forget`: `purge` (every browse store), then the shared finish and the
     browse stores compacted. The receipt; `removed` holds purge's counts too."""
@@ -226,7 +243,6 @@ def browse(vault: Vault, rule, what: str) -> dict:
     from keepfold.browse import sites
 
     seams.check(vault.root, "write")
-    tombstone.PENDING.pop(vault.root, None)
     held = tombstone.add(vault, tombstone.host_entries(rule.hosts), "browse")  # before an import
     dropped: set[str] = set()  # a category's sites: their hosts join the tombstone
     removed = Counter(bf.purge(vault, rule, hosts=dropped))
@@ -646,11 +662,26 @@ def reapply_due(vault: Vault) -> dict:
     """`reapply` when the ledger holds events this device neither wrote nor applied (another
     device's forget, synced in): the app's periodic pass, through `run_due`. Counts; {} when
     there is none. An event under a key this device lacks waits (it is not marked applied, and
-    does not start a sweep by itself); the ones under keys it has are applied now."""
+    does not start a sweep by itself); the ones under keys it has are applied now. One sweep
+    at a time per vault (a lock file): a caller that finds another sweeping, the app and an MCP
+    server for one, skips it cleanly with {}."""
+    try:
+        with vault.job_lock(SWEEP_LOCK, 0.2, "another sweep runs"):
+            return _reapply_due(vault)
+    except VaultError as e:
+        if e.code == "busy":
+            return {}
+        raise
+
+
+def _reapply_due(vault: Vault) -> dict:
     evs = tombstone.ledger(vault)
     tomb = tombstone.of(evs)
     done = set(_applied()[1].get(str(vault.root)) or [])
-    ready = ({e["id"] for e in evs} - done) & tombstone.applicable(evs, tomb)
+    # not the ids of a forget this process is running (`tombstone.PENDING`): its own sweep marks
+    # them when it ends, and a pass that runs meanwhile must not do it early
+    ready = (({e["id"] for e in evs} - done) & tombstone.applicable(evs, tomb)
+             - set(tombstone.PENDING.get(vault.root, ())))
     if not ready:
         return {}
     out = reapply(vault, tomb)
@@ -668,22 +699,16 @@ def sweep_synced(vault: Vault, wait: bool = True) -> threading.Thread | dict:
     False: in a daemon thread (the MCP server's start must not wait for it); the thread."""
     def run() -> dict:
         # a Vault of its own: the caller's (the MCP server's) `written` map holds the live
-        # session's files, which this commit must never take. One sweep at a time per vault:
-        # servers that start together skip it when another holds the lock.
+        # session's files, which this commit must never take. `reapply_due` takes the sweep lock:
+        # servers that start together skip it when another holds it.
         own = Vault(vault.root)
         try:
-            with own.job_lock(SWEEP_LOCK, 0.2, "another sweep runs"):
-                out = reapply_due(own)
-                if out and own.writes:
-                    from keepfold import session
+            out = reapply_due(own)
+            if out and own.writes:
+                from keepfold import session
 
-                    session._commit(own, "keepfold: forget (synced)", own.wrote_since(0))
+                session._commit(own, "keepfold: forget (synced)", own.wrote_since(0))
             return out
-        except VaultError as e:
-            if e.code == "busy":
-                return {}
-            log.warning("forget: the synced forgets were not applied (%s)", e)
-            return {}
         except Exception as e:  # noqa: BLE001 - a sweep is never worth a crash
             log.warning("forget: the synced forgets were not applied (%s)", e)
             return {}

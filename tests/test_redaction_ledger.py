@@ -540,6 +540,74 @@ def test_an_export_never_holds_a_forgotten_phrase_in_claims_levels_or_text_files
     assert "c-abcde" not in (tmp_path / "out2" / "claims.jsonl").read_text("utf-8")
 
 
+def _export_files(v, tmp_path, name):
+    (v.root / "resources").mkdir(exist_ok=True)
+    for fname, data in (("a.json", json.dumps({
+            "x": f"I rode the {PHRASE} today", PHRASE: 5, "a": "Royal", "Enfield": 1})),
+            ("b.jsonl", f'{{"t": "{PHRASE}"}}\n{{"keep": "me"}}\n'),
+            ("c.csv", f"name,city\nRoyal,Enfield\nbike,{PHRASE}\n"),
+            ("d.json", f'{{bad: "{PHRASE}"'), ("e.txt", None), ("f.csv", None)):
+        p = v.root / "resources" / fname
+        if data is not None:
+            p.write_text(data, "utf-8")
+    (v.root / "resources" / "e.txt").write_bytes("caf\xe9 Royal".encode("cp1252"))
+    (v.root / "resources" / "f.csv").write_bytes("a,b\n1,2\n".encode("utf-16"))
+    return export_notes.export(v, tmp_path / name, list(EventLog(v).iter_events()),
+                               datetime.now(UTC))
+
+
+def test_an_export_redacts_json_and_csv_by_their_structure_and_names_what_it_cannot(
+        root, tmp_path):
+    import csv as csvmod
+    v = Vault(root)
+    forget.forget(v, _seed(v), also=(PHRASE,))
+    got = _export_files(v, tmp_path, "out")
+    res = tmp_path / "out" / "resources"
+    assert json.loads((res / "a.json").read_text("utf-8")) == {
+        "x": "I rode the [forgotten] today", "a": "Royal", "Enfield": 1}  # valid, key dropped
+    lines = (res / "b.jsonl").read_text("utf-8").splitlines()
+    assert json.loads(lines[0]) == {"t": "[forgotten]"} and lines[1] == '{"keep": "me"}'
+    rows = list(csvmod.reader((res / "c.csv").open(newline="", encoding="utf-8")))
+    assert rows == [["name", "city"], ["Royal", "Enfield"], ["bike", "[forgotten]"]]
+    # what cannot be redacted safely is named and not copied
+    assert got["text_left_out"] == 3 and sorted(got["left_out_files"]) == [
+        "resources/d.json", "resources/e.txt", "resources/f.csv"]
+    assert not [n for n in ("d.json", "e.txt", "f.csv") if (res / n).exists()]
+    assert _holding(tmp_path / "out", "enfield hunter") == []  # lone words stay: only the phrase
+
+
+def test_an_export_copies_undecodable_text_files_raw_when_nothing_was_forgotten(
+        root, tmp_path):
+    v = Vault(root)
+    got = _export_files(v, tmp_path, "out")
+    res = tmp_path / "out" / "resources"
+    assert got["text_left_out"] == 0
+    assert (res / "e.txt").read_bytes() == "caf\xe9 Royal".encode("cp1252")
+    assert (res / "f.csv").read_bytes() == "a,b\n1,2\n".encode("utf-16")
+    assert (res / "d.json").is_file()
+
+
+def test_the_periodic_pass_does_not_mark_a_forget_in_flight_and_a_second_pass_skips(
+        root, tmp_path, monkeypatch):
+    v = Vault(root)
+    EventLog(v).append(session="cli", kind="log", source="self", fields={"payload": {
+        "kind": "note_saved", "text": "x"}})
+    tombstone.add(v, tombstone.phrases({"Royal Enfield"}, {"Royal Enfield"}))  # a forget's start
+    pending = list(tombstone.PENDING[v.root])
+    assert pending
+    forget.reapply_due(v)  # the periodic pass, meanwhile
+    assert not set(pending) & set(forget._applied()[1].get(str(v.root)) or [])
+    tombstone.PENDING.clear()
+
+    _raw_event(root, "cli.sync-conflict-4.jsonl", f"B rode {PHRASE}", None,
+               "01KZZZZZZZZZZZZZZZZZZZZZ40")
+    with Vault(root).job_lock(forget.SWEEP_LOCK, 1, "held"):  # the app and a server together
+        assert forget.reapply_due(v) == {}  # the second skips, cleanly
+    assert _holding(root)
+    assert forget.reapply_due(v)  # and runs once the lock is free
+    assert _holding(root) == []
+
+
 def test_the_synced_sweep_commits_only_what_it_wrote(root, tmp_path, monkeypatch):
     import subprocess
     v = Vault(root)
