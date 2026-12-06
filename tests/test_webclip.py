@@ -341,3 +341,11 @@ def test_canonical_never_raises_anything_but_valueerror():
             pass
 
     prop()
+
+
+def test_each_bad_address_is_its_own_skip(v, net):
+    for bad in ("not a url", "ftp://example.org/x"):
+        net.pages[bad] = WebFetchError("That is not a web page address.")
+    r = webclip.clip(v, ["not a url", "ftp://example.org/x"])
+    assert net.calls == ["not a url", "ftp://example.org/x"]
+    assert r["reasons"]["That is not a web page address."] == 2

@@ -113,7 +113,7 @@ def source(urls, stats: dict | None = None) -> sources.Source:
                 typed = canonical(url) if isinstance(url, str) else ""
             except ValueError:
                 typed = ""
-            if typed in seen:  # the same address twice in one run is fetched once
+            if typed and typed in seen:  # the same address twice in one run is fetched once
                 continue
             seen.add(typed)
             if typed and tomb and tomb.host(urlsplit(typed).hostname):
