@@ -24,17 +24,23 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from keepfold import seams, translit
-from keepfold.levels import GLYPH
-from keepfold.textnorm import (
-    HAN_RE,
-    MARKS,
-    WORD_RE,
-    han_bigrams,
-    han_fold,
-    han_text,
-    normalize_for_search,
+from keepfold import index_cols, seams, translit
+from keepfold.index_cols import (  # noqa: F401  (the names other modules import from here)
+    EDGE_KEYS,
+    FENCE_RE,
+    FTS_TOKENIZE,
+    LINK_RE,
+    PHON_TOKENIZE,
+    PHW_TOKENIZE,
+    WIKILINK_RE,
+    aliases,
+    link_targets,
 )
+from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
+from keepfold.index_cols import plain as _plain  # noqa: F401
+from keepfold.index_cols import target as _target  # noqa: F401
+from keepfold.levels import GLYPH
+from keepfold.textnorm import HAN_RE, WORD_RE, han_bigrams, han_fold, normalize_for_search
 from keepfold.vault import (
     HEADING_RE,
     ID_RE,
@@ -53,8 +59,6 @@ GLYPHS = GLYPH  # mcp_server imports this name
 NOTE_KINDS = ("concept", "area", "domain", "mistake", "problem", "assessment", "application",
               "resource", "note", "project", "decision", "journal", "loop", "track")
 STATE_KINDS = ("due", "weak", "ready")
-EDGE_KEYS = ("parent", "areas", "requires", "related", "mistakes", "concepts", "tests", "covers",
-             "applies", "decisions", "project", "assessments", "application")
 SNAPSHOT = ".keepfold/index-snapshot.json"  # parsed notes keyed by (mtime_ns, size); JSON only
 SNAPSHOT_SCHEMA = 1
 SNAPSHOT_MIN = 50  # a refresh that parsed at least this many files saves the snapshot
@@ -64,9 +68,6 @@ READ_CAP_CHARS = 1200 * 4  # ~1.2k tokens at chars/4
 TRUNCATED = "\n[truncated]"
 WINDOW_MIN = 200  # keepfold_read(window=): the smallest window, in characters
 OUTLINE = 8  # headings a cut read lists of the rest
-WIKILINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]$")
-LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
-FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
 # BM25 column weights (id, kind, title, aliases, headings, body): an alias is a name like the
 # title (R13d), so it weighs the same; then hnames and hbody, the Han bigrams of the names and of
 # the rest (textnorm.han_text, empty for pages without Han), weighted like their twins; last the
@@ -91,34 +92,15 @@ SNIP = f"snippet(fts, 5, '{SNIP_MARK}', '\x02', '…', 16)"
 SCHEMA = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
                                     body, hnames, hbody, summary,
-                                    tokenize="unicode61 remove_diacritics 2 tokenchars '{MARKS}'");
+                                    tokenize="{FTS_TOKENIZE}");
 CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
-                                     tokenize="unicode61 remove_diacritics 2");
-CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words, tokenize="unicode61");
+                                     tokenize="{PHON_TOKENIZE}");
+CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words, tokenize="{PHW_TOKENIZE}");
 CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT, parent TEXT, domain TEXT);
 CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
 CREATE INDEX edges_src ON edges(src);
 CREATE INDEX edges_dst ON edges(dst);
 """
-
-
-def _plain(v):
-    """ruamel values to JSON-safe Python values."""
-    if type(v) is str:  # most leaves, and every one of a snapshot's: skip the ABC checks
-        return v
-    if isinstance(v, Mapping):
-        return {str(k): _plain(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        return [_plain(x) for x in v]
-    if isinstance(v, (dt.date, dt.datetime)):
-        return v.isoformat()
-    if isinstance(v, bool) or v is None:
-        return v
-    if isinstance(v, int):
-        return int(v)
-    if isinstance(v, float):
-        return float(v)
-    return str(v)
 
 
 def _snap_note(e, path, kind: str, stat) -> Note | None:
@@ -153,36 +135,6 @@ def snapshot_lookup(vault: Vault, kinds):
     if not isinstance(files, dict):
         return None
     return lambda path, kind, stat: _snap_note(files.get(Index._rel(path)), path, kind, stat)
-
-
-def _target(raw) -> str | None:
-    """'[[x]]', 'x', 'concept:x', '[[x|label]]', '[[x#heading]]' or '[[x^block]]' to the id
-    'x'; None if it is not an id. The one link-target parser (audit F25)."""
-    s = str(raw).strip()
-    m = WIKILINK_RE.match(s)
-    if m:
-        s = m.group(1).strip()
-    s = s.split(":", 1)[1] if ":" in s else s
-    return s if ID_RE.fullmatch(s) else None
-
-
-def link_targets(text: str) -> list[str]:
-    """The ids of the [[links]] in `text`, in order, by `_target`'s rules."""
-    return [t for m in LINK_RE.finditer(text) if (t := _target(f"[[{m.group(1)}]]"))]
-
-
-def aliases(fields: Mapping) -> list[str]:
-    """A page's `aliases:` (Obsidian's convention: a YAML list or one string), stripped, empty
-    ones dropped. Untrusted note text, like a title."""
-    a = fields.get("aliases") or []
-    return [s for x in (a if isinstance(a, (list, tuple)) else [a])
-            if x is not None and (s := str(x).strip())]
-
-
-def _edge_targets(value) -> list[str]:
-    items = value.keys() if isinstance(value, Mapping) else \
-        value if isinstance(value, (list, tuple)) else [value]
-    return [t for t in (_target(x) for x in items if x is not None) if t]
 
 
 STOPWORDS = frozenset(
@@ -378,7 +330,7 @@ def _folds() -> str | None:
     from keepfold import textnorm
     h = hashlib.sha256()
     try:
-        for f in (translit.__file__, textnorm.__file__, __file__):
+        for f in (translit.__file__, textnorm.__file__, index_cols.__file__, __file__):
             h.update(Path(f).read_bytes())
     except (OSError, TypeError):
         return None
@@ -655,9 +607,8 @@ class Index:
                 self._held[note.id] = note
             return
         f = note.fields
-        headings = [m.group(2) for line in note.body.splitlines()
-                    if line[:1] == "#" and (m := HEADING_RE.match(line))]
-        title = str(f.get("title") or (headings[0] if headings else note.id))
+        headings = index_cols.headings(note.body)
+        title = index_cols.title_of(f, headings, note.id)
         entry = getattr(self.catalog, "entries", {}).get(note.id)
         parent = (_edge_targets(f["parent"]) or [None])[0] if f.get("parent") else \
             (entry.parent if entry else None)
@@ -668,14 +619,11 @@ class Index:
         if (hit := self._derived.get(note.id)) and hit[0] is note.body and hit[1] == names:
             cols, phon, words = hit[2:]
         else:
-            cols = [*map(normalize_for_search, (*names[:2], " ".join(headings), note.body))]
-            summ = normalize_for_search(names[2])
-            rest = f"{cols[2]} {summ} {cols[3]}"
-            cols += [han_text(f"{cols[0]} {cols[1]}"), han_text(rest), summ]
+            cols, rest = index_cols.search_cols(names, headings, note.body)
             pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
             # the rows were folded with the summary (an older index.py's rows fail _folds' stamp)
-            *phon, words = pre[1] if pre and pre[0] is note.body else translit.columns(
-                f"{cols[0]} {cols[1]}", rest)
+            phon, words = (pre[1][:3], pre[1][3]) if pre and pre[0] is note.body else \
+                index_cols.phonetic(cols, rest)
             self._derived[note.id] = (note.body, names, cols, phon, words)
         rowid = self._rowid[note.id] = self.db.execute(
             f"INSERT INTO fts VALUES (?, ?{', ?' * len(cols)})", (note.id, note.kind, *cols)
@@ -687,18 +635,9 @@ class Index:
                 self._phw_todo[rowid] = (note.id, words)
         self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
                         (note.id, note.kind, title, parent, domain))
-        edges = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
-                 for t in _edge_targets(f[key])}
-        # Body [[links]] are `mentions` edges for every kind (RETR-6). Journals keep their old
-        # rule exactly; other kinds skip code fences and targets a frontmatter edge already has.
-        journal, body = note.kind == "journal", note.body
-        if not journal and "[[" in body and ("```" in body or "~~~" in body):  # else a no-op
-            body = FENCE_RE.sub("", body)
-        typed = set() if journal else {t for t, _ in edges}
-        edges |= {(t, "mentions") for t in link_targets(body) if t not in typed}
-        if edges:
+        if edges := index_cols.edges(note):
             self.db.executemany("INSERT INTO edges VALUES (?, ?, ?)",
-                                [(note.id, t, key) for t, key in sorted(edges)])
+                                [(note.id, t, key) for t, key in edges])
 
     def phw(self, match: str) -> list[tuple[str, float]]:
         """(id, PHW_BM25) of the `phw` rows matching `match`, after inserting the pending ones
