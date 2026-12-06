@@ -42,7 +42,7 @@ from datetime import datetime
 from pathlib import Path
 
 from keepfold import quarantine, seams, vault_format
-from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, sqlite_ro_uri
+from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, check_day, sqlite_ro_uri
 
 # the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
 KEEP = {"manual": 10, "update": 3, "migrate": 3}  # migrate: keepfold.migrations, before a run
@@ -160,6 +160,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     v = Vault(root)
     if not (root / vault_format.STAMP).exists():
         vault_format.write_stamp(v)
+    _mirror(v)  # R17b: this device's record of the forgets, for a restore after the vault is lost
     dest_dir = Path(dest_dir).resolve() if dest_dir else folder(root)
     if dest_dir.is_relative_to(root):
         raise _refuse(f"{dest_dir} is inside the vault; back up to a folder outside it.")
@@ -301,7 +302,7 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
                 with z.open(i) as src, open(out, "xb") as dst:
                     shutil.copyfileobj(src, dst)
             _restamp(partial, zp, old)
-            applied = _relay(partial, ledger_from, warn)
+            applied = _relay(partial, ledger_from, warn, (old or {}).get("vault_id"))
             if dest.exists():
                 dest.rmdir()
             os.replace(partial, dest)
@@ -312,17 +313,31 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
         from keepfold import forget
 
         forget.mark_applied(Vault(dest), applied)
+    _mirror(Vault(dest))  # the restored vault has a new id: its ledger is recorded under it
     return dest
 
 
-def _relay(root: Path, src: Path | None, warn: list[str] | None = None) -> list[str]:
-    """R17b: the ledger events of the vault at `src` that the vault unpacked at `root` lacks,
-    copied in as they are (ids and stamps kept, as a merge keeps them), then the whole ledger
-    applied again (`forget.reapply`). Refused, and with it the restore, when an event copied
-    in from `src` names a key this device lacks and nobody retired: that forget is newer than
-    the zip and cannot be applied. A key only the zip's own ledger names is a warning (added to
-    `warn`, and logged): its forgets were swept before the zip was made. The ids of the ledger
-    events applied here (those under a key this device holds)."""
+def _mirror(v: Vault) -> None:
+    """`tombstone.mirror`, which a backup or a restore never fails for."""
+    from keepfold import tombstone
+
+    try:
+        tombstone.mirror(v)
+    except (OSError, VaultError) as e:
+        log.warning("the forget ledger of %s was not recorded on this device (%s)", v.root, e)
+
+
+def _relay(root: Path, src: Path | None, warn: list[str] | None = None,
+           vault_id: str | None = None) -> list[str]:
+    """R17b: the ledger events of the vault at `src`, and those this device recorded for the
+    zip's vault (`vault_id`: the vault may be lost, with nothing at `src`), that the vault
+    unpacked at `root` lacks, copied in as they are (ids and stamps kept, as a merge keeps
+    them; an event with no real `day` is left out), then the whole ledger applied again
+    (`forget.reapply`). Refused, and with it the restore, when an event copied in names a key
+    this device lacks and nobody retired: that forget is newer than the zip and cannot be
+    applied. A key only the zip's own ledger names is a warning (added to `warn`, and logged):
+    its forgets were swept before the zip was made. The ids of the ledger events applied here
+    (those under a key this device holds)."""
     from keepfold import forget, tombstone
 
     v = Vault(root)
@@ -330,14 +345,20 @@ def _relay(root: Path, src: Path | None, warn: list[str] | None = None) -> list[
     have = {e["id"] for e in zipped}
     added: list[dict] = []
     new: dict[Path, list[str]] = {}
-    if src is not None and Path(src).resolve() != v.root:
-        for e in tombstone.ledger(Vault(src)):
-            if e["id"] not in have and isinstance(day := e.get("day"), str):
-                have.add(e["id"])
-                added.append(e)
-                p = v.root / "events" / day[:4] / day[5:7] / f"{tombstone.SESSION}.jsonl"
-                new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False,
-                                                        separators=(",", ":")))
+    other = tombstone.ledger(Vault(src)) if src is not None and Path(src).resolve() != v.root \
+        else []
+    for e in [*other, *(tombstone.mirrored(vault_id) if vault_id else [])]:
+        try:
+            check_day("day", e.get("day"))
+        except VaultError:  # a path is made of it: only a real day will do
+            continue
+        if e["id"] not in have:
+            day = e["day"]
+            have.add(e["id"])
+            added.append(e)
+            p = v.root / "events" / day[:4] / day[5:7] / f"{tombstone.SESSION}.jsonl"
+            new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False,
+                                                    separators=(",", ":")))
     tomb = tombstone.of([*zipped, *added])
     if lacking := sorted(tombstone.names(e["payload"] for e in added
                                          if isinstance(e.get("payload"), dict))[0]

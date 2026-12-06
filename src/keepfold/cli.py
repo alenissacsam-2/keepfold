@@ -214,6 +214,14 @@ def _tomb_vault(path: Path | None) -> Vault | None:
         return None
 
 
+def _sweep(v: Vault | None) -> None:
+    """R17b: before a command that imports or digests, a forget another device synced in is
+    applied to this vault's files, as the app's periodic pass would (never raises)."""
+    if v is not None:
+        from keepfold import forget
+        forget.sweep_synced(v)
+
+
 def _refuse_excluded(action: str) -> None:
     """Commands that print me/ text refuse inside an `exclude:` folder, as the server does:
     an agent there could otherwise read the user's lines through Bash."""
@@ -1234,7 +1242,9 @@ def import_chats_cmd(export: Annotated[Path | None, typer.Argument(
 
     if auto:
         from keepfold import chat_import
-        counts = chat_import.run(_vault(vault), progress=lambda k, n, s: typer.echo(
+        v = _vault(vault)
+        _sweep(v)
+        counts = chat_import.run(v, progress=lambda k, n, s: typer.echo(
             chat_import.eta(k, n, s)) if k == n or k % 25 == 0 else None)
         wrote = counts.get("saved", 0) + counts.get("updated", 0)
         said = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(counts.items()))
@@ -1243,7 +1253,9 @@ def import_chats_cmd(export: Annotated[Path | None, typer.Argument(
         return
     if export is None:
         raise VaultError("invalid_argument", "Give the export to import, or --auto.")
-    got = chats.import_export(export, source, vault=_tomb_vault(vault))
+    tv = _tomb_vault(vault)
+    _sweep(tv)
+    got = chats.import_export(export, source, vault=tv)
     source, n = got
     typer.echo(f"Imported {n} {chats.GUIDES[source]['name']} conversation{'s' * (n != 1)} "
                f"into {chats.export_root()}. Run /keepfold to learn from them.")
@@ -1332,8 +1344,9 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
             raise VaultError("invalid_argument", "--since must be a date like 2026-11-13.") \
                 from None
     v = _vault(vault)
+    _sweep(v)
     events = list(EventLog(v).iter_events())
-    rows = digest.new_chats(digest.reviewed(events), limit, since, tombstone.load(v))
+    rows = digest.new_chats(digest.reviewed(events), limit, since, tombstone.read(v))
     if not rows:
         typer.echo("No new imported chats since your last digest.")
         return
@@ -1426,10 +1439,13 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
                          "Chats are always readable by /keepfold; Google activity follows your "
                          f"Browsing settings. Run again without {flag}.")
     dry = " (dry run: nothing written)" if dry_run else ""
+    tv = _tomb_vault(vault)
+    if not dry_run:
+        _sweep(tv)
     for kind in kinds:
         if kind == "chats":
             got = chats.import_export(path, source if source in chats.EXPORT_DIRS else None,
-                                      dry_run, _tomb_vault(vault))
+                                      dry_run, tv)
             name = chats.GUIDES[got[0]]["name"]
             typer.echo(f"{name}: {got[1]} new conversations, {got[2]} already imported{dry}"
                        if dry_run else f"{name}: {got[1]} conversations imported into "

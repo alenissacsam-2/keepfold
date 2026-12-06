@@ -592,3 +592,44 @@ def test_iter_events_second_call_at_50k(ev, capsys):
     with capsys.disabled():
         print(f"\niter_events second call at 50k events: {ms:.1f} ms (median of 11)")
     assert ms < 100  # brief: 50 ms; 35 on a quiet PC (29 Nov), 51 on a loaded one, 189 before A17
+
+
+@pytest.mark.slow
+@pytest.mark.perf
+def test_iter_events_cold_at_20k_with_a_ledger(ev, home, capsys):
+    """R17b: redacting on read, with words a forget made hot in nearly every event (S10)."""
+    import random
+    import time
+
+    from keepfold import forget, tombstone
+
+    words = "the quick brown fox jumps over lazy dog python graph tree recursion hunter royal bike"
+    rnd, d = random.Random(1), ev.vault.root / "events" / "2026" / "11"
+    d.mkdir(parents=True)
+    f = d / "cli.jsonl"
+    f.write_bytes(b"".join((json.dumps({
+        "id": f"01JD{i:022d}", "key": f"k{i}", "ts": "2026-11-13T13:00:00Z", "day": "2026-11-13",
+        "session": "cli", "kind": "log", "source": "self", "schema": 1, "payload": {
+            "kind": "note_saved", "text": " ".join(rnd.choice(words.split()) for _ in range(40))}})
+        + "\n").encode() for i in range(20_000)))
+    os.utime(f, (time.time() - 7200,) * 2)  # old enough to be recorded as clean
+    ps = {"Royal Enfield Hunter 350", "Farah Siddiqui", "Python Graph Theory", "Quick Brown Fox"}
+    tombstone.add(ev.vault, tombstone.phrases(ps, ps))
+
+    def cold() -> float:
+        events._VIEWS.clear()
+        events._PARSED.clear()
+        events._RED.clear()
+        t = time.perf_counter()
+        n = len(list(ev.iter_events()))
+        assert n == 20_001  # the ledger event too
+        return time.perf_counter() - t
+    before = cold()  # some events hold a forgotten phrase (the file came in from another device)
+    t = time.perf_counter()
+    forget.reapply(ev.vault)  # the sweep the CLI, the MCP server's start and the app run
+    swept = time.perf_counter() - t
+    after, again = cold(), cold()
+    with capsys.disabled():
+        print(f"\niter_events cold at 20k events, 4-phrase ledger: {before:.2f} s before the "
+              f"sweep, the sweep {swept:.2f} s, then {after:.2f} s and {again:.2f} s")
+    assert after < 2.0 and again < 2.0

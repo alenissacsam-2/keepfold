@@ -31,7 +31,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import atomic, claims, sync_copies
+from keepfold import atomic, claims, sync_copies, tombstone
 from keepfold.events import local_day
 from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private
 
@@ -105,6 +105,25 @@ def _events(data: bytes, ids: set[str]) -> tuple[bytes, int]:
     return b"".join(out), dropped
 
 
+def _redacted(data: bytes, tomb: tombstone.Tombstone) -> bytes:
+    """An event file as `tomb` redacts it (what every read of the log shows): the copy that
+    leaves the vault never holds a forgotten phrase, whatever a sync or restore left on disk."""
+    out = []
+    for line in data.splitlines(keepends=True):
+        body = line.rstrip(b"\r\n")
+        try:
+            ev = json.loads(body)
+            red = tomb.event(ev) if isinstance(ev, dict) else tomb.scrub(ev)
+            new = line if red == ev else json.dumps(
+                red, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + line[len(body):]
+        except ValueError:  # not JSON (or not text): redacted as the text it is
+            text = body.decode("utf-8", "replace")
+            new = line if (red := tomb.redact(text)) == text else (
+                red.encode("utf-8") + line[len(body):])
+        out.append(new)
+    return b"".join(out)
+
+
 def _ask(r: dict) -> bool:
     """Served as (ask) by prime.served_claims: a guess, not the user's own line."""
     return claims.late_relay(r) or r["tier"] in ("agent", "exposed")
@@ -156,6 +175,7 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
     event_files and events_left_out."""
     root = vault.root
     dest = check_dest(dest, vault)
+    tomb = tombstone.read(vault)  # R17b: what was forgotten stays out of the copy
     hide_rels, ids = (set(), set()) if include_private else _private(vault)
     hidden_browse = os.path.normcase(root / PRIVATE_BROWSE_DIR)
     n = Counter()
@@ -175,6 +195,8 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
                     n["copies"] += 1
                     continue
                 md = name.lower().endswith(".md")
+                if tomb and md and tomb.page(rel):  # forgotten, brought back by a sync or restore
+                    continue
                 if not include_private and (
                         os.path.normcase(str(p.relative_to(root))) in hide_rels
                         or (md and p.stem in ids) or (not md and folder == PEOPLE)):
@@ -200,12 +222,14 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
     for p, rel, md in plan:
         try:
             data = p.read_bytes()
-            if md and (rel in asks or plain_links):
+            if md and (rel in asks or plain_links or tomb):
                 text = data.decode("utf-8")
                 if rel in asks:
                     text = _mark(text, asks[rel])
                     n["asks"] += len(asks[rel])
-                data = (_plain(text, rel, pages) if plain_links else text).encode("utf-8")
+                if plain_links:
+                    text = _plain(text, rel, pages)
+                data = tomb.redact(text, lines=True).encode("utf-8")
         except (OSError, UnicodeDecodeError):
             n["unreadable"] += 1
             continue
@@ -223,6 +247,8 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
             if ids:
                 data, dropped = _events(data, ids)
                 n["events_left_out"] += dropped
+            if tomb:
+                data = _redacted(data, tomb)
             _write(dest / p.relative_to(root), data)
             n["event_files"] += 1
     _write(dest / "claims.jsonl", "".join(json.dumps({

@@ -292,10 +292,11 @@ def _redacted(path: str, evs: list[dict], tomb: tombstone.Tombstone) -> list[dic
     return out
 
 
-def _unforgotten(root: Path, files, tomb: tombstone.Tombstone) -> list:
+def _unforgotten(root: Path, files, tomb: tombstone.Tombstone, settled: bool = False) -> list:
     """`files` with each view as `tomb` redacts it, but the files this device found holding
     nothing forgotten under the same ledger before (`tombstone.clean`): they are not looked at.
-    A file found clean and unchanged for STABLE_S joins that record."""
+    A file found clean and unchanged for STABLE_S joins that record, at once when `settled`
+    (a forget's sweep has just made them so)."""
     known = tombstone.clean(root, tomb)
     out, rec, grew, old = [], {}, False, (time.time() - STABLE_S) * 1e9
     for path, key, view in files:
@@ -303,7 +304,7 @@ def _unforgotten(root: Path, files, tomb: tombstone.Tombstone) -> list:
             rec[path] = list(key)
         else:
             red = _redacted(path, view, tomb)
-            if key[1] < old and red == view:
+            if (settled or key[1] < old) and red == view:
                 rec[path], grew = list(key), True
             view = red
         out.append((path, key, view))
@@ -379,6 +380,14 @@ class EventLog:
             evs.sort(key=lambda e: (e["ts"], e["id"]))
             _VIEWS[str(self._dir())] = view = (sig, evs)
         return map(dict.copy, view[1])  # copied as read: a cached view is never changed
+
+    def settle(self) -> None:
+        """After a forget's sweep: every event file holding nothing forgotten is recorded clean
+        now (`tombstone.clean`), without waiting out STABLE_S, so the next cold read of a big
+        log does not redact it all again."""
+        files = self._files()
+        if tomb := _ledger(files):
+            _unforgotten(self.vault.root, files, tomb, settled=True)
 
     def signature(self) -> tuple:
         """Every event file with its (ino, mtime_ns, size): while it is equal, so is

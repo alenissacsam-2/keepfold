@@ -11,6 +11,8 @@ import shutil
 import stat
 import sys
 import time
+import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -18,9 +20,11 @@ from conftest import FIXTURES, FakeEmbed
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from test_tombstone import _ledger_text
+from typer.testing import CliRunner
 
-from keepfold import backup, forget, importers, semantic, sources, tombstone
+from keepfold import backup, export_notes, forget, importers, semantic, sources, tombstone
 from keepfold.catalog import Catalog
+from keepfold.cli import app as cli_app
 from keepfold.events import EventLog
 from keepfold.index import Index
 from keepfold.vault import Vault, VaultError
@@ -85,9 +89,9 @@ def test_restoring_a_pre_forget_backup_beside_the_vault_keeps_the_canary_out(
         '"kind":"redact"')  # the restored vault keeps the ledger
     assert forget.reapply_due(r) == {}  # applied once, at the restore
 
-    # not vacuous: restored with no vault beside it, the backup still holds the canary
-    plain = backup.restore(zp, tmp_path / "plain")
-    assert _holding(plain)
+    # not vacuous: the backup itself still holds the canary
+    with zipfile.ZipFile(zp) as z:
+        assert any(b"enfield" in z.read(n).lower() for n in z.namelist())
 
 
 def test_another_devices_events_with_the_canary_are_redacted_then_swept(
@@ -289,14 +293,220 @@ def test_only_a_forget_writes_the_ledger(root):
             log.append(session=session, kind=kind, source="self", fields={"payload": {"fp": []}})
 
 
+# ---- round 2: ids, mirror, sweeps, reads, damaged entries, scripts ---------------------------
+
+def _raw_event(root, name, text, extra=None, eid="01KZZZZZZZZZZZZZZZZZZZZZZ0"):
+    """An event line another device wrote, on disk as a sync leaves it."""
+    month = root / "events" / "2026" / "12"
+    month.mkdir(parents=True, exist_ok=True)
+    ev = {"id": eid, "key": eid, "ts": "2026-12-06T10:00:00Z", "day": "2026-12-06",
+          "session": "cli", "kind": "log", "source": "self",
+          "payload": {"kind": "note_saved", "text": text, **(extra or {})}, "schema": 1}
+    with open(month / name, "a", encoding="utf-8") as f:
+        f.write(json.dumps(ev) + "\n")
+
+
+def _cli(*args, ok=True) -> str:
+    r = CliRunner().invoke(cli_app, [str(a) for a in args], input="y\n")
+    assert (r.exit_code == 0) == ok, r.output
+    return r.output
+
+
+def test_a_forgotten_persons_slug_stays_out_of_events_after_a_restore(root, tmp_path):
+    v = Vault(root)
+    v.create_note("person", "alice-smith", {"title": "Alice Smith", "summary": "my friend"},
+                  "# Alice Smith\n\nmet at Pune.\n")
+    EventLog(v).append(session="cli", kind="log", source="self", fields={"payload": {
+        "kind": "chat_saved", "pages": ["alice-smith"], "text": "talked with Alice Smith",
+        "who": "alice-smith", "see": "[[alice-smith]] and people/alice-smith"}})
+    zp = backup.backup(root)
+    forget.forget(v, "people/alice-smith")
+    dest = backup.restore(zp, tmp_path / "restored", ledger_from=root)
+    assert "alice" not in json.dumps(list(EventLog(Vault(dest)).iter_events())).lower()
+    assert _holding(dest, "alice") == []
+
+
+def test_a_forgotten_page_id_is_redacted_whole_and_in_its_link_forms(root, tmp_path):
+    v = Vault(root)  # the id holds no word of the title: only the id entry can take it
+    v.create_note("note", "zk-4417", {"title": "Quarterly budget plan"}, "# Plan\n\nnumbers.\n")
+    EventLog(v).append(session="cli", kind="log", source="self", fields={"payload": {
+        "kind": "chat_saved", "pages": ["zk-4417"], "see": "[[zk-4417]], [[notes/zk-4417|plan]], "
+        "notes/zk-4417.md and note zk-4417", "other": "zk-44170 and zk-4417x stay"}})
+    zp = backup.backup(root)
+    forget.forget(v, "zk-4417")
+    got = json.dumps(list(EventLog(Vault(backup.restore(
+        zp, tmp_path / "restored", ledger_from=root))).iter_events()))
+    assert "zk-4417" not in got.replace("zk-44170", "").replace("zk-4417x", "")
+    assert "zk-44170 and zk-4417x stay" in got  # another id that starts the same is not it
+
+
+def test_a_slug_of_forgotten_words_and_a_bare_forgotten_word_are_text():
+    ps = {"Royal Enfield", "Hunter"}
+    t = tombstone.Tombstone({f"{p}:{tombstone._mac(KEY, d)}" for p, d in
+                             tombstone.phrases(ps, ps) | {tombstone.id_entry("lc-9")}}, [KEY])
+    for s in ("royal-enfield", "hunter", "lc-9", "Royal Enfield", "royal enfield hunter-350"):
+        assert "royal" not in t.redact(s).lower() and "hunter" not in t.redact(s).lower()
+        assert t.redact(s) != s
+    assert t.redact("hunter350") == "hunter350"
+    assert t.scrub({"pages": ["royal-enfield", "lc-9", "other-page"]}) == {
+        "pages": [tombstone.MARK, tombstone.MARK, "other-page"]}
+
+
+def test_restoring_an_old_backup_after_the_vault_is_lost_still_forgets(root, tmp_path):
+    v = Vault(root)
+    pid = _seed(v)
+    zp = backup.backup(root)  # before the forget (it stamps the vault, so its id names the record)
+    forget.forget(v, pid, also=(PHRASE,))
+    shutil.rmtree(root, onexc=lambda f, p, e: (os.chmod(p, stat.S_IWRITE), f(p)))  # lost
+    assert not root.exists()
+
+    dest = backup.restore(zp, tmp_path / "restored")  # nothing beside it to read a ledger from
+    assert _holding(dest) == [] and not (dest / "notes" / f"{pid}.md").exists()
+    kept = list((Path.home() / ".keepfold" / tombstone.MIRROR).glob("*.jsonl"))
+    assert len(kept) == 2  # the lost vault's, and the restored vault's own
+    assert not [p for p in kept if "enfield" in p.read_text("utf-8").lower()]  # no text in it
+
+
+def test_a_cli_only_device_sweeps_a_synced_forget_and_an_export_never_holds_it(
+        root, tmp_path, monkeypatch):
+    v = Vault(root)
+    forget.forget(v, _seed(v), also=(PHRASE,))
+    _raw_event(root, f"{SID}.jsonl", f"B rode the {PHRASE} too")
+    v.write_text(root / "log.md", f"- 2026-12-02 rode the {PHRASE}\n")  # Keepfold's own page
+    assert _holding(root)  # on disk, as the sync left it
+    out = tmp_path / "out"
+    export_notes.export(v, out, list(EventLog(v).iter_events()), datetime.now(UTC))
+    assert _holding(out) == []  # the copy that leaves the vault never holds it
+
+    keys = tombstone.export_keys()
+    _device(monkeypatch, tmp_path / "b-home")  # a device that never ran the app's periodic pass
+    tombstone.import_keys(keys)
+    forget.sweep_synced(v, wait=False).join(60)  # what the MCP server does at its start
+    assert _holding(root) == []
+    assert forget.sweep_synced(v) == {}  # once
+
+
+def test_reads_work_on_a_device_without_the_key_and_only_imports_refuse(
+        root, tmp_path, monkeypatch):
+    v = Vault(root)
+    forget.forget(v, _seed(v), also=(PHRASE,))
+    _device(monkeypatch, tmp_path / "b-home")
+    assert tombstone.read(v).missing  # no raise
+    with pytest.raises(VaultError, match="key this device does not have"):
+        tombstone.load(v)
+    assert "No new imported chats" in _cli("digest", "--dry-run", "--vault", root)
+    kid = tombstone.lost(v)[0]
+    assert "Retired key" in _cli("retire-key", kid, "--vault", root)
+    _cli("retire-key", "0" * 16, "--vault", root, ok=False)
+
+
+def test_the_restore_command_prints_the_warning_for_a_lost_key(root, tmp_path, monkeypatch):
+    v = Vault(root)
+    forget.forget(v, _seed(v), also=(PHRASE,))
+    zp = backup.backup(root)
+    _device(monkeypatch, tmp_path / "b-home")
+    out = _cli("restore", zp, tmp_path / "restored", "--vault", root)
+    assert "Warning" in out and "retire-key" in out and "Restored to" in out
+
+
+def test_a_damaged_ledger_entry_never_crashes_a_read_or_an_append(root):
+    v = Vault(root)
+    EventLog(v).append(session="cli", kind="log", source="self", fields={"payload": {
+        "kind": "note_saved", "text": "x"}})
+    tombstone.add(v, tombstone.phrases({"Royal Enfield"}, {"Royal Enfield"}))
+    ledger = next((root / "events").glob("*/*/redact.jsonl"))
+    ev = json.loads(ledger.read_text("utf-8").splitlines()[0])
+    ev["id"] = "01KZZZZZZZZZZZZZZZZZZZZZZ9"
+    ev["payload"] = {"fp": ["a1x:abc", "a1", "x", "o", "a:", "a9:", "a99999:ab", 5, None],
+                     "key": ev["payload"]["key"], "scope": "phrases"}
+    with open(ledger, "a", encoding="utf-8") as f:
+        f.write(json.dumps(ev) + "\n")
+    tombstone._LEDGER.clear()
+    assert len(list(EventLog(v).iter_events())) >= 2
+    EventLog(v).append(session="cli", kind="log", source="self", fields={"payload": {
+        "kind": "note_saved", "text": "the Royal Enfield again"}})
+    assert tombstone.Tombstone(["a1x:abc", "a1", "x", "o", "a", "a:"], [KEY]).redact("hi") == "hi"
+
+
+def test_old_chillu_sequences_and_invisible_marks_do_not_bypass_a_forget():
+    pairs = ((0x0D23, 0x0D7A), (0x0D28, 0x0D7B), (0x0D30, 0x0D7C), (0x0D32, 0x0D7D),
+             (0x0D33, 0x0D7E))
+    for base, atomic in pairs:  # each of the five: "word word" with the atomic letter
+        atomic_word = chr(0x0D05) + chr(0x0D35) + chr(atomic)
+        old_word = chr(0x0D05) + chr(0x0D35) + chr(base) + chr(0x0D4D) + chr(0x200D)
+        t = _tomb({f"{atomic_word} {atomic_word}"}, {f"{atomic_word} {atomic_word}"})
+        assert t.redact(f"{old_word} {old_word}") == tombstone.MARK
+        assert t.redact(f"{atomic_word} {atomic_word}") == tombstone.MARK
+    t = _tomb({"Royal Enfield"}, {"Royal Enfield"})
+    for noise in (0x200C, 0x200D, 0x00AD):
+        assert t.redact("Roy" + chr(noise) + "al Enfield") == tombstone.MARK
+    kept = "Roy" + chr(0x200C) + "al and a" + chr(0x00AD) + "nother"
+    assert t.redact(kept) == kept  # matching only: what is stored keeps its own characters
+
+
+def test_the_clean_record_is_dropped_when_the_matching_logic_changes(root, monkeypatch):
+    t = tombstone.Tombstone({"w:abc"}, [KEY])
+    tombstone.clean(root, t, {"f.jsonl": [1, 2]})
+    assert tombstone.clean(root, t) == {"f.jsonl": [1, 2]}
+    monkeypatch.setattr(tombstone, "REDACT_LOGIC", tombstone.REDACT_LOGIC + 1)
+    assert tombstone.clean(root, tombstone.Tombstone({"w:abc"}, [KEY])) == {}
+
+
+def test_a_sweep_never_runs_a_phrase_across_a_newline(root):
+    v = Vault(root)
+    tombstone.add(v, tombstone.phrases({"Royal Enfield"}, {"Royal Enfield"}))
+    text = ("---\ntitle: Royal\n---\nEnfield story\n- Royal\n- Enfield\n"
+            "I rode the Royal Enfield.\n")
+    v.write_text(root / "log.md", text)
+    forget.reapply(v)
+    assert (root / "log.md").read_text("utf-8") == text.replace("Royal Enfield.", "[forgotten].")
+
+
+def test_a_ledger_event_with_a_bad_day_is_not_copied_in(root, tmp_path):
+    v = Vault(root)
+    pid = _seed(v)
+    zp = backup.backup(root)
+    forget.forget(v, pid, also=(PHRASE,))
+    (mirror,) = (Path.home() / ".keepfold" / tombstone.MIRROR).glob("*.jsonl")
+    good = json.loads(mirror.read_text("utf-8").splitlines()[0])
+    with open(mirror, "a", encoding="utf-8") as f:
+        f.write(json.dumps({**good, "id": "01KZZZZZZZZZZZZZZZZZZZZZZ9", "day": "../../x/y"}) + "\n")
+    dest = backup.restore(zp, tmp_path / "restored")
+    assert not [p for p in dest.rglob("redact.jsonl") if p.parent.parent.parent.name != "events"]
+    assert not list(tmp_path.glob("x*")) and _holding(dest) == []
+
+
+def test_a_forget_that_stops_half_way_is_finished_by_the_periodic_pass(root, monkeypatch):
+    v = Vault(root)
+    pid = _seed(v)
+
+    def stop(vault):
+        raise RuntimeError("stopped")
+    with monkeypatch.context() as m:
+        m.setattr(forget, "_finish", stop)
+        with pytest.raises(RuntimeError):
+            forget.forget(v, pid, also=(PHRASE,))
+    assert forget.reapply_due(v)  # not marked applied, so the pass runs it
+    assert forget.reapply_due(v) == {}  # and once
+
+
+def test_a_key_made_without_hard_links_is_never_replaced(monkeypatch):
+    def no_link(a, b):
+        raise OSError("no hard links here")
+    monkeypatch.setattr(tombstone.os, "link", no_link)
+    first = tombstone._mint()
+    assert tombstone.keys() == (first,)
+    assert tombstone._mint() == first  # a second first forget at once keeps the one key
+
+
 # ---- properties -------------------------------------------------------------------------------
 
 WORDS = ["alpha", "Beta", "gamma", "Pune", "350", chr(0x939) + chr(0x92E)]  # the last: Devanagari
 word = st.sampled_from(WORDS)
 phrase = st.lists(word, min_size=1, max_size=3).map(" ".join)
-# "Note " first: text, never a bare id or slug, which a redaction keeps as structure
+# no prefix: a text may be a bare word or a slug ("alpha-beta"), which a redaction takes as text
 text = st.lists(st.tuples(word, st.sampled_from([" ", ", ", "  ", "-", ". ", "\n"])),
-                max_size=12).map(lambda ws: "Note " + "".join(w + s for w, s in ws))
+                min_size=1, max_size=12).map(lambda ws: "".join(w + s for w, s in ws))
 KEY = bytes(range(32))
 QUICK = [HealthCheck.too_slow, HealthCheck.data_too_large]  # a cold first draw is not a finding
 SLOW = settings(max_examples=8, deadline=None,

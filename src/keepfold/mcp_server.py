@@ -2007,6 +2007,9 @@ def serve(vault: Vault, role: str = "owner", excluded: str | None = None, *,
           private: bool = False) -> None:
     """`excluded`: the `exclude:` folder this server runs in; it then refuses every tool."""
     server = build_server(vault, role, excluded, private=private)
+    if role == "owner" and not excluded:  # R17b: a forget synced in is applied, in the background
+        from keepfold import forget
+        forget.sweep_synced(vault, wait=False)
     try:
         server.run("stdio")
     finally:  # stdin closed: the client session ended, so close (and commit) ours now

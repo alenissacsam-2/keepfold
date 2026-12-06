@@ -11,7 +11,20 @@ without the key it cannot.
 - `s:` the sha an imported page carries in its header (the same item again is skipped);
 - `c:` a chat (`<source>:<id>`), `h:` a host (a domain covers its subdomains);
 - `p:` a page that went whole (its vault path), `k:` a claim line (`<page>^<id>`): a restore
-  takes them out again (`forget.reapply`).
+  takes them out again (`forget.reapply`);
+- `i:` a forgotten page's id, which events, pages and caches name it by: redacted whole and in
+  its link forms (`[[id]]`, `<folder>/<id>`, `<kind> <id>`). No string is exempt as "an id":
+  a slug of forgotten words (`royal-enfield`) is text like any other.
+
+The matching ignores what is no part of a word (ZWNJ, ZWJ, soft hyphen) and reads the old
+Malayalam chillu sequences as the atomic letters, for matching only: the stored text keeps its
+own characters. Page text (`lines=True`) never matches across a newline. REDACT_LOGIC is bumped
+whenever the matching changes, so files recorded clean (`clean`) are looked at again.
+
+This device keeps a record of each vault's ledger under ~/.keepfold/redact-ledger/<vault_id>.jsonl
+(`mirror`, `mirrored`: the same events, fingerprints only, one atomic write under the vault
+lock), so a backup restored after the vault was lost still gets the ledger applied
+(`backup.restore` replays the record of the zip's vault_id).
 
 The ledger is the source of truth: each forget appends `redact` events (session SESSION, so
 they sit in events/YYYY/MM/redact.jsonl, read alone and cheaply) holding only the fingerprints,
@@ -60,6 +73,7 @@ import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
 
+from keepfold import atomic
 from keepfold.vault import ID_RE, Vault, VaultError
 
 log = logging.getLogger(__name__)
@@ -83,7 +97,18 @@ KEEP = FOLD | {"id", "ts", "day", "session", "mode", "source", "schema", "predic
                "grader"}
 # letters, digits, and the combining marks of the scripts Keepfold reads (Indic, Arabic, Thai)
 _TOK = re.compile(
-    r"[\w\u0300-\u036f\u064b-\u065f\u0900-\u0963\u0966-\u0dff\u0e00-\u0e7f\u200c\u200d]+")
+    r"[\w\u0300-\u036f\u064b-\u065f\u0900-\u0963\u0966-\u0dff\u0e00-\u0e7f\u200c\u200d\u00ad]+")
+_SIZED = re.compile(r"([ao])(\d{1,4}):")
+# a page named by id: `[[id]]`, `[[id|label]]`, `[[folder/id#part]]`, `<folder>/<id>(.md)` and
+# `<kind> <id>` (as session notes name it); the id is the one group that matched
+_PID = r"([a-z0-9][a-z0-9.-]{0,80})"
+LINK = re.compile(
+    rf"\[\[(?:[\w-]+/)?{_PID}(?:[#|][^\]\n]*)?\]\]"
+    rf"|(?<![\w.-])(?:{'|'.join(Vault.KIND_DIRS.values())}|archive/chats)/{_PID}(?:\.md)?(?![\w-])"
+    rf"|(?<![\w-])(?:{'|'.join(Vault.KIND_DIRS)}) {_PID}(?![\w-])")
+# bump when matching changes (the tokenizer, `_norm`, what an entry covers): the files recorded
+# clean (`clean`) are then looked at again
+REDACT_LOGIC = 2
 RESTAT_S = 2.0  # a vault's ledger is trusted this long in a process (events.RESTAT_S)
 _LEDGER: dict[Path, tuple[float, list[dict]]] = {}
 # ~/.keepfold: {vault folder: [ledger digest, {event file: stat key}]}, the event files this
@@ -94,8 +119,23 @@ _KEYS: dict[Path, tuple[tuple, tuple[bytes, ...]]] = {}
 _OF: dict[tuple, Tombstone] = {}
 
 
+# Malayalam: the old way to write a chillu (consonant, virama, ZWJ) is the atomic letter's twin
+_CHILLU = {chr(c) + chr(0x0D4D) + chr(0x200D): chr(a) for c, a in (
+    (0x0D23, 0x0D7A), (0x0D28, 0x0D7B), (0x0D30, 0x0D7C), (0x0D32, 0x0D7D), (0x0D33, 0x0D7E),
+    (0x0D15, 0x0D7F))}
+_NOISE = {0x200C: None, 0x200D: None, 0x00AD: None}  # ZWNJ, ZWJ, soft hyphen: no part of a word
+
+
 def _norm(t: str) -> str:
-    return unicodedata.normalize("NFKC", t).casefold()
+    """`t` as it is matched (never as it is stored): NFKC, case folded, the old chillu
+    sequences as atomic letters, and no zero-width joiner, non-joiner or soft hyphen."""
+    if t.isascii():  # NFKC changes nothing, and no joiner or chillu is in it
+        return t.casefold()
+    t = unicodedata.normalize("NFKC", t).casefold()
+    if chr(0x0D4D) in t:
+        for seq, atomic in _CHILLU.items():
+            t = t.replace(seq, atomic)
+    return t.translate(_NOISE)
 
 
 def _d(text: str) -> bytes:
@@ -109,7 +149,9 @@ def _mac(key: bytes, d: bytes) -> str:
 
 def words(text: str) -> list[tuple[str, int, int]]:
     """(normalised word, start, end) of each word of `text`."""
-    return [(_norm(m[0]), m.start(), m.end()) for m in _TOK.finditer(text)]
+    if text.isascii():  # case folding keeps the length, and nothing else needs normalising
+        return [(m[0], m.start(), m.end()) for m in _TOK.finditer(text.lower())]
+    return [(w, m.start(), m.end()) for m in _TOK.finditer(text) if (w := _norm(m[0]))]
 
 
 def _line(text: str) -> bytes:
@@ -173,8 +215,6 @@ def _read_keys() -> tuple[bytes, ...]:
 
 
 def _write_keys(keys: Iterable[bytes]) -> None:
-    from keepfold import atomic
-
     p = key_file()
     p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     atomic.replace(p, _seal(b"".join(keys)))  # mkstemp's temp file: mode 0o600
@@ -211,9 +251,17 @@ def _mint() -> bytes:
             os.link(tmp, p)
         except FileExistsError:
             pass
-        except OSError:  # a file system without hard links: a plain replace
-            if not p.exists():
-                os.replace(tmp, p)
+        except OSError:  # a file system without hard links: made in place, never over a key
+            try:
+                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(
+                    os, "O_BINARY", 0), 0o600)
+            except FileExistsError:
+                pass
+            else:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(tmp.read_bytes())
+                    f.flush()
+                    os.fsync(f.fileno())
     finally:
         tmp.unlink(missing_ok=True)
     return keys()[-1]
@@ -249,8 +297,10 @@ class Tombstone:
         self.entries = frozenset(entries)
         self.keys = tuple(keys)
         self.missing = frozenset(missing)
-        self.sizes = {s: sorted({int(e[1:e.index(":")]) for e in self.entries
-                                 if e[0] == s and e[1].isdigit()}) for s in "ao"}
+        # an entry whose size part is not digits (a damaged or foreign one) is skipped
+        sized = [m for e in self.entries if (m := _SIZED.match(e))]
+        self.sizes = {s: sorted({int(m[2]) for m in sized if m[1] == s}) for s in "ao"}
+        self._ids = any(e.startswith("i:") for e in self.entries)
         self.ident = (self.entries, tuple(map(key_id, self.keys)))  # no key in it
         # the words of forgotten phrases (`w:` entries) and the words known to be none of them,
         # as they are met: most text holds none, and is passed by without a phrase hash
@@ -258,6 +308,7 @@ class Tombstone:
         self._cold: set[str] = set()
         self._words = any(e.startswith("w:") for e in self.entries)
         self._kept: dict[tuple[str, bool], bool] = {}  # dict keys (a few, met again and again)
+        self._seen: dict[tuple[str, str], bool] = {}  # phrase windows already asked about
         self._digest: str | None = None  # `clean`'s name for this ledger and keys
 
     def __bool__(self) -> bool:
@@ -272,24 +323,20 @@ class Tombstone:
             (self._hot if self.has("w", _d(w)) else self._cold).add(w)
         return not ws.isdisjoint(self._hot)
 
-    def redact(self, text: str, chat: bool = False) -> str:
-        """`text` with each forgotten phrase replaced by MARK (`chat`: only those a chat may
-        lose)."""
-        if not text or not self.keys or not any(self.sizes.values()):
+    def redact(self, text: str, chat: bool = False, lines: bool = False) -> str:
+        """`text` with each forgotten phrase and each forgotten page id (whole, or in a link
+        form) replaced by MARK (`chat`: only the phrases a chat may lose). A slug is text like
+        any other: `royal-enfield` holds the phrase "Royal Enfield". `lines`: page text, where
+        a phrase never runs across a newline, so a frontmatter `---` or a bullet is not eaten."""
+        if not text or not self.keys:
             return text
-        # `words`' words in one call: ASCII needs no NFKC, and NUL keeps them apart through it
-        if self._words and not self._warm(
-                set(_TOK.findall(text.lower())) if text.isascii()
-                else set(_norm("\0".join(_TOK.findall(text))).split("\0"))):
-            return text
-        ws, spans = words(text), []
-        hot = [not self._words or w in self._hot for w, _, _ in ws]
-        for scope in "a" if chat else "ao":
-            for k in self.sizes[scope]:
-                for i in range(len(ws) - k + 1):
-                    if all(hot[i:i + k]) and self.has(
-                            f"{scope}{k}", _d(" ".join(w for w, _, _ in ws[i:i + k]))):
-                        spans.append((ws[i][1], ws[i + k - 1][2]))
+        if lines and "\n" in text:
+            return "\n".join(self.redact(s, chat) for s in text.split("\n"))
+        if self._ids and ID_RE.fullmatch(text) and self.has("i", _d(text)):
+            return MARK
+        spans = self._id_spans(text) if self._ids else []
+        if any(self.sizes.values()):
+            spans += self._phrase_spans(text, chat)
         runs: list[list[int]] = []  # overlapping spans ("Royal Enfield", "Enfield Hunter") as one
         for a, b in sorted(spans):
             if runs and a <= runs[-1][1]:
@@ -300,12 +347,49 @@ class Tombstone:
             text = text[:a] + MARK + text[b:]
         return text
 
+    def _id_spans(self, text: str) -> list[tuple[int, int]]:
+        return [m.span() for m in LINK.finditer(text)
+                if self.has("i", _d(next(g for g in m.groups() if g).removesuffix(".md")))]
+
+    def _phrase_spans(self, text: str, chat: bool) -> list[tuple[int, int]]:
+        # `words`' words in one call: ASCII needs no NFKC, and NUL keeps them apart through it
+        if self._words and not self._warm(
+                set(_TOK.findall(text.lower())) if text.isascii()
+                else set(_norm("\0".join(_TOK.findall(text))).split("\0"))):
+            return []
+        ws, spans = words(text), []
+        # a phrase lies inside a run of words that each belong to some forgotten phrase
+        runs, a = [], None
+        for i, (w, _, _) in enumerate(ws):
+            if not self._words or w in self._hot:
+                a = i if a is None else a
+            elif a is not None:
+                runs.append((a, i))
+                a = None
+        if a is not None:
+            runs.append((a, len(ws)))
+        for scope in "a" if chat else "ao":
+            for k in self.sizes[scope]:
+                for lo, hi in runs:
+                    for i in range(lo, hi - k + 1):
+                        if self._phrase(f"{scope}{k}", " ".join(w for w, _, _ in ws[i:i + k])):
+                            spans.append((ws[i][1], ws[i + k - 1][2]))
+        return spans
+
+    def _phrase(self, prefix: str, phrase: str) -> bool:
+        """Is `phrase` (normalised words) a forgotten one of kind `prefix`? Asked again and
+        again of the same few windows (a log full of one topic), so remembered."""
+        if (hit := self._seen.get((prefix, phrase))) is None:
+            if len(self._seen) > 50_000:
+                self._seen.clear()
+            hit = self._seen[prefix, phrase] = self.has(prefix, _d(phrase))
+        return hit
+
     def scrub(self, v, chat: bool = False):
         """`v` (JSON) with each string redacted and a dict entry keyed by a forgotten phrase
-        dropped; FOLD values and bare ids (an id, a slug: structure, as `forget` sweeps ids
-        only whole) stay as they are."""
+        dropped; FOLD values (the ids the levels fold over) stay as they are."""
         if isinstance(v, str):
-            return v if ID_RE.fullmatch(v) else self.redact(v, chat)
+            return self.redact(v, chat)
         if isinstance(v, list):
             return [self.scrub(x, chat) for x in v]
         if isinstance(v, dict):
@@ -400,12 +484,12 @@ def clean(root: Path, tomb: Tombstone, files: dict | None = None) -> dict:
     """The event files of the vault at `root` this device found holding nothing `tomb` takes
     ({path: stat key}, so a changed file is looked at again), from CLEAN in ~/.keepfold (per
     device, like the keys); with `files`, recorded as those. Lost or damaged: {}."""
-    from keepfold import atomic
-
     p = Path.home() / ".keepfold" / CLEAN
-    if tomb._digest is None:  # the ledger and keys it was made under, in no particular order
-        tomb._digest = hashlib.sha256("\n".join([*sorted(tomb.entries), *tomb.ident[1]])
-                                      .encode()).hexdigest()[:24]
+    if tomb._digest is None:  # the ledger and keys it was made under, in no particular order,
+        # and the matching logic's version: a fix to it makes every file be looked at again
+        tomb._digest = hashlib.sha256("\n".join([
+            f"logic{REDACT_LOGIC}", *sorted(tomb.entries), *tomb.ident[1]])
+            .encode()).hexdigest()[:24]
     try:
         st = p.stat()
         sig = (st.st_mtime_ns, st.st_size)
@@ -442,6 +526,13 @@ def applicable(events: Iterable[dict], tomb: Tombstone) -> set[str]:
             and not names([e["payload"]])[0] & tomb.missing}
 
 
+def read(vault: Vault) -> Tombstone:
+    """The vault's tombstone for a read (chat text served, a digest, a harvest): never raises.
+    On a device that lacks a key the ledger names it redacts by the keys it has, so reads
+    still work; only an import must refuse (`load`)."""
+    return of(ledger(vault))
+
+
 def lost(vault: Vault) -> list[str]:
     """The ids of the keys the ledger names that this device lacks and nobody retired."""
     return sorted(of(ledger(vault)).missing)
@@ -467,7 +558,8 @@ def retire(vault: Vault, ids: Iterable[str]) -> list[str]:
     ev = EventLog(vault).append(session=SESSION, kind=KIND, source="self", fields={
         "payload": {"fp": [], "key": key_id(key), "scope": "retire", "retired": ids}})
     _LEDGER.pop(vault.root, None)
-    forget.mark_applied(vault, [ev["id"]])
+    forget.mark_applied(vault, [ev["id"]])  # nothing to sweep for it
+    mirror(vault)
     return ids
 
 
@@ -488,12 +580,68 @@ def add(vault: Vault, entries: Iterable[tuple[str, bytes]], scope: str = "phrase
         ev = EventLog(vault).append(session=SESSION, kind=KIND, source="self", fields={
             "payload": {"fp": new, "key": key_id(key), "scope": scope}})
         _LEDGER.pop(vault.root, None)
-        from keepfold import forget  # this device's forget sweeps what it writes
-
-        forget.mark_applied(vault, [ev["id"]])
+        # this device's forget sweeps what it writes: `forget._finish` marks it applied when the
+        # sweep ends, so a sweep that stops half way is finished by the periodic pass
+        PENDING.setdefault(vault.root, []).append(ev["id"])
+        mirror(vault)
     if (old := vault.root / OLD_FILE).is_file():
         vault.remove(old)
     return len(entries)
+
+
+# ---- this device's record of the ledger ---------------------------------------------------------
+
+MIRROR = "redact-ledger"  # ~/.keepfold/redact-ledger/<vault_id>.jsonl
+PENDING: dict[Path, list[str]] = {}  # ledger events this process wrote, their sweep not ended
+_VAULT_ID = re.compile(r"[0-9A-Z]{26}")
+
+
+def mirror_file(vault_id: str) -> Path | None:
+    return (Path.home() / ".keepfold" / MIRROR / f"{vault_id}.jsonl"
+            if _VAULT_ID.fullmatch(vault_id or "") else None)
+
+
+def _vault_id(vault: Vault) -> str | None:
+    """The vault's id from its format stamp; None for a vault with none yet (a backup stamps it
+    and records its ledger then): a forget never adds an event to the log for it."""
+    from keepfold import vault_format
+
+    try:
+        got = json.loads((vault.root / vault_format.STAMP).read_text("utf-8")).get("vault_id")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return got if isinstance(got, str) else None
+
+
+def mirrored(vault_id: str) -> list[dict]:
+    """The ledger events this device recorded for the vault `vault_id` (fingerprints and key
+    ids only, never text): they outlive the vault, so a backup restored after the vault is
+    lost still has its forgets applied."""
+    p = mirror_file(vault_id)
+    out = []
+    for ln in (atomic.read_text(p).splitlines() if p else ()):
+        try:
+            ev = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(ev, dict) and ev.get("kind") == KIND and isinstance(ev.get("id"), str):
+            out.append(ev)
+    return out
+
+
+def mirror(vault: Vault) -> None:
+    """The vault's ledger events added to this device's record of it (`mirrored`), under the
+    vault lock and one atomic write; those it holds already stay as they are."""
+    if (vid := _vault_id(vault)) is None or (p := mirror_file(vid)) is None:
+        return
+    with vault.lock():
+        have = {e["id"] for e in mirrored(vid)}
+        new = [e for e in ledger(vault) if e["id"] not in have]
+        if not new:
+            return
+        p.parent.mkdir(parents=True, exist_ok=True)
+        atomic.replace(p, atomic.read_text(p) + "".join(
+            json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n" for e in new))
 
 
 def phrases(own: Iterable[str], chat: Iterable[str]) -> set[tuple[str, bytes]]:
@@ -526,6 +674,11 @@ def sha_entry(sha: str) -> tuple[str, bytes]:
 
 def page_entry(rel: str) -> tuple[str, bytes]:
     return "p", _d(rel)
+
+
+def id_entry(pid: str) -> tuple[str, bytes]:
+    """A page's id, which events, pages and caches name it by (`Tombstone.redact`)."""
+    return "i", _d(pid)
 
 
 def claim_entry(page: str, cid: str) -> tuple[str, bytes]:

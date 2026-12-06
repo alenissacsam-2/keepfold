@@ -64,6 +64,7 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
@@ -125,6 +126,7 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     from keepfold import people, relink
 
     seams.check(vault.root, "write")
+    tombstone.PENDING.pop(vault.root, None)  # a forget that stopped half way is the pass's
     kind, path = _page(vault, id)
     note = vault.read_path(path)
     rel = path.relative_to(vault.root).as_posix()
@@ -133,8 +135,8 @@ def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
     refs = {rel.removesuffix(".md"): kind}  # people/<slug> for a person
     removed: dict = {}
     chats = _chat_ledger(vault, note.id)
-    held = tombstone.add(vault, {*_page_hashes(note, chats), tombstone.page_entry(rel)},
-                         "page")  # before its page or chats go
+    held = tombstone.add(vault, {*_page_hashes(note, chats), tombstone.page_entry(rel),
+                                 tombstone.id_entry(note.id)}, "page")  # before its page goes
     if kind == "person":
         removed.update(people.drop_voice(vault, people.PREFIX + note.id))
     # its names, from chats too; a chat page's own chat goes whole (`_drop_chats`)
@@ -158,6 +160,7 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     from keepfold import claims, review
 
     seams.check(vault.root, "write")
+    tombstone.PENDING.pop(vault.root, None)
     rows = _claim_rows(vault, page_, cid)
     pg = rows[0]["page"]
     path = vault.root / "me" / f"{pg}.md"
@@ -222,6 +225,7 @@ def browse(vault: Vault, rule, what: str) -> dict:
     from keepfold.browse import sites
 
     seams.check(vault.root, "write")
+    tombstone.PENDING.pop(vault.root, None)
     held = tombstone.add(vault, tombstone.host_entries(rule.hosts), "browse")  # before an import
     dropped: set[str] = set()  # a category's sites: their hosts join the tombstone
     removed = Counter(bf.purge(vault, rule, hosts=dropped))
@@ -563,14 +567,15 @@ def _cache_fix(pat, hashes):
 # ---- the ledger again (R17b) ------------------------------------------------------------------
 
 class _Gone:
-    """A tombstone standing in for `_walk`'s regex: `sub` redacts, `search` tells; a bare id
-    stays, as `Tombstone.scrub` keeps it."""
+    """A tombstone standing in for `_walk`'s regex: `sub` redacts page text (a phrase never runs
+    across a newline, so a `---` or a bullet stays) and `search` tells. A string that is an id
+    is redacted too when it is a forgotten page's id or holds a forgotten phrase."""
 
     def __init__(self, tomb: tombstone.Tombstone, chat: bool):
         self.tomb, self.chat = tomb, chat
 
     def sub(self, _mark: str, s: str) -> str:
-        return s if ID_RE.fullmatch(s) else self.tomb.redact(s, self.chat)
+        return self.tomb.redact(s, self.chat, lines=True)
 
     def search(self, s: str) -> bool:
         return self.sub(MARK, s) != s
@@ -653,6 +658,29 @@ def reapply_due(vault: Vault) -> dict:
         log.warning("forget: this device lacks the key(s) %s, so what was forgotten under them "
                     "is not applied here", ", ".join(sorted(tomb.missing)))
     return out
+
+
+def sweep_synced(vault: Vault, wait: bool = True) -> threading.Thread | dict:
+    """`reapply_due` for a process that is not the app (a CLI command, an MCP server), which
+    would otherwise never sweep a ledger another device synced in; the vault's own commit
+    afterwards. Never raises: a failed sweep is logged and the next pass tries again. `wait`
+    False: in a daemon thread (the MCP server's start must not wait for it); the thread."""
+    def run() -> dict:
+        try:
+            out = reapply_due(vault)
+            if out and vault.writes:
+                from keepfold import session
+
+                session._commit(vault, "keepfold: forget (synced)", vault.wrote_since(0))
+            return out
+        except Exception as e:  # noqa: BLE001 - a sweep is never worth a crash
+            log.warning("forget: the synced forgets were not applied (%s)", e)
+            return {}
+    if wait:
+        return run()
+    t = threading.Thread(target=run, name="keepfold-forget-sweep", daemon=True)
+    t.start()
+    return t
 
 
 # ---- chats ------------------------------------------------------------------------------------
@@ -787,11 +815,13 @@ def _finish(vault: Vault) -> dict:
     from keepfold.events import EventLog
     from keepfold.index import Index
 
-    # one read under the new ledger, so later reads (the prime hook's too) skip the files it
-    # finds clean (events.STABLE_S)
-    EventLog(vault).iter_events()
+    # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
+    # them instead of redacting a big log again
+    EventLog(vault).settle()
     idx = Index(vault, Catalog.load(vault))
     idx.save_snapshot()
+    if ids := tombstone.PENDING.pop(vault.root, None):  # the forget's sweep ended: applied here
+        mark_applied(vault, ids)
     return {"snapshot": 1, "vectors": semantic.prune(vault),  # VACUUM: its own DB lock only
             "compacted": sum(_compact(p) for p in _stores(vault.root, DBS)),
             "damaged": sum(vault.remove(p) for p in quarantine.found(vault.root)), "index": idx}

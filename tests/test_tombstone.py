@@ -106,7 +106,7 @@ def test_a_forgotten_page_and_phrase_stay_gone_when_the_export_is_imported_again
     # the ledger: a prefix and a keyed fingerprint each, no text
     raw = _ledger_text(root)
     fps = [x for ln in raw.splitlines() for x in json.loads(ln)["payload"]["fp"]]
-    assert fps and all(re.fullmatch(r"[aolschpkw]\d*:[0-9a-f]{24}", e) for e in fps)
+    assert fps and all(re.fullmatch(r"[aolschpkwi]\d*:[0-9a-f]{24}", e) for e in fps)
     assert not re.search(r"enfield|siddiqui|hunter|farah", raw, re.I)
 
     # without the ledger the same import brings the text back: the test is not vacuous

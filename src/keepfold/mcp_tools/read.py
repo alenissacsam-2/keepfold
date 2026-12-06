@@ -762,7 +762,7 @@ class ReadTools:
         if not id:
             raise invalid("read needs id from keepfold_chats list.")
         parts = chats.read_parts(id, who)
-        tomb = tombstone.load(self.vault)  # R17: a forgotten chat is not served, nor its phrases
+        tomb = tombstone.read(self.vault)  # R17: a forgotten chat is not served, nor its phrases
         if tomb.chat(chats.source_of(chats.path_for(id)), id):
             raise VaultError("unknown_id", f"No chat '{id}'; use an id from keepfold_chats list.")
         parts = [tomb.redact(p, chat=True) for p in parts]

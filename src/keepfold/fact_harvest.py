@@ -525,7 +525,7 @@ def _save(vault: Vault, found: list[tuple[str, str, str, bool]], *, producer: st
     from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
 
     counts: Counter = Counter()
-    tomb = tombstone.load(vault)  # R17: a line holding a phrase the owner forgot is never saved
+    tomb = tombstone.read(vault)  # R17: a line holding a phrase the owner forgot is never saved
     core = Keepfold(vault, build=False)  # me/ pages only: no index (as tags.apply_in)
     core._ready.set()
     core.session = core.sessions.start("harvest")
