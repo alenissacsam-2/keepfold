@@ -1,0 +1,170 @@
+"""W5: a web page saved as a vault page. `clip(vault, urls)` fetches each address with
+`webfetch.fetch`, cleans it with `webclean.clean` and writes it through `sources.run` as a `web`
+source, so it gets the same secret redaction, quality gate, tombstone check, tier, dedupe and
+vault write as every other import. No command and no tool call this yet.
+
+A page is `web-<title>`: `Source: Web · Date: <published, else today> · From: <canonical address>`,
+then the facts and the clean Markdown. The dedupe key is the canonical address (not the text), so
+`updates` can find the page again when the site changed it, and `keeps_edits` leaves a page the
+owner edited alone. The canonical address (`canonical`) has no fragment, no user info, no tracking
+parameter and no parameter that looks like a credential, so no secret lands in a `From:` line. The
+page's own `<link rel=canonical>` is used only when it names the same site (host and port) as the
+page really came from, and never on a host where each user has their own pages (lists.MULTI_TENANT:
+medium.com, github.io), so one page cannot overwrite another one's clip.
+
+Tier: the source default (or the last remembered choice), made private for one page when its
+address or title is on the browse hard-drop or sensitive lists (browse.privacy). A `tier` given
+is applied only when it is stricter. The page is untrusted text: `sources.scrub` redacts secrets
+in it, webclean has already removed hidden text and links. The vault keeps ID numbers in full
+(idmask only guards what goes to a cloud app), as for every import. A page that came over plain
+http says so in its text and in the report.
+"""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+from keepfold import importers, sources, tombstone, webclean, webfetch
+from keepfold.browse import lists, privacy
+from keepfold.vault import Vault
+from keepfold.webfetch import WebFetchError
+
+LABEL = "Web"
+NO_TEXT = "no readable text on the page"
+TOO_BIG = "the page text is over 5 MB"
+# shortcut: names only; a secret inside a path or a value of an unlisted name stays in `From:`
+_TRACKING = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "ref", "ref_src"})
+_SECRET = lists.SECRET_KEYS | {"api_key", "sid", "signature"}
+_DEFAULT_PORT = {"http": 80, "https": 443}
+
+
+def _drops(name: str) -> bool:
+    k = name.lower()
+    return (k in _TRACKING or k in _SECRET or k.startswith(("utm_", "x-amz-"))
+            or any(p in k for p in lists.SECRET_PARTS))
+
+
+def canonical(url: str) -> str:
+    """The address a clip is known by (see the module docstring); ValueError for anything that
+    is not an http or https address with a site name. Idempotent."""
+    url = url.strip()
+    if not url or len(url) > webfetch.MAX_URL or any(c <= " " or c in "\\\x7f" for c in url):
+        raise ValueError("not a web address")
+    u = urlsplit(url)  # ValueError on a broken port or bracket
+    host, port = (u.hostname or "").rstrip("."), u.port
+    if u.scheme not in _DEFAULT_PORT or not host:
+        raise ValueError("not a web address")
+    if ":" in host:
+        host = f"[{host}]"
+    else:
+        host = host.encode("idna").decode("ascii")  # UnicodeError is a ValueError
+        while host.startswith("www.") and len(host) > 4:
+            host = host[4:]
+    if port and port != _DEFAULT_PORT[u.scheme]:
+        host += f":{port}"
+    query = urlencode(sorted((k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+                             if not _drops(k)))
+    return f"{u.scheme}://{host}{u.path.rstrip('/')}" + (f"?{query}" if query else "")
+
+
+def _origin(final: str, page_says: str) -> str:
+    """The canonical address of the page fetched from `final`: the page's own claim only on
+    the same site, and never on a multi-tenant host."""
+    base = canonical(final)
+    try:
+        said = canonical(page_says)
+    except ValueError:
+        return base
+    b, s = urlsplit(base), urlsplit(said)
+    if s.netloc == b.netloc and not privacy.in_domains(b.hostname or "", lists.MULTI_TENANT):
+        return said
+    return base
+
+
+def _day(published: str) -> str:
+    today = datetime.now(UTC).date()
+    try:
+        d = date.fromisoformat(published[:10])
+    except ValueError:
+        return today.isoformat()
+    return min(d, today).isoformat()
+
+
+def _private(typed: str, final: str, title: str) -> bool:
+    """On the browse hard-drop lists (sign-in, payment, a secret in the address) or the
+    sensitive categories: the page is kept private."""
+    if any(privacy.drop_reason(u) for u in (typed, final) if u):
+        return True
+    u = urlsplit(final)
+    return privacy.category(u.hostname or "", u.path, title)[0] is not None
+
+
+def source(urls, stats: dict | None = None) -> sources.Source:
+    """One page per address in `urls`. A page that cannot be saved is a skip reason, never an
+    error. `stats["http"]` counts the pages that came over plain http."""
+    stats = stats if stats is not None else {}
+    stats.setdefault("http", 0)
+
+    def items():
+        tomb = tombstone.load(src.vault)
+        seen = set()
+        for url in urls:
+            try:
+                typed = canonical(url) if isinstance(url, str) else ""
+            except ValueError:
+                typed = ""
+            if typed in seen:  # the same address twice in one run is fetched once
+                continue
+            seen.add(typed)
+            if typed and tomb and tomb.host(urlsplit(typed).hostname):
+                yield sources.FORGOTTEN  # before the fetch: a forgotten site is never visited
+                continue
+            try:
+                page = webfetch.fetch(url)
+                c = webclean.clean(page.text, page.url)
+            except WebFetchError as e:
+                yield str(e)
+                continue
+            except webclean.PageTooLarge:
+                yield TOO_BIG
+                continue
+            if c.unreadable:
+                yield NO_TEXT
+                continue
+            origin = _origin(page.url, c.canonical)
+            host = urlsplit(origin).hostname or ""
+            if tomb and tomb.host(host):
+                yield sources.FORGOTTEN
+                continue
+            text = c.markdown.strip()
+            if page.notice:
+                stats["http"] += 1
+                text += f"\n\nNote: {page.notice}"
+            title = c.title or host
+            yield sources.Item(title, _day(c.published), text, origin,
+                               private=_private(typed, page.url, title),
+                               key=f"web {origin}", summary=c.description)
+
+    src = sources.Source("web", LABEL, "file", items, prefix="web", skips=(NO_TEXT, TOO_BIG),
+                         updates=True, keeps_edits=True)
+    return src
+
+
+def clip(vault: Vault, urls, *, tier: str | None = None, dry_run: bool = False) -> dict:
+    """Save each address in `urls` as a page. The `sources.run` report plus `http` (pages that
+    came over plain http). `tier` ("private", "normal" or "skip") counts only when it is
+    stricter than the source's tier. A dry run still fetches (it must, to count) and writes
+    nothing."""
+    stats: dict = {}
+    src = source(urls, stats)
+    picked, _ = sources.pick_tier(vault, src, save=False)
+    given = sources.tier(tier) if tier is not None else picked
+    r = sources.run(vault, src, max(picked, given, key=sources._STRICT.index), dry_run)
+    r["http"] = stats["http"]
+    return r
+
+
+def report_line(r: dict) -> str:
+    n = r.get("http", 0)
+    return importers.report_line(LABEL, r) + (
+        f". {n:,} page{'s' * (n != 1)} came over plain http, without encryption." if n else "")
