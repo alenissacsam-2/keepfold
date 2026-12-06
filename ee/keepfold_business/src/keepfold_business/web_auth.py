@@ -220,7 +220,7 @@ def use_bootstrap(st: Store, code: str, email: str, name: str = "", *,
 # ---- sign-in links -------------------------------------------------------------------------------
 
 def invite_code(st: Store, user_id: str, *, by: str, reset: bool = False,
-                hours: int = INVITE_HOURS) -> str:
+                hours: int = INVITE_HOURS, via: str = "web") -> str:
     """A new single-use sign-in link code for `user_id` (their earlier one stops working). Their
     password and TOTP are cleared and their web sessions end, in the same transaction; their AI app
     tokens stay. Audited as auth.invite by `by`, never with the code."""
@@ -231,7 +231,7 @@ def invite_code(st: Store, user_id: str, *, by: str, reset: bool = False,
                     (INVITE + user_id, f"{_h(code)} {expires}"))
         con.execute("DELETE FROM local_creds WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,))
-    audit(st.root, "auth.invite", by, "web", user=user_id, reset=reset)
+    audit(st.root, "auth.invite", by, via, user=user_id, reset=reset)
     return code
 
 

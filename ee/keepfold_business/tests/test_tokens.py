@@ -9,6 +9,7 @@ import time
 import anyio
 import kit
 import pytest
+from gate_kit import tree_text
 from keepfold_business import audit, store, tokens
 from keepfold_business.policy import Denied
 from keepfold_business.tokens import Verifier, verify
@@ -161,6 +162,45 @@ def test_g2_kill_switch_from_the_cli_in_another_process(team):
         time.sleep(0.02)
     assert time.monotonic() - t0 <= Verifier.TTL + 0.5
     assert code_of(lambda: verify(st, raw)) == "killed"  # uncached: the very next call
+
+
+def test_cli_link_sets_up_web_sign_in_and_resets_a_lost_phone(team_root, capsys):
+    from keepfold_business import local_auth, web_auth
+    from keepfold_business.users import cli_users
+    kit.store(team_root).gen()
+    r = ["--root", str(team_root)]
+    assert cli_users([*r, "add", "cara@firm.test", "--role", "admin"]) == 0
+    assert "users link cara@firm.test" in capsys.readouterr().out
+    st = kit.store(team_root)
+    uid = st.users_by_email("cara@firm.test")["id"]
+    assert tokens.cli_token([*r, "issue", "cara@firm.test"]) == 0
+    raw = next(w for w in capsys.readouterr().out.split() if w.startswith("kft_"))
+
+    def link() -> str:
+        assert cli_users([*r, "link", "cara@firm.test"]) == 0
+        out = capsys.readouterr().out
+        assert "/auth/invite#" in out and "72 hours" in out
+        return out.split("/auth/invite#")[1].split()[0]
+
+    first = link()
+    pw = "a long enough password"
+    secret = web_auth.use_invite(st, first, pw)["totp_secret"]
+    code = local_auth.totp(secret, time.time())
+    assert local_auth.sign_in(st, "cara@firm.test", pw, code) == uid
+    with pytest.raises(Denied):  # used once
+        web_auth.use_invite(st, first, pw)
+    second = link()  # the only admin lost their phone: the operator resets them
+    assert st.creds_get(uid) is None
+    with pytest.raises(local_auth.SignInFailed):
+        local_auth.sign_in(st, "cara@firm.test", pw, code)
+    assert verify(st, raw).user_id == uid  # their AI app token keeps working
+    assert web_auth.use_invite(st, second, pw)["totp_secret"]
+    trail = tree_text(team_root / "server")
+    assert "auth.invite" in trail, "control: the scan reads the audit trail"
+    assert first not in trail and second not in trail
+    assert cli_users([*r, "disable", "cara@firm.test"]) == 0
+    capsys.readouterr()
+    assert cli_users([*r, "link", "cara@firm.test"]) == 1
 
 
 def test_cli(team_root, capsys, monkeypatch):
