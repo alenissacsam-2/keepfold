@@ -10,22 +10,19 @@ regex, so a hostile file of `*a*a*a...` costs time linear in the path, not expon
 
 `Crawl-delay` of our group is kept, capped at 30 s. `Sitemap:` lines are kept (not used yet).
 
-Cache: per scheme+host+port, 24 hours, in memory and in `~/.keepfold/webrobots.json` (only the
-parsed rules and the fetch time, no page text). A 2xx or 4xx answer is cached on disk; a 5xx, a
-timeout or a refusal means "disallow all", kept in memory for 5 minutes only, never on disk.
+Cache: per scheme+host+port, in this process's memory only: 24 hours for a 2xx or 4xx answer, 5
+minutes for a 5xx, a timeout or a refusal ("disallow all"). Never on disk: a file of the sites
+you clipped would be a browsing trace outside the vault that Forget does not reach, so a new
+process reads robots.txt again (one small request per site).
 """
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from urllib.parse import quote
-
-from keepfold import atomic
 
 PRODUCT = "keepfold"
 MAX_BYTES = 500 * 1024  # of the file that is read
@@ -35,14 +32,13 @@ FAIL_TTL = 300  # a failed robots.txt: disallow all, in memory, this long
 MAX_RULES = 5000
 MAX_PATTERN = 4096
 MAX_SITEMAPS = 50
-MAX_HOSTS = 500  # entries kept in the file
+MAX_HOSTS = 500  # sites kept in memory; the oldest go first
 _UNRESERVED = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 _ASCII = "".join(chr(c) for c in range(0x21, 0x7F))  # quote() leaves these alone
 _HEX = re.compile(r"%([0-9a-fA-F]{2})")
 _clock = time.time  # tests replace this
 _lock = threading.Lock()
 _mem: dict[str, tuple[float, Rules]] = {}
-_disk_read = False
 
 
 def _norm(s: str) -> str:
@@ -154,71 +150,27 @@ def parse(text: str) -> Rules:
 
 # ---- the cache -------------------------------------------------------------------------------
 
-def _file() -> Path:
-    return Path.home() / ".keepfold" / "webrobots.json"
-
-
-def _dump(r: Rules) -> dict:
-    return {"rules": [[x.allow, x.pattern] for x in r.rules], "delay": r.delay,
-            "sitemaps": list(r.sitemaps)}
-
-
-def _undump(d) -> Rules | None:
-    try:
-        return Rules(tuple(Rule(bool(a), str(p)) for a, p in d["rules"][:MAX_RULES]),
-                     min(max(float(d["delay"]), 0.0), MAX_DELAY),
-                     tuple(str(s) for s in d["sitemaps"][:MAX_SITEMAPS]))
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
-def _read_file() -> dict[str, tuple[float, Rules]]:
-    try:
-        data = json.loads(atomic.read_text(_file()) or "{}")
-        out = {}
-        for k, v in data.items():
-            r = _undump(v) if isinstance(v, dict) else None
-            if r is not None and isinstance(v.get("at"), int | float):
-                out[str(k)] = (float(v["at"]), r)
-        return out
-    except (ValueError, AttributeError, OSError):
-        return {}  # a damaged cache is a cold cache
-
-
-def _write_file(origin: str, at: float, r: Rules) -> None:
-    now = _clock()
-    entries = {k: v for k, v in _read_file().items() if now - v[0] < TTL}  # merge, drop stale
-    entries[origin] = (at, r)
-    newest = sorted(entries.items(), key=lambda kv: kv[1][0], reverse=True)[:MAX_HOSTS]
-    text = json.dumps({k: {"at": a, **_dump(v)} for k, (a, v) in newest}, indent=0)
-    try:
-        _file().parent.mkdir(parents=True, exist_ok=True)
-        atomic.replace(_file(), text, fsync=False)
-    except OSError:
-        pass  # the cache is only a saving; memory still holds it
-
-
 def forget() -> None:
     """Empty the memory cache (a test, or a long-running server that wants a fresh read)."""
-    global _disk_read
     with _lock:
         _mem.clear()
-        _disk_read = False
+
+
+def _keep(origin: str, r: Rules) -> None:
+    """Remember `r` (the caller holds _lock); past MAX_HOSTS sites the oldest are dropped."""
+    _mem.pop(origin, None)
+    _mem[origin] = (_clock(), r)
+    while len(_mem) > MAX_HOSTS:
+        del _mem[next(iter(_mem))]  # insertion order: the oldest first
 
 
 def rules_for(origin: str, load: Callable[[], tuple[int, str]]) -> Rules:
     """The rules for `origin` (`https://host:443`). `load()` fetches robots.txt and returns
     (status, text); status 0 means the request failed. 2xx parses, 4xx allows all, anything
-    else disallows all (in memory for FAIL_TTL, never on disk)."""
-    global _disk_read
+    else disallows all (for FAIL_TTL)."""
     with _lock:
-        now = _clock()
-        if not _disk_read:
-            _disk_read = True
-            for k, v in _read_file().items():
-                _mem.setdefault(k, v)
         hit = _mem.get(origin)
-        if hit and 0 <= now - hit[0] < (FAIL_TTL if hit[1] is DENY_ALL else TTL):
+        if hit and 0 <= _clock() - hit[0] < (FAIL_TTL if hit[1] is DENY_ALL else TTL):
             return hit[1]
     status, text = load()
     if 200 <= status < 300:
@@ -226,10 +178,7 @@ def rules_for(origin: str, load: Callable[[], tuple[int, str]]) -> Rules:
     elif 400 <= status < 500:
         r = Rules()
     else:
-        with _lock:
-            _mem[origin] = (_clock(), DENY_ALL)
-        return DENY_ALL
+        r = DENY_ALL
     with _lock:
-        _mem[origin] = (_clock(), r)
-        _write_file(origin, _clock(), r)
+        _keep(origin, r)
     return r

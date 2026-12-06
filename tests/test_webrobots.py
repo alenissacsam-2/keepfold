@@ -2,7 +2,6 @@
 test_webfetch's fake resolver and loopback server (no network). webrobots' clock is replaced, so a
 day passes at once."""
 
-import json
 import time
 from pathlib import Path
 
@@ -158,10 +157,6 @@ def rnet(monkeypatch):
     n.srv.server_close()
 
 
-def cache_file():
-    return Path.home() / ".keepfold" / "webrobots.json"
-
-
 def test_robots_is_asked_first_and_a_disallowed_page_is_not_requested(rnet):
     assert fetch("http://pub.example/ok").text == "fine"
     assert rnet.paths() == ["/robots.txt", "/ok"]
@@ -177,15 +172,14 @@ def test_a_4xx_robots_allows_everything_and_is_cached(rnet):
     fetch("http://pub.example/ok")
     fetch("http://pub.example/private")
     assert rnet.paths().count("/robots.txt") == 1
-    assert json.loads(cache_file().read_text())["http://pub.example:80"]["rules"] == []
 
 
 @pytest.mark.parametrize("status", [500, 503])
-def test_a_5xx_robots_means_disallow_all_for_now_and_is_not_written_to_disk(rnet, status):
+def test_a_5xx_robots_means_disallow_all_for_a_few_minutes(rnet, status):
     rnet.page("/robots.txt", b"down", status=status)
     msg = refused("http://pub.example/ok")
     assert "could not read this site's robots.txt" in msg and "pub.example" not in msg
-    assert "/ok" not in rnet.paths() and not cache_file().exists()
+    assert "/ok" not in rnet.paths()
     assert "could not read" in refused("http://pub.example/ok")  # remembered a few minutes
     assert rnet.paths().count("/robots.txt") == 1
     rnet.now[0] += webrobots.FAIL_TTL + 1  # the site is back
@@ -225,26 +219,16 @@ def test_the_second_fetch_makes_no_second_robots_request(rnet):
     assert rnet.paths().count("/robots.txt") == 1
 
 
-def test_the_rules_survive_in_a_file_and_hold_no_page_text(rnet):
-    rnet.page("/robots.txt", b"# private note SECRETWORD\nSitemap: https://pub.example/s.xml\n"
+def test_the_rules_stay_in_memory_and_nothing_is_written_to_disk(rnet):
+    rnet.page("/robots.txt", b"Sitemap: https://pub.example/s.xml\n"
               b"User-agent: *\nCrawl-delay: 3\nDisallow: /private\n", "text/plain")
     fetch("http://pub.example/ok")
-    data = json.loads(cache_file().read_text())
-    assert "SECRETWORD" not in cache_file().read_text()
-    assert data["http://pub.example:80"]["rules"] == [[False, "/private"]]
-    assert data["http://pub.example:80"]["delay"] == 3
-    webrobots.forget()  # a new process: memory is empty, the file answers
     assert "robots.txt asks" in refused("http://pub.example/private")
     assert rnet.paths().count("/robots.txt") == 1
-
-
-def test_a_damaged_cache_file_is_a_cold_cache(rnet):
-    cache_file().parent.mkdir(parents=True)
-    cache_file().write_text("{not json")
-    assert fetch("http://pub.example/ok").text == "fine"
-    cache_file().write_text(json.dumps({"http://pub.example:80": {"at": "x", "rules": 5}}))
-    webrobots.forget()
-    assert fetch("http://pub.example/ok").text == "fine"
+    assert not [p for p in Path.home().rglob("*") if p.is_file()]  # no trace of the site
+    webrobots.forget()  # a new process: memory is empty, so robots.txt is read again
+    assert "robots.txt asks" in refused("http://pub.example/private")
+    assert rnet.paths().count("/robots.txt") == 2
 
 
 def test_the_cache_expires_after_a_day(rnet):
@@ -296,3 +280,17 @@ def test_robots_itself_is_not_checked_against_robots(rnet):
     rnet.page("/robots.txt", b"User-agent: *\nDisallow: /robots.txt\n", "text/plain")
     assert fetch("http://pub.example/ok").text == "fine"  # no recursion, no deadlock
     assert rnet.paths() == ["/robots.txt", "/ok"]
+
+
+def test_memory_keeps_at_most_max_hosts_sites_dropping_the_oldest(monkeypatch):
+    monkeypatch.setattr(webrobots, "MAX_HOSTS", 3)
+    webrobots.forget()
+    asked = []
+
+    def load(origin):
+        return lambda: (asked.append(origin), (404, ""))[1]
+
+    for o in ("a", "b", "c", "d", "a"):
+        webrobots.rules_for(o, load(o))
+    assert asked == ["a", "b", "c", "d", "a"]  # "a" was the oldest, so it was dropped
+    webrobots.forget()
