@@ -97,22 +97,96 @@ def test_console_entry_takes_the_client(vault, tmp_path, monkeypatch, capsys):
     assert context(capsys.readouterr().out, "BeforeAgent").startswith(prime_hook.HEAD)
 
 
-def test_a_joined_computers_local_prime_hook_stays_silent(vault, tmp_path, monkeypatch, capsys):
-    """The Claude Code plugin's `keepfold prime-hook` and a team's `keepfold business hook` would
-    prime one prompt twice: once ~/.keepfold/team.json exists only the team's runs."""
-    monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
-    monkeypatch.setattr(taint, "read_stdin", lambda: gemini("Revise DBMS please", tmp_path))
+class _Business:
+    """Stands in for the business package's Typer app behind the `keepfold.cli` seam."""
+
+    def __init__(self, out: str = "", code: int = 0, boom: bool = False):
+        self.calls, self.out, self.code, self.boom = [], out, code, boom
+
+    def __call__(self, args, prog_name):
+        self.calls.append(list(args))
+        if self.boom:
+            raise RuntimeError("broken")
+        sys.stdout.write(self.out)
+        raise SystemExit(self.code)  # as typer ends every command
+
+
+def _join(monkeypatch, business) -> Path:
+    from keepfold import seams
+    monkeypatch.setattr(seams, "plugins", lambda group: [("business", business)] if business
+                        and group == "keepfold.cli" else [])
     team = Path.home() / ".keepfold" / "team.json"
     team.parent.mkdir(exist_ok=True)
     team.write_text("{}", "utf-8")
+    return team
+
+
+def test_a_joined_computers_prime_hook_runs_the_team_hook(vault, tmp_path, monkeypatch, capsys):
+    """C3: the Claude Code plugin's `keepfold prime-hook` primes from the team (`keepfold business
+    hook`, in this process) once ~/.keepfold/team.json exists: one prime per prompt, never the
+    local vault's too."""
+    monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
+    monkeypatch.setattr(taint, "read_stdin", lambda: gemini("Revise DBMS please", tmp_path))
     from keepfold import brain_client
     monkeypatch.setattr(brain_client, "prime", lambda *a: pytest.fail("the app was asked"))
+    biz = _Business('{"team": "primed"}')
+    team = _join(monkeypatch, biz)
     taint.main()
-    assert capsys.readouterr().out == ""
+    assert capsys.readouterr().out == '{"team": "primed"}'
+    assert biz.calls == [["hook", "--client", "claude-code"]]
+    monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook", "--client", "gemini"])
+    taint.main()
+    assert biz.calls[-1] == ["hook", "--client", "gemini"]
+    capsys.readouterr()
+    # a broken team hook or no business package: nothing printed, no error, never the local prime
+    for b in (_Business(boom=True), _Business(code=3), None):
+        _join(monkeypatch, b)
+        taint.main()
+        assert capsys.readouterr().out == ""
     team.unlink()  # left the team: the local hook primes again
     monkeypatch.setattr(brain_client, "prime", lambda raw, client: None)
     taint.main()
     assert "additionalContext" in capsys.readouterr().out
+
+
+def test_a_joined_computers_mcp_serves_the_team_unless_a_vault_is_given(vault, monkeypatch):
+    """C3: the plugin's `keepfold mcp` (no --vault) serves the team bridge, in this process; an
+    explicit --vault still serves that vault."""
+    from keepfold import mcp_server
+    served = []
+    monkeypatch.setattr(mcp_server, "serve", lambda v, *a, **k: served.append(v.root))
+    monkeypatch.delenv("KEEPFOLD_VAULT")
+    biz = _Business()
+    _join(monkeypatch, biz)
+    monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
+    taint.main()
+    assert biz.calls == [["bridge"]] and served == []
+    _join(monkeypatch, _Business(code=2))  # the bridge's own failure is the exit code
+    with pytest.raises(SystemExit) as e:
+        taint.main()
+    assert e.value.code == 2 and served == []
+    _join(monkeypatch, _Business(boom=True))
+    monkeypatch.setattr(sys, "argv", ["keepfold", "mcp", "--vault", str(vault)])
+    taint.main()
+    assert len(served) == 1 and served[0].samefile(vault)
+
+
+def test_a_joined_computers_mcp_without_the_business_package_refuses(vault, monkeypatch, capsys):
+    """No silent local fallback: that would split the memory between the team and this vault."""
+    from keepfold import cli, mcp_server
+    monkeypatch.setattr(mcp_server, "serve", lambda *a, **k: pytest.fail("served the local vault"))
+    monkeypatch.delenv("KEEPFOLD_VAULT")
+    _join(monkeypatch, None)
+    monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
+    with pytest.raises(SystemExit) as e:
+        taint.main()
+    err = capsys.readouterr().err
+    assert e.value.code == 1 and len(err.strip().splitlines()) == 1
+    assert "error (not_set_up): This computer joined a Keepfold team" in err
+    assert "not installed" in err and "--vault" in err
+    from typer.testing import CliRunner
+    r = CliRunner().invoke(cli.app, ["mcp"])  # the CLI's own `mcp` (--help and such go there)
+    assert r.exit_code == 1 and "joined a Keepfold team" in r.output
 
 
 def test_taint_maps_each_apps_tool_names(vault, tmp_path):

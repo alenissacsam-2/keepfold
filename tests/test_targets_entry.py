@@ -110,6 +110,18 @@ def test_claude_code_gets_the_entry_and_the_hooks_never_the_plugin(home, monkeyp
         {"hooks": [{"type": "command", "command": "echo mine"}]}]}, "theme": "dark"}
 
 
+def test_with_the_plugin_on_claude_code_gets_nothing_written(home):
+    """The plugin's own `keepfold mcp` and `prime-hook` hand over to the team (taint.to_team), so
+    a second entry or hook would give Claude Code two Keepfold servers and two primes."""
+    settings = home / ".claude" / "settings.json"
+    settings.write_text(json.dumps({"enabledPlugins": {"keepfold@keepfold": True}}), "utf-8")
+    before = settings.read_bytes()
+    t = targets.by_id()["claude-code"]
+    assert t.plan(True, TEAM) == [] and t.apply(TEAM) == []
+    assert targets.apply_all({"claude-code": True}, TEAM) == []
+    assert settings.read_bytes() == before and not (home / ".claude.json").exists()
+
+
 def test_a_settings_file_that_is_not_json_is_left_alone(home):
     p = home / ".claude" / "settings.json"
     p.write_text("// mine\n{}", "utf-8")

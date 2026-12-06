@@ -6,7 +6,9 @@ fingerprint the person confirmed: typed from the admin's Settings page (`fingerp
 and answered y/N (`ask`). Nothing is trusted silently: with neither, it refuses. It then checks the
 token against the server, writes `~/.keepfold/team.json` `{url, token, ca}` owner-only, and points
 each installed AI app's Keepfold entry at `keepfold business bridge` and its hook at `keepfold
-business hook` through core `app/targets.py` (which backs every file up first). What it changed is
+business hook` through core `app/targets.py` (which backs every file up first); with the Claude
+Code plugin on, nothing is written for Claude Code: the plugin's own `keepfold mcp` and `keepfold
+prime-hook` hand over to the team once team.json exists (core `taint.to_team`). What it changed is
 kept in `~/.keepfold/team-join.json` (no secret in it), so `leave` can put each file back from its
 backup, and delete team.json. The code is read from stdin by the CLI, never from an argument."""
 
@@ -167,7 +169,24 @@ def connect(url: str, code: str, apps: list[str] | None = None, fingerprint: str
     if w := _private(_file(RECORD_FILE), json.dumps({"url": base, "files": list(old.values())},
                                                     indent=2)):
         warnings.append(w)
-    return {"url": base, "fingerprint": show(sha(pick)), "rows": rows, "warnings": warnings}
+    return {"url": base, "fingerprint": show(sha(pick)), "rows": rows, "warnings": warnings,
+            "notes": _notes(chosen)}
+
+
+def _notes(chosen: list) -> list[str]:
+    """What the join output adds: the Claude Code plugin now serves the team (no entry or hook was
+    written for it), and a personal vault already here stays on disk, untouched."""
+    from keepfold import doctor, taint
+    notes = []
+    if any(t.id == "claude-code" for t in chosen) and doctor.plugin_enabled():
+        notes.append("Claude Code: its Keepfold plugin now serves the team, so no other Keepfold "
+                     "entry was written for it.")
+    v = taint.config().get("vault")
+    if isinstance(v, str) and v and Path(v).expanduser().is_dir():
+        notes.append(f"Your AI apps now use your personal space on the team. Your local notes in "
+                     f"{v} stay on disk as they are; `keepfold business leave` points the apps "
+                     "back at them.")
+    return notes
 
 
 def leave() -> dict:
@@ -245,6 +264,8 @@ def cli_join(url: str, fingerprint: str | None) -> int:
         return 1
     typer.echo(f"Joined {res['url']} (server fingerprint {res['fingerprint']}).")
     _say(res)
+    for n in res["notes"]:
+        typer.echo(n)
     return 0
 
 

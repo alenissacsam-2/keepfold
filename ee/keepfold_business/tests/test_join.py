@@ -236,3 +236,97 @@ def test_joining_a_second_time_leaves_one_team_entry_and_leave_still_restores(li
     assert not join.leave()["warnings"]
     after = _snapshot(apps)
     assert all(after[rel] == data for rel, data in before.items())
+
+
+# ---- C3 follow-up: with the Claude Code plugin on, the plugin's own commands carry the team ----
+
+PLUGIN = Path(__file__).resolve().parents[3] / "plugin"
+
+
+@pytest.fixture
+def plugin_apps(apps):
+    """The same home with the Keepfold plugin on in Claude Code and, as the plugin route gives, no
+    `keepfold` entry in ~/.claude.json; a personal vault already on disk."""
+    (apps / ".claude.json").write_text(json.dumps({"mcpServers": {}}), "utf-8")
+    (apps / ".claude" / "settings.json").write_text(json.dumps({
+        "enabledPlugins": {"keepfold@keepfold": True},
+        "hooks": {"UserPromptSubmit": [OWN_HOOK]}}, indent=2), "utf-8")
+    personal = apps / "Notes"
+    (personal / "me").mkdir(parents=True)
+    (personal / "me" / "profile.md").write_text("# Me\n", "utf-8")
+    (apps / ".keepfold").mkdir(exist_ok=True)
+    (apps / ".keepfold" / "config.yaml").write_text(f"vault: {personal.as_posix()}\n", "utf-8")
+    return apps
+
+
+def _claude_code_keepfold(home: Path) -> tuple[int, int]:
+    """(Keepfold MCP servers, Keepfold prompt hooks) Claude Code runs: the plugin's own (its
+    .mcp.json and hooks.json, while it is on), plus ~/.claude.json's entry and settings.json's."""
+    from keepfold import doctor
+    on = doctor.plugin_enabled()
+    servers = on * len(json.loads((PLUGIN / ".mcp.json").read_text("utf-8"))["mcpServers"])
+    servers += "keepfold" in json.loads((home / ".claude.json").read_text("utf-8")).get(
+        "mcpServers", {})
+    plug = json.loads((PLUGIN / "hooks" / "hooks.json").read_text("utf-8"))["hooks"]
+    primes = on * sum("prime-hook" in h["command"] for g in plug["UserPromptSubmit"]
+                      for h in g["hooks"])
+    mine = json.loads((home / ".claude" / "settings.json").read_text("utf-8")).get("hooks", {})
+    primes += sum(bool(targets._OURS.search(h["command"]))
+                  for g in mine.get("UserPromptSubmit", []) for h in g["hooks"])
+    return servers, primes
+
+
+def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
+        live, member, plugin_apps, monkeypatch, capsys):
+    import io
+
+    from keepfold_business import bridge as bridge_mod
+
+    from keepfold import prime_hook as ph
+    from keepfold import taint
+    url, ca = live
+    before = _snapshot(plugin_apps)
+    assert _claude_code_keepfold(plugin_apps) == (1, 1)
+    r = CliRunner().invoke(cli.app, ["join", url, "--fingerprint", _fp(ca)], input=member + "\n")
+    assert r.exit_code == 0, r.output
+    after = _snapshot(plugin_apps)
+    for rel in (".claude.json", ".claude/settings.json", "Notes/me/profile.md"):
+        assert after[rel] == before[rel], rel  # nothing written for Claude Code; the vault kept
+    assert _claude_code_keepfold(plugin_apps) == (1, 1)  # the plugin's, now the team's
+    assert "Claude Code: its Keepfold plugin now serves the team" in r.output
+    assert "Your AI apps now use your personal space on the team" in r.output
+    assert "stay on disk" in r.output and member not in r.output
+    # other apps still get their written entry (no plugin there)
+    assert json.loads((plugin_apps / ".gemini" / "settings.json").read_text("utf-8"))[
+        "mcpServers"]["keepfold"] == {"command": EXE, "args": ["business", "bridge"]}
+
+    # the plugin's `keepfold prime-hook` primes from the team server, through the real seam
+    payload = json.dumps({"session_id": "s-1", "hook_event_name": "UserPromptSubmit",
+                          "prompt": "tell me about quokkabridge notes", "cwd": str(plugin_apps)})
+    monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(payload.encode())))
+    taint.main()
+    out = capsys.readouterr().out
+    assert json.loads(out)["hookSpecificOutput"]["additionalContext"] and member not in out
+    assert ph.NUDGE not in out  # primed by the server, not the fallback
+    # the plugin's `keepfold mcp` (no --vault) serves the bridge
+    ran = []
+    monkeypatch.setattr(bridge_mod, "run", lambda u=None: ran.append(u) or 0)
+    monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
+    taint.main()
+    assert ran == [None]
+
+    res = join.leave()
+    assert not res["warnings"], res
+    assert not any(r["app"] == "claude-code" for r in res["rows"])
+    gone = _snapshot(plugin_apps)
+    for rel, data in before.items():
+        assert gone[rel] == data, rel
+    assert not (plugin_apps / ".keepfold" / "team.json").exists()
+    assert _claude_code_keepfold(plugin_apps) == (1, 1)  # the plugin's, on the local vault again
+    assert not taint.joined_team()
+
+
+def test_without_a_personal_vault_the_join_says_nothing_about_one(live, member, apps):
+    assert not any("personal space" in n for n in join.connect(
+        live[0], member, None, _fp(live[1]))["notes"])
