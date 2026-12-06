@@ -280,7 +280,7 @@ On the server machine, the command line does the same with the same rules:
 
 ```
 keepfold business export hr --out hr.zip --root /srv/keepfold-team
-keepfold business export gus@firm.example --reason offboarding --root /srv/keepfold-team
+keepfold business export gus@example.com --reason offboarding --root /srv/keepfold-team
 ```
 
 The first exports the shared space `hr` and also copies the zip to a new file, `hr.zip`. The zip stays in `server/exports/` for its 7 days either way. The second exports a person's personal space. For anyone but its owner, the person must be disabled or removed, and you must give a `--reason`, as on the pages. An admin never exports an active person's personal space. The command prints where the zip is. The audit trail records these as made by `cli`.
