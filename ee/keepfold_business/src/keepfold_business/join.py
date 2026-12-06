@@ -29,6 +29,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from keepfold import atomic
+from keepfold import egress as core
 
 TEAM_FILE = (".keepfold", "team.json")  # what the bridge and the hook read
 RECORD_FILE = (".keepfold", "team-join.json")  # what `connect` changed, for `leave`
@@ -67,9 +68,17 @@ def chain(host: str, port: int, timeout: float = 5.0) -> list[bytes]:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
     ctx.minimum_version = ssl.TLSVersion.TLSv1_3
-    try:
-        with socket.create_connection((host, port), timeout=timeout) as s, \
-                ctx.wrap_socket(s, server_hostname=host) as t:
+    try:  # a raw socket, because urllib cannot give an unverified chain; the address is still
+        # checked (not link-local or metadata, as core's pin) and connected to as checked
+        for addr in core.check(host, port, public_only=False):
+            try:
+                s = socket.create_connection((addr, port), timeout=timeout)
+                break
+            except OSError as e:
+                last = e
+        else:
+            raise last
+        with s, ctx.wrap_socket(s, server_hostname=host) as t:
             return list(t.get_unverified_chain() or [t.getpeercert(binary_form=True)])
     except OSError as e:
         raise JoinError(f"Cannot reach {host}:{port} over TLS 1.3 ({type(e).__name__}); check the "

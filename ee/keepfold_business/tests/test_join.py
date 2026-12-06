@@ -330,3 +330,9 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
 def test_without_a_personal_vault_the_join_says_nothing_about_one(live, member, apps):
     assert not any("personal space" in n for n in join.connect(
         live[0], member, None, _fp(live[1]))["notes"])
+
+
+def test_the_chain_fetch_refuses_the_metadata_address():
+    with pytest.raises(join.JoinError, match="Cannot reach") as e:
+        join.chain("169.254.169.254", 443)  # refused before any connect
+    assert "EgressDenied" in str(e.value)
