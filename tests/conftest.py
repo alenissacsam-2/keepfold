@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -152,6 +153,15 @@ def _keep_model_settings(monkeypatch):
     from keepfold import semantic
 
     monkeypatch.setattr(semantic, "ARENA", semantic.ARENA)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_truststore(monkeypatch):
+    """`keepfold model download` injects the OS certificate store into ssl for its process
+    (cli._download_setup): in a test worker that would replace ssl.SSLContext for every later
+    test (test_webfetch's TLS fake then misses). The import fails here; a test that wants a
+    truststore sets its own fake (tests/test_download_net.py)."""
+    monkeypatch.setitem(sys.modules, "truststore", None)
 
 
 @pytest.fixture(autouse=True)
