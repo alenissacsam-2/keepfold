@@ -461,6 +461,7 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
     from keepfold.night import cards  # chats a Review card set aside leave the ring
     pages, clusters = _pages(vault, notes, hidden, catalog, pc, memo,
                              frozenset(cards.answers(events)["aside"]))
+    ring = _ring(pages, clusters, cards.pending(events, now))
     if memo is not None:
         memo["parts"] = {"notes": notes, "events": events, "states": states, "hidden": hidden,
                          "private": private, "catalog": catalog, "items": items}
@@ -520,6 +521,7 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
                             lambda: learning_eval.confidence_mirror(events, pc, hidden)),
         "owner": {"name": name} if name else None,
         "clusters": clusters,
+        "ring": ring,
         "brain": brainmap.build(vault, pages, clusters, relayout=relayout,
                                 auto_relayout=auto_relayout,
                                 memo=None if memo is None else memo.setdefault("brain", {})),
@@ -777,6 +779,19 @@ def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | No
 
     count = Counter(lobe.values())
     return lobe, [row(c, k) for c, k in sorted(count.items(), key=lambda x: (-x[1], x[0]))]
+
+
+def _ring(pages: list[dict], clusters: list[dict], pending: list[dict]) -> dict:
+    """The Unsorted chats ring's count in two parts that add up to it: `waiting` (a pending
+    filing card lists the chat) and `no_topic` (the rest). `coding` is apart, not in the ring:
+    coding sessions in the Projects group (see `_facts`)."""
+    ids = {c["id"] for c in clusters
+           if c["kind"] == "group" and c["title"] == GROUP_TITLES["chats"]}
+    ring = {p["id"] for p in pages if p["cluster"] in ids}
+    wait = {i for c in pending for i in c["pages"]} & ring
+    return {"waiting": len(wait), "no_topic": len(ring) - len(wait),
+            "coding": sum(1 for p in pages if p["cluster"] in ("projects", "projects-group")
+                          and (p["source"] or "").lower() in topics.CODING)}
 
 
 def _facts(n) -> tuple[str, list[str], str | None]:

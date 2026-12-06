@@ -30,7 +30,7 @@ HOSTILE = "</script><img src=x onerror=alert(1)>"
 D3_HEADER = "// https://d3js.org v7.9.0 Copyright 2010-2023 Mike Bostock"
 KEYS = {"as_of", "day", "plans", "counts", "today", "plan_cleared", "first_run", "assessments",
         "mistakes", "graph", "details", "history", "vault_name", "pages", "owner", "clusters",
-        "counts_by_kind", "loops", "follow_ups", "resurface", "you", "help", "brain",
+        "ring", "counts_by_kind", "loops", "follow_ups", "resurface", "you", "help", "brain",
         "confidence", "today_ids", "studies", "imported", "leeches", "exam_suggestions",
         "signals", "recent_signals", "get_started", "unsettled", "applications", "oa_errors"}
 ASSETS = Path(dashboard.__file__).parent / "assets"
@@ -334,6 +334,22 @@ def test_owner_name_from_profile(root):
     prof.write_text(text.replace('title: "Profile"', 'title: "Profile"\nprivate: true'),
                     encoding="utf-8")
     assert dashboard.build_data(Vault(root), now=NOW)["owner"] is None
+
+
+def test_ring_splits_into_waiting_and_no_topic_with_coding_apart(root):
+    from keepfold.night import cards, record
+    tl = "Timeline: [[2026-03-01]] · Source: {} · Date: 2026-03-05\n"
+    for i, src in (("wait-1", "Gemini"), ("wait-2", "ChatGPT"), ("none-1", "Perplexity"),
+                   ("code-1", "Claude Code"), ("code-2", "Codex")):
+        _note(root, "resources", i, {"kind": "resource"}, tl.format(src))
+    record.propose(Vault(root), cards.PASS, {
+        "pid": "p1", "type": "aside", "pages": ["wait-1", "wait-2"], "producer": cards.PRODUCER})
+    d = dashboard.build_data(Vault(root), now=NOW)
+    ring = d["ring"]
+    lobe = next(c for c in d["clusters"] if c["title"] == "Unsorted chats")
+    assert ring == {"waiting": 2, "no_topic": 1, "coding": 2}
+    assert ring["waiting"] + ring["no_topic"] == lobe["count"]  # coding is not in the ring
+    assert {p["cluster"] for p in d["pages"] if p["id"].startswith("code-")} == {"projects"}
 
 
 def test_clusters_are_top_hubs_domains_and_unfiled(root):

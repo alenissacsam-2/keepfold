@@ -2608,10 +2608,17 @@
     markLobe(id);
     inspectLobe(id);
   }
+  const ringWords = () => {  // the Unsorted chats ring: two parts that add up to it, coding kept apart
+    const r = D.ring;
+    if (!r) return '';
+    return `Unsorted chats: ${r.waiting + r.no_topic}. Waiting for you: ${r.waiting}. No topic yet: ${r.no_topic}. `
+      + `Coding sessions are kept apart: ${r.coding}.`;
+  };
   function renderLegend(m) {
     const lg = $('legend');
     lg.replaceChildren(el('p', 'honest', D.brain.legend || ''));
     if (brain && brain.legendNote) lg.append(el('p', null, brain.legendNote));
+    if (D.ring) lg.append(el('p', null, ringWords()));
     if (m === 'mastery') {
       const sw = el('div', 'sw');
       for (const s of STATES) sw.append(stateWord(s));
@@ -2825,7 +2832,7 @@
       arch.setAttribute('aria-pressed', String(archiveOn));
       if (brain) brain.setArchive(archiveOn);
     });
-    arch.title = 'Show the unsorted chats as a faint ring under the brain';
+    arch.title = `Show the unsorted chats as a faint ring under the brain. ${ringWords()}`.trim();
     arch.setAttribute('aria-pressed', String(archiveOn));
     const scrub = buildScrub().root;
     scrub.id = 'scrub';
