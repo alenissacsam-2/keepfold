@@ -249,8 +249,9 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
 def start_card(*, mode: str, today: list[dict], assessments: list[dict],
                open_mistakes: list[tuple[str, int]], date: str,
                deadlines: list[dict] = (), overdue: list[dict] = (),
-               applications: list[dict] = ()) -> str:
-    """Plan steps carry no day or date (v8: a plan is an ordered list per subject); only
+               applications: list[dict] = (), next_q: dict | None = None) -> str:
+    """`next_q` (planner.next_question, students only) is the Next question line.
+    Plan steps carry no day or date (v8: a plan is an ordered list per subject); only
     assessments and plan deadlines (planner.deadlines) under Coming up have dates. Tests with
     no date, a past one or no result yet, and `overdue` plans (planner.overdue_plans) are
     one Needs a date or a result line. `applications` (planner.applications) are the
@@ -271,6 +272,9 @@ def start_card(*, mode: str, today: list[dict], assessments: list[dict],
             lines.append(f"+{len(today) - len(shown)} more in Today.md")
     elif mode != "mock":  # a mock has no plan; its card keeps assessments and mistakes
         lines.append("**Today's plan:** nothing planned yet")
+    if next_q:
+        lines.append(f"**Next question:** {esc(next_q['title'])} · "
+                     + esc(next_q["question"], CUE_CHARS))
     unchecked = _unchecked_titles(today)  # the plan's lane: privacy-filtered, 7-day rule
     if unchecked:
         lines.append("**Taught, not yet checked:** " + ", ".join(unchecked))
@@ -371,8 +375,10 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
 
 def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
              cues: Mapping[str, str] | None = None, deadlines: list[dict] = (),
-             overdue: list[dict] = (), applications: list[dict] = ()) -> str:
-    """`cues` maps concept -> last question asked on it (raw); re-check items show it.
+             overdue: list[dict] = (), applications: list[dict] = (),
+             next_q: dict | None = None) -> str:
+    """`next_q` (planner.next_question, students only) is one Next question section after
+    the plan. `cues` maps concept -> last question asked on it (raw); re-check items show it.
     `deadlines` (planner.deadlines) join the assessments under Coming up; tests that need a
     date or a result and `overdue` plans (planner.overdue_plans) get their own section, and so
     do `applications` (planner.applications) and those missing a next stage."""
@@ -394,6 +400,9 @@ def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
                          + esc(cues[i["id"]], CUE_CHARS))
     if not today:
         lines.append("Nothing planned yet.")
+    if next_q:
+        lines += ["", "## Next question", f"- {esc(next_q['title'])}: "
+                  + esc(next_q["question"], CUE_CHARS)]
     unchecked = _unchecked_titles(today)
     if unchecked:
         lines += ["", "## Taught but not checked"] + [f"- {t}" for t in unchecked]

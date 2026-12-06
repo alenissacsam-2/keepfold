@@ -742,7 +742,8 @@ def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetim
     if not quiet:
         _record(vault, sid=sid, mode=mode, started=started, ended=ended, counts=counts,
                 rows=rows, unchecked=unchecked, summary=summary, changes=changes, today=today,
-                as_of=local_day(now), left_out=len(left))
+                as_of=local_day(now), left_out=len(left),
+                next_q=planner.next_question(vault, catalog, after, local_day(now)))
     withheld: list[str] = []
     commit = _commit_session(vault, evlog, sid, mode, mark, withheld)
     return {"session": sid, "mode": mode, "counts": dict(counts), "moved": moved,
@@ -773,7 +774,7 @@ def _private_ids(vault: Vault, catalog: Catalog, changes) -> set[str]:
 
 
 def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked, summary,
-            changes, today, as_of, left_out: int = 0) -> None:
+            changes, today, as_of, left_out: int = 0, next_q: dict | None = None) -> None:
     """What a non-quiet close writes besides its event and commit: journal line, session
     note, Today.md (one planner pass, ~10 ms at 5k pages) and the log.md line."""
     try:
@@ -793,7 +794,7 @@ def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked,
         today=today, assessments=planner.assessments(vault), as_of=as_of,
         cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of),
         overdue=planner.overdue_plans(vault, as_of),
-        applications=planner.applications(vault, as_of)))
+        applications=planner.applications(vault, as_of), next_q=next_q))
     try:  # log.md is a view too; it must never break close
         vault.append_log(local_day(ended), "session", f"{mode}, {len(changes)} changes")
     except Exception:

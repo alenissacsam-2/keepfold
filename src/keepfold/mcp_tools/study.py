@@ -79,7 +79,8 @@ class StudyTools:
             open_mistakes=[(titles.get(m.id, m.id), m.count) for m in open_m], date=today_s,
             deadlines=planner.deadlines(self.vault, today_s),
             overdue=planner.overdue_plans(self.vault, today_s),
-            applications=self._applications(today_s))
+            applications=self._applications(today_s),
+            next_q=planner.next_question(self.vault, self.catalog, states, today_s, events))
         extra = {}
         if mode == "week":
             w = extra["week"] = planner.week_summary(self.vault, self.catalog, now=s.started)

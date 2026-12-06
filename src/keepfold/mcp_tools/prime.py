@@ -150,8 +150,25 @@ class PrimeTools:
             + "Record everything durable at once, unasked; about them: their own words -> "
               "keepfold_patch with user_confirmed=true, your inference without it (saved as a "
               "guess); ask only when it clashes with a line they gave." + offer
-            + ("" if related_only else self._settle_ask()))
+            + ("" if related_only else self._settle_ask()
+               + ("" if offer or attempt else self._next_question_ask())))
             + (TAGS_NEXT if tagged else "") + (CHAT_NEXT.format(chat=chat) if chat else "")})
+
+    def _next_question_ask(self) -> str:
+        """A student's one next retrieval question (planner.next_question: a confident miss or
+        the most overdue concept, with its past question); "" for another edition, a client
+        with no learning pages, or when nothing is due. The question is note text, so wrapped."""
+        from keepfold import access, planner
+
+        if self.role != "owner" or not access.scope_kind(self._scopes(), "assessment"):
+            return ""
+        q = planner.next_question(self.vault, self.catalog, self.index.states,
+                                  local_day(self._now()), self._events())
+        if not q:
+            return ""
+        return (f" Offer one closed-book question first, ask how sure (1-4) before they answer, "
+                f"skip it if they are busy: [[{render.esc(q['id'])}]] ({q['why']}). Asked before: "
+                + _wrap(q["id"], q["question"][:render.CUE_CHARS]))
 
     def _settle_ask(self) -> str:
         """A full prime's one ask per chat: at most SETTLE_IDS tests that need a date or a

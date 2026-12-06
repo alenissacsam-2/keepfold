@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime, time, timedelta
 
-from keepfold import levels
+from keepfold import flags, levels
 from keepfold.catalog import Catalog
 from keepfold.events import KINDS, EventLog, live, local_day
 from keepfold.levels import ConceptState
@@ -518,6 +518,26 @@ def last_questions(vault, events: list[dict] | None = None) -> dict[str, str]:
         if it.concept and isinstance(q, str) and q.strip():
             out[it.concept] = q
     return out
+
+
+def next_question(vault, catalog, states, day: str, events: list[dict] | None = None
+                  ) -> dict | None:
+    """The Student layer's one next retrieval question: a confident miss first, else the most
+    overdue concept, that has a past question (last_questions) and is not hidden. {id, title,
+    why, question (raw untrusted text; the caller wraps or escapes it)}. None outside the
+    student edition."""
+    if flags.edition() != "student":
+        return None
+    asked, hide = last_questions(vault, events), hidden(vault, catalog)
+    rows = [(not st.confident_miss, str(st.next_due or "")[:10], c) for c, st in states.items()
+            if c in asked and c not in hide and c in catalog.entries
+            and (st.confident_miss or is_due(st, day))]
+    if not rows:
+        return None
+    plain, due, c = min(rows)
+    return {"id": c, "title": catalog.entries[c].title, "question": asked[c],
+            "why": f"confident miss on {states[c].confident_miss}" if not plain
+            else "overdue" + (f" since {due}" if due else "")}
 
 
 def today(vault, catalog, states, *, now: datetime, mode: str = "learn",

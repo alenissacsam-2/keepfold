@@ -135,8 +135,23 @@ class LogTools:
             line = f"Created {render.esc(e.title)} under {render.esc(where)}. " + line
             extra["id"] = cid
         hint = self.sessions.note("logged", cid, log_kind=kind)
+        plan = self._plan_line_next() if kind == "assessment_result" else ""
         return {"recorded": 1, **extra, "display_line": line,
-                "next": self._next(MORE_NEXT) + hint}
+                "next": self._next(MORE_NEXT) + hint + plan}
+
+    def _plan_line_next(self) -> str:
+        """After a result: ask for one plan line (what changes before the next test), saved as a
+        step on a track (append_to_section) so it is tied to a plan, never a loose note. The
+        active plans are named so the AI app picks one; none: it asks, and never invents one."""
+        ids = [t.id for t in self.vault.iter_notes("track")
+               if not is_private(t) and not planner.ended(t)][:3]
+        return (" Ask them in one line what they will change before the next test, then save "
+                "it as a plan step: keepfold_patch(id=<plan>, op='append_to_section', "
+                "target='Steps', text='- [ ] <their line>'). "
+                + (f"Plans: {', '.join(f'[[{i}]]' for i in ids)}. If none fits, ask"
+                   if ids else "No plan yet: ask")
+                + " which plan it belongs to, or make one with keepfold_add kind track. "
+                  "Never invent a plan.")
 
     def _log_touch(self, p: dict, key: str | None) -> dict[str, Any]:
         """The user's message was about these pages (usually keepfold_prime's topic hubs). Each
