@@ -1,0 +1,6229 @@
+{
+"ids": {
+"cascade": [
+[
+"acme-2026",
+"acme-oa-2026"
+]
+],
+"cover-phon:\"two pointers\"": [],
+"cover-phon:2 pointers": [],
+"cover-phon:about me": [],
+"cover-phon:acme": [],
+"cover-phon:arrays": [],
+"cover-phon:arrays -two": [],
+"cover-phon:bhaarat": [],
+"cover-phon:concept": [],
+"cover-phon:dsa": [],
+"cover-phon:graph": [],
+"cover-phon:health": [],
+"cover-phon:hush": [],
+"cover-phon:hush concept": [],
+"cover-phon:invariant": [],
+"cover-phon:live wiki": [],
+"cover-phon:off by one": [],
+"cover-phon:playbook": [],
+"cover-phon:pointer": [],
+"cover-phon:private concept": [],
+"cover-phon:profile": [],
+"cover-phon:secret": [],
+"cover-phon:sleep": [],
+"cover-phon:sprint": [],
+"cover-phon:sum": [],
+"cover-phon:technique": [],
+"cover-phon:two pointers": [],
+"cover-phon:weight limit": [],
+"cover-phon:z": [],
+"cover-phon:zebra": [],
+"cover:\"two pointers\"": [
+[
+"about",
+1.0
+],
+[
+"hush-p",
+1.0
+],
+[
+"links-to-me",
+1.0
+],
+[
+"playbook-all",
+1.0
+],
+[
+"playbook-learn",
+1.0
+],
+[
+"playbook-work",
+1.0
+],
+[
+"sprint-test",
+1.0
+],
+[
+"two-pointers",
+1.0
+],
+[
+"wiki-live",
+1.0
+]
+],
+"cover:2 pointers": [
+[
+"about",
+0.5
+],
+[
+"hush-p",
+0.5
+],
+[
+"links-to-me",
+0.5
+],
+[
+"playbook-all",
+0.5
+],
+[
+"playbook-learn",
+0.5
+],
+[
+"playbook-work",
+0.5
+],
+[
+"sprint-test",
+1.0
+],
+[
+"two-pointers",
+1.0
+],
+[
+"wiki-live",
+0.5
+]
+],
+"cover:about me": [
+[
+"about",
+1.0
+],
+[
+"links-to-me",
+1.0
+],
+[
+"wiki-live",
+1.0
+]
+],
+"cover:acme": [
+[
+"acme-2026",
+1.0
+],
+[
+"acme-oa-2026",
+1.0
+]
+],
+"cover:arrays": [
+[
+"dsa.arrays",
+1.0
+],
+[
+"sprint-test",
+1.0
+]
+],
+"cover:arrays -two": [
+[
+"dsa.arrays",
+1.0
+],
+[
+"sprint-test",
+1.0
+]
+],
+"cover:bhaarat": [],
+"cover:concept": [
+[
+"hush-p",
+1.0
+]
+],
+"cover:dsa": [
+[
+"dsa",
+1.0
+],
+[
+"dsa.off-by-one",
+1.0
+]
+],
+"cover:graph": [
+[
+"health",
+1.0
+],
+[
+"playbook-all",
+1.0
+],
+[
+"playbook-learn",
+1.0
+],
+[
+"playbook-work",
+1.0
+]
+],
+"cover:health": [
+[
+"health",
+1.0
+]
+],
+"cover:hush": [
+[
+"hush-p",
+1.0
+],
+[
+"wiki-live",
+1.0
+]
+],
+"cover:hush concept": [
+[
+"hush-p",
+1.0
+],
+[
+"wiki-live",
+0.5
+]
+],
+"cover:invariant": [
+[
+"dsa.off-by-one",
+1.0
+]
+],
+"cover:live wiki": [
+[
+"wiki-live",
+1.0
+]
+],
+"cover:off by one": [
+[
+"dsa.off-by-one",
+1.0
+]
+],
+"cover:playbook": [
+[
+"playbook-all",
+1.0
+],
+[
+"playbook-learn",
+1.0
+],
+[
+"playbook-work",
+1.0
+]
+],
+"cover:pointer": [
+[
+"about",
+1.0
+],
+[
+"hush-p",
+1.0
+],
+[
+"links-to-me",
+1.0
+],
+[
+"playbook-all",
+1.0
+],
+[
+"playbook-learn",
+1.0
+],
+[
+"playbook-work",
+1.0
+],
+[
+"sprint-test",
+1.0
+],
+[
+"two-pointers",
+1.0
+],
+[
+"wiki-live",
+1.0
+]
+],
+"cover:private concept": [
+[
+"hush-p",
+0.5
+]
+],
+"cover:profile": [
+[
+"links-to-me",
+1.0
+],
+[
+"profile",
+1.0
+]
+],
+"cover:secret": [],
+"cover:sleep": [
+[
+"health",
+1.0
+]
+],
+"cover:sprint": [
+[
+"sprint-test",
+1.0
+]
+],
+"cover:sum": [
+[
+"lc-1",
+1.0
+],
+[
+"lc-167",
+1.0
+],
+[
+"sprint-test",
+1.0
+]
+],
+"cover:technique": [
+[
+"two-pointers",
+1.0
+]
+],
+"cover:two pointers": [
+[
+"about",
+1.0
+],
+[
+"hush-p",
+1.0
+],
+[
+"links-to-me",
+1.0
+],
+[
+"playbook-all",
+1.0
+],
+[
+"playbook-learn",
+1.0
+],
+[
+"playbook-work",
+1.0
+],
+[
+"sprint-test",
+1.0
+],
+[
+"two-pointers",
+1.0
+],
+[
+"wiki-live",
+1.0
+]
+],
+"cover:weight limit": [
+[
+"about",
+1.0
+],
+[
+"links-to-me",
+1.0
+]
+],
+"cover:z": [],
+"cover:zebra": [
+[
+"about",
+1.0
+],
+[
+"health",
+1.0
+],
+[
+"playbook-all",
+1.0
+],
+[
+"playbook-learn",
+1.0
+],
+[
+"playbook-work",
+1.0
+],
+[
+"wiki-live",
+1.0
+]
+],
+"edges:BRIEF": [],
+"edges:about": [
+[
+"links-to-me",
+"mentions"
+],
+[
+"two-pointers",
+"mentions"
+],
+[
+"wiki-live",
+"mentions"
+]
+],
+"edges:acme-2026": [
+[
+"acme-oa-2026",
+"application"
+],
+[
+"acme-oa-2026",
+"assessments"
+]
+],
+"edges:acme-oa-2026": [
+[
+"acme-2026",
+"application"
+],
+[
+"acme-2026",
+"assessments"
+],
+[
+"dsa",
+"tests"
+],
+[
+"two-pointers",
+"tests"
+]
+],
+"edges:arrays-basics": [
+[
+"dsa.arrays",
+"parent"
+],
+[
+"dsa.off-by-one",
+"concepts"
+],
+[
+"lc-1",
+"concepts"
+],
+[
+"sprint-test",
+"mentions"
+],
+[
+"two-pointers",
+"requires"
+]
+],
+"edges:dsa": [
+[
+"acme-oa-2026",
+"tests"
+],
+[
+"dsa.arrays",
+"parent"
+]
+],
+"edges:dsa.arrays": [
+[
+"arrays-basics",
+"parent"
+],
+[
+"dsa",
+"parent"
+],
+[
+"two-pointers",
+"parent"
+]
+],
+"edges:dsa.off-by-one": [
+[
+"arrays-basics",
+"concepts"
+],
+[
+"two-pointers",
+"concepts"
+],
+[
+"two-pointers",
+"mistakes"
+]
+],
+"edges:health": [],
+"edges:hush": [],
+"edges:hush-c1": [
+[
+"hush-p",
+"concepts"
+],
+[
+"wiki-live",
+"mentions"
+]
+],
+"edges:hush-p": [
+[
+"hush-c1",
+"concepts"
+]
+],
+"edges:hush.slip": [],
+"edges:hush.sub": [],
+"edges:inbox": [],
+"edges:lc-1": [
+[
+"arrays-basics",
+"concepts"
+],
+[
+"sprint-test",
+"mentions"
+],
+[
+"two-pointers",
+"concepts"
+]
+],
+"edges:lc-167": [
+[
+"sprint-test",
+"mentions"
+],
+[
+"two-pointers",
+"concepts"
+]
+],
+"edges:links-to-me": [
+[
+"about",
+"mentions"
+],
+[
+"profile",
+"mentions"
+]
+],
+"edges:nope-not-a-page": [],
+"edges:playbook-all": [],
+"edges:playbook-learn": [],
+"edges:playbook-work": [],
+"edges:private-note": [],
+"edges:profile": [
+[
+"links-to-me",
+"mentions"
+]
+],
+"edges:secret-diary": [],
+"edges:sprint-test": [
+[
+"arrays-basics",
+"mentions"
+],
+[
+"lc-1",
+"mentions"
+],
+[
+"lc-167",
+"mentions"
+],
+[
+"two-pointers",
+"mentions"
+]
+],
+"edges:two-pointers": [
+[
+"about",
+"mentions"
+],
+[
+"acme-oa-2026",
+"tests"
+],
+[
+"arrays-basics",
+"requires"
+],
+[
+"dsa.arrays",
+"parent"
+],
+[
+"dsa.off-by-one",
+"concepts"
+],
+[
+"dsa.off-by-one",
+"mistakes"
+],
+[
+"lc-1",
+"concepts"
+],
+[
+"lc-167",
+"concepts"
+],
+[
+"sprint-test",
+"mentions"
+],
+[
+"wiki-live",
+"mentions"
+]
+],
+"edges:wiki-live": [
+[
+"about",
+"mentions"
+],
+[
+"hush-c1",
+"mentions"
+],
+[
+"two-pointers",
+"mentions"
+]
+],
+"files": [
+[
+"applications/acme-2026.md",
+"acme-2026"
+],
+[
+"areas/dsa.arrays.md",
+"dsa.arrays"
+],
+[
+"areas/hush.sub.md",
+"hush.sub"
+],
+[
+"assessments/acme-oa-2026.md",
+"acme-oa-2026"
+],
+[
+"concepts/arrays-basics.md",
+"arrays-basics"
+],
+[
+"concepts/hush-c1.md",
+"hush-c1"
+],
+[
+"concepts/secret-diary.md",
+"secret-diary"
+],
+[
+"concepts/two-pointers.md",
+"two-pointers"
+],
+[
+"domains/dsa.md",
+"dsa"
+],
+[
+"domains/hush.md",
+"hush"
+],
+[
+"me/about.md",
+"about"
+],
+[
+"me/health.md",
+"health"
+],
+[
+"me/profile.md",
+"profile"
+],
+[
+"mistakes/dsa.off-by-one.md",
+"dsa.off-by-one"
+],
+[
+"mistakes/hush.slip.md",
+"hush.slip"
+],
+[
+"notes/links-to-me.md",
+"links-to-me"
+],
+[
+"notes/playbook-all.md",
+"playbook-all"
+],
+[
+"notes/playbook-learn.md",
+"playbook-learn"
+],
+[
+"notes/playbook-work.md",
+"playbook-work"
+],
+[
+"notes/private-note.md",
+"private-note"
+],
+[
+"notes/wiki-live.md",
+"wiki-live"
+],
+[
+"problems/hush-p.md",
+"hush-p"
+],
+[
+"problems/lc-1.md",
+"lc-1"
+],
+[
+"problems/lc-167.md",
+"lc-167"
+],
+[
+"tracks/sprint-test.md",
+"sprint-test"
+]
+],
+"find::\"two pointers\"": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find::2 pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "…Day 2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find::about me": [
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find::acme": [
+{
+"glyph": "",
+"id": "acme-2026",
+"kind": "application",
+"snippet": "# Acme: Graduate engineer ## Notes",
+"state": null,
+"title": "Acme: Graduate engineer"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "# Acme OA ## Notes Two coding questions, 60 minutes.",
+"state": null,
+"title": "Acme OA"
+}
+],
+"find::arrays": [
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "# Arrays ## Notes",
+"state": null,
+"title": "Arrays"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find::arrays -two": [
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find::bhaarat": [],
+"find::concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find::dsa": [
+{
+"glyph": "",
+"id": "dsa",
+"kind": "domain",
+"snippet": "# Data structures and algorithms ## Notes",
+"state": null,
+"title": "Data structures and algorithms"
+},
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "# DSA: off-by-one at the loop end ## Pattern Stops one short when the end index…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find::graph": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find::health": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"find::hush": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find::hush concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find::invariant": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1.",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find::live wiki": [
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find::off by one": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…off-by-one at the loop end ## Pattern Stops one short when the end index is…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find::playbook": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find::pointer": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find::private concept": [],
+"find::profile": [
+{
+"glyph": "",
+"id": "profile",
+"kind": "me",
+"snippet": "# Profile ## Brief - Test learner, synthetic.",
+"state": null,
+"title": "Profile"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find::secret": [],
+"find::sleep": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"find::sprint": [
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find::sum": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "# Two Sum II ## Notes",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "# Two Sum ## Notes - Hash map version first.",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find::technique": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find::two pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find::weight limit": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"find::z": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find::zebra": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:any:\"two pointers\"": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:any:2 pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "…Day 2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find:any:about me": [
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:any:acme": [
+{
+"glyph": "",
+"id": "acme-2026",
+"kind": "application",
+"snippet": "# Acme: Graduate engineer ## Notes",
+"state": null,
+"title": "Acme: Graduate engineer"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "# Acme OA ## Notes Two coding questions, 60 minutes.",
+"state": null,
+"title": "Acme OA"
+}
+],
+"find:any:arrays": [
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "# Arrays ## Notes",
+"state": null,
+"title": "Arrays"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:any:arrays -two": [
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "# Arrays ## Notes",
+"state": null,
+"title": "Arrays"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "# Two Sum II ## Notes",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "# Two Sum ## Notes - Hash map version first.",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find:any:bhaarat": [],
+"find:any:concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find:any:dsa": [
+{
+"glyph": "",
+"id": "dsa",
+"kind": "domain",
+"snippet": "# Data structures and algorithms ## Notes",
+"state": null,
+"title": "Data structures and algorithms"
+},
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "# DSA: off-by-one at the loop end ## Pattern Stops one short when the end index…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find:any:graph": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:any:health": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"find:any:hush": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:any:hush concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:any:invariant": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1.",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find:any:live wiki": [
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:any:off by one": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…off-by-one at the loop end ## Pattern Stops one short when the end index is…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find:any:playbook": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:any:pointer": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:any:private concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find:any:profile": [
+{
+"glyph": "",
+"id": "profile",
+"kind": "me",
+"snippet": "# Profile ## Brief - Test learner, synthetic.",
+"state": null,
+"title": "Profile"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:any:secret": [],
+"find:any:sleep": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"find:any:sprint": [
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:any:sum": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "# Two Sum II ## Notes",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "# Two Sum ## Notes - Hash map version first.",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:any:technique": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:any:two pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:any:weight limit": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"find:any:z": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:any:zebra": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:concept:\"two pointers\"": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:concept:2 pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:concept:about me": [],
+"find:concept:acme": [],
+"find:concept:arrays": [],
+"find:concept:arrays -two": [],
+"find:concept:bhaarat": [],
+"find:concept:concept": [],
+"find:concept:dsa": [],
+"find:concept:graph": [],
+"find:concept:health": [],
+"find:concept:hush": [],
+"find:concept:hush concept": [],
+"find:concept:invariant": [],
+"find:concept:live wiki": [],
+"find:concept:off by one": [],
+"find:concept:playbook": [],
+"find:concept:pointer": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:concept:private concept": [],
+"find:concept:profile": [],
+"find:concept:secret": [],
+"find:concept:sleep": [],
+"find:concept:sprint": [],
+"find:concept:sum": [],
+"find:concept:technique": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:concept:two pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:concept:weight limit": [],
+"find:concept:z": [],
+"find:concept:zebra": [],
+"find:note:\"two pointers\"": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:note:2 pointers": [],
+"find:note:about me": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:note:acme": [],
+"find:note:arrays": [],
+"find:note:arrays -two": [],
+"find:note:bhaarat": [],
+"find:note:concept": [],
+"find:note:dsa": [],
+"find:note:graph": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:note:health": [],
+"find:note:hush": [
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:note:hush concept": [],
+"find:note:invariant": [],
+"find:note:live wiki": [
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:note:off by one": [],
+"find:note:playbook": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:note:pointer": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:note:private concept": [],
+"find:note:profile": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:note:secret": [],
+"find:note:sleep": [],
+"find:note:sprint": [],
+"find:note:sum": [],
+"find:note:technique": [],
+"find:note:two pointers": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:note:weight limit": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:note:z": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:note:zebra": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:syntax:\"two pointers\"": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:syntax:2 pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "…Day 2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:syntax:about me": [
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:syntax:acme": [
+{
+"glyph": "",
+"id": "acme-2026",
+"kind": "application",
+"snippet": "# Acme: Graduate engineer ## Notes",
+"state": null,
+"title": "Acme: Graduate engineer"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "# Acme OA ## Notes Two coding questions, 60 minutes.",
+"state": null,
+"title": "Acme OA"
+}
+],
+"find:syntax:arrays": [
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "# Arrays ## Notes",
+"state": null,
+"title": "Arrays"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:syntax:arrays -two": [
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "# Arrays ## Notes",
+"state": null,
+"title": "Arrays"
+}
+],
+"find:syntax:bhaarat": [],
+"find:syntax:concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find:syntax:dsa": [
+{
+"glyph": "",
+"id": "dsa",
+"kind": "domain",
+"snippet": "# Data structures and algorithms ## Notes",
+"state": null,
+"title": "Data structures and algorithms"
+},
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "# DSA: off-by-one at the loop end ## Pattern Stops one short when the end index…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find:syntax:graph": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:syntax:health": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"find:syntax:hush": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:syntax:hush concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"find:syntax:invariant": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1.",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find:syntax:live wiki": [
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:syntax:off by one": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…off-by-one at the loop end ## Pattern Stops one short when the end index is…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+}
+],
+"find:syntax:playbook": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"find:syntax:pointer": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:syntax:private concept": [],
+"find:syntax:profile": [
+{
+"glyph": "",
+"id": "profile",
+"kind": "me",
+"snippet": "# Profile ## Brief - Test learner, synthetic.",
+"state": null,
+"title": "Profile"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:syntax:secret": [],
+"find:syntax:sleep": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"find:syntax:sprint": [
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:syntax:sum": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "# Two Sum II ## Notes",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "# Two Sum ## Notes - Hash map version first.",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+}
+],
+"find:syntax:technique": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"find:syntax:two pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+}
+],
+"find:syntax:weight limit": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"find:syntax:z": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"find:syntax:zebra": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"flagged": [
+"hush",
+"secret-diary"
+],
+"harvest": [
+[
+"about",
+"two-pointers"
+],
+[
+"acme-2026",
+"acme-oa-2026"
+],
+[
+"acme-oa-2026",
+"acme-2026"
+],
+[
+"acme-oa-2026",
+"dsa"
+],
+[
+"acme-oa-2026",
+"two-pointers"
+],
+[
+"arrays-basics",
+"dsa.arrays"
+],
+[
+"dsa.arrays",
+"dsa"
+],
+[
+"dsa.off-by-one",
+"arrays-basics"
+],
+[
+"dsa.off-by-one",
+"two-pointers"
+],
+[
+"hush-p",
+"hush-c1"
+],
+[
+"lc-1",
+"arrays-basics"
+],
+[
+"lc-1",
+"two-pointers"
+],
+[
+"lc-167",
+"two-pointers"
+],
+[
+"links-to-me",
+"about"
+],
+[
+"links-to-me",
+"profile"
+],
+[
+"sprint-test",
+"arrays-basics"
+],
+[
+"sprint-test",
+"lc-1"
+],
+[
+"sprint-test",
+"lc-167"
+],
+[
+"sprint-test",
+"two-pointers"
+],
+[
+"two-pointers",
+"arrays-basics"
+],
+[
+"two-pointers",
+"dsa.arrays"
+],
+[
+"two-pointers",
+"dsa.off-by-one"
+],
+[
+"wiki-live",
+"about"
+],
+[
+"wiki-live",
+"hush-c1"
+],
+[
+"wiki-live",
+"two-pointers"
+]
+],
+"kw:\"two pointers\"": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"hush-p",
+"links-to-me",
+"sprint-test"
+],
+"kw:2 pointers": [
+"two-pointers",
+"sprint-test",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"hush-p",
+"links-to-me"
+],
+"kw:about me": [
+"about",
+"links-to-me",
+"wiki-live"
+],
+"kw:acme": [
+"acme-2026",
+"acme-oa-2026"
+],
+"kw:arrays": [
+"dsa.arrays",
+"sprint-test"
+],
+"kw:arrays -two": [
+"dsa.arrays",
+"sprint-test"
+],
+"kw:bhaarat": [],
+"kw:concept": [
+"hush-p"
+],
+"kw:dsa": [
+"dsa",
+"dsa.off-by-one"
+],
+"kw:graph": [
+"health",
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+"kw:health": [
+"health"
+],
+"kw:hush": [
+"hush-p",
+"wiki-live"
+],
+"kw:hush concept": [
+"hush-p",
+"wiki-live"
+],
+"kw:invariant": [
+"dsa.off-by-one"
+],
+"kw:live wiki": [
+"wiki-live"
+],
+"kw:off by one": [
+"dsa.off-by-one"
+],
+"kw:playbook": [
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+"kw:pointer": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"hush-p",
+"links-to-me",
+"sprint-test"
+],
+"kw:private concept": [
+"hush-p"
+],
+"kw:profile": [
+"profile",
+"links-to-me"
+],
+"kw:secret": [],
+"kw:sleep": [
+"health"
+],
+"kw:sprint": [
+"sprint-test"
+],
+"kw:sum": [
+"lc-167",
+"lc-1",
+"sprint-test"
+],
+"kw:technique": [
+"two-pointers"
+],
+"kw:two pointers": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"hush-p",
+"links-to-me",
+"sprint-test"
+],
+"kw:weight limit": [
+"links-to-me",
+"about"
+],
+"kw:z": [],
+"kw:zebra": [
+"health",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live"
+],
+"mistakes:BRIEF": [],
+"mistakes:about": [],
+"mistakes:acme-2026": [],
+"mistakes:acme-oa-2026": [],
+"mistakes:arrays-basics": [
+"dsa.off-by-one"
+],
+"mistakes:dsa": [],
+"mistakes:dsa.arrays": [],
+"mistakes:dsa.off-by-one": [],
+"mistakes:health": [],
+"mistakes:hush": [],
+"mistakes:hush-c1": [],
+"mistakes:hush-p": [],
+"mistakes:hush.slip": [],
+"mistakes:hush.sub": [],
+"mistakes:inbox": [],
+"mistakes:lc-1": [],
+"mistakes:lc-167": [],
+"mistakes:links-to-me": [],
+"mistakes:nope-not-a-page": [],
+"mistakes:playbook-all": [],
+"mistakes:playbook-learn": [],
+"mistakes:playbook-work": [],
+"mistakes:private-note": [],
+"mistakes:profile": [],
+"mistakes:secret-diary": [],
+"mistakes:sprint-test": [],
+"mistakes:two-pointers": [
+"dsa.off-by-one"
+],
+"mistakes:wiki-live": [],
+"neighbours:BRIEF": [],
+"neighbours:about": [
+[
+"links-to-me",
+"mentions"
+],
+[
+"two-pointers",
+"mentions"
+],
+[
+"wiki-live",
+"mentions"
+]
+],
+"neighbours:acme-2026": [
+[
+"acme-oa-2026",
+"application"
+],
+[
+"acme-oa-2026",
+"assessments"
+]
+],
+"neighbours:acme-oa-2026": [
+[
+"acme-2026",
+"application"
+],
+[
+"acme-2026",
+"assessments"
+],
+[
+"dsa",
+"tests"
+],
+[
+"two-pointers",
+"tests"
+]
+],
+"neighbours:arrays-basics": [
+[
+"dsa.arrays",
+"parent"
+],
+[
+"dsa.off-by-one",
+"concepts"
+],
+[
+"lc-1",
+"concepts"
+],
+[
+"sprint-test",
+"mentions"
+],
+[
+"two-pointers",
+"requires"
+]
+],
+"neighbours:dsa": [
+[
+"acme-oa-2026",
+"tests"
+],
+[
+"dsa.arrays",
+"parent"
+]
+],
+"neighbours:dsa.arrays": [
+[
+"arrays-basics",
+"parent"
+],
+[
+"dsa",
+"parent"
+],
+[
+"two-pointers",
+"parent"
+]
+],
+"neighbours:dsa.off-by-one": [
+[
+"arrays-basics",
+"concepts"
+],
+[
+"two-pointers",
+"concepts"
+],
+[
+"two-pointers",
+"mistakes"
+]
+],
+"neighbours:health": [],
+"neighbours:hush": [],
+"neighbours:hush-c1": [
+[
+"hush-p",
+"concepts"
+],
+[
+"wiki-live",
+"mentions"
+]
+],
+"neighbours:hush-p": [
+[
+"hush-c1",
+"concepts"
+]
+],
+"neighbours:hush.slip": [],
+"neighbours:hush.sub": [],
+"neighbours:inbox": [],
+"neighbours:lc-1": [
+[
+"arrays-basics",
+"concepts"
+],
+[
+"sprint-test",
+"mentions"
+],
+[
+"two-pointers",
+"concepts"
+]
+],
+"neighbours:lc-167": [
+[
+"sprint-test",
+"mentions"
+],
+[
+"two-pointers",
+"concepts"
+]
+],
+"neighbours:links-to-me": [
+[
+"about",
+"mentions"
+],
+[
+"profile",
+"mentions"
+]
+],
+"neighbours:nope-not-a-page": [],
+"neighbours:playbook-all": [],
+"neighbours:playbook-learn": [],
+"neighbours:playbook-work": [],
+"neighbours:private-note": [],
+"neighbours:profile": [
+[
+"links-to-me",
+"mentions"
+]
+],
+"neighbours:secret-diary": [],
+"neighbours:sprint-test": [
+[
+"arrays-basics",
+"mentions"
+],
+[
+"lc-1",
+"mentions"
+],
+[
+"lc-167",
+"mentions"
+],
+[
+"two-pointers",
+"mentions"
+]
+],
+"neighbours:two-pointers": [
+[
+"about",
+"mentions"
+],
+[
+"acme-oa-2026",
+"tests"
+],
+[
+"arrays-basics",
+"requires"
+],
+[
+"dsa.arrays",
+"parent"
+],
+[
+"dsa.off-by-one",
+"concepts"
+],
+[
+"dsa.off-by-one",
+"mistakes"
+],
+[
+"lc-1",
+"concepts"
+],
+[
+"lc-167",
+"concepts"
+],
+[
+"sprint-test",
+"mentions"
+],
+[
+"wiki-live",
+"mentions"
+]
+],
+"neighbours:wiki-live": [
+[
+"about",
+"mentions"
+],
+[
+"hush-c1",
+"mentions"
+],
+[
+"two-pointers",
+"mentions"
+]
+],
+"notes": [
+"about",
+"acme-2026",
+"acme-oa-2026",
+"arrays-basics",
+"dsa",
+"dsa.arrays",
+"dsa.off-by-one",
+"health",
+"hush-p",
+"lc-1",
+"lc-167",
+"links-to-me",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"profile",
+"sprint-test",
+"two-pointers",
+"wiki-live"
+],
+"ph:\"two pointers\"": [],
+"ph:2 pointers": [],
+"ph:about me": [],
+"ph:acme": [],
+"ph:arrays": [],
+"ph:arrays -two": [],
+"ph:bhaarat": [],
+"ph:concept": [],
+"ph:dsa": [],
+"ph:graph": [],
+"ph:health": [],
+"ph:hush": [],
+"ph:hush concept": [],
+"ph:invariant": [],
+"ph:live wiki": [],
+"ph:off by one": [],
+"ph:playbook": [],
+"ph:pointer": [],
+"ph:private concept": [],
+"ph:profile": [],
+"ph:secret": [],
+"ph:sleep": [],
+"ph:sprint": [],
+"ph:sum": [],
+"ph:technique": [],
+"ph:two pointers": [],
+"ph:weight limit": [],
+"ph:z": [],
+"ph:zebra": [],
+"phon:\"two pointers\":0": [],
+"phon:2 pointers:0": [],
+"phon:2 pointers:1": [],
+"phon:about me:0": [],
+"phon:acme:0": [],
+"phon:arrays -two:0": [],
+"phon:arrays:0": [],
+"phon:bhaarat:0": [],
+"phon:concept:0": [],
+"phon:dsa:0": [],
+"phon:graph:0": [],
+"phon:health:0": [],
+"phon:hush concept:0": [],
+"phon:hush concept:1": [],
+"phon:hush:0": [],
+"phon:invariant:0": [],
+"phon:live wiki:0": [],
+"phon:live wiki:1": [],
+"phon:off by one:0": [],
+"phon:playbook:0": [],
+"phon:pointer:0": [],
+"phon:private concept:0": [],
+"phon:private concept:1": [],
+"phon:profile:0": [],
+"phon:secret:0": [],
+"phon:sleep:0": [],
+"phon:sprint:0": [],
+"phon:sum:0": [],
+"phon:technique:0": [],
+"phon:two pointers:0": [],
+"phon:weight limit:0": [],
+"phon:weight limit:1": [],
+"phon:z:0": [],
+"phon:zebra:0": [],
+"phw:bhaarat:0": [],
+"phw:private concept:0": [],
+"phw:secret:0": [],
+"playbooks": {
+"playbook-all": null,
+"playbook-learn": "learning",
+"playbook-work": "work"
+},
+"private": [
+"hush",
+"hush-c1",
+"hush.slip",
+"hush.sub",
+"private-note",
+"secret-diary"
+],
+"problems": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:\"two pointers\"": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:2 pointers": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:about me": [],
+"problems:acme": [],
+"problems:arrays": [
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:arrays -two": [],
+"problems:bhaarat": [],
+"problems:concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+}
+],
+"problems:dsa": [],
+"problems:graph": [],
+"problems:health": [],
+"problems:hush": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+}
+],
+"problems:hush concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+}
+],
+"problems:invariant": [],
+"problems:live wiki": [],
+"problems:off by one": [],
+"problems:playbook": [],
+"problems:pointer": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:private concept": [],
+"problems:profile": [],
+"problems:secret": [],
+"problems:sleep": [],
+"problems:sprint": [],
+"problems:sum": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:technique": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:two pointers": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "todo",
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"status": "attempted",
+"title": "Two Sum"
+}
+],
+"problems:weight limit": [],
+"problems:z": [],
+"problems:zebra": [],
+"read:BRIEF": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:about": {
+"fields": [
+"title"
+],
+"id": "about",
+"kind": "me",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "a57eb1ada998ba9f9f58d6a0178dfd40ab1bfb4c",
+"title": "About me"
+},
+"read:acme-2026": {
+"fields": [
+"assessments",
+"company",
+"id",
+"role",
+"status"
+],
+"id": "acme-2026",
+"kind": "application",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "019764c7a4fcd2a85b2d4048645c4177b5f063e6",
+"title": "Acme: Graduate engineer"
+},
+"read:acme-oa-2026": {
+"fields": [
+"application",
+"company",
+"date",
+"id",
+"kind",
+"outcome",
+"tested_concepts",
+"tests"
+],
+"id": "acme-oa-2026",
+"kind": "assessment",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "cd846cd519ff519ff925965c0749196ea284fb0e",
+"title": "Acme OA"
+},
+"read:arrays-basics": {
+"fields": [
+"aliases",
+"domain",
+"id",
+"mistakes",
+"parent",
+"requires",
+"title"
+],
+"id": "arrays-basics",
+"kind": "concept",
+"neighbours": {
+"mistakes": [
+"dsa.off-by-one"
+],
+"parent": "dsa.arrays",
+"problems": [
+"lc-1"
+],
+"required_by": [
+"two-pointers"
+],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": "not_started",
+"text": "f6c2d4fd1e89278b845a8b8d9ac77aa9b84e1d96",
+"title": "Array basics"
+},
+"read:dsa": {
+"fields": [
+"aliases",
+"id",
+"kind",
+"title"
+],
+"id": "dsa",
+"kind": "domain",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "9b0778f88c2414b6dfc21b2d80de1e5c93665708",
+"title": "Data structures and algorithms"
+},
+"read:dsa.arrays": {
+"fields": [
+"domain",
+"id",
+"kind",
+"parent",
+"title"
+],
+"id": "dsa.arrays",
+"kind": "area",
+"neighbours": {
+"mistakes": [],
+"parent": "dsa",
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "cc9b0c3d3e1ba314eedc93814fb31176cbb6b307",
+"title": "Arrays"
+},
+"read:dsa.off-by-one": {
+"fields": [
+"concepts",
+"id",
+"title"
+],
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "5d5c3ffe5586f78fa1a01d5fb8595b0f461d8ad6",
+"title": "DSA: off-by-one at the loop end"
+},
+"read:health": {
+"fields": [
+"title"
+],
+"id": "health",
+"kind": "me",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "27dc76d7f74c63b3abd9c4179c59847b6850701f",
+"title": "Health"
+},
+"read:hush": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush-c1": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush-p": {
+"fields": [
+"concepts",
+"id",
+"status",
+"title"
+],
+"id": "hush-p",
+"kind": "problem",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "667d36c2ed3a09591c88200d25e7326efefad4cc",
+"title": "Hush problem"
+},
+"read:hush.slip": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush.sub": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:inbox": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:lc-1": {
+"fields": [
+"concepts",
+"difficulty",
+"id",
+"platform",
+"status",
+"title",
+"url"
+],
+"id": "lc-1",
+"kind": "problem",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "213314b41c5b86468cc1e6eab62d8a4d9c2ee9f8",
+"title": "Two Sum"
+},
+"read:lc-167": {
+"fields": [
+"concepts",
+"id",
+"platform",
+"status",
+"title"
+],
+"id": "lc-167",
+"kind": "problem",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "1249cbcb5b0816b89d46bda1030a9a07b06fb8c8",
+"title": "Two Sum II"
+},
+"read:links-to-me": {
+"fields": [
+"title"
+],
+"id": "links-to-me",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "1877f696b40a18e40fed9229bba0a3d80bfd0d84",
+"title": "Links to me"
+},
+"read:nope-not-a-page": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:playbook-all": {
+"fields": [
+"tags",
+"title"
+],
+"id": "playbook-all",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "c4d3dacbfd875d3ff124a5e0a76dd1a5408f69f7",
+"title": "Playbook all"
+},
+"read:playbook-learn": {
+"fields": [
+"scope",
+"tags",
+"title"
+],
+"id": "playbook-learn",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "b10609299b994bec95a7cefd62d006b4e2760854",
+"title": "Playbook learn"
+},
+"read:playbook-work": {
+"fields": [
+"scope",
+"tags",
+"title"
+],
+"id": "playbook-work",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "fe604eee7092cce61d3e6015b7298c9878de9fb3",
+"title": "Playbook work"
+},
+"read:private-note": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:profile": {
+"fields": [
+"id",
+"title"
+],
+"id": "profile",
+"kind": "me",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "c6eb6e3c4c837bc09c45f25104a1653a82b95801",
+"title": "Profile"
+},
+"read:secret-diary": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:sprint-test": {
+"fields": [
+"current_day",
+"id",
+"title"
+],
+"id": "sprint-test",
+"kind": "track",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "40345a20e901cca76fdb16d67daef316c1b729c0",
+"title": "Test sprint"
+},
+"read:two-pointers": {
+"fields": [
+"aliases",
+"domain",
+"id",
+"mistakes",
+"parent",
+"requires",
+"title"
+],
+"id": "two-pointers",
+"kind": "concept",
+"neighbours": {
+"mistakes": [
+"dsa.off-by-one"
+],
+"parent": "dsa.arrays",
+"problems": [
+"lc-1",
+"lc-167"
+],
+"required_by": [],
+"requires": [
+"arrays-basics"
+]
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": "not_started",
+"text": "9e596a199da256bd5f5d6f7132cc98e9b8ad569a",
+"title": "Two pointers"
+},
+"read:wiki-live": {
+"fields": [
+"title"
+],
+"id": "wiki-live",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "6b9870606cbf5f44098083ba7381b7c4bf8b1455",
+"title": "Live wiki note"
+},
+"recall-hop:\"two pointers\"": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"acme-oa-2026",
+"arrays-basics"
+],
+"recall-hop:2 pointers": [
+"two-pointers",
+"sprint-test",
+"acme-oa-2026",
+"arrays-basics",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about"
+],
+"recall-hop:acme": [
+"acme-2026",
+"acme-oa-2026",
+"dsa",
+"two-pointers"
+],
+"recall-hop:arrays": [
+"dsa.arrays",
+"arrays-basics",
+"dsa",
+"sprint-test"
+],
+"recall-hop:arrays -two": [
+"dsa.arrays",
+"arrays-basics",
+"dsa",
+"sprint-test"
+],
+"recall-hop:concept": [
+"hush-p"
+],
+"recall-hop:dsa": [
+"dsa",
+"dsa.off-by-one",
+"acme-oa-2026",
+"dsa.arrays"
+],
+"recall-hop:graph": [
+"health",
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+"recall-hop:health": [
+"health"
+],
+"recall-hop:hush": [
+"hush-p",
+"wiki-live",
+"about",
+"two-pointers"
+],
+"recall-hop:hush concept": [
+"hush-p",
+"wiki-live",
+"about",
+"two-pointers"
+],
+"recall-hop:invariant": [
+"dsa.off-by-one",
+"arrays-basics",
+"two-pointers"
+],
+"recall-hop:off by one": [
+"dsa.off-by-one",
+"arrays-basics",
+"two-pointers"
+],
+"recall-hop:playbook": [
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+"recall-hop:pointer": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"acme-oa-2026",
+"arrays-basics"
+],
+"recall-hop:private concept": [
+"hush-p"
+],
+"recall-hop:profile": [
+"profile",
+"links-to-me",
+"about",
+"two-pointers"
+],
+"recall-hop:secret": [],
+"recall-hop:sprint": [
+"sprint-test",
+"arrays-basics",
+"lc-1"
+],
+"recall-hop:sum": [
+"lc-167",
+"lc-1",
+"two-pointers",
+"arrays-basics",
+"sprint-test"
+],
+"recall-hop:technique": [
+"two-pointers",
+"about",
+"acme-oa-2026"
+],
+"recall-hop:two pointers": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"acme-oa-2026",
+"arrays-basics"
+],
+"recall-hop:weight limit": [
+"links-to-me",
+"about",
+"profile",
+"two-pointers"
+],
+"recall-hop:zebra": [
+"health",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"links-to-me",
+"two-pointers"
+],
+"recall:\"two pointers\"": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"acme-oa-2026",
+"arrays-basics"
+],
+"recall:2 pointers": [
+"two-pointers",
+"sprint-test",
+"acme-oa-2026",
+"arrays-basics",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about"
+],
+"recall:acme": [
+"acme-2026",
+"acme-oa-2026",
+"dsa",
+"two-pointers"
+],
+"recall:arrays": [
+"dsa.arrays",
+"arrays-basics",
+"dsa",
+"sprint-test"
+],
+"recall:arrays -two": [
+"dsa.arrays",
+"arrays-basics",
+"dsa",
+"sprint-test"
+],
+"recall:concept": [
+"hush-p"
+],
+"recall:dsa": [
+"dsa",
+"dsa.off-by-one",
+"acme-oa-2026",
+"dsa.arrays"
+],
+"recall:graph": [
+"health",
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+"recall:health": [
+"health"
+],
+"recall:hush": [
+"hush-p",
+"wiki-live",
+"about",
+"two-pointers"
+],
+"recall:hush concept": [
+"hush-p",
+"wiki-live",
+"about",
+"two-pointers"
+],
+"recall:invariant": [
+"dsa.off-by-one",
+"arrays-basics",
+"two-pointers"
+],
+"recall:off by one": [
+"dsa.off-by-one",
+"arrays-basics",
+"two-pointers"
+],
+"recall:playbook": [
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+"recall:pointer": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"acme-oa-2026",
+"arrays-basics"
+],
+"recall:private concept": [
+"hush-p"
+],
+"recall:profile": [
+"profile",
+"links-to-me",
+"about"
+],
+"recall:secret": [],
+"recall:sprint": [
+"sprint-test",
+"arrays-basics",
+"lc-1"
+],
+"recall:sum": [
+"lc-167",
+"lc-1",
+"two-pointers",
+"arrays-basics",
+"sprint-test"
+],
+"recall:technique": [
+"two-pointers",
+"about",
+"acme-oa-2026"
+],
+"recall:two pointers": [
+"two-pointers",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"acme-oa-2026",
+"arrays-basics"
+],
+"recall:weight limit": [
+"links-to-me",
+"about",
+"profile",
+"two-pointers"
+],
+"recall:zebra": [
+"health",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"about",
+"wiki-live",
+"links-to-me",
+"two-pointers"
+],
+"related:\"two pointers\"": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"related:2 pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "…Day 2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "",
+"state": null,
+"title": "Acme OA"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+}
+],
+"related:about me": [
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "profile",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "Profile"
+}
+],
+"related:acme": [
+{
+"glyph": "",
+"id": "acme-2026",
+"kind": "application",
+"snippet": "# Acme: Graduate engineer ## Notes",
+"state": null,
+"title": "Acme: Graduate engineer"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "# Acme OA ## Notes Two coding questions, 60 minutes.",
+"state": null,
+"title": "Acme OA"
+},
+{
+"glyph": "",
+"id": "dsa",
+"kind": "domain",
+"snippet": "",
+"state": null,
+"title": "Data structures and algorithms"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:arrays": [
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "# Arrays ## Notes",
+"state": null,
+"title": "Arrays"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+},
+{
+"glyph": "",
+"id": "dsa",
+"kind": "domain",
+"snippet": "",
+"state": null,
+"title": "Data structures and algorithms"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:arrays -two": [
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:bhaarat": [],
+"related:concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"related:dsa": [
+{
+"glyph": "",
+"id": "dsa",
+"kind": "domain",
+"snippet": "# Data structures and algorithms ## Notes",
+"state": null,
+"title": "Data structures and algorithms"
+},
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "# DSA: off-by-one at the loop end ## Pattern Stops one short when the end index…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "",
+"state": null,
+"title": "Acme OA"
+},
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "",
+"state": null,
+"title": "Arrays"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+}
+],
+"related:graph": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"related:health": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"related:hush": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:hush concept": [
+{
+"glyph": "",
+"id": "hush-p",
+"kind": "problem",
+"snippet": "# Hush problem Two pointers on the hidden concept.",
+"state": null,
+"title": "Hush problem"
+}
+],
+"related:invariant": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1.",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:live wiki": [
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "Links [[two-pointers]] and [[hush-c1]] and [[about]]. zebra marker word with two pointers.",
+"state": null,
+"title": "Live wiki note"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:off by one": [
+{
+"glyph": "",
+"id": "dsa.off-by-one",
+"kind": "mistake",
+"snippet": "…off-by-one at the loop end ## Pattern Stops one short when the end index is…",
+"state": null,
+"title": "DSA: off-by-one at the loop end"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:playbook": [
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+}
+],
+"related:pointer": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"related:private concept": [],
+"related:profile": [
+{
+"glyph": "",
+"id": "profile",
+"kind": "me",
+"snippet": "# Profile ## Brief - Test learner, synthetic.",
+"state": null,
+"title": "Profile"
+},
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "About me"
+}
+],
+"related:secret": [],
+"related:sleep": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+}
+],
+"related:sprint": [
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+}
+],
+"related:sum": [
+{
+"glyph": "",
+"id": "lc-167",
+"kind": "problem",
+"snippet": "# Two Sum II ## Notes",
+"state": null,
+"title": "Two Sum II"
+},
+{
+"glyph": "",
+"id": "lc-1",
+"kind": "problem",
+"snippet": "# Two Sum ## Notes - Hash map version first.",
+"state": null,
+"title": "Two Sum"
+},
+{
+"glyph": "",
+"id": "sprint-test",
+"kind": "track",
+"snippet": "# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…",
+"state": null,
+"title": "Test sprint"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+}
+],
+"related:technique": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "acme-oa-2026",
+"kind": "assessment",
+"snippet": "",
+"state": null,
+"title": "Acme OA"
+},
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+},
+{
+"glyph": "",
+"id": "dsa.arrays",
+"kind": "area",
+"snippet": "",
+"state": null,
+"title": "Arrays"
+}
+],
+"related:two pointers": [
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "# Two pointers ## Notes - Move the pointer on the smaller side.",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"related:weight limit": [
+{
+"glyph": "",
+"id": "links-to-me",
+"kind": "note",
+"snippet": "See [[about]] and [[profile]]: two pointers and the weight limit.",
+"state": null,
+"title": "Links to me"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+},
+{
+"glyph": "",
+"id": "profile",
+"kind": "me",
+"snippet": "",
+"state": null,
+"title": "Profile"
+},
+{
+"glyph": "○",
+"id": "two-pointers",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Two pointers"
+},
+{
+"glyph": "",
+"id": "wiki-live",
+"kind": "note",
+"snippet": "",
+"state": null,
+"title": "Live wiki note"
+}
+],
+"related:z": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"related:zebra": [
+{
+"glyph": "",
+"id": "health",
+"kind": "me",
+"snippet": "Health notes: zebra, graph and sleep.",
+"state": null,
+"title": "Health"
+},
+{
+"glyph": "",
+"id": "playbook-all",
+"kind": "note",
+"snippet": "The all playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook all"
+},
+{
+"glyph": "",
+"id": "playbook-learn",
+"kind": "note",
+"snippet": "The learn playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook learn"
+},
+{
+"glyph": "",
+"id": "playbook-work",
+"kind": "note",
+"snippet": "The work playbook says: two pointers, graph, pointers and a zebra.",
+"state": null,
+"title": "Playbook work"
+},
+{
+"glyph": "",
+"id": "about",
+"kind": "me",
+"snippet": "Zebra about me. I like [[two-pointers]] and two pointers and the weight limit.",
+"state": null,
+"title": "About me"
+}
+],
+"says:about:about me": [
+"about"
+],
+"says:acme-2026:acme graduate engineer": [
+"acme-2026"
+],
+"says:acme-2026:acme-2026": [],
+"says:acme-oa-2026:acme oa": [
+"acme-oa-2026"
+],
+"says:acme-oa-2026:acme-oa-2026": [],
+"says:arrays-basics:array basics": [
+"arrays-basics"
+],
+"says:arrays-basics:arrays-basics": [
+"sprint-test"
+],
+"says:dsa.arrays:arrays": [
+"dsa.arrays",
+"sprint-test"
+],
+"says:dsa.off-by-one:dsa off-by-one": [
+"dsa.off-by-one"
+],
+"says:dsa.off-by-one:dsa off-by-one at the loop end": [
+"dsa.off-by-one"
+],
+"says:dsa:data structures and algorithms": [
+"dsa"
+],
+"says:health:health": [
+"health"
+],
+"says:hush-p:hush problem": [
+"hush-p"
+],
+"says:hush-p:hush-p": [],
+"says:lc-167:lc-167": [
+"sprint-test"
+],
+"says:lc-167:two sum ii": [
+"lc-167",
+"sprint-test"
+],
+"says:lc-1:two sum": [
+"lc-167",
+"lc-1",
+"sprint-test"
+],
+"says:links-to-me:links to me": [],
+"says:links-to-me:links-to-me": [],
+"says:playbook-all:playbook all": [],
+"says:playbook-all:playbook-all": [],
+"says:playbook-learn:playbook learn": [],
+"says:playbook-learn:playbook-learn": [],
+"says:playbook-work:playbook work": [],
+"says:playbook-work:playbook-work": [],
+"says:profile:profile": [
+"profile",
+"links-to-me"
+],
+"says:sprint-test:sprint-test": [],
+"says:sprint-test:test sprint": [
+"sprint-test"
+],
+"says:two-pointers:two pointers": [
+"about",
+"wiki-live",
+"hush-p",
+"links-to-me",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"two-pointers"
+],
+"says:two-pointers:two-pointers": [
+"about",
+"wiki-live",
+"hush-p",
+"links-to-me",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"two-pointers"
+],
+"says:wiki-live:live wiki note": [],
+"says:wiki-live:wiki-live": [],
+"state:due": [
+[],
+[]
+],
+"state:ready": [
+[
+{
+"glyph": "○",
+"id": "arrays-basics",
+"kind": "concept",
+"snippet": "",
+"state": "not_started",
+"title": "Array basics"
+}
+],
+[]
+],
+"state:weak": [
+[],
+[]
+],
+"stats": 25,
+"title:\"two pointers\"": [
+[
+"two-pointers"
+],
+[
+"two-pointers"
+]
+],
+"title:2 pointers": [
+[
+"two-pointers"
+],
+[
+"two-pointers"
+]
+],
+"title:about me": [
+[
+"about"
+],
+[]
+],
+"title:acme": [
+[
+"acme-2026",
+"acme-oa-2026"
+],
+[]
+],
+"title:arrays": [
+[
+"dsa.arrays"
+],
+[]
+],
+"title:arrays -two": [
+[],
+[]
+],
+"title:bhaarat": [
+[],
+[]
+],
+"title:concept": [
+[],
+[]
+],
+"title:dsa": [
+[
+"dsa",
+"dsa.off-by-one"
+],
+[]
+],
+"title:graph": [
+[],
+[]
+],
+"title:health": [
+[
+"health"
+],
+[]
+],
+"title:hush": [
+[
+"hush-p"
+],
+[]
+],
+"title:hush concept": [
+[],
+[]
+],
+"title:invariant": [
+[],
+[]
+],
+"title:live wiki": [
+[
+"wiki-live"
+],
+[]
+],
+"title:off by one": [
+[
+"dsa.off-by-one"
+],
+[]
+],
+"title:playbook": [
+[
+"playbook-all",
+"playbook-learn",
+"playbook-work"
+],
+[]
+],
+"title:pointer": [
+[
+"two-pointers"
+],
+[
+"two-pointers"
+]
+],
+"title:private concept": [
+[],
+[]
+],
+"title:profile": [
+[
+"profile"
+],
+[]
+],
+"title:secret": [
+[],
+[]
+],
+"title:sleep": [
+[],
+[]
+],
+"title:sprint": [
+[
+"sprint-test"
+],
+[]
+],
+"title:sum": [
+[
+"lc-167",
+"lc-1"
+],
+[]
+],
+"title:technique": [
+[
+"two-pointers"
+],
+[
+"two-pointers"
+]
+],
+"title:two pointers": [
+[
+"two-pointers"
+],
+[
+"two-pointers"
+]
+],
+"title:weight limit": [
+[],
+[]
+],
+"title:z": [
+[],
+[]
+],
+"title:zebra": [
+[],
+[]
+],
+"xray": [
+[
+"about",
+1.742969305058623
+],
+[
+"acme",
+2.0794415416798357
+],
+[
+"array",
+2.0794415416798357
+],
+[
+"bhaarat",
+3.6888794541139363
+],
+[
+"concept",
+2.5902671654458267
+],
+[
+"dsa",
+2.0794415416798357
+],
+[
+"graph",
+1.491654876777717
+],
+[
+"health",
+2.5902671654458267
+],
+[
+"hush",
+2.0794415416798357
+],
+[
+"invariant",
+2.5902671654458267
+],
+[
+"limit",
+2.0794415416798357
+],
+[
+"live",
+2.5902671654458267
+],
+[
+"off",
+2.5902671654458267
+],
+[
+"one",
+2.5902671654458267
+],
+[
+"playbook",
+1.742969305058623
+],
+[
+"pointer",
+0.7444404749474958
+],
+[
+"private",
+3.6888794541139363
+],
+[
+"profile",
+2.0794415416798357
+],
+[
+"secret",
+3.6888794541139363
+],
+[
+"sleep",
+2.5902671654458267
+],
+[
+"sprint",
+2.5902671654458267
+],
+[
+"sum",
+1.742969305058623
+],
+[
+"technique",
+2.5902671654458267
+],
+[
+"two",
+0.47000362924573563
+],
+[
+"weight",
+2.0794415416798357
+],
+[
+"wiki",
+2.5902671654458267
+],
+[
+"zebra",
+1.1239300966523995
+]
+]
+},
+"scores": {
+"kw:\"two pointers\"": [
+1.0,
+0.7025215448451964,
+0.7025215448451964,
+0.7025215448451964,
+0.6661622276029057,
+0.6548646236239217,
+0.5405206286836935,
+0.5258002866698519,
+0.3824500434404866
+],
+"kw:2 pointers": [
+1.0,
+0.5933952527387714,
+0.03687120052720993,
+0.03687120052720993,
+0.03687120052720993,
+0.03496291502776898,
+0.03436997061938374,
+0.02836873066103848,
+0.027596146978439727
+],
+"kw:about me": [
+1.0,
+0.5500586370151587,
+0.4960244408757981
+],
+"kw:acme": [
+1.0,
+0.9926983923653366
+],
+"kw:arrays": [
+1.0,
+0.22961672473867598
+],
+"kw:arrays -two": [
+1.0,
+0.22961672473867598
+],
+"kw:bhaarat": [],
+"kw:concept": [
+1.0
+],
+"kw:dsa": [
+1.0,
+0.9256773751000344
+],
+"kw:graph": [
+1.0,
+0.8365981844242715,
+0.8365981844242715,
+0.8365981844242715
+],
+"kw:health": [
+1.0
+],
+"kw:hush": [
+1.0,
+0.47873453560657364
+],
+"kw:hush concept": [
+1.0,
+0.280848827951735
+],
+"kw:invariant": [
+1.0
+],
+"kw:live wiki": [
+1.0
+],
+"kw:off by one": [
+1.0
+],
+"kw:playbook": [
+1.0,
+1.0,
+1.0
+],
+"kw:pointer": [
+1.0,
+0.6903834754457161,
+0.6903834754457161,
+0.6903834754457161,
+0.6546523694223453,
+0.643549963871297,
+0.5311815885489756,
+0.5167155825540919,
+0.3758421248603699
+],
+"kw:private concept": [
+1.0
+],
+"kw:profile": [
+1.0,
+0.523104224967579
+],
+"kw:secret": [],
+"kw:sleep": [
+1.0
+],
+"kw:sprint": [
+1.0
+],
+"kw:sum": [
+1.0,
+0.9963358189766006,
+0.4887732576474298
+],
+"kw:technique": [
+1.0
+],
+"kw:two pointers": [
+1.0,
+0.7025215448451964,
+0.7025215448451964,
+0.7025215448451964,
+0.6661622276029057,
+0.6548646236239217,
+0.5405206286836935,
+0.5258002866698519,
+0.3824500434404866
+],
+"kw:weight limit": [
+1.0,
+0.9244699646643109
+],
+"kw:z": [],
+"kw:zebra": [
+1.0,
+0.8365981844242715,
+0.8365981844242715,
+0.8365981844242715,
+0.7734098939929329,
+0.7544161999138305
+],
+"ph:\"two pointers\"": [],
+"ph:2 pointers": [],
+"ph:about me": [],
+"ph:acme": [],
+"ph:arrays": [],
+"ph:arrays -two": [],
+"ph:bhaarat": [],
+"ph:concept": [],
+"ph:dsa": [],
+"ph:graph": [],
+"ph:health": [],
+"ph:hush": [],
+"ph:hush concept": [],
+"ph:invariant": [],
+"ph:live wiki": [],
+"ph:off by one": [],
+"ph:playbook": [],
+"ph:pointer": [],
+"ph:private concept": [],
+"ph:profile": [],
+"ph:secret": [],
+"ph:sleep": [],
+"ph:sprint": [],
+"ph:sum": [],
+"ph:technique": [],
+"ph:two pointers": [],
+"ph:weight limit": [],
+"ph:z": [],
+"ph:zebra": [],
+"phon:\"two pointers\":0": [],
+"phon:2 pointers:0": [],
+"phon:2 pointers:1": [],
+"phon:about me:0": [],
+"phon:acme:0": [],
+"phon:arrays -two:0": [],
+"phon:arrays:0": [],
+"phon:bhaarat:0": [],
+"phon:concept:0": [],
+"phon:dsa:0": [],
+"phon:graph:0": [],
+"phon:health:0": [],
+"phon:hush concept:0": [],
+"phon:hush concept:1": [],
+"phon:hush:0": [],
+"phon:invariant:0": [],
+"phon:live wiki:0": [],
+"phon:live wiki:1": [],
+"phon:off by one:0": [],
+"phon:playbook:0": [],
+"phon:pointer:0": [],
+"phon:private concept:0": [],
+"phon:private concept:1": [],
+"phon:profile:0": [],
+"phon:secret:0": [],
+"phon:sleep:0": [],
+"phon:sprint:0": [],
+"phon:sum:0": [],
+"phon:technique:0": [],
+"phon:two pointers:0": [],
+"phon:weight limit:0": [],
+"phon:weight limit:1": [],
+"phon:z:0": [],
+"phon:zebra:0": [],
+"phw:bhaarat:0": [],
+"phw:private concept:0": [],
+"phw:secret:0": []
+}
+}

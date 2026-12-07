@@ -1,0 +1,4208 @@
+{
+"ids": {
+"cascade": [],
+"cover-phon:KSRTC ticket cancel cheythal refund kittumo": [],
+"cover-phon:Kerala fish curry with kudampuli": [],
+"cover-phon:bike ka mileage kaise badhaye": [],
+"cover-phon:biryani recipe": [],
+"cover-phon:bonsai pruning schedule": [],
+"cover-phon:cache that throws out the least recently used entry": [],
+"cover-phon:conditions for processes getting stuck waiting on each other forever": [],
+"cover-phon:git rebase 冲突": [],
+"cover-phon:good answer for tell me about yourself": [],
+"cover-phon:graph BFS DFS hindi mein": [],
+"cover-phon:gym workout thudakkakkarkku": [],
+"cover-phon:how do I pick items to get the most value without crossing a weight limit": [],
+"cover-phon:innale njan enthokke kandu": [],
+"cover-phon:model memorises the training data and fails on new data": [],
+"cover-phon:my most recent mock interview": [],
+"cover-phon:n-en-001": [],
+"cover-phon:playbook": [],
+"cover-phon:puttu recipe": [],
+"cover-phon:recursion samjhao base case": [],
+"cover-phon:running plan for a complete beginner": [],
+"cover-phon:semester padikkan ulla timetable": [],
+"cover-phon:teaching amma to video call": [],
+"cover-phon:the latest biryani video I watched": [],
+"cover-phon:things to check before signing a rental agreement": [],
+"cover-phon:two pointers": [],
+"cover-phon:what may cause memory leaks": [],
+"cover-phon:zebra": [],
+"cover-phon:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"cover-phon:छुट्टी के लिए आवेदन पत्र": [],
+"cover-phon:डायनामिक प्रोग्रामिंग क्या है": [],
+"cover-phon:डायबिटीज़ वाले के लिए मिठाई": [],
+"cover-phon:दिवाली से पहले घर की सफ़ाई": [],
+"cover-phon:पापा की दवाई कब देनी है": [],
+"cover-phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"cover-phon:महीने का बजट कैसे बनाएँ": [],
+"cover-phon:राजमा कितनी देर भिगोना चाहिए": [],
+"cover-phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"cover-phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"cover-phon:മാല": [],
+"cover-phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"cover-phon:我怎么用动态规划求背包问题": [],
+"cover-phon:数据结构": [],
+"cover-phon:數據庫索引": [],
+"cover-phon:缓存穿透": [],
+"cover-phon:虚拟内存缺页是怎么回事": [],
+"cover:KSRTC ticket cancel cheythal refund kittumo": [],
+"cover:Kerala fish curry with kudampuli": [],
+"cover:bike ka mileage kaise badhaye": [],
+"cover:biryani recipe": [],
+"cover:bonsai pruning schedule": [],
+"cover:cache that throws out the least recently used entry": [],
+"cover:conditions for processes getting stuck waiting on each other forever": [],
+"cover:git rebase 冲突": [],
+"cover:good answer for tell me about yourself": [],
+"cover:graph BFS DFS hindi mein": [],
+"cover:gym workout thudakkakkarkku": [],
+"cover:how do I pick items to get the most value without crossing a weight limit": [],
+"cover:innale njan enthokke kandu": [],
+"cover:model memorises the training data and fails on new data": [],
+"cover:my most recent mock interview": [],
+"cover:n-en-001": [],
+"cover:playbook": [],
+"cover:puttu recipe": [],
+"cover:recursion samjhao base case": [],
+"cover:running plan for a complete beginner": [],
+"cover:semester padikkan ulla timetable": [],
+"cover:teaching amma to video call": [],
+"cover:the latest biryani video I watched": [],
+"cover:things to check before signing a rental agreement": [],
+"cover:two pointers": [],
+"cover:what may cause memory leaks": [],
+"cover:zebra": [],
+"cover:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"cover:छुट्टी के लिए आवेदन पत्र": [],
+"cover:डायनामिक प्रोग्रामिंग क्या है": [],
+"cover:डायबिटीज़ वाले के लिए मिठाई": [],
+"cover:दिवाली से पहले घर की सफ़ाई": [],
+"cover:पापा की दवाई कब देनी है": [],
+"cover:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"cover:महीने का बजट कैसे बनाएँ": [],
+"cover:राजमा कितनी देर भिगोना चाहिए": [],
+"cover:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"cover:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"cover:മാല": [],
+"cover:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"cover:我怎么用动态规划求背包问题": [],
+"cover:数据结构": [],
+"cover:數據庫索引": [],
+"cover:缓存穿透": [],
+"cover:虚拟内存缺页是怎么回事": [],
+"edges:about": [],
+"edges:c-en-007": [],
+"edges:c-en-014": [],
+"edges:c-en-021": [],
+"edges:c-en-028": [],
+"edges:c-hi-005": [],
+"edges:c-hi-012": [],
+"edges:c-ml-004": [],
+"edges:c-ml-011": [],
+"edges:c-zh-003": [],
+"edges:health": [],
+"edges:hush": [],
+"edges:hush-c1": [],
+"edges:hush-p": [],
+"edges:hush.slip": [],
+"edges:hush.sub": [],
+"edges:links-to-me": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-hi-005": [],
+"edges:n-hi-012": [],
+"edges:n-hi-019": [],
+"edges:n-hi-026": [],
+"edges:n-ml-003": [],
+"edges:n-ml-010": [],
+"edges:n-ml-017": [],
+"edges:n-ml-024": [],
+"edges:n-zh-001": [],
+"edges:n-zh-008": [],
+"edges:n-zh-015": [],
+"edges:n-zht-02": [],
+"edges:nope-not-a-page": [],
+"edges:playbook-all": [],
+"edges:playbook-learn": [],
+"edges:playbook-work": [],
+"edges:private-note": [],
+"edges:profile": [],
+"edges:secret-diary": [],
+"edges:two-pointers": [],
+"edges:v-hs-007": [],
+"edges:v-hs-014": [],
+"edges:v-hs-021": [],
+"edges:v-hs-028": [],
+"edges:v-web-005": [],
+"edges:v-web-012": [],
+"edges:v-web-019": [],
+"edges:v-yt-006": [],
+"edges:v-yt-013": [],
+"edges:v-yt-020": [],
+"edges:v-yt-027": [],
+"edges:v-yt-034": [],
+"edges:v-yt-041": [],
+"edges:v-yt-048": [],
+"edges:v-yt-055": [],
+"edges:v-yt-062": [],
+"edges:v-yt-069": [],
+"edges:v-yt-076": [],
+"edges:wiki-live": [],
+"files": [
+[
+"areas/hush.sub.md",
+"hush.sub"
+],
+[
+"browse/v-hs-001.md",
+"v-hs-001"
+],
+[
+"browse/v-hs-002.md",
+"v-hs-002"
+],
+[
+"browse/v-hs-003.md",
+"v-hs-003"
+],
+[
+"browse/v-hs-004.md",
+"v-hs-004"
+],
+[
+"browse/v-hs-005.md",
+"v-hs-005"
+],
+[
+"browse/v-hs-006.md",
+"v-hs-006"
+],
+[
+"browse/v-hs-007.md",
+"v-hs-007"
+],
+[
+"browse/v-hs-008.md",
+"v-hs-008"
+],
+[
+"browse/v-hs-009.md",
+"v-hs-009"
+],
+[
+"browse/v-hs-010.md",
+"v-hs-010"
+],
+[
+"browse/v-hs-011.md",
+"v-hs-011"
+],
+[
+"browse/v-hs-012.md",
+"v-hs-012"
+],
+[
+"browse/v-hs-013.md",
+"v-hs-013"
+],
+[
+"browse/v-hs-014.md",
+"v-hs-014"
+],
+[
+"browse/v-hs-015.md",
+"v-hs-015"
+],
+[
+"browse/v-hs-016.md",
+"v-hs-016"
+],
+[
+"browse/v-hs-017.md",
+"v-hs-017"
+],
+[
+"browse/v-hs-018.md",
+"v-hs-018"
+],
+[
+"browse/v-hs-019.md",
+"v-hs-019"
+],
+[
+"browse/v-hs-020.md",
+"v-hs-020"
+],
+[
+"browse/v-hs-021.md",
+"v-hs-021"
+],
+[
+"browse/v-hs-022.md",
+"v-hs-022"
+],
+[
+"browse/v-hs-023.md",
+"v-hs-023"
+],
+[
+"browse/v-hs-024.md",
+"v-hs-024"
+],
+[
+"browse/v-hs-025.md",
+"v-hs-025"
+],
+[
+"browse/v-hs-026.md",
+"v-hs-026"
+],
+[
+"browse/v-hs-027.md",
+"v-hs-027"
+],
+[
+"browse/v-hs-028.md",
+"v-hs-028"
+],
+[
+"browse/v-hs-029.md",
+"v-hs-029"
+],
+[
+"browse/v-hs-030.md",
+"v-hs-030"
+],
+[
+"browse/v-web-001.md",
+"v-web-001"
+],
+[
+"browse/v-web-002.md",
+"v-web-002"
+],
+[
+"browse/v-web-003.md",
+"v-web-003"
+],
+[
+"browse/v-web-004.md",
+"v-web-004"
+],
+[
+"browse/v-web-005.md",
+"v-web-005"
+],
+[
+"browse/v-web-006.md",
+"v-web-006"
+],
+[
+"browse/v-web-007.md",
+"v-web-007"
+],
+[
+"browse/v-web-008.md",
+"v-web-008"
+],
+[
+"browse/v-web-009.md",
+"v-web-009"
+],
+[
+"browse/v-web-010.md",
+"v-web-010"
+],
+[
+"browse/v-web-011.md",
+"v-web-011"
+],
+[
+"browse/v-web-012.md",
+"v-web-012"
+],
+[
+"browse/v-web-013.md",
+"v-web-013"
+],
+[
+"browse/v-web-014.md",
+"v-web-014"
+],
+[
+"browse/v-web-015.md",
+"v-web-015"
+],
+[
+"browse/v-web-016.md",
+"v-web-016"
+],
+[
+"browse/v-web-017.md",
+"v-web-017"
+],
+[
+"browse/v-web-018.md",
+"v-web-018"
+],
+[
+"browse/v-web-019.md",
+"v-web-019"
+],
+[
+"browse/v-web-020.md",
+"v-web-020"
+],
+[
+"browse/v-yt-001.md",
+"v-yt-001"
+],
+[
+"browse/v-yt-002.md",
+"v-yt-002"
+],
+[
+"browse/v-yt-003.md",
+"v-yt-003"
+],
+[
+"browse/v-yt-004.md",
+"v-yt-004"
+],
+[
+"browse/v-yt-005.md",
+"v-yt-005"
+],
+[
+"browse/v-yt-006.md",
+"v-yt-006"
+],
+[
+"browse/v-yt-007.md",
+"v-yt-007"
+],
+[
+"browse/v-yt-008.md",
+"v-yt-008"
+],
+[
+"browse/v-yt-009.md",
+"v-yt-009"
+],
+[
+"browse/v-yt-010.md",
+"v-yt-010"
+],
+[
+"browse/v-yt-011.md",
+"v-yt-011"
+],
+[
+"browse/v-yt-012.md",
+"v-yt-012"
+],
+[
+"browse/v-yt-013.md",
+"v-yt-013"
+],
+[
+"browse/v-yt-014.md",
+"v-yt-014"
+],
+[
+"browse/v-yt-015.md",
+"v-yt-015"
+],
+[
+"browse/v-yt-016.md",
+"v-yt-016"
+],
+[
+"browse/v-yt-017.md",
+"v-yt-017"
+],
+[
+"browse/v-yt-018.md",
+"v-yt-018"
+],
+[
+"browse/v-yt-019.md",
+"v-yt-019"
+],
+[
+"browse/v-yt-020.md",
+"v-yt-020"
+],
+[
+"browse/v-yt-021.md",
+"v-yt-021"
+],
+[
+"browse/v-yt-022.md",
+"v-yt-022"
+],
+[
+"browse/v-yt-023.md",
+"v-yt-023"
+],
+[
+"browse/v-yt-024.md",
+"v-yt-024"
+],
+[
+"browse/v-yt-025.md",
+"v-yt-025"
+],
+[
+"browse/v-yt-026.md",
+"v-yt-026"
+],
+[
+"browse/v-yt-027.md",
+"v-yt-027"
+],
+[
+"browse/v-yt-028.md",
+"v-yt-028"
+],
+[
+"browse/v-yt-029.md",
+"v-yt-029"
+],
+[
+"browse/v-yt-030.md",
+"v-yt-030"
+],
+[
+"browse/v-yt-031.md",
+"v-yt-031"
+],
+[
+"browse/v-yt-032.md",
+"v-yt-032"
+],
+[
+"browse/v-yt-033.md",
+"v-yt-033"
+],
+[
+"browse/v-yt-034.md",
+"v-yt-034"
+],
+[
+"browse/v-yt-035.md",
+"v-yt-035"
+],
+[
+"browse/v-yt-036.md",
+"v-yt-036"
+],
+[
+"browse/v-yt-037.md",
+"v-yt-037"
+],
+[
+"browse/v-yt-038.md",
+"v-yt-038"
+],
+[
+"browse/v-yt-039.md",
+"v-yt-039"
+],
+[
+"browse/v-yt-040.md",
+"v-yt-040"
+],
+[
+"browse/v-yt-041.md",
+"v-yt-041"
+],
+[
+"browse/v-yt-042.md",
+"v-yt-042"
+],
+[
+"browse/v-yt-043.md",
+"v-yt-043"
+],
+[
+"browse/v-yt-044.md",
+"v-yt-044"
+],
+[
+"browse/v-yt-045.md",
+"v-yt-045"
+],
+[
+"browse/v-yt-046.md",
+"v-yt-046"
+],
+[
+"browse/v-yt-047.md",
+"v-yt-047"
+],
+[
+"browse/v-yt-048.md",
+"v-yt-048"
+],
+[
+"browse/v-yt-049.md",
+"v-yt-049"
+],
+[
+"browse/v-yt-050.md",
+"v-yt-050"
+],
+[
+"browse/v-yt-051.md",
+"v-yt-051"
+],
+[
+"browse/v-yt-052.md",
+"v-yt-052"
+],
+[
+"browse/v-yt-053.md",
+"v-yt-053"
+],
+[
+"browse/v-yt-054.md",
+"v-yt-054"
+],
+[
+"browse/v-yt-055.md",
+"v-yt-055"
+],
+[
+"browse/v-yt-056.md",
+"v-yt-056"
+],
+[
+"browse/v-yt-057.md",
+"v-yt-057"
+],
+[
+"browse/v-yt-058.md",
+"v-yt-058"
+],
+[
+"browse/v-yt-059.md",
+"v-yt-059"
+],
+[
+"browse/v-yt-060.md",
+"v-yt-060"
+],
+[
+"browse/v-yt-061.md",
+"v-yt-061"
+],
+[
+"browse/v-yt-062.md",
+"v-yt-062"
+],
+[
+"browse/v-yt-063.md",
+"v-yt-063"
+],
+[
+"browse/v-yt-064.md",
+"v-yt-064"
+],
+[
+"browse/v-yt-065.md",
+"v-yt-065"
+],
+[
+"browse/v-yt-066.md",
+"v-yt-066"
+],
+[
+"browse/v-yt-067.md",
+"v-yt-067"
+],
+[
+"browse/v-yt-068.md",
+"v-yt-068"
+],
+[
+"browse/v-yt-069.md",
+"v-yt-069"
+],
+[
+"browse/v-yt-070.md",
+"v-yt-070"
+],
+[
+"browse/v-yt-071.md",
+"v-yt-071"
+],
+[
+"browse/v-yt-072.md",
+"v-yt-072"
+],
+[
+"browse/v-yt-073.md",
+"v-yt-073"
+],
+[
+"browse/v-yt-074.md",
+"v-yt-074"
+],
+[
+"browse/v-yt-075.md",
+"v-yt-075"
+],
+[
+"browse/v-yt-076.md",
+"v-yt-076"
+],
+[
+"browse/v-yt-077.md",
+"v-yt-077"
+],
+[
+"browse/v-yt-078.md",
+"v-yt-078"
+],
+[
+"browse/v-yt-079.md",
+"v-yt-079"
+],
+[
+"browse/v-yt-080.md",
+"v-yt-080"
+],
+[
+"concepts/hush-c1.md",
+"hush-c1"
+],
+[
+"domains/hush.md",
+"hush"
+],
+[
+"me/about.md",
+"about"
+],
+[
+"me/health.md",
+"health"
+],
+[
+"mistakes/hush.slip.md",
+"hush.slip"
+],
+[
+"notes/links-to-me.md",
+"links-to-me"
+],
+[
+"notes/n-ar-001.md",
+"n-ar-001"
+],
+[
+"notes/n-ar-002.md",
+"n-ar-002"
+],
+[
+"notes/n-en-001.md",
+"n-en-001"
+],
+[
+"notes/n-en-002.md",
+"n-en-002"
+],
+[
+"notes/n-en-003.md",
+"n-en-003"
+],
+[
+"notes/n-en-004.md",
+"n-en-004"
+],
+[
+"notes/n-en-005.md",
+"n-en-005"
+],
+[
+"notes/n-en-006.md",
+"n-en-006"
+],
+[
+"notes/n-en-007.md",
+"n-en-007"
+],
+[
+"notes/n-en-008.md",
+"n-en-008"
+],
+[
+"notes/n-en-009.md",
+"n-en-009"
+],
+[
+"notes/n-en-010.md",
+"n-en-010"
+],
+[
+"notes/n-en-011.md",
+"n-en-011"
+],
+[
+"notes/n-en-012.md",
+"n-en-012"
+],
+[
+"notes/n-en-013.md",
+"n-en-013"
+],
+[
+"notes/n-en-014.md",
+"n-en-014"
+],
+[
+"notes/n-en-015.md",
+"n-en-015"
+],
+[
+"notes/n-en-016.md",
+"n-en-016"
+],
+[
+"notes/n-en-017.md",
+"n-en-017"
+],
+[
+"notes/n-en-018.md",
+"n-en-018"
+],
+[
+"notes/n-en-019.md",
+"n-en-019"
+],
+[
+"notes/n-en-020.md",
+"n-en-020"
+],
+[
+"notes/n-en-021.md",
+"n-en-021"
+],
+[
+"notes/n-en-022.md",
+"n-en-022"
+],
+[
+"notes/n-en-023.md",
+"n-en-023"
+],
+[
+"notes/n-en-024.md",
+"n-en-024"
+],
+[
+"notes/n-en-025.md",
+"n-en-025"
+],
+[
+"notes/n-en-026.md",
+"n-en-026"
+],
+[
+"notes/n-en-027.md",
+"n-en-027"
+],
+[
+"notes/n-en-028.md",
+"n-en-028"
+],
+[
+"notes/n-en-029.md",
+"n-en-029"
+],
+[
+"notes/n-en-030.md",
+"n-en-030"
+],
+[
+"notes/n-en-031.md",
+"n-en-031"
+],
+[
+"notes/n-en-032.md",
+"n-en-032"
+],
+[
+"notes/n-en-033.md",
+"n-en-033"
+],
+[
+"notes/n-en-034.md",
+"n-en-034"
+],
+[
+"notes/n-en-035.md",
+"n-en-035"
+],
+[
+"notes/n-en-036.md",
+"n-en-036"
+],
+[
+"notes/n-en-037.md",
+"n-en-037"
+],
+[
+"notes/n-en-038.md",
+"n-en-038"
+],
+[
+"notes/n-en-039.md",
+"n-en-039"
+],
+[
+"notes/n-en-040.md",
+"n-en-040"
+],
+[
+"notes/n-en-041.md",
+"n-en-041"
+],
+[
+"notes/n-en-042.md",
+"n-en-042"
+],
+[
+"notes/n-en-043.md",
+"n-en-043"
+],
+[
+"notes/n-en-044.md",
+"n-en-044"
+],
+[
+"notes/n-en-045.md",
+"n-en-045"
+],
+[
+"notes/n-en-046.md",
+"n-en-046"
+],
+[
+"notes/n-en-047.md",
+"n-en-047"
+],
+[
+"notes/n-en-048.md",
+"n-en-048"
+],
+[
+"notes/n-en-049.md",
+"n-en-049"
+],
+[
+"notes/n-en-050.md",
+"n-en-050"
+],
+[
+"notes/n-en-051.md",
+"n-en-051"
+],
+[
+"notes/n-en-052.md",
+"n-en-052"
+],
+[
+"notes/n-en-053.md",
+"n-en-053"
+],
+[
+"notes/n-en-054.md",
+"n-en-054"
+],
+[
+"notes/n-en-055.md",
+"n-en-055"
+],
+[
+"notes/n-en-056.md",
+"n-en-056"
+],
+[
+"notes/n-en-057.md",
+"n-en-057"
+],
+[
+"notes/n-en-058.md",
+"n-en-058"
+],
+[
+"notes/n-en-059.md",
+"n-en-059"
+],
+[
+"notes/n-en-060.md",
+"n-en-060"
+],
+[
+"notes/n-hi-001.md",
+"n-hi-001"
+],
+[
+"notes/n-hi-002.md",
+"n-hi-002"
+],
+[
+"notes/n-hi-003.md",
+"n-hi-003"
+],
+[
+"notes/n-hi-004.md",
+"n-hi-004"
+],
+[
+"notes/n-hi-005.md",
+"n-hi-005"
+],
+[
+"notes/n-hi-006.md",
+"n-hi-006"
+],
+[
+"notes/n-hi-007.md",
+"n-hi-007"
+],
+[
+"notes/n-hi-008.md",
+"n-hi-008"
+],
+[
+"notes/n-hi-009.md",
+"n-hi-009"
+],
+[
+"notes/n-hi-010.md",
+"n-hi-010"
+],
+[
+"notes/n-hi-011.md",
+"n-hi-011"
+],
+[
+"notes/n-hi-012.md",
+"n-hi-012"
+],
+[
+"notes/n-hi-013.md",
+"n-hi-013"
+],
+[
+"notes/n-hi-014.md",
+"n-hi-014"
+],
+[
+"notes/n-hi-015.md",
+"n-hi-015"
+],
+[
+"notes/n-hi-016.md",
+"n-hi-016"
+],
+[
+"notes/n-hi-017.md",
+"n-hi-017"
+],
+[
+"notes/n-hi-018.md",
+"n-hi-018"
+],
+[
+"notes/n-hi-019.md",
+"n-hi-019"
+],
+[
+"notes/n-hi-020.md",
+"n-hi-020"
+],
+[
+"notes/n-hi-021.md",
+"n-hi-021"
+],
+[
+"notes/n-hi-022.md",
+"n-hi-022"
+],
+[
+"notes/n-hi-023.md",
+"n-hi-023"
+],
+[
+"notes/n-hi-024.md",
+"n-hi-024"
+],
+[
+"notes/n-hi-025.md",
+"n-hi-025"
+],
+[
+"notes/n-hi-026.md",
+"n-hi-026"
+],
+[
+"notes/n-hi-027.md",
+"n-hi-027"
+],
+[
+"notes/n-hi-028.md",
+"n-hi-028"
+],
+[
+"notes/n-hi-029.md",
+"n-hi-029"
+],
+[
+"notes/n-hi-030.md",
+"n-hi-030"
+],
+[
+"notes/n-ml-001.md",
+"n-ml-001"
+],
+[
+"notes/n-ml-002.md",
+"n-ml-002"
+],
+[
+"notes/n-ml-003.md",
+"n-ml-003"
+],
+[
+"notes/n-ml-004.md",
+"n-ml-004"
+],
+[
+"notes/n-ml-005.md",
+"n-ml-005"
+],
+[
+"notes/n-ml-006.md",
+"n-ml-006"
+],
+[
+"notes/n-ml-007.md",
+"n-ml-007"
+],
+[
+"notes/n-ml-008.md",
+"n-ml-008"
+],
+[
+"notes/n-ml-009.md",
+"n-ml-009"
+],
+[
+"notes/n-ml-010.md",
+"n-ml-010"
+],
+[
+"notes/n-ml-011.md",
+"n-ml-011"
+],
+[
+"notes/n-ml-012.md",
+"n-ml-012"
+],
+[
+"notes/n-ml-013.md",
+"n-ml-013"
+],
+[
+"notes/n-ml-014.md",
+"n-ml-014"
+],
+[
+"notes/n-ml-015.md",
+"n-ml-015"
+],
+[
+"notes/n-ml-016.md",
+"n-ml-016"
+],
+[
+"notes/n-ml-017.md",
+"n-ml-017"
+],
+[
+"notes/n-ml-018.md",
+"n-ml-018"
+],
+[
+"notes/n-ml-019.md",
+"n-ml-019"
+],
+[
+"notes/n-ml-020.md",
+"n-ml-020"
+],
+[
+"notes/n-ml-021.md",
+"n-ml-021"
+],
+[
+"notes/n-ml-022.md",
+"n-ml-022"
+],
+[
+"notes/n-ml-023.md",
+"n-ml-023"
+],
+[
+"notes/n-ml-024.md",
+"n-ml-024"
+],
+[
+"notes/n-ml-025.md",
+"n-ml-025"
+],
+[
+"notes/n-ml-026.md",
+"n-ml-026"
+],
+[
+"notes/n-ml-027.md",
+"n-ml-027"
+],
+[
+"notes/n-ml-028.md",
+"n-ml-028"
+],
+[
+"notes/n-ml-029.md",
+"n-ml-029"
+],
+[
+"notes/n-ml-030.md",
+"n-ml-030"
+],
+[
+"notes/n-zh-001.md",
+"n-zh-001"
+],
+[
+"notes/n-zh-002.md",
+"n-zh-002"
+],
+[
+"notes/n-zh-003.md",
+"n-zh-003"
+],
+[
+"notes/n-zh-004.md",
+"n-zh-004"
+],
+[
+"notes/n-zh-005.md",
+"n-zh-005"
+],
+[
+"notes/n-zh-006.md",
+"n-zh-006"
+],
+[
+"notes/n-zh-007.md",
+"n-zh-007"
+],
+[
+"notes/n-zh-008.md",
+"n-zh-008"
+],
+[
+"notes/n-zh-009.md",
+"n-zh-009"
+],
+[
+"notes/n-zh-010.md",
+"n-zh-010"
+],
+[
+"notes/n-zh-011.md",
+"n-zh-011"
+],
+[
+"notes/n-zh-012.md",
+"n-zh-012"
+],
+[
+"notes/n-zh-013.md",
+"n-zh-013"
+],
+[
+"notes/n-zh-014.md",
+"n-zh-014"
+],
+[
+"notes/n-zh-015.md",
+"n-zh-015"
+],
+[
+"notes/n-zh-016.md",
+"n-zh-016"
+],
+[
+"notes/n-zh-017.md",
+"n-zh-017"
+],
+[
+"notes/n-zh-018.md",
+"n-zh-018"
+],
+[
+"notes/n-zh-019.md",
+"n-zh-019"
+],
+[
+"notes/n-zh-020.md",
+"n-zh-020"
+],
+[
+"notes/n-zht-01.md",
+"n-zht-01"
+],
+[
+"notes/n-zht-02.md",
+"n-zht-02"
+],
+[
+"notes/n-zht-03.md",
+"n-zht-03"
+],
+[
+"notes/n-zht-04.md",
+"n-zht-04"
+],
+[
+"notes/n-zht-05.md",
+"n-zht-05"
+],
+[
+"notes/playbook-all.md",
+"playbook-all"
+],
+[
+"notes/playbook-learn.md",
+"playbook-learn"
+],
+[
+"notes/playbook-work.md",
+"playbook-work"
+],
+[
+"notes/private-note.md",
+"private-note"
+],
+[
+"notes/wiki-live.md",
+"wiki-live"
+],
+[
+"problems/hush-p.md",
+"hush-p"
+],
+[
+"resources/c-en-001.md",
+"c-en-001"
+],
+[
+"resources/c-en-002.md",
+"c-en-002"
+],
+[
+"resources/c-en-003.md",
+"c-en-003"
+],
+[
+"resources/c-en-004.md",
+"c-en-004"
+],
+[
+"resources/c-en-005.md",
+"c-en-005"
+],
+[
+"resources/c-en-006.md",
+"c-en-006"
+],
+[
+"resources/c-en-007.md",
+"c-en-007"
+],
+[
+"resources/c-en-008.md",
+"c-en-008"
+],
+[
+"resources/c-en-009.md",
+"c-en-009"
+],
+[
+"resources/c-en-010.md",
+"c-en-010"
+],
+[
+"resources/c-en-011.md",
+"c-en-011"
+],
+[
+"resources/c-en-012.md",
+"c-en-012"
+],
+[
+"resources/c-en-013.md",
+"c-en-013"
+],
+[
+"resources/c-en-014.md",
+"c-en-014"
+],
+[
+"resources/c-en-015.md",
+"c-en-015"
+],
+[
+"resources/c-en-016.md",
+"c-en-016"
+],
+[
+"resources/c-en-017.md",
+"c-en-017"
+],
+[
+"resources/c-en-018.md",
+"c-en-018"
+],
+[
+"resources/c-en-019.md",
+"c-en-019"
+],
+[
+"resources/c-en-020.md",
+"c-en-020"
+],
+[
+"resources/c-en-021.md",
+"c-en-021"
+],
+[
+"resources/c-en-022.md",
+"c-en-022"
+],
+[
+"resources/c-en-023.md",
+"c-en-023"
+],
+[
+"resources/c-en-024.md",
+"c-en-024"
+],
+[
+"resources/c-en-025.md",
+"c-en-025"
+],
+[
+"resources/c-en-026.md",
+"c-en-026"
+],
+[
+"resources/c-en-027.md",
+"c-en-027"
+],
+[
+"resources/c-en-028.md",
+"c-en-028"
+],
+[
+"resources/c-en-029.md",
+"c-en-029"
+],
+[
+"resources/c-en-030.md",
+"c-en-030"
+],
+[
+"resources/c-hi-001.md",
+"c-hi-001"
+],
+[
+"resources/c-hi-002.md",
+"c-hi-002"
+],
+[
+"resources/c-hi-003.md",
+"c-hi-003"
+],
+[
+"resources/c-hi-004.md",
+"c-hi-004"
+],
+[
+"resources/c-hi-005.md",
+"c-hi-005"
+],
+[
+"resources/c-hi-006.md",
+"c-hi-006"
+],
+[
+"resources/c-hi-007.md",
+"c-hi-007"
+],
+[
+"resources/c-hi-008.md",
+"c-hi-008"
+],
+[
+"resources/c-hi-009.md",
+"c-hi-009"
+],
+[
+"resources/c-hi-010.md",
+"c-hi-010"
+],
+[
+"resources/c-hi-011.md",
+"c-hi-011"
+],
+[
+"resources/c-hi-012.md",
+"c-hi-012"
+],
+[
+"resources/c-hi-013.md",
+"c-hi-013"
+],
+[
+"resources/c-hi-014.md",
+"c-hi-014"
+],
+[
+"resources/c-hi-015.md",
+"c-hi-015"
+],
+[
+"resources/c-ml-001.md",
+"c-ml-001"
+],
+[
+"resources/c-ml-002.md",
+"c-ml-002"
+],
+[
+"resources/c-ml-003.md",
+"c-ml-003"
+],
+[
+"resources/c-ml-004.md",
+"c-ml-004"
+],
+[
+"resources/c-ml-005.md",
+"c-ml-005"
+],
+[
+"resources/c-ml-006.md",
+"c-ml-006"
+],
+[
+"resources/c-ml-007.md",
+"c-ml-007"
+],
+[
+"resources/c-ml-008.md",
+"c-ml-008"
+],
+[
+"resources/c-ml-009.md",
+"c-ml-009"
+],
+[
+"resources/c-ml-010.md",
+"c-ml-010"
+],
+[
+"resources/c-ml-011.md",
+"c-ml-011"
+],
+[
+"resources/c-ml-012.md",
+"c-ml-012"
+],
+[
+"resources/c-ml-013.md",
+"c-ml-013"
+],
+[
+"resources/c-ml-014.md",
+"c-ml-014"
+],
+[
+"resources/c-ml-015.md",
+"c-ml-015"
+],
+[
+"resources/c-zh-001.md",
+"c-zh-001"
+],
+[
+"resources/c-zh-002.md",
+"c-zh-002"
+],
+[
+"resources/c-zh-003.md",
+"c-zh-003"
+],
+[
+"resources/c-zh-004.md",
+"c-zh-004"
+],
+[
+"resources/c-zh-005.md",
+"c-zh-005"
+],
+[
+"resources/c-zh-006.md",
+"c-zh-006"
+]
+],
+"find::KSRTC ticket cancel cheythal refund kittumo": [],
+"find::Kerala fish curry with kudampuli": [],
+"find::bike ka mileage kaise badhaye": [],
+"find::biryani recipe": [],
+"find::bonsai pruning schedule": [],
+"find::cache that throws out the least recently used entry": [],
+"find::conditions for processes getting stuck waiting on each other forever": [],
+"find::git rebase 冲突": [],
+"find::good answer for tell me about yourself": [],
+"find::graph BFS DFS hindi mein": [],
+"find::gym workout thudakkakkarkku": [],
+"find::how do I pick items to get the most value without crossing a weight limit": [],
+"find::innale njan enthokke kandu": [],
+"find::model memorises the training data and fails on new data": [],
+"find::my most recent mock interview": [],
+"find::n-en-001": [],
+"find::playbook": [],
+"find::puttu recipe": [],
+"find::recursion samjhao base case": [],
+"find::running plan for a complete beginner": [],
+"find::semester padikkan ulla timetable": [],
+"find::teaching amma to video call": [],
+"find::the latest biryani video I watched": [],
+"find::things to check before signing a rental agreement": [],
+"find::two pointers": [],
+"find::what may cause memory leaks": [],
+"find::zebra": [],
+"find::इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"find::छुट्टी के लिए आवेदन पत्र": [],
+"find::डायनामिक प्रोग्रामिंग क्या है": [],
+"find::डायबिटीज़ वाले के लिए मिठाई": [],
+"find::दिवाली से पहले घर की सफ़ाई": [],
+"find::पापा की दवाई कब देनी है": [],
+"find::पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"find::महीने का बजट कैसे बनाएँ": [],
+"find::राजमा कितनी देर भिगोना चाहिए": [],
+"find::അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"find::പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"find::മാല": [],
+"find::മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find::我怎么用动态规划求背包问题": [],
+"find::数据结构": [],
+"find::數據庫索引": [],
+"find::缓存穿透": [],
+"find::虚拟内存缺页是怎么回事": [],
+"find:any:KSRTC ticket cancel cheythal refund kittumo": [],
+"find:any:Kerala fish curry with kudampuli": [],
+"find:any:bike ka mileage kaise badhaye": [],
+"find:any:biryani recipe": [],
+"find:any:bonsai pruning schedule": [],
+"find:any:cache that throws out the least recently used entry": [],
+"find:any:conditions for processes getting stuck waiting on each other forever": [],
+"find:any:git rebase 冲突": [],
+"find:any:good answer for tell me about yourself": [],
+"find:any:graph BFS DFS hindi mein": [],
+"find:any:gym workout thudakkakkarkku": [],
+"find:any:how do I pick items to get the most value without crossing a weight limit": [],
+"find:any:innale njan enthokke kandu": [],
+"find:any:model memorises the training data and fails on new data": [],
+"find:any:my most recent mock interview": [],
+"find:any:n-en-001": [],
+"find:any:playbook": [],
+"find:any:puttu recipe": [],
+"find:any:recursion samjhao base case": [],
+"find:any:running plan for a complete beginner": [],
+"find:any:semester padikkan ulla timetable": [],
+"find:any:teaching amma to video call": [],
+"find:any:the latest biryani video I watched": [],
+"find:any:things to check before signing a rental agreement": [],
+"find:any:two pointers": [],
+"find:any:what may cause memory leaks": [],
+"find:any:zebra": [],
+"find:any:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"find:any:छुट्टी के लिए आवेदन पत्र": [],
+"find:any:डायनामिक प्रोग्रामिंग क्या है": [],
+"find:any:डायबिटीज़ वाले के लिए मिठाई": [],
+"find:any:दिवाली से पहले घर की सफ़ाई": [],
+"find:any:पापा की दवाई कब देनी है": [],
+"find:any:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"find:any:महीने का बजट कैसे बनाएँ": [],
+"find:any:राजमा कितनी देर भिगोना चाहिए": [],
+"find:any:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"find:any:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"find:any:മാല": [],
+"find:any:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:any:我怎么用动态规划求背包问题": [],
+"find:any:数据结构": [],
+"find:any:數據庫索引": [],
+"find:any:缓存穿透": [],
+"find:any:虚拟内存缺页是怎么回事": [],
+"find:concept:KSRTC ticket cancel cheythal refund kittumo": [],
+"find:concept:Kerala fish curry with kudampuli": [],
+"find:concept:bike ka mileage kaise badhaye": [],
+"find:concept:biryani recipe": [],
+"find:concept:bonsai pruning schedule": [],
+"find:concept:cache that throws out the least recently used entry": [],
+"find:concept:conditions for processes getting stuck waiting on each other forever": [],
+"find:concept:git rebase 冲突": [],
+"find:concept:good answer for tell me about yourself": [],
+"find:concept:graph BFS DFS hindi mein": [],
+"find:concept:gym workout thudakkakkarkku": [],
+"find:concept:how do I pick items to get the most value without crossing a weight limit": [],
+"find:concept:innale njan enthokke kandu": [],
+"find:concept:model memorises the training data and fails on new data": [],
+"find:concept:my most recent mock interview": [],
+"find:concept:n-en-001": [],
+"find:concept:playbook": [],
+"find:concept:puttu recipe": [],
+"find:concept:recursion samjhao base case": [],
+"find:concept:running plan for a complete beginner": [],
+"find:concept:semester padikkan ulla timetable": [],
+"find:concept:teaching amma to video call": [],
+"find:concept:the latest biryani video I watched": [],
+"find:concept:things to check before signing a rental agreement": [],
+"find:concept:two pointers": [],
+"find:concept:what may cause memory leaks": [],
+"find:concept:zebra": [],
+"find:concept:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"find:concept:छुट्टी के लिए आवेदन पत्र": [],
+"find:concept:डायनामिक प्रोग्रामिंग क्या है": [],
+"find:concept:डायबिटीज़ वाले के लिए मिठाई": [],
+"find:concept:दिवाली से पहले घर की सफ़ाई": [],
+"find:concept:पापा की दवाई कब देनी है": [],
+"find:concept:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"find:concept:महीने का बजट कैसे बनाएँ": [],
+"find:concept:राजमा कितनी देर भिगोना चाहिए": [],
+"find:concept:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"find:concept:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"find:concept:മാല": [],
+"find:concept:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:concept:我怎么用动态规划求背包问题": [],
+"find:concept:数据结构": [],
+"find:concept:數據庫索引": [],
+"find:concept:缓存穿透": [],
+"find:concept:虚拟内存缺页是怎么回事": [],
+"find:note:KSRTC ticket cancel cheythal refund kittumo": [],
+"find:note:Kerala fish curry with kudampuli": [],
+"find:note:bike ka mileage kaise badhaye": [],
+"find:note:biryani recipe": [],
+"find:note:bonsai pruning schedule": [],
+"find:note:cache that throws out the least recently used entry": [],
+"find:note:conditions for processes getting stuck waiting on each other forever": [],
+"find:note:git rebase 冲突": [],
+"find:note:good answer for tell me about yourself": [],
+"find:note:graph BFS DFS hindi mein": [],
+"find:note:gym workout thudakkakkarkku": [],
+"find:note:how do I pick items to get the most value without crossing a weight limit": [],
+"find:note:innale njan enthokke kandu": [],
+"find:note:model memorises the training data and fails on new data": [],
+"find:note:my most recent mock interview": [],
+"find:note:n-en-001": [],
+"find:note:playbook": [],
+"find:note:puttu recipe": [],
+"find:note:recursion samjhao base case": [],
+"find:note:running plan for a complete beginner": [],
+"find:note:semester padikkan ulla timetable": [],
+"find:note:teaching amma to video call": [],
+"find:note:the latest biryani video I watched": [],
+"find:note:things to check before signing a rental agreement": [],
+"find:note:two pointers": [],
+"find:note:what may cause memory leaks": [],
+"find:note:zebra": [],
+"find:note:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"find:note:छुट्टी के लिए आवेदन पत्र": [],
+"find:note:डायनामिक प्रोग्रामिंग क्या है": [],
+"find:note:डायबिटीज़ वाले के लिए मिठाई": [],
+"find:note:दिवाली से पहले घर की सफ़ाई": [],
+"find:note:पापा की दवाई कब देनी है": [],
+"find:note:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"find:note:महीने का बजट कैसे बनाएँ": [],
+"find:note:राजमा कितनी देर भिगोना चाहिए": [],
+"find:note:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"find:note:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"find:note:മാല": [],
+"find:note:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:note:我怎么用动态规划求背包问题": [],
+"find:note:数据结构": [],
+"find:note:數據庫索引": [],
+"find:note:缓存穿透": [],
+"find:note:虚拟内存缺页是怎么回事": [],
+"find:syntax:KSRTC ticket cancel cheythal refund kittumo": [],
+"find:syntax:Kerala fish curry with kudampuli": [],
+"find:syntax:bike ka mileage kaise badhaye": [],
+"find:syntax:biryani recipe": [],
+"find:syntax:bonsai pruning schedule": [],
+"find:syntax:cache that throws out the least recently used entry": [],
+"find:syntax:conditions for processes getting stuck waiting on each other forever": [],
+"find:syntax:git rebase 冲突": [],
+"find:syntax:good answer for tell me about yourself": [],
+"find:syntax:graph BFS DFS hindi mein": [],
+"find:syntax:gym workout thudakkakkarkku": [],
+"find:syntax:how do I pick items to get the most value without crossing a weight limit": [],
+"find:syntax:innale njan enthokke kandu": [],
+"find:syntax:model memorises the training data and fails on new data": [],
+"find:syntax:my most recent mock interview": [],
+"find:syntax:n-en-001": [],
+"find:syntax:playbook": [],
+"find:syntax:puttu recipe": [],
+"find:syntax:recursion samjhao base case": [],
+"find:syntax:running plan for a complete beginner": [],
+"find:syntax:semester padikkan ulla timetable": [],
+"find:syntax:teaching amma to video call": [],
+"find:syntax:the latest biryani video I watched": [],
+"find:syntax:things to check before signing a rental agreement": [],
+"find:syntax:two pointers": [],
+"find:syntax:what may cause memory leaks": [],
+"find:syntax:zebra": [],
+"find:syntax:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"find:syntax:छुट्टी के लिए आवेदन पत्र": [],
+"find:syntax:डायनामिक प्रोग्रामिंग क्या है": [],
+"find:syntax:डायबिटीज़ वाले के लिए मिठाई": [],
+"find:syntax:दिवाली से पहले घर की सफ़ाई": [],
+"find:syntax:पापा की दवाई कब देनी है": [],
+"find:syntax:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"find:syntax:महीने का बजट कैसे बनाएँ": [],
+"find:syntax:राजमा कितनी देर भिगोना चाहिए": [],
+"find:syntax:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"find:syntax:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"find:syntax:മാല": [],
+"find:syntax:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:syntax:我怎么用动态规划求背包问题": [],
+"find:syntax:数据结构": [],
+"find:syntax:數據庫索引": [],
+"find:syntax:缓存穿透": [],
+"find:syntax:虚拟内存缺页是怎么回事": [],
+"flagged": [
+"hush"
+],
+"harvest": [],
+"kw:KSRTC ticket cancel cheythal refund kittumo": [],
+"kw:Kerala fish curry with kudampuli": [],
+"kw:bike ka mileage kaise badhaye": [],
+"kw:biryani recipe": [],
+"kw:bonsai pruning schedule": [],
+"kw:cache that throws out the least recently used entry": [],
+"kw:conditions for processes getting stuck waiting on each other forever": [],
+"kw:git rebase 冲突": [],
+"kw:good answer for tell me about yourself": [],
+"kw:graph BFS DFS hindi mein": [],
+"kw:gym workout thudakkakkarkku": [],
+"kw:how do I pick items to get the most value without crossing a weight limit": [],
+"kw:innale njan enthokke kandu": [],
+"kw:model memorises the training data and fails on new data": [],
+"kw:my most recent mock interview": [],
+"kw:n-en-001": [],
+"kw:playbook": [],
+"kw:puttu recipe": [],
+"kw:recursion samjhao base case": [],
+"kw:running plan for a complete beginner": [],
+"kw:semester padikkan ulla timetable": [],
+"kw:teaching amma to video call": [],
+"kw:the latest biryani video I watched": [],
+"kw:things to check before signing a rental agreement": [],
+"kw:two pointers": [],
+"kw:what may cause memory leaks": [],
+"kw:zebra": [],
+"kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"kw:छुट्टी के लिए आवेदन पत्र": [],
+"kw:डायनामिक प्रोग्रामिंग क्या है": [],
+"kw:डायबिटीज़ वाले के लिए मिठाई": [],
+"kw:दिवाली से पहले घर की सफ़ाई": [],
+"kw:पापा की दवाई कब देनी है": [],
+"kw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"kw:महीने का बजट कैसे बनाएँ": [],
+"kw:राजमा कितनी देर भिगोना चाहिए": [],
+"kw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"kw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"kw:മാല": [],
+"kw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"kw:我怎么用动态规划求背包问题": [],
+"kw:数据结构": [],
+"kw:數據庫索引": [],
+"kw:缓存穿透": [],
+"kw:虚拟内存缺页是怎么回事": [],
+"mistakes:about": [],
+"mistakes:c-en-007": [],
+"mistakes:c-en-014": [],
+"mistakes:c-en-021": [],
+"mistakes:c-en-028": [],
+"mistakes:c-hi-005": [],
+"mistakes:c-hi-012": [],
+"mistakes:c-ml-004": [],
+"mistakes:c-ml-011": [],
+"mistakes:c-zh-003": [],
+"mistakes:health": [],
+"mistakes:hush": [],
+"mistakes:hush-c1": [],
+"mistakes:hush-p": [],
+"mistakes:hush.slip": [],
+"mistakes:hush.sub": [],
+"mistakes:links-to-me": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-hi-005": [],
+"mistakes:n-hi-012": [],
+"mistakes:n-hi-019": [],
+"mistakes:n-hi-026": [],
+"mistakes:n-ml-003": [],
+"mistakes:n-ml-010": [],
+"mistakes:n-ml-017": [],
+"mistakes:n-ml-024": [],
+"mistakes:n-zh-001": [],
+"mistakes:n-zh-008": [],
+"mistakes:n-zh-015": [],
+"mistakes:n-zht-02": [],
+"mistakes:nope-not-a-page": [],
+"mistakes:playbook-all": [],
+"mistakes:playbook-learn": [],
+"mistakes:playbook-work": [],
+"mistakes:private-note": [],
+"mistakes:profile": [],
+"mistakes:secret-diary": [],
+"mistakes:two-pointers": [],
+"mistakes:v-hs-007": [],
+"mistakes:v-hs-014": [],
+"mistakes:v-hs-021": [],
+"mistakes:v-hs-028": [],
+"mistakes:v-web-005": [],
+"mistakes:v-web-012": [],
+"mistakes:v-web-019": [],
+"mistakes:v-yt-006": [],
+"mistakes:v-yt-013": [],
+"mistakes:v-yt-020": [],
+"mistakes:v-yt-027": [],
+"mistakes:v-yt-034": [],
+"mistakes:v-yt-041": [],
+"mistakes:v-yt-048": [],
+"mistakes:v-yt-055": [],
+"mistakes:v-yt-062": [],
+"mistakes:v-yt-069": [],
+"mistakes:v-yt-076": [],
+"mistakes:wiki-live": [],
+"neighbours:about": [],
+"neighbours:c-en-007": [],
+"neighbours:c-en-014": [],
+"neighbours:c-en-021": [],
+"neighbours:c-en-028": [],
+"neighbours:c-hi-005": [],
+"neighbours:c-hi-012": [],
+"neighbours:c-ml-004": [],
+"neighbours:c-ml-011": [],
+"neighbours:c-zh-003": [],
+"neighbours:health": [],
+"neighbours:hush": [],
+"neighbours:hush-c1": [],
+"neighbours:hush-p": [],
+"neighbours:hush.slip": [],
+"neighbours:hush.sub": [],
+"neighbours:links-to-me": [],
+"neighbours:n-en-002": [],
+"neighbours:n-en-009": [],
+"neighbours:n-en-016": [],
+"neighbours:n-en-023": [],
+"neighbours:n-en-030": [],
+"neighbours:n-en-037": [],
+"neighbours:n-en-044": [],
+"neighbours:n-en-051": [],
+"neighbours:n-en-058": [],
+"neighbours:n-hi-005": [],
+"neighbours:n-hi-012": [],
+"neighbours:n-hi-019": [],
+"neighbours:n-hi-026": [],
+"neighbours:n-ml-003": [],
+"neighbours:n-ml-010": [],
+"neighbours:n-ml-017": [],
+"neighbours:n-ml-024": [],
+"neighbours:n-zh-001": [],
+"neighbours:n-zh-008": [],
+"neighbours:n-zh-015": [],
+"neighbours:n-zht-02": [],
+"neighbours:nope-not-a-page": [],
+"neighbours:playbook-all": [],
+"notes": [],
+"ph:KSRTC ticket cancel cheythal refund kittumo": [],
+"ph:Kerala fish curry with kudampuli": [],
+"ph:bike ka mileage kaise badhaye": [],
+"ph:biryani recipe": [],
+"ph:bonsai pruning schedule": [],
+"ph:cache that throws out the least recently used entry": [],
+"ph:conditions for processes getting stuck waiting on each other forever": [],
+"ph:git rebase 冲突": [],
+"ph:good answer for tell me about yourself": [],
+"ph:graph BFS DFS hindi mein": [],
+"ph:gym workout thudakkakkarkku": [],
+"ph:how do I pick items to get the most value without crossing a weight limit": [],
+"ph:innale njan enthokke kandu": [],
+"ph:model memorises the training data and fails on new data": [],
+"ph:my most recent mock interview": [],
+"ph:n-en-001": [],
+"ph:playbook": [],
+"ph:puttu recipe": [],
+"ph:recursion samjhao base case": [],
+"ph:running plan for a complete beginner": [],
+"ph:semester padikkan ulla timetable": [],
+"ph:teaching amma to video call": [],
+"ph:the latest biryani video I watched": [],
+"ph:things to check before signing a rental agreement": [],
+"ph:two pointers": [],
+"ph:what may cause memory leaks": [],
+"ph:zebra": [],
+"ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"ph:छुट्टी के लिए आवेदन पत्र": [],
+"ph:डायनामिक प्रोग्रामिंग क्या है": [],
+"ph:डायबिटीज़ वाले के लिए मिठाई": [],
+"ph:दिवाली से पहले घर की सफ़ाई": [],
+"ph:पापा की दवाई कब देनी है": [],
+"ph:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"ph:महीने का बजट कैसे बनाएँ": [],
+"ph:राजमा कितनी देर भिगोना चाहिए": [],
+"ph:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"ph:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"ph:മാല": [],
+"ph:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"ph:我怎么用动态规划求背包问题": [],
+"ph:数据结构": [],
+"ph:數據庫索引": [],
+"ph:缓存穿透": [],
+"ph:虚拟内存缺页是怎么回事": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:1": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:3": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:4": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:5": [],
+"phon:Kerala fish curry with kudampuli:0": [],
+"phon:Kerala fish curry with kudampuli:1": [],
+"phon:Kerala fish curry with kudampuli:2": [],
+"phon:Kerala fish curry with kudampuli:3": [],
+"phon:bike ka mileage kaise badhaye:0": [],
+"phon:bike ka mileage kaise badhaye:1": [],
+"phon:bike ka mileage kaise badhaye:2": [],
+"phon:bike ka mileage kaise badhaye:3": [],
+"phon:bike ka mileage kaise badhaye:4": [],
+"phon:biryani recipe:0": [],
+"phon:biryani recipe:1": [],
+"phon:bonsai pruning schedule:0": [],
+"phon:bonsai pruning schedule:1": [],
+"phon:bonsai pruning schedule:2": [],
+"phon:cache that throws out the least recently used entry:0": [],
+"phon:cache that throws out the least recently used entry:1": [],
+"phon:cache that throws out the least recently used entry:2": [],
+"phon:cache that throws out the least recently used entry:3": [],
+"phon:cache that throws out the least recently used entry:4": [],
+"phon:cache that throws out the least recently used entry:5": [],
+"phon:cache that throws out the least recently used entry:6": [],
+"phon:conditions for processes getting stuck waiting on each other forever:0": [],
+"phon:conditions for processes getting stuck waiting on each other forever:1": [],
+"phon:conditions for processes getting stuck waiting on each other forever:2": [],
+"phon:conditions for processes getting stuck waiting on each other forever:3": [],
+"phon:conditions for processes getting stuck waiting on each other forever:4": [],
+"phon:conditions for processes getting stuck waiting on each other forever:5": [],
+"phon:conditions for processes getting stuck waiting on each other forever:6": [],
+"phon:conditions for processes getting stuck waiting on each other forever:7": [],
+"phon:git rebase 冲突:0": [],
+"phon:git rebase 冲突:1": [],
+"phon:good answer for tell me about yourself:0": [],
+"phon:good answer for tell me about yourself:1": [],
+"phon:good answer for tell me about yourself:2": [],
+"phon:graph BFS DFS hindi mein:0": [],
+"phon:graph BFS DFS hindi mein:1": [],
+"phon:graph BFS DFS hindi mein:2": [],
+"phon:graph BFS DFS hindi mein:3": [],
+"phon:graph BFS DFS hindi mein:4": [],
+"phon:gym workout thudakkakkarkku:0": [],
+"phon:gym workout thudakkakkarkku:1": [],
+"phon:gym workout thudakkakkarkku:2": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:0": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:1": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:2": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:3": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:4": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:5": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:6": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:7": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:innale njan enthokke kandu:0": [],
+"phon:innale njan enthokke kandu:1": [],
+"phon:innale njan enthokke kandu:2": [],
+"phon:innale njan enthokke kandu:3": [],
+"phon:model memorises the training data and fails on new data:0": [],
+"phon:model memorises the training data and fails on new data:1": [],
+"phon:model memorises the training data and fails on new data:2": [],
+"phon:model memorises the training data and fails on new data:3": [],
+"phon:model memorises the training data and fails on new data:4": [],
+"phon:model memorises the training data and fails on new data:5": [],
+"phon:my most recent mock interview:0": [],
+"phon:my most recent mock interview:1": [],
+"phon:my most recent mock interview:2": [],
+"phon:my most recent mock interview:3": [],
+"phon:n-en-001:0": [],
+"phon:n-en-001:1": [],
+"phon:n-en-001:2": [],
+"phon:playbook:0": [],
+"phon:puttu recipe:0": [],
+"phon:puttu recipe:1": [],
+"phon:recursion samjhao base case:0": [],
+"phon:recursion samjhao base case:1": [],
+"phon:recursion samjhao base case:2": [],
+"phon:recursion samjhao base case:3": [],
+"phon:running plan for a complete beginner:0": [],
+"phon:running plan for a complete beginner:1": [],
+"phon:running plan for a complete beginner:2": [],
+"phon:running plan for a complete beginner:3": [],
+"phon:semester padikkan ulla timetable:0": [],
+"phon:semester padikkan ulla timetable:1": [],
+"phon:semester padikkan ulla timetable:2": [],
+"phon:semester padikkan ulla timetable:3": [],
+"phon:teaching amma to video call:0": [],
+"phon:teaching amma to video call:1": [],
+"phon:teaching amma to video call:2": [],
+"phon:teaching amma to video call:3": [],
+"phon:the latest biryani video I watched:0": [],
+"phon:the latest biryani video I watched:1": [],
+"phon:the latest biryani video I watched:2": [],
+"phon:the latest biryani video I watched:3": [],
+"phon:things to check before signing a rental agreement:0": [],
+"phon:things to check before signing a rental agreement:1": [],
+"phon:things to check before signing a rental agreement:2": [],
+"phon:things to check before signing a rental agreement:3": [],
+"phon:things to check before signing a rental agreement:4": [],
+"phon:things to check before signing a rental agreement:5": [],
+"phon:two pointers:0": [],
+"phon:what may cause memory leaks:0": [],
+"phon:what may cause memory leaks:1": [],
+"phon:what may cause memory leaks:2": [],
+"phon:what may cause memory leaks:3": [],
+"phon:zebra:0": [],
+"phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
+"phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
+"phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
+"phon:छुट्टी के लिए आवेदन पत्र:0": [],
+"phon:छुट्टी के लिए आवेदन पत्र:1": [],
+"phon:छुट्टी के लिए आवेदन पत्र:2": [],
+"phon:डायनामिक प्रोग्रामिंग क्या है:0": [],
+"phon:डायनामिक प्रोग्रामिंग क्या है:1": [],
+"phon:डायबिटीज़ वाले के लिए मिठाई:0": [],
+"phon:डायबिटीज़ वाले के लिए मिठाई:1": [],
+"phon:दिवाली से पहले घर की सफ़ाई:0": [],
+"phon:दिवाली से पहले घर की सफ़ाई:1": [],
+"phon:दिवाली से पहले घर की सफ़ाई:2": [],
+"phon:दिवाली से पहले घर की सफ़ाई:3": [],
+"phon:पापा की दवाई कब देनी है:0": [],
+"phon:पापा की दवाई कब देनी है:1": [],
+"phon:पापा की दवाई कब देनी है:2": [],
+"phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:0": [],
+"phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:1": [],
+"phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:2": [],
+"phon:महीने का बजट कैसे बनाएँ:0": [],
+"phon:महीने का बजट कैसे बनाएँ:1": [],
+"phon:महीने का बजट कैसे बनाएँ:2": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:0": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:1": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:2": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:0": [],
+"phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:1": [],
+"phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:2": [],
+"phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:0": [],
+"phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [],
+"phon:മാല:0": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:0": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:2": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:0": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:1": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:2": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:3": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:4": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:5": [],
+"phw:Kerala fish curry with kudampuli:0": [],
+"phw:Kerala fish curry with kudampuli:2": [],
+"phw:Kerala fish curry with kudampuli:3": [],
+"phw:bike ka mileage kaise badhaye:2": [],
+"phw:bike ka mileage kaise badhaye:3": [],
+"phw:bike ka mileage kaise badhaye:4": [],
+"phw:biryani recipe:0": [],
+"phw:biryani recipe:1": [],
+"phw:bonsai pruning schedule:0": [],
+"phw:bonsai pruning schedule:1": [],
+"phw:bonsai pruning schedule:2": [],
+"phw:cache that throws out the least recently used entry:1": [],
+"phw:cache that throws out the least recently used entry:3": [],
+"phw:cache that throws out the least recently used entry:4": [],
+"phw:cache that throws out the least recently used entry:5": [],
+"phw:cache that throws out the least recently used entry:6": [],
+"phw:conditions for processes getting stuck waiting on each other forever:0": [],
+"phw:conditions for processes getting stuck waiting on each other forever:1": [],
+"phw:conditions for processes getting stuck waiting on each other forever:2": [],
+"phw:conditions for processes getting stuck waiting on each other forever:3": [],
+"phw:conditions for processes getting stuck waiting on each other forever:4": [],
+"phw:conditions for processes getting stuck waiting on each other forever:6": [],
+"phw:conditions for processes getting stuck waiting on each other forever:7": [],
+"phw:git rebase 冲突:1": [],
+"phw:good answer for tell me about yourself:1": [],
+"phw:good answer for tell me about yourself:2": [],
+"phw:graph BFS DFS hindi mein:0": [],
+"phw:graph BFS DFS hindi mein:3": [],
+"phw:graph BFS DFS hindi mein:4": [],
+"phw:gym workout thudakkakkarkku:1": [],
+"phw:gym workout thudakkakkarkku:2": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:0": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:1": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:3": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:5": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:6": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:7": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phw:innale njan enthokke kandu:0": [],
+"phw:innale njan enthokke kandu:1": [],
+"phw:innale njan enthokke kandu:2": [],
+"phw:innale njan enthokke kandu:3": [],
+"phw:model memorises the training data and fails on new data:0": [],
+"phw:model memorises the training data and fails on new data:1": [],
+"phw:model memorises the training data and fails on new data:2": [],
+"phw:model memorises the training data and fails on new data:4": [],
+"phw:my most recent mock interview:0": [],
+"phw:my most recent mock interview:1": [],
+"phw:my most recent mock interview:2": [],
+"phw:my most recent mock interview:3": [],
+"phw:playbook:0": [],
+"phw:puttu recipe:1": [],
+"phw:recursion samjhao base case:0": [],
+"phw:recursion samjhao base case:1": [],
+"phw:running plan for a complete beginner:0": [],
+"phw:running plan for a complete beginner:1": [],
+"phw:running plan for a complete beginner:2": [],
+"phw:running plan for a complete beginner:3": [],
+"phw:semester padikkan ulla timetable:0": [],
+"phw:semester padikkan ulla timetable:1": [],
+"phw:semester padikkan ulla timetable:3": [],
+"phw:teaching amma to video call:0": [],
+"phw:teaching amma to video call:2": [],
+"phw:the latest biryani video I watched:0": [],
+"phw:the latest biryani video I watched:1": [],
+"phw:the latest biryani video I watched:2": [],
+"phw:the latest biryani video I watched:3": [],
+"phw:things to check before signing a rental agreement:0": [],
+"phw:things to check before signing a rental agreement:1": [],
+"phw:things to check before signing a rental agreement:2": [],
+"phw:things to check before signing a rental agreement:3": [],
+"phw:things to check before signing a rental agreement:4": [],
+"phw:things to check before signing a rental agreement:5": [],
+"phw:two pointers:0": [],
+"phw:what may cause memory leaks:1": [],
+"phw:what may cause memory leaks:2": [],
+"phw:what may cause memory leaks:3": [],
+"phw:zebra:0": [],
+"phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
+"phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
+"phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
+"phw:छुट्टी के लिए आवेदन पत्र:0": [],
+"phw:छुट्टी के लिए आवेदन पत्र:1": [],
+"phw:छुट्टी के लिए आवेदन पत्र:2": [],
+"phw:डायनामिक प्रोग्रामिंग क्या है:0": [],
+"phw:डायनामिक प्रोग्रामिंग क्या है:1": [],
+"phw:डायबिटीज़ वाले के लिए मिठाई:0": [],
+"phw:डायबिटीज़ वाले के लिए मिठाई:1": [],
+"phw:दिवाली से पहले घर की सफ़ाई:0": [],
+"phw:दिवाली से पहले घर की सफ़ाई:1": [],
+"phw:दिवाली से पहले घर की सफ़ाई:3": [],
+"phw:पापा की दवाई कब देनी है:1": [],
+"phw:पापा की दवाई कब देनी है:2": [],
+"phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:0": [],
+"phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:1": [],
+"phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:2": [],
+"phw:महीने का बजट कैसे बनाएँ:0": [],
+"phw:महीने का बजट कैसे बनाएँ:1": [],
+"phw:महीने का बजट कैसे बनाएँ:2": [],
+"phw:राजमा कितनी देर भिगोना चाहिए:0": [],
+"phw:राजमा कितनी देर भिगोना चाहिए:1": [],
+"phw:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:0": [],
+"phw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:1": [],
+"phw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:2": [],
+"phw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [],
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"playbooks": {
+"playbook-all": null,
+"playbook-learn": "learning",
+"playbook-work": "work"
+},
+"private": [
+"about",
+"c-en-001",
+"c-en-002",
+"c-en-003",
+"c-en-004",
+"c-en-005",
+"c-en-006",
+"c-en-007",
+"c-en-008",
+"c-en-009",
+"c-en-010",
+"c-en-011",
+"c-en-012",
+"c-en-013",
+"c-en-014",
+"c-en-015",
+"c-en-016",
+"c-en-017",
+"c-en-018",
+"c-en-019",
+"c-en-020",
+"c-en-021",
+"c-en-022",
+"c-en-023",
+"c-en-024",
+"c-en-025",
+"c-en-026",
+"c-en-027",
+"c-en-028",
+"c-en-029",
+"c-en-030",
+"c-hi-001",
+"c-hi-002",
+"c-hi-003",
+"c-hi-004",
+"c-hi-005",
+"c-hi-006",
+"c-hi-007",
+"c-hi-008",
+"c-hi-009",
+"c-hi-010",
+"c-hi-011",
+"c-hi-012",
+"c-hi-013",
+"c-hi-014",
+"c-hi-015",
+"c-ml-001",
+"c-ml-002",
+"c-ml-003",
+"c-ml-004",
+"c-ml-005",
+"c-ml-006",
+"c-ml-007",
+"c-ml-008",
+"c-ml-009",
+"c-ml-010",
+"c-ml-011",
+"c-ml-012",
+"c-ml-013",
+"c-ml-014",
+"c-ml-015",
+"c-zh-001",
+"c-zh-002",
+"c-zh-003",
+"c-zh-004",
+"c-zh-005",
+"c-zh-006",
+"health",
+"hush",
+"hush-c1",
+"hush-p",
+"hush.slip",
+"hush.sub",
+"links-to-me",
+"n-ar-001",
+"n-ar-002",
+"n-en-001",
+"n-en-002",
+"n-en-003",
+"n-en-004",
+"n-en-005",
+"n-en-006",
+"n-en-007",
+"n-en-008",
+"n-en-009",
+"n-en-010",
+"n-en-011",
+"n-en-012",
+"n-en-013",
+"n-en-014",
+"n-en-015",
+"n-en-016",
+"n-en-017",
+"n-en-018",
+"n-en-019",
+"n-en-020",
+"n-en-021",
+"n-en-022",
+"n-en-023",
+"n-en-024",
+"n-en-025",
+"n-en-026",
+"n-en-027",
+"n-en-028",
+"n-en-029",
+"n-en-030",
+"n-en-031",
+"n-en-032",
+"n-en-033",
+"n-en-034",
+"n-en-035",
+"n-en-036",
+"n-en-037",
+"n-en-038",
+"n-en-039",
+"n-en-040",
+"n-en-041",
+"n-en-042",
+"n-en-043",
+"n-en-044",
+"n-en-045",
+"n-en-046",
+"n-en-047",
+"n-en-048",
+"n-en-049",
+"n-en-050",
+"n-en-051",
+"n-en-052",
+"n-en-053",
+"n-en-054",
+"n-en-055",
+"n-en-056",
+"n-en-057",
+"n-en-058",
+"n-en-059",
+"n-en-060",
+"n-hi-001",
+"n-hi-002",
+"n-hi-003",
+"n-hi-004",
+"n-hi-005",
+"n-hi-006",
+"n-hi-007",
+"n-hi-008",
+"n-hi-009",
+"n-hi-010",
+"n-hi-011",
+"n-hi-012",
+"n-hi-013",
+"n-hi-014",
+"n-hi-015",
+"n-hi-016",
+"n-hi-017",
+"n-hi-018",
+"n-hi-019",
+"n-hi-020",
+"n-hi-021",
+"n-hi-022",
+"n-hi-023",
+"n-hi-024",
+"n-hi-025",
+"n-hi-026",
+"n-hi-027",
+"n-hi-028",
+"n-hi-029",
+"n-hi-030",
+"n-ml-001",
+"n-ml-002",
+"n-ml-003",
+"n-ml-004",
+"n-ml-005",
+"n-ml-006",
+"n-ml-007",
+"n-ml-008",
+"n-ml-009",
+"n-ml-010",
+"n-ml-011",
+"n-ml-012",
+"n-ml-013",
+"n-ml-014",
+"n-ml-015",
+"n-ml-016",
+"n-ml-017",
+"n-ml-018",
+"n-ml-019",
+"n-ml-020",
+"n-ml-021",
+"n-ml-022",
+"n-ml-023",
+"n-ml-024",
+"n-ml-025",
+"n-ml-026",
+"n-ml-027",
+"n-ml-028",
+"n-ml-029",
+"n-ml-030",
+"n-zh-001",
+"n-zh-002",
+"n-zh-003",
+"n-zh-004",
+"n-zh-005",
+"n-zh-006",
+"n-zh-007",
+"n-zh-008",
+"n-zh-009",
+"n-zh-010",
+"n-zh-011",
+"n-zh-012",
+"n-zh-013",
+"n-zh-014",
+"n-zh-015",
+"n-zh-016",
+"n-zh-017",
+"n-zh-018",
+"n-zh-019",
+"n-zh-020",
+"n-zht-01",
+"n-zht-02",
+"n-zht-03",
+"n-zht-04",
+"n-zht-05",
+"playbook-all",
+"playbook-learn",
+"playbook-work",
+"private-note",
+"v-hs-001",
+"v-hs-002",
+"v-hs-003",
+"v-hs-004",
+"v-hs-005",
+"v-hs-006",
+"v-hs-007",
+"v-hs-008",
+"v-hs-009",
+"v-hs-010",
+"v-hs-011",
+"v-hs-012",
+"v-hs-013",
+"v-hs-014",
+"v-hs-015",
+"v-hs-016",
+"v-hs-017",
+"v-hs-018",
+"v-hs-019",
+"v-hs-020",
+"v-hs-021",
+"v-hs-022",
+"v-hs-023",
+"v-hs-024",
+"v-hs-025",
+"v-hs-026",
+"v-hs-027",
+"v-hs-028",
+"v-hs-029",
+"v-hs-030",
+"v-web-001",
+"v-web-002",
+"v-web-003",
+"v-web-004",
+"v-web-005",
+"v-web-006",
+"v-web-007",
+"v-web-008",
+"v-web-009",
+"v-web-010",
+"v-web-011",
+"v-web-012",
+"v-web-013",
+"v-web-014",
+"v-web-015",
+"v-web-016",
+"v-web-017",
+"v-web-018",
+"v-web-019",
+"v-web-020",
+"v-yt-001",
+"v-yt-002",
+"v-yt-003",
+"v-yt-004",
+"v-yt-005",
+"v-yt-006",
+"v-yt-007",
+"v-yt-008",
+"v-yt-009",
+"v-yt-010",
+"v-yt-011",
+"v-yt-012",
+"v-yt-013",
+"v-yt-014",
+"v-yt-015",
+"v-yt-016",
+"v-yt-017",
+"v-yt-018",
+"v-yt-019",
+"v-yt-020",
+"v-yt-021",
+"v-yt-022",
+"v-yt-023",
+"v-yt-024",
+"v-yt-025",
+"v-yt-026",
+"v-yt-027",
+"v-yt-028",
+"v-yt-029",
+"v-yt-030",
+"v-yt-031",
+"v-yt-032",
+"v-yt-033",
+"v-yt-034",
+"v-yt-035",
+"v-yt-036",
+"v-yt-037",
+"v-yt-038",
+"v-yt-039",
+"v-yt-040",
+"v-yt-041",
+"v-yt-042",
+"v-yt-043",
+"v-yt-044",
+"v-yt-045",
+"v-yt-046",
+"v-yt-047",
+"v-yt-048",
+"v-yt-049",
+"v-yt-050",
+"v-yt-051",
+"v-yt-052",
+"v-yt-053",
+"v-yt-054",
+"v-yt-055",
+"v-yt-056",
+"v-yt-057",
+"v-yt-058",
+"v-yt-059",
+"v-yt-060",
+"v-yt-061",
+"v-yt-062",
+"v-yt-063",
+"v-yt-064",
+"v-yt-065",
+"v-yt-066",
+"v-yt-067",
+"v-yt-068",
+"v-yt-069",
+"v-yt-070",
+"v-yt-071",
+"v-yt-072",
+"v-yt-073",
+"v-yt-074",
+"v-yt-075",
+"v-yt-076",
+"v-yt-077",
+"v-yt-078",
+"v-yt-079",
+"v-yt-080",
+"wiki-live"
+],
+"problems": [],
+"problems:KSRTC ticket cancel cheythal refund kittumo": [],
+"problems:Kerala fish curry with kudampuli": [],
+"problems:bike ka mileage kaise badhaye": [],
+"problems:biryani recipe": [],
+"problems:bonsai pruning schedule": [],
+"problems:cache that throws out the least recently used entry": [],
+"problems:conditions for processes getting stuck waiting on each other forever": [],
+"problems:git rebase 冲突": [],
+"problems:good answer for tell me about yourself": [],
+"problems:graph BFS DFS hindi mein": [],
+"problems:gym workout thudakkakkarkku": [],
+"problems:how do I pick items to get the most value without crossing a weight limit": [],
+"problems:innale njan enthokke kandu": [],
+"problems:model memorises the training data and fails on new data": [],
+"problems:my most recent mock interview": [],
+"problems:n-en-001": [],
+"problems:playbook": [],
+"problems:puttu recipe": [],
+"problems:recursion samjhao base case": [],
+"problems:running plan for a complete beginner": [],
+"problems:semester padikkan ulla timetable": [],
+"problems:teaching amma to video call": [],
+"problems:the latest biryani video I watched": [],
+"problems:things to check before signing a rental agreement": [],
+"problems:two pointers": [],
+"problems:what may cause memory leaks": [],
+"problems:zebra": [],
+"problems:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"problems:छुट्टी के लिए आवेदन पत्र": [],
+"problems:डायनामिक प्रोग्रामिंग क्या है": [],
+"problems:डायबिटीज़ वाले के लिए मिठाई": [],
+"problems:दिवाली से पहले घर की सफ़ाई": [],
+"problems:पापा की दवाई कब देनी है": [],
+"problems:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"problems:महीने का बजट कैसे बनाएँ": [],
+"problems:राजमा कितनी देर भिगोना चाहिए": [],
+"problems:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"problems:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"problems:മാല": [],
+"problems:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"problems:我怎么用动态规划求背包问题": [],
+"problems:数据结构": [],
+"problems:數據庫索引": [],
+"problems:缓存穿透": [],
+"problems:虚拟内存缺页是怎么回事": [],
+"read:about": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-en-007": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-en-014": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-en-021": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-en-028": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-hi-005": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-hi-012": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-ml-004": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-ml-011": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-003": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:health": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush-c1": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush-p": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush.slip": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:hush.sub": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:links-to-me": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-009": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-016": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-023": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-030": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-037": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-044": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-051": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-058": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-hi-005": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-hi-012": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-hi-019": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-hi-026": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-ml-003": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-ml-010": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-ml-017": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-ml-024": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-001": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-008": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-015": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-02": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:nope-not-a-page": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:playbook-all": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:playbook-learn": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:playbook-work": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:private-note": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:profile": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:secret-diary": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:two-pointers": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-hs-007": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-hs-014": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-hs-021": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-hs-028": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-web-005": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-web-012": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-web-019": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-006": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-013": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-020": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-027": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-034": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-041": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-048": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-055": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-062": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-069": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-076": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:wiki-live": {
+"err": "unknown_id",
+"suggest": []
+},
+"recall-hop:KSRTC ticket cancel cheythal refund kittumo": [],
+"recall-hop:Kerala fish curry with kudampuli": [],
+"recall-hop:bike ka mileage kaise badhaye": [],
+"recall-hop:biryani recipe": [],
+"recall-hop:cache that throws out the least recently used entry": [],
+"recall-hop:conditions for processes getting stuck waiting on each other forever": [],
+"recall-hop:good answer for tell me about yourself": [],
+"recall-hop:graph BFS DFS hindi mein": [],
+"recall-hop:gym workout thudakkakkarkku": [],
+"recall-hop:how do I pick items to get the most value without crossing a weight limit": [],
+"recall-hop:innale njan enthokke kandu": [],
+"recall-hop:model memorises the training data and fails on new data": [],
+"recall-hop:puttu recipe": [],
+"recall-hop:recursion samjhao base case": [],
+"recall-hop:running plan for a complete beginner": [],
+"recall-hop:semester padikkan ulla timetable": [],
+"recall-hop:the latest biryani video I watched": [],
+"recall-hop:things to check before signing a rental agreement": [],
+"recall-hop:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"recall-hop:छुट्टी के लिए आवेदन पत्र": [],
+"recall-hop:पापा की दवाई कब देनी है": [],
+"recall-hop:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"recall-hop:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"recall-hop:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"recall:KSRTC ticket cancel cheythal refund kittumo": [],
+"recall:Kerala fish curry with kudampuli": [],
+"recall:bike ka mileage kaise badhaye": [],
+"recall:biryani recipe": [],
+"recall:cache that throws out the least recently used entry": [],
+"recall:conditions for processes getting stuck waiting on each other forever": [],
+"recall:good answer for tell me about yourself": [],
+"recall:graph BFS DFS hindi mein": [],
+"recall:gym workout thudakkakkarkku": [],
+"recall:how do I pick items to get the most value without crossing a weight limit": [],
+"recall:innale njan enthokke kandu": [],
+"recall:model memorises the training data and fails on new data": [],
+"recall:puttu recipe": [],
+"recall:recursion samjhao base case": [],
+"recall:running plan for a complete beginner": [],
+"recall:semester padikkan ulla timetable": [],
+"recall:the latest biryani video I watched": [],
+"recall:things to check before signing a rental agreement": [],
+"recall:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"recall:छुट्टी के लिए आवेदन पत्र": [],
+"recall:पापा की दवाई कब देनी है": [],
+"recall:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"recall:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"recall:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"related:KSRTC ticket cancel cheythal refund kittumo": [],
+"related:Kerala fish curry with kudampuli": [],
+"related:bike ka mileage kaise badhaye": [],
+"related:biryani recipe": [],
+"related:bonsai pruning schedule": [],
+"related:cache that throws out the least recently used entry": [],
+"related:conditions for processes getting stuck waiting on each other forever": [],
+"related:git rebase 冲突": [],
+"related:good answer for tell me about yourself": [],
+"related:graph BFS DFS hindi mein": [],
+"related:gym workout thudakkakkarkku": [],
+"related:how do I pick items to get the most value without crossing a weight limit": [],
+"related:innale njan enthokke kandu": [],
+"related:model memorises the training data and fails on new data": [],
+"related:my most recent mock interview": [],
+"related:n-en-001": [],
+"related:playbook": [],
+"related:puttu recipe": [],
+"related:recursion samjhao base case": [],
+"related:running plan for a complete beginner": [],
+"related:semester padikkan ulla timetable": [],
+"related:teaching amma to video call": [],
+"related:the latest biryani video I watched": [],
+"related:things to check before signing a rental agreement": [],
+"related:two pointers": [],
+"related:what may cause memory leaks": [],
+"related:zebra": [],
+"related:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"related:छुट्टी के लिए आवेदन पत्र": [],
+"related:डायनामिक प्रोग्रामिंग क्या है": [],
+"related:डायबिटीज़ वाले के लिए मिठाई": [],
+"related:दिवाली से पहले घर की सफ़ाई": [],
+"related:पापा की दवाई कब देनी है": [],
+"related:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"related:महीने का बजट कैसे बनाएँ": [],
+"related:राजमा कितनी देर भिगोना चाहिए": [],
+"related:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"related:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"related:മാല": [],
+"related:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"related:我怎么用动态规划求背包问题": [],
+"related:数据结构": [],
+"related:數據庫索引": [],
+"related:缓存穿透": [],
+"related:虚拟内存缺页是怎么回事": [],
+"state:due": [
+[],
+[]
+],
+"state:ready": [
+[],
+[]
+],
+"state:weak": [
+[],
+[]
+],
+"stats": 356,
+"title:KSRTC ticket cancel cheythal refund kittumo": [
+[],
+[]
+],
+"title:Kerala fish curry with kudampuli": [
+[],
+[]
+],
+"title:bike ka mileage kaise badhaye": [
+[],
+[]
+],
+"title:biryani recipe": [
+[],
+[]
+],
+"title:bonsai pruning schedule": [
+[],
+[]
+],
+"title:cache that throws out the least recently used entry": [
+[],
+[]
+],
+"title:conditions for processes getting stuck waiting on each other forever": [
+[],
+[]
+],
+"title:git rebase 冲突": [
+[],
+[]
+],
+"title:good answer for tell me about yourself": [
+[],
+[]
+],
+"title:graph BFS DFS hindi mein": [
+[],
+[]
+],
+"title:gym workout thudakkakkarkku": [
+[],
+[]
+],
+"title:how do I pick items to get the most value without crossing a weight limit": [
+[],
+[]
+],
+"title:innale njan enthokke kandu": [
+[],
+[]
+],
+"title:model memorises the training data and fails on new data": [
+[],
+[]
+],
+"title:my most recent mock interview": [
+[],
+[]
+],
+"title:n-en-001": [
+[],
+[]
+],
+"title:playbook": [
+[],
+[]
+],
+"title:puttu recipe": [
+[],
+[]
+],
+"title:recursion samjhao base case": [
+[],
+[]
+],
+"title:running plan for a complete beginner": [
+[],
+[]
+],
+"title:semester padikkan ulla timetable": [
+[],
+[]
+],
+"title:teaching amma to video call": [
+[],
+[]
+],
+"title:the latest biryani video I watched": [
+[],
+[]
+],
+"title:things to check before signing a rental agreement": [
+[],
+[]
+],
+"title:two pointers": [
+[],
+[]
+],
+"title:what may cause memory leaks": [
+[],
+[]
+],
+"title:zebra": [
+[],
+[]
+],
+"title:इंटरव्यू में अपने बारे में क्या बताएँ": [
+[],
+[]
+],
+"title:छुट्टी के लिए आवेदन पत्र": [
+[],
+[]
+],
+"title:डायनामिक प्रोग्रामिंग क्या है": [
+[],
+[]
+],
+"title:डायबिटीज़ वाले के लिए मिठाई": [
+[],
+[]
+],
+"title:दिवाली से पहले घर की सफ़ाई": [
+[],
+[]
+],
+"title:पापा की दवाई कब देनी है": [
+[],
+[]
+],
+"title:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [
+[],
+[]
+],
+"title:महीने का बजट कैसे बनाएँ": [
+[],
+[]
+],
+"title:राजमा कितनी देर भिगोना चाहिए": [
+[],
+[]
+],
+"title:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [
+[],
+[]
+],
+"title:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [
+[],
+[]
+],
+"title:മാല": [
+[],
+[]
+],
+"title:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [
+[],
+[]
+],
+"title:我怎么用动态规划求背包问题": [
+[],
+[]
+],
+"title:数据结构": [
+[],
+[]
+],
+"title:數據庫索引": [
+[],
+[]
+],
+"title:缓存穿透": [
+[],
+[]
+],
+"title:虚拟内存缺页是怎么回事": [
+[],
+[]
+],
+"xray": [
+[
+"001",
+0.6931471805599453
+],
+[
+"about",
+0.6931471805599453
+],
+[
+"agreement",
+0.6931471805599453
+],
+[
+"amma",
+0.6931471805599453
+],
+[
+"answer",
+0.6931471805599453
+],
+[
+"badhaye",
+0.6931471805599453
+],
+[
+"base",
+0.6931471805599453
+],
+[
+"before",
+0.6931471805599453
+],
+[
+"beginner",
+0.6931471805599453
+],
+[
+"bfs",
+0.6931471805599453
+],
+[
+"bike",
+0.6931471805599453
+],
+[
+"biryani",
+0.6931471805599453
+],
+[
+"bonsai",
+0.6931471805599453
+],
+[
+"cache",
+0.6931471805599453
+],
+[
+"call",
+0.6931471805599453
+],
+[
+"cancel",
+0.6931471805599453
+],
+[
+"case",
+0.6931471805599453
+],
+[
+"cause",
+0.6931471805599453
+],
+[
+"check",
+0.6931471805599453
+],
+[
+"cheythal",
+0.6931471805599453
+],
+[
+"complete",
+0.6931471805599453
+],
+[
+"condition",
+0.6931471805599453
+],
+[
+"crossing",
+0.6931471805599453
+],
+[
+"curry",
+0.6931471805599453
+],
+[
+"data",
+0.6931471805599453
+],
+[
+"dfs",
+0.6931471805599453
+],
+[
+"each",
+0.6931471805599453
+],
+[
+"enthokke",
+0.6931471805599453
+],
+[
+"entry",
+0.6931471805599453
+],
+[
+"fail",
+0.6931471805599453
+],
+[
+"fish",
+0.6931471805599453
+],
+[
+"forever",
+0.6931471805599453
+],
+[
+"get",
+0.6931471805599453
+],
+[
+"getting",
+0.6931471805599453
+],
+[
+"git",
+0.6931471805599453
+],
+[
+"good",
+0.6931471805599453
+],
+[
+"graph",
+0.6931471805599453
+],
+[
+"gym",
+0.6931471805599453
+],
+[
+"hindi",
+0.6931471805599453
+],
+[
+"innale",
+0.6931471805599453
+],
+[
+"interview",
+0.6931471805599453
+],
+[
+"item",
+0.6931471805599453
+],
+[
+"kaise",
+0.6931471805599453
+],
+[
+"kandu",
+0.6931471805599453
+],
+[
+"kerala",
+0.6931471805599453
+],
+[
+"kittumo",
+0.6931471805599453
+],
+[
+"ksrtc",
+0.6931471805599453
+],
+[
+"kudampuli",
+0.6931471805599453
+],
+[
+"latest",
+0.6931471805599453
+],
+[
+"leak",
+0.6931471805599453
+],
+[
+"least",
+0.6931471805599453
+],
+[
+"limit",
+0.6931471805599453
+],
+[
+"may",
+0.6931471805599453
+],
+[
+"mein",
+0.6931471805599453
+],
+[
+"memorise",
+0.6931471805599453
+],
+[
+"memory",
+0.6931471805599453
+],
+[
+"mileage",
+0.6931471805599453
+],
+[
+"mock",
+0.6931471805599453
+],
+[
+"model",
+0.6931471805599453
+],
+[
+"most",
+0.6931471805599453
+],
+[
+"new",
+0.6931471805599453
+],
+[
+"njan",
+0.6931471805599453
+],
+[
+"other",
+0.6931471805599453
+],
+[
+"out",
+0.6931471805599453
+],
+[
+"padikkan",
+0.6931471805599453
+],
+[
+"pick",
+0.6931471805599453
+],
+[
+"plan",
+0.6931471805599453
+],
+[
+"playbook",
+0.6931471805599453
+],
+[
+"pointer",
+0.6931471805599453
+],
+[
+"processe",
+0.6931471805599453
+],
+[
+"pruning",
+0.6931471805599453
+],
+[
+"puttu",
+0.6931471805599453
+],
+[
+"rebase",
+0.6931471805599453
+],
+[
+"recent",
+0.6931471805599453
+],
+[
+"recently",
+0.6931471805599453
+],
+[
+"recipe",
+0.6931471805599453
+],
+[
+"recursion",
+0.6931471805599453
+],
+[
+"refund",
+0.6931471805599453
+],
+[
+"rental",
+0.6931471805599453
+],
+[
+"running",
+0.6931471805599453
+],
+[
+"samjhao",
+0.6931471805599453
+],
+[
+"schedule",
+0.6931471805599453
+],
+[
+"semester",
+0.6931471805599453
+],
+[
+"signing",
+0.6931471805599453
+],
+[
+"stuck",
+0.6931471805599453
+],
+[
+"teaching",
+0.6931471805599453
+],
+[
+"tell",
+0.6931471805599453
+],
+[
+"thing",
+0.6931471805599453
+],
+[
+"throw",
+0.6931471805599453
+],
+[
+"thudakkakkarkku",
+0.6931471805599453
+],
+[
+"ticket",
+0.6931471805599453
+],
+[
+"timetable",
+0.6931471805599453
+],
+[
+"training",
+0.6931471805599453
+],
+[
+"two",
+0.6931471805599453
+],
+[
+"ulla",
+0.6931471805599453
+],
+[
+"used",
+0.6931471805599453
+],
+[
+"value",
+0.6931471805599453
+],
+[
+"video",
+0.6931471805599453
+],
+[
+"waiting",
+0.6931471805599453
+],
+[
+"watched",
+0.6931471805599453
+],
+[
+"weight",
+0.6931471805599453
+],
+[
+"without",
+0.6931471805599453
+],
+[
+"workout",
+0.6931471805599453
+],
+[
+"yourself",
+0.6931471805599453
+],
+[
+"zebra",
+0.6931471805599453
+],
+[
+"अपने",
+0.6931471805599453
+],
+[
+"आवेदन",
+0.6931471805599453
+],
+[
+"इंटरव्यू",
+0.6931471805599453
+],
+[
+"कागज",
+0.6931471805599453
+],
+[
+"कितनी",
+0.6931471805599453
+],
+[
+"कैसे",
+0.6931471805599453
+],
+[
+"कौन",
+0.6931471805599453
+],
+[
+"क्या",
+0.6931471805599453
+],
+[
+"चाहिए",
+0.6931471805599453
+],
+[
+"छुट्टी",
+0.6931471805599453
+],
+[
+"डायनामिक",
+0.6931471805599453
+],
+[
+"डायबिटीज",
+0.6931471805599453
+],
+[
+"दवाई",
+0.6931471805599453
+],
+[
+"दिवाली",
+0.6931471805599453
+],
+[
+"देनी",
+0.6931471805599453
+],
+[
+"देर",
+0.6931471805599453
+],
+[
+"नवीनीकरण",
+0.6931471805599453
+],
+[
+"पत्र",
+0.6931471805599453
+],
+[
+"पहले",
+0.6931471805599453
+],
+[
+"पापा",
+0.6931471805599453
+],
+[
+"पासपोर्ट",
+0.6931471805599453
+],
+[
+"प्रोग्रामिंग",
+0.6931471805599453
+],
+[
+"बजट",
+0.6931471805599453
+],
+[
+"बताएँ",
+0.6931471805599453
+],
+[
+"बनाएँ",
+0.6931471805599453
+],
+[
+"बारे",
+0.6931471805599453
+],
+[
+"भिगोना",
+0.6931471805599453
+],
+[
+"महीने",
+0.6931471805599453
+],
+[
+"मिठाई",
+0.6931471805599453
+],
+[
+"में",
+0.6931471805599453
+],
+[
+"राजमा",
+0.6931471805599453
+],
+[
+"लिए",
+0.6931471805599453
+],
+[
+"वाले",
+0.6931471805599453
+],
+[
+"सफाई",
+0.6931471805599453
+],
+[
+"അമ്മയുടെ",
+0.6931471805599453
+],
+[
+"ഇടണം",
+0.6931471805599453
+],
+[
+"ഉണ്ടാക്കാം",
+0.6931471805599453
+],
+[
+"എങ്ങനെ",
+0.6931471805599453
+],
+[
+"എത്ര",
+0.6931471805599453
+],
+[
+"കറിക്ക്",
+0.6931471805599453
+],
+[
+"കുടംപുളി",
+0.6931471805599453
+],
+[
+"തൈറോയ്ഡ്",
+0.6931471805599453
+],
+[
+"പരിശോധന",
+0.6931471805599453
+],
+[
+"പുട്ട്",
+0.6931471805599453
+],
+[
+"മാല",
+0.6931471805599453
+],
+[
+"മീൻ",
+0.6931471805599453
+],
+[
+"我怎么用动态规划求背包问题",
+0.6931471805599453
+],
+[
+"数据结构",
+0.6931471805599453
+],
+[
+"數據庫索引",
+0.6931471805599453
+],
+[
+"缓存穿透",
+0.6931471805599453
+],
+[
+"虚拟内存缺页是怎么回事",
+0.6931471805599453
+]
+]
+},
+"scores": {
+"kw:KSRTC ticket cancel cheythal refund kittumo": [],
+"kw:Kerala fish curry with kudampuli": [],
+"kw:bike ka mileage kaise badhaye": [],
+"kw:biryani recipe": [],
+"kw:bonsai pruning schedule": [],
+"kw:cache that throws out the least recently used entry": [],
+"kw:conditions for processes getting stuck waiting on each other forever": [],
+"kw:git rebase 冲突": [],
+"kw:good answer for tell me about yourself": [],
+"kw:graph BFS DFS hindi mein": [],
+"kw:gym workout thudakkakkarkku": [],
+"kw:how do I pick items to get the most value without crossing a weight limit": [],
+"kw:innale njan enthokke kandu": [],
+"kw:model memorises the training data and fails on new data": [],
+"kw:my most recent mock interview": [],
+"kw:n-en-001": [],
+"kw:playbook": [],
+"kw:puttu recipe": [],
+"kw:recursion samjhao base case": [],
+"kw:running plan for a complete beginner": [],
+"kw:semester padikkan ulla timetable": [],
+"kw:teaching amma to video call": [],
+"kw:the latest biryani video I watched": [],
+"kw:things to check before signing a rental agreement": [],
+"kw:two pointers": [],
+"kw:what may cause memory leaks": [],
+"kw:zebra": [],
+"kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"kw:छुट्टी के लिए आवेदन पत्र": [],
+"kw:डायनामिक प्रोग्रामिंग क्या है": [],
+"kw:डायबिटीज़ वाले के लिए मिठाई": [],
+"kw:दिवाली से पहले घर की सफ़ाई": [],
+"kw:पापा की दवाई कब देनी है": [],
+"kw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"kw:महीने का बजट कैसे बनाएँ": [],
+"kw:राजमा कितनी देर भिगोना चाहिए": [],
+"kw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"kw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"kw:മാല": [],
+"kw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"kw:我怎么用动态规划求背包问题": [],
+"kw:数据结构": [],
+"kw:數據庫索引": [],
+"kw:缓存穿透": [],
+"kw:虚拟内存缺页是怎么回事": [],
+"ph:KSRTC ticket cancel cheythal refund kittumo": [],
+"ph:Kerala fish curry with kudampuli": [],
+"ph:bike ka mileage kaise badhaye": [],
+"ph:biryani recipe": [],
+"ph:bonsai pruning schedule": [],
+"ph:cache that throws out the least recently used entry": [],
+"ph:conditions for processes getting stuck waiting on each other forever": [],
+"ph:git rebase 冲突": [],
+"ph:good answer for tell me about yourself": [],
+"ph:graph BFS DFS hindi mein": [],
+"ph:gym workout thudakkakkarkku": [],
+"ph:how do I pick items to get the most value without crossing a weight limit": [],
+"ph:innale njan enthokke kandu": [],
+"ph:model memorises the training data and fails on new data": [],
+"ph:my most recent mock interview": [],
+"ph:n-en-001": [],
+"ph:playbook": [],
+"ph:puttu recipe": [],
+"ph:recursion samjhao base case": [],
+"ph:running plan for a complete beginner": [],
+"ph:semester padikkan ulla timetable": [],
+"ph:teaching amma to video call": [],
+"ph:the latest biryani video I watched": [],
+"ph:things to check before signing a rental agreement": [],
+"ph:two pointers": [],
+"ph:what may cause memory leaks": [],
+"ph:zebra": [],
+"ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
+"ph:छुट्टी के लिए आवेदन पत्र": [],
+"ph:डायनामिक प्रोग्रामिंग क्या है": [],
+"ph:डायबिटीज़ वाले के लिए मिठाई": [],
+"ph:दिवाली से पहले घर की सफ़ाई": [],
+"ph:पापा की दवाई कब देनी है": [],
+"ph:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [],
+"ph:महीने का बजट कैसे बनाएँ": [],
+"ph:राजमा कितनी देर भिगोना चाहिए": [],
+"ph:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
+"ph:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
+"ph:മാല": [],
+"ph:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"ph:我怎么用动态规划求背包问题": [],
+"ph:数据结构": [],
+"ph:數據庫索引": [],
+"ph:缓存穿透": [],
+"ph:虚拟内存缺页是怎么回事": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:1": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:3": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:4": [],
+"phon:KSRTC ticket cancel cheythal refund kittumo:5": [],
+"phon:Kerala fish curry with kudampuli:0": [],
+"phon:Kerala fish curry with kudampuli:1": [],
+"phon:Kerala fish curry with kudampuli:2": [],
+"phon:Kerala fish curry with kudampuli:3": [],
+"phon:bike ka mileage kaise badhaye:0": [],
+"phon:bike ka mileage kaise badhaye:1": [],
+"phon:bike ka mileage kaise badhaye:2": [],
+"phon:bike ka mileage kaise badhaye:3": [],
+"phon:bike ka mileage kaise badhaye:4": [],
+"phon:biryani recipe:0": [],
+"phon:biryani recipe:1": [],
+"phon:bonsai pruning schedule:0": [],
+"phon:bonsai pruning schedule:1": [],
+"phon:bonsai pruning schedule:2": [],
+"phon:cache that throws out the least recently used entry:0": [],
+"phon:cache that throws out the least recently used entry:1": [],
+"phon:cache that throws out the least recently used entry:2": [],
+"phon:cache that throws out the least recently used entry:3": [],
+"phon:cache that throws out the least recently used entry:4": [],
+"phon:cache that throws out the least recently used entry:5": [],
+"phon:cache that throws out the least recently used entry:6": [],
+"phon:conditions for processes getting stuck waiting on each other forever:0": [],
+"phon:conditions for processes getting stuck waiting on each other forever:1": [],
+"phon:conditions for processes getting stuck waiting on each other forever:2": [],
+"phon:conditions for processes getting stuck waiting on each other forever:3": [],
+"phon:conditions for processes getting stuck waiting on each other forever:4": [],
+"phon:conditions for processes getting stuck waiting on each other forever:5": [],
+"phon:conditions for processes getting stuck waiting on each other forever:6": [],
+"phon:conditions for processes getting stuck waiting on each other forever:7": [],
+"phon:git rebase 冲突:0": [],
+"phon:git rebase 冲突:1": [],
+"phon:good answer for tell me about yourself:0": [],
+"phon:good answer for tell me about yourself:1": [],
+"phon:good answer for tell me about yourself:2": [],
+"phon:graph BFS DFS hindi mein:0": [],
+"phon:graph BFS DFS hindi mein:1": [],
+"phon:graph BFS DFS hindi mein:2": [],
+"phon:graph BFS DFS hindi mein:3": [],
+"phon:graph BFS DFS hindi mein:4": [],
+"phon:gym workout thudakkakkarkku:0": [],
+"phon:gym workout thudakkakkarkku:1": [],
+"phon:gym workout thudakkakkarkku:2": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:0": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:1": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:2": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:3": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:4": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:5": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:6": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:7": [],
+"phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:innale njan enthokke kandu:0": [],
+"phon:innale njan enthokke kandu:1": [],
+"phon:innale njan enthokke kandu:2": [],
+"phon:innale njan enthokke kandu:3": [],
+"phon:model memorises the training data and fails on new data:0": [],
+"phon:model memorises the training data and fails on new data:1": [],
+"phon:model memorises the training data and fails on new data:2": [],
+"phon:model memorises the training data and fails on new data:3": [],
+"phon:model memorises the training data and fails on new data:4": [],
+"phon:model memorises the training data and fails on new data:5": [],
+"phon:my most recent mock interview:0": [],
+"phon:my most recent mock interview:1": [],
+"phon:my most recent mock interview:2": [],
+"phon:my most recent mock interview:3": [],
+"phon:n-en-001:0": [],
+"phon:n-en-001:1": [],
+"phon:n-en-001:2": [],
+"phon:playbook:0": [],
+"phon:puttu recipe:0": [],
+"phon:puttu recipe:1": [],
+"phon:recursion samjhao base case:0": [],
+"phon:recursion samjhao base case:1": [],
+"phon:recursion samjhao base case:2": [],
+"phon:recursion samjhao base case:3": [],
+"phon:running plan for a complete beginner:0": [],
+"phon:running plan for a complete beginner:1": [],
+"phon:running plan for a complete beginner:2": [],
+"phon:running plan for a complete beginner:3": [],
+"phon:semester padikkan ulla timetable:0": [],
+"phon:semester padikkan ulla timetable:1": [],
+"phon:semester padikkan ulla timetable:2": [],
+"phon:semester padikkan ulla timetable:3": [],
+"phon:teaching amma to video call:0": [],
+"phon:teaching amma to video call:1": [],
+"phon:teaching amma to video call:2": [],
+"phon:teaching amma to video call:3": [],
+"phon:the latest biryani video I watched:0": [],
+"phon:the latest biryani video I watched:1": [],
+"phon:the latest biryani video I watched:2": [],
+"phon:the latest biryani video I watched:3": [],
+"phon:things to check before signing a rental agreement:0": [],
+"phon:things to check before signing a rental agreement:1": [],
+"phon:things to check before signing a rental agreement:2": [],
+"phon:things to check before signing a rental agreement:3": [],
+"phon:things to check before signing a rental agreement:4": [],
+"phon:things to check before signing a rental agreement:5": [],
+"phon:two pointers:0": [],
+"phon:what may cause memory leaks:0": [],
+"phon:what may cause memory leaks:1": [],
+"phon:what may cause memory leaks:2": [],
+"phon:what may cause memory leaks:3": [],
+"phon:zebra:0": [],
+"phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
+"phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
+"phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
+"phon:छुट्टी के लिए आवेदन पत्र:0": [],
+"phon:छुट्टी के लिए आवेदन पत्र:1": [],
+"phon:छुट्टी के लिए आवेदन पत्र:2": [],
+"phon:डायनामिक प्रोग्रामिंग क्या है:0": [],
+"phon:डायनामिक प्रोग्रामिंग क्या है:1": [],
+"phon:डायबिटीज़ वाले के लिए मिठाई:0": [],
+"phon:डायबिटीज़ वाले के लिए मिठाई:1": [],
+"phon:दिवाली से पहले घर की सफ़ाई:0": [],
+"phon:दिवाली से पहले घर की सफ़ाई:1": [],
+"phon:दिवाली से पहले घर की सफ़ाई:2": [],
+"phon:दिवाली से पहले घर की सफ़ाई:3": [],
+"phon:पापा की दवाई कब देनी है:0": [],
+"phon:पापा की दवाई कब देनी है:1": [],
+"phon:पापा की दवाई कब देनी है:2": [],
+"phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:0": [],
+"phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:1": [],
+"phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:2": [],
+"phon:महीने का बजट कैसे बनाएँ:0": [],
+"phon:महीने का बजट कैसे बनाएँ:1": [],
+"phon:महीने का बजट कैसे बनाएँ:2": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:0": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:1": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:2": [],
+"phon:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:0": [],
+"phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:1": [],
+"phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:2": [],
+"phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:0": [],
+"phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [],
+"phon:മാല:0": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:0": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:2": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
+"phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:0": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:1": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:2": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:3": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:4": [],
+"phw:KSRTC ticket cancel cheythal refund kittumo:5": [],
+"phw:Kerala fish curry with kudampuli:0": [],
+"phw:Kerala fish curry with kudampuli:2": [],
+"phw:Kerala fish curry with kudampuli:3": [],
+"phw:bike ka mileage kaise badhaye:2": [],
+"phw:bike ka mileage kaise badhaye:3": [],
+"phw:bike ka mileage kaise badhaye:4": [],
+"phw:biryani recipe:0": [],
+"phw:biryani recipe:1": [],
+"phw:bonsai pruning schedule:0": [],
+"phw:bonsai pruning schedule:1": [],
+"phw:bonsai pruning schedule:2": [],
+"phw:cache that throws out the least recently used entry:1": [],
+"phw:cache that throws out the least recently used entry:3": [],
+"phw:cache that throws out the least recently used entry:4": [],
+"phw:cache that throws out the least recently used entry:5": [],
+"phw:cache that throws out the least recently used entry:6": [],
+"phw:conditions for processes getting stuck waiting on each other forever:0": [],
+"phw:conditions for processes getting stuck waiting on each other forever:1": [],
+"phw:conditions for processes getting stuck waiting on each other forever:2": [],
+"phw:conditions for processes getting stuck waiting on each other forever:3": [],
+"phw:conditions for processes getting stuck waiting on each other forever:4": [],
+"phw:conditions for processes getting stuck waiting on each other forever:6": [],
+"phw:conditions for processes getting stuck waiting on each other forever:7": [],
+"phw:git rebase 冲突:1": [],
+"phw:good answer for tell me about yourself:1": [],
+"phw:good answer for tell me about yourself:2": [],
+"phw:graph BFS DFS hindi mein:0": [],
+"phw:graph BFS DFS hindi mein:3": [],
+"phw:graph BFS DFS hindi mein:4": [],
+"phw:gym workout thudakkakkarkku:1": [],
+"phw:gym workout thudakkakkarkku:2": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:0": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:1": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:3": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:5": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:6": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:7": [],
+"phw:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phw:innale njan enthokke kandu:0": [],
+"phw:innale njan enthokke kandu:1": [],
+"phw:innale njan enthokke kandu:2": [],
+"phw:innale njan enthokke kandu:3": [],
+"phw:model memorises the training data and fails on new data:0": [],
+"phw:model memorises the training data and fails on new data:1": [],
+"phw:model memorises the training data and fails on new data:2": [],
+"phw:model memorises the training data and fails on new data:4": [],
+"phw:my most recent mock interview:0": [],
+"phw:my most recent mock interview:1": [],
+"phw:my most recent mock interview:2": [],
+"phw:my most recent mock interview:3": [],
+"phw:playbook:0": [],
+"phw:puttu recipe:1": [],
+"phw:recursion samjhao base case:0": [],
+"phw:recursion samjhao base case:1": [],
+"phw:running plan for a complete beginner:0": [],
+"phw:running plan for a complete beginner:1": [],
+"phw:running plan for a complete beginner:2": [],
+"phw:running plan for a complete beginner:3": [],
+"phw:semester padikkan ulla timetable:0": [],
+"phw:semester padikkan ulla timetable:1": [],
+"phw:semester padikkan ulla timetable:3": [],
+"phw:teaching amma to video call:0": [],
+"phw:teaching amma to video call:2": [],
+"phw:the latest biryani video I watched:0": [],
+"phw:the latest biryani video I watched:1": [],
+"phw:the latest biryani video I watched:2": [],
+"phw:the latest biryani video I watched:3": [],
+"phw:things to check before signing a rental agreement:0": [],
+"phw:things to check before signing a rental agreement:1": [],
+"phw:things to check before signing a rental agreement:2": [],
+"phw:things to check before signing a rental agreement:3": [],
+"phw:things to check before signing a rental agreement:4": [],
+"phw:things to check before signing a rental agreement:5": [],
+"phw:two pointers:0": [],
+"phw:what may cause memory leaks:1": [],
+"phw:what may cause memory leaks:2": [],
+"phw:what may cause memory leaks:3": [],
+"phw:zebra:0": [],
+"phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
+"phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
+"phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
+"phw:छुट्टी के लिए आवेदन पत्र:0": [],
+"phw:छुट्टी के लिए आवेदन पत्र:1": [],
+"phw:छुट्टी के लिए आवेदन पत्र:2": [],
+"phw:डायनामिक प्रोग्रामिंग क्या है:0": [],
+"phw:डायनामिक प्रोग्रामिंग क्या है:1": [],
+"phw:डायबिटीज़ वाले के लिए मिठाई:0": [],
+"phw:डायबिटीज़ वाले के लिए मिठाई:1": [],
+"phw:दिवाली से पहले घर की सफ़ाई:0": [],
+"phw:दिवाली से पहले घर की सफ़ाई:1": [],
+"phw:दिवाली से पहले घर की सफ़ाई:3": [],
+"phw:पापा की दवाई कब देनी है:1": [],
+"phw:पापा की दवाई कब देनी है:2": [],
+"phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:0": [],
+"phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:1": [],
+"phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:2": [],
+"phw:महीने का बजट कैसे बनाएँ:0": [],
+"phw:महीने का बजट कैसे बनाएँ:1": [],
+"phw:महीने का बजट कैसे बनाएँ:2": [],
+"phw:राजमा कितनी देर भिगोना चाहिए:0": [],
+"phw:राजमा कितनी देर भिगोना चाहिए:1": [],
+"phw:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:0": [],
+"phw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:1": [],
+"phw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:2": [],
+"phw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [],
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": []
+}
+}
