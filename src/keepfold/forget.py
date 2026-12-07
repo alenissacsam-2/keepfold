@@ -472,8 +472,8 @@ def _phrases(text: str, pairs: bool = True) -> set[str]:
 # a word character: \w, the hyphen and the combining marks of Indic scripts (Devanagari to
 # Malayalam) that \w leaves out ("शर्मा" ends in a vowel sign); a name must not match inside a longer
 # word
-WORD = "[\\w\\-̀-ͯऀ-෿]"
-CJK = re.compile("[぀-ヿ㐀-鿿]")  # no spaces between words: no edge to check
+WORD = "[\\w\\-\u0300-\u036f\u0900-\u0dff]"
+CJK = re.compile("[\u3040-\u30ff\u3400-\u9fff]")  # no spaces between words: no edge to check
 
 
 def _edge(c: str) -> bool:

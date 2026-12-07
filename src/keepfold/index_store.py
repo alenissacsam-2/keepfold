@@ -806,7 +806,7 @@ class IndexStore:
         pages sweeps ~900). A phrase with no needle at all makes every row a candidate."""
         # as forget's `_edge`: no edge on CJK, which has no spaces between words (a looser
         # needle than the caller's pattern is fine; a stricter one would lose a row)
-        edge = re.compile(r"(?![぀-ヿ㐀-鿿])[\w-]")
+        edge = re.compile(r"(?![\u3040-\u30ff\u3400-\u9fff])[\w-]")
         words: dict[str, str] = {}  # needle -> the lookahead its end needs ("" for none)
         for p in phrases:
             norm = " ".join(p.casefold().split())
