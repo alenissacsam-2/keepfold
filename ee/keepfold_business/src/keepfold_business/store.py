@@ -70,7 +70,6 @@ CREATE INDEX IF NOT EXISTS grants_principal ON grants(principal);
 
 _READY: set[Path] = set()
 _ready_lock = threading.Lock()
-local_bumps = 0  # policy_gen bumps made by this process: lets caches drop at once, no query
 
 
 def now() -> str:
@@ -117,7 +116,6 @@ class Store:
     @contextmanager
     def tx(self, bump: bool = False) -> Iterator[sqlite3.Connection]:
         """One write transaction (BEGIN IMMEDIATE); `bump` raises policy_gen inside it."""
-        global local_bumps
         with closing(self._con()) as con:
             con.execute("BEGIN IMMEDIATE")
             try:
@@ -129,8 +127,6 @@ class Store:
                 if con.in_transaction:
                     con.execute("ROLLBACK")
                 raise
-        if bump:
-            local_bumps += 1
 
     # ---- settings, policy_gen ---------------------------------------------------------------
 

@@ -7,8 +7,8 @@ while the kill switch is on. Raw tokens are never logged or stored; `secret_rule
 pasted into a note.
 
 `Verifier` is what the server asks on each request: `verify` with a cache of TTL seconds that any
-policy change made in this process drops at once, so a revoke, disable or kill applies on the
-next call here and within TTL from another process (the CLI), meeting G2 (under 10 s, target 1 s).
+policy change (policy_gen, read from team.db on each call) drops at once, so a revoke, disable or
+kill applies on the next call, from this process or another (the CLI), meeting G2.
 It is also the MCP SDK's `TokenVerifier`."""
 
 from __future__ import annotations
@@ -161,15 +161,22 @@ class Verifier:
 
     def principal(self, raw: str, resource: str | None = None) -> Principal:
         key = (_hash(raw) if isinstance(raw, str) else "", resource)
+        # policy_gen is read from team.db on every call (one row): a revoke, disable or kill made
+        # by ANOTHER process (the CLI) bumps it, so a cached token is never trusted past it.
+        # The TTL only bounds what no bump covers (an expiry passing, an app's token rotating).
+        try:
+            gen = self.store.gen()
+        except sqlite3.Error as e:
+            raise Denied("policy") from e
         hit = self._hits.get(key)
-        if hit and hit[1] == storemod.local_bumps and time.monotonic() < hit[0]:
+        if hit and hit[1] == gen and time.monotonic() < hit[0]:
             return hit[2]
         self._hits.pop(key, None)
         if len(self._hits) > MAX_HITS:  # the resource half comes from the Host header (any port)
             self._hits.clear()
-        bumps = storemod.local_bumps
         p = verify(self.store, raw, resource)
-        self._hits[key] = (time.monotonic() + self.ttl, bumps, p)
+        # gen was read before verify: a bump in between makes this entry stale at once
+        self._hits[key] = (time.monotonic() + self.ttl, gen, p)
         return p
 
     async def verify_token(self, token: str, resource: str | None = None) -> AccessToken | None:

@@ -1,10 +1,10 @@
 """The team server's MCP mount and prime-hook relay (design §1.3, §1.5, §6.2, §8 B7).
 
 `/mcp` (streamable HTTP) and `/api/team/hook` take `Authorization: Bearer kft_…`. Each request:
-1. the token is checked (`tokens.Verifier`: team.db, a 1 s cache any local change drops); unknown,
-   expired, revoked, a disabled user or the kill switch → 401 with `WWW-Authenticate` (naming the
-   OAuth resource metadata, so an app can sign in by browser: oauth.py), and a rate-limited
-   `auth.fail` audit record;
+1. the token is checked (`tokens.Verifier`: team.db, a 1 s cache that any policy change, from
+   any process, drops); unknown, expired, revoked, a disabled user or the kill switch → 401 with
+   `WWW-Authenticate` (naming the OAuth resource metadata, so an app can sign in by browser:
+   oauth.py), and a rate-limited `auth.fail` audit record;
 2. `policy.view_for` gives the View (an error → 403);
 3. the rest runs inside `seams.acting_as(Caller(principal, view))`.
 

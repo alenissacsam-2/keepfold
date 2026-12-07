@@ -36,6 +36,8 @@ from gate_kit import (
     tree_text,
 )
 
+from keepfold._proc import NO_WINDOW
+
 pytestmark = pytest.mark.team_gate
 
 
@@ -235,8 +237,46 @@ def test_t4_revoke_mid_stream(world):
     a = world.mcp("a")
     assert a.call("keepfold_find", query="anything").status == 200
     subprocess.run([sys.executable, "-c", code, str(world.root), world.ids["a"]], check=True,
-                   timeout=60)
+                   timeout=60, creationflags=NO_WINDOW)
     refused_fast(a)
+
+
+_OTHER = {  # what the CLI runs in its own process (the app's revoke listeners never fire there)
+    "kill": "tokens.kill(Store(Path(sys.argv[1])), True, sys.argv[2])",
+    "revoke": "tokens.revoke(Store(Path(sys.argv[1])), token_id=sys.argv[2], by='cli')"}
+
+
+@pytest.mark.parametrize("how", ["kill", "revoke"])
+def test_t4_other_process_change_refuses_at_once_before_any_session_work(
+        team_root, team_cfg, https_app, monkeypatch, how):
+    """The losing order, forced: the token cache would still be valid (ttl 60 s, far past the
+    1 s default) and the session reaper has already torn the session down. Auth must still answer
+    first with 401/403 (never 404 "Session not found"), and a fresh initialize must get no
+    session and no result."""
+    from keepfold_business import mcp_mount, tokens
+    regs, ttl_init = [], tokens.Verifier.__init__
+    reg_init = mcp_mount.Registry.__init__
+    monkeypatch.setattr(tokens.Verifier, "__init__", lambda s, st, ttl=60.0: ttl_init(s, st, ttl))
+    monkeypatch.setattr(mcp_mount.Registry, "__init__",
+                        lambda s, *a, **k: (reg_init(s, *a, **k), regs.append(s))[0])
+    w = build_world(team_root, team_cfg, https_app)
+    a = w.mcp("a")
+    assert a.call("keepfold_find", query="anything").status == 200  # open session, warm cache
+    arg = w.ids["a"] if how == "kill" else w.token_ids["a"]
+    code = ("import sys; from pathlib import Path; from keepfold_business import tokens\n"
+            f"from keepfold_business.store import Store\n{_OTHER[how]}\n")
+    subprocess.run([sys.executable, "-c", code, str(w.root), arg], check=True, timeout=60,
+                   creationflags=NO_WINDOW)
+    for r in regs:  # the session is gone before the next call (the sweep job may win: same state)
+        r.sweep()
+    assert sum(len(r) for r in regs) == 0
+    got = a.call("keepfold_find", query="anything")
+    assert got.status in (401, 403), got.body
+    fresh = Mcp(w.client, w.tokens["a"], instance="gate-fresh")
+    out = fresh.post("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                    "clientInfo": {"name": "claude-ai", "version": "1"}})
+    assert out.status in (401, 403) and fresh.session is None and '"result"' not in out.body
+    assert sum(len(r) for r in regs) == 0  # and it built no server for the refused credential
 
 
 def test_t4_a_removed_grant_applies_on_the_next_call(world):
