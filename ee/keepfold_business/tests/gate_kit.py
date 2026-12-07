@@ -496,7 +496,9 @@ def tree_text(root: Path, skip: tuple[str, ...] = ("key",)) -> str:
     """Every readable file under `root` as one string, for scanning after the probes ran."""
     parts = []
     for p in sorted(root.rglob("*")):
-        if p.is_file() and p.name not in skip and ".git" not in p.parts:
+        # -shm is SQLite's shared-memory index: Windows locks it while a connection is open
+        if (p.is_file() and p.name not in skip and not p.name.endswith("-shm")
+                and ".git" not in p.parts):
             try:
                 parts.append(p.read_bytes().decode("utf-8", "replace"))
             except OSError:

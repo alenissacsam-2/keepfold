@@ -60,8 +60,9 @@ def read_events(w):
 
 
 def tree_text(path):
+    # -shm is SQLite's shared-memory index: Windows locks it while a connection is open
     return "\n".join(p.read_bytes().decode("utf-8", "replace") for p in sorted(path.rglob("*"))
-                     if p.is_file())
+                     if p.is_file() and not p.name.endswith("-shm"))
 
 
 def refused(fn) -> bool:
