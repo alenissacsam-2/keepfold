@@ -376,6 +376,16 @@ class Store:
             return con.execute("UPDATE shares SET revoked_at=?, revoked_by=? WHERE id=? AND "
                                "revoked_at IS NULL", (now(), by, share_id)).rowcount > 0
 
+    def shares_revoke_page(self, space: str, pages: list[str], by: str) -> int:
+        """Revoke every live link to these pages of `space` (a forgotten page: a page later made
+        under the same id must not show under an old link). How many."""
+        if not pages:
+            return 0
+        with self.tx() as con:
+            return con.execute(
+                "UPDATE shares SET revoked_at=?, revoked_by=? WHERE space=? AND revoked_at IS NULL "
+                f"AND page IN ({', '.join('?' * len(pages))})", (now(), by, space, *pages)).rowcount
+
     def shares_prune(self, before: str) -> int:
         """Delete links that expired or were revoked before `before`."""
         with self.tx() as con:

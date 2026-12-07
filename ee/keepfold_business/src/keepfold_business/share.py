@@ -47,6 +47,7 @@ from keepfold_business.web_member import Refuse, endpoint, indexes, plain, text
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")  # token_urlsafe(32)
 KEEP_DAYS = 30  # a dead link's row stays this long (the creator's list shows it), then it is pruned
 LINE_MAX = 20_000
+NO_STORE = {"cache-control": "no-store", "referrer-policy": "no-referrer"}  # the server's CSP joins
 
 
 def _h(raw: str) -> str:
@@ -139,7 +140,7 @@ def _policy_set(request, p, view, body):
 # ---- open (no sign-in) -----------------------------------------------------------------------
 
 def _gone() -> Response:
-    return PlainTextResponse("Not found.", 404)
+    return PlainTextResponse("Not found.", 404, NO_STORE)
 
 
 def _narrow(root, cur: View, sid: str) -> Caller:
@@ -177,11 +178,12 @@ def _open_page(root, token: str) -> Response:
     title = html.escape(render_plain(out["title"], 200))
     return HTMLResponse(
         f'<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
-        f"<title>{title}</title><h1>{title}</h1>{body}")  # the server adds the headers
+        f"<title>{title}</title><h1>{title}</h1>{body}", headers=NO_STORE)
 
 
 async def _open(request: Request) -> Response:
-    if not web_auth.limiter.allow(web_auth._ip(request)):
+    # its own key per address: opens never use up the sign-in budget, nor sign-ins the opens'
+    if not web_auth.limiter.allow("share:" + (web_auth._ip(request) or "-")):
         return PlainTextResponse("Too many attempts. Wait a few minutes.", 429)
     return await run_in_threadpool(_open_page, request.app.state.root,
                                    request.path_params["token"])

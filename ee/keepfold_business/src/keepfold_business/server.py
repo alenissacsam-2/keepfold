@@ -84,8 +84,10 @@ class _Guard:
             nonlocal started, status
             if msg["type"] == "http.response.start":
                 started, status = True, msg["status"]
-                h = [(k, v) for k, v in msg.get("headers", []) if k.lower() not in HEADERS]
-                msg = {**msg, "headers": h + [(k.encode(), v.encode()) for k, v in HEADERS.items()]}
+                h = list(msg.get("headers", []))  # ASGI names are bytes: compare bytes to bytes
+                have = {k.lower() for k, _ in h}  # a header the route set itself stays as it is
+                msg = {**msg, "headers": h + [(k.encode(), v.encode()) for k, v in HEADERS.items()
+                                              if k.encode() not in have]}
             await send(msg)
 
         declared = next((v for k, v in scope["headers"] if k == b"content-length"), b"0")

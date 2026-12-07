@@ -121,6 +121,26 @@ def test_the_open_carries_the_security_headers(w):
         assert r.headers["cache-control"] == "no-store"
 
 
+def test_one_cache_control_and_one_referrer_policy_whoever_sets_them(w, https_app):
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route
+    turn_on(w)
+    for r in (opened(w, link(w)["token"]), the_404(w)):
+        assert r.headers.get_list("cache-control") == ["no-store"]
+        assert r.headers.get_list("referrer-policy") == ["no-referrer"]
+        assert len(r.headers.get_list("content-security-policy")) == 1
+    own = {"Cache-Control": "private", "referrer-policy": "same-origin", "x-own": "1"}
+    c = https_app([Route("/own", lambda r: PlainTextResponse("x", headers=own)),
+                   Route("/plain", lambda r: PlainTextResponse("x"))])
+    r = c.get("/own")  # a route's own header stays as it set it; the missing ones are added
+    assert r.headers.get_list("cache-control") == ["private"]
+    assert r.headers.get_list("referrer-policy") == ["same-origin"] and r.headers["x-own"] == "1"
+    assert len(r.headers.get_list("content-security-policy")) == 1
+    r = c.get("/plain")
+    assert r.headers.get_list("cache-control") == ["no-store"]
+    assert r.headers.get_list("referrer-policy") == ["no-referrer"]
+
+
 def test_a_life_past_the_policy_maximum_is_refused(w):
     turn_on(w, 3)
     for days in (4, 0, -1, True, "2", 1.5):
@@ -192,6 +212,32 @@ def test_a_dead_link_reads_like_an_unknown_token(w, kill):
     assert (dead.status_code, dead.text) == (unknown.status_code, unknown.text)
     assert (dead.status_code, dead.text) == (404, "Not found.")
     assert CANARIES["hr_title"] not in dead.text
+
+
+def test_a_forgotten_page_made_again_under_the_same_id_does_not_show_under_the_old_link(w):
+    turn_on(w)
+    tok = link(w)["token"]
+    _forget(w, tok)
+    plant(spaces.space_root(w.root, "hr"), HR_PAGE, f"Merger plan {CANARIES['hr_title']}",
+          f"Again {CANARIES['hr_body']}", "again")
+    spaces.refresh(w.root)
+    assert call(w, "a", "GET", f"/api/team/read?ref={HR_REF}").status_code == 200  # it is back
+    dead, unknown = opened(w, tok), the_404(w)
+    assert (dead.status_code, dead.text) == (unknown.status_code, unknown.text)
+    assert dead.status_code == 404
+    assert call(w, "a", "GET", SHARE).json()["links"][0]["state"] == "revoked"
+    link(w)  # a new link to the new page is a new decision
+
+
+def test_revoke_page_only_touches_live_links_to_those_pages(w):
+    turn_on(w)
+    a, b = link(w), link(w, ref=f"@hr/{OTHER_PAGE}")
+    st = Store(w.root)
+    assert st.shares_revoke_page("hr", [HR_PAGE], "x") == 1
+    assert st.shares_revoke_page("hr", [HR_PAGE], "x") == 0  # already revoked
+    assert st.shares_revoke_page("hr", [], "x") == 0
+    assert st.shares_revoke_page("other", [OTHER_PAGE], "x") == 0
+    assert opened(w, a["token"]).status_code == 404 and opened(w, b["token"]).status_code == 200
 
 
 def test_turning_the_policy_back_on_brings_back_a_live_link(w):
@@ -289,6 +335,22 @@ def test_opens_are_rate_limited_per_address(w, monkeypatch):
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=3, window=60))
     assert [opened(w, tok).status_code for _ in range(5)] == [200, 200, 200, 429, 429]
     assert w.client.get("/s/" + "x" * 43).status_code == 429  # an unknown token counts too
+
+
+def _sign_in_attempt(w):
+    return w.client.post("/auth/login", headers={"Origin": "https://team.test"},
+                         json={"email": "a@firm.test", "password": "wrong-password-1"})
+
+
+def test_opens_and_sign_ins_have_separate_rate_limits(w, monkeypatch):
+    turn_on(w)
+    tok = link(w)["token"]
+    monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=2, window=60))
+    assert [opened(w, tok).status_code for _ in range(3)] == [200, 200, 429]
+    assert [_sign_in_attempt(w).status_code for _ in range(3)] == [401, 401, 429]  # own budget
+    monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=2, window=60))
+    assert [_sign_in_attempt(w).status_code for _ in range(3)] == [401, 401, 429]
+    assert [opened(w, tok).status_code for _ in range(3)] == [200, 200, 429]  # sign-ins spent none
 
 
 def test_the_audit_names_the_link_and_never_the_token_or_the_page(w):

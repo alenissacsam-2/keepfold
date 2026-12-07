@@ -147,6 +147,8 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
             notes += [] if other else r["notes"]
             left += [x for x in r["left"] if not (other and x.startswith(QUOTES))]
             hit.append(key)
+            if not key.startswith("u-"):  # share links to it die for good (share.py)
+                Store(root).shares_revoke_page(key, [pid.rsplit("/", 1)[-1]], view.user_id)
             audit.record(root, "forget.page", actor=view.user_id, via=via, space=key,
                          ids=[pid.rsplit("/", 1)[-1]],
                          meta={"removed": sum(r["removed"].values()),
@@ -394,6 +396,7 @@ def retention_pass(root, store) -> list[dict]:
                         gone.append(pid)
                     except VaultError as e2:
                         log.warning("retention: %s not removed: %s", sp["id"], e2.code)
+            store.shares_revoke_page(sp["id"], gone, "system")
             cut = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
             props = 0
             for p in queue._files(vault):
