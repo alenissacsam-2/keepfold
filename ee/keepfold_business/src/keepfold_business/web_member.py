@@ -220,7 +220,8 @@ def _attribution(st: Store, root, found) -> list[dict] | None:
 
 def _item(st: Store, r: dict) -> dict:
     return {"id": r["id"], "space": r["space"], "tool": r["tool"], "who": who(st, r["client"]),
-            "ts": r["ts"], "args": r["args"], "looks_like": r.get("looks_like", [])}
+            "ts": r["ts"], "args": r["args"], "looks_like": r.get("looks_like", []),
+            **({"conflicts": r["conflicts"]} if "conflicts" in r else {})}  # a steward's rows only
 
 
 def _queue(request, p, view, body):
@@ -327,9 +328,10 @@ def routes() -> list:
         + [Route("/api/team/queue", endpoint(
             _queue, lambda r: "steward:" + arg(r, "space")), methods=g)]
         + [Route(f"/api/team/queue/{name}", endpoint(_queue_act(fn)), methods=["POST"])
-           for name, fn in (("approve", lambda r, v, s, q, b: queue.approve(r, v, s, q,
-                                                                           b.get("edits"))),
-                            ("reject", lambda r, v, s, q, b: queue.reject(r, v, s, q)),
+           for name, fn in (("approve", lambda r, v, s, q, b: queue.approve(
+               r, v, s, q, b.get("edits"), b.get("reason"))),
+                            ("reject", lambda r, v, s, q, b: queue.reject(r, v, s, q,
+                                                                          b.get("reason"))),
                             ("undo", lambda r, v, s, q, b: queue.undo_approval(r, v, s, q)))])
 
 

@@ -16,6 +16,18 @@ it).
   stamp `<user-id>/<label>` as its client, so receipts attribute it to them and `undo_approval`
   can undo it. The steward may edit the call first.
 - `reject`: a steward.
+- conflicts: `propose` compares the lines a proposal would write with the target page's lines and
+  with the other open proposals for the same page (`review.opposed`: the same facts, one
+  negated or a comparative reversed; the same facts alone is a duplicate, no conflict) and stores
+  `conflicts` on the record as refs only (`{"with": <queue id>|"page"}`, never text: the other
+  proposal's text must go when that one is rejected). `pending` resolves them to the two
+  lines for the steward; `mine` never shows them. Every close and every cascade delete refreshes
+  the refs of the proposals left.
+- decisions: approving a proposal that has conflicts, or rejecting one (with a reason, or one
+  not already named by a recorded approval), logs a `decision_recorded` event (queue id, outcome,
+  the steward, the page, the other queue ids, keyed marks of the page lines involved, the steward's
+  optional reason; never a proposal's text) and, for a patch, one line under `## Decisions` of
+  the page. `decisions` folds them; team forget drops them with their page (`drop_decisions`).
 - `attribution`: a pure fold over the space's events (nothing stored) that says who proposed,
   who approved and on what day each current line of a page was written; `approve` records the
   hashes of the lines it wrote (never the text) in `queue_done` for it.
@@ -33,7 +45,8 @@ import json
 import re
 from pathlib import Path
 
-from keepfold import receipts, seams, taint, undo
+from keepfold import forget as core_forget
+from keepfold import receipts, review, seams, taint, undo
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError, scan_secrets
 from keepfold_business import audit, policy, spaces
@@ -49,6 +62,8 @@ EDITABLE = {"keepfold_add": ("title", "fields", "raw_text"),
             "keepfold_patch": ("target", "text")}
 TITLE_MAX, ARGS_MAX = 200, 20_000  # characters of a title, and of the whole call as JSON
 PER_PROPOSER, PER_SPACE = 25, 500
+REASON_MAX = 300  # characters of a steward's reason for a decision
+DECISION = "decision_recorded"
 _LABEL = re.compile(r"[^\w .@-]")
 _indexes: dict[Path, spaces.Indexes] = {}
 
@@ -212,17 +227,23 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
         rec = {"id": ev["id"], "tool": tool, "args": clean, "by": view.user_id, "client": stamp,
                "ts": ev["ts"], "looks_like": like}
         vault.write_text(vault.root / DIR / f"{ev['id']}.json", json.dumps(rec, ensure_ascii=False))
+        _refresh(vault, _group(rec))
     audit.record(root, "queue.propose", actor=view.user_id, via=_via(view), space=sid,
                  meta={"tool": tool})
     return {"id": ev["id"], "status": "queued", "looks_like": like}
 
 
 def pending(root, view, sid: str) -> list[dict]:
-    """The open proposals of `sid`, oldest first, with their text. Denied("policy") unless the
+    """The open proposals of `sid`, oldest first, with their text and `conflicts` ([{"with":
+    queue id|"page", "page"?, "yours", "line"}]: the line this proposal would write and the line
+    it opposes). Denied("policy") unless the
     View's user is a steward of the space."""
     path = _space(Path(root).resolve(), view, "steward", sid)
     with seams.acting_as(_caller(view)):
-        return _rows(sid, Vault(path))
+        vault = Vault(path)
+        rows = _rows(sid, vault)
+        return [{**r, "conflicts": conflicts_for(vault, r, rows) if r.get("conflicts") else []}
+                for r in rows]
 
 
 def mine(root, view) -> list[dict]:
@@ -234,7 +255,8 @@ def mine(root, view) -> list[dict]:
         except Denied:
             continue
         with seams.acting_as(_caller(view)):
-            out += [r for r in _rows(sid, Vault(path)) if r["by"] == view.user_id]
+            out += [{k: v for k, v in r.items() if k != "conflicts"}  # a steward's view only
+                    for r in _rows(sid, Vault(path)) if r["by"] == view.user_id]
     return sorted(out, key=lambda r: r["id"])
 
 
@@ -249,20 +271,30 @@ def _open(root, view, sid: str, qid) -> tuple[Vault, Path, dict] | None:
     return (vault, p, rec) if rec else None
 
 
-def _close(vault: Vault, p: Path, qid: str, result: str, view, **more) -> None:
+def _close(vault: Vault, p: Path, qid: str, result: str, view, rec: dict, **more) -> None:
     vault.remove(p)  # the text goes first: a crash after it leaves a queued event with no file
     _event(vault, "queue_done", {"ref": qid, "result": result, "by": view.user_id, **more},
            view.user_id)
+    _refresh(vault, _group(rec))
 
 
-def reject(root, view, sid: str, qid: str) -> dict:
-    """Delete proposal `qid` (its text is gone, not hidden) and close it. A steward only."""
+def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
+    """Delete proposal `qid` (its text is gone, not hidden) and close it. A steward only.
+    `reason` (one line, kept in the decision record) is optional; a proposal that has conflicts
+    leaves a decision record (see the module doc)."""
     root = Path(root).resolve()
+    reason, err = _reason(reason)
+    if err:
+        return err
     with seams.acting_as(_caller(view)):
         got = _open(root, view, sid, qid)
         if got is None:
             return NOT_FOUND
-        _close(got[0], got[1], qid, "rejected", view)
+        vault, p, rec = got
+        hits = conflicts_for(vault, rec, _rows(sid, vault))
+        _close(vault, p, qid, "rejected", view, rec)
+        if hits and (reason or not _lost(vault, qid)):
+            _decide(vault, view, rec, "rejected", hits, _page_of(rec), reason)
     audit.record(root, "queue.reject", actor=view.user_id, via=_via(view), space=sid)
     return {"ok": True, "id": qid, "status": "rejected"}
 
@@ -276,14 +308,19 @@ def _edited(tool: str, args: dict, edits) -> tuple[dict | None, dict | None]:
     return _clean(tool, {**args, **edits})
 
 
-def approve(root, view, sid: str, qid: str, edits: dict | None = None) -> dict:
+def approve(root, view, sid: str, qid: str, edits: dict | None = None,
+            reason: str | None = None) -> dict:
     """Run proposal `qid` as its proposer's app and close it. A steward only; `edits` (title,
     fields, raw_text for an add; target, text for a patch) replace those parts first. A call the
     core refuses (a duplicate title, a page that is gone) returns its error and the proposal
     stays queued: edit it, or reject it. Returns {"ok": True, "id", "result" (the tool's answer),
-    "events" (the write events, for `undo_approval`)}."""
+    "events" (the write events, for `undo_approval`)}. `reason` is optional, like `reject`'s; a
+    proposal that has conflicts leaves a decision record."""
     from keepfold.mcp_server import Keepfold
     root = Path(root).resolve()
+    reason, err = _reason(reason)
+    if err:
+        return err
     with seams.acting_as(_caller(view)):
         got = _open(root, view, sid, qid)
         if got is None:
@@ -292,6 +329,7 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None) -> dict:
         args, err = _edited(rec["tool"], rec["args"], edits)
         if err:
             return err
+        hits = conflicts_for(vault, rec, _rows(sid, vault))  # before the write adds its own line
         core = Keepfold(vault, "owner", build=None)
         core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
         core.sessions.client = rec["client"]  # the proposer's stamp: receipts name them
@@ -309,8 +347,11 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None) -> dict:
         final, orig = _written(rec["tool"], args), _written(rec["tool"], rec["args"])
         marks = (lambda ns: sorted(_hash(vault, page, n) for n in ns)) if isinstance(page, str) \
             else (lambda ns: [])
-        _close(vault, p, qid, "approved", view, events=made, lines=marks(final),
+        _close(vault, p, qid, "approved", view, rec, events=made, lines=marks(final),
                steward_lines=marks(final - orig))
+        if hits:
+            _decide(vault, view, rec, "approved", hits, page if isinstance(page, str) else None,
+                    reason)
     audit.record(root, "queue.approve", actor=view.user_id, via=_via(view), space=sid,
                  ids=[i for i in (out.get("id"),) if isinstance(i, str)],
                  meta={"tool": rec["tool"], "edited": bool(edits)})
@@ -320,8 +361,7 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None) -> dict:
 def _norm(line: str) -> str:
     """A line as the attribution matches it: no heading or list marker, no checkbox, whitespace
     collapsed, case folded."""
-    s = re.sub(r"^\s*(?:#+\s+|[-*+]\s+(?:\[[ xX]\]\s+)?)", "", line)
-    return " ".join(s.split()).casefold()
+    return " ".join(_plain(line).split()).casefold()
 
 
 def _hash(vault: Vault, page: str, line: str) -> str:
@@ -402,6 +442,170 @@ def attribution(vault: Vault, page_id: str) -> list[dict]:
     none = {"proposer": None, "approver": None, "day": None}
     return [{"line": ln, **held.get(_hash(vault, page_id, ln), none)}
             for ln in body.splitlines() if _norm(ln)]
+
+
+# ---- conflicts and decisions -----------------------------------------------------------------
+
+def _plain(line: str) -> str:
+    """A line with no heading, list marker or checkbox, trimmed; its case and spacing stay."""
+    return re.sub(r"^\s*(?:#+\s+|[-*+]\s+(?:\[[ xX]\]\s+)?)", "", line).strip()
+
+
+def _texts(rec: dict) -> list[str]:
+    """The lines a proposal would write, as people wrote them: an add's title, body and string
+    fields; an append's text. A set_field or a tick is no statement to compare."""
+    a = rec["args"]
+    if rec["tool"] == "keepfold_patch":
+        parts = [a.get("text")] if a.get("op") == "append_to_section" else []
+    else:
+        parts = [a.get("title"), a.get("raw_text"), *(a.get("fields") or {}).values()]
+    return [s for p in parts if isinstance(p, str) for ln in p.splitlines() if (s := _plain(ln))]
+
+
+def _bare(pid) -> str:
+    return str(pid).removesuffix(".md").rpartition("/")[2]
+
+
+def _page_of(rec: dict) -> str | None:
+    """The page id a patch edits; None for an add (its page does not exist yet)."""
+    return _bare(rec["args"].get("id")) if rec["tool"] == "keepfold_patch" else None
+
+
+def _group(rec: dict) -> tuple:
+    """Proposals that can contradict each other: appends to one page, or adds of one kind."""
+    return ("page", _page_of(rec)) if rec["tool"] == "keepfold_patch" else (
+        "add", rec["args"].get("kind"))
+
+
+def _pages(rec: dict) -> list[str]:
+    """The existing pages a proposal is compared with: the patch's page; an add's look-alikes."""
+    return [_page_of(rec)] if rec["tool"] == "keepfold_patch" else list(rec.get("looks_like") or [])
+
+
+def _clash(mine: list[str], theirs: list[str]) -> tuple[str, str] | None:
+    """The first (line of mine, line of theirs) that `review.opposed` calls opposite. Two lines
+    with the same facts are a copy, never a clash."""
+    return next(((a, b) for a in mine for b in theirs if review.opposed(a, b)), None)
+
+
+def conflicts_for(vault: Vault, rec: dict, rows: list[dict]) -> list[dict]:
+    """The conflicts of proposal `rec` now: the other open proposals `rows` of its group and the
+    page it edits (an add: its look-alikes) that say the opposite of one of its lines. Items
+    {"with": queue id|"page", "page"?, "yours", "line"}. Cheap, no model."""
+    mine, out = _texts(rec), []
+    if not mine:
+        return out
+    key = _group(rec)
+    for r in rows:
+        if r["id"] != rec["id"] and _group(r) == key and (c := _clash(mine, _texts(r))):
+            out.append({"with": r["id"], "yours": c[0], "line": c[1]})
+    for pid in _pages(rec):
+        if (body := _body(vault, pid)) is not None and (
+                c := _clash(mine, [t for ln in body.splitlines() if (t := _plain(ln))])):
+            out.append({"with": "page", "page": pid, "yours": c[0], "line": c[1]})
+            break
+    return out
+
+
+def _refresh(vault: Vault, key: tuple | None = None) -> None:
+    """Bring the stored `conflicts` refs (never text) of the open proposals in group `key` (None:
+    every group) level with `conflicts_for`; a record is rewritten only when its refs change.
+    shortcut: a record is read and rewritten without a lock; a close racing it in the same
+    instant could leave the closed file back. A lock per queue if that ever shows."""
+    got = [(p, r) for p in _files(vault) if (r := _load(vault, p))]
+    rows = [r for _, r in got]
+    for p, r in got:
+        if key is not None and _group(r) != key:
+            continue
+        want = [{"with": c["with"]} for c in conflicts_for(vault, r, rows)]
+        if want != (r.get("conflicts") or []) and p.is_file():
+            r = {k: v for k, v in r.items() if k != "conflicts"}
+            vault.write_text(p, json.dumps({**r, **({"conflicts": want} if want else {})},
+                                           ensure_ascii=False))
+
+
+def _reason(reason) -> tuple[str | None, dict | None]:
+    """(a steward's reason as one trimmed line, None) or (None, an error dict)."""
+    if reason in (None, ""):
+        return None, None
+    if not isinstance(reason, str):
+        return None, _err("invalid_argument", "The reason must be text.")
+    one = " ".join(reason.split())
+    if len(one) > REASON_MAX:
+        return None, _err("invalid_argument", f"The reason is over {REASON_MAX} characters.")
+    try:
+        scan_secrets(one)
+    except VaultError as e:
+        return None, _err(e.code, str(e))
+    return one or None, None
+
+
+def _decision_events(vault: Vault) -> list[dict]:
+    return [e for e in EventLog(vault).iter_events() if e.get("kind") == "log"
+            and isinstance(e.get("payload"), dict) and e["payload"].get("kind") == DECISION]
+
+
+def _lost(vault: Vault, qid: str) -> bool:
+    """Has a recorded approval already named `qid` as the proposal it won over?"""
+    return any(e["payload"].get("outcome") == "approved" and qid in e["payload"].get("others", ())
+               for e in _decision_events(vault))
+
+
+def _kind(vault: Vault, pid: str) -> str | None:
+    return next((k for k in KINDS if vault.path_for(k, pid).is_file()), None)
+
+
+def _decide(vault: Vault, view, rec: dict, outcome: str, hits: list[dict], page: str | None,
+            reason: str | None) -> None:
+    """Record the decision a steward made on a conflicting proposal: an event with the queue ids
+    and keyed marks of the page lines (never a proposal's text; the loser is only its queue id),
+    and for a patch one line under `## Decisions` of its page."""
+    others = sorted(h["with"] for h in hits if h["with"] != "page")
+    marks = sorted({_hash(vault, h["page"], h["line"]) for h in hits if h["with"] == "page"})
+    ev = _event(vault, DECISION, {"ref": rec["id"], "outcome": outcome, "by": view.user_id,
+                                  "page": page, "others": others, "page_lines": marks,
+                                  **({"reason": reason} if reason else {})}, view.user_id)
+    if rec["tool"] != "keepfold_patch" or not page or (kind := _kind(vault, page)) is None:
+        return  # an add's page stays as the approval made it: its undo needs it unchanged
+    versus = ", ".join(others) or ("the page's line" if marks else "")
+    line = (f"- {ev['day']}: {view.user_id} {outcome} proposal {rec['id']}"
+            + (f" {'over' if outcome == 'approved' else 'in favour of'} {versus}" if versus else "")
+            + (f": {reason}" if reason else ""))
+    heading = re.compile(r"^## Decisions\s*$", re.M)
+    with contextlib.suppress(VaultError):
+        vault.update_text(vault.path_for(kind, page), lambda t: t if heading.search(t)
+                          else t.rstrip("\n") + "\n\n## Decisions\n")
+        vault.append_to_section(kind, page, "Decisions", line)
+
+
+def decisions(vault: Vault, page_id: str | None = None) -> list[dict]:
+    """The recorded decisions of a space, oldest first (of one page when `page_id`): {"id", "day",
+    "ref", "outcome", "by", "page", "others", "page_lines", "reason"?}. A fold over its events.
+    Needs the caller's read context (`seams.acting_as`) and a passed read gate."""
+    want = _bare(page_id) if page_id else None
+    return [{"id": e["id"], "day": e["day"],
+             **{k: v for k, v in e["payload"].items() if k != "kind"}}
+            for e in _decision_events(vault) if want is None or e["payload"].get("page") == want]
+
+
+def drop_decisions(vault: Vault, pages) -> int:
+    """Team forget: the decision events about `pages` (ids) keep only their stamp. Runs before the
+    core's forget, which would otherwise scrub the page id out of them first. Events changed."""
+    ids = {_bare(p) for p in pages}
+
+    def fix(ev):
+        p = ev.get("payload") if isinstance(ev, dict) else None
+        if isinstance(p, dict) and p.get("kind") == DECISION and p.get("page") in ids:
+            return {**ev, "payload": {"kind": DECISION, "forgotten": True}}
+        return ev
+    return sum(core_forget._rewrite(vault, f, fix, (DECISION,))
+               for f in sorted((vault.root / "events").glob("*/*/*.jsonl")))
+
+
+def refresh(vault: Vault) -> None:
+    """Level every group's stored conflict refs after proposals were deleted (offboarding,
+    retention)."""
+    _refresh(vault)
 
 
 def undo_approval(root, view, sid: str, qid: str) -> dict:

@@ -123,6 +123,7 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
         for key, path in targets.items():
             try:
+                queue.drop_decisions(Vault(path), [pid])  # first: the core's sweep hides the id
                 r = core_forget.forget(Vault(path), pid)
             except VaultError as e:
                 if e.code not in ("unknown_id", "invalid_argument"):
@@ -225,6 +226,8 @@ def _drop_proposals(root: Path, who, result: str) -> int:
                 queue._event(vault, "queue_done", {"ref": qid, "result": result, "by": "system"},
                              "system")
                 n += 1
+        if n:
+            queue.refresh(vault)  # the proposals left lose their refs to the deleted ones
     return n
 
 
@@ -297,6 +300,7 @@ def retention_pass(root, store) -> list[dict]:
             old = _old_pages(vault, days)[:RETENTION_PAGES]
             try:  # one forget for the pass: one scrub of the index, one sweep of the stores
                 if old:
+                    queue.drop_decisions(vault, old)
                     core_forget.batch(vault, old)
                 gone = old
             except VaultError as e:  # a page gone meanwhile stops a batch: one by one, then
@@ -316,6 +320,8 @@ def retention_pass(root, store) -> list[dict]:
                     queue._event(vault, "queue_done", {"ref": p.stem, "result": "expired",
                                                        "by": "system"}, "system")
                     props += 1
+            if props:
+                queue.refresh(vault)
             if gone or props:
                 out.append({"space": sp["id"], "pages": len(gone), "proposals": props})
                 audit.record(root, "retention.pass", actor="system", via="job", space=sp["id"],
