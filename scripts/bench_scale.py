@@ -34,6 +34,8 @@
     clients      three proxies on one brain: its working set and private bytes against one
                  client's (Windows only)
     forget       forget 100 pages: time and leftover bytes in .keepfold (keepfold.index_store)
+    failover     kill the brain under a live proxy session: seconds to the next find that answers
+                 (keepfold.mcp_proxy)
   --pages 1000000 needs --tmp (or KEEPFOLD_BENCH_TMP) on D:; the generator streams its pages.
 
 To compare with an older checkout: `git archive <rev> src | tar -x -C build/old`, then run
@@ -821,6 +823,38 @@ def bench_brain(tmp: Path, pages: int, tmp_root: str | None) -> None:
     print(f"brain: pages={pages} cold_s={cold:.2f} warm_s={warm:.2f}")
 
 
+def _kill_tree(pid: int) -> None:
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        os.kill(pid, 9)
+
+
+def bench_failover(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    """R71 G2: kill the brain under a live proxy session; seconds from the kill to the next
+    keepfold_find that answers (the proxy starts a cold brain on the same store)."""
+    if not _need("failover", "brain_host", "mcp_proxy"):
+        return
+    root = _vault(tmp)
+    scale_vault(root, pages)
+    _child("baseline-build", _flags(root, tmp_root))
+    q = _queries(1)[0]
+    _, c = _first_find(root)
+    pid = _brain_pid()
+    assert pid, "the brain's discovery file is under ~/.keepfold/brains"
+    t = time.perf_counter()
+    _kill_tree(pid)
+    errors = 0
+    while "error" in (got := c.find(q)):  # one JSON-RPC error if the call raced the death
+        errors += 1
+        assert errors < 3, got
+    took = time.perf_counter() - t
+    assert "error" not in got["result"].get("structuredContent", {}), got
+    c.close()
+    print(f"failover: pages={pages} recovery_s={took:.2f} errors={errors}")
+
+
 def _stop_brain(root: Path) -> None:
     """Ask the brain the proxies started on `root` to yield and wait for it (it holds files in
     the temp HOME; left alone it runs 20 minutes)."""
@@ -886,7 +920,8 @@ def _check_big(pages: int, tmp_root: str | None) -> None:
 
 
 R71 = {"reopen": bench_reopen, "incremental": bench_incremental, "scan": bench_scan,
-       "brain": bench_brain, "clients": bench_clients, "forget": bench_forget}
+       "brain": bench_brain, "clients": bench_clients, "forget": bench_forget,
+       "failover": bench_failover}
 
 
 def main() -> None:
@@ -894,6 +929,7 @@ def main() -> None:
     ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once",
                                      "baseline", "baseline-build", "baseline-run", "reopen",
                                      "reopen-run", "incremental", "scan", "brain", "clients",
+                                     "failover",
                                      "forget", "forget-run"))
     ap.add_argument("--cap-gb", type=float, help="baseline: cap committed memory (Windows)")
     ap.add_argument("--queries", type=int, default=30, help="baseline: warm queries per kind")
@@ -947,7 +983,7 @@ def main() -> None:
         else:
             bench_browse(tmp, args.visits)
     finally:
-        if args.what in ("brain", "clients") and (tmp / "vault").is_dir():
+        if args.what in ("brain", "clients", "failover") and (tmp / "vault").is_dir():
             _stop_brain(tmp / "vault")
         if args.keep:
             print(f"kept at {tmp}")
