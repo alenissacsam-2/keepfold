@@ -3,10 +3,12 @@
 it is not a vault read (the one reach into a vault, a forget, goes through `cascade`, which does
 its own role checks and returns counts).
 
-Each change is audited here (`user.*`, `space.*`, `grant.*`, `license.install`, `kill.*` and token
-records come from `tokens`); `cascade.remove_user` and `cascade.forget` write their own records.
-An admin cannot change their own role or status, or remove themselves, so the team is never left
-without one.
+`policy` reads and sets which tools are off for an AI app (hooks.py enforces it; no page yet).
+
+Each change is audited here (`user.*`, `space.*`, `grant.*`, `policy.set`, `license.install`,
+`kill.*` and token records come from `tokens`); `cascade.remove_user` and `cascade.forget` write
+their own records. An admin cannot change their own role or status, or remove themselves, so the
+team is never left without one.
 
 A new person is invited: they take a seat at their first sign-in. With no sign-in provider
 (team.yaml `oidc` empty), adding them also returns a one-time sign-in link (`web_auth.invite_code`),
@@ -19,6 +21,7 @@ The kill switch also ends every web session, the admin's own included."""
 
 from __future__ import annotations
 
+import re
 import shutil
 import tempfile
 from datetime import UTC, datetime
@@ -34,6 +37,7 @@ from keepfold_business import (
     exports,
     license,
     oidc,
+    policy,
     rootbackup,
     spaces,
     tls,
@@ -200,6 +204,33 @@ def _ungrant(request, p, view, body):
     return {"ok": True}
 
 
+# ---- per-app tool policy ---------------------------------------------------------------------
+
+TOOL_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+APP_RE = re.compile(r"^[\x21-\x7e]{1,512}$")  # a client_id: printable ASCII, no spaces
+
+
+def _policy(request, p, view, body):
+    rules = store(request).app_policy_all()
+    return {"default": rules.get(policy.DEFAULT_APP), "apps": {
+        a: t for a, t in rules.items() if a != policy.DEFAULT_APP}}
+
+
+def _policy_set(request, p, view, body):
+    """`{"app": <client_id> | "default", "tools": [names] | null}`: turn those tools off for that
+    app (null removes its row; an empty list exempts the app from "default")."""
+    app, tools = body.get("app"), body.get("tools")
+    if not isinstance(app, str) or not APP_RE.match(app) or not (tools is None or (
+            isinstance(tools, list) and len(tools) <= 64 and all(
+                isinstance(t, str) and TOOL_RE.match(t) for t in tools))):
+        raise ValueError("policy")
+    store(request).app_policy_set(app, tools, p.user_id)
+    note(request.app.state.root, "policy.set", p.user_id, app=policy.app_tag(app),
+         count=None if tools is None else len(set(tools)),
+         tools=None if tools is None else ",".join(sorted(set(tools))))
+    return {"ok": True}
+
+
 # ---- tokens and the kill switch --------------------------------------------------------------
 
 def _tokens(request, p, view, body):
@@ -355,7 +386,8 @@ def routes() -> list:
              ("users/link", po, _user_link),
              ("spaces", g, _spaces), ("spaces", po, _space_add),
              ("spaces/retention", po, _retention), ("grants", po, _grant),
-             ("grants/remove", po, _ungrant), ("tokens", g, _tokens),
+             ("grants/remove", po, _ungrant), ("policy", g, _policy), ("policy", po, _policy_set),
+             ("tokens", g, _tokens),
              ("tokens/revoke", po, _token_revoke), ("kill", po, _kill), ("audit", g, _audit),
              ("audit/verify", g, _audit_verify), ("audit/export", po, _audit_export),
              ("exports", g, _exports), ("forget", po, _forget), ("license", g, _license),
