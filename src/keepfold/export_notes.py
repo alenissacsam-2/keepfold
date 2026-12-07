@@ -429,7 +429,7 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
         rows: list[tuple[str, str, str, dict, str]] = []  # (rel, kind, text, fields, id)
         for p in sorted(stage.rglob("*.md")):
             rel = p.relative_to(stage).as_posix()
-            if rel.split("/", 1)[0] not in FOLDERS:
+            if not any(rel.startswith(f + "/") for f in FOLDERS):
                 continue
             text = p.read_text(encoding="utf-8")
             try:
@@ -438,6 +438,7 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
             except ValueError:
                 got["unreadable"] += 1
         files: dict[str, bytes] = {}
+        tombs: list = []
         if fmt == "okf":
             for rel, kind, text, _, _ in rows:
                 files[rel] = _with_type(text, kind).encode("utf-8")
@@ -479,4 +480,5 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
             _write(dest / rel, data)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
-    return {**got, "dest": str(dest), "format": fmt, "pages": len(rows)}
+    return {"dest": str(dest), "format": fmt, "pages": len(rows), "private": got["private"],
+            "unreadable": got["unreadable"], "tombstones": len(tombs) if fmt == "mem" else 0}

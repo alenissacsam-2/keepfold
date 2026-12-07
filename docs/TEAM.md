@@ -338,7 +338,7 @@ keepfold business export gus@example.com --reason offboarding --root /srv/keepfo
 keepfold business export hr --format mem --root /srv/keepfold-team
 ```
 
-`--format` is `zip` (the default: the vault as it is), `okf` or `mem`. `okf` and `mem` are for handing a space to another tool or to a reviewer: the pages as Markdown that each have a `type` plus an index.md (`okf`), or a .mem bundle with a manifest, one line a page, the forget list as keyed hashes (never the forgotten text) and a CHECKSUMS file (`mem`). Both are still one zip in `server/exports/`, made after the same role check, and both leave private pages out. The audit record of an `okf` or `mem` export also names the format.
+`--format` is `zip` (the default: the vault as it is), `okf` or `mem`. `okf` and `mem` are for handing a space to another tool or to a reviewer: the pages as Markdown that each have a `type` plus an index.md (`okf`), or a .mem bundle with a manifest, one line a page, the forget list as keyed hashes (never the forgotten text) and a CHECKSUMS file (`mem`). Both are still one zip in `server/exports/`, made after the same role check, and both include private pages, as the zip does. The audit record of an `okf` or `mem` export also names the format.
 
 The first exports the shared space `hr` and also copies the zip to a new file, `hr.zip`. The zip stays in `server/exports/` for its 7 days either way. The second exports a person's personal space. For anyone but its owner, the person must be disabled or removed, and you must give a `--reason`, as on the pages. An admin never exports an active person's personal space. The command prints where the zip is. The audit trail records these as made by `cli`.
 

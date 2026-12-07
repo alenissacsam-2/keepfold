@@ -53,6 +53,18 @@ def test_everyone_else_is_refused_as_for_zip(w, fmt, who, sid):
     assert not (w.root / "server" / "exports").exists() or not exports.listing(w.root)
 
 
+@pytest.mark.parametrize("fmt", ["mem", "okf"])
+def test_private_pages_are_included_as_in_zip(w, fmt):
+    for vault, pid, word in ((spaces.space_root(w.root, "hr"), "hr-secret", "hrprivatecanary"),
+                             (spaces.ensure_personal(w.root, w.w), "own-secret", "ownprivate")):
+        (vault / "notes" / f"{pid}.md").write_text(
+            f'---\nid: "{pid}"\ntitle: "T"\nprivate: true\n---\n{word}\n', "utf-8")
+    assert "hrprivatecanary" in text(exports.space(w.root, w.view(w.stew), "hr", w.stew, fmt))[0]
+    z = exports.personal(w.root, w.view(w.w), w.w, "", fmt)
+    assert "ownprivate" in text(z)[0]
+    assert "ownprivate" in text(exports.personal(w.root, w.view(w.w), w.w, ""))[0]  # zip too
+
+
 def test_an_unknown_format_is_refused(w):
     with pytest.raises(policy.Denied):
         exports.space(w.root, w.view(w.stew), "hr", "x", "pdf")

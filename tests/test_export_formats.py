@@ -34,6 +34,7 @@ def _setup(root):
     _page(root, "notes/open.md", "---\ntitle: Open note\nzeta_custom: keep-me\n---\n"
           f"Public line.\nThe {FORGOT} line.\n")
     _page(root, "notes/typed.md", "---\ntitle: Typed\ntype: custom-type\n---\nbody\n")
+    _page(root, "archive/chats/chat-one.md", "---\ntitle: A chat\n---\nChat words.\n")
     v = Vault(root)
     tombstone.add(v, tombstone.phrases([FORGOT], [FORGOT]))
     return v
@@ -88,6 +89,8 @@ def test_okf_validates_and_keeps_the_rules(root, tmp_path):
     page = (dest / "notes" / "open.md").read_text(encoding="utf-8")
     assert _fm(page)["zeta_custom"] == "keep-me" and _fm(page)["type"] == "note"
     assert _fm((dest / "notes" / "typed.md").read_text(encoding="utf-8"))["type"] == "custom-type"
+    chat = (dest / "archive" / "chats" / "chat-one.md").read_text(encoding="utf-8")
+    assert _fm(chat)["type"] == "resource" and "chat-one.md" in (dest / "index.md").read_text()
     assert not list(tmp_path.glob(".okf-stage-*"))
 
 
@@ -101,6 +104,9 @@ def test_mem_validates_and_keeps_the_rules(root, tmp_path):
     by = {i["id"]: i for i in got["items"]}
     assert "diary" not in by and by["open"]["ext"]["zeta_custom"] == "keep-me"
     assert by["open"]["kind"] == "note" and by["open"]["title"] == "Open note"
+    assert by["chat-one"]["kind"] == "resource"
+    assert set(_export(v, tmp_path / "again", "mem")) == {
+        "dest", "format", "pages", "private", "unreadable", "tombstones"}
     assert got["tombs"] and all(t["id"] and t["forgotten_on"] for t in got["tombs"])
 
 

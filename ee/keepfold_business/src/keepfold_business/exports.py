@@ -54,7 +54,8 @@ def steward_of(root, view, sid: str) -> bool:
 def archive(root, path: Path, label: str, fmt: str = "zip") -> Path:
     """The zip of the vault at `path` in a fresh folder of server/exports; the caller has checked
     the role and runs this under the caller the vault's gate needs. `fmt` okf or mem: the core's
-    export of that one vault in that format (private pages left out), zipped, so `listing`,
+    export of that one vault in that format (private pages included, as in the zip: the caller
+    is role-checked and an eDiscovery export is complete), zipped, so `listing`,
     `expire` and the download keep working."""
     dest = Path(root) / "server" / "exports" / (
         f"{label}-{datetime.now(UTC):%Y%m%d-%H%M%S}-{secrets.token_hex(3)}")
@@ -63,7 +64,8 @@ def archive(root, path: Path, label: str, fmt: str = "zip") -> Path:
     now = datetime.now(UTC)
     v = Vault(path)
     out = dest / "export"
-    export_notes.export(v, out, list(EventLog(v).iter_events()), now, fmt=fmt)
+    export_notes.export(v, out, list(EventLog(v).iter_events()), now, fmt=fmt,
+                        include_private=True)
     zp = dest / f"keepfold-{now:%Y%m%d-%H%M%S}-{fmt}.zip"
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(out.rglob("*")):
@@ -157,7 +159,7 @@ def cli_export(args: list[str]) -> int:
     ap.add_argument("what", help="A space id, or a person's email or id (u-...).")
     ap.add_argument("--reason", default="", help="Why, for another person's personal space.")
     ap.add_argument("--format", choices=FORMATS, default="zip", help="zip (the vault as it is), "
-                    "or okf or mem (the pages in those formats, private pages left out).")
+                    "or okf or mem (the pages in those formats, private pages included).")
     ap.add_argument("--out", type=Path, help="Also copy the zip to this new file.")
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
