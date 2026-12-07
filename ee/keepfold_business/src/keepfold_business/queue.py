@@ -438,7 +438,7 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None,
         # whose edited title looks like a page is refused by the core, so `looks_like` stays
         final_rec = {**rec, "args": args}
         hits = conflicts_for(vault, final_rec, _rows(sid, vault))
-        core =Keepfold(vault, "owner", build=None)
+        core = Keepfold(vault, "owner", build=None)
         core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
         core.sessions.client = rec["client"]  # the proposer's stamp: receipts name them
         with taint.pinned(spaces._pinned(root)):
