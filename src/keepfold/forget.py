@@ -1189,7 +1189,8 @@ def _mentions(vault: Vault, pat, store, texts, ids) -> list[str]:
     return sorted(rel for rel, body, fields in store.mentioning(
         [t for t in (*texts, *ids) if re.search(r"\w", t)], ids)
                   if not rel.startswith(skip)
-                  and (pat.search(body) or pat.search(json.dumps(json.loads(fields), default=str))))
+                  and (pat.search(body) or pat.search(json.dumps(json.loads(fields), default=str,
+                                                                 ensure_ascii=False))))
 
 
 def lines(receipt: dict) -> list[str]:

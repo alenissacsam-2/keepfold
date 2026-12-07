@@ -109,3 +109,31 @@ def test_a_changed_derivation_still_rebuilds(root, folds, monkeypatch):
     monkeypatch.setattr(index_cols, "FOLDS", "a-new-fold")
     Index(Vault(root), Catalog.load(Vault(root)))
     assert folds == ["folds"]
+
+
+def _big(root, extra: int = index_store.IndexStore.EXACT_MAX + 100) -> Vault:
+    _pages(root, extra)
+    note(root, "notes/holder.md", 'id: holder\ntitle: Holder\nowner: "Zorblax Quimby"\n'
+         "nested:\n  who: Zorblax Quimby jr\n", "# Holder\n\nnothing here names anyone\n")
+    note(root, "notes/target.md", "id: target\ntitle: Zorblax Quimby\n", "# Zorblax Quimby\n\nx\n")
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    return v
+
+
+def test_a_mention_in_a_custom_front_matter_field_is_found_above_the_exact_limit(root):
+    v = _big(root)
+    store = index_store.IndexStore.open(v)
+    assert store.count() > index_store.IndexStore.EXACT_MAX
+    got = {r[0] for r in store.mentioning(["Zorblax Quimby"], [])}
+    assert "notes/holder.md" in got and len(got) < 50  # found, and not every page
+    assert store.mentioning(["Neverwritten Anywhere"], []) == []
+    # a phrase with no word JSON writes as it is: every page is a candidate, the caller decides
+    assert len(store.mentioning(['"'], [])) == store.count()
+
+
+def test_a_forget_names_the_page_that_holds_the_text_in_a_custom_field(root):
+    v = _big(root)
+    out = forget.forget(v, "target")
+    held = [x for x in out["left"] if x.startswith("Your own pages that still mention it")]
+    assert held and "notes/holder.md" in held[0], out["left"]

@@ -740,15 +740,30 @@ class IndexStore:
 
     EXACT_MAX = 2_000  # pages: up to this many, `mentioning` returns every open page
 
+    @staticmethod
+    def _field_needles(phrases: list[str]) -> list[str] | None:
+        """The longest word of each phrase, casefolded, that JSON writes as it is (no quote,
+        backslash or control character): a field that holds the phrase holds it. None when a
+        phrase has no such word (every row is then a candidate)."""
+        out = []
+        for p in phrases:
+            ok = [w for w in p.casefold().split() if '"' not in w and "\\" not in w
+                  and w.isprintable()]
+            if not ok:
+                return None
+            out.append(max(ok, key=len))
+        return out
+
     def mentioning(self, phrases: Iterable[str], ids: Iterable[str]
                    ) -> list[tuple[str, str, str]]:
         """(rel, body, fields JSON) of the open pages that may mention one of `phrases` (each
         matched as a full-text phrase through the table's tokenizer) or link to one of `ids`: a
         superset the caller checks with its own pattern, which costs the full-text index and the
         graph instead of a read of every page (forget's "your pages that still mention it", per
-        forget). Up to EXACT_MAX pages it returns them all. shortcut: above that a mention only
-        in a front-matter field other than title, aliases, summary and links is not found;
-        upgrade by indexing the other fields' text if a forget must name those pages too."""
+        forget). Up to EXACT_MAX pages it returns them all. Above that the body, title, aliases,
+        headings and summary come from the full-text index, and every front-matter field (any
+        key) from a scan of the stored `fields` JSON for one word of each phrase (casefolded, as
+        written): no page is parsed, and the rows read are `fields` only."""
         words, ids = list(phrases), list(ids)
         with self.lock:
             db = self.db
@@ -757,6 +772,14 @@ class IndexStore:
                     <= self.EXACT_MAX:
                 return db.execute(f"SELECT {cols} FROM pages WHERE state = 0").fetchall()
             out: dict[str, tuple[str, str, str]] = {}
+            needles = self._field_needles(words)
+            hit = [rel for rel, fields in db.execute(
+                "SELECT rel, fields FROM pages WHERE state = 0")
+                if needles is None or any(n in fields.casefold() for n in needles)]
+            for chunk in (hit[i:i + 400] for i in range(0, len(hit), 400)):
+                for r in db.execute(f"SELECT {cols} FROM pages WHERE rel IN "
+                                    f"({','.join('?' * len(chunk))})", chunk):
+                    out[r[0]] = r
             if words:
                 q = " OR ".join('"' + w.replace('"', "") + '"' for w in words)
                 try:
