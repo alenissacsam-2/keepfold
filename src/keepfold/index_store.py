@@ -1056,8 +1056,8 @@ class IndexStore:
         try:
             need = self._need_parse(items, start)
             pool = _make_pool(n)
-            # a path outside the vault raises here: the serial path then skips that page
-            jobs = [(rel, kind, str(self.vault._contained(path)), mt > start - RACY_NS)
+            root = str(self.vault.root)  # each worker checks containment, as vault._contained
+            jobs = [(rel, kind, str(path), mt > start - RACY_NS, root)
                     for (rel, kind, path, mt, _sz, _f), _forced in need]
             ahead = pool.map(index_parse.parse_one, jobs[:BATCH], chunksize=16)
             for i in range(0, len(need), BATCH):

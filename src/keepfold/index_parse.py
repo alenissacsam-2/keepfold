@@ -19,12 +19,14 @@ from keepfold import vault as vault_mod
 from keepfold.vault import Note
 
 
-def parse_one(job: tuple[str, str, str, bool]) -> tuple[Any, ...]:
-    """job = (rel, kind, path, hash_it). Returns ("ok", Note, Derived, hash|None) or
+def parse_one(job: tuple[str, str, str, bool, str]) -> tuple[Any, ...]:
+    """job = (rel, kind, path, hash_it, root). Returns ("ok", Note, Derived, hash|None) or
     ("err", error class name, vault.parse_error text); never the page's text."""
-    rel, kind, p, hash_it = job
+    rel, kind, p, hash_it, root = job
     try:
         path = Path(p)
+        if not path.resolve().is_relative_to(root):  # vault._contained, here so workers pay for it
+            raise ValueError("The path must stay inside the vault.")
         data = path.read_bytes()
         text = data.decode("utf-8")
         parts = vault_mod._split(text)
