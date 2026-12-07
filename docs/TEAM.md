@@ -240,6 +240,18 @@ An AI app that supports MCP sign-in can connect to `https://<your server>/mcp` w
 - `oauth_dcr: true` turns on the older way, where an app registers itself first. It is deprecated, so leave it off unless an app needs it.
 - The server keeps only hashes of the codes and tokens. The audit trail records, with the caller's network address, `oauth.register`, `oauth.approve`, `oauth.deny`, `oauth.grant`, `oauth.refresh`, `oauth.reuse` (a used code or refresh token came back, so that sign-in was ended) and `oauth.fail` (a refused app, return address or PKCE check; at most one line every 10 seconds), and a revoke from the app as `token.revoke`.
 
+### Turning a tool off for an AI app
+
+An admin can turn Keepfold tools off for one AI app, or for every app that has no rule of its own. The app's call to a turned-off tool is refused with the error `app_policy`, and the tool is left out of the list of tools the app sees. This works on the next call, with no new sign-in.
+
+- **Which app is calling** is what the server recorded when the app signed in by browser: its OAuth client id (above). It is never the name the app sends about itself in the MCP handshake, which any app can fake, and never the label of a token, which a member picks. A token made by hand (the command line, or **Apps and tokens**) belongs to no app, so only the `default` rule applies to it.
+- **Rules.** A rule is a list of tool names for one client id. The special id `default` applies to every app with no rule of its own. An app with a rule follows only that rule, so an empty list exempts an app from `default`. Removing a rule puts the app back under `default`.
+- **Find the client id** in the audit trail: `oauth.grant` records it as `client`. An app that names itself with a metadata document (the usual way) has that address as its id. An app that registered itself (`oauth_dcr`) has an id starting `kfc-`.
+- **Limit.** An app that signs in again under a new registration gets a new client id and so no rule. If you restrict an app, also set `default` to the tools no unlisted app should have.
+- **Fails closed.** If the server cannot read the rules, it refuses the call and lists no tools.
+- **API** (admin only, same session and CSRF check as the other admin pages; the admin page for it comes later): `GET /api/team/admin/policy` reads the rules, and `POST /api/team/admin/policy` with `{"app": "<client id or default>", "tools": ["keepfold_find"]}` sets one (`"tools": null` removes the rule).
+- **Audit.** A change is recorded as `policy.set` (who, which app, which tools). A refused call is recorded as a normal `mcp.read` or `mcp.write` record with the result `error`, `error` set to `app_policy` and the `app` that was refused.
+
 ## Joining from a member's computer
 
 You need three things from your admin: the team's address (`https://...`), a **join code**, and the **CA fingerprint** (said to you by another route). The join code is a token you make yourself on the team pages, on **Apps and tokens**. Copy it when it is shown: it is shown once.
