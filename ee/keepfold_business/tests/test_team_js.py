@@ -383,7 +383,7 @@ def test_admin_pages(tmp_path):
     o = run(tmp_path, "admin", rts)
     assert o["hidden"] == {"admin": False, "navAdmin": False}
     assert o["adminButtons"] == ["People", "Spaces and access", "Tokens and kill switch", "Audit",
-                                 "Exports", "Forget", "License", "Settings"]
+                                 "Exports", "Forget", "License", "Settings", "Status"]
     assert o["remove"] == [True, True, False]  # armed only by the person's own email
     assert o["removed"] == [{"id": "u-2", "email": "D@X.test"}]
     assert o["link1"] == ["Confirm reset", True] and o["link2"] == [{"id": "u-6"}]

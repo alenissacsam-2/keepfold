@@ -378,13 +378,30 @@ The command writes a `backup.create` record with counts of files, databases and 
 
 A backup holds every space in plain files, and every key. Keep it on a disk as protected as the server's. A page you forget stays in older backups until you delete them.
 
-**To restore**, by hand. Nothing ever writes over a team root for you.
-1. Stop the server.
-2. Move the damaged team root aside.
-3. Put the backup's contents where the team root was.
-4. Run `keepfold business audit verify /srv/keepfold-team`, then start the server.
+The copy also holds `backup-manifest.json`: the size and SHA-256 of every file. Do not edit a backup.
 
-If you lose `server/tls/`, members will have to join again, because the certificate authority changes. If you lose the audit key, the trail still verifies, but old page hashes can no longer be matched.
+## Restore
+
+```
+keepfold business restore /mnt/backup/keepfold-2026-12-06 /srv/keepfold-team-new
+```
+
+1. Stop the server and move the damaged team root aside. A restore never writes over a team root: the target must be a new or empty folder, on an encrypted disk (or pass `--accept-unencrypted-disk`).
+2. Run the command. Add `--dry-run` first to check the backup and the target and write nothing.
+3. Start the server on the new folder: `keepfold business serve /srv/keepfold-team-new`.
+
+What the command does, in order:
+- It checks every file of the backup against the manifest. A backup with a changed, missing or extra file, a link, or no manifest is refused, and nothing is written.
+- It copies into a folder beside the target and renames it into place at the end, so the target is either whole or absent. It follows no link and writes nothing outside the target.
+- It verifies the audit chain on the copy. If the chain does not verify, nothing is restored.
+- It applies the forget list again to every space and personal space, so a page you forgot after the backup does not come back. Forgets made after the backup come from the old root when you pass it as `--root /srv/keepfold-team`, and otherwise from this machine's own record of them. If a forget cannot be applied (its key is not on this machine), the restore stops and says so.
+- The search indexes and vectors are not restored. They are rebuilt the first time they are used.
+
+The restore does not write an audit record into the restored chain. If you lose `server/tls/`, members will have to join again, because the certificate authority changes. If you lose the audit key, the trail still verifies, but old page hashes can no longer be matched.
+
+## Status
+
+The admin page **Status** (read only) shows: the time and size of the newest backup it finds (in the folder `backup_dir` names in `team.yaml`; without one, the time of the last `backup.create` record), whether the audit chain verifies and its last record number, the free space of the disk the team root is on, how many people and spaces there are, and how many spaces have a search index. It shows no page text and no folder names.
 
 ## What is not in 1.0
 
@@ -396,5 +413,4 @@ If you lose `server/tls/`, members will have to join again, because the certific
 - Passphrase-encrypted exports and backups, and a QR code for the authenticator.
 - Encryption by Keepfold itself. It relies on the operating system's full-disk encryption.
 - Deleting a space. The pages also cannot export a disabled person's personal space: `keepfold business export` does that one.
-- A command that restores a backup. Restore is by hand, as described above.
 - Running on a real Mac or Linux server has not been tried yet.

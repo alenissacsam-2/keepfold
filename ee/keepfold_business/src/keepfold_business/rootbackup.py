@@ -264,7 +264,7 @@ def restore_root(backup: Path, target: Path, *, ledger_from: Path | None = None,
                 raise BackupError("The backup names a path outside the target; not restored.")
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(backup.joinpath(*Path(rel).parts), out)
-        for dirpath, _dirs, _files_ in os.walk(backup):  # empty folders too (server/logs)
+        for dirpath, _dirs, _ in os.walk(backup):  # empty folders too (server/logs)
             d = Path(dirpath).relative_to(backup)
             if not _cache(d.as_posix() + "/"):
                 (work / d).mkdir(parents=True, exist_ok=True)

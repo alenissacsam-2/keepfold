@@ -5,6 +5,7 @@ health."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,7 @@ from gate_kit import build_world, leaks, sign_in_both
 from keepfold_business import audit, rootbackup, server
 from keepfold_business import root as rootmod
 from keepfold_business.cli import app
-from test_cli_ops import C, ENC, PID, World, event, plant
+from test_cli_ops import ENC, PID, C, World, event, plant
 from typer.testing import CliRunner
 from webkit import call
 
@@ -193,14 +194,17 @@ def test_restore_cli_refuses_an_unencrypted_disk(w, tmp_path, monkeypatch):
     assert r.exit_code == 3 and not (tmp_path / "back").exists()
 
 
-# ---- the status page ---------------------------------------------------------------------------------
+# ---- the status page ----------------------------------------------------------------------
 
 @pytest.fixture
-def web(team_root, team_cfg, https_app):
-    return sign_in_both(build_world(team_root, team_cfg, https_app))
+def web(team_root, team_cfg, https_app, tmp_path):
+    w = sign_in_both(build_world(team_root, team_cfg, https_app))
+    app = w.client.app  # team.yaml names the folder the server looks in
+    app.state.cfg = replace(app.state.cfg, backup_dir=str(tmp_path / "backups"))
+    return w
 
 
-def test_status_page_admin_only_and_escaped(web, monkeypatch, tmp_path):
+def test_status_page_admin_only_and_escaped(web, tmp_path):
     assert call(web, None, "GET", A + "status").status_code == 401
     assert call(web, "b", "GET", A + "status").status_code == 403
     assert call(web, "admin", "POST", A + "status").status_code == 405
@@ -214,12 +218,10 @@ def test_status_page_admin_only_and_escaped(web, monkeypatch, tmp_path):
     assert not leaks(s.text)
     # a backup the server knows (team.yaml backup_dir) shows its time and size; a hostile folder
     # name is never shown
-    root = web.app.state.root
-    bk = tmp_path / "<script>alert(1)</script>"
-    rootbackup.backup_root(Path(root), bk, runner=lambda a: (0, "1\n"), system="Windows")
-    monkeypatch.setattr(web.app.state.cfg, "backup_dir", str(tmp_path), raising=False)
+    bk = tmp_path / "backups" / "mon&amp;day"
+    rootbackup.backup_root(web.root, bk, **ENC)
     d = call(web, "admin", "GET", A + "status").json()
-    assert d["backup"]["made"] and d["backup"]["bytes"] > 0
-    assert "script" not in json.dumps(d)
+    assert d["backup"]["made"] and d["backup"]["bytes"] > 0 and d["backup"]["source"] == "manifest"
+    assert "amp" not in json.dumps(d) and str(tmp_path) not in json.dumps(d)
     js = (Path(rootbackup.__file__).parent / "assets" / "team" / "admin.js").read_text("utf-8")
     assert '"status"' in js and "innerHTML" not in js.split('"status"', 1)[1]

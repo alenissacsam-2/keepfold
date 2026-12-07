@@ -101,6 +101,7 @@ def test_pages_it_names_exist():
     js = (SRC / "assets" / "team" / "admin.js").read_text(encoding="utf-8") + (
         SRC / "assets" / "team" / "team.js").read_text(encoding="utf-8")
     for page in ("People", "Spaces and access", "Tokens and kill switch", "Audit", "Forget",
-                 "License", "Settings", "Queue", "Receipts", "My proposals", "Apps and tokens",
+                 "License", "Settings", "Status", "Queue", "Receipts", "My proposals",
+                 "Apps and tokens",
                  "My export", "Verify chain", "Resume access", "New sign-in link"):
         assert f'"{page}"' in js, page

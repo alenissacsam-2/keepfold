@@ -270,4 +270,23 @@
       row("Zero egress", [s.zero_egress ? "On: no outside connections" : "Off"]),
       row("Sign-in providers", s.oidc.length ? s.oidc.map((o) => o.name + " (" + o.issuer + ")") : ["None: password and authenticator code"])));
   });
+
+  // ---- status (read only) -------------------------------------------------------------------------
+
+  const size = (n) => (n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n + " bytes");
+
+  KF.add("admin", "status", "Status", async (box) => {
+    const r = await api("GET", A + "status");
+    if (!r.ok) return box.append(empty("Could not load the status."));
+    const s = r.data;
+    const b = s.backup;
+    const rows = [
+      ["Last backup", b.made ? b.made + (b.bytes === null ? "" : ", " + size(b.bytes)) : "None"],
+      ["Audit chain", s.audit.ok ? "Verifies, " + s.audit.records + " records, head " + (s.audit.head === null ? "none" : s.audit.head) : "Broken: " + s.audit.why],
+      ["Disk free", size(s.disk.free) + " of " + size(s.disk.total)],
+      ["People and spaces", s.counts.users + " people, " + s.counts.spaces + " spaces"],
+      ["Stores", "Team database " + s.store.team_db + "; " + s.store.indexed + " of " + s.store.vaults + " spaces have a search index"],
+    ];
+    box.append(board("Status", "read only", table(["Check", "Result"], ...rows.map(([k, v]) => el("tr", {}, el("td", { text: k }), el("td", { class: "wrap", text: v }))))));
+  });
 })();

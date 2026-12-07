@@ -22,7 +22,8 @@ def w(team_root, team_cfg, https_app):
     return sign_in_both(build_world(team_root, team_cfg, https_app))
 
 
-GETS = ["users", "spaces", "tokens", "audit", "audit/verify", "exports", "license", "settings"]
+GETS = ["users", "spaces", "tokens", "audit", "audit/verify", "exports", "license", "settings",
+        "status"]
 POSTS = ["users", "users/role", "users/status", "users/remove", "users/link", "spaces",
          "spaces/retention",
          "grants", "grants/remove", "tokens/revoke", "kill", "audit/export", "forget", "license"]

@@ -19,6 +19,7 @@ The kill switch also ends every web session, the admin's own included."""
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,7 +28,18 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from keepfold import fde
-from keepfold_business import audit, cascade, exports, license, oidc, spaces, tls, tokens, web_auth
+from keepfold_business import (
+    audit,
+    cascade,
+    exports,
+    license,
+    oidc,
+    rootbackup,
+    spaces,
+    tls,
+    tokens,
+    web_auth,
+)
 from keepfold_business.store import PERMS, ROLES
 from keepfold_business.web_member import (
     Refuse,
@@ -294,6 +306,48 @@ def _settings(request, p, view, body):
                      for o in oidc.providers(cfg)]}
 
 
+def _last_backup(root, cfg) -> dict:
+    """The newest backup the server knows: a manifest in team.yaml's `backup_dir` (itself or a
+    folder in it), else the last `backup.create` record. Numbers and a date, never a path.
+    shortcut: reads up to 200 manifests unverified (a status page must stay cheap); `restore`
+    verifies. Upgrade when a firm keeps more backups than that in one folder."""
+    best = None
+    d = Path(cfg.backup_dir) if cfg.backup_dir else None
+    if d and d.is_dir():
+        try:
+            kids = [p for p in sorted(d.iterdir()) if p.is_dir() and not p.is_symlink()][:200]
+        except OSError:
+            kids = []
+        for c in [d, *kids]:
+            m = rootbackup.read_manifest(c)
+            if m and isinstance(m.get("made"), str) and isinstance(m.get("bytes"), int) and (
+                    best is None or m["made"] > best["made"]):
+                best = {"made": m["made"][:32], "bytes": m["bytes"], "source": "manifest"}
+    if best:
+        return best
+    last = audit.rows(root, {"action": "backup.create"}, 0, 1)
+    if last:
+        return {"made": str(last[0]["ts"])[:32], "bytes": None, "source": "audit"}
+    return {"made": None, "bytes": None, "source": None}
+
+
+def _status(request, p, view, body):
+    """Health facts for the Status page: counts, dates and yes/no, never page text or a path."""
+    root, cfg, st = request.app.state.root, request.app.state.cfg, store(request)
+    chain = audit.verify(root)
+    disk = shutil.disk_usage(root)
+    vaults = rootbackup._vaults(Path(root))  # noqa: SLF001
+    return {"backup": _last_backup(root, cfg),
+            "audit": {"ok": chain["ok"], "records": chain.get("records"), "head": chain.get("head"),
+                      "why": None if chain["ok"] else str(chain["error"]["why"])[:120]},
+            "disk": {"free": disk.free, "total": disk.total},
+            "counts": {"users": sum(u["status"] != "deleted" for u in st.users_list()),
+                       "spaces": len(st.spaces_list())},
+            # only whether the files are there: nothing here opens or builds an index
+            "store": {"team_db": "ok", "vaults": len(vaults),
+                      "indexed": sum((v / ".keepfold" / "index.db").is_file() for v in vaults)}}
+
+
 def routes() -> list:
     g, po = ["GET"], ["POST"]
     table = [("users", g, _users), ("users", po, _user_add), ("users/role", po, _user_role),
@@ -305,7 +359,7 @@ def routes() -> list:
              ("tokens/revoke", po, _token_revoke), ("kill", po, _kill), ("audit", g, _audit),
              ("audit/verify", g, _audit_verify), ("audit/export", po, _audit_export),
              ("exports", g, _exports), ("forget", po, _forget), ("license", g, _license),
-             ("license", po, _license_install), ("settings", g, _settings)]
+             ("license", po, _license_install), ("settings", g, _settings), ("status", g, _status)]
     return [Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
             for path, m, work in table]
 
