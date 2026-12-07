@@ -378,7 +378,11 @@ PUBLIC = ("/auth/", "/login", "/healthz",
           # metadata, /authorize, the PKCE-checked /token and /revoke, and the consent page,
           # whose two calls /oauth/pending and /oauth/approve need a session like the rest)
           "/.well-known/oauth-", "/authorize", "/token", "/revoke", "/register",
-          "/oauth/consent")
+          "/oauth/consent",
+          # share.py: a share link opens with no sign-in; the token is the credential and every
+          # failure is one plain 404 (tests/test_share_links.py). It reads as the creator's View
+          # narrowed to one space, never SYSTEM, so t11's allowlist needs no entry for it.
+          "/s/")
 BEARER = ("/mcp", "/api/team/hook")
 
 

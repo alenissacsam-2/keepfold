@@ -12,7 +12,8 @@ a small `meta`. It never holds a query, a title or any note text: page ids are o
 `hid` (HMAC-SHA256 of `space/page-id`, 16 hex characters), and a `meta` string that is long or has
 whitespace in it is replaced by a redaction marker.
 
-Reads (`mcp.read`, `web.read`) are group-committed: buffered, then written in one batch by the
+Reads (`mcp.read`, `web.read`, `share.open`) are group-committed: buffered, then written in one
+batch by the
 `audit.flush` job every 200 ms (or by the next record call after 200 ms). Every other action is
 written and fsynced before `record` returns, together with whatever reads were waiting before it.
 shortcut: a crash can lose up to 200 ms of buffered reads, never a security record. A line torn
@@ -47,7 +48,7 @@ DIRECT_WRITES = ("_key", "_repair", "_append", "_write_json", "export", "trim", 
 GENESIS = "0" * 64
 BATCH_SECONDS = 0.2
 META_MAX = 2048
-BATCHED = frozenset({"mcp.read", "web.read"})
+BATCHED = frozenset({"mcp.read", "web.read", "share.open"})
 ACTIONS = frozenset(BATCHED | {
     "server.start", "server.stop",
     "license.install", "license.remove", "license.check", "license.state",
@@ -64,6 +65,7 @@ ACTIONS = frozenset(BATCHED | {
     "forget.page", "forget.due", "forget.user", "hold.set", "hold.clear",
     "retention.pass", "retention.trim", "audit.repair",
     "export.space", "export.personal", "audit.export", "backup.create", "restore.create",
+    "share.create", "share.revoke",
 })
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
 _BINARY = getattr(os, "O_BINARY", 0)

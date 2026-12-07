@@ -106,3 +106,14 @@ def test_pages_it_names_exist():
                  "Apps and tokens",
                  "My export", "Verify chain", "Resume access", "New sign-in link"):
         assert f'"{page}"' in js, page
+
+
+def test_share_links_section_matches_the_code():
+    from keepfold_business import policy, share
+    sec = TEXT.split("## Share links", 1)[1]
+    assert (policy.SHARE_DEFAULT_DAYS, policy.SHARE_CAP_DAYS, share.KEEP_DAYS) == (7, 30, 30)
+    assert "7 days" in sec and "never more than 30" in sec and "30 days are deleted" in sec
+    paths = {r.path for r in share.routes()}
+    for p in re.findall(r"`(?:GET|POST) (/[a-z/]+)", sec):
+        assert p in paths, p
+    assert {"share.create", "share.revoke", "share.open"} <= audit.ACTIONS

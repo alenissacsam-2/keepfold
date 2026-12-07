@@ -65,6 +65,11 @@ CREATE TABLE IF NOT EXISTS oauth_codes (
 CREATE INDEX IF NOT EXISTS oauth_codes_token ON oauth_codes(token_id);
 CREATE TABLE IF NOT EXISTS app_policy (
   app TEXT PRIMARY KEY, disabled TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shares (
+  id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, space TEXT NOT NULL, page TEXT NOT NULL,
+  creator TEXT NOT NULL REFERENCES users(id), created TEXT NOT NULL, expires TEXT NOT NULL,
+  revoked_at TEXT, revoked_by TEXT);
+CREATE INDEX IF NOT EXISTS shares_creator ON shares(creator);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
@@ -345,6 +350,37 @@ class Store:
             con.executemany("UPDATE tokens SET revoked_at=?, revoked_by=? WHERE id=?",
                             [(now(), by, i) for i in ids])
         return ids
+
+    # ---- share links (share.py): a hash, never the token --------------------------------------
+
+    def shares_add(self, share_id: str, hash_: str, space: str, page: str, creator: str,
+                   expires: str) -> None:
+        with self.tx() as con:
+            con.execute("INSERT INTO shares (id, hash, space, page, creator, created, expires) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (share_id, hash_, space, page, creator, now(), expires))
+
+    def shares_by_hash(self, hash_: str) -> dict | None:
+        return self._one("SELECT * FROM shares WHERE hash=?", hash_)
+
+    def shares_get(self, share_id: str) -> dict | None:
+        return self._one("SELECT * FROM shares WHERE id=?", share_id)
+
+    def shares_list(self, creator: str) -> list[dict]:
+        """A member's own links, newest first, without their hashes."""
+        return self._all("SELECT id, space, page, created, expires, revoked_at FROM shares "
+                         "WHERE creator=? ORDER BY created DESC, id DESC", creator)
+
+    def shares_revoke(self, share_id: str, by: str) -> bool:
+        with self.tx() as con:
+            return con.execute("UPDATE shares SET revoked_at=?, revoked_by=? WHERE id=? AND "
+                               "revoked_at IS NULL", (now(), by, share_id)).rowcount > 0
+
+    def shares_prune(self, before: str) -> int:
+        """Delete links that expired or were revoked before `before`."""
+        with self.tx() as con:
+            return con.execute("DELETE FROM shares WHERE expires < ? OR revoked_at < ?",
+                               (before, before)).rowcount
 
     # ---- per-app tool policy (policy.tools_off, web_admin) ----------------------------------
 

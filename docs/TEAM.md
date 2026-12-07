@@ -466,3 +466,12 @@ While a space is held:
 - Removing a person still removes their account and erases their data everywhere else, but their open proposals in a held space are kept. The `forget.user` record says how many were kept. This is the exemption for legal claims in Article 17(3)(e) of the GDPR.
 
 Lifting the hold does not delete anything by itself. Retention and the sweep take up the space again at their next run.
+
+## Share links
+
+A share link lets a member show one page of a shared space to someone who has no account. **They are off by default.** An admin turns them on, and sets the longest a link may live (7 days unless changed, never more than 30), with `POST /api/team/admin/share` (`on` true or false, `max_days`). Each change is a `policy.set` audit record. With the switch off, nobody can make a link, and every link already made stops working.
+
+- **Making one.** A member who can read a page in a shared space makes a link to that one page (`POST /api/team/share` with the page ref `@space/page-id` and optionally `days`). A personal page is never shared. The link, `/s/<token>`, is shown once: the server keeps only a hash, so a lost link cannot be shown again, only replaced. A member lists their own links (`GET /api/team/share`, never with the token) and the maker, a steward of the space or an admin can revoke one (`POST /api/team/share/revoke`).
+- **What it shows.** Opening the link needs no sign-in. It shows that page's title and text, read only, as plain escaped text: no links, images, web addresses or markup. It shows no other page, no space list and no search. The page is sent with `no-store` and `no-referrer` and the same content security policy as the rest of the server.
+- **How it dies.** At every open the server checks, as the person who made the link, right now, that they can still read that page. The link answers with the same plain 404 as a made-up address, and gives no hint why, when it has expired or been revoked, the switch is off, the maker lost access to the space or was disabled or removed, the space was deleted or the page was forgotten. Opens are limited per address, like sign-in attempts. Links that have been dead for 30 days are deleted.
+- **Audit.** `share.create`, `share.revoke` and `share.open` (opens are written in batches, like `web.read`). Each names the link by id and the space, and the page only as a keyed hash. None holds the token or any page text. An open is recorded as the person who made the link, with the way `share`.

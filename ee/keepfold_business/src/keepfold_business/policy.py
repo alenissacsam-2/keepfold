@@ -139,6 +139,30 @@ def app_tag(app: str | None) -> str:
         "sha256:" + hashlib.sha256(app.encode()).hexdigest()[:16])
 
 
+SHARE_ON, SHARE_MAX = "share_links", "share_max_days"  # settings keys (share.py)
+SHARE_DEFAULT_DAYS, SHARE_CAP_DAYS = 7, 30
+
+
+def share_policy(store: Store) -> tuple[bool, int]:
+    """(share links on, the longest a link may live in days). Off by default; read from team.db
+    on every call, so an admin's switch applies at once."""
+    try:
+        days = int(store.get(SHARE_MAX) or SHARE_DEFAULT_DAYS)
+    except ValueError:
+        days = SHARE_DEFAULT_DAYS
+    return store.get(SHARE_ON) == "1", min(max(days, 1), SHARE_CAP_DAYS)
+
+
+def share_policy_set(store: Store, on: bool, days: int | None = None) -> None:
+    """Turn share links on or off and, with `days`, set the longest lifetime (1-30)."""
+    if not isinstance(on, bool) or not (days is None or (
+            isinstance(days, int) and not isinstance(days, bool) and 1 <= days <= SHARE_CAP_DAYS)):
+        raise ValueError(f"share links: on is true or false; days are 1-{SHARE_CAP_DAYS}")
+    if days is not None:
+        store.set(SHARE_MAX, str(days))
+    store.set(SHARE_ON, "1" if on else "0")
+
+
 def can(view: View, perm: str, sid: str) -> bool:
     """May the view's user `perm` (read | write | steward) the shared space `sid`?"""
     return sid in {"read": view.read, "write": view.write, "steward": view.steward}.get(perm, ())
