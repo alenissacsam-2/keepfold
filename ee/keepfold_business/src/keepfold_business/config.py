@@ -1,5 +1,5 @@
 """`<team-root>/team.yaml`: the server's own settings, read by `serve` and the CLI (design §1.2).
-It is not a vault file and holds no secrets (OIDC client secrets are named by file, not stored)."""
+It is not a vault file and holds no secrets (OIDC client secrets are named by file, webhook secrets by environment variable)."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ class TeamConfig:
     session_hours: int = 8
     max_body_bytes: int = 1_000_000
     oauth_dcr: bool = False  # AI apps may register themselves (RFC 7591, deprecated): oauth.py
+    webhooks: tuple[dict, ...] = ()  # SIEM/webhook endpoints: name, url, secret_env, events
     extra: dict = field(default_factory=dict)  # keys this version does not know (kept on save)
 
 
@@ -55,13 +56,15 @@ def _check(c: TeamConfig) -> TeamConfig:
             raise ConfigError(f"team.yaml: {key} must be true or false")
     if min(c.token_ttl_days, c.session_idle_minutes, c.session_hours, c.max_body_bytes) < 1:
         raise ConfigError("team.yaml: ttl, session and body limits must be positive")
+    from keepfold_business import webhooks
+    webhooks.validate(c.webhooks)
     return c
 
 
 def from_dict(data: dict) -> TeamConfig:
     known = {f.name for f in fields(TeamConfig)} - {"extra"}
     kw = {k: v for k, v in data.items() if k in known}
-    for k in ("hosts", "oidc"):
+    for k in ("hosts", "oidc", "webhooks"):
         if k in kw:
             if not isinstance(kw[k], (list, tuple)):
                 raise ConfigError(f"team.yaml: {k} must be a list")

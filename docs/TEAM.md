@@ -284,6 +284,25 @@ keepfold business audit trim /srv/keepfold-team --before 2026-06
 
 `trim` removes whole old monthly files; `verify` still passes afterwards. The audit files are in `server/audit/` in the team root, and the key that hashes page ids is in the same folder. `keepfold business backup` copies this folder with the rest, so old hashes can still be matched after a restore.
 
+**SIEM push and webhooks.** The chain is tamper-evident, not immutable: someone with the disk can rewrite it whole. To keep a copy outside the server, list endpoints in `team.yaml`:
+
+```yaml
+webhooks:
+  - name: siem                          # letters, digits, _ and -, unique
+    url: https://siem.corp.example/hook # https only, no user:password in it
+    secret_env: KEEPFOLD_HOOK_SIEM      # the NAME of an environment variable on the server
+    events: [auth., token.create, chain.head]   # optional; "auth." is a prefix; default is all
+```
+
+Each audit record is sent after it is written, as JSON (the fields the trail stores: page ids stay hashed, no page text). Once a day (UTC) a `chain.head` event sends the trail's last record number and hash; if the trail is ever rewritten, that hash will not match. Events wait in `server/webhooks/outbox/`, so a restart loses none; each is retried with growing pauses (5 s up to 1 hour) and after 8 failed tries moves to `server/webhooks/dead/`. A slow or down endpoint never slows the server. With `zero_egress` on, the server refuses to start when a webhook host is outside the private network; with it off, the host may be public (never a link-local address). Delivery is at least once: use the event id to drop repeats.
+
+Each request has `X-Keepfold-Event-Id`, `X-Keepfold-Timestamp` (unix seconds) and `X-Keepfold-Signature: v1=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` keyed with the secret. The receiver recomputes it, compares in constant time and rejects a timestamp more than 5 minutes old:
+
+```python
+from keepfold_business.webhooks import verify
+ok = verify(secret, request_headers, raw_body_bytes, tolerance_s=300)
+```
+
 **Exports.** An export is a zip of one space, made with the core's backup code.
 - Any member can export their **own** personal space (**My export**).
 - A steward of a space, or an admin, can export that space. An admin's export is written to the audit trail as an admin export.

@@ -128,6 +128,7 @@ def hid(root: Path, space: str | None, page_id: str) -> str:
 
 # ---- locks ---------------------------------------------------------------------------------------
 
+LISTENERS: dict[str, object] = {}  # str(root) -> fn(records), set by webhooks.team_parts
 _wlock = threading.RLock()  # in this process; _filelock covers the other processes (the CLI)
 _plock = threading.Lock()
 _pending: dict[str, list[dict]] = {}
@@ -272,12 +273,14 @@ def _append(root: Path, rows: list[dict]) -> None:
                  "space": None, "ids": [], "result": "ok", "meta": torn}, *rows]
     seq, prev = _tail(root)
     fds: dict[str, int] = {}
+    done: list[dict] = []
     try:
         for row in rows:
             seq += 1
             body = {**row, "seq": seq, "prev": prev}
             prev = hashlib.sha256(_canon(body).encode()).hexdigest()
-            line = (_canon({**body, "hash": prev}) + "\n").encode()
+            done.append({**body, "hash": prev})
+            line = (_canon(done[-1]) + "\n").encode()
             name = f"{row['ts'][:7]}.jsonl"
             if name not in fds:
                 fds[name] = os.open(_dir(root) / name,
@@ -290,6 +293,9 @@ def _append(root: Path, rows: list[dict]) -> None:
         for fd in fds.values():
             os.close(fd)
     _write_json(_dir(root) / "head.json", {"seq": seq, "hash": prev})
+    if fn := LISTENERS.get(str(root)):  # webhooks: queue what was committed; never fail the write
+        with contextlib.suppress(Exception):
+            fn(done)
 
 
 def _take(root: Path) -> list[dict]:

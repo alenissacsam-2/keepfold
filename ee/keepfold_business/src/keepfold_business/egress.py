@@ -37,6 +37,10 @@ REGISTRY: tuple[Egress, ...] = (
     Egress("egress.py", "an AI app's client metadata document (its https client id, oauth.py)",
            "a GET of that one document; nothing about the person or the team",
            "only when an AI app signs in by browser, and never while zero_egress is on"),
+    Egress("egress.py", "the firm's own SIEM or webhook endpoints (`webhooks:` in team.yaml)",
+           "a signed POST of one audit record (page ids hashed, no page text) or the daily "
+           "chain head (seq and hash)",
+           "only to endpoints an admin listed; under zero_egress only a private-network host"),
 )
 
 MAX_BYTES = 1_000_000
@@ -55,18 +59,22 @@ def _private(url: str) -> bool:
 
 def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
           zero_egress: bool = True, private: Callable[[str], bool] | None = None,
-          public_only: bool = False, max_bytes: int = MAX_BYTES) -> dict:
+          public_only: bool = False, max_bytes: int = MAX_BYTES, body: bytes | None = None,
+          expect_json: bool = True) -> dict:
     """GET `url` (or POST `data` form-encoded) and return its JSON object. `public_only` (a URL an
     outsider chose: SSRF) refuses a host with any loopback, private or reserved address. The
     opener pins each connection to an address that passed `core.denied` (a NAT64 or IPv4-mapped
     address counts as the IPv4 inside), so a DNS rebind cannot slip between check and connect;
-    link-local (cloud metadata) is refused for every fetch, public_only or not."""
+    link-local (cloud metadata) is refused for every fetch, public_only or not. `body` (bytes) is
+    POSTed as is instead of `data`; `expect_json=False` (webhooks) takes any 2xx answer and
+    returns {} (a non-2xx answer raises)."""
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
         raise EgressError("https_only")
     if zero_egress and not (private or _private)(url):
         raise EgressError("zero_egress")
-    body = urlencode(data).encode() if data is not None else None
+    if body is None and data is not None:
+        body = urlencode(data).encode()
     req = urllib.request.Request(url, data=body, headers={"Accept": "application/json",
                                                          **(headers or {})})
     req.policy = core.Policy(public_only=public_only)
@@ -88,6 +96,8 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
                           else type(e).__name__) from None
     if len(raw) > max_bytes:
         raise EgressError("too_large")
+    if not expect_json:
+        return {}
     try:
         out = json.loads(raw)
     except ValueError:
