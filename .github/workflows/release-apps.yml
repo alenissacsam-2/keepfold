@@ -184,15 +184,16 @@ jobs:
         run: |
           mkdir sbom
           uv export --format cyclonedx1.5 --frozen --no-dev --no-emit-project \
-            -o "sbom/keepfold-$(uv version --short).cdx.json"
+            -o sbom/keepfold.cdx.json
+          cp sbom/keepfold.cdx.json "sbom/keepfold-$(uv version --short).cdx.json"  # the release asset
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: apps/*
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: apps/*
-          sbom-path: sbom/*.cdx.json
+          sbom-path: sbom/keepfold.cdx.json
       - name: Attach the SBOM to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber sbom/*.cdx.json
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber sbom/keepfold-*.cdx.json

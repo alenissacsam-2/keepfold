@@ -39,7 +39,8 @@ jobs:
       - name: SBOM from uv.lock
         run: |
           mkdir sbom
-          uv export --format cyclonedx1.5 --frozen --no-dev --no-emit-project \n            -o "sbom/keepfold-$(uv version --short).cdx.json"
+          uv export --format cyclonedx1.5 --frozen --no-dev --no-emit-project \
+            -o sbom/keepfold.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -77,7 +78,7 @@ jobs:
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: dist/*
-          sbom-path: sbom/*.cdx.json
+          sbom-path: sbom/keepfold.cdx.json
 
   pypi:
     needs: build

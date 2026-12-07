@@ -40,6 +40,24 @@ def test_workflows_parse_with_least_privilege():
             assert doc["permissions"] == {"contents": "read"}, path.name
 
 
+def _steps():
+    for path in WORKFLOWS:
+        doc = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        for job in doc["jobs"].values():
+            yield from ((path.name, s) for s in job["steps"])
+
+
+def test_no_run_block_holds_a_literal_backslash_n():
+    # a `\` + `n` typed instead of a line continuation reaches the shell as the argument `n`
+    bad = [name for name, s in _steps() if re.search(r"\\n", s.get("run", ""))]
+    assert bad == []
+
+
+def test_attest_sbom_takes_one_exact_path():  # the action's sbom-path is not documented to glob
+    paths = [s["with"]["sbom-path"] for _, s in _steps() if "attest-sbom@" in s.get("uses", "")]
+    assert len(paths) == 3 and not any(set("*?[") & set(p) for p in paths)
+
+
 def test_pytest_commands_keep_loadgroup():  # real-browser tests share an xdist group
     for name in ("ci.yml", "slow.yml"):
         text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
