@@ -566,6 +566,17 @@ def check_kill(root: Path) -> tuple[str, str, str, str]:
                                    "are refused (`keepfold kill --off`)" if on else "off"), ""
 
 
+def check_key_store() -> tuple[str, str, str, str]:
+    """R74: which store holds the redaction keys (a state, not a fault: the file is what a
+    headless server uses). It asks the store nothing, so no keychain prompt opens."""
+    from keepfold import credstore, tombstone
+
+    if credstore.is_file():
+        return ("PASS", "Redaction key store",
+                f"the key file {tombstone.key_file()} ({credstore.why()})", "")
+    return "PASS", "Redaction key store", credstore.backend(), ""
+
+
 def check_exclude() -> tuple[str, str, str, str]:
     """Folders where Claude Code gets no priming and no Keepfold tools (a state); FAIL while
     ~/.keepfold/config.yaml cannot be read, since every privacy choice then fails closed; WARN on

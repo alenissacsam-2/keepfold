@@ -542,7 +542,8 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
             raise typer.Exit(1)
         return
     results = [doctor_mod.check_python(), doctor_mod.check_duplicate_servers(),
-               doctor_mod.check_exclude(), doctor_mod.check_search_model(),
+               doctor_mod.check_exclude(), doctor_mod.check_key_store(),
+               doctor_mod.check_search_model(),
                doctor_mod.check_on_path(), doctor_mod.check_local_model(),
                doctor_mod.check_ai_apps(), *doctor_mod.check_skills()]
     try:

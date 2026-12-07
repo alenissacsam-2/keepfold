@@ -34,11 +34,15 @@ the vault it is restored beside and re-applies it, and the app's periodic pass r
 ledger another device wrote (`forget.reapply_due`). R17's plain-hash tombstones.json (never in
 a release) is not read; the next forget deletes it.
 
-The key (KEY_BYTES random bytes) lives outside the vault, in `key_file()`; one file may hold
+The key (KEY_BYTES random bytes) lives outside the vault, in the OS credential store (`credstore`,
+name `redaction-keys`: Windows Credential Manager, the macOS Keychain or the Linux Secret
+Service), or in `key_file()` where none is usable (a headless server); one entry may hold
 several keys, oldest first: a device that lacked the key mints its own at its first forget, and
-a device then needs every key the ledger names. Windows wraps the file with DPAPI (the user's
-account); elsewhere it is mode 0o600 in a 0o700 folder. `_read_keys` and `_write_keys` are the
-seam where R74 (the OS keychain or a DPAPI credential) takes over. The key reaches the user's
+a device then needs every key the ledger names. The file is wrapped with DPAPI on Windows
+(the user's account); elsewhere it is mode 0o600 in a 0o700 folder. A key file next to an OS
+store (from before R74, a restore, a second device) is joined into the store, store first, and
+renamed `<file>.migrated` once the store holds the union, read back; never deleted, never
+renamed on a failure (`_read_keys`). The key reaches the user's
 other devices only inside an encrypted backup or export (R37) or encrypted sync (R77), never in
 the vault in the clear: `export_keys` and `import_keys` are their interface.
 
@@ -67,13 +71,12 @@ import logging
 import os
 import re
 import secrets
-import sys
 import time
 import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
 
-from keepfold import atomic
+from keepfold import atomic, credstore
 from keepfold.vault import ID_RE, Vault, VaultError
 
 log = logging.getLogger(__name__)
@@ -160,8 +163,12 @@ def _line(text: str) -> bytes:
 
 # ---- the key ----------------------------------------------------------------------------------
 
+NAME = "redaction-keys"  # the keys' name in `credstore`
+
+
 def key_file() -> Path:
-    return Path.home() / ".keepfold" / "keys" / "redaction.key"
+    """The file the keys lived in before R74, and live in when no OS store is usable."""
+    return credstore.file_path(NAME)
 
 
 def key_id(key: bytes) -> str:
@@ -169,69 +176,86 @@ def key_id(key: bytes) -> str:
     return hmac.digest(key, b"keepfold redaction key id", "sha256").hex()[:16]
 
 
-def _dpapi(data: bytes, protect: bool) -> bytes:
-    """`data` sealed (or opened) by Windows DPAPI for the signed-in user."""
-    import ctypes
-    from ctypes import wintypes
-
-    class Blob(ctypes.Structure):
-        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
-
-    buf = ctypes.create_string_buffer(data, len(data))
-    src, out = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), Blob()
-    crypt = ctypes.WinDLL("crypt32", use_last_error=True)
-    fn = crypt.CryptProtectData if protect else crypt.CryptUnprotectData
-    # data in, description, entropy, reserved, prompt, CRYPTPROTECT_UI_FORBIDDEN, data out
-    if not fn(ctypes.byref(src), None, None, None, None, 0x1, ctypes.byref(out)):
-        raise OSError(ctypes.get_last_error(), "DPAPI refused the redaction key")
-    try:
-        return ctypes.string_at(out.pbData, out.cbData)
-    finally:
-        ctypes.windll.kernel32.LocalFree(out.pbData)
+_seal = credstore.seal  # the file's wrapping (DPAPI on Windows), for `_mint`
 
 
-def _seal(raw: bytes) -> bytes:
-    return _dpapi(raw, True) if sys.platform == "win32" else raw
-
-
-# R74 replaces _read_keys and _write_keys with the OS keychain or a DPAPI credential store.
-def _read_keys() -> tuple[bytes, ...]:
-    """The keys in key_file(), oldest first; () when there is none. VaultError when the file is
-    there but cannot be read: it is then never replaced, so no key is lost."""
-    p = key_file()
-    try:
-        raw = p.read_bytes()
-        if sys.platform == "win32":
-            raw = _dpapi(raw, False)
-    except FileNotFoundError:
+def _parse(raw: bytes | None, where: str) -> tuple[bytes, ...]:
+    """The keys in `raw`, oldest first; () for None. VaultError when it is damaged: it is then
+    never replaced, so no key is lost."""
+    if raw is None:
         return ()
-    except OSError as e:
-        raise VaultError("key_unreadable", f"The redaction key {p} cannot be read ({e}); "
-                         "Keepfold leaves it as it is.") from None
     if not raw or len(raw) % KEY_BYTES:
-        raise VaultError("key_unreadable", f"The redaction key {p} is damaged; Keepfold leaves "
-                         "it as it is.")
+        raise VaultError("key_unreadable", f"The redaction key in {where} is damaged; Keepfold "
+                         "leaves it as it is.")
     return tuple(raw[i:i + KEY_BYTES] for i in range(0, len(raw), KEY_BYTES))
 
 
+def _store_keys(ks: Iterable[bytes]) -> None:
+    """`ks` into the OS credential store, read back and compared: VaultError unless it holds
+    exactly them."""
+    raw = b"".join(ks)
+    credstore.put(NAME, raw)
+    if credstore.get(NAME) != raw:
+        raise VaultError("key_unreadable", f"{credstore.backend()} did not keep the redaction "
+                         "keys.")
+
+
+def _read_keys() -> tuple[bytes, ...]:
+    """The keys, oldest first; () when there is none. With an OS store (R74) they live there; a
+    key file this device still has (from before R74, or one a restore or a second device
+    brought) is joined to them, store first, and renamed `<file>.migrated` once the store holds
+    them (read back, compared). A failure leaves the file where it is and keeps using it.
+    VaultError when what holds the keys cannot be read: it is then never replaced."""
+    if credstore.is_file():
+        return _parse(credstore.get(NAME), str(key_file()))
+    held = _parse(credstore.get(NAME), credstore.backend())
+    f = credstore.FileStore()
+    try:
+        old = _parse(f.get(NAME), str(key_file()))
+    except VaultError as e:
+        if not held:
+            raise
+        log.warning("%s", e)  # the store's keys are enough to go on with
+        return held
+    if not old:
+        return held
+    union = (*held, *(k for k in old if k not in held))
+    try:
+        if union != held:
+            _store_keys(union)
+    except VaultError as e:
+        log.warning("%s Keepfold keeps using %s.", e, key_file())
+    else:
+        f.migrated(NAME)
+    return union
+
+
 def _write_keys(keys: Iterable[bytes]) -> None:
-    p = key_file()
-    p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    atomic.replace(p, _seal(b"".join(keys)))  # mkstemp's temp file: mode 0o600
+    keys = tuple(keys)
+    if credstore.is_file():
+        credstore.put(NAME, b"".join(keys))
+    else:
+        _store_keys(keys)
+    _KEYS.clear()
 
 
 def keys() -> tuple[bytes, ...]:
-    """This device's redaction keys, oldest first (read again only when the file changed)."""
+    """This device's redaction keys, oldest first. The key file is read again only when it
+    changed; an OS store, which cannot be watched, at most every RESTAT_S."""
     p = key_file()
-    try:
-        st = p.stat()
-        sig = (st.st_mtime_ns, st.st_size, st.st_ino)
-    except OSError:
-        return ()
+    if credstore.is_file():
+        try:
+            st = p.stat()
+            sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+        except OSError:
+            return ()
+    else:
+        sig = (id(credstore.current()), int(time.monotonic() / RESTAT_S))
     if (got := _KEYS.get(p)) and got[0] == sig:
         return got[1]
     ks = _read_keys()
-    _KEYS[p] = (sig, ks)
+    if ks or credstore.is_file():  # no key yet: ask again, another process may mint one
+        _KEYS[p] = (sig, ks)
     return ks
 
 
@@ -271,6 +295,7 @@ def _mint() -> bytes:
                     raise
     finally:
         tmp.unlink(missing_ok=True)
+    _KEYS.clear()  # with an OS store the file is joined into it (`_read_keys`) when read next
     return keys()[-1]
 
 
