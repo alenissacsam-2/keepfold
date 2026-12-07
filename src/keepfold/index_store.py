@@ -1,0 +1,955 @@
+"""R71: the search index kept on disk, `.keepfold/index.db`, one per vault and device.
+
+A page's text is stored once in `pages`; `fts` is an FTS5 table whose external content is a view
+over `pages` and `derived`, so `snippet()` and `bm25()` see exactly the columns the in-memory
+`Index` has always held. `phon` and `phw` (the phonetic shadows) are contentless. `nodes` and
+`edges` are the graph. A private page, and a page hidden by a private parent, is a marker row:
+its id, stat and flags, and no text.
+
+The store is a cache. Markdown pages and JSONL events are the truth; `rebuild` and `quarantine`
+bring the file back from them. Every write to the tables goes through `_put_page` and
+`_drop_page` (forget's seam), one page at a time inside a transaction, the page's stat in the
+same transaction as its text, so a crash leaves each page either old or new and the next stat
+scan finishes the job. Nothing here writes Markdown or JSONL, or takes the vault lock.
+
+`sync` reads the vault's files and brings the store level with them; `poll` takes in other
+processes' commits; `rows()` is the process-wide `id -> {kind, title, fields, body}` map of the
+open pages. Search quality is unchanged by construction: same tokenizers, same column text.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import logging
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any, Literal, NamedTuple
+
+from ruamel.yaml.comments import CommentedMap
+
+from keepfold import index_cols, seams
+from keepfold.index_cols import Derived, plain
+from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Note, Vault, is_private
+
+log = logging.getLogger(__name__)
+
+FORMAT = 1
+SQLITE_MIN = (3, 43, 0)  # contentless_delete
+DB_FILE = "index.db"
+RACY_NS = 2_000_000_000  # git's racily-clean rule: a stat this close to the scan may hide an edit
+BATCH = 500  # pages a bulk sync commits at once (each page still lands whole)
+GONE_KEEP = 10_000  # tombstones kept for other processes
+OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
+HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide planner.hidden
+
+_FTS_COLS = ("id", "kind", *index_cols.FTS_COLUMNS)
+_VIEW_COLS = ("rowid", *_FTS_COLS)
+
+TABLES = """
+CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE pages(
+  rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, rel TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL, mtime_ns INTEGER NOT NULL, size INTEGER NOT NULL, hash BLOB,
+  confirmed INTEGER NOT NULL, state INTEGER NOT NULL,
+  title TEXT, aliases TEXT, headings TEXT, summary TEXT, body TEXT, fields TEXT,
+  parent TEXT, domain TEXT, pscope TEXT, mconcepts TEXT,
+  flags INTEGER NOT NULL, gen INTEGER NOT NULL);
+CREATE INDEX pages_gen ON pages(gen);
+CREATE INDEX pages_state ON pages(state) WHERE state <> 0;
+CREATE INDEX pages_flags ON pages(flags) WHERE flags <> 0;
+CREATE INDEX pages_mistake ON pages(kind) WHERE kind = 'mistake';
+CREATE TABLE derived(
+  rowid INTEGER PRIMARY KEY,
+  title TEXT, aliases TEXT, headings TEXT, body TEXT, summary TEXT, hnames TEXT, hbody TEXT);
+CREATE VIEW fts_v(rowid, id, kind, title, aliases, headings, body, hnames, hbody, summary) AS
+  SELECT p.rowid, p.id, p.kind,
+         coalesce(d.title, p.title), coalesce(d.aliases, p.aliases),
+         coalesce(d.headings, p.headings), coalesce(d.body, p.body),
+         d.hnames, d.hbody, coalesce(d.summary, p.summary)
+  FROM pages p LEFT JOIN derived d ON d.rowid = p.rowid WHERE p.state = 0;
+CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT);
+CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
+CREATE INDEX edges_src ON edges(src);
+CREATE INDEX edges_dst ON edges(dst);
+CREATE TABLE gone(id TEXT NOT NULL, gen INTEGER NOT NULL);
+CREATE INDEX gone_gen ON gone(gen);
+"""
+FTS_TABLES = f"""
+CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
+  body, hnames, hbody, summary, content='fts_v', content_rowid='rowid',
+  tokenize="{index_cols.FTS_TOKENIZE}");
+INSERT INTO fts(fts, rank) VALUES('secure-delete', 1);
+CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
+  content='', contentless_delete=1, tokenize="{index_cols.PHON_TOKENIZE}");
+INSERT INTO phon(phon, rank) VALUES('secure-delete', 1);
+CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words,
+  content='', contentless_delete=1, tokenize="{index_cols.PHW_TOKENIZE}");
+INSERT INTO phw(phw, rank) VALUES('secure-delete', 1);
+"""
+DROP_FTS = "DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS phon; DROP TABLE IF EXISTS phw;"
+
+
+class _Clash(Exception):
+    """Another file already holds this id (a hand-made clash `keepfold doctor` lists)."""
+
+
+class _Prep(NamedTuple):
+    """A page read and derived, outside any transaction, ready for `_put_page`."""
+    rel: str
+    kind: str
+    mtime_ns: int
+    size: int
+    note: Note
+    derived: Derived
+    confirmed: int
+    hash: bytes | None
+
+
+def _now_ns() -> int:
+    return time.time_ns()
+
+
+def _hash(data: bytes) -> bytes:
+    return hashlib.blake2b(data, digest_size=16).digest()
+
+
+def _corrupt(e: sqlite3.Error) -> bool:
+    return isinstance(e, sqlite3.DatabaseError) and any(
+        s in str(e).lower() for s in ("malformed", "not a database", "disk image"))
+
+
+def _busy(e: sqlite3.Error) -> bool:
+    return isinstance(e, sqlite3.OperationalError) and any(
+        s in str(e).lower() for s in ("locked", "busy"))
+
+
+def _retry(fn, *args) -> bool:
+    """`fn(*args)` retried on PermissionError (Windows: antivirus, the search indexer or a
+    reader holds the file for a moment); False when it never went through."""
+    for i in range(6):
+        try:
+            fn(*args)
+            return True
+        except FileNotFoundError:
+            return True
+        except PermissionError:
+            time.sleep(0.05 * 2**i)
+    return False
+
+
+def _unlink(path: Path) -> bool:
+    return _retry(path.unlink)
+
+
+# ---- where the file may live -------------------------------------------------------------
+
+_LOCAL_FUSE = frozenset({"fuseblk", "fuse.portal", "fuse.gvfsd-fuse", "fuse.snapfuse",
+                         "fuse.lxcfs", "fusectl"})  # fuse mounts of local things
+_REMOTE_FS = frozenset({"nfs", "nfs4", "cifs", "smb", "smb2", "smb3", "smbfs", "afpfs", "afs",
+                        "9p", "ncpfs", "davfs", "webdav", "sshfs"})
+
+
+def remote_fs(mounts: str, path: str, fmt: Literal["proc", "mount"] = "proc") -> str | None:
+    """The file-system type of the longest mount point holding `path` when it is a network or
+    synced one, else None. `mounts`: /proc/mounts text ("proc") or `mount` output ("mount")."""
+    best, kind = "", ""
+    for line in mounts.splitlines():
+        if fmt == "proc":
+            f = line.split()
+            point, fs = (f[1].replace("\\040", " "), f[2]) if len(f) > 2 else ("", "")
+        else:  # macOS: "//user@host/share on /Volumes/share (smbfs, nodev, ...)"
+            m = re.match(r".* on (.+) \(([^,)]+)", line)
+            point, fs = (m[1], m[2]) if m else ("", "")
+        if point and (path == point or path.startswith(point.rstrip("/") + "/")) \
+                and len(point) >= len(best):
+            best, kind = point, fs
+    remote = kind in _REMOTE_FS or (kind.startswith("fuse") and kind not in _LOCAL_FUSE)
+    return kind if remote else None
+
+
+def network_reason(root: Path) -> str | None:
+    """Why `root` is a place WAL cannot be trusted (shared memory over a network file system, or
+    a synced folder), or None. shortcut: macOS reads `mount` output once and Windows trusts
+    GetDriveTypeW and the OneDrive markers; a cloud folder with another name is not seen, so
+    `KEEPFOLD_INDEX=memory` stays the override. Upgrade with statfs through ctypes when it bites."""
+    p = os.path.realpath(root)
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            if p.startswith("\\\\") and not p.startswith("\\\\?\\"):
+                return "a network share"
+            drive = os.path.splitdrive(p)[0]
+            if drive and ctypes.windll.kernel32.GetDriveTypeW(drive + "\\") == 4:  # DRIVE_REMOTE
+                return "a network drive"
+            if any(x.lower().startswith("onedrive") for x in Path(p).parts) or (
+                    getattr(os.stat(p), "st_file_attributes", 0) & 0x00400000):  # RECALL_ON_DATA
+                return "a OneDrive folder"
+        elif sys.platform == "darwin":
+            import subprocess
+            out = subprocess.run(["mount"], capture_output=True, text=True, timeout=3).stdout
+            if fs := remote_fs(out, p, "mount"):
+                return f"a {fs} volume"
+        elif fs := remote_fs(Path("/proc/mounts").read_text("utf-8", "replace"), p):
+            return f"a {fs} mount"
+    except Exception as e:  # noqa: BLE001  (a failed probe must not stop search)
+        log.info("index store: network check failed (%s)", type(e).__name__)
+    return None
+
+
+# ---- the store -------------------------------------------------------------------------
+
+_REGISTRY: dict[Any, IndexStore] = {}
+_REGISTRY_LOCK = threading.Lock()
+
+
+def _identity(root: Path) -> Any:
+    """The vault's identity: (st_dev, st_ino) of its root, so a junction or another letter case
+    of one folder is one vault; the normalized real path when the inode is 0 (some network and
+    FAT drives)."""
+    try:
+        st = os.stat(root)
+        if st.st_ino:
+            return (st.st_dev, st.st_ino)
+    except OSError:
+        pass
+    return os.path.normcase(os.path.realpath(root))
+
+
+class IndexStore:
+    mode: Literal["disk", "memory"]
+    why_memory: str | None
+    path: Path | None
+
+    @classmethod
+    def open(cls, vault: Vault) -> IndexStore:
+        """The process's store for `vault`'s folder (the same object for every Vault of it)."""
+        key = _identity(vault.root)
+        with _REGISTRY_LOCK:
+            store = _REGISTRY.get(key)
+            if store is not None and store._db is not None and store.path is not None \
+                    and not store.path.parent.is_dir():
+                store.release()  # the folder was deleted and made again
+                store = None
+            if store is None:
+                store = _REGISTRY[key] = cls(vault)
+            return store
+
+    def __init__(self, vault: Vault):
+        self.vault = vault
+        self.lock = threading.RLock()
+        self.gen = 0
+        self.mode, self.why_memory = "disk", None
+        if os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory":
+            self.mode, self.why_memory = "memory", "KEEPFOLD_INDEX=memory is set"
+        elif tuple(map(int, sqlite3.sqlite_version.split("."))) < SQLITE_MIN:
+            self.mode, self.why_memory = "memory", f"SQLite {sqlite3.sqlite_version} is too old"
+        elif why := network_reason(vault.root):
+            self.mode, self.why_memory = "memory", f"the vault is on {why}"
+        self.path = vault.root / ".keepfold" / DB_FILE if self.mode == "disk" else None
+        self._db: sqlite3.Connection | None = None
+        self._rows: dict[str, dict] | None = None
+        self._pending: dict[str, dict | None] = {}  # row-map changes of the open transaction
+        self._depth = 0
+        self._dirty: set[Path] = set()
+        self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
+        self._import_pending = False  # a new file: the first full sync may import the snapshot
+        self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
+        self._checked = False  # quick_check done for this process
+        self._lost_text = False  # a page turned private since the last WAL truncate
+        self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
+
+    # ---- the connection -------------------------------------------------------------
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        with self.lock:
+            if self._db is None:
+                self._connect()
+            assert self._db is not None
+            return self._db
+
+    def _connect(self) -> None:
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            for old in self.path.parent.glob(f"{DB_FILE}.bad-*"):  # quarantined copies hold text
+                _unlink(old)
+        for attempt in (0, 1):
+            try:
+                self._open_file()
+                return
+            except sqlite3.DatabaseError as e:
+                if not _corrupt(e) or attempt:
+                    raise
+                log.warning("index store damaged (%s), rebuilding it", type(e).__name__)
+                self._quarantine_files()
+
+    def _open_file(self) -> None:
+        db = sqlite3.connect(str(self.path) if self.path else ":memory:",
+                             check_same_thread=False, isolation_level=None, timeout=5.0)
+        try:
+            db.execute("PRAGMA busy_timeout=5000")
+            if self.path is not None:
+                db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("PRAGMA foreign_keys=OFF")
+            have = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone()
+            if have:
+                meta = dict(db.execute("SELECT k, v FROM meta"))
+                if meta.get("format") != str(FORMAT):
+                    raise sqlite3.DatabaseError("database disk image is malformed (format)")
+                if self.path is not None and not self._checked:
+                    if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                        raise sqlite3.DatabaseError("database disk image is malformed (check)")
+                    self._checked = True
+            else:
+                self._import_pending = self._create(db)
+        except BaseException:
+            db.close()
+            raise
+        self._db = db
+        self._rows = None
+        self._seen = (0, "", None)
+        self._levels()
+
+    def _create(self, db: sqlite3.Connection) -> bool:
+        """The empty schema; False when another process made it first."""
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone():
+                db.execute("ROLLBACK")
+                return False
+            for stmt in (TABLES, FTS_TABLES):
+                for s in (x for x in stmt.split(";\n") if x.strip()):  # one statement at a time
+                    db.execute(s)
+            db.executemany("INSERT INTO meta VALUES (?, ?)", [
+                ("format", str(FORMAT)), ("folds", self._folds_key()),
+                ("sqlite", sqlite3.sqlite_version), ("complete", "0"),
+                ("epoch", secrets.token_hex(8)), ("gen", "0"), ("gone_floor", "0")])
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        return True
+
+    def _folds_key(self) -> str:
+        """What the stored derived rows depend on: the code of `index_cols` (its FOLDS) and the
+        redaction ledger's generation (its `redact` event count and last id, R17b/A2), so rows
+        built from text or events are computed again when either changes."""
+        gen = "?"
+        try:
+            from keepfold import tombstone
+            evs = tombstone.ledger(self.vault)
+            gen = f"{len(evs)}.{evs[-1].get('id', '') if evs else ''}"
+        except Exception as e:  # noqa: BLE001  (an unreadable ledger must not stop search)
+            log.warning("index store: redaction ledger unread (%s)", type(e).__name__)
+        return f"{index_cols.FOLDS}:{gen}"
+
+    def _meta(self, k: str) -> str | None:
+        r = self.db.execute("SELECT v FROM meta WHERE k = ?", (k,)).fetchone()
+        return r[0] if r else None
+
+    def _set_meta(self, k: str, v: str) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, v))
+
+    def _levels(self) -> None:
+        """The cheapest rebuild the stamps call for (see `rebuild`); never reads a page file."""
+        if self._meta("sqlite") != sqlite3.sqlite_version:
+            self.rebuild("fts")
+        if self._meta("folds") != self._folds_key():
+            self.rebuild("folds")
+
+    def release(self) -> None:
+        """Close the connection; the next use opens it again (forget and compact need the
+        file free). The dirty set stays."""
+        with self.lock:
+            if self._db is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    self._db.close()
+            self._db, self._rows, self._pending, self._depth = None, None, {}, 0
+
+    def _quarantine_files(self, keep: bool = True) -> None:
+        with self.lock:
+            if self._db is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    self._db.close()
+            self._db, self._rows, self._pending, self._depth = None, None, {}, 0
+            if self.path is not None:
+                bad = self.path.with_name(f"{DB_FILE}.bad-{int(time.time())}")
+                if not keep or not _retry(os.replace, self.path, bad):
+                    _unlink(self.path)  # a copy of the text must not outlive a failed rename
+                for ext in ("-wal", "-shm"):
+                    _unlink(self.path.with_name(DB_FILE + ext))
+                self._checked = False
+            self._import_pending = False
+
+    def quarantine(self, reason: str) -> None:
+        """Set the file aside (`index.db.bad-<ts>`, deleted at the next start) and start a new
+        empty one; the next `sync` rebuilds it from the pages. `reason`: a type name, never text."""
+        log.warning("index store quarantined (%s)", reason[:60])
+        self._quarantine_files()
+
+    def rebuild(self, level: Literal["fts", "folds", "full"]) -> None:
+        """"fts": the full-text index again from the view (SQLite changed). "folds": the derived
+        rows and every search table again from the stored raw text (the derivation code or the
+        redaction ledger changed). "full": an empty file; the next `sync` reads every page."""
+        with self.lock:
+            if level == "full":
+                self._quarantine_files(keep=False)
+                self.db  # noqa: B018  (opens a new file)
+                return
+            if level == "fts":
+                with self._tx():
+                    self.db.execute("INSERT INTO fts(fts) VALUES('rebuild')")
+                    self._set_meta("sqlite", sqlite3.sqlite_version)
+                return
+            with self._tx():  # the tables are recreated, so a tokenizer change lands too
+                for s in DROP_FTS.split("; "):
+                    self.db.execute(s.rstrip(";"))
+                for s in (x for x in FTS_TABLES.split(";\n") if x.strip()):
+                    self.db.execute(s)
+                last = 0
+                while rows := self.db.execute(
+                        "SELECT rowid, rel, kind, mtime_ns, size, confirmed, hash, id, fields, body"
+                        " FROM pages WHERE state = 0 AND rowid > ? ORDER BY rowid LIMIT ?",
+                        (last, BATCH)).fetchall():
+                    for r in rows:
+                        note = Note(Path(r[1]), r[2], r[7], json.loads(r[8]), r[9])
+                        self._put_page(r[1], r[2], r[3], r[4], note, OPEN, r[5], r[6],
+                                       reindex=True)
+                    last = rows[-1][0]
+                self._set_meta("folds", self._folds_key())
+            self._rows = None
+
+    # ---- transactions and the two writers ---------------------------------------------
+
+    @contextlib.contextmanager
+    def _tx(self):
+        """One write transaction; nested calls join the outer one. The row map changes only
+        when the outermost commits."""
+        with self.lock:
+            if self._depth:
+                self._depth += 1
+                try:
+                    yield
+                finally:
+                    self._depth -= 1
+                return
+            self.db.execute("BEGIN IMMEDIATE")
+            self._depth = 1
+            try:
+                yield
+                self.db.execute("COMMIT")
+            except BaseException:
+                with contextlib.suppress(sqlite3.Error):
+                    self.db.execute("ROLLBACK")
+                self._pending = {}
+                self.gen = int(self._meta("gen") or 0)
+                raise
+            finally:
+                self._depth = 0
+            if self._rows is not None:
+                for id, row in self._pending.items():
+                    if row is None:
+                        self._rows.pop(id, None)
+                    else:
+                        self._rows[id] = row
+            self._pending = {}
+
+    def _bump(self) -> int:
+        self.db.execute("UPDATE meta SET v = CAST(v AS INTEGER) + 1 WHERE k = 'gen'")
+        self.gen = int(self._meta("gen"))
+        return self.gen
+
+    def _unindex(self, rowid: int, id: str, state: int) -> None:
+        """Take a page out of the search tables and the graph; `pages` still holds its old row."""
+        if state == OPEN:
+            old = self.db.execute(f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v WHERE rowid = ?",
+                                  (rowid,)).fetchone()
+            if old is not None:
+                self.db.execute(
+                    f"INSERT INTO fts(fts, {', '.join(_VIEW_COLS)}) VALUES ('delete', "
+                    f"{', '.join('?' * len(_VIEW_COLS))})", old)
+        self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
+        self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
+        self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
+        self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
+
+    def _put_page(self, rel: str, kind: str, mtime_ns: int, size: int, note: Note, state: int,
+                  confirmed: int = 1, hash: bytes | None = None, derived: Derived | None = None,
+                  reindex: bool = False) -> int:
+        """Write one page: the row with its stat, and for an open page its search columns,
+        phonetic rows, node and edges, in one transaction. A marker (`state` 1 or 2) keeps
+        the id, stat and flags and no text. `reindex`: the search tables are new, so nothing
+        is taken out first. Returns the rowid."""
+        with self._tx():
+            c = self.db
+            old = c.execute("SELECT rowid, id, state FROM pages WHERE rel = ?", (rel,)).fetchone()
+            if c.execute("SELECT 1 FROM pages WHERE id = ? AND rel <> ?",
+                         (note.id, rel)).fetchone():
+                raise _Clash(note.id)
+            if old is not None:
+                self._lost_text |= old[2] == OPEN and state != OPEN
+                if reindex:
+                    c.execute("DELETE FROM edges WHERE src = ?", (note.id,))
+                else:
+                    self._unindex(*old)
+            f = note.fields
+            flags = 1 if is_private(note) and note.kind in ("domain", "area", "concept") else 0
+            tags = f.get("tags")  # prime.PLAYBOOK_TAG; kept for marker pages too
+            pscope = json.dumps(plain(f.get("scope"))) if note.kind == "note" and "playbook" in (
+                tags if isinstance(tags, list) else [tags]) else None
+            mconcepts = json.dumps(plain(f.get("concepts") or [])) if note.kind == "mistake" \
+                else None
+            gen = self._bump()
+            d = None
+            if state == OPEN:
+                d = derived or index_cols.derive(note)
+                fields = plain(f)
+                text = (d.raw[0], d.raw[1], d.raw[2], d.raw[3], note.body,
+                        json.dumps(fields, ensure_ascii=False),
+                        (index_cols.edge_targets(f["parent"]) or [None])[0]
+                        if f.get("parent") else None, str(f.get("domain") or ""))
+            else:
+                text = (None,) * 8
+            vals = (note.id, rel, kind, mtime_ns, size, hash, confirmed, state, *text, pscope,
+                    mconcepts, flags, gen)
+            cols = ("id, rel, kind, mtime_ns, size, hash, confirmed, state, title, aliases, "
+                    "headings, summary, body, fields, parent, domain, pscope, mconcepts, "
+                    "flags, gen")
+            if old is None:
+                rowid = c.execute(f"INSERT INTO pages({cols}) VALUES ({', '.join('?' * 20)})",
+                                  vals).lastrowid
+            else:
+                rowid = old[0]
+                sets = ", ".join(f"{x.strip()} = ?" for x in cols.split(","))
+                c.execute(f"UPDATE pages SET {sets} WHERE rowid = ?", (*vals, rowid))
+            c.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
+            if d is None:
+                self._pending[note.id] = None
+                return rowid
+            same = (d.raw[0], d.raw[1], d.raw[2], note.body, d.raw[3])
+            dc = d.cols
+            row = [None if a == b else a for a, b in zip((dc[0], dc[1], dc[2], dc[3], dc[6]),
+                                                         same, strict=True)]
+            row += [dc[4] or None, dc[5] or None]
+            if any(x is not None for x in row):
+                c.execute("INSERT INTO derived VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
+            c.execute(f"INSERT INTO fts({', '.join(_VIEW_COLS)}) SELECT {', '.join(_VIEW_COLS)} "
+                      "FROM fts_v WHERE rowid = ?", (rowid,))
+            c.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
+                      (rowid, note.id, *d.phon))
+            if d.words:
+                c.execute("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
+                          (rowid, note.id, d.words))
+            c.execute("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (note.id, kind, d.raw[0]))
+            if d.edges:
+                c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
+                              [(note.id, t, key) for t, key in d.edges])
+            self._pending[note.id] = {"kind": kind, "title": d.raw[0], "fields": fields,
+                                      "body": note.body}
+            return rowid
+
+    def _drop_page(self, rel: str) -> str | None:
+        """Remove the page held at `rel` from every table, with FTS5 secure-delete (forget
+        calls this, F2); a tombstone tells other processes. Returns its id, or None."""
+        with self._tx():
+            old = self.db.execute("SELECT rowid, id, state FROM pages WHERE rel = ?",
+                                  (rel,)).fetchone()
+            if old is None:
+                return None
+            self._unindex(*old)
+            self.db.execute("DELETE FROM derived WHERE rowid = ?", (old[0],))
+            self.db.execute("DELETE FROM pages WHERE rowid = ?", (old[0],))
+            gen = self._bump()
+            self.db.execute("INSERT INTO gone VALUES (?, ?)", (old[1], gen))
+            if gen % 1000 == 0:
+                self.db.execute("DELETE FROM gone WHERE gen <= ?", (gen - GONE_KEEP,))
+                self._set_meta("gone_floor", str(max(0, gen - GONE_KEEP)))
+            self._pending[old[1]] = None
+            return old[1]
+
+    # ---- reading the store ------------------------------------------------------------
+
+    def rows(self) -> Mapping[str, dict]:
+        """id -> {kind, title, fields, body} of the open pages, one copy per process."""
+        with self.lock:
+            if self._rows is None:
+                self._load_rows()
+            assert self._rows is not None
+            return self._rows
+
+    def _load_rows(self) -> None:
+        db = self.db
+        self._rows = {r[0]: {"kind": r[1], "title": r[2], "fields": json.loads(r[3]),
+                             "body": r[4]}
+                      for r in db.execute("SELECT id, kind, title, fields, body FROM pages "
+                                          "WHERE state = 0")}
+        self._seen = (int(self._meta("gen") or 0), self._meta("epoch") or "",
+                      db.execute("PRAGMA data_version").fetchone()[0])
+        self.gen = self._seen[0]
+
+    def markers(self) -> dict[str, int]:
+        """id -> state of the private (1) and hidden-by-parent (2) pages."""
+        return dict(self.db.execute("SELECT id, state FROM pages WHERE state <> 0"))
+
+    def playbook_scopes(self) -> dict[str, object]:
+        """id -> its own `scope:` (None: all) for every playbook page, marker or not."""
+        return {i: json.loads(s) for i, s in self.db.execute(
+            "SELECT id, pscope FROM pages WHERE pscope IS NOT NULL")}
+
+    def poll(self) -> set[str]:
+        """Take in what other processes committed since the last call or load (changed ids),
+        found by `PRAGMA data_version`, which moves only for another connection's commits."""
+        with self.lock:
+            if self._rows is None:
+                return set()
+            dv = self.db.execute("PRAGMA data_version").fetchone()[0]
+            if dv == self._seen[2]:
+                return set()
+            gen, epoch = int(self._meta("gen") or 0), self._meta("epoch") or ""
+            seen = self._seen[0]
+            if epoch != self._seen[1] or seen < int(self._meta("gone_floor") or 0):
+                old = set(self._rows)  # another process rebuilt the file, or we are too far behind
+                self._rows = None
+                self._load_rows()
+                return old | set(self._rows)
+            changed: set[str] = set()
+            for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
+                changed.add(id)
+                self._rows.pop(id, None)
+            for r in self.db.execute("SELECT id, state, kind, title, fields, body FROM pages "
+                                     "WHERE gen > ?", (seen,)):
+                changed.add(r[0])
+                if r[1] == OPEN:
+                    self._rows[r[0]] = {"kind": r[2], "title": r[3],
+                                        "fields": json.loads(r[4]), "body": r[5]}
+                else:
+                    self._rows.pop(r[0], None)
+            self._seen, self.gen = (gen, epoch, dv), gen
+            return changed
+
+    def scrub(self) -> None:
+        """Leave no text of a page that turned private or was dropped in the file: the
+        contentless tables (phon, phw) keep a deleted row's words in their segments until a
+        merge, so rewrite them without it (`optimize`; secure_delete zeroes what that frees),
+        then truncate the WAL, whose old frames hold the page images. Forget calls it after
+        its `_drop_page`s (F2). Costs a rewrite of those two tables."""
+        with self.lock:
+            self._lost_text = False
+            with self._tx():
+                self.db.execute("INSERT INTO phon(phon) VALUES('optimize')")
+                self.db.execute("INSERT INTO phw(phw) VALUES('optimize')")
+            with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame; F2 retries
+                self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+
+    def integrity(self) -> bool:
+        """SQLite's quick_check, FTS5's integrity-check against the view, and a count of the
+        open pages in every search table."""
+        with self.lock:
+            try:
+                db = self.db
+                if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    return False
+                db.execute("INSERT INTO fts(fts, rank) VALUES('integrity-check', 1)")
+                db.execute("INSERT INTO phon(phon) VALUES('integrity-check')")
+                db.execute("INSERT INTO phw(phw) VALUES('integrity-check')")
+                n = db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
+                return n == db.execute("SELECT count(*) FROM fts_docsize").fetchone()[0] \
+                    == db.execute("SELECT count(*) FROM phon_docsize").fetchone()[0] \
+                    == db.execute("SELECT count(*) FROM nodes").fetchone()[0]
+            except sqlite3.DatabaseError as e:
+                log.warning("index store integrity check failed (%s)", type(e).__name__)
+                return False
+
+    # ---- bringing the store level with the vault --------------------------------------
+
+    def mark_dirty(self, path: Path) -> None:
+        """The `Vault._track` callback (F1 registers it): `sync` reads this file next time."""
+        with self.lock:
+            self._dirty.add(Path(path))
+
+    def _rel_kind(self, path: Path) -> tuple[str, str] | None:
+        try:
+            rel = Path(path).relative_to(self.vault.root).as_posix()
+        except ValueError:
+            return None
+        head, _, name = rel.rpartition("/")
+        if not name.lower().endswith(".md") or not ID_RE.fullmatch(name[:-3]):
+            return None
+        if rel.startswith(PRIVATE_BROWSE_DIR + "/"):
+            return None
+        for d, kind in self._dirs:
+            if head == d or (kind == "browse" and head.startswith(d + "/")):
+                return rel, kind
+        return None
+
+    def _scan(self) -> dict[str, tuple[str, int, int, str]]:
+        """rel -> (kind, mtime_ns, size, path) of every page file, from the directory listing
+        (shortcut: on Windows a file open for writing may show its old stat; the racy-stat
+        hash check and the next scan after it closes cover that)."""
+        root = str(self.vault.root)
+        n, out = len(root) + 1, {}
+        for kind in Vault.KIND_DIRS:
+            for e in self.vault.note_entries(kind):
+                if not ID_RE.fullmatch(e.name[:-3]):
+                    continue
+                try:
+                    st = e.stat()
+                except OSError:
+                    continue
+                out[e.path[n:].replace("\\", "/")] = (kind, st.st_mtime_ns, st.st_size, e.path)
+        return out
+
+    def _read(self, path: Path, kind: str, data: bytes | None) -> Note:
+        """The page at `path`: from `data` when given (the bytes its hash covers), else through
+        the vault's parse cache (the planner and levels then reuse the parse)."""
+        if data is None:
+            return self.vault._parse(self.vault._contained(path), kind)
+        from keepfold import vault as vault_mod
+        self.vault._contained(path)
+        text = data.decode("utf-8")
+        parts = vault_mod._split(text)
+        return Note(path, kind, path.stem,
+                    CommentedMap() if parts is None else vault_mod._load_fm(parts[1]),
+                    text if parts is None else parts[3])
+
+    def _prepare(self, rel: str, kind: str, path: Path, mt: int, sz: int, start: int,
+                 force: bool, snap: Mapping | None, errors: list[str]) -> _Prep | None:
+        """Read and derive one page outside any transaction; None when it does not parse (its
+        error type goes to `errors`)."""
+        racy = mt > start - RACY_NS
+        note = h = None
+        try:
+            if snap is not None and not racy and not force:
+                from keepfold.index import _snap_note
+                note = _snap_note(snap.get(f"{path.parent.name}/{path.name}"), path, kind, (mt, sz))
+            if note is None:
+                data = path.read_bytes() if racy or force else None
+                note = self._read(path, kind, data)
+                h = _hash(data) if racy and data is not None else None
+            return _Prep(rel, kind, mt, sz, note, index_cols.derive(note), 0 if racy else 1, h)
+        except Exception as e:  # noqa: BLE001  (YAML, encoding, containment: skip the page)
+            errors.append(type(e).__name__)
+            self._bad[rel] = (mt, sz)
+            return None
+
+    def _state_of(self, prep: _Prep, hidden: set[str]) -> int:
+        return PRIVATE if is_private(prep.note) else HIDDEN if prep.note.id in hidden else OPEN
+
+    def sync(self, catalog, paths: Iterable[Path] | None = None) -> set[str]:
+        """Bring the store level with the vault's files; returns the ids that changed. `paths`:
+        only these files (plus any `mark_dirty` ones), each read afresh: the caller says they
+        changed. None: a stat scan of every page file, which re-reads the files whose
+        (mtime_ns, size) differ, the files this process marked dirty, and the unconfirmed rows
+        whose content hash changed (racy stat). A busy store leaves the paths for next time;
+        a damaged file is quarantined and rebuilt."""
+        if not seams.allowed(self.vault.root, "read"):  # an empty listing would drop every page
+            return set()
+        with self.lock:
+            dirty, self._dirty = self._dirty, set()
+            wanted = None if paths is None else {Path(p) for p in paths} | dirty
+            for attempt in (0, 1):
+                try:
+                    self._levels()
+                    return self._sync(catalog, wanted, dirty)
+                except sqlite3.DatabaseError as e:
+                    if _busy(e):
+                        log.warning("index store busy, will retry")
+                        self._dirty |= wanted if wanted is not None else dirty
+                        return set()
+                    if not _corrupt(e) or attempt:
+                        raise
+                    self.quarantine(type(e).__name__)
+                    wanted = None
+            return set()
+
+    def _sync(self, catalog, wanted: set[Path] | None, dirty: set[Path]) -> set[str]:
+        start, errors, changed = _now_ns(), [], set()
+        db, full = self.db, wanted is None
+        snap = self._load_snapshot() if full and self._import_pending else None
+        force = {r[0] for p in dirty if (r := self._rel_kind(p))}
+        todo: list[tuple[str, str, Path, int, int, bool]] = []
+        drops: list[str] = []
+        if full:
+            seen = self._scan()
+            stored = {r[0]: r[1:] for r in db.execute(
+                "SELECT rel, mtime_ns, size, confirmed FROM pages")}
+            drops = [rel for rel in stored if rel not in seen]
+            self._bad = {r: st for r, st in self._bad.items() if r in seen}
+            for rel, (kind, mt, sz, p) in seen.items():
+                row = stored.get(rel)
+                same = row is not None and row[:2] == (mt, sz)
+                if same and rel not in force and row[2]:
+                    continue
+                if not same and self._bad.get(rel) == (mt, sz) and rel not in force:
+                    continue
+                todo.append((rel, kind, Path(p), mt, sz, rel in force))
+        else:
+            for path in sorted(wanted):
+                if (rk := self._rel_kind(path)) is None:
+                    continue
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    drops.append(rk[0])
+                    continue
+                todo.append((rk[0], rk[1], path, st.st_mtime_ns, st.st_size, True))
+        if drops:
+            with self._tx():
+                changed |= {i for rel in drops if (i := self._drop_page(rel)) is not None}
+        # The pages that decide what is hidden go first, so no hidden page is ever written with
+        # its text (it would linger in the WAL): flagged domains, areas and concepts, mistakes.
+        first = [t for t in todo if t[1] in HIDING_KINDS]
+        preps = self._prepare_items(first, start, snap, errors)
+        hidden = self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops))
+        self._write(preps, hidden, changed)
+        rest = [t for t in todo if t[1] not in HIDING_KINDS]
+        for i in range(0, len(rest), BATCH):
+            self._write(self._prepare_items(rest[i:i + BATCH], start, snap, errors), hidden,
+                        changed)
+        if full or first or drops:
+            changed |= self._settle_hidden(catalog)
+        if full and self._meta("complete") != "1":
+            with self._tx():
+                self._set_meta("complete", "1")
+            if snap is not None:
+                from keepfold.index import SNAPSHOT
+                _unlink(self.vault.root / SNAPSHOT)
+        if full:
+            self._import_pending = False
+        if self._lost_text:  # a page turned private: its old text must not stay in the file
+            self.scrub()
+        if errors:
+            log.warning("index store: %d page(s) not indexed (%s)", len(errors),
+                        ", ".join(sorted(set(errors))))
+        return changed
+
+    def _prepare_items(self, items, start: int, snap, errors: list[str]
+                       ) -> list[tuple[_Prep | None, tuple]]:
+        """The pages among `items` that need writing, read and derived outside any
+        transaction. A row whose stat still matches but was taken inside the racy window is
+        re-read and its hash compared: only a different hash re-parses. A page that does not
+        parse comes back as None (its stored row must go)."""
+        out = []
+        for item in items:
+            rel, kind, path, mt, sz, forced = item
+            row = self.db.execute("SELECT rowid, mtime_ns, size, confirmed, hash FROM pages "
+                                  "WHERE rel = ?", (rel,)).fetchone()
+            if row and (row[1], row[2]) == (mt, sz) and not forced and not row[3]:
+                try:
+                    h = _hash(path.read_bytes())
+                except OSError:
+                    continue
+                if h == row[4]:
+                    if mt <= start - RACY_NS:
+                        self.db.execute("UPDATE pages SET confirmed = 1, hash = NULL "
+                                        "WHERE rowid = ?", (row[0],))
+                    continue
+                forced = True
+            out.append((self._prepare(rel, kind, path, mt, sz, start, forced, snap, errors),
+                        item))
+        return out
+
+    def _write(self, preps, hidden: set[str], changed: set[str]) -> None:
+        if not preps:
+            return
+        with self._tx():
+            for prep, item in preps:
+                rel = item[0]
+                if prep is None:  # a page that stopped parsing leaves the index, as today
+                    if (id := self._drop_page(rel)) is not None:
+                        changed.add(id)
+                    continue
+                try:
+                    self._put_page(rel, prep.kind, prep.mtime_ns, prep.size, prep.note,
+                                   self._state_of(prep, hidden), prep.confirmed, prep.hash,
+                                   prep.derived)
+                except _Clash:
+                    log.warning("two files share an id; the second is not indexed")
+                    self._bad[rel] = (prep.mtime_ns, prep.size)
+                    continue
+                self._bad.pop(rel, None)
+                changed.add(prep.note.id)
+
+    def _load_snapshot(self) -> dict | None:
+        """`.keepfold/index-snapshot.json`'s files (schema 1) for the one-time import; None
+        when there is none or it cannot be read."""
+        from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA
+        try:
+            data = json.loads((self.vault.root / SNAPSHOT).read_bytes())
+            files = data["files"] if data.get("schema") == SNAPSHOT_SCHEMA else None
+        except (OSError, ValueError, AttributeError, KeyError):
+            return None
+        return files if isinstance(files, dict) else None
+
+    def _hidden_with(self, catalog, preps, replaced: set[str]) -> set[str]:
+        """planner.hidden over the stored pages (but those at `replaced` rels) and the `preps`
+        about to be written: private domains, areas and concepts, what hangs under them, and
+        mistakes about them."""
+        from keepfold import planner  # lazy: planner imports catalog, which imports index
+        db = self.db
+        flagged = {i for i, rel in db.execute("SELECT id, rel FROM pages WHERE flags & 1")
+                   if rel not in replaced}
+        mistakes = [Note(Path(rel), "mistake", id, {
+            "concepts": json.loads(mc or "[]"), **({"private": True} if st == PRIVATE else {})},
+            "") for rel, id, mc, st in db.execute(
+                "SELECT rel, id, mconcepts, state FROM pages WHERE kind = 'mistake'")
+            if rel not in replaced]
+        for prep, _ in preps:
+            if prep is None:
+                continue
+            n = prep.note
+            if is_private(n) and n.kind in ("domain", "area", "concept"):
+                flagged.add(n.id)
+            if n.kind == "mistake":
+                mistakes.append(n)
+        return planner.hidden(self.vault, catalog, flagged, mistakes)
+
+    def _settle_hidden(self, catalog) -> set[str]:
+        """Make the markers agree with planner.hidden: an open page that became hidden turns into
+        a marker from its stored row; a marker that was lifted is read from its file again."""
+        db = self.db
+        hidden = self._hidden_with(catalog, [], set())
+        state = dict(db.execute("SELECT id, state FROM pages WHERE state <> 0"))
+        hide = [i for i in hidden if i not in state]  # open now, hidden by planner.hidden
+        lift = [i for i, s in state.items() if s == HIDDEN and i not in hidden]
+        changed: set[str] = set()
+        start = _now_ns()
+        for i in range(0, len(hide), BATCH):
+            ids = hide[i:i + BATCH]
+            with self._tx():
+                for r in db.execute(
+                        "SELECT rel, kind, mtime_ns, size, confirmed, hash, id, fields, body "
+                        f"FROM pages WHERE state = 0 AND id IN ({','.join('?' * len(ids))})", ids
+                ).fetchall():
+                    note = Note(Path(r[0]), r[1], r[6], json.loads(r[7]), r[8])
+                    self._put_page(r[0], r[1], r[2], r[3], note, HIDDEN, r[4], r[5])
+                    changed.add(r[6])
+        for i in range(0, len(lift), BATCH):
+            ids = lift[i:i + BATCH]
+            rows = db.execute("SELECT rel, kind, mtime_ns, size FROM pages WHERE id IN "
+                              f"({','.join('?' * len(ids))})", ids).fetchall()
+            errors: list[str] = []
+            preps = [(self._prepare(rel, kind, self.vault.root / rel, mt, sz, start, True, None,
+                                    errors), (rel,)) for rel, kind, mt, sz in rows]
+            with self._tx():
+                for prep, (rel,) in preps:
+                    if prep is None:
+                        if (id := self._drop_page(rel)) is not None:
+                            changed.add(id)
+                        continue
+                    self._put_page(rel, prep.kind, prep.mtime_ns, prep.size, prep.note,
+                                   PRIVATE if is_private(prep.note) else OPEN, prep.confirmed,
+                                   prep.hash, prep.derived)
+                    changed.add(prep.note.id)
+        return changed
