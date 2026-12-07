@@ -48,6 +48,7 @@ log = logging.getLogger(__name__)
 BLOCK = 1_024  # rows per scoring block, 1.5 MB as float32: the plan said 16 384, but a big scan
 # holds WORKERS + 2 converted blocks at once, and 10 x 24 MB would take back the saved memory
 DEAD_SHARE = 0.25  # compact when more than this share of the rows is dead
+TIE = 1e-6  # cosines this close are equal: float32 sums of one row differ by position
 WORKERS = 8  # threads that convert the blocks of a big scan (1: none); the pool is made then
 COMPACT_MIN = 1_024  # shortcut: no compaction under this many dead rows (a small vault copies
 # little, but each page update would copy it all), upgrade if a small vault's file grows
@@ -156,7 +157,11 @@ class Matrix:
             sims = _sims(st.arr, q)
             best = np.maximum.reduceat(sims, st.row0)
             names = np.array(st.ids)
-            order = np.lexsort((names, -best))  # best first, then page id
+            # BLAS sums equal rows in a different order by position (OpenBLAS on Linux), so a
+            # score within TIE of the one above it ties: best first, then page id
+            o = np.argsort(-best, kind="stable")
+            tie = np.concatenate(([0], np.cumsum(np.diff(best[o]) < -TIE)))
+            order = o[np.lexsort((names[o], tie))]
             out = []
             for k in order[np.flatnonzero(st.alive[order])].tolist():
                 if alive(st.ids[k]):
