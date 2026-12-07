@@ -297,10 +297,6 @@ class IndexStore:
         self._depth = 0
         self._dirty: set[Path] = set()
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
-        # forget sets it while it works: a move of the redaction ledger alone then re-stamps the
-        # file instead of deriving every page again (each page forget touched is rewritten, so
-        # no row built from text that was redacted stays); a change of the derivation code does
-        self.adopt_ledger = False
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
         self._checked = False  # quick_check done for this process
@@ -403,17 +399,13 @@ class IndexStore:
         return True
 
     def _folds_key(self) -> str:
-        """What the stored derived rows depend on: the code of `index_cols` (its FOLDS) and the
-        redaction ledger's generation (its `redact` event count and last id, R17b/A2), so rows
-        built from text or events are computed again when either changes."""
-        gen = "?"
-        try:
-            from keepfold import tombstone
-            evs = tombstone.ledger(self.vault)
-            gen = f"{len(evs)}.{evs[-1].get('id', '') if evs else ''}"
-        except Exception as e:  # noqa: BLE001  (an unreadable ledger must not stop search)
-            log.warning("index store: redaction ledger unread (%s)", type(e).__name__)
-        return f"{index_cols.FOLDS}:{gen}"
+        """What the stored derived rows depend on: the code of `index_cols` (its FOLDS). `derive`
+        reads one page's text and nothing else, neither events nor the redaction ledger, so a
+        move of the ledger (a forget, retire-key, another device's sync) derives no row again:
+        it reaches the rows through the pages it rewrites (forget's sweep and `reapply` mark them,
+        and `sync` puts them back). Older files stamped `<hash>:<ledger generation>`; the hash
+        alone decides (`_levels`)."""
+        return index_cols.FOLDS
 
     def _meta(self, k: str) -> str | None:
         r = self.db.execute("SELECT v FROM meta WHERE k = ?", (k,)).fetchone()
@@ -429,10 +421,10 @@ class IndexStore:
         have, want = self._meta("folds"), self._folds_key()
         if have == want:
             return
-        if self.adopt_ledger and have and have.partition(":")[0] == want.partition(":")[0]:
-            with self._tx():  # only the redaction ledger moved, and the caller (forget, a
-                self._set_meta("folds", want)  # restore's re-apply) brings the pages it touched
-        else:  # level itself, one by one: no row is recomputed from text that did not change
+        if have and have.partition(":")[0] == want:  # an older stamp: only its ledger part is
+            with self._tx():  # extra
+                self._set_meta("folds", want)
+        else:
             self.rebuild("folds")
 
     def is_open(self) -> bool:

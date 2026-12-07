@@ -633,38 +633,34 @@ def test_a_changed_folds_hash_rebuilds_without_reading_a_page(tmp_path, mk, monk
                         lambda self: no() if self.suffix == ".md" else orig(self))
     st.db  # noqa: B018  (the open sees the new stamp)
     assert len(calls) == 12 and rowcount(st, "SELECT v FROM meta WHERE k = 'folds'") \
-        == "a-new-fold:0."
+        == "a-new-fold"
     assert st.integrity() and {q: match(st.db, q) for q in before} == before
     st.release()
     st.db  # noqa: B018
     assert len(calls) == 12  # a second open finds the stamp current
 
 
-def test_the_redaction_ledgers_generation_is_in_the_folds_hash(mk, monkeypatch):
-    """A2: a redact event in the ledger recomputes every row built from text or events."""
+def test_the_redaction_ledger_is_not_in_the_folds_hash(mk, monkeypatch):
+    """`derive` reads one page's text, never the ledger, so a redact event derives no row again
+    (it reaches the rows through the pages forget rewrites; tests/test_forget_scale.py)."""
     v, st, cat = mk()
     for i in range(6):
         page(v.root, f"notes/n{i}.md", f"body {i}", title=f"N{i}")
     st.sync(cat)
     first = rowcount(st, "SELECT v FROM meta WHERE k = 'folds'")
-    assert first.endswith(":0.")
+    assert first == index_cols.FOLDS
     st.release()
     calls = []
     real = index_cols.derive
     monkeypatch.setattr(index_cols, "derive", lambda *a: calls.append(1) or real(*a))
-    st.db  # noqa: B018
-    assert calls == []  # the ledger did not change: no rebuild
     tombstone.add(v, tombstone.phrases(["Some Forgotten Phrase"], []))
     st.release()
     st.db  # noqa: B018
-    assert len(calls) == 6  # reopened: the folds-derived rows were rebuilt
-    now = rowcount(st, "SELECT v FROM meta WHERE k = 'folds'")
-    assert now != first and not now.endswith(":0.")
-    assert st.integrity()
-    # a long-lived store notices a ledger change at its next sync too
+    assert calls == [] and rowcount(st, "SELECT v FROM meta WHERE k = 'folds'") == first
     tombstone.add(v, tombstone.phrases(["Another Phrase Entirely"], []))
-    st.sync(cat)
-    assert len(calls) == 12 and rowcount(st, "SELECT v FROM meta WHERE k = 'folds'") != now
+    st.sync(cat)  # a long-lived store, too
+    assert calls == [] and st.integrity()
+    assert "tombstone" not in (Path(index_cols.__file__).read_text(encoding="utf-8"))
 
 
 def test_a_new_sqlite_version_rebuilds_the_fts_index(mk, monkeypatch):

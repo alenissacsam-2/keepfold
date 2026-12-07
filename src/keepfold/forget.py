@@ -932,7 +932,6 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
                                         vault.root / index_admin.SNAPSHOT))
     cat = Catalog.load(vault)
     store.catalog = cat
-    store.adopt_ledger = True  # this forget moved the ledger; the pages it touched are synced
     try:
         fresh = not store.is_open() and not (store.path and store.path.is_file())
         if fresh and not build:
@@ -951,8 +950,6 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
     except sqlite3.Error as e:
         log.warning("forget: the index store could not be scrubbed (%s), deleting it",
                     type(e).__name__)
-    finally:
-        store.adopt_ledger = False
     store.rebuild("full")  # the file and its WAL deleted, an empty one made
     try:  # a file another process holds open stays: then its old rows are still there
         left += store.count(open_only=False) > 0
