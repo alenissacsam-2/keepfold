@@ -292,8 +292,9 @@ def _export(request, p, view, body):
     """A zip download: a space (a steward or an admin), else the caller's own space."""
     root = request.app.state.root
     sid = body.get("space")
-    path = (exports.space(root, view, sid, p.user_id) if isinstance(sid, str) and sid
-            else exports.personal(root, view, p.user_id))
+    fmt = body.get("format") or "zip"
+    path = (exports.space(root, view, sid, p.user_id, fmt) if isinstance(sid, str) and sid
+            else exports.personal(root, view, p.user_id, "", fmt))
     return FileResponse(path, media_type="application/zip", filename=path.name)
 
 

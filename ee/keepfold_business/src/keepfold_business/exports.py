@@ -17,15 +17,20 @@ from __future__ import annotations
 import secrets
 import shutil
 import time
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import backup, seams
+from keepfold import backup, export_notes, seams
+from keepfold.events import EventLog
+from keepfold.vault import Vault
 from keepfold_business import access, audit, spaces
 from keepfold_business.policy import Caller, Denied, Principal, View
 from keepfold_business.store import Store
 
 KEEP_DAYS = 7
+# zip: the vault as it is; okf and mem (R26): its pages in those formats
+FORMATS = ("zip", *export_notes.FORMATS[1:])
 GONE = ("disabled", "deleted")
 
 
@@ -46,17 +51,37 @@ def steward_of(root, view, sid: str) -> bool:
         for g in st.grants_list(sid)))
 
 
-def archive(root, path: Path, label: str) -> Path:
+def archive(root, path: Path, label: str, fmt: str = "zip") -> Path:
     """The zip of the vault at `path` in a fresh folder of server/exports; the caller has checked
-    the role and runs this under the caller the vault's gate needs."""
+    the role and runs this under the caller the vault's gate needs. `fmt` okf or mem: the core's
+    export of that one vault in that format (private pages left out), zipped, so `listing`,
+    `expire` and the download keep working."""
     dest = Path(root) / "server" / "exports" / (
         f"{label}-{datetime.now(UTC):%Y%m%d-%H%M%S}-{secrets.token_hex(3)}")
-    return backup.backup(path, dest, private=True)
+    if fmt == "zip":
+        return backup.backup(path, dest, private=True)
+    now = datetime.now(UTC)
+    v = Vault(path)
+    out = dest / "export"
+    export_notes.export(v, out, list(EventLog(v).iter_events()), now, fmt=fmt)
+    zp = dest / f"keepfold-{now:%Y%m%d-%H%M%S}-{fmt}.zip"
+    with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(out.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(out).as_posix())
+    shutil.rmtree(out, ignore_errors=True)
+    return zp
 
 
-def space(root, view, sid: str, by: str = "") -> Path:
+def _fmt(fmt: str) -> None:
+    if fmt not in FORMATS:
+        raise Denied("policy")
+
+
+def space(root, view, sid: str, by: str = "", fmt: str = "zip") -> Path:
     """The zip of shared space `sid`. Denied("policy") unless the View's user is its steward or an
     admin. `by` is the caller's own label for the record; the audited actor is always the View's."""
+    _fmt(fmt)
     root = Path(root).resolve()
     admin = view.role == "admin"
     try:
@@ -68,16 +93,17 @@ def space(root, view, sid: str, by: str = "") -> Path:
             and (admin or steward_of(root, view, sid))):
         raise Denied("policy")
     with seams.acting_as(access.SYSTEM):
-        out = archive(root, path, f"space-{sid}")
+        out = archive(root, path, f"space-{sid}", fmt)
     audit.record(root, "export.space", actor=view.user_id, via=_via(), space=sid,
-                 meta={"admin": admin})
+                 meta={"admin": admin, **({} if fmt == "zip" else {"format": fmt})})
     return out
 
 
-def personal(root, view, user_id: str, reason: str = "") -> Path:
+def personal(root, view, user_id: str, reason: str = "", fmt: str = "zip") -> Path:
     """The zip of `user_id`'s personal space. Denied("policy") unless it is the View's own, or the
     View's user is an admin, `reason` is given and the user is disabled or deleted (an admin never
     exports an active user's personal space)."""
+    _fmt(fmt)
     root = Path(root).resolve()
     own = user_id == view.user_id
     try:
@@ -92,8 +118,9 @@ def personal(root, view, user_id: str, reason: str = "") -> Path:
     if not path.is_dir():
         raise Denied("policy")
     with seams.acting_as(access.SYSTEM):
-        out = archive(root, path, f"personal-{user_id}")
-    audit.record(root, "export.personal", actor=view.user_id, via=_via(), meta={"owner": own})
+        out = archive(root, path, f"personal-{user_id}", fmt)
+    audit.record(root, "export.personal", actor=view.user_id, via=_via(),
+                 meta={"owner": own, **({} if fmt == "zip" else {"format": fmt})})
     return out
 
 
@@ -115,10 +142,10 @@ def operator(root) -> Caller:
 
 
 def cli_export(args: list[str]) -> int:
-    """`keepfold business export <space-id | email> [--reason TEXT] [--out FILE] [--root DIR]`:
-    the twin of the pages' exports, with the same engines and rules (`space`, `personal`)."""
+    """`keepfold business export <space-id | email> [--reason TEXT] [--format F] [--out FILE]
+    [--root DIR]`: the twin of the pages' exports, with the same engines and rules (`space`,
+    `personal`)."""
     import argparse
-    import shutil
 
     import typer
 
@@ -129,6 +156,8 @@ def cli_export(args: list[str]) -> int:
                                  "disabled or removed person). Works in every license state.")
     ap.add_argument("what", help="A space id, or a person's email or id (u-...).")
     ap.add_argument("--reason", default="", help="Why, for another person's personal space.")
+    ap.add_argument("--format", choices=FORMATS, default="zip", help="zip (the vault as it is), "
+                    "or okf or mem (the pages in those formats, private pages left out).")
     ap.add_argument("--out", type=Path, help="Also copy the zip to this new file.")
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
@@ -143,8 +172,8 @@ def cli_export(args: list[str]) -> int:
         return 1
     try:
         with seams.acting_as(op):
-            zp = (personal(root, op.view, u["id"], a.reason) if personal_of
-                  else space(root, op.view, who, "cli"))
+            zp = (personal(root, op.view, u["id"], a.reason, a.format) if personal_of
+                  else space(root, op.view, who, "cli", a.format))
     except Denied:
         typer.echo("Not exported: there is no such space, or it is a personal space of someone "
                    "still active or without --reason. An admin exports another person's personal "

@@ -3581,6 +3581,10 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
                          "--include-private", help="Also export private pages: only in a real "
                          "terminal, after Windows Hello (or your Mac's or Linux's own "
                          "check).")] = False,
+                     fmt: Annotated[str, typer.Option(
+                         "--format", help="folder (pages, levels.csv, claims.jsonl, events), "
+                         "okf (Markdown pages with a type, plus index.md) or mem (a .mem "
+                         "bundle: manifest, items, tombstones, CHECKSUMS).")] = "folder",
                      vault: VaultOpt = None) -> None:
     """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
     read. Private pages stay out; a line an AI app guessed is marked (ask)."""
@@ -3601,7 +3605,13 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
             typer.echo(f"Refused: {why or 'not verified'}", err=True)
             raise typer.Exit(1)
     got = export_notes.export(v, dest, list(EventLog(v).iter_events()), datetime.now(UTC),
-                              include_private=include_private, plain_links=plain_links)
+                              include_private=include_private, plain_links=plain_links,
+                              fmt=fmt)
+    if fmt != "folder":
+        typer.echo(f"wrote {got['dest']} ({fmt}): {got['pages']} pages")
+        if not include_private:
+            typer.echo(f"left out as private: {got['private']} pages and files")
+        return
     typer.echo(f"wrote {got['dest']}: {got['pages']} pages, {got['concepts']} concepts in "
                f"levels.csv, {got['claims']} lines in claims.jsonl ({got['asks']} marked "
                f"(ask)), {got['event_files']} event files")

@@ -17,24 +17,36 @@ someone leaving Keepfold or opening their notes elsewhere. It writes nothing in 
 - Never exported: .git/, .keepfold/ and ~/.keepfold (only the folders above are walked).
 - `plain_links`: `[[id]]` and `[[id|label]]` become relative Markdown links to the exported
   page (`[title](../concepts/id.md)`); a link to a page not exported becomes its label only.
+- `fmt` okf and mem (R26, eDiscovery): the same pages and the same rules, laid out as an OKF
+  folder (Markdown pages that each carry a `type`, plus index.md with `okf_version`) or a .mem
+  bundle (manifest.json, items/pages.jsonl, audit/tombstones.jsonl, CHECKSUMS). Both are made
+  from the folder export of a staging folder next to DEST, so private pages, forgotten text and
+  the never-walked folders are handled once, there. Matched from the summary of OKF v0.1 (only
+  `type` required) and .mem 1.2 (manifest, items, audit, CHECKSUMS, `ext`), not the full specs.
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
 import posixpath
 import re
+import shutil
+import tempfile
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold import atomic, claims, sync_copies, tombstone
 from keepfold.events import local_day
 from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private
 
+FORMATS = ("folder", "okf", "mem")
+OKF_VERSION = "0.1"
+MEM_VERSION = "1.2.0"
 FOLDERS = (*dict.fromkeys(Vault.KIND_DIRS.values()), CHAT_ARCHIVE)
 ASK = " (ask)"
 PEOPLE = Vault.KIND_DIRS["person"]  # its files are private as its pages are
@@ -173,12 +185,17 @@ def _write(path: Path, data: bytes) -> None:
 
 
 def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
-           include_private: bool = False, plain_links: bool = False) -> dict:
+           include_private: bool = False, plain_links: bool = False,
+           fmt: str = "folder") -> dict:
     """Write the export into `dest` (check_dest); returns its counts: pages, private (pages and
     files left out), unreadable, copies (conflict copies left), asks, claims, concepts,
-    event_files and events_left_out."""
+    event_files and events_left_out. `fmt`: folder (the default), okf or mem."""
     root = vault.root
+    if fmt not in FORMATS:
+        raise VaultError("invalid_argument", f"Format must be one of {', '.join(FORMATS)}.")
     dest = check_dest(dest, vault)
+    if fmt != "folder":
+        return _bundle(vault, dest, events, now, fmt, include_private, plain_links)
     tomb = tombstone.read(vault)  # R17b: what was forgotten stays out of the copy
     hide_rels, ids = (set(), set()) if include_private else _private(vault)
     hidden_browse = os.path.normcase(root / PRIVATE_BROWSE_DIR)
@@ -367,3 +384,99 @@ def _readme(now: datetime, n: Counter, include_private: bool) -> str:
         "Not here: .git, .keepfold (Keepfold's own stores) and ~/.keepfold (settings and chat "
         "copies).",
         "Browsing history stays in Keepfold for now.", ""])
+
+
+# ---- okf and mem: the folder export, laid out again ------------------------------------------
+
+def _kind(rel: str) -> str:
+    """The Keepfold kind of the page at vault-relative `rel` (its folder's kind; a saved chat is
+    a resource)."""
+    if rel.startswith(CHAT_ARCHIVE + "/"):
+        return "resource"
+    top = rel.split("/", 1)[0]
+    return next((k for k, d in Vault.KIND_DIRS.items() if d == top), "note")
+
+
+def _with_type(text: str, kind: str) -> str:
+    """`text` as a page whose frontmatter has a non-empty `type`: added only where it is missing
+    or empty, every other key stays as written; a page with no frontmatter gets one."""
+    from keepfold.vault import _load_fm, _newline, _split
+
+    nl = _newline(text)
+    got = _split(text)
+    if got is None:
+        return f"---{nl}type: {kind}{nl}---{nl}{text}"
+    opened, fm, closed, body = got
+    if str(_load_fm(fm).get("type") or "").strip():
+        return text
+    fm = re.sub(r"^type:.*(\r?\n|\Z)", "", fm, flags=re.M)  # an empty one is replaced
+    if fm and not fm.endswith("\n"):
+        fm += nl
+    return f"{opened}type: {kind}{nl}{fm}{closed}{body}"
+
+
+def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: str,
+            include_private: bool, plain_links: bool) -> dict:
+    from importlib.metadata import version
+
+    from keepfold.vault import _load_fm, _split
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=f".{dest.name}-stage-", dir=dest.parent))
+    try:
+        got = export(vault, stage, events, now, include_private=include_private,
+                     plain_links=plain_links)
+        rows: list[tuple[str, str, str, dict, str]] = []  # (rel, kind, text, fields, id)
+        for p in sorted(stage.rglob("*.md")):
+            rel = p.relative_to(stage).as_posix()
+            if rel.split("/", 1)[0] not in FOLDERS:
+                continue
+            text = p.read_text(encoding="utf-8")
+            try:
+                fm = _split(text)
+                rows.append((rel, _kind(rel), text, _load_fm(fm[1]) if fm else {}, p.stem))
+            except ValueError:
+                got["unreadable"] += 1
+        files: dict[str, bytes] = {}
+        if fmt == "okf":
+            for rel, kind, text, _, _ in rows:
+                files[rel] = _with_type(text, kind).encode("utf-8")
+            index = [f'---\nokf_version: "{OKF_VERSION}"\ntype: index\n---\n# Keepfold export\n']
+            index += [f"- [{_LABEL_DROP.sub('', str(f.get('title') or i))}]({rel})\n"
+                      for rel, _, _, f, i in rows]
+            files["index.md"] = "".join(index).encode("utf-8")
+        else:
+            lines = []
+            for rel, kind, text, f, i in rows:
+                try:  # the vault's own file: its time holds while the page does
+                    day = datetime.fromtimestamp((vault.root / rel).stat().st_mtime,
+                                                 tz=UTC).date().isoformat()
+                except OSError:
+                    day = None
+                lines.append(json.dumps({
+                    "id": i, "kind": kind, "title": str(f.get("title") or i), "text": text,
+                    "created": str(f.get("created") or day),
+                    "updated": str(f.get("updated") or day),
+                    "ext": {k: v for k, v in f.items()
+                            if k not in ("id", "title", "created", "updated")}},
+                    ensure_ascii=False, default=str))
+            files["items/pages.jsonl"] = "".join(x + "\n" for x in lines).encode("utf-8")
+            tombs = sorted((str(e.get("day") or ""), fp) for e in tombstone.ledger(vault)
+                           if isinstance(e.get("payload"), dict)
+                           for fp in e["payload"].get("fp", ()) if isinstance(fp, str))
+            files["audit/tombstones.jsonl"] = "".join(json.dumps(  # keyed hashes, never text
+                {"id": fp, "kind": fp.partition(":")[0], "forgotten_on": day or None}) + "\n"
+                for day, fp in tombs).encode("utf-8")
+            files["manifest.json"] = json.dumps({
+                "format": "mem", "format_version": MEM_VERSION, "created": now.isoformat(),
+                "counts": {"items": len(lines), "tombstones": len(tombs)},
+                "exporter": {"name": "keepfold", "version": version("keepfold")}},
+                indent=2).encode("utf-8")
+            files["CHECKSUMS"] = "".join(
+                f"{hashlib.sha256(files[k]).hexdigest()}  {k}\n" for k in sorted(files)
+            ).encode("utf-8")
+        for rel, data in files.items():
+            _write(dest / rel, data)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return {**got, "dest": str(dest), "format": fmt, "pages": len(rows)}
