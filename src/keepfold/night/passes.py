@@ -47,6 +47,52 @@ def _extract(app, until):
 register("extract", _extract, "Read chats")  # D8 §10's row name
 
 
+LINT = "lint"
+REVISIT = 5  # pages a night marks "worth a look again" (lint.worth_a_look)
+
+
+def lint_rows(vault) -> list[dict]:
+    """The lint pass's ledger rows ({item, why: the finding's kind}); [] before it has run.
+    An item is a hash of kind and page id and `why` a kind: the rows hold no page text."""
+    from keepfold.night import ledger
+    if not (vault.root / ledger.PATH).is_file():
+        return []
+    led = ledger.Ledger(vault)
+    try:
+        return led.items(LINT)
+    finally:
+        led.close()
+
+
+def _lint(app, until):
+    """Lint at night; the findings (and the pages worth a look again, by decay) go to the
+    ledger as rows the morning letter counts. Each night replaces the last night's rows."""
+    from collections import Counter
+    from datetime import UTC, datetime
+
+    from keepfold import lint
+    from keepfold.events import local_day
+    from keepfold.night import ledger
+    from keepfold.vault import Vault
+
+    vault = Vault(app.root)
+    findings, _ = lint.lint_report(vault)  # private pages are never in it
+    revisit = [{"kind": "revisit", "id": i} for i, _ in
+               lint.worth_a_look(vault, local_day(datetime.now(UTC)), limit=REVISIT)]
+    led = ledger.Ledger(vault)
+    try:
+        with led.db:  # not Ledger.forget: it would hash the stored keys again
+            led.db.execute("DELETE FROM items WHERE pass = ?", (LINT,))
+        for f in findings + revisit:
+            led.put(LINT, f"{f['kind']}:{f['id']}", "todo", why=f["kind"], at=time.time())
+    finally:
+        led.close()
+    return Counter(f["kind"] for f in findings + revisit)
+
+
+register(LINT, _lint, "Tidy check")
+
+
 def _file(app, until):
     from keepfold.night import file  # heavy imports: only when a tick runs
     return file.run(app, until)

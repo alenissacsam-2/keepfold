@@ -12,8 +12,9 @@ import re
 from collections import Counter
 from collections.abc import Mapping
 
+from keepfold import decay
 from keepfold.catalog import page_slug
-from keepfold.events import DAY_ROLLOVER
+from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
 from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
@@ -23,8 +24,9 @@ from keepfold.vault import Vault, is_private
 
 MAX_FINDINGS = 30
 # Order before the cut: broken links first, unlinked mentions (the noisiest) last.
-SEVERITY = ("id_clash", "sync_conflict", "missing_link", "expired_claim", "merged_related",
-            "orphan", "no_summary", "weak_summary", "links_no_reason", "resource_no_covers",
+SEVERITY = ("id_clash", "sync_conflict", "missing_link", "expired_claim",
+            "contradiction", "merged_related", "orphan", "no_summary", "weak_summary",
+            "links_no_reason", "resource_no_covers",
             "stale_project", "long_note", "old_fleeting", "unlinked_mention")
 KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10}
 # RR-26: a summary is what search and prime show; one that only restates the title, or is a
@@ -139,6 +141,13 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
                 and r["page"] not in withheld and not _is_private_id(notes, r["page"]):
             add("expired_claim", f"me/{r['page']}", f"'{plain(r['text'], 60)}' is past its "
                 f"(until {until}); retire it: keepfold_patch(op='retire', target='^{r['id']}')")
+    live = {(r["page"], r["id"]) for r in claims.rows(vault) if r["status"] == "live"}
+    for old, new, why, _ in claims.recorded_pairs(EventLog(vault).iter_events())[0].values():
+        # only what events already recorded (an update_of or supersedes pair): no model call
+        if old in live and new in live and new[0] not in withheld and old[0] not in withheld \
+                and not _is_private_id(notes, new[0]) and not _is_private_id(notes, old[0]):
+            add("contradiction", f"me/{new[0]}", f"a recorded {why} pair: two live lines on "
+                f"me/{old[0]} and me/{new[0]} may disagree; keep one or keep both")
     for text, since in old_fleeting(vault, now):
         add("old_fleeting", f"inbox:{page_slug(text)}", f"fleeting since {since}; "
             "process it into a note or drop it")
@@ -240,3 +249,18 @@ def old_fleeting(vault: Vault, now: dt.datetime) -> list[tuple[str, str]]:
 
 def _is_private_id(notes, id: str) -> bool:
     return any(n.id == id and is_private(n) for n in notes)
+
+
+def worth_a_look(vault: Vault, today: str, events=None, limit: int = 10) -> list[tuple[str, float]]:
+    """(page id, decay.forgotten) of the pages FSRS does not schedule, most worth a look again
+    first. Only an ordering for review prompts (decay.py); private pages are left out. A page's
+    last touch is the newer of its newest touch or change event and its file's mtime day."""
+    seen = decay.last_touched(EventLog(vault).iter_events() if events is None else events)
+    out = []
+    for n in vault.iter_notes():
+        if n.kind not in decay.UNSCHEDULED or is_private(n):
+            continue
+        mday = dt.datetime.fromtimestamp(n.path.stat().st_mtime).date().isoformat()
+        out.append((n.id, decay.forgotten(max(seen.get(n.id, ""), mday), today)))
+    out.sort(key=lambda t: (-t[1], t[0]))  # a tie falls back to the id
+    return out[:limit]
