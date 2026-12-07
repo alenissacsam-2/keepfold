@@ -101,6 +101,7 @@ The settings are in `team.yaml` in the team root. Edit it and restart `serve`. T
 | `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
 | `token_ttl_days` | `90` | How long a new token lives by default. |
 | `session_idle_minutes`, `session_hours` | `30`, `8` | When a web sign-in ends: after this much quiet, or this long in all. |
+| `webhooks` | none | Endpoints that get each audit record, signed, and a daily chain head. See [SIEM push and webhooks](#the-audit-trail-and-exports). |
 | `oauth_dcr` | `false` | Lets AI apps register themselves for browser sign-in (an older, deprecated way). See [AI apps that sign in by browser](#ai-apps-that-sign-in-by-browser). |
 
 If you change `hosts`, the server makes a new certificate for the new names the next time it starts. The certificate authority stays, so members do not have to trust anything again.

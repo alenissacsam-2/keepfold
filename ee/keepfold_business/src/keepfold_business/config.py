@@ -1,5 +1,5 @@
 """`<team-root>/team.yaml`: the server's own settings, read by `serve` and the CLI (design §1.2).
-It is not a vault file and holds no secrets (OIDC client secrets are named by file, webhook secrets by environment variable)."""
+It is not a vault file and holds no secrets (OIDC: by file; webhooks: by env name)."""
 
 from __future__ import annotations
 

@@ -65,7 +65,8 @@ def test_team_yaml_keys_and_defaults():
     assert (fields["session_idle_minutes"], fields["session_hours"]) == (30, 8)
     assert re.findall(r"^  - (\w+):", TEXT, re.M)[:1] == ["issuer"]  # the oidc example's keys:
     for key in re.findall(r"^    (\w+):", TEXT, re.M):
-        assert key in {"issuer", "client_id", "client_secret_file", "name", "domains"}
+        assert key in {"issuer", "client_id", "client_secret_file", "name", "domains",
+                       "url", "secret_env", "events"}  # + the webhooks example's keys
 
 
 def test_numbers_the_page_states():

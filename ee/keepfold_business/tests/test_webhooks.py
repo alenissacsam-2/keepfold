@@ -208,3 +208,32 @@ def test_no_page_text_in_payload(team_root, sent):
     assert ev["record"]["ids"] == [audit.hid(team_root, "hr", PAGE_ID)]
     assert ev["record"]["meta"]["title"].startswith("<redacted:")
     assert SECRET not in raw
+
+
+def test_down_endpoint_with_long_queue_does_not_starve_a_healthy_one(team_root, monkeypatch):
+    hooks = tuple({"name": n, "url": f"https://{n}.example.test/h", "secret_env": "KF_TEST_HOOK",
+                   "events": ev} for n, ev in (("a-down", ["token."]), ("b-up", ["auth."])))
+    cfg = TeamConfig(webhooks=hooks, zero_egress=False)
+    start(team_root, cfg)
+    for _ in range(webhooks.PASS_MAX + 5):
+        rec(team_root, "token.create")
+    for _ in range(3):
+        rec(team_root, "auth.signin")
+    got = []
+
+    def fake(url, **k):
+        if "a-down" in url:
+            raise egress.EgressError("URLError")
+        got.append(url)
+        return {}
+    monkeypatch.setattr(egress, "fetch", fake)
+    assert webhooks.pump(team_root, cfg, now=1000.0) == 3
+    assert got == ["https://b-up.example.test/h"] * 3
+
+
+def test_missing_secret_env_warns_once_per_endpoint(team_root, monkeypatch, caplog):
+    monkeypatch.delenv("KF_TEST_HOOK")
+    with caplog.at_level("WARNING", logger="keepfold_business.server"):
+        start(team_root, cfg_of())
+    warned = [r.getMessage() for r in caplog.records if "KF_TEST_HOOK" in r.getMessage()]
+    assert len(warned) == 1 and SECRET not in warned[0]

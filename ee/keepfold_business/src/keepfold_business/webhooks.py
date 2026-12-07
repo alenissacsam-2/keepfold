@@ -189,7 +189,15 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
     try:
         _head(root, tuple(eps.values()))
         now = time.time() if now is None else now
-        for f in sorted((_dir(root) / "outbox").glob("*.json"))[:PASS_MAX]:
+        tried = 0
+        for f in sorted((_dir(root) / "outbox").glob("*.json")):
+            if tried >= PASS_MAX:
+                break
+            # {seq}-{ep}-{tag}.json: a held endpoint's files are skipped unread, so a down
+            # endpoint with a long queue cannot starve a healthy one
+            name = f.stem.split("-", 1)[1].rsplit("-", 1)[0]
+            if name in skip:
+                continue
             try:
                 item = json.loads(f.read_text("utf-8"))
             except (OSError, ValueError):
@@ -200,9 +208,10 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
             if ep is None:
                 _dead(root, f, "endpoint_gone")
                 continue
-            if item["ep"] in skip or item["next_at"] > now:  # in order: a failure holds its endpoint
+            if item["next_at"] > now:  # in order: a backing-off event holds its endpoint
                 skip.add(item["ep"])
                 continue
+            tried += 1
             try:
                 _send(ep, item, cfg.zero_egress)
             except (egress.EgressError, OSError) as e:
@@ -243,5 +252,9 @@ def team_parts(root: Path, cfg) -> tuple[list, list]:
                 raise ConfigError(f"webhook {e['name']}: zero_egress is on and the host is outside "
                                   "the private network")
     eps = tuple(cfg.webhooks)
+    for e in eps:
+        if not os.environ.get(e["secret_env"]):  # the name only, never a value
+            log.warning("webhook %s: environment variable %s is empty or unset; deliveries will "
+                        "fail until it is set", e["name"], e["secret_env"])
     audit.LISTENERS[str(root)] = lambda recs: _enqueue(root, eps, recs)
     return [], [Job("webhooks.pump", lambda: pump(root, cfg), every=2.0, on_start=False)]
