@@ -24,6 +24,11 @@ ACT_TIERS = ("typed", "confirmed")  # act-grade: may be said as the user (PHASE1
 # A yes the model relayed (no dialog click) from this day on is not act-grade: served (ask).
 # Lines confirmed earlier were all relayed, since no dialog existed, and stay the user's.
 RELAYED_FROM = "2026-11-17"
+# R04: days after a line's last confirmation, edit or creation before it is served (ask), by page.
+# Why: goals are project-like and move in weeks, preferences and the setup in months; a page not
+# listed (profile, personality, core, voice) holds stable facts and never goes stale.
+HALF_LIFE = {"goals": 30, "preferences": 180, "setup": 180}
+_CONFIRMED_DAY = re.compile(r"\(confirmed (\d{4}-\d\d-\d\d)\)")
 ID_TAIL = re.compile(r"\s+\^(c-[a-z2-7]{5})\s*$")
 _ANY_ID = re.compile(r"\s+\^c-[a-z2-7]{5}(?![a-z2-7])")  # ids are server-stamped only
 _MARK = re.compile(r"\s*\((?:(?:confirmed|proposed|rejected|until)\b[^)]*|since \d{4}-\d\d-\d\d)\)")
@@ -502,6 +507,32 @@ def resolve(vault, item, today: str | None = None) -> str:
             return found.pop()
     raise VaultError("invalid_argument", "A claim must be one live claim's ^c-… id or its line "
                      "text as served; read the me/* page first.")
+
+
+def half_lived(rows: list[dict], events, today: str) -> set[str]:
+    """R04: the ids of the live `rows` (`tiers`) older than their page's HALF_LIFE on `today`: the
+    latest of the line's change event day, a yes `reconfirm` (not voided) and a `(confirmed DAY)`
+    or `(since DAY)` stamp is more than the page's days back. A line with none of these has no
+    known age and a line with its own `(until …)` day keeps that expiry: neither is in the set.
+    A fold at read time; nothing is stored."""
+    events = list(events)
+    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    yes: dict = {}
+    for e in events:
+        pl = e.get("payload")
+        if (e.get("kind") == "log" and isinstance(pl, dict) and pl.get("kind") == "reconfirm"
+                and pl.get("verdict") == "yes" and e.get("id") not in voided):
+            yes[pl.get("claim")] = max(yes.get(pl.get("claim"), ""), str(e.get("day") or ""))
+    out = set()
+    for r in rows:
+        days = HALF_LIFE.get(r["page"])
+        if days is None or re.search(r"\(until\b", r["text"]):
+            continue
+        last = max([*_CONFIRMED_DAY.findall(r["text"]), since(r["text"]) or "",
+                    str(r["day"] or ""), yes.get(r["id"], "")])
+        if last and last < (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat():
+            out.add(r["id"])
+    return out
 
 
 def late_relay(r: dict) -> bool:

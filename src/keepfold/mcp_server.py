@@ -1141,7 +1141,8 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
     def _served_claims(self, events: list[dict] | None = None) -> dict:
         """keepfold.prime.served_claims over `events`, else one read of the log."""
         return prime.served_claims(self.vault, list(self.log.iter_events())
-                                   if events is None else events)
+                                   if events is None else events,
+                                   today=local_day(self._now()))
 
     def _claim_sections(self, page: str, keep, served: dict,
                         xr: tuple = (None, frozenset(), None)) -> tuple[str, bool]:

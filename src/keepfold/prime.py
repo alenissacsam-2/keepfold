@@ -242,20 +242,24 @@ def contract_core(text: str) -> list[str]:
     return out
 
 
-def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = None) -> dict:
+def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = None,
+                  today: str | None = None) -> dict:
     """PHASE3 H3: {(page, section, text): (label, score)} for each live claim, by tier alone.
     The user's own lines (typed, legacy, confirmed) are served plain; (ask) for agent or
     exposed, or a yes the model relayed from claims.RELAYED_FROM, ranked below plain lines.
     A me/goals line that rests on a changed one (cascade.goal_lines) is (ask) too.
-    `rows`: claims.tiers' result when the caller has it."""
+    `rows`: claims.tiers' result when the caller has it. With local day `today` (R04), a line
+    older than its page's half-life (claims.half_lived) is (ask) too; none without it."""
     out = {}
     every = claims.rows(vault)
     hidden = {n.id for n in vault.iter_notes("me") if is_private(n)} if any(
         r["status"] == "past" and r["page"] in cascade.PAGES for r in every) else set()
     stale = cascade.goal_lines(every, hidden)
-    for r in claims.tiers(vault, events) if rows is None else rows:
+    rows = claims.tiers(vault, events) if rows is None else rows
+    old = claims.half_lived(rows, events, today) if today else set()
+    for r in rows:
         ask = claims.late_relay(r) or r["tier"] in ("agent", "exposed") or (
-            r["page"] == cascade.GOALS and r["id"] in stale)
+            r["page"] == cascade.GOALS and r["id"] in stale) or r["id"] in old
         out[r["page"], r["section"], r["text"]] = (" (ask)" if ask else "",
                                                    0.5 * (ASK_WEIGHT if ask else 1))
     return out
@@ -743,8 +747,11 @@ def learned(rows: list[dict], served: dict, prompt: str, today: str, mute: set[s
     want, out = terms(prompt), []
     for r in rows:
         key, cid = (r["page"], r["section"], r["text"]), xray.claim(r["id"])
+        # a guess or a late relay: a line only past its half-life (R04) is no "learned lately"
         if (r["page"] in LEARNED_PAGES and r["page"] not in withheld
-                and served.get(key, ("",))[0] and cid not in mute and cid not in pins
+                and served.get(key, ("",))[0]
+                and (r["tier"] in ("agent", "exposed") or claims.late_relay(r))
+                and cid not in mute and cid not in pins
                 and not claims.expired(r["text"], today)
                 and (allow is None or r["page"] == "profile" or allow(r["page"], r["section"]))
                 and any(t in f"{r['section']} {r['text']}".lower() for t in want)):
@@ -810,8 +817,9 @@ def _folds(vault: Vault, events: list[dict], day: str) -> dict:
     rows = claims.tiers(vault, events)
     known = review.known_texts(vault)
     again = review.reinforced(events, known)
-    f = {"rows": rows, "served": served_claims(vault, events, rows), "xs": xray.settings(vault),
-         "ids": claim_ids(vault), "held": held(vault, events, day, rows), "known": known,
+    f = {"rows": rows, "served": served_claims(vault, events, rows, day),
+         "xs": xray.settings(vault), "ids": claim_ids(vault),
+         "held": held(vault, events, day, rows), "known": known,
          "again": again, "back": {xray.claim(c): x["last"] for c, x in again.items()},
          "cross": {}, "rules": None, "use_n": None}
     if key is not None:
