@@ -29,6 +29,7 @@ import json
 import os
 import re
 import secrets
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
@@ -53,6 +54,47 @@ class BrainPaths(NamedTuple):
 
 def home() -> Path:
     return Path.home() / ".keepfold"
+
+
+class LazyLog:
+    """`logging.getLogger(name).warning`, with `logging` imported at the first warning: the
+    proxy imports it only on a failure (the module is about 100 ms of a start with the
+    traceback and inspect modules behind it)."""
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def warning(self, msg: str, *args) -> None:
+        import logging
+        logging.getLogger(self.name).warning(msg, *args)
+
+
+_VERSIONS: dict[str, str] = {}
+
+
+def dist_version(name: str) -> str:
+    """importlib.metadata.version(name) without importing importlib.metadata (it pulls zipfile,
+    shutil and the compression modules: about 100 ms of the proxy's start). Reads the first
+    `<name>-*.dist-info/METADATA` on sys.path, as importlib would find it; anything else (a
+    frozen app, an egg) takes importlib's own way."""
+    if (got := _VERSIONS.get(name)) is not None:
+        return got
+    want = f"{name.replace('-', '_').lower()}-"
+    for entry in sys.path:
+        try:
+            with os.scandir(entry or ".") as it:
+                for e in it:
+                    if e.name.lower().startswith(want) and e.name.endswith(".dist-info"):
+                        with open(os.path.join(e.path, "METADATA"), encoding="utf-8") as f:
+                            for ln in f:
+                                if ln.startswith("Version: "):
+                                    _VERSIONS[name] = ln[9:].strip()
+                                    return _VERSIONS[name]
+        except OSError:
+            continue
+    from importlib.metadata import version
+    _VERSIONS[name] = version(name)
+    return _VERSIONS[name]
 
 
 def vault_key(root: Path | str) -> str:

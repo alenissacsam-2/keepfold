@@ -35,18 +35,18 @@ the client ended the session, 1 when no server could be had."""
 from __future__ import annotations
 
 import json
-import logging
 import os
 import re
 import socket
 import sys
 import threading
 import time
-from importlib.metadata import version
 from pathlib import Path
 
 from keepfold import brain_client, brain_mcp, taint
 from keepfold import brain_proto as proto
+from keepfold.brain_proto import LazyLog
+from keepfold.brain_proto import dist_version as version  # not importlib.metadata: see there
 
 OK_S = 60.0  # the brain's ok: the first client of a new brain waits for it to load the SDK
 LINE_MAX = brain_mcp.LINE_MAX
@@ -58,7 +58,7 @@ DEATH_WINDOW_S = 60.0
 STALE_MAX = 1000  # remembered ids of the dead brain's requests
 RESTARTED = "Keepfold restarted, please retry"
 PROBE = "keepfold-proxy-tools"  # the id of the proxy's own tools/list after a replay
-log = logging.getLogger("keepfold.mcp_proxy")
+log = LazyLog("keepfold.mcp_proxy")
 
 
 def wanted(private: bool = False) -> bool:

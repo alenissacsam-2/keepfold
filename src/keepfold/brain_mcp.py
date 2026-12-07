@@ -23,14 +23,14 @@ connection."""
 from __future__ import annotations
 
 import contextvars
-import logging
 import os
 import threading
-from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from keepfold import brain_proto as proto
+from keepfold.brain_proto import LazyLog
+from keepfold.brain_proto import dist_version as version
 
 if TYPE_CHECKING:
     from keepfold.brain_host import Conn, OpHandler
@@ -43,7 +43,7 @@ CALL_LOCK = threading.Lock()  # one tool call at a time across every client of t
 # shortcut: one call at a time across clients (as each process did); upgrade to per-vault
 # read/write locks when R55 measures queueing
 LOCK_WAIT_S = 30.0
-log = logging.getLogger("keepfold.brain.mcp")
+log = LazyLog("keepfold.brain.mcp")
 
 
 class Preamble(NamedTuple):
@@ -142,6 +142,8 @@ async def serve(conn: Conn, req: dict, vault: Path) -> None:
             mcp_server.Vault(vault), pre.role, excluded, private=False, call_lock=CALL_LOCK))
         await conn.send({"ok": True, "v": proto.V, "app": version("keepfold"),
                          "code": brain_host.code_id(), "pid": os.getpid(), "excluded": excluded})
+        if not excluded:  # the index build (a scan when none is fresh) runs while the client's
+            server.keepfold.start_index()  # `initialize` is on its way: it is not left to wait
         if not excluded and pre.role == "owner":  # R17b, as serve() does at start
             from keepfold import forget
             forget.sweep_synced(mcp_server.Vault(vault), wait=False)
