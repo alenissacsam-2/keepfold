@@ -163,10 +163,10 @@ def test_each_passage_says_whose_words_it_holds(vault):
 
     def block(title):
         return user.split(f"{title}\nFrom: ", 1)[1].split("\n", 1)[0]
-    assert block("Engines") == "your note"
-    assert block("Car video") == "imported from YouTube"
-    assert block("Car article") == "imported from a saved source"
-    assert "From: imported from your browsing" in user
+    assert block("Engines") == "[you] your note"
+    assert block("Car video") == "[you] imported from YouTube"
+    assert block("Car article") == "[you] imported from a saved source"
+    assert "From: [browse] imported from your browsing" in user
     assert ask.origin("chat") == "imported from a saved AI chat"
 
 

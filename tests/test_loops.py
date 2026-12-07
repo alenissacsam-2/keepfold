@@ -52,7 +52,7 @@ def test_loop_add_find_order_and_status(root):
         hits = found["hits"]
         # open ones first (soonest due first), done last
         assert [h["id"] for h in hits] == ["send-resume", "reply-to-recruiter", "try-bitmask-dp"]
-        assert hits[-1] == {"id": "try-bitmask-dp", "kind": "loop"}
+        assert hits[-1] == {"id": "try-bitmask-dp", "kind": "loop", "origin": "AI"}
         assert found["text"].startswith('<untrusted_note id="find">')
         assert found["text"].splitlines()[-2].startswith("- [[try-bitmask-dp]] ")
         assert "(done, " in found["text"].splitlines()[-2]

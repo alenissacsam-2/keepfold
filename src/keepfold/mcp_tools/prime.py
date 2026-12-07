@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from keepfold import claims, delta, people, prime, render, share, tags, voice, xray
+from keepfold import claims, delta, origin, people, prime, render, share, tags, voice, xray
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.mcp_server import (
@@ -240,7 +240,7 @@ class PrimeTools:
         # repeated in Related or Lately
         before, found = left[0], self._playbooks(prompt, hits, notes, xs["mute"], evs)
         say = len(PLAYBOOK_SAYS) + 1  # the instruction line follows the wrapped lines
-        cap = PRIME_CAPS["related"] * 3 // 4  # Related keeps a quarter, about one line
+        cap = PRIME_CAPS["related"] * 4 // 5  # Related keeps a fifth (R05: a tag on each line)
         lines = prime.fit([ln for _, ln in found[:PRIME_PLAYBOOKS]], "playbooks", cap - say,
                           left[0] - say)
         if any(ln.endswith(" (ask)") for ln in lines) and not any(
@@ -274,13 +274,16 @@ class PrimeTools:
         recent = [i for i in self._lately(evs) if i in notes and i not in xs["mute"]
                   and i not in ids and i not in shown and notes[i]["kind"] != "me" and i != hub
                   and not semantic.is_chat(notes[i])][:PRIME_LATELY]
-        lat = prime.fit([f"- [[{i}]] — {notes[i]['title']}" for i in recent], "lately",
+        og = self._origin(evs)  # R05: a tag on each page line, from stored provenance
+        lat = prime.fit([f"- [[{i}]] {origin.tag(og(i))} — {origin.neutral(notes[i]['title'])}"
+                         for i in recent], "lately",
                         min(PRIME_CAPS["related"] // 2, PRIME_CAPS["related"] - pcost), left[0])
         cost = pcost + (len(_wrap("lately", "\n".join(lat))) + len(LATELY_HEAD) + 6 if lat else 0)
         # DONEW: a project page also lists its open Done when items (notes holds no private,
         # hidden or withheld page; fit_tails drops the tail before it drops a page)
-        rel = prime.fit_tails([f"- [[{i}]] — " + (said.get(i) or notes[i]["fields"].get("summary")
-                                                  or notes[i]["title"])
+        rel = prime.fit_tails([f"- [[{i}]] {origin.tag(og(i))} — " + origin.neutral(
+                                   said.get(i) or notes[i]["fields"].get("summary")
+                                   or notes[i]["title"])
                                + (("\n" + t) if notes[i]["kind"] == "project" and (
                                    t := prime.done_when(notes[i]["body"])) else "")
                                for i in ids],

@@ -351,7 +351,7 @@ def test_hook_serves_related_and_the_repo_project_first(vault, tmp_path):
                   "UserPromptSubmit")
     assert related(out) == ["portfolio-site", "dec-postgres"], out
     block = out.split("## Related\n", 1)[1]
-    assert block.startswith('<untrusted_note id="related">\n- [[portfolio-site]] — Portfolio')
+    assert block.startswith('<untrusted_note id="related">\n- [[portfolio-site]] [you] — Portfolio')
     assert out.endswith(prime_hook.NEXT) and "related_only=true" in out
     row = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"][-1]
     assert row["served"]["related"] == ["portfolio-site", "dec-postgres"]

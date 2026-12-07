@@ -14,6 +14,7 @@ from pathlib import PurePosixPath
 import numpy as np
 
 from keepfold import harvest, localllm, semantic
+from keepfold import origin as trust
 from keepfold.browse import items, vectors
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
@@ -229,6 +230,7 @@ def _note(vault: Vault, id: str, n: dict, path: str, text: str, kind: str, **ext
     stale = (n["kind"], str(n["fields"].get("status") or "")) in semantic.STALE
     return {"path": path, "title": n["title"], "text": text, "kind": kind,
             "day": _note_day(vault, id, n, path), "origin": origin(kind, n), "_body": n["body"],
+            "tag": trust.page(n, id, trust.ai_for(vault)),
             **({"stale": True} if stale else {}), **extra}
 
 
@@ -586,6 +588,12 @@ THEN = ("Answer with what held then; if it changed later, say Back then: X [n]. 
         "Now: Y [m].")  # D20 M2, after a past range's question
 
 
+def _tag(p: dict) -> str:
+    """R05: a passage's origin tag: its page's (`_note`), else by its kind (a browsing day,
+    a file the user gave)."""
+    return p.get("tag") or trust.KIND_TAG.get(p["kind"], trust.YOU)
+
+
 def prompt(found: list[dict], question: str, dated: str = "Date:",
            between: tuple[str, str] | None = None, today: date | None = None) -> str:
     """The user message: each passage wrapped as untrusted data with its `header`, its From
@@ -598,7 +606,8 @@ def prompt(found: list[dict], question: str, dated: str = "Date:",
     if today is not None:
         asked = f"{today_line(today)}\n{asked}"
     return "\n\n".join(_wrap(str(n), f"{header(p)}\n{unordered(p['title'])}\n"
-                             f"From: {p.get('origin') or origin(p['kind'])}"
+                             f"From: {trust.tag(_tag(p))}"
+                             f" {p.get('origin') or origin(p['kind'])}"
                              + (f"\n{dated} {p['day']}" if p.get("day") else "")
                              + f"\n{unordered(p['text'])}")
                        for n, p in enumerate(found, 1)) + f"\n\n{asked}"

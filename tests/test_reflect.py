@@ -58,7 +58,7 @@ def test_context_related_from_fts_and_neighbours(root):
     # a topic with one FTS hit pulls in its linked neighbour
     note(root, "notes", "lonely", 'title: "Zebra stripes"\nrelated: ["[[linked]]"]\n')
     ctx = call_tool(root, "keepfold_context", {"topic": "zebra"})["context"]
-    assert "- [[lonely]] — Zebra stripes" in ctx and "- [[linked]] — Hop one" in ctx
+    assert "- [[lonely]] [you] — Zebra stripes" in ctx and "- [[linked]] [you] — Hop one" in ctx
 
 
 def test_reflect_pack(root):

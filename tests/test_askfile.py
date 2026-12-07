@@ -265,7 +265,7 @@ def test_a_local_model_reads_the_file_first_and_cites_its_page(vault, local, mon
     assert steps[0] == "Searching lecture.pdf and your notes and browsing"
     user = sent[0][-1]["content"]
     first = user.split("</untrusted_note>")[0]
-    assert "lecture.pdf, page 2" in first and "From: " + askfile.ORIGIN in first
+    assert "lecture.pdf, page 2" in first and "From: [you] " + askfile.ORIGIN in first
     assert "notes/engines.md" not in first and "Engines" in user  # the vault's passages follow
     # the file's text stays data: its closing tag is neutralised, one per passage
     assert user.count("</untrusted_note>") == user.count("<untrusted_note ")

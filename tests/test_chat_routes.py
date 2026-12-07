@@ -244,7 +244,7 @@ def test_the_words_of_the_new_answers():
          "coverage": {"off": []}, "rows": [{"id": "a", "title": "A", "day": "2026-11-24"},
                                            {"id": "b", "title": "B", "day": "2026-12-03"}]}
     assert chat_pages.say(f, today) == '9 days: "A" is on 24 Nov and "B" is on 3 Dec.'
-    assert chat_pages.lines(f) == ["- 2026-11-24: A", "- 2026-12-03: B"]
+    assert chat_pages.lines(f) == ["- [you] 2026-11-24: A", "- [you] 2026-12-03: B"]
     one = {"kind": "inventory", "query": "people named Ann", "named": "Ann", "total": 1,
            "coverage": {"off": []}, "rows": [{"id": "ann", "title": "Ann Lee", "lead": "A."}]}
     assert chat_pages.say(one, today) == 'Keepfold holds 1 person named "Ann": "Ann Lee" (A).'

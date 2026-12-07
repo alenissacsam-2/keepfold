@@ -58,7 +58,7 @@ def test_add_each_kind_with_fields_and_summary(root):
         # find: kind filter, note text wrapped, summary before the snippet; read: summary
         # first in the text
         found = await call("keepfold_find", {"query": "CLRS", "kind": "resource"})
-        assert found["hits"][0] == {"id": "clrs", "kind": "resource", "state": None,
+        assert found["hits"][0] == {"id": "clrs", "kind": "resource", "state": None, "origin": "AI",
                                     "glyph": ""}
         lines = found["text"].splitlines()
         assert lines[0] == '<untrusted_note id="find">' and lines[-1] == "</untrusted_note>"
@@ -162,7 +162,7 @@ def test_context_lists_active_projects(root):
                                                          "summary": "Learner model"})
         await add(call, "project", "Old game", fields={"status": "paused"})
         ctx = (await call("keepfold_context", {"scope": "projects"}))["context"]
-        assert "## Active projects" in ctx and "Keepfold app — Learner model" in ctx
+        assert "## Active projects" in ctx and "Keepfold app [AI] — Learner model" in ctx
         assert "Old game" not in ctx
 
     run(root, body)

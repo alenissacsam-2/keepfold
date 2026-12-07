@@ -1830,7 +1830,7 @@ def test_the_past_of_a_me_page_never_reaches_the_model(vault, stream, q):
     _turn(vault, None, q, s.runner())
     user = s.bodies[0]["messages"][-1]["content"]
     assert "Always use uv" in user and "Pipenv" not in user and "## Past" not in user
-    assert "[undated | current]\nMy preferences\nFrom: your note" in user
+    assert "[undated | current]\nMy preferences\nFrom: [you] your note" in user
     assert "Car motor racing" in user  # the next section stays
 
 

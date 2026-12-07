@@ -16,6 +16,7 @@ from keepfold import (
     claims,
     levels,
     loops,
+    origin,
     people,
     planner,
     prime,
@@ -249,10 +250,11 @@ class ReadTools:
         rows.sort(key=lambda r: (r[1] != aid, abs(datetime.fromisoformat(r[0]).toordinal() - o),
                                  r[0], r[1]))
         rows = sorted(rows[:cap], key=lambda r: (r[0], r[1]))
-        lines = [f"{'▸' if i == aid else '-'} {d} · {n['kind']} · [[{i}]] · "
-                 + " ".join(str(n["title"]).split()) for d, i, n in rows]
-        return {"hits": [{"id": i, "kind": n["kind"], "day": d, **({"anchor": True} if i == aid
-                                                                  else {})} for d, i, n in rows],
+        og = self._origin()
+        lines = [f"{'▸' if i == aid else '-'} {d} · {n['kind']} · [[{i}]] {origin.tag(og(i))} · "
+                 + origin.neutral(" ".join(str(n["title"]).split())) for d, i, n in rows]
+        return {"hits": [{"id": i, "kind": n["kind"], "day": d, "origin": og(i),
+                          **({"anchor": True} if i == aid else {})} for d, i, n in rows],
                 "text": _wrap("find", "\n".join(lines)) if rows else "",
                 "next": self._next(f"Pages from {lo} to {hi}, oldest first" + (
                     f"; ▸ marks [[{aid}]]" if rows and aid in {r[1] for r in rows} else "")
@@ -293,7 +295,7 @@ class ReadTools:
                 found = {h["id"] for h in self.index.find(query, kind, 8, syntax=True)}
                 rows = [r for r in rows if r["id"] in found]
             hits = rows[:max(1, min(limit, 8))]
-            return {**_find_out(hits, self._cascade()), "next": self._next(
+            return {**_find_out(hits, self._cascade(), self._origin()), "next": self._next(
                 "Call keepfold_read on an id for details." if hits else "No loops.")}
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             hits = [h for h in self.index.problems(query, 10**6, syntax=True)
@@ -316,7 +318,8 @@ class ReadTools:
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
-            return self._said(q, {**_find_out(hits, self._cascade()), **more, "next": self._next(
+            found = _find_out(hits, self._cascade(), self._origin())
+            return self._said(q, {**found, **more, "next": self._next(
                 "Call keepfold_read on an id for details.")})
         s = self._searched(("concept",) if kind in ("due", "ready", "weak") else
                            (kind,) if kind else (), keep, "where filter" if listing else "keyword")
@@ -354,9 +357,10 @@ class ReadTools:
         found = q.order(found) if q is not None else found
         if found and expose:
             self.sessions.expose()
-        return [items.line(p) + (f" · [[{p['path'][len('browse/'):-3]}]]"
-                                 if p["path"].startswith("browse/browse-")
-                                 and (self.vault.root / p["path"]).is_file() else "")
+        return [origin.neutral(items.line(p)) + f" {origin.tag(origin.BROWSE)}"
+                + (f" · [[{p['path'][len('browse/'):-3]}]]"
+                   if p["path"].startswith("browse/browse-")
+                   and (self.vault.root / p["path"]).is_file() else "")
                 for p in found]
 
     @staticmethod
@@ -414,16 +418,19 @@ class ReadTools:
             self._note_recall("keepfold_recall", query, [h["id"] for h in hits])
         outside = session_mod.exposed_pages(self.log.iter_events()) if hits else set()
         asks = self._cascade() if hits and not check else {}
-        lines = "\n".join(f"- [[{h['id']}]] {h['title']}"
+        og = self._origin() if hits else None
+        lines = "\n".join(f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
+                          + origin.tag(og(h["id"]))
                           + (" (from outside text)" if h["id"] in outside else "")
                           + (" (outside the dates asked)" if h.get("outside") else "")
                           + cascade.line(asks.get(h["id"]))
-                          + (f" — {h['summary']}" if h["summary"] else "") for h in hits)
+                          + (f" — {origin.neutral(str(h['summary']))}" if h["summary"] else "")
+                          for h in hits)
         # R71 (Q2): the shared index scores with every page's statistics, so a client with a
         # withhold set gets the rank order only: a number could probe the pages it may not see
         keys = ("id", "kind", "match", "via", "outside") if self.index._withheld else \
             ("id", "kind", "score", "match", "via", "outside")
-        out = {"hits": [{**{k: h[k] for k in keys if k in h},
+        out = {"hits": [{**{k: h[k] for k in keys if k in h}, "origin": og(h["id"]),
                          **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                         for h in hits],
                "text": _wrap("recall", lines) if hits else ""}
@@ -530,6 +537,8 @@ class ReadTools:
             xray.record(self.vault, "keepfold_read", self.sessions.client,
                         {"read": [p["id"][len(people.PREFIX):]]}, {}, len(p["body"]))
             return {"id": p["id"], "kind": "person", "title": render.plain(p["title"], 80),
+                    "origin": origin.AI if p["id"] in origin.ai_pages(self.log.iter_events())
+                    else origin.YOU,
                     "fields": _wrap_fields(p["id"], {"relation": p["relation"],
                                                       "tier": p["tier"]}),
                     "text": _wrap(p["id"], p["body"]),
@@ -546,6 +555,7 @@ class ReadTools:
         self._expose_on(out["id"], out["kind"], out["fields"])
         out["fields"] = _wrap_fields(out["id"], out["fields"])
         out["title"] = render.plain(out["title"], 120)  # outside <untrusted_note>
+        out["origin"] = self._origin()(out["id"])  # R05; a me/ page's [AI] lines tag themselves
         if similar := self._similar(out["id"]):
             out["similar"] = similar
         on = (f" The page goes on: keepfold_read(id='{out['id']}', at={out['next_at']}) reads "
@@ -561,17 +571,27 @@ class ReadTools:
 
     def _unheld(self, id: str):
         """R5a, R5d: for a me/ page, a body filter that drops the lines every serving path holds
-        back (self._held: prime.held and prime.cross_app), by claim id or card key; None else."""
+        back (self._held: prime.held and prime.cross_app), by claim id or card key; None else.
+        R05: a line of an AI app's claim (`origin.claim`, by tier) ends with ` [AI]`; an untagged
+        line of a me/ page is [you]."""
         if self.index._notes.get(id, {}).get("kind") != "me":  # a me/ page's id is bare
             return None
         mute = self._held()
+        ai = {r["id"] for r in claims.tiers(self.vault, list(self.log.iter_events()))
+              if r["page"] == id and origin.claim(r) == origin.AI}
 
         def drop(body: str) -> str:
             def held(ln: str) -> bool:
                 m = claims.ID_TAIL.search(ln.rstrip("\r\n"))
                 return bool(m and xray.claim(m.group(1)) in mute) or review.line_key(
                     id, ln) in mute
-            return "".join(ln for ln in body.splitlines(keepends=True) if not held(ln))
+
+            def marked(ln: str) -> str:  # the claim id is the tier's key, the text is not read
+                m = claims.ID_TAIL.search(ln.rstrip("\r\n"))
+                return ln.rstrip("\r\n") + f" {origin.tag(origin.AI)}" + ln[len(ln.rstrip(
+                    "\r\n")):] if m and m.group(1) in ai else ln
+            return "".join(marked(ln) for ln in body.splitlines(keepends=True)
+                           if not held(ln))
         return drop
 
     def _similar(self, id: str) -> list[dict]:
@@ -624,7 +644,11 @@ class ReadTools:
         if private or not p.is_file():  # a private resource's raw text looks like no file
             raise VaultError("unknown_id", f"{rel} does not exist; check the resource's "
                              "source field.")
-        out = {"id": rel, "kind": "raw", "title": p.name, "size": p.stat().st_size}
+        og = self._origin()  # R05: the page whose `source` is this file says whose text it is
+        owner = next((n.id for n in self.vault.iter_notes("resource") if n.fields.get("source")
+                      and _same_file(self.vault.root / str(n.fields["source"]), p)), None)
+        out = {"id": rel, "kind": "raw", "title": p.name, "size": p.stat().st_size,
+               "origin": og(owner) if owner else origin.YOU}
         if p.suffix.lower() not in RAW_TEXT_SUFFIXES:
             # shortcut: metadata only for PDFs and other binaries; add text extraction if needed
             return {**out, "text": None, "next": "Only .md and .txt sources can be read; ask "
@@ -689,8 +713,9 @@ class ReadTools:
             put(f"Topic: {render.esc(topic)}", "\n".join(lines) or "No matching concepts.",
                 cap=CONTEXT_CAPS["topic"])
             asks = self._cascade()
-            rel = [f"- [[{h['id']}]]{cascade.line(asks.get(h['id']))} — "
-                   f"{h.get('summary') or h['title']}" for h in hits]
+            og = self._origin()  # R05
+            rel = [f"- [[{h['id']}]] {origin.tag(og(h['id']))}{cascade.line(asks.get(h['id']))}"
+                   f" — {origin.neutral(str(h.get('summary') or h['title']))}" for h in hits]
             while rel and len(_wrap("related", "\n".join(rel))) + 12 > min(
                     CONTEXT_CAPS["related"], left[0]):  # 12: the "## Related\n" head
                 rel.pop()  # trim whole lines, last (least relevant) first
@@ -701,8 +726,12 @@ class ReadTools:
             if seen := self._visits(topic, q):  # SEARCH3: the videos and pages visited
                 put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
         if scope in ("all", "projects") and access.scope_kind(self._scopes(), "project"):
-            lines = [f"- {n.fields.get('title') or n.id}"
-                     + (f" — {n.fields['summary']}" if n.fields.get("summary") else "")
+            self._refresh_index()
+            og = self._origin()  # R05
+            lines = [f"- {origin.neutral(str(n.fields.get('title') or n.id))} "
+                     f"{origin.tag(og(n.id))}"
+                     + (f" — {origin.neutral(str(n.fields['summary']))}"
+                        if n.fields.get("summary") else "")
                      for n in self.vault.iter_notes("project")
                      if n.fields.get("status") == "active" and not is_private(n)]
             put("Active projects", "\n".join(lines) or "none", "projects" if lines else None,

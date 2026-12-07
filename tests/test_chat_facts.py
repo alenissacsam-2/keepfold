@@ -257,8 +257,8 @@ def test_compare_reads_each_top_page_with_its_written_on_line(vault):
     finally:
         s.close()
     user = s.bodies[0]["messages"][1]["content"]
-    assert "Kubernetes\nFrom: your note\nWritten on 2026-09-01\n" in user
-    assert "Helm charts\nFrom: your note\nWritten on 2026-11-12\n" in user
+    assert "Kubernetes\nFrom: [you] your note\nWritten on 2026-09-01\n" in user
+    assert "Helm charts\nFrom: [you] your note\nWritten on 2026-11-12\n" in user
     assert user.index('<untrusted_note id="facts">') < user.index('<untrusted_note id="1">')
     assert next(e for e in ev if e["t"] == "step")["s"] == 'Comparing "kubernetes vs helm"'
     src = next(e for e in ev if e["t"] == "src")["sources"]

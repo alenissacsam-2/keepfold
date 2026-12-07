@@ -42,7 +42,7 @@ def test_matching_playbooks_are_served_once_at_most_two(root):
         got = block(ctx)
         assert got.count("- [[cv-bullets-") == 2 and "flashcards" not in got
         assert '<untrusted_note id="playbooks">' in got and "keepfold_patch that playbook" in got
-        assert "- [[cv-bullets-0]] Writing CV bullets 0: action verb, number, result" in got
+        assert "- [[cv-bullets-0]] [you] Writing CV bullets 0: action verb, number, result" in got
         assert "(ask)" not in got  # the owner wrote them by hand
         shown = [i for i in ("cv-bullets-0", "cv-bullets-1", "cv-bullets-2") if i in got]
         assert not any(f"[[{i}]]" in block(ctx, "Related") for i in shown)

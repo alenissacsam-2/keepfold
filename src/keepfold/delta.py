@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from keepfold import claims, index_ro, prime, seams, xray
+from keepfold import claims, index_ro, origin, prime, seams, xray
 from keepfold.events import local_day, parse_ts
 from keepfold.index import _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
@@ -140,13 +140,20 @@ def letter_served(vault, now) -> bool:
     return False
 
 
-def related(pairs: list[tuple[str, str]]) -> tuple[str, list[str]]:
+def related_line(i: str, text: str, ai=frozenset()) -> str:
+    """One Related line of the hook, with its R05 origin tag (project and decision pages are
+    the user's unless an AI app's change event wrote them last)."""
+    tag = origin.tag(origin.AI if i in ai else origin.YOU)
+    return f"- [[{i}]] {tag} — {origin.neutral(text)}"
+
+
+def related(pairs: list[tuple[str, str]], ai=frozenset()) -> tuple[str, list[str]]:
     """The project and decision pages (`prime_hook._related`'s (id, summary) pairs, not yet
     served in this chat) that fit whole lines within MAX chars, wrapped, and their ids;
-    ("", []) when none."""
+    ("", []) when none. `ai`: `origin.ai_pages`, for each line's R05 tag."""
     keep, ids = [], []
     for i, t in pairs:
-        ln = f"- [[{i}]] — {t}"
+        ln = related_line(i, t, ai)
         if len(_wrap("related", "\n".join([*keep, ln]))) <= MAX:
             keep.append(ln)
             ids.append(i)

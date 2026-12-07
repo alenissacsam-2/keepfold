@@ -380,7 +380,7 @@ def test_exposed_change_stamped_and_labelled_in_recall(root):
         await call("keepfold_end")  # T2: the close does not clear it
         dirty = await call("keepfold_add", {"kind": "note", "title": "Zebra facts"})
         out = await call("keepfold_recall", {"query": "zebra"})
-        assert f"[[{dirty['id']}]] Zebra facts (from outside text)" in out["text"]
+        assert f"[[{dirty['id']}]] Zebra facts [AI] (from outside text)" in out["text"]
         (line,) = [s for s in out["text"].splitlines() if f"[[{clean['id']}]]" in s]
         assert "outside" not in line
 

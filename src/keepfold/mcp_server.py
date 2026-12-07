@@ -38,6 +38,7 @@ from keepfold import (
     idmask,
     levels,
     loops,
+    origin,
     packs,
     people,
     planner,
@@ -467,20 +468,23 @@ def _hit_ids(hits) -> list[str]:
         if isinstance(hits, list) else []
 
 
-def _find_out(hits: list[dict], asks: dict | None = None) -> dict:
+def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
     """keepfold_find's result: ids, kinds and states as data; titles, summaries, snippets and
     loop fields (note text) as one `<untrusted_note id="find">` block, one line per hit. A hit
     resting on a changed premise (`asks`: Keepfold._cascade) says why in its row (`ask`) and
-    line."""
+    line. `origins` (Keepfold._origin): R05, each hit's origin tag in its row and line."""
     lines, asks = [], asks or {}
     for h in hits:
         tag = ", ".join(str(x) for x in (h.get("status"), h.get("loop_type"),
                                          h.get("due") and f"due {h['due']}") if x)
-        lines.append(f"- [[{h['id']}]] {h['title']}" + (f" ({tag})" if tag else "")
+        lines.append(f"- [[{h['id']}]] {origin.neutral(str(h['title']))}"
+                     + (f" {origin.tag(origins(h['id']))}" if origins else "")
+                     + (f" ({tag})" if tag else "")
                      + cascade.line(asks.get(h["id"]))
-                     + (f" — {h['summary']}" if h.get("summary") else "")
-                     + (f"\n  {h['snippet']}" if h.get("snippet") else ""))
+                     + (f" — {origin.neutral(str(h['summary']))}" if h.get("summary") else "")
+                     + (f"\n  {origin.neutral(str(h['snippet']))}" if h.get("snippet") else ""))
     return {"hits": [{**{k: h[k] for k in ("id", "kind", "state", "glyph") if k in h},
+                      **({"origin": origins(h["id"])} if origins else {}),
                       **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                      for h in hits], "text": _wrap("find", "\n".join(lines)) if hits else ""}
 
@@ -1137,6 +1141,17 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
                 if xray.claim(old[1]) in waits and old in live and new in live}
         edges = self.index.edges_into_kinds(("assessment", "decision"))
         return cascade.pages(self.index._notes, edges, rows, evs, held)
+
+    def _origin(self, evs: list[dict] | None = None):
+        """R05: `origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
+        change events; the AI-written set is kept while the index generation and the log stay
+        the same. A shown tag never changes a rank, weight or level."""
+        evs = list(self.log.iter_events()) if evs is None else evs
+        key = (self.index.gen, len(evs), evs[-1]["id"] if evs else None)
+        if (memo := getattr(self, "_ai_memo", None)) is None or memo[0] != key:
+            memo = self._ai_memo = (key, frozenset(origin.ai_pages(evs)))
+        notes, ai = self.index._notes, memo[1]
+        return lambda i: origin.page(notes[i], i, ai) if i in notes else origin.YOU
 
     def _served_claims(self, events: list[dict] | None = None) -> dict:
         """keepfold.prime.served_claims over `events`, else one read of the log."""

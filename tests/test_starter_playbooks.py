@@ -62,4 +62,4 @@ def test_copy_refuses_an_unknown_id(app):
 def test_prime_serves_the_copied_page(app, root):
     app.post["/api/playbooks/copy"]({"id": "write-in-my-voice"})
     ctx = Keepfold(Vault(root)).keepfold_prime("Draft an email in my voice")["context"]
-    assert "- [[write-in-my-voice]] Write in my voice" in ctx
+    assert "- [[write-in-my-voice]] [you] Write in my voice" in ctx

@@ -71,7 +71,7 @@ def test_hook_serves_the_repo_projects_open_items_inside_the_note(vault, tmp_pat
     snapshot(vault)
     out = hook(vault, tmp_path)
     block = out.split("## Related\n", 1)[1].split("\n\n", 1)[0]
-    assert block.startswith('<untrusted_note id="related">\n- [[orbit-tracker]] — Satellite '
+    assert block.startswith('<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite '
                             "pass app\n" + DONE)
     assert block.rstrip().endswith("</untrusted_note>")
     assert "Not this" not in out and "[[orbit-api" not in out and "![" not in out
@@ -114,7 +114,7 @@ def test_mcp_prime_serves_a_projects_open_items(vault):
     project(vault)
     ctx = Keepfold(Vault(vault)).keepfold_prime("tell me about the Orbit Tracker app")["context"]
     block = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]
-    assert block.startswith('<untrusted_note id="related">\n- [[orbit-tracker]] — Satellite '
+    assert block.startswith('<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite '
                             "pass app\n" + DONE)
     assert block.rstrip().endswith("</untrusted_note>")
     assert len(ctx) <= prime.PRIME_MAX and len(block) + 11 <= prime.PRIME_CAPS["related"]

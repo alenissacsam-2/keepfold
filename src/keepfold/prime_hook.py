@@ -396,7 +396,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
     (None: by meaning when this process's embedder is warm, as `keepfold eval loop` measures)."""
     from datetime import UTC, datetime
 
-    from keepfold import access, delta, prime, profiles, xray
+    from keepfold import access, delta, origin, prime, profiles, xray
     from keepfold.events import EventLog
     from keepfold.vault import Vault
 
@@ -411,6 +411,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
             allow = None if scopes is None else (
                 lambda p, h: access.scope_section(scopes, p, h))
             evs = list(EventLog(vault).iter_events())
+            ai = origin.ai_pages(evs)  # R05
             held = profiles.withheld(vault, scopes)
             parts, left = prime.core(vault, prompt, evs, datetime.now(UTC), held, xr, allow,
                                      client, rank, seen is None)  # LETTERP: `letter`, first only
@@ -419,8 +420,8 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 served, trimmed = xr["served"], xr["trimmed"]
                 rel = _related(vault, prompt, cwd, scopes, held)
                 cap = prime.PRIME_CAPS["related"]
-                if lines := prime.fit_tails([f"- [[{i}]] — {t}" for i, t in rel], "related", cap,
-                                           left[0]):
+                if lines := prime.fit_tails([delta.related_line(i, t, ai) for i, t in rel],
+                                           "related", cap, left[0]):
                     prime.putter(parts, left)("Related", "\n".join(lines), "related", cap)
                 served["related"] = [i for i, _ in rel[:len(lines)]] if parts and parts[
                     -1].startswith("## Related\n") else []
@@ -429,7 +430,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
             else:
                 out, ids = delta.lines(vault, prompt, parts, seen)
                 books, bids = delta.playbooks(vault, prompt, seen, scopes, evs)
-                pages, rids = delta.related(_related(vault, prompt, None, scopes, held, seen))
+                pages, rids = delta.related(_related(vault, prompt, None, scopes, held, seen), ai)
                 served = {"preferences": ids, "playbooks": bids, "related": rids}
                 trimmed = {}
                 out = "\n\n".join(x for x in (out, books, pages) if x)

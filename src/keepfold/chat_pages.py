@@ -32,6 +32,7 @@ import re
 from datetime import date, timedelta
 
 from keepfold import chat_study, render
+from keepfold import origin as trust
 
 _LEAD = chat_study._LEAD
 _TAIL = chat_study._TAIL
@@ -207,8 +208,20 @@ def _out(q: dict, read: list, rows: list, sources: dict, **more) -> dict:
 
 def facts(vault, q: dict, sources: dict) -> dict:
     """The facts of an inventory, schedule or decisions route: chat_facts' shape, with rows
-    {id, title, day} (and by kind days_left and source, or status and replaced_by)."""
+    {id, title, day, origin} (and by kind days_left and source, or status and replaced_by).
+    R05: `origin` is the row page's (keepfold.origin.page); a quote row is a chat's."""
     every = pages(vault, sources)
+    f = _facts(vault, q, sources, every)
+    if f["rows"]:
+        ai, by = trust.ai_for(vault), {i: n for i, n, _ in every}
+        for r in f["rows"]:
+            n = by.get(r.get("id"))
+            r["origin"] = trust.page(n, r["id"], ai) if n else (
+                trust.CHAT if f.get("from_chats") else trust.YOU)
+    return f
+
+
+def _facts(vault, q: dict, sources: dict, every: list) -> dict:
     if q["kind"] == "inventory":
         test = _KINDS[q["thing"]][2]
         rows = [{"id": i, "title": _title(i, n), "day": _day(i, n), "private": p}
@@ -467,7 +480,13 @@ def _status(s: str) -> str:
 
 
 def lines(f: dict) -> list[str]:
-    """Each row as a line for the model (chat_facts._lines puts `say` first)."""
+    """Each row as a line for the model (chat_facts._lines puts `say` first), led by its R05
+    origin tag; a tag lookalike in a title or quote is neutralised."""
+    return [f"- {trust.tag(r.get('origin', trust.YOU))} {trust.neutral(ln[2:])}"
+            for r, ln in zip(f["rows"], _lines(f), strict=True)]
+
+
+def _lines(f: dict) -> list[str]:
     if f["kind"] == "between":
         return [f"- {r['day']}: {r['title']}" for r in f["rows"]]
     if f["kind"] == "inventory" and f.get("named"):

@@ -163,7 +163,7 @@ def test_a_later_prompt_on_a_new_topic_brings_its_playbook_once(vault):
     assert "[[cv-" not in hook("Revise DBMS normalisation")  # the first prime: light only
     got = hook("Help me with my CV bullets for the internship")
     assert got.startswith(delta.BOOK_HEAD) and got.endswith(prime.PLAYBOOK_SAYS)
-    assert "- [[cv-bullets]] Writing CV bullets: verb, number, result" in got
+    assert "- [[cv-bullets]] [you] Writing CV bullets: verb, number, result" in got
     assert "cv-secret" not in got and "cv-muted" not in got and len(got) < 2 * delta.MAX
     assert hook("More CV bullets for my internship") == ""  # served once per chat
     sessions = json.loads((vault / prime_hook.SERVED).read_text("utf-8"))
@@ -246,7 +246,7 @@ def test_a_later_prompt_on_another_project_or_decision_brings_its_page_once(vaul
     got = hook("Let's work on the Orbit Tracker app")
     assert got.startswith(delta.RELATED_HEAD) and len(got) <= delta.MAX + len(delta.RELATED_HEAD)
     assert '<untrusted_note id="related">' in got
-    assert "- [[orbit-tracker]] — Satellite pass app" in got and "dec-kafka" not in got
+    assert "- [[orbit-tracker]] [you] — Satellite pass app" in got and "dec-kafka" not in got
     assert hook("More on the Orbit Tracker app") == ""  # served once in this chat
     ids = json.loads((vault / prime_hook.SERVED).read_text("utf-8"))["chat-1"]["ids"]
     assert "orbit-tracker" in ids

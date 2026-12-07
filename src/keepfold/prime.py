@@ -14,7 +14,7 @@ import re
 import sys
 from datetime import UTC, date, datetime, timedelta
 
-from keepfold import access, cascade, claims, render, review, tombstone, xray
+from keepfold import access, cascade, claims, origin, render, review, tombstone, xray
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import _VIEWS, EventLog, local_day
@@ -65,7 +65,7 @@ VEC_CACHE = 5000  # line vectors kept for a long-running server; past it the cac
 # (loop eval, must-serve of 37: bge-small 25 -> 30, EmbeddingGemma 29 -> 33)
 PREF_NEAR, PREF_DROP = 0.05, 0.12
 # PHASE3 H3: served claim labels and ranking
-LEGEND = "(ask) = check with the user before relying on it."
+LEGEND = "(ask) = check with the user. [AI] guess; unmarked = [you]."
 ASK_WEIGHT = 0.3
 # phase4-wiki §7.2: the me/personality.md sections keepfold_context serves, by scope
 PERSONALITY_HEADINGS = {"all": ("communication", "how i think"),
@@ -182,7 +182,7 @@ def profile_summary(vault: Vault, today: str, served: dict | None = None,
 
     def label(ln: str) -> str:
         lab = labels.get(claims.strip_id(ln)[2:].strip()) if ln.startswith("- ") else None
-        return claims.strip_since(claims.strip_id(ln) + lab if lab else ln)
+        return origin.neutral(claims.strip_since(claims.strip_id(ln) + lab if lab else ln))
 
     # G6: template claim lines are held (`held_ids`) until Keep; free text has no Keep
     return "\n".join(label(ln) for ln in text.splitlines()
@@ -258,7 +258,7 @@ def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = No
     rows = claims.tiers(vault, events) if rows is None else rows
     old = claims.half_lived(rows, events, today) if today else set()
     for r in rows:
-        ask = claims.late_relay(r) or r["tier"] in ("agent", "exposed") or (
+        ask = origin.claim(r) == origin.AI or (
             r["page"] == cascade.GOALS and r["id"] in stale) or r["id"] in old
         out[r["page"], r["section"], r["text"]] = (" (ask)" if ask else "",
                                                    0.5 * (ASK_WEIGHT if ask else 1))
@@ -363,7 +363,8 @@ def claim_items(vault: Vault, page: str, keep, served: dict, today: str, ids: di
                 if cid in mute:
                     continue
                 label, score = served.get(key, ("", 0.5))
-                items.append((score, claims.strip_since(claims.strip_id(ln)) + label,
+                items.append((score, origin.neutral(claims.strip_since(claims.strip_id(ln)))
+                              + label,
                               bool(label), cid))
             # stable: ties stay newest first
             items.sort(key=lambda x: (-x[0], -(use or {}).get(x[3], 0)))
@@ -486,7 +487,9 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
             found.append((rank.get(i, len(rank)), -shared, i, n["title"], summary))
     found.sort()
     out = withheld_playbooks(vault, {x[2] for x in found}, evs)
-    return [(i, f"- [[{i}]] {title}" + (f": {summary}" if summary else ""))
+    # R05: an agent's playbook is withheld until the owner confirms it, so one served is [you]
+    return [(i, f"- [[{i}]] {origin.tag(origin.YOU)} {origin.neutral(str(title))}"
+             + (f": {origin.neutral(summary)}" if summary else ""))
             for _, _, i, title, summary in found if i not in out]
 
 
@@ -755,8 +758,8 @@ def learned(rows: list[dict], served: dict, prompt: str, today: str, mute: set[s
                 and not claims.expired(r["text"], today)
                 and (allow is None or r["page"] == "profile" or allow(r["page"], r["section"]))
                 and any(t in f"{r['section']} {r['text']}".lower() for t in want)):
-            out.append((str(r["day"] or ""), r["line_no"],
-                        f"- [{r['section']}] {claims.strip_since(r['text'])} (ask)", cid))
+            line = origin.neutral(f"- [{r['section']}] {claims.strip_since(r['text'])}")
+            out.append((str(r["day"] or ""), r["line_no"], line + " (ask)", cid))
     out.sort(reverse=True)
     return [(line, cid) for _, _, line, cid in out]
 

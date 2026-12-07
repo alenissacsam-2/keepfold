@@ -13,7 +13,7 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-LINE = re.compile(r"^([▸-]) (\d{4}-\d{2}-\d{2}) · (\w+) · \[\[([^\]]+)\]\] · (.*)$", re.M)
+LINE = re.compile(r"^([▸-]) (\d{4}-\d{2}-\d{2}) · (\w+) · \[\[([^\]]+)\]\] \[\w+\] · (.*)$", re.M)
 
 
 def page(root, folder, id, day, title, extra=""):
@@ -58,7 +58,7 @@ def test_date_order_window_and_the_anchor_mark(vroot):
     assert got[2][2] == "decision" and got[1][2] == "journal"
     assert out["text"].startswith('<untrusted_note id="find">')
     assert out["hits"][2] == {"id": "move-to-sqlite", "kind": "decision", "day": "2026-03-10",
-                              "anchor": True}
+                              "origin": "you", "anchor": True}
     assert "2026-03-07 to 2026-03-13" in out["next"]
     real = {p.stem for p in vroot.rglob("*.md")}
     assert {h["id"] for h in out["hits"]} <= real  # ids are real page ids
