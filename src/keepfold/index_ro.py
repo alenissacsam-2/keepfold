@@ -83,9 +83,11 @@ def summary(root: Path) -> tuple[int, bool] | None:
         return None
 
 
-def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False) -> list[Row]:
+def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False,
+          playbooks: bool = False) -> list[Row]:
     """The open pages of `kinds` (None: all) the store holds, and with `markers` the private
-    ones (state 1, no text) too. [] when the store cannot be read."""
+    ones (state 1, no text) too; with `playbooks` only the notes tagged `playbook` (the store
+    keeps their scope in `pscope`, indexed). [] when the store cannot be read."""
     con = connect(root)
     if con is None:
         return []
@@ -93,6 +95,8 @@ def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False)
     where = "state IN (0, 1)" if markers else "state = 0"
     if kinds is not None:
         where += f" AND kind IN ({', '.join('?' * len(kinds))})"
+    if playbooks:
+        where += " AND pscope IS NOT NULL"
     out = []
     try:
         with closing(con):

@@ -162,7 +162,7 @@ def _books(vault) -> dict:
     if not seams.allowed(vault.root, "read"):  # the store holds the pages' text
         return {}
     out = {}
-    for r in index_ro.pages(vault.root, ("note",)):
+    for r in index_ro.pages(vault.root, ("note",), playbooks=True):
         if not _is_book(r.fields):
             continue
         i, fields, body = r.id, r.fields, r.body
