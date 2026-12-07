@@ -770,7 +770,7 @@ class McpClient:
         self.p = subprocess.Popen(
             [sys.executable, "-m", "keepfold", "mcp", "--vault", str(root)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path), "KEEPFOLD_BRAIN": "1"})
         self.n = 0
         self.call("initialize", protocolVersion="2025-06-18", capabilities={},
                   clientInfo={"name": "bench", "version": "0"})
@@ -819,6 +819,21 @@ def bench_brain(tmp: Path, pages: int, tmp_root: str | None) -> None:
     for c in (second, first):
         c.close()
     print(f"brain: pages={pages} cold_s={cold:.2f} warm_s={warm:.2f}")
+
+
+def _stop_brain(root: Path) -> None:
+    """Ask the brain the proxies started on `root` to yield and wait for it (it holds files in
+    the temp HOME; left alone it runs 20 minutes)."""
+    pid = _brain_pid()
+    if pid is None:
+        return
+    from keepfold import brain_client, pids
+    if (c := brain_client.connect(root)) is not None:
+        with c:
+            c.request({"op": "yield"})
+    end = time.monotonic() + 15
+    while pids.alive(pid) and time.monotonic() < end:
+        time.sleep(0.1)
 
 
 def _brain_pid() -> int | None:
@@ -932,6 +947,8 @@ def main() -> None:
         else:
             bench_browse(tmp, args.visits)
     finally:
+        if args.what in ("brain", "clients") and (tmp / "vault").is_dir():
+            _stop_brain(tmp / "vault")
         if args.keep:
             print(f"kept at {tmp}")
         else:
