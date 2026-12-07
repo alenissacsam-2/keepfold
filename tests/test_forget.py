@@ -549,3 +549,67 @@ def test_a_forget_sweeps_the_log_rows_still_queued(root, tmp_path, monkeypatch):
                                                        [forget.MARK, "lc-2"])]
     assert "two sum" not in (root / recall_log.FILE).read_text("utf-8").lower()
     assert [(r["query"], r["ids"]) for r in recall_log.rows(ov)] == [("two sum trick", ["lc-1"])]
+
+
+def test_lowercase_and_caseless_names_the_vault_knows_are_forgotten_from_chats(root):
+    """R18: a name written in lowercase ("farah siddiqui") or in Devanagari, which has no capitals,
+    leaves the chats when a people page already holds that name; a longer word that merely starts
+    with it stays, and the receipt warns that the match was loose."""
+    from keepfold import people
+
+    v = Vault(root)
+    people.add(v, "Farah Siddiqui", {"relation": "therapist"})
+    people.add(v, "रमेश शर्मा", {"relation": "uncle"})
+    said = ["met farah siddiqui today, my therapist", "रमेश शर्मा के घर गया था",
+            "farah siddiquite is a made-up word"]
+
+    async def body(call):
+        for t in said:
+            p = await call("keepfold_prime", {"prompt": t})
+            await call("keepfold_log", {"kind": "chat_turn", "payload": {
+                "chat": p["chat"], "user": t, "gist": "noted"}})
+        out = await call("keepfold_add", {"kind": "note", "title": "Family notes",
+                                          "fields": {"summary": "who is who"}})
+        await call("keepfold_patch", {"id": out["id"], "op": "append_to_section",
+                                      "target": "Notes",
+                                      "text": "- farah siddiqui and रमेश शर्मा came"})
+        return out
+
+    got = {}
+
+    async def run(call):
+        got["id"] = (await body(call))["id"]
+
+    serve(root, run)
+
+    def found(*texts):
+        return _texts_in(root, *texts, *(json.dumps(t)[1:-1] for t in texts))
+
+    assert found("met farah siddiqui", "रमेश शर्मा के")
+    receipt = forget.forget(v, got["id"])
+    assert found("met farah siddiqui", "रमेश शर्मा के") == [], receipt
+    assert any("lowercase or caseless" in n for n in receipt["notes"]), receipt["notes"]
+    assert found("farah siddiquite")  # not inside a longer word
+
+
+def test_word_edges_hold_for_combining_marks_and_cjk():
+    pat = forget._pattern(["रमेश शर्मा", "രാജു കുട്ടി", "张伟"])
+    assert pat.search("मेरे रमेश  शर्मा से") and pat.search("രാജു കുട്ടി വന്നു")
+    assert pat.search("我和张伟去了")  # no spaces between words in Chinese
+    assert not pat.search("रमेश शर्माे") and not pat.search("രാജു കുട്ടിയുടെ")
+    assert not pat.search("xरमेश शर्मा")
+    assert forget._pattern(["Asha"]).search("hi asha!")
+    assert not forget._pattern(["Asha"]).search("ashamed")
+
+
+def test_only_names_the_vault_knows_count_as_lowercase_names(root):
+    from keepfold import people
+
+    v = Vault(root)
+    people.add(v, "Asha", {"relation": "friend"})  # one word: never a lowercase phrase
+    people.add(v, "Farah Siddiqui", {"relation": "friend"})
+    known = forget._known(v)
+    assert known == {"Farah Siddiqui"}
+    assert forget._seen(["my friend farah  siddiqui", "asha"], known) == {"Farah Siddiqui"}
+    assert forget._seen(["i saw a farah siddiquite"], known) == set()
+    assert forget._seen(["the weather is nice today"], known) == set()

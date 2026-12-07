@@ -56,7 +56,11 @@ only when specific (`_texts`: MIN_CHAT characters, or MIN_TEXT and two words or 
 chats, MIN_CHAT); a person's name from MIN_TEXT everywhere, one word too, and the receipt
 says so. The name phrases in the forgotten text (and a page's body) are swept everywhere too,
 however short (`_phrases`: "Hunter 350", "Farah Siddiqui", "key Ramesh bhaiya"; never a lone
-word), so a chat that names the thing in fewer words loses it. The receipt names what was left
+word), so a chat that names the thing in fewer words loses it. A name a people page already
+holds (its title or an alias, two words or more or a Chinese one) is swept in any case or script
+when the forgotten text has it (`_known`, `_seen`: "farah siddiqui", "रमेश शर्मा"), and the receipt
+warns that such a match may have removed an unrelated mention. Word edges count the combining
+marks of Indic scripts as word characters (`WORD`). The receipt names what was left
 unswept. Copies in other words are not found.
 Each file is checked outside the vault lock and replaced under it, one at a time, so AI
 apps' writes (which wait 5 s for the lock) never wait for the whole sweep.
@@ -183,6 +187,7 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
         kind, path = _page(vault, id)
         found[path] = kind
     notes = {p: vault.read_path(p) for p in found}
+    known = _known(vault)  # before the pages go: their own aliases count
     chats_of = _chat_ledgers(vault, {n.id for n in notes.values()})  # one pass over the log
     texts, names, refs = set(also), set(), {}
     more: list[str] = []
@@ -217,13 +222,13 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
         removed["chats"] = _drop_chats(vault, list(chats.values()))
     _drop_night(vault, [*(n.id for n in notes.values()),
                         *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats.values())])
-    removed.update(_sweep(vault, texts, refs=refs, names=names, more=more))
+    removed.update(_sweep(vault, texts, refs=refs, names=names, more=more, known=known))
     removed["tombstone"] = removed.get("tombstone", 0) + held
     removed.update(_finish(vault))
     what = (f"{next(iter(found.values()))} page {rels[0]}" if len(rels) == 1
             else f"{len(rels)} pages")
     return _receipt(what, removed, vault, rels, texts, raws, list(chats.values()),
-                    rules=_refresh_rules(vault), refs=refs, names=names, more=more)
+                    rules=_refresh_rules(vault), refs=refs, names=names, more=more, known=known)
 
 
 @_flow
@@ -246,10 +251,11 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     texts = {claims._MARK.sub("", r["text"]).strip() for r in gone} | set(also)
     hashes = {review.text_hash(r["text"]) for r in gone} | {
         review.line_hash(r["line"]) for r in gone}
-    removed = {"lines": len(gone), **_sweep(vault, texts, hashes)}
+    known = _known(vault)
+    removed = {"lines": len(gone), **_sweep(vault, texts, hashes, known=known)}
     removed.update(_finish(vault))
     return _receipt(f"a line on me/{pg}", removed, vault, [f"me/{pg}.md"], texts,
-                    rules=_refresh_rules(vault))
+                    rules=_refresh_rules(vault), known=known)
 
 
 def due(events) -> list[dict]:
@@ -370,20 +376,21 @@ def _chat_ledgers(vault: Vault, pids: set[str]) -> dict[str, list[dict]]:
 
 # ---- sweeping ---------------------------------------------------------------------------------
 
-def _texts(texts, names=(), more=()) -> tuple[set[str], set[str]]:
+def _texts(texts, names=(), more=(), known=()) -> tuple[set[str], set[str]]:
     """(texts swept from Keepfold's own files, from chats). A free text is swept only when it is
     specific: MIN_CHAT characters, or MIN_TEXT and two words or more ("Python" alone would
     hit years of chats); from chats, MIN_CHAT. A person's name (`names`) is swept everywhere
     from MIN_TEXT, one word too: forgetting a person means every mention of them. The name
     phrases (`_phrases`) of `texts` and of `more` (a forgotten page's body: no bare pairs, as
     its other names are forgotten only in its own words) are swept from both, however short:
-    a chat says "Hunter 350" where the forgotten line said "Royal Enfield Hunter 350"."""
+    a chat says "Hunter 350" where the forgotten line said "Royal Enfield Hunter 350". The names
+    `known` (`_known`) that `texts` or `more` hold in any case or script are swept too (`_seen`)."""
     def norm(t):
         return " ".join(str(t).split())
     names = {n for n in map(norm, names) if len(n) >= MIN_TEXT}
     own = {t for t in map(norm, texts) if len(t) >= MIN_CHAT or (len(t) >= MIN_TEXT and " " in t)}
     found = {p for t in texts for p in _phrases(str(t))} | {
-        p for t in more for p in _phrases(str(t), pairs=False)}
+        p for t in more for p in _phrases(str(t), pairs=False)} | _seen([*texts, *more], known)
     return own | names | found, {t for t in own if len(t) >= MIN_CHAT} | names | found
 
 
@@ -394,6 +401,30 @@ CALENDAR = frozenset("january february march april may june july august septembe
 TITLES = frozenset({"dr", "mr", "mrs", "ms", "prof", "st"})  # "Dr. Farah": no sentence end
 EDGE = "\"'“”‘’()[]{}<>,;:.!?*_`"
 MAX_PHRASES = 400
+
+
+def _known(vault: Vault) -> set[str]:
+    """The names Keepfold already knows: every people page's title and aliases (whitespace
+    normalized) that is two words or more, or a caseless-script word (a lone Latin word is no
+    name here: "Ramesh" is another chat's Ramesh too)."""
+    from keepfold.index import aliases
+
+    out = set()
+    for n in vault.iter_notes("person"):
+        for name in (str(n.fields.get("title") or ""), *aliases(n.fields)):
+            name = " ".join(str(name).split())
+            if len(name) >= 2 and (" " in name or CJK.search(name)):
+                out.add(name)
+    return out
+
+
+def _seen(texts, known) -> set[str]:
+    """The names in `known` that `texts` hold whole, in any case or script: a chat that wrote
+    "ramesh bhaiya" or "रमेश शर्मा" names the same person as the page that says so. Capitalised
+    names are `_phrases`'s; these are the ones it cannot see."""
+    flat = [" ".join(str(t).split()).casefold() for t in texts]
+    return {n for n in known if any(n.casefold() in t for t in flat) and any(
+        re.search(_pattern([n]).pattern, t, re.I) for t in flat)}
 
 
 def _phrases(text: str, pairs: bool = True) -> set[str]:
@@ -438,13 +469,25 @@ def _phrases(text: str, pairs: bool = True) -> set[str]:
     return set(out[:MAX_PHRASES])
 
 
+# a word character: \w, the hyphen and the combining marks of Indic scripts (Devanagari to
+# Malayalam) that \w leaves out ("शर्मा" ends in a vowel sign); a name must not match inside a longer
+# word
+WORD = "[\\w\\-̀-ͯऀ-෿]"
+CJK = re.compile("[぀-ヿ㐀-鿿]")  # no spaces between words: no edge to check
+
+
+def _edge(c: str) -> bool:
+    """Whether a text starting or ending in `c` needs a word edge."""
+    return bool(re.match(WORD, c)) and not CJK.match(c)
+
+
 def _pattern(texts, refs=None, exact: bool = True) -> re.Pattern | None:
     """Each of `texts` whole (not inside a longer word or id), any case, any run of whitespace
     between its words; each page in `refs` ({`<folder>/<id>`: kind}) never as a substring, only
     in its link forms ([[id]], [[id|...]], [[id#...]], <folder>/<id>, and `<kind> <id>` as
     session notes name it) and, with `exact`, as a whole string, case as written."""
-    alts = [(r"(?<![\w-])" if re.match(r"[\w-]", t) else "") + r"\s+".join(map(
-        re.escape, t.split(" "))) + (r"(?![\w-])" if re.search(r"[\w-]$", t) else "")
+    alts = [(rf"(?<!{WORD})" if _edge(t[0]) else "") + r"\s+".join(map(
+        re.escape, t.split(" "))) + (rf"(?!{WORD})" if _edge(t[-1]) else "")
         for t in sorted(filter(None, texts), key=len, reverse=True)]
     for ref, kind in (refs or {}).items():
         folder, _, pid = ref.rpartition("/")
@@ -533,11 +576,12 @@ def _rewrite(vault: Vault, p: Path, fix, needles) -> int:
     return 0
 
 
-def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=()) -> dict:
+def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=(),
+           known=()) -> dict:
     """Every store's copies of `texts` (those `_texts` keeps), `hashes` and the pages `refs`,
     one file at a time; counts."""
     out = {}
-    own, chat = _texts(texts, names, more)
+    own, chat = _texts(texts, names, more, known)
     pat, chat_pat = _pattern(own, refs), _pattern(chat, refs, exact=False)
     # first: an import then skips it
     if n := tombstone.add(vault, tombstone.phrases(own, chat), "phrases"):
@@ -1070,13 +1114,13 @@ REMOVED = (("page", "the page"), ("lines", "claim lines"), ("samples", "voice sa
 
 def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
              raw: list[str] = (), chats_: list[dict] = (), extra: list[str] = (),
-             rules: list[str] = (), refs=(), names=(), more=()) -> dict:
+             rules: list[str] = (), refs=(), names=(), more=(), known=()) -> dict:
     root = vault.root
     idx = removed.pop("index", None)  # the IndexStore `_finish` scrubbed
     stuck = removed.pop("index_left", 0)
     held = removed.pop("tombstone", 0)
     removed = {**removed, "rules": len(rules)}
-    own, chat = _texts(texts, names, more)
+    own, chat = _texts(texts, names, more, known)
     pat = _pattern(own, refs)
     notes = [f'Every mention of "{n}" was redacted, including other people with that name.'
              for n in sorted(_texts((), names)[0])]
@@ -1087,6 +1131,11 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         notes.append(f"Short names from it were redacted wherever they appear, chats included: "
                      f"{shown}" + (f" and {len(short) - 10} more" if len(short) > 10 else "")
                      + ". A chat that used them for something else lost them there too.")
+    if loose := sorted(_seen([*texts, *more], known)):
+        notes.append("Names Keepfold already knew were redacted in any case or script, chats "
+                     "included, so a lowercase or caseless mention (" + ", ".join(
+                         f'"{p}"' for p in loose[:10]) + ") may have removed an unrelated "
+                     "mention of someone with that name.")
     if held:
         notes.append(TOMBSTONED + "Restoring an older backup beside this vault, or syncing "
                      "another of your devices, forgets it again. Keepfold keeps fingerprints of "

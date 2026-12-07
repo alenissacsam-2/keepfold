@@ -804,7 +804,9 @@ class IndexStore:
         touch another, as the caller's own pattern has it (id `page-1` is not in `page-12`). One
         regex trie, so a row costs a few microseconds however many phrases (a forget of 100
         pages sweeps ~900). A phrase with no needle at all makes every row a candidate."""
-        edge = re.compile(r"[\w-]")
+        # as forget's `_edge`: no edge on CJK, which has no spaces between words (a looser
+        # needle than the caller's pattern is fine; a stricter one would lose a row)
+        edge = re.compile(r"(?![぀-ヿ㐀-鿿])[\w-]")
         words: dict[str, str] = {}  # needle -> the lookahead its end needs ("" for none)
         for p in phrases:
             norm = " ".join(p.casefold().split())
