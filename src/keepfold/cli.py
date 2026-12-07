@@ -257,7 +257,7 @@ def _errors(fn):
             raise typer.Exit(1) from None
         finally:
             _depth -= 1
-        if _depth == 0 and fn.__name__ != "mcp":
+        if _depth == 0 and fn.__name__ not in ("mcp", "brain"):
             _commit_cli(fn.__name__.removesuffix("_cmd").replace("_", " "))  # "log taught"
         return out
     return wrapper
@@ -2326,6 +2326,18 @@ def mcp(vault: VaultOpt = None,
     from keepfold import mcp_server  # the mcp SDK is only needed here
 
     mcp_server.main(vault, role, private)  # the console script runs it without this CLI too
+
+
+@app.command()
+@_errors
+def brain(vault: VaultOpt = None) -> None:
+    """Run this vault's brain: the one background process per vault that the hooks and the app
+    ask. Another brain already holding the vault makes this exit at once, with no error. It
+    stops after 20 minutes with no connection. Normally started for you; there is no need to run
+    it by hand."""
+    from keepfold import brain_host
+
+    raise typer.Exit(brain_host.run(vault_dir(vault)))
 
 
 # ---- v5 PHASE4 V4-V5: forget, kill switch, access log ----------------------------

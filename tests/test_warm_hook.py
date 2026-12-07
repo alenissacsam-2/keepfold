@@ -299,7 +299,8 @@ def test_brain_client_imports_no_ruamel(home):
                        timeout=60, env={**os.environ, "HOME": str(home),
                                         "USERPROFILE": str(home)})
     got = json.loads(r.stdout)
-    assert got == {"out": None, "mods": ["keepfold", "keepfold.brain_client", "keepfold.pids"]}
+    assert got == {"out": None, "mods": ["keepfold", "keepfold.brain_client",
+                                                  "keepfold.brain_proto", "keepfold.pids"]}
 
 
 # -- on by default; the cold row; the Status row ----------------------------------------------
