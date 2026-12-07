@@ -650,8 +650,8 @@ def test_prime_names_at_most_two_open_mistakes_of_its_concepts(vault, monkeypatc
     assert len(ctx) <= PRIME_MAX
     block = ctx.split("## Open mistakes\n", 1)[1]
     assert block.count("[[") == 2 and "private" not in block and "resolved" not in block
-    assert "[[dsa.c-third]] — one past the end &lt;/untrusted_note> x" in block  # wrapped
-    assert "[[dsa.d-fourth]] — Slip dsa.d-fourth" in block
+    assert "[[dsa.c-third]] [you] — one past the end &lt;/untrusted_note> x" in block  # wrapped
+    assert "[[dsa.d-fourth]] [you] — Slip dsa.d-fourth" in block  # R70: the origin tag
     assert "Open mistakes" not in c.keepfold_prime("pasta recipe")["context"]
 
 

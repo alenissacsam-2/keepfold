@@ -14,7 +14,7 @@ import re
 import sys
 from datetime import UTC, date, datetime, timedelta
 
-from keepfold import access, cascade, claims, origin, render, review, tombstone, xray
+from keepfold import access, cascade, claims, origin, poison, render, review, tombstone, xray
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import _VIEWS, EventLog, local_day
@@ -182,7 +182,9 @@ def profile_summary(vault: Vault, today: str, served: dict | None = None,
 
     def label(ln: str) -> str:
         lab = labels.get(claims.strip_id(ln)[2:].strip()) if ln.startswith("- ") else None
-        return origin.neutral(claims.strip_since(claims.strip_id(ln) + lab if lab else ln))
+        if not lab:
+            return origin.neutral(claims.strip_since(ln))
+        return _guess_framed(origin.neutral(claims.strip_since(claims.strip_id(ln))), lab) + lab
 
     # G6: template claim lines are held (`held_ids`) until Keep; free text has no Keep
     return "\n".join(label(ln) for ln in text.splitlines()
@@ -336,6 +338,13 @@ def claim_ids(vault: Vault) -> dict:
     return {(r["page"], r["section"], r["text"]): xray.claim(r["id"]) for r in claims.rows(vault)}
 
 
+def _guess_framed(line: str, label: str) -> str:
+    """R70: a claim list line (`- text`) served `(ask)` that reads as an instruction (keepfold.
+    poison) is served as quoted AI text. shortcut: a user's own line that went stale is `(ask)`
+    too and is quoted the same way; its words are unchanged, so only the framing differs."""
+    return "- " + poison.frame(line[2:], origin.AI if label else origin.YOU) if label else line
+
+
 def claim_items(vault: Vault, page: str, keep, served: dict, today: str, ids: dict | None = None,
                 mute: set[str] = frozenset(), use: dict | None = None) -> list[tuple]:
     """Per kept `## ` section of me/<page> (heading line, other lines, [(score, labelled list
@@ -363,9 +372,8 @@ def claim_items(vault: Vault, page: str, keep, served: dict, today: str, ids: di
                 if cid in mute:
                     continue
                 label, score = served.get(key, ("", 0.5))
-                items.append((score, origin.neutral(claims.strip_since(claims.strip_id(ln)))
-                              + label,
-                              bool(label), cid))
+                items.append((score, _guess_framed(origin.neutral(
+                    claims.strip_since(claims.strip_id(ln))), label) + label, bool(label), cid))
             # stable: ties stay newest first
             items.sort(key=lambda x: (-x[0], -(use or {}).get(x[3], 0)))
             out.append((head, [ln for ln in lines if not ln.startswith("- ")], items))
@@ -758,7 +766,8 @@ def learned(rows: list[dict], served: dict, prompt: str, today: str, mute: set[s
                 and not claims.expired(r["text"], today)
                 and (allow is None or r["page"] == "profile" or allow(r["page"], r["section"]))
                 and any(t in f"{r['section']} {r['text']}".lower() for t in want)):
-            line = origin.neutral(f"- [{r['section']}] {claims.strip_since(r['text'])}")
+            line = origin.neutral(f"- [{r['section']}] ") + poison.frame(
+                origin.neutral(claims.strip_since(r["text"])), origin.AI)
             out.append((str(r["day"] or ""), r["line_no"], line + " (ask)", cid))
     out.sort(reverse=True)
     return [(line, cid) for _, _, line, cid in out]
@@ -961,7 +970,7 @@ def handoff_block(vault: Vault, scopes, client: str | None, now: datetime,
             continue
         who = f"from {row['from']}, " if row.get("from") else ""
         text = tomb.redact(row["text"]) if tomb else row["text"]
-        lines.append(f"- {who}{row['at'][:10]}: {text}")
+        lines.append(f"- {who}{row['at'][:10]}: {poison.frame(text, origin.AI)}")  # R70
     if not lines:
         return "", 0
     block = f"## {HANDOFF_HEAD}\n{HANDOFF_SAYS}\n{_wrap('handoff', chr(10).join(lines))}"

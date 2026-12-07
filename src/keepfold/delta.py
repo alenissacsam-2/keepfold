@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from keepfold import claims, index_ro, origin, prime, seams, xray
+from keepfold import claims, index_ro, origin, poison, prime, seams, xray
 from keepfold.events import local_day, parse_ts
 from keepfold.index import _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
@@ -143,8 +143,8 @@ def letter_served(vault, now) -> bool:
 def related_line(i: str, text: str, ai=frozenset()) -> str:
     """One Related line of the hook, with its R05 origin tag (project and decision pages are
     the user's unless an AI app's change event wrote them last)."""
-    tag = origin.tag(origin.AI if i in ai else origin.YOU)
-    return f"- [[{i}]] {tag} — {origin.neutral(text)}"
+    src = origin.AI if i in ai else origin.YOU
+    return f"- [[{i}]] {origin.tag(src)} — {poison.frame(origin.neutral(text), src)}"  # R70
 
 
 def related(pairs: list[tuple[str, str]], ai=frozenset()) -> tuple[str, list[str]]:

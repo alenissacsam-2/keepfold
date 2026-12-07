@@ -19,7 +19,7 @@ YOU, AI, CHAT, BROWSE, WEB = "you", "AI", "chat", "browse", "web"
 TAGS = (YOU, AI, CHAT, BROWSE, WEB)
 # tools whose change event on a page is an AI app's write (a user's own edit leaves no event);
 # `me/` pages are judged per line by their claims' tier instead
-AI_TOOLS = ("add", "patch", "propose")
+AI_TOOLS = ("add", "patch", "propose", "journal")
 # topics.page_source's rule, kept here because topics imports numpy and the hook must stay light
 # (tests/test_origin.py checks the two agree)
 _TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.M)
@@ -45,8 +45,11 @@ def ai_pages(events) -> set[str]:
     for e in live(events):
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
-        if isinstance(c, dict) and isinstance(c.get("id"), str):
-            latest[c["id"]] = c.get("tool") in AI_TOOLS and c.get("kind") != "me"
+        # a journal line names its day in `page` (R70), every other write its page in `id`
+        pid = c.get("page") if isinstance(c, dict) and c.get("tool") == "journal" else (
+            c.get("id") if isinstance(c, dict) else None)
+        if isinstance(pid, str):
+            latest[pid] = c.get("tool") in AI_TOOLS and c.get("kind") != "me"
     return {i for i, ai in latest.items() if ai}
 
 

@@ -123,7 +123,10 @@ class LogTools:
         elif kind == "spot_check":
             line = self._log_spot_check(p, key)
         elif kind == "voice_sample":  # V1: voice/, not the event log
-            extra["id"] = voice.add(self.vault, voice.SAMPLES, [voice.fields(p)], self._now())[0]
+            # R70: `via` is server-stamped (voice.fields keeps only its own keys): as_me says an AI
+            # app logged the sample, as the user's CLI import (no `via`) is the user's own
+            extra["id"] = voice.add(self.vault, voice.SAMPLES, [{**voice.fields(p), "via": "ai"}],
+                                    self._now())[0]
             line = "Voice sample saved"
         else:
             line = self._log_problem(p, key)
@@ -515,7 +518,9 @@ class LogTools:
             from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
             text = dates.pin(text, date.fromisoformat(day))
         self.vault.append_journal(day, hhmm, text)
-        hint = self.sessions.note("journal", change={"tool": "journal"})
+        # R70: `page`, not `id`: origin.ai_pages tags the day an AI app wrote a line into as `AI`,
+        # while undo and the exposed fold (which read `id`) see this change as they always did
+        hint = self.sessions.note("journal", change={"tool": "journal", "page": day})
         return {"recorded": 1, "display_line": f"Journal {day}: logged",
                 "next": self._next(MORE_NEXT) + hint}
 

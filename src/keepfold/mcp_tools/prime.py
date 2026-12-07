@@ -7,7 +7,20 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from keepfold import claims, delta, loops, origin, people, prime, render, share, tags, voice, xray
+from keepfold import (
+    claims,
+    delta,
+    loops,
+    origin,
+    people,
+    poison,
+    prime,
+    render,
+    share,
+    tags,
+    voice,
+    xray,
+)
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.mcp_server import (
@@ -244,10 +257,11 @@ class PrimeTools:
                 local_day(self._now()), prompt, self.sessions.client)
             say = len(loops.INTENTION_SAYS) + 1
             lines = prime.fit([f"- [[{r['id']}]] {origin.tag(og(r['id']))} — "
-                               + origin.neutral(render.plain(r["title"], 70))
-                               + f" (when: {origin.neutral(render.plain(r['trigger'], 40))})"
-                               for r in act], "intentions", PRIME_CAPS["intentions"] - say,
-                              left[0] - say)
+                               + poison.frame(
+                                   origin.neutral(render.plain(r["title"], 70))
+                                   + f" (when: {origin.neutral(render.plain(r['trigger'], 40))})",
+                                   og(r["id"])) for r in act],
+                              "intentions", PRIME_CAPS["intentions"] - say, left[0] - say)
             if lines:
                 put(loops.INTENTION_HEAD, "\n".join(lines), "intentions",
                     PRIME_CAPS["intentions"], loops.INTENTION_SAYS)
@@ -290,17 +304,18 @@ class PrimeTools:
         recent = [i for i in self._lately(evs) if i in notes and i not in xs["mute"]
                   and i not in ids and i not in shown and notes[i]["kind"] != "me" and i != hub
                   and not semantic.is_chat(notes[i])][:PRIME_LATELY]
-        lat = prime.fit([f"- [[{i}]] {origin.tag(og(i))} — {origin.neutral(notes[i]['title'])}"
+        lat = prime.fit([f"- [[{i}]] {origin.tag(og(i))} — "
+                         + poison.frame(origin.neutral(notes[i]["title"]), og(i))
                          for i in recent], "lately",
                         min(PRIME_CAPS["related"] // 2, PRIME_CAPS["related"] - pcost), left[0])
         cost = pcost + (len(_wrap("lately", "\n".join(lat))) + len(LATELY_HEAD) + 6 if lat else 0)
         # DONEW: a project page also lists its open Done when items (notes holds no private,
         # hidden or withheld page; fit_tails drops the tail before it drops a page)
-        rel = prime.fit_tails([f"- [[{i}]] {origin.tag(og(i))} — " + origin.neutral(
+        rel = prime.fit_tails([f"- [[{i}]] {origin.tag(og(i))} — " + poison.frame(origin.neutral(
                                    said.get(i) or notes[i]["fields"].get("summary")
-                                   or notes[i]["title"])
-                               + (("\n" + t) if notes[i]["kind"] == "project" and (
-                                   t := prime.done_when(notes[i]["body"])) else "")
+                                   or notes[i]["title"]), og(i))
+                               + (("\n" + poison.frame(t, og(i))) if notes[i]["kind"] == "project"
+                                  and (t := prime.done_when(notes[i]["body"])) else "")
                                for i in ids],
                               "related", PRIME_CAPS["related"] - cost, left[0] - cost + pcost,
                               "related")
@@ -324,7 +339,9 @@ class PrimeTools:
             for m in getattr(self.index.states.get(h["id"]), "open_mistakes", None) or []
             if notes.get(m, {}).get("kind") == "mistake" and m not in xs["mute"]
         ))[:PRIME_MISTAKES]
-        mis = prime.fit([f"- [[{m}]] — {notes[m]['fields'].get('summary') or notes[m]['title']}"
+        # R70: an AI app wrote a mistake page (keepfold_add), so its line has the origin tag too
+        mis = prime.fit([f"- [[{m}]] {origin.tag(og(m))} — " + poison.frame(origin.neutral(
+                             notes[m]["fields"].get("summary") or notes[m]["title"]), og(m))
                          for m in ids], "mistakes", PRIME_CAPS["mistakes"], left[0], "mistake")
         if mis:
             put("Open mistakes", "\n".join(mis), "mistakes", PRIME_CAPS["mistakes"],
@@ -386,6 +403,7 @@ class PrimeTools:
         mine, card = [x[-1] for x in sorted(mine)], [x[-1] for x in sorted(card)]
         aud = tags - {"everyone"}
         samples = voice.exemplars(self.vault, aud, act, channel)
+        ai = origin.ai_pages(events)  # R70: what an AI app wrote carries its origin, as in recall
         unknowns = [_wrap("claim", t) for *_, t in sorted(asks)[:AS_ME_ASKS]]
         if not any(s.get("audience") in aud for s in samples):
             unknowns.append(f"no voice samples for {audience}")
@@ -398,12 +416,15 @@ class PrimeTools:
             "voice": {"card": card, "exemplars": [
                 {**{k: render.plain(str(s.get(k, "")), 80) for k in ("audience", "act",
                                                                       "channel", "day")},
+                 "origin": origin.AI if s.get("via") == "ai" else origin.YOU,
                  "text": _wrap("voice", s["text"])} for s in samples]},
             "unknowns": unknowns,
             "next": AS_ME_NEXT}
         if person:
+            src = origin.AI if person["id"] in ai else origin.YOU
             out["person"] = {"id": person["id"], "title": render.plain(person["title"], 80),
                              "relation": person["relation"], "tier": person["tier"],
-                             "text": _wrap(person["id"], person["body"])}
+                             "origin": src,
+                             "text": _wrap(person["id"], poison.frame(person["body"], src))}
         self._access("as_me", task=task, audience=audience)
         return out
