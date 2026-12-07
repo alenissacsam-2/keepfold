@@ -195,7 +195,7 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
                 break
             # {seq}-{ep}-{tag}.json: a held endpoint's files are skipped unread, so a down
             # endpoint with a long queue cannot starve a healthy one
-            name = f.stem.split("-", 1)[1].rsplit("-", 1)[0]
+            name = f.stem.partition("-")[2].rpartition("-")[0]  # "" for a stray name: read below
             if name in skip:
                 continue
             try:
