@@ -79,7 +79,7 @@ def test_q03_counts_the_imported_repositories(vault):
     said = chat_facts.say(f, TODAY)
     assert said.startswith("Keepfold holds 4 git repositories, newest first:")
     assert "veloxkv" in said and "tiny-sql" in said and "and 1 more" in said
-    assert "- 2026-11-15: Git repo: veloxkv" in chat_facts._lines(f, TODAY)
+    assert "- [you] 2026-11-15: Git repo: veloxkv" in chat_facts._lines(f, TODAY)
 
 
 @pytest.mark.slow
