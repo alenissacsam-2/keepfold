@@ -476,6 +476,8 @@ Once a local model runs (Ollama or LM Studio; Qwen 3.5 2B is enough), talk with 
 
 **Web pages.** `web.agent_fetch: true` (under `web:` in `~/.keepfold/config.yaml`; default `false`) lets an AI app ask Keepfold to fetch a web page for you, through the `keepfold_clip` tool: it appears in the app's tool list only while the setting is on, shows the page's text as untrusted, saves it only when asked, and is limited to 20 calls an hour. It is off until you set it. Your own `keepfold clip` does not need it. Pages come only from public sites on port 80 or 443, never from an address inside your network, and Keepfold ignores your proxy setting for them (see NETWORK.md).
 
+**Local model only.** `privacy.local_model_only: true` (under `privacy:` in `~/.keepfold/config.yaml`; default `false`) keeps everything on this PC. An AI app that is not a local model (LM Studio and similar) then gets no note text at all over MCP, not even your core page. No cloud model is called, and every automatic outside call (update check, cloud processing, web page fetch) is off. `keepfold doctor --privacy` and the app's Status page show one line saying it is on. Only you can set it, in the file: no AI app's tool can change it. An app's name is self-reported, so the setting trusts the name an app gives, as profiles do.
+
 **Google activity.** `keepfold browse import --takeout <Takeout zip or folder>` also reads your Google Search, YouTube and Chrome activity (Takeout → My Activity, as HTML or JSON), through the same filter. `keepfold import <the .zip>` does the same. Rows on days your browsers already hold are skipped, so nothing counts twice.
 
 ---

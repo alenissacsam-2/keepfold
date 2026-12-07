@@ -120,12 +120,11 @@ def match(data: dict, client: str) -> int | None:
 
 def scopes_of(data: dict, client: str) -> list[str]:
     """The scopes as stored for `client`: its first matching profile's, else `unknown`. With
-    `privacy.local_model_only` on, a client that is not a local model (LOCAL_CLIENTS) gets
-    `unknown` whatever its profile says."""
+    `privacy.local_model_only` on, a client that is not a local model (LOCAL_CLIENTS) gets none
+    at all, not even the core, whatever its profile says."""
+    if taint.local_model_only() and not any(m in norm(client) for m in LOCAL_CLIENTS):
+        return []
     i = match(data, client)
-    if i is not None and taint.local_model_only() and not any(m in norm(client)
-                                                              for m in LOCAL_CLIENTS):
-        i = None
     return data["unknown"] if i is None else data["profiles"][i]["scopes"]
 
 

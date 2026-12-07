@@ -58,8 +58,10 @@ def test_off_changes_nothing(home, vroot):
 def test_a_cloud_client_gets_no_pages_and_a_local_one_still_does(home, vroot):
     _config(home, ON)
     assert taint.local_model_only() is True
-    assert "CANARY-PROJ-4Q" not in _sweep_as(vroot, "claude-code")
-    assert "CANARY-PROJ-4Q" in _sweep_as(vroot, "lmstudio")
+    cloud = _sweep_as(vroot, "claude-code")
+    assert "CANARY-PROJ-4Q" not in cloud and "Call me Sam" not in cloud  # not even the core
+    local = _sweep_as(vroot, "lmstudio")
+    assert "CANARY-PROJ-4Q" in local and "Call me Sam" in local
 
 
 @pytest.mark.parametrize("text", ["privacy:\n  local_model_only: yes please\n", "privacy: on\n",
@@ -89,8 +91,25 @@ def test_egress_allows_only_loopback_entries(home):
     assert any("local model only" in line.lower() for line in egress.summary())
 
 
-def test_a_cloud_clients_profile_is_the_unknown_one(home):
+def test_a_cloud_client_has_no_scopes_at_all(home):
     _config(home, ON)
     data = profiles.DEFAULT
-    assert profiles.scopes_of(data, "claude-code") == data["unknown"]
+    assert profiles.scopes_of(data, "claude-code") == []
+    assert profiles.scopes_for(data, "claude-code") == frozenset()
+    assert profiles.scopes_of(data, "mcp") == []
     assert profiles.scopes_of(data, "lmstudio") == ["all"]
+
+
+def test_editing_the_file_flips_the_value(home):
+    assert taint.local_model_only() is False  # no file
+    _config(home, ON)
+    assert taint.local_model_only() is True
+    _config(home, "privacy:\n  local_model_only: false\n")  # a different size
+    assert taint.local_model_only() is False
+    _config(home, ON)
+    assert taint.local_model_only() is True
+    with taint.pinned({}):  # a pinned config bypasses the cache
+        assert taint.local_model_only() is False
+    assert taint.local_model_only({"privacy": {"local_model_only": True}}) is True
+    (home / ".keepfold" / "config.yaml").unlink()
+    assert taint.local_model_only() is False

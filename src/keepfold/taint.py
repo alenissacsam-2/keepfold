@@ -121,7 +121,24 @@ def local_model_only(cfg: dict | None = None) -> bool:
     """`privacy.local_model_only`: only a local model gets context, no cloud model runs and only
     loopback calls leave the app. On only for the literal `true`, from the config file (the app
     or the user's own edit), never from MCP input. `cfg`: a config already in hand."""
-    section = (config() if cfg is None else cfg).get("privacy")
+    if cfg is not None or _PINNED.get() is not None:
+        return _local_only(config() if cfg is None else cfg)
+    global _LOCAL_ONLY
+    try:  # runs on every MCP call: parse the file again only when it changed
+        st = _config_path().stat()
+    except OSError:
+        return False  # no file, no setting
+    key = (str(_config_path()), st.st_mtime_ns, st.st_size)
+    if _LOCAL_ONLY[0] != key:
+        _LOCAL_ONLY = (key, _local_only(config()))
+    return _LOCAL_ONLY[1]
+
+
+_LOCAL_ONLY: tuple[tuple | None, bool] = (None, False)
+
+
+def _local_only(cfg: dict) -> bool:
+    section = cfg.get("privacy")
     return isinstance(section, dict) and section.get("local_model_only") is True
 
 
