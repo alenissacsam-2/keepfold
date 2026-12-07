@@ -24,6 +24,7 @@ import contextlib
 import hashlib
 import json
 import logging
+import multiprocessing
 import os
 import re
 import secrets
@@ -32,12 +33,13 @@ import sys
 import threading
 import time
 from collections.abc import Iterable, Mapping
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
 from ruamel.yaml.comments import CommentedMap
 
-from keepfold import index_cols, seams, vault_format
+from keepfold import index_cols, index_parse, seams, vault_format
 from keepfold import vault as vault_mod
 from keepfold.index_cols import Derived, plain
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Note, Vault, is_private
@@ -49,6 +51,7 @@ SQLITE_MIN = (3, 43, 0)  # contentless_delete
 DB_FILE = "index.db"
 RACY_NS = 2_000_000_000  # git's racily-clean rule: a stat this close to the scan may hide an edit
 BATCH = 500  # pages a bulk sync commits at once (each page still lands whole)
+PARALLEL_MIN = 500  # pages to (re)parse before a sync uses worker processes (tests lower it)
 GONE_KEEP = 10_000  # tombstones kept for other processes
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
 DROPPED = -1  # a pending row-map change: the page is gone
@@ -117,6 +120,11 @@ class _Prep(NamedTuple):
     derived: Derived
     confirmed: int
     hash: bytes | None
+
+
+def _make_pool(workers: int):
+    """Spawn, not fork: the parent holds sqlite connections and threads."""
+    return ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))
 
 
 def _now_ns() -> int:
@@ -981,6 +989,8 @@ class IndexStore:
             if first else set()
         self._write(preps, hidden, changed)
         rest = [t for t in todo if t[1] not in HIDING_KINDS]
+        if snap is None and len(rest) >= PARALLEL_MIN:
+            rest = self._build_parallel(rest, start, errors, hidden, changed)
         for i in range(0, len(rest), BATCH):
             self._write(self._prepare_items(rest[i:i + BATCH], start, snap, errors), hidden,
                         changed)
@@ -1008,6 +1018,12 @@ class IndexStore:
         transaction. A row whose stat still matches but was taken inside the racy window is
         re-read and its hash compared: only a different hash re-parses. A page that does not
         parse comes back as None (its stored row must go)."""
+        return [(self._prepare(item[0], item[1], item[2], item[3], item[4], start, forced, snap,
+                               errors), item) for item, forced in self._need_parse(items, start)]
+
+    def _need_parse(self, items, start: int) -> list[tuple[tuple, bool]]:
+        """(item, forced) of the `items` that must be parsed: the racy-row hash check lives
+        here, so the serial and the parallel build skip exactly the same pages."""
         out = []
         for item in items:
             rel, kind, path, mt, sz, forced = item
@@ -1024,9 +1040,59 @@ class IndexStore:
                                         "WHERE rowid = ?", (row[0],))
                     continue
                 forced = True
-            out.append((self._prepare(rel, kind, path, mt, sz, start, forced, snap, errors),
-                        item))
+            out.append((item, forced))
         return out
+
+    def _build_parallel(self, items, start: int, errors: list[str], hidden: set[str],
+                        changed: set[str]) -> list:
+        """Parse `items` in worker processes (`index_parse.parse_one`, one batch ahead of the
+        writes); this process does every write, one transaction per batch of pages as the
+        serial path does. Returns the items left for the serial path: all of them when no pool
+        starts, those from the failed batch on when a worker dies."""
+        n = min(4, (os.cpu_count() or 1) - 1)
+        if n < 2:
+            return items
+        pool = None
+        try:
+            need = self._need_parse(items, start)
+            pool = _make_pool(n)
+            # a path outside the vault raises here: the serial path then skips that page
+            jobs = [(rel, kind, str(self.vault._contained(path)), mt > start - RACY_NS)
+                    for (rel, kind, path, mt, _sz, _f), _forced in need]
+            ahead = pool.map(index_parse.parse_one, jobs[:BATCH], chunksize=16)
+            for i in range(0, len(need), BATCH):
+                cur = ahead
+                ahead = pool.map(index_parse.parse_one, jobs[i + BATCH:i + 2 * BATCH],
+                                 chunksize=16) if i + BATCH < len(need) else None
+                try:
+                    results = list(cur)
+                except Exception as e:  # noqa: BLE001  (a dead worker, a pool that is gone)
+                    log.warning("parallel index build failed (%s) after %d of %d pages; "
+                                "finishing serially", type(e).__name__, i, len(need))
+                    return [it for it, _ in need[i:]]
+                preps = []
+                for res, (item, _forced) in zip(results, need[i:i + BATCH], strict=True):
+                    rel, kind, _p, mt, sz, _f = item
+                    if res[0] == "ok":
+                        racy = mt > start - RACY_NS
+                        preps.append((_Prep(rel, kind, mt, sz, res[1], res[2], 0 if racy else 1,
+                                            res[3]), item))
+                        continue
+                    errors.append(res[1])
+                    log.warning("not indexing %s: %s", rel, res[2])  # class and line only
+                    self._bad[rel] = (mt, sz)
+                    preps.append((None, item))
+                self._write(preps, hidden, changed)
+            return []
+        except Exception as e:  # noqa: BLE001  (no pool: processes, pickling, spawn)
+            if isinstance(e, sqlite3.Error):
+                raise
+            log.warning("parallel index build unavailable (%s); building serially",
+                        type(e).__name__)
+            return items
+        finally:
+            if pool is not None:
+                pool.shutdown(wait=False, cancel_futures=True)
 
     def _write(self, preps, hidden: set[str], changed: set[str]) -> None:
         if not preps:
