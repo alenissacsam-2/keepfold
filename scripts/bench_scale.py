@@ -33,7 +33,8 @@
                  and warm brain (keepfold.brain_host, keepfold.mcp_proxy)
     clients      three proxies on one brain: its working set and private bytes against one
                  client's (Windows only)
-    forget       forget 100 pages: time and leftover bytes in .keepfold (keepfold.index_store)
+    forget       forget 100 pages as one batch (`forget_s`, the gate) and 100 more one by one
+                 (`forget_loop_s`; --no-loop skips it), and the leftover bytes in .keepfold
     failover     kill the brain under a live proxy session: seconds to the next find that answers
                  (keepfold.mcp_proxy)
   --pages 1000000 needs --tmp (or KEEPFOLD_BENCH_TMP) on D:; the generator streams its pages.
@@ -730,39 +731,53 @@ def bench_reopen(tmp: Path, pages: int, tmp_root: str | None) -> None:
 FORGET_N = 100
 
 
-def forget_run(root: Path) -> dict:
-    """A fresh process: plant a marker word in FORGET_N pages (the temp vault only), index
-    them, forget them through keepfold.forget, then count the marker's bytes left in
-    .keepfold."""
+def _marker_bytes(root: Path, marker: bytes) -> int:
+    return sum(p.read_bytes().count(marker) for p in (root / ".keepfold").rglob("*")
+               if p.is_file())
+
+
+def forget_run(root: Path, loop: bool = True) -> dict:
+    """A fresh process: plant a marker word in FORGET_N pages for a batch and another in FORGET_N
+    more for a loop of single forgets (the temp vault only), index them, forget the first
+    through `forget.batch` (the gate: `forget_s`) and the others one by one through
+    `forget.forget` (`forget_loop_s`, for information; `loop` False skips it), then count each
+    marker's bytes left in .keepfold (`leftover`, the two summed)."""
     from keepfold import forget
     from keepfold.catalog import Catalog
     from keepfold.index import Index
     from keepfold.vault import Vault
 
     v = Vault(root)
-    ids = [(root / f"{_kind(i)}s" / f"page-{i}.md", f"page-{i}") for i in range(FORGET_N)]
-    for path, _ in ids:
-        path.write_text(path.read_text(encoding="utf-8") + "\nzqxforgetmarker\n",
-                        encoding="utf-8")
-    Index(v, Catalog.load(v))  # the marker is in the store now
+    marks = (b"zqxforgetmarker", b"zqxloopmarker")
+    groups = (range(FORGET_N), range(FORGET_N, 2 * FORGET_N if loop else FORGET_N))
+    for mark, ids in zip(marks, groups, strict=True):
+        for i in ids:
+            path = root / f"{_kind(i)}s" / f"page-{i}.md"
+            path.write_text(path.read_text(encoding="utf-8") + f"\n{mark.decode()}\n",
+                            encoding="utf-8")
+    Index(v, Catalog.load(v))  # the markers are in the store now
     t = time.perf_counter()
-    for _, pid in ids:
-        forget.forget(v, pid)
-    secs = time.perf_counter() - t
-    left = sum(p.read_bytes().count(b"zqxforgetmarker")
-               for p in (root / ".keepfold").rglob("*") if p.is_file())
-    return {"forget_s": secs, "leftover": left}
+    forget.batch(v, [f"page-{i}" for i in groups[0]])
+    out = {"forget_s": time.perf_counter() - t, "leftover": _marker_bytes(root, marks[0])}
+    if loop:
+        t = time.perf_counter()
+        for i in groups[1]:
+            forget.forget(v, f"page-{i}")
+        out["forget_loop_s"] = time.perf_counter() - t
+        out["leftover"] += _marker_bytes(root, marks[1])
+    return out
 
 
-def bench_forget(tmp: Path, pages: int, tmp_root: str | None) -> None:
+def bench_forget(tmp: Path, pages: int, tmp_root: str | None, loop: bool = True) -> None:
     if not _need("forget", "index_store"):
         return
     root = _vault(tmp)
     scale_vault(root, pages)
     _child("baseline-build", _flags(root, tmp_root))
-    r = _child("forget-run", _flags(root, tmp_root))
+    r = _child("forget-run", [*_flags(root, tmp_root), *([] if loop else ["--no-loop"])])
     print(f"forget: pages={pages} n={FORGET_N} forget_s={r['forget_s']:.2f} "
-          f"leftover_bytes={r['leftover']}")
+          + (f"forget_loop_s={r['forget_loop_s']:.2f} " if loop else "")
+          + f"leftover_bytes={r['leftover']}")
 
 
 class McpClient:
@@ -943,6 +958,8 @@ def main() -> None:
     ap.add_argument("--visits", type=int, default=200_000)
     ap.add_argument("--pages", type=int, default=10_000)
     ap.add_argument("--keep", action="store_true", help="keep the temp folder")
+    ap.add_argument("--no-loop", action="store_true",
+                    help="forget: skip the loop of 100 single forgets (forget_loop_s)")
     ap.add_argument("--no-relayout", action="store_true",
                     help="home: keep the stored layout (no first-layout start)")
     args = ap.parse_args()
@@ -964,12 +981,14 @@ def main() -> None:
             print(json.dumps(reopen_run(args.vault)))
             return
         if args.what == "forget-run":
-            print(json.dumps(forget_run(args.vault)))
+            print(json.dumps(forget_run(args.vault, not args.no_loop)))
             return
         import keepfold
         print(f"{args.what} with {Path(keepfold.__file__).parent}")
         if args.what == "baseline":
             bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp)
+        elif args.what == "forget":
+            bench_forget(tmp, args.pages, args.tmp, not args.no_loop)
         elif args.what in R71:
             R71[args.what](tmp, args.pages, args.tmp)
         elif args.what == "vectors":
