@@ -432,7 +432,9 @@ class Index:
         """May this view use the store? Not for a caller the business gate denies: it sees no
         page (a store that is open, or one in the registry from before the vault was marked,
         is not a way round), and a closed store is not opened or created for it."""
-        return seams.allowed(self.vault.root, "read")
+        # an unmarked vault skips the filter lookup (this runs once per row read in a loop)
+        root = self.vault.root
+        return not seams.business_mode(root) or seams.allowed(root, "read")
 
     def _scan(self) -> dict[Path, tuple[str, tuple[int, int]]]:
         """The page files on disk now: path -> (kind, (mtime_ns, size))."""

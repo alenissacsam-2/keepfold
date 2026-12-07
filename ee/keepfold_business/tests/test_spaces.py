@@ -172,8 +172,7 @@ def test_delete_drops_the_cached_index(team):
     assert e.value.code == "unknown_id"
     assert ix._slots == {}
     assert view(team, u).read == frozenset()  # and a fresh one no longer lists it
-    with pytest.raises(sqlite3.ProgrammingError):
-        index.db.execute("select 1")  # its in-memory copy of the pages is gone
+    assert not index._store.is_open()  # its search index file closed with the folder gone
 
 
 # ---- Indexes ---------------------------------------------------------------------------------
