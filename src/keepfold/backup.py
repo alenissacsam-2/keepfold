@@ -7,7 +7,9 @@ model's copy of them, the night ledger and the chat import's state) are copied b
 backup, a consistent snapshot, never the live file and its WAL. .git and .gitignore are copied
 under the vault lock, which commits take too, so a ref never precedes its objects. Left out: old
 backups, the old extension's pairing token (a leftover file), the local chat history
-(.keepfold/browse/chat), lock files, the rebuilt dashboard, stray *.tmp files and damaged stores
+(.keepfold/browse/chat), lock files, the rebuilt dashboard, the search caches (index.db with its
+WAL and quarantined copies, index-snapshot.json, .keepfold/vectors/: restore rebuilds them from
+the pages), stray *.tmp files and damaged stores
 moved aside (`quarantine.found`: no use restored, and the chat import's holds raw chat turns,
 private ones too). A zip holds private
 browsing: keep it as private as the vault.
@@ -169,13 +171,19 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     tmp = dest.with_suffix(".zip.tmp")
     browse = root / ".keepfold" / "browse"
     git, gitignore = root / ".git", root / ".gitignore"
-    skip_dirs = {root / ".keepfold" / "backups", browse / "chat",
+    kf = root / ".keepfold"
+    skip_dirs = {kf / "backups", browse / "chat", kf / "vectors",  # vectors: f16 search caches
                  *(() if private else (git, browse, root / PRIVATE_BROWSE_DIR))}
     every = _dbs(root)
+    # search caches, never zipped: a live SQLite file plus its WAL is no consistent copy, and a
+    # zip made before a forget keeps the forgotten text. Literals: index_store.DB_FILE (+ .bad-<ts>
+    # copies) and index.SNAPSHOT, not imported here, as for DBS
+    caches = {kf / n for n in ("index.db", "index.db-wal", "index.db-shm", "index-snapshot.json")}
+    caches |= set(kf.glob("index.db.bad-*"))
     dbs = [root / d for d in every
            if private or not ((root / d).is_relative_to(browse) or d == CHAT_STATE)]
     skip_files = {tmp, dest, root / ".keepfold" / "lock", root / ".keepfold" / "dashboard.html",
-                  browse / "lock", browse / "token",
+                  browse / "lock", browse / "token", *caches,
                   *(Path(f"{root / db}{s}") for db in every for s in ("", "-wal", "-shm")),
                   *(() if private else private_files(root)), *quarantine.found(root)}
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))

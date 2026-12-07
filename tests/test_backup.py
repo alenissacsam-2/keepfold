@@ -52,6 +52,31 @@ def test_round_trip_skips_rebuilt_and_temp_files(tmp_path):
     assert not [n for n in names if n.endswith(".tmp")]
 
 
+def test_search_caches_never_go_into_a_zip(tmp_path):
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    kf = root / ".keepfold"
+    kf.mkdir(exist_ok=True)
+    caches = ["index.db", "index.db-wal", "index.db-shm", "index.db.bad-1700000000",
+              "index-snapshot.json", "vectors/fast-1.f16"]
+    for name in caches:
+        (kf / name).parent.mkdir(exist_ok=True)
+        (kf / name).write_bytes(b"cache")
+    pages = {p.relative_to(root).as_posix() for p in root.rglob("*.md")}
+    zp = backup.backup(root)
+    out = tmp_path / "restored"
+    with zipfile.ZipFile(zp) as z:
+        names = set(z.namelist())
+    assert pages <= names
+    assert not [n for n in names if n.startswith(".keepfold/vectors/") or n.endswith(".f16")
+                or n.removeprefix(".keepfold/") in caches]
+    assert not [n for n in names if n.startswith(".keepfold/index")]
+    backup.restore(zp, out)
+    assert {p.relative_to(out).as_posix() for p in out.rglob("*.md")} == pages
+    assert not (out / ".keepfold" / "vectors").exists()
+    assert not [p for p in (out / ".keepfold").glob("index*")]
+
+
 def test_keeps_the_last_ten_zips(tmp_path):
     root = tmp_path / "vault"
     shutil.copytree(FIXTURE, root)
