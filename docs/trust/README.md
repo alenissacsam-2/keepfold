@@ -13,6 +13,7 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. No auditor has assess
 | [AI-CAIQ answers](ai-caiq.md) | Our answers to questions in the style of the CSA AI Consensus Assessment, for a local-first app with an optional team server |
 | [Shared responsibility](shared-responsibility.md) | What Keepfold does, what you or your admin does, and what your AI app vendor does |
 | [SOC 2 and ISO 27001 control list](controls.md) | Each control, and how Keepfold meets it, or why it does not apply, or that it is your organisation's job |
+| [DPDP and GDPR feature map](../COMPLIANCE.md) | Each duty in India's DPDP Act and the EU GDPR, the Keepfold feature that bears on it, and what is not covered. A draft for legal review |
 
 ## The short version
 
