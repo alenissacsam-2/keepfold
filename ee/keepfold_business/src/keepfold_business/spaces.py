@@ -58,12 +58,16 @@ def personal_root(root, user_id: str) -> Path:
     return _root(root) / "users" / user_id
 
 
-def space_root(root, sid: str) -> Path:
-    """`<team>/spaces/<space-id>`; a ValueError for a reserved or malformed id."""
+def _check_sid(sid) -> str:
     if not (isinstance(sid, str) and ID_RE.fullmatch(sid)) or sid in RESERVED \
             or sid.startswith("u-"):
         raise ValueError("a space id is a lowercase slug, not users, server or u-…")
-    return _root(root) / "spaces" / sid
+    return sid
+
+
+def space_root(root, sid: str) -> Path:
+    """`<team>/spaces/<space-id>`; a ValueError for a reserved or malformed id."""
+    return _root(root) / "spaces" / _check_sid(sid)
 
 
 def parse_ref(ref) -> tuple[str, str] | None:
@@ -387,6 +391,7 @@ class Indexes:
 
     def __init__(self, root):
         self.root = _root(root)
+        self._spaces = self.root / "spaces"
         self._slots: dict[Path, _Slot] = {}
         _LIVE.add(self)
 
@@ -398,7 +403,7 @@ class Indexes:
         if sid is PERSONAL:
             path = view.personal
         elif sid in view.read:
-            path = space_root(self.root, sid)
+            path = self._spaces / _check_sid(sid)  # `self.root` is resolved once, not per call
         else:
             raise VaultError("unknown_id", "No such space.")
         if not (path.is_dir() and seams.business_mode(path)):  # a mark is cached for a few seconds

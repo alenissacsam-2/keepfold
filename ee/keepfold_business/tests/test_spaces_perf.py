@@ -15,10 +15,10 @@ from gate_kit import page
 from keepfold_business import federate, policy, spaces
 from keepfold_business import root as rootmod
 
-from keepfold import seams
+from keepfold import seams, taint
 
 pytestmark = [pytest.mark.perf, pytest.mark.slow]
-PAGES, SPACES, CALLS = 2000, 5, 120
+PAGES, SPACES, CALLS = 2000, 5, 300
 WORDS = [f"w{i:03d}" for i in range(400)]
 
 
@@ -48,18 +48,20 @@ def test_federated_find_at_most_twice_a_single_space(team_root):
     one = dataclasses.replace(full, read=frozenset({"sp0"}))
     assert len(full.read) == SPACES
 
-    def run(view):
-        with seams.acting_as(policy.Caller(p, view)):
-            for q in queries[:10]:  # build (first request) and warm
-                federate.find(view, ix, q, personal=False)
-            out = []
-            for q in queries:
-                t = time.perf_counter()
-                federate.find(view, ix, q, personal=False)
-                out.append((time.perf_counter() - t) * 1000)
-        return out
-
-    single, fed = run(one), run(full)
+    single, fed = [], []
+    # every team request runs under the pinned config; the two views alternate, so a loaded
+    # machine slows both alike
+    with taint.pinned({}):
+        for view in (one, full):  # build (the first request) and warm
+            with seams.acting_as(policy.Caller(p, view)):
+                for q in queries[:10]:
+                    federate.find(view, ix, q, personal=False)
+        for q in queries:
+            for view, out in ((one, single), (full, fed)):
+                with seams.acting_as(policy.Caller(p, view)):
+                    t = time.perf_counter()
+                    federate.find(view, ix, q, personal=False)
+                    out.append((time.perf_counter() - t) * 1000)
     s95, f95 = p95(single), p95(fed)
     print(f"\nfind p95: 1 space {s95:.1f} ms (median {statistics.median(single):.1f}), "
           f"{SPACES} spaces {f95:.1f} ms (median {statistics.median(fed):.1f}), "

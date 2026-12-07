@@ -65,13 +65,25 @@ def find(view, idx, query: str, kind: str | None = None, limit: int = MAX_HITS,
     has concepts."""
     limit = _limit(limit, MAX_HITS)
     rows = []
-    for order, sid in enumerate(_sources(view, personal, kind not in STATE_KINDS)):
-        index, lock = idx.get(view, sid)
+    got = [(sid, *idx.get(view, sid)) for sid in _sources(view, personal, kind not in STATE_KINDS)]
+
+    def ask(sid, index, lock, n):
         with lock:
             if sid is PERSONAL and kind in STATE_KINDS:
                 index.day = local_day(dt.datetime.now(dt.UTC))
                 index.states = planner.current_states(index.vault, index.day, index.catalog)[0]
-            hits = index.find(query, kind, limit, syntax=True)
+            return index.find(query, kind, n, syntax=True)
+
+    # The fusion is by rank, so the best `limit` hits lie in the first ceil(limit / spaces)
+    # ranks of each space unless a space has fewer: ask for that many first, and for more
+    # only when the spaces returned fewer than `limit` between them and one may have more.
+    n = limit if len(got) < 2 else -(-limit // len(got))
+    while True:
+        found = [ask(*g, n) for g in got]
+        if n >= limit or sum(map(len, found)) >= limit or all(len(h) < n for h in found):
+            break
+        n = min(limit, n * 2)
+    for order, ((sid, _, _), hits) in enumerate(zip(got, found, strict=True)):
         for rank, h in enumerate(hits):
             ref = _ref(sid, h["id"])
             line = _line(ref, h) + (f"\n  {h['snippet']}" if h.get("snippet") else "")
