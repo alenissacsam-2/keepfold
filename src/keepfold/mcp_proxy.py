@@ -272,7 +272,8 @@ def _sig(m: dict) -> str | None:
 
 class _Relay:
     """One session's two directions and what a failover needs. `lock` guards the state and the
-    server `conn`: the pump (client to server) and the failover (server ended) never overlap."""
+    server `conn`: the pump's bookkeeping (client to server) and the failover (server ended) never
+    overlap; the pump's send itself runs outside it (see `up`)."""
 
     def __init__(self, conn, stdout, reopen):
         self.conn, self.out, self.reopen = conn, stdout, reopen
@@ -308,10 +309,15 @@ class _Relay:
                         return  # a wrong drop only times that one out; a wrong send would answer
                         # the new question with the old dialog's yes
                     self.srv.discard(k)
-            try:
-                self.conn.s.sendall(line)
-            except OSError:  # the stream ended: run() sees it and answers the request
-                pass
+            conn = self.conn
+        # sent outside the lock: a server that stops reading while it writes to us must not hold
+        # down() (which needs the lock) and so the whole session. A failover that swaps `conn`
+        # meanwhile has already answered this request with its error; this send then fails on
+        # the closed old server, never reaching the new one.
+        try:
+            conn.s.sendall(line)
+        except (OSError, ValueError):  # ended (ValueError: the child's closed pipe): run() sees it
+            pass
 
     def down(self, line: bytes) -> None:
         """One server line to the client (the main thread)."""
