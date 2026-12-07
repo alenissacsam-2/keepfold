@@ -11,6 +11,12 @@ it).
 
 - `propose`: needs `write` on the space; refuses other tools and kinds, secrets, oversize and a
   proposer's 26th open proposal; says which existing pages the title looks like.
+- ID numbers: Aadhaar, PAN, passport and card numbers (`keepfold.idmask`, valid checksums only) are
+  replaced by a note ("[PAN removed: shared space]") before anything is stored: in a proposal's
+  text, in a steward's edits and reason, and again at approval (a record queued before this rule).
+  Every member of a space, and an admin's export, reads its files, so no number may reach them. The
+  answers and audit records say how many (`ids_masked`) and which types, never a value. A team
+  turns it off with `privacy: {hide_ids: false}` in team.yaml; a personal space is not touched.
 - `pending` (a steward of the space) and `mine` (the caller's own proposals, in spaces they write).
 - `approve`: a steward; the stored call runs through a core on the space vault with the proposer's
   stamp `<user-id>/<label>` as its client, so receipts attribute it to them and `undo_approval`
@@ -49,10 +55,11 @@ import re
 from pathlib import Path
 
 from keepfold import forget as core_forget
-from keepfold import receipts, review, seams, taint, undo
+from keepfold import idmask, receipts, review, seams, taint, undo
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError, scan_secrets
 from keepfold_business import audit, policy, spaces
+from keepfold_business import config as cfgmod
 from keepfold_business.policy import Caller, Denied, Principal
 
 DIR = ".keepfold/queue"
@@ -68,6 +75,7 @@ PER_PROPOSER, PER_SPACE = 25, 500
 REASON_MAX = 300  # characters of a steward's reason for a decision
 DECISION = "decision_recorded"
 _LABEL = re.compile(r"[^\w .@-]")
+WHERE = "shared space"  # idmask's label: the note a hidden number leaves
 _indexes: dict[Path, spaces.Indexes] = {}
 
 
@@ -160,6 +168,38 @@ def _clean(tool: str, args) -> tuple[dict | None, dict | None]:
     return out, None
 
 
+def _hide(root) -> tuple[str, ...]:
+    """The ID types a shared space must not hold: all of them, unless team.yaml has `privacy:
+    {hide_ids: false}` (or a shorter `hide_id_types`). A team.yaml that cannot be read masks all."""
+    try:
+        priv = cfgmod.load(root).extra.get("privacy")
+    except cfgmod.ConfigError:
+        priv = None
+    return idmask.active({"privacy": priv})
+
+
+def _hidden(root, tool: str, args: dict,
+            reason: str | None = None) -> tuple[dict, str | None, list]:
+    """(`args` with each ID number in the text the call writes replaced, the same for `reason`, the
+    types replaced). The call's ids and kind stay: they are not text. Field names are masked too:
+    they become the page's front matter keys."""
+    types, found = _hide(root), []
+    out = {k: idmask.mask_obj(v, types, WHERE, found, keys=True) if k in EDITABLE[tool] else v
+           for k, v in args.items()}
+    return out, idmask.mask(reason, types, WHERE, found) if reason else reason, found
+
+
+def _said(found: list) -> dict:
+    """What the caller learns of a masking: how many numbers and of which types, never a value."""
+    return {"ids_masked": len(found), "ids_masked_types": sorted(set(found))} if found else {}
+
+
+def _meta(found: list) -> dict:
+    """`_said` as audit meta (a string without spaces: the audit keeps no list)."""
+    return {"ids_masked": len(found), "ids_masked_types": ",".join(sorted(set(found)))} \
+        if found else {}
+
+
 def _stamp(view, client: str) -> str:
     return f"{view.user_id}/{_LABEL.sub('', str(client or ''))[:30].strip() or 'app'}"
 
@@ -216,6 +256,7 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
     clean, err = _clean(tool, args)
     if err:
         return err
+    clean, _, found = _hidden(root, tool, clean)  # before anything is stored or compared
     stamp = _stamp(view, client)
     with seams.acting_as(_caller(view)):
         vault = Vault(path)
@@ -237,8 +278,8 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
             if any(h["with"] == r["id"] for h in hits):
                 _store(vault, r, [*(r.get("conflicts") or []), {"with": rec["id"]}])
     audit.record(root, "queue.propose", actor=view.user_id, via=_via(view), space=sid,
-                 meta={"tool": tool})
-    return {"id": ev["id"], "status": "queued", "looks_like": like}
+                 meta={"tool": tool, **_meta(found)})
+    return {"id": ev["id"], "status": "queued", "looks_like": like, **_said(found)}
 
 
 def pending(root, view, sid: str) -> list[dict]:
@@ -308,6 +349,8 @@ def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
     reason, err = _reason(reason)
     if err:
         return err
+    found: list = []
+    reason = idmask.mask(reason, _hide(root), WHERE, found) if reason else reason
     with seams.acting_as(_caller(view)):
         got = _open(root, view, sid, qid)
         if got is None:
@@ -317,8 +360,9 @@ def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
         _close(vault, p, qid, "rejected", view, rec)
         if hits and (reason or not _lost(vault, qid)):
             _decide(vault, view, rec, "rejected", hits, _page_of(rec), reason)
-    audit.record(root, "queue.reject", actor=view.user_id, via=_via(view), space=sid)
-    return {"ok": True, "id": qid, "status": "rejected"}
+    audit.record(root, "queue.reject", actor=view.user_id, via=_via(view), space=sid,
+                 meta=_meta(found) or None)
+    return {"ok": True, "id": qid, "status": "rejected", **_said(found)}
 
 
 def _edited(tool: str, args: dict, edits) -> tuple[dict | None, dict | None]:
@@ -351,6 +395,7 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None,
         args, err = _edited(rec["tool"], rec["args"], edits)
         if err:
             return err
+        args, reason, found = _hidden(root, rec["tool"], args, reason)  # an edit, or an old record
         hits = conflicts_for(vault, rec, _rows(sid, vault))  # before the write adds its own line
         core = Keepfold(vault, "owner", build=None)
         core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
@@ -376,8 +421,8 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None,
                     reason)
     audit.record(root, "queue.approve", actor=view.user_id, via=_via(view), space=sid,
                  ids=[i for i in (out.get("id"),) if isinstance(i, str)],
-                 meta={"tool": rec["tool"], "edited": bool(edits)})
-    return {"ok": True, "id": qid, "result": out, "events": made}
+                 meta={"tool": rec["tool"], "edited": bool(edits), **_meta(found)})
+    return {"ok": True, "id": qid, "result": out, "events": made, **_said(found)}
 
 
 def _norm(line: str) -> str:

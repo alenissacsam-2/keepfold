@@ -201,6 +201,8 @@ Each approval shows up as a **receipt** (the **Receipts** page: the last 30 days
 
 Limits: 25 open proposals per person and 500 per space. A proposal holds a page of kind note, resource, project, decision or loop, or an edit that appends to a section, sets a field or ticks an item. Text that looks like a secret is refused. Pending text is kept outside the search index, so nothing unapproved is searchable.
 
+**ID numbers.** Every member of a space, and an admin's export, can read the space's pages, so an Aadhaar, PAN, passport or card number never gets in. The server replaces each one with a note such as "[PAN removed: shared space]" before it stores the proposal, and again on a steward's edit, on a steward's reason and at approval. Only numbers that pass their own check are replaced: a card number needs a valid check digit, an Aadhaar number its own check digit, and a passport number must stand next to the word "passport". The answer to the proposer and the audit record say how many numbers were removed and of which types, never the numbers. Your own personal space on the team server is not changed. An admin can turn this off for the whole team, or limit it to some types, with `privacy:` in `team.yaml` (`hide_ids: false`, or `hide_id_types: [pan, card]`).
+
 ### Retention
 
 On the **Spaces and access** page an admin can set **Delete pages after (days)** for a space (1 to 3650). Every 6 hours the server removes pages not changed for that long, by the file's last change time, at most 100 pages per space per pass, and drops old open proposals. It uses the same full forget as `keepfold forget`, and writes a `retention.pass` record to the audit trail. There is no legal hold in 1.0: retention runs whatever the reason a page is kept.

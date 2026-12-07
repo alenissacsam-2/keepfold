@@ -49,9 +49,19 @@ def luhn(digits: str) -> bool:
     return total % 10 == 0
 
 
-def _aadhaar(m: re.Match) -> str:
+def _note(kind: str, shown: str, default: str, label: str | None, found: list | None) -> str:
+    """The note for one hidden number. With a `label` (a place that must hold no digit, e.g.
+    "shared space") the note says it was removed there and keeps no digit; `found` collects
+    `kind`."""
+    if found is not None:
+        found.append(kind)
+    return f"[{shown} removed: {label}]" if label else default
+
+
+def _aadhaar(m: re.Match, label=None, found=None) -> str:
     d = re.sub(r"[^0-9]", "", m.group(0))
-    return f"[Aadhaar ending {d[-4:]}, hidden from cloud apps]" if verhoeff(d) else m.group(0)
+    return _note("aadhaar", "Aadhaar number", f"[Aadhaar ending {d[-4:]}, hidden from cloud apps]",
+                 label, found) if verhoeff(d) else m.group(0)
 
 
 # A card needs a real issuer prefix: a Luhn-valid UTC time stamp (19xx/20xx...) is never hidden.
@@ -61,48 +71,56 @@ _ISSUER = re.compile(r"4|5[0-6]|3[0145678]|6|8[12]"
                      r"|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)")
 
 
-def _card(m: re.Match) -> str:
+def _card(m: re.Match, label=None, found=None) -> str:
     d = re.sub(r"[^0-9]", "", m.group(0))
-    return (f"[card ending {d[-4:]}, hidden from cloud apps]"
+    return (_note("card", "card number", f"[card ending {d[-4:]}, hidden from cloud apps]",
+                  label, found)
             if 13 <= len(d) <= 19 and _ISSUER.match(d) and luhn(d) else m.group(0))
 
 
-def _passport(text: str):
+def _passport(text: str, label=None, found=None):
     def sub(m: re.Match) -> str:
         near = text[max(0, m.start() - PASSPORT_NEAR):m.start()].casefold()
         near = near.replace("‌", "").replace("‍", "")
         hit = any(w in near for w in PASSPORT_WORDS)
-        return "[passport number hidden from cloud apps]" if hit else m.group(0)
+        return _note("passport", "passport number", "[passport number hidden from cloud apps]",
+                     label, found) if hit else m.group(0)
     return sub
 
 
-def mask(text: str, types=TYPES) -> str:
-    """`text` with each ID number of `types` replaced by a note. No input is changed."""
+def mask(text: str, types=TYPES, label: str | None = None, found: list | None = None) -> str:
+    """`text` with each ID number of `types` replaced by a note. No input is changed. `label`
+    (default none) makes the notes say "removed: <label>" with no digit, and `found` (a list)
+    gets the type of each number replaced; without both the output is the cloud-app note."""
     if not types or not isinstance(text, str) or sum(map(str.isdigit, text)) < 4:
         return text  # a PAN has 4 digits, every other ID more
     if "aadhaar" in types:
-        text = _AADHAAR.sub(_aadhaar, text)
+        text = _AADHAAR.sub(lambda m: _aadhaar(m, label, found), text)
     if "card" in types:
-        text = _CARD.sub(_card, text)
+        text = _CARD.sub(lambda m: _card(m, label, found), text)
     if "pan" in types:
-        text = _PAN.sub("[PAN hidden from cloud apps]", text)
+        text = _PAN.sub(lambda m: _note("pan", "PAN", "[PAN hidden from cloud apps]", label, found),
+                        text)
     if "passport" in types:
-        text = _PASSPORT.sub(_passport(text), text)
+        text = _PASSPORT.sub(_passport(text, label, found), text)
     return text
 
 
-def mask_obj(obj, types=TYPES):
+def mask_obj(obj, types=TYPES, label: str | None = None, found: list | None = None,
+             keys: bool = False):
     """A copy of `obj` (dicts, lists, tuples, strings inside) with every string masked; dict
-    keys unchanged; the input is never mutated."""
-    if isinstance(obj, str):
-        return mask(obj, types)
-    if isinstance(obj, dict):
-        return {k: mask_obj(v, types) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [mask_obj(v, types) for v in obj]
-    if isinstance(obj, tuple):
-        return tuple(mask_obj(v, types) for v in obj)
-    return obj
+    keys unchanged unless `keys`; the input is never mutated. `label` and `found`: see `mask`."""
+    def go(o):
+        if isinstance(o, str):
+            return mask(o, types, label, found)
+        if isinstance(o, dict):
+            return {(go(k) if keys else k): go(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [go(v) for v in o]
+        if isinstance(o, tuple):
+            return tuple(go(v) for v in o)
+        return o
+    return go(obj)
 
 
 def active(config: dict | None = None) -> tuple[str, ...]:
