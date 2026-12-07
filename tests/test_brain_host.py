@@ -199,9 +199,12 @@ def test_hmac_refuses_bad_mac():
             n_c = "a" * 64
             s.sendall(proto.line({"v": 2, "n": n_c, "mac": proto.mac(b"x" * 32, "c", hello["n"],
                                                                       n_c)}))
-            s.sendall(proto.line({"op": "count"}))  # sent on: it must never run
             assert json.loads(s.makefile("rb").readline()) == {"ok": False, "why": "auth"}
             assert closed(s)
+            try:  # the op sent on anyway must never run (Windows may reset the dead socket)
+                s.sendall(proto.line({"op": "count"}))
+            except OSError:
+                pass
         time.sleep(0.2)
         assert ran == []  # refused before any op
         s, f = login(h, key)  # the right key runs the same op
