@@ -1,5 +1,7 @@
 """v5 PHASE4.md V3: keepfold_as_me, the one "act as me" read."""
 
+import threading
+
 import pytest
 from conftest import events, run
 
@@ -29,7 +31,9 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
     real = EventLog.iter_events
 
     def counted(self, *a, **k):
-        calls.append(1)
+        # the server's own threads (keepfold-start-work's sweep) may still read on a loaded box
+        if not threading.current_thread().name.startswith("keepfold-"):
+            calls.append(1)
         return real(self, *a, **k)
 
     async def body(call):
