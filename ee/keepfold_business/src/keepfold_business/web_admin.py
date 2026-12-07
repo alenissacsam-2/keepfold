@@ -22,23 +22,27 @@ The kill switch also ends every web session, the admin's own included."""
 from __future__ import annotations
 
 import difflib
+import json
 import re
 import shutil
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from keepfold import fde
+from keepfold import fde, seams
+from keepfold.vault import Vault
 from keepfold_business import (
+    access,
     audit,
     cascade,
     exports,
     license,
     oidc,
     policy,
+    queue,
     rootbackup,
     spaces,
     tls,
@@ -369,9 +373,8 @@ def _last_backup(root, cfg) -> dict:
     return {"made": None, "bytes": None, "source": None}
 
 
-def _status(request, p, view, body):
+def status(root, cfg, st) -> dict:
     """Health facts for the Status page: counts, dates and yes/no, never page text or a path."""
-    root, cfg, st = request.app.state.root, request.app.state.cfg, store(request)
     chain = audit.verify(root)
     disk = shutil.disk_usage(root)
     vaults = rootbackup._vaults(Path(root))  # noqa: SLF001
@@ -386,6 +389,75 @@ def _status(request, p, view, body):
                       "indexed": sum((v / ".keepfold" / "index.db").is_file() for v in vaults)}}
 
 
+def _status(request, p, view, body):
+    return status(request.app.state.root, request.app.state.cfg, store(request))
+
+
+def _usage(request, p, view, body):
+    """Counts per user, space and day from one pass over the audit records of the window (older
+    month files are not opened, so `last_active` and `last_signin` look back only that far). A
+    read record counts as one read: a batched read has no count of its own, each is a record."""
+    root, st = request.app.state.root, store(request)
+    try:
+        days = min(365, max(1, int(arg(request, "days") or 30)))
+    except ValueError:
+        days = 30
+    first = datetime.now(UTC).date() - timedelta(days=days - 1)
+    since = first.isoformat()
+    audit.flush(root)
+    segs = [g for g in audit._segments(root) if g.stem >= since[:7]]
+    users = {u["id"]: {"reads": 0, "writes": 0, "proposals": 0, "approvals": 0}
+             for u in st.users_list() if u["status"] != "deleted"}
+    sp = {s["id"]: {"writes": 0, "proposals_open": 0} for s in st.spaces_list()}
+    last: dict[str, str] = {}
+    signin: dict[str, str] = {}
+    daily = {(first + timedelta(days=i)).isoformat(): [set(), 0, 0] for i in range(days)}
+    col = {"mcp.read": "reads", "web.read": "reads", "mcp.write": "writes",
+           "queue.propose": "proposals", "queue.approve": "approvals"}
+    for _seg, _n, raw in audit._iter(root, segs):
+        try:
+            r = json.loads(raw)
+        except ValueError:
+            continue
+        ts, who, action = r["ts"], r["actor"], r["action"]
+        if ts[:10] < since:
+            continue
+        if who in users:
+            last[who] = max(last.get(who, ""), ts)
+            if action == "auth.signin" and r["result"] == "ok":
+                signin[who] = max(signin.get(who, ""), ts)
+        day = daily.get(ts[:10])
+        if day is None:
+            continue
+        day[0].add(who)
+        c = col.get(action)
+        if c is None or r["result"] != "ok":
+            continue
+        if who in users:
+            users[who][c] += 1
+        if c in ("reads", "writes"):
+            day[1 if c == "reads" else 2] += 1
+        if c == "writes" and r["space"] in sp:
+            sp[r["space"]]["writes"] += 1
+    members: dict[str, int] = {}
+    for g in st.grants_list():
+        members[g["space_id"]] = members.get(g["space_id"], 0) + 1
+    with seams.acting_as(access.SYSTEM):  # counts only: no proposal text leaves this function
+        for sid, row in sp.items():
+            path = spaces.space_root(root, sid)
+            row["proposals_open"] = len(queue._rows(sid, Vault(path))) if path.is_dir() else 0
+    lic = license.state(root)
+    return {"seats": {"licensed": lic["seats"], "used": lic["used"], "mode": lic["mode"]},
+            "users": [{"id": u["id"], "name": u["name"], "email": u["email"], "role": u["role"],
+                       "status": u["status"], "last_signin": signin.get(u["id"]),
+                       "last_active": last.get(u["id"]), **users[u["id"]]}
+                      for u in st.users_list() if u["id"] in users],
+            "spaces": [{"id": s["id"], "name": s["name"], "members": members.get(s["id"], 0),
+                        **sp[s["id"]]} for s in st.spaces_list()],
+            "daily": [{"day": d, "active_users": len(v[0] & users.keys()), "reads": v[1],
+                       "writes": v[2]} for d, v in daily.items()]}
+
+
 def routes() -> list:
     g, po = ["GET"], ["POST"]
     table = [("users", g, _users), ("users", po, _user_add), ("users/role", po, _user_role),
@@ -398,7 +470,8 @@ def routes() -> list:
              ("tokens/revoke", po, _token_revoke), ("kill", po, _kill), ("audit", g, _audit),
              ("audit/verify", g, _audit_verify), ("audit/export", po, _audit_export),
              ("exports", g, _exports), ("forget", po, _forget), ("license", g, _license),
-             ("license", po, _license_install), ("settings", g, _settings), ("status", g, _status)]
+             ("license", po, _license_install), ("settings", g, _settings), ("status", g, _status),
+             ("usage", g, _usage)]
     return [Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
             for path, m, work in table]
 
