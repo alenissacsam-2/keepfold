@@ -9,7 +9,6 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-from contextlib import closing
 from pathlib import Path
 
 from keepfold import claims, share
@@ -661,12 +660,9 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
                      "access to get the persistent index."))
     else:
         detail = "on disk, not built yet (made at first use)"
-        if (con := index_ro.connect(root)) is not None:
-            with closing(con):
-                n = con.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
-                done = con.execute("SELECT v FROM meta WHERE k = 'complete'").fetchone()
-            detail = (f"on disk, {file.stat().st_size // 1024:,} KB, {n} pages"
-                      + ("" if done and done[0] == "1" else " (first build not finished: it "
+        if got := index_ro.summary(root):
+            detail = (f"on disk, {file.stat().st_size // 1024:,} KB, {got[0]} pages"
+                      + ("" if got[1] else " (first build not finished: it "
                          "continues at the next start)"))
             rows.append(("PASS", name, detail, ""))
         elif file.is_file():

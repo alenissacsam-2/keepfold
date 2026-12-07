@@ -41,6 +41,13 @@ class Row(NamedTuple):
     marker: bool = False  # a private page: its id and stat only
 
 
+def _uri(path: Path) -> str:
+    """SQLite's read-only URI of `path`. By hand: `Path.as_uri` costs 0.6 s to 1.8 s a call here
+    (the hook pays it cold), and the three characters a URI reads specially are escaped."""
+    s = str(path).replace("\\", "/").replace("%", "%25").replace("?", "%3f").replace("#", "%23")
+    return ("file://" if s.startswith("/") else "file:///") + s + "?mode=ro"
+
+
 def connect(root: Path) -> sqlite3.Connection | None:
     """A read-only connection to the store of the vault at `root`; None when there is no store
     file, the business gate denies reading, or the file is not a store of this format."""
@@ -48,7 +55,7 @@ def connect(root: Path) -> sqlite3.Connection | None:
     if not path.is_file() or not seams.allowed(root, "read"):
         return None
     try:
-        con = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=1.0)
+        con = sqlite3.connect(_uri(path), uri=True, timeout=1.0)
     except sqlite3.Error as e:
         log.info("index store not read (%s)", type(e).__name__)
         return None
@@ -60,6 +67,20 @@ def connect(root: Path) -> sqlite3.Connection | None:
         log.info("index store not read (%s)", type(e).__name__)
     con.close()
     return None
+
+
+def summary(root: Path) -> tuple[int, bool] | None:
+    """(open pages the store holds, whether its first build finished), for `keepfold doctor`;
+    None when the store cannot be read."""
+    if (con := connect(root)) is None:
+        return None
+    try:
+        with closing(con):
+            n = con.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
+            done = con.execute("SELECT v FROM meta WHERE k = 'complete'").fetchone()
+        return n, bool(done and done[0] == "1")
+    except sqlite3.Error:
+        return None
 
 
 def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False) -> list[Row]:

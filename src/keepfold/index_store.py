@@ -297,6 +297,10 @@ class IndexStore:
         self._depth = 0
         self._dirty: set[Path] = set()
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
+        # forget sets it while it works: a move of the redaction ledger alone then re-stamps the
+        # file instead of deriving every page again (each page forget touched is rewritten, so
+        # no row built from text that was redacted stays); a change of the derivation code does
+        self.adopt_ledger = False
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
         self._checked = False  # quick_check done for this process
@@ -422,7 +426,13 @@ class IndexStore:
         """The cheapest rebuild the stamps call for (see `rebuild`); never reads a page file."""
         if self._meta("sqlite") != sqlite3.sqlite_version:
             self.rebuild("fts")
-        if self._meta("folds") != self._folds_key():
+        have, want = self._meta("folds"), self._folds_key()
+        if have == want:
+            return
+        if self.adopt_ledger and have and have.partition(":")[0] == want.partition(":")[0]:
+            with self._tx():  # only the redaction ledger moved, and the caller (forget, a
+                self._set_meta("folds", want)  # restore's re-apply) brings the pages it touched
+        else:  # level itself, one by one: no row is recomputed from text that did not change
             self.rebuild("folds")
 
     def is_open(self) -> bool:
@@ -729,6 +739,46 @@ class IndexStore:
                     path = root / rel
                     self._p_id[path], self._p_stat[path], self._id_p[id] = id, (mt, sz), path
             return self._p_id, self._p_stat
+
+    def count(self, open_only: bool = True) -> int:
+        """How many pages the file holds: the open ones, or every row (markers too)."""
+        with self.lock:
+            return self.db.execute("SELECT count(*) FROM pages" + (
+                " WHERE state = 0" if open_only else "")).fetchone()[0]
+
+    EXACT_MAX = 2_000  # pages: up to this many, `mentioning` returns every open page
+
+    def mentioning(self, phrases: Iterable[str], ids: Iterable[str]
+                   ) -> list[tuple[str, str, str]]:
+        """(rel, body, fields JSON) of the open pages that may mention one of `phrases` (each
+        matched as a full-text phrase through the table's tokenizer) or link to one of `ids`: a
+        superset the caller checks with its own pattern, which costs the full-text index and the
+        graph instead of a read of every page (forget's "your pages that still mention it", per
+        forget). Up to EXACT_MAX pages it returns them all. shortcut: above that a mention only
+        in a front-matter field other than title, aliases, summary and links is not found;
+        upgrade by indexing the other fields' text if a forget must name those pages too."""
+        words, ids = list(phrases), list(ids)
+        with self.lock:
+            db = self.db
+            cols = "rel, body, fields"
+            if db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0] \
+                    <= self.EXACT_MAX:
+                return db.execute(f"SELECT {cols} FROM pages WHERE state = 0").fetchall()
+            out: dict[str, tuple[str, str, str]] = {}
+            if words:
+                q = " OR ".join('"' + w.replace('"', "") + '"' for w in words)
+                try:
+                    for r in db.execute(f"SELECT {cols} FROM pages WHERE state = 0 AND rowid IN "
+                                        "(SELECT rowid FROM fts WHERE fts MATCH ?)", (q,)):
+                        out[r[0]] = r
+                except sqlite3.OperationalError as e:  # a query FTS5 cannot parse: no hits
+                    log.info("index store: mention query refused (%s)", type(e).__name__)
+            for chunk in (ids[i:i + 400] for i in range(0, len(ids), 400)):
+                for r in db.execute(
+                        f"SELECT {cols} FROM pages WHERE state = 0 AND id IN (SELECT src FROM "
+                        f"edges WHERE dst IN ({','.join('?' * len(chunk))}))", chunk):
+                    out[r[0]] = r
+            return list(out.values())
 
     def _memo(self, name: str, make):
         """`make()` once per store generation (the gen of the last commit or poll)."""

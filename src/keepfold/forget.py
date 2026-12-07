@@ -255,7 +255,7 @@ def browse(vault: Vault, rule, what: str) -> dict:
     dropped: set[str] = set()  # a category's sites: their hosts join the tombstone
     removed = Counter(bf.purge(vault, rule, hosts=dropped))
     held += tombstone.add(vault, tombstone.host_entries(dropped), "browse")
-    fin = _finish(vault)
+    fin = _finish(vault, build=False)
     fin.pop("index").release()  # no page's text is named in this receipt: the file closes now
     removed.update(fin)  # adds
     with sites.busy(vault, bf.FORGET_WAIT_S):
@@ -641,7 +641,7 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     out.update(_walk(vault, lambda ev: tomb.event(ev) if isinstance(ev, dict)
                      else tomb.redact(ev), _Gone(tomb, False), _Gone(tomb, True), frozenset(),
                      None, None))
-    fin = _finish(vault, mark=False, full=True)  # a restore changed files under the store
+    fin = _finish(vault, mark=False, full=True, build=False)  # a restore changed files under it
     fin.pop("index_left")
     fin.pop("index").release()  # the file closed (opened again on use): a restore moves this folder
     return {k: n for k, n in (out + Counter(fin)).items() if n}
@@ -854,13 +854,15 @@ def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
 
 # ---- finishing ------------------------------------------------------------------------------
 
-def _finish(vault: Vault, mark: bool = True, full: bool = False) -> dict:
+def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = True) -> dict:
     """The search index store (`.keepfold/index.db`) brought level with the pages and scrubbed in
     place, the vectors of pages that went or changed deleted, the SQLite stores compacted,
     damaged copies of them deleted. `mark`: the forget this process runs is applied now (a
     `reapply` is not that forget: it leaves the mark to the forget in flight). `full`: read
     every page's stat, for a vault that changed under the store (a restore); else only the
-    files this forget wrote (`_flow` opened the store first, so each was marked)."""
+    files this forget wrote (`_flow` opened the store first, so each was marked). `build`: a
+    vault with no store gets one now, for the receipt's list of pages that still mention the
+    text; without it (a restore's re-apply, a browse forget) there is nothing to scrub."""
     from keepfold import quarantine, semantic
     from keepfold.events import EventLog
 
@@ -868,8 +870,9 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False) -> dict:
     # them instead of redacting a big log again
     EventLog(vault).settle()
     _brain_compact(vault.root)  # a brain of another process lets go of the store and the maps
-    semantic.release(vault.root)  # and this process's maps: a mapped file cannot be replaced
-    store, left = _scrub_store(vault, full)
+    if (vault.root / ".keepfold" / "vectors").is_dir():  # release collects garbage: not for nothing
+        semantic.release(vault.root)  # this process's maps: a mapped file cannot be replaced
+    store, left = _scrub_store(vault, full, build)
     if mark and (ids := tombstone.PENDING.pop(vault.root, None)):  # its sweep ended: applied
         mark_applied(vault, ids)
     out = {"index_store": int(store is not None and left == 0),
@@ -904,7 +907,7 @@ def _truncate(con: sqlite3.Connection, root: Path | None = None) -> bool:
     return False
 
 
-def _scrub_store(vault: Vault, full: bool):
+def _scrub_store(vault: Vault, full: bool, build: bool = True):
     """(the vault's IndexStore, 0), or (store, 1) when text of a forgotten page may still sit in
     its files. The store is brought level with the pages (`full`: every stat; else only the
     files this process wrote), then `IndexStore.scrub`: the freed pages zeroed (secure_delete),
@@ -923,8 +926,11 @@ def _scrub_store(vault: Vault, full: bool):
                                         vault.root / index_admin.SNAPSHOT))
     cat = Catalog.load(vault)
     store.catalog = cat
+    store.adopt_ledger = True  # this forget moved the ledger; the pages it touched are synced
     try:
         fresh = not store.is_open() and not (store.path and store.path.is_file())
+        if fresh and not build:
+            return store, left
         store.sync(cat, None if full or fresh else ())
         if store.pending():  # busy: the files were not read, so their old text is still in it
             raise sqlite3.OperationalError("busy")
@@ -939,9 +945,11 @@ def _scrub_store(vault: Vault, full: bool):
     except sqlite3.Error as e:
         log.warning("forget: the index store could not be scrubbed (%s), deleting it",
                     type(e).__name__)
+    finally:
+        store.adopt_ledger = False
     store.rebuild("full")  # the file and its WAL deleted, an empty one made
     try:  # a file another process holds open stays: then its old rows are still there
-        left += store.db.execute("SELECT count(*) FROM pages").fetchone()[0] > 0
+        left += store.count(open_only=False) > 0
     except sqlite3.Error:
         left += 1
     return store, left
@@ -1069,8 +1077,7 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         left.append("AI apps' rules files, or the backups Keepfold keeps beside each one it "
                     "changes (*.keepfold-<date>.bak), that still hold it; delete the backups (and "
                     f"check the rules files) yourself: {', '.join(held)}.")
-    from keepfold import sync_copies  # its one list of sync services (SYNCED was merged in)
-    if sync := sync_copies.sync_service(root):
+    if sync := _sync_service(root):
         left.append(f"The vault is in a {sync} folder: its version history and recycle bin may "
                     "keep old copies.")
 
@@ -1082,7 +1089,7 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         left.append(f"Too short or common to sweep safely: {quoted(short)}.")
     if short := own - chat:
         left.append(f"Too short to sweep from chats safely: {quoted(short)}.")
-    if mine := _mentions(vault, pat, idx):
+    if mine := _mentions(vault, pat, idx, own, [r.rpartition("/")[2] for r in refs]):
         left.append("Your own pages that still mention it (Keepfold leaves them as you wrote "
                     f"them): {', '.join(mine[:5])}" + (f" and {len(mine) - 5} more"
                                                        if len(mine) > 5 else "") + ".")
@@ -1094,6 +1101,23 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         idx.release()
     return {"what": what, "removed": {k: n for k, n in removed.items() if n}, "notes": notes,
             "left": left, "rules": list(rules)}
+
+
+_SYNC: dict[Path, tuple[float, str | None]] = {}
+SYNC_TTL_S = 300.0
+
+
+def _sync_service(root: Path) -> str | None:
+    """`sync_copies.sync_service(root)` (its one list of sync services), kept for SYNC_TTL_S: it
+    walks every file of the vault looking for conflict copies, a second at 50,000 pages, and a
+    run of forgets would pay it each. shortcut: a conflict copy made within the last 5 minutes
+    is not named; drop the cache entry (or lower the TTL) if that matters."""
+    from keepfold import sync_copies
+
+    now = time.monotonic()
+    if (hit := _SYNC.get(root)) is None or now - hit[0] > SYNC_TTL_S:
+        hit = _SYNC[root] = (now, sync_copies.sync_service(root))
+    return hit[1]
 
 
 def _rule_files() -> list[Path]:
@@ -1145,18 +1169,18 @@ def _rules_left(pat) -> list[str]:
     return out
 
 
-def _mentions(vault: Vault, pat, store) -> list[str]:
+def _mentions(vault: Vault, pat, store, texts, ids) -> list[str]:
     """Pages Keepfold does not write that still hold a match of `pat`, from the index store
-    `_finish` scrubbed (no second parse of every page)."""
+    `_finish` scrubbed (no second parse of every page). `texts` (the swept phrases) and `ids`
+    (the forgotten pages') pick the candidates in the store (`IndexStore.mentioning`: a full-text
+    phrase each, and the links to the ids, not a read of every page); `pat` decides."""
     if pat is None or store is None:
         return []
-    own = [vault.root / d for d in (*OWN_DIRS, CHAT_ARCHIVE, "browse")]
-    rows, out = store.rows(), []
-    for p, i in store.files()[0].items():
-        if (n := rows.get(i)) and not any(p.is_relative_to(d) for d in own) and (
-                pat.search(n["body"]) or pat.search(json.dumps(n["fields"], default=str))):
-            out.append(p.relative_to(vault.root).as_posix())
-    return sorted(out)
+    skip = tuple(f"{d}/" for d in (*OWN_DIRS, CHAT_ARCHIVE, "browse"))
+    return sorted(rel for rel, body, fields in store.mentioning(
+        [t for t in (*texts, *ids) if re.search(r"\w", t)], ids)
+                  if not rel.startswith(skip)
+                  and (pat.search(body) or pat.search(json.dumps(json.loads(fields), default=str))))
 
 
 def lines(receipt: dict) -> list[str]:

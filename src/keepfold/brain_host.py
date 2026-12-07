@@ -9,10 +9,12 @@ and the daemon itself: one brain per vault, elected by an OS lock, found through
   `Election.publish` writes <key>.json once the socket listens; the lock is the truth.
 - `Host`: the TCP listener (loopback, SO_EXCLUSIVEADDRUSE on Windows, mutual HMAC before any op,
   PRE_AUTH_MAX and CONN_MAX caps) with an op table: `{name: async handler(Conn, request)}`.
-  `register_op` adds to the table every daemon uses (the MCP relay and `compact` come that way).
-- `run(vault)`: the daemon. Ops `prime` (D12 B2's, the daemon's warm folds), `ping` and `yield`
-  (stop taking connections, drain, release the lock, exit). It exits on its own after IDLE_S
-  with no connection, and when the package on disk is newer than the code it loaded.
+  `register_op` adds to the table every daemon uses.
+- `run(vault)`: the daemon. Ops `prime` (D12 B2's, the daemon's warm folds), `ping`, `yield`
+  (stop taking connections, drain, release the lock, exit), `mcp` (the MCP relay) and `compact`
+  (R71 F2: let go of the index store's connection and the vector maps, so a forget or a rebuild
+  in another process finds no reader pinning a WAL frame or a mapped file). It exits on its own
+  after IDLE_S with no connection, and when the package on disk is newer than the code it loaded.
 - `take_over(vault)`: the app's way in: ask a running daemon to `yield`, wait for the lock.
 
 Frames, payloads and the key are never logged: errors log their type name only."""

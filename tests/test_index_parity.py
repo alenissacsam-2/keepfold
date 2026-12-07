@@ -479,12 +479,15 @@ def test_cross_process_poll(tmp_path):
 
 def test_no_raw_table_sql_outside_index():
     """Only index.py and index_store.py touch the store's tables: every other module asks an
-    Index method, which applies the view's withhold set (Review Focus 1)."""
+    Index method, which applies the view's withhold set (Review Focus 1). index_ro.py is the one
+    other reader: the hook's read-only open (F2), which sees owner pages through no view and is
+    never used by a server."""
     import re
     root = Path(__file__).resolve().parent.parent
     pat = re.compile(r"\b(FROM|JOIN)\s+(phon|phw|edges|nodes|fts|fts_v|pages|derived)\b"
                      r"|fts5vocab|INSERT\s+INTO\s+(phon|phw|edges|nodes|fts)\b")  # SQL, not prose
-    own = {root / "src" / "keepfold" / "index.py", root / "src" / "keepfold" / "index_store.py"}
+    own = {root / "src" / "keepfold" / "index.py", root / "src" / "keepfold" / "index_store.py",
+           root / "src" / "keepfold" / "index_ro.py"}
     hits = [f"{p.relative_to(root)}:{n}"
             for tree in (root / "src", root / "ee")
             for p in tree.rglob("*.py") if p not in own and "tests" not in p.parts

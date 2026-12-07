@@ -184,6 +184,20 @@ def test_forget_scrubs_a_restored_page_through_the_ledger(root, monkeypatch):
     assert sum(_raw(root).values()) == 0, _raw(root)
 
 
+def test_a_finish_without_a_store_builds_none_unless_the_receipt_needs_one(root):
+    """A restore's re-apply and a browse forget have nothing to scrub in a vault that never had
+    a store: none is built (at 50k pages a build is minutes); a page forget builds one, so its
+    receipt can name the pages that still mention the text."""
+    v = Vault(root)
+    db = root / ".keepfold" / "index.db"
+    assert not db.exists()
+    store = forget._finish(v, mark=False, full=True, build=False)["index"]
+    store.release()
+    assert not db.exists()
+    forget._finish(v, mark=False)["index"].release()
+    assert db.is_file()
+
+
 def test_index_rebuild_command(root, monkeypatch):
     note(root, "notes/rebuild-page.md", "id: rebuild-page\ntitle: Rebuild\n",
          "# Rebuild\n\nwalruses sing at dawn\n")

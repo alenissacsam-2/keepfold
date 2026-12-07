@@ -53,13 +53,12 @@ def rebuild(vault: Vault, vectors: bool = False) -> dict:
         _unlink(p)
     _unlink(root / SNAPSHOT)  # a rebuild comes from the pages, never from an older cache
     store.rebuild("full")  # the file deleted, an empty one made
-    stuck = store.db.execute("SELECT count(*) FROM pages").fetchone()[0]
-    if stuck:  # on Windows another process holding the file keeps it
+    if store.count(open_only=False):  # on Windows another process holding the file keeps it
         raise VaultError("vault_locked", "Another program holds the search index open. Close "
                          "Keepfold's other windows and your AI apps, then run this again.")
     store.catalog = cat = Catalog.load(vault)
     store.sync(cat)
-    out = {"pages": store.db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]}
+    out = {"pages": store.count()}
     if vectors:
         out["vectors"] = _rebuild_vectors(vault)
     return out
