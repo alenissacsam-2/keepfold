@@ -16,7 +16,8 @@ TEXT = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
 SRC = Path(cli.__file__).parent
 # the commands that parse their own arguments: their words are checked against the module's source
 PASS = {"users": "users.py", "token": "tokens.py", "kill": "tokens.py", "audit": "audit.py",
-        "backup": "rootbackup.py", "export": "exports.py", "forget": "cascade.py"}
+        "backup": "rootbackup.py", "export": "exports.py", "forget": "cascade.py",
+        "hold": "cascade.py"}
 SUBCOMMANDS = {"users", "token", "kill", "audit"}  # the others take a path, a space id or a ref
 
 

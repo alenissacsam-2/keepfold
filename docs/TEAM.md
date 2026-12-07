@@ -430,7 +430,7 @@ The admin page **Status** (read only) shows: the time and size of the newest bac
 - Chat, the dashboard and the brain on the team server. The server has no route for them.
 - Connectors that mirror other systems' permissions.
 - Sending the audit trail to a SIEM.
-- Legal hold on retention, two-steward approval, and per-app policy set by the admin.
+- Two-steward approval, and per-app policy set by the admin.
 - Passphrase-encrypted exports and backups, and a QR code for the authenticator.
 - Encryption by Keepfold itself. It relies on the operating system's full-disk encryption.
 - Deleting a space. The pages also cannot export a disabled person's personal space: `keepfold business export` does that one.
@@ -448,3 +448,16 @@ Two pages for any signed-in member. Both are read only: they change no page, and
 
 - **New-hire pack** (`/api/team/onboarding`). For each shared space the person can read, it lists the stewards, up to 10 decision pages (newest first), up to 10 pages with the most approved writes in the last 90 days, and up to 5 people with the most approved lines in the last 90 days. It shows page titles (cut at 120 characters) and names, never page text. Personal spaces are not in it. A space the person cannot read is not in it, not even as a count.
 - **Who knows X** (`/api/team/who?q=...`). It searches the spaces the person can read and, for the pages it finds, counts per person the lines they wrote and the lines they approved. It returns the top 10 names with their last day and up to 5 pages each, and the pages found. A person whose lines are only in spaces the asker cannot read does not appear. A deleted person and a line with no known writer are left out. It never shows an email address.
+
+## Legal hold
+
+An admin can put a shared space on legal hold, for example when the firm expects a dispute and must not lose evidence. A personal space cannot be held. Set a hold with `keepfold business hold <space> --reason "..."` or from the admin API (`POST /api/team/admin/spaces/hold` with `id`, `hold` true or false and a `reason`), and lift it with `keepfold business hold <space> --clear`. A reason is needed to set a hold and is cut to 200 characters. Each change writes one audit record, `hold.set` or `hold.clear`.
+
+While a space is held:
+
+- Retention does not run for it. Its `retention.pass` record says `held: true` and counts 0.
+- The scheduled `//forget` sweep skips it.
+- A forget of a page in it is refused with "This space is on legal hold; an admin must lift the hold first." The refusal is audited as a `forget.page` record with result `refused`, and nothing is changed in any space.
+- Removing a person still removes their account and erases their data everywhere else, but their open proposals in a held space are kept. The `forget.user` record says how many were kept. This is the exemption for legal claims in Article 17(3)(e) of the GDPR.
+
+Lifting the hold does not delete anything by itself. Retention and the sweep take up the space again at their next run.

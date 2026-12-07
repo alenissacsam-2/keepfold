@@ -190,6 +190,21 @@ def _retention(request, p, view, body):
     return {"ok": True}
 
 
+def _hold(request, p, view, body):
+    """Set (`hold: true`, with a `reason`) or lift (`hold: false`) the legal hold on a space."""
+    on, sid = body.get("hold"), body.get("id")
+    if not isinstance(on, bool):
+        raise ValueError("hold")
+    if isinstance(sid, str) and sid.startswith("u-"):
+        raise Refuse(400, "personal_space")
+    _space_row(store(request), sid)
+    reason = body.get("reason")
+    if reason is not None and not isinstance(reason, str):
+        raise ValueError("reason")
+    done(cascade.set_hold(request.app.state.root, store(request), sid, on, reason, p.user_id))
+    return {"ok": True}
+
+
 def _grant(request, p, view, body):
     st, who = store(request), body.get("user")
     sid, perm = _space_row(st, body.get("space"))["id"], body.get("perm")
@@ -463,7 +478,8 @@ def routes() -> list:
              ("users/status", po, _user_status), ("users/remove", po, _user_remove),
              ("users/link", po, _user_link),
              ("spaces", g, _spaces), ("spaces", po, _space_add),
-             ("spaces/retention", po, _retention), ("grants", po, _grant),
+             ("spaces/retention", po, _retention), ("spaces/hold", po, _hold),
+             ("grants", po, _grant),
              ("grants/remove", po, _ungrant), ("policy", g, _policy), ("policy", po, _policy_set),
              ("tokens", g, _tokens),
              ("tokens/revoke", po, _token_revoke), ("kill", po, _kill), ("audit", g, _audit),

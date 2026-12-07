@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS tokens (
   expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT, revoked_by TEXT, resource TEXT);
 CREATE TABLE IF NOT EXISTS spaces (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, retention_days INTEGER, created_at TEXT NOT NULL,
-  deleted_at TEXT);
+  deleted_at TEXT, held_at TEXT, hold_reason TEXT);
 CREATE TABLE IF NOT EXISTS grants (
   space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, principal TEXT NOT NULL,
   perm TEXT NOT NULL CHECK (perm IN ('read','write','steward')), granted_by TEXT NOT NULL,
@@ -104,6 +104,13 @@ class Store:
                         con.execute("ALTER TABLE tokens ADD COLUMN resource TEXT")
                     except sqlite3.OperationalError:
                         pass  # another process added it first
+                have = {r[1] for r in con.execute("PRAGMA table_info(spaces)")}
+                for col in ("held_at", "hold_reason"):  # legal hold (R24): off by default
+                    if col not in have:
+                        try:
+                            con.execute(f"ALTER TABLE spaces ADD COLUMN {col} TEXT")
+                        except sqlite3.OperationalError:
+                            pass  # another process added it first
                 _READY.add(self.path)
         return con
 
@@ -369,7 +376,8 @@ class Store:
             raise ValueError("a space id is a lowercase slug, not users, server or u-…")
         try:
             with self.tx(bump=True) as con:
-                con.execute("INSERT INTO spaces VALUES (?, ?, ?, ?, NULL)",
+                con.execute("INSERT INTO spaces (id, name, retention_days, created_at) "
+                            "VALUES (?, ?, ?, ?)",
                             (sid, name, retention_days, now()))
         except sqlite3.IntegrityError as e:
             raise ValueError("that space id is taken (ids are never reused)") from e
@@ -382,9 +390,10 @@ class Store:
         return self._all(f"SELECT * FROM spaces{where} ORDER BY id")
 
     def spaces_set(self, sid: str, **fields) -> bool:
-        """Change a space's `name` and/or `retention_days` (None: keep forever)."""
-        if not fields or set(fields) - {"name", "retention_days"}:
-            raise ValueError("a space's name and retention_days can change")
+        """Change a space's `name`, `retention_days` (None: keep forever) and/or legal hold
+        (`held_at`, `hold_reason`; None: no hold)."""
+        if not fields or set(fields) - {"name", "retention_days", "held_at", "hold_reason"}:
+            raise ValueError("a space's name, retention_days and hold can change")
         sets = ", ".join(f"{k}=?" for k in fields)
         with self.tx(bump=True) as con:
             return con.execute(f"UPDATE spaces SET {sets} WHERE id=?",

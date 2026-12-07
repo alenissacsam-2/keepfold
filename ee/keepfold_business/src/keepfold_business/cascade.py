@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 GONE = ("disabled", "deleted")
 FORGET_REASONS = ("asked", "legal", "mistake", "retention", "other")  # codes, never free text
 QUOTES = ("Too short", "Your own pages that still mention it", "Every mention of")
+HOLD_REFUSAL = "This space is on legal hold; an admin must lift the hold first."
 RETENTION_PAGES = 100  # pages one pass removes from one space; the next pass carries on
 FORGET_EVERY, RETENTION_EVERY, EXPORTS_EVERY = 3600.0, 21600.0, 3600.0
 
@@ -120,7 +121,18 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
     targets = _targets(root, view, [only] if only else scope)
     removed, notes, left, hit, skipped = Counter(), [], [], [], []
     via = _via()  # before SYSTEM takes over: the record names how the person reached us
+    held = {s["id"] for s in Store(root).spaces_list() if s["held_at"]}
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
+        for key in held & targets.keys():  # legal hold: refuse before anything is deleted anywhere
+            try:
+                core_forget.check(Vault(targets[key]), pid)
+            except VaultError:
+                continue  # the page is not in that space: nothing to protect there
+            sid = key if audit._SPACE.match(key) else None
+            audit.record(root, "forget.page", actor=view.user_id, via=via, space=sid,
+                         ids=[pid.rsplit("/", 1)[-1]] if sid else (), result="refused",
+                         meta={"held": True, **({} if sid else {"space": key})})
+            return {"error": "on_hold", "message": HOLD_REFUSAL, "skipped": []}
         for key, path in targets.items():
             try:
                 queue.drop_decisions(Vault(path), [pid])  # first: the core's sweep hides the id
@@ -207,17 +219,78 @@ def cli_forget(args: list[str]) -> int:
     return 0
 
 
+# ---- legal hold ------------------------------------------------------------------------------
+
+def set_hold(root, store, space_id, on: bool, reason: str | None, by: str) -> dict:
+    """Put a shared space on legal hold, or lift it (R24). The caller has checked `by` is an
+    admin. While held: retention and the //forget sweep skip the space, a forget of a page in it
+    is refused, and `remove_user` keeps that person's proposals there. A personal space cannot be
+    held. `reason` (needed to set, cut to 200 characters) is stored with the space and recorded in
+    the `hold.set` / `hold.clear` audit record; never page text."""
+    row = store.spaces_get(space_id) if isinstance(space_id, str) else None
+    if isinstance(space_id, str) and space_id.startswith("u-"):
+        return {"error": "personal_space", "message": "A personal space cannot be put on hold."}
+    if row is None or row["deleted_at"]:
+        return {"error": "unknown_id", "message": "No such space."}
+    reason = (reason or "").strip()[:200]
+    if on and not reason:
+        return {"error": "invalid_argument", "message": "A legal hold needs a reason."}
+    if on:
+        store.spaces_set(space_id, held_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                         hold_reason=reason)
+    else:
+        store.spaces_set(space_id, held_at=None, hold_reason=None)
+    sid = space_id if audit._SPACE.match(space_id) else None
+    audit.record(root, "hold.set" if on else "hold.clear", actor=by, via=_via(), space=sid,
+                 meta={"reason": reason, **({} if sid else {"space": space_id})})
+    return {"ok": True, "space": space_id, "held": on}
+
+
+def cli_hold(args: list[str]) -> int:
+    """`keepfold business hold <space> --reason TEXT [--root DIR]` puts a shared space on legal
+    hold; `keepfold business hold <space> --clear` lifts it."""
+    import argparse
+
+    import typer
+
+    from keepfold_business.tokens import ROOT, cli_store
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business hold",
+                                 description="Put a shared space on legal hold (no retention, "
+                                 "forget or sweep deletes in it) or lift the hold.")
+    ap.add_argument("space", help="The space id.")
+    ap.add_argument("--reason", default="", help="Why (needed to set a hold; 200 characters).")
+    ap.add_argument("--clear", action="store_true", help="Lift the hold.")
+    a = ap.parse_args(args)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    root = store.root.resolve()
+    op = exports.operator(root)
+    with seams.acting_as(op):
+        out = set_hold(root, store, a.space.strip(), not a.clear, a.reason, op.view.user_id)
+    if "error" in out:
+        typer.echo(f"Not changed: {out['message']}", err=True)
+        return 1
+    typer.echo(f"{a.space}: legal hold {'lifted' if a.clear else 'set'}.")
+    return 0
+
+
 # ---- offboarding -----------------------------------------------------------------------------
 
-def _drop_proposals(root: Path, who, result: str) -> int:
+def _drop_proposals(root: Path, who, result: str) -> tuple[int, int]:
     """Delete (text and file) the open proposals of every live space for which `who(record)` is
-    true, closing each with `result`. Runs as the maintenance caller."""
-    n = 0
+    true, closing each with `result`. A space on legal hold keeps them: (dropped, kept under
+    hold). Runs as the maintenance caller."""
+    n = kept = 0
     for sp in Store(root).spaces_list():
         path = root / "spaces" / sp["id"]
         if not _marked(path):
             continue
         vault = Vault(path)
+        if sp["held_at"]:
+            for p in queue._files(vault):
+                rec = queue._load(vault, p)
+                kept += rec is None or bool(who(rec))
+            continue
         for p in queue._files(vault):
             rec = queue._load(vault, p)
             if rec is None or who(rec):
@@ -228,7 +301,7 @@ def _drop_proposals(root: Path, who, result: str) -> int:
                 n += 1
         if n:
             queue.refresh(vault)  # the proposals left lose their refs to the deleted ones
-    return n
+    return n, kept
 
 
 def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict:
@@ -237,7 +310,12 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     proposals are deleted, their tokens revoked and grants removed, and the user is marked deleted
     (the row and id stay, so the id is never reused; their email, name and sign-in bindings are
     erased). The caller has checked `by` is an admin.
-    Their pages and events in shared spaces stay: they belong to the space."""
+    Their pages and events in shared spaces stay: they belong to the space.
+    Legal hold: the account is removed and their lines are erased everywhere else, but their open
+    proposals in a space on legal hold are kept, and `forget.user` says how many (a count, never
+    text). That is the GDPR Art. 17(3)(e) exemption: erasure does not apply where the data is
+    needed for the establishment, exercise or defence of legal claims. An admin lifting the hold
+    does not erase them later by itself; the person's account is gone, so a steward closes them."""
     root = Path(root).resolve()
     try:
         path = spaces.personal_root(root, user_id)
@@ -252,7 +330,7 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
         if export and _marked(path):
             zipped = exports.archive(root, path, f"personal-{user_id}")
-        dropped = _drop_proposals(root, lambda r: r["by"] == user_id, "withdrawn")
+        dropped, held = _drop_proposals(root, lambda r: r["by"] == user_id, "withdrawn")
     grants = [g for g in store.grants_list() if g["principal"] == user_id]
     for g in grants:
         store.grants_remove(g["space_id"], user_id)
@@ -262,9 +340,10 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
         store.users_set(user_id, status="deleted")
     store.users_erase(user_id)  # their email, name and sign-ins: personal data
     audit.record(root, "forget.user", actor=by, via=_via(),
-                 meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants)})
+                 meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants),
+                       "kept_under_hold": held})
     return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,
-            "proposals": dropped, "grants": len(grants)}
+            "proposals": dropped, "grants": len(grants), "kept_under_hold": held}
 
 
 # ---- the jobs --------------------------------------------------------------------------------
@@ -295,6 +374,10 @@ def retention_pass(root, store) -> list[dict]:
         for sp in store.spaces_list():
             days, path = sp["retention_days"], root / "spaces" / sp["id"]
             if not days or not _marked(path):
+                continue
+            if sp["held_at"]:  # legal hold: nothing is deleted
+                audit.record(root, "retention.pass", actor="system", via="job", space=sp["id"],
+                             meta={"pages": 0, "proposals": 0, "days": days, "held": True})
                 continue
             vault, gone = Vault(path), []
             old = _old_pages(vault, days)[:RETENTION_PAGES]
@@ -335,7 +418,7 @@ def forget_due_pass(root, store) -> int:
     space and each shared space. Returns the number of lines swept; one `forget.due` record per
     vault that had any. A vault that fails is logged by type only and the rest go on."""
     root, total = Path(root).resolve(), 0
-    keys = [s["id"] for s in store.spaces_list()] + [
+    keys = [s["id"] for s in store.spaces_list() if not s["held_at"]] + [  # held: no sweep
         u["id"] for u in store.users_list() if u["status"] != "deleted"]
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
         for key in keys:
