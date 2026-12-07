@@ -209,3 +209,30 @@ def test_a_forget_names_the_page_that_holds_the_text_in_a_custom_field(root):
     out = forget.forget(v, "target")
     held = [x for x in out["left"] if x.startswith("Your own pages that still mention it")]
     assert held and "notes/holder.md" in held[0], out["left"]
+
+
+def test_the_mention_check_matches_case_whitespace_and_links_but_not_a_longer_word(root):
+    """Each candidate is matched by a pattern of only the phrases it holds, not the whole one."""
+    v = _marked(root, 2)
+    for pid, body in (("shout", "SEE  MARKED\nPAGE 1 now"), ("link", "go to [[m0|the zero]]"),
+                      ("near", "Marked page 10 is another page, and so is m01"),
+                      ("unrelated", "nothing here")):
+        note(root, f"notes/{pid}.md", f"id: {pid}\ntitle: T {pid}\n", f"# T\n\n{body}\n")
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    out = forget.batch(v, ["m0", "m1"])
+    held = next(x for x in out["left"] if x.startswith("Your own pages that still mention it"))
+    assert "notes/shout.md" in held and "notes/link.md" in held
+    assert "notes/near.md" not in held and "notes/unrelated.md" not in held
+
+
+def test_field_needles_match_whole_phrases_across_json_whitespace():
+    needles, text = index_store.IndexStore._field_needles, index_store.IndexStore._field_text
+    rx = needles(["Zorblax  Quimby", "page 5", "page-1", 'say "hi" loudly'])
+    for held in ('{"a": "ZORBLAX\\nQuimby"}', '{"t": "Page 5"}', '{"l": ["[[page-1|x]]"]}',
+                 '{"t": "he said loudly"}'):  # a phrase with a quote: its longest plain word
+        assert rx.search(text(held)), held
+    for missed in ('{"t": "Page 50"}', '{"t": "page-12"}', '{"t": "zorblax"}'):
+        assert not rx.search(text(missed)), missed
+    assert needles(["a b"]).search(text('{"t": "a bc"}')) is None  # a longer last word
+    assert needles(['"']).search("anything") and needles([]).search("anything") is None

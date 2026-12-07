@@ -1142,7 +1142,7 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         left.append(f"Too short or common to sweep safely: {quoted(short)}.")
     if short := own - chat:
         left.append(f"Too short to sweep from chats safely: {quoted(short)}.")
-    if mine := _mentions(vault, pat, idx, own, [r.rpartition("/")[2] for r in refs]):
+    if mine := _mentions(vault, pat, idx, own, refs):
         left.append("Your own pages that still mention it (Keepfold leaves them as you wrote "
                     f"them): {', '.join(mine[:5])}" + (f" and {len(mine) - 5} more"
                                                        if len(mine) > 5 else "") + ".")
@@ -1222,19 +1222,35 @@ def _rules_left(pat) -> list[str]:
     return out
 
 
-def _mentions(vault: Vault, pat, store, texts, ids) -> list[str]:
+def _mentions(vault: Vault, pat, store, texts, refs) -> list[str]:
     """Pages Keepfold does not write that still hold a match of `pat`, from the index store
-    `_finish` scrubbed (no second parse of every page). `texts` (the swept phrases) and `ids`
+    `_finish` scrubbed (no second parse of every page). `texts` (the swept phrases) and `refs`
     (the forgotten pages') pick the candidates in the store (`IndexStore.mentioning`: a full-text
-    phrase each, and the links to the ids, not a read of every page); `pat` decides."""
+    phrase each, and the links to the ids, not a read of every page); `pat` decides, but one
+    alternation of every phrase and link form costs ~20 ms a page at 100 pages forgotten, so each
+    candidate is matched by a pattern of only the phrases and ids it holds (a casefolded substring
+    test, whitespace folded; a non-ASCII one is always kept)."""
     if pat is None or store is None:
         return []
     skip = tuple(f"{d}/" for d in (*OWN_DIRS, CHAT_ARCHIVE, "browse"))
+    refs = dict(refs or {})
+    ids = [r.rpartition("/")[2] for r in refs]
+    plain = [" ".join(t.split()).casefold() for t in texts]
+    sub = [i.casefold() for i in ids]
+
+    def holds(s: str) -> bool:
+        low = " ".join(s.casefold().split())
+        mine = _pattern([t for t, p in zip(texts, plain, strict=True)
+                         if not p.isascii() or p in low],
+                        {r: k for (r, k), i in zip(refs.items(), sub, strict=True)
+                         if not i.isascii() or i in low})
+        return mine is not None and bool(mine.search(s))
+
     return sorted(rel for rel, body, fields in store.mentioning(
         [t for t in (*texts, *ids) if re.search(r"\w", t)], ids)
                   if not rel.startswith(skip)
-                  and (pat.search(body) or pat.search(json.dumps(json.loads(fields), default=str,
-                                                                 ensure_ascii=False))))
+                  and (holds(body) or holds(json.dumps(json.loads(fields), default=str,
+                                                       ensure_ascii=False))))
 
 
 def lines(receipt: dict) -> list[str]:

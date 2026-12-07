@@ -740,19 +740,57 @@ class IndexStore:
 
     EXACT_MAX = 2_000  # pages: up to this many, `mentioning` returns every open page
 
+    _FIELD_WS = re.compile(r"(?:\s|\\[nrt])+")  # a run of space, or JSON's escape of one
+
     @staticmethod
-    def _field_needles(phrases: list[str]) -> list[str] | None:
-        """The longest word of each phrase, casefolded, that JSON writes as it is (no quote,
-        backslash or control character): a field that holds the phrase holds it. None when a
-        phrase has no such word (every row is then a candidate)."""
-        out = []
+    def _field_needles(phrases: list[str]) -> re.Pattern:
+        """A pattern that finds any of `phrases` in a row's `fields` JSON as `_field_text` makes
+        it: each phrase whole (casefolded, one space between words, its first 60 characters), or
+        for one with a quote, backslash or control character (JSON writes those another way) its
+        longest word that has none. A needle that starts or ends in a word character must not
+        touch another, as the caller's own pattern has it (id `page-1` is not in `page-12`). One
+        regex trie, so a row costs a few microseconds however many phrases (a forget of 100
+        pages sweeps ~900). A phrase with no needle at all makes every row a candidate."""
+        edge = re.compile(r"[\w-]")
+        words: dict[str, str] = {}  # needle -> the lookahead its end needs ("" for none)
         for p in phrases:
-            ok = [w for w in p.casefold().split() if '"' not in w and "\\" not in w
-                  and w.isprintable()]
-            if not ok:
-                return None
-            out.append(max(ok, key=len))
-        return out
+            norm = " ".join(p.casefold().split())
+            if not norm:
+                return re.compile("")
+            if not (norm.isprintable() and '"' not in norm and "\\" not in norm):
+                ok = [w for w in norm.split() if '"' not in w and "\\" not in w
+                      and w.isprintable()]
+                if not ok:
+                    return re.compile("")
+                norm = max(ok, key=len)
+            cut = norm[:60]
+            end = r"(?![\w-])" if len(cut) == len(norm) and edge.match(cut[-1]) else ""
+            words[cut] = end if words.get(cut, end) == end else ""
+
+        def trie(needles: dict[str, str]) -> str:
+            root: dict = {}
+            for w, end in needles.items():
+                node = root
+                for ch in w:
+                    node = node.setdefault(ch, {})
+                node[None] = end  # None: a needle ends here
+
+            def rx(node: dict) -> str:
+                alts = [re.escape(ch) + rx(sub) for ch, sub in node.items() if ch is not None]
+                if None in node:
+                    if not alts and not node[None]:
+                        return ""
+                    alts.append(node[None])  # one that ends here, whatever goes on past it
+                return alts[0] if len(alts) == 1 else "(?:" + "|".join(alts) + ")"
+            return rx(root)
+        left = {w: e for w, e in words.items() if edge.match(w[0])}
+        rest = {w: e for w, e in words.items() if w not in left}
+        alts = ([r"(?<![\w-])" + trie(left)] if left else []) + ([trie(rest)] if rest else [])
+        return re.compile("|".join(f"(?:{a})" for a in alts) or "(?!)")  # no phrase: no row
+
+    @classmethod
+    def _field_text(cls, fields: str) -> str:
+        return cls._FIELD_WS.sub(" ", fields.casefold())
 
     def mentioning(self, phrases: Iterable[str], ids: Iterable[str]
                    ) -> list[tuple[str, str, str]]:
@@ -775,7 +813,7 @@ class IndexStore:
             needles = self._field_needles(words)
             hit = [rel for rel, fields in db.execute(
                 "SELECT rel, fields FROM pages WHERE state = 0")
-                if needles is None or any(n in fields.casefold() for n in needles)]
+                if needles.search(self._field_text(fields))]
             for chunk in (hit[i:i + 400] for i in range(0, len(hit), 400)):
                 for r in db.execute(f"SELECT {cols} FROM pages WHERE rel IN "
                                     f"({','.join('?' * len(chunk))})", chunk):
