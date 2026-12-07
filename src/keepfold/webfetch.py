@@ -51,6 +51,7 @@ TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown")
 PDF = "application/pdf"
 REDIRECTS = (301, 302, 303, 307, 308)
 ENCODINGS = ("identity", "gzip", "x-gzip", "deflate")
+PATH_SAFE = "/%:@!$&'()*+,;=-._~"  # kept as typed in an address's path; `<`, `>` and `"` are not
 _CHUNK = 64 * 1024
 _ROBOTS = True  # the tests of the bare fetcher turn this off; nothing else does
 _OPENER = egress.opener()
@@ -138,8 +139,8 @@ def check_url(url) -> str:
         netloc = host
     if port is not None:
         netloc += f":{port}"
-    path = quote(parts.path, safe="/%:@!$&'()*+,;=-._~") or "/"
-    query = quote(parts.query, safe="/%:@!$&'()*+,;=-._~?")
+    path = quote(parts.path, safe=PATH_SAFE) or "/"
+    query = quote(parts.query, safe=PATH_SAFE + "?")
     return urlunsplit((parts.scheme, netloc, path, query, ""))
 
 

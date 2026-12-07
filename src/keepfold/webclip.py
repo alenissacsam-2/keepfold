@@ -31,7 +31,7 @@ import dataclasses
 import time
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
-from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from keepfold import importers, more_sources, sources, tombstone, webclean, webfetch
 from keepfold.browse import lists, privacy
@@ -76,7 +76,8 @@ def canonical(url: str) -> str:
         host += f":{port}"
     query = urlencode(sorted((k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
                              if not _drops(k)))
-    return f"{u.scheme}://{host}{u.path.rstrip('/')}" + (f"?{query}" if query else "")
+    path = quote(u.path.rstrip("/"), safe=webfetch.PATH_SAFE)  # a page's own claim may hold `<`
+    return f"{u.scheme}://{host}{path}" + (f"?{query}" if query else "")
 
 
 def _origin(final: str, page_says: str) -> str:
