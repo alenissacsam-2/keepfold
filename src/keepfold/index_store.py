@@ -959,6 +959,11 @@ class IndexStore:
                     drops.append(rk[0])
                     continue
                 todo.append((rk[0], rk[1], path, st.st_mtime_ns, st.st_size, True))
+        if len(todo) > 32:  # a build, not a refresh: open the files side by side first (the first
+            from keepfold.vault import warm  # open of a new file waits for the antivirus scan)
+
+            warm([t[2] for t in todo
+                  if snap is None or f"{t[2].parent.name}/{t[2].name}" not in snap])
         gone_hiding = False
         if drops:
             with self._tx():
