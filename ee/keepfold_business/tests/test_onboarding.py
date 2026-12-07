@@ -237,12 +237,15 @@ def fill(w, sid, pages, events, rng, word=None):
                 f'summary: "{text}"\n---\n# Page {i}\n\n## Notes\n{text}\n', "utf-8")
         else:
             plant(path, f"p{i}", f"Page {i}", text, "s")
-    with seams.acting_as(access.SYSTEM):
+    with seams.acting_as(access.SYSTEM), pytest.MonkeyPatch.context() as mp:
+        # seeding only: each append fsyncs, and the timed request never does; undone on exit
+        mp.setattr(os, "fsync", lambda fd: None)
         log = EventLog(Vault(path))
-        for _ in range(events):
-            payload = {"kind": "queue_done", "result": "approved", "by": w.ids["a"],
-                       "ref": "x", "events": [], "lines": [f"h{rng.random()}"]}
-            log.append(session="cli", kind="log", source="self", fields={"payload": payload})
+        with log.vault.lock():  # reentrant: each append takes the lock file once, not per event
+            for _ in range(events):
+                payload = {"kind": "queue_done", "result": "approved", "by": w.ids["a"],
+                           "ref": "x", "events": [], "lines": [f"h{rng.random()}"]}
+                log.append(session="cli", kind="log", source="self", fields={"payload": payload})
 
 
 @pytest.mark.perf
