@@ -62,6 +62,7 @@ SNAPSHOT_SCHEMA = 1
 SNAPSHOT_MIN = 50  # a refresh that parsed at least this many files saves the snapshot
 MAX_HITS = 8
 SNIPPET = 120
+TIE_SPARE = 16  # rows a ranked query asks for beyond its limit, to settle a tie among them
 READ_CAP_CHARS = 1200 * 4  # ~1.2k tokens at chars/4
 TRUNCATED = "\n[truncated]"
 WINDOW_MIN = 200  # keepfold_read(window=): the smallest window, in characters
@@ -479,6 +480,22 @@ class Index:
                 nw=self._not_withheld(col) if col else "",
                 nw1=self._not_withheld(col1) if col1 else ""), args).fetchall()
 
+    def _top(self, cols: str, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
+             ) -> list[tuple]:
+        """`SELECT <cols> FROM fts WHERE <where> ORDER BY <score>, id LIMIT <limit>` (`cols` starts
+        with id). `, id` makes SQLite read every match's id from the content view (50k pages:
+        twice the time), so rank in SQL with a few rows to spare and break ties here; a tie that
+        runs past the spare rows takes the exact query."""
+        base = f"SELECT {cols}, {score} FROM fts WHERE {where}{{nw}} ORDER BY {score}"
+        rows = self._q(base + " LIMIT ?", (*args, limit + TIE_SPARE), "fts.id")
+        if len(rows) > limit:
+            edge = rows[limit - 1][-1]
+            if rows[-1][-1] == edge:
+                return [r[:-1] for r in self._q(f"{base}, id LIMIT ?", (*args, limit), "fts.id")]
+            rows = [r for r in rows if r[-1] <= edge]
+        rows.sort(key=lambda r: (r[-1], r[0]))
+        return [r[:-1] for r in rows[:limit]]
+
     @property
     def gen(self) -> int:
         """A number that changes when a page is added, changed or dropped (by any process, once
@@ -680,9 +697,8 @@ class Index:
     def fts_best(self, match: str, limit: int) -> list[str]:
         """The best `limit` ids for `match`, by rank then id."""
         self._fresh()
-        return [r[0] for r in self._q(
-            "SELECT id FROM fts WHERE fts MATCH ?{nw} ORDER BY rank, id LIMIT ?",
-            (match, limit), "fts.id")] if limit > 0 else []
+        return [r[0] for r in self._top("id", "fts MATCH ?", (match,), limit, "rank")
+                ] if limit > 0 else []
 
     def vocab(self, terms) -> tuple[int, dict[str, int]]:
         """(the pages this view shows, {term: how many of them hold it}) for the index terms in
@@ -779,13 +795,13 @@ class Index:
             return hits
         if not match:
             return []
-        sql = (f"SELECT id, kind, title, {SNIP} FROM fts "
-               "WHERE fts MATCH ?" + (" AND kind = ?" if kind else "") +
-               f"{{nw}} ORDER BY {BM25}, id")
-        if keep is None:
-            sql += " LIMIT ?"
+        where = "fts MATCH ?" + (" AND kind = ?" if kind else "")
         args = (match, kind) if kind else (match,)
-        rows = self._q(sql, (*args, limit) if keep is None else args, "fts.id")
+        if keep is None:
+            return [self._hit(*row, query) for row in self._top(
+                f"id, kind, title, {SNIP}", where, args, limit, BM25)]
+        rows = self._q(f"SELECT id, kind, title, {SNIP} FROM fts WHERE {where}{{nw}} "
+                       f"ORDER BY {BM25}, id", args, "fts.id")
         return [self._hit(*row, query) for row in itertools.islice(
             (r for r in rows if keep is None or keep(r[0])), limit)]
 
@@ -820,10 +836,9 @@ class Index:
         if not match or not seams.allowed(self.vault.root, "read"):
             return []
         self._fresh()
-        return [r[0] for r in self._q(
-            "SELECT id FROM fts WHERE fts MATCH ?" + (" AND kind = ?" if kind else "")
-            + f"{{nw}} ORDER BY {BM25}, id LIMIT ?",
-            (f"{{title aliases}} : ({match})", *([kind] if kind else []), limit), "fts.id")]
+        return [r[0] for r in self._top(
+            "id", "fts MATCH ?" + (" AND kind = ?" if kind else ""),
+            (f"{{title aliases}} : ({match})", *([kind] if kind else [])), limit, BM25)]
 
     def related(self, query: str, limit: int = 5) -> list[dict]:
         """FTS hits on `query`, then one graph hop around the top three; any kind, no private."""

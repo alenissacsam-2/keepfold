@@ -54,12 +54,14 @@ be committed: docs/benchmarks/ranks/.
 from __future__ import annotations
 
 import argparse
+import atexit
 import contextlib
 import json
 import math
 import os
 import platform
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -247,6 +249,13 @@ def partial(fill: float):
         yield
     finally:
         semantic.search_vectors = full
+
+
+def _clean(folder: str) -> None:
+    from keepfold import index_store
+
+    index_store.release_root(Path(folder))
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 def dump_line(out, key: str, mode: str, q: dict, hits: list[dict], explain: dict | None = None
@@ -494,7 +503,9 @@ def one_model(key: str, modes: list[str], questions: list[dict],
               dump=None) -> dict:
     docs, held, negs = load("docs.jsonl"), load("heldout.jsonl"), load("negatives-5dec.jsonl")
     name = MODELS[key]["name"]
-    with tempfile.TemporaryDirectory(prefix="keepfold-bench-") as tmp:
+    # an open search index file keeps its folder on Windows: close it before the folder goes
+    with tempfile.TemporaryDirectory(prefix="keepfold-bench-", ignore_cleanup_errors=True) as tmp:
+        atexit.register(_clean, tmp)
         idx = make_vault(Path(tmp) / "vault", docs)
         before = peak_mb()
         embed, dim, chunks, index_s = None, 0, 0, 0.0
