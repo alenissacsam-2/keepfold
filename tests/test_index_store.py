@@ -262,11 +262,11 @@ def test_markers_hold_no_text(tmp_path, mk):
     assert st.markers()["own"] == 1 and st.markers()["two-pointers"] == 2
     with st.lock:
         st.db.execute("PRAGMA wal_checkpoint(PASSIVE)")
-    blobs = b"".join(p.read_bytes() for p in (root / ".keepfold").glob("index.db*"))
+    blobs = b"".join(p.read_bytes() for p in (root / ".keepfold").glob("index.db*")).lower()
     assert blobs
     for needle in ("zebrafinchsecret", "Quokkatitle", "hiddenchildsecret", "Narwhaltitle",
-                   "gnuSummarySecret"):
-        assert needle.encode() not in blobs, needle
+                   "gnuSummarySecret"):  # lowered: FTS5 keeps its tokens in lower case
+        assert needle.lower().encode() not in blobs, needle
     # a page that turns private afterwards: its old text goes from the file, not only the index
     page(root, "notes/later.md", "pangolinsecret words")
     st.sync(cat)
