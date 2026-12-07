@@ -38,6 +38,9 @@ def run(app, until: float) -> Counter:
                lint.worth_a_look(vault, local_day(datetime.now(UTC)), limit=REVISIT)]
     led = ledger.Ledger(vault)
     try:
+        new = {ledger.key(f"{f['kind']}:{f['id']}"): f["kind"] for f in findings + revisit}
+        if new == {r["item"]: r["why"] for r in led.items(PASS)}:
+            return Counter(f["kind"] for f in findings + revisit)  # same rows: write nothing
         with led.db:  # not Ledger.forget: it would hash the stored keys again
             led.db.execute("DELETE FROM items WHERE pass = ?", (PASS,))
         for f in findings + revisit:
