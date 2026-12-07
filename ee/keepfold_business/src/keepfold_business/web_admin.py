@@ -32,10 +32,9 @@ from pathlib import Path
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from keepfold import fde, seams
+from keepfold import fde
 from keepfold.vault import Vault
 from keepfold_business import (
-    access,
     audit,
     cascade,
     exports,
@@ -442,10 +441,9 @@ def _usage(request, p, view, body):
     members: dict[str, int] = {}
     for g in st.grants_list():
         members[g["space_id"]] = members.get(g["space_id"], 0) + 1
-    with seams.acting_as(access.SYSTEM):  # counts only: no proposal text leaves this function
-        for sid, row in sp.items():
-            path = spaces.space_root(root, sid)
-            row["proposals_open"] = len(queue._rows(sid, Vault(path))) if path.is_dir() else 0
+    for sid, row in sp.items():  # a count of queued files: no proposal is opened, so no SYSTEM
+        path = spaces.space_root(root, sid)
+        row["proposals_open"] = len(queue._files(Vault(path))) if path.is_dir() else 0
     lic = license.state(root)
     return {"seats": {"licensed": lic["seats"], "used": lic["used"], "mode": lic["mode"]},
             "users": [{"id": u["id"], "name": u["name"], "email": u["email"], "role": u["role"],
