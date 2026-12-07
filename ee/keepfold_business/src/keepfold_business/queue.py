@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -306,9 +305,12 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None) -> dict:
                     core.sessions.close(summary="Approved from the steward queue.")
         if "error" in out:
             return {k: v for k, v in out.items() if k in ("error", "message", "did_you_mean")}
-        final = _written(rec["tool"], args)  # hashes only: the text is never logged
-        _close(vault, p, qid, "approved", view, events=made, lines=sorted(final),
-               steward_lines=sorted(final - _written(rec["tool"], rec["args"])))
+        page = out.get("id") or args.get("id")
+        final, orig = _written(rec["tool"], args), _written(rec["tool"], rec["args"])
+        marks = (lambda ns: sorted(_hash(vault, page, n) for n in ns)) if isinstance(page, str) \
+            else (lambda ns: [])
+        _close(vault, p, qid, "approved", view, events=made, lines=marks(final),
+               steward_lines=marks(final - orig))
     audit.record(root, "queue.approve", actor=view.user_id, via=_via(view), space=sid,
                  ids=[i for i in (out.get("id"),) if isinstance(i, str)],
                  meta={"tool": rec["tool"], "edited": bool(edits)})
@@ -322,21 +324,23 @@ def _norm(line: str) -> str:
     return " ".join(s.split()).casefold()
 
 
-def _hash(line: str) -> str:
-    return hashlib.sha256(_norm(line).encode()).hexdigest()[:16]
+def _hash(vault: Vault, page: str, line: str) -> str:
+    """The keyed mark of a line of `page` (HMAC with the audit key, via `audit.hid`), so a reader
+    of the event log cannot guess lines from their hashes, nor compare them across pages."""
+    return audit.hid(vault.root.parent.parent, vault.root.name, f"line/{page}/{_norm(line)}")
 
 
-def _hashes(text: str) -> set[str]:
-    return {_hash(ln) for ln in text.splitlines() if _norm(ln)}
+def _norms(text: str) -> set[str]:
+    return {n for ln in text.splitlines() if (n := _norm(ln))}
 
 
 def _written(tool: str, args: dict) -> set[str]:
-    """The line hashes of the text a call writes (never the text): an add's title, body and
-    string fields; a patch's text."""
+    """The normalized lines a call writes: an add's title, body and string fields; a patch's
+    text. Only their keyed marks are logged, never the text."""
     if tool == "keepfold_patch":
-        return _hashes(str(args.get("text") or ""))
+        return _norms(str(args.get("text") or ""))
     parts = [args.get("title"), args.get("raw_text"), *(args.get("fields") or {}).values()]
-    return set().union(*(_hashes(p) for p in parts if isinstance(p, str)))
+    return set().union(*(_norms(p) for p in parts if isinstance(p, str)))
 
 
 def _uid(stamp) -> str | None:
@@ -396,7 +400,8 @@ def attribution(vault: Vault, page_id: str) -> list[dict]:
             for h in p["change"]["lines"]:
                 held[h] = {"proposer": who, "approver": None, "day": e["day"]}
     none = {"proposer": None, "approver": None, "day": None}
-    return [{"line": ln, **held.get(_hash(ln), none)} for ln in body.splitlines() if _norm(ln)]
+    return [{"line": ln, **held.get(_hash(vault, page_id, ln), none)}
+            for ln in body.splitlines() if _norm(ln)]
 
 
 def undo_approval(root, view, sid: str, qid: str) -> dict:

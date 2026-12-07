@@ -3,6 +3,8 @@ events (nothing stored); the member page JSON carries it as `attribution`, behin
 
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 from gate_kit import build_world, leaks, sign_in_both
 from keepfold_business import policy, queue
@@ -64,7 +66,7 @@ def test_a_steward_edit_is_the_stewards_own_line(w):
 
 def test_a_direct_write_has_no_approver(w):
     make_plan(w)
-    sid = f"s_{ULID()}"
+    sid, mark = f"s_{ULID()}", queue._hash(w.vault(), "plan", "direct line")
     with seams.acting_as(policy.Caller(policy.Principal(w.c, "system", None, "t"), w.view(w.c))):
         log = EventLog(w.vault())
         log.append(session=sid, kind="open", source="tutor", mode="ambient",
@@ -72,7 +74,7 @@ def test_a_direct_write_has_no_approver(w):
         log.append(session=sid, kind="change", source="tutor", mode="ambient", fields={"payload": {
             "note": "patched", "change": {"tool": "patch", "id": "plan", "op": "append_to_section",
                                           "target": "Notes", "kind": "note",
-                                          "lines": [queue._hash("direct line")]}}})
+                                          "lines": [mark]}}})
     (w.ops / "notes" / "plan.md").write_text(
         (w.ops / "notes" / "plan.md").read_text("utf-8") + "- direct line\n", "utf-8")
     row = by_line(fold(w))["direct line"]
@@ -109,7 +111,9 @@ def test_a_rejected_proposal_never_appears(w):
 def test_the_log_holds_line_hashes_never_the_text(w):
     got = w.propose(args={**ADD, "title": "Hashonly title"})["id"]
     assert approve(w, got)["ok"]
-    assert "Hashonly" not in "\n".join(str(e) for e in read_events(w))
+    log = "\n".join(str(e) for e in read_events(w))
+    bare = hashlib.sha256(b"hashonly title").hexdigest()[:16]
+    assert "Hashonly" not in log and bare not in log  # keyed, so a line cannot be guessed
 
 
 # ---- the web route ---------------------------------------------------------------------------
@@ -124,7 +128,8 @@ def hr_approved(web, uid, line="webline one"):
     from keepfold_business import access
     del access
     a = web.ids["a"]
-    web.store.grants_add("hr", uid, "write", a)
+    if uid != a:  # a is the steward of hr already
+        web.store.grants_add("hr", uid, "write", a)
     v = policy.view_for(web.root, policy.Principal(uid, "mcp", None, "t"))
     with seams.acting_as(policy.Caller(policy.Principal(uid, "mcp", None, "t"), v)):
         qid = queue.propose(web.root, v, "hr", "keepfold_patch",
