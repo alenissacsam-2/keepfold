@@ -6,6 +6,8 @@ is written to the user's pages. A plan that still rests on a pending test stays 
 from datetime import UTC, datetime
 
 import numpy as np
+from hypothesis import given
+from hypothesis import strategies as st
 
 from keepfold import cascade, cli, semantic
 from keepfold.events import EventLog
@@ -19,7 +21,7 @@ def test_names_take_capitalised_runs_not_first_words_months_or_lone_numbers():
     assert not {"Clear", "1000", "2027"} & got
     assert "May" not in cascade.names("CA Inter May 2027 attempt clear karna hai")
     assert "NCLEX" in cascade.names("NCLEX pass aayi US-il nurse aakanam")  # an acronym leads
-    assert not cascade.names("मैं लक्ष्मी नगर, दिल्ली में रहता हूँ")  # caseless: no names
+    assert cascade.names("मैं लक्ष्मी नगर, दिल्ली में रहता हूँ") == {"लक्ष्मी नगर"}  # caseless: a pair
 
 
 def test_dropped_keeps_what_the_newer_line_still_says_and_shared_matches_whole_words():
@@ -217,3 +219,54 @@ def test_a_client_never_gets_a_why_naming_a_page_outside_its_scopes(tmp_path):
     assert asks[sprint] is None and f"[[{oa}]] is done" not in out["text"]
     assert asks[ids["gate"]] is None  # me/goals is outside the coding scope too
     assert w.k._cascade() == {host: (f"[[{pg}]] is superseded", "")}  # decisions: every scope
+
+
+def test_caseless_and_lowercase_names_are_word_pairs_without_function_words():
+    deva = "मैं लक्ष्मी नगर, दिल्ली में किराये के कमरे में रहता हूँ"  # के splits किराये from कमरे
+    assert cascade.names(deva) == {"लक्ष्मी नगर"}
+    mal = "ഞാൻ തിരുവനന്തപുരം ടെക്നോപാർക്കിൽ ജോലി ചെയ്യുന്നു"
+    assert cascade.names(mal) == {"തിരുവനന്തപുരം ടെക്നോപാർക്കിൽ", "ടെക്നോപാർക്കിൽ ജോലി", "ജോലി ചെയ്യുന്നു"}
+    assert "backend engineer" in cascade.names("I work at Finly as a backend engineer")
+    assert cascade.dropped(deva, "मैं अब नोएडा सेक्टर 62 में फ्लैट में रहता हूँ") \
+        == {"लक्ष्मी नगर"}
+    assert cascade.shared(deva, cascade.names(deva), "लक्ष्मी नगर का पता बदलना है") == "लक्ष्मी नगर"
+    assert cascade.shared(deva, cascade.names(deva), "Backend Engineer prep") == ""
+    gone = cascade.dropped("I work at Finly as a backend engineer", "I now work at Paystream")
+    assert cascade.shared("x", gone, "Backend Engineer interview prep") == "backend engineer"
+
+
+def test_common_words_alone_are_no_name_in_any_script():
+    for text in ("मैं और तुम का है", "यह मेरा है और वह भी", "ഞാൻ ഒരു ആണ് ഇത് ഉണ്ട്", "it is on the day to do",
+                 "mera ka hai aur ab ho"):
+        assert not cascade.names(text)
+    # one shared function word is no match: a pair of content words is
+    gone = cascade.dropped("मैं लक्ष्मी नगर में रहता हूँ", "मैं अब नोएडा में रहता हूँ")
+    assert not cascade.shared("x", gone, "मैं और मेरी पढ़ाई में लगा हूँ")
+    assert not cascade.shared("x", gone, "नगर निगम की रसीद")  # one word of the pair
+
+
+@given(st.lists(st.sampled_from(sorted(cascade._STOP)), max_size=12), st.sampled_from([" ", ", "]))
+def test_names_never_return_a_stopword_only_phrase(words, sep):
+    assert not cascade.names(sep.join(words))
+
+
+def test_a_plan_resting_on_a_goal_that_rests_on_a_premise_is_asked_by_words():
+    rows = [{"page": "profile", "id": "c-aaaaa", "status": "past", "section": "Past",
+             "text": "I work at Finly as a backend engineer (until 2026-08-25 → ^c-bbbbb)"},
+            {"page": "profile", "id": "c-bbbbb", "status": "live", "section": "Background",
+             "text": "I now work at Paystream as a senior backend engineer"},
+            {"page": "goals", "id": "c-ggggg", "status": "live", "section": "Now",
+             "text": "Get promoted to staff engineer at Finly by 2027"}]
+
+    def note(title, summary, kind="track"):
+        return {"kind": kind, "title": title, "fields": {"status": "active", "summary": summary},
+                "body": ""}
+
+    notes = {"profile": note("p", "", "me"), "goals": note("g", "", "me"),
+             "staff-promotion-packet": note("Staff promotion packet", "Collect impact notes"),
+             "aws-plan": note("AWS exam study plan", "Practice tests"),
+             "engineer-wiki": note("Engineer wiki", "Backend engineer reading")}
+    got = cascade.pages(notes, [], rows, [])
+    assert got["staff-promotion-packet"] == ("me/profile changed", "staff")
+    assert "aws-plan" not in got
+    assert "engineer-wiki" not in got  # engineer: the newer line still says it

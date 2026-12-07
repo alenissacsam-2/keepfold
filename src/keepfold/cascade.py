@@ -30,10 +30,22 @@ GOALS = "goals"  # the page whose live lines can rest on a changed one (job-to-g
 STALE = ("superseded", "retired")  # semantic.STALE's decision statuses
 DEPENDENT_KINDS = ("decision", "project", "track", "note")  # pages that cite a decision
 MAX_NAMED = 2  # tests named in one "(ask)"
-_TOKEN = re.compile(r"[^\W_]+")
+# a word: letters and digits, plus the Indic signs (vowel marks, virama) `\w` leaves out, so
+# Devanagari and Malayalam words stay whole; the danda (U+0964, U+0965) is punctuation
+_TOKEN = re.compile(r"(?:[^\W_]|[ऀ-ॣ०-෿‌‍])+")
 _HAN = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]+")  # Han and kana
 _HAN_STOP = frozenset("的了是在我你他她它们这那和与就不也都要会着过吗呢吧")  # function characters
 HAN_GRAM = 3  # Han characters a shared name holds at least
+# function words of the scripts with no capitals: a name pair never holds one (English, Hindi in
+# Devanagari and Roman, Malayalam)
+_STOP = frozenset((
+    "a an and are as at be been but by can did do does for from had has have he her his i if in "
+    "is it its me my of on or our she so than that the their them then there they this to was we "
+    "were what when which who will with you your not no now also very just into over about more "
+    "hai hain tha thi the ho hoon hu ka ke ki ko se mein me par pe ya aur ab mera mere meri nahi "
+    "को के का की में से पर और या है हैं था थी थे हो हूँ हूं मैं मेरा मेरी मेरे यह वह ये वो भी तो ही कि जो "
+    "नहीं अब एक इस उस कर करना करता रहता "
+    "ഞാൻ എന്റെ ഒരു ആണ് ആയി ഉണ്ട് ഇല്ല അത് ഇത് ഈ ആ ഉം എന്ന പോലെ ഇപ്പോൾ ആകണം").split())
 _MONTHS = frozenset("January February March April May June July August September October "
                     "November December Monday Tuesday Wednesday Thursday Friday Saturday "
                     "Sunday".split())
@@ -55,11 +67,23 @@ def names(text: str) -> set[str]:
     """The name phrases of a line. Latin: each part of a run of capitalised words and numbers
     (only spaces between) that holds a `_strong` word; a single word of 3+ letters, not a month
     or weekday. Han: each HAN_GRAM-character piece of a Han run with no function character.
-    shortcut: Devanagari, Malayalam and other caseless scripts give none (no capital tells a
-    name from a word); add a stopword-filtered word-pair match if a world needs it."""
-    runs, run, end = [], [], 0
+    Caseless scripts and lowercase Latin (no capital tells a name from a word): each pair of
+    neighbouring words, with nothing between them but spaces, that are neither a stopword
+    (_STOP) nor a number, nor a capitalised name word, casefolded.
+    shortcut: a pair only, so a lone Devanagari or Malayalam word is no name, and _STOP holds
+    English, Hindi and Malayalam only; add words or a language when a world needs it."""
+    runs, run, end, plain, out = [], [], 0, [], set()
     for m in _TOKEN.finditer(text):
         strong, num = _strong(text, m), m.group().isdigit()
+        if plain and text[plain[-1].end():m.start()].strip():  # punctuation breaks a word run
+            plain = []
+        w = m.group().casefold()
+        if strong or num or _HAN.search(w) or w in _STOP or len(w) < 2:
+            plain = []
+        else:
+            if plain:
+                out.add(f"{plain[-1].group().casefold()} {w}")
+            plain.append(m)
         if run and (not (strong or num) or text[end:m.start()].strip()):
             runs.append(run)
             run = []
@@ -67,7 +91,6 @@ def names(text: str) -> set[str]:
             run.append((m, strong))
         end = m.end()
     runs.append(run)
-    out = set()
     for run in runs:
         for i in range(len(run)):
             for j in range(i + 1, len(run) + 1):
@@ -81,10 +104,33 @@ def names(text: str) -> set[str]:
     return out
 
 
+def _words(text: str) -> set[str]:
+    """The content words of a line: casefolded, 4+ characters, no stopword or number."""
+    return {w for m in _TOKEN.finditer(text) if len(w := m.group().casefold()) >= 4
+            and w not in _STOP and not w.isdigit() and not _HAN.search(w)}
+
+
+def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
+    """{word: the premise}: the content words of each live me/goals line that rests on a
+    premise of `ps` (`_why`), less the words its newer line still says. A plan sharing one rests
+    on that goal and so on the premise (job-to-goal-to-plan: "Staff promotion packet" once "I
+    work at Finly" changes and the goal "Get promoted to staff engineer at Finly" rests on it).
+    shortcut: one shared word, no stemming ("promoted" is not "promotion"); `guess` is the
+    sharper check when a model is warm."""
+    out: dict[str, dict] = {}
+    for p in ps:
+        for r in rows:
+            t = claims.bare(r["text"])
+            if r["page"] == GOALS and r["status"] == "live" and t != p["new"] and _why(p, t):
+                out |= {w: p for w in _words(t) - _words(p["new"] or "")}
+    return out
+
+
 def _has(text: str, name: str) -> bool:
     if _HAN.fullmatch(name):
         return name in text
-    return re.search(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", text) is not None
+    flags = re.I if name == name.casefold() else 0  # a casefolded pair or digits: any case
+    return re.search(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", text, flags) is not None
 
 
 def dropped(old: str, new: str | None) -> set[str]:
@@ -244,6 +290,13 @@ def pages(notes: dict, edges: list[tuple[str, str]], rows: list[dict], events,
         if why := next((w for p in ps if not (p["day"] and born.get(i, "") >= p["day"])
                         and (w := _why(p, text))), None):
             out[i] = why
+    gw = _goal_words(ps, rows) if GOALS in notes else {}  # a withheld goals page is none
+    for i, n in notes.items() if gw else ():
+        if n["kind"] == "track" and i not in out and status[i] not in ("done", "dropped"):
+            text = f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
+            if w := next((w for w in sorted(_words(text)) if w in gw and not (
+                    gw[w]["day"] and born.get(i, "") >= gw[w]["day"])), None):
+                out[i] = (f"me/{gw[w]['page']} changed", w)
     changed = {(p["page"], p["id"]) for p in ps}
     for (page, cid), ids in _guessed(events).items() if changed else ():
         for i in ids:  # by meaning, as `guess` recorded them when the line changed
