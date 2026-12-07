@@ -14,6 +14,7 @@ from keepfold import semantic
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_lifecycle.py"
 EXPECT = {"first", "in", "above", "has", "lacks", "absent", "empty", "stale", "asks", "canary",
           "gone"}
+TEAM_STEPS = {"grant", "ungrant", "plant", "forget", "move", "remove"}
 ALIAS = re.compile(r"\$\{?(\w+)")
 
 
@@ -33,7 +34,7 @@ def test_the_worlds_are_well_formed():
     worlds = b.load()
     qs = [q for w in worlds for q in w["questions"]]
     assert len(qs) >= 200 and len({q["id"] for q in qs}) == len(qs)
-    assert {q["stratum"] for q in qs} == set(b.STRATA) - {"permission"}  # its slot stays empty
+    assert {q["stratum"] for q in qs} == set(b.STRATA)
     assert {(q["lang"], q["script"]) for q in qs} == {
         ("en", "latin"), ("hi", "deva"), ("hi", "roman"), ("ml", "mlym"), ("ml", "roman"),
         ("zh", "hani")}
@@ -50,9 +51,25 @@ def test_the_worlds_are_well_formed():
         for q in w["questions"]:
             assert q["id"].startswith(w["world"].split("-")[0] + "-"), q["id"]
             assert q["ask"] in b.SURFACES and set(q["expect"]) <= EXPECT, q["id"]
-            assert set(q.get("pre", {})) <= EXPECT | {"q", "ask", "args"}, q["id"]
+            assert set(q.get("pre", {})) <= EXPECT | {"q", "ask", "args", "who"}, q["id"]
             assert q["expect"] and _aliases(q) <= defined, q["id"]
             assert q["ask"] not in ("recall", "prime") or q.get("q"), q["id"]
+    team = [w for w in worlds if w.get("team")]
+    perm = [q for w in team for q in w["questions"]]
+    assert team and {q["stratum"] for q in perm} == {"permission"}
+    assert len(perm) >= 20 and sum(len(q.get("askers", ["a", "b"])) for q in perm) >= 40
+    for w in team:
+        members = set(w["users"])
+        assert members >= {"a", "b"}, w["world"]
+        assert all(s["call"] in TEAM_STEPS for s in w["steps"]), w["world"]
+        assert {s["space"] for s in w["steps"] if "space" in s} <= set(w["spaces"]), w["world"]
+        assert {s["who"] for s in w["steps"] if "who" in s} <= members, w["world"]
+        for q in w["questions"]:
+            askers = set(q.get("askers", ["a", "b"]))
+            assert askers <= members and set(q["readers"]) <= askers, q["id"]
+            assert not askers - set(q["readers"]) or q["deny"], q["id"]  # a denied asker has text
+            assert q.get("pre", {}).get("who", "a") in members, q["id"]
+            assert q["ask"] != "read" or q["q"], q["id"]
     # every deletion world sweeps at least one canary from every store
     assert all(any(q["expect"].get("canary") for q in w["questions"]) for w in worlds
                if any(q["stratum"] == "deletion" for q in w["questions"]))
@@ -86,3 +103,22 @@ def test_the_harness_runs_a_five_question_slice(tmp_path):
     md = b.report(res)
     assert "| permission | 0 | slot: no team server yet |" in md and "| deletion | 1 |" in md
     assert "5 questions in 1 worlds" in md and "| fake | w1-del-01 | B-217 |" in md
+
+
+def test_the_team_world_leaks_nothing(tmp_path):
+    """The permission stratum with bm25 and one run: every paired question passes, 0 leaks."""
+    pytest.importorskip("keepfold_business")
+    b = _bench()
+    w = next(w for w in b.load(["w8"]))
+    rows = b.run_team_world(w, "bm25", None, tmp_path, runs=1)
+    assert len(rows) >= 20 and {r["stratum"] for r in rows} == {"permission"}
+    assert sum(r["leaks"] for r in rows) == 0
+    assert all(not r["pre"] and r["passes"] == r["runs"] for r in rows), [
+        (r["id"], r["pre"], r["why"]) for r in rows if r["pre"] or r["passes"] < r["runs"]]
+    s = b.summarise(rows)
+    assert s["stratum permission"]["leaks"] == 0 and s["stratum permission"]["pass^5"] == 1
+    md = b.report({"when": "now", "commit": "x", "platform": "p", "runs": 1, "models": ["bm25"],
+                   "worlds": [w], "results": [{"model": "bm25", "name": "bm25", "summary": s,
+                                               "rows": rows}]})
+    assert "slot" not in md and "| permission | 25 | 1.000 |" in md
+    assert "| bm25 | 25 | 50 | 0 |" in md  # 25 questions, 2 askers each, 1 run: 50 asks

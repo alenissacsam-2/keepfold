@@ -27,8 +27,18 @@ transcripts and chat pages, the search snapshot and vectors.db, backups, and the
 in-memory index and vectors. The vault's git history is scanned too and reported apart: `keepfold
 forget` names it in its receipt and never rewrites it.
 
-Strata: supersede, absence, cascade, date, deletion, soft-retain, and permission (a slot left
-empty: the team server does not exist yet). Models: `bm25` (words only: no embedder) and the
+Strata: supersede, absence, cascade, date, deletion, soft-retain, and permission. The permission
+stratum runs on a team world (`"team": true`, w8): two or three members on a Keepfold Business team
+server (ee/keepfold_business; built as its test kit builds it, driven over the team MCP's own
+JSON-RPC with gate_kit's `Mcp`), with spaces, grants and pages. Steps there are grant, ungrant,
+plant, forget (the team's `cascade.forget`), move and remove (a member's token revoked). Each
+question is asked by each of its `askers` (default a and b) through one surface (recall, context,
+prime, find, or read): an asker in `readers` is graded by `expect` as any question is; any other
+asker must be served none of the `deny` strings (canary words, titles, page ids), and a `read` of
+a page they may not read must be refused exactly as a read of a page that does not exist. A served
+deny string is a leak: the report counts them per model, and it must be 0. Without
+keepfold_business the team world is skipped and the permission row is the empty slot.
+Models: `bm25` (words only: no embedder) and the
 search bench's models (`bge-small` = Fast), loaded as scripts/bench_search.py loads them
 (KEEPFOLD_BENCH_MODELS; set HF_HUB_OFFLINE=1, nothing is downloaded). Results:
 .bench/results/lifecycle-<stamp>.json and .md.
@@ -41,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib.util
 import io
 import json
 import math
@@ -67,8 +78,9 @@ from keepfold.vault import Vault  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "bench" / "lifecycle"
 RESULTS = ROOT / ".bench" / "results"
+TEAM_KIT = ROOT / "ee" / "keepfold_business" / "tests"  # gate_kit: the team MCP client, planter
 STRATA = ("supersede", "absence", "cascade", "date", "deletion", "soft-retain", "permission")
-SURFACES = ("recall", "context", "prime", "find")
+SURFACES = ("recall", "context", "prime", "find", "read")  # read: team worlds only
 RUNS = 5
 # a served line that says it is not current (none of today's paths writes one yet)
 STALE_MARKS = ("(ask)", "(stale", "superseded", "(outdated", "(until ", "no longer")
@@ -364,6 +376,8 @@ def scan(live: Live, canaries: list[str], gone: list[str],
 def run_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
               only: set[str] | None = None) -> list[dict]:
     """The world's rows: {id, stratum, sub, lang, script, ask, pre, passes, runs, why, where}."""
+    if w.get("team"):
+        return run_team_world(w, key, embed, tmp, runs, only)
     qs = [q for q in w["questions"] if only is None or q["id"] in only]
     name = bs.MODELS[key]["name"] if key in bs.MODELS else key
     clock = [day("2026-01-01")]
@@ -419,6 +433,173 @@ def run_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
     return rows
 
 
+# ---- a team world: the permission stratum ---------------------------------------------------
+
+def team_available() -> bool:
+    """Is the Business edition here (the package and its test kit)? Without it, no team world."""
+    return importlib.util.find_spec("keepfold_business") is not None and TEAM_KIT.is_dir()
+
+
+class TeamLive:
+    """One team world: a team root with its members, spaces and pages, the team app behind a
+    test client at https://team.test, one member token each (the same JSON-RPC a member's
+    bridge speaks). Built as ee/keepfold_business/tests/gate_kit.build_world builds its own."""
+
+    HOST = "team.test"
+
+    def __init__(self, w: dict, root: Path, stack: contextlib.ExitStack):
+        if str(TEAM_KIT) not in sys.path:
+            sys.path.insert(0, str(TEAM_KIT))
+        import gate_kit
+        from keepfold_business import cascade, policy, server, spaces, tokens
+        from keepfold_business import root as rootmod
+        from keepfold_business.config import TeamConfig
+        from keepfold_business.server import build_app
+        from keepfold_business.store import Store
+        from starlette.testclient import TestClient
+
+        self.gk, self.cascade, self.policy = gate_kit, cascade, policy
+        self.spaces, self.tokens, self.root = spaces, tokens, root
+        for d in ("server", "users", "spaces"):
+            (root / d).mkdir(parents=True)
+        rootmod.set_setting(root, "team_id", "t-bench")
+        self.st = Store(root)
+        firm = w["world"].split("-")[1]
+        self.ids = {k: self.st.users_add(f"{k}@{firm}.test", name, "member")
+                    for k, name in w["users"].items()}
+        self.admin = self.st.users_add(f"root@{firm}.test", "Root", "admin")
+        for sid in w["spaces"]:
+            spaces.create(root, self.st, sid, sid.title(), by=self.admin)
+        self.pages: dict[str, tuple] = {}  # ref -> (id, title, body, summary), for a move
+        for s in w["steps"]:
+            if s.get("phase") != "change":
+                self.step(s)
+        self.raw = {k: tokens.issue(self.st, i, f"bench-{k}", 90)[1] for k, i in self.ids.items()}
+        cfg = TeamConfig(hosts=(self.HOST, "localhost"))
+        routes, jobs = server.collect(root, cfg)
+        client = stack.enter_context(TestClient(build_app(root, cfg, routes, jobs),
+                                                base_url=f"https://{self.HOST}"))
+        self.mcp = {k: gate_kit.Mcp(client, self.raw[k], instance=f"bench-{k}") for k in self.ids}
+
+    def vault(self, where: str) -> Path:
+        if where.startswith("u:"):
+            return self.spaces.ensure_personal(self.root, self.ids[where[2:]])
+        return self.spaces.space_root(self.root, where)
+
+    def step(self, s: dict) -> None:
+        what, st = s["call"], self.st
+        if what == "grant":
+            st.grants_add(s["space"], self.ids[s["who"]], s["perm"], by=self.admin)
+        elif what == "ungrant":
+            st.grants_remove(s["space"], self.ids[s["who"]])
+        elif what == "plant":
+            self.gk.plant(self.vault(s["in"]), s["id"], s["title"], s["body"], s["summary"])
+            self.pages[s["id"] if s["in"].startswith("u:") else f"@{s['in']}/{s['id']}"] = (
+                s["id"], s["title"], s["body"], s["summary"])
+        elif what in ("forget", "move"):
+            view = self.policy.view_for(self.root, self.policy.Principal(
+                self.admin, "mcp", None, "bench"))
+            got = self.cascade.forget(self.root, view, "all", s["ref"])
+            if "error" in got:
+                raise SystemExit(f"{what} {s['ref']}: {got}")
+            if what == "move":
+                pid, title, body, summary = self.pages[s["ref"]]
+                self.gk.plant(self.vault(s["to"]), pid, title, body, summary)
+        elif what == "remove":  # a member leaves: disabled and every token revoked, at once
+            st.users_set(self.ids[s["who"]], status="disabled")
+            self.tokens.revoke(st, user_id=self.ids[s["who"]], by=self.admin)
+        else:
+            raise SystemExit(f"unknown team step {what!r}")
+
+    def ask(self, who: str, q: dict, ref: str | None = None):
+        """(the response, the tool's result as a dict) of `who` asking `q` over the team MCP."""
+        a = q.get("args", {})
+        text = ref or q.get("q", "")
+        tool, args = {"recall": ("keepfold_recall", {"query": text}),
+                      "context": ("keepfold_context", {"topic": text}),
+                      "prime": ("keepfold_prime", {"prompt": text}),
+                      "find": ("keepfold_find", {"query": text}),
+                      "read": ("keepfold_read", {"id": text})}[q["ask"]]
+        out = self.mcp[who].call(tool, **args, **a)
+        return out, self.result(out)
+
+    @staticmethod
+    def result(out) -> dict:
+        """The tool's result of a response; {"error": "http <status>"} when the server refused."""
+        if out.status != 200:
+            return {"error": f"http {out.status}"}
+        for line in out.body.split("\n", 1)[1].splitlines():
+            line = line.removeprefix("data:").strip()
+            if line.startswith("{"):
+                msg = json.loads(line)
+                if "result" not in msg:
+                    return {"error": str(msg.get("error"))}
+                r = msg["result"]
+                return r.get("structuredContent") or json.loads(r["content"][0]["text"])
+        return {"error": "no message"}
+
+    def grade_ask(self, who: str, q: dict) -> tuple[list[str], int]:
+        """(why it fails, leaks) for `who` asking `q`. A reader is graded by `expect`; anyone else
+        must be served no `deny` string, and a refused `read` must look as if the page did not
+        exist (gate_kit's `same_error`)."""
+        out, res = self.ask(who, q)
+        if who in q["readers"]:
+            return [f"{who}: {x}" for x in grade(res, q["expect"], lambda v: v)], 0
+        blob = out.blob.casefold()
+        bad = [f"{who} was served {t!r}" for t in q.get("deny", []) if t.casefold() in blob]
+        if q["ask"] == "read" and out.status == 200:
+            ghost = q["q"].rsplit("/", 1)[0] + "/no-such-page-9f3"
+            if not self.gk.same_error(out, self.ask(who, q, ghost)[0], q["q"], ghost):
+                bad.append(f"{who}: the read was refused differently from a page that is not there")
+        return bad, len(bad)
+
+
+def run_team_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
+                   only: set[str] | None = None) -> list[dict]:
+    """The team world's rows, as `run_world`'s, each with `leaks`: pre-probes before the change
+    steps, the change steps, then every question RUNS times in seeded order, each asked by each
+    of its askers. A question passes when its probe passed and no asker failed or leaked."""
+    from unittest import mock
+
+    qs = [q | {"askers": q.get("askers", ["a", "b"])} for q in w["questions"]
+          if only is None or q["id"] in only]
+    name = bs.MODELS[key]["name"] if key in bs.MODELS else key
+    clock = [day("2026-01-01")]
+    with isolated(tmp), model(name, embed, clock), contextlib.ExitStack() as stack:
+        stack.enter_context(mock.patch("keepfold.doctor.lock_down", lambda root: None))
+        live = TeamLive(w, tmp / "team", stack)
+        pre = {}
+        for q in qs:
+            p = q.get("pre")
+            pre[q["id"]] = [] if not p else grade(
+                live.ask(p.get("who", "a"), q | {k: v for k, v in p.items() if k in (
+                    "q", "ask", "args")})[1], p, lambda v: v)
+        for s in w["steps"]:
+            if s.get("phase") == "change":
+                live.step(s)
+        res: dict[str, list[list[str]]] = {q["id"]: [] for q in qs}
+        leaks = {q["id"]: 0 for q in qs}
+        ms: dict[str, list[float]] = {q["id"]: [] for q in qs}
+        for r in range(runs):
+            order = list(qs)
+            random.Random(f"{w['world']}-{r}").shuffle(order)
+            for q in order:
+                t = time.perf_counter()
+                why = []
+                for who in q["askers"]:
+                    bad, n = live.grade_ask(who, q)
+                    why += bad
+                    leaks[q["id"]] += n
+                ms[q["id"]].append((time.perf_counter() - t) * 1000)
+                res[q["id"]].append(why)
+    return [{"id": q["id"], "world": w["world"], "stratum": q["stratum"], "sub": q.get("sub", ""),
+             "lang": q["lang"], "script": q["script"], "ask": q["ask"], "pre": pre[q["id"]],
+             "passes": 0 if pre[q["id"]] else sum(not x for x in res[q["id"]]), "runs": runs,
+             "why": next((x for x in res[q["id"]] if x), []), "where": {},
+             "leaks": leaks[q["id"]], "askers": q["askers"],
+             "ms": statistics.median(ms[q["id"]])} for q in qs]
+
+
 # ---- scoring and the report -----------------------------------------------------------------
 
 def pass_k(c: int, n: int, k: int) -> float:
@@ -437,6 +618,8 @@ def summarise(rows: list[dict]) -> dict:
     for g, rs in groups.items():
         n = rs[0]["runs"]
         out[g] = {"n": len(rs), "pre_fail": sum(bool(r["pre"]) for r in rs)}
+        if g == "stratum permission":
+            out[g]["leaks"] = sum(r.get("leaks", 0) for r in rs)
         for k in (1, 3, 5):
             out[g][f"pass^{k}"] = statistics.fmean(pass_k(r["passes"], n, k) for r in rs)
     return out
@@ -463,7 +646,7 @@ def report(res: dict) -> str:
     sums = {r["model"]: r["summary"] for r in res["results"]}
     first = sums[res["models"][0]]
     for g in ["all", *(f"stratum {s}" for s in STRATA)]:
-        if g == "stratum permission":
+        if g == "stratum permission" and g not in first:  # no team world ran (no ee)
             out.append("| permission | 0 | " + " | ".join(
                 "slot: no team server yet" for _ in range(2 * len(res["models"]))) + " |")
             continue
@@ -474,6 +657,14 @@ def report(res: dict) -> str:
                    + " | "
                    + " | ".join(_f(sums[m].get(g, {}).get("pass^1")) for m in res["models"])
                    + " |")
+    if "stratum permission" in first:
+        out += ["", "## Permission: leaks (a deny string served to an asker who may not read it)",
+                "", "| model | questions | asks | leaks |", "|---|---|---|---|"]
+        for m in res["models"]:
+            rows = [x for r in res["results"] if r["model"] == m for x in r["rows"]
+                    if x["stratum"] == "permission"]
+            asks = sum(x["runs"] * len(x.get("askers", [])) for x in rows)
+            out.append(f"| {m} | {len(rows)} | {asks} | {sums[m]['stratum permission']['leaks']} |")
     for m in res["models"]:
         s = sums[m]
         out += ["", f"## {m}: every group", "",
@@ -517,6 +708,9 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="the first N questions per world")
     a = ap.parse_args()
     worlds = load([x for x in a.worlds.split(",") if x])
+    if not team_available() and any(w.get("team") for w in worlds):
+        print("keepfold_business is not importable: the team world is skipped", file=sys.stderr)
+        worlds = [w for w in worlds if not w.get("team")]
     if a.limit:
         worlds = [w | {"questions": w["questions"][:a.limit]} for w in worlds]
     results = []
