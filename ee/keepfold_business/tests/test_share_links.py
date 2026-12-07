@@ -129,13 +129,17 @@ def test_one_cache_control_and_one_referrer_policy_whoever_sets_them(w, https_ap
         assert r.headers.get_list("cache-control") == ["no-store"]
         assert r.headers.get_list("referrer-policy") == ["no-referrer"]
         assert len(r.headers.get_list("content-security-policy")) == 1
-    own = {"Cache-Control": "private", "referrer-policy": "same-origin", "x-own": "1"}
+    own = {"Cache-Control": "private", "referrer-policy": "same-origin", "x-own": "1",
+           "Content-Security-Policy": "default-src *", "X-Frame-Options": "ALLOWALL"}
     c = https_app([Route("/own", lambda r: PlainTextResponse("x", headers=own)),
                    Route("/plain", lambda r: PlainTextResponse("x"))])
-    r = c.get("/own")  # a route's own header stays as it set it; the missing ones are added
+    guard = c.get("/plain").headers
+    r = c.get("/own")  # cache-control and referrer-policy stay as the route set them
     assert r.headers.get_list("cache-control") == ["private"]
     assert r.headers.get_list("referrer-policy") == ["same-origin"] and r.headers["x-own"] == "1"
-    assert len(r.headers.get_list("content-security-policy")) == 1
+    # a route can never loosen the CSP or the frame rule: the guard's values replace its own
+    assert r.headers.get_list("content-security-policy") == [guard["content-security-policy"]]
+    assert r.headers.get_list("x-frame-options") == ["DENY"]
     r = c.get("/plain")
     assert r.headers.get_list("cache-control") == ["no-store"]
     assert r.headers.get_list("referrer-policy") == ["no-referrer"]

@@ -42,6 +42,7 @@ HEADERS = {
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
 }
+PINNED = {k.encode() for k in HEADERS} - {b"cache-control", b"referrer-policy"}
 
 
 @dataclass(frozen=True)
@@ -84,8 +85,10 @@ class _Guard:
             nonlocal started, status
             if msg["type"] == "http.response.start":
                 started, status = True, msg["status"]
-                h = list(msg.get("headers", []))  # ASGI names are bytes: compare bytes to bytes
-                have = {k.lower() for k, _ in h}  # a header the route set itself stays as it is
+                # ASGI names are bytes: compare bytes to bytes. A route may set its own
+                # cache-control or referrer-policy; the other guard headers always win.
+                h = [(k, v) for k, v in msg.get("headers", []) if k.lower() not in PINNED]
+                have = {k.lower() for k, _ in h}
                 msg = {**msg, "headers": h + [(k.encode(), v.encode()) for k, v in HEADERS.items()
                                               if k.encode() not in have]}
             await send(msg)
