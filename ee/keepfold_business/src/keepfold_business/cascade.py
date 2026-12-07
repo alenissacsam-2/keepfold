@@ -225,8 +225,8 @@ def set_hold(root, store, space_id, on: bool, reason: str | None, by: str) -> di
     """Put a shared space on legal hold, or lift it (R24). The caller has checked `by` is an
     admin. While held: retention and the //forget sweep skip the space, a forget of a page in it
     is refused, and `remove_user` keeps that person's proposals there. A personal space cannot be
-    held. `reason` (needed to set, cut to 200 characters) is stored with the space and recorded in
-    the `hold.set` / `hold.clear` audit record; never page text."""
+    held. `reason` (needed to set, at most 200 characters) is kept on the space; the `hold.set` and
+    `hold.clear` records carry it only as audit redacts free text (its length), never page text."""
     row = store.spaces_get(space_id) if isinstance(space_id, str) else None
     if isinstance(space_id, str) and space_id.startswith("u-"):
         return {"error": "personal_space", "message": "A personal space cannot be put on hold."}
