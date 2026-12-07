@@ -64,6 +64,8 @@ eval_app = typer.Typer(help="Measure ranking on logged usage; bare `keepfold eva
 app.add_typer(eval_app, name="eval")
 topics_app = typer.Typer(no_args_is_help=True, help="The topic tree: hubs, filing, rebuilds.")
 app.add_typer(topics_app, name="topics")
+index_app = typer.Typer(no_args_is_help=True, help="The search index file (.keepfold/index.db).")
+app.add_typer(index_app, name="index")
 
 VaultOpt = Annotated[Path | None, typer.Option(
     "--vault", envvar="KEEPFOLD_VAULT", help="Vault path; else KEEPFOLD_VAULT, else "
@@ -500,7 +502,10 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
             "each check's state, no paths, names or notes.")] = False,
         fix_permissions: Annotated[bool, typer.Option(
             "--fix-permissions", help="Let only you (on Windows also SYSTEM and "
-            "Administrators) open the vault folder.")] = False) -> None:
+            "Administrators) open the vault folder.")] = False,
+        deep: Annotated[bool, typer.Option(
+            "--deep", help="Also check the search index file from end to end (SQLite and "
+            "full-text integrity): slow on a big vault.")] = False) -> None:
     """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
     then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
     (keepfold.redteam) instead. --report: the details for a bug report. --fix-permissions:
@@ -548,6 +553,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
                     doctor_mod.check_id_clashes(root),
                     doctor_mod.check_sync_copies(root), *doctor_mod.check_damaged_stores(root),
+                    *doctor_mod.check_index_store(root, deep),
                     doctor_mod.check_contract_size(root), doctor_mod.check_claims(root),
                     doctor_mod.check_kill(root), doctor_mod.check_me_pages(root),
                     doctor_mod.check_private_browse_git(root),
@@ -568,6 +574,24 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
     typer.echo("\n" + "\n".join(doctor_mod.connects()))
     if any(r[0] == "FAIL" for r in results):
         raise typer.Exit(1)
+
+
+@index_app.command("rebuild")
+@_errors
+def index_rebuild(vault: VaultOpt = None, vectors: Annotated[bool, typer.Option(
+        "--vectors", help="Also delete the float16 vector files (.keepfold/vectors/*.f16) and "
+        "make them again from vectors.db (no model is needed).")] = False) -> None:
+    """Delete the search index file (index.db, its -wal and -shm, quarantined copies, an old JSON
+    snapshot) and build it again from your pages. The index is a cache: your pages and events are
+    never touched. A brain running for the vault is asked to let go of the file first."""
+    from keepfold import index_admin
+
+    v = _vault(vault, upgrade=False)
+    seams.check(v.root, "write")
+    got = index_admin.rebuild(v, vectors)
+    typer.echo(f"search index built again: {got['pages']} pages")
+    if vectors:
+        typer.echo(f"vector files made again: {got['vectors']}")
 
 
 MOVED = {"nothing": "nothing to move", "done": "done", "both": "both folders exist",

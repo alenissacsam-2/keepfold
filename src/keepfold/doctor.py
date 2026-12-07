@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 from keepfold import claims, share
@@ -631,6 +632,85 @@ def check_damaged_stores(root: Path) -> list[tuple[str, str, str, str]]:
              "-wal file), set them aside and started fresh ones: search vectors are built "
              "again, chats are read again. Delete the copies (with their -wal and -shm files) "
              "once recall and chat import work again.")]
+
+
+STORE_FIX = "Run `keepfold index rebuild` to build it again from your pages."
+
+
+def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, str, str]]:
+    """R71: the search index file (.keepfold/index.db) in rows: its mode (on disk, or in memory
+    and why), a WARN when the vault sits on a network share or in a synced folder (SQLite's WAL
+    cannot be trusted there, so the store runs from memory and builds again at every start),
+    leftover copies of a damaged file (they hold note text) and old generations of the vector
+    files a program kept mapped; with `deep` the file's integrity (SQLite's check and FTS5's,
+    which read it all). Opens no file but to read it, makes none."""
+    from keepfold import index_ro, sync_copies
+    from keepfold.index_store import IndexStore
+
+    name, root = "Search index store", Path(root)
+    store = IndexStore(Vault(root))  # decides the mode from the folder; opens no file
+    file = root / ".keepfold" / index_ro.DB_FILE
+    rows = []
+    if store.mode == "memory":
+        env = os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory"
+        net = str(store.why_memory).startswith("the vault is on")  # index_store.network_reason
+        rows.append(("PASS" if env else "WARN", name,
+                     f"memory ({store.why_memory}): the index is built again at every start",
+                     "" if env else "Keep the vault on a local, unsynced folder to get the "
+                     "persistent index." if net else "Free disk space or give the folder write "
+                     "access to get the persistent index."))
+    else:
+        detail = "on disk, not built yet (made at first use)"
+        if (con := index_ro.connect(root)) is not None:
+            with closing(con):
+                n = con.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
+                done = con.execute("SELECT v FROM meta WHERE k = 'complete'").fetchone()
+            detail = (f"on disk, {file.stat().st_size // 1024:,} KB, {n} pages"
+                      + ("" if done and done[0] == "1" else " (first build not finished: it "
+                         "continues at the next start)"))
+            rows.append(("PASS", name, detail, ""))
+        elif file.is_file():
+            rows.append(("WARN", name, "the index file cannot be read", STORE_FIX))
+        else:
+            rows.append(("PASS", name, detail, ""))
+        if service := sync_copies.sync_service(root):
+            rows.append(("WARN", name, f"the index file sits in {service}'s folder",
+                         "A sync tool can copy the file apart from its -wal and corrupt it: move "
+                         "the vault out of the synced folder, or set KEEPFOLD_INDEX=memory."))
+    if bad := sorted(p.name for p in file.parent.glob(f"{index_ro.DB_FILE}.bad-*")):
+        rows.append(("WARN", "Copies of a damaged search index", ", ".join(bad),
+                     "They hold note text and are deleted at the next start; "
+                     "`keepfold index rebuild` deletes them now."))
+    if left := _vector_leftovers(root):
+        rows.append(("WARN", "Old vector files", ", ".join(left),
+                     "A program kept an old generation mapped when it was replaced; it goes at "
+                     "the next search, or run `keepfold index rebuild --vectors`."))
+    if deep and store.mode == "disk" and file.is_file():
+        try:
+            ok = store.integrity()
+        except sqlite3.Error:
+            ok = False
+        finally:
+            store.release()
+        rows.append(("PASS", "Search index integrity", "SQLite and full-text checks passed", "")
+                    if ok else ("FAIL", "Search index integrity", "the index file is damaged",
+                                STORE_FIX))
+    return rows
+
+
+def _vector_leftovers(root: Path) -> list[str]:
+    """Names of the vector files' generations the stores no longer use (`Matrix.leftovers`)."""
+    try:
+        from keepfold import semantic, vecmap
+    except ImportError:  # numpy is missing: nothing was mapped
+        return []
+    out = []
+    for p in semantic.stores(root):
+        try:
+            out += [f.name for f in vecmap.Matrix(p, 0).leftovers()]  # not `open`: no sweep
+        except (sqlite3.Error, OSError):
+            continue
+    return out
 
 
 def check_id_clashes(root: Path) -> tuple[str, str, str, str]:
