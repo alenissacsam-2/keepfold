@@ -518,8 +518,8 @@ class Vault:
         browse/sites/<category>/) except its private/ subfolder, which is never entered."""
         if not seams.allowed(self.root, "read"):
             return
-        deep = kind == "browse"
-        hidden = os.path.normcase(self.root / PRIVATE_BROWSE_DIR)
+        deep, normcase = kind == "browse", os.path.normcase
+        hidden = normcase(self.root / PRIVATE_BROWSE_DIR)
         todo = [str(self.root / d) for d in reversed(
             (self.KIND_DIRS[kind],) if deep else self.dirs(kind))]
         while todo:
@@ -530,7 +530,8 @@ class Vault:
                 continue
             sub = []
             for e in entries:
-                if os.path.normcase(e.name).endswith(".md"):  # as glob: any case on Windows
+                # as glob: any case on Windows; a plain ".md" skips normcase (50k files a scan)
+                if e.name.endswith(".md") or normcase(e.name).endswith(".md"):
                     yield e
                 if deep and e.is_dir(follow_symlinks=False) and os.path.normcase(
                         e.path) != hidden:

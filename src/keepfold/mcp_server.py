@@ -57,6 +57,7 @@ from keepfold.catalog import Catalog, slugify
 from keepfold.catalog import sync as catalog_sync
 from keepfold.events import live, local_day, norm_answer
 from keepfold.index import Index, _wrap
+from keepfold.index_store import IndexStore
 from keepfold.mcp_adapter import (
     add_contract,
     add_instructions,
@@ -85,6 +86,8 @@ WARM_EMBEDDER = True  # load the embedding model after the handshake (tests: off
 # pages), unless a file was written through this process since: an outside edit (Obsidian)
 # shows at most this late (tests: 0, conftest, as they write pages directly)
 RESCAN_S = 1.5
+_SEEN_AT: dict[tuple[str, str], float] = {}  # (vault, client) -> monotonic time of its SEEN write
+SCAN_MARK = 3  # how many leading parts of Keepfold._rescan_mark decide that files are rescanned
 ELICIT_WAIT = 120  # seconds the yes/no dialog of a confirmed claim waits for the user's click
 QUIZ_MAX = 20
 WHY_MAX = 200
@@ -640,7 +643,6 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._chat: tuple[str, float] | None = None  # the live chat log: (id, monotonic last)
         self._chat_last: dict[str, str] = {}  # live chat id -> its last user turn logged
         self._chat_served: dict[str, set[str]] = {}  # G3: live chat id -> claim ids served
-        self._seen_at: dict[str, float] = {}  # client -> monotonic time of its SEEN write
         self._reset()
 
     def _thread_ctx(self) -> contextvars.Context | None:
@@ -657,10 +659,14 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
     def _build_index(self) -> None:
         try:
             mark = self._rescan_mark()  # taken before the scan: a write during the build rescans
+            store = IndexStore.open(self.vault)
+            scan = self._scan_due(store, mark)  # another client's core may have scanned just now
             self._index = Index(self.vault, self.catalog, planner.current_states(
                 self.vault, local_day(self._now()), self.catalog)[0],
-                withhold=self._index_withheld)
-            self._rescanned = (time.monotonic(), mark)  # the build just scanned
+                withhold=self._index_withheld, scan=scan)
+            if scan:
+                store.scanned = (time.monotonic(), mark[:SCAN_MARK])  # the build just scanned
+            self._settled = mark  # what this core's view is settled for
         except BaseException as e:  # re-raised on first use, on the caller's thread
             self._index_error = e
         finally:
@@ -886,15 +892,15 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
     def _seen(self, client: str) -> None:
         """The last time each client called, for `keepfold doctor`: one file per client under
         SEEN (the client's name; its mtime is the call), rewritten at most once a minute."""
-        now = time.monotonic()
-        if now - self._seen_at.get(client, -SEEN_EVERY) < SEEN_EVERY:
+        now, key = time.monotonic(), (str(self.vault.root), client)
+        if now - _SEEN_AT.get(key, -SEEN_EVERY) < SEEN_EVERY:  # any core of this process
             return
-        self._seen_at[client] = now
+        _SEEN_AT[key] = now
         try:
             self.vault.write_text(self.vault.root / SEEN / f"{slugify(client)[:60] or 'x'}.txt",
                                   render.plain(client, 100) + "\n")
         except (OSError, VaultError):  # a busy vault only delays the mark
-            self._seen_at.pop(client, None)
+            _SEEN_AT.pop(key, None)
 
     def _chat_log(self, user: str, gist: str = "", chat=None, new: bool = False) -> str | None:
         """Log one user turn (and `gist`, the answer before it) in this chat's live log
@@ -1047,11 +1053,24 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.index.day = local_day(self._now())
         self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
         mark = self._rescan_mark()
-        last = getattr(self, "_rescanned", None)
-        if last is not None and last[1] == mark and time.monotonic() - last[0] < RESCAN_S:
-            return
-        self.index.refresh()
-        self._rescanned = (time.monotonic(), mark)
+        store = self.index._store
+        if self._scan_due(store, mark):
+            self.index.refresh()
+            store.scanned = (time.monotonic(), mark[:SCAN_MARK])
+        elif getattr(self, "_settled", None) != mark:  # no scan, but what this core's view
+            self.index.refresh(scan=False)  # hides (its client, role, the profile) has changed
+        self._settled = mark
+
+    @staticmethod
+    def _scan_due(store: IndexStore, mark: tuple) -> bool:
+        """Is a stat scan of the page files due? Not when the shared store was scanned less than
+        RESCAN_S ago, by this core or another client's, under the same first SCAN_MARK parts of
+        `_rescan_mark` (a write through this process, the profile file, the local-model flag).
+        The rest of the mark is the view's own: a client, a role or a profile changes what the
+        view hides, not what is on disk."""
+        last = store.scanned
+        return not (last is not None and last[1] == mark[:SCAN_MARK]
+                    and time.monotonic() - last[0] < RESCAN_S)
 
     def _quiet(self) -> dict[str, float]:
         """Recall weights of harvested chats and their folded copies (harvest.quiet)."""

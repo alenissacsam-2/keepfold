@@ -396,7 +396,7 @@ class Index:
     has a store of its own, in memory."""
 
     def __init__(self, vault: Vault, catalog, states: Mapping[str, Any] | None = None,
-                 withhold=None, save: bool = True):
+                 withhold=None, save: bool = True, scan: bool = True):
         self.vault = vault
         self.save = save
         # (this index) -> ids this view never shows, like private ones: a non-owner server's me/
@@ -419,7 +419,7 @@ class Index:
         self._saved_gen: int | None = None  # the store's gen when this view last wrote the snapshot
         self._pcache: tuple[tuple[int, int], frozenset[str]] | None = None
         self._memo: dict[str, tuple[int, Any]] = {}
-        n = self.refresh()
+        n = self.refresh(scan)  # scan=False: the caller knows the store was scanned a moment ago
         if self._ok() and not n:  # nothing changed since the store was opened: as saved
             self._store.rows()
             self._opened_gen = self._store.gen
@@ -489,8 +489,10 @@ class Index:
             db.execute(f"CREATE TEMP TABLE IF NOT EXISTS {self._wname}"
                        "(id TEXT PRIMARY KEY) WITHOUT ROWID")
             db.execute(f"DELETE FROM temp.{self._wname}")
-            db.executemany(f"INSERT OR IGNORE INTO temp.{self._wname} VALUES (?)",
-                           [(i,) for i in self._withheld])
+            # one JSON array, not a row per id: a core-only client withholds every page (50k
+            # ids: executemany took 0.2-0.4 s, json_each about a tenth of that)
+            db.execute(f"INSERT OR IGNORE INTO temp.{self._wname} SELECT value FROM json_each(?)",
+                       (json.dumps(sorted(self._withheld)),))  # sorted: appends
             self._wbuilt = self._wver
         return f" AND {col} NOT IN (SELECT id FROM temp.{self._wname})"
 

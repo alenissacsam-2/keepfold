@@ -294,9 +294,17 @@ class IndexStore:
         self._p_stat: dict[Path, tuple[int, int]] = {}
         self._id_p: dict[str, Path] = {}
         self._pend_files: dict[str, tuple[str, int, int] | None] = {}
+        # rowid -> id of every page row (`rowid_ids`), kept level with the writes: a rowid the
+        # open transaction wrote waits in `_pend_rid` (None: dropped) until it commits
+        self._rid: dict[int, str] | None = None
+        self._pend_rid: dict[int, str | None] = {}
         self._memos: dict[str, tuple[int, Any]] = {}
         self._depth = 0
         self._dirty: set[Path] = set()
+        # (monotonic time, the server's scan mark) of the last full stat scan a server's view of
+        # this store ran; the next view within RESCAN_S under the same mark skips its own
+        # (mcp_server.Keepfold._scan_due). Cleared with the maps: a reopened store is scanned.
+        self.scanned: tuple[float, tuple] | None = None
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
@@ -415,6 +423,8 @@ class IndexStore:
     def _reset_maps(self) -> None:
         """Forget the process-wide maps (rows, markers, files, memos): the next use loads them."""
         self._rows, self._pending, self._pend_files = None, {}, {}
+        self._rid, self._pend_rid = None, {}
+        self.scanned = None
         self._marks, self._memos = {}, {}
         self._p_id, self._p_stat, self._id_p = None, {}, {}
 
@@ -562,13 +572,13 @@ class IndexStore:
             except BaseException:
                 with contextlib.suppress(sqlite3.Error):
                     self.db.execute("ROLLBACK")
-                self._pending, self._pend_files = {}, {}
+                self._pending, self._pend_files, self._pend_rid = {}, {}, {}
                 self.gen = gen0
                 raise
             finally:
                 self._depth = 0
             self._apply(self._pending, self._pend_files)
-            self._pending, self._pend_files = {}, {}
+            self._pending, self._pend_files, self._pend_rid = {}, {}, {}
 
     def _apply(self, pending: dict, files: dict) -> None:
         """Take a committed transaction's changes into the process-wide maps (those loaded)."""
@@ -583,6 +593,12 @@ class IndexStore:
                 else:
                     self._rows.pop(id, None)
                     self._marks[id] = ch[0]
+        if self._rid is not None:
+            for rowid, id in self._pend_rid.items():
+                if id is None:
+                    self._rid.pop(rowid, None)
+                else:
+                    self._rid[rowid] = id
         if self._p_id is not None:
             for rel, ch in files.items():
                 if ch is None:
@@ -679,6 +695,7 @@ class IndexStore:
             if old is not None:
                 c.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
             self._pend_files[rel] = (note.id, mtime_ns, size)
+            self._pend_rid[rowid] = note.id
             if d is None:
                 self._pending[note.id] = (state, None)
                 return rowid
@@ -725,6 +742,7 @@ class IndexStore:
                 self._set_meta("gone_floor", str(max(0, gen - GONE_KEEP)))
             self._pending[old[1]] = (DROPPED, None)
             self._pend_files[rel] = None
+            self._pend_rid[old[0]] = None
             return old[1]
 
     # ---- reading the store ------------------------------------------------------------
@@ -752,15 +770,17 @@ class IndexStore:
         self._seen = (int(self._meta("gen") or 0), self._meta("epoch") or "",
                       db.execute("PRAGMA data_version").fetchone()[0])
         self.gen = self._seen[0]
-        self._memos = {"rowids": (self.gen, rid)}  # the load walked every row already
+        self._rid = rid  # the load walked every row already
 
     def rowid_ids(self, fresh: bool = False) -> Mapping[int, str]:
-        """rowid -> id of every page row (the rowid the search tables carry), one per
-        generation (`fresh`: read again, for a rowid the map lacks); read it, never change it."""
-        self.rows()
-        if fresh:
-            self._memos.pop("rowids", None)
-        return self._memo("rowids", lambda: dict(self.db.execute("SELECT rowid, id FROM pages")))
+        """rowid -> id of every page row (the rowid the search tables carry), one per process,
+        updated in place by a write (`fresh`: read again, for a rowid the map lacks); read it,
+        never change it."""
+        with self.lock:
+            self.rows()
+            if fresh or self._rid is None:
+                self._rid = dict(self.db.execute("SELECT rowid, id FROM pages"))
+            return self._rid
 
     def markers(self) -> dict[str, int]:
         """id -> state of the private (1) and hidden-by-parent (2) pages (a copy)."""
@@ -930,12 +950,15 @@ class IndexStore:
                 changed.add(id)
                 self._rows.pop(id, None)
                 self._marks.pop(id, None)
+                self._rid = None  # a tombstone does not carry the rowid
                 if self._p_id is not None and (path := self._id_p.pop(id, None)) is not None:
                     self._p_id.pop(path, None)
                     self._p_stat.pop(path, None)
             for r in self.db.execute("SELECT id, state, kind, title, fields, body, rel, "
-                                     "mtime_ns, size FROM pages WHERE gen > ?", (seen,)):
+                                     "mtime_ns, size, rowid FROM pages WHERE gen > ?", (seen,)):
                 changed.add(r[0])
+                if self._rid is not None:
+                    self._rid[r[9]] = r[0]
                 if r[1] == OPEN:
                     self._rows[r[0]] = {"kind": r[2], "title": r[3],
                                         "fields": json.loads(r[4]), "body": r[5]}
