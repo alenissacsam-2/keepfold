@@ -33,7 +33,7 @@ from keepfold_business.store import Store
 log = logging.getLogger(__name__)
 GONE = ("disabled", "deleted")
 FORGET_REASONS = ("asked", "legal", "mistake", "retention", "other")  # codes, never free text
-QUOTES = ("Too short","Your own pages that still mention it", "Every mention of")
+QUOTES = ("Too short", "Your own pages that still mention it", "Every mention of")
 RETENTION_PAGES = 100  # pages one pass removes from one space; the next pass carries on
 FORGET_EVERY, RETENTION_EVERY, EXPORTS_EVERY = 3600.0, 21600.0, 3600.0
 
