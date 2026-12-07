@@ -4,6 +4,8 @@ another's personal space or a space outside their View, and every unknown denies
 from __future__ import annotations
 
 import dataclasses
+import os
+from pathlib import Path
 
 import kit
 import pytest
@@ -132,3 +134,26 @@ def test_expired_license_closes_spaces_and_keeps_personal(team, monkeypatch):
     with seams.acting_as(kit.caller(root, a)):
         assert reads(roots[a]) and writes(roots[a])
         assert not reads(roots["hr"]) and not writes(roots["hr"])
+
+
+def test_allows_answers_a_root_in_another_letter_case_as_the_path_compare_did(tmp_path):
+    """Windows paths compare case-blind, but a space id is a name: the cached sets answer a root
+    spelled in another case exactly as the per-ask `Path` compare did before they were kept."""
+    r = tmp_path.resolve()
+    me = caller(view(r, read={"hr", "ops"}, write={"ops"}))
+    v = me.view
+
+    def before(root, mode):  # Filter.allows as it was
+        root = Path(root)
+        return root == v.personal or (root.parent == v.personal.parent.parent / "spaces"
+                                      and root.name in (v.read if mode == "read" else v.write))
+
+    up = Path(str(r).swapcase())
+    roots = [r / "SPACES" / "hr", r / "Spaces" / "ops", r / "spaces" / "HR", r / "spaces" / "Ops",
+             up / "spaces" / "hr", up / "SPACES" / "ops", Path(str(v.personal).upper()),
+             Path(str(v.personal).lower()), r / "spaces" / "legal"]
+    for root in roots:
+        for mode in ("read", "write"):
+            assert F.allows(root, mode, me) is before(root, mode), (root, mode)
+    assert F.allows(r / "SPACES" / "hr", "read", me) is (os.name == "nt")  # the dir is not a name
+    assert F.allows(r / "spaces" / "HR", "read", me) is False  # the sid is
