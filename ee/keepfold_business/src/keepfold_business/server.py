@@ -57,7 +57,8 @@ class Job:
 def pinned_config(root: Path, cfg: TeamConfig) -> dict:
     """The config every request and job runs under (design §1.2): git off, imports and the night
     pass off, a `vault:` key naming the team root so `cli._init` never moves the service
-    account's `~/.keepfold` pointer. ID masking has no switch: it stays on."""
+    account's `~/.keepfold` pointer. ID masking for serving has no switch: it stays on
+    (intake masking of shared-space writes follows team.yaml `privacy`, see `queue._hide`)."""
     return {"vault": str(root), "git": {"enabled": bool(cfg.git), "private_browsing": False},
             "app": {"night": False, "warm_hook": False, "update_check": False},
             "browse": {"cloud_processing": False}}
