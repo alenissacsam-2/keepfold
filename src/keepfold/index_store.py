@@ -53,6 +53,7 @@ RACY_NS = 2_000_000_000  # git's racily-clean rule: a stat this close to the sca
 BATCH = 500  # pages a bulk sync commits at once (each page still lands whole)
 PARALLEL_MIN = 500  # pages to (re)parse before a sync uses worker processes (tests lower it)
 GONE_KEEP = 10_000  # tombstones kept for other processes
+MMAP_BYTES = 1 << 30  # reads of the file map it (no copy per page): a broad match reads thousands
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
 DROPPED = -1  # a pending row-map change: the page is gone
 HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide planner.hidden
@@ -355,6 +356,8 @@ class IndexStore:
                 db.execute("PRAGMA journal_mode=WAL")
             db.execute("PRAGMA synchronous=NORMAL")
             db.execute("PRAGMA secure_delete=ON")
+            if self.path is not None:
+                db.execute(f"PRAGMA mmap_size={MMAP_BYTES}")
             db.execute("PRAGMA foreign_keys=OFF")
             have = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone()
             if have:
@@ -1101,14 +1104,14 @@ class IndexStore:
         drops: list[str] = []
         if full:
             seen = self._scan()
-            stored = {r[0]: r[1:] for r in db.execute(
+            stored = {r[0]: r for r in db.execute(
                 "SELECT rel, mtime_ns, size, confirmed FROM pages")}
             drops = [rel for rel in stored if rel not in seen]
             self._bad = {r: st for r, st in self._bad.items() if r in seen}
             for rel, (kind, mt, sz, p) in seen.items():
                 row = stored.get(rel)
-                same = row is not None and row[:2] == (mt, sz)
-                if same and rel not in force and row[2]:
+                same = row is not None and row[1] == mt and row[2] == sz
+                if same and rel not in force and row[3]:
                     continue
                 if not same and self._bad.get(rel) == (mt, sz) and rel not in force:
                     continue

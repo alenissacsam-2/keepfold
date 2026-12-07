@@ -334,7 +334,11 @@ class _Rows(Mapping):
     def _data(self) -> Mapping[str, dict]:
         """The store's rows; none for a caller the business gate denies (it must not even
         open the folder's index.db)."""
-        return self._ix._store.rows() if self._ix._ok() else {}
+        ix = self._ix
+        if not ix._ok():
+            return {}
+        st = ix._store  # `_rows` is None only before a load or after a release: `rows()` locks
+        return st._rows if st._rows is not None else st.rows()
 
     def __getitem__(self, id: str) -> dict:
         row = self._data()[id]
