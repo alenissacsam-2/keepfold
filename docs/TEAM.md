@@ -433,3 +433,9 @@ The admin page **Status** (read only) shows: the time and size of the newest bac
 - Encryption by Keepfold itself. It relies on the operating system's full-disk encryption.
 - Deleting a space. The pages also cannot export a disabled person's personal space: `keepfold business export` does that one.
 - Running on a real Mac or Linux server has not been tried yet.
+
+## Home and usage
+
+`GET /api/team/home` is the answer for a member's Home screen. It lists up to 20 pages changed in the last `days` days (1 to 90, default 7) in spaces the member can read, with the page title cut to 120 characters, the time and who made the change. It also gives the review queue: for a steward, the number of proposals waiting and the first 20 with their age and proposer, and for everyone, how many of their own proposals are still open. For an admin it adds the Status facts and the last 10 audit records (action, person, time, result; no IP and no detail). It reads event logs and proposal files only: it builds no search index and writes no audit record.
+
+`GET /api/team/admin/usage` is the admin usage page (`days` 1 to 365, default 30). It shows seats licensed and used, one row per person (last sign-in, last activity and counts of reads, writes, proposals and approvals in the window), one row per space (people with a grant, writes, open proposals) and one row per day (people active, reads, writes). Every read record counts as one read. It shows no page text, no folder names, no IP addresses and no audit detail. Sign-ins and activity older than the window are not looked at, so a person who was last active before it shows no date.
