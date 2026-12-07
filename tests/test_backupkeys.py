@@ -169,6 +169,15 @@ def test_setup(folder):
     assert credstore.get(bk.CRED_NAME) == secret.encode()
 
 
+def test_setup_never_replaces_the_folders_identity_file(made, folder):
+    """A second device (empty credstore) must not overwrite the folder's recovery-identity.age."""
+    before = (folder / bk.IDENTITY_FILE).read_bytes()
+    credstore.delete(bk.CRED_NAME)
+    assert code(bk.setup, NEW_PW, folder=folder).code == "backup_key_exists"
+    assert (folder / bk.IDENTITY_FILE).read_bytes() == before
+    assert credstore.get(bk.CRED_NAME) is None
+
+
 def test_setup_refuses_weak_passphrase_and_writes_nothing(folder):
     assert code(bk.setup, "short", folder=folder).code == "invalid_argument"
     assert credstore.get(bk.CRED_NAME) is None and not (folder / bk.IDENTITY_FILE).exists()

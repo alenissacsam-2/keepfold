@@ -191,6 +191,9 @@ def setup(passphrase: str, *, folder: Path) -> tuple[str, str]:
     pw = validate_passphrase(passphrase)
     if credstore.get(CRED_NAME) is not None:
         raise VaultError("backup_key_exists", "A recovery key already exists on this device.")
+    if (folder / IDENTITY_FILE).exists():  # a new device: overwriting it could orphan the keyring
+        raise VaultError("backup_key_exists", "That backup folder already holds a recovery key "
+                         "file. Restore with it instead of making a new one.")
     ident = X25519Identity.generate()
     secret, public = ident.secret_string(), str(ident.recipient())
     folder.mkdir(parents=True, exist_ok=True)
