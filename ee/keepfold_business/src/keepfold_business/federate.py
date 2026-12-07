@@ -22,6 +22,7 @@ import json
 from keepfold import planner, seams, semantic
 from keepfold.events import local_day
 from keepfold.index import MAX_HITS, STATE_KINDS, _one_line, _wrap
+from keepfold.mcp_tools.read import build_keep
 from keepfold.render import plain
 from keepfold.vault import VaultError
 from keepfold_business import spaces
@@ -57,34 +58,44 @@ def _line(ref: str, h: dict) -> str:
 # ---- find ----------------------------------------------------------------------------------------
 
 def find(view, idx, query: str, kind: str | None = None, limit: int = MAX_HITS,
-         personal: bool = True) -> list[dict]:
+         personal: bool = True, since: str | None = None, until: str | None = None,
+         source: str | None = None, where: str | None = None,
+         only: str | None = None) -> list[dict]:
     """Keyword hits across the personal space and every readable one, fused by reciprocal rank
     (BM25 scores of different indexes do not compare). Each hit: `id`, `kind`, `state`, `glyph`,
     `space` (None: personal) and `text`. With no readable space the personal order is exactly
     `Index.find`'s. A state kind (due, weak, ready) is a concept list: only the personal space
-    has concepts."""
+    has concepts. `since`, `until`, `source` and `where` are the core find's filters (one
+    `build_keep`, so the same validation and error text), applied inside each space before the
+    fusion and the limit. `only` searches that one space alone; a space the View cannot read
+    is searched as no space, so it answers as an empty one."""
     limit = _limit(limit, MAX_HITS)
     rows = []
-    got = [(sid, *idx.get(view, sid)) for sid in _sources(view, personal, kind not in STATE_KINDS)]
+    got = [(sid, *idx.get(view, sid)) for sid in _sources(view, personal, kind not in STATE_KINDS)
+           if only is None or sid == only]
+    keeps = []
+    for _, index, lock in got:  # bad input raises here, once, before any search
+        with lock:
+            keeps.append(build_keep(index, since, until, source, where))
 
     # A word list cuts its snippets in SQL for every match, most of the cost of a find, so the
     # spaces rank without them and only the final hits are cut (`Index.snippets_for`).
     # A state list (personal only) comes with its snippets.
     cut = kind not in STATE_KINDS
 
-    def ask(sid, index, lock, n):
+    def ask(sid, index, lock, keep, n):
         with lock:
             if sid is PERSONAL and kind in STATE_KINDS:
                 index.day = local_day(dt.datetime.now(dt.UTC))
                 index.states = planner.current_states(index.vault, index.day, index.catalog)[0]
-            return index.find(query, kind, n, syntax=True, snippets=not cut)
+            return index.find(query, kind, n, syntax=True, snippets=not cut, keep=keep)
 
     # The fusion is by rank, so the best `limit` hits lie in the first ceil(limit / spaces)
     # ranks of each space unless a space has fewer: ask for that many first, and for more
     # only when the spaces returned fewer than `limit` between them and one may have more.
     n = limit if len(got) < 2 else -(-limit // len(got))
     while True:
-        found = [ask(*g, n) for g in got]
+        found = [ask(*g, k, n) for g, k in zip(got, keeps, strict=True)]
         if n >= limit or sum(map(len, found)) >= limit or all(len(h) < n for h in found):
             break
         n = min(limit, n * 2)

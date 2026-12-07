@@ -71,51 +71,61 @@ log = logging.getLogger(__name__)
 VISITS_MAX = 5  # SEARCH3: visit items a recall, find or context adds
 
 
+def page_day(index, id: str, n: dict, path) -> str:
+    """A page's day as Chat dates it (ask._note_day): its page date, else for a note or
+    resource its file's last change, read from `index`'s stat; "" when undated."""
+    from keepfold.topics import page_date  # numpy: not at server import
+
+    if d := page_date(id, n["fields"], n["body"]):
+        return d
+    st = index._stats.get(path) if n["kind"] in ("note", "resource") else None
+    return local_day(datetime.fromtimestamp(st[0] / 1e9, UTC)) if st else ""
+
+
+def build_keep(index, since: str | None, until: str | None, source: str | None,
+               where: str | None = None):
+    """RR-31: `keep(id)`, true for a page of `index` dated in [since, until] whose import label
+    is `source` (any case; MINE: no import wrote it) and whose frontmatter passes `where`
+    (FW, where.match), or None with no filter. An undated page never passes a date filter.
+    Bad input raises invalid_argument. The core find and the team server's federated find both
+    build their filter here, so they validate and read it alike."""
+    for name, v in (("since", since), ("until", until)):
+        if v is not None:
+            check_day(name, v)
+    if since and until and since > until:
+        raise invalid("since must be on or before until.")
+    if source is not None and not (isinstance(source, str) and source.strip()):
+        raise invalid("source must be an import label such as Git, Notes or Highlights, "
+                      f"or '{MINE}' for pages no import wrote.")
+    clauses = where_mod.parse(where) if where is not None else None
+    if since is None and until is None and source is None and clauses is None:
+        return None
+    lo, hi = since or "", until or "9999"
+    want = source.strip().casefold() if source else None
+    notes, paths = index._notes, {i: p for p, i in index._ids.items()}
+
+    def keep(i: str) -> bool:
+        n = notes.get(i)
+        if n is None or want is not None and (page_label(n).casefold() or MINE) != want:
+            return False
+        if clauses and not where_mod.match(clauses, n["fields"]):
+            return False
+        if not (since or until):
+            return True
+        d = page_day(index, i, n, paths.get(i))
+        return bool(d) and lo <= d <= hi
+    return keep
+
+
 class ReadTools:
     """keepfold_find, keepfold_recall, keepfold_read, keepfold_context and keepfold_chats."""
 
     def _day_of(self, id: str, n: dict, path) -> str:
-        """A page's day as Chat dates it (ask._note_day): its page date, else for a note or
-        resource its file's last change, read from the index's stat; "" when undated."""
-        from keepfold.topics import page_date  # numpy: not at server import
-
-        if d := page_date(id, n["fields"], n["body"]):
-            return d
-        st = self.index._stats.get(path) if n["kind"] in ("note", "resource") else None
-        return local_day(datetime.fromtimestamp(st[0] / 1e9, UTC)) if st else ""
+        return page_day(self.index, id, n, path)
 
     def _keep(self, since: str | None, until: str | None, source: str | None,
               where: str | None = None):
-        """RR-31: `keep(id)`, true for a page dated in [since, until] whose import label is
-        `source` (any case; MINE: no import wrote it) and whose frontmatter passes `where`
-        (FW, where.match), or None with no filter. An undated page never passes a date filter.
-        Bad input raises invalid_argument."""
-        for name, v in (("since", since), ("until", until)):
-            if v is not None:
-                check_day(name, v)
-        if since and until and since > until:
-            raise invalid("since must be on or before until.")
-        if source is not None and not (isinstance(source, str) and source.strip()):
-            raise invalid("source must be an import label such as Git, Notes or Highlights, "
-                          f"or '{MINE}' for pages no import wrote.")
-        clauses = where_mod.parse(where) if where is not None else None
-        if since is None and until is None and source is None and clauses is None:
-            return None
-        lo, hi = since or "", until or "9999"
-        want = source.strip().casefold() if source else None
-        notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
-
-        def keep(i: str) -> bool:
-            n = notes.get(i)
-            if n is None or want is not None and (page_label(n).casefold() or MINE) != want:
-                return False
-            if clauses and not where_mod.match(clauses, n["fields"]):
-                return False
-            if not (since or until):
-                return True
-            d = self._day_of(i, n, paths.get(i))
-            return bool(d) and lo <= d <= hi
-        return keep
+        return build_keep(self.index, since, until, source, where)
 
     def _query(self, text: str | None):
         """keepfold.query's reading of a search's words, as of this server's today."""

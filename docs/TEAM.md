@@ -187,6 +187,8 @@ keepfold business users enable ana@example.com --root /srv/keepfold-team
 
 A change takes effect on the person's next call, not on a timer.
 
+**Filtered and per-space search.** On the team server `keepfold_find` searches the person's own Keepfold and every space they can read. The filters `where`, `since`, `until` and `source` work the same in each space as in the personal search, with the same checks and error text, and cut inside each space before the results are merged, so a filter never leaves the list short while enough pages match. The extra argument `space` limits a search to one readable space, or to `personal` for the person's own Keepfold. A space the person cannot read, or that does not exist, gives an empty result, the same in both cases. With a `query` and no `space`, the filters apply to the shared spaces as well; with no `query`, a `where` listing still shows the person's own Keepfold only.
+
 ### The steward queue and receipts
 
 An AI app's write to a shared space does not go in directly. It becomes a **proposal** in that space's queue. Members see theirs under **My proposals**. A steward sees the space's proposals on the **Queue** page: they can edit a proposal, approve it, or reject it. Approving runs the normal write, stamped with the proposer's name. A rejected proposal's text is deleted.

@@ -150,7 +150,8 @@ class TeamHooks:
 
     def after(self, name: str, kwargs: dict, out: dict) -> dict:
         n = 0
-        if isinstance(out, dict) and "error" not in out and self.view.read:
+        one = name == "keepfold_find" and kwargs.get("space") is not None  # drops personal hits
+        if isinstance(out, dict) and "error" not in out and (self.view.read or one):
             try:
                 with seams.acting_as(self.caller()):
                     out, n = self._merge(name, kwargs, out)
@@ -160,6 +161,9 @@ class TeamHooks:
         return unecho(name, kwargs, out)
 
     def params(self, name: str) -> dict[str, tuple[object, object, str]]:
+        if name == "keepfold_find":
+            return {"space": (str | None, None, "Search one readable shared space (or "
+                              "'personal') instead of all of them.")}
         return {"space": (str | None, None, self.space_help())} if name in WRITE_TOOLS else {}
 
     def instructions(self, client: str) -> str:
@@ -231,10 +235,17 @@ class TeamHooks:
         v, idx = self.view, self.idx
         if name == "keepfold_find":
             q, kind = str(kw.get("query") or ""), kw.get("kind")
-            if not q.strip() or kind in NO_SHARED_FIND or any(
-                    kw.get(k) for k in ("where", "since", "until", "source")):
+            space = kw.get("space")
+            if space is not None:  # one space: the personal answer stands, or is dropped
+                if space == "personal":
+                    return out, 0
+                out = {k: x for k, x in out.items() if k != "visits"} | {"hits": [], "text": ""}
+            if not q.strip() or kind in NO_SHARED_FIND:
                 return out, 0
-            hits = federate.find(v, idx, q, kind, kw.get("limit") or MAX_HITS, personal=False)
+            hits = federate.find(
+                v, idx, q, kind, kw.get("limit") or MAX_HITS, personal=False,
+                since=kw.get("since"), until=kw.get("until"), source=kw.get("source"),
+                where=kw.get("where"), only=None if space is None else str(space))
             keys = ("id", "kind", "state", "glyph", "space")
         elif name == "keepfold_recall":
             q = str(kw.get("query") or "")
