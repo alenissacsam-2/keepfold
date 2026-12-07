@@ -197,7 +197,7 @@ Make and fill groups from the command line (or the `/api/team/admin/groups` rout
 
 ```
 keepfold business groups add Engineering
-keepfold business groups members Engineering --add ann@firm.example
+keepfold business groups members Engineering --add ann@example.com
 keepfold business groups list
 keepfold business groups rm Engineering
 ```
