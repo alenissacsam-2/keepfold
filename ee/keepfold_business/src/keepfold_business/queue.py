@@ -50,6 +50,8 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import functools
+import itertools
 import json
 import re
 from pathlib import Path
@@ -73,6 +75,7 @@ EDITABLE = {"keepfold_add": ("title", "fields", "raw_text"),
 TITLE_MAX, ARGS_MAX = 200, 20_000  # characters of a title, and of the whole call as JSON
 PER_PROPOSER, PER_SPACE = 25, 500
 REASON_MAX = 300  # characters of a steward's reason for a decision
+LINES, PAGE_LINES = 40, 2000  # lines of one proposal, and of one page, a conflict check reads
 DECISION = "decision_recorded"
 _LABEL = re.compile(r"[^\w .@-]")
 WHERE = "shared space"  # idmask's label: the note a hidden number leaves
@@ -209,11 +212,32 @@ def _files(vault: Vault) -> list[Path]:
     return sorted(p for p in d.glob("*.json") if QID.fullmatch(p.stem)) if d.is_dir() else []
 
 
+_raw: dict[Path, tuple[tuple, str]] = {}
+
+
+def _read(path: Path) -> str:
+    """The text of a queue file. A propose, approve or reject reads every open record (to count
+    the caps and find the group), and opening a file costs ~100 times a stat, so the text is kept
+    by (mtime, size, file id) and read again only when the stat changes; every write below drops
+    its entry. Records are parsed afresh from it, so no caller shares a dict with the cache.
+    shortcut: another process rewriting a record to the same size inside one clock tick, with a
+    reused file id, would be missed; a per-record version in the file name if that ever shows."""
+    st = path.stat()
+    key = (st.st_mtime_ns, st.st_size, st.st_ino)
+    if (hit := _raw.get(path)) and hit[0] == key:
+        return hit[1]
+    text = path.read_text("utf-8")
+    if len(_raw) >= 1024:
+        _raw.clear()
+    _raw[path] = (key, text)
+    return text
+
+
 def _load(vault: Vault, path: Path) -> dict | None:
     """The proposal in `path`, or None when it is damaged or is not the file its name says."""
     seams.check(vault.root, "read")
     try:
-        rec = json.loads(path.read_text("utf-8"))
+        rec = json.loads(_read(path))
     except (OSError, ValueError):
         return None
     ok = isinstance(rec, dict) and rec.get("id") == path.stem and rec.get("tool") in ARGS \
@@ -260,23 +284,31 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
     stamp = _stamp(view, client)
     with seams.acting_as(_caller(view)):
         vault = Vault(path)
-        open_ = _rows(sid, vault)
-        if len(open_) >= PER_SPACE or sum(r["by"] == view.user_id for r in open_) >= PER_PROPOSER:
-            return _err("invalid_argument", "Too many proposals are waiting in this space; "
-                        "ask a steward to clear the queue.")
-        like = _like(root, view, sid, tool, clean)
+        like = _like(root, view, sid, tool, clean)  # an index read, outside the vault lock
         target = clean.get("id", "") if tool == "keepfold_patch" else ""
         kind = clean.get("kind", "")
-        ev = _event(vault, "queued", {"tool": tool, "target": target, "page_kind": kind}, stamp)
-        rec = {"id": ev["id"], "tool": tool, "args": clean, "by": view.user_id, "client": stamp,
-               "ts": ev["ts"], "looks_like": like}
-        hits = [{"with": c["with"]} for c in conflicts_for(vault, rec, open_)]
-        vault.write_text(vault.root / DIR / f"{ev['id']}.json",
-                         json.dumps({**rec, **({"conflicts": hits} if hits else {})},
-                                    ensure_ascii=False))
-        for r in open_:  # the proposals it clashes with learn of it: one write each
-            if any(h["with"] == r["id"] for h in hits):
-                _store(vault, r, [*(r.get("conflicts") or []), {"with": rec["id"]}])
+        with vault.lock():  # the snapshot of the open proposals and the refs written from it
+            open_ = _rows(sid, vault)
+            if len(open_) >= PER_SPACE \
+                    or sum(r["by"] == view.user_id for r in open_) >= PER_PROPOSER:
+                return _err("invalid_argument", "Too many proposals are waiting in this space; "
+                            "ask a steward to clear the queue.")
+            ev = _event(vault, "queued", {"tool": tool, "target": target, "page_kind": kind}, stamp)
+            rec = {"id": ev["id"], "tool": tool, "args": clean, "by": view.user_id, "client": stamp,
+                   "ts": ev["ts"], "looks_like": like}
+            hits = [{"with": c["with"]} for c in conflicts_for(vault, rec, open_)]
+            vault.write_text(vault.root / DIR / f"{ev['id']}.json",
+                             json.dumps({**rec, **({"conflicts": hits} if hits else {})},
+                                        ensure_ascii=False))
+            _raw.pop(vault.root / DIR / f"{ev['id']}.json", None)
+            for r in open_:  # the proposals it clashes with learn of it: one write each
+                if any(h["with"] == r["id"] for h in hits) and (
+                        cur := _load(vault, vault.root / DIR / f"{r['id']}.json")):
+                    # the record as it is now, not as the snapshot had it: a propose that
+                    # landed between the two has linked it too
+                    refs = cur.get("conflicts") or []
+                    if all(c["with"] != rec["id"] for c in refs):
+                        _store(vault, cur, [*refs, {"with": rec["id"]}])
     audit.record(root, "queue.propose", actor=view.user_id, via=_via(view), space=sid,
                  meta={"tool": tool, **_meta(found)})
     return {"id": ev["id"], "status": "queued", "looks_like": like, **_said(found)}
@@ -321,24 +353,30 @@ def _open(root, view, sid: str, qid) -> tuple[Vault, Path, dict] | None:
 
 
 def _close(vault: Vault, p: Path, qid: str, result: str, view, rec: dict,
-           wrote: list[str] | None = None, **more) -> None:
+           wrote: list[str] | None = None, page: str | None = None, **more) -> None:
     """Delete the proposal, log `queue_done`, and unlink `qid` from the proposals that name it.
     `wrote` (an approval's lines, as written) also flags the open proposals of the group that
-    clash with them as clashing with the page."""
+    clash with them as clashing with the page; for an add, `page` (the page the approval made) is
+    added to their `looks_like`, which is where `conflicts_for` finds a page to compare."""
     vault.remove(p)  # the text goes first: a crash after it leaves a queued event with no file
+    _raw.pop(p, None)
     _event(vault, "queue_done", {"ref": qid, "result": result, "by": view.user_id, **more},
            view.user_id)
     named = [vault.root / DIR / f"{c['with']}.json" for c in rec.get("conflicts") or ()
              if QID.fullmatch(c["with"])]  # the refs are two-way: these are the holders
-    for q in _files(vault) if wrote else named:
-        if (r := _load(vault, q)) is None:
-            continue
-        refs = [c for c in r.get("conflicts") or () if c["with"] != qid]
-        if wrote and _group(r) == _group(rec) and all(c["with"] != "page" for c in refs) \
-                and _clash(_texts(r), wrote):
-            refs.append({"with": "page"})
-        if refs != (r.get("conflicts") or []):
-            _store(vault, r, refs)
+    wrote_ix = _index(wrote or [])
+    with vault.lock():  # a propose linking the same record waits: no lost ref
+        for q in _files(vault) if wrote else named:
+            if (r := _load(vault, q)) is None:
+                continue
+            refs, like = [c for c in r.get("conflicts") or () if c["with"] != qid], None
+            if wrote and _group(r) == _group(rec) and all(c["with"] != "page" for c in refs) \
+                    and _first(_texts(r), wrote_ix):
+                refs.append({"with": "page"})
+                if page and _page_of(r) is None and page not in (r.get("looks_like") or ()):
+                    like = [*(r.get("looks_like") or ()), page]  # an add: the new page, so it shows
+            if like or refs != (r.get("conflicts") or []):
+                _store(vault, {**r, "looks_like": like} if like else r, refs)
 
 
 def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
@@ -396,8 +434,11 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None,
         if err:
             return err
         args, reason, found = _hidden(root, rec["tool"], args, reason)  # an edit, or an old record
-        hits = conflicts_for(vault, rec, _rows(sid, vault))  # before the write adds its own line
-        core = Keepfold(vault, "owner", build=None)
+        # the call as it will run (edited, masked), before the write adds its own line. An add
+        # whose edited title looks like a page is refused by the core, so `looks_like` stays
+        final_rec = {**rec, "args": args}
+        hits = conflicts_for(vault, final_rec, _rows(sid, vault))
+        core =Keepfold(vault, "owner", build=None)
         core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
         core.sessions.client = rec["client"]  # the proposer's stamp: receipts name them
         with taint.pinned(spaces._pinned(root)):
@@ -414,7 +455,8 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None,
         final, orig = _written(rec["tool"], args), _written(rec["tool"], rec["args"])
         marks = (lambda ns: sorted(_hash(vault, page, n) for n in ns)) if isinstance(page, str) \
             else (lambda ns: [])
-        _close(vault, p, qid, "approved", view, rec, _texts({**rec, "args": args}), events=made,
+        _close(vault, p, qid, "approved", view, rec, _texts(final_rec),
+               page=page if isinstance(page, str) else None, events=made,
                lines=marks(final), steward_lines=marks(final - orig))
         if hits:
             _decide(vault, view, rec, "approved", hits, page if isinstance(page, str) else None,
@@ -454,13 +496,17 @@ def _uid(stamp) -> str | None:
     return stamp.partition("/")[0] if isinstance(stamp, str) and stamp else None
 
 
-def _body(vault: Vault, page_id: str) -> str | None:
+def _note(vault: Vault, page_id: str):
     for kind in KINDS:
         try:
-            return vault.read(kind, page_id).body
+            return vault.read(kind, page_id)
         except VaultError:
             continue
     return None
+
+
+def _body(vault: Vault, page_id: str) -> str | None:
+    return n.body if (n := _note(vault, page_id)) is not None else None
 
 
 def attribution(vault: Vault, page_id: str, events: list | None = None) -> list[dict]:
@@ -522,13 +568,17 @@ def _plain(line: str) -> str:
 
 def _texts(rec: dict) -> list[str]:
     """The lines a proposal would write, as people wrote them: an add's title, body and string
-    fields; an append's text. A set_field or a tick is no statement to compare."""
+    fields; an append's text. A set_field or a tick is no statement to compare. At most LINES.
+    shortcut: only a proposal's first LINES lines are compared (a clash further down is not
+    flagged), so a 20k-character proposal cannot make every propose, approve and reject slow;
+    raise LINES (or compare per page section) if real proposals run longer than that."""
     a = rec["args"]
     if rec["tool"] == "keepfold_patch":
         parts = [a.get("text")] if a.get("op") == "append_to_section" else []
     else:
         parts = [a.get("title"), a.get("raw_text"), *(a.get("fields") or {}).values()]
-    return [s for p in parts if isinstance(p, str) for ln in p.splitlines() if (s := _plain(ln))]
+    lines = (s for p in parts if isinstance(p, str) for ln in p.splitlines() if (s := _plain(ln)))
+    return list(itertools.islice(lines, LINES))
 
 
 def _bare(pid) -> str:
@@ -551,16 +601,50 @@ def _pages(rec: dict) -> list[str]:
     return [_page_of(rec)] if rec["tool"] == "keepfold_patch" else list(rec.get("looks_like") or [])
 
 
+@functools.lru_cache(maxsize=65_536)  # a line is parsed once, however many propose calls see it
+def _key(line: str) -> frozenset:
+    """The bag `review.opposed` needs equal on both lines (it compares the bags without the
+    `_POLE` words), so two lines can only be opposite when their keys are equal."""
+    return review._bag(line) - review._POLE
+
+
+def _index(lines: list[str]) -> dict[frozenset, list[str]]:
+    """The lines by `_key`: a line is compared only with the lines of its own key."""
+    out: dict[frozenset, list[str]] = {}
+    for ln in lines:
+        out.setdefault(_key(ln), []).append(ln)
+    return out
+
+
+def _first(mine: list[str], theirs: dict[frozenset, list[str]]) -> tuple[str, str] | None:
+    """The first (line of mine, line of theirs) that `review.opposed` calls opposite, `theirs` an
+    `_index`. Two lines with the same facts are a copy, never a clash."""
+    return next(((a, b) for a in mine for b in theirs.get(_key(a), ()) if review.opposed(a, b)),
+                None)
+
+
 def _clash(mine: list[str], theirs: list[str]) -> tuple[str, str] | None:
-    """The first (line of mine, line of theirs) that `review.opposed` calls opposite. Two lines
-    with the same facts are a copy, never a clash."""
-    return next(((a, b) for a in mine for b in theirs if review.opposed(a, b)), None)
+    return _first(mine, _index(theirs))
+
+
+def _page_lines(vault: Vault, pid: str) -> list[str] | None:
+    """The lines of page `pid` a proposal is compared with (None: no such page): its body, then
+    its text fields (an add puts its title and `fields` in the front matter, where `_texts` of
+    that add already looks).
+    shortcut: the first PAGE_LINES lines; raise it if a page that long still must be checked."""
+    if (note := _note(vault, pid)) is None:
+        return None
+    parts = [note.body, *(v for k, v in note.fields.items() if k != "id")]
+    lines = (t for p in parts if isinstance(p, str) for ln in p.splitlines() if (t := _plain(ln)))
+    return list(itertools.islice(lines, PAGE_LINES))
 
 
 def conflicts_for(vault: Vault, rec: dict, rows: list[dict]) -> list[dict]:
     """The conflicts of proposal `rec` now: the other open proposals `rows` of its group and the
     page it edits (an add: its look-alikes) that say the opposite of one of its lines. Items
-    {"with": queue id|"page", "page"?, "yours", "line"}. Cheap, no model."""
+    {"with": queue id|"page", "page"?, "yours", "line"}. Cheap, no model. Near-linear in the open
+    lines: each rival's lines are looked up by key, never compared pair by pair, and at most
+    LINES lines of a proposal and PAGE_LINES of a page count."""
     mine, out = _texts(rec), []
     if not mine:
         return out
@@ -569,8 +653,7 @@ def conflicts_for(vault: Vault, rec: dict, rows: list[dict]) -> list[dict]:
         if r["id"] != rec["id"] and _group(r) == key and (c := _clash(mine, _texts(r))):
             out.append({"with": r["id"], "yours": c[0], "line": c[1]})
     for pid in _pages(rec):
-        if (body := _body(vault, pid)) is not None and (
-                c := _clash(mine, [t for ln in body.splitlines() if (t := _plain(ln))])):
+        if (lines := _page_lines(vault, pid)) is not None and (c := _clash(mine, lines)):
             out.append({"with": "page", "page": pid, "yours": c[0], "line": c[1]})
             break
     return out
@@ -585,6 +668,7 @@ def _store(vault: Vault, rec: dict, conflicts: list[dict]) -> None:
     if p.is_file():
         vault.write_text(p, json.dumps({**rec, **({"conflicts": conflicts} if conflicts else {})},
                                        ensure_ascii=False))
+        _raw.pop(p, None)
 
 
 def _refresh(vault: Vault) -> None:
