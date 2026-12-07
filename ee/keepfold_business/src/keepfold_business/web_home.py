@@ -8,6 +8,7 @@ single pages only, and no page body is ever returned."""
 from __future__ import annotations
 
 import json
+import time
 from datetime import UTC, datetime, timedelta
 
 from starlette.routing import Route
@@ -15,27 +16,38 @@ from starlette.routing import Route
 from keepfold.events import EventLog, parse_ts
 from keepfold.vault import Vault, VaultError
 from keepfold_business import audit, queue, spaces, web_admin
-from keepfold_business.web_member import arg, endpoint, store
+from keepfold_business.web_member import _member, arg, endpoint, store
 
 CHANGED, REVIEW, TITLE = 20, 20, 120
+TTL = 60.0  # seconds the admin health dict is kept
+_HEALTH: dict[str, tuple[float, dict]] = {}
 
 
-def _name(st, uid: str) -> str:
-    u = st.users_get(uid)
-    return (u["name"] or u["email"]) if u else "Someone"
+def _clock() -> float:
+    return time.monotonic()
+
+
+def _name(st, uid) -> str:
+    """The member pages' rule (`web_member._member`): a name, "a member" or "a former member",
+    never an email."""
+    return _member(st, uid) or "a former member"
 
 
 def _changed(root, st, view, since: str) -> list[dict]:
     """The newest page writes in the spaces `view` can read, from each space's event log (a
     `change` event is a write that took effect, whether direct or approved), one row per page.
-    Source chosen over the audit log: audit stores hashed ids only, so it cannot name a page."""
-    rows: dict[tuple, dict] = {}
+    Source chosen over the audit log: audit stores hashed ids only, so it cannot name a page.
+    Candidates (the latest event per page) are sorted first; titles are read only until 20 rows
+    are found."""
+    cands: dict[tuple, tuple] = {}
     for s in st.spaces_list():
         sid = s["id"]
         if sid not in view.read:
             continue
         vault = Vault(spaces.space_root(root, sid))
         opened: dict = {}  # session -> the client that opened it, as queue.provenance reads it
+        # shortcut: full log scan per request (EventLog has no since/tail API); upgrade when a
+        # space's log passes ~50k events
         for e in EventLog(vault).iter_events():
             if e.get("kind") == "open":
                 opened[e["session"]] = (e.get("payload") or {}).get("client")
@@ -43,16 +55,20 @@ def _changed(root, st, view, since: str) -> list[dict]:
             if not (isinstance(c, dict) and e["ts"] >= since and isinstance(c.get("id"), str)
                     and isinstance(c.get("kind"), str) and c["kind"] != "me"):
                 continue
-            try:
-                title = str(vault.read(c["kind"], c["id"]).fields.get("title") or c["id"])
-            except (VaultError, ValueError):
-                continue  # a page that is gone is not news
             stamp = str((e.get("grader") or {}).get("client") or opened.get(e.get("session")) or "")
-            rows[sid, c["id"]] = {"space": sid, "space_name": s["name"],
-                                  "page": f"@{sid}/{c['id']}", "title": title[:120],
-                                  "when": e["ts"],
-                                  "by_name": _name(st, stamp.partition("/")[0])}
-    return sorted(rows.values(), key=lambda r: r["when"], reverse=True)[:CHANGED]
+            cands[sid, c["id"]] = (e["ts"], s["name"], c["kind"], stamp.partition("/")[0], vault)
+    rows: list[dict] = []
+    for (sid, pid), (when, sname, kind, who, vault) in sorted(
+            cands.items(), key=lambda kv: kv[1][0], reverse=True):
+        try:
+            title = str(vault.read(kind, pid).fields.get("title") or pid)
+        except (VaultError, ValueError):
+            continue  # a page that is gone is not news
+        rows.append({"space": sid, "space_name": sname, "page": f"@{sid}/{pid}",
+                     "title": title[:120], "when": when, "by_name": _name(st, who)})
+        if len(rows) == CHANGED:
+            break
+    return rows
 
 
 def _review(root, st, view) -> dict:
@@ -79,6 +95,21 @@ def _last_records(root, n: int) -> list[dict]:
     return [json.loads(raw) for raw in reversed(out)]
 
 
+def _health(root, cfg, st) -> dict:
+    """`web_admin.status`, kept 60 s per root: it verifies the whole audit chain and scans the
+    audit log for a backup, too much for a landing screen. The Status route stays live."""
+    now = _clock()
+    hit = _HEALTH.get(str(root))
+    if hit is None or now - hit[0] >= TTL:
+        _HEALTH[str(root)] = hit = (now, web_admin.status(root, cfg, st))
+    return hit[1]
+
+
+def _actor(st, actor: str) -> str:
+    """A user id gets the member rule; a system label (a job, `system`) stays as it is."""
+    return _name(st, actor) if actor.startswith("u-") else actor
+
+
 def _home(request, p, view, body):
     root, st = request.app.state.root, store(request)
     try:
@@ -88,8 +119,8 @@ def _home(request, p, view, body):
     since = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = {"changed": _changed(root, st, view, since), "review": _review(root, st, view)}
     if view.role == "admin":
-        out["health"] = web_admin.status(root, request.app.state.cfg, st)
-        out["audit"] = [{"action": r["action"], "actor_name": _name(st, r["actor"]), "ts": r["ts"],
+        out["health"] = _health(root, request.app.state.cfg, st)
+        out["audit"] = [{"action": r["action"], "actor_name": _actor(st, r["actor"]), "ts": r["ts"],
                          "result": r["result"]} for r in _last_records(root, 10)]
     return out
 
