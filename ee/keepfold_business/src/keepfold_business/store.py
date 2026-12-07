@@ -28,6 +28,7 @@ PERMS = ("read", "write", "steward")  # each includes the ones before it
 SPACE_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,80}$")  # vault.ID_RE
 RESERVED = ("users", "server")
 USER_RE = re.compile(r"^u-[0-9a-z]{26}$")
+GROUP_RE = re.compile(r"^g-[0-9a-z]{26}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -70,6 +71,16 @@ CREATE TABLE IF NOT EXISTS shares (
   creator TEXT NOT NULL REFERENCES users(id), created TEXT NOT NULL, expires TEXT NOT NULL,
   revoked_at TEXT, revoked_by TEXT);
 CREATE INDEX IF NOT EXISTS shares_creator ON shares(creator);
+CREATE TABLE IF NOT EXISTS groups (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, external_id TEXT,
+  created_at TEXT NOT NULL, created_by TEXT NOT NULL, deleted_at TEXT);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id TEXT NOT NULL REFERENCES groups(id), user_id TEXT NOT NULL REFERENCES users(id),
+  added_by TEXT NOT NULL, added_at TEXT NOT NULL, PRIMARY KEY (group_id, user_id));
+CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups(name) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS groups_external ON groups(source, external_id)
+  WHERE external_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS group_members_user ON group_members(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
@@ -452,12 +463,17 @@ class Store:
                                (now(), sid)).rowcount > 0
 
     def grants_add(self, sid: str, principal: str, perm: str, by: str) -> None:
-        """Grant `perm` on space `sid` to a user id or `*` (every active user); replaces the
-        principal's earlier grant on that space."""
-        if perm not in PERMS or not (principal == "*" or USER_RE.match(principal)):
-            raise ValueError("a grant is read, write or steward, to u-… or *")
+        """Grant `perm` on space `sid` to a user id, a live group id (`g-…`) or `*` (every active
+        user); replaces the principal's earlier grant on that space."""
+        if perm not in PERMS or not isinstance(principal, str) or not (
+                principal == "*" or USER_RE.match(principal) or GROUP_RE.match(principal)):
+            raise ValueError("a grant is read, write or steward, to u-…, g-… or *")
         try:
             with self.tx(bump=True) as con:
+                if GROUP_RE.match(principal) and not con.execute(
+                        "SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL",
+                        (principal,)).fetchone():
+                    raise ValueError("no such group")
                 con.execute("INSERT OR REPLACE INTO grants VALUES (?, ?, ?, ?, ?)",
                             (sid, principal, perm, by, now()))
         except sqlite3.IntegrityError as e:
@@ -474,7 +490,8 @@ class Store:
         return self._all("SELECT * FROM grants ORDER BY space_id, principal")
 
     def view_rows(self, user_id: str) -> tuple[int, dict | None, list[dict]]:
-        """(policy_gen, the user, their grants on live spaces, `*` included), read together."""
+        """(policy_gen, the user, their grants on live spaces, read together): those to the user,
+        to `*`, and to a live group the user is in."""
         with closing(self._con()) as con:
             con.execute("BEGIN")  # one snapshot for the three reads
             try:
@@ -482,10 +499,141 @@ class Store:
                 u = con.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
                 grants = con.execute(
                     "SELECT g.space_id, g.perm FROM grants g JOIN spaces s ON s.id = g.space_id "
-                    "WHERE s.deleted_at IS NULL AND g.principal IN (?, '*')", (user_id,)).fetchall()
+                    "WHERE s.deleted_at IS NULL AND (g.principal IN (?, '*') OR g.principal IN "
+                    "(SELECT m.group_id FROM group_members m JOIN groups r ON r.id = m.group_id "
+                    "WHERE m.user_id = ? AND r.deleted_at IS NULL))",
+                    (user_id, user_id)).fetchall()
             finally:
                 con.execute("COMMIT")
         return int(g[0]) if g else 0, dict(u) if u else None, [dict(r) for r in grants]
+
+    # ---- groups (groups.py): a grant may name one; membership applies at the next call ----------
+
+    def groups_add(self, name: str, by: str, source: str = "local",
+                   external_id: str | None = None) -> str:
+        """A new live group (`g-` + a ULID, never reused). ValueError for a bad or taken name, or
+        an external id already mapped to another live group of that source."""
+        name = name.strip() if isinstance(name, str) else ""
+        if not 1 <= len(name) <= 80 or not name.isprintable():
+            raise ValueError("a group name is 1-80 printable characters")
+        gid = f"g-{str(ULID()).lower()}"
+        try:
+            with self.tx(bump=True) as con:
+                con.execute("INSERT INTO groups (id, name, source, external_id, created_at, "
+                            "created_by) VALUES (?, ?, ?, ?, ?, ?)",
+                            (gid, name, source, external_id, now(), by))
+        except sqlite3.IntegrityError as e:
+            raise ValueError("a live group has that name, or that external id") from e
+        return gid
+
+    def groups_get(self, gid: str) -> dict | None:
+        """The live group `gid`, else None."""
+        return self._one("SELECT * FROM groups WHERE id=? AND deleted_at IS NULL", gid)
+
+    def groups_by_name(self, name: str) -> dict | None:
+        return self._one("SELECT * FROM groups WHERE name=? AND deleted_at IS NULL", name)
+
+    def groups_list(self) -> list[dict]:
+        """Live groups by name, each with `members` (a count) and `member_ids`."""
+        with closing(self._con()) as con:
+            con.execute("BEGIN")  # one snapshot for both reads
+            try:
+                rows = [dict(r) for r in con.execute(
+                    "SELECT * FROM groups WHERE deleted_at IS NULL ORDER BY name, id")]
+                mem = con.execute("SELECT group_id, user_id FROM group_members "
+                                  "ORDER BY user_id").fetchall()
+            finally:
+                con.execute("COMMIT")
+        for r in rows:
+            r["member_ids"] = [m["user_id"] for m in mem if m["group_id"] == r["id"]]
+            r["members"] = len(r["member_ids"])
+        return rows
+
+    def groups_delete(self, gid: str) -> tuple[int, int] | None:
+        """Soft-delete a live group; its grants and memberships go in the same transaction.
+        (grants removed, members removed), or None when there is no such live group."""
+        with self.tx(bump=True) as con:
+            if not con.execute("UPDATE groups SET deleted_at=? WHERE id=? AND deleted_at IS NULL",
+                               (now(), gid)).rowcount:
+                return None
+            g = con.execute("DELETE FROM grants WHERE principal=?", (gid,)).rowcount
+            m = con.execute("DELETE FROM group_members WHERE group_id=?", (gid,)).rowcount
+        return g, m
+
+    def groups_member(self, gid: str, user_id: str, by: str, add: bool = True) -> bool:
+        """Add (or remove) one user of a live group. False when nothing changed; ValueError for
+        an unknown group, or an unknown or deleted user when adding."""
+        with self.tx(bump=True) as con:
+            if not con.execute("SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL",
+                               (gid,)).fetchone():
+                raise ValueError("no such group")
+            if add:
+                if not con.execute("SELECT 1 FROM users WHERE id=? AND status != 'deleted'",
+                                   (user_id,)).fetchone():
+                    raise ValueError("no such user")
+                return con.execute("INSERT OR IGNORE INTO group_members VALUES (?, ?, ?, ?)",
+                                   (gid, user_id, by, now())).rowcount > 0
+            return con.execute("DELETE FROM group_members WHERE group_id=? AND user_id=?",
+                               (gid, user_id)).rowcount > 0
+
+    def groups_map(self, gid: str, source: str | None, external_id: str | None) -> bool:
+        """Set the sign-in provider (`source`, an issuer) and the provider's group value of a
+        live group; both None: back to `local`. False for no such group; ValueError when that
+        value is mapped to another live group."""
+        if (source is None) != (external_id is None) or source == "local":
+            raise ValueError("give an issuer and a group value, or neither")
+        try:
+            with self.tx(bump=True) as con:
+                return con.execute(
+                    "UPDATE groups SET source=?, external_id=? WHERE id=? AND deleted_at IS NULL",
+                    (source or "local", external_id, gid)).rowcount > 0
+        except sqlite3.IntegrityError as e:
+            raise ValueError("that group value is mapped already") from e
+
+    def groups_sync(self, user_id: str, issuer: str, values) -> tuple[int, int]:
+        """Make `user_id`'s memberships in the live groups mapped to `issuer` exactly those whose
+        external id is in `values`; no other group is touched. (added, removed); policy_gen is
+        bumped only when something changed."""
+        want = set(values)
+        added = removed = 0
+        if issuer == "local":  # the source word of local groups: never an issuer
+            return 0, 0
+        with self.tx() as con:
+            have = {r[0] for r in con.execute(
+                "SELECT m.group_id FROM group_members m JOIN groups g ON g.id = m.group_id "
+                "WHERE m.user_id=? AND g.source=? AND g.deleted_at IS NULL", (user_id, issuer))}
+            target = {r[0] for r in con.execute(
+                "SELECT id, external_id FROM groups WHERE source=? AND external_id IS NOT NULL "
+                "AND deleted_at IS NULL", (issuer,)) if r[1] in want}
+            for gid in target - have:
+                added += con.execute("INSERT OR IGNORE INTO group_members VALUES (?, ?, ?, ?)",
+                                     (gid, user_id, "sync", now())).rowcount
+            for gid in have - target:
+                removed += con.execute("DELETE FROM group_members WHERE group_id=? AND user_id=?",
+                                       (gid, user_id)).rowcount
+            if added or removed:
+                _bump(con)
+        return added, removed
+
+    def groups_drop_user(self, user_id: str) -> int:
+        """Remove `user_id` from every group; how many memberships went."""
+        with self.tx(bump=True) as con:
+            return con.execute("DELETE FROM group_members WHERE user_id=?", (user_id,)).rowcount
+
+    def principal_rows(self, user_id: str) -> tuple[list[str], list[dict]]:
+        """(the ids of the user's live groups, their bound identities), from one snapshot."""
+        with closing(self._con()) as con:
+            con.execute("BEGIN")
+            try:
+                groups = [r[0] for r in con.execute(
+                    "SELECT m.group_id FROM group_members m JOIN groups g ON g.id = m.group_id "
+                    "WHERE m.user_id=? AND g.deleted_at IS NULL ORDER BY m.group_id", (user_id,))]
+                idents = [dict(r) for r in con.execute(
+                    "SELECT issuer, subject FROM identities WHERE user_id=? "
+                    "ORDER BY issuer, subject", (user_id,))]
+            finally:
+                con.execute("COMMIT")
+        return groups, idents
 
 
 def _bump(con: sqlite3.Connection) -> None:

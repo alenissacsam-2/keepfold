@@ -171,6 +171,8 @@ def hook(client: str = typer.Option("claude-code", "--client",
 
 
 _passthrough("users", "users", "Add, list, disable and delete users and set roles (task B2/B9).")
+_passthrough("groups", "groups", "Make groups, set their members, map them to sign-in provider "
+             "groups (task R73).")
 _passthrough("token", "tokens", "Issue, list and revoke member tokens (task B2).")
 _passthrough("kill", "tokens", "The kill switch: refuse every token at once (task B2).")
 _passthrough("audit", "audit", "Verify, export and list the audit chain (task B5).")

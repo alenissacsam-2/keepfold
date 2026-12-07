@@ -48,7 +48,7 @@ from keepfold_business import (
     tokens,
     web_auth,
 )
-from keepfold_business.store import PERMS, ROLES
+from keepfold_business.store import GROUP_RE, PERMS, ROLES
 from keepfold_business.web_member import (
     Refuse,
     arg,
@@ -153,11 +153,12 @@ def _user_remove(request, p, view, body):
 def _spaces(request, p, view, body):
     st = store(request)
     names = {u["id"]: u["name"] or u["email"] for u in st.users_list() if u["status"] != "deleted"}
+    labels = {**names, **{g["id"]: g["name"] for g in st.groups_list()}}
     grants: dict[str, list] = {}
     for g in st.grants_list():
         grants.setdefault(g["space_id"], []).append(
             {"user": g["principal"], "who": "Everyone" if g["principal"] == "*"
-             else names.get(g["principal"], "Removed person"), "perm": g["perm"]})
+             else labels.get(g["principal"], "Removed person"), "perm": g["perm"]})
     return {"spaces": [{"id": s["id"], "name": s["name"], "retention_days": s["retention_days"],
                         "grants": grants.get(s["id"], [])} for s in st.spaces_list()],
             "people": [{"id": i, "name": n} for i, n in names.items()
@@ -208,7 +209,7 @@ def _hold(request, p, view, body):
 def _grant(request, p, view, body):
     st, who = store(request), body.get("user")
     sid, perm = _space_row(st, body.get("space"))["id"], body.get("perm")
-    if who != "*":
+    if who != "*" and not (isinstance(who, str) and GROUP_RE.match(who)):  # a group: grants_add
         _user(st, who)
     st.grants_add(sid, who, perm, p.user_id)  # ValueError for an unknown permission
     note(request.app.state.root, "grant.add", p.user_id, space=sid, user=who, perm=perm)
@@ -221,6 +222,63 @@ def _ungrant(request, p, view, body):
     if not (isinstance(who, str) and st.grants_remove(sid, who)):
         raise Refuse(404, "unknown_id")
     note(request.app.state.root, "grant.remove", p.user_id, space=sid, user=who)
+    return {"ok": True}
+
+
+# ---- groups ----------------------------------------------------------------------------------
+
+def _group(st, gid) -> dict:
+    g = st.groups_get(gid) if isinstance(gid, str) and GROUP_RE.match(gid) else None
+    if g is None:
+        raise Refuse(404, "unknown_id")
+    return g
+
+
+def _groups(request, p, view, body):
+    return {"groups": [{k: g[k] for k in ("id", "name", "source", "external_id", "members",
+                                           "member_ids")} for g in store(request).groups_list()]}
+
+
+def _group_add(request, p, view, body):
+    gid = store(request).groups_add(text(body, "name", 80), p.user_id)
+    note(request.app.state.root, "group.create", p.user_id, group=gid)
+    return {"ok": True, "id": gid}
+
+
+def _group_remove(request, p, view, body):
+    gid = _group(store(request), body.get("id"))["id"]
+    grants, members = store(request).groups_delete(gid) or (0, 0)
+    note(request.app.state.root, "group.delete", p.user_id, group=gid, grants=grants,
+         members=members)
+    return {"ok": True, "grants": grants, "members": members}
+
+
+def _group_member(request, p, view, body):
+    """`{"id": group, "user": user id, "action": "add" | "remove"}`."""
+    st, action = store(request), body.get("action")
+    if action not in ("add", "remove"):
+        raise ValueError("action")
+    gid, uid = _group(st, body.get("id"))["id"], body.get("user")
+    if not isinstance(uid, str):
+        raise ValueError("user")
+    if action == "add":
+        _user(st, uid)  # a live user
+    if st.groups_member(gid, uid, p.user_id, action == "add"):
+        note(request.app.state.root, f"group.member.{action}", p.user_id, group=gid, user=uid)
+    return {"ok": True}
+
+
+def _group_map(request, p, view, body):
+    """`{"id": group, "issuer": a configured provider's issuer, "external_id": the provider's
+    group value}`; both null makes the group local again."""
+    st, issuer, ext = store(request), body.get("issuer"), body.get("external_id")
+    gid = _group(st, body.get("id"))["id"]
+    if issuer is not None and (issuer not in {o.issuer for o in oidc.providers(
+            request.app.state.cfg)} or not isinstance(ext, str) or not 0 < len(ext) <= 256
+            or not ext.isprintable()):
+        raise ValueError("map")
+    st.groups_map(gid, issuer, ext if issuer is not None else None)  # ValueError: taken
+    note(request.app.state.root, "group.map", p.user_id, group=gid, mapped=issuer is not None)
     return {"ok": True}
 
 
@@ -479,6 +537,9 @@ def routes() -> list:
              ("users/link", po, _user_link),
              ("spaces", g, _spaces), ("spaces", po, _space_add),
              ("spaces/retention", po, _retention), ("spaces/hold", po, _hold),
+             ("groups", g, _groups), ("groups", po, _group_add),
+             ("groups/remove", po, _group_remove), ("groups/members", po, _group_member),
+             ("groups/map", po, _group_map),
              ("grants", po, _grant),
              ("grants/remove", po, _ungrant), ("policy", g, _policy), ("policy", po, _policy_set),
              ("tokens", g, _tokens),

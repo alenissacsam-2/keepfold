@@ -189,6 +189,35 @@ A change takes effect on the person's next call, not on a timer.
 
 **Filtered and per-space search.** On the team server `keepfold_find` searches the person's own Keepfold and every space they can read. The filters `where`, `since`, `until` and `source` work the same in each space as in the personal search, with the same checks and error text, and cut inside each space before the results are merged, so a filter never leaves the list short while enough pages match. The extra argument `space` limits a search to one readable space, or to `personal` for the person's own Keepfold. A space the person cannot read, or that does not exist, gives an empty result, the same in both cases. With a `query` and no `space`, the filters apply to the shared spaces as well; with no `query`, a `where` listing still shows the person's own Keepfold only.
 
+### Groups
+
+A grant can name a **group** instead of one person. A group has a name and members. Everyone in it gets the level the group has on a space, together with any grant of their own (the highest wins). The role still applies: a viewer in a group with `write` can only read.
+
+Make and fill groups from the command line (or the `/api/team/admin/groups` routes, admin only):
+
+```
+keepfold business groups add Engineering
+keepfold business groups members Engineering --add ann@firm.example
+keepfold business groups list
+keepfold business groups rm Engineering
+```
+
+A group's members are the people an admin put in it. A group grant follows membership at the next call: adding or removing a member, or deleting the group, changes what they can reach on their next request, not on a timer. Deleting a group removes its grants and memberships and its id is never reused. Removing a person from the team (see Forget and removing a person) also takes them out of every group.
+
+**Mapping a group to your sign-in provider.** To keep a group in step with a group in your identity provider, map it and name the claim that carries the person's groups:
+
+```
+keepfold business groups map Engineering --issuer https://login.firm.example/realms/firm --external-id eng
+```
+
+```
+oidc:
+  - issuer: https://login.firm.example/realms/firm
+    groups_claim: groups
+```
+
+At each sign-in through that provider, the person's membership in the groups mapped to that provider is set to exactly the group values in the token (added and removed). Sync **never** creates a group, never changes a local group, and never changes a group mapped to another provider. A group value nobody mapped is ignored. If the token has no such claim, the claim is not a list, it has more than 500 values or a value longer than 256 characters, or the provider says the list was too long for the token (an overage), the memberships stay as they are and the audit records `group.sync` with `skipped` and the reason. Each sync, skipped or done, is one `group.sync` record with counts only. Making or deleting a group (`group.create`, `group.delete`), mapping it (`group.map`) and each member added or removed are audited too.
+
 ### The steward queue and receipts
 
 An AI app's write to a shared space does not go in directly. It becomes a **proposal** in that space's queue. Members see theirs under **My proposals**. A steward sees the space's proposals on the **Queue** page: they can edit a proposal, approve it, or reject it. Approving runs the normal write, stamped with the proposer's name. A rejected proposal's text is deleted.

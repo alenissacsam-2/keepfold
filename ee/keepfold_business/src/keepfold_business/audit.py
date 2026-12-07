@@ -60,6 +60,8 @@ ACTIONS = frozenset(BATCHED | {
     "user.create", "user.update", "user.role", "user.disable", "user.enable", "user.delete",
     "space.create", "space.update", "space.delete",
     "grant.add", "grant.remove", "policy.set",
+    "group.create", "group.delete", "group.member.add", "group.member.remove", "group.map",
+    "group.sync",
     "mcp.write",
     "queue.propose", "queue.approve", "queue.reject",
     "forget.page", "forget.due", "forget.user", "hold.set", "hold.clear",

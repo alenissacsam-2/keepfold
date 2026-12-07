@@ -17,8 +17,9 @@ SRC = Path(cli.__file__).parent
 # the commands that parse their own arguments: their words are checked against the module's source
 PASS = {"users": "users.py", "token": "tokens.py", "kill": "tokens.py", "audit": "audit.py",
         "backup": "rootbackup.py", "export": "exports.py", "forget": "cascade.py",
-        "hold": "cascade.py"}
-SUBCOMMANDS = {"users", "token", "kill", "audit"}  # the others take a path, a space id or a ref
+        "hold": "cascade.py", "groups": "groups.py"}
+# the others take a path, a space id or a ref
+SUBCOMMANDS = {"users", "token", "kill", "audit", "groups"}
 
 
 def _commands() -> list[list[str]]:
@@ -67,7 +68,7 @@ def test_team_yaml_keys_and_defaults():
     assert re.findall(r"^  - (\w+):", TEXT, re.M)[:1] == ["issuer"]  # the oidc example's keys:
     for key in re.findall(r"^    (\w+):", TEXT, re.M):
         assert key in {"issuer", "client_id", "client_secret_file", "name", "domains",
-                       "url", "secret_env", "events"}  # + the webhooks example's keys
+                       "url", "secret_env", "events", "groups_claim"}  # + the webhooks keys
 
 
 def test_numbers_the_page_states():

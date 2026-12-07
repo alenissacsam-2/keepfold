@@ -404,6 +404,7 @@ def _oidc_callback(request: Request) -> Response:
                                 request.cookies.get(OIDC_COOKIE), q.get("code", ""))
         uid = oidc.bind(_store(request), p.issuer, claims["sub"], claims.get("email"),
                         email_verified=oidc.verified(claims), domains=p.domains)
+        oidc.sync_groups(root, _store(request), p, uid, claims)
     except (oidc.OidcError, Denied) as e:
         why = e.code if isinstance(e, Denied) else str(e)[:40]
         audit(root, "auth.fail", "unknown", "web", method="oidc", reason=why, ip=_ip(request))

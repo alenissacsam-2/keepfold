@@ -10,6 +10,7 @@ A provider is one `oidc:` entry in team.yaml:
         client_secret_file: server/oidc-secret.txt      # optional; relative to the team root
         name: Firm sign-in                              # optional, shown on the sign-in page
         domains: [firm.example]                         # optional: emails allowed at first bind
+        groups_claim: groups  # optional: group sync
 
 Every call out (discovery, JWKS, the code exchange) goes through `kb/egress.fetch`.
 
@@ -59,6 +60,7 @@ class Provider:
     name: str
     secret_file: str
     domains: tuple[str, ...]
+    groups_claim: str = ""  # the id_token claim holding the person's group values; "" = no sync
 
 
 def providers(cfg: TeamConfig) -> list[Provider]:
@@ -69,7 +71,8 @@ def providers(cfg: TeamConfig) -> list[Provider]:
         out.append(Provider(
             str(p.get("id") or i), str(p["issuer"]), str(p["client_id"]),
             str(p.get("name") or p["issuer"]), str(p.get("client_secret_file") or ""),
-            tuple(str(d).lower() for d in p.get("domains") or ())))
+            tuple(str(d).lower() for d in p.get("domains") or ()),
+            str(p.get("groups_claim") or "")))
     return out
 
 
@@ -269,6 +272,14 @@ def bind(st: Store, issuer: str, sub: str, email: str | None, *, email_verified:
     if u["status"] == "invited":
         st.users_set(u["id"], status="active")  # Denied("license") when no seat is left
     return u["id"]
+
+
+def sync_groups(root: Path, st: Store, p: Provider, user_id: str, claims: dict) -> None:
+    """After `bind`: set the user's group memberships from the provider's `groups_claim`, when
+    the provider config names one (see groups.sync). Never raises."""
+    if p.groups_claim:
+        from keepfold_business import groups  # lazy: groups imports the store and audit only
+        groups.sync(root, st, p.issuer, p.groups_claim, user_id, claims)
 
 
 def verified(claims: dict) -> bool:

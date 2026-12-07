@@ -336,6 +336,7 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     grants = [g for g in store.grants_list() if g["principal"] == user_id]
     for g in grants:
         store.grants_remove(g["space_id"], user_id)
+    memberships = store.groups_drop_user(user_id)
     store.tokens_revoke(by, user_id=user_id)
     spaces.delete_personal(root, user_id)
     if row["status"] != "deleted":
@@ -343,7 +344,7 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     store.users_erase(user_id)  # their email, name and sign-ins: personal data
     audit.record(root, "forget.user", actor=by, via=_via(),
                  meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants),
-                       "kept_under_hold": held})
+                       "groups": memberships, "kept_under_hold": held})
     return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,
             "proposals": dropped, "grants": len(grants), "kept_under_hold": held}
 
