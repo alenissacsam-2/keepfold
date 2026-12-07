@@ -393,7 +393,7 @@ How the copy stays whole while people work:
 - Everything else is copied as it is: `team.yaml`, `server/tls/`, the license key, the audit key and any exports.
 - The copy is built beside its folder and renamed at the end, so a folder that is there is a whole backup.
 
-The command writes a `backup.create` record with counts of files, databases and spaces, never a page or a path.
+The command writes a `backup.create` record with counts of files, databases and spaces, never a page or a path. A restore writes a `restore.create` record on the new root with its counts of files, vaults, records and forgets applied again; a dry run writes nothing.
 
 A backup holds every space in plain files, and every key. Keep it on a disk as protected as the server's. A page you forget stays in older backups until you delete them.
 

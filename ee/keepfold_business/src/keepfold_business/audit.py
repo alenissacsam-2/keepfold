@@ -63,7 +63,7 @@ ACTIONS = frozenset(BATCHED | {
     "queue.propose", "queue.approve", "queue.reject",
     "forget.page", "forget.due", "forget.user",
     "retention.pass", "retention.trim", "audit.repair",
-    "export.space", "export.personal", "audit.export", "backup.create",
+    "export.space", "export.personal", "audit.export", "backup.create", "restore.create",
 })
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
 _BINARY = getattr(os, "O_BINARY", 0)

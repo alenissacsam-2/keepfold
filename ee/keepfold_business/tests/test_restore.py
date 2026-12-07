@@ -50,7 +50,11 @@ def test_restore_onto_empty_root_roundtrip(w, tmp_path):
     got, want = tree(out), tree(bk)
     want.pop(rootbackup.MANIFEST)
     got.pop(rootbackup.MANIFEST, None)
-    assert got == want  # nothing added, nothing lost (no cache was in the backup)
+    def no_audit(t):
+        return {k: v for k, v in t.items() if not k.startswith("server/audit/")}
+
+    assert no_audit(got) == no_audit(want)  # nothing added, nothing lost (no cache in the backup)
+    assert audit.verify(out)["records"] == n["records"] + 1  # plus the restore.create record
     assert not [p for p in tmp_path.iterdir() if ".partial-" in p.name]
     assert server.serve(out, run=False, **ENC) == 0  # the server starts on it
     empty = tmp_path / "empty"
@@ -192,6 +196,17 @@ def test_restore_cli_refuses_an_unencrypted_disk(w, tmp_path, monkeypatch):
     monkeypatch.setattr(rootmod, "disk_problem", lambda *a, **k: "not encrypted")
     r = CliRunner().invoke(app, ["restore", str(bk), str(tmp_path / "back")])
     assert r.exit_code == 3 and not (tmp_path / "back").exists()
+
+
+def test_restore_records_restore_create_with_counts(w, tmp_path):
+    bk = made(w, tmp_path)
+    out = tmp_path / "back"
+    rootbackup.restore_root(bk, out, dry_run=True, **ENC)
+    assert not out.exists()  # a dry run writes no root, so no record
+    n = rootbackup.restore_root(bk, out, **ENC)
+    (rec,) = audit.rows(out, {"action": "restore.create"})
+    assert rec["meta"] == n and rec["actor"] == "system" and rec["via"] == "cli"
+    assert audit.verify(out)["ok"]
 
 
 # ---- the status page ----------------------------------------------------------------------

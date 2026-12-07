@@ -230,7 +230,7 @@ def _ledger(vault: Path, live: Path | None) -> list[str]:
 
 def restore_root(backup: Path, target: Path, *, ledger_from: Path | None = None,
                  dry_run: bool = False, accept_unencrypted_disk: bool = False,
-                 runner=None, system: str | None = None) -> dict:
+                 runner=None, system: str | None = None, by: str = "system") -> dict:
     """Put `backup` (made by `backup_root`) into the new or empty folder `target`. Checks the
     manifest first; copies into a folder beside `target` (no link followed, no path outside it),
     verifies the audit chain there, applies the forget ledger again to every vault (R17b) and
@@ -287,8 +287,11 @@ def restore_root(backup: Path, target: Path, *, ledger_from: Path | None = None,
     for v, ids in applied.items():
         if ids:
             forget.mark_applied(Vault(target / v), ids)
-    return {"files": len(keep), "vaults": len(vaults), "records": chain["records"],
-            "ledger": sum(map(len, applied.values()))}
+    counts = {"files": len(keep), "vaults": len(vaults), "records": chain["records"],
+              "ledger": sum(map(len, applied.values()))}
+    # after the restored chain is in place, so this record chains onto it
+    audit.record(target, "restore.create", actor=by, via="cli", meta=counts)
+    return counts
 
 
 def cli_backup(args: list[str]) -> int:
