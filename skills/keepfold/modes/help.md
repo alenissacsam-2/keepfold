@@ -77,6 +77,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `concept` (`add`, `alias`, `merge`, `duplicates`) | Edit the concept list |
 | `catalog sync` / `replay` | Keep the catalog in step / recompute all states |
 | `model` (`download`, `build`, `status`) | The local search model |
+| `index rebuild` (`--vectors`) | Rebuild the search index from your notes folder; `--vectors` also rebuilds the search vectors |
 | `browse` (`scan`, `import`, `status`, `pair`, `serve`) / `llm status` | Your browsing as day pages, filtered on this laptop / the optional local LLM |
 | `exclude add\|list\|remove` | Folders where Keepfold stays off (e.g. a work repo) |
 | `watch add\|list\|remove` | Folders (or Zotero) the app imports by itself: their new and changed files, every 10 minutes |
