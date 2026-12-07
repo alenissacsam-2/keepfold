@@ -18,7 +18,7 @@ from starlette.routing import Route
 
 from keepfold.events import EventLog
 from keepfold.render import plain
-from keepfold.vault import Vault
+from keepfold.vault import Vault, VaultError
 from keepfold_business import federate, queue, spaces
 from keepfold_business.web_member import (
     _hit,
@@ -50,9 +50,13 @@ def _who(request, p, view, body):
             if spaces.parse_ref(h["id"])] if q.strip() else []
     st, names = store(request), {}
     lines, approved, last, pages = Counter(), Counter(), {}, {}
+    logs: dict[str, list] = {}  # space -> its event log, read once per request
     for h in hits:
         sid, pid = spaces.parse_ref(h["id"])
-        for r in queue.attribution(Vault(spaces.space_root(root, sid)), pid):
+        vault = Vault(spaces.space_root(root, sid))
+        if sid not in logs:
+            logs[sid] = list(EventLog(vault).iter_events())
+        for r in queue.attribution(vault, pid, logs[sid]):
             if r["proposer"] is None:
                 continue
             for uid, tally in ((r["proposer"], lines), (r["approver"], approved)):
@@ -93,8 +97,9 @@ def _space_events(root, sid: str, cutoff: str):
             if isinstance(c, dict) and c.get("id"):
                 writes[c["id"]] += 1
         who = queue._uid(((by_id.get(pl.get("ref")) or {}).get("grader") or {}).get("client"))
-        people[who] += len(pl.get("lines") or ())
-        people[pl.get("by")] += len(pl.get("steward_lines") or ())
+        steward = set(pl.get("steward_lines") or ())
+        people[who] += len(set(pl.get("lines") or ()) - steward)  # each line to one person
+        people[pl.get("by")] += len(steward)
     return touched, writes, people
 
 
@@ -104,7 +109,10 @@ def _pack(request, p, view, body):
     out = []
     for sp in _spaces(request, p, view, body)["spaces"]:
         sid = sp["id"]
-        index, lock = indexes(root).get(view, sid)
+        try:
+            index, lock = indexes(root).get(view, sid)
+        except VaultError:
+            continue  # a space whose folder is gone is left out, not a failed pack
         with lock:
             rows = {i: (n["kind"], plain(n["title"], 120)) for i, n in index._notes.items()}
         touched, writes, people = _space_events(root, sid, cutoff)

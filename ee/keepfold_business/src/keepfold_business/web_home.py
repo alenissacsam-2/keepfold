@@ -14,8 +14,10 @@ from datetime import UTC, datetime, timedelta
 from starlette.routing import Route
 
 from keepfold.events import EventLog, parse_ts
+from keepfold.render import plain
 from keepfold.vault import Vault, VaultError
 from keepfold_business import audit, queue, spaces, web_admin
+from keepfold_business.policy import Denied
 from keepfold_business.web_member import _member, arg, endpoint, store
 
 CHANGED, REVIEW, TITLE = 20, 20, 120
@@ -30,6 +32,8 @@ def _clock() -> float:
 def _name(st, uid) -> str:
     """The member pages' rule (`web_member._member`): a name, "a member" or "a former member",
     never an email."""
+    if not str(uid).startswith("u-"):
+        return "a member"  # a client label, not a user id: nobody left
     return _member(st, uid) or "a former member"
 
 
@@ -61,11 +65,11 @@ def _changed(root, st, view, since: str) -> list[dict]:
     for (sid, pid), (when, sname, kind, who, vault) in sorted(
             cands.items(), key=lambda kv: kv[1][0], reverse=True):
         try:
-            title = str(vault.read(kind, pid).fields.get("title") or pid)
+            title = plain(str(vault.read(kind, pid).fields.get("title") or pid), TITLE)
         except (VaultError, ValueError):
             continue  # a page that is gone is not news
         rows.append({"space": sid, "space_name": sname, "page": f"@{sid}/{pid}",
-                     "title": title[:120], "when": when, "by_name": _name(st, who)})
+                     "title": title, "when": when, "by_name": _name(st, who)})
         if len(rows) == CHANGED:
             break
     return rows
@@ -74,7 +78,11 @@ def _changed(root, st, view, since: str) -> list[dict]:
 def _review(root, st, view) -> dict:
     now, out, n = datetime.now(UTC), [], 0
     for sid in sorted(view.steward):
-        for r in queue.pending(root, view, sid):
+        try:
+            pending = queue.pending(root, view, sid)
+        except Denied:
+            continue  # a space whose folder is gone is left out, not a failed Home
+        for r in pending:
             n += 1
             if len(out) < REVIEW:
                 out.append({"qid": r["id"], "space": sid, "tool": r["tool"],

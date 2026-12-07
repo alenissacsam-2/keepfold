@@ -27,6 +27,7 @@ from starlette.routing import Route
 
 import keepfold
 from keepfold import receipts, seams
+from keepfold.render import plain as render_plain
 from keepfold.vault import Vault, VaultError
 from keepfold_business import audit, exports, federate, license, queue, spaces, tokens, web_auth
 from keepfold_business.policy import Caller, Denied
@@ -173,7 +174,8 @@ def plain(wrapped: str) -> str:
 def _hit(h: dict) -> dict:
     head, *rest = plain(h["text"]).splitlines() or [""]
     title = head.split("]] ", 1)[1] if head.startswith("- [[") and "]] " in head else head
-    return {"id": h["id"], "space": h["space"], "kind": h["kind"], "title": title[:200],
+    return {"id": h["id"], "space": h["space"], "kind": h["kind"],
+            "title": render_plain(title, 200),
             "snippet": " ".join(" ".join(rest).split())[:SNIPPET]}
 
 

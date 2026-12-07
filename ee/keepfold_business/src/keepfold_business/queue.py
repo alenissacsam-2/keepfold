@@ -463,7 +463,7 @@ def _body(vault: Vault, page_id: str) -> str | None:
     return None
 
 
-def attribution(vault: Vault, page_id: str) -> list[dict]:
+def attribution(vault: Vault, page_id: str, events: list | None = None) -> list[dict]:
     """Who wrote each current body line of `page_id` (frontmatter skipped), a fold over the
     space's events like `git blame`: {"line", "proposer", "approver", "day"} with user ids (the
     web layer turns them into names). The newest event whose written line hashes hold the line
@@ -475,11 +475,13 @@ def attribution(vault: Vault, page_id: str) -> list[dict]:
       `open` event (or the event's own grader), approver None.
     A line no event holds (imported, edited on disk) has proposer, approver and day None. Voided
     events count for nothing. Needs the caller's read context (`seams.acting_as`); the caller
-    must have passed the page read gate first."""
+    must have passed the page read gate first. `events` is the space's log when the caller has
+    read it already (`who` reads it once per space, not once per hit)."""
     body = _body(vault, page_id)
     if body is None:
         return []
-    events = list(EventLog(vault).iter_events())
+    if events is None:
+        events = list(EventLog(vault).iter_events())
     by_id = {e["id"]: e for e in events}
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     opened = {e["session"]: (e.get("payload") or {}).get("client")
