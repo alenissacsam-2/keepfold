@@ -309,8 +309,10 @@ def _exports(request, p, view, body):
 
 
 def _forget(request, p, view, body):
-    ref, _reason = text(body, "ref"), text(body, "reason")  # a reason is asked for, not kept
-    out = cascade.forget(request.app.state.root, view, "all", ref)
+    ref, reason = text(body, "ref"), body.get("reason")
+    if reason not in cascade.FORGET_REASONS:  # a code, never free text: nothing is kept or logged
+        raise Refuse(400, "bad_reason")
+    out = cascade.forget(request.app.state.root, view, "all", ref, reason)
     done(out)
     return {"ok": True, "vaults": out["vaults"], "removed": out["removed"],
             "left": [x for x in out["left"] if not x.startswith(cascade.QUOTES)]}

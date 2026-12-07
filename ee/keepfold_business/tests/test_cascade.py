@@ -139,6 +139,24 @@ def test_forgetting_leaves_one_audit_record_per_vault_and_no_text(w):
     assert audit.verify(w.root)["ok"]
 
 
+def test_forget_reason_is_a_code_in_each_audit_record(w):
+    plant(w.vault("s1"))
+    cascade.forget(w.root, w.view(w.admin), "all", PID, "legal")
+    audit.flush(w.root)
+    rows = [r for r in audit.rows(w.root, {}, 0, 50) if r["action"] == "forget.page"]
+    assert [r["meta"]["reason"] for r in rows] == ["legal"]
+    assert cascade.FORGET_REASONS == ("asked", "legal", "mistake", "retention", "other")
+
+
+def test_forget_refuses_a_reason_that_is_not_a_code_and_forgets_nothing(w):
+    plant(w.vault("s1"))
+    with pytest.raises(ValueError):
+        cascade.forget(w.root, w.view(w.admin), "all", PID, "my own words")
+    audit.flush(w.root)
+    assert not [r for r in audit.rows(w.root, {}, 0, 50) if r["action"] == "forget.page"]
+    assert holders(w.root)  # the page is still there
+
+
 def test_forgetting_works_with_the_license_expired(w, monkeypatch):
     plant(w.vault("s1"))
     monkeypatch.setattr(policy, "_shared_allowed", lambda root: False)

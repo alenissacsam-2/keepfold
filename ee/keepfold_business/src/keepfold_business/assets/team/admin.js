@@ -223,7 +223,7 @@
 
   KF.add("admin", "forget", "Forget", async (box) => {
     const ref = el("input", { type: "text", autocomplete: "off" });
-    const why = el("input", { type: "text", autocomplete: "off" });
+    const why = el("select", {}, ...[["asked", "Person asked"], ["legal", "Legal or HR request"], ["mistake", "Saved by mistake"], ["retention", "Past its keep date"], ["other", "Other"]].map(([v, t]) => el("option", { value: v, text: t })));
     const result = el("div");
     const go = confirmBtn("Forget everywhere", "Confirm forget", async () => {
       const r = await api("POST", A + "forget", { ref: ref.value, reason: why.value });

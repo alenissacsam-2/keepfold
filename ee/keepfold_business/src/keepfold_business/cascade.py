@@ -32,7 +32,8 @@ from keepfold_business.store import Store
 
 log = logging.getLogger(__name__)
 GONE = ("disabled", "deleted")
-QUOTES = ("Too short", "Your own pages that still mention it", "Every mention of")
+FORGET_REASONS = ("asked", "legal", "mistake", "retention", "other")  # codes, never free text
+QUOTES = ("Too short","Your own pages that still mention it", "Every mention of")
 RETENTION_PAGES = 100  # pages one pass removes from one space; the next pass carries on
 FORGET_EVERY, RETENTION_EVERY, EXPORTS_EVERY = 3600.0, 21600.0, 3600.0
 
@@ -105,12 +106,15 @@ def find_everywhere(root, view, page_ref: str) -> list[dict]:
     return found
 
 
-def forget(root, view, scope, page_ref: str) -> dict:
+def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
     """Forget page `page_ref` from every vault in `scope` that holds it (`core forget.forget` in
     each: page, events, caches, snapshot, vectors, compacted stores). Returns the merged receipt:
     {"what", "vaults" (where it was found), "removed" (summed counts), "notes", "left", "skipped"
     (vaults the page is not in)}; "error" when it was found nowhere. `left` lists what the team
-    cannot remove, the exports and backups among it (G4)."""
+    cannot remove, the exports and backups among it (G4). `reason` is one of FORGET_REASONS and
+    goes into each audit record; None (the CLI) records none."""
+    if reason is not None and reason not in FORGET_REASONS:
+        raise ValueError("reason")
     root = Path(root).resolve()
     only, pid = _ref(page_ref)
     targets = _targets(root, view, [only] if only else scope)
@@ -132,7 +136,8 @@ def forget(root, view, scope, page_ref: str) -> dict:
             hit.append(key)
             audit.record(root, "forget.page", actor=view.user_id, via=via, space=key,
                          ids=[pid.rsplit("/", 1)[-1]],
-                         meta={"removed": sum(r["removed"].values())})
+                         meta={"removed": sum(r["removed"].values()),
+                               **({"reason": reason} if reason else {})})
     if not hit:
         return {"error": "unknown_id", "message": "No such page in that scope.",
                 "skipped": skipped}

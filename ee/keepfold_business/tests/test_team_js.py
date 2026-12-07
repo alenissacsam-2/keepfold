@@ -230,7 +230,7 @@ async function admin() {
   // forget: two clicks, then the receipt counts
   await nav('Forget');
   const f = all('input', $('body'));
-  f[0].value = '@hr/page'; f[1].value = 'legal';
+  f[0].value = '@hr/page'; all('select', $('body'))[0].value = 'legal';
   const fg = byText('button', 'Forget everywhere', $('body'));
   fg.click(); await tick();
   const n = posts().length;

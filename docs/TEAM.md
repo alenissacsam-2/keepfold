@@ -337,7 +337,7 @@ The first exports the shared space `hr` and also copies the zip to a new file, `
 
 ## Forget and removing a person
 
-**Forget a page.** The **Forget** page (admins) removes one page, its events and its caches from every space, and every removed person's space. Write `@space/page-id` to limit it to one space. It cannot be undone, and shows a receipt of where it was removed. Admins and stewards have the right in code; the pages offer it to admins only. Lines a person types as `//forget` in their own notes are swept every hour in every vault.
+**Forget a page.** The **Forget** page (admins) removes one page, its events and its caches from every space, and every removed person's space. Write `@space/page-id` to limit it to one space. It cannot be undone, and shows a receipt of where it was removed. The page asks for a reason code (`asked`, `legal`, `mistake`, `retention` or `other`), which the audit trail records; it never records free text. Admins and stewards have the right in code; the pages offer it to admins only. Lines a person types as `//forget` in their own notes are swept every hour in every vault.
 
 On the server machine you can do the same without a browser:
 

@@ -251,11 +251,19 @@ def test_exports_list_and_forget_across_spaces(w):
     assert not leaks(str(listed))
     for body in ({"ref": HR_REF}, {"reason": "why"}, {"ref": "", "reason": "why"}):
         assert call(w, "admin", "POST", A + "forget", body).status_code == 400
-    missing = call(w, "admin", "POST", A + "forget", {"ref": f"@hr/{ECHO}", "reason": "x"})
+    missing = call(w, "admin", "POST", A + "forget", {"ref": f"@hr/{ECHO}", "reason": "other"})
     assert missing.status_code == 404 and ECHO not in missing.text
-    r = call(w, "admin", "POST", A + "forget", {"ref": HR_REF, "reason": "request from legal"})
+    for reason in ("request from legal", "", None):  # free text, empty, missing: refused, nothing gone
+        bad = call(w, "admin", "POST", A + "forget", {"ref": HR_REF, "reason": reason})
+        assert bad.status_code == 400 and bad.json()["error"] == "bad_reason"
+    audit.flush(w.root)
+    assert not [r for r in audit.rows(w.root, {}, 0, 50) if r["action"] == "forget.page"]
+    r = call(w, "admin", "POST", A + "forget", {"ref": HR_REF, "reason": "legal"})
     assert r.status_code == 200 and r.json()["vaults"] == ["hr"] and sum(r.json()["removed"].values())
     assert not leaks(r.text)
+    audit.flush(w.root)
+    meta = [x["meta"] for x in audit.rows(w.root, {}, 0, 50) if x["action"] == "forget.page"]
+    assert meta and all(m["reason"] == "legal" for m in meta)
     assert call(w, "a", "GET", f"/api/team/read?ref={HR_REF}").status_code == 404
 
 
