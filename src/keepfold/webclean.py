@@ -91,7 +91,8 @@ def _camouflaged(style: str, bg: str | None) -> tuple[bool, str | None]:
     for d in _CSSC.sub("", style).split(";"):
         k, _, v = d.partition(":")
         css[k.strip().lower()] = v.strip().lower()
-    b = css.get("background-color") or css.get("background")
+    b = (css.get("background-color") or css.get("background")
+         or css.get("background-image"))  # white text on an inline hero image is kept
     if b and (m := _COLOUR.search(b)):
         bg = _ink(m[0])
     elif b and not re.search(r"transparent|none|inherit|initial", b):

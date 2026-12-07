@@ -78,6 +78,8 @@ def test_text_the_colour_of_its_background_is_hidden(style, above):
     ("color:#fff;background:#000", ()), ("color:#fff", ("background:#111",)),
     ("color:#fff", ("background:url(a.jpg) #fff", "background:#000")),
     ("color:#fff", ("background:url(a.jpg)",)),  # an image: unknown, so kept
+    ("color:#fff", ("background-image:url(a.jpg)",)),
+    ("color:#fff;background-image:url(h.png)", ()),
     ("color:#fff;background:linear-gradient(#000,#222)", ()), ("color:#333", ()),
     ("color:rgba(0,0,0,0.5)", ()), ("color:rgb(0,0,0)", ()), ("color:red;background:blue", ()),
 ])
