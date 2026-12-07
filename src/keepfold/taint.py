@@ -522,6 +522,20 @@ def main() -> None:
         return
     if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         utf8_stdio()  # as the CLI's callback does
+        if os.environ.get("KEEPFOLD_BRAIN") == "1":  # R71 G: the proxy imports neither the SDK
+            from keepfold import mcp_proxy  # nor keepfold.vault; it falls back to mcp_server
+            try:
+                if code := mcp_proxy.main(**opts):
+                    raise SystemExit(code)
+            except KeyboardInterrupt:
+                raise SystemExit(130) from None
+            except Exception as e:  # the in-process fallback's VaultError, as below
+                from keepfold.vault import VaultError
+                if not isinstance(e, VaultError):
+                    raise
+                print(f"error ({e.code}): {e}", file=sys.stderr)
+                raise SystemExit(1) from None
+            return
         from keepfold import mcp_server
         from keepfold.vault import VaultError
         try:

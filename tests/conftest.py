@@ -488,27 +488,42 @@ def root_plain(tmp_path):
     return _vault(tmp_path, commit=False)
 
 
+# R71 G: how `run` reaches the server: "inproc" (the SDK's in-memory connection) or "brain"
+# (the proxy and the vault's brain, on a thread: tests/brain_transport.py). test_mcp_brain's
+# parametrized suite sets it; KEEPFOLD_TEST_TRANSPORT=brain runs any MCP test file that way.
+TRANSPORT = [os.environ.get("KEEPFOLD_TEST_TRANSPORT", "inproc")]
+
+
 def run(root, body, role="owner"):
-    """Run `body(call)` against a fresh server over the SDK's in-memory connection."""
+    """Run `body(call)` against a fresh server: over the SDK's in-memory connection, or (when
+    TRANSPORT is "brain") through mcp_proxy to the vault's brain."""
+    from contextlib import ExitStack
+
     from mcp import Client
 
     from keepfold.mcp_server import build_server
     from keepfold.vault import Vault
 
-    server = build_server(Vault(root), role)
+    with ExitStack() as stack:
+        if TRANSPORT[0] == "brain":
+            from brain_transport import BrainTransport, brain_up
+            stack.enter_context(brain_up(root))
+            target = BrainTransport(root, role)
+        else:
+            target = build_server(Vault(root), role)
 
-    async def main():
-        async with Client(server) as client:
-            async def call(name, args=None):
-                r = await client.call_tool(name, args or {})
-                assert not r.is_error, r.content
-                out = r.structured_content
-                assert out.get("next"), out  # every result, success or error, has `next`
-                return out
+        async def main():
+            async with Client(target) as client:
+                async def call(name, args=None):
+                    r = await client.call_tool(name, args or {})
+                    assert not r.is_error, r.content
+                    out = r.structured_content
+                    assert out.get("next"), out  # every result, success or error, has `next`
+                    return out
 
-            await body(call)
+                await body(call)
 
-    anyio.run(main)
+        anyio.run(main)
 
 
 def events(root):

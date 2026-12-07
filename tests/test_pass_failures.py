@@ -346,6 +346,8 @@ THREADS = {
     "start (sweep_synced, wait=False)",
     ("logwriter.py", "_run"): "writes the X-ray and recall-log rows after the tool answers",
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
+    ("mcp_proxy.py", "pump"): "the proxy's copy of the client's stdin lines to the brain (R71 G); "
+    "the other direction runs on its main thread",
     ("prime_hook.py", "contextvars.copy_context().run"): "the prime hook's work, as the caller, "
     "joined with a time budget",
     ("semantic.py", "loop"): "unloads an idle model",

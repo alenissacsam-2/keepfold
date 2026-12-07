@@ -25,6 +25,7 @@ from itertools import chain, islice
 from pathlib import Path
 
 from keepfold import atomic, tombstone
+from keepfold.brain_mcp import getenv
 from keepfold.events import live
 from keepfold.secret_rules import mask
 from keepfold.vault import VaultError
@@ -36,12 +37,13 @@ _WRAPPER = re.compile(r"<(system-reminder|task-notification|command-[\w-]+|local
 
 
 def root() -> Path:
-    return Path(os.environ.get("KEEPFOLD_CHATS_DIR") or Path.home() / ".claude" / "projects")
+    # getenv: on a brain's connection the asking client's own KEEPFOLD_CHATS_DIR (R71 G)
+    return Path(getenv("KEEPFOLD_CHATS_DIR") or Path.home() / ".claude" / "projects")
 
 
 def export_root() -> Path:
     """Where imported chat-export conversations live (outside the vault and the repo)."""
-    return Path(os.environ.get("KEEPFOLD_CHAT_EXPORT_DIR")
+    return Path(getenv("KEEPFOLD_CHAT_EXPORT_DIR")
                 or Path.home() / ".keepfold" / "claude-chat")
 
 

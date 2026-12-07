@@ -974,7 +974,10 @@ def test_journal_log_appends_in_order_and_validates(root, monkeypatch):
     assert 'kind: "journal"' in old and 'date: "2026-03-04"' in old
     assert "- 03:30 late night" in old
     new = (root / "journal/2026-03-05.md").read_text(encoding="utf-8")
-    assert new.rstrip().endswith("- 09:05 worked on [[two-pointers]] · mood 4 · energy 2")
+    # through the brain the client's disconnect closes its session (serve() on stdin EOF) and
+    # journals that after the entry
+    assert new.split("\n- 09:05 session")[0].rstrip().endswith(
+        "- 09:05 worked on [[two-pointers]] · mood 4 · energy 2")
     idx = Index(Vault(root), Catalog.load(Vault(root)))
     assert idx.find("pointers", kind="journal")[0]["id"] == "2026-03-05"
     assert ("2026-03-05", "two-pointers", "mentions") in idx.db.execute(

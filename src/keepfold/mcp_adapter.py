@@ -152,3 +152,40 @@ def add_contract(server: Any) -> None:
         return tool.fn_metadata.convert_result(err)
 
     add_middleware(server, contract)
+
+
+# -- the brain's MCP pipe (keepfold.brain_mcp): the SDK's stdio_server, over any byte lines ------
+
+def line_streams():
+    """((read send, read receive), (write send, write receive)): the context-aware memory
+    streams mcp.server.stdio.stdio_server makes. The lowlevel server reads `read receive` and
+    writes `write send`; each handler runs in the context of the task that sent its message."""
+    from mcp.shared._context_streams import create_context_streams
+    from mcp.shared.message import SessionMessage
+
+    return (create_context_streams[SessionMessage | Exception](0),
+            create_context_streams[SessionMessage](0))
+
+
+def parse_line(line: bytes):
+    """A SessionMessage for one JSON-RPC line, or the exception stdio_server would hand the
+    server for it (the server then answers with a parse error)."""
+    import mcp_types as types
+    from mcp.shared.message import SessionMessage
+
+    try:
+        return SessionMessage(types.jsonrpc_message_adapter.validate_json(line, by_name=False))
+    except Exception as exc:  # noqa: BLE001  (stdio_server does the same)
+        return exc
+
+
+def dump_message(msg) -> bytes:
+    """One SessionMessage as a JSON line, as stdio_server writes it."""
+    return msg.message.model_dump_json(by_alias=True, exclude_unset=True).encode() + b"\n"
+
+
+async def run_streams(server: Any, read, write) -> None:
+    """Serve one connection of the MCPServer `server` over the streams of `line_streams` until
+    the read side ends (what MCPServer.run_stdio_async does once stdio is open)."""
+    low = server._lowlevel_server
+    await low.run(read, write, low.create_initialization_options())

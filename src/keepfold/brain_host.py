@@ -478,8 +478,9 @@ def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float =
         ring: deque[dict] = deque(maxlen=RING)
         table: dict[str, OpHandler] = {}
         host = Host(el.key, table, drain_s=drain_s, warn=log.warning)
+        from keepfold import brain_mcp  # the SDK loads at the first `mcp` client, not here
         table.update({"prime": prime_op(lambda: vault, ring), "ping": ping_op(),
-                      "yield": _yield_op(host), **OPS, **(ops or {})})
+                      "yield": _yield_op(host), "mcp": brain_mcp.op(vault), **OPS, **(ops or {})})
         el.publish(host.port, code_id(mtime))
         log.info("start pid=%d port=%d", os.getpid(), host.port)
         try:

@@ -1596,7 +1596,8 @@ async def _serial(core: Keepfold, fn):
 
 
 def build_server(vault: Vault, role: str = "owner", excluded: str | None = None, *,
-                 private: bool = False, hooks: ServerHooks | None = None) -> MCPServer:
+                 private: bool = False, hooks: ServerHooks | None = None,
+                 call_lock: threading.Lock | None = None) -> MCPServer:
     """Build the server with one core. The index build and the owner's start-up work (the
     format stamp, then the orphan sweep and catalog sync: `_start_work`) run on threads once
     `initialize` is answered; a reader writes nothing at start-up.
@@ -1604,7 +1605,11 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     `private` (`keepfold mcp --private`, local models only) adds `keepfold_browse_search`.
     `hooks` (a team server's ServerHooks): its threads run in this call's context (seams.caller),
     each tool call runs in a worker thread under one lock per core, between `hooks.before` and
-    `hooks.after`. None: exactly the personal server."""
+    `hooks.after`. None: exactly the personal server.
+    `call_lock` (the brain's, R71 G; `hooks` is None, so the personal server's tools and
+    behaviour stay as they are): every tool call of this core runs in a worker thread under that
+    one lock, shared by every client of the process, and its threads carry this call's context
+    (the client's preamble, keepfold.brain_mcp)."""
     if excluded:
         role = "reader"
     from mcp.server import mcpserver as sdk
@@ -1617,6 +1622,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     if hooks is not None:
         core._ctx, core._lock = contextvars.copy_context(), threading.Lock()
         core.home_reads = hooks.home_reads
+    elif call_lock is not None:
+        core._ctx, core._lock = contextvars.copy_context(), call_lock
     server = sdk.MCPServer("keepfold", version=_version("keepfold"),
                            instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS)
     server.keepfold = core  # serve() closes its open session when the client goes
@@ -1634,8 +1641,10 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
             ctx = kwargs.get("ctx")  # _call pops it
             client = client_name(ctx)
             was = _study_open(core)
-            if hooks is None:
+            if hooks is None and core._lock is None:
                 out = core._call(_name, _fn, kwargs)
+            elif hooks is None:  # the brain's: one call at a time across its clients
+                out = await _serial(core, lambda: core._call(_name, _fn, kwargs))
             else:
                 def body():
                     if (got := hooks.before(_name, dict(kwargs))) is not None:
@@ -2071,7 +2080,19 @@ def _start_work(vault: Vault) -> None:
 def main(vault: Path | None, role: str = "owner", private: bool = False) -> None:
     """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
     the CLI (keepfold.taint.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
-    neither on a joined computer, `keepfold business bridge` serves the team instead."""
+    neither on a joined computer, `keepfold business bridge` serves the team instead.
+    With KEEPFOLD_BRAIN=1 (R71 G, opt-in until K) the proxy tries the vault's brain first and
+    falls back to `main_inproc` (all of the rest) when it cannot or must not use it."""
+    if os.environ.get("KEEPFOLD_BRAIN") == "1":
+        from keepfold import mcp_proxy  # stdlib only
+        if code := mcp_proxy.main(vault, role, private):
+            raise SystemExit(code)
+        return
+    main_inproc(vault, role, private)
+
+
+def main_inproc(vault: Path | None, role: str = "owner", private: bool = False) -> None:
+    """`main` without the brain: this process serves the vault (what `main` was before R71 G)."""
     from keepfold import taint
     from keepfold.vault import vault_dir
 
