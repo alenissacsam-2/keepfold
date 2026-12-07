@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import bisect
 import copy
+import gc
 import heapq
 import json
 import logging
@@ -59,7 +60,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from keepfold import quarantine, seams, translit, vecstore
+from keepfold import quarantine, seams, translit, vecmap, vecstore
 from keepfold.events import local_day
 from keepfold.index import (
     BM25,
@@ -1055,7 +1056,8 @@ def _pages(index: Index) -> dict[str, tuple]:
 
 # The cache: page id -> (manifest (path, mtime_ns, size), full (every chunk built), chunk
 # starts int32 (k,), unit vectors (k, dim)); chunk 0 is always the first row. In memory the
-# vectors are views of one float32 matrix (`vecstore.stack`); on disk, the rows of CACHE.
+# vectors are views of the mapped float16 file (`vecmap`), or of one float32 matrix
+# (`vecstore.stack`) when there is none; on disk, the rows of CACHE.
 
 
 def _want(dim: int, model: str = MODEL) -> dict:
@@ -1288,8 +1290,18 @@ def vectors(index: Index, embed, dim: int, budget: float | None = None,
     if not seams.allowed(root, "read"):  # nor a save: with no pages every stored row looks gone
         return vecstore.stack({}, dim)
     model = model_of(embed, dim)
+    k = _mem_key(root, model)
+    # A pass that found nothing missing, with this Index unchanged (`Index.gen`) and no process
+    # having saved since (the stamp), would walk every page again to change nothing.
+    mem = _MEM.get(k)
+    if save and keep and progress is None and (d := _DONE.get(k)) is not None \
+            and mem is not None and d[0]() is index and d[1] == index.gen \
+            and d[2]() is mem[2][3] and stamp(root, model) == mem[0]:
+        if out is not None:
+            out["missing"] = False
+        return mem[2]
     pages = _pages(index)
-    st, cache, stack = _MEM.get(_mem_key(root, model), (None, {}, None))
+    st, cache, stack = _MEM.get(k, (None, {}, None))
     cache = dict(cache)
     con = None
     try:
@@ -1388,19 +1400,55 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
             log.warning("vector cache not read back: %s", e)
         for i in [i for i, e in cache.items() if pages.get(i) != e[0]]:
             del cache[i]  # another process's newer page: in the store, not in this index yet
+    missing = any(i not in cache for i in todo) or any(
+        i in cache and not cache[i][1] for i in pending)
     if out is not None:
-        out["missing"] = any(i not in cache for i in todo) or any(
-            i in cache and not cache[i][1] for i in pending)
+        out["missing"] = missing
     if key is None:  # fill_later's thread: the searches' copy stays theirs
         return None
     if dirty or stack is None:
-        stack = vecstore.stack(cache, dim)
+        stack = _stack(index.vault.root, model_of(embed, dim), dim, cache, save and con)
     if save:
         _MEM[key] = (st, cache, stack)
+        if only is None and not missing and progress is None:
+            _DONE[key] = (weakref.ref(index), index.gen, weakref.ref(stack[3]))
     return stack
 
 
-_FAST: dict = {}  # _MEM key -> (weakref to the Index, its gen, the store stamp) of the last search
+def _stack(root: Path, model: str, dim: int, cache: dict, con) -> tuple:
+    """`vecstore.stack(cache, dim)`, with the rows in the mapped float16 file (`vecmap`) when
+    the store is saved and the file holds the cache's pages as they are: no float32 copy per
+    process. A dry run (nothing saved, `con` falsy), a file that does not match, or
+    KEEPFOLD_VECMAP=0 (an escape hatch: a store on a network drive, a bench comparison) keeps
+    the float32 stack."""
+    if con and os.environ.get("KEEPFOLD_VECMAP") != "0":
+        try:
+            mx = vecmap.Matrix.open(root / store_rel(CACHE, model), dim)
+            mx.sync()
+            if (got := mx.stack(cache)) is not None:
+                return got
+        except (sqlite3.Error, OSError, ValueError) as e:  # a disposable cache
+            log.warning("vector file not used: %s", type(e).__name__)
+    return vecstore.stack(cache, dim)
+
+
+def release(root: Path | None = None) -> None:
+    """Drop this process's copy of `root`'s vectors (None: every vault's), so the mapped
+    float16 files (`vecmap`) close: Windows cannot delete or move a vault folder while one is
+    mapped. The next search reads the store again."""
+    for d in (_MEM, _FAST, _DONE):
+        for k in [k for k in d if root is None or (k[0] if isinstance(k, tuple) else k) == root]:
+            del d[k]
+    if (t := sys.modules.get("keepfold.topics")) is not None:
+        t._PRIMED = (None, None, None)  # the hub prompt's copy of the last stack
+    gc.collect()
+
+
+# _MEM key -> (weakref to the Index, its gen, weakref to the stack's rows) of the last full pass
+# that found nothing missing (`vectors`) and of the last search (`search_vectors`); weak, so a
+# cleared _MEM lets the mapped file go
+_DONE: dict = {}
+_FAST: dict = {}
 _FILLS: dict = {}  # _MEM key -> its fill_later thread
 _FILL_LOCK = threading.Lock()
 
@@ -1417,7 +1465,7 @@ def search_vectors(index: Index, embed, dim: int, save: bool = True):
     f, mem = _FAST.get(key), _MEM.get(key)
     # mem must be the very one this index's last search left (another Index may hold other pages)
     if save and f is not None and mem is not None and f[0]() is index and f[1] == gen \
-            and f[2] is mem and stamp(root, model) == mem[0]:
+            and f[2]() is mem[2][3] and stamp(root, model) == mem[0]:
         return mem[2]
     out: dict = {}
     if FILL_LATER:
@@ -1427,7 +1475,7 @@ def search_vectors(index: Index, embed, dim: int, save: bool = True):
     if save and out.get("missing") and FILL_LATER:
         fill_later(index, embed, dim)
     if save and (mem := _MEM.get(key)) is not None and (FILL_LATER or not out.get("missing")):
-        _FAST[key] = (weakref.ref(index), gen, mem)
+        _FAST[key] = (weakref.ref(index), gen, weakref.ref(mem[2][3]))
     return stack
 
 

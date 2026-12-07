@@ -631,6 +631,7 @@ def test_default_hides_browsing_from_claude(vault, browsers):
     changed = {p for p in after.keys() | before.keys() if before.get(p) != after.get(p)}
     changed -= {".keepfold/vectors.db", ".keepfold/vectors.db-wal",  # the notes' embedding cache,
                 ".keepfold/vectors.db-shm"}                         # from the hubs only
+    changed -= {p for p in changed if p.startswith(".keepfold/vectors/")}  # its mapped file
     changed.discard(".gitignore")  # C3: the run adds the private-pages ignore line once
     assert changed and all(p.startswith(("browse/private/", ".keepfold/browse/"))
                            for p in changed), changed

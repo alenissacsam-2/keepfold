@@ -370,6 +370,7 @@ def test_c13_pages_with_code_comment_lines_are_embedded_again_once(root):
     semantic.vectors(idx, dry, 4, save=False)
     assert store() == (False, before) and dry.texts == []
     fake = FakeEmbed()
+    semantic._DONE.clear()  # the flag was reset behind this process's back: no "nothing to do"
     semantic.vectors(idx, fake, 4)  # this process's memory still holds the old rows
     flag, after = store()
     assert flag is True and fake.texts and all(t.startswith("Guide") for t in fake.texts)

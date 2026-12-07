@@ -37,6 +37,9 @@ ALLOWED = {
     "redteam.py": "P2's made-up chat export in the red team's own temp folder, not a vault file",
     "semantic.py": "the meaning preset's tokenizer_config.json in ~/.keepfold/models (adds the "
                    "model_max_length fastembed needs), not the vault",
+    "vecmap.py": "the vector cache's float16 files under .keepfold/vectors, a disposable cache "
+                 "written inside vectors.db's transactions like the store itself, never a "
+                 "Markdown or JSONL file",
     "update.py": "the downloaded installer or update file and its checksum in the update "
                  "folder, the Mac or Linux app swapped in by Update now, and its per-user "
                  "copies removed by Uninstall Keepfold…",

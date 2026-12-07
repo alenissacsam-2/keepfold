@@ -529,6 +529,7 @@ def one_model(key: str, modes: list[str], questions: list[dict],
                          "heldout": summarise([r for r in rows if r["id"].startswith(HELD)],
                                               held),
                          "watch": sum(r.get("watch", False) for r in main)})
+        semantic.release()  # the mapped vector file: Windows cannot delete the folder under it
         return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim, "chats": chats,
                 "index_s": index_s, "per_1k_s": index_s * 1000 / len(docs), "chunks": chunks,
                 "disk_mb": _folder_mb(_cache(name)) if name else 0.0, "ram_mb": ram,

@@ -9,7 +9,8 @@ each other's work. `meta` holds the settings the rows were made with (other sett
 the table), an `epoch` made with the file and two counters a reader polls as its change stamp:
 `gen` (each row carries the gen it was saved at, so a reader fetches only the newer rows) and
 `dels` (a delete bumps it; a reader then drops the ids that went). A deleted row is overwritten
-(secure_delete) and the WAL checkpointed, so a forgotten page leaves nothing behind. A
+(secure_delete), the WAL checkpointed and its rows in the mapped file (vecmap) zeroed, so a
+forgotten page leaves nothing behind. A
 disposable cache: a damaged file (unreadable, or failing the first open's quick_check in a
 process) is moved aside by keepfold.quarantine and started again; its pages are embedded again.
 Written by SQLite's transactions, not keepfold.vault's temp files, as keepfold.browse.store.
@@ -190,7 +191,8 @@ def put(con: sqlite3.Connection, items: dict) -> None:
 
 
 def delete(con: sqlite3.Connection, ids) -> int:
-    """Delete the rows of `ids`; how many went. Their old page images leave the WAL too."""
+    """Delete the rows of `ids`; how many went. Their old page images leave the WAL too, and
+    their rows in the store's mapped float16 file (keepfold.vecmap) are overwritten with zeros."""
     ids = list(ids)
     if not ids:
         return 0
@@ -200,6 +202,10 @@ def delete(con: sqlite3.Connection, ids) -> int:
             _bump(con, "dels")
     if n:
         con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone():
+            from keepfold import vecmap  # lazy: vecmap imports this module
+
+            vecmap.scrub(con, ids)  # the mapped float16 file kept their vectors too
     return n
 
 
