@@ -117,6 +117,14 @@ def config_error() -> str | None:
     return _read()[1]
 
 
+def local_model_only(cfg: dict | None = None) -> bool:
+    """`privacy.local_model_only`: only a local model gets context, no cloud model runs and only
+    loopback calls leave the app. On only for the literal `true`, from the config file (the app
+    or the user's own edit), never from MCP input. `cfg`: a config already in hand."""
+    section = (config() if cfg is None else cfg).get("privacy")
+    return isinstance(section, dict) and section.get("local_model_only") is True
+
+
 def check_config(what: str) -> None:
     """Refuse `what` while the config cannot be read: on the defaults it would take in what the
     user excluded."""

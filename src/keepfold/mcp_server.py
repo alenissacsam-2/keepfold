@@ -46,6 +46,7 @@ from keepfold import (
     render,
     seams,
     share,
+    taint,
     tools5,
     vault_format,
     xray,
@@ -1033,7 +1034,8 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             prof = (self.vault.root / profiles.PATH).stat().st_mtime_ns
         except OSError:
             prof = None
-        mark = (self.vault.changes(), prof, self.over_mcp, self.app_clicks,
+        mark = (self.vault.changes(), prof, taint.local_model_only(), self.over_mcp,
+                self.app_clicks,
                 self.sessions.client)
         last = getattr(self, "_rescanned", None)
         if last is not None and last[1] == mark and time.monotonic() - last[0] < RESCAN_S:
@@ -1871,6 +1873,7 @@ def _core_rules(core: Keepfold, client: str, hide=(), cap: int = CORE_RULES_MAX)
 
     now = core._now()
     key = (mtime(v.root / "me" / "core.md"), mtime(v.root / profiles.PATH), client,
+           taint.local_model_only(),
            local_day(now), hide)
     cache = getattr(core, "_core_rules", None)
     if cache and cache[0] == key:

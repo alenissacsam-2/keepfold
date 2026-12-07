@@ -68,7 +68,8 @@ def may_see(viewer: str, audience: Audience | str, kind: str,
         switches = switches or {}
         key = "private" if audience is Audience.LOCAL else KIND_SWITCH[kind]
         return bool(switches.get(key))
-    return audience is Audience.CLOUD and cloud_opt_in  # cloud_model
+    from keepfold import taint  # local model only counts cloud as skip (the one config read)
+    return audience is Audience.CLOUD and cloud_opt_in and not taint.local_model_only()
 
 
 def audience_of_note(note: Note, hidden: Iterable[str] | None = None) -> Audience:

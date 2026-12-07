@@ -13,7 +13,7 @@ import json
 import logging
 import re
 
-from keepfold import access
+from keepfold import access, taint
 from keepfold.access import SCOPES
 from keepfold.vault import Vault, is_private
 
@@ -43,6 +43,8 @@ DEFAULT = {
     ],
     "unknown": ["core"],  # fail closed: an app no profile names gets the pinned core only
 }
+# MCP clients that run a model on this PC (normed names): all that local-model-only mode serves
+LOCAL_CLIENTS = ("lmstudio", "ollama", "openwebui", "anythingllm")  # one with a profile keeps it
 MAX_PROFILES = 30
 TOOLS = ("all", "five")  # D-10: every tool, or keepfold_prime, _recall, _read, _write, _log
 
@@ -117,8 +119,13 @@ def match(data: dict, client: str) -> int | None:
 
 
 def scopes_of(data: dict, client: str) -> list[str]:
-    """The scopes as stored for `client`: its first matching profile's, else `unknown`."""
+    """The scopes as stored for `client`: its first matching profile's, else `unknown`. With
+    `privacy.local_model_only` on, a client that is not a local model (LOCAL_CLIENTS) gets
+    `unknown` whatever its profile says."""
     i = match(data, client)
+    if i is not None and taint.local_model_only() and not any(m in norm(client)
+                                                              for m in LOCAL_CLIENTS):
+        i = None
     return data["unknown"] if i is None else data["profiles"][i]["scopes"]
 
 

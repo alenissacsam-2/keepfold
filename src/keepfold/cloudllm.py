@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
-from keepfold import egress, idmask, localllm
+from keepfold import egress, idmask, localllm, taint
 from keepfold.vault import Vault, secret_pattern
 
 log = logging.getLogger(__name__)
@@ -139,7 +139,7 @@ def find(config: dict | None = None) -> CloudRunner | None:
         from keepfold.taint import config as load_config
         config = load_config()
     c = config.get("cloudllm") if isinstance(config, dict) else None
-    if not isinstance(c, dict):
+    if not isinstance(c, dict) or taint.local_model_only():  # local model only: no cloud model
         return None
     provider = str(c.get("provider") or "custom").strip().lower()
     base, model, env = c.get("base_url") or PRESETS.get(provider), c.get("model"), \

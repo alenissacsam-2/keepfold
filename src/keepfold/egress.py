@@ -106,7 +106,7 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
     if e.switch == "click":
         return False
     from keepfold import taint
-    if taint.config_error():
+    if taint.config_error() or taint.local_model_only():  # local model only: loopback entries only
         return False
     section, key = e.switch.split(".")
     s = taint.config().get(section)
@@ -159,8 +159,11 @@ def summary() -> list[str]:
     for e in REGISTRY:
         if not e.loopback:
             whens.setdefault((e.dest, e.what), []).append(e.when)
-    return [f"{dest}: {what}. {(w := ', or '.join(ws))[0].upper()}{w[1:]}."
-            for (dest, what), ws in whens.items()]
+    from keepfold import taint
+    head = ["Local model only is on: nothing leaves this PC by itself, and only a local model "
+            "gets your notes."] if taint.local_model_only() else []
+    return head + [f"{dest}: {what}. {(w := ', or '.join(ws))[0].upper()}{w[1:]}."
+                   for (dest, what), ws in whens.items()]
 
 
 # ---- the zero-egress guard (Business edition, design §1.7) ---------------------------------
