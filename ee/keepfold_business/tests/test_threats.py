@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 
@@ -35,8 +36,15 @@ from gate_kit import (
     sign_in_both,
     tree_text,
 )
+from keepfold_business import access, federate, spaces
+from test_federate import HR_CANARY, acting
+from test_federate import w as federate_world  # noqa: F401  (the fixture, under its own name)
 
+from keepfold import seams
 from keepfold._proc import NO_WINDOW
+from keepfold.catalog import Catalog
+from keepfold.index import Index
+from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.team_gate
 
@@ -505,12 +513,14 @@ def test_t10_identity_binding(team_root):
 # ---- t11: the SYSTEM caller ------------------------------------------------------------------
 
 # Where the business package may use `access.SYSTEM` (design §3, §7.2): space creation and removal,
-# the per-space snapshot job, exports (after their role check) and the cascade jobs. None = any
+# the spaces' store refresher thread and its two entry points (`refresh`, the job
+# `save_snapshots`), exports (after their role check) and the cascade jobs. None = any
 # function in the module. The core never learns of SYSTEM and uses none of this.
+SPACES_SYSTEM = {"create", "ensure_personal", "delete", "delete_personal", "save_snapshots",
+                 "refresh", "_Refresher"}
 SYSTEM_ALLOWED: dict[str, set[str] | None] = {
     "keepfold_business.access": None,
-    "keepfold_business.spaces": {"create", "ensure_personal", "delete", "delete_personal",
-                                 "Indexes", "save_snapshots"},
+    "keepfold_business.spaces": SPACES_SYSTEM,
     "keepfold_business.exports": {"space", "personal"},
     "keepfold_business.cascade": None,
     "keepfold_business.rootbackup": {"_ledger"},  # restore: the forget list applied to a new root
@@ -536,3 +546,71 @@ def test_t11_the_scan_catches_a_stray_system_use():
     assert home_scan.scan_text(src, "system", "keepfold_business.web_member") == {
         "keepfold_business.web_member:handler"}
     assert home_scan.scan_text("def f():\n    return 1\n", "system") == set()
+
+
+# ---- t11b: the spaces' SYSTEM functions (R71 H) ---------------------------------------
+
+def _spaces_system_tops() -> set[str]:
+    found = home_scan.system_users({"keepfold_business.spaces"})
+    return {e.partition(":")[2].split(".")[0] for e in found}
+
+
+def test_system_allowlist_threats(federate_world):  # noqa: F811
+    w = federate_world
+    """Every SYSTEM function of spaces.py is on the list and does what it may and no more: the
+    refresher runs as SYSTEM on its own thread and never lends it to a request; `refresh` and
+    `save_snapshots` called from a member's thread tell that member nothing and leave its caller
+    as it was; a store SYSTEM built is still gated for another caller; a removed space is not
+    opened again."""
+    # the list is exact: each name uses SYSTEM, and nothing else in the module does
+    assert _spaces_system_tops() == SPACES_SYSTEM
+    assert SYSTEM_ALLOWED["keepfold_business.spaces"] == SPACES_SYSTEM
+
+    # _Refresher: its thread runs as SYSTEM; the request thread keeps its own caller
+    seen: dict[str, object] = {}
+    real = spaces._Watch.step
+
+    def step(self, now, scan=False):
+        seen[threading.current_thread().name] = seams._CALLER.get()
+        return real(self, now, scan)
+
+    spaces._Watch.step = step
+    try:
+        with acting(w, "ann") as v:
+            mine = seams._CALLER.get()
+            assert federate.find(v, w.ix, HR_CANARY)  # the first request: the refresher builds it
+            assert seams._CALLER.get() is mine and mine is not access.SYSTEM
+        assert seen["keepfold-spaces"] is access.SYSTEM
+        assert all(c is not access.SYSTEM for n, c in seen.items() if n != "keepfold-spaces")
+    finally:
+        spaces._Watch.step = real
+
+    # refresh and save_snapshots: callable from a member's thread, but tell it nothing, and the
+    # member's caller is the same after
+    with acting(w, "bob") as vb:
+        before = seams._CALLER.get()
+        assert spaces.refresh(w.root) is None
+        spaces.save_snapshots(w.root)
+        assert seams._CALLER.get() is before
+        assert federate.find(vb, w.ix, HR_CANARY) == []
+        assert federate.recall(vb, w.ix, HR_CANARY) == []
+
+        # the store SYSTEM built is still behind the core gate: bob's own Index over it, with
+        # the shared store open, sees no page and reads none
+        hr = Vault(w.hr)
+        idx = Index(hr, Catalog(hr), save=True)
+        assert idx.find("headcount") == [] and idx.find(HR_CANARY) == []
+        assert list(idx._notes) == [] and idx.problems() == []
+        with pytest.raises(VaultError):
+            idx.read(HR_PAGE)
+        with pytest.raises(VaultError):
+            w.ix.get(vb, "hr")
+
+    # a removed space is not opened again by the refresher
+    spaces.delete(w.root, w.st, "eng", by=w.u["ann"])
+    assert spaces._REFRESHER.under(w.eng) == []
+    time.sleep(3 * spaces.TICK_S)
+    assert not w.eng.exists()
+    with acting(w, "ann") as v:
+        assert [h for h in federate.find(v, w.ix, "api", personal=False)
+                if h["id"].startswith("@eng/")] == []

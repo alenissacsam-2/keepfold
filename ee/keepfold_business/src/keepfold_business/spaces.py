@@ -4,15 +4,21 @@ A space is a whole Keepfold vault, marked as a team vault: `users/<user-id>/` is
 personal space, `spaces/<space-id>/` one shared space (no me/ pages). This module makes and removes
 those folders, parses `@space/page-id` refs, and keeps one core `Index` per space (`Indexes`).
 
-Request paths never write: their indexes are built with `save=False`. The snapshots (and the
-vectors, when a model is installed) are written by one SYSTEM job, `save_snapshots`, which
-`team_parts` offers to the server (add "spaces" to `server.PARTS`). SYSTEM is used only in the
+Every space has a persistent search store (`keepfold.index_store`, `.keepfold/index.db`). A request
+path never writes it and never scans: `Indexes.get` hands out a `_View` over it, which can only
+read. One SYSTEM thread, the `_Refresher`, is the store's writer: it applies the pages this
+process wrote (`vault.on_track`), reads the catalog again when `catalog.yaml` changes, and runs a
+stat scan every SCAN_S for edits made outside Keepfold. A request that wrote waits in `get` (at
+most SETTLE_S) until the refresher has applied it. The vectors, when a model is installed, are
+written by one SYSTEM job, `save_snapshots`, which `team_parts` offers to the server (add
+"spaces" to `server.PARTS`): it refreshes each store, then embeds. SYSTEM is used only in the
 functions kbt/test_threats.py::SYSTEM_ALLOWED names: create, ensure_personal, delete,
-delete_personal, Indexes and save_snapshots."""
+delete_personal, Indexes, save_snapshots, refresh and the _Refresher."""
 
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shutil
 import threading
@@ -21,9 +27,9 @@ import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from keepfold import seams, taint
-from keepfold.catalog import Catalog
-from keepfold.index import SNAPSHOT, Index
+from keepfold import index_store, seams, taint
+from keepfold.catalog import CATALOG, Catalog
+from keepfold.index import Index
 from keepfold.vault import ID_RE, Vault, VaultError
 
 log = logging.getLogger(__name__)
@@ -31,6 +37,13 @@ REF_RE = re.compile(r"@([a-z0-9][a-z0-9.-]{0,80})/([a-z0-9][a-z0-9.-]{0,80})")
 RESERVED = ("users", "server")
 SNAPSHOT_EVERY_S = 300.0
 VECTOR_SECONDS = 20.0  # what the snapshot job may spend embedding one space per run
+# shortcut: one refresher thread serves every space in turn, so a first build of a big space
+# delays the others' writes; give each space its own thread when a team has several large ones.
+SCAN_S = 5.0  # the refresher's stat scan: edits made outside Keepfold show within this long
+TICK_S = 0.2  # how often the refresher looks for pages this process wrote
+SETTLE_S = 2.0  # a request that wrote waits at most this long for its pages to be applied
+BUILD_S = 60.0  # the first request for a space waits at most this long for its first build
+RETRY_S = 5.0  # a space whose refresh failed is tried again after this long
 PERSONAL = None  # `Indexes.get(view, PERSONAL)`: the View's own personal space
 
 
@@ -131,9 +144,10 @@ def mark_team_root(root) -> None:
 def _remove_vault(path: Path) -> None:
     """Compact every SQLite store of the vault (so no freed page or WAL frame outlives the
     folder), then remove it. A Windows sharing error is retried."""
-    from keepfold import forget, index_store
+    from keepfold import forget
     if not path.is_dir():
         return
+    _REFRESHER.forget(path)  # first: no refresh opens the store of a folder that is going
     index_store.release_root(path)  # an open search index file keeps a Windows folder
     for p in sorted((path / ".keepfold").rglob("*")):
         if p.suffix in (".db", ".sqlite") and p.is_file():
@@ -169,7 +183,193 @@ def delete_personal(root, user_id: str) -> None:
         _remove_vault(personal_root(root, user_id))
 
 
-# ---- one index per space -------------------------------------------------------------------------
+# ---- one store per space, one view per request path ---------------------------------------------
+
+class _Watch:
+    """A space's search store as this process keeps it level with the files. Everything that
+    writes (`step`) runs as SYSTEM, on the refresher's thread or in `refresh` and the job; a
+    request thread only reads `built`, `cat` and `withheld` and calls `settle`."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.vault = Vault(path)
+        self.store = index_store.IndexStore.open(self.vault)
+        self.cat: Catalog | None = None
+        self.stamp: tuple[int, int] | None = None  # (mtime_ns, size) of catalog.yaml as loaded
+        self.built = False  # the first full sync is done
+        self.gone = False  # the vault was removed: nothing opens its store again
+        self.scanned = 0.0  # when the last stat scan finished (time.monotonic)
+        self.retry_at = 0.0
+        self.want_withhold = False  # a personal space: its private me/ pages stay out of its views
+        self.withheld: frozenset[str] = frozenset()
+        self.users: weakref.WeakSet = weakref.WeakSet()  # the Indexes (and the job) using it
+        self.owner: _View | None = None  # the view the vectors job reads, built once
+
+    def _stamp(self) -> tuple[int, int] | None:
+        try:
+            st = os.stat(self.vault.root / CATALOG)
+        except OSError:
+            return None
+        return st.st_mtime_ns, st.st_size
+
+    def stale(self) -> bool:
+        """Is something waiting for the refresher: pages this process wrote, or a new catalog?
+        A stat of one file and a set test: no scan. Call with the store's lock held."""
+        return self.store.pending() or self._stamp() != self.stamp
+
+    def step(self, now: float, scan: bool = False) -> int:
+        """Bring the store level with the files (SYSTEM only: the caller sets it). A scan when
+        `scan`, on the first build, after a catalog change or SCAN_S after the last one; else
+        only the pages this process wrote. How many pages changed."""
+        st = self.store
+        with st.lock:  # a waiter in `settle` gets this lock only when the step is whole
+            if self.gone or (now < self.retry_at and not scan):
+                return 0
+            stamp = self._stamp()
+            moved = stamp != self.stamp or self.cat is None
+            scan = scan or moved or not self.built or now - self.scanned >= SCAN_S
+            if not scan and not st.pending():
+                return 0
+            if moved:
+                try:
+                    self.cat = Catalog.load(self.vault)
+                except VaultError as e:  # keep the last good one; do not parse again until it moves
+                    log.warning("catalog not read in a space: %s", e.code)
+                    self.cat = self.cat or Catalog(self.vault)
+                self.stamp = stamp
+            st.catalog = self.cat
+            n = len(st.sync(self.cat, None if scan else ()))
+            st.poll()
+            if scan:
+                self.scanned = time.monotonic()
+            if self.want_withhold and (n or not self.built):
+                from keepfold import profiles
+                self.withheld = frozenset(profiles.withheld(self.vault, None))
+            # shortcut: a store another process holds busy for 5 s makes `sync` return empty and
+            # this mark the first build done; the next scan finds the pages. Check when it bites.
+            self.built = True
+            return n
+
+    def settle(self) -> None:
+        """Wait until the refresher has applied what is waiting (a page this process wrote, a
+        new catalog): SETTLE_S at most, so a request that wrote reads its own write. The first
+        request for a space waits for its first build (BUILD_S at most; VaultError busy after)."""
+        deadline = time.monotonic() + (SETTLE_S if self.built else BUILD_S)
+        while True:
+            if self.store.lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+                try:  # a step that is running holds the lock, so this sees it whole
+                    if self.built and not self.stale():
+                        return
+                finally:
+                    self.store.lock.release()
+            if time.monotonic() >= deadline:
+                break
+            _REFRESHER.poke()
+            time.sleep(0.005)
+        if not self.built:
+            raise VaultError("busy", "This space is still being indexed; try again shortly.")
+
+    def make_owner(self) -> _View:
+        """The view with nothing withheld, for the vectors job; built on first use."""
+        if self.owner is None:
+            self.owner = _View(self, None)
+        return self.owner
+
+
+class _View(Index):
+    """A core `Index` over a space's shared store that can only read: it never syncs, scans or
+    writes (the `_Refresher` is the writer), takes the catalog and the withheld ids from its
+    `_Watch`, and sees other processes' commits by `PRAGMA data_version`. `save` is False, so the
+    compatibility `save_snapshot` and `dirty` do nothing."""
+
+    def __init__(self, watch: _Watch, withhold):
+        self._w = watch
+        # save=True opens the vault's shared store (False would make a private in-memory copy);
+        # `save` is False after, so the view never saves the compatibility snapshot
+        super().__init__(watch.vault, None, withhold=withhold, save=True)
+        self.save = False
+
+    catalog = property(lambda self: self._w.cat, lambda self, value: None)
+
+    def refresh(self, scan: bool = True) -> int:
+        self._fresh()
+        return 0
+
+    def _fresh(self) -> None:
+        self._store.poll()
+        self._settle_withhold()
+
+
+class _Refresher:
+    """The one writer of the spaces' stores (SYSTEM): a daemon thread that, every TICK_S, steps
+    each watched space. Requests and the vectors job only wait for it."""
+
+    def __init__(self):
+        self._watches: dict[Path, _Watch] = {}
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._wake = threading.Event()
+
+    def watch(self, path: Path, user, personal: bool = False) -> _Watch:
+        with self._lock:
+            w = self._watches.get(path)
+            if w is None:
+                w = self._watches[path] = _Watch(path)
+            w.users.add(user)
+            w.want_withhold = w.want_withhold or personal
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._run, name="keepfold-spaces",
+                                                daemon=True)
+                self._thread.start()
+        return w
+
+    def poke(self) -> None:
+        self._wake.set()
+
+    def under(self, root: Path) -> list[_Watch]:
+        with self._lock:
+            return [w for p, w in self._watches.items() if p.is_relative_to(root)]
+
+    def forget(self, path: Path) -> None:
+        """Stop serving the vault at `path` and everything under it (it is being removed): a
+        step that is running finishes first, and none opens its store again."""
+        with self._lock:
+            gone = [self._watches.pop(p) for p in [p for p in self._watches
+                                                   if p.is_relative_to(path)]]
+        for w in gone:
+            with w.store.lock:
+                w.gone = True
+
+    def _run(self) -> None:
+        from keepfold_business import access
+        with seams.acting_as(access.SYSTEM):
+            while True:
+                self._wake.wait(TICK_S)
+                self._wake.clear()
+                with self._lock:
+                    watches = list(self._watches.values())
+                now = time.monotonic()
+                for w in watches:
+                    try:
+                        w.step(now)
+                    except Exception as e:  # noqa: BLE001  (a page's text can be in the message)
+                        log.error("space refresh failed: %s", type(e).__name__)
+                        w.retry_at = now + RETRY_S
+                    if not w.users or not w.path.is_dir():  # nobody uses it, or it is gone
+                        with self._lock:
+                            if self._watches.get(w.path) is w:
+                                del self._watches[w.path]
+
+
+_REFRESHER = _Refresher()
+
+
+class _Job:
+    """The user the vectors job registers its watches under, so they stay as long as the process."""
+
+
+_JOB = _Job()
+
 
 @dataclass
 class _Slot:
@@ -181,9 +381,9 @@ _LIVE: weakref.WeakSet[Indexes] = weakref.WeakSet()
 
 
 class Indexes:
-    """One core `Index` per vault under a team root, with `save=False` (a request writes
-    nothing) and a lock per vault. `get` is the only way in: it checks the View, then refreshes
-    the index from disk, and every use of the index is gated again by the core."""
+    """One `_View` per vault under a team root, over that vault's store, and a lock per vault.
+    `get` is the only way in: it checks the View, waits for what the refresher has yet to apply,
+    and every use of the index is gated again by the core. It never scans and never writes."""
 
     def __init__(self, root):
         self.root = _root(root)
@@ -192,9 +392,9 @@ class Indexes:
 
     def get(self, view, sid: str | None) -> tuple[Index, threading.Lock]:
         """The index of shared space `sid` (it must be in `view.read`) or, for `PERSONAL`, of the
-        View's own space, refreshed. VaultError unknown_id for a space the View lacks, a missing
-        folder, or one without the team marker (a folder the gate does not guard is never served).
-        Call the index inside `with lock:`."""
+        View's own space. VaultError unknown_id for a space the View lacks, a missing folder, or
+        one without the team marker (a folder the gate does not guard is never served); busy
+        when the space's first build is not done in BUILD_S. Call the index inside `with lock:`."""
         if sid is PERSONAL:
             path = view.personal
         elif sid in view.read:
@@ -203,18 +403,12 @@ class Indexes:
             raise VaultError("unknown_id", "No such space.")
         if not (path.is_dir() and seams.business_mode(path)):  # a mark is cached for a few seconds
             raise VaultError("unknown_id", "No such space.")
+        w = _REFRESHER.watch(path, self, sid is PERSONAL)
+        w.settle()
         slot = self._slots.setdefault(path, _Slot())
         with slot.lock:
             if slot.index is None:
-                v = Vault(path)
-                withhold = None
-                if sid is PERSONAL:  # what the core's in-process owner withholds: private me/ pages
-                    from keepfold import profiles
-                    withhold = lambda _idx, v=v: profiles.withheld(v, None)  # noqa: E731
-                slot.index = Index(v, Catalog.load(v), withhold=withhold, save=False)
-            else:  # shortcut: a stat scan per call; throttle past ~10k pages
-                slot.index.catalog = Catalog.load(slot.index.vault)
-                slot.index.refresh()
+                slot.index = _View(w, (lambda _idx, w=w: w.withheld) if sid is PERSONAL else None)
         return slot.index, slot.lock
 
     def drop(self, path: Path) -> None:
@@ -229,33 +423,38 @@ class Indexes:
 
 # ---- the SYSTEM job ------------------------------------------------------------------------------
 
-def _stamp(path: Path):
-    try:
-        st = (path / SNAPSHOT).stat()
-    except OSError:
-        return None
-    return st.st_mtime_ns, st.st_size
+def refresh(root) -> None:
+    """Bring the store of every space of this team that a request has opened level with its
+    files now, by a stat scan, as SYSTEM (the refresher does it every SCAN_S; this is for a caller
+    that just edited files outside Keepfold). It returns nothing: a count of changed pages would
+    tell any caller whether another space changed."""
+    from keepfold_business import access
+    with seams.acting_as(access.SYSTEM):
+        for w in _REFRESHER.under(_root(root)):
+            w.step(time.monotonic(), scan=True)
 
 
 def _save_one(path: Path) -> bool:
-    """One space's index snapshot, and its vectors when a model is installed (never downloaded).
-    True when the snapshot file changed."""
+    """One space: its store brought level with its files, then its vectors when a model is
+    installed (never downloaded). True when a page was applied or the vectors changed. Builds
+    no `Index`: the watch's own view, made once, serves the vectors."""
     from keepfold import semantic
-    before = _stamp(path)
-    v = Vault(path)
-    idx = Index(v, Catalog.load(v))  # a build of 50+ pages saves itself
-    if idx.dirty:
-        idx.save_snapshot()
+    w = _REFRESHER.watch(path, _JOB)
+    changed = w.step(time.monotonic(), scan=True) > 0
     if (embed := semantic.embedder_at(path)) is not None:
         dim = len(embed(["keepfold"])[0])
-        semantic.vectors(idx, embed, dim, VECTOR_SECONDS, heads=VECTOR_SECONDS, save_every=5.0)
-    return _stamp(path) != before
+        model = semantic.model_of(embed, dim)
+        before = semantic.stamp(path, model)
+        semantic.vectors(w.make_owner(), embed, dim, VECTOR_SECONDS, heads=VECTOR_SECONDS,
+                         save_every=5.0)
+        changed |= semantic.stamp(path, model) != before
+    return changed
 
 
 def save_snapshots(root) -> int:
-    """Write the snapshot (and vectors) of every shared space whose pages changed, as SYSTEM.
-    This is the one writer of those caches: request paths use `save=False`. A space that fails
-    is logged by type only and the rest go on. Returns how many snapshots were written."""
+    """Bring the store (and the vectors) of every shared space level with its pages, as SYSTEM:
+    the vectors' one writer, and a second hand to the refresher for the stores. A space that
+    fails is logged by type only and the rest go on. Returns how many spaces changed."""
     from keepfold_business import access
     spaces = _root(root) / "spaces"
     n = 0
@@ -270,7 +469,7 @@ def save_snapshots(root) -> int:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
-    """No routes; the job that keeps each space's snapshot current."""
+    """No routes; the job that keeps each space's store and vectors current."""
     from keepfold_business.server import Job
     return [], [Job("spaces.snapshots", lambda: save_snapshots(root), every=SNAPSHOT_EVERY_S,
                     on_start=False)]

@@ -1,0 +1,67 @@
+"""R71 brief H bench gate: federated find across 5 spaces of 2k pages each costs at most twice a
+find in one such space (p95). Run alone: `uv run pytest -m perf tests/test_spaces_perf.py -s`."""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import random
+import statistics
+import time
+
+import kit
+import pytest
+from gate_kit import page
+from keepfold_business import federate, policy, spaces
+from keepfold_business import root as rootmod
+
+from keepfold import seams
+
+pytestmark = [pytest.mark.perf, pytest.mark.slow]
+PAGES, SPACES, CALLS = 2000, 5, 120
+WORDS = [f"w{i:03d}" for i in range(400)]
+
+
+def p95(xs):
+    return sorted(xs)[int(len(xs) * 0.95) - 1]
+
+
+def test_federated_find_at_most_twice_a_single_space(team_root):
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        pytest.skip("timing benchmark: run alone with uv run pytest -m perf")
+    rootmod.set_setting(team_root, "team_id", "t-test")
+    st = kit.store(team_root)
+    ann = kit.user(st, "ann")
+    rng = random.Random(7)
+    for s in range(SPACES):
+        sid = f"sp{s}"
+        path = spaces.create(team_root, st, sid, sid, by=ann)
+        st.grants_add(sid, ann, "read", ann)
+        (path / "notes").mkdir(exist_ok=True)
+        for i in range(PAGES):
+            body = " ".join(rng.choices(WORDS, k=40))
+            (path / "notes" / f"p{i}.md").write_text(page(f"Page {i}", body, "s", f"p{i}"), "utf-8")
+    ix = spaces.Indexes(team_root)
+    queries = [" ".join(rng.choices(WORDS, k=2)) for _ in range(CALLS)]
+    p = kit.principal(ann)
+    full = policy.view_for(team_root, p)
+    one = dataclasses.replace(full, read=frozenset({"sp0"}))
+    assert len(full.read) == SPACES
+
+    def run(view):
+        with seams.acting_as(policy.Caller(p, view)):
+            for q in queries[:10]:  # build (first request) and warm
+                federate.find(view, ix, q, personal=False)
+            out = []
+            for q in queries:
+                t = time.perf_counter()
+                federate.find(view, ix, q, personal=False)
+                out.append((time.perf_counter() - t) * 1000)
+        return out
+
+    single, fed = run(one), run(full)
+    s95, f95 = p95(single), p95(fed)
+    print(f"\nfind p95: 1 space {s95:.1f} ms (median {statistics.median(single):.1f}), "
+          f"{SPACES} spaces {f95:.1f} ms (median {statistics.median(fed):.1f}), "
+          f"ratio {f95 / s95:.2f}")
+    assert f95 <= 2 * s95

@@ -205,14 +205,17 @@ def test_get_checks_the_view_and_returns_one_index_and_lock_per_space(team, hr):
         assert e.value.code == "unknown_id" and e.value.did_you_mean is None
 
 
-def test_get_refreshes_on_use(team, hr):
+def test_get_does_not_scan_and_a_scan_shows_an_outside_edit(team, hr, monkeypatch):
+    monkeypatch.setattr(spaces, "SCAN_S", 3600.0)  # only the scan the test asks for
     st = kit.store(team)
     a = kit.user(st)
     st.grants_add("hr", a, "read", a)
     ix, va = spaces.Indexes(team), view(team, a)
     with seams.acting_as(kit.caller(team, a)):
         assert ix.get(va, "hr")[0].find("beta") == []
-        plant(hr, "plan-b", "Plan B", "beta body", "second")
+        plant(hr, "plan-b", "Plan B", "beta body", "second")  # an editor, not Keepfold
+        assert ix.get(va, "hr")[0].find("beta") == []  # no scan on the request path
+        spaces.refresh(team)  # what the refresher does every SCAN_S
         assert [h["id"] for h in ix.get(va, "hr")[0].find("beta")] == ["plan-b"]
 
 
@@ -237,7 +240,8 @@ def test_personal_index_is_the_owners_and_private_me_pages_stay_out(team):
         assert [h["id"] for h in index.find("zebra")] == ["mine"]
 
 
-def test_request_paths_never_save_but_the_system_job_does(team, hr):
+def test_request_paths_never_save_but_the_system_job_refreshes(team, hr, monkeypatch):
+    monkeypatch.setattr(spaces, "SCAN_S", 3600.0)
     st = kit.store(team)
     a = kit.user(st)
     st.grants_add("hr", a, "read", a)
@@ -246,10 +250,14 @@ def test_request_paths_never_save_but_the_system_job_does(team, hr):
     snap = hr / ".keepfold" / "index-snapshot.json"
     with seams.acting_as(kit.caller(team, a)):
         index, lock = spaces.Indexes(team).get(view(team, a), "hr")
+        assert index.save is False and index.dirty is False
         index.save_snapshot()  # even asked to, a request-path index writes nothing
     assert not snap.exists()
+    assert spaces.save_snapshots(team) == 0  # the first request's build already brought it level
+    plant(hr, "page-new", "Page new", "newword", "n")  # an editor's edit: the job finds it
     assert spaces.save_snapshots(team) == 1
-    assert snap.is_file() and spaces.save_snapshots(team) == 0  # unchanged: not written again
+    assert spaces.save_snapshots(team) == 0  # unchanged: nothing applied
+    assert not snap.exists()  # the job writes no snapshot file any more
 
 
 def test_the_job_skips_unmarked_folders_and_survives_a_bad_space(team, hr, monkeypatch):
@@ -272,7 +280,8 @@ def test_team_parts_offers_the_snapshot_job(team, hr):
     routes, jobs = spaces.team_parts(team, None)
     assert routes == [] and [j.name for j in jobs] == ["spaces.snapshots"]
     assert jobs[0].every == spaces.SNAPSHOT_EVERY_S and jobs[0].on_start is False
-    assert jobs[0].fn() == 1 and (hr / ".keepfold" / "index-snapshot.json").is_file()
+    assert jobs[0].fn() == 1  # the space's first build: its pages applied
+    assert (hr / ".keepfold" / "index.db").is_file() and jobs[0].fn() == 0
 
 
 class FakeEmbed:

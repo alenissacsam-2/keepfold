@@ -2,10 +2,12 @@
 from the per-request in-memory indexes.
 
 `tests/fixtures/federate_parity/*.json` were recorded on the code before `Indexes.get` became a
-view over each space's own store (`KEEPFOLD_WRITE_PARITY=1 uv run pytest tests/test_federate_parity.py`
-writes them again). Three members (ann reads hr and eng, bob reads eng, cy no space) run the same
-calls; ids, order, scores, texts and the prime/context blocks must match."""
+view over each space's own store (`KEEPFOLD_WRITE_PARITY=1 uv run pytest
+tests/test_federate_parity.py` writes them again). Three members (ann reads hr and eng, bob reads
+eng, cy no space) run the same calls; ids, order, scores, texts and the prime/context blocks must
+match."""
 
+# ruff: noqa: F811  (the `w` fixture is imported from test_federate and then used as a parameter)
 from __future__ import annotations
 
 import json

@@ -351,8 +351,10 @@ def test_bare_refs_never_reach_a_space(w):
 # ---- a space read writes nothing -------------------------------------------------------------
 
 def tree(root):
+    """Every file but the search store's (`.keepfold/index.db*`): the refresher thread is its
+    writer, and it builds it on the first request for a space."""
     return {p.relative_to(root).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size)
-            for p in root.rglob("*") if p.is_file()}
+            for p in root.rglob("*") if p.is_file() and not p.name.startswith("index.db")}
 
 
 def exercise(w, who):
@@ -374,14 +376,16 @@ def test_a_space_read_writes_nothing(w, monkeypatch):
     for i in range(55):  # enough pages that an index allowed to save would write its snapshot
         plant(w.hr, f"bulk-{i}", f"Bulk {i}", f"headcount filler {i}", "f")
     plant(w.eng, "cars", "Cars", "automobile garage", "a")
-    # before the job: no snapshot and no vectors, and the reads create none
+    # before the job: no snapshot and no vectors, and the reads create none (the store file is
+    # the refresher's; `tree` leaves it out)
     before = tree(w.hr), tree(w.eng)
     exercise(w, "ann")
     exercise(w, "bob")
     assert (tree(w.hr), tree(w.eng)) == before
     assert not (w.hr / ".keepfold" / "index-snapshot.json").exists()
-    assert spaces.save_snapshots(w.root) == 2  # the SYSTEM job is the writer
-    assert (w.hr / ".keepfold" / "index-snapshot.json").is_file()
+    assert not list((w.hr / ".keepfold").glob("vectors*.db"))
+    assert spaces.save_snapshots(w.root) == 2  # the SYSTEM job is the vectors' writer
+    assert not (w.hr / ".keepfold" / "index-snapshot.json").exists()  # and writes no snapshot
     assert list((w.eng / ".keepfold").glob("vectors*.db"))
     before = tree(w.hr), tree(w.eng)  # with the snapshot and the vectors there, and read
     for _ in range(2):
