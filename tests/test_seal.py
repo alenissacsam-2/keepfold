@@ -14,8 +14,20 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from keepfold import seal
-from keepfold.seal import (CHUNK, CT, ScryptIdentity, ScryptRecipient, SealedReader, SealedWriter,
-                           Stanza, X25519Identity, X25519Recipient, open_bytes, seal_bytes, verify)
+from keepfold.seal import (
+    CHUNK,
+    CT,
+    ScryptIdentity,
+    ScryptRecipient,
+    SealedReader,
+    SealedWriter,
+    Stanza,
+    X25519Identity,
+    X25519Recipient,
+    open_bytes,
+    seal_bytes,
+    verify,
+)
 from keepfold.vault import VaultError
 
 BOUNDARY_SIZES = [0, 1, 65535, 65536, 65537, 2 * 65536, 3 * 65536 + 1]
@@ -82,6 +94,22 @@ def test_scrypt_default_is_18():
         blob = seal_bytes(b"", [ScryptRecipient("p")])
     assert seen == [18]
     assert blob.split(b"\n")[1].endswith(b" 18")
+
+
+@settings(max_examples=25, deadline=None)
+@given(st.lists(st.integers(0, 3 * CHUNK), max_size=6),
+       st.sampled_from([bytes, bytearray, memoryview]))
+def test_piecewise_writes_match_one_shot(sizes, kind):
+    """Writes of any size and buffer type (the encoder seals from the caller's buffer) give the same
+    plaintext as one write, and a chunk that must wait is never sealed as non-last."""
+    ident, rec = xpair()
+    parts = [data_of(n + 1000 * i) for i, n in enumerate(sizes)]
+    out: list[bytes] = []
+    enc = seal._Encoder([rec], out.append)
+    for p in parts:
+        enc.write(kind(p))
+    enc.finish()
+    assert open_bytes(b"".join(out), [ident]) == b"".join(parts)
 
 
 def test_full_size_last_chunk_is_flagged_last():
@@ -288,7 +316,8 @@ def test_error_codes_and_no_secrets_in_messages():
         assert all(s not in text for s in secrets)
         assert ("restore FILE" in text) == (want == "sealed_no_key")
     assert ident.secret_string() not in repr(ident)
-    assert PASSPHRASE not in repr(ScryptIdentity(PASSPHRASE)) + repr(ScryptRecipient(PASSPHRASE, 10))
+    assert PASSPHRASE not in (repr(ScryptIdentity(PASSPHRASE))
+                              + repr(ScryptRecipient(PASSPHRASE, 10)))
 
 
 # ---- Bech32 -----------------------------------------------------------------------------------
@@ -411,12 +440,28 @@ def test_reader_refuses_wrong_key_at_open(tmp_path):
     assert code_of(SealedReader, p, [ident]) == "sealed_damaged"
 
 
+def _raw_chacha_mb_s(mb: int = 64) -> tuple[float, float]:
+    """The machine's ChaCha20-Poly1305 rate on 64 KiB chunks (encrypt, decrypt), measured now."""
+    aead, pt = ChaCha20Poly1305(os.urandom(32)), os.urandom(CHUNK)
+    ct, n = aead.encrypt(bytes(12), pt, None), mb * 16
+    t0 = time.perf_counter()
+    for i in range(n):
+        aead.encrypt(i.to_bytes(12, "big"), pt, None)
+    t1 = time.perf_counter()
+    for _ in range(n):
+        aead.decrypt(bytes(12), ct, None)
+    return mb / (t1 - t0), mb / (time.perf_counter() - t1)
+
+
 @pytest.mark.perf
 def test_perf_256mb_through_zip(tmp_path):
+    """Reports seal and open MB/s through zip next to the raw cipher rate measured in the same run,
+    so the ratio holds under load. No absolute floor here: the lead sets it from a quiet run."""
     ident, rec = xpair()
     p = tmp_path / "big.age"
     block = data_of(1 << 20)
     mb = 256
+    raw_enc, raw_dec = _raw_chacha_mb_s()
     t0 = time.perf_counter()
     with SealedWriter(p, [rec]) as w, zipfile.ZipFile(w, "w", zipfile.ZIP_STORED) as z:
         with z.open("big", "w", force_zip64=True) as f:
@@ -429,5 +474,8 @@ def test_perf_256mb_through_zip(tmp_path):
             got += len(chunk)
     t2 = time.perf_counter()
     assert got == mb << 20
-    print(f"\nseal {mb / (t1 - t0):.0f} MB/s, open {mb / (t2 - t1):.0f} MB/s")
-    assert mb / (t1 - t0) > 100 and mb / (t2 - t1) > 100
+    seal_rate, open_rate = mb / (t1 - t0), mb / (t2 - t1)
+    print(f"\nseal {seal_rate:.0f} MB/s ({seal_rate / raw_enc:.2f} of raw {raw_enc:.0f}), "
+          f"open {open_rate:.0f} MB/s ({open_rate / raw_dec:.2f} of raw {raw_dec:.0f})")
+    # catches a pathological slowdown only
+    assert seal_rate > 0.05 * raw_enc and open_rate > 0.05 * raw_dec

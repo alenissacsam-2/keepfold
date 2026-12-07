@@ -59,7 +59,7 @@ keepfold-app = "keepfold.app.launch:main"
 keepfold-receiver = "keepfold.app.launch:receiver"
 
 [dependency-groups]
-dev = ["hypothesis>=6.170", "pytest", "pytest-xdist>=3.8.0", "ruff"]
+dev = ["hypothesis>=6.170", "pytest", "pytest-xdist>=3.8.0", "ruff", "pyrage>=1.4 ; platform_machine != 'ARM64'"]
 # the frozen Mac and Linux apps alone: `uv sync --locked --no-dev --group app`. pywebview and pystray
 # repeat here without their win32 marker, so the PyPI metadata above stays as it is
 app = [

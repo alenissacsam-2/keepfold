@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import BinaryIO, Protocol
 
 from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.hashes import SHA256
@@ -279,7 +278,8 @@ class ScryptIdentity:
         return "ScryptIdentity(<hidden>)"
 
     def unwrap(self, st: Stanza) -> bytes | None:
-        if len(st.args) != 3 or len(st.body) != 32 or not re.fullmatch(r"[1-9][0-9]{0,2}", st.args[2]):
+        if (len(st.args) != 3 or len(st.body) != 32
+                or not re.fullmatch(r"[1-9][0-9]{0,2}", st.args[2])):
             raise damaged()
         salt, log2n = _b64d(st.args[1]), int(st.args[2])
         if len(salt) != 16 or not SCRYPT_MIN <= log2n <= SCRYPT_MAX:
@@ -397,18 +397,31 @@ class _Encoder:
         self._aead = ChaCha20Poly1305(_hkdf(file_key, nonce, b"payload"))
         self._sink, self._n, self._buf = sink, 0, bytearray()
 
+    def _emit(self, chunk) -> None:
+        self._sink(self._aead.encrypt(_nonce(self._n, False), chunk, None))
+        self._n += 1
+
     def write(self, data) -> None:
-        self._buf += data
-        off = 0
-        while len(self._buf) - off > CHUNK:
-            self._sink(self._aead.encrypt(_nonce(self._n, False),
-                                          bytes(self._buf[off:off + CHUNK]), None))
-            self._n += 1
-            off += CHUNK
-        del self._buf[:off]
+        """Seals every chunk that cannot be the last (more bytes are known to follow) straight from
+        the caller's buffer, copying only the tail that must wait."""
+        mv = memoryview(data).cast("B")
+        pos = 0
+        if self._buf:
+            need = CHUNK - len(self._buf)
+            if len(mv) <= need:
+                self._buf += mv
+                return
+            self._buf += mv[:need]
+            self._emit(self._buf)
+            self._buf.clear()
+            pos = need
+        while len(mv) - pos > CHUNK:
+            self._emit(mv[pos:pos + CHUNK])
+            pos += CHUNK
+        self._buf += mv[pos:]
 
     def finish(self) -> None:
-        self._sink(self._aead.encrypt(_nonce(self._n, True), bytes(self._buf), None))
+        self._sink(self._aead.encrypt(_nonce(self._n, True), self._buf, None))
         self._buf.clear()
 
 
@@ -462,7 +475,7 @@ class SealedWriter(io.RawIOBase):
         super().__init__()
         self._path = Path(path)
         self._tmp = self._path.with_name(self._path.name + ".tmp")
-        self._f = open(self._tmp, "wb")
+        self._f = open(self._tmp, "wb", buffering=1 << 20)  # 1 MiB writes: about 2x the disk rate
         try:
             self._enc = _Encoder(recipients, self._f.write)
         except BaseException:
@@ -571,10 +584,10 @@ class SealedReader(io.RawIOBase):
         out = []
         while self._pos < end:
             i, off = divmod(self._pos, CHUNK)
-            piece = self._d.chunk(i)[off:off + end - self._pos]
+            piece = memoryview(self._d.chunk(i))[off:off + end - self._pos]  # no per-piece copy
             out.append(piece)
             self._pos += len(piece)
-        return b"".join(out)
+        return out[0].obj if len(out) == 1 and len(out[0]) == len(out[0].obj) else b"".join(out)
 
     def readinto(self, b) -> int:
         data = self.read(len(b))
@@ -590,11 +603,11 @@ class SealedReader(io.RawIOBase):
 # ---- whole-file helpers ----------------------------------------------------------------------
 
 def seal_bytes(data: bytes, recipients: Sequence[Recipient]) -> bytes:
-    out = bytearray()
-    enc = _Encoder(recipients, out.extend)
+    out: list[bytes] = []
+    enc = _Encoder(recipients, out.append)
     enc.write(data)
     enc.finish()
-    return bytes(out)
+    return b"".join(out)  # a list, not one growing bytearray: avoids repeated reallocation copies
 
 
 def open_bytes(blob: bytes, identities: Sequence[Identity]) -> bytes:
