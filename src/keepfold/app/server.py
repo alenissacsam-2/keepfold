@@ -1052,9 +1052,13 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         _save_state(app)
     except OSError:  # no single-instance file: a second launch starts its own app
         _log_exc()
-    try:  # D12 B1: the brain port, up while the app runs (nothing uses it yet)
+    try:  # D12 B1: the brain port, up while the app runs. R71 D: with a vault it is that vault's
+        # brain (a running `keepfold brain` is asked to yield first, up to 10 s); without one
+        # the window-level listener; no lock to be had: no brain, hooks use the one that has it
         from keepfold.app import brain
-        app.brain = brain.Brain(app.token, root=lambda: app.root)
+        has = app.root is not None and (app.root / ".keepfold").is_dir()
+        app.brain = brain.Brain(app.token, root=lambda: app.root,
+                                vault=app.root if has else None)
     except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
         _log_exc()
     try:

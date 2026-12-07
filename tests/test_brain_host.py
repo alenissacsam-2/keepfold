@@ -335,29 +335,7 @@ def test_spawn_to_ping_under_5s(procs, vault):
         got = c.request({"op": "ping"})
     took = time.monotonic() - start_t
     print(f"brain cold start (spawn to ping answered): {took:.2f} s")
-    assert got and got["ok"] is True and took < 5
-    procs.append(_Child(got["pid"]))
-
-
-class _Child:
-    """A spawned brain we hold no Popen for: killed by pid at teardown."""
-
-    def __init__(self, pid):
-        self.pid = pid
-
-    def poll(self):
-        return None if pids.alive(self.pid) else 0
-
-    def kill(self):
-        if WINDOWS:
-            subprocess.run(["taskkill", "/F", "/PID", str(self.pid)], capture_output=True)
-        else:
-            os.kill(self.pid, 9)
-
-    def wait(self, t):
-        end = time.monotonic() + t
-        while pids.alive(self.pid) and time.monotonic() < end:
-            time.sleep(0.05)
+    assert got and got["ok"] is True and took < 5  # the fixture kills the spawned brain
 
 
 @pytest.mark.skipif(not WINDOWS, reason="Windows creation flags")
@@ -405,6 +383,19 @@ def test_vault_key_same_for_case_and_junction(tmp_path):
     assert len(key) == 64
 
 
+def test_the_app_hosts_its_vault_brain(root, monkeypatch):
+    from keepfold.app import server
+    monkeypatch.setattr(server, "PORT", 0)  # never the real app's port
+    (root / ".keepfold").mkdir(exist_ok=True)  # a vault the app knows (server.entry)
+    srv, app, _ = server.start(root, echo=lambda *_: None)
+    try:
+        assert ping(root, 5)["pid"] == os.getpid()  # per-vault files, not the window's brain.json
+        assert not brain.brain_file().exists()
+    finally:
+        server.finish(srv, app)
+    assert brain_client.connect(root) is None and lock_free(root)
+
+
 def test_vault_key_without_inodes_uses_the_real_path(tmp_path, monkeypatch):
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir()
@@ -418,3 +409,13 @@ def test_vault_key_without_inodes_uses_the_real_path(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "stat", zero)  # FAT and some network drives report inode 0
     assert brain_host.vault_key(a) != brain_host.vault_key(b)
     assert brain_host.vault_key(a) == brain_host.vault_key(a)
+
+
+def test_cli_brain_command(vault, monkeypatch):
+    from typer.testing import CliRunner
+
+    from keepfold import cli
+    seen = []
+    monkeypatch.setattr(brain_host, "run", lambda v, **kw: seen.append(v) or 0)
+    r = CliRunner().invoke(cli.app, ["brain", "--vault", str(vault)])
+    assert r.exit_code == 0 and seen == [vault]

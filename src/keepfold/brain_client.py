@@ -223,13 +223,11 @@ def prime(raw: str, client: str = "claude-code") -> str | None:
                      "budget_ms": BUDGET_MS})
     if len(op) > OP_MAX:
         return _cold()
-    cands = _candidates()
-    for port, key, v in cands:
+    # shortcut: the hook never starts a brain (R71 Q6): it cannot name the configured vault
+    # without ruamel, and KEEPFOLD_VAULT is a project's to set (RR-16); the app or a proxy does
+    for port, key, v in _candidates():
         if (c := _open(port, key, v)) is None:
             continue  # another program on a stale port, or another brain's key
         if (got := _ask(c, op)) is not _NEXT:
             return got
-    if not cands and os.environ.get("KEEPFOLD_BRAIN") == "1" and vault_env and Path(
-            vault_env).is_dir():  # R71 Q6: start one for the next prompt, never wait for it
-        spawn(Path(vault_env))
     return _cold()

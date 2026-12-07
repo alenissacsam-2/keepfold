@@ -35,8 +35,6 @@ ALLOWED = {
     "migrations.py": "socket.gethostname() names this PC in the upgrade's marker; no connection",
     "vault_format.py": "socket.gethostname() checks an upgrade marker was left on this PC; "
                        "no connection",
-    "app/brain.py": "the brain port (D12 B1): listens on 127.0.0.1 only, for this user's "
-                    "hooks after a mutual HMAC challenge; it connects nowhere",
     "brain_client.py": "the warm prime hook (D12 B2): connects to the app's brain port on "
                        "127.0.0.1 only; nothing leaves the PC",
 }
