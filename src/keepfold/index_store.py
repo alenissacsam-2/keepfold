@@ -299,7 +299,10 @@ class IndexStore:
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
-        self._checked = False  # quick_check done for this process
+        self._checked = False  # quick_check started for this process
+        self._bad_check = False  # it failed: the next sync quarantines the file
+        self._check_thread: threading.Thread | None = None
+        self._check_con: sqlite3.Connection | None = None
         self._lost_text = False  # a page turned private since the last scrub
         self._rewrote = False  # a page was changed or dropped since the last WAL truncate
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
@@ -358,10 +361,6 @@ class IndexStore:
                 meta = dict(db.execute("SELECT k, v FROM meta"))
                 if meta.get("format") != str(FORMAT):
                     raise sqlite3.DatabaseError("database disk image is malformed (format)")
-                if self.path is not None and not self._checked:
-                    if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
-                        raise sqlite3.DatabaseError("database disk image is malformed (check)")
-                    self._checked = True
             else:
                 self._import_pending = self._create(db)
         except BaseException:
@@ -371,6 +370,44 @@ class IndexStore:
         self._reset_maps()
         self._seen = (0, "", None)
         self._levels()
+        if self.path is not None and not self._checked:
+            self._checked = True
+            self._start_check()
+
+    def _start_check(self) -> None:
+        """quick_check reads every page (4 s at 50k pages, the largest part of a start), so it
+        runs beside the first reads, on a connection of its own. A bad result makes the next
+        `sync` quarantine the file. shortcut: a process that ends first (a short CLI command)
+        never learns the result; the next long-lived one checks."""
+        path = self.path
+
+        def run() -> None:
+            con, bad = None, False
+            try:
+                con = sqlite3.connect(str(path), timeout=5.0, check_same_thread=False)
+                self._check_con = con
+                bad = con.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok"
+            except sqlite3.Error as e:  # busy or interrupted: no verdict
+                bad = _corrupt(e)
+            finally:
+                if con is not None:
+                    with contextlib.suppress(sqlite3.Error):
+                        con.close()
+            self._bad_check = self._bad_check or bad
+
+        self._check_thread = threading.Thread(target=run, name="keepfold-index-check",
+                                              daemon=True)
+        self._check_thread.start()
+
+    def _stop_check(self) -> None:
+        """End the check, so its connection does not hold the file (release, quarantine)."""
+        th, con = self._check_thread, self._check_con
+        if th is not None and th.is_alive():
+            if con is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    con.interrupt()
+            th.join(2)
+        self._check_thread = self._check_con = None
 
     def _reset_maps(self) -> None:
         """Forget the process-wide maps (rows, markers, files, memos): the next use loads them."""
@@ -434,6 +471,7 @@ class IndexStore:
         """Close the connection; the next use opens it again (forget and compact need the
         file free). The dirty set stays."""
         with self.lock:
+            self._stop_check()
             if self._db is not None:
                 with contextlib.suppress(sqlite3.Error):
                     self._db.close()
@@ -442,6 +480,8 @@ class IndexStore:
 
     def _quarantine_files(self, keep: bool = True) -> None:
         with self.lock:
+            self._stop_check()
+            self._bad_check = False
             if self._db is not None:
                 with contextlib.suppress(sqlite3.Error):
                     self._db.close()
@@ -696,8 +736,9 @@ class IndexStore:
 
     def _load_rows(self) -> None:
         db = self.db
-        rows, marks = {}, {}
-        for r in db.execute("SELECT id, state, kind, title, fields, body FROM pages"):
+        rows, marks, rid = {}, {}, {}
+        for r in db.execute("SELECT id, state, kind, title, fields, body, rowid FROM pages"):
+            rid[r[6]] = r[0]
             if r[1] == OPEN:
                 rows[r[0]] = {"kind": r[2], "title": r[3], "fields": json.loads(r[4]),
                               "body": r[5]}
@@ -708,6 +749,15 @@ class IndexStore:
         self._seen = (int(self._meta("gen") or 0), self._meta("epoch") or "",
                       db.execute("PRAGMA data_version").fetchone()[0])
         self.gen = self._seen[0]
+        self._memos = {"rowids": (self.gen, rid)}  # the load walked every row already
+
+    def rowid_ids(self, fresh: bool = False) -> Mapping[int, str]:
+        """rowid -> id of every page row (the rowid the search tables carry), one per
+        generation (`fresh`: read again, for a rowid the map lacks); read it, never change it."""
+        self.rows()
+        if fresh:
+            self._memos.pop("rowids", None)
+        return self._memo("rowids", lambda: dict(self.db.execute("SELECT rowid, id FROM pages")))
 
     def markers(self) -> dict[str, int]:
         """id -> state of the private (1) and hidden-by-parent (2) pages (a copy)."""
@@ -1024,6 +1074,9 @@ class IndexStore:
         with self.lock:
             dirty, self._dirty = self._dirty, set()
             wanted = None if paths is None else {Path(p) for p in paths} | dirty
+            if self._bad_check:  # the background quick_check failed
+                self.quarantine("quick_check")
+                wanted = None
             for attempt in (0, 1):
                 try:
                     self._levels()

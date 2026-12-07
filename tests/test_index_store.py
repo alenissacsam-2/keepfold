@@ -584,6 +584,40 @@ def test_a_cut_off_build_resumes(tmp_path, mk, monkeypatch):
         st2.release()
 
 
+def test_a_failed_background_check_quarantines_at_the_next_sync(mk):
+    v, st, cat = mk()
+    for i in range(300):
+        page(v.root, f"notes/n{i}.md", f"word{i} lorem ipsum " * 200, title=f"T{i}", id=f"n{i}")
+    st.sync(cat)
+    st.release()
+    with open(st.path, "r+b") as f:  # a page in the middle of the file: only quick_check sees it
+        f.seek(4096 * (st.path.stat().st_size // 4096 // 2))
+        f.write(os.urandom(4096))
+    st2 = IndexStore(v)
+    try:
+        st2.db  # noqa: B018  (opens at once: the check runs beside it)
+        assert st2._check_thread is not None
+        st2._check_thread.join(30)
+        assert st2._bad_check
+        assert len(st2.sync(cat)) == 300  # quarantined, rebuilt from the pages
+        assert not st2._bad_check and st2.integrity()
+    finally:
+        st2.release()
+
+
+def test_warm_is_a_speed_up_only(monkeypatch):
+    """An atexit flush cannot start threads ("cannot schedule new futures after interpreter
+    shutdown"); the files are then read by the parse itself."""
+    import concurrent.futures as cf
+
+    class Gone(cf.ThreadPoolExecutor):
+        def submit(self, *a, **k):
+            raise RuntimeError("cannot schedule new futures after interpreter shutdown")
+
+    monkeypatch.setattr(cf, "ThreadPoolExecutor", Gone)
+    vault_mod.warm([ROOT / "pyproject.toml"] * 3)
+
+
 def test_quarantine_and_rebuild(tmp_path, mk):
     v, st, cat = mk()
     page(v.root, "notes/a.md", "quarantinedtext", title="A")

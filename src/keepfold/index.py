@@ -63,6 +63,7 @@ SNAPSHOT_MIN = 50  # a refresh that parsed at least this many files saves the sn
 MAX_HITS = 8
 SNIPPET = 120
 TIE_SPARE = 16  # rows a ranked query asks for beyond its limit, to settle a tie among them
+TIE_WIDE = 4096  # matches `_tied` ranks without their text, to settle a wider tie
 READ_CAP_CHARS = 1200 * 4  # ~1.2k tokens at chars/4
 TRUNCATED = "\n[truncated]"
 WINDOW_MIN = 200  # keepfold_read(window=): the smallest window, in characters
@@ -508,10 +509,35 @@ class Index:
         if len(rows) > limit:
             edge = rows[limit - 1][-1]
             if rows[-1][-1] == edge:
-                return [r[:-1] for r in self._q(f"{base}, id LIMIT ?", (*args, limit), "fts.id")]
+                return self._tied(cols, where, args, limit, score, rows)
             rows = [r for r in rows if r[-1] <= edge]
         rows.sort(key=lambda r: (r[-1], r[0]))
         return [r[:-1] for r in rows[:limit]]
+
+    def _tied(self, cols: str, where: str, args: tuple, limit: int, score: str, rows: list
+              ) -> list[tuple]:
+        """`_top` when a tie runs past its spare rows. `, id` in SQL reads every match's page text
+        (100 ms and more for a broad query), so rank the matches' rowids (no text) up to
+        TIE_WIDE, break the tie here by id (the store's rowid map) and read the text of the
+        winners only: from `rows` (the first query's) when it had them, else one probe each. A
+        tie wider than TIE_WIDE, or cut by withheld pages, takes the exact query."""
+        with self._store.lock:
+            fetched = self._store.db.execute(
+                f"SELECT rowid, {score} FROM fts WHERE {where} ORDER BY {score} LIMIT ?",
+                (*args, TIE_WIDE)).fetchall()
+            ids, held = self._ids_of(fetched), self._withheld
+            ranked = sorted(((s, ids.get(r), r) for r, s in fetched if ids.get(r) not in held),
+                            key=lambda x: x[:2]) if all(r in ids for r, _ in fetched) else []
+            win = ranked[:limit]
+            # complete: every match was read, or the winners score below the last one read
+            if len(win) == limit and (len(fetched) < TIE_WIDE or win[-1][0] < fetched[-1][1]):
+                have = {r[0]: r for r in rows}
+                return [have[i][:-1] if i in have else self._store.db.execute(
+                    f"SELECT {cols} FROM fts WHERE {where} AND rowid = ?", (*args, r)).fetchone()
+                    for _, i, r in win]
+        return [r[:-1] for r in self._q(
+            f"SELECT {cols}, {score} FROM fts WHERE {where}{{nw}} ORDER BY {score}, id LIMIT ?",
+            (*args, limit), "fts.id")]
 
     @property
     def gen(self) -> int:
@@ -697,9 +723,7 @@ class Index:
 
     def fts_ids(self, match: str) -> list[str]:
         """Ids of the pages this view shows that `match` finds in the full-text index."""
-        self._fresh()
-        return [r[0] for r in self._q("SELECT id FROM fts WHERE fts MATCH ?{nw}", (match,),
-                                      "fts.id")]
+        return [i for i, _ in self._by_rowid("SELECT rowid, 0 FROM fts WHERE fts MATCH ?", match)]
 
     def fts_any(self, match: str) -> bool:
         self._fresh()
@@ -708,8 +732,23 @@ class Index:
 
     def fts_scores(self, match: str) -> list[tuple[str, float]]:
         """(id, BM25) of the pages this view shows that `match` finds."""
+        return self._by_rowid(f"SELECT rowid, {BM25} FROM fts WHERE fts MATCH ?", match)
+
+    def _by_rowid(self, sql: str, match: str) -> list[tuple[str, Any]]:
+        """(id, 2nd column) of the pages this view shows among the `fts` rows that `sql` (a rowid
+        and one more column) finds. Reading `fts.id` goes through the content view to each
+        page's text (a broad query matches thousands of pages: 4 times the time), so the ids
+        come from the store's rowid map."""
         self._fresh()
-        return self._q(f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?{{nw}}", (match,), "fts.id")
+        with self._store.lock:
+            rows = self._store.db.execute(sql, (match,)).fetchall()
+            ids, held = self._ids_of(rows), self._withheld
+        return [(i, x) for r, x in rows if (i := ids.get(r)) is not None and i not in held]
+
+    def _ids_of(self, rows: list) -> Mapping[int, str]:
+        """The store's rowid map, read again once if a rowid of `rows` is not in it."""
+        ids = self._store.rowid_ids()
+        return ids if all(r[0] in ids for r in rows) else self._store.rowid_ids(fresh=True)
 
     def fts_best(self, match: str, limit: int) -> list[str]:
         """The best `limit` ids for `match`, by rank then id."""

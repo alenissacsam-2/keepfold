@@ -658,6 +658,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             self._index = Index(self.vault, self.catalog, planner.current_states(
                 self.vault, local_day(self._now()), self.catalog)[0],
                 withhold=self._index_withheld)
+            self._rescanned = (time.monotonic(), self._rescan_mark())  # the build just scanned
         except BaseException as e:  # re-raised on first use, on the caller's thread
             self._index_error = e
         finally:
@@ -1028,19 +1029,22 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         p = self.vault.root / rel
         return p.read_bytes().decode("utf-8") if p.is_file() else ""
 
-    def _refresh_index(self) -> None:
-        self.index.catalog = self.catalog
-        self.index.day = local_day(self._now())
-        self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
-        # a page written through this process, another client or a changed profile (what
-        # `withhold` keeps out) rescans at once; only outside edits of pages wait
+    def _rescan_mark(self) -> tuple:
+        """What makes a rescan due at once: a page written through this process, another
+        client or a changed profile (what `withhold` keeps out); only outside edits of pages
+        wait for RESCAN_S."""
         try:
             prof = (self.vault.root / profiles.PATH).stat().st_mtime_ns
         except OSError:
             prof = None
-        mark = (self.vault.changes(), prof, taint.local_model_only(), self.over_mcp,
-                self.app_clicks,
-                self.sessions.client)
+        return (self.vault.changes(), prof, taint.local_model_only(), self.over_mcp,
+                self.app_clicks, self.sessions.client)
+
+    def _refresh_index(self) -> None:
+        self.index.catalog = self.catalog
+        self.index.day = local_day(self._now())
+        self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
+        mark = self._rescan_mark()
         last = getattr(self, "_rescanned", None)
         if last is not None and last[1] == mark and time.monotonic() - last[0] < RESCAN_S:
             return

@@ -599,3 +599,21 @@ def test_rank_ties_are_by_id(vault):
     idx = Index(vault, Catalog.load(vault))
     assert ids(idx.find("tied page")) == ["alpha-tie", "mike-tie", "zulu-tie"]
     assert idx.title_matches("tied page", None) == ["alpha-tie", "mike-tie", "zulu-tie"]
+
+
+def test_a_tie_wider_than_the_spare_rows_is_still_by_id(vault, monkeypatch):
+    """40 identical pages: the tie runs past limit + TIE_SPARE, so `_tied` ranks them by rowid
+    and reads the winners' text one by one; the answer is the exact query's (id order)."""
+    names = [f"t{i:02d}" for i in range(40)]
+    for pid in reversed(names):  # not id order on disk or in rowids
+        _page(vault, f"notes/{pid}.md", "title: Tied page\n", "# Tied page\n\nsame words here")
+    idx = Index(vault, Catalog.load(vault))
+    tied = []
+    exact = Index._tied
+    monkeypatch.setattr(Index, "_tied", lambda *a: tied.append(1) or exact(*a))
+    got = idx.find("tied page")
+    assert tied and ids(got) == names[:8] and all("same" in h["snippet"] for h in got)
+    assert idx.title_matches("tied page", None, 5) == names[:5]
+    assert idx.fts_best("tied", 6) == names[:6]
+    idx2 = Index(vault, Catalog.load(vault), withhold=lambda _i: set(names[:3]))
+    assert ids(idx2.find("tied page")) == names[3:11]  # withheld pages never lead the tie

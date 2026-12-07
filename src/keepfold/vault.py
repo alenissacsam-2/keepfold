@@ -326,8 +326,11 @@ def warm(paths: list[Path]) -> None:
     written file waits for the antivirus scan (~9 ms each here, R2-10), and scans overlap."""
     from concurrent.futures import ThreadPoolExecutor
 
-    with ThreadPoolExecutor(16) as ex:
-        list(ex.map(_touch, paths))
+    try:
+        with ThreadPoolExecutor(16) as ex:
+            list(ex.map(_touch, paths))
+    except RuntimeError:  # an atexit flush: no new threads after interpreter shutdown; the
+        pass  # warm-up is only a speed-up, the sequential parse that follows reads the files
 
 
 def _etime_s(out: str) -> int | None:
