@@ -58,7 +58,7 @@ ACTIONS = frozenset(BATCHED | {
     "oauth.reuse", "oauth.fail",
     "user.create", "user.update", "user.role", "user.disable", "user.enable", "user.delete",
     "space.create", "space.update", "space.delete",
-    "grant.add", "grant.remove",
+    "grant.add", "grant.remove", "policy.set",
     "mcp.write",
     "queue.propose", "queue.approve", "queue.reject",
     "forget.page", "forget.due", "forget.user",

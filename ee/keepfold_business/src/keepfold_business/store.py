@@ -11,6 +11,7 @@ Times are UTC text, `YYYY-MM-DDTHH:MM:SSZ`, which sorts as it compares."""
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 import threading
@@ -62,6 +63,8 @@ CREATE TABLE IF NOT EXISTS oauth_codes (
   client_id TEXT NOT NULL, user_id TEXT, token_id TEXT, data TEXT NOT NULL,
   expires_at TEXT NOT NULL, used_at TEXT);
 CREATE INDEX IF NOT EXISTS oauth_codes_token ON oauth_codes(token_id);
+CREATE TABLE IF NOT EXISTS app_policy (
+  app TEXT PRIMARY KEY, disabled TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
@@ -335,6 +338,29 @@ class Store:
             con.executemany("UPDATE tokens SET revoked_at=?, revoked_by=? WHERE id=?",
                             [(now(), by, i) for i in ids])
         return ids
+
+    # ---- per-app tool policy (policy.tools_off, web_admin) ----------------------------------
+
+    def token_client(self, token_id: str | None) -> str | None:
+        """The OAuth client_id the server recorded when it issued this token's sign-in (oauth.py
+        keeps it on the grant's code and refresh rows), else None: a token made by hand has none."""
+        row = self._one("SELECT client_id FROM oauth_codes WHERE token_id=? AND kind IN "
+                        "('code','refresh') ORDER BY expires_at DESC LIMIT 1", token_id)
+        return row["client_id"] if row else None
+
+    def app_policy_all(self) -> dict[str, list[str]]:
+        return {r["app"]: json.loads(r["disabled"])
+                for r in self._all("SELECT app, disabled FROM app_policy ORDER BY app")}
+
+    def app_policy_set(self, app: str, tools: list[str] | None, by: str) -> None:
+        """Set the tools turned off for `app` (an empty list keeps a row, which exempts the app
+        from the "default" row); None removes the row. Bumps policy_gen."""
+        with self.tx(bump=True) as con:
+            if tools is None:
+                con.execute("DELETE FROM app_policy WHERE app=?", (app,))
+            else:
+                con.execute("INSERT OR REPLACE INTO app_policy VALUES (?, ?, ?, ?)",
+                            (app, json.dumps(sorted(set(tools))), now(), by))
 
     # ---- spaces and grants ------------------------------------------------------------------
 

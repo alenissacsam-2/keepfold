@@ -8,6 +8,7 @@ space is kept (§7.3)."""
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -96,6 +97,38 @@ def view_for(root: Path, p: Principal) -> View:
     return View(user_id=p.user_id, role=user["role"], personal=root / "users" / p.user_id,
                 read=frozenset(rank), write=frozenset(s for s, r in rank.items() if r >= 1),
                 steward=frozenset(s for s, r in rank.items() if r >= 2), gen=gen)
+
+
+DEFAULT_APP = "default"  # the policy row for every app with no row of its own
+
+
+def app_of(store: Store, p: Principal) -> str | None:
+    """Which app is calling: the OAuth client_id the server recorded when it issued the token's
+    sign-in (oauth.py), read from team.db. Not the MCP `clientInfo` name (the app sends that
+    itself), and not the token's label (a member picks the label of a token they make); a name
+    is never trusted, a client_id is issued by this server, or is the address of the app's own
+    metadata document. A token made by hand (CLI, Apps and tokens page) has no app: None, and
+    it follows DEFAULT_APP. shortcut: an app can register again for a fresh client_id and so
+    leave its own row; set a "default" row to hold every app that has none."""
+    return store.token_client(p.token_id)
+
+
+def tools_off(store: Store, p: Principal) -> tuple[str | None, frozenset[str]]:
+    """(the caller's app, the tools turned off for it now): the app's row, else the DEFAULT_APP
+    row, else none. Raises sqlite3.Error or ValueError when team.db or a row cannot be read: the
+    caller refuses then (fail closed)."""
+    app, rules = app_of(store, p), store.app_policy_all()
+    row = rules[app] if app in rules else rules.get(DEFAULT_APP, [])
+    return app, frozenset(row)
+
+
+def app_tag(app: str | None) -> str:
+    """`app` as an audit field: the id itself when short, else a short hash (audit meta keeps no
+    long strings)."""
+    if app is None:
+        return "-"
+    return app if len(app) <= 64 and app.isprintable() and " " not in app else (
+        "sha256:" + hashlib.sha256(app.encode()).hexdigest()[:16])
 
 
 def can(view: View, perm: str, sid: str) -> bool:
