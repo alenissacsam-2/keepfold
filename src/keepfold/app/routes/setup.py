@@ -599,6 +599,9 @@ class SetupRoutes:
             self.root = root
             if old is None or Path(old).resolve() == root:
                 return out
+            from keepfold import index_store, semantic  # R71: the old folder's open files go, so
+            index_store.release_root(Path(old))  # the owner can move or delete it (an open
+            semantic.release(Path(old).resolve())  # or mapped file blocks that on Windows)
             # FX1 6: the vault moved. Start at login is Keepfold's own: it follows at once, but
             # only the entry this Keepfold made for the old folder (never another install's).
             # AI apps' configs are the owner's: Connect re-points them after a confirm.

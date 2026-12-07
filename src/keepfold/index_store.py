@@ -1213,6 +1213,19 @@ def release_root(root: Path) -> None:
         store.release()
 
 
+def let_go(root: Path) -> bool:
+    """Close the connection of the store `root` has in this process, if any, but keep it in the
+    registry (its views keep their object, which opens the file again on use): another process
+    is about to compact or scrub the files and a held connection would pin a WAL frame (F2's
+    `compact` op). True when a store was open."""
+    with _REGISTRY_LOCK:
+        store = _REGISTRY.get(_identity(Path(root)))
+    if store is None or not store.is_open():
+        return False
+    store.release()
+    return True
+
+
 def _flush_at_exit() -> None:
     """A process that wrote pages and ends (a one-shot CLI command) brings the store level, so
     the next process does not wait for a scan. Gives up after 2 s: never holds the exit."""

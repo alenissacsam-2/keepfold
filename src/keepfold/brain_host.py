@@ -406,6 +406,25 @@ def ping_op() -> OpHandler:
     return handler
 
 
+def compact_op(root: Path) -> OpHandler:
+    """The `compact` op (R71 F2): a forget in another process asks the brain to let go of the
+    files it holds for `root`: the index store's connection (a reader would pin a WAL frame, so
+    no checkpoint could truncate) and the vector maps (a mapped file cannot be replaced on
+    Windows). Both open again at the next call, so a client never sees an error. The answer
+    carries counts only."""
+    def let_go() -> int:
+        from keepfold import index_store, semantic
+
+        n = int(index_store.let_go(root))
+        semantic.release(root)
+        return n
+
+    async def handler(conn: Conn, req: dict) -> None:
+        n = await anyio.to_thread.run_sync(let_go)
+        await conn.send({"ok": True, "store": n})
+    return handler
+
+
 def _yield_op(host: Host) -> OpHandler:
     async def handler(conn: Conn, req: dict) -> None:
         await conn.send({"ok": True})
@@ -480,7 +499,8 @@ def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float =
         host = Host(el.key, table, drain_s=drain_s, warn=log.warning)
         from keepfold import brain_mcp  # the SDK loads at the first `mcp` client, not here
         table.update({"prime": prime_op(lambda: vault, ring), "ping": ping_op(),
-                      "yield": _yield_op(host), "mcp": brain_mcp.op(vault), **OPS, **(ops or {})})
+                      "yield": _yield_op(host), "mcp": brain_mcp.op(vault),
+                      "compact": compact_op(vault), **OPS, **(ops or {})})
         el.publish(host.port, code_id(mtime))
         log.info("start pid=%d port=%d", os.getpid(), host.port)
         try:

@@ -88,7 +88,8 @@ class Brain(Host):
             super().__init__(
                 key, {"prime": prime_op(lambda: self.root() if self.root else None, self.ring,
                                         run=lambda: prime, keeper=lambda: keep),
-                      "ping": ping_op()},
+                      "ping": ping_op(),
+                      **({"compact": brain_host.compact_op(vault)} if vault else {})},
                 v=v, challenge_s=challenge_s, op_s=op_s, pre_max=PRE_AUTH_MAX, conn_max=CONN_MAX,
                 extra={"app": self.app_version})
         except BaseException:
