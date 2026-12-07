@@ -655,10 +655,11 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
 
     def _build_index(self) -> None:
         try:
+            mark = self._rescan_mark()  # taken before the scan: a write during the build rescans
             self._index = Index(self.vault, self.catalog, planner.current_states(
                 self.vault, local_day(self._now()), self.catalog)[0],
                 withhold=self._index_withheld)
-            self._rescanned = (time.monotonic(), self._rescan_mark())  # the build just scanned
+            self._rescanned = (time.monotonic(), mark)  # the build just scanned
         except BaseException as e:  # re-raised on first use, on the caller's thread
             self._index_error = e
         finally:
