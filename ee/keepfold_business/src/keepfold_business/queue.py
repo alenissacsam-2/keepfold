@@ -16,6 +16,9 @@ it).
   stamp `<user-id>/<label>` as its client, so receipts attribute it to them and `undo_approval`
   can undo it. The steward may edit the call first.
 - `reject`: a steward.
+- `attribution`: a pure fold over the space's events (nothing stored) that says who proposed,
+  who approved and on what day each current line of a page was written; `approve` records the
+  hashes of the lines it wrote (never the text) in `queue_done` for it.
 Access refusals raise `Denied("policy")`, the same for a space that is missing and one the caller
 may not use; a queue id that is not there returns an error dict. Every entry point is also gated
 by the core: the vault is only touched acting as the caller's own View.
@@ -26,6 +29,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -302,11 +306,97 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None) -> dict:
                     core.sessions.close(summary="Approved from the steward queue.")
         if "error" in out:
             return {k: v for k, v in out.items() if k in ("error", "message", "did_you_mean")}
-        _close(vault, p, qid, "approved", view, events=made)
+        final = _written(rec["tool"], args)  # hashes only: the text is never logged
+        _close(vault, p, qid, "approved", view, events=made, lines=sorted(final),
+               steward_lines=sorted(final - _written(rec["tool"], rec["args"])))
     audit.record(root, "queue.approve", actor=view.user_id, via=_via(view), space=sid,
                  ids=[i for i in (out.get("id"),) if isinstance(i, str)],
                  meta={"tool": rec["tool"], "edited": bool(edits)})
     return {"ok": True, "id": qid, "result": out, "events": made}
+
+
+def _norm(line: str) -> str:
+    """A line as the attribution matches it: no heading or list marker, no checkbox, whitespace
+    collapsed, case folded."""
+    s = re.sub(r"^\s*(?:#+\s+|[-*+]\s+(?:\[[ xX]\]\s+)?)", "", line)
+    return " ".join(s.split()).casefold()
+
+
+def _hash(line: str) -> str:
+    return hashlib.sha256(_norm(line).encode()).hexdigest()[:16]
+
+
+def _hashes(text: str) -> set[str]:
+    return {_hash(ln) for ln in text.splitlines() if _norm(ln)}
+
+
+def _written(tool: str, args: dict) -> set[str]:
+    """The line hashes of the text a call writes (never the text): an add's title, body and
+    string fields; a patch's text."""
+    if tool == "keepfold_patch":
+        return _hashes(str(args.get("text") or ""))
+    parts = [args.get("title"), args.get("raw_text"), *(args.get("fields") or {}).values()]
+    return set().union(*(_hashes(p) for p in parts if isinstance(p, str)))
+
+
+def _uid(stamp) -> str | None:
+    return stamp.partition("/")[0] if isinstance(stamp, str) and stamp else None
+
+
+def _body(vault: Vault, page_id: str) -> str | None:
+    for kind in KINDS:
+        try:
+            return vault.read(kind, page_id).body
+        except VaultError:
+            continue
+    return None
+
+
+def attribution(vault: Vault, page_id: str) -> list[dict]:
+    """Who wrote each current body line of `page_id` (frontmatter skipped), a fold over the
+    space's events like `git blame`: {"line", "proposer", "approver", "day"} with user ids (the
+    web layer turns them into names). The newest event whose written line hashes hold the line
+    wins; lines are matched by normalized text, not position. Sources, oldest to newest:
+    - a `queue_done` that approved: its `lines` go to the proposer (the `queued` event's stamp)
+      and the steward (`by`); `steward_lines`, the ones the steward's edit added, go to the
+      steward as writer and approver;
+    - a `change` event of this page with `lines`: a direct write, by the stamp of the session's
+      `open` event (or the event's own grader), approver None.
+    A line no event holds (imported, edited on disk) has proposer, approver and day None. Voided
+    events count for nothing. Needs the caller's read context (`seams.acting_as`); the caller
+    must have passed the page read gate first."""
+    body = _body(vault, page_id)
+    if body is None:
+        return []
+    events = list(EventLog(vault).iter_events())
+    by_id = {e["id"]: e for e in events}
+    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    opened = {e["session"]: (e.get("payload") or {}).get("client")
+              for e in events if e.get("kind") == "open"}
+    held: dict[str, dict] = {}  # line hash -> the newest entry holding it
+    for e in events:
+        p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+        if e["id"] in voided:
+            continue
+        if e.get("kind") == "log" and p.get("kind") == "queue_done" \
+                and p.get("result") == "approved":
+            made = [by_id[i].get("payload", {}).get("change", {}) for i in p.get("events") or ()
+                    if i in by_id]
+            if not any(isinstance(c, dict) and c.get("id") == page_id for c in made):
+                continue
+            q = by_id.get(p.get("ref"))
+            who = _uid(((q or {}).get("grader") or {}).get("client"))
+            for h in p.get("lines") or ():
+                held[h] = {"proposer": who, "approver": p.get("by"), "day": e["day"]}
+            for h in p.get("steward_lines") or ():
+                held[h] = {"proposer": p.get("by"), "approver": p.get("by"), "day": e["day"]}
+        elif e.get("kind") == "change" and isinstance(p.get("change"), dict) \
+                and p["change"].get("id") == page_id and p["change"].get("lines"):
+            who = _uid((e.get("grader") or {}).get("client") or opened.get(e.get("session")))
+            for h in p["change"]["lines"]:
+                held[h] = {"proposer": who, "approver": None, "day": e["day"]}
+    none = {"proposer": None, "approver": None, "day": None}
+    return [{"line": ln, **held.get(_hash(ln), none)} for ln in body.splitlines() if _norm(ln)]
 
 
 def undo_approval(root, view, sid: str, qid: str) -> dict:

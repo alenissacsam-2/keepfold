@@ -191,6 +191,8 @@ A change takes effect on the person's next call, not on a timer.
 
 An AI app's write to a shared space does not go in directly. It becomes a **proposal** in that space's queue. Members see theirs under **My proposals**. A steward sees the space's proposals on the **Queue** page: they can edit a proposal, approve it, or reject it. Approving runs the normal write, stamped with the proposer's name. A rejected proposal's text is deleted.
 
+When a member opens a shared page in search, a small table under it says who proposed each line, who approved it and on which day. It is worked out from the space's own history each time and stores nothing. A line nobody's write is on record for (imported, or edited on disk) shows as unknown. If a steward edits a proposal before approving it, the lines the steward added are shown as the steward's own. A person who has left shows as "a former member"; emails are never shown. Only members who may read the page see the table.
+
 Each approval shows up as a **receipt** (the **Receipts** page: the last 30 days of what was saved to a space, with an **Undo**).
 
 Limits: 25 open proposals per person and 500 per space. A proposal holds a page of kind note, resource, project, decision or loop, or an edit that appends to a section, sets a field or ticks an item. Text that looks like a secret is refused. Pending text is kept outside the search index, so nothing unapproved is searchable.

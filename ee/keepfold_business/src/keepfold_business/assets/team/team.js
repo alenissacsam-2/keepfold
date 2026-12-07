@@ -228,8 +228,15 @@
       const r = await api("GET", "/api/team/read?ref=" + encodeURIComponent(ref));
       if (!r.ok) return bad(r);
       // page text is untrusted: plain text only (textContent, pre-wrap), never links or images
+      // who wrote each line (shared pages only): a plain table, text nodes only
+      const who = Array.isArray(r.data.attribution) && r.data.attribution.length
+        ? el("table", { class: "attribution" },
+          el("tr", {}, ...["Line", "Proposed by", "Approved by", "Day"].map((h) => el("th", { text: h }))),
+          ...r.data.attribution.map((a) => el("tr", {}, el("td", { text: a.line }),
+            el("td", { text: a.proposer || "unknown" }), el("td", { text: a.approver || "" }), el("td", { text: a.day || "" }))))
+        : null;
       out.replaceChildren(
-        board(String(r.data.title), r.data.space ? "@" + r.data.space : "your own", el("div", { class: "pagetext", text: String(r.data.text) })),
+        board(String(r.data.title), r.data.space ? "@" + r.data.space : "your own", el("div", { class: "pagetext", text: String(r.data.text) }), who),
         el("div", { class: "pad" }, btn("Back to results", async () => out.replaceChildren(results))));
     }
 

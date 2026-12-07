@@ -194,7 +194,26 @@ def _read(request, p, view, body):
     found = spaces.parse_ref(ref)
     note(root, "web.read", p.user_id, space=found[0] if found else None,
          ids=[found[1] if found else ref], op="read")
-    return {"id": ref, "title": out["title"], "space": out.get("space"), "text": plain(out["text"])}
+    return {"id": ref, "title": out["title"], "space": out.get("space"), "text": plain(out["text"]),
+            "attribution": _attribution(store(request), root, found)}
+
+
+def _member(st: Store, uid) -> str | None:
+    """A display name; "a former member" for a user who is gone. Never an email."""
+    if uid is None:
+        return None
+    u = st.users_get(uid)
+    return (u["name"] or "a member") if u and u["status"] != "deleted" else "a former member"
+
+
+def _attribution(st: Store, root, found) -> list[dict] | None:
+    """Per-line attribution of a shared page, after `federate.read` passed the read gate for it;
+    None for a personal page."""
+    if found is None:
+        return None
+    rows = queue.attribution(Vault(spaces.space_root(root, found[0])), found[1])
+    return [{"line": r["line"], "proposer": _member(st, r["proposer"]),
+             "approver": _member(st, r["approver"]), "day": r["day"]} for r in rows]
 
 
 # ---- the queue and my proposals --------------------------------------------------------------
