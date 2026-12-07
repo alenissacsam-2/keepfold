@@ -38,12 +38,13 @@ def _windows_probe_sees_a_drive(monkeypatch):
     """The tests fake the BitLocker probe with `system="Windows"` and a fake runner. The real
     Windows probe first asks for the path's drive letter, which a Linux or mac temp path has not,
     so there it answers "unknown" before the fake runner is asked. Give every path drive C: there
-    (the probe uses `os` for nothing else on the Windows branch)."""
+    (the probe uses `os` for nothing else on the Windows branch; the real macOS branch, which a
+    route that probes the real system reaches on a mac, keeps the real os.path.ismount)."""
     if os.name == "nt":
         return
     from keepfold import fde
     monkeypatch.setattr(fde, "os", SimpleNamespace(path=SimpleNamespace(
-        splitdrive=lambda p: ("C:", str(p)))))
+        splitdrive=lambda p: ("C:", str(p)), ismount=os.path.ismount)))
 
 
 @pytest.fixture

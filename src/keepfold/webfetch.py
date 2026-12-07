@@ -359,8 +359,14 @@ def fetch(url: str, pdf: bool = False) -> Page:
     dog.daemon = True
     dog.start()
     try:
-        return _follow(check_url(url), deadline, socks, expired, pdf=pdf)
+        page = _follow(check_url(url), deadline, socks, expired, pdf=pdf)
+        if expired.is_set():  # the cut ended a read in time to look whole: it is not
+            raise WebFetchError("The page took too long, so Keepfold stopped.")
+        return page
     except WebFetchError:
+        if expired.is_set():  # on POSIX the cut reads as a clean EOF, so a reply cut in its
+            raise WebFetchError(  # headers looks like one with no type
+                "The page took too long, so Keepfold stopped.") from None
         raise
     except (OSError, http.client.HTTPException, zlib.error, ValueError) as e:
         raise _explain(e, expired.is_set()) from None

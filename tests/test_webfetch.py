@@ -397,6 +397,21 @@ def test_a_server_that_never_finishes_its_headers_runs_into_the_time_cap(net, mo
     assert time.monotonic() - t < 8
 
 
+@pytest.mark.parametrize("cut_reads_as", ["no type", "a whole page"])
+def test_a_reply_the_watchdog_cut_is_too_long_whatever_it_looks_like(monkeypatch, cut_reads_as):
+    # on POSIX the watchdog's shutdown reads as a clean EOF: a reply cut in its headers looks
+    # like one with no Content-Type, and one cut in its body can look whole
+    def follow(url, deadline, socks, expired, pdf=False):
+        expired.set()
+        if cut_reads_as == "no type":
+            raise WebFetchError("That is not a web page or text file, so Keepfold did not "
+                                "fetch it.")
+        return object()
+    monkeypatch.setattr(webfetch, "_follow", follow)
+    with pytest.raises(WebFetchError, match="took too long"):
+        fetch("http://pub.example/x")
+
+
 def test_a_server_that_goes_silent_runs_into_the_time_cap(net, monkeypatch):
     monkeypatch.setattr(webfetch, "TOTAL_SECONDS", 1.0)
     done = threading.Event()
