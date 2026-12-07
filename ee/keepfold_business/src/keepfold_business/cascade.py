@@ -294,12 +294,19 @@ def retention_pass(root, store) -> list[dict]:
             if not days or not _marked(path):
                 continue
             vault, gone = Vault(path), []
-            for pid in _old_pages(vault, days)[:RETENTION_PAGES]:
-                try:
-                    core_forget.forget(vault, pid)
-                    gone.append(pid)
-                except VaultError as e:
-                    log.warning("retention: %s not removed: %s", sp["id"], e.code)
+            old = _old_pages(vault, days)[:RETENTION_PAGES]
+            try:  # one forget for the pass: one scrub of the index, one sweep of the stores
+                if old:
+                    core_forget.batch(vault, old)
+                gone = old
+            except VaultError as e:  # a page gone meanwhile stops a batch: one by one, then
+                log.warning("retention: %s batch not run (%s)", sp["id"], e.code)
+                for pid in old:
+                    try:
+                        core_forget.forget(vault, pid)
+                        gone.append(pid)
+                    except VaultError as e2:
+                        log.warning("retention: %s not removed: %s", sp["id"], e2.code)
             cut = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
             props = 0
             for p in queue._files(vault):

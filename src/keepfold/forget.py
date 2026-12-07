@@ -155,36 +155,75 @@ def forget(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
 
 @_flow
 def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
+    return _pages(vault, [id], also)
+
+
+@_flow
+def batch(vault: Vault, ids, also: tuple[str, ...] = ()) -> dict:
+    """Forget many pages (page ids, `<folder>/<id>`, `people/<slug>`; no claim lines) as one
+    forget: every page removed, then one sweep of the stores, one scrub of the index, one pass of
+    ledger, receipt and rules writes. Each store is as clean when it returns as after the same
+    pages forgotten one by one; only the passes that cost a rewrite of a whole store (the index's
+    phonetic tables, the events) are paid once. Every id is looked up before anything is
+    removed, so an unknown one stops the call with the vault untouched. One receipt."""
+    ids = list(dict.fromkeys(str(i).strip() for i in ids))
+    if not ids:
+        raise invalid("No pages to forget.")
+    if any(CLAIM_RE.match(i) for i in ids):
+        raise invalid("forget.batch takes pages; forget a claim line with forget.forget.")
+    return _pages(vault, ids, also)
+
+
+def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
     from keepfold import people, relink
 
     seams.check(vault.root, "write")
-    kind, path = _page(vault, id)
-    note = vault.read_path(path)
-    rel = path.relative_to(vault.root).as_posix()
-    title = str(note.fields.get("title") or "")
-    texts, names = {title, *also}, {title} if kind == "person" else set()
-    refs = {rel.removesuffix(".md"): kind}  # people/<slug> for a person
+    found: dict[Path, str] = {}  # two ids of one page are one page
+    for id in ids:
+        kind, path = _page(vault, id)
+        found[path] = kind
+    notes = {p: vault.read_path(p) for p in found}
+    chats_of = _chat_ledgers(vault, {n.id for n in notes.values()})  # one pass over the log
+    texts, names, refs = set(also), set(), {}
+    more: list[str] = []
+    hashes: set = set()
+    rels, raws, chats = [], [], {}
+    for path, kind in found.items():
+        note, rel = notes[path], path.relative_to(vault.root).as_posix()
+        title, own_chats = str(note.fields.get("title") or ""), chats_of[note.id]
+        texts.add(title)
+        if kind == "person":
+            names.add(title)
+        refs[rel.removesuffix(".md")] = kind  # people/<slug> for a person
+        hashes |= {*_page_hashes(note, own_chats), tombstone.page_entry(rel),
+                   tombstone.id_entry(note.id)}
+        if not own_chats:  # its names, from chats too; a chat page's own chat goes whole
+            more += [str(note.fields.get("summary") or ""), note.body]
+        chats.update({(c.get("source"), c.get("chat_id")): c for c in own_chats})
+        rels.append(rel)
+        if (raw := str(note.fields.get("source") or "")).startswith("raw/"):
+            raws.append(raw)
+    held = tombstone.add(vault, hashes, "page")  # before the pages go
     removed: dict = {}
-    chats = _chat_ledger(vault, note.id)
-    held = tombstone.add(vault, {*_page_hashes(note, chats), tombstone.page_entry(rel),
-                                 tombstone.id_entry(note.id)}, "page")  # before its page goes
-    if kind == "person":
-        removed.update(people.drop_voice(vault, people.PREFIX + note.id))
-    # its names, from chats too; a chat page's own chat goes whole (`_drop_chats`)
-    more = () if chats else (str(note.fields.get("summary") or ""), note.body)
-    removed["page"] = int(vault.remove(path))
-    if kind == "person":
-        relink.apply(vault, relink.people_fixes(vault))  # drop it from the hub
+    for path, kind in found.items():
+        if kind == "person":
+            for k, n in people.drop_voice(vault, people.PREFIX + notes[path].id).items():
+                removed[k] = removed.get(k, 0) + n
+    with vault.lock():  # the files go together: one lock, not one each
+        removed["page"] = sum(int(vault.remove(p)) for p in found)
+    if "person" in found.values():
+        relink.apply(vault, relink.people_fixes(vault))  # drop them from the hub
     if chats:
-        removed["chats"] = _drop_chats(vault, chats)
-    _drop_night(vault, [note.id, *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats)])
+        removed["chats"] = _drop_chats(vault, list(chats.values()))
+    _drop_night(vault, [*(n.id for n in notes.values()),
+                        *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats.values())])
     removed.update(_sweep(vault, texts, refs=refs, names=names, more=more))
     removed["tombstone"] = removed.get("tombstone", 0) + held
     removed.update(_finish(vault))
-    raw =str(note.fields.get("source") or "")
-    return _receipt(f"{kind} page {rel}", removed, vault, [rel], texts,
-                    [raw] if raw.startswith("raw/") else [], chats, rules=_refresh_rules(vault),
-                    refs=refs, names=names, more=more)
+    what = (f"{next(iter(found.values()))} page {rels[0]}" if len(rels) == 1
+            else f"{len(rels)} pages")
+    return _receipt(what, removed, vault, rels, texts, raws, list(chats.values()),
+                    rules=_refresh_rules(vault), refs=refs, names=names, more=more)
 
 
 @_flow
@@ -315,13 +354,18 @@ def _page_hashes(note, chats_: list[dict]) -> set[str]:
                                  if ln.startswith("- ") and len(tombstone.words(ln)) >= 3)
 
 
-def _chat_ledger(vault: Vault, pid: str) -> list[dict]:
-    """The chat_saved payloads (any, voided too) that list page `pid`: its chats."""
+def _chat_ledgers(vault: Vault, pids: set[str]) -> dict[str, list[dict]]:
+    """The chat_saved payloads (any, voided too) that list each page of `pids`: its chats, from
+    one pass over the log however many pages ask."""
     from keepfold.events import EventLog
 
-    return [p for e in EventLog(vault).iter_events()
-            if e.get("kind") == "log" and isinstance(p := e.get("payload"), dict)
-            and p.get("kind") == "chat_saved" and pid in (p.get("pages") or [])]
+    out: dict[str, list[dict]] = {p: [] for p in pids}
+    for e in EventLog(vault).iter_events():
+        if e.get("kind") == "log" and isinstance(p := e.get("payload"), dict) \
+                and p.get("kind") == "chat_saved":
+            for pid in pids.intersection(x for x in p.get("pages") or [] if isinstance(x, str)):
+                out[pid].append(p)
+    return out
 
 
 # ---- sweeping ---------------------------------------------------------------------------------

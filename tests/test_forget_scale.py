@@ -10,7 +10,7 @@ from conftest import note
 from keepfold import forget, index_store, tombstone
 from keepfold.catalog import Catalog
 from keepfold.index import Index
-from keepfold.vault import Vault
+from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -130,6 +130,78 @@ def test_a_mention_in_a_custom_front_matter_field_is_found_above_the_exact_limit
     assert store.mentioning(["Neverwritten Anywhere"], []) == []
     # a phrase with no word JSON writes as it is: every page is a candidate, the caller decides
     assert len(store.mentioning(['"'], [])) == store.count()
+
+
+MARK = "zqxbatchmarker"
+
+
+def _marked(root, n: int = 6) -> Vault:
+    """n pages that carry MARK in their body, a page that does not, and a built store."""
+    for i in range(n):
+        note(root, f"notes/m{i}.md", f"id: m{i}\ntitle: Marked page {i}\n",
+             f"# Marked page {i}\n\nthe {MARK} sits in the cupboard number {i}\n")
+    note(root, "notes/keep.md", "id: keep\ntitle: Weather\n", "# Weather\n\nit rains\n")
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    return v
+
+
+def _marker_bytes(root) -> int:
+    return sum(p.read_bytes().lower().count(MARK.encode()) for p in forget.cache_files(root))
+
+
+def test_a_batch_forgets_many_pages_with_one_scrub_and_leaves_no_byte(root, monkeypatch):
+    v = _marked(root)
+    assert _marker_bytes(root) > 0
+    scrubs, finishes = [], []
+    real_scrub, real_finish = index_store.IndexStore.scrub, forget._finish
+    monkeypatch.setattr(index_store.IndexStore, "scrub",
+                        lambda self: scrubs.append(1) or real_scrub(self))
+    monkeypatch.setattr(forget, "_finish", lambda *a, **k: finishes.append(1) or real_finish(
+        *a, **k))
+    out = forget.batch(v, [f"m{i}" for i in range(6)])
+    assert scrubs == [1] and finishes == [1]
+    assert out["what"] == "6 pages" and out["removed"]["page"] == 6
+    assert not list((root / "notes").glob("m*.md")) and (root / "notes" / "keep.md").is_file()
+    assert _marker_bytes(root) == 0
+    _cold(root)
+    v2 = Vault(root)
+    idx = Index(v2, Catalog.load(v2))
+    assert [h["id"] for h in idx.find("cupboard")] == []
+    assert "keep" in [h["id"] for h in idx.find("rains")]
+    # every page's title is in the ledger once: a restored copy goes again
+    page = note(root, "notes/m2.md", "id: m2\ntitle: Marked page 2\n", "# Marked page 2\n\nx\n")
+    assert forget.reapply(Vault(root)).get("page") == 1 and not page.exists()
+
+
+def test_a_batch_stops_on_an_unknown_id_before_it_removes_anything(root):
+    v = _marked(root, 2)
+    with pytest.raises(VaultError) as e:
+        forget.batch(v, ["m0", "no-such-page", "m1"])
+    assert e.value.code == "unknown_id"
+    assert (root / "notes" / "m0.md").is_file() and (root / "notes" / "m1.md").is_file()
+    with pytest.raises(VaultError):
+        forget.batch(v, [])
+    with pytest.raises(VaultError):  # a claim line is not a page
+        forget.batch(v, ["me/core^c-abcde"])
+
+
+def test_a_batch_of_one_and_a_repeated_id_are_one_page(root):
+    v = _marked(root, 3)
+    out = forget.batch(v, ["m0", "notes/m0", "m0.md"])
+    assert out["what"].startswith("note page notes/m0.md") and out["removed"]["page"] == 1
+    assert (root / "notes" / "m1.md").is_file()
+
+
+def test_a_batch_names_pages_that_still_mention_a_forgotten_title(root):
+    v = _marked(root, 2)
+    note(root, "notes/mentions.md", "id: mentions\ntitle: Mentions\n",
+         "# Mentions\n\nsee Marked page 1 and Marked page 0 for the cupboard\n")
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    out = forget.batch(v, ["m0", "m1"])
+    held = [x for x in out["left"] if x.startswith("Your own pages that still mention it")]
+    assert held and "notes/mentions.md" in held[0]
 
 
 def test_a_forget_names_the_page_that_holds_the_text_in_a_custom_field(root):
