@@ -73,10 +73,32 @@ def use_text() -> str:
     return USE_TEXT_FIVE if flags.mcp_tools() == "five" else USE_TEXT
 
 
+_HIDDEN_KINDS = ("domain", "area", "concept", "mistake")
+_HIDDEN: dict[str, tuple[tuple, list[re.Pattern]]] = {}  # root -> (files' stats, the patterns)
+
+
 def _hidden_words(vault: Vault) -> list[re.Pattern]:
+    """The patterns of the hidden subjects' words. The result is kept per vault while the stat of
+    every domain, area, concept and mistake file and of the catalog is the same (what
+    `planner.hidden` reads), so the next client of a brain does not read them again; an edit of
+    any of them, from outside too, is seen at once."""
+    cat = Catalog.load(vault)
+    try:
+        st = cat.path.stat()
+    except OSError:
+        st = None
+    key = (st and (st.st_mtime_ns, st.st_size), tuple(
+        (e.path, (s := e.stat()).st_mtime_ns, s.st_size)
+        for k in _HIDDEN_KINDS for e in vault.note_entries(k)))
+    hit = _HIDDEN.get(str(vault.root))
+    if hit is None or hit[0] != key:
+        hit = _HIDDEN[str(vault.root)] = (key, _hidden_patterns(vault, cat))
+    return list(hit[1])
+
+
+def _hidden_patterns(vault: Vault, cat: Catalog) -> list[re.Pattern]:
     from keepfold import index
 
-    cat = Catalog.load(vault)
     # a cold `keepfold mcp`'s first tools/list (rule_block) reads ~5 ms a note here otherwise
     hide = planner.hidden(vault, cat, snap=index.snapshot_lookup(
         vault, ("domain", "area", "concept", "mistake")))
