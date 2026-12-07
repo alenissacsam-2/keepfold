@@ -209,6 +209,20 @@ def test_restore_records_restore_create_with_counts(w, tmp_path):
     assert audit.verify(out)["ok"]
 
 
+
+def test_a_failed_restore_record_is_reported_never_not_restored(w, tmp_path, monkeypatch):
+    bk = made(w, tmp_path)
+    out = tmp_path / "back"
+    monkeypatch.setattr(rootmod, "disk_problem", lambda *a, **k: None)
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rootbackup.audit, "record", boom)
+    r = CliRunner().invoke(app, ["restore", str(bk), str(out)])
+    assert r.exit_code == 0 and "Not restored" not in r.output, r.output
+    assert "restore.create audit record was not" in r.output and (out / "team.yaml").is_file()
+
 # ---- the status page ----------------------------------------------------------------------
 
 @pytest.fixture

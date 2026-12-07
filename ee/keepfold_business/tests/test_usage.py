@@ -92,6 +92,13 @@ def test_daily_has_one_row_per_day_with_zeros(w):
         "day": ts(5)[:10], "active_users": 0, "reads": 0, "writes": 0}
 
 
+
+def test_a_failed_sign_in_is_not_activity(w):
+    b = w.ids["b"]
+    seed(w.root, [(5, "auth.fail", b, None, "ok", 9), (5, "auth.lockout", b, None, "ok", 9)])
+    j = body(w, U + "?days=7").json()
+    assert next(d for d in j["daily"] if d["day"] == ts(5)[:10])["active_users"] == 0
+
 def test_days_clamps_and_a_bad_value_falls_back(w):
     assert len(body(w, U + "?days=0").json()["daily"]) == 1
     assert len(body(w, U + "?days=9999").json()["daily"]) == 365

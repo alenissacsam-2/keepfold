@@ -289,8 +289,12 @@ def restore_root(backup: Path, target: Path, *, ledger_from: Path | None = None,
             forget.mark_applied(Vault(target / v), ids)
     counts = {"files": len(keep), "vaults": len(vaults), "records": chain["records"],
               "ledger": sum(map(len, applied.values()))}
-    # after the restored chain is in place, so this record chains onto it
-    audit.record(target, "restore.create", actor=by, via="cli", meta=counts)
+    # after the restored chain is in place, so this record chains onto it; the restore is done
+    # either way, so a failed record is reported, never turned into "Not restored"
+    try:
+        audit.record(target, "restore.create", actor=by, via="cli", meta=counts)
+    except Exception as e:  # noqa: BLE001
+        counts["audit_error"] = type(e).__name__
     return counts
 
 
@@ -354,4 +358,9 @@ def cli_restore(args: list[str]) -> int:
                "again. The search caches rebuild on first use.")
     typer.echo("Start the server on it with `keepfold business serve`. Keep the old root aside "
                "until you have checked the restore.")
+    if n.get("audit_error"):
+        typer.echo(f"Warning: the restore is in place, but its restore.create audit record was not "
+                   f"written ({n['audit_error']}). Run `keepfold business audit verify "
+                   f"{a.target.resolve()}`.",
+                   err=True)
     return 0

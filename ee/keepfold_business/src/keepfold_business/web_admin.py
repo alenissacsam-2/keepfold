@@ -61,6 +61,7 @@ from keepfold_business.web_member import (
 )
 
 AUDIT_PAGE = 200
+NOT_ACTIVE = frozenset({"auth.fail", "auth.lockout", "oauth.fail", "oauth.reuse"})  # not a use
 LINK = "/auth/invite#"
 
 
@@ -419,7 +420,7 @@ def _usage(request, p, view, body):
         except ValueError:
             continue
         ts, who, action = r["ts"], r["actor"], r["action"]
-        if ts[:10] < since:
+        if ts[:10] < since or action in NOT_ACTIVE:
             continue
         if who in users:
             last[who] = max(last.get(who, ""), ts)
