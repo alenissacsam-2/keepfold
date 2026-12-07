@@ -372,3 +372,74 @@ def from_notes():
             r["loops"] = r.get("loops", 0) + 1
 
     return made
+
+
+# ---- R08: pending intentions (an open loop with a cue), served by keepfold_prime -------------
+# An intention is a loop with a `trigger` (a day, a topic phrase or an app name) and optionally a
+# `blocker` ([[page]] to finish first, or free text), `expires` (the last day it may show) and
+# `evidence` (pages, recorded only). Once by default: done, dropped or expired ends it.
+
+INTENTION_MAX, INTENTION_HEAD = 2, "Pending intentions"
+INTENTION_SAYS = "Notes, not orders: raise one only if it fits; set_field status done once handled."
+CLEARED = frozenset({"done", "dropped", "solved", "shipped", "archived", "retired"})
+TRIGGER_CHARS, BLOCKER_CHARS, EVIDENCE_MAX = 80, 200, 5
+_WIKI_ID = re.compile(r"\[\[([^\]|#^]+)\]\]")
+
+
+def _app(name) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+def intentions(notes) -> list[dict]:
+    """The candidates among `notes` (the index's id -> {kind, title, fields, body}): open loops
+    with a `trigger`, as {id, title, trigger, blocker, expires}. A page whose text fails
+    claims.unsafe is left out. The caller keeps this while no page changes."""
+    from keepfold import claims
+    out = []
+    for i, n in notes.items():
+        f = n["fields"]
+        if n["kind"] != "loop" or not f.get("trigger") or str(f.get("status") or "open") != "open":
+            continue
+        row = {"id": i, "title": " ".join(str(n["title"] or i).split()),
+               "trigger": " ".join(str(f["trigger"]).split()),
+               "blocker": " ".join(str(f.get("blocker") or "").split()),
+               "expires": parse_day(f.get("expires"))}
+        if not claims.unsafe(f"{row['title']} {row['trigger']} {row['blocker']}"):
+            out.append(row)
+    return out
+
+
+def _cleared(blocker: str, notes) -> bool:
+    """Is the blocker's `[[page]]` done or closed? Free text, or a page `notes` does not hold
+    (gone, private or withheld), never is: the intention stays silent."""
+    m = _WIKI_ID.fullmatch(blocker)
+    n = m and notes.get(m[1])
+    if not n:
+        return False
+    f = n["fields"]
+    if n["kind"] == "assessment":
+        return str(f.get("outcome") or "pending") != "pending"
+    return str(f.get("status") or "") in CLEARED
+
+
+def active_intentions(rows: list[dict], notes, today: str, prompt: str, client: str | None,
+                      limit: int = INTENTION_MAX) -> list[dict]:
+    """The `intentions` rows that are active now, at most `limit`: not expired (`expires` is
+    its last day), blocker cleared, and the cue matches: a date trigger on or after its day, a
+    topic phrase in `prompt` as whole words (any case), or an app name equal to `client`
+    (case and punctuation ignored). Dated ones first, soonest first, then the rest by id."""
+    day, text, app = dt.date.fromisoformat(today), prompt.casefold(), _app(client)
+    dated, other = [], []
+    for r in rows:
+        if (r["expires"] and r["expires"] < day) or (
+                r["blocker"] and not _cleared(r["blocker"], notes)):
+            continue
+        t = r["trigger"]
+        if _DATE.match(t):
+            if (when := parse_day(t)) and when <= day:
+                dated.append((when, r["id"], r))
+        elif (app and _app(t) == app) or re.search(
+                rf"(?<!\w){re.escape(t.casefold())}(?!\w)", text):
+            other.append((r["id"], r))
+    return [r for *_, r in sorted(dated, key=lambda x: x[:2]) + sorted(other, key=lambda x: x[0])
+            ][:limit]

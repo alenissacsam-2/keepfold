@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, loops, people, planner, prime, render
+from keepfold import access, claims, loops, people, planner, prime, render
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
@@ -346,14 +346,58 @@ class AddTools:
             fields["assessments"] = list(dict.fromkeys(links))
         return fields
 
+    def _page_id(self, ref) -> str | None:
+        """The page `ref` (an id or `[[id]]`) names, if it exists (private pages too: the
+        owner's own vault), else None."""
+        t = _target(ref)
+        return t if t and any(self.vault.path_for(k, t).is_file()
+                              for k in self.vault.KIND_DIRS) else None
+
+    def _cue_fields(self, fields: dict) -> dict:
+        """R08: a loop's `trigger`, `blocker` and `evidence` checked and stored as one-line
+        text and `[[id]]` links (`expires` is dated by the caller); a refusal names the field."""
+        fields = dict(fields)
+        for name, limit in (("trigger", loops.TRIGGER_CHARS), ("blocker", loops.BLOCKER_CHARS)):
+            v = fields.get(name)
+            if v is None:
+                continue
+            v = " ".join(v.split()) if isinstance(v, str) else ""
+            if not v or len(v) > limit:
+                raise invalid(f"{name} must be one line of 1 to {limit} characters"
+                              + (": a date like 2026-12-10, a topic phrase or an app name."
+                                 if name == "trigger" else ": a [[page id]] or free text."))
+            if why := claims.unsafe(v):
+                raise invalid(f"{name} cannot hold {why}.")
+            fields[name] = v
+        if (t := fields.get("trigger")) and loops._DATE.match(t) and not loops.parse_day(t):
+            raise invalid("trigger looks like a date but is not one; use YYYY-MM-DD.")
+        if (b := fields.get("blocker")) and (m := loops._WIKI_ID.fullmatch(b)):
+            if not self._page_id(m[1]):
+                raise invalid(f"blocker [[{m[1]}]] is not a page; give an existing page id, "
+                              "or free text without [[ ]].")
+            fields["blocker"] = f"[[{self._page_id(m[1])}]]"
+        if (ev := fields.get("evidence")) is not None:
+            ev = ev if isinstance(ev, list) else [ev]
+            ids = [self._page_id(e) if isinstance(e, str) else None for e in ev]
+            if not ids or len(ids) > loops.EVIDENCE_MAX or None in ids:
+                bad = [str(e) for e, i in zip(ev, ids, strict=False) if i is None]
+                raise invalid(f"evidence must be 1 to {loops.EVIDENCE_MAX} existing page ids"
+                              + (f"; no such page: {', '.join(bad)}." if bad else "."))
+            fields["evidence"] = [f"[[{i}]]" for i in dict.fromkeys(ids)]
+        if ("blocker" in fields or "expires" in fields) and "trigger" not in fields:
+            raise invalid("blocker and expires belong to a trigger; give fields.trigger too.")
+        return fields
+
     def _wiki_fields(self, kind: str, fields: dict, raw_text: str | None) -> dict:
         """Defaults, [[link]] form and the §2a rules for a new resource/note/project/decision."""
         fields = {**WIKI_DEFAULTS[kind], **fields}
         if kind in ("decision", "loop"):
             fields.setdefault("date", local_day(self._now()))
-        for name in ("date", "due", "review_on"):
+        for name in ("date", "due", "review_on", "expires"):
             if fields.get(name) is not None and not loops.parse_day(fields[name]):
                 raise invalid(f"{name} must be a date like 2026-11-30.")
+        if kind == "loop":
+            fields = self._cue_fields(fields)
         if kind == "decision":  # SPEC §0 U7: follow up 21 days after the decision
             opts, chosen = fields.get("options"), fields.get("chosen")
             if opts is not None and not (isinstance(opts, list) and 2 <= len(opts) <= 6 and all(

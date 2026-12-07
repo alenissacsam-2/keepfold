@@ -35,7 +35,7 @@ CONTEXT_MAX = 2400  # characters, about 600 tokens
 # keepfold_prime: one cheap first call per chat, about 500 tokens
 PRIME_MAX, PRIME_PROMPT = 2000, 2000
 PRIME_CAPS = {"profile": 250, "preferences": 800, "contract": 400, "related": 450,
-              "mistakes": 250, "learned": 250}
+              "mistakes": 250, "learned": 250, "intentions": 360}  # R08: only when one is active
 # A21 (D2 L1): the newest unconfirmed guesses that match the prompt, outside the preference cap
 LEARNED_HEAD, LEARNED_MAX, LEARNED_PAGES = "Learned lately (ask)", 2, ("profile", "preferences")
 # LETTERP (PLAN §13.2 idea 2): the morning letter's lines (night.letter: counts and public hub

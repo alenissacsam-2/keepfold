@@ -130,7 +130,8 @@ ADD_FIELDS = {
     "decision": {"date", "status", "project", "summary", "related", "private", "review_on",
                  "options", "chosen"},
     # SPEC §0 U7: open loops; never in levels or the planner
-    "loop": {"loop_type", "status", "due", "date", "related", "summary", "private"},
+    "loop": {"loop_type", "status", "due", "date", "related", "summary", "private",
+             "trigger", "blocker", "expires", "evidence"},  # R08: a pending intention's cues
     # a study plan or sprint: steps are `- [ ] ` lines under ## Steps (planner.plans)
     "track": {"subject", "deadline", "status", "summary"},
 }

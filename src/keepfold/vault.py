@@ -52,7 +52,7 @@ SET_FIELD_WHITELIST = {
     "note": {"summary"},
     "project": {"status", "summary"},
     "decision": {"status", "summary", "review_on"},
-    "loop": {"status", "due", "summary"},
+    "loop": {"status", "due", "summary", "blocker"},  # blocker: R08, "" clears an intention's
 }
 TOOL_PROPS = {"keepfold_status", "keepfold_next"}
 ENUMS = {

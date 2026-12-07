@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from keepfold import claims, delta, origin, people, prime, render, share, tags, voice, xray
+from keepfold import claims, delta, loops, origin, people, prime, render, share, tags, voice, xray
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.mcp_server import (
@@ -233,9 +233,25 @@ class PrimeTools:
         hub = topics.prompt_hub(self.index, semantic.embedder_at(self.vault.root), prompt, hits,
                                 save)
         hub = None if hub in xs["mute"] else hub
-        # _notes holds no private or hidden page, so neither a pin nor a hit can serve one
-        notes = self.index._notes
         said = {h["id"]: h.get("summary") or h["title"] for h in hits}
+        notes = self.index._notes  # no private or hidden page, so none can be served below
+        og = self._origin(evs)  # R05: a tag on each page line, from stored provenance
+        # R08: the pending intentions whose cue matches now (loops.active_intentions), at most
+        # 2 lines; the owner only. The candidates are kept while no page changes.
+        if self.role == "owner":
+            act = loops.active_intentions(
+                self.index.memo("intentions", lambda: loops.intentions(notes)), notes,
+                local_day(self._now()), prompt, self.sessions.client)
+            say = len(loops.INTENTION_SAYS) + 1
+            lines = prime.fit([f"- [[{r['id']}]] {origin.tag(og(r['id']))} — "
+                               + origin.neutral(render.plain(r["title"], 70))
+                               + f" (when: {origin.neutral(render.plain(r['trigger'], 40))})"
+                               for r in act], "intentions", PRIME_CAPS["intentions"] - say,
+                              left[0] - say)
+            if lines:
+                put(loops.INTENTION_HEAD, "\n".join(lines), "intentions",
+                    PRIME_CAPS["intentions"], loops.INTENTION_SAYS)
+                xr["served"]["intentions"] = [r["id"] for r in act[:len(lines)]]
         # G4: the playbooks the prompt matches lead, out of the Related budget, and are not
         # repeated in Related or Lately
         before, found = left[0], self._playbooks(prompt, hits, notes, xs["mute"], evs)
@@ -274,8 +290,7 @@ class PrimeTools:
         recent = [i for i in self._lately(evs) if i in notes and i not in xs["mute"]
                   and i not in ids and i not in shown and notes[i]["kind"] != "me" and i != hub
                   and not semantic.is_chat(notes[i])][:PRIME_LATELY]
-        og = self._origin(evs)  # R05: a tag on each page line, from stored provenance
-        lat = prime.fit([f"- [[{i}]] {origin.tag(og(i))} — {origin.neutral(notes[i]['title'])}"
+        lat =prime.fit([f"- [[{i}]] {origin.tag(og(i))} — {origin.neutral(notes[i]['title'])}"
                          for i in recent], "lately",
                         min(PRIME_CAPS["related"] // 2, PRIME_CAPS["related"] - pcost), left[0])
         cost = pcost + (len(_wrap("lately", "\n".join(lat))) + len(LATELY_HEAD) + 6 if lat else 0)
