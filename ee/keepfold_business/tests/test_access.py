@@ -3,6 +3,8 @@ another's personal space or a space outside their View, and every unknown denies
 
 from __future__ import annotations
 
+import dataclasses
+
 import kit
 import pytest
 from keepfold_business import access, license, policy
@@ -47,6 +49,15 @@ def test_allows_only_the_view(tmp_path):
     for nobody in (None, "u-a", object(), me.view, me.principal):
         assert F.allows(r / "users" / "u-a", "read", nobody) is False
     assert F.allows(r / "spaces" / "anything", "write", SYSTEM) is True
+    # the per-View answer kept after the first ask never outlives its View: a new View (a grant
+    # removed, one added) is answered from its own sets, and a str root is the same as a Path
+    less = caller(dataclasses.replace(me.view, read=frozenset({"ops"}), write=frozenset()))
+    assert F.allows(r / "spaces" / "ops", "read", less) is True
+    assert F.allows(r / "spaces" / "hr", "read", less) is False
+    assert F.allows(r / "spaces" / "ops", "write", less) is False
+    assert F.allows(r / "spaces" / "hr", "read", me) is True  # the first View is as it was
+    assert F.allows(str(r / "spaces" / "hr"), "read", me) is True
+    assert F.allows(str(r / "spaces" / "legal"), "read", me) is False
 
 
 @pytest.fixture

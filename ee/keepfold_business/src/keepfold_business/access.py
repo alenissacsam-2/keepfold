@@ -28,6 +28,19 @@ class _System:
 SYSTEM = _System()
 
 
+def _spaces(v, mode: str) -> tuple[frozenset[str], frozenset[Path]]:
+    """The space ids the View may use for `mode` and their roots (`spaces/<sid>` beside the
+    View's `users/`), made once per View: the core asks per page row, and a Path built per ask
+    was a quarter of a find. A View never changes (frozen; a new grant is a new View), so the
+    answer is kept on it, outside its fields."""
+    cache = v.__dict__.setdefault("_gate", {})
+    if (got := cache.get(mode)) is None:
+        names = v.read if mode == "read" else v.write
+        base = v.personal.parent.parent / "spaces"
+        got = cache[mode] = (names, frozenset(base / sid for sid in names))
+    return got
+
+
 class Filter:
     api = seams.API
 
@@ -37,8 +50,9 @@ class Filter:
         if not isinstance(caller, Caller) or mode not in ("read", "write"):
             return False
         v = caller.view
-        root = Path(root)  # the core passes the resolved vault root, as View.personal is
+        if not isinstance(root, Path):
+            root = Path(root)  # the core passes the resolved vault root, as View.personal is
         if root == v.personal:
             return True
-        return (root.parent == v.personal.parent.parent / "spaces"
-                and root.name in (v.read if mode == "read" else v.write))
+        names, roots = _spaces(v, mode)
+        return root.name in names and root in roots  # `root` is `spaces/<sid>` for a sid it has
