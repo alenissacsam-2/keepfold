@@ -127,8 +127,12 @@ def lint(tools: dict, srcs) -> tuple[list[str], int]:
 
 
 @pytest.fixture
-def tools(root):
-    """The "all" profile's tools (keepfold_write is listed under "five" only)."""
+def tools(root, home):
+    """The "all" profile's tools (keepfold_write is listed under "five" only), with the opt-in
+    ones switched on (the skill names keepfold_clip for when web.agent_fetch is on)."""
+    (home / ".keepfold").mkdir(exist_ok=True)
+    (home / ".keepfold" / "config.yaml").write_text("web: {agent_fetch: true}\n",
+                                                    encoding="utf-8")
     return {t.name: t.parameters.get("properties", {})
             for t in build_server(Vault(root))._tool_manager.list_tools()
             if t.name != "keepfold_write"}
@@ -184,6 +188,7 @@ def test_five_texts_name_only_the_five(five_tools):
 # kinds, context's overview, as_me): an open owner question, so its five variant keeps them
 SKILL_ONLY = {"keepfold_start", "keepfold_end", "keepfold_ask", "keepfold_grade",
               "keepfold_reflect", "keepfold_find", "keepfold_context", "keepfold_as_me"}
+OPT_IN = {"keepfold_clip"}  # listed under either profile while web.agent_fetch is on (W7)
 
 
 def test_five_skill_calls_match_the_five(tools, five_tools):
@@ -191,10 +196,10 @@ def test_five_skill_calls_match_the_five(tools, five_tools):
 
     srcs = [(f"five:{src}", five_text(text)) for src, text in sources()
             if src.startswith("skills")]
-    bad, seen = lint({**{k: tools[k] for k in SKILL_ONLY}, **five_tools}, srcs)
+    bad, seen = lint({**{k: tools[k] for k in SKILL_ONLY | OPT_IN}, **five_tools}, srcs)
     assert seen > 40 and not bad, "\n".join(bad)
     named = {w for _, text in srcs for w in re.findall(r"\bkeepfold_[a-z_]+\b", text)}
-    assert named <= set(FIVE) | SKILL_ONLY, named - set(FIVE) - SKILL_ONLY
+    assert named <= set(FIVE) | SKILL_ONLY | OPT_IN, named - set(FIVE) - SKILL_ONLY - OPT_IN
 
 
 def test_lint_catches_the_dogfood_mistakes(tools):
