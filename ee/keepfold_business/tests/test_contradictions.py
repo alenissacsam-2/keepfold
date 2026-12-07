@@ -101,7 +101,7 @@ def test_approving_a_conflict_records_one_decision_with_stamped_fields(w):
     assert ev["kind"] == "log" and ev["source"] == "self" and ev["ts"] and ev["day"]
     assert ev["grader"]["client"] == w.a  # stamped by the server, not taken from the call
     page = (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8")
-    assert "## Decisions" in page and f"approved proposal {a} over {b}: Lead confirmed" in page
+    assert "Decisions" not in page and "Lead confirmed" not in page  # the page is not touched
     assert "not moving" not in page and "not moving" not in json.dumps(d)
     assert rows(w)[b]["conflicts"][0]["with"] == "page"  # b now clashes with the page's new line
     assert "conflicts" not in queue.mine(w.root, w.view(w.c))[0]
@@ -173,3 +173,57 @@ def test_removing_a_user_clears_the_refs_to_their_proposals(w):
     out = cascade.remove_user(w.root, w.st, w.b, w.a, export=False)
     assert out["proposals"] == 1
     assert "conflicts" not in stored(w, b) and rows(w)[b]["conflicts"] == []
+
+
+def test_a_conflicting_add_approval_still_undoes_and_keeps_its_decision(w):
+    a = w.propose(w.b, args={"kind": "decision", "title": "We always ship on Fridays"})["id"]
+    b = w.propose(w.c, args={"kind": "decision", "title": "We never ship on Fridays"})["id"]
+    out = queue.approve(w.root, w.view(w.a), "ops", a, reason="Release lead's call")
+    page = w.ops / "decisions" / f"{out['result']['id']}.md"
+    assert page.exists() and "Decisions" not in page.read_text("utf-8")
+    got = queue.undo_approval(w.root, w.view(w.a), "ops", a)
+    assert got["undone"] >= 1 and got["kept"] == 0 and not page.exists()
+    assert [(d["ref"], d["others"]) for d in decisions(w)] == [(a, [b])]
+
+
+def test_undoing_a_conflicting_patch_does_what_undoing_a_plain_one_does(w):
+    plain = w.propose(w.b, tool="keepfold_patch", args=patch("- Backups run nightly"))["id"]
+    queue.approve(w.root, w.view(w.a), "ops", plain)
+    want = queue.undo_approval(w.root, w.view(w.a), "ops", plain)
+    a, b = two_opposed(w)
+    queue.approve(w.root, w.view(w.a), "ops", a, reason="ok")
+    page = (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8")
+    assert queue.undo_approval(w.root, w.view(w.a), "ops", a) == want  # the core's own rule
+    assert (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8") == page  # the decision wrote none
+    assert [d["ref"] for d in decisions(w)] == [a]
+
+
+def test_closing_keeps_the_refs_level_without_a_full_pass(w):
+    a, b = two_opposed(w)
+    c = w.propose(w.c, tool="keepfold_patch", args=patch("- Backups run nightly"))["id"]
+    queue.approve(w.root, w.view(w.a), "ops", a)
+    assert stored(w, b)["conflicts"] == [{"with": "page"}]  # a is gone; its line now clashes
+    assert "conflicts" not in stored(w, c)
+    queue.reject(w.root, w.view(w.a), "ops", b)
+    assert "conflicts" not in stored(w, c)
+
+
+def test_a_propose_costs_about_the_same_with_200_open_appends(w, monkeypatch):
+    import time
+    monkeypatch.setattr(queue, "PER_PROPOSER", 10_000)
+    took = []
+    for i in range(200):
+        t = time.perf_counter()
+        got = w.propose(w.b, tool="keepfold_patch", args=patch(
+            f"- Item {i}: the service {'never ' if i % 2 else ''}uses cache tier {i % 7} lane {i}"))
+        took.append(time.perf_counter() - t)
+        assert got.get("id"), got
+    first, last = sorted(took[:10])[5], sorted(took[-10:])[5]  # medians: a busy PC spikes
+    # what is left of the growth is the queue's own read of every open record (one file open
+    # each, to count the caps), not the conflict check: that is timed alone below
+    assert last < 2.5 * first, (first, last)
+    with seams.acting_as(access.SYSTEM):
+        rows_, vault = queue._rows("ops", w.vault()), w.vault()
+        t = time.perf_counter()
+        queue.conflicts_for(vault, rows_[-1], rows_)
+        assert time.perf_counter() - t < 0.03

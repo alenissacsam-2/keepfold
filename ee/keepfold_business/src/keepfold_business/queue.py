@@ -21,13 +21,16 @@ it).
   negated or a comparative reversed; the same facts alone is a duplicate, no conflict) and stores
   `conflicts` on the record as refs only (`{"with": <queue id>|"page"}`, never text: the other
   proposal's text must go when that one is rejected). `pending` resolves them to the two
-  lines for the steward; `mine` never shows them. Every close and every cascade delete refreshes
-  the refs of the proposals left.
+  lines for the steward; `mine` never shows them. The refs are kept incrementally: a propose
+  links the proposals it clashes with (one write each), a close unlinks the closed id and, for an
+  approval, flags the open proposals that clash with the lines just written as clashing with the
+  page; a cascade delete (offboarding, retention) levels them all in one pass.
 - decisions: approving a proposal that has conflicts, or rejecting one (with a reason, or one
   not already named by a recorded approval), logs a `decision_recorded` event (queue id, outcome,
   the steward, the page, the other queue ids, keyed marks of the page lines involved, the steward's
-  optional reason; never a proposal's text) and, for a patch, one line under `## Decisions` of
-  the page. `decisions` folds them; team forget drops them with their page (`drop_decisions`).
+  optional reason; never a proposal's text). Nothing is written to the page, so an approval
+  still undoes. `decisions` folds them; team forget drops them with their page
+  (`drop_decisions`).
 - `attribution`: a pure fold over the space's events (nothing stored) that says who proposed,
   who approved and on what day each current line of a page was written; `approve` records the
   hashes of the lines it wrote (never the text) in `queue_done` for it.
@@ -226,8 +229,13 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
         ev = _event(vault, "queued", {"tool": tool, "target": target, "page_kind": kind}, stamp)
         rec = {"id": ev["id"], "tool": tool, "args": clean, "by": view.user_id, "client": stamp,
                "ts": ev["ts"], "looks_like": like}
-        vault.write_text(vault.root / DIR / f"{ev['id']}.json", json.dumps(rec, ensure_ascii=False))
-        _refresh(vault, _group(rec))
+        hits = [{"with": c["with"]} for c in conflicts_for(vault, rec, open_)]
+        vault.write_text(vault.root / DIR / f"{ev['id']}.json",
+                         json.dumps({**rec, **({"conflicts": hits} if hits else {})},
+                                    ensure_ascii=False))
+        for r in open_:  # the proposals it clashes with learn of it: one write each
+            if any(h["with"] == r["id"] for h in hits):
+                _store(vault, r, [*(r.get("conflicts") or []), {"with": rec["id"]}])
     audit.record(root, "queue.propose", actor=view.user_id, via=_via(view), space=sid,
                  meta={"tool": tool})
     return {"id": ev["id"], "status": "queued", "looks_like": like}
@@ -271,11 +279,25 @@ def _open(root, view, sid: str, qid) -> tuple[Vault, Path, dict] | None:
     return (vault, p, rec) if rec else None
 
 
-def _close(vault: Vault, p: Path, qid: str, result: str, view, rec: dict, **more) -> None:
+def _close(vault: Vault, p: Path, qid: str, result: str, view, rec: dict,
+           wrote: list[str] | None = None, **more) -> None:
+    """Delete the proposal, log `queue_done`, and unlink `qid` from the proposals that name it.
+    `wrote` (an approval's lines, as written) also flags the open proposals of the group that
+    clash with them as clashing with the page."""
     vault.remove(p)  # the text goes first: a crash after it leaves a queued event with no file
     _event(vault, "queue_done", {"ref": qid, "result": result, "by": view.user_id, **more},
            view.user_id)
-    _refresh(vault, _group(rec))
+    named = [vault.root / DIR / f"{c['with']}.json" for c in rec.get("conflicts") or ()
+             if QID.fullmatch(c["with"])]  # the refs are two-way: these are the holders
+    for q in _files(vault) if wrote else named:
+        if (r := _load(vault, q)) is None:
+            continue
+        refs = [c for c in r.get("conflicts") or () if c["with"] != qid]
+        if wrote and _group(r) == _group(rec) and all(c["with"] != "page" for c in refs) \
+                and _clash(_texts(r), wrote):
+            refs.append({"with": "page"})
+        if refs != (r.get("conflicts") or []):
+            _store(vault, r, refs)
 
 
 def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
@@ -347,8 +369,8 @@ def approve(root, view, sid: str, qid: str, edits: dict | None = None,
         final, orig = _written(rec["tool"], args), _written(rec["tool"], rec["args"])
         marks = (lambda ns: sorted(_hash(vault, page, n) for n in ns)) if isinstance(page, str) \
             else (lambda ns: [])
-        _close(vault, p, qid, "approved", view, rec, events=made, lines=marks(final),
-               steward_lines=marks(final - orig))
+        _close(vault, p, qid, "approved", view, rec, _texts({**rec, "args": args}), events=made,
+               lines=marks(final), steward_lines=marks(final - orig))
         if hits:
             _decide(vault, view, rec, "approved", hits, page if isinstance(page, str) else None,
                     reason)
@@ -507,21 +529,26 @@ def conflicts_for(vault: Vault, rec: dict, rows: list[dict]) -> list[dict]:
     return out
 
 
-def _refresh(vault: Vault, key: tuple | None = None) -> None:
-    """Bring the stored `conflicts` refs (never text) of the open proposals in group `key` (None:
-    every group) level with `conflicts_for`; a record is rewritten only when its refs change.
-    shortcut: a record is read and rewritten without a lock; a close racing it in the same
-    instant could leave the closed file back. A lock per queue if that ever shows."""
-    got = [(p, r) for p in _files(vault) if (r := _load(vault, p))]
-    rows = [r for _, r in got]
-    for p, r in got:
-        if key is not None and _group(r) != key:
-            continue
+def _store(vault: Vault, rec: dict, conflicts: list[dict]) -> None:
+    """Rewrite the stored proposal `rec` with these conflict refs (none: the key is dropped).
+    shortcut: the record is rewritten without a lock; a close racing it in the same instant could
+    leave the closed file back. A lock per queue if that ever shows."""
+    p = vault.root / DIR / f"{rec['id']}.json"
+    rec = {k: v for k, v in rec.items() if k not in ("conflicts", "space")}
+    if p.is_file():
+        vault.write_text(p, json.dumps({**rec, **({"conflicts": conflicts} if conflicts else {})},
+                                       ensure_ascii=False))
+
+
+def _refresh(vault: Vault) -> None:
+    """Level the stored `conflicts` refs of every open proposal with `conflicts_for`, rewriting a
+    record only when its refs change. A full pass, for the rare cascade deletes (O(n^2) in a
+    group); propose and close keep the refs incrementally."""
+    rows = [r for p in _files(vault) if (r := _load(vault, p))]
+    for r in rows:
         want = [{"with": c["with"]} for c in conflicts_for(vault, r, rows)]
-        if want != (r.get("conflicts") or []) and p.is_file():
-            r = {k: v for k, v in r.items() if k != "conflicts"}
-            vault.write_text(p, json.dumps({**r, **({"conflicts": want} if want else {})},
-                                           ensure_ascii=False))
+        if want != (r.get("conflicts") or []):
+            _store(vault, r, want)
 
 
 def _reason(reason) -> tuple[str | None, dict | None]:
@@ -551,31 +578,16 @@ def _lost(vault: Vault, qid: str) -> bool:
                for e in _decision_events(vault))
 
 
-def _kind(vault: Vault, pid: str) -> str | None:
-    return next((k for k in KINDS if vault.path_for(k, pid).is_file()), None)
-
-
 def _decide(vault: Vault, view, rec: dict, outcome: str, hits: list[dict], page: str | None,
             reason: str | None) -> None:
-    """Record the decision a steward made on a conflicting proposal: an event with the queue ids
-    and keyed marks of the page lines (never a proposal's text; the loser is only its queue id),
-    and for a patch one line under `## Decisions` of its page."""
+    """Record the decision a steward made on a conflicting proposal: one event with the queue ids
+    and keyed marks of the page lines (never a proposal's text; the loser is only its queue id).
+    The page is not touched, so the approval still undoes."""
     others = sorted(h["with"] for h in hits if h["with"] != "page")
     marks = sorted({_hash(vault, h["page"], h["line"]) for h in hits if h["with"] == "page"})
-    ev = _event(vault, DECISION, {"ref": rec["id"], "outcome": outcome, "by": view.user_id,
-                                  "page": page, "others": others, "page_lines": marks,
-                                  **({"reason": reason} if reason else {})}, view.user_id)
-    if rec["tool"] != "keepfold_patch" or not page or (kind := _kind(vault, page)) is None:
-        return  # an add's page stays as the approval made it: its undo needs it unchanged
-    versus = ", ".join(others) or ("the page's line" if marks else "")
-    line = (f"- {ev['day']}: {view.user_id} {outcome} proposal {rec['id']}"
-            + (f" {'over' if outcome == 'approved' else 'in favour of'} {versus}" if versus else "")
-            + (f": {reason}" if reason else ""))
-    heading = re.compile(r"^## Decisions\s*$", re.M)
-    with contextlib.suppress(VaultError):
-        vault.update_text(vault.path_for(kind, page), lambda t: t if heading.search(t)
-                          else t.rstrip("\n") + "\n\n## Decisions\n")
-        vault.append_to_section(kind, page, "Decisions", line)
+    _event(vault, DECISION, {"ref": rec["id"], "outcome": outcome, "by": view.user_id,
+                             "page": page, "others": others, "page_lines": marks,
+                             **({"reason": reason} if reason else {})}, view.user_id)
 
 
 def decisions(vault: Vault, page_id: str | None = None) -> list[dict]:
@@ -603,7 +615,7 @@ def drop_decisions(vault: Vault, pages) -> int:
 
 
 def refresh(vault: Vault) -> None:
-    """Level every group's stored conflict refs after proposals were deleted (offboarding,
+    """Level every proposal's stored conflict refs after proposals were deleted (offboarding,
     retention)."""
     _refresh(vault)
 
