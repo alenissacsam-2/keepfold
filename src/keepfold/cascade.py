@@ -32,7 +32,8 @@ DEPENDENT_KINDS = ("decision", "project", "track", "note")  # pages that cite a 
 MAX_NAMED = 2  # tests named in one "(ask)"
 # a word: letters and digits, plus the Indic signs (vowel marks, virama) `\w` leaves out, so
 # Devanagari and Malayalam words stay whole; the danda (U+0964, U+0965) is punctuation
-_TOKEN = re.compile(r"(?:[^\W_]|[ऀ-ॣ०-෿‌‍])+")
+_WORD = r"(?:[^\W_]|[\u0900-\u0963\u0966-\u0dff\u200c\u200d])"  # one word character
+_TOKEN = re.compile(_WORD + "+")
 _HAN = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]+")  # Han and kana
 _HAN_STOP = frozenset("的了是在我你他她它们这那和与就不也都要会着过吗呢吧")  # function characters
 HAN_GRAM = 3  # Han characters a shared name holds at least
@@ -130,7 +131,7 @@ def _has(text: str, name: str) -> bool:
     if _HAN.fullmatch(name):
         return name in text
     flags = re.I if name == name.casefold() else 0  # a casefolded pair or digits: any case
-    return re.search(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", text, flags) is not None
+    return re.search(rf"(?<!{_WORD}){re.escape(name)}(?!{_WORD})", text, flags) is not None
 
 
 def dropped(old: str, new: str | None) -> set[str]:

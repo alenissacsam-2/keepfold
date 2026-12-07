@@ -270,3 +270,10 @@ def test_a_plan_resting_on_a_goal_that_rests_on_a_premise_is_asked_by_words():
     assert got["staff-promotion-packet"] == ("me/profile changed", "staff")
     assert "aws-plan" not in got
     assert "engineer-wiki" not in got  # engineer: the newer line still says it
+
+
+def test_a_name_matches_whole_words_with_their_vowel_signs():
+    assert not cascade._has("मुझे पुणे शहरा पसंद", "पुणे शहर")  # शहरा is another word
+    assert cascade._has("मुझे पुणे शहर पसंद", "पुणे शहर")
+    assert not cascade._has("കൊച്ചി നഗരം", "കൊച്ചി നഗര")  # a trailing sign: another word
+    assert cascade._has("ഞാൻ കൊച്ചി നഗര ജോലി", "കൊച്ചി നഗര")
