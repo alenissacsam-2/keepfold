@@ -315,7 +315,7 @@ def test_with_no_registered_pass_run_new_reads_no_config(vault, monkeypatch):  #
 SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 # (file under src/keepfold, the target's source) -> why it is its own thread
 THREADS = {
-    ("app/brain.py", "self._run"): "the brain port's listener on 127.0.0.1 (WB1)",
+    ("brain_host.py", "self._run"): "a vault brain's listener on 127.0.0.1 (WB1, R71 D)",
     ("app/desktop.py", "self.loop"): "the global hotkey's message loop",
     ("app/desktop.py", "self.hide"): "hides the window off the window toolkit's thread",
     ("app/desktop.py", "self.hide_box"): "hides the capture box off the toolkit's thread",
@@ -325,7 +325,7 @@ THREADS = {
     ("app/desktop.py", "d.end"): "quits off the window toolkit's thread",
     ("app/desktop.py", "d.smoke"): "the release workflow's GUI smoke check",
     ("app/desktop.py", "d.watch_first_load"): "watches that the first page loads",
-    ("app/brain.py", "_warm_up"): "loads the embedder for the warm hook's meaning rank, off "
+    ("brain_host.py", "_warm_up"): "loads the embedder for the warm hook's meaning rank, off "
     "the prime (WB4)",
     ("app/hello.py", "_front"): "brings the Windows Hello prompt to the front while it waits",
     ("app/routes/system.py", "warm"): "Status and Setup's slow probes, once at start",

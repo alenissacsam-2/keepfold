@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 import pytest
 from test_warm_hook import calls, cfg, hook, payload, up  # noqa: F401  (fixtures)
 
-from keepfold import loop_eval, prime, prime_hook, semantic, xray
+from keepfold import brain_host, loop_eval, prime, prime_hook, semantic, xray
 from keepfold.app import brain
 from keepfold.vault import Vault
 
@@ -180,9 +180,9 @@ def test_the_app_answer_says_its_rank_and_kicks_a_warm_up(root, home, monkeypatc
     got, row = brain.prime(root, _req(root))
     assert got["ok"] and got["rank"] == "words" and set(row) == {"c", "ms"}
     for _ in range(200):  # the warm-up thread
-        if kicked and not brain._WARMING.locked():
+        if kicked and not brain_host._WARMING.locked():
             break
-        brain.time.sleep(0.01)
+        brain_host.time.sleep(0.01)
     assert kicked == [root]
     monkeypatch.setattr(semantic, "_embedder", loop_eval.FakeEmbed())
     got, _ = brain.prime(root, {**_req(root), "raw": payload("Plan a dinner", sid="chat-2")})
