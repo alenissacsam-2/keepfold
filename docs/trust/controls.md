@@ -34,7 +34,7 @@ Each line has one of three statuses:
 | CC7.3 Incident evaluation | Organisation | The deploying organisation runs its own response. The project takes private reports [claim: SECURITY.md] |
 | CC7.4 Incident response | Organisation | The deploying organisation owns response and notification [claim: org] |
 | CC7.5 Recovery | Met in code | Backup and export exist. Restore of the team root is by hand [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; src/keepfold/backup.py] |
-| CC8.1 Change management | Met in code | Releases pass CI, and an update backs the vault up first [claim: .github/workflows/ci.yml; docs/STABILITY.md::Update backs up first] |
+| CC8.1 Change management | Met in code | Releases pass CI, and an update backs the vault up first. Release builds publish a CycloneDX SBOM and a GitHub build attestation, checked as in the install guide [claim: .github/workflows/ci.yml; docs/STABILITY.md::Update backs up first; .github/workflows/release-apps.yml::attest-sbom; docs/INSTALL.md::Verify a release] |
 | CC9.1 Business disruption | Organisation | The firm plans its own continuity [claim: org] |
 | CC9.2 Vendor management | Met in code | Every outside service is listed in the registry, and the user chooses AI apps and cloud models [claim: src/keepfold/egress.py::REGISTRY; docs/PRIVACY.md::What the AI model sees] |
 

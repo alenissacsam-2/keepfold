@@ -48,3 +48,43 @@ jobs:
             dist/KeepfoldSetup.exe.sha256
           retention-days: 14
           if-no-files-found: error
+
+  # Provenance and SBOM for the installer the job above built. Separate job: the OIDC token
+  # never sits next to the build's third-party code. Not on pull requests (no token for forks).
+  attest:
+    name: attest installer
+    needs: installer
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign the attestation (Sigstore)
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: KeepfoldSetup-${{ github.sha }}
+          path: dist/
+      # CycloneDX 1.5 straight from uv.lock (uv's own exporter, no extra tool to trust):
+      # the locked runtime tree, no dev group. Same command in all three release workflows.
+      - name: SBOM from uv.lock
+        run: |
+          mkdir sbom
+          uv export --format cyclonedx1.5 --frozen --no-dev --no-emit-project \n            -o "sbom/KeepfoldSetup-$(uv version --short).cdx.json"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/KeepfoldSetup.exe
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: dist/KeepfoldSetup.exe
+          sbom-path: sbom/*.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KeepfoldSetup-sbom-${{ github.sha }}
+          path: sbom/
+          retention-days: 14
+          if-no-files-found: error

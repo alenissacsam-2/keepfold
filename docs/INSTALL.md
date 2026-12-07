@@ -93,6 +93,17 @@ sudo apt remove keepfold
 
 Either way, your vault and `~/.keepfold` are kept; delete them yourself if you want them gone. Restart your AI apps afterwards.
 
+### Verify a release
+
+Each release build (the Windows installer, the Mac and Ubuntu apps, and the PyPI wheel and sdist) gets a signed GitHub build attestation, which says which workflow run and commit built the file. It also gets a CycloneDX SBOM, a list of the locked Python dependencies the file was built from. The SBOM is attached to the release next to the apps; for the installer and the PyPI files it is a workflow run artifact. To check a file you downloaded, with the [GitHub CLI](https://cli.github.com/):
+
+```
+gh attestation verify Keepfold-<version>-macos-arm64.dmg --repo alenissacsam-2/keepfold
+gh attestation verify Keepfold-<version>-macos-arm64.dmg --repo alenissacsam-2/keepfold --predicate-type https://cyclonedx.org/bom
+```
+
+The first command checks the build attestation, the second the SBOM's. Both fail if the file was changed after the build. This proves where a file came from. It does not prove the code is free of bugs.
+
 On other Linux systems, on macOS without the app, or to work on Keepfold's code, use the steps below.
 
 ## 1. What you get

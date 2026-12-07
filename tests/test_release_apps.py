@@ -26,6 +26,10 @@ def test_triggers_jobs_and_permissions():
     assert flow["on"]["release"] == {"types": ["published"]}
     assert flow["on"]["workflow_dispatch"]["inputs"]["tag"]["required"] is True
     assert flow["permissions"] == {"contents": "write"}
+    attest = flow["jobs"].pop("attest")  # R41: signing rights live in their own job, not the builds
+    assert attest["permissions"] == {
+        "contents": "write", "id-token": "write", "attestations": "write"}
+    assert set(attest["needs"]) == set(flow["jobs"])
     jobs = flow["jobs"]
     assert sorted(j["runs-on"] for j in jobs.values()) == ["macos-26", "ubuntu-24.04"]
     assert all("permissions" not in j for j in jobs.values())  # nothing widens it per job
