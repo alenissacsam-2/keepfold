@@ -227,6 +227,27 @@ def test_a_bad_policy_is_a_400_and_changes_nothing(w, body):
     assert r.status_code == 400 and w.store.app_policy_all() == {}
 
 
+def test_an_unknown_tool_name_is_a_400_with_a_did_you_mean_and_writes_nothing(w):
+    typo = "keepfold_fnd-zq9echo"
+    r = setp(w, X, [TOOL, typo, "keepfold_rcall"])
+    assert r.status_code == 400 and r.json()["error"] == "unknown_tool"
+    assert {"keepfold_recall"} <= set(r.json()["did_you_mean"]) <= policy.known_tools()
+    assert "zq9echo" not in r.text  # the input is not echoed
+    assert "keepfold_find" in setp(w, X, ["keepfold_fnd"]).json()["did_you_mean"]
+    assert setp(w, X, ["zzzzzz"]).json()["did_you_mean"] == []
+    assert w.store.app_policy_all() == {}
+    assert setp(w, X, [TOOL]).status_code == 200  # a known name still works
+    assert w.store.app_policy_all() == {X: [TOOL]}
+
+
+def test_the_known_tools_are_the_ones_the_team_server_lists(w):
+    m = Named(w.client, w.tokens["a"], instance="k")
+    m.init()
+    assert names(m) <= policy.known_tools() and len(names(m)) >= 10
+    assert "keepfold_write" in policy.known_tools()  # listed under the "five" profile
+    assert not {"keepfold_clip", "keepfold_browse_search"} & policy.known_tools()
+
+
 def test_the_policy_survives_a_new_process_view_and_bumps_policy_gen(w):
     g = w.store.gen()
     setp(w, X, [TOOL])

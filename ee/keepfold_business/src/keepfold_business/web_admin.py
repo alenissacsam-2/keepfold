@@ -21,6 +21,7 @@ The kill switch also ends every web session, the admin's own included."""
 
 from __future__ import annotations
 
+import difflib
 import re
 import shutil
 import tempfile
@@ -206,7 +207,6 @@ def _ungrant(request, p, view, body):
 
 # ---- per-app tool policy ---------------------------------------------------------------------
 
-TOOL_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 APP_RE = re.compile(r"^[\x21-\x7e]{1,512}$")  # a client_id: printable ASCII, no spaces
 
 
@@ -222,8 +222,13 @@ def _policy_set(request, p, view, body):
     app, tools = body.get("app"), body.get("tools")
     if not isinstance(app, str) or not APP_RE.match(app) or not (tools is None or (
             isinstance(tools, list) and len(tools) <= 64 and all(
-                isinstance(t, str) and TOOL_RE.match(t) for t in tools))):
+                isinstance(t, str) and len(t) <= 64 for t in tools))):
         raise ValueError("policy")
+    known = policy.known_tools()
+    if unknown := [t for t in tools or () if t not in known]:  # a typo here would do nothing
+        near = sorted({m for t in unknown for m in difflib.get_close_matches(t, known, 3)})
+        return JSONResponse({"error": "unknown_tool", "message": "A name is not a Keepfold tool.",
+                             "did_you_mean": near}, 400)  # server names only: no input echoed
     store(request).app_policy_set(app, tools, p.user_id)
     note(request.app.state.root, "policy.set", p.user_id, app=policy.app_tag(app),
          count=None if tools is None else len(set(tools)),

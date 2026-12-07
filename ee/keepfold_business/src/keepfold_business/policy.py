@@ -122,6 +122,14 @@ def tools_off(store: Store, p: Principal) -> tuple[str | None, frozenset[str]]:
     return app, frozenset(row)
 
 
+def known_tools() -> frozenset[str]:
+    """The tools a team server lists: the core's own tables, the ones `build_server` registers
+    (DESCRIPTIONS, plus keepfold_write from FIVE_DESCRIPTIONS). Not keepfold_clip or
+    keepfold_browse_search: a team server never adds them."""
+    from keepfold.mcp_server import DESCRIPTIONS, FIVE_DESCRIPTIONS  # lazy: pulls in the SDK
+    return frozenset(DESCRIPTIONS) | frozenset(FIVE_DESCRIPTIONS)
+
+
 def app_tag(app: str | None) -> str:
     """`app` as an audit field: the id itself when short, else a short hash (audit meta keeps no
     long strings)."""
