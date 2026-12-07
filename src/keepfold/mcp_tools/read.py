@@ -295,7 +295,8 @@ class ReadTools:
                 found = {h["id"] for h in self.index.find(query, kind, 8, syntax=True)}
                 rows = [r for r in rows if r["id"] in found]
             hits = rows[:max(1, min(limit, 8))]
-            return {**_find_out(hits, self._cascade(), self._origin()), "next": self._next(
+            evs = list(self.log.iter_events())
+            return {**_find_out(hits, self._cascade(evs), self._origin(evs)), "next": self._next(
                 "Call keepfold_read on an id for details." if hits else "No loops.")}
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             hits = [h for h in self.index.problems(query, 10**6, syntax=True)
@@ -318,7 +319,8 @@ class ReadTools:
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
-            found = _find_out(hits, self._cascade(), self._origin())
+            evs = list(self.log.iter_events())
+            found = _find_out(hits, self._cascade(evs), self._origin(evs))
             return self._said(q, {**found, **more, "next": self._next(
                 "Call keepfold_read on an id for details.")})
         s = self._searched(("concept",) if kind in ("due", "ready", "weak") else
@@ -416,9 +418,10 @@ class ReadTools:
             hits = self._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))), fill)
         if not check:  # a check is a draft to vet, not a search: no eval row
             self._note_recall("keepfold_recall", query, [h["id"] for h in hits])
-        outside = session_mod.exposed_pages(self.log.iter_events()) if hits else set()
-        asks = self._cascade() if hits and not check else {}
-        og = self._origin() if hits else None
+        evs = list(self.log.iter_events()) if hits else []  # one read for the three below
+        outside = session_mod.exposed_pages(evs) if hits else set()
+        asks = self._cascade(evs) if hits and not check else {}
+        og = self._origin(evs) if hits else None
         lines = "\n".join(f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
                           + origin.tag(og(h["id"]))
                           + (" (from outside text)" if h["id"] in outside else "")
@@ -645,8 +648,9 @@ class ReadTools:
             raise VaultError("unknown_id", f"{rel} does not exist; check the resource's "
                              "source field.")
         og = self._origin()  # R05: the page whose `source` is this file says whose text it is
-        owner = next((n.id for n in self.vault.iter_notes("resource") if n.fields.get("source")
-                      and _same_file(self.vault.root / str(n.fields["source"]), p)), None)
+        owner = next((i for i, n in self.index._notes.items() if n["kind"] == "resource"
+                      and n["fields"].get("source")
+                      and _same_file(self.vault.root / str(n["fields"]["source"]), p)), None)
         out = {"id": rel, "kind": "raw", "title": p.name, "size": p.stat().st_size,
                "origin": og(owner) if owner else origin.YOU}
         if p.suffix.lower() not in RAW_TEXT_SUFFIXES:
@@ -678,6 +682,7 @@ class ReadTools:
         served: dict = {"profile": ["me/profile"] if summary else []}
         trimmed: dict = {}
         q = None
+        evs = None  # the one read of the log the topic block shares with the projects block
         if topic:
             self._refresh_index()
             from keepfold import semantic  # numpy and the model load only when a topic is asked
@@ -712,8 +717,9 @@ class ReadTools:
                              + (f" · open mistakes: {', '.join(mistakes)}" if mistakes else ""))
             put(f"Topic: {render.esc(topic)}", "\n".join(lines) or "No matching concepts.",
                 cap=CONTEXT_CAPS["topic"])
-            asks = self._cascade()
-            og = self._origin()  # R05
+            evs = list(self.log.iter_events())
+            asks = self._cascade(evs)
+            og = self._origin(evs)  # R05
             rel = [f"- [[{h['id']}]] {origin.tag(og(h['id']))}{cascade.line(asks.get(h['id']))}"
                    f" — {origin.neutral(str(h.get('summary') or h['title']))}" for h in hits]
             while rel and len(_wrap("related", "\n".join(rel))) + 12 > min(
@@ -727,7 +733,7 @@ class ReadTools:
                 put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
         if scope in ("all", "projects") and access.scope_kind(self._scopes(), "project"):
             self._refresh_index()
-            og = self._origin()  # R05
+            og = self._origin(evs)  # R05
             lines = [f"- {origin.neutral(str(n.fields.get('title') or n.id))} "
                      f"{origin.tag(og(n.id))}"
                      + (f" — {origin.neutral(str(n.fields['summary']))}"

@@ -13,6 +13,7 @@ import re
 import time
 
 from keepfold import claims
+from keepfold.events import live
 
 YOU, AI, CHAT, BROWSE, WEB = "you", "AI", "chat", "browse", "web"
 TAGS = (YOU, AI, CHAT, BROWSE, WEB)
@@ -38,9 +39,10 @@ def neutral(text: str) -> str:
 
 def ai_pages(events) -> set[str]:
     """Ids of pages whose latest `change` event is an AI app's write (AI_TOOLS), by events only
-    (as `session.exposed_pages`); a void or a later tool outside AI_TOOLS clears it."""
+    (as `session.exposed_pages`); a later tool outside AI_TOOLS clears it. iter_events keeps a
+    voided event, so `live` drops each one a `void` names first: a voided write clears the mark."""
     latest: dict[str, bool] = {}
-    for e in events:
+    for e in live(events):
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
         if isinstance(c, dict) and isinstance(c.get("id"), str):

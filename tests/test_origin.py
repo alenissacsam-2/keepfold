@@ -8,7 +8,7 @@ from conftest import FakeEmbed, note, run
 from hypothesis import given
 from hypothesis import strategies as st
 
-from keepfold import claims, origin, semantic, topics
+from keepfold import claims, events, origin, semantic, topics
 from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -140,3 +140,30 @@ def test_forged_labels_and_breakouts_serve_as_their_real_origin(root, monkeypatc
         assert all(ln.endswith("(ask)") and "[you]" not in ln.lower() for ln in said), ctx
     rel = next(ln for ln in got["context"]["context"].splitlines() if "[[harbour-forged]]" in ln)
     assert "[AI]" in rel and "[you]" not in rel.lower()
+
+
+def test_a_voided_write_clears_the_ai_mark(root):
+    v = world(root)
+    log = EventLog(v)
+    ev = log.append(session="cli", kind="change", source="tutor", fields={"payload": {
+        "change": {"id": "harbour-mine", "kind": "note", "tool": "patch", "op": "set_field"}}})
+    assert "harbour-mine" in origin.ai_pages(log.iter_events())
+    events.void_event(log, session="cli", event_id=ev["id"], reason="undone", source="tutor")
+    assert "harbour-mine" not in origin.ai_pages(log.iter_events())
+    assert "harbour-agent" in origin.ai_pages(log.iter_events())  # an earlier write stays
+
+
+def test_pages_an_ai_app_creates_through_keepfold_log_are_ai(root):
+    """keepfold_log (a taught concept, a problem_status problem) leaves the same `add` change
+    event keepfold_add does, so those pages read as AI; a page of the user's own stays you."""
+    got = {}
+
+    async def body(call):
+        await call("keepfold_log", {"kind": "taught", "payload": {"concept": "Segment trees"}})
+        await call("keepfold_log", {"kind": "problem_status", "payload": {
+            "problem": "Trapping Rain Water", "status": "attempted"}})
+        for i in ("segment-trees", "trapping-rain-water", "two-pointers"):
+            got[i] = (await call("keepfold_read", {"id": i}))["origin"]
+
+    run(root, body)
+    assert got == {"segment-trees": "AI", "trapping-rain-water": "AI", "two-pointers": "you"}

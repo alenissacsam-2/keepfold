@@ -1117,11 +1117,12 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         return (prime.held(self.vault, evs, local_day(self._now()))
                 | prime.cross_app(self.vault, evs, self.sessions.client))
 
-    def _cascade(self) -> dict[str, tuple[str, str]]:
+    def _cascade(self, evs: list[dict] | None = None) -> dict[str, tuple[str, str]]:
         """cascade.pages over the index (refreshed by the caller) and the log: {page id: (why,
         detail)} of the pages resting on a changed premise. One fold per change: kept while the
-        index generation, the day and the log stay the same."""
-        evs = list(self.log.iter_events())
+        index generation, the day and the log stay the same. `evs`: the caller's one read of the
+        log, shared with `_origin` (each read copies every event)."""
+        evs = list(self.log.iter_events()) if evs is None else evs
         key = (self.index.gen, local_day(self._now()), len(evs), evs[-1]["id"] if evs else None)
         if (memo := getattr(self, "_cascaded", None)) is None or memo[0] != key:
             memo = self._cascaded = (key, self._cascade_fold(evs))
