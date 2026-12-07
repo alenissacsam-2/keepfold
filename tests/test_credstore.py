@@ -7,6 +7,8 @@ import ctypes
 import os
 import shlex
 import sys
+import threading
+import time
 
 import pytest
 
@@ -393,3 +395,59 @@ def test_a_real_round_trip_on_this_os(monkeypatch):
     finally:
         store.delete("round-trip")
     assert store.get("round-trip") is None and store.delete("round-trip") is False
+
+
+# ---- two processes at once: a key is never lost -----------------------------------------------
+
+class SlowMem(Mem):
+    """A store that hands back what it held, then dawdles: a read-modify-write that does not
+    hold the lock writes over a key another thread put meanwhile."""
+
+    def get(self, name):
+        got = super().get(name)
+        time.sleep(0.05)
+        return got
+
+    def put(self, name, data):
+        time.sleep(0.02)
+        super().put(name, data)
+
+
+def _together(a, b):
+    ts = [threading.Thread(target=a), threading.Thread(target=b)]
+    ts[0].start()
+    time.sleep(0.01)
+    ts[1].start()
+    for t in ts:
+        t.join(30)
+
+
+def test_two_writers_keep_both_keys():
+    mem = SlowMem()
+    credstore.use(mem)
+    _together(lambda: tombstone._write_keys([K1]), lambda: tombstone._write_keys([K2]))
+    assert sorted(tombstone._parse(mem.items[NAME], "x")) == [K1, K2]
+
+
+def test_a_migration_and_a_write_keep_both_keys():
+    mem = SlowMem()
+    credstore.use(mem)
+    _file(K1)
+    _together(tombstone.keys, lambda: tombstone._write_keys([K2]))
+    assert sorted(tombstone._parse(mem.items[NAME], "x")) == [K1, K2]
+    assert not tombstone.key_file().exists()
+
+
+
+def test_a_lock_held_too_long_is_a_plain_error(monkeypatch):
+    monkeypatch.setattr(tombstone, "LOCK_WAIT_S", 0.2)
+    credstore.use(Mem())
+    with tombstone._locked(), pytest.raises(VaultError, match="held the redaction keys"):
+        tombstone._write_keys([K1])
+
+
+def test_no_key_yet_asks_the_store_once_within_restat():
+    mem = Mem()
+    credstore.use(mem)
+    assert tombstone.keys() == () and tombstone.keys() == ()
+    assert len(mem.file_at_get) == 1

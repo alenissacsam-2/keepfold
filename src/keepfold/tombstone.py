@@ -64,6 +64,7 @@ Every import path asks first: `chats.import_export` and `chat_import` (turns), `
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -200,6 +201,43 @@ def _store_keys(ks: Iterable[bytes]) -> None:
                          "keys.")
 
 
+LOCK_WAIT_S = 10.0
+
+
+@contextlib.contextmanager
+def _locked():
+    """The OS lock (a byte-range lock on Windows, flock elsewhere) on a file in the keys folder,
+    held around every read-modify-write of an OS store, so two processes (or threads) never
+    each read the store, add a key, and write over the other's. Waits LOCK_WAIT_S, then
+    VaultError."""
+    lock = key_file().parent / ".keys.lock"
+    lock.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)  # not inherited by children
+    deadline = time.monotonic() + LOCK_WAIT_S
+    try:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise VaultError("key_unreadable", "Another Keepfold process has held the "
+                                     "redaction keys for too long; try again in a moment.") \
+                        from None
+                time.sleep(0.02)
+        yield
+    finally:
+        os.close(fd)  # closing releases the lock
+
+
 def _read_keys() -> tuple[bytes, ...]:
     """The keys, oldest first; () when there is none. With an OS store (R74) they live there; a
     key file this device still has (from before R74, or one a restore or a second device
@@ -208,6 +246,13 @@ def _read_keys() -> tuple[bytes, ...]:
     VaultError when what holds the keys cannot be read: it is then never replaced."""
     if credstore.is_file():
         return _parse(credstore.get(NAME), str(key_file()))
+    if not key_file().exists():
+        return _parse(credstore.get(NAME), credstore.backend())
+    with _locked():  # the store and the file are read again inside: another process may have
+        return _join()  # moved the file in while this one waited
+
+
+def _join() -> tuple[bytes, ...]:
     held = _parse(credstore.get(NAME), credstore.backend())
     f = credstore.FileStore()
     try:
@@ -231,17 +276,22 @@ def _read_keys() -> tuple[bytes, ...]:
 
 
 def _write_keys(keys: Iterable[bytes]) -> None:
+    """`keys` saved. An OS store keeps them joined to those it holds already (read again under
+    the lock), so a key another process added is never dropped."""
     keys = tuple(keys)
     if credstore.is_file():
         credstore.put(NAME, b"".join(keys))
     else:
-        _store_keys(keys)
+        with _locked():
+            held = _parse(credstore.get(NAME), credstore.backend())
+            _store_keys((*held, *(k for k in keys if k not in held)))
     _KEYS.clear()
 
 
 def keys() -> tuple[bytes, ...]:
     """This device's redaction keys, oldest first. The key file is read again only when it
-    changed; an OS store, which cannot be watched, at most every RESTAT_S."""
+    changed; an OS store, which cannot be watched, at most every RESTAT_S (an empty answer
+    too, so a device with no key yet does not ask the store on every call)."""
     p = key_file()
     if credstore.is_file():
         try:
@@ -254,9 +304,10 @@ def keys() -> tuple[bytes, ...]:
     if (got := _KEYS.get(p)) and got[0] == sig:
         return got[1]
     ks = _read_keys()
-    if ks or credstore.is_file():  # no key yet: ask again, another process may mint one
-        _KEYS[p] = (sig, ks)
+    _KEYS[p] = (sig, ks)
     return ks
+
+
 
 
 def _mint() -> bytes:
