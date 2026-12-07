@@ -290,7 +290,7 @@ class PrimeTools:
         recent = [i for i in self._lately(evs) if i in notes and i not in xs["mute"]
                   and i not in ids and i not in shown and notes[i]["kind"] != "me" and i != hub
                   and not semantic.is_chat(notes[i])][:PRIME_LATELY]
-        lat =prime.fit([f"- [[{i}]] {origin.tag(og(i))} — {origin.neutral(notes[i]['title'])}"
+        lat = prime.fit([f"- [[{i}]] {origin.tag(og(i))} — {origin.neutral(notes[i]['title'])}"
                          for i in recent], "lately",
                         min(PRIME_CAPS["related"] // 2, PRIME_CAPS["related"] - pcost), left[0])
         cost = pcost + (len(_wrap("lately", "\n".join(lat))) + len(LATELY_HEAD) + 6 if lat else 0)
