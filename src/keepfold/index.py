@@ -98,24 +98,32 @@ def _snap_note(e, path, kind: str, stat) -> Note | None:
 
 def snapshot_lookup(vault: Vault, kinds):
     """A vault.iter_notes `snap` for a read-only walk of `kinds` in a cold process (tools/list's
-    hidden words): a note the parse cache lacks comes from the index snapshot while it still
-    matches, its values JSON. None when every note is cached or the snapshot would cost more
-    than the YAML parses it saves (~4.5 ms a note against ~10 ms a MB of snapshot)."""
+    hidden words): a note the parse cache lacks comes from the index store (a read-only open,
+    `index_ro`) while its stat still matches, its values JSON; a private one is a marker with
+    no fields, but for a mistake, which the walk reads itself. None when every note is cached
+    or the store gives no rows. shortcut: no size guard against the YAML parses it saves; the
+    rows of `kinds` are few (domains, areas, concepts, mistakes), add one if a caller asks for
+    many."""
+    from keepfold import index_ro
     from keepfold import vault as vault_mod
 
+    kinds = tuple(kinds)
     if not seams.allowed(vault.root, "read"):
         return None
-    cold = sum(p not in vault_mod._PARSED for k in kinds for p in vault.note_paths(k))
-    try:
-        if not cold or (vault.root / SNAPSHOT).stat().st_size > cold * 200_000:
+    if not sum(p not in vault_mod._PARSED for k in kinds for p in vault.note_paths(k)):
+        return None
+    rows = {r.rel: r for r in index_ro.pages(vault.root, kinds, markers=True)
+            if not (r.marker and r.kind == "mistake")}
+    if not rows:
+        return None
+
+    def look(path, kind: str, stat) -> Note | None:
+        r = rows.get(path.relative_to(vault.root).as_posix())
+        if r is None or r.kind != kind or r.id != path.stem or (r.mtime_ns, r.size) != tuple(stat):
             return None
-        data = json.loads((vault.root / SNAPSHOT).read_bytes())
-        files = data["files"] if data.get("schema") == SNAPSHOT_SCHEMA else None
-    except (OSError, ValueError, AttributeError, KeyError):
-        return None
-    if not isinstance(files, dict):
-        return None
-    return lambda path, kind, stat: _snap_note(files.get(Index._rel(path)), path, kind, stat)
+        return Note(path, kind, path.stem, r.fields, r.body)
+
+    return look
 
 
 STOPWORDS = frozenset(

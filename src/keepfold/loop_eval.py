@@ -331,7 +331,7 @@ def prime_scores(base: Path, spec: dict, name: str, grown: bool) -> dict:
 
     v = _build_prime_vault(base / f"vault-{name}", spec, grown)
     _config(base / f"vault-{name}")
-    Index(v, Catalog.load(v)).save_snapshot()  # as a server run leaves it for the hook
+    Index(v, Catalog.load(v))  # the store it syncs is what the hook reads, as a server leaves it
     guesses = {g[2]: set(spec["guess_fits"].get(g[2], [])) for g in spec["guesses"]}
     out = {}
     for chan in ("hook", "mcp"):

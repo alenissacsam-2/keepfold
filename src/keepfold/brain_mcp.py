@@ -200,8 +200,8 @@ async def _pump(conn: Conn, server) -> None:
 
 def _close(server) -> None:
     """The end of one client's session, as mcp_server.serve() does it on stdin EOF: close its
-    open session, save its index. Under the call lock, so it never overlaps another client's
-    tool call. Logs the exception type only."""
+    open session (the index store is persistent: nothing to save). Under the call lock, so it
+    never overlaps another client's tool call. Logs the exception type only."""
     if not CALL_LOCK.acquire(timeout=LOCK_WAIT_S):
         log.warning("session close skipped: a call held the lock for %ds", LOCK_WAIT_S)
         return
@@ -212,7 +212,5 @@ def _close(server) -> None:
                 core.sessions.close(summary="auto-closed: client disconnected")
             except Exception as e:  # noqa: BLE001  (never leave the brain over one client)
                 log.warning("closing the session failed (%s)", type(e).__name__)
-        if (index := core._index) is not None and index.dirty:
-            index.save_snapshot()  # logs, never raises
     finally:
         CALL_LOCK.release()

@@ -27,7 +27,7 @@ from keepfold import (
     chat_pages,
     claims,
     flags,
-    index,
+    index_ro,
     know,
     learning_eval,
     levels,
@@ -977,27 +977,19 @@ def render_live(key: str) -> str:
 
 @contextmanager
 def _snapshot_parses(vault: Vault):
-    """Serve notes whose (mtime, size) still match the search index's snapshot from it, instead
-    of opening and YAML-parsing every file again (most of a big vault's build time). Scoped:
-    the entries leave the parse cache afterwards, so a later write in this process reads the
-    file itself. Snapshot values are JSON (a date is its ISO string); the build reads them as
-    text. Private entries hold no fields and are parsed as usual."""
+    """Serve notes whose (mtime, size) still match the index store's rows from it (a read-only
+    open, `index_ro`), instead of opening and YAML-parsing every file again (most of a big
+    vault's build time). Scoped: the entries leave the parse cache afterwards, so a later write
+    in this process reads the file itself. Stored values are JSON (a date is its ISO string);
+    the build reads them as text. Private pages have no fields in the store and are parsed as
+    usual."""
     added = {}
-    try:
-        files = json.loads((vault.root / index.SNAPSHOT).read_bytes())
-        files = files["files"] if files.get("schema") == index.SNAPSHOT_SCHEMA else {}
-    except (OSError, ValueError, AttributeError, KeyError):
-        files = {}
-    for rel, e in files.items() if isinstance(files, dict) else ():
-        if not (isinstance(e, list) and len(e) == 6 and isinstance(e[4], dict)
-                and isinstance(e[5], str) and e[2] in Vault.KIND_DIRS and e[2] != "browse"):
+    for r in index_ro.pages(vault.root):
+        if r.kind not in Vault.KIND_DIRS or r.kind == "browse":
             continue
-        # the key is "<folder name>/<id>.md" (Index._rel): "chats/<id>.md" in archive/chats/
-        d = next((d for d in Vault.dirs(e[2]) if d.rsplit("/", 1)[-1] == rel.split("/")[0]),
-                 Vault.KIND_DIRS[e[2]])
-        path = vault.root / d / f"{e[3]}.md"
+        path = vault.root / r.rel
         if path not in vault_mod._PARSED:
-            added[path] = vault_mod._PARSED[path] = ((e[0], e[1]), e[4], e[5])
+            added[path] = vault_mod._PARSED[path] = ((r.mtime_ns, r.size), r.fields, r.body)
     try:
         yield
     finally:
@@ -1007,7 +999,7 @@ def _snapshot_parses(vault: Vault):
 
 
 def build(vault: Vault, *, now: datetime, relayout: bool = False) -> dict:
-    """build_data, reading unchanged notes from the search index's snapshot."""
+    """build_data, reading unchanged notes from the search index store."""
     with _snapshot_parses(vault):
         return build_data(vault, now=now, relayout=relayout)
 

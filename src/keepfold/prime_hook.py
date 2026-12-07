@@ -463,28 +463,27 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(),
              seen=None) -> list[tuple[str, str]]:
     """L9: up to RELATED_MAX (id, summary or title) of project and decision pages, no model:
     the project page of the repo `cwd` is in first, then keyword hits on prime.terms (title or
-    alias 3, body 1). Searched in the Index's snapshot, read only and never built ([] without
-    one); what is served is read from the page itself, so a page made private or muted since
-    is left out. `held` (profiles.withheld: project pages too for a profile without the
-    `projects` scope) is left out, as the server's index does. [] for a core-only profile, as
-    its Index keeps every page out. With `seen` (a later prompt's served ids): at most
-    RELATED_LATER pages scoring RELATED_FLOOR or more, none served yet."""
+    alias 3, body 1). Searched in the index store through a read-only open (`index_ro`), never
+    built ([] without one); what is served is read from the page itself, so a page made private
+    or muted since is left out. `held` (profiles.withheld: project pages too for a profile
+    without the `projects` scope) is left out, as the server's index does. [] for a core-only
+    profile, as its Index keeps every page out. With `seen` (a later prompt's served ids): at
+    most RELATED_LATER pages scoring RELATED_FLOOR or more, none served yet."""
     from pathlib import Path
 
-    from keepfold import prime, xray
-    from keepfold.index import SNAPSHOT, aliases
+    from keepfold import index_ro, prime, xray
+    from keepfold.index import aliases
     from keepfold.vault import VaultError, is_private
 
     if scopes is not None and scopes <= {"core"}:
         return []
-    # JSON, never pickle; ~80 ms at 5k pages, paid on every non-trivial prompt (delta._books
-    # reads it too; shortcut: one shared read if the hook's X-ray `ms` shows later prompts slow)
-    try:
-        files = json.loads((vault.root / SNAPSHOT).read_bytes())["files"]
-        pages = {e[3]: e for k, e in files.items() if k.startswith(RELATED_DIRS)
-                 and isinstance(e, list) and len(e) == 6 and e[2] in ("project", "decision")
-                 and isinstance(e[3], str) and isinstance(e[4], dict) and isinstance(e[5], str)}
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    # a read-only look at the store (index_ro), never built here; no store: no rows ([])
+    # shortcut: one query of the project and decision rows per prompt (delta._books asks too),
+    # which a vault with thousands of them pays in full; share one read, or key it by the
+    # store's `gen`, if the hook's X-ray `ms` shows later prompts slow
+    pages = {r.id: r for r in index_ro.pages(vault.root, ("project", "decision"))
+             if r.rel.startswith(RELATED_DIRS)}
+    if not pages:
         return []
 
     def slug(s) -> str:
@@ -494,14 +493,15 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(),
     if isinstance(cwd, str) and cwd:
         d = Path(cwd)  # the repo's root folder names the project, else the folder itself
         name = slug(next((p for p in (d, *d.parents) if (p / ".git").exists()), d).name)
-        here = next((i for i, e in sorted(pages.items()) if e[2] == "project" and name in {
-            i, slug(e[4].get("title") or ""), *map(slug, aliases(e[4]))}), None) if name else None
+        here = next((i for i, e in sorted(pages.items()) if e.kind == "project" and name in {
+            i, slug(e.fields.get("title") or ""), *map(slug, aliases(e.fields))}),
+            None) if name else None
     words = prime.terms(prompt)
 
     def score(e) -> int:
-        head = " ".join([e[3].replace("-", " "), str(e[4].get("title") or ""),
-                         *aliases(e[4])]).casefold()
-        body = e[5].casefold()
+        head = " ".join([e.id.replace("-", " "), str(e.fields.get("title") or ""),
+                         *aliases(e.fields)]).casefold()
+        body = e.body.casefold()
         return sum(3 if w in head else w in body for w in words)
 
     floor, cap = (1, RELATED_MAX) if seen is None else (RELATED_FLOOR, RELATED_LATER)
@@ -513,8 +513,8 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(),
         if i in mute or i in held or i in (seen or ()):
             continue
         try:
-            n = vault.read(pages[i][2], i)
-        except (VaultError, OSError):  # gone, renamed or unreadable since the snapshot
+            n = vault.read(pages[i].kind, i)
+        except (VaultError, OSError):  # gone, renamed or unreadable since the store's last sync
             continue
         if not is_private(n):
             # DONEW: the repo's project also lists its open Done when items (a `\n  ` tail the

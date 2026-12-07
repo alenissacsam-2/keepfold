@@ -9,12 +9,11 @@ private pages and held pairs out, as in every prime.
 
 from __future__ import annotations
 
-import json
 import re
 
-from keepfold import claims, prime, seams, xray
+from keepfold import claims, index_ro, prime, seams, xray
 from keepfold.events import local_day, parse_ts
-from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA, _plain, _wrap
+from keepfold.index import _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold.vault import HEADING_RE, VaultError, is_private
 
@@ -155,25 +154,21 @@ def related(pairs: list[tuple[str, str]]) -> tuple[str, list[str]]:
 
 
 def _books(vault) -> dict:
-    """{id: {kind, title, fields}} of the playbooks in the MCP server's index snapshot
-    (index.SNAPSHOT), so the hook never parses every note: an entry whose file changed since is
-    read again (a private one left out), a gone one dropped. shortcut: a page tagged a playbook
-    after the server last saved its snapshot is not seen here (keepfold_prime sees it); scan the
-    notes folder if that ever matters. {} with no readable snapshot."""
-    if not seams.allowed(vault.root, "read"):  # the snapshot holds the pages' text
-        return {}
-    try:
-        snap = json.loads((vault.root / SNAPSHOT).read_text(encoding="utf-8"))
-        files = snap["files"] if snap["schema"] == SNAPSHOT_SCHEMA else {}
-        files = [e for e in files.values() if isinstance(e, list) and len(e) == 6
-                 and e[2] == "note" and isinstance(e[4], dict) and _is_book(e[4])]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    """{id: {kind, title, fields}} of the playbooks in the index store (a read-only open,
+    `index_ro`), so the hook never parses every note: a row whose file changed since is read
+    again (a private one left out), a gone one dropped. shortcut: a page tagged a playbook
+    after the store's last sync is not seen here (keepfold_prime sees it); scan the notes
+    folder if that ever matters. {} with no readable store."""
+    if not seams.allowed(vault.root, "read"):  # the store holds the pages' text
         return {}
     out = {}
-    for stat, i, fields, body in ((e[:2], e[3], e[4], e[5]) for e in files):
+    for r in index_ro.pages(vault.root, ("note",)):
+        if not _is_book(r.fields):
+            continue
+        i, fields, body = r.id, r.fields, r.body
         try:
             st = vault.path_for("note", i).stat()
-            if [st.st_mtime_ns, st.st_size] != stat:
+            if (st.st_mtime_ns, st.st_size) != (r.mtime_ns, r.size):
                 n = vault.read("note", i)
                 if is_private(n) or not _is_book(n.fields):
                     continue
