@@ -513,6 +513,7 @@ SYSTEM_ALLOWED: dict[str, set[str] | None] = {
                                  "Indexes", "save_snapshots"},
     "keepfold_business.exports": {"space", "personal"},
     "keepfold_business.cascade": None,
+    "keepfold_business.rootbackup": {"_ledger"},  # restore: the forget list applied to a new root
 }
 
 
