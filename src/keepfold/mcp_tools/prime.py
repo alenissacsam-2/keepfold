@@ -65,9 +65,7 @@ def _coverage(index) -> str:
     from keepfold.topics import page_date
 
     span: dict[str, list] = {}
-    for i, n in index._notes.items():
-        if n["kind"] not in COVERAGE_KINDS:
-            continue
+    for i, n in index.iter_notes(COVERAGE_KINDS):
         label = " ".join(page_label(n).split())[:30]
         name = ("browsing" if n["kind"] == "browse" else "journal" if n["kind"] == "journal"
                 else f"{label} chats" if label and is_chat(n) else label or "notes")

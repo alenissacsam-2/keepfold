@@ -849,6 +849,17 @@ def is_chat(n: dict) -> bool:
     return n["kind"] == "resource" and bool(page_source(n["body"]))
 
 
+def _chat_page(index: Index, id: str, n: dict) -> bool:
+    """`is_chat(n)`; a lazy index (its bodies are store reads) remembers it per page until a page
+    changes, so ranking a few thousand resource candidates reads each body once, not per query."""
+    if n["kind"] != "resource" or not index.lazy_bodies:
+        return is_chat(n)
+    seen = index._store._memo("is_chat", dict)
+    if id not in seen:
+        seen[id] = is_chat(n)
+    return seen[id]
+
+
 def _today() -> str:
     """The local day recency counts from (tests patch it)."""
     return local_day(datetime.now(UTC))
@@ -865,8 +876,8 @@ def older_versions(index: Index) -> frozenset[str]:
 def _older_versions(index: Index) -> frozenset[str]:
     from keepfold.sources import HEADER  # lazy: sources pulls in the import machinery
     groups: dict[tuple, list] = {}
-    for id, n in index._notes.items():
-        if n["kind"] == "resource" and (m := HEADER.search(n["body"][:2000])) and m.group(3):
+    for id, n in index.iter_notes(("resource",)):
+        if (m := HEADER.search(n["body"][:2000])) and m.group(3):
             groups.setdefault((m.group(1), m.group(3), n["title"]), []).append(
                 (m.group(2), len(id), id))
     return frozenset(i for g in groups.values() for *_, i in sorted(g)[:-1])
@@ -884,7 +895,7 @@ def _factors(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
     if q == 0:
         return {"quiet": 0.0}
     n = index._notes[id]
-    chat = is_chat(n)
+    chat = _chat_page(index, id, n)
     f = {}
     if q is not None:
         if not chats:
@@ -1364,8 +1375,12 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
     pending = [i for i in pages if i in cache and not cache[i][1]]
     work = {}
     if progress:  # counted up front only for the CLI build
-        work = {i: _chunks(index._notes[i]) for i in pending}
-        total = sum(len(c) for c in work.values()) - sum(len(cache[i][2]) for i in pending)
+        lazy, total = index.lazy_bodies, -sum(len(cache[i][2]) for i in pending)
+        for i in pending:
+            chunks = _chunks(index._notes[i])
+            total += len(chunks)
+            if not lazy:  # lazy bodies: chunked again below, not all kept
+                work[i] = chunks
     t0 = last = time.monotonic()
     done, step = 0, (BATCH if budget is None else TAIL_BATCH)
     for i in pending:

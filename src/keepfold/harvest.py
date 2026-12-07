@@ -139,7 +139,7 @@ def queue(index, t, stack, done, skipped, within: str | None = None) -> list[dic
     row = {h: k for k, h in enumerate(hubs)}
     units: dict[str, list[tuple[str, str]]] = defaultdict(list)
     private: dict[str, bool] = {}  # a hub id named on a Topics: line -> private on disk
-    for i, n in index._notes.items():
+    for i, n in index.iter_notes(("resource",)):  # a chat is a resource page
         if i in done or not is_chat(n):
             continue
         line = topics.TOP_RE.search(n["body"])
@@ -176,12 +176,15 @@ def dupes(index, hv, ids) -> dict[str, str]:
     user turn of the copy also in the keeper (chunk 0 sees only the first 1,500 characters, so
     two chats that open alike and then diverge stay apart). The longest page keeps."""
     notes = index._notes
-    info = {i: (topics.page_date(i, notes[i]["fields"], notes[i]["body"]),
-                topics.page_source(notes[i]["body"]), _norm_turns(notes[i]["body"]))
-            for i in ids}
+    info, size = {}, {}
+    for i in ids:  # one read of each body (a lazy row fetches it per read)
+        body = notes[i]["body"]
+        info[i] = (topics.page_date(i, notes[i]["fields"], body), topics.page_source(body),
+                   _norm_turns(body))
+        size[i] = len(body)
     out: dict[str, str] = {}
     keepers: list[str] = []
-    for i in sorted(ids, key=lambda i: (-len(notes[i]["body"]), i)):
+    for i in sorted(ids, key=lambda i: (-size[i], i)):
         day, app, turns = info[i]
         k = next((k for k in keepers if day and turns is not None and info[k][:2] == (day, app)
                   and info[k][2] is not None and turns <= info[k][2] and i in hv and k in hv
@@ -201,8 +204,9 @@ def _line(turn: str) -> str:
 def _block(index, i: str, n: int, copies: list[str]) -> tuple[str, dict]:
     """One chat's text block and its row in the bundle's `chats`."""
     note = index._notes[i]
-    day, app = topics.page_date(i, note["fields"], note["body"]), topics.page_source(note["body"])
-    turns = user_turns(note["body"])
+    body = note["body"]
+    day, app = topics.page_date(i, note["fields"], body), topics.page_source(body)
+    turns = user_turns(body)
     head = f"[{n}] {day} {app} [[{i}]]" + (f" (×{len(copies) + 1} same day)" if copies else "")
     row = {"id": i, "date": day, "source": app, "turns": len(turns or ()), "dupes": copies}
     if turns is None:  # Y: refuse rather than guess where the user's turn ends
@@ -264,7 +268,7 @@ def bundle(index, t, stack, done, skipped, within: str | None = None,
             break  # a paged unit fills the bundle
     ids = [i for r in rows for i in (r["id"], *r["dupes"])]
     left = sum(len(u["chats"]) for u in units)
-    total = sum(1 for n in index._notes.values() if is_chat(n))
+    total = sum(1 for _, n in index.iter_notes(("resource",)) if is_chat(n))
     return {"bundle": hashlib.sha256(f"{stamp}|{' '.join(ids)}".encode()).hexdigest()[:16],
             "hubs": hubs, "chats": rows, "text": _wrap("harvest", "\n".join(text)),
             "progress": {"chats": total, "harvested": len(done & set(index._notes)),
@@ -302,7 +306,7 @@ def status(index, t, stack, events, today: str, since: str | None = None) -> dic
     evs = [e for e in live(events) if e.get("kind") == "log"
            and isinstance(p := e.get("payload"), dict) and p.get("kind") == "harvested"
            and (since is None or str(e.get("day", "")) >= since)]
-    ids = {i for i, n in index._notes.items() if is_chat(n)}
+    ids = {i for i, n in index.iter_notes(("resource",)) if is_chat(n)}
     concepts = {i for i, n in index._notes.items() if n["kind"] == "concept"}
     bridged = {s for s, d in index.edge_pairs() if s in t.parent and d in concepts}
     out: dict = {"chats": len(ids), "harvested": len(done & ids), "placement": None,

@@ -57,6 +57,41 @@ MMAP_BYTES = 1 << 30  # reads of the file map it (no copy per page): a broad mat
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
 DROPPED = -1  # a pending row-map change: the page is gone
 HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide planner.hidden
+LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
+
+
+def lazy_above() -> int:
+    """The page count above which rows load without their body: config.yaml's
+    `index: {lazy_bodies_above: N}`, else LAZY_ABOVE. Anything but a whole number >= 0 (a bool,
+    a string, a negative) is the default, so a typo never turns it off or on by surprise."""
+    from keepfold import taint
+    index = taint.config().get("index")
+    n = index.get("lazy_bodies_above") if isinstance(index, dict) else None
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else LAZY_ABOVE
+
+
+class LazyRow(dict):
+    """A row of `IndexStore.rows()` above the lazy threshold: `kind`, `title` and `fields` are
+    held, the `body` is read from the store when asked for (`row["body"]`, `row.get("body")`),
+    never kept, so a loop over every page holds one body at a time. A page that is gone reads as
+    ""."""
+
+    __slots__ = ("_store", "_id")
+
+    def __init__(self, store: IndexStore, id: str, kind, title, fields):
+        super().__init__(kind=kind, title=title, fields=fields)
+        self._store, self._id = store, id
+
+    def __missing__(self, key):
+        if key == "body":
+            return self._store.body(self._id)
+        raise KeyError(key)
+
+    def get(self, key, default=None):
+        return self["body"] if key == "body" else super().get(key, default)
+
+    def __contains__(self, key) -> bool:
+        return key == "body" or super().__contains__(key)
 
 _FTS_COLS = ("id", "kind", *index_cols.FTS_COLUMNS)
 _VIEW_COLS = ("rowid", *_FTS_COLS)
@@ -285,6 +320,7 @@ class IndexStore:
         self.path = vault.root / ".keepfold" / DB_FILE if self.mode == "disk" else None
         self._db: sqlite3.Connection | None = None
         self._rows: dict[str, dict] | None = None
+        self._lazy = False  # the loaded rows hold no body (LazyRow): set by `_load_rows`
         self._marks: dict[str, int] = {}  # id -> state of the marker pages (with `_rows`)
         # row-map changes of the open transaction: id -> (state, row); None: dropped
         self._pending: dict[str, tuple[int, dict | None] | None] = {}
@@ -719,8 +755,7 @@ class IndexStore:
             if d.edges:
                 c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
                               [(note.id, t, key) for t, key in d.edges])
-            self._pending[note.id] = (OPEN, {"kind": kind, "title": d.raw[0], "fields": fields,
-                                             "body": note.body})
+            self._pending[note.id] = (OPEN, self._row(note.id, kind, d.raw[0], fields, note.body))
             return rowid
 
     def _drop_page(self, rel: str) -> str | None:
@@ -755,14 +790,22 @@ class IndexStore:
             assert self._rows is not None
             return self._rows
 
+    def _row(self, id: str, kind: str, title, fields: dict, body: str) -> dict:
+        """One open page's row for `rows()`: with its body, or a LazyRow without it."""
+        if self._lazy:
+            return LazyRow(self, id, kind, title, fields)
+        return {"kind": kind, "title": title, "fields": fields, "body": body}
+
     def _load_rows(self) -> None:
         db = self.db
         rows, marks, rid = {}, {}, {}
-        for r in db.execute("SELECT id, state, kind, title, fields, body, rowid FROM pages"):
+        # above the threshold the load leaves the body column unread (it is most of the file)
+        self._lazy = db.execute("SELECT count(*) FROM pages").fetchone()[0] > lazy_above()
+        body_col = "''" if self._lazy else "body"
+        for r in db.execute(f"SELECT id, state, kind, title, fields, {body_col}, rowid FROM pages"):
             rid[r[6]] = r[0]
             if r[1] == OPEN:
-                rows[r[0]] = {"kind": r[2], "title": r[3], "fields": json.loads(r[4]),
-                              "body": r[5]}
+                rows[r[0]] = self._row(r[0], r[2], r[3], json.loads(r[4]), r[5])
             else:
                 marks[r[0]] = r[1]
         self._rows, self._marks, self._memos = rows, marks, {}
@@ -781,6 +824,35 @@ class IndexStore:
             if fresh or self._rid is None:
                 self._rid = dict(self.db.execute("SELECT rowid, id FROM pages"))
             return self._rid
+
+    def is_lazy(self) -> bool:
+        """Do the rows of `rows()` hold no body (more pages than `lazy_above`)?"""
+        self.rows()
+        return self._lazy
+
+    def body(self, id: str) -> str:
+        """The stored text of the open page `id` ("" when it is gone): what a LazyRow reads."""
+        with self.lock:
+            r = self.db.execute("SELECT body FROM pages WHERE id = ? AND state = 0",
+                                (id,)).fetchone()
+        return r[0] if r else ""
+
+    def iter_bodies(self, kinds: Iterable[str] | None = None):
+        """(id, body) of the open pages (of `kinds`; None: all) in rowid order, BATCH at a time,
+        so a pass over every page holds one batch of text, never all of it. The lock is taken per
+        batch, not across the pass: a page changed meanwhile is read as of its batch."""
+        kinds = tuple(kinds) if kinds is not None else None
+        where = f" AND kind IN ({','.join('?' * len(kinds))})" if kinds else ""
+        last = 0
+        while kinds != () and (rows := self._body_batch(last, where, kinds or ())):
+            yield from ((r[1], r[2]) for r in rows)
+            last = rows[-1][0]
+
+    def _body_batch(self, last: int, where: str, kinds: tuple) -> list:
+        with self.lock:
+            return self.db.execute(
+                f"SELECT rowid, id, body FROM pages WHERE state = 0 AND rowid > ?{where} "
+                "ORDER BY rowid LIMIT ?", (last, *kinds, BATCH)).fetchall()
 
     def markers(self) -> dict[str, int]:
         """id -> state of the private (1) and hidden-by-parent (2) pages (a copy)."""
@@ -954,14 +1026,14 @@ class IndexStore:
                 if self._p_id is not None and (path := self._id_p.pop(id, None)) is not None:
                     self._p_id.pop(path, None)
                     self._p_stat.pop(path, None)
-            for r in self.db.execute("SELECT id, state, kind, title, fields, body, rel, "
+            body_col = "''" if self._lazy else "body"
+            for r in self.db.execute(f"SELECT id, state, kind, title, fields, {body_col}, rel, "
                                      "mtime_ns, size, rowid FROM pages WHERE gen > ?", (seen,)):
                 changed.add(r[0])
                 if self._rid is not None:
                     self._rid[r[9]] = r[0]
                 if r[1] == OPEN:
-                    self._rows[r[0]] = {"kind": r[2], "title": r[3],
-                                        "fields": json.loads(r[4]), "body": r[5]}
+                    self._rows[r[0]] = self._row(r[0], r[2], r[3], json.loads(r[4]), r[5])
                     self._marks.pop(r[0], None)
                 else:
                     self._rows.pop(r[0], None)

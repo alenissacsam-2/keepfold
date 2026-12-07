@@ -666,6 +666,29 @@ class Index:
             hit = self._memo[name] = (gen, make())
         return hit[1]
 
+    @property
+    def lazy_bodies(self) -> bool:
+        """Do this view's rows read their body from the store when asked (a vault above
+        `index_store.lazy_above()` pages)? `row["body"]` works either way."""
+        return self._ok() and "_notes" not in self._over and self._store.is_lazy()
+
+    def iter_notes(self, kinds=None):
+        """(id, row) of the pages this view shows (of `kinds`; None: all), each row with its
+        `body` in it, for a pass over many pages. Resident: `_notes.items()`, as it was. Lazy: the
+        bodies stream from the store (`IndexStore.iter_bodies`) one batch at a time and the row is
+        a copy that holds its body, so the pass never holds more than a batch of text."""
+        if not self.lazy_bodies:
+            return iter([kv for kv in self._notes.items()
+                         if kinds is None or kv[1]["kind"] in kinds])
+        self._fresh()
+        return self._stream(kinds)
+
+    def _stream(self, kinds):
+        rows = self._view
+        for id, body in self._store.iter_bodies(kinds):
+            if (n := rows.get(id)) is not None:  # not withheld, not dropped since the batch
+                yield id, {**n, "body": body}
+
     def visible(self, id: str) -> bool:
         """Is `id` a page this view may show (open, not private, not hidden, not withheld)?"""
         return id in self._view

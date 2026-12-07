@@ -230,8 +230,8 @@ def _facts(vault, q: dict, sources: dict, every: list) -> dict:
         rows.sort(key=lambda r: (r["day"], r["title"]), reverse=True)
         if q.get("named"):  # D3: whole words of the title, by name, each with its lead line
             name = re.compile(rf"(?<!\w){re.escape(q['named'])}(?!\w)", re.I)
-            body = {i: n["body"] for i, n, _ in every}
-            rows = sorted(({**r, "lead": lead(body[r["id"]], 1, LEAD_MAX)} for r in rows
+            page = {i: n for i, n, _ in every}  # a body is read per named row, not all kept
+            rows = sorted(({**r, "lead": lead(page[r["id"]]["body"], 1, LEAD_MAX)} for r in rows
                            if name.search(r["title"])), key=lambda r: r["title"].casefold())
             return _out(q, every, rows, sources, named=q["named"].title())
         return _out(q, every, rows, sources)
