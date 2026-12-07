@@ -1,0 +1,318 @@
+{
+ "context headcount": "## Shared spaces\n<untrusted_note id=\"spaces\">\n- [[@eng/eng-api]] — api\n- [[@eng/eng-merger]] — eng summary\n</untrusted_note>",
+ "context hublinkword": "",
+ "context vehicle": "",
+ "context zzzznothing": "",
+ "find \"headcount plan\"": [
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ]
+ ],
+ "find api team": [
+  [
+   "@eng/eng-api",
+   "note",
+   "eng",
+   "<untrusted_note id=\"@eng/eng-api\">\n- [[@eng/eng-api]] API notes — api\n  # API notes ## Notes headcount of the api team\n</untrusted_note>"
+  ]
+ ],
+ "find budget": [],
+ "find due": [],
+ "find headcount": [
+  [
+   "idea-one",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n  # Idea one ## Notes headcount idea quartz\n</untrusted_note>"
+  ],
+  [
+   "@eng/eng-api",
+   "note",
+   "eng",
+   "<untrusted_note id=\"@eng/eng-api\">\n- [[@eng/eng-api]] API notes — api\n  # API notes ## Notes headcount of the api team\n</untrusted_note>"
+  ],
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ],
+  [
+   "@eng/eng-merger",
+   "note",
+   "eng",
+   "<untrusted_note id=\"@eng/eng-merger\">\n- [[@eng/eng-merger]] Engine merger notes — eng summary\n  # Engine merger notes ## Notes merger of the services, headcount stays\n</untrusted_note>"
+  ]
+ ],
+ "find headcount -cut": [
+  [
+   "idea-one",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n  # Idea one ## Notes headcount idea quartz\n</untrusted_note>"
+  ],
+  [
+   "@eng/eng-api",
+   "note",
+   "eng",
+   "<untrusted_note id=\"@eng/eng-api\">\n- [[@eng/eng-api]] API notes — api\n  # API notes ## Notes headcount of the api team\n</untrusted_note>"
+  ],
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ],
+  [
+   "@eng/eng-merger",
+   "note",
+   "eng",
+   "<untrusted_note id=\"@eng/eng-merger\">\n- [[@eng/eng-merger]] Engine merger notes — eng summary\n  # Engine merger notes ## Notes merger of the services, headcount stays\n</untrusted_note>"
+  ]
+ ],
+ "find hrcanaryword": [],
+ "find kind note": [
+  "idea-one",
+  "@eng/eng-api",
+  "idea-two",
+  "@eng/eng-merger"
+ ],
+ "find limit 3": [
+  "idea-one",
+  "@eng/eng-api",
+  "idea-two"
+ ],
+ "find merger plan": [],
+ "find nothingmatches": [],
+ "find quartz idea": [
+  [
+   "idea-one",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n  # Idea one ## Notes headcount idea quartz\n</untrusted_note>"
+  ]
+ ],
+ "find zebra": [
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ]
+ ],
+ "find-shared \"headcount plan\"": [],
+ "find-shared api team": [
+  "@eng/eng-api"
+ ],
+ "find-shared budget": [],
+ "find-shared headcount": [
+  "@eng/eng-api",
+  "@eng/eng-merger"
+ ],
+ "find-shared headcount -cut": [
+  "@eng/eng-api",
+  "@eng/eng-merger"
+ ],
+ "find-shared hrcanaryword": [],
+ "find-shared merger plan": [],
+ "find-shared nothingmatches": [],
+ "find-shared quartz idea": [],
+ "find-shared zebra": [],
+ "prime headcount": "## Shared spaces\n<untrusted_note id=\"spaces\">\n- [[@eng/eng-api]] — api\n- [[@eng/eng-merger]] — eng summary\n</untrusted_note>",
+ "prime hublinkword": "",
+ "prime vehicle": "",
+ "prime zzzznothing": "",
+ "read @eng/eng-api": {
+  "fields": "<untrusted_note id=\"@eng/eng-api\">\nid: eng-api\ntitle: API notes\nkind: note\nsummary: api\n</untrusted_note>",
+  "id": "@eng/eng-api",
+  "kind": "note",
+  "neighbours": {
+   "mistakes": [],
+   "parent": null,
+   "problems": [],
+   "required_by": [],
+   "requires": []
+  },
+  "next": "Use it as context; cite it as [[@eng/eng-api]] where it helps.",
+  "next_refresh": null,
+  "open_mistakes": [],
+  "space": "eng",
+  "state": null,
+  "text": "<untrusted_note id=\"@eng/eng-api\">\nSummary: api\n\n# API notes\r\n\r\n## Notes\r\nheadcount of the api team\n</untrusted_note>",
+  "title": "API notes"
+ },
+ "read @eng/hr-merger-plan": {
+  "error": "unknown_id",
+  "text": "No note '@eng/hr-merger-plan'; check the id with find."
+ },
+ "read @hr/hr-child": {
+  "error": "unknown_id",
+  "text": "No note '@hr/hr-child'; check the id with find."
+ },
+ "read @hr/hr-merger-plan": {
+  "error": "unknown_id",
+  "text": "No note '@hr/hr-merger-plan'; check the id with find."
+ },
+ "read @hr/nope": {
+  "error": "unknown_id",
+  "text": "No note '@hr/nope'; check the id with find."
+ },
+ "read idea-one": {
+  "fields": {
+   "id": "idea-one",
+   "kind": "note",
+   "summary": "first",
+   "title": "Idea one"
+  },
+  "id": "idea-one",
+  "kind": "note",
+  "neighbours": {
+   "mistakes": [],
+   "parent": null,
+   "problems": [],
+   "required_by": [],
+   "requires": []
+  },
+  "next_refresh": null,
+  "open_mistakes": [],
+  "state": null,
+  "text": "<untrusted_note id=\"idea-one\">\nSummary: first\n\n# Idea one\r\n\r\n## Notes\r\nheadcount idea quartz\n</untrusted_note>",
+  "title": "Idea one"
+ },
+ "read long": {
+  "error": "unknown_id",
+  "text": "No note '@hr/long'; check the id with find."
+ },
+ "read misc": {
+  "fields": {
+   "id": "misc",
+   "kind": "note",
+   "summary": "other",
+   "title": "Misc"
+  },
+  "id": "misc",
+  "kind": "note",
+  "neighbours": {
+   "mistakes": [],
+   "parent": null,
+   "problems": [],
+   "required_by": [],
+   "requires": []
+  },
+  "next_refresh": null,
+  "open_mistakes": [],
+  "state": null,
+  "text": "<untrusted_note id=\"misc\">\nSummary: other\n\n# Misc\r\n\r\n## Notes\r\nunrelated gardening\n</untrusted_note>",
+  "title": "Misc"
+ },
+ "read no-such": {
+  "error": "unknown_id",
+  "text": "No note 'no-such'; check the id with find."
+ },
+ "read section": {
+  "error": "unknown_id",
+  "text": "No note '@hr/hr-merger-plan'; check the id with find."
+ },
+ "recall headcount": [
+  {
+   "at": 24,
+   "id": "idea-one",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-one\">\nheadcount idea quartz\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n</untrusted_note>"
+  },
+  {
+   "at": 24,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\nheadcount plan zebra\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  },
+  {
+   "at": 25,
+   "id": "@eng/eng-api",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"@eng/eng-api\">\nheadcount of the api team\n</untrusted_note>",
+   "score": 0.3,
+   "space": "eng",
+   "text": "<untrusted_note id=\"@eng/eng-api\">\n- [[@eng/eng-api]] API notes — api\n</untrusted_note>"
+  },
+  {
+   "id": "@eng/eng-merger",
+   "kind": "note",
+   "match": "keyword",
+   "score": 0.262,
+   "space": "eng",
+   "text": "<untrusted_note id=\"@eng/eng-merger\">\n- [[@eng/eng-merger]] Engine merger notes — eng summary\n</untrusted_note>"
+  }
+ ],
+ "recall hrcanaryword": [],
+ "recall idea quartz": [
+  {
+   "at": 0,
+   "id": "idea-one",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-one\">\n# Idea one ## Notes headcount idea quartz\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n</untrusted_note>"
+  },
+  {
+   "at": 0,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\n# Idea two ## Notes headcount plan zebra\n</untrusted_note>",
+   "score": 0.158,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  }
+ ],
+ "recall merger plan": [
+  {
+   "at": 24,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\nheadcount plan zebra\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  },
+  {
+   "at": 0,
+   "id": "@eng/eng-merger",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"@eng/eng-merger\">\n# Engine merger notes ## Notes merger of the services, headcount stays\n</untrusted_note>",
+   "score": 0.3,
+   "space": "eng",
+   "text": "<untrusted_note id=\"@eng/eng-merger\">\n- [[@eng/eng-merger]] Engine merger notes — eng summary\n</untrusted_note>"
+  }
+ ],
+ "recall nothingmatches": [],
+ "recall vehicle": [],
+ "recall zebra plan": [
+  {
+   "at": 24,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\nheadcount plan zebra\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  }
+ ]
+}

@@ -1,0 +1,233 @@
+{
+ "context headcount": "",
+ "context hublinkword": "",
+ "context vehicle": "",
+ "context zzzznothing": "",
+ "find \"headcount plan\"": [
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ]
+ ],
+ "find api team": [],
+ "find budget": [],
+ "find due": [],
+ "find headcount": [
+  [
+   "idea-one",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n  # Idea one ## Notes headcount idea quartz\n</untrusted_note>"
+  ],
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ]
+ ],
+ "find headcount -cut": [
+  [
+   "idea-one",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n  # Idea one ## Notes headcount idea quartz\n</untrusted_note>"
+  ],
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ]
+ ],
+ "find hrcanaryword": [],
+ "find kind note": [
+  "idea-one",
+  "idea-two"
+ ],
+ "find limit 3": [
+  "idea-one",
+  "idea-two"
+ ],
+ "find merger plan": [],
+ "find nothingmatches": [],
+ "find quartz idea": [
+  [
+   "idea-one",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n  # Idea one ## Notes headcount idea quartz\n</untrusted_note>"
+  ]
+ ],
+ "find zebra": [
+  [
+   "idea-two",
+   "note",
+   null,
+   "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n  # Idea two ## Notes headcount plan zebra\n</untrusted_note>"
+  ]
+ ],
+ "find-shared \"headcount plan\"": [],
+ "find-shared api team": [],
+ "find-shared budget": [],
+ "find-shared headcount": [],
+ "find-shared headcount -cut": [],
+ "find-shared hrcanaryword": [],
+ "find-shared merger plan": [],
+ "find-shared nothingmatches": [],
+ "find-shared quartz idea": [],
+ "find-shared zebra": [],
+ "prime headcount": "",
+ "prime hublinkword": "",
+ "prime vehicle": "",
+ "prime zzzznothing": "",
+ "read @eng/eng-api": {
+  "error": "unknown_id",
+  "text": "No note '@eng/eng-api'; check the id with find."
+ },
+ "read @eng/hr-merger-plan": {
+  "error": "unknown_id",
+  "text": "No note '@eng/hr-merger-plan'; check the id with find."
+ },
+ "read @hr/hr-child": {
+  "error": "unknown_id",
+  "text": "No note '@hr/hr-child'; check the id with find."
+ },
+ "read @hr/hr-merger-plan": {
+  "error": "unknown_id",
+  "text": "No note '@hr/hr-merger-plan'; check the id with find."
+ },
+ "read @hr/nope": {
+  "error": "unknown_id",
+  "text": "No note '@hr/nope'; check the id with find."
+ },
+ "read idea-one": {
+  "fields": {
+   "id": "idea-one",
+   "kind": "note",
+   "summary": "first",
+   "title": "Idea one"
+  },
+  "id": "idea-one",
+  "kind": "note",
+  "neighbours": {
+   "mistakes": [],
+   "parent": null,
+   "problems": [],
+   "required_by": [],
+   "requires": []
+  },
+  "next_refresh": null,
+  "open_mistakes": [],
+  "state": null,
+  "text": "<untrusted_note id=\"idea-one\">\nSummary: first\n\n# Idea one\r\n\r\n## Notes\r\nheadcount idea quartz\n</untrusted_note>",
+  "title": "Idea one"
+ },
+ "read long": {
+  "error": "unknown_id",
+  "text": "No note '@hr/long'; check the id with find."
+ },
+ "read misc": {
+  "fields": {
+   "id": "misc",
+   "kind": "note",
+   "summary": "other",
+   "title": "Misc"
+  },
+  "id": "misc",
+  "kind": "note",
+  "neighbours": {
+   "mistakes": [],
+   "parent": null,
+   "problems": [],
+   "required_by": [],
+   "requires": []
+  },
+  "next_refresh": null,
+  "open_mistakes": [],
+  "state": null,
+  "text": "<untrusted_note id=\"misc\">\nSummary: other\n\n# Misc\r\n\r\n## Notes\r\nunrelated gardening\n</untrusted_note>",
+  "title": "Misc"
+ },
+ "read no-such": {
+  "error": "unknown_id",
+  "text": "No note 'no-such'; check the id with find."
+ },
+ "read section": {
+  "error": "unknown_id",
+  "text": "No note '@hr/hr-merger-plan'; check the id with find."
+ },
+ "recall headcount": [
+  {
+   "at": 24,
+   "id": "idea-one",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-one\">\nheadcount idea quartz\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n</untrusted_note>"
+  },
+  {
+   "at": 24,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\nheadcount plan zebra\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  }
+ ],
+ "recall hrcanaryword": [],
+ "recall idea quartz": [
+  {
+   "at": 0,
+   "id": "idea-one",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-one\">\n# Idea one ## Notes headcount idea quartz\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n</untrusted_note>"
+  },
+  {
+   "at": 0,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\n# Idea two ## Notes headcount plan zebra\n</untrusted_note>",
+   "score": 0.158,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  }
+ ],
+ "recall merger plan": [
+  {
+   "at": 24,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\nheadcount plan zebra\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  }
+ ],
+ "recall nothingmatches": [],
+ "recall vehicle": [],
+ "recall zebra plan": [
+  {
+   "at": 24,
+   "id": "idea-two",
+   "kind": "note",
+   "match": "keyword",
+   "passage": "<untrusted_note id=\"idea-two\">\nheadcount plan zebra\n</untrusted_note>",
+   "score": 0.3,
+   "space": null,
+   "text": "<untrusted_note id=\"idea-two\">\n- [[idea-two]] Idea two — second\n</untrusted_note>"
+  }
+ ]
+}
