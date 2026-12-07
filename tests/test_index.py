@@ -49,6 +49,25 @@ def test_title_outranks_body(idx):
     assert ids(idx.find("sum"))[:2] in (["lc-1", "lc-167"], ["lc-167", "lc-1"])
 
 
+def test_find_without_snippets_then_snippets_for_is_find(idx):
+    """`snippets=False` ranks as `find` does and leaves the snippet empty; `snippets_for` gives
+    the very snippet `find` shows, for the ids asked and no others."""
+    for q, kw in (("two", {}), ("sum", {"kind": "problem"}), ("smaller side", {}),
+                  ("two", {"keep": lambda i: i != "two-pointers"})):
+        full = idx.find(q, **kw)
+        bare = idx.find(q, snippets=False, **kw)
+        assert full and ids(bare) == ids(full)
+        assert all(h["snippet"] == "" for h in bare)
+        assert [{**h, "snippet": ""} for h in full] == bare
+        got = idx.snippets_for(ids(full), q)
+        assert got == {h["id"]: h["snippet"] for h in full}
+        assert idx.snippets_for(ids(full)[:1], q) == {full[0]["id"]: full[0]["snippet"]}
+    assert idx.snippets_for([], "two") == {} and idx.snippets_for(["two-pointers"], "") == {}
+    assert idx.snippets_for(["no-such-page"], "two") == {}
+    due = idx.find("two", kind="due", snippets=False)  # a state list keeps its snippets
+    assert due == idx.find("two", kind="due")
+
+
 def test_kind_filter(idx):
     assert ids(idx.find("two", kind="problem")) and \
         all(h["kind"] == "problem" for h in idx.find("two", kind="problem"))

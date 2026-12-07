@@ -300,6 +300,15 @@ def _rest(body: str, cut: int) -> str:
                if heads else "]"))
 
 
+def _shown(snippet: str, summary, query: str) -> str:
+    """A raw `SNIP` as a hit shows it. A snippet with no marked word is a body cut with no match:
+    when the summary holds a query word (the page was found by it), show the summary instead."""
+    if snippet and SNIP_MARK not in snippet and summary and any(
+            w.casefold() in str(summary).casefold() for w in re.findall(r"\w+", query)):
+        snippet = str(summary)
+    return snippet.replace(SNIP_MARK, "").replace("\x02", "")
+
+
 def _one_line(text: str, n: int = SNIPPET) -> str:
     s = " ".join(text.split())
     if len(s) <= n:
@@ -739,12 +748,7 @@ class Index:
     def _hit(self, id: str, kind: str, title: str, snippet: str, query: str = "") -> dict:
         state = self._state(id) if kind == "concept" else None
         summary = self._notes[id]["fields"].get("summary")
-        # a snippet with no marked word is a body cut with no match: when the summary holds a
-        # query word (the page was found by it), show the summary instead
-        if snippet and SNIP_MARK not in snippet and summary and any(
-                w.casefold() in str(summary).casefold() for w in re.findall(r"\w+", query)):
-            snippet = str(summary)
-        snippet = snippet.replace(SNIP_MARK, "").replace("\x02", "")
+        snippet = _shown(snippet, summary, query)
         return {"id": id, "kind": kind, "title": title,
                 **({"summary": _one_line(str(summary))} if summary else {}),
                 "state": state, "glyph": GLYPH.get(state, ""), "snippet": _one_line(snippet)}
@@ -773,9 +777,11 @@ class Index:
 
     def find(self, query: str = "", kind: str | None = None, limit: int = MAX_HITS,
              any_word: bool = False, keep=None,
-             syntax: bool = False) -> list[dict]:
+             syntax: bool = False, snippets: bool = True) -> list[dict]:
         """FTS hits, or a state list; `keep(id)` (a date or source filter) is applied before
-        the limit."""
+        the limit. `snippets=False` leaves each FTS hit's snippet empty (the SQL then cuts none,
+        which is most of its cost over many matches): `snippets_for` fills the winners in. A
+        state list keeps its snippets."""
         if not seams.allowed(self.vault.root, "read"):  # at each use: an Index may be shared
             return []
         if kind is not None and kind not in NOTE_KINDS + STATE_KINDS:
@@ -805,13 +811,39 @@ class Index:
             return []
         where = "fts MATCH ?" + (" AND kind = ?" if kind else "")
         args = (match, kind) if kind else (match,)
+        snip = SNIP if snippets else "''"
         if keep is None:
             return [self._hit(*row, query) for row in self._top(
-                f"id, kind, title, {SNIP}", where, args, limit, BM25)]
-        rows = self._q(f"SELECT id, kind, title, {SNIP} FROM fts WHERE {where}{{nw}} "
+                f"id, kind, title, {snip}", where, args, limit, BM25)]
+        rows = self._q(f"SELECT id, kind, title, {snip} FROM fts WHERE {where}{{nw}} "
                        f"ORDER BY {BM25}, id", args, "fts.id")
         return [self._hit(*row, query) for row in itertools.islice(
             (r for r in rows if keep is None or keep(r[0])), limit)]
+
+    def snippets_for(self, ids: list[str], query: str, any_word: bool = False,
+                     syntax: bool = False) -> dict[str, str]:
+        """{id: the snippet `find` shows} for these hits of the same query (they came from
+        `find(..., snippets=False)`): one SQL cut per id, by row, not per match. An id that is
+        gone, withheld or no longer a match is left out."""
+        match = fts_query(query, any_word, syntax)
+        if not (ids and match and seams.allowed(self.vault.root, "read")):
+            return {}
+        # no `_fresh`: the ids come from a find that just ran. By rowid, because a join on
+        # `p.id` makes SQLite cut a snippet from every match; `rowid IN` seeks each row.
+        marks = ",".join("?" * len(ids))
+        rowid = dict(self._q(f"SELECT rowid, id FROM pages WHERE id IN ({marks}){{nw}}", tuple(ids),
+                             "id"))
+        if not rowid:
+            return {}
+        rows = [(rowid[r], snip) for r, snip in self._q(
+            f"SELECT rowid, {SNIP} FROM fts WHERE fts MATCH ? AND rowid IN "
+            f"({','.join('?' * len(rowid))})", (match, *rowid))]
+        out = {}
+        for id, snip in rows:
+            n = self._notes.get(id)
+            if n is not None:
+                out[id] = _one_line(_shown(snip, n["fields"].get("summary"), query))
+        return out
 
     def problems(self, query: str = "", limit: int = MAX_HITS, syntax: bool = False
                  ) -> list[dict]:

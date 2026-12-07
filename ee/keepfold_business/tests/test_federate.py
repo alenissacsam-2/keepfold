@@ -415,12 +415,40 @@ def test_a_space_reached_by_a_bug_answers_nothing_for_a_view_that_leaves_it_out(
         with pytest.raises(VaultError):
             Vault(w.hr).read("note", HR_PAGE)
         assert federate.find(vb, w.ix, HR_CANARY) == []
+        assert index.find("headcount", snippets=False) == []
+        assert index.snippets_for([HR_PAGE, "hr-budget"], "headcount") == {}
     # the same Index under no caller, or with no filter registered at all: nothing either
     assert index.find("headcount") == []
+    assert index.snippets_for([HR_PAGE], "headcount") == {}
     monkeypatch.setattr(seams, "filter", lambda: None)
     with acting_raw(w, "ann"):
         assert index.find("headcount") == []
         assert semantic.search(index, "headcount")[0] == []
+
+
+def test_a_hit_the_gate_refuses_never_comes_back(w, monkeypatch):
+    """Federated find ranks without snippets and cuts them for the winners afterwards: a space
+    the access filter refuses for the caller yields no hit and no snippet, however its index was
+    reached, and the same call over the spaces it allows is unchanged."""
+    from keepfold_business import access
+    with acting(w, "ann") as va:
+        both = federate.find(va, w.ix, "headcount", personal=False)
+        assert {h["space"] for h in both} == {"hr", "eng"}
+        assert all("headcount" in h["text"] for h in both)  # the snippet was cut for each winner
+        eng_only = [h for h in both if h["space"] == "eng"]
+        allows = access.Filter.allows
+        # the filter now refuses hr's root for ann (its grant is still in her View)
+        monkeypatch.setattr(access.Filter, "allows", lambda self, root, mode, caller:
+                            root.name != "hr" and allows(self, root, mode, caller))
+        got = federate.find(va, w.ix, "headcount", personal=False)
+        assert got and {h["space"] for h in got} == {"eng"}
+        assert not any(HR_CANARY in h["text"] or "hr" in h["id"].split("/")[0] for h in got)
+        assert [h["id"] for h in got][:len(eng_only)] == [h["id"] for h in eng_only]
+        index, lock = w.ix.get(va, "eng")
+        hr_index, _ = w.ix.get(va, "hr")
+        assert hr_index.find("headcount") == []
+        assert hr_index.snippets_for(["hr-budget", HR_PAGE], "headcount") == {}
+        assert index.snippets_for(["eng-api"], "headcount")["eng-api"]
 
 
 @contextmanager

@@ -67,12 +67,17 @@ def find(view, idx, query: str, kind: str | None = None, limit: int = MAX_HITS,
     rows = []
     got = [(sid, *idx.get(view, sid)) for sid in _sources(view, personal, kind not in STATE_KINDS)]
 
+    # A word list cuts its snippets in SQL for every match, most of the cost of a find, so the
+    # spaces rank without them and only the final hits are cut (`Index.snippets_for`).
+    # A state list (personal only) comes with its snippets.
+    cut = kind not in STATE_KINDS
+
     def ask(sid, index, lock, n):
         with lock:
             if sid is PERSONAL and kind in STATE_KINDS:
                 index.day = local_day(dt.datetime.now(dt.UTC))
                 index.states = planner.current_states(index.vault, index.day, index.catalog)[0]
-            return index.find(query, kind, n, syntax=True)
+            return index.find(query, kind, n, syntax=True, snippets=not cut)
 
     # The fusion is by rank, so the best `limit` hits lie in the first ceil(limit / spaces)
     # ranks of each space unless a space has fewer: ask for that many first, and for more
@@ -84,14 +89,24 @@ def find(view, idx, query: str, kind: str | None = None, limit: int = MAX_HITS,
             break
         n = min(limit, n * 2)
     for order, ((sid, _, _), hits) in enumerate(zip(got, found, strict=True)):
-        for rank, h in enumerate(hits):
-            ref = _ref(sid, h["id"])
-            line = _line(ref, h) + (f"\n  {h['snippet']}" if h.get("snippet") else "")
-            rows.append((-1 / (RRF_K + rank + 1), order, rank, {
-                "id": ref, **{k: h[k] for k in ("kind", "state", "glyph") if k in h},
-                "space": sid, "text": _wrap(ref, line)}))
+        rows += [(-1 / (RRF_K + rank + 1), order, rank, sid, h) for rank, h in enumerate(hits)]
     rows.sort(key=lambda r: r[:3])
-    return [r[3] for r in rows[:limit]]
+    rows = rows[:limit]
+    snips: dict = {}
+    if cut:  # one cut per winner, in its own space, under that space's lock
+        for sid, index, lock in got:
+            ids = [r[4]["id"] for r in rows if r[3] == sid]
+            if ids:
+                with lock:
+                    snips[sid] = index.snippets_for(ids, query, syntax=True)
+    out = []
+    for *_, sid, h in rows:
+        ref = _ref(sid, h["id"])
+        snip = snips[sid].get(h["id"], "") if cut else h.get("snippet")
+        line = _line(ref, h) + (f"\n  {snip}" if snip else "")
+        out.append({"id": ref, **{k: h[k] for k in ("kind", "state", "glyph") if k in h},
+                    "space": sid, "text": _wrap(ref, line)})
+    return out
 
 
 # ---- recall --------------------------------------------------------------------------------------
