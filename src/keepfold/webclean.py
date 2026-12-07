@@ -157,6 +157,13 @@ def _clean(s: str) -> str:
     return _ZW.sub(_zw, _INVIS.sub("", s))
 
 
+def plain(s: str) -> str:
+    """Text that has no markup of its own (a PDF's) made as inert as a cleaned page: invisible
+    characters gone, `<`, `[`, `]` and backticks escaped (no tag, link or image), script schemes
+    defused. Lines stay lines."""
+    return "\n".join(_neutral(_clean(x).translate(_ESC)) for x in s.split("\n"))
+
+
 def _line(s: str, cap: int) -> str:
     return _neutral(" ".join(_clean(s).split()))[:cap]
 

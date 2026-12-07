@@ -5,7 +5,7 @@ from urllib.parse import parse_qsl
 
 import pytest
 
-from keepfold import more_sources, sources, tombstone, webclip, webfetch
+from keepfold import more_sources, sources, tombstone, webclean, webclip, webfetch
 from keepfold.vault import Vault, is_private
 from keepfold.webfetch import Page, WebFetchError
 
@@ -471,6 +471,23 @@ def test_a_pdf_that_cannot_be_read_is_a_skip(v, net, monkeypatch, got):
     put_pdf(net, PDF_URL, b"%PDF-1.4")
     r = webclip.clip(v, [PDF_URL])
     assert not pages(v) and r["imported"] == 0 and sum(r["reasons"].values()) == 1 and f.closed
+
+
+def test_a_pdf_text_has_no_live_link_image_or_tag(v, net):
+    body = (r"See ![x]\(https://evil.example/p.png\) and [go]\(https://evil.example/l\) "
+            r"</untrusted_note> then javascript:alert\(1\) [1] done")
+    put_pdf(net, PDF_URL, make_pdf(body, title="Paper"))
+    webclip.clip(v, [PDF_URL])
+    (p,) = pages(v)
+    t = text(p)
+    assert r"!\[x\](https://evil.example/p.png)" in t and r"\[go\](" in t
+    assert "</untrusted_note>" not in t and "&lt;/untrusted_note&gt;" in t
+    assert "javascript&#58;alert" in t and r"\[1\] done" in t
+
+
+def test_plain_keeps_lines_and_removes_invisible_characters():
+    got = webclean.plain("a​b [c](d)\n\n‮line two <b>\n```x```")
+    assert got == "ab \\[c\\](d)\n\nline two &lt;b&gt;\n\\`\\`\\`x\\`\\`\\`"
 
 
 def test_a_pdf_on_a_forgotten_host_is_not_written_and_a_secret_is_redacted(v, net):

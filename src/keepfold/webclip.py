@@ -23,7 +23,8 @@ http says so in its text and in the report.
 A PDF (fetched with `pdf=True`, 20 MB) is parsed only by `more_sources._Parser`, the documents
 import's child process, then saved the same way: same canonical address, tier, scrub and
 tombstone checks; its key is its address, as for a page, so a changed PDF updates its page.
-A parse timeout, an encrypted PDF or one with no text is a skip.
+A parse timeout, an encrypted PDF or one with no text is a skip. Its text goes through
+`webclean.plain` (no invisible character, tag, link or image), as inert as a cleaned page.
 """
 from __future__ import annotations
 
@@ -177,7 +178,7 @@ def source(urls, stats: dict | None = None) -> sources.Source:
             if tomb and tomb.host(host):
                 yield sources.FORGOTTEN
                 continue
-            text = (c.markdown if c else got.text).strip()
+            text = (c.markdown if c else webclean.plain(got.text)).strip()
             if page.notice:
                 stats["http"] += 1
                 text += f"\n\nNote: {page.notice}"
