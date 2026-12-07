@@ -24,6 +24,7 @@ import shutil
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import anyio
 import pytest
@@ -41,6 +42,7 @@ from keepfold.app import server
 from keepfold.events import EventLog, live, parse_ts
 from keepfold.mcp_server import build_server
 from keepfold.night import extract, passes
+from keepfold.night import lint as night_lint
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -309,13 +311,22 @@ def _night_extract(request, monkeypatch):
     return check(r, lambda: extract.run(Vault(r)), monkeypatch)
 
 
-NIGHT = {"file": _night_file, "extract": _night_extract}
+def _night_lint(request, monkeypatch):
+    r = request.getfixturevalue("root")  # R16: keeps house only (ledger rows), writes no event
+    return check(r, lambda: night_lint.run(SimpleNamespace(root=r), 0.0), monkeypatch,
+                 write=False)
+
+
+NIGHT = {"file": _night_file, "extract": _night_extract, "lint": _night_lint}
 
 
 @pytest.mark.gate("G20")
 @pytest.mark.parametrize("name", sorted(passes._passes))
 def test_g20_night_pass(name, request, monkeypatch):
     r = NIGHT[name](request, monkeypatch)
+    if name == "lint":
+        assert r is None  # no receipt: the pass changes no page and logs no event
+        return
     assert r["night"] and not r["toast"] and r["client"] == "Night shift"
 
 

@@ -16,7 +16,8 @@ from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.index import Index
 from keepfold.lint import lint_report, worth_a_look
-from keepfold.night import letter, passes
+from keepfold.night import letter
+from keepfold.night import lint as night_lint
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -94,12 +95,12 @@ def test_night_pass_reports_orphan_and_recorded_contradiction_not_private(root_p
     assert {f["kind"] for f in findings} >= {"orphan", "contradiction"}
     assert "secret-lonely" not in {f["id"] for f in findings}
 
-    out = passes._lint(SimpleNamespace(root=r), time.monotonic() + 30)
+    out = night_lint.run(SimpleNamespace(root=r), time.monotonic() + 30)
     assert out["orphan"] >= 1 and out["contradiction"] == 1 and out["revisit"] >= 1
-    whys = [x["why"] for x in passes.lint_rows(Vault(r))]
+    whys = [x["why"] for x in night_lint.rows(Vault(r))]
     assert whys.count("contradiction") == 1 and "orphan" in whys
     lines = {ln["id"]: ln for ln in letter.build(Vault(r))["lines"]}
     assert lines["tidy"]["n"] >= 2 and lines["revisit"]["n"] >= 1
     # a second night replaces the rows, it does not stack them
-    passes._lint(SimpleNamespace(root=r), time.monotonic() + 30)
-    assert len(passes.lint_rows(Vault(r))) == len(whys)
+    night_lint.run(SimpleNamespace(root=r), time.monotonic() + 30)
+    assert len(night_lint.rows(Vault(r))) == len(whys)

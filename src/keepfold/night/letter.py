@@ -29,7 +29,8 @@ from datetime import UTC, date, datetime, timedelta
 
 from keepfold import render, review, rollups, topics, undo
 from keepfold.events import EventLog, local_day, parse_ts
-from keepfold.night import health, ledger, passes, record
+from keepfold.night import health, ledger, record
+from keepfold.night import lint as night_lint
 
 log = logging.getLogger(__name__)
 
@@ -167,7 +168,7 @@ def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
     if problem := _problem(vault, tz):
         lines.append({"id": "problem", "n": 1, "text": problem})
     # R16: the night's lint pass, last so a full letter drops it first
-    tidy = Counter(r["why"] for r in passes.lint_rows(vault))
+    tidy = Counter(r["why"] for r in night_lint.rows(vault))
     tidy_n, again = sum(v for k, v in tidy.items() if k != "revisit"), tidy["revisit"]
     line("tidy", tidy_n, f"{_n(tidy_n, 'page')} could use tidying.")
     line("revisit", again, f"{_n(again, 'page')} worth a look again.")

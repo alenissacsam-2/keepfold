@@ -17,6 +17,7 @@ from keepfold import browse_serve, chat_import, fact_harvest, flags, rollups
 from keepfold.app import server, status, targets
 from keepfold.night import extract, health, ledger, passes
 from keepfold.night import file as night_file
+from keepfold.night import lint as night_lint
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -30,7 +31,7 @@ CALLEES = {"live_import": (server.App, "auto_import"),
            "fact_harvest": (fact_harvest, "auto"), "chat_import": (server.App, "chat_import_auto"),
            "rules_refresh": (targets, "refresh_rules"), "updates": (server.App, "update_quietly"),
            "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick"),
-           "file": (night_file, "run")}
+           "file": (night_file, "run"), "lint": (night_lint, "run")}
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
 
