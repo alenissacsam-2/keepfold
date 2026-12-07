@@ -1133,9 +1133,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         # shortcut: an old line counts as changed when held for any reason while its pair waits
         held = {old: live[new] for old, new, _, _ in claims.recorded_pairs(evs)[0].values()
                 if xray.claim(old[1]) in waits and old in live and new in live}
-        edges = self.index.db.execute(
-            "SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.dst "
-            "WHERE n.kind IN ('assessment', 'decision')").fetchall()
+        edges = self.index.edges_into_kinds(("assessment", "decision"))
         return cascade.pages(self.index._notes, edges, rows, evs, held)
 
     def _served_claims(self, events: list[dict] | None = None) -> dict:

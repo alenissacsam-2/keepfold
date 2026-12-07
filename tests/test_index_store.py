@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import FIXTURES
+from conftest import FIXTURES, write_snapshot
 
 from keepfold import index_cols, index_store, tombstone
 from keepfold import vault as vault_mod
@@ -96,7 +96,13 @@ def bench_vault(tmp_path) -> Path:
                                                   / "bench_search.py")
     b = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(b)
-    return b.make_vault(tmp_path / "bench", b.load("docs.jsonl")).vault.root
+    idx = b.make_vault(tmp_path / "bench", b.load("docs.jsonl"))
+    root = idx.vault.root
+    idx._store.release()  # the vault is wanted as pages only: no index.db, no registered store
+    for p in (root / ".keepfold").glob("index.db*"):
+        p.unlink()
+    index_store._REGISTRY.pop(index_store._identity(root), None)
+    return root
 
 
 def aged(root: Path) -> None:
@@ -181,8 +187,7 @@ def test_bm25_identical_to_memory_index(src, tmp_path, mk):
         if "hnames" in q:  # Han terms search fts's own columns
             continue
         pq = f"{{names body}} : ({q})"
-        a = idx.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ? "
-                           f"ORDER BY {PHON_BM25}, id", (pq,)).fetchall()
+        a = sorted(idx.phon_match(pq), key=lambda r: (r[1], r[0]))  # phon holds no ids: a view
         b = st.db.execute(f"SELECT p.id, {PHON_BM25} FROM phon JOIN pages p ON p.rowid = "
                           f"phon.rowid WHERE phon MATCH ? ORDER BY {PHON_BM25}, p.id",
                           (pq,)).fetchall()
@@ -508,8 +513,8 @@ def test_import_from_snapshot_no_parse(tmp_path, mk, monkeypatch):
     root = bench_vault(tmp_path)
     aged(root)
     v = Vault(root)
-    idx = Index(v, Catalog.load(v))
-    idx.save_snapshot()
+    idx = Index(v, Catalog.load(v), save=False)  # a store of its own: the folder has no index.db
+    write_snapshot(v)
     snap = root / SNAPSHOT
     assert snap.is_file()
     want = {i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in idx._notes.items()}
@@ -533,7 +538,7 @@ def test_import_skips_pages_whose_stat_moved_and_parses_only_those(tmp_path, mk)
     root = bench_vault(tmp_path)
     aged(root)
     v = Vault(root)
-    Index(v, Catalog.load(v)).save_snapshot()
+    write_snapshot(v)
     victim = next((root / "notes").glob("*.md"))
     victim.write_bytes(victim.read_bytes() + b"\nnewlyaddedtoken\n")
     t = time.time_ns() - 3000 * 10**9

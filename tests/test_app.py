@@ -246,7 +246,9 @@ def test_get_never_changes_anything(app, vault, home, fakes):
     after = snapshot(home, vault)
     # /api/home lays the brain out once and keeps it there, and stores the blob it drew and
     # its build's memo for the next start: view caches, as the dashboard's
-    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json"):
+    # and the search index (R71), a cache: index.db, its -wal and -shm
+    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json", "index.db",
+                 "index.db-wal", "index.db-shm"):
         after.pop(str(vault / ".keepfold" / name), None)
     assert after == before
     assert app.jobs.cur is None and not app.stop.is_set()

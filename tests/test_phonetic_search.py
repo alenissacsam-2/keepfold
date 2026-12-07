@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from keepfold import semantic
 from keepfold.catalog import Catalog
 from keepfold.cli import app
-from keepfold.index import PHON_BM25, Index
+from keepfold.index import Index
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -130,7 +130,7 @@ def test_a_page_meets_each_skeleton_once(variants):
     note(variants, "notes/dinner.md", 'title: "Dinner"\n', "# Dinner\n\nKozhikode biryani.")
     idx = index(variants)
     [(p, w)] = semantic._phon_terms(idx, "बिरयानी")
-    phon = dict(idx.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", (p,)))
+    phon = dict(idx.phon_match(p))
     phw = dict(idx.phw(w))
     assert set(phon) == {"biryani"} and set(phw) == {"biryani", "dinner"}
     ph = semantic._phonetic(idx, "बिरयानी")

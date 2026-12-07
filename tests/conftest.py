@@ -569,3 +569,15 @@ def note(root, rel, front, body):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(f"---\n{front}---\n{body}\n", encoding="utf-8")
     return p
+
+def write_snapshot(vault, catalog=None) -> None:
+    """`.keepfold/index-snapshot.json` as the in-memory index used to write it, for the tests of
+    what still reads that file (the hooks, the dashboard, the store's one-time import). Built
+    from an index with a store of its own, so the folder gets no index.db from this."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    idx = Index(vault, catalog or Catalog.load(vault), save=False)
+    idx.save = True  # only for the file: its store is private, in memory
+    idx.save_snapshot()
+    idx.close()

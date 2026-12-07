@@ -630,7 +630,8 @@ def test_default_hides_browsing_from_claude(vault, browsers):
     after = files(vault)
     changed = {p for p in after.keys() | before.keys() if before.get(p) != after.get(p)}
     changed -= {".keepfold/vectors.db", ".keepfold/vectors.db-wal",  # the notes' embedding cache,
-                ".keepfold/vectors.db-shm"}                         # from the hubs only
+                ".keepfold/vectors.db-shm", ".keepfold/index.db",     # from the hubs only; the
+                ".keepfold/index.db-wal", ".keepfold/index.db-shm"}  # search index (R71)
     changed -= {p for p in changed if p.startswith(".keepfold/vectors/")}  # its mapped file
     changed.discard(".gitignore")  # C3: the run adds the private-pages ignore line once
     assert changed and all(p.startswith(("browse/private/", ".keepfold/browse/"))
@@ -1446,7 +1447,7 @@ def test_cli_import_dry_run_writes_nothing(vault, machine):
 def test_a_dry_run_with_a_search_model_writes_nothing(vault, browsers):
     """The topic hubs embed their members' heads; a dry run must not save those vectors."""
     stamp = lambda: {p: (b, (vault / p).stat().st_mtime_ns)  # noqa: E731
-                     for p, b in files(vault).items()}
+                     for p, b in files(vault).items() if not p.startswith(".keepfold/index.db")}
     before = stamp()
     r = run_import(vault, browsers, dry_run=True)
     assert r["dry_run"] and r["kept"]  # hubs were embedded and visits placed

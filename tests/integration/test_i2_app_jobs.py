@@ -117,7 +117,8 @@ def test_auth_and_get_changes_nothing(app, vault, home):
     after = _tree(vault, home)
     # /api/home lays the brain out once and keeps it there, and stores the blob it drew and
     # its build's memo for the next start: view caches, as the dashboard's
-    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json"):
+    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json", "index.db",
+                 "index.db-wal", "index.db-shm"):  # and the search index, a cache (R71)
         after.pop(str(vault / ".keepfold" / name), None)
     assert after == before
 

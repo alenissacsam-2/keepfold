@@ -368,7 +368,7 @@ class _Pass:
         self.vault, self.runner, self.embed, self.dry, self.now = vault, runner, embed, dry_run, now
         self.evlog = EventLog(vault)
         self.catalog = Catalog.load(vault)
-        self.index = Index(vault, self.catalog)
+        self.index = Index(vault, self.catalog, save=not dry_run)  # a dry run writes nothing
         self.hide = planner.hidden(vault, self.catalog)
         self.link = Linker(vault, self.catalog, self.index, self.hide, embed)
         evs = live(self.evlog.iter_events())

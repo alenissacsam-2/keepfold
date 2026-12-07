@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from conftest import write_snapshot
 
 from keepfold.catalog import Catalog
 from keepfold.index import READ_CAP_CHARS, Index, fts_query
@@ -266,21 +267,22 @@ def test_a_page_deleted_between_the_scan_and_its_read_is_skipped(vault, idx, mon
     kept.write_text(kept.read_text(encoding="utf-8") + "- Quokka trick.\n", encoding="utf-8")
     for p in (gone, kept):
         _bump(p)
-    real = Index._scan
+    from keepfold.index_store import IndexStore
+    real = IndexStore._scan
 
     def scan_then_delete(self):
         out = real(self)
         gone.unlink()
         return out
 
-    monkeypatch.setattr(Index, "_scan", scan_then_delete)
+    monkeypatch.setattr(IndexStore, "_scan", scan_then_delete)
     idx.refresh()
-    monkeypatch.setattr(Index, "_scan", real)
+    monkeypatch.setattr(IndexStore, "_scan", real)
     assert ids(idx.find("quokka")) == ["lc-167"]
     assert idx.find("zebra") == [] and idx.find("hash") == []
     with pytest.raises(VaultError):
         idx.read("lc-1")
-    assert idx.refresh() == 1 and idx.refresh() == 0
+    assert idx.refresh() == 0  # the store dropped the gone page at once, no stale stat
 
 
 @pytest.mark.parametrize("flag", ["true", "yes", '"True"', "on", "1"])
@@ -377,13 +379,13 @@ def test_an_alias_finds_any_page_kind_as_its_title_does(vault):
     assert idx.find("Zorbina") == []
 
 
-def test_aliases_hold_after_a_snapshot_load(vault):
-    """The snapshot keeps every front-matter field, so aliases need no snapshot schema bump:
-    an index loaded from it finds them as a parsed one does."""
+def test_aliases_hold_after_a_start_from_the_store(vault, monkeypatch):
+    """The store keeps every front-matter field, so an index opened from it finds the aliases
+    as a parsed one does."""
     _aliased(vault)
-    Index(vault, Catalog.load(vault)).save_snapshot()
+    Index(vault, Catalog.load(vault))._store.release()  # a new process: the file is opened again
+    monkeypatch.setattr(Vault, "_parse", lambda *a: pytest.fail("a page was parsed"))
     idx = Index(vault, Catalog.load(vault))
-    assert idx._parsed == 0  # every page came from the snapshot
     assert ids(idx.find("Keepfold"))[0] == "k-graph"
     assert ids(idx.find("NWTU"))[0] == "northwest-tech"
     assert idx.find("Zorblax") == []
@@ -407,7 +409,7 @@ def test_a_cold_hidden_walk_reads_the_snapshot_and_hides_the_same(vault, monkeyp
     _page(vault, "mistakes/m-private.md", 'private: true\nconcepts: ["[[two-pointers]]"]\n', "x")
     _page(vault, "mistakes/m-secret.md", 'concepts: ["[[secret-diary]]"]\n', "x")
     cat = Catalog.load(vault)
-    Index(vault, cat).save_snapshot()
+    write_snapshot(vault, cat)
     kinds = ("domain", "area", "concept", "mistake")
     monkeypatch.setattr(vault_mod, "_PARSED", {})
     want = planner.hidden(vault, cat)  # every note YAML-parsed
@@ -486,83 +488,30 @@ def test_pointed_and_unpointed_arabic_and_hebrew_find_each_other(vault):
         assert set(ids(idx.find("".join(map(chr, pointed[word]))))) == both
 
 
-def _phon(idx):
-    with idx._phw_lock:
-        idx._fill_phw()
-    return [idx.db.execute(f"SELECT id, {c} FROM {t} ORDER BY id").fetchall()
-            for t, c in (("phon", "names, body, latin"), ("phw", "words"))]
-
-
-def test_a_snapshot_load_reuses_its_folds_until_the_fold_code_changes(vault, monkeypatch):
-    """The snapshot keeps each page's translit.columns under a stamp of the code that folds
-    them: a load from it skips the folds (most of a start's time) and fills phon and phw as a
-    parse does; another stamp, or a snapshot without them, folds again."""
-    from keepfold import index, translit
-    parsed = _indic(vault)
-    parsed.save_snapshot()
-    want = _phon(parsed)
-    assert want[1] and json.loads((vault.root / index.SNAPSHOT).read_text("utf-8"))["phon"][
-        "stamp"] == index._folds()
-    real, calls = translit.columns, []
-    monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
-    idx = Index(vault, Catalog.load(vault))
-    assert idx._parsed == 0 and calls == [] and _phon(idx) == want
-    assert ids(idx.find("इतिहास")) == ["bharat"]
-    monkeypatch.setattr(index, "_folds", lambda: "other code")
-    idx = Index(vault, Catalog.load(vault))
-    assert idx._parsed == 0 and len(calls) == len(idx._notes) and _phon(idx) == want
-    snap = json.loads((vault.root / index.SNAPSHOT).read_text("utf-8"))
-    del snap["phon"]  # as 0.8.0 wrote it
-    (vault.root / index.SNAPSHOT).write_text(json.dumps(snap), "utf-8")
-    calls.clear()
-    idx = Index(vault, Catalog.load(vault))
-    assert idx._parsed == 0 and len(calls) == len(idx._notes) and _phon(idx) == want
-    # an edited page folds its new text; the others keep theirs
-    monkeypatch.undo()
-    Index(vault, Catalog.load(vault)).save_snapshot()
-    vault.create_note("note", "kela2", {"title": "Fruit 2"}, "# x\nकेले\n")
-    monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
-    calls.clear()
-    idx = Index(vault, Catalog.load(vault))
-    assert len(calls) == 1 and idx._parsed == 1
-
-
-def test_phw_fills_on_the_first_query_that_needs_it_and_finds_the_same_pages(vault):
-    """A start leaves `phw` empty until a phonetic query needs it (a Latin word fts lacks);
-    that query and the next find what an index with phw filled up front finds, from a parse
-    or the snapshot, and a page dropped before the fill never gets its row."""
+def test_phonetic_rows_are_filled_at_the_write_and_a_dropped_page_loses_them(vault):
+    """`phon` and `phw` rows are written with the page (the store has no lazy fill): a Latin
+    word the full-text index lacks finds the same pages from a parse and from a start from the
+    store, and a page dropped leaves no row behind."""
     from keepfold import semantic
     vault.create_note("note", "dinner", {"title": "Dinner"}, "# x\nKozhikode biryani.\n")
-    eager = _indic(vault)
-    parsed = Index(vault, Catalog.load(vault))
-    eager.save_snapshot()
-    snap = Index(vault, Catalog.load(vault))
-    assert parsed._parsed and not snap._parsed
-    with eager._phw_lock:
-        eager._fill_phw()
-    want = [semantic._phonetic(eager, "biriyani"), semantic._cover(eager, "biriyani", True)]
+    parsed = _indic(vault)
+    want = [semantic._phonetic(parsed, "biriyani"), semantic._cover(parsed, "biriyani", True)]
     assert {"dinner", "biriyani"} <= set(want[0])  # by phw and by phon
-    for idx in (parsed, snap):
-        rows = idx.db.execute("SELECT count(*) FROM phw").fetchone()[0]
-        assert rows == 0 and idx._phw_todo
-        assert semantic._phonetic(idx, "visit") == semantic._phonetic(eager, "visit")
-        assert idx._phw_todo  # a Latin word fts has never reads phw, so never fills it
-        got = [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)]
-        assert got == want and not idx._phw_todo
-        assert [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)
-                ] == want and _phon(idx) == _phon(eager)
+    assert semantic._phonetic(parsed, "visit") == {}  # a Latin word fts has: phw is not read
+    parsed._store.release()  # a new process: the file is opened again
     idx = Index(vault, Catalog.load(vault))
+    got = [semantic._phonetic(idx, "biriyani"), semantic._cover(idx, "biriyani", True)]
+    assert got == want
     (vault.root / "notes" / "dinner.md").unlink()
     assert idx.refresh() == 1 and "dinner" not in semantic._phonetic(idx, "biriyani")
-    assert idx.db.execute("SELECT count(*) FROM phw WHERE id = 'dinner'").fetchone()[0] == 0
+    assert idx.phw_match('"biryani"') == [] or "dinner" not in idx.phw_match('"biryani"')
 
 
-def test_a_snapshot_from_before_the_tokenizer_change_indexes_with_the_new_one(vault):
-    """The FTS table is in memory and filled afresh in each process; the snapshot keeps raw note
-    text (no tokens), so one written by the old tokenizer's build needs no rebuild or bump."""
-    _indic(vault).save_snapshot()
+def test_the_store_indexes_indic_with_the_marks_tokenizer(vault):
+    """The FTS table is made with the tokenizer that keeps a script's combining marks inside a
+    word; a start from the store (no parse) finds the same pages."""
+    _indic(vault)._store.release()
     idx = Index(vault, Catalog.load(vault))
-    assert idx._parsed == 0  # every page came from the snapshot
     sql = idx.db.execute("SELECT sql FROM sqlite_master WHERE name = 'fts'").fetchone()[0]
     assert "tokenchars" in sql
     assert idx.find("काल") == [] and ids(idx.find("इतिहास")) == ["bharat"]

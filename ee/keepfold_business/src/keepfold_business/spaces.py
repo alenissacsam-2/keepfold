@@ -131,9 +131,10 @@ def mark_team_root(root) -> None:
 def _remove_vault(path: Path) -> None:
     """Compact every SQLite store of the vault (so no freed page or WAL frame outlives the
     folder), then remove it. A Windows sharing error is retried."""
-    from keepfold import forget
+    from keepfold import forget, index_store
     if not path.is_dir():
         return
+    index_store.release_root(path)  # an open search index file keeps a Windows folder
     for p in sorted((path / ".keepfold").rglob("*")):
         if p.suffix in (".db", ".sqlite") and p.is_file():
             forget._compact(p)
@@ -222,7 +223,7 @@ class Indexes:
         if slot is not None:
             with slot.lock:
                 if slot.index is not None:
-                    slot.index.db.close()
+                    slot.index.close()
                     slot.index = None
 
 

@@ -304,8 +304,7 @@ def status(index, t, stack, events, today: str, since: str | None = None) -> dic
            and (since is None or str(e.get("day", "")) >= since)]
     ids = {i for i, n in index._notes.items() if is_chat(n)}
     concepts = {i for i, n in index._notes.items() if n["kind"] == "concept"}
-    bridged = {s for s, d in index.db.execute("SELECT src, dst FROM edges")
-               if s in t.parent and d in concepts}
+    bridged = {s for s, d in index.edge_pairs() if s in t.parent and d in concepts}
     out: dict = {"chats": len(ids), "harvested": len(done & ids), "placement": None,
                  "hubs": len(t.parent), "bridged_hubs": len(bridged),
                  "waiting": len(unconfirmed(index.vault, today)[0])}

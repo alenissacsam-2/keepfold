@@ -2,7 +2,6 @@
 inside a search, the snapshot saved once its phon rows were folded again, folds kept per index
 generation, one query vector per text, and the model kept while the app's window is open."""
 
-import json
 import shutil
 import threading
 from pathlib import Path
@@ -10,7 +9,6 @@ from pathlib import Path
 import pytest
 from conftest import FakeEmbed, note
 
-from keepfold import index as index_mod
 from keepfold import semantic, translit
 from keepfold.catalog import Catalog
 from keepfold.index import Index
@@ -54,19 +52,13 @@ def test_a_search_embeds_no_page_and_the_background_fill_does(vault, monkeypatch
     assert semantic.search_vectors(idx, fake, 4) is semantic.search_vectors(idx, fake, 4)
 
 
-def test_a_snapshot_without_phon_rows_is_saved_with_them_once(vault, monkeypatch):
-    Index(vault, Catalog.load(vault)).save_snapshot()
-    snap = json.loads((vault.root / index_mod.SNAPSHOT).read_text("utf-8"))
-    del snap["phon"]  # as 0.8.0 wrote it
-    (vault.root / index_mod.SNAPSHOT).write_text(json.dumps(snap), "utf-8")
+def test_a_start_from_the_store_folds_nothing(vault, monkeypatch):
+    first = Index(vault, Catalog.load(vault))
+    first._store.release()  # a new process: the file is opened again
     real, calls = translit.columns, []
     monkeypatch.setattr(translit, "columns", lambda *a: calls.append(a) or real(*a))
     idx = Index(vault, Catalog.load(vault))
-    assert idx._parsed == 0 < len(calls)  # fewer than SNAPSHOT_MIN files, saved all the same
-    assert json.loads((vault.root / index_mod.SNAPSHOT).read_text("utf-8"))["phon"]["rows"]
-    calls.clear()
-    Index(vault, Catalog.load(vault))
-    assert calls == []  # the next process folds nothing
+    assert calls == [] and idx.find("two pointers")
 
 
 def test_folds_over_the_pages_are_kept_until_a_page_changes(vault):

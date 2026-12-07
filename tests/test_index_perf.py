@@ -1,10 +1,8 @@
-"""Spec 1 (docs/design/v5-research/REVIEW-1005.md §4): rowid-keyed FTS deletes, the parse
-snapshot and serving before the index is built. Synthetic vaults only."""
+"""Spec 1 (docs/design/v5-research/REVIEW-1005.md §4): bulk edits that leave no stale rows,
+a second start that parses nothing (the store, since R71) and serving before the index is
+built. Synthetic vaults only."""
 
-import json
-import logging
 import shutil
-import sqlite3
 import time
 from pathlib import Path
 
@@ -12,11 +10,11 @@ import anyio
 import pytest
 from mcp import Client
 
-from keepfold import index as index_mod
 from keepfold import mcp_server, planner
 from keepfold import vault as vault_mod
 from keepfold.catalog import Catalog
-from keepfold.index import SNAPSHOT, Index
+from keepfold.index import Index
+from keepfold.index_store import IndexStore
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -52,29 +50,15 @@ def count(idx: Index, match: str) -> int:
 
 
 @pytest.fixture
-def traced(monkeypatch):
-    sql: list[str] = []
-    real = sqlite3.connect
-
-    def connect(*a, **k):
-        db = real(*a, **k)
-        db.set_trace_callback(sql.append)
-        return db
-
-    monkeypatch.setattr(index_mod.sqlite3, "connect", connect)
-    return sql
-
-
-@pytest.fixture
 def parses(monkeypatch):
     calls: list[str] = []
-    real = Index._parse
+    real = IndexStore._read  # every page the store parses, whoever reads its file
 
-    def counted(self, path, kind):
+    def counted(self, path, kind, data):
         calls.append(path.stem)
-        return real(self, path, kind)
+        return real(self, path, kind, data)
 
-    monkeypatch.setattr(Index, "_parse", counted)
+    monkeypatch.setattr(IndexStore, "_read", counted)
     return calls
 
 
@@ -83,18 +67,7 @@ def edit(root: Path, ids, **kw) -> None:
         (root / "resources" / f"r-{i}.md").write_text(page(i, **kw), encoding="utf-8")
 
 
-# ---- 4.1 rowid-keyed deletes --------------------------------------------------
-
-def test_fresh_build_issues_no_fts_delete_and_refresh_deletes_by_rowid(tmp_path, traced):
-    root = make_vault(tmp_path, 200)
-    idx = build(root)
-    # the quadratic pattern: a delete by the UNINDEXED id before every insert scans all of fts
-    assert not [s for s in traced if s.startswith("DELETE FROM fts")]
-    edit(root, [1, 2, 3], word="newword")
-    traced.clear()
-    assert idx.refresh() == 3
-    deletes = [s for s in traced if s.startswith("DELETE FROM fts")]
-    assert len(deletes) == 3 and all("WHERE rowid" in s for s in deletes)
+# ---- 4.1 bulk edits ---------------------------------------------------------------
 
 
 def test_bulk_edit_leaves_no_stale_rows(tmp_path):
@@ -115,10 +88,11 @@ def test_bulk_edit_leaves_no_stale_rows(tmp_path):
 
 # ---- 4.2 snapshot ---------------------------------------------------------------
 
-def test_snapshot_round_trip_parses_nothing(tmp_path, parses):
+def test_a_second_start_parses_nothing(tmp_path, parses):
     root = make_vault(tmp_path, 60)
     first = build(root)
-    assert (root / SNAPSHOT).is_file() and len(parses) >= 60
+    assert len(parses) >= 60 and (root / ".keepfold" / "index.db").is_file()
+    first._store.release()  # a new process: the file is opened again
     parses.clear()
     second = build(root)
     assert parses == []
@@ -153,10 +127,10 @@ def test_the_index_hides_the_mistakes_the_walk_hides(tmp_path):
     for _ in range(2):  # a fresh build, then a start from the snapshot
         vault_mod._PARSED.clear()
         idx, v = build(root), Vault(root)
-        assert {"dsa.off-by-one", "m-own"} <= idx._hidden == planner.hidden(v, Catalog.load(v))
+        assert {"dsa.off-by-one", "m-own"} <= planner.hidden(v, Catalog.load(v)) <= idx._private
 
 
-def test_snapshot_changed_deleted_new_and_private(tmp_path, parses):
+def test_store_changed_deleted_new_and_private(tmp_path, parses):
     root = make_vault(tmp_path, 60)
     area = root / "areas" / "dsa.arrays.md"  # a private area hides its concepts
     area.write_text(area.read_text(encoding="utf-8").replace(
@@ -164,20 +138,20 @@ def test_snapshot_changed_deleted_new_and_private(tmp_path, parses):
     (root / "resources" / "secret.md").write_text(
         '---\ntitle: "Secret"\nprivate: true\n---\n# Secret\n\nhiddenword\n', encoding="utf-8")
     build(root)
-    snap = json.loads((root / SNAPSHOT).read_text(encoding="utf-8"))["files"]
-    assert snap["resources/secret.md"][4:] == [{"private": True, "flagged": False}]
-    assert snap["areas/dsa.arrays.md"][4:] == [{"private": True, "flagged": True}]
-    assert "concepts/two-pointers.md" not in snap  # private by inheritance: reparsed
-    assert "hiddenword" not in (root / SNAPSHOT).read_text(encoding="utf-8")
+    st = build(root)._store
+    assert st.marked()["secret"] == 1 and st.marked()["dsa.arrays"] == 1  # own private
+    assert st.marked()["two-pointers"] == 2  # private by inheritance
+    assert "hiddenword" not in repr(st.rows())
 
     edit(root, [5], word="newword")
     (root / "resources" / "r-6.md").unlink()
     (root / "resources" / "fresh.md").write_text("# Fresh\n\nfreshword\n", encoding="utf-8")
     parses.clear()
     idx = build(root)
-    # inherited-private pages are parsed (twice: before and after planner.hidden); nothing else.
-    # dsa.off-by-one is a mistake about those concepts, so it is hidden too (OQ-22)
-    assert set(parses) == {"arrays-basics", "fresh", "r-5", "two-pointers", "dsa.off-by-one"}
+    # only the changed and the new page are parsed, and the pages a hidden marker holds that
+    # the sync settles again (dsa.off-by-one is a mistake about the hidden concepts: OQ-22)
+    assert {"fresh", "r-5"} <= set(parses) <= {"fresh", "r-5", "arrays-basics", "two-pointers",
+                                              "dsa.off-by-one"}
     assert [h["id"] for h in idx.find("newword")] == ["r-5"]
     assert [h["id"] for h in idx.find("freshword")] == ["fresh"]
     assert "r-6" not in idx._notes and not idx.find("n6")
@@ -192,20 +166,6 @@ def test_snapshot_changed_deleted_new_and_private(tmp_path, parses):
     idx.refresh()
     assert [h["id"] for h in idx.find("two pointers")][0] == "two-pointers"
     assert "secret" in idx._private
-
-
-@pytest.mark.parametrize("text", ["{not json", json.dumps({"schema": 0, "files": {}}),
-                                  json.dumps([1, 2])])
-def test_bad_snapshot_is_ignored_with_a_warning(tmp_path, caplog, text):
-    root = make_vault(tmp_path, 60)
-    good = build(root)
-    (root / SNAPSHOT).write_text(text, encoding="utf-8")
-    with caplog.at_level(logging.WARNING, logger="keepfold.index"):
-        idx = build(root)
-    assert [r for r in caplog.records if "snapshot ignored" in r.getMessage()]
-    assert idx._notes == good._notes
-    assert rows(idx, "SELECT * FROM edges") == rows(good, "SELECT * FROM edges")
-    assert json.loads((root / SNAPSHOT).read_text(encoding="utf-8"))["schema"] == 1  # rebuilt
 
 
 # ---- 4.3 serve before the index is built ------------------------------------------

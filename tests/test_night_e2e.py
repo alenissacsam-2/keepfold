@@ -53,10 +53,11 @@ def snap(r, *parts) -> dict:
 
 
 def state(r) -> dict:
-    """Every file but .git, the lock files and the vectors cache, as bytes."""
+    """Every file but .git, the lock files and the caches (vectors, the search index), as bytes."""
     return {p.relative_to(r).as_posix(): p.read_bytes() for p in r.rglob("*") if p.is_file()
             and ".git" not in p.relative_to(r).parts and p.suffix != ".lock"
-            and p.name != "vectors.db" and p.suffix != ".f16"}  # the mapped vector files
+            and p.name != "vectors.db" and p.suffix != ".f16"  # the mapped vector files
+            and not p.name.startswith("index.db")}
 
 
 @pytest.fixture

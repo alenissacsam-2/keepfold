@@ -281,7 +281,23 @@ def _golden(world: str, withhold: str) -> Path:
     return GOLD / f"{world}-{withhold}.json"
 
 
-def _check(world, withhold, rec: Rec):
+# What a ranking decides: a profiled client's results come from the shared index, whose BM25
+# statistics count every page, so their order and top-k can move a little; the candidates (every
+# page a query finds) and everything that is not a ranking are exact.
+SOFT = ("find:", "title:", "related:", "kw:", "ph:", "says:", "recall:", "recall-hop:")
+FULL = ("kw:", "ph:")
+
+
+def _names(v) -> list[str]:
+    """The page ids a ranked surface names, in its order."""
+    if isinstance(v, str):
+        return [v]
+    if isinstance(v, dict):
+        return [v["id"]] if "id" in v else []
+    return [i for x in v for i in _names(x)]
+
+
+def _check(world, withhold, rec: Rec, held: frozenset = frozenset()):
     path = _golden(world, withhold)
     if WRITE:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -290,26 +306,50 @@ def _check(world, withhold, rec: Rec):
         return
     gold = json.loads(path.read_text("utf-8"))
     got = json.loads(json.dumps(rec.ids, ensure_ascii=False))  # tuples to lists
-    bad = [k for k in gold["ids"] if gold["ids"][k] != got.get(k)] \
-        + [k for k in got if k not in gold["ids"]]
-    assert not bad, f"{world}/{withhold}: {len(bad)} surfaces differ, first: {bad[:5]}"
+    for k in gold["ids"]:  # the old edge lists named a withheld page, which every caller dropped
+        if k.startswith(("edges:", "neighbours:", "harvest")):
+            gold["ids"][k] = [e for e in gold["ids"][k] if not held & set(e)]
+    soft = withhold != "none"
+    keys = set(gold["ids"]) | set(got)
+    bad = [k for k in sorted(keys) if gold["ids"].get(k) != got.get(k)
+           and not (soft and k.startswith(SOFT))]
+    assert not bad, f"{world}/{withhold}: {len(bad)} surfaces differ, first: {bad[:5]}; " \
+        f"{bad[0]}: want {str(gold['ids'].get(bad[0]))[:300]} got {str(got.get(bad[0]))[:300]}"
+    ranked = [k for k in sorted(keys) if soft and k.startswith(SOFT)]
+    shown = set(got["notes"])  # what this view may show
+    reordered = changed = 0
+    for k in ranked:
+        have, want = _names(got[k]), _names(gold["ids"][k])
+        assert set(have) <= shown, f"{world}/{withhold}: {k} names a page the view may not show"
+        if k.startswith(FULL):
+            assert sorted(have) == sorted(want), f"{world}/{withhold}: {k} finds other pages"
+        reordered += have != want and set(have) == set(want)
+        changed += set(have) != set(want)
     diffs = {}
     for k, want in gold["scores"].items():
         have = rec.scores.get(k, [])
         assert len(have) == len(want), k
-        worst = max((abs(a - b) / max(abs(b), 1e-12) for a, b in zip(have, want, strict=True)),
-                    default=0.0)
+        if soft and k.startswith(FULL):  # the order moved with the ranking: score by page
+            a, b = dict(zip(got[k], have, strict=True)), dict(zip(gold["ids"][k], want,
+                                                                   strict=True))
+            assert a.keys() == b.keys(), k
+            pairs = [(a[i], b[i]) for i in a]
+        else:
+            pairs = list(zip(have, want, strict=True))
+        worst = max((abs(x - y) / max(abs(y), 1e-12) for x, y in pairs), default=0.0)
         if worst > TOL:
             diffs[k] = worst
-    if withhold == "none":
+    if not soft:
         assert not diffs, f"{world}/{withhold}: scores differ, first: {sorted(diffs)[:5]}"
     elif REPORT:
         p = Path(REPORT)
         old = json.loads(p.read_text("utf-8")) if p.exists() else {}
-        old[f"{world}/{withhold}"] = {"n_scored": len(gold["scores"]), "differ": len(diffs),
-                                      "worst": max(diffs.values(), default=0.0),
-                                      "keys": sorted(diffs)[:10]}
-        p.write_text(json.dumps(old, indent=1), encoding="utf-8")
+        old[f"{world}/{withhold}"] = {
+            "ranked_lists": len(ranked), "same_order": len(ranked) - reordered - changed,
+            "reordered_same_set": reordered, "other_top_k": changed,
+            "scores": len(gold["scores"]), "scores_differ": len(diffs),
+            "worst_rel_diff": max(diffs.values(), default=0.0)}
+        p.write_text(json.dumps(old, indent=1, sort_keys=True), encoding="utf-8")
 
 
 @pytest.mark.parametrize("world,withhold,how", CASES)
@@ -321,4 +361,163 @@ def test_parity_goldens(worlds, tmp_path, monkeypatch, world, withhold, how):
     shutil.copytree(root, work)
     idx = _build(work, how, withhold, monkeypatch)
     ids = _pick(_world_ids(work), world)
-    _check(world, withhold, snapshot(idx, queries, ids, full=True))
+    _check(world, withhold, snapshot(idx, queries, ids, full=True), idx._withheld)
+
+
+# ---- the view's own promises ---------------------------------------------------------------
+
+def _vault(tmp_path) -> Vault:
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    note(root, "notes/secret-a.md", 'title: "Secret A"\n',
+         "Quuxterm and shibboleth with a link to [[two-pointers]] and [[secret-b]].")
+    note(root, "notes/secret-b.md", 'title: "Secret B"\n', "Quuxterm again, linking [[secret-a]].")
+    note(root, "notes/other.md", 'title: "Other"\n',
+         "Quuxterm and two pointers, and a mention of [[secret-a]].")
+    return Vault(root)
+
+
+def test_withheld_never_in_edges_phon_vocab(tmp_path):
+    """A withheld page lives in the shared store, in its edges, nodes, phonetic rows and word
+    counts, but no method of a view that withholds it names it or counts it (Review Focus 1);
+    a second view of the same store, that withholds nothing, still sees it."""
+    v = _vault(tmp_path)
+    cat = Catalog.load(v)
+    ids = {"secret-a", "secret-b"}
+    wide = Index(v, cat)
+    narrow = Index(v, cat, withhold=lambda i: ids)
+    assert wide._store is narrow._store  # one copy of the pages for both
+    assert "secret-a" in {o for o, _ in wide.edges_of("two-pointers")}
+    assert "secret-a" in {s for s, _ in wide.edge_pairs()}
+    for i in ids:
+        assert i not in narrow._notes and not narrow.visible(i) and i in narrow._private
+        assert all(o not in ids for o, _ in narrow.edges_of(i))
+        assert narrow.linked_mistakes(i) == []
+        with pytest.raises(VaultError):
+            narrow.read(i)
+    assert all(o not in ids for o, _ in narrow.edges_of("two-pointers"))
+    assert all(o not in ids for o, _ in narrow.edges_of("other"))
+    assert not {s for s, _ in narrow.edge_pairs()} & ids
+    assert wide.edges_into_kinds(("note",))
+    assert all(s not in ids and d not in ids for s, d in narrow.edges_into_kinds(("note",)))
+    for m in ('"shibboleth"', '"quuxterm"'):
+        assert not set(narrow.fts_ids(m)) & ids and set(wide.fts_ids(m)) & ids
+        assert not {i for i, _ in narrow.fts_scores(m)} & ids
+    assert not narrow.fts_any('"shibboleth"') and wide.fts_any('"shibboleth"')
+    assert not {i for i, _ in narrow.phon_match('{names body latin} : "quuxterm"')} & ids
+    assert not set(narrow.phw_match('"quuxterm"')) & ids
+    n_wide, df_wide = wide.vocab(["quuxterm", "shibboleth"])
+    n_narrow, df_narrow = narrow.vocab(["quuxterm", "shibboleth"])
+    assert n_narrow == n_wide - 2
+    assert df_wide == {"quuxterm": 3, "shibboleth": 1}
+    assert df_narrow.get("quuxterm") == 1 and not df_narrow.get("shibboleth")
+    assert [h["id"] for h in narrow.find("quuxterm")] == ["other"]
+    assert {h["id"] for h in wide.find("quuxterm")} == {"other", *ids}
+    assert not {h["id"] for h in narrow.related("two pointers")} & ids
+    assert narrow.title_matches("Secret", None) == [] and wide.title_matches("Secret", None)
+
+
+def test_read_your_writes_without_scan(tmp_path, monkeypatch):
+    """A page written through the vault is in the next read, with no stat scan: the write
+    marked its file (Vault.on_track), and `refresh(scan=False)` or any read applies it."""
+    from keepfold.index_store import IndexStore
+    v = _vault(tmp_path)
+    idx = Index(v, Catalog.load(v))
+    monkeypatch.setattr(IndexStore, "_scan", lambda self: pytest.fail("a stat scan ran"))
+    v.create_note("note", "fresh", {"title": "Fresh"}, "# Fresh\n\nVelociraptor text.\n")
+    assert idx._store.pending()
+    assert idx.refresh(scan=False) == 1
+    assert [h["id"] for h in idx.find("velociraptor")] == ["fresh"]
+    v.create_note("note", "fresher", {"title": "Fresher"}, "# Fresher\n\nPterodactyl text.\n")
+    assert [h["id"] for h in idx.find("pterodactyl")] == ["fresher"]  # a read applies it too
+    v.write_text(v.root / "notes" / "fresh.md", '---\ntitle: "Fresh"\n---\nTriceratops now.\n')
+    assert idx.find("velociraptor") == [] and [h["id"] for h in idx.find("triceratops")] == [
+        "fresh"]  # the written file is read again, whatever its stat says
+    v.remove(v.root / "notes" / "fresh.md")
+    assert idx.find("triceratops") == [] and "fresh" not in idx._notes
+
+
+def test_outside_edit_seen_after_rescan(tmp_path):
+    """A page an editor saves is seen by the stat scan (`refresh`), not before."""
+    v = _vault(tmp_path)
+    idx = Index(v, Catalog.load(v))
+    p = v.root / "notes" / "other.md"
+    p.write_text('---\ntitle: "Other"\n---\nNow about diplodocus and nothing else, longer.\n',
+                 encoding="utf-8")
+    assert idx.find("diplodocus") == []  # nothing wrote it through the vault: no cue yet
+    assert idx.refresh() >= 1
+    assert [h["id"] for h in idx.find("diplodocus")] == ["other"]
+    assert "other" not in [h["id"] for h in idx.find("quuxterm")]
+    p.unlink()
+    idx.refresh()
+    assert idx.find("diplodocus") == [] and "other" not in idx._notes
+
+
+def _child_writes(root: str) -> None:
+    v = Vault(Path(root))
+    idx = Index(v, Catalog.load(v))
+    v.create_note("note", "from-child", {"title": "Child"}, "# Child\n\nAnkylosaurus text.\n")
+    idx.refresh(scan=False)
+
+
+def test_cross_process_poll(tmp_path):
+    """What another process commits to the store is in this process's next read, with no
+    refresh of ours (PRAGMA data_version moved, so the changed rows are loaded)."""
+    import multiprocessing
+    v = _vault(tmp_path)
+    idx = Index(v, Catalog.load(v))
+    assert idx.find("ankylosaurus") == [] and "from-child" not in idx._notes
+    gen = idx.gen
+    p = multiprocessing.get_context("spawn").Process(target=_child_writes, args=(str(v.root),))
+    p.start()
+    p.join(120)
+    assert p.exitcode == 0
+    assert [h["id"] for h in idx.find("ankylosaurus")] == ["from-child"]
+    assert "from-child" in idx._notes and idx.gen != gen
+    assert "from-child" in idx._ids.values()
+
+
+def test_no_raw_table_sql_outside_index():
+    """Only index.py and index_store.py touch the store's tables: every other module asks an
+    Index method, which applies the view's withhold set (Review Focus 1)."""
+    import re
+    root = Path(__file__).resolve().parent.parent
+    pat = re.compile(r"\b(FROM|JOIN)\s+(phon|phw|edges|nodes|fts|fts_v|pages|derived)\b"
+                     r"|fts5vocab|INSERT\s+INTO\s+(phon|phw|edges|nodes|fts)\b")  # SQL, not prose
+    own = {root / "src" / "keepfold" / "index.py", root / "src" / "keepfold" / "index_store.py"}
+    hits = [f"{p.relative_to(root)}:{n}"
+            for tree in (root / "src", root / "ee")
+            for p in tree.rglob("*.py") if p not in own and "tests" not in p.parts
+            for n, line in enumerate(p.read_text("utf-8", "replace").splitlines(), 1)
+            if pat.search(line)]
+    assert not hits, f"raw index-table SQL outside index.py and index_store.py: {hits}"
+
+
+def test_a_view_that_never_writes_leaves_the_folder_alone(tmp_path):
+    """`save=False` (the app's dry run, a team request) has a store of its own, in memory: no
+    index.db, and no deleted snapshot, however the other views fare."""
+    v = _vault(tmp_path)
+    (v.root / ".keepfold").mkdir(exist_ok=True)
+    snap = v.root / ".keepfold" / "index-snapshot.json"
+    snap.write_text('{"schema": 1, "files": {}}', "utf-8")
+    idx = Index(v, Catalog.load(v), save=False)
+    assert idx._store.mode == "memory" and [h["id"] for h in idx.find("quuxterm")]
+    assert not (v.root / ".keepfold" / "index.db").exists() and snap.is_file()
+    wide = Index(v, Catalog.load(v))
+    assert wide._store is not idx._store and (v.root / ".keepfold" / "index.db").is_file()
+    idx.close()
+
+
+def test_a_client_that_withholds_pages_gets_rank_order_without_scores(tmp_path):
+    """The shared index scores with every page's statistics (section 1.4), so a client with a
+    withhold set (here a reader: the me/ pages not shared with work) never gets a number out of
+    keepfold_recall, only the order; the owner, who withholds nothing, still does (A3, Q2)."""
+    from keepfold.mcp_server import Keepfold
+    v = _vault(tmp_path)
+    owner = Keepfold(v)
+    reader = Keepfold(v, role="reader")
+    got = owner.keepfold_recall("quuxterm")["hits"]
+    assert got and all("score" in h for h in got)
+    held = reader.keepfold_recall("quuxterm")["hits"]
+    assert [h["id"] for h in held] and not any("score" in h for h in held)
+    assert reader.index._withheld and not owner.index._withheld

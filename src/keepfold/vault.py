@@ -78,6 +78,9 @@ ENUMS = {
 # shortcut: a same-size in-place rewrite within one mtime tick is missed (FAT: 2 s ticks).
 _PARSED: dict[Path, tuple[tuple[int, ...], CommentedMap, str]] = {}
 _CHANGES: dict[Path, int] = {}  # vault root -> Vault.changes()
+# called with (root, path) after every write or removal `_track` sees; keepfold.index_store adds
+# one, so a page written here is read again by the next `sync` without a stat scan
+on_track: list[Callable[[Path, Path], None]] = []
 
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*$")
 UNCHECKED_RE = re.compile(r"^\s*[-*] \[ \] ")
@@ -420,6 +423,11 @@ class Vault:
             page = False
         if page:
             _CHANGES[self.root] = _CHANGES.get(self.root, 0) + 1
+        for callback in on_track:  # the index store marks the file; vault.py imports no index
+            try:
+                callback(self.root, Path(path))
+            except Exception as e:  # noqa: BLE001  (a cache must never fail a write)
+                log.warning("write callback failed (%s)", type(e).__name__)
 
     def changes(self) -> int:
         """Writes and removals of files outside `.keepfold/` made through any Vault of this root

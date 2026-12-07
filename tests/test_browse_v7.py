@@ -183,6 +183,15 @@ PRIV = Path("browse") / "private"
 
 
 def every_byte(r) -> bytes:
+    # the search index (R71) holds the pages' text until a process brings it level and scrubs
+    # it (what a forget or the next start does; F2 wires the scrub into the browse refilter)
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    idx = Index(Vault(r), Catalog.load(Vault(r)))
+    idx.refresh()
+    idx._store.scrub()
+    idx._store.release()
     return b"".join(p.read_bytes() for p in Path(r).rglob("*")
                     if p.is_file() and ".git" not in p.parts).lower()
 

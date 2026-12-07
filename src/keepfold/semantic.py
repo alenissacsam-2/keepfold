@@ -63,8 +63,6 @@ import numpy as np
 from keepfold import quarantine, seams, translit, vecmap, vecstore
 from keepfold.events import local_day
 from keepfold.index import (
-    BM25,
-    PHON_BM25,
     PHON_SCRIPT,
     STOPWORDS,
     Index,
@@ -1633,9 +1631,8 @@ def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
             if HAN_RE.search(s):  # Han has no sound skeleton: the han columns cover it
                 continue
             t = f"{'{names body latin}' if script else PHON_SCRIPT} : {_quoted([s])[0]}"
-            variant = len(s) >= translit.VARIANT_MIN and (script or not index.db.execute(
-                "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1",
-                (" OR ".join(_quoted([w])),)).fetchone())
+            variant = len(s) >= translit.VARIANT_MIN and (
+                script or not index.fts_any(" OR ".join(_quoted([w]))))
             out.append((f"({t} OR latin : \"{s}\")" if variant and not script else f"({t})",
                         f'"{s}"' if variant else ""))
     return list(dict.fromkeys(out))
@@ -1647,8 +1644,11 @@ def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
     def ids(table: str, match: str) -> set[str]:
         if not match:
             return set()
-        return {r[0] for r in (index.phw(match) if table == "phw" else index.db.execute(
-            f"SELECT id FROM {table} WHERE {table} MATCH ?", (match,)))}
+        if table == "phw":
+            return set(index.phw_match(match))
+        if table == "fts":
+            return set(index.fts_ids(match))
+        return {i for i, _ in index.phon_match(match)}
 
     hits = [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query)] if phon \
         else [ids("fts", t) for t in _terms(query)]
@@ -1746,7 +1746,7 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
 
 def _keyword(index: Index, query: str) -> dict[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1."""
-    return _scaled(index, f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?", _terms(query))
+    return _scaled(index, _terms(query))
 
 
 def _phonetic(index: Index, query: str) -> dict[str, float]:
@@ -1756,7 +1756,7 @@ def _phonetic(index: Index, query: str) -> dict[str, float]:
     and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)"""
     s: dict[str, float] = {}
     for p, w in _phon_terms(index, query):
-        hit = dict(index.db.execute(f"SELECT id, {PHON_BM25} FROM phon WHERE phon MATCH ?", (p,)))
+        hit = dict(index.phon_match(p))
         for i, b in index.phw(w) if w else ():
             hit.setdefault(i, b)
         for i, b in hit.items():
@@ -1764,10 +1764,10 @@ def _phonetic(index: Index, query: str) -> dict[str, float]:
     return _top_one(s)
 
 
-def _scaled(index: Index, sql: str, terms: list[str]) -> dict[str, float]:
+def _scaled(index: Index, terms: list[str]) -> dict[str, float]:
     if not terms:
         return {}
-    return _top_one({i: -b for i, b in index.db.execute(sql, (f"({' OR '.join(terms)})",))})
+    return _top_one({i: -b for i, b in index.fts_scores(f"({' OR '.join(terms)})")})
 
 
 def _top_one(s: dict[str, float]) -> dict[str, float]:
@@ -1776,8 +1776,7 @@ def _top_one(s: dict[str, float]) -> dict[str, float]:
 
 
 def _neighbours(index: Index, id: str):
-    return index.db.execute("SELECT dst, type FROM edges WHERE src = ?1 UNION "
-                            "SELECT src, type FROM edges WHERE dst = ?1", (id,)).fetchall()
+    return index.edges_of(id)
 
 
 MENTIONED_BY = 8  # R3a: the pages saying a page's name that count as linked, best BM25 first
@@ -1811,9 +1810,7 @@ def _says(index: Index, name: tuple[str, ...]) -> list[str]:
     """The MENTIONED_BY pages whose body says `name` most (an FTS phrase, BM25 order)."""
     # word characters only: no FTS syntax
     phrase = " ".join(WORD_RE.findall(normalize_for_search(" ".join(name))))
-    return [] if not phrase else [i for (i,) in index.db.execute(
-        "SELECT id FROM fts WHERE fts MATCH ? ORDER BY rank, id LIMIT ?",
-        (f'body : "{phrase}"', MENTIONED_BY))]
+    return [] if not phrase else index.fts_best(f'body : "{phrase}"', MENTIONED_BY)
 
 
 def linked(index: Index, ids: list[str], quiet: dict[str, float] | None = None,

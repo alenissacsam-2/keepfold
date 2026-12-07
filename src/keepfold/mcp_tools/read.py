@@ -419,8 +419,12 @@ class ReadTools:
                           + (" (outside the dates asked)" if h.get("outside") else "")
                           + cascade.line(asks.get(h["id"]))
                           + (f" — {h['summary']}" if h["summary"] else "") for h in hits)
-        out = {"hits": [{**{k: h[k] for k in ("id", "kind", "score", "match", "via", "outside")
-                            if k in h}, **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
+        # R71 (Q2): the shared index scores with every page's statistics, so a client with a
+        # withhold set gets the rank order only: a number could probe the pages it may not see
+        keys = ("id", "kind", "match", "via", "outside") if self.index._withheld else \
+            ("id", "kind", "score", "match", "via", "outside")
+        out = {"hits": [{**{k: h[k] for k in keys if k in h},
+                         **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                         for h in hits],
                "text": _wrap("recall", lines) if hits else ""}
         if not check:  # RR-12: the evidence of the top hits, where in the page and what
@@ -585,9 +589,7 @@ class ReadTools:
         mine = heads.pop(id, None)
         if mine is None or not len(mine):
             return []
-        linked = {r[0] for r in self.index.db.execute(
-            "SELECT dst FROM edges WHERE src = ?1 UNION SELECT src FROM edges WHERE dst = ?1",
-            (id,))}
+        linked = {i for i, _ in self.index.edges_of(id)}
         ids = [i for i, v in heads.items() if len(v) and i not in linked]
         if not ids:
             return []

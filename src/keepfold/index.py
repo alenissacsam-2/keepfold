@@ -1,30 +1,31 @@
-"""In-memory SQLite index with FTS5, nodes and edges, rebuilt from a stat-scan per process.
-Unchanged files load from `.keepfold/index-snapshot.json` instead of being parsed again.
+"""The search index every tool reads: a client's view over the persistent store
+`.keepfold/index.db` (keepfold.index_store), which holds each page's text once for every
+process and client of the vault.
 
 Backs `keepfold_find` and `keepfold_read` (docs/tools.md). Notes with `private: true`, and catalog
-entries under a private domain or area (`planner.hidden`), never enter the index, so neither
-tool can return them.
+entries under a private domain or area (`planner.hidden`), are markers in the store, never text,
+so no tool can return them; what a client's profile withholds is filtered out of every read.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import functools
-import hashlib
 import html
 import itertools
 import json
 import logging
 import re
 import sqlite3
-import threading
 import unicodedata
+import weakref
 from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from keepfold import index_cols, seams, translit
+from keepfold import seams
 from keepfold.index_cols import (  # noqa: F401  (the names other modules import from here)
     EDGE_KEYS,
     FENCE_RE,
@@ -39,18 +40,15 @@ from keepfold.index_cols import (  # noqa: F401  (the names other modules import
 from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
 from keepfold.index_cols import plain as _plain  # noqa: F401
 from keepfold.index_cols import target as _target  # noqa: F401
+from keepfold.index_store import IndexStore
 from keepfold.levels import GLYPH
 from keepfold.textnorm import HAN_RE, WORD_RE, han_bigrams, han_fold, normalize_for_search
 from keepfold.vault import (
     HEADING_RE,
-    ID_RE,
     Note,
     Vault,
     VaultError,
     _section,
-    is_private,
-    parse_error,
-    warm,
 )
 
 log = logging.getLogger(__name__)
@@ -84,24 +82,6 @@ PHW_BM25 = "bm25(phw)"
 PHON_SCRIPT = "{names body}"
 SNIP_MARK = "\x01"  # opens a matched word in a body snippet; none: the match was not in the body
 SNIP = f"snippet(fts, 5, '{SNIP_MARK}', '\x02', '…', 16)"
-
-# SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
-# word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).
-# The table lives in memory and is filled afresh each process (the snapshot keeps raw note
-# text), so a tokenizer change needs no on-disk rebuild.
-SCHEMA = f"""
-CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
-                                    body, hnames, hbody, summary,
-                                    tokenize="{FTS_TOKENIZE}");
-CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
-                                     tokenize="{PHON_TOKENIZE}");
-CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words, tokenize="{PHW_TOKENIZE}");
-CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT, parent TEXT, domain TEXT);
-CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
-CREATE INDEX edges_src ON edges(src);
-CREATE INDEX edges_dst ON edges(dst);
-"""
-
 
 def _snap_note(e, path, kind: str, stat) -> Note | None:
     """The note as snapshot entry `e` holds it while its (mtime_ns, size) still equal `stat`;
@@ -322,170 +302,240 @@ def _one_line(text: str, n: int = SNIPPET) -> str:
     return s[:k] + "…"
 
 
-@functools.cache
-def _folds() -> str | None:
-    """The stamp of the snapshot's `phon` rows (each page's translit.columns): a hash of the
-    code that makes them (translit, textnorm's normalize_for_search, this module's call), so
-    a fold change computes them again. None when a source cannot be read: then never kept."""
-    from keepfold import textnorm
-    h = hashlib.sha256()
-    try:
-        for f in (translit.__file__, textnorm.__file__, index_cols.__file__, __file__):
-            h.update(Path(f).read_bytes())
-    except (OSError, TypeError):
-        return None
-    return h.hexdigest()[:16]
+class _Rows(Mapping):
+    """`Index._notes`: the store's id -> {kind, title, fields, body} map of the open pages, one
+    copy for every view in the process, without the pages this view withholds. A page `withhold`
+    names is not in it, so no caller reaches its text by any key, item or value."""
+
+    __slots__ = ("_ix",)
+
+    def __init__(self, ix: Index):
+        self._ix = ix
+
+    def _data(self) -> Mapping[str, dict]:
+        """The store's rows; none for a caller the business gate denies (it must not even
+        open the folder's index.db)."""
+        return self._ix._store.rows() if self._ix._ok() else {}
+
+    def __getitem__(self, id: str) -> dict:
+        row = self._data()[id]
+        if id in self._ix._withheld:
+            raise KeyError(id)
+        return row
+
+    def get(self, id: str, default=None):
+        row = self._data().get(id)
+        return default if row is None or id in self._ix._withheld else row
+
+    def __contains__(self, id) -> bool:
+        return id in self._data() and id not in self._ix._withheld
+
+    def __iter__(self):
+        return iter(self.keys_list())
+
+    def __len__(self) -> int:
+        rows = self._data()
+        return len(rows) - sum(1 for i in self._ix._withheld if i in rows)
+
+    # lists, copied first: another thread's commit may change the shared map during a loop
+    def keys_list(self) -> list[str]:
+        w = self._ix._withheld
+        rows = list(self._data())
+        return [i for i in rows if i not in w] if w else rows
+
+    def items(self):  # type: ignore[override]
+        w = self._ix._withheld
+        rows = list(self._data().items())
+        return [kv for kv in rows if kv[0] not in w] if w else rows
+
+    def values(self):  # type: ignore[override]
+        return [r for _, r in self.items()]
+
+
+def _drop_temp(store: IndexStore, name: str) -> None:
+    """Drop a view's temp table of withheld ids (its connection is the store's)."""
+    with contextlib.suppress(sqlite3.Error, RuntimeError):
+        if store._db is not None and store.lock.acquire(timeout=0.5):
+            try:
+                store._db.execute(f"DROP TABLE IF EXISTS temp.{name}")
+            finally:
+                store.lock.release()
+
+
+_VIEWS = itertools.count(1)
 
 
 class Index:
+    """The search index of a vault, as one client sees it: a view over the persistent store
+    (`keepfold.index_store`, `.keepfold/index.db`). Pages, text and graph live once per vault in
+    the store and are shared by every view; a view adds what it must not show (`withhold`) as a
+    filter on every read, the states and the day. `save=False`: a view that never writes: it
+    has a store of its own, in memory."""
+
     def __init__(self, vault: Vault, catalog, states: Mapping[str, Any] | None = None,
                  withhold=None, save: bool = True):
         self.vault = vault
-        self.save = save  # False (the app's dry run): never write the snapshot
-        # (this index) -> ids kept out like hidden ones (so out of the snapshot too): a non-owner
-        # server's me/ pages not shared with work, a profile's out-of-scope playbooks
-        # (mcp_server.Keepfold._index_withheld)
+        self.save = save
+        # (this index) -> ids this view never shows, like private ones: a non-owner server's me/
+        # pages not shared with work, a profile's out-of-scope playbooks, every page for a core-only
+        # client (mcp_server.Keepfold._index_withheld). A filter at read time, not a missing row
         self.withhold = withhold
         self.catalog = catalog
         self.states: Mapping[str, Any] = states or {}
         self.day: str | None = None  # local day `states` are as of, for find(kind="due")
-        # the server builds the index in a start-up thread, then uses it on the loop thread only
-        self.db = sqlite3.connect(":memory:", check_same_thread=False)
-        self.db.executescript(SCHEMA)
-        self._stats: dict = {}  # path -> (mtime_ns, size)
-        # the last scan's str -> Path: a reused Path keeps its parsed parts and hash, which
-        # cost more than the scan itself to rebuild for every page on every call
-        self._paths: dict[str, Path] = {}
-        self._ids: dict = {}  # path -> id it was indexed under
-        self._notes: dict[str, dict] = {}  # id -> {kind, title, fields, body}
-        self._rowid: dict[str, int] = {}  # id -> fts rowid: a delete by the UNINDEXED id scans
-        self._private: set[str] = set()
-        self._flagged: set[str] = set()  # domains, areas, concepts with their own private: true
-        self._hidden: set[str] = set()  # planner.hidden as of the last refresh
-        self._mistakes: dict[str, Note] = {}  # id -> mistake note, private ones too
-        self._held: dict[str, Note] = {}  # id -> its note, private only by `_hidden`: lifting
-        # that re-adds it from here, without a parse
-        # id -> (body, names, search columns, phonetic columns, phw words): a page re-added with
-        # the same body object (a withhold switch, as the X-ray's dry runs do) skips the folds
-        self._derived: dict[str, tuple] = {}
-        # relpath -> a page's translit.columns as the snapshot kept them (its `phon` rows, when
-        # their stamp is `_folds()`'s); id -> (the body they fold, them) once its entry loads:
-        # both for the first refresh only (~0.2 s of folds a 1,000 pages)
-        self._phon_rows: dict = {}
-        self._pre: dict[str, tuple] = {}
-        # rowid -> (id, its phw words) not yet in `phw`: `phw()` inserts them on its first query
-        # (SEARCH5 reads phw only for a Latin word fts lacks), so a start skips them
-        self._phw_todo: dict[int, tuple[str, str]] = {}
-        self._phw_lock = threading.Lock()
-        # playbook id -> its own `scope:` (None: all), parsed even while hidden, so `withhold`
-        # can keep out the ones a client's profile does not allow (access.scope_own)
-        self.playbook_scopes: dict[str, object] = {}
-        self.dirty = False  # the snapshot on disk is behind this index
-        self.gen = 0  # bumped by every _add and _drop: `memo` keeps a fold while it holds
+        self._store = IndexStore.open(vault, shared=save)
+        self._own_store = not save  # a store of this view alone
+        self._withheld: frozenset[str] = frozenset()
+        self._wver = 0  # moves with `_withheld`: part of `gen` and of every cache below
+        self._wname = f"w{next(_VIEWS)}"  # this view's temp table of withheld ids
+        self._wbuilt = -1
+        weakref.finalize(self, _drop_temp, self._store, self._wname)
+        self._over: dict[str, Any] = {}  # `_notes`, `_ids`, `_stats` as a copy sets them
+        self._opened_gen = -1  # the store's gen once opened: later changes make the snapshot stale
+        self._view = _Rows(self)
+        self._saved_gen: int | None = None  # the store's gen when this view last wrote the snapshot
+        self._pcache: tuple[tuple[int, int], frozenset[str]] | None = None
         self._memo: dict[str, tuple[int, Any]] = {}
-        self._refolded = 0  # snapshot pages whose phon rows the last refresh folded again
-        self._snap = self._load_snapshot()  # relpath -> entry; read by the first refresh only
-        self.refresh()
+        n = self.refresh()
+        if self._ok() and not n:  # nothing changed since the store was opened: as saved
+            self._store.rows()
+            self._opened_gen = self._store.gen
 
-    # ---- building ---------------------------------------------------------
+    # ---- the store ------------------------------------------------------------
 
-    def _scan(self) -> dict:
-        out, known, self._paths = {}, self._paths, {}
-        for kind in self.vault.KIND_DIRS:
-            for e in self.vault.note_entries(kind):
-                if ID_RE.fullmatch(e.name[:-3]):  # the stem: note_entries ends each in .md
-                    try:
-                        # the listing's own data on Windows (a tenth of a stat per file); a
-                        # real stat on Linux and macOS.
-                        # shortcut: a file still open for writing on Windows may show its old
-                        # (mtime_ns, size) until it is closed; the first call after the close
-                        # re-reads it. Upgrade to os.stat per file if a writer that keeps
-                        # pages open appears.
-                        st = e.stat()
-                    except OSError:
-                        continue
-                    path = self._paths[e.path] = known.get(e.path) or Path(e.path)
-                    out[path] = (kind, (st.st_mtime_ns, st.st_size))
-        return out
+    @property
+    def db(self):
+        """The store's connection, shared by every view (use the methods, not raw SQL)."""
+        return self._store.db
 
-    def refresh(self) -> int:
-        """Re-index files whose (mtime_ns, size) changed, and drop deleted ones. Pages under a
-        private domain or area count as private (planner.hidden, the views' rule)."""
+    def close(self) -> None:
+        """Let go of what this view holds: a private store's memory (a view that never writes
+        has no other use for it); a shared store stays for the other views."""
+        if self._own_store:
+            self._store.release()
+
+    def refresh(self, scan: bool = True) -> int:
+        """Bring the store level with the files, then read what other processes committed and
+        apply `withhold`; returns how many pages changed. `scan=False`: only the files this
+        process wrote since (no stat scan). Pages under a private domain or area count as
+        private (planner.hidden, the views' rule)."""
         if not seams.allowed(self.vault.root, "read"):  # an empty listing would drop every page
             return 0
-        self._parsed = self._refolded = 0
-        n = self._refresh()
-        if self._snap:  # entries for files that are gone
-            self.dirty = True
-        self._snap, self._phon_rows, self._pre = {}, {}, {}
-        # a snapshot without its pages' phon rows (an older Keepfold's, a fold change) is
-        # saved with them at once; else every process folds them again (~4 s on 6k pages)
-        if self._parsed >= SNAPSHOT_MIN or (self._refolded and _folds()):
-            self.save_snapshot()
+        st = self._store
+        st.catalog = self.catalog
+        n = len(st.sync(self.catalog, None if scan else ()))
+        st.poll()
+        self._settle_withhold()
         return n
 
-    def memo(self, name: str, make):
-        """`make()`, computed once per generation (`gen`: every page added or dropped makes a
-        new one), for folds over the pages that every call would otherwise redo."""
-        gen = self.gen  # read first: a page changed while `make` runs is a miss next time
-        hit = self._memo.get(name)
-        if hit is None or hit[0] != gen:
-            hit = self._memo[name] = (gen, make())
-        return hit[1]
+    def _ok(self) -> bool:
+        """May this view use the store? Not for a caller the business gate denies: it sees no
+        page (a store that is open, or one in the registry from before the vault was marked,
+        is not a way round), and a closed store is not opened or created for it."""
+        return seams.allowed(self.vault.root, "read")
 
-    def _refresh(self) -> int:
-        from keepfold import planner  # lazy: planner imports catalog, which imports this module
+    def _scan(self) -> dict[Path, tuple[str, tuple[int, int]]]:
+        """The page files on disk now: path -> (kind, (mtime_ns, size))."""
+        return {Path(p): (k, (mt, sz)) for k, mt, sz, p in self._store._scan().values()}
 
-        seen = self._scan()
-        n = 0
-        fresh = [p for p, (_, st) in seen.items()
-                 if self._stats.get(p) != st and self._rel(p) not in self._snap]
-        if len(fresh) > 32:  # a build, not a one-file refresh: open them side by side first
-            warm(fresh)
-        with self.db:
-            for path in [p for p in self._stats if p not in seen]:
-                self._derived.pop(self._ids.get(path), None)
-                self._drop(self._ids.pop(path, None))
-                del self._stats[path]
-                self.dirty = True
-                n += 1
-            for path, (kind, stat) in seen.items():
-                if self._stats.get(path) == stat:
-                    continue
-                self._drop(self._ids.pop(path, None))
-                self._stats[path] = stat
-                n += 1
-                note = self._from_snapshot(path, kind, stat)
-                if note is None:
-                    self._parsed += 1
-                    self.dirty = True
-                    try:
-                        note = self._parse(path, kind)
-                    except Exception as e:  # YAML, fence, encoding or containment errors
-                        log.warning("not indexing %s: %s", path, parse_error(e))
-                        continue
-                self._ids[path] = note.id
-                self._add(note)
-        # From the flags just indexed, not a second vault walk: that would cost ~3x per refresh.
-        hidden = planner.hidden(self.vault, self.catalog, self._flagged,
-                                self._mistakes.values()) | (
-            self.withhold(self) if self.withhold else set())
-        if hidden != self._hidden:  # privacy inherited or lifted: re-add those pages once
-            changed = hidden ^ self._hidden
-            self._hidden, self.dirty = hidden, True  # hidden pages stay out of the snapshot
-            with self.db:  # from the rows already parsed, not the files: a withhold switch
-                for path, id in self._ids.items():  # (the X-ray's dry runs) flips thousands
-                    if id not in changed or id in self._flagged:  # flagged stay private anyway
-                        continue
-                    if (note := self._held.get(id)) is None and (e := self._notes.get(id)):
-                        # the snapshot's own form of a page (its _snapshot_data row)
-                        note = Note(path, e["kind"], id, e["fields"], e["body"])
-                    if note is not None:  # else its own private: true keeps it private anyway
-                        self._add(note)
-                        n += 1
-        return n
+    def _fresh(self) -> None:
+        """Before a read: the files this process wrote, and other processes' commits."""
+        st = self._store
+        if st.pending():
+            st.catalog = self.catalog
+            st.sync(self.catalog, ())
+        st.poll()
 
-    # ---- snapshot -----------------------------------------------------------
+    def _settle_withhold(self) -> None:
+        w = frozenset(self.withhold(self)) if self.withhold else frozenset()
+        if w != self._withheld:
+            self._withheld, self._pcache = w, None
+            self._wver += 1
+
+    def _not_withheld(self, col: str) -> str:
+        """` AND <col> NOT IN (<this view's withheld ids>)` for a query on the store's tables,
+        or "" when nothing is withheld. Call with the store's lock held."""
+        if not self._withheld:
+            return ""
+        db = self._store.db
+        have = db.execute("SELECT 1 FROM temp.sqlite_master WHERE name = ?",
+                          (self._wname,)).fetchone()
+        if self._wbuilt != self._wver or not have:
+            db.execute(f"CREATE TEMP TABLE IF NOT EXISTS {self._wname}"
+                       "(id TEXT PRIMARY KEY) WITHOUT ROWID")
+            db.execute(f"DELETE FROM temp.{self._wname}")
+            db.executemany(f"INSERT OR IGNORE INTO temp.{self._wname} VALUES (?)",
+                           [(i,) for i in self._withheld])
+            self._wbuilt = self._wver
+        return f" AND {col} NOT IN (SELECT id FROM temp.{self._wname})"
+
+    def _q(self, sql: str, args: tuple = (), col: str = "", col1: str = "") -> list:
+        """The rows of `sql`, with `{nw}` where the filter on column `col` goes (this view's
+        withheld ids; `{nw1}`: on `col1`)."""
+        with self._store.lock:
+            return self._store.db.execute(sql.format(
+                nw=self._not_withheld(col) if col else "",
+                nw1=self._not_withheld(col1) if col1 else ""), args).fetchall()
+
+    @property
+    def gen(self) -> int:
+        """A number that changes when a page is added, changed or dropped (by any process, once
+        seen) or this view's withheld set changes: `memo` keeps a fold while it holds."""
+        self._fresh()
+        return (self._store.gen << 20) | (self._wver & 0xFFFFF)
+
+    @property
+    def _notes(self) -> Mapping[str, dict]:
+        return self._over["_notes"] if "_notes" in self._over else self._view
+
+    @_notes.setter
+    def _notes(self, value) -> None:  # semantic.fill_later gives its copy page tables of its own
+        self._over = {**self._over, "_notes": value}
+
+    @property
+    def _ids(self) -> Mapping[Path, str]:
+        if "_ids" in self._over:
+            return self._over["_ids"]
+        return self._store.files()[0] if self._ok() else {}
+
+    @_ids.setter
+    def _ids(self, value) -> None:
+        self._over = {**self._over, "_ids": value}
+
+    @property
+    def _stats(self) -> Mapping[Path, tuple[int, int]]:
+        if "_stats" in self._over:
+            return self._over["_stats"]
+        return self._store.files()[1] if self._ok() else {}
+
+    @_stats.setter
+    def _stats(self, value) -> None:
+        self._over = {**self._over, "_stats": value}
+
+    @property
+    def _flagged(self) -> frozenset[str]:
+        """Domains, areas and concepts with their own `private: true`."""
+        return self._store.flagged() if self._ok() else frozenset()
+
+    @property
+    def playbook_scopes(self) -> dict[str, object]:
+        """Playbook id -> its own `scope:` (None: all), for hidden and withheld ones too, so
+        `withhold` can keep out the ones a client's profile does not allow."""
+        return self._store.playbook_scopes() if self._ok() else {}
+
+    @property
+    def _private(self) -> frozenset[str]:
+        """Pages no result may name: own `private: true`, hidden by a private parent, and what
+        this view withholds."""
+        st = self._store
+        if not self._ok():
+            return frozenset()
+        key = (st.gen, self._wver)
+        if self._pcache is None or self._pcache[0] != key:
+            marks, rows = st.marked(), st.rows()
+            held = frozenset(i for i in self._withheld if i in rows or i in marks)
+            self._pcache = (key, frozenset(marks) | held)
+        return self._pcache[1]
 
     @property
     def snapshot_path(self) -> Path:
@@ -493,167 +543,167 @@ class Index:
 
     @staticmethod
     def _rel(path) -> str:
-        # _scan paths are always <root>/<kind folder>/<id>.md; pathlib.relative_to cost ~1 s
+        # page paths are always <root>/<kind folder>/<id>.md; pathlib.relative_to cost ~1 s
         return f"{path.parent.name}/{path.name}"
 
-    def _load_snapshot(self) -> dict:
-        p = self.snapshot_path
-        if not p.is_file() or not seams.allowed(self.vault.root, "read"):
-            return {}
-        try:
-            data = json.loads(p.read_bytes())  # JSON, never pickle: loading runs no vault code
-            if data.get("schema") != SNAPSHOT_SCHEMA or not isinstance(data.get("files"), dict):
-                raise ValueError(f"schema {data.get('schema')!r}, want {SNAPSHOT_SCHEMA}")
-            ph = data.get("phon")  # an older Keepfold's snapshot has none: it folds again
-            if isinstance(ph, dict) and isinstance(ph.get("rows"), dict) and (
-                    stamp := _folds()) and ph.get("stamp") == stamp:
-                self._phon_rows = ph["rows"]
-            return data["files"]
-        except (OSError, ValueError, AttributeError) as e:
-            log.warning("index snapshot ignored, rebuilding it: %s", e)
-            self.dirty = True
-            return {}
-
-    def _from_snapshot(self, path, kind: str, stat) -> Note | None:
-        """The note as the snapshot holds it when its (mtime_ns, size) still match; else None.
-        A private entry has no fields or body: it only marks the id private (and flagged)."""
-        rel = self._rel(path)
-        e, row = self._snap.pop(rel, None), self._phon_rows.pop(rel, None)
-        note = _snap_note(e, path, kind, stat)
-        if note is None or len(e) == 5:
-            return note
-        if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row):
-            self._pre[path.stem] = (e[5], row)  # `_add` takes them for this very body only
-        else:
-            self._refolded += 1
-        return note
-
     def _snapshot_data(self) -> dict:
-        kinds = {d: k for k, d in self.vault.KIND_DIRS.items()}
-        files, rows = {}, {}
-        for path, id in self._ids.items():
-            stat, n = self._stats.get(path), self._notes.get(id)
-            # a browse site page sits in browse/sites/<category>/: its kind is the parsed one
-            kind = kinds.get(path.parent.name) or (n["kind"] if n else None)
-            if stat is None:
-                continue
-            if n is not None and n["kind"] == kind:
-                files[self._rel(path)] = [*stat, kind, id, n["fields"], n["body"]]
-                if (d := self._derived.get(id)) and d[0] is n["body"]:
-                    rows[self._rel(path)] = [*d[3], d[4]]
-            # Own private: true only. Pages private by inheritance (planner.hidden) are left
-            # out and reparsed, so lifting the parent's flag brings them back in full.
-            elif id in self._private and (id not in self._hidden or id in self._flagged):
-                files[self._rel(path)] = [*stat, kind, id,
-                                          {"private": True, "flagged": id in self._flagged}]
-        stamp = _folds()
-        return {"schema": SNAPSHOT_SCHEMA, "files": files,
-                **({"phon": {"stamp": stamp, "rows": rows}} if stamp else {})}
+        """The legacy snapshot (schema 1) of this view's pages: what the hooks and the dashboard
+        still read until F2 moves them to the store. A page this view withholds is left out,
+        as a hidden one always was (its own `private: true` is kept as a marker, but for a
+        mistake, which `planner.hidden` hides)."""
+        files = {}
+        for rel, mt, sz, kind, id, state, fields, body, flags in self._q(
+                "SELECT rel, mtime_ns, size, kind, id, state, fields, body, flags FROM pages "
+                "WHERE state <> 2"):
+            key = f"{rel.rpartition('/')[0].rpartition('/')[2]}/{rel.rpartition('/')[2]}"
+            if state == 0 and id not in self._withheld:
+                files[key] = [mt, sz, kind, id, json.loads(fields), body]
+            elif state == 1 and kind != "mistake" and (id not in self._withheld or flags & 1):
+                files[key] = [mt, sz, kind, id, {"private": True, "flagged": bool(flags & 1)}]
+        return {"schema": SNAPSHOT_SCHEMA, "files": files}
+
+    @property
+    def dirty(self) -> bool:
+        """Compatibility, until F2 moves the snapshot's readers (the prime hook, the delta, the
+        dashboard) to the store: is the legacy snapshot file behind this view? Missing, or a
+        page changed in the store since this view last wrote it (or opened)."""
+        if not self.save or not self.snapshot_path.is_file():
+            return self.save
+        self._fresh()
+        return self._store.gen != (self._opened_gen if self._saved_gen is None
+                                   else self._saved_gen)
 
     def save_snapshot(self) -> None:
-        """Write the snapshot under the vault lock; a failure only logs (the next build redoes
-        the parse)."""
+        """Compatibility, until F2 moves the snapshot's readers to the store: write the legacy
+        file from the store's pages. Only callers that ask do (a server's exit, the team
+        snapshot job); the index never writes it on its own. A failure only logs."""
         if not self.save:
             return
         try:
+            self._fresh()
+            gen = self._store.gen
             with self.vault.lock():  # the lock creates .keepfold/
                 self.vault.write_text(self.snapshot_path,
                                       json.dumps(self._snapshot_data(), ensure_ascii=False))
-            self.dirty = False
+            self._saved_gen = gen
         except (VaultError, OSError) as e:
             log.warning("index snapshot not saved: %s", e)
 
-    def _parse(self, path, kind: str) -> Note:
-        # The vault's cached parse: the planner and levels then reuse these notes for free.
-        return self.vault._parse(self.vault._contained(path), kind)
+    def memo(self, name: str, make):
+        """`make()`, computed once per generation (`gen`: every page added or dropped makes
+        a new one), for folds over the pages that every call would otherwise redo."""
+        gen = self.gen  # read first: a page changed while `make` runs is a miss next time
+        hit = self._memo.get(name)
+        if hit is None or hit[0] != gen:
+            hit = self._memo[name] = (gen, make())
+        return hit[1]
 
-    def _drop(self, id: str | None) -> None:
-        self.gen += 1
-        if id is None:
-            return
-        self._private.discard(id)
-        self._mistakes.pop(id, None)
-        self._held.pop(id, None)
-        self._flagged.discard(id)
-        self.playbook_scopes.pop(id, None)
-        self._notes.pop(id, None)
-        if (rowid := self._rowid.pop(id, None)) is not None:
-            self.db.execute("DELETE FROM fts WHERE rowid = ?", (rowid,))
-            self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
-            with self._phw_lock:
-                if self._phw_todo.pop(rowid, None) is None:
-                    self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
-        self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
-        self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
+    def visible(self, id: str) -> bool:
+        """Is `id` a page this view may show (open, not private, not hidden, not withheld)?"""
+        return id in self._view
 
-    def _add(self, note) -> None:
-        # Invariant: ids are unique across kinds (Vault.create_note refuses a clash and
-        # `keepfold doctor` lists hand-made ones), so keying nodes by id alone is safe.
-        self.gen += 1
-        if note.id in self._notes or note.id in self._private:  # a fresh build drops nothing
-            self._drop(note.id)
-        if is_private(note) and note.kind in ("domain", "area", "concept"):
-            self._flagged.add(note.id)
-        if note.kind == "mistake":  # planner.hidden reads these, not a second walk of mistakes/
-            self._mistakes[note.id] = note
-        tags = note.fields.get("tags")  # prime.PLAYBOOK_TAG; kept for hidden pages too
-        if note.kind == "note" and "playbook" in (tags if isinstance(tags, list) else [tags]):
-            self.playbook_scopes[note.id] = note.fields.get("scope")
-        else:
-            self.playbook_scopes.pop(note.id, None)
-        if is_private(note) or note.id in self._hidden:
-            self._private.add(note.id)
-            if not is_private(note):
-                self._held[note.id] = note
-            return
-        f = note.fields
-        headings = index_cols.headings(note.body)
-        title = index_cols.title_of(f, headings, note.id)
-        entry = getattr(self.catalog, "entries", {}).get(note.id)
-        parent = (_edge_targets(f["parent"]) or [None])[0] if f.get("parent") else \
-            (entry.parent if entry else None)
-        domain = str(f.get("domain") or (entry.domain if entry else "") or "")
-        self._notes[note.id] = {"kind": note.kind, "title": title, "fields": _plain(f),
-                                "body": note.body}
-        names = (title, " ".join(aliases(f)), str(f.get("summary") or ""))
-        if (hit := self._derived.get(note.id)) and hit[0] is note.body and hit[1] == names:
-            cols, phon, words = hit[2:]
-        else:
-            cols, rest = index_cols.search_cols(names, headings, note.body)
-            pre = self._pre.pop(note.id, None)  # the snapshot's folds of this very text
-            # the rows were folded with the summary (an older index.py's rows fail _folds' stamp)
-            phon, words = (pre[1][:3], pre[1][3]) if pre and pre[0] is note.body else \
-                index_cols.phonetic(cols, rest)
-            self._derived[note.id] = (note.body, names, cols, phon, words)
-        rowid = self._rowid[note.id] = self.db.execute(
-            f"INSERT INTO fts VALUES (?, ?{', ?' * len(cols)})", (note.id, note.kind, *cols)
-        ).lastrowid
-        self.db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
-                        (rowid, note.id, *phon))
-        if words:
-            with self._phw_lock:
-                self._phw_todo[rowid] = (note.id, words)
-        self.db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?)",
-                        (note.id, note.kind, title, parent, domain))
-        if edges := index_cols.edges(note):
-            self.db.executemany("INSERT INTO edges VALUES (?, ?, ?)",
-                                [(note.id, t, key) for t, key in edges])
+    # ---- the graph and the phonetic arms, filtered ---------------------------------
+
+    def edges_of(self, id: str) -> list[tuple[str, str]]:
+        """(other id, link type) of the edges out of and into `id`, never to or from a page
+        this view withholds (none at all for `id` if it is one)."""
+        self._fresh()
+        out = "SELECT dst, type FROM edges WHERE src = ?1" + (
+            "{nw1}" if id not in self._withheld else " AND 0")
+        return self._q(out + " UNION SELECT src, type FROM edges WHERE dst = ?1{nw}", (id,),
+                       "src", "dst")
+
+    def _others(self, id: str) -> list[str]:
+        """Ids one hop from `id` by any edge, in id order (`edges_of` without the types)."""
+        out = "SELECT dst FROM edges WHERE src = ?1" + (
+            "{nw1}" if id not in self._withheld else " AND 0")
+        return [r[0] for r in self._q(
+            out + " UNION SELECT src FROM edges WHERE dst = ?1{nw}", (id,), "src", "dst")]
+
+    def edges_into_kinds(self, kinds: tuple[str, ...]) -> list[tuple[str, str]]:
+        """(src, dst) of the edges into a page of one of `kinds`, between pages this view shows."""
+        self._fresh()
+        marks = ",".join("?" * len(kinds))
+        return self._q("SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.dst "
+                       f"WHERE n.kind IN ({marks}){{nw}}{{nw1}}", tuple(kinds), "e.src", "e.dst")
+
+    def edge_pairs(self) -> list[tuple[str, str]]:
+        """(src, dst) of every edge between pages this view does not withhold (a page it
+        shows may still link a private one)."""
+        self._fresh()
+        return self._q("SELECT src, dst FROM edges WHERE 1{nw}{nw1}", (), "src", "dst")
+
+    def _edge_dsts(self, id: str, type: str) -> list[str]:
+        if id in self._withheld:
+            return []
+        return [r[0] for r in self._q("SELECT dst FROM edges WHERE src = ? AND type = ?",
+                                      (id, type))]
+
+    def _edge_srcs(self, id: str, type: str, kind: str) -> list[str]:
+        return [r[0] for r in self._q(
+            "SELECT e.src FROM edges e JOIN nodes n ON n.id = e.src "
+            "WHERE e.dst = ? AND e.type = ? AND n.kind = ?{nw}", (id, type, kind), "e.src")]
+
+    def phon_match(self, match: str) -> list[tuple[str, float]]:
+        """(id, PHON_BM25) of the `phon` rows matching `match`, pages this view shows only."""
+        self._fresh()
+        return self._q(f"SELECT p.id, {PHON_BM25} FROM phon CROSS JOIN pages p "
+                       "ON p.rowid = phon.rowid WHERE phon MATCH ?{nw}", (match,), "p.id")
 
     def phw(self, match: str) -> list[tuple[str, float]]:
-        """(id, PHW_BM25) of the `phw` rows matching `match`, after inserting the pending ones
-        (under the lock, so a query never sees part of them)."""
-        with self._phw_lock:
-            self._fill_phw()
-            return self.db.execute(f"SELECT id, {PHW_BM25} FROM phw WHERE phw MATCH ?",
-                                   (match,)).fetchall()
+        """(id, PHW_BM25) of the `phw` rows matching `match`, pages this view shows only."""
+        self._fresh()
+        return self._q(f"SELECT p.id, {PHW_BM25} FROM phw CROSS JOIN pages p "
+                       "ON p.rowid = phw.rowid WHERE phw MATCH ?{nw}", (match,), "p.id")
 
-    def _fill_phw(self) -> None:
-        """Insert the pending `phw` rows; the caller holds `_phw_lock`. No commit of its own:
-        a refresh on another thread may have its transaction open on this connection."""
-        if self._phw_todo:
-            self.db.executemany("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
-                                [(r, *x) for r, x in self._phw_todo.items()])
-            self._phw_todo.clear()
+    def phw_match(self, match: str) -> list[str]:
+        return [i for i, _ in self.phw(match)]
+
+    def fts_ids(self, match: str) -> list[str]:
+        """Ids of the pages this view shows that `match` finds in the full-text index."""
+        self._fresh()
+        return [r[0] for r in self._q("SELECT id FROM fts WHERE fts MATCH ?{nw}", (match,),
+                                      "fts.id")]
+
+    def fts_any(self, match: str) -> bool:
+        self._fresh()
+        return bool(self._q("SELECT 1 FROM fts WHERE fts MATCH ?{nw} LIMIT 1", (match,),
+                            "fts.id"))
+
+    def fts_scores(self, match: str) -> list[tuple[str, float]]:
+        """(id, BM25) of the pages this view shows that `match` finds."""
+        self._fresh()
+        return self._q(f"SELECT id, {BM25} FROM fts WHERE fts MATCH ?{{nw}}", (match,), "fts.id")
+
+    def fts_best(self, match: str, limit: int) -> list[str]:
+        """The best `limit` ids for `match`, by rank then id."""
+        self._fresh()
+        return [r[0] for r in self._q(
+            "SELECT id FROM fts WHERE fts MATCH ?{nw} ORDER BY rank, id LIMIT ?",
+            (match, limit), "fts.id")] if limit > 0 else []
+
+    def vocab(self, terms) -> tuple[int, dict[str, int]]:
+        """(the pages this view shows, {term: how many of them hold it}) for the index terms in
+        `terms`: X-ray's word counts. The shared index counts every page, so the withheld ones
+        are taken off: their share is what `MATCH` finds among them."""
+        self._fresh()
+        terms = sorted(set(terms))
+        with self._store.lock:
+            db = self._store.db
+            n = db.execute("SELECT count(*) FROM fts_docsize").fetchone()[0]
+            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.vocab USING fts5vocab(main, fts, "
+                       "row)")
+            df = dict(db.execute("SELECT term, doc FROM temp.vocab WHERE term IN (SELECT value "
+                                 "FROM json_each(?))", (json.dumps(terms),)))
+            if self._withheld:
+                self._not_withheld("")  # builds the temp table
+                held = f"IN (SELECT id FROM temp.{self._wname})"
+                n -= db.execute(f"SELECT count(*) FROM pages WHERE state = 0 AND id {held}"
+                                ).fetchone()[0]
+                for t in df:
+                    df[t] -= db.execute(f"SELECT count(*) FROM fts WHERE fts MATCH ? "
+                                        f"AND fts.id {held}", (f'"{t}"',)).fetchone()[0]
+        return n, df
 
     # ---- states -----------------------------------------------------------
 
@@ -674,8 +724,8 @@ class Index:
                 "state": state, "glyph": GLYPH.get(state, ""), "snippet": _one_line(snippet)}
 
     def _state_ids(self, kind: str) -> list[str]:
-        concepts = [r[0] for r in self.db.execute(
-            "SELECT id FROM nodes WHERE kind = 'concept' ORDER BY id")]
+        concepts = [r[0] for r in self._q(
+            "SELECT id FROM nodes WHERE kind = 'concept'{nw} ORDER BY id", (), "id")]
         from keepfold import planner  # lazy: planner imports catalog, which imports this module
         if kind == "due":
             from keepfold.events import local_day
@@ -688,8 +738,7 @@ class Index:
                     or getattr(self.states.get(c), "open_mistakes", None)]
 
         def requires(c):
-            return SimpleNamespace(requires=[r[0] for r in self.db.execute(
-                "SELECT dst FROM edges WHERE src = ? AND type = 'requires'", (c,))])
+            return SimpleNamespace(requires=self._edge_dsts(c, "requires"))
 
         return [c for c in concepts
                 if planner.is_ready(self._state(c), requires(c), self.states)]
@@ -710,13 +759,14 @@ class Index:
             limit = max(1, min(MAX_HITS, int(limit)))
         except (TypeError, ValueError):
             limit = MAX_HITS
+        self._fresh()
         match = fts_query(query, any_word, syntax)
         if kind in STATE_KINDS:
             ids = self._state_ids(kind)
             if match:
-                ranked = {r[0]: r[1] for r in self.db.execute(
+                ranked = {r[0]: r[1] for r in self._q(
                     f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? "
-                    "AND kind = 'concept'", (match,))}
+                    "AND kind = 'concept'{nw}", (match,), "fts.id")}
                 ids = [i for i in ids if i in ranked]
             ids = [i for i in ids if keep is None or keep(i)]
             hits = []
@@ -729,11 +779,11 @@ class Index:
             return []
         sql = (f"SELECT id, kind, title, {SNIP} FROM fts "
                "WHERE fts MATCH ?" + (" AND kind = ?" if kind else "") +
-               f" ORDER BY {BM25}, id")
+               f"{{nw}} ORDER BY {BM25}, id")
         if keep is None:
             sql += " LIMIT ?"
         args = (match, kind) if kind else (match,)
-        rows = self.db.execute(sql, (*args, limit) if keep is None else args)
+        rows = self._q(sql, (*args, limit) if keep is None else args, "fts.id")
         return [self._hit(*row, query) for row in itertools.islice(
             (r for r in rows if keep is None or keep(r[0])), limit)]
 
@@ -743,17 +793,18 @@ class Index:
         own text matches or that link a concept (`concepts:`) whose title or id matches."""
         if not seams.allowed(self.vault.root, "read"):
             return []
+        self._fresh()
         ids = [i for i, n in self._notes.items() if n["kind"] == "problem"]
         if match := fts_query(query, syntax=syntax):
-            hit = {r[0] for r in self.db.execute(
-                "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'problem'", (match,))}
-            hit |= {r[0] for r in self.db.execute(  # concepts by title, not body
-                "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'concept'",
-                (f"{{title aliases}} : ({match})",))}
+            hit = {r[0] for r in self._q(
+                "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'problem'{nw}", (match,),
+                "fts.id")}
+            hit |= {r[0] for r in self._q(  # concepts by title, not body
+                "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'concept'{nw}",
+                (f"{{title aliases}} : ({match})",), "fts.id")}
             words = [w.lower() for w in re.findall(r"\w+", query)]
             ids = [i for i in ids if i in hit or any(
-                t in hit or all(w in t for w in words) for (t,) in self.db.execute(
-                    "SELECT dst FROM edges WHERE src = ? AND type = 'concepts'", (i,)))]
+                t in hit or all(w in t for w in words) for t in self._edge_dsts(i, "concepts"))]
         rank = {"todo": 0, "attempted": 1, "solved": 2}
         ids.sort(key=lambda i: (rank.get(self._notes[i]["fields"].get("status"), 1), i))
         return [{**self._hit(i, "problem", self._notes[i]["title"], ""),
@@ -766,19 +817,18 @@ class Index:
         match = fts_query(title)
         if not match or not seams.allowed(self.vault.root, "read"):
             return []
-        return [r[0] for r in self.db.execute(
+        self._fresh()
+        return [r[0] for r in self._q(
             "SELECT id FROM fts WHERE fts MATCH ?" + (" AND kind = ?" if kind else "")
-            + f" ORDER BY {BM25}, id LIMIT ?",
-            (f"{{title aliases}} : ({match})", *([kind] if kind else []), limit))]
+            + f"{{nw}} ORDER BY {BM25}, id LIMIT ?",
+            (f"{{title aliases}} : ({match})", *([kind] if kind else []), limit), "fts.id")]
 
     def related(self, query: str, limit: int = 5) -> list[dict]:
         """FTS hits on `query`, then one graph hop around the top three; any kind, no private."""
         hits = self.find(query, None, MAX_HITS)
         seen = {h["id"] for h in hits}
         for h in hits[:3]:
-            for (i,) in self.db.execute(
-                    "SELECT dst FROM edges WHERE src = ?1 UNION SELECT src FROM edges "
-                    "WHERE dst = ?1", (h["id"],)):
+            for i in self._others(h["id"]):
                 if i not in seen and i in self._notes:
                     seen.add(i)
                     n = self._notes[i]
@@ -800,19 +850,26 @@ class Index:
         raise VaultError("unknown_id", f"No note '{id}'; check the id with find.",
                          [s for s in self.catalog.suggest(id, kinds) if s in self._notes])
 
-    def _ids_where(self, sql: str, *args) -> list[str]:
-        return [r[0] for r in self.db.execute(sql, args) if r[0] not in self._private]
+    def _visible(self, ids: list[str]) -> list[str]:
+        private = self._private
+        return [i for i in ids if i not in private]
 
     def linked_mistakes(self, id: str) -> list[str]:
         """Ids the note's `mistakes:` names, then mistake notes whose `concepts:` name it."""
         if not seams.allowed(self.vault.root, "read"):
             return []
-        mistakes = self._ids_where("SELECT dst FROM edges WHERE src = ? AND type = ?",
-                                   id, "mistakes")
-        return mistakes + [m for m in self._ids_where(
-            "SELECT e.src FROM edges e JOIN nodes n ON n.id = e.src "
-            "WHERE e.dst = ? AND e.type = ? AND n.kind = ?", id, "concepts", "mistake")
-            if m not in mistakes]
+        self._fresh()
+        mistakes = self._visible(self._edge_dsts(id, "mistakes"))
+        return mistakes + [m for m in self._visible(self._edge_srcs(id, "concepts", "mistake"))
+                           if m not in mistakes]
+
+    def _parent(self, id: str) -> str | None:
+        """The page's frontmatter `parent`, else its catalog entry's."""
+        row = self._q("SELECT parent FROM pages WHERE id = ?", (id,))
+        if row and row[0][0] is not None:
+            return row[0][0] or None
+        entry = getattr(self.catalog, "entries", {}).get(id)
+        return entry.parent if entry else None
 
     def read(self, id: str, sections: list[str] | None = None, at: int | str | None = None,
              window: int | None = None, drop=None) -> dict:
@@ -822,6 +879,7 @@ class Index:
         (body -> body) takes lines out first, so offsets, windows and sections see the rest."""
         if not seams.allowed(self.vault.root, "read"):  # as a missing page, with no suggestions
             raise VaultError("unknown_id", f"No note '{id}'; check the id with find.")
+        self._fresh()
         id = self._resolve(str(id))
         n = self._notes[id]
         body = drop(n["body"]) if drop else n["body"]
@@ -852,10 +910,7 @@ class Index:
         # shown first, so the cap never cuts it; a later window of the page goes without
         head = f"Summary: {n['fields']['summary']}\n\n" if n["fields"].get("summary") \
             and at is None else ""
-        out_of = "SELECT dst FROM edges WHERE src = ? AND type = ?"
-        into = "SELECT e.src FROM edges e JOIN nodes n ON n.id = e.src " \
-               "WHERE e.dst = ? AND e.type = ? AND n.kind = ?"
-        parent = self.db.execute("SELECT parent FROM nodes WHERE id = ?", (id,)).fetchone()[0]
+        parent = self._parent(id)
         mistakes = self.linked_mistakes(id)
         st = self.states.get(id)
         next_due = getattr(st, "next_due", None)
@@ -866,10 +921,10 @@ class Index:
             "text": "",
             "neighbours": {
                 "parent": parent if parent not in self._private else None,
-                "requires": self._ids_where(out_of, id, "requires"),
-                "required_by": self._ids_where(into, id, "requires", "concept"),
+                "requires": self._visible(self._edge_dsts(id, "requires")),
+                "required_by": self._visible(self._edge_srcs(id, "requires", "concept")),
                 "mistakes": mistakes,
-                "problems": self._ids_where(into, id, "concepts", "problem"),
+                "problems": self._visible(self._edge_srcs(id, "concepts", "problem")),
             },
             "open_mistakes": [str(m) for m in getattr(st, "open_mistakes", None) or []],
             "next_refresh": _plain(next_due) if next_due is not None else None,

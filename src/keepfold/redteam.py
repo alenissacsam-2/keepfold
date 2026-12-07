@@ -455,9 +455,10 @@ def run(now: datetime | None = None) -> list[Probe]:
                     p.why = f"the probe crashed ({type(e).__name__}: {e})"
                 out.append(p)
     finally:
-        from keepfold import semantic
+        from keepfold import index_store, semantic
         semantic.release()  # the mapped vector files: Windows cannot delete a folder under them
         for _ in range(5):  # Windows: a file a thread just closed may be locked for a moment
+            index_store.release_root(tmp)  # an open search index file keeps its folder
             shutil.rmtree(tmp, ignore_errors=True)
             if not tmp.exists():
                 break

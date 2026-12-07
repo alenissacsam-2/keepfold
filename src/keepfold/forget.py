@@ -70,7 +70,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import logwriter, seams, tombstone
+from keepfold import index_store, logwriter, seams, tombstone
 from keepfold.vault import CHAT_ARCHIVE, ID_RE, Vault, VaultError, invalid
 
 log = logging.getLogger(__name__)
@@ -633,6 +633,7 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
                      None, None))
     fin = _finish(vault, mark=False)
     fin.pop("index")
+    index_store.release_root(vault.root)  # the file closed: a restore moves this folder
     return {k: n for k, n in (out + Counter(fin)).items() if n}
 
 
@@ -852,10 +853,16 @@ def _finish(vault: Vault, mark: bool = True) -> dict:
     from keepfold.catalog import Catalog
     from keepfold.events import EventLog
     from keepfold.index import Index
+    from keepfold.index_store import IndexStore
 
     # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
     # them instead of redacting a big log again
     EventLog(vault).settle()
+    # shortcut: R71 F1's stopgap: the search index is a cache made from the pages, so what a
+    # forget touched is not scrubbed out of it but the file is started again (a full parse of
+    # the pages on the next build). Upgrade in F2: scrub it in place and compact it, so a
+    # forget at 50k pages does not rebuild the index.
+    IndexStore.open(vault).rebuild("full")
     idx = Index(vault, Catalog.load(vault))
     idx.save_snapshot()
     if mark and (ids := tombstone.PENDING.pop(vault.root, None)):  # its sweep ended: applied
@@ -982,6 +989,8 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
         left.append("Your own pages that still mention it (Keepfold leaves them as you wrote "
                     f"them): {', '.join(mine[:5])}" + (f" and {len(mine) - 5} more"
                                                        if len(mine) > 5 else "") + ".")
+    if idx is not None:  # its search index file closed: a restore moves this folder
+        index_store.release_root(vault.root)
     return {"what": what, "removed": {k: n for k, n in removed.items() if n}, "notes": notes,
             "left": left, "rules": list(rules)}
 

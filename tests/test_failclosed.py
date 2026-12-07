@@ -412,7 +412,9 @@ def test_a_fresh_cached_chat_index_is_not_served_once_marked(marked):
     """Chat keeps an index per vault and reuses it unrefreshed for FRESH seconds ("#" list); a
     vault marked inside that window must still serve none of the pages it holds."""
     v = Vault(marked)
-    assert chat._INDEX[v.root]._notes, "the Chat in warm() left its index behind"
+    # its pages are in the store (the view itself already answers nothing: the vault is marked)
+    assert chat._INDEX[v.root]._store.rows(), "the Chat in warm() left its index behind"
+    assert not chat._INDEX[v.root]._notes
     chat._REFRESHED[v.root] = time.monotonic()
     sources = chat.get_settings()["sources"]
     for q in ("", "pasta"):

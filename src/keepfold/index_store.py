@@ -19,6 +19,7 @@ open pages. Search quality is unchanged by construction: same tokenizers, same c
 
 from __future__ import annotations
 
+import atexit
 import contextlib
 import hashlib
 import json
@@ -36,7 +37,8 @@ from typing import Any, Literal, NamedTuple
 
 from ruamel.yaml.comments import CommentedMap
 
-from keepfold import index_cols, seams
+from keepfold import index_cols, seams, vault_format
+from keepfold import vault as vault_mod
 from keepfold.index_cols import Derived, plain
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Note, Vault, is_private
 
@@ -49,6 +51,7 @@ RACY_NS = 2_000_000_000  # git's racily-clean rule: a stat this close to the sca
 BATCH = 500  # pages a bulk sync commits at once (each page still lands whole)
 GONE_KEEP = 10_000  # tombstones kept for other processes
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
+DROPPED = -1  # a pending row-map change: the page is gone
 HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide planner.hidden
 
 _FTS_COLS = ("id", "kind", *index_cols.FTS_COLUMNS)
@@ -67,6 +70,8 @@ CREATE INDEX pages_gen ON pages(gen);
 CREATE INDEX pages_state ON pages(state) WHERE state <> 0;
 CREATE INDEX pages_flags ON pages(flags) WHERE flags <> 0;
 CREATE INDEX pages_mistake ON pages(kind) WHERE kind = 'mistake';
+CREATE INDEX pages_pscope ON pages(pscope) WHERE pscope IS NOT NULL;
+CREATE INDEX pages_stat ON pages(rel, id, mtime_ns, size, confirmed);
 CREATE TABLE derived(
   rowid INTEGER PRIMARY KEY,
   title TEXT, aliases TEXT, headings TEXT, body TEXT, summary TEXT, hnames TEXT, hbody TEXT);
@@ -233,26 +238,37 @@ class IndexStore:
     path: Path | None
 
     @classmethod
-    def open(cls, vault: Vault) -> IndexStore:
-        """The process's store for `vault`'s folder (the same object for every Vault of it)."""
+    def open(cls, vault: Vault, shared: bool = True) -> IndexStore:
+        """The process's store for `vault`'s folder (the same object for every Vault of it).
+        `shared=False`: a store of its own, in memory and in no registry, that never touches the
+        folder's `.keepfold/` (a view that never writes: the app's dry runs, a team request)."""
+        if not shared:
+            return cls(vault, private=True)
         key = _identity(vault.root)
         with _REGISTRY_LOCK:
             store = _REGISTRY.get(key)
-            if store is not None and store._db is not None and store.path is not None \
-                    and not store.path.parent.is_dir():
-                store.release()  # the folder was deleted and made again
+            if store is not None and (
+                    _identity(store.vault.root) != key  # the folder was deleted and made again
+                    or (store._db is not None and store.path is not None
+                        and not store.path.parent.is_dir())):
+                store.release()
                 store = None
             if store is None:
                 store = _REGISTRY[key] = cls(vault)
             return store
 
-    def __init__(self, vault: Vault):
+    def __init__(self, vault: Vault, private: bool = False):
         self.vault = vault
         self.lock = threading.RLock()
         self.gen = 0
+        self.catalog: Any = None  # the last Index's: the exit flush needs one for planner.hidden
         self.mode, self.why_memory = "disk", None
-        if os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory":
+        if private:
+            self.mode, self.why_memory = "memory", "a view that never writes"
+        elif os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory":
             self.mode, self.why_memory = "memory", "KEEPFOLD_INDEX=memory is set"
+        elif not vault_format.writable(vault.root):  # a vault that refuses writes gets none
+            self.mode, self.why_memory = "memory", "the vault refuses writes"
         elif tuple(map(int, sqlite3.sqlite_version.split("."))) < SQLITE_MIN:
             self.mode, self.why_memory = "memory", f"SQLite {sqlite3.sqlite_version} is too old"
         elif why := network_reason(vault.root):
@@ -260,14 +276,24 @@ class IndexStore:
         self.path = vault.root / ".keepfold" / DB_FILE if self.mode == "disk" else None
         self._db: sqlite3.Connection | None = None
         self._rows: dict[str, dict] | None = None
-        self._pending: dict[str, dict | None] = {}  # row-map changes of the open transaction
+        self._marks: dict[str, int] = {}  # id -> state of the marker pages (with `_rows`)
+        # row-map changes of the open transaction: id -> (state, row); None: dropped
+        self._pending: dict[str, tuple[int, dict | None] | None] = {}
+        # the page files by path, built when a view first asks (`files`) and kept level after;
+        # `_pend_files` (rel -> (id, mtime_ns, size) or None) is the open transaction's share
+        self._p_id: dict[Path, str] | None = None
+        self._p_stat: dict[Path, tuple[int, int]] = {}
+        self._id_p: dict[str, Path] = {}
+        self._pend_files: dict[str, tuple[str, int, int] | None] = {}
+        self._memos: dict[str, tuple[int, Any]] = {}
         self._depth = 0
         self._dirty: set[Path] = set()
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
         self._checked = False  # quick_check done for this process
-        self._lost_text = False  # a page turned private since the last WAL truncate
+        self._lost_text = False  # a page turned private since the last scrub
+        self._rewrote = False  # a page was changed or dropped since the last WAL truncate
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
     # ---- the connection -------------------------------------------------------------
@@ -280,20 +306,34 @@ class IndexStore:
             assert self._db is not None
             return self._db
 
+    def _to_memory(self, why: str) -> None:
+        """The file cannot be had (a read-only or full folder): serve from memory, as for a
+        network folder. The next `sync` fills it from the pages."""
+        log.warning("index store: using memory (%s)", why)
+        self.mode, self.path = "memory", None
+        self.why_memory = f"the folder cannot be written ({why})"
+
     def _connect(self) -> None:
         if self.path is not None:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            for old in self.path.parent.glob(f"{DB_FILE}.bad-*"):  # quarantined copies hold text
-                _unlink(old)
-        for attempt in (0, 1):
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                for old in self.path.parent.glob(f"{DB_FILE}.bad-*"):  # copies hold text
+                    _unlink(old)
+            except OSError as e:
+                self._to_memory(type(e).__name__)
+        for attempt in (0, 1, 2):
             try:
                 self._open_file()
                 return
             except sqlite3.DatabaseError as e:
-                if not _corrupt(e) or attempt:
+                if _corrupt(e) and attempt == 0:
+                    log.warning("index store damaged (%s), rebuilding it", type(e).__name__)
+                    self._quarantine_files()
+                elif self.path is not None and attempt < 2 and not _busy(e) \
+                        and isinstance(e, sqlite3.OperationalError):  # unwritable, unopenable
+                    self._to_memory(type(e).__name__)
+                else:
                     raise
-                log.warning("index store damaged (%s), rebuilding it", type(e).__name__)
-                self._quarantine_files()
 
     def _open_file(self) -> None:
         db = sqlite3.connect(str(self.path) if self.path else ":memory:",
@@ -320,9 +360,15 @@ class IndexStore:
             db.close()
             raise
         self._db = db
-        self._rows = None
+        self._reset_maps()
         self._seen = (0, "", None)
         self._levels()
+
+    def _reset_maps(self) -> None:
+        """Forget the process-wide maps (rows, markers, files, memos): the next use loads them."""
+        self._rows, self._pending, self._pend_files = None, {}, {}
+        self._marks, self._memos = {}, {}
+        self._p_id, self._p_stat, self._id_p = None, {}, {}
 
     def _create(self, db: sqlite3.Connection) -> bool:
         """The empty schema; False when another process made it first."""
@@ -371,6 +417,9 @@ class IndexStore:
         if self._meta("folds") != self._folds_key():
             self.rebuild("folds")
 
+    def is_open(self) -> bool:
+        return self._db is not None
+
     def release(self) -> None:
         """Close the connection; the next use opens it again (forget and compact need the
         file free). The dirty set stays."""
@@ -378,14 +427,16 @@ class IndexStore:
             if self._db is not None:
                 with contextlib.suppress(sqlite3.Error):
                     self._db.close()
-            self._db, self._rows, self._pending, self._depth = None, None, {}, 0
+            self._db, self._depth = None, 0
+            self._reset_maps()
 
     def _quarantine_files(self, keep: bool = True) -> None:
         with self.lock:
             if self._db is not None:
                 with contextlib.suppress(sqlite3.Error):
                     self._db.close()
-            self._db, self._rows, self._pending, self._depth = None, None, {}, 0
+            self._db, self._depth = None, 0
+            self._reset_maps()
             if self.path is not None:
                 bad = self.path.with_name(f"{DB_FILE}.bad-{int(time.time())}")
                 if not keep or not _retry(os.replace, self.path, bad):
@@ -431,7 +482,7 @@ class IndexStore:
                                        reindex=True)
                     last = rows[-1][0]
                 self._set_meta("folds", self._folds_key())
-            self._rows = None
+            self._reset_maps()
 
     # ---- transactions and the two writers ---------------------------------------------
 
@@ -458,18 +509,49 @@ class IndexStore:
             except BaseException:
                 with contextlib.suppress(sqlite3.Error):
                     self.db.execute("ROLLBACK")
-                self._pending = {}
+                self._pending, self._pend_files = {}, {}
                 self.gen = gen0
                 raise
             finally:
                 self._depth = 0
-            if self._rows is not None:
-                for id, row in self._pending.items():
-                    if row is None:
-                        self._rows.pop(id, None)
-                    else:
-                        self._rows[id] = row
-            self._pending = {}
+            self._apply(self._pending, self._pend_files)
+            self._pending, self._pend_files = {}, {}
+
+    def _apply(self, pending: dict, files: dict) -> None:
+        """Take a committed transaction's changes into the process-wide maps (those loaded)."""
+        if self._rows is not None:
+            for id, ch in pending.items():
+                if ch is None or ch[0] == DROPPED:
+                    self._rows.pop(id, None)
+                    self._marks.pop(id, None)
+                elif ch[0] == OPEN:
+                    self._rows[id] = ch[1]
+                    self._marks.pop(id, None)
+                else:
+                    self._rows.pop(id, None)
+                    self._marks[id] = ch[0]
+        if self._p_id is not None:
+            for rel, ch in files.items():
+                if ch is None:
+                    self._unset_file(rel)
+                else:
+                    self._set_file(rel, *ch)
+
+    def _set_file(self, rel: str, id: str, mtime_ns: int, size: int) -> None:
+        assert self._p_id is not None
+        path = self.vault.root / rel
+        if (old := self._id_p.get(id)) is not None and old != path:  # the id moved
+            self._p_id.pop(old, None)
+            self._p_stat.pop(old, None)
+        self._p_id[path], self._p_stat[path], self._id_p[id] = id, (mtime_ns, size), path
+
+    def _unset_file(self, rel: str) -> None:
+        assert self._p_id is not None
+        path = self.vault.root / rel
+        if (id := self._p_id.pop(path, None)) is not None:
+            self._p_stat.pop(path, None)
+            if self._id_p.get(id) == path:  # not already given to the id's new file
+                self._id_p.pop(id)
 
     def _bump(self) -> int:
         self.gen += 1
@@ -506,6 +588,7 @@ class IndexStore:
                 raise _Clash(note.id)  # another file holds this id
             if old is not None:
                 self._lost_text |= old[2] == OPEN and state != OPEN
+                self._rewrote = True
                 if reindex:
                     c.execute("DELETE FROM edges WHERE src = ?", (note.id,))
                 else:
@@ -524,7 +607,7 @@ class IndexStore:
                 fields = plain(f)
                 text = (d.raw[0], d.raw[1], d.raw[2], d.raw[3], note.body,
                         json.dumps(fields, ensure_ascii=False),
-                        (index_cols.edge_targets(f["parent"]) or [None])[0]
+                        (index_cols.edge_targets(f["parent"]) or [""])[0]
                         if f.get("parent") else None, str(f.get("domain") or ""))
             else:
                 text = (None,) * 8
@@ -542,8 +625,9 @@ class IndexStore:
                 c.execute(f"UPDATE pages SET {sets} WHERE rowid = ?", (*vals, rowid))
             if old is not None:
                 c.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
+            self._pend_files[rel] = (note.id, mtime_ns, size)
             if d is None:
-                self._pending[note.id] = None
+                self._pending[note.id] = (state, None)
                 return rowid
             same = (d.raw[0], d.raw[1], d.raw[2], note.body, d.raw[3])
             dc = d.cols
@@ -565,8 +649,8 @@ class IndexStore:
             if d.edges:
                 c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
                               [(note.id, t, key) for t, key in d.edges])
-            self._pending[note.id] = {"kind": kind, "title": d.raw[0], "fields": fields,
-                                      "body": note.body}
+            self._pending[note.id] = (OPEN, {"kind": kind, "title": d.raw[0], "fields": fields,
+                                             "body": note.body})
             return rowid
 
     def _drop_page(self, rel: str) -> str | None:
@@ -577,6 +661,7 @@ class IndexStore:
                                   (rel,)).fetchone()
             if old is None:
                 return None
+            self._rewrote = True
             self._unindex(*old)
             self.db.execute("DELETE FROM derived WHERE rowid = ?", (old[0],))
             self.db.execute("DELETE FROM pages WHERE rowid = ?", (old[0],))
@@ -585,7 +670,8 @@ class IndexStore:
             if gen % 1000 == 0:
                 self.db.execute("DELETE FROM gone WHERE gen <= ?", (gen - GONE_KEEP,))
                 self._set_meta("gone_floor", str(max(0, gen - GONE_KEEP)))
-            self._pending[old[1]] = None
+            self._pending[old[1]] = (DROPPED, None)
+            self._pend_files[rel] = None
             return old[1]
 
     # ---- reading the store ------------------------------------------------------------
@@ -600,22 +686,61 @@ class IndexStore:
 
     def _load_rows(self) -> None:
         db = self.db
-        self._rows = {r[0]: {"kind": r[1], "title": r[2], "fields": json.loads(r[3]),
-                             "body": r[4]}
-                      for r in db.execute("SELECT id, kind, title, fields, body FROM pages "
-                                          "WHERE state = 0")}
+        rows, marks = {}, {}
+        for r in db.execute("SELECT id, state, kind, title, fields, body FROM pages"):
+            if r[1] == OPEN:
+                rows[r[0]] = {"kind": r[2], "title": r[3], "fields": json.loads(r[4]),
+                              "body": r[5]}
+            else:
+                marks[r[0]] = r[1]
+        self._rows, self._marks, self._memos = rows, marks, {}
+        self._p_id, self._p_stat, self._id_p = None, {}, {}  # built again by `files`
         self._seen = (int(self._meta("gen") or 0), self._meta("epoch") or "",
                       db.execute("PRAGMA data_version").fetchone()[0])
         self.gen = self._seen[0]
 
     def markers(self) -> dict[str, int]:
-        """id -> state of the private (1) and hidden-by-parent (2) pages."""
-        return dict(self.db.execute("SELECT id, state FROM pages WHERE state <> 0"))
+        """id -> state of the private (1) and hidden-by-parent (2) pages (a copy)."""
+        return dict(self.marked())
+
+    def marked(self) -> Mapping[str, int]:
+        """`markers`, the process-wide map itself: read it, never change it."""
+        self.rows()
+        return self._marks
+
+    def files(self) -> tuple[Mapping[Path, str], Mapping[Path, tuple[int, int]]]:
+        """(path -> id, path -> (mtime_ns, size)) of every page file, markers too: the maps
+        `Index._ids` and `Index._stats` show, kept level with the store. Read, never change."""
+        with self.lock:
+            self.rows()
+            if self._p_id is None:
+                root = self.vault.root
+                self._p_id, self._p_stat, self._id_p = {}, {}, {}
+                for rel, id, mt, sz in self.db.execute(
+                        "SELECT rel, id, mtime_ns, size FROM pages"):
+                    path = root / rel
+                    self._p_id[path], self._p_stat[path], self._id_p[id] = id, (mt, sz), path
+            return self._p_id, self._p_stat
+
+    def _memo(self, name: str, make):
+        """`make()` once per store generation (the gen of the last commit or poll)."""
+        with self.lock:
+            hit = self._memos.get(name)
+            if hit is None or hit[0] != self.gen:
+                hit = self._memos[name] = (self.gen, make())
+            return hit[1]
+
+    def flagged(self) -> frozenset[str]:
+        """Ids of the domains, areas and concepts with their own `private: true`."""
+        self.rows()
+        return self._memo("flagged", lambda: frozenset(
+            i for (i,) in self.db.execute("SELECT id FROM pages WHERE flags <> 0 AND flags & 1")))
 
     def playbook_scopes(self) -> dict[str, object]:
         """id -> its own `scope:` (None: all) for every playbook page, marker or not."""
-        return {i: json.loads(s) for i, s in self.db.execute(
-            "SELECT id, pscope FROM pages WHERE pscope IS NOT NULL")}
+        self.rows()
+        return dict(self._memo("pscopes", lambda: {i: json.loads(s) for i, s in self.db.execute(
+            "SELECT id, pscope FROM pages WHERE pscope IS NOT NULL")}))
 
     def poll(self) -> set[str]:
         """Take in what other processes committed since the last call or load (changed ids),
@@ -629,22 +754,31 @@ class IndexStore:
             gen, epoch = int(self._meta("gen") or 0), self._meta("epoch") or ""
             seen = self._seen[0]
             if epoch != self._seen[1] or seen < int(self._meta("gone_floor") or 0):
-                old = set(self._rows)  # another process rebuilt the file, or we are too far behind
+                old = set(self._rows) | set(self._marks)  # rebuilt elsewhere, or too far behind
                 self._rows = None
                 self._load_rows()
-                return old | set(self._rows)
+                assert self._rows is not None
+                return old | set(self._rows) | set(self._marks)
             changed: set[str] = set()
             for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
                 changed.add(id)
                 self._rows.pop(id, None)
-            for r in self.db.execute("SELECT id, state, kind, title, fields, body FROM pages "
-                                     "WHERE gen > ?", (seen,)):
+                self._marks.pop(id, None)
+                if self._p_id is not None and (path := self._id_p.pop(id, None)) is not None:
+                    self._p_id.pop(path, None)
+                    self._p_stat.pop(path, None)
+            for r in self.db.execute("SELECT id, state, kind, title, fields, body, rel, "
+                                     "mtime_ns, size FROM pages WHERE gen > ?", (seen,)):
                 changed.add(r[0])
                 if r[1] == OPEN:
                     self._rows[r[0]] = {"kind": r[2], "title": r[3],
                                         "fields": json.loads(r[4]), "body": r[5]}
+                    self._marks.pop(r[0], None)
                 else:
                     self._rows.pop(r[0], None)
+                    self._marks[r[0]] = r[1]
+                if self._p_id is not None:
+                    self._set_file(r[6], r[0], r[7], r[8])
             self._seen, self.gen = (gen, epoch, dv), gen
             return changed
 
@@ -655,10 +789,14 @@ class IndexStore:
         then truncate the WAL, whose old frames hold the page images. Forget calls it after
         its `_drop_page`s (F2). Costs a rewrite of those two tables."""
         with self.lock:
-            self._lost_text = False
+            self._lost_text = self._rewrote = False
             with self._tx():
                 self.db.execute("INSERT INTO phon(phon) VALUES('optimize')")
                 self.db.execute("INSERT INTO phw(phw) VALUES('optimize')")
+                # the dropped ids too (a forgotten site's name is text): a view that was behind
+                # reads everything again, which is what a floor at the current gen asks for
+                self.db.execute("DELETE FROM gone")
+                self._set_meta("gone_floor", self._meta("gen") or "0")
             with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame; F2 retries
                 self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
 
@@ -684,9 +822,14 @@ class IndexStore:
     # ---- bringing the store level with the vault --------------------------------------
 
     def mark_dirty(self, path: Path) -> None:
-        """The `Vault._track` callback (F1 registers it): `sync` reads this file next time."""
-        with self.lock:
-            self._dirty.add(Path(path))
+        """The `Vault._track` callback: `sync` reads this file next time (a page file only)."""
+        if self._rel_kind(path) is not None:
+            with self.lock:
+                self._dirty.add(Path(path))
+
+    def pending(self) -> bool:
+        """Has this process written a page file `sync` has not read yet?"""
+        return bool(self._dirty)
 
     def _rel_kind(self, path: Path) -> tuple[str, str] | None:
         try:
@@ -750,6 +893,8 @@ class IndexStore:
             return _Prep(rel, kind, mt, sz, note, index_cols.derive(note), 0 if racy else 1, h)
         except Exception as e:  # noqa: BLE001  (YAML, encoding, containment: skip the page)
             errors.append(type(e).__name__)
+            # the page and the error's class and line: never the page's text
+            log.warning("not indexing %s: %s", rel, vault_mod.parse_error(e))
             self._bad[rel] = (mt, sz)
             return None
 
@@ -839,16 +984,17 @@ class IndexStore:
         if full and self._meta("complete") != "1":
             with self._tx():
                 self._set_meta("complete", "1")
-            if snap is not None:
+            if snap is not None and self.mode == "disk":  # a memory store needs it next time
                 from keepfold.index import SNAPSHOT
                 _unlink(self.vault.root / SNAPSHOT)
         if full:
             self._import_pending = False
-        if self._lost_text:  # a page turned private: its old text must not stay in the file
+        if self._lost_text:  # a page turned private: its old text must not stay
             self.scrub()
-        if errors:
-            log.warning("index store: %d page(s) not indexed (%s)", len(errors),
-                        ", ".join(sorted(set(errors))))
+        elif self._rewrote:  # a page changed: the WAL must not keep the frames of its old text
+            self._rewrote = False
+            with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame
+                self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
         return changed
 
     def _prepare_items(self, items, start: int, snap, errors: list[str]
@@ -970,3 +1116,44 @@ class IndexStore:
                                    prep.hash, prep.derived)
                     changed.add(prep.note.id)
         return changed
+
+
+# ---- what a write in this process tells the store ---------------------------------------
+
+def _on_track(root: Path, path: Path) -> None:
+    """`Vault._track`'s callback: a write or removal through any Vault of a root with a store
+    in this process marks the file for the store's next `sync` (read your writes, no scan)."""
+    store = _REGISTRY.get(_identity(root))
+    if store is not None:
+        store.mark_dirty(path)
+
+
+def release_root(root: Path) -> None:
+    """Close and forget every store at or under the folder `root` (vaults about to be deleted
+    or moved: an open file keeps a Windows folder from going)."""
+    root = Path(root).resolve()
+    with _REGISTRY_LOCK:
+        gone = [k for k, st in _REGISTRY.items() if st.vault.root.is_relative_to(root)]
+        stores = [_REGISTRY.pop(k) for k in gone]
+    for store in stores:
+        store.release()
+
+
+def _flush_at_exit() -> None:
+    """A process that wrote pages and ends (a one-shot CLI command) brings the store level, so
+    the next process does not wait for a scan. Gives up after 2 s: never holds the exit."""
+    for store in list(_REGISTRY.values()):
+        if not store._dirty or store.catalog is None or store._db is None:
+            continue
+        if store.lock.acquire(timeout=2):
+            try:
+                store.sync(store.catalog, paths=())
+            except Exception as e:  # noqa: BLE001  (the stat scan finishes it next time)
+                log.warning("index store: exit flush failed (%s)", type(e).__name__)
+            finally:
+                store.lock.release()
+
+
+if _on_track not in vault_mod.on_track:
+    vault_mod.on_track.append(_on_track)
+atexit.register(_flush_at_exit)

@@ -384,11 +384,7 @@ def _rarity(idx, words: list[str]) -> dict[str, float]:
     throwaway Index that never saves; the FTS table's document counts, private pages not in
     it): a word few pages hold weighs more, one every page holds next to nothing."""
     forms = sorted(set(words) | {_fold(w) for w in words})
-    n = idx.db.execute("SELECT count(*) FROM fts").fetchone()[0]
-    idx.db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.vocab USING fts5vocab(main, fts, "
-                   "row)")
-    df = dict(idx.db.execute("SELECT term, doc FROM temp.vocab WHERE term IN (SELECT value "
-                             "FROM json_each(?))", (json.dumps(forms),)))
+    n, df = idx.vocab(forms)
     most: dict[str, int] = {}
     for w in words:
         f = _fold(w)
@@ -451,7 +447,7 @@ def trace(vault: Vault, client: str, text: str) -> dict:
     try:
         rare = _rarity(idx, words)
     finally:
-        idx.db.close()
+        idx.close()
     order = list(dict.fromkeys(_fold(w) for w in words))
     form: dict[str, str] = {}
     for w in words:
@@ -546,7 +542,7 @@ def compare(vault: Vault, prompt: str, a: str, b: str, index=None) -> dict:
         runs = {n: dry_prime(vault, n, prompt, index=index) for n in sorted((a, b), key=last)}
     finally:
         if own:
-            index.db.close()
+            index.close()
     full = runs[every[0]] if every else full
     lines = {claim(r["id"]): r for r in claims.rows(vault)}
     _, blocks, _ = _items(vault, index)  # its flags: no second vault walk
