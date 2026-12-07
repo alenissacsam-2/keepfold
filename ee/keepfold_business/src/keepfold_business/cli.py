@@ -177,3 +177,4 @@ _passthrough("audit", "audit", "Verify, export and list the audit chain (task B5
 _passthrough("forget", "cascade", "Forget a page in every space and personal vault (task B8).")
 _passthrough("export", "exports", "Export a space or a user's personal space (task B8).")
 _passthrough("backup", "rootbackup", "Back up the team root to a folder (task B8).")
+_passthrough("restore", "rootbackup", "Restore a backup into a new or empty team root (task R32).")
