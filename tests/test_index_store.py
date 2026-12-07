@@ -421,6 +421,16 @@ def _same_search(a: IndexStore, b: IndexStore):
         assert ra == rb
 
 
+def test_integrity_notices_drift(mk):
+    _, st, _ = mk()
+    _ops(st, _gen_ops(60, 3))
+    assert st.integrity()
+    with st.lock:  # the FTS index and the rows it indexes disagree
+        st.db.execute("UPDATE pages SET body = 'changed behind its back' WHERE state = 0")
+    assert not st.integrity()
+
+
+@pytest.mark.slow
 def test_integrity_after_10000_random_operations(mk):
     _, st, _ = mk()
     live = _ops(st, _gen_ops(10_000, 1))
@@ -737,7 +747,6 @@ def test_the_registry_gives_one_store_per_folder(tmp_path):
 # ---- performance (python -m pytest -m perf tests/test_index_store.py) ----------------------
 
 N = int(os.environ.get("KEEPFOLD_STORE_N", 10_000))
-PHRASES = " ".join(VOCAB)
 
 
 def _synthetic_vault(root: Path, n: int) -> None:
@@ -745,7 +754,8 @@ def _synthetic_vault(root: Path, n: int) -> None:
     r = random.Random(7)
     files, old = {}, time.time_ns() - 3600 * 10**9
     for i in range(n):
-        body = "\n".join(" ".join(r.choice(VOCAB) + str(r.randrange(2000))
+        # mostly English words, one in ten from the multilingual VOCAB (Han, Indic, Arabic)
+        body = "\n".join(" ".join(r.choice(VOCAB) if r.random() < .1 else f"word{r.randrange(3000)}"
                                   for _ in range(14)) for _ in range(r.randrange(2, 9)))
         body = f"# Heading {i}\n\n{body}\n[[n{r.randrange(n)}]]\n"
         fields = {"title": f"Page {i} {r.choice(VOCAB)}", "summary": f"summary {i}"}

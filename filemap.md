@@ -67,6 +67,9 @@
 - `tests/test_cloudllm.py`: one test per cloud guardrail for cloudllm and the browse runner router, with a fake HTTPS opener
 - `tests/test_parse_cache.py`: the in-process note and catalog.yaml parse caches (invalidation, copies)
 - `tests/test_index_perf.py`: fast cold start: no FTS deletes on a fresh build, rowid deletes on refresh, the `.keepfold/index-snapshot.json` round trip (changed, deleted, private, corrupt), serving before the index is built
+- `src/keepfold/index_cols.py`: what a page becomes in the search index, as pure functions (`derive`: the seven search columns, the phonetic rows, the edges; `plain`, `target`, `aliases`) shared by `index.py` and `index_store.py`; `FOLDS`, the hash of the sources that decide them
+- `src/keepfold/index_store.py`: R71 `IndexStore`, the search index on disk (`.keepfold/index.db`, one per vault and device: pages, FTS5 over a view, contentless phon and phw, nodes and edges, marker rows for private and hidden pages); `sync` by stat with a racy-stat hash recheck, `poll` for other processes' commits, `rebuild` levels, `quarantine`, the one-time snapshot import, the memory fallback; every write goes through `_put_page` and `_drop_page`
+- `tests/test_index_store.py`: the store answers the in-memory Index's find SQL with identical ids and bm25, 10,000 random operations keep FTS5 integrity, racy stat, two writer processes, snapshot import without a parse, quarantine, cut-off build, folds and redaction-ledger rebuilds, markers hold no text; `-m perf` gates (import, reopen, one-page sync)
 - `tests/test_wiki_kinds.py`: the wiki kinds (resource, note, project, decision), `raw/` and the Zettelkasten rules
 - `tests/fixtures/vault_mini/`: small synthetic vault (one or more notes per kind) used by many tests (`tests/test_vault.py` and others)
 - `docs/INSTALL.md`: install guide for non-developers (uv, `keepfold setup`, Claude Code plugin, Claude desktop config, troubleshooting); `docs/SETUP.md` only points there

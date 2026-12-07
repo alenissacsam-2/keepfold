@@ -446,14 +446,17 @@ class IndexStore:
                 return
             self.db.execute("BEGIN IMMEDIATE")
             self._depth = 1
+            gen0 = self.gen = int(self._meta("gen") or 0)  # read under the write lock
             try:
                 yield
+                if self.gen != gen0:  # one write of it per transaction, not per page
+                    self._set_meta("gen", str(self.gen))
                 self.db.execute("COMMIT")
             except BaseException:
                 with contextlib.suppress(sqlite3.Error):
                     self.db.execute("ROLLBACK")
                 self._pending = {}
-                self.gen = int(self._meta("gen") or 0)
+                self.gen = gen0
                 raise
             finally:
                 self._depth = 0
@@ -466,8 +469,7 @@ class IndexStore:
             self._pending = {}
 
     def _bump(self) -> int:
-        self.db.execute("UPDATE meta SET v = CAST(v AS INTEGER) + 1 WHERE k = 'gen'")
-        self.gen = int(self._meta("gen"))
+        self.gen += 1
         return self.gen
 
     def _unindex(self, rowid: int, id: str, state: int) -> None:
@@ -490,13 +492,15 @@ class IndexStore:
         """Write one page: the row with its stat, and for an open page its search columns,
         phonetic rows, node and edges, in one transaction. A marker (`state` 1 or 2) keeps
         the id, stat and flags and no text. `reindex`: the search tables are new, so nothing
-        is taken out first. Returns the rowid."""
+        is taken out first. Returns the rowid. Forget (F2) rewrites a page that held a redacted
+        phrase through this and `_drop_page`, then calls `scrub`."""
         with self._tx():
             c = self.db
-            old = c.execute("SELECT rowid, id, state FROM pages WHERE rel = ?", (rel,)).fetchone()
-            if c.execute("SELECT 1 FROM pages WHERE id = ? AND rel <> ?",
-                         (note.id, rel)).fetchone():
-                raise _Clash(note.id)
+            rows = c.execute("SELECT rowid, id, state, rel FROM pages WHERE rel = ? OR id = ?",
+                             (rel, note.id)).fetchall()
+            old = next((r[:3] for r in rows if r[3] == rel), None)
+            if len(rows) > (old is not None):
+                raise _Clash(note.id)  # another file holds this id
             if old is not None:
                 self._lost_text |= old[2] == OPEN and state != OPEN
                 if reindex:
@@ -533,7 +537,8 @@ class IndexStore:
                 rowid = old[0]
                 sets = ", ".join(f"{x.strip()} = ?" for x in cols.split(","))
                 c.execute(f"UPDATE pages SET {sets} WHERE rowid = ?", (*vals, rowid))
-            c.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
+            if old is not None:
+                c.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
             if d is None:
                 self._pending[note.id] = None
                 return rowid
@@ -544,8 +549,10 @@ class IndexStore:
             row += [dc[4] or None, dc[5] or None]
             if any(x is not None for x in row):
                 c.execute("INSERT INTO derived VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
-            c.execute(f"INSERT INTO fts({', '.join(_VIEW_COLS)}) SELECT {', '.join(_VIEW_COLS)} "
-                      "FROM fts_v WHERE rowid = ?", (rowid,))
+            # what the view will serve for this row: `_unindex` deletes it back by those values
+            c.execute(f"INSERT INTO fts({', '.join(_VIEW_COLS)}) VALUES "
+                      f"({', '.join('?' * len(_VIEW_COLS))})",
+                      (rowid, note.id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
             c.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
                       (rowid, note.id, *d.phon))
             if d.words:
@@ -804,20 +811,27 @@ class IndexStore:
                     drops.append(rk[0])
                     continue
                 todo.append((rk[0], rk[1], path, st.st_mtime_ns, st.st_size, True))
+        gone_hiding = False
         if drops:
             with self._tx():
-                changed |= {i for rel in drops if (i := self._drop_page(rel)) is not None}
+                for rel in drops:
+                    row = db.execute("SELECT kind FROM pages WHERE rel = ?", (rel,)).fetchone()
+                    gone_hiding |= row is not None and row[0] in HIDING_KINDS
+                    if (i := self._drop_page(rel)) is not None:
+                        changed.add(i)
         # The pages that decide what is hidden go first, so no hidden page is ever written with
         # its text (it would linger in the WAL): flagged domains, areas and concepts, mistakes.
         first = [t for t in todo if t[1] in HIDING_KINDS]
         preps = self._prepare_items(first, start, snap, errors)
-        hidden = self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops))
+        # no other kind is ever hidden (planner.hidden names domains, areas, concepts, mistakes)
+        hidden = self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops)) \
+            if first else set()
         self._write(preps, hidden, changed)
         rest = [t for t in todo if t[1] not in HIDING_KINDS]
         for i in range(0, len(rest), BATCH):
             self._write(self._prepare_items(rest[i:i + BATCH], start, snap, errors), hidden,
                         changed)
-        if full or first or drops:
+        if full or first or gone_hiding:
             changed |= self._settle_hidden(catalog)
         if full and self._meta("complete") != "1":
             with self._tx():
@@ -898,8 +912,8 @@ class IndexStore:
         mistakes about them."""
         from keepfold import planner  # lazy: planner imports catalog, which imports index
         db = self.db
-        flagged = {i for i, rel in db.execute("SELECT id, rel FROM pages WHERE flags & 1")
-                   if rel not in replaced}
+        flagged = {i for i, rel in db.execute(  # `flags <> 0` is what the partial index serves
+            "SELECT id, rel FROM pages WHERE flags <> 0 AND flags & 1") if rel not in replaced}
         mistakes = [Note(Path(rel), "mistake", id, {
             "concepts": json.loads(mc or "[]"), **({"private": True} if st == PRIVATE else {})},
             "") for rel, id, mc, st in db.execute(
