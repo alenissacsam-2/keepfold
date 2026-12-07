@@ -195,7 +195,10 @@ def network_reason(root: Path) -> str | None:
                 return "a OneDrive folder"
         elif sys.platform == "darwin":
             import subprocess
-            out = subprocess.run(["mount"], capture_output=True, text=True, timeout=3).stdout
+
+            from keepfold._proc import NO_WINDOW
+            out = subprocess.run(["mount"], capture_output=True, text=True, timeout=3,
+                                 creationflags=NO_WINDOW).stdout
             if fs := remote_fs(out, p, "mount"):
                 return f"a {fs} volume"
         elif fs := remote_fs(Path("/proc/mounts").read_text("utf-8", "replace"), p):
