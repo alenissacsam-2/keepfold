@@ -1,7 +1,8 @@
 """W4: turn one HTML page into clean, safe Markdown. Standard library only, no I/O.
 
-The page is untrusted. What a reader cannot see (hidden nodes, comments, scripts,
-zero-width and bidi characters) is removed before any Markdown is written. Images
+The page is untrusted. What a reader cannot see (hidden nodes, text the colour of its inline
+background, comments, scripts, zero-width and bidi characters) is removed before any Markdown is
+written. A stylesheet rule that hides a class is not read, only inline styles. Images
 are dropped and links become their text, so no URL reaches the output. Text is
 escaped so it can never become a tag or a link. The walk is iterative: a page
 nested 10,000 deep cannot overflow the stack.
@@ -66,10 +67,37 @@ _HID = re.compile(
     r"|visibility\s*:\s*(?:hidden|collapse)"
     r"|(?:font-size|opacity|width|height)\s*:\s*0(?:\.0+)?[a-z%]*\s*(?:!\s*important\s*)?(?:;|$)"
     r"|(?:left|right|top|bottom|text-indent|margin-left|margin-top)\s*:\s*-\s*\d{3,}"
-    r"|color\s*:\s*transparent)",
+    r"|color\s*:\s*(?:transparent|(?:(?:rgb|hsl)a\([^)]*,|(?:rgb|hsl)a?\([^)]*/)\s*0(?:\.0+)?%?\s*\)))",
     re.I,
 )
 _CSSC = re.compile(r"/\*.*?\*/", re.S)
+_COLOUR = re.compile(r"#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b", re.I)
+_WHITE = re.compile(r"white|#f{3}|#f{6}|#f{4}|#f{8}|rgba?\(255,255,255(?:,1(?:\.0+)?)?\)|"
+                    r"hsla?\(\d+,\d+%,100%(?:,1(?:\.0+)?)?\)")
+
+
+def _ink(v: str) -> str:
+    """A CSS colour made comparable: lower case, no spaces, and white in one spelling."""
+    v = re.sub(r"\s+", "", v.lower())
+    return "w" if _WHITE.fullmatch(v) else v
+
+
+def _camouflaged(style: str, bg: str | None) -> tuple[bool, str | None]:
+    """(is the text the colour of its background, the background below this element). `bg` is
+    the nearest inline background above, None when no ancestor sets one: the page is taken to be
+    white, so white text with no background is hidden too (shortcut: a stylesheet or a dark
+    image behind it is not seen, so white text on a dark hero set by a class is dropped as well)."""
+    css = {}
+    for d in _CSSC.sub("", style).split(";"):
+        k, _, v = d.partition(":")
+        css[k.strip().lower()] = v.strip().lower()
+    b = css.get("background-color") or css.get("background")
+    if b and (m := _COLOUR.search(b)):
+        bg = _ink(m[0])
+    elif b and not re.search(r"transparent|none|inherit|initial", b):
+        bg = "image"  # an image or gradient: unknown, so the text is kept
+    c = css.get("color")
+    return bool(c and (m := _COLOUR.search(c)) and _ink(m[0]) == (bg or "w")), bg
 
 _INVIS = re.compile("[​‎‏‪-‮⁠-⁤⁦-⁩﻿؜᠎\U000e0000-\U000e007f\x00-\x08\x0e-\x1f\x7f]")
 _ZW = re.compile("[‌‍]+")
@@ -147,6 +175,7 @@ class _N:
         "hh",
         "ht",
         "pushed",
+        "bg",
     )
 
     def __init__(self, tag, a, parent):
@@ -156,7 +185,9 @@ class _N:
         self.hh = self.ht = self.pushed = False
         if parent is None:
             self.skip = self.inlink = self.inart = False
+            self.bg = None
         else:
+            self.bg = parent.bg  # the nearest inline background above (`_camouflaged`)
             self.skip = parent.skip or tag in _SKIP
             self.inlink = parent.inlink or tag == "a"
             self.inart = parent.inart or parent.tag == "article"
@@ -230,6 +261,8 @@ class _Parser(HTMLParser):
                 or (s and _HID.search(_CSSC.sub("", s)))
             ):
                 n.skip = True
+            elif s and ("color" in (low := s.lower()) or "background" in low):
+                n.skip, n.bg = _camouflaged(s, n.bg)
         self.cur.kids.append(n)
         self.nodes.append(n)
         if tag == "title" and self.title_node is None:

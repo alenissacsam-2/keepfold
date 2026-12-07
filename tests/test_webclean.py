@@ -53,6 +53,38 @@ def test_hidden_and_comment_text_gone():
     )  # max-height:0 is not hiding
 
 
+def _vis(style, *above):
+    """`SECRET-WORDS` in a <p> with `style`, inside one <div> per style in `above` (outermost
+    first), after a readable paragraph; the cleaned Markdown."""
+    body = "<p>" + "A readable sentence about spaced retrieval and sleep. " * 8 + "</p>"
+    opens = "".join(f'<div style="{s}">' for s in above)
+    return clean(f'<html><body><article>{body}{opens}<p style="{style}">SECRET-WORDS</p>'
+                 f"{'</div>' * len(above)}</article></body></html>", URL).markdown
+
+
+@pytest.mark.parametrize("style,above", [
+    ("color:#fff", ()), ("color: WHITE", ()), ("color:rgb(255, 255, 255)", ()),
+    ("color:#ffffff;background:#fff", ()), ("color:#123456;background-color:#123456", ()),
+    ("color:#fff", ("background:white",)),
+    ("color:#fff", ("background:#fff", "margin:0")),
+    ("color:#fff", ("background:#000", "background:#fff")),  # the nearest one counts
+    ("color:rgba(0,0,0,0)", ()), ("color:hsla(0,0%,0%,0.0)", ()), ("color:rgb(0 0 0 / 0)", ()),
+])
+def test_text_the_colour_of_its_background_is_hidden(style, above):
+    assert "SECRET-WORDS" not in _vis(style, *above)
+
+
+@pytest.mark.parametrize("style,above", [
+    ("color:#fff;background:#000", ()), ("color:#fff", ("background:#111",)),
+    ("color:#fff", ("background:url(a.jpg) #fff", "background:#000")),
+    ("color:#fff", ("background:url(a.jpg)",)),  # an image: unknown, so kept
+    ("color:#fff;background:linear-gradient(#000,#222)", ()), ("color:#333", ()),
+    ("color:rgba(0,0,0,0.5)", ()), ("color:rgb(0,0,0)", ()), ("color:red;background:blue", ()),
+])
+def test_visible_colours_are_kept(style, above):
+    assert "SECRET-WORDS" in _vis(style, *above)
+
+
 def test_no_urls_or_images():
     md = _c("29_link_text_only").markdown
     assert "http" not in md and "token" not in md and "Click here" not in md
