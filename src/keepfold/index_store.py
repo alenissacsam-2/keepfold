@@ -969,6 +969,9 @@ class IndexStore:
                 todo.append((rk[0], rk[1], path, st.st_mtime_ns, st.st_size, True))
         if len(todo) > 32:  # a build, not a refresh: open the files side by side first (the first
             from keepfold.vault import warm  # open of a new file waits for the antivirus scan)
+            # kept for the parallel path too: 16 overlapping scans beat the 4 workers' own, and
+            # their opens then hit scanned files (shortcut: one extra read per page; drop it if
+            # a quiet-box 50k run is faster without it)
 
             warm([t[2] for t in todo
                   if snap is None or f"{t[2].parent.name}/{t[2].name}" not in snap])
