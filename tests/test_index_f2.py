@@ -35,10 +35,8 @@ PHRASE = "zqxforgetphrase"
 def _raw(root: Path) -> dict[str, int]:
     """File -> how many times PHRASE sits in its bytes, for every file of the cache registry:
     index.db, its -wal and -shm, index.db.bad-*, vectors/*.f16."""
-    kf = root / ".keepfold"
-    files = [kf / "index.db", kf / "index.db-wal", kf / "index.db-shm",
-             *kf.glob("index.db.bad-*"), *(kf / "vectors").glob("*.f16")]
-    return {p.name: p.read_bytes().lower().count(PHRASE.encode()) for p in files if p.is_file()}
+    return {p.name: p.read_bytes().lower().count(PHRASE.encode())
+            for p in forget.cache_files(root)}
 
 
 def _project(root: Path, name: str = "keepfold-app") -> None:

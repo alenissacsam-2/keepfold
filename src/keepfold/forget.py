@@ -92,6 +92,12 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # new and bring a forgotten page back (`left` says so). The old index-snapshot.json is swept like
 # any cache now (no core code reads it; ee's team spaces still write one until brief H)
 UNSWEPT = ("watch-files.json",)
+# The cache registry (R71 H2): the disposable caches under .keepfold/ that hold text or vectors of
+# pages, as patterns. `_finish` scrubs each in place (the store and its WAL through `_scrub_store`,
+# a quarantined copy deleted, the float16 files zeroed by `semantic.prune` and compacted by
+# `_compact_vectors`); `keepfold index rebuild` brings them back. A test reads the raw bytes of
+# every file `cache_files` lists after a forget.
+CACHES = ("index.db", "index.db-wal", "index.db-shm", "index.db.bad-*", "vectors/*.f16")
 SWEEP_LOCK = ".keepfold/redact-sweep.lock"  # `sweep_synced`: one sweep at a time per vault
 APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids applied here}
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
@@ -953,6 +959,12 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
     except sqlite3.Error:
         left += 1
     return store, left
+
+
+def cache_files(root: Path) -> list[Path]:
+    """The files of the cache registry (`CACHES`) that exist under the vault at `root`."""
+    kf = Path(root) / ".keepfold"
+    return sorted(p for pat in CACHES for p in kf.glob(pat) if p.is_file())
 
 
 def _stores(root: Path, rels) -> list[Path]:
