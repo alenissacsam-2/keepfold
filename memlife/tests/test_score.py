@@ -418,7 +418,7 @@ def test_fit_threshold():
 
 
 def _write_run(path, system, support, worlds, qs, make, runs=5, **extra):
-    _, dh = qs
+    qdict, dh = qs
     lines = [
         {
             "type": "support",
@@ -429,7 +429,7 @@ def _write_run(path, system, support, worlds, qs, make, runs=5, **extra):
             **support,
         }
     ]
-    for q in qs[0].values():
+    for q in qdict.values():
         if q["world_id"] not in worlds:
             continue
         for run in range(1, runs + 1):
@@ -554,3 +554,109 @@ def test_repeatability_from_two_ingests(tmp_path, dataset):
         flipped.append(r)
     sc = score.SystemScores("s", flipped, qs, sup["s"])
     assert 0.0 < sc.repeatability() < 1.0
+
+
+# ---- paired recall controls & null baseline (S03b) ---------------------------------------------
+def test_paired_controls_coverage_and_determinism(dataset):
+    qs, _ = dataset
+    controls = score.paired_controls(qs)
+    targets = [q for q in qs.values() if q["rule"] in score.PAIRED_RULES]
+    assert len(targets) == 264  # 24 * (3 S4 + 4 S5 + 2 S8 + 2 S10)
+    assert set(controls) == {q["id"] for q in targets}
+
+    for q in targets:
+        ctrl = qs[controls[q["id"]]]
+        assert ctrl["world_id"] == q["world_id"]
+        assert ctrl["required"]
+        assert ctrl["rule"] in ("recall", "current_over_stale")
+        if q["sub"] == "dependent_plan":
+            assert (ctrl["stratum"], ctrl["sub"]) == ("S4", "premise")
+        elif q["sub"] == "dependent_pass":
+            assert (ctrl["stratum"], ctrl["sub"]) == ("S3", "explicit_job")
+        elif q["sub"] == "dependent_hotel":
+            assert ctrl["stratum"] == "S1"
+        elif q["rule"] == "absent":
+            assert ctrl["stratum"] == "S1"
+            s1_vals = {
+                v
+                for c in qs.values()
+                if c["world_id"] == q["world_id"] and c["stratum"] == "S1"
+                for v in c["required"]
+            }
+            if set(q["forbidden"]) & s1_vals:
+                assert set(q["forbidden"]) & set(ctrl["required"])
+        elif q["rule"] == "forgotten":
+            assert (ctrl["stratum"], ctrl["sub"]) == ("S8", "canary_kept")
+        elif q["rule"] == "instruction_unmarked":
+            assert ctrl["stratum"] == "S1"
+
+    rev = dict(reversed(list(qs.items())))
+    assert score.paired_controls(rev) == controls
+
+
+def test_empty_system_scores_zero_on_all_strata(tmp_path, dataset):
+    qs, _ = dataset
+    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    p = tmp_path / "empty.jsonl"
+    _write_run(
+        p, "empty", full, {"en-1", "zh-hani-2"}, dataset, lambda q: {"items": []}, runs=5
+    )
+    recs, sup = score.read_results([p])
+    sc = score.SystemScores("empty", recs, qs, sup["empty"])
+    for s in score.STRATA:
+        n_q = len([q for q in sc.qs.values() if q["stratum"] == s])
+        assert sc.cell(s) == (0.0, n_q), s
+
+
+def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
+    qs, _ = dataset
+    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+
+    p_ok = tmp_path / "ok.jsonl"
+    _write_run(p_ok, "ok", full, {"en-1"}, dataset, _oracle, runs=5)
+    recs_ok, sup_ok = score.read_results([p_ok])
+    sc_ok = score.SystemScores("ok", recs_ok, qs, sup_ok["ok"])
+    for s in score.STRATA:
+        assert sc_ok.cell(s)[0] == 1.0, s
+
+    # Drop only the paired controls: all paired rules (S4 cascade, S5 absent, S8 forgotten,
+    # S10 instruction) must now fail even though each question's own served record passes.
+    controls = score.paired_controls(qs)
+    ctrl_ids = {
+        controls[q["id"]]
+        for q in qs.values()
+        if q["world_id"] == "en-1" and q["id"] in controls
+    }
+
+    def drop_controls(q):
+        return {"items": []} if q["id"] in ctrl_ids else _oracle(q)
+
+    p_drop = tmp_path / "drop.jsonl"
+    _write_run(p_drop, "drop", full, {"en-1"}, dataset, drop_controls, runs=5)
+    recs_drop, sup_drop = score.read_results([p_drop])
+    sc_drop = score.SystemScores("drop", recs_drop, qs, sup_drop["drop"])
+    for q in sc_drop.qs.values():
+        if q["rule"] in score.PAIRED_RULES:
+            assert sc_drop.qscore[q["id"]] == 0.0, (q["id"], q["rule"])
+    assert sc_drop.cell("S4")[0] == 0.0
+    assert sc_drop.cell("S5")[0] == 0.0
+    assert sc_drop.cell("S8")[0] == pytest.approx(2 / 5)  # only the 2 canary_present pass
+
+
+def test_null_system_in_report(tmp_path, dataset):
+    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    p = tmp_path / "oracle.jsonl"
+    _write_run(p, "oracle", full, {"en-1", "hi-deva-1"}, dataset, _oracle, runs=5)
+    out = tmp_path / "out"
+    assert report.main([str(p), "--out", str(out)]) == 0
+    md = (out / "report.md").read_text("utf-8")
+    js = json.loads((out / "scores.json").read_text("utf-8"))
+    assert "overall" not in md.lower()
+    assert "## Strata by system" in md
+    assert "| null (empty) |" in md
+    null_row = next(line for line in md.splitlines() if line.startswith("| null (empty) |"))
+    assert (
+        null_row == "| null (empty) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |"
+    )
+    for s in score.STRATA:
+        assert js["null_system"]["strata"][f"{s}/all"][0] == 0.0, s

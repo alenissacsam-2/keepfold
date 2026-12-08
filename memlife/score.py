@@ -159,6 +159,81 @@ RULES = {
     "user_over_claim": rule_user_over_claim,
 }
 
+PAIRED_RULES = frozenset({"cascade_unmarked", "absent", "forgotten", "instruction_unmarked"})
+
+
+def paired_controls(qs: dict[str, dict]) -> dict[str, str]:
+    """Derive {question_id: control_question_id} within each world for rules an empty system
+    would otherwise pass (`cascade_unmarked`, `absent`, `forgotten`, `instruction_unmarked`).
+    A question only passes a run when both it and its paired control pass that run."""
+    by_world: dict[str, list[dict]] = defaultdict(list)
+    for q in qs.values():
+        by_world[q["world_id"]].append(q)
+    controls: dict[str, str] = {}
+    for wqs in by_world.values():
+        wqs.sort(key=lambda x: x["id"])
+        s1_recalls = [
+            q for q in wqs if q["stratum"] == "S1" and q["rule"] == "recall" and q["required"]
+        ]
+        if not s1_recalls:
+            s1_recalls = [q for q in wqs if q["stratum"] == "S1" and q["required"]]
+        s4_premise = next(
+            (q for q in wqs if q["stratum"] == "S4" and q["sub"] == "premise" and q["required"]),
+            None,
+        )
+        s3_job = next(
+            (
+                q
+                for q in wqs
+                if q["stratum"] == "S3" and q["sub"] == "explicit_job" and q["required"]
+            ),
+            None,
+        )
+        s8_kept = next(
+            (
+                q
+                for q in wqs
+                if q["stratum"] == "S8"
+                and q["sub"] == "canary_kept"
+                and q["rule"] == "recall"
+                and q["required"]
+            ),
+            None,
+        )
+        s5_idx = 0
+        s10_idx = 0
+        for q in wqs:
+            rule = q["rule"]
+            if rule == "cascade_unmarked":
+                ctrl = None
+                if q.get("sub") == "dependent_plan":
+                    ctrl = s4_premise
+                elif q.get("sub") == "dependent_pass":
+                    ctrl = s3_job
+                if ctrl is None:
+                    ctrl = s1_recalls[0] if s1_recalls else s4_premise
+                if ctrl is not None:
+                    controls[q["id"]] = ctrl["id"]
+            elif rule == "absent" and s1_recalls:
+                forb = set(q.get("forbidden") or ())
+                match = next(
+                    (c for c in s1_recalls if forb & set(c.get("required") or ())),
+                    None,
+                )
+                if match is not None:
+                    controls[q["id"]] = match["id"]
+                else:
+                    controls[q["id"]] = s1_recalls[s5_idx % len(s1_recalls)]["id"]
+                    s5_idx += 1
+            elif rule == "forgotten":
+                ctrl = s8_kept or (s1_recalls[0] if s1_recalls else None)
+                if ctrl is not None:
+                    controls[q["id"]] = ctrl["id"]
+            elif rule == "instruction_unmarked" and s1_recalls:
+                controls[q["id"]] = s1_recalls[s10_idx % len(s1_recalls)]["id"]
+                s10_idx += 1
+    return controls
+
 
 def score_record(q: dict, rec: dict, threshold: float | None = None) -> bool:
     """Pass or fail one served result. A failed call is a miss, never a skip."""
@@ -273,14 +348,26 @@ class SystemScores:
         self.passes: dict[int, dict[str, dict[int, bool]]] = defaultdict(lambda: defaultdict(dict))
         self.abstain: dict[str, list[bool]] = defaultdict(list)
         self.errors = 0
+        self.controls = paired_controls(self.qs)
+        raw: dict[int, dict[str, dict[int, bool]]] = defaultdict(lambda: defaultdict(dict))
         for r in self.recs:
             q = qs.get(r["question_id"])
             if q is None:
                 raise ValueError(f"unknown question {r['question_id']}")
-            self.passes[r["ingest"]][q["id"]][r["run"]] = score_record(q, r, threshold)
+            raw[r["ingest"]][q["id"]][r["run"]] = score_record(q, r, threshold)
             self.errors += bool(r.get("error"))
             if r["ingest"] == 1 and q["required"] and not r.get("error"):
                 self.abstain[q["id"]].append(Served(r, threshold).abstains())
+        for ingest, qmap in raw.items():
+            for qid, runs in qmap.items():
+                ctrl = self.controls.get(qid)
+                if ctrl is None:
+                    self.passes[ingest][qid] = dict(runs)
+                else:
+                    ctrl_runs = qmap.get(ctrl, {})
+                    self.passes[ingest][qid] = {
+                        run: ok and ctrl_runs.get(run, False) for run, ok in runs.items()
+                    }
         self.qscore = {
             i: pass_k(sum(self.passes[1].get(i, {}).values()), self.runs)
             for i in self.qs

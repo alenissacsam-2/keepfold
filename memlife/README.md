@@ -76,6 +76,10 @@ named without a year is the next such day on or after the session date. The key 
 - No paraphrase layer in v1, so text is template-shaped and filler sentences repeat across
   sessions. A frozen paraphrase pass may come in a later version.
 - Token counts are about, not measured against any one tokenizer.
-- An empty system passes the S4 cascade, S5 not-found, S8 forgotten and S10 instruction rules,
-  because each checks only that something wrong is absent. Until paired recall controls and a
-  null-system row land (S03b), read those rows only beside the same system's S1 recall.
+- Paired recall controls (S03b) gate the four absence-only rules (`cascade_unmarked` on S4,
+  `absent` on S5, `forgotten` on S8, `instruction_unmarked` on S10) at scoring time against a
+  paired recall question in the same world and run (`S4 premise` / `S3 explicit_job` / `S1` for S4,
+  `S1` for S5 and S10, `S8 canary_kept` for S8), and `report.py` includes a `null (empty)`
+  baseline row across all strata. An empty system therefore scores zero on every stratum. The
+  control still only checks that the paired fact is recalled: a system can still pass an absence
+  rule by selectively omitting that topic while recalling its paired control.

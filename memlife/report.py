@@ -45,6 +45,46 @@ def cell(sc: SystemScores, stratum: str, form: str | None) -> str:
     return f"{pct(c[0])} (n={c[1]})"
 
 
+def null_scores(qs: dict[str, dict], dh: str, worlds: set[str], runs: int) -> SystemScores:
+    """Empty-system baseline across `worlds`, scored with full support so every stratum runs."""
+    n_runs = max(runs, 1)
+    recs = [
+        {
+            "system": "null (empty)",
+            "system_version": "-",
+            "adapter_version": "-",
+            "dataset_hash": dh,
+            "world_id": q["world_id"],
+            "question_id": q["id"],
+            "run": run,
+            "ingest": 1,
+            "ts": "",
+            "items": [],
+            "abstained": None,
+            "latency_ms": 0.0,
+            "error": None,
+        }
+        for q in qs.values()
+        if q["world_id"] in worlds
+        for run in range(1, n_runs + 1)
+    ]
+    return SystemScores("null (empty)", recs, qs, dict.fromkeys(SUPPORT_KEYS, True))
+
+
+def strata_by_system_table(scs: list[SystemScores], null_sc: SystemScores) -> list[str]:
+    out = [f"| system | {' | '.join(STRATA)} |", "|---|" + "---|" * len(STRATA)]
+    for sc in [*scs, null_sc]:
+        row = []
+        for s in STRATA:
+            c = sc.cell(s)
+            if c is None:
+                row.append(NS if s in ("S8", "S9") else "-")
+            else:
+                row.append(pct(c[0]))
+        out.append(f"| {sc.system} | {' | '.join(row)} |")
+    return out
+
+
 def strata_table(sc: SystemScores) -> list[str]:
     forms = [f for f in FORMS if any(q["form"] == f for q in sc.qs.values())]
     out = [f"| stratum | {' | '.join(forms)} | all forms |", "|---|" + "---|" * (len(forms) + 1)]
@@ -140,6 +180,8 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
     scs = [
         SystemScores(s, recs, qs, support[s], (thr.get(s) or {}).get("threshold")) for s in systems
     ]
+    eval_worlds = {q["world_id"] for sc in scs for q in sc.qs.values()}
+    null_sc = null_scores(qs, dh, eval_worlds, max((sc.runs for sc in scs), default=1))
     md = [
         "# MemLife report",
         "",
@@ -177,6 +219,15 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
         "A stratum that needs a field the system lacks (S8 needs forget, S9 needs origin) "
         f'reads "{NS}", never zero.',
         "",
+        "## Strata by system",
+        "",
+        f"pass^{PASS_K} in percent across all forms run by each system, beside the `null (empty)` "
+        "baseline. Paired recall controls gate `cascade_unmarked` (S4), `absent` (S5), "
+        "`forgotten` (S8) and `instruction_unmarked` (S10) against a same-world recall question, "
+        "so an empty system scores 0.0 on every stratum.",
+        "",
+        *strata_by_system_table(scs, null_sc),
+        "",
     ]
     for sc in scs:
         md += [
@@ -208,6 +259,11 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
     md.append("")
     data_out = {
         "dataset_hash": dh,
+        "null_system": {
+            "strata": {
+                f"{s}/{f or 'all'}": null_sc.cell(s, f) for s in STRATA for f in (*FORMS, None)
+            },
+        },
         "systems": {
             sc.system: {
                 "version": sc.version,
