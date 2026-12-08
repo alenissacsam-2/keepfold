@@ -86,30 +86,44 @@ def _page(vendor: Vendor, route: Route, ns: str, cursor: str | None, key: str):
         got = json.loads(raw)
         items = got[route.name]
         nxt = (got.get("pagination") or {}).get("nextCursor") if route.paged else None
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise FetchError("bad_answer") from None
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items) \
             or not (nxt is None or isinstance(nxt, str)):
         raise FetchError("bad_answer")
+    try:  # a lone surrogate would stop quote() on the next page, on every rerun
+        (nxt or "").encode("utf-8")
+    except UnicodeEncodeError:
+        raise FetchError("bad_answer") from None
     return items, nxt or None
 
 
 def _jsonl(items: list[dict]) -> str:
-    return "".join(json.dumps(i, ensure_ascii=False, separators=(",", ":")) + "\n" for i in items)
+    """ASCII lines (a lone surrogate in a text is escaped, never written raw)."""
+    try:
+        return "".join(json.dumps(i, separators=(",", ":")) + "\n" for i in items)
+    except (ValueError, RecursionError):
+        raise FetchError("bad_answer") from None
+
+
+def _key(i: dict) -> str:
+    """An item's id, or its whole line when it has none, so a resume never adds it twice."""
+    return i["id"] if isinstance(i.get("id"), str) else _jsonl([i])
 
 
 def _count(p: Path) -> int:
     return atomic.read_text(p).count("\n")
 
 
-def _ids(p: Path) -> set[str]:
+def _keys(p: Path) -> set[str]:
     out = set()
     for line in atomic.read_text(p).splitlines():
         try:
-            if isinstance(i := json.loads(line).get("id"), str):
-                out.add(i)
-        except (ValueError, AttributeError):
-            pass
+            i = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(i, dict):
+            out.add(_key(i))
     return out
 
 
@@ -127,7 +141,7 @@ def _state(cur: Path, ns: str, out: Path, vendor: Vendor) -> tuple[str, str | No
         raise FetchError("bad_cursor_file") from None
     if was != ns:
         raise FetchError("other_namespace")
-    if route not in {r.name for r in vendor.routes} \
+    if not isinstance(route, str) or route not in {r.name for r in vendor.routes} \
             or not (cursor is None or isinstance(cursor, str)):
         raise FetchError("bad_cursor_file")
     return route, cursor
@@ -155,14 +169,14 @@ def fetch(root: Path, source: str, ns: str, out: Path, ask_key, *, allow_host: s
         if r.name != route:
             cursor = None
         save(r.name, cursor)
-        seen = _ids(path) if cursor else set()
+        seen = _keys(path) if cursor else set()
         if not cursor:
             atomic.replace(path, "")  # a first page starts the file over
         while True:
             items, nxt = _page(vendor, r, ns, cursor, key)
             pages += 1
-            new = [i for i in items if not (isinstance(i.get("id"), str) and i["id"] in seen)]
-            seen |= {i["id"] for i in new if isinstance(i.get("id"), str)}
+            new = [i for i in items if _key(i) not in seen]
+            seen |= {_key(i) for i in new}
             if new:  # atomic replace, so a stop never leaves half a line
                 atomic.replace(path, atomic.read_text(path) + _jsonl(new))
             if nxt is None or not r.paged:
@@ -204,20 +218,28 @@ def cli(args: list[str]) -> int:
         counts = fetch(root, a.source, a.namespace, out, _ask_key, allow_host=a.allow_host)
     except FetchError as e:
         why = str(e)
-    except (OSError, cfgmod.ConfigError) as e:
+    except (OSError, ValueError, cfgmod.ConfigError) as e:
         why = type(e).__name__
     else:
         items = sum(v for k, v in counts.items() if k != "pages")
-        audit.record(root, "import.fetch", meta=counts, **who)
-        d = root / "server" / "imports"
-        d.mkdir(parents=True, exist_ok=True)
-        atomic.replace(d / LAST, json.dumps({"tool": a.source, "host": vendor.host,
-                                             "date": datetime.now(UTC).date().isoformat(),
-                                             "items": items}))
         typer.echo(f"Saved {items} items to {out}. Next: keepfold business import {out} "
                    f"--source {a.source}")
+        try:
+            audit.record(root, "import.fetch", meta=counts, **who)
+            d = root / "server" / "imports"
+            d.mkdir(parents=True, exist_ok=True)
+            atomic.replace(d / LAST, json.dumps({"tool": a.source, "host": vendor.host,
+                                                 "date": datetime.now(UTC).date().isoformat(),
+                                                 "items": items}))
+        except (OSError, ValueError) as e:  # AuditError is a ValueError
+            typer.echo(f"The export is saved, but its audit record failed: {type(e).__name__}.",
+                       err=True)
+            return 1
         return 0
-    audit.record(root, "import.fetch", result="failed", meta=_counts(vendor, out), **who)
+    try:
+        audit.record(root, "import.fetch", result="failed", meta=_counts(vendor, out), **who)
+    except (OSError, ValueError):
+        why += "; its audit record failed too"
     resume = (" Run it again to carry on from where it stopped."
               if out.with_name(out.name + ".cursor.json").exists() else "")
     typer.echo(f"Not fetched: {why}.{resume}", err=True)

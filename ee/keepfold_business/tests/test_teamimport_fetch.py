@@ -259,3 +259,46 @@ def test_a_cursor_that_does_not_move_stops_the_run(root, tmp_path, monkeypatch, 
     monkeypatch.setattr(egress, "fetch_raw", stuck)
     monkeypatch.setattr(getpass, "getpass", lambda *a, **k: KEY)
     assert run(root, tmp_path / "d") == 1 and "bad_answer" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("answer", [
+    b'{"documents": ' + b"[" * 200_000 + b"]" * 200_000 + b"}",  # nested past the parser's depth
+    rb'{"documents": [], "pagination": {"nextCursor": "\ud800"}}',  # a cursor quote() cannot send
+])
+def test_a_hostile_answer_stops_with_a_reason_not_a_traceback(root, tmp_path, monkeypatch,
+                                                               capsys, answer):
+    def hostile(url, **k):
+        if url.split("?")[0].endswith("/list/memories"):
+            return 200, {}, b'{"memories": []}'
+        return 200, {}, answer
+    monkeypatch.setattr(egress, "fetch_raw", hostile)
+    monkeypatch.setattr(getpass, "getpass", lambda *a, **k: KEY)
+    assert run(root, tmp_path / "d") == 1 and "bad_answer" in capsys.readouterr().err
+
+
+def test_a_lone_surrogate_in_a_text_is_saved_escaped(root, tmp_path, monkeypatch):
+    docs = [{"id": "s1", "content": "half a pair \ud800 here"}]
+    monkeypatch.setattr(egress, "fetch_raw", Fake(docs=docs))
+    monkeypatch.setattr(getpass, "getpass", lambda *a, **k: KEY)
+    assert run(root, tmp_path / "d") == 0
+    assert lines(tmp_path / "d" / "documents.jsonl") == docs
+
+
+def test_a_cursor_file_with_a_list_for_a_route_is_refused(root, tmp_path, fake, capsys):
+    (tmp_path / "d.cursor.json").write_text(json.dumps(
+        {"route": [], "cursor": None, "namespace": "acme"}), "utf-8")
+    assert run(root, tmp_path / "d") == 1 and "bad_cursor_file" in capsys.readouterr().err
+    assert not fake.calls
+
+
+def test_a_resume_does_not_double_a_document_with_no_id(root, tmp_path, monkeypatch):
+    docs = [{"title": f"No id {i}", "content": f"Text {i}."} for i in range(4)]
+    f = Fake(docs=docs)
+    monkeypatch.setattr(egress, "fetch_raw", f)
+    monkeypatch.setattr(getpass, "getpass", lambda *a, **k: KEY)
+    out = tmp_path / "dump"
+    assert run(root, out) == 0
+    (tmp_path / "dump.cursor.json").write_text(json.dumps(
+        {"route": "documents", "cursor": "2", "namespace": "acme"}), "utf-8")
+    assert run(root, out) == 0
+    assert lines(out / "documents.jsonl") == docs
