@@ -399,22 +399,3 @@ def read_manifest(path: str | Path) -> Manifest:
         counts={_str(k, 64): c for k, c in list(counts.items())[:MAX_EXTRA]
                 if isinstance(counts, dict) and _str(k, 64) and isinstance(c, int)
                 and not isinstance(c, bool) and c >= 0} if isinstance(counts, dict) else {})
-
-
-def write_dir(out: str | Path, records: Iterable[Record], *, source_tool: str,
-              tool_version: str = "", exported_at: str | None = None,
-              adapter_version: str = "") -> Manifest:
-    """Write `records.jsonl` and `manifest.json` into `out` (an export folder, never a vault).
-    The manifest counts the records by kind."""
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    counts: Counter[str] = Counter()
-    with (out / RECORDS).open("w", encoding="utf-8", newline="\n") as fh:
-        for rec in records:
-            fh.write(dumps(rec) + "\n")
-            counts[rec.kind] += 1
-    man = Manifest(source_tool=source_tool, tool_version=tool_version, exported_at=exported_at,
-                   adapter_version=adapter_version, counts=dict(counts))
-    (out / MANIFEST).write_text(json.dumps(man.to_dict(), indent=1) + "\n", encoding="utf-8",
-                                newline="\n")
-    return man

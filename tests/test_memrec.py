@@ -209,15 +209,11 @@ def test_line_exactly_at_the_cap_is_kept(tmp_path) -> None:
         assert list(memrec.read(tmp_path, max_line=len(ok) - 1)) == []
 
 
-def test_write_dir_and_manifest(tmp_path) -> None:
-    recs = [Record(kind="claim", text="a", source_tool="t"), Record(kind="claim", text="b"),
-            Record(kind="page", text="c", title="T")]
-    man = memrec.write_dir(tmp_path / "out", recs, source_tool="t", tool_version="1.2",
-                           exported_at="2026-12-08", adapter_version="a1")
-    assert man.counts == {"claim": 2, "page": 1}
-    assert list(memrec.read(tmp_path / "out")) == recs
-    assert memrec.read_manifest(tmp_path / "out") == man == Manifest(
-        "t", "1.2", "2026-12-08", "a1", {"claim": 2, "page": 1})
+def test_manifest_round_trips(tmp_path) -> None:
+    man = Manifest("t", "1.2", "2026-12-08", "a1", {"claim": 2, "page": 1})
+    (tmp_path / "manifest.json").write_text(json.dumps(man.to_dict()), encoding="utf-8")
+    assert memrec.read_manifest(tmp_path) == man
+    assert memrec.read_manifest(tmp_path / "manifest.json") == man
 
 
 @pytest.mark.parametrize("content", [b"", b"[]", b"{bad", b"\xff", b"null", b'{"counts": 3}',
@@ -242,6 +238,6 @@ def test_caps_match_importers() -> None:
 
 def test_reader_starts_nothing(tmp_path) -> None:
     before = threading.active_count()
-    memrec.write_dir(tmp_path, [Record(kind="claim", text="a")], source_tool="t")
+    (tmp_path / "records.jsonl").write_bytes(memrec.dumps(Record(kind="claim", text="a")).encode())
     assert len(list(memrec.read(tmp_path))) == 1
     assert threading.active_count() == before
