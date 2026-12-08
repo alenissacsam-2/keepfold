@@ -401,7 +401,8 @@ def test_t8_web_routes(web_world):
             url = path.replace("{", "x").replace("}", "")
             anon = web_world.client.request(method, url)
             assert anon.status_code in (401, 403), (method, path)  # every route has its `need`
-            if method != "POST" or path in BEARER or path.startswith("/api/v1/"):  # bearer: no CSRF
+            if (method != "POST" or path in BEARER
+                    or path.startswith(("/api/v1/", "/scim/v2/"))):  # bearer: no CSRF
                 continue
             posts += 1
             good = {"X-Keepfold-CSRF": w["csrf"], "Origin": "https://team.test",
@@ -543,6 +544,16 @@ def test_t11_system_caller_allowlist():
         if allowed is not None and top not in allowed:
             bad.append(entry)
     assert not bad, f"SYSTEM used outside the allowlist: {bad}"
+
+
+def test_t11_scim_never_holds_system_nor_builds_queries():
+    """SCIM (R22) reaches a vault only through `exports.personal` (its own role check, its own
+    SYSTEM), so scim.py is on no SYSTEM allowlist; and it never touches SQL or evaluates a filter."""
+    assert "keepfold_business.scim" not in SYSTEM_ALLOWED
+    assert home_scan.system_users({"keepfold_business.scim"}) == set()
+    src = (home_scan.PACKAGES["keepfold_business"] / "scim.py").read_text("utf-8")
+    for bad in ("eval(", "exec(", "execute(", "sqlite3.connect", "shell=True", "subprocess"):
+        assert bad not in src, bad
 
 
 def test_t11_the_scan_catches_a_stray_system_use():

@@ -201,6 +201,26 @@ def test_b_gets_no_canary_over_mcp(world):
     assert got == {}, got
 
 
+def test_a_scim_token_reads_no_page_no_space_no_search(web_world):
+    """R22: the IdP's SCIM token is valid on /scim/v2 only. Every MCP, REST, hook and web probe,
+    run with it, gets no canary (each probe's control, the allowed `a`, is proven first), and
+    SCIM's own answers carry none either: they hold names and emails, never page text."""
+    from keepfold_business import scim
+    w = web_world
+    _, raw = scim.issue(w.store, "idp", by="cli")
+    w.tokens["scim"] = raw
+    got = leaked(w, "scim", MCP_GROUPS + ("hook", "web"))
+    assert got == {}, got
+    first = w.rest("scim").get("/me")
+    assert first.status == 401  # not one call is served, not just no canary
+    assert w.mcp("scim").init().status == 401
+    own = {p: w.client.get(f"/scim/v2{p}", headers={"Authorization": f"Bearer {raw}"})
+           for p in ("/Users", "/Groups", "/ServiceProviderConfig", "/Schemas", "/ResourceTypes")}
+    assert all(r.status_code == 200 for r in own.values())
+    assert "a@firm.test" in own["/Users"].text  # control: SCIM does answer, with people
+    assert all(leaks(r.text) == [] for r in own.values())
+
+
 def test_b_gets_no_canary_from_the_prime_hook_relay(world):
     assert leaked(world, "b", ("hook",)) == {}
 
