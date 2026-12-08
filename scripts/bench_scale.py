@@ -16,6 +16,8 @@
     uv run python scripts/bench_scale.py vault [--pages 10000] [--keep]
     uv run python scripts/bench_scale.py home [--pages 10000] [--runs 5] [--keep | --vault DIR]
     uv run python scripts/bench_scale.py baseline --pages 1000 [--cap-gb 8] [--tmp DIR]
+    uv run python scripts/bench_scale.py baseline --pages 20000 --rich   (a ", rich" row)
+    uv run python scripts/bench_scale.py recall --pages 2000 [--plant DIR]
 
   baseline (R53) a vault of --pages synthetic pages (`scale_vault`: a Zipf vocabulary, so a
            query matches some pages, not all), then two fresh processes: the index build (its
@@ -24,6 +26,11 @@
            --cap-gb caps both processes' committed memory with a Windows job object. The row
            goes into docs/benchmarks/scale.json and the table in docs/benchmarks/scale.md.
            --tmp (or KEEPFOLD_BENCH_TMP) is where the temp vault and HOME go.
+  --rich  every mode's vault from scripts/gen_vault.py (a deterministic mix of notes, resources,
+          chats, concepts in 40 domains, mistakes, people, journal days and ~2 events a page;
+          `forget` is not available with it). --plant [DIR] adds the search fixture corpus.
+  recall  recall@50 and nDCG@10 with bge-small over a rich vault with the corpus planted
+          (offline: the model must be in .bench/models or KEEPFOLD_BENCH_MODELS).
   R71 modes (each prints one `<mode>: ...` line: a number, or "not available" until the feature
   it measures exists, detected by import):
     reopen       process start to first find on an existing store (keepfold.index_store)
@@ -445,6 +452,58 @@ def scale_vault(root: Path, pages: int, seed: int = 3) -> None:
             f"# Page {i}\n\n{body}\n", encoding="utf-8")
 
 
+RICH = {"on": False, "plant": None, "notes": []}  # --rich / --plant: scripts/gen_vault.py
+
+
+def _fill(root: Path, pages: int) -> None:
+    """The bench's vault: `scale_vault`'s, or with --rich gen_vault's (events, concepts, chats,
+    mistakes, people, journal; --plant adds the search fixture corpus)."""
+    if not RICH["on"]:
+        scale_vault(root, pages)
+        return
+    sys.path.insert(0, str(HERE))
+    import gen_vault
+
+    RICH["notes"] = gen_vault.generate(root, pages, seed=3, plant=RICH["plant"])["notes"]
+
+
+def bench_recall(tmp: Path, pages: int) -> None:
+    """recall@50 and nDCG@10 of keepfold's hybrid recall (bge-small from .bench/models, or the
+    folder KEEPFOLD_BENCH_MODELS names, exactly as bench_search loads it; HF_HUB_OFFLINE=1,
+    so never a download) over a rich vault with the search fixture corpus planted in it, the
+    fixture's questions (the 139 and the held-out 40; no-answer ones left out)."""
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    sys.path.insert(0, str(HERE))
+    import bench_search as bs
+
+    from keepfold import semantic
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.vault import Vault
+
+    root = _vault(tmp)
+    RICH["on"], RICH["plant"] = True, RICH["plant"] or bs.FIXTURE
+    _fill(root, pages)
+    embed = bs.embedder("bge-small")
+    name = bs.MODELS["bge-small"]["name"]
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    t = time.perf_counter()
+    semantic.vectors(idx, embed, len(embed(["x"])[0]))
+    print(f"  embedded in {time.perf_counter() - t:.1f} s")
+    qs = [q for q in bs.load("questions.jsonl") + bs.load("heldout.jsonl") if q["rel"]]
+    r50, nd = [], []
+    with bs.patched(name):
+        semantic.recall(idx, "warm up", embed, 50, near=True)
+        for q in qs:
+            got = [h["id"] for h in semantic.recall(idx, q["q"], embed, 50, near=True)]
+            r50.append(sum(1 for i in q["rel"] if i in got[:50]) / len(q["rel"]))
+            nd.append(bs.scores(got, q["rel"])["nDCG@10"])
+    semantic.release()  # the mapped vector file: Windows cannot delete the folder under it
+    print(f"recall: pages={pages} questions={len(qs)} model=bge-small "
+          f"recall@50={statistics.mean(r50):.3f} ndcg@10={statistics.mean(nd):.3f}")
+
+
 def _queries(n: int) -> list[str]:
     """n two-word queries of mid-frequency words (Zipf ranks 20-400): each matches some pages."""
     rng = np.random.default_rng(5)
@@ -622,7 +681,7 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
         compileall.compile_dir(d, quiet=2)
     root = _vault(tmp)
     t = time.perf_counter()
-    scale_vault(root, pages)
+    _fill(root, pages)
     write_s = time.perf_counter() - t
     print(f"  wrote {pages} pages in {write_s:.1f} s")
     flags = ["--vault", str(root), "--queries", str(n)] + (
@@ -630,7 +689,8 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
 
     build, run = (_child(w, flags) for w in ("baseline-build", "baseline-run"))
     md_mb, vault_mb = _du(root)
-    label = f"{pages:,}" + (f", {cap_gb:g} GB cap" if cap_gb else "")
+    label = f"{pages:,}" + (", rich" if RICH["on"] else "") + (
+        f", {cap_gb:g} GB cap" if cap_gb else "")
     row = {"pages": pages, "cap_gb": cap_gb, "write_s": write_s, "build": build, "run": run,
            "md_mb": md_mb, "vault_mb": vault_mb, "machine": _machine(),
            "date": date.today().isoformat()}
@@ -667,7 +727,7 @@ def _built(tmp: Path, pages: int):
     from keepfold.vault import Vault
 
     root = _vault(tmp)
-    scale_vault(root, pages)
+    _fill(root, pages)
     v = Vault(root)
     return v, Index(v, Catalog.load(v))
 
@@ -696,7 +756,9 @@ def bench_incremental(tmp: Path, pages: int, tmp_root: str | None) -> None:
     refresh, find = [], []
     for k in range(5):
         i = (pages // 7) * (k + 1) % pages
-        v.set_field(_kind(i), f"page-{i}", "summary", f"edit {k}")
+        kind, pid = ("note", RICH["notes"][i % len(RICH["notes"])]) if RICH["on"] else (
+            _kind(i), f"page-{i}")
+        v.set_field(kind, pid, "summary", f"edit {k}")
         t = time.perf_counter()
         n = index.refresh()
         refresh.append((time.perf_counter() - t) * 1000)
@@ -722,7 +784,7 @@ def bench_reopen(tmp: Path, pages: int, tmp_root: str | None) -> None:
     if not _need("reopen", "index_store"):
         return
     root = _vault(tmp)
-    scale_vault(root, pages)
+    _fill(root, pages)
     _child("baseline-build", _flags(root, tmp_root))  # builds the store
     r = _child("reopen-run", _flags(root, tmp_root))
     print(f"reopen: pages={pages} reopen_s={r['reopen_s']:.2f}")
@@ -771,8 +833,11 @@ def forget_run(root: Path, loop: bool = True) -> dict:
 def bench_forget(tmp: Path, pages: int, tmp_root: str | None, loop: bool = True) -> None:
     if not _need("forget", "index_store"):
         return
+    if RICH["on"]:
+        print("forget: not available with --rich (it edits scale_vault's page-N pages)")
+        return
     root = _vault(tmp)
-    scale_vault(root, pages)
+    _fill(root, pages)
     _child("baseline-build", _flags(root, tmp_root))
     r = _child("forget-run", [*_flags(root, tmp_root), *([] if loop else ["--no-loop"])])
     print(f"forget: pages={pages} n={FORGET_N} forget_s={r['forget_s']:.2f} "
@@ -829,7 +894,7 @@ def bench_brain(tmp: Path, pages: int, tmp_root: str | None) -> None:
     if not _need("brain", "brain_host", "mcp_proxy"):
         return
     root = _vault(tmp)
-    scale_vault(root, pages)
+    _fill(root, pages)
     _child("baseline-build", _flags(root, tmp_root))
     cold, first = _first_find(root)  # no brain yet: the proxy starts one
     warm, second = _first_find(root)  # the first client's brain is up
@@ -852,7 +917,7 @@ def bench_failover(tmp: Path, pages: int, tmp_root: str | None) -> None:
     if not _need("failover", "brain_host", "mcp_proxy"):
         return
     root = _vault(tmp)
-    scale_vault(root, pages)
+    _fill(root, pages)
     _child("baseline-build", _flags(root, tmp_root))
     q = _queries(1)[0]
     _, c = _first_find(root)
@@ -901,7 +966,7 @@ def bench_clients(tmp: Path, pages: int, tmp_root: str | None) -> None:
     from memory_probe import usage
 
     root = _vault(tmp)
-    scale_vault(root, pages)
+    _fill(root, pages)
     _child("baseline-build", _flags(root, tmp_root))
     q = _queries(1)[0]
 
@@ -945,7 +1010,11 @@ def main() -> None:
                                      "baseline", "baseline-build", "baseline-run", "reopen",
                                      "reopen-run", "incremental", "scan", "brain", "clients",
                                      "failover",
-                                     "forget", "forget-run"))
+                                     "forget", "forget-run", "recall"))
+    ap.add_argument("--rich", action="store_true",
+                    help="the vault from scripts/gen_vault.py (events, concepts, chats...)")
+    ap.add_argument("--plant", type=Path, nargs="?", const=TESTS / "fixtures" / "bench",
+                    help="with --rich or recall: plant the search fixture corpus (a folder)")
     ap.add_argument("--cap-gb", type=float, help="baseline: cap committed memory (Windows)")
     ap.add_argument("--queries", type=int, default=30, help="baseline: warm queries per kind")
     ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"),
@@ -963,6 +1032,7 @@ def main() -> None:
     ap.add_argument("--no-relayout", action="store_true",
                     help="home: keep the stored layout (no first-layout start)")
     args = ap.parse_args()
+    RICH["on"], RICH["plant"] = args.rich, args.plant
     _check_big(args.pages, args.tmp)
     if args.tmp:
         Path(args.tmp).mkdir(parents=True, exist_ok=True)
@@ -987,6 +1057,8 @@ def main() -> None:
         print(f"{args.what} with {Path(keepfold.__file__).parent}")
         if args.what == "baseline":
             bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp)
+        elif args.what == "recall":
+            bench_recall(tmp, args.pages)
         elif args.what == "forget":
             bench_forget(tmp, args.pages, args.tmp, not args.no_loop)
         elif args.what in R71:
