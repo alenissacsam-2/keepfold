@@ -1,9 +1,15 @@
-"""The vector store's rows as one flat float16 file, memory-mapped (R71 brief C).
+"""The vector store's rows as one flat float32 file, memory-mapped (R71 brief C, R58 T1).
 
 `vecstore.stack` copied every row into a float32 matrix per process (154 MB at 100k chunks).
-Here the rows live in `.keepfold/vectors/<store>-<mgen>.f16` (raw row-major float16, nothing
+Here the rows live in `.keepfold/vectors/<store>-<mgen>.f32` (raw row-major float32, nothing
 else) and each process maps it: the pages are shared through the OS cache and are not private
-bytes. `vectors.db` stays the truth. Its `mat` table (one row: token, mgen, dim, rows, dead,
+bytes. `vectors.db` keeps the rows as float16; the file holds those same values widened, so a
+score is the one the float16 file gave (R58 D1: the float16 to float32 conversion was the whole
+cost of a scan, 68 ms at 100k rows against 5 to 10 ms for the product on mapped float32). The
+file is twice the size of the float16 one it replaced; an old `.f16` file is swept at the next
+open or compact.
+
+`vectors.db` stays the truth. Its `mat` table (one row: token, mgen, dim, rows, dead,
 ver, and the `gen` and `dels` counters of the vecs table last copied) and its `matseg` table (a
 segment per page version: first row, chunk count, gen, alive, chunk starts) say what the file
 holds; the file is a cache that `Matrix.sync` brings up to the vecs table and can rebuild.
@@ -17,13 +23,14 @@ holds; the file is a cache that `Matrix.sync` brings up to the vecs table and ca
   `rows` rows it read from `mat`.
 - `zero` (forget) overwrites a page's rows, dead versions too, through a separate write handle;
   every mapping of the file sees the zeros at once.
-- Scoring is blockwise, `block.astype(np.float32) @ q`: float16 stored, float32 compute, as the
-  stack was (`_sims`: numpy's float16 to float32 copy costs 20 times the product, so a big scan
-  converts on a few threads). `Rows` is the float32-looking matrix `semantic` hands its callers.
+- Scoring is one BLAS call per block of the mapping (`_sims`), the BLAS threads capped at
+  BLAS_THREADS for the call so a query does not take the whole CPU from the night pass and the
+  UI. `Rows` is the float32 matrix `semantic` hands its callers.
 """
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import os
 import re
@@ -32,10 +39,8 @@ import sqlite3
 import threading
 import time
 import weakref
-from collections import deque
-from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,11 +50,11 @@ from keepfold import vecstore
 
 log = logging.getLogger(__name__)
 
-BLOCK = 1_024  # rows per scoring block, 1.5 MB as float32: the plan said 16 384, but a big scan
-# holds WORKERS + 2 converted blocks at once, and 10 x 24 MB would take back the saved memory
+BLOCK = 65_536  # rows per scoring block (a view of the mapping, nothing is copied): 100k rows
+# are two BLAS calls
+BLAS_THREADS = 4  # most BLAS threads a scan uses (a bigger count is lowered for the call)
 DEAD_SHARE = 0.25  # compact when more than this share of the rows is dead
 TIE = 1e-6  # cosines this close are equal: float32 sums of one row differ by position
-WORKERS = 8  # threads that convert the blocks of a big scan (1: none); the pool is made then
 COMPACT_MIN = 1_024  # shortcut: no compaction under this many dead rows (a small vault copies
 # little, but each page update would copy it all), upgrade if a small vault's file grows
 DIRNAME = "vectors"  # under .keepfold, beside vectors.db
@@ -63,9 +68,10 @@ CREATE INDEX IF NOT EXISTS matseg_id ON matseg(id);
 """
 _OPEN: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
 _OPEN_LOCK = threading.Lock()
-_POOL: ThreadPoolExecutor | None = None
-_SCAN = threading.Lock()  # one big scan at a time: they share _BUFS
-_BUFS: list[np.ndarray] = []  # the converted blocks of a big scan, made at the first one
+SUFFIX = ".f32"  # the mapped file's; a ".f16" one is the previous layout, swept
+_BLAS: tuple | None | bool = False  # (get, set) thread count of numpy's OpenBLAS; False: unlooked
+_CAP = threading.Lock()
+_CAPPED = [0, 0]  # scans inside `_capped` now, the BLAS thread count to restore after them
 
 
 def _unlink(p: Path) -> bool:
@@ -91,7 +97,7 @@ class _State:
     ver: int
     vgen: int
     vdels: int
-    arr: np.ndarray  # (rows, dim) float16 over the mapping; read-only
+    arr: np.ndarray  # (rows, dim) float32 over the mapping; read-only
     row0: np.ndarray  # int64, one per segment, ascending
     n: np.ndarray  # int64
     alive: np.ndarray  # bool
@@ -103,7 +109,7 @@ class _State:
 
 
 class Matrix:
-    """The mapped float16 matrix of one vector store (see the module text). One per store path
+    """The mapped float32 matrix of one vector store (see the module text). One per store path
     per process (`open`); its state is read again whenever another process changed it."""
 
     def __init__(self, db: Path, dim: int):
@@ -205,13 +211,15 @@ class Matrix:
             return ids, page, start, Rows(self, st.arr, sel)
 
     def leftovers(self) -> list[Path]:
-        """Generations of this store's file other than the current one (for `keepfold doctor`)."""
+        """Generations of this store's file other than the current one, and any file of the
+        previous float16 layout (for `keepfold doctor`)."""
         try:
             with closing(self._con()) as con:
                 row = con.execute("SELECT mgen FROM mat").fetchone()
         except sqlite3.Error:
             row = None
-        return sorted(p for g, p in self._files() if row is None or g != row[0])
+        return sorted([p for g, p in self._files() if row is None or g != row[0]]
+                      + self._old_files())
 
     # ---- writing ----------------------------------------------------------------------
 
@@ -237,7 +245,7 @@ class Matrix:
                gen: int = 0) -> None:
         """Put `vecs` ((k, dim), unit rows) in as the page's rows, its old rows dead. The vecs
         table stays the truth: a later `sync` undoes what it does not hold."""
-        v = np.asarray(vecs, np.float16).reshape(-1, self.dim)
+        v = np.asarray(vecs, np.float16).reshape(-1, self.dim)  # rounded as the vecs table is
         s = np.arange(len(v), dtype=np.int32) if starts is None else np.asarray(starts, np.int32)
         if len(s) != len(v):
             raise ValueError("one start per vector")
@@ -263,7 +271,7 @@ class Matrix:
 
     def compact(self) -> int:
         """Copy the live segments to generation mgen + 1, drop the dead ones, and unlink the old
-        file if nothing maps it; how many dead rows went."""
+        file if nothing maps it; how many dead rows went. Sweeps the old float16 files too."""
         with self.lock, closing(self._con()) as con:
             return self._compact(con)
 
@@ -297,25 +305,34 @@ class Matrix:
         return self._st
 
     def _path(self, mgen: int) -> Path:
-        return self.dir / f"{self.key}-{mgen}.f16"
+        return self.dir / f"{self.key}-{mgen}{SUFFIX}"
 
-    def _files(self) -> list[tuple[int, Path]]:
-        pat = re.compile(re.escape(self.key) + r"-(\d+)\.f16$")
-        return [(int(m[1]), p) for p in self.dir.glob(f"{self.key}-*.f16")
+    def _files(self, suffix: str = SUFFIX) -> list[tuple[int, Path]]:
+        pat = re.compile(re.escape(self.key) + r"-(\d+)" + re.escape(suffix) + "$")
+        return [(int(m[1]), p) for p in self.dir.glob(f"{self.key}-*{suffix}")
                 if (m := pat.match(p.name))] if self.dir.is_dir() else []
 
+    def _old_files(self) -> list[Path]:
+        """The previous layout's float16 files of this store: nothing reads them any more."""
+        return [p for _, p in self._files(".f16")]
+
     def _sweep(self) -> None:
-        """Unlink the generations the current one replaced; a mapped one stays for later. Only
-        older ones: a newer file may be another process's compaction, not committed yet
-        (shortcut: a crashed one stays, `leftovers` shows it; a later compaction goes past it)."""
+        """Unlink the generations the current one replaced, and every float16 file (the old
+        layout, copied whole into a float32 file by the first sync); a mapped one stays for later.
+        Only older generations: a newer file may be another process's compaction, not committed
+        yet (shortcut: a crashed one stays, `leftovers` shows it; a later compaction goes past)."""
         try:
             with closing(self._con()) as con:
                 row = con.execute("SELECT mgen FROM mat").fetchone()
         except sqlite3.Error:
             return
+        if row is None:
+            return
         for g, p in self._files():
-            if row is not None and g < row[0]:
+            if g < row[0]:
                 _unlink(p)
+        for p in self._old_files():
+            _unlink(p)
 
     def _tx(self, con: sqlite3.Connection, fn):
         con.execute("BEGIN IMMEDIATE")
@@ -357,10 +374,10 @@ class Matrix:
     def _load(self, con: sqlite3.Connection, m: dict) -> _State | None:
         p = self._path(m["mgen"])
         rows, dim = m["rows"], m["dim"]
-        if rows and p.stat().st_size < rows * dim * 2:
+        if rows and p.stat().st_size < rows * dim * 4:
             return None  # cut short: the next sync builds it again
-        arr = (np.memmap(p, np.float16, "r", shape=(rows, dim)).view(np.ndarray) if rows
-               else np.empty((0, dim), np.float16))
+        arr = (np.memmap(p, np.float32, "r", shape=(rows, dim)).view(np.ndarray) if rows
+               else np.empty((0, dim), np.float32))
         segs = con.execute(
             "SELECT row0, id, n, alive, starts FROM matseg ORDER BY row0").fetchall()
         start = np.frombuffer(b"".join(s[4] for s in segs), np.int32)
@@ -375,7 +392,7 @@ class Matrix:
         """The `mat` row, made (an empty new generation) when there is none, it holds another
         `dim` or its file is missing or cut short."""
         if m is not None and m["dim"] == self.dim and self._path(m["mgen"]).is_file() and \
-                self._path(m["mgen"]).stat().st_size >= m["rows"] * m["dim"] * 2:
+                self._path(m["mgen"]).stat().st_size >= m["rows"] * m["dim"] * 4:
             return m
         self.dir.mkdir(parents=True, exist_ok=True)
         g = 1 + max([x for x, _ in self._files()] + [m["mgen"] if m else 0])
@@ -411,15 +428,16 @@ class Matrix:
 
     def _put(self, con: sqlite3.Connection, m: dict | None, items: list) -> None:
         """Append (id, gen, chunk count, int32 starts bytes, float16 rows bytes) items, the ids'
-        live segments dead."""
+        live segments dead. The rows go into the file widened to float32, value for value."""
         m = self._ensure(con, m)
         if m["rows"]:  # a new file has no segment to kill
             self._kill(con, m, [it[0] for it in items])
         items = [it for it in items if it[2]]
         with open(self._path(m["mgen"]), "r+b") as f:  # at the committed end: a torn tail is
-            f.seek(m["rows"] * m["dim"] * 2)  # overwritten, never read
-            f.truncate(m["rows"] * m["dim"] * 2)
-            f.write(b"".join(it[4] for it in items))
+            f.seek(m["rows"] * m["dim"] * 4)  # overwritten, never read
+            f.truncate(m["rows"] * m["dim"] * 4)
+            for it in items:
+                f.write(np.frombuffer(it[4], np.float16).astype(np.float32).tobytes())
         segs, at = [], m["rows"]
         for i, g, n, s, _ in items:
             segs.append((at, i, n, g, s))
@@ -460,8 +478,8 @@ class Matrix:
                 if r[1] in want]
         with open(self._path(m["mgen"]), "r+b") as f:
             for row0, _, n, _ in rows:
-                f.seek(row0 * m["dim"] * 2)
-                f.write(bytes(n * m["dim"] * 2))
+                f.seek(row0 * m["dim"] * 4)
+                f.write(bytes(n * m["dim"] * 4))
             f.flush()
         for row0, _, n, alive in rows:  # dead and blank: not even the page's id stays
             con.execute("UPDATE matseg SET id = '', alive = 0 WHERE row0 = ?", (row0,))
@@ -477,13 +495,14 @@ class Matrix:
             m = self._row(con)
             if m is None or not m["dead"]:
                 con.execute("ROLLBACK")
+                self._sweep()  # the old float16 files go at the next compact, dead rows or not
                 return 0
             dead = m["dead"]
             g = 1 + max([x for x, _ in self._files()] + [m["mgen"]])
             new = self._path(g)
             segs = con.execute("SELECT row0, id, n, gen, starts FROM matseg WHERE alive = 1 "
                                "ORDER BY row0").fetchall()
-            src = np.memmap(self._path(m["mgen"]), np.float16, "r",
+            src = np.memmap(self._path(m["mgen"]), np.float32, "r",
                             shape=(m["rows"], m["dim"])).view(np.ndarray)
             with open(new, "wb") as f:
                 run = None  # [first row, end row] of live segments side by side in the old file
@@ -524,10 +543,10 @@ def scrub(con: sqlite3.Connection, ids) -> int:
 
 
 class Rows:
-    """The float16 rows of a mapped matrix as the float32 matrix `vecstore.stack` made: `rows @
-    q` scores blockwise, `rows[i]` (an int, a slice or an index array) is float32, `np.asarray`
-    copies it whole. `sel` (row numbers, None: all) picks the file rows in view, dead and
-    left-out ones skipped."""
+    """The float32 rows of a mapped matrix as the matrix `vecstore.stack` made: `rows @ q`
+    scores blockwise, `rows[i]` (an int, a slice or an index array) is a float32 copy,
+    `np.asarray` copies it whole. `sel` (row numbers, None: all) picks the file rows in view,
+    dead and left-out ones skipped."""
 
     ndim = 2
     dtype = np.dtype(np.float32)
@@ -548,57 +567,70 @@ class Rows:
 
     def __getitem__(self, k):
         rows = k if self.sel is None else self.sel[k]
-        return np.asarray(self.arr[rows], np.float32)
+        return np.array(self.arr[rows], np.float32)  # a copy: the mapping is read-only
 
     def __array__(self, dtype=None, copy=None):
         out = self[slice(None)]
         return out if dtype is None else out.astype(dtype, copy=False)
 
 
-def _pool() -> ThreadPoolExecutor:
-    global _POOL
-    with _OPEN_LOCK:
-        if _POOL is None:
-            _POOL = ThreadPoolExecutor(_workers(), thread_name_prefix="vecmap")
-        return _POOL
+def _blas() -> tuple | None:
+    """(get, set) of the thread count of the OpenBLAS numpy ships, or None (another BLAS, or the
+    library is not where the wheels put it): the scan is then not capped."""
+    global _BLAS
+    if _BLAS is False:
+        _BLAS = None
+        root = Path(np.__file__).parent
+        libs = [*(root.parent / "numpy.libs").glob("*openblas*"),
+                *(root / ".dylibs").glob("*openblas*")]
+        for lib in libs:
+            try:
+                h = ctypes.CDLL(str(lib))  # the module numpy loaded: the same handle
+            except OSError:
+                continue
+            for pre in ("scipy_openblas", "openblas"):
+                for suf in ("64_", "_", ""):
+                    get = getattr(h, f"{pre}_get_num_threads{suf}", None)
+                    put = getattr(h, f"{pre}_set_num_threads{suf}", None)
+                    if get and put:
+                        get.restype, put.argtypes, put.restype = ctypes.c_int, [ctypes.c_int], None
+                        _BLAS = get, put
+                        return _BLAS
+    return _BLAS
 
 
-def _workers() -> int:
-    return max(1, min(WORKERS, os.cpu_count() or 1))
+@contextmanager
+def _capped(n: int) -> Iterator[None]:
+    """Run with at most `n` OpenBLAS threads. The count is the process's: the first scan in
+    lowers it and the last one out puts it back, and another thread's BLAS call meanwhile is
+    capped too (shortcut: no per-call cap exists in numpy's OpenBLAS, upgrade if a night pass
+    slows)."""
+    api = _blas()
+    if api is None:
+        yield
+        return
+    with _CAP:
+        if not _CAPPED[0]:
+            _CAPPED[1] = api[0]()
+            if _CAPPED[1] > n:
+                api[1](n)
+        _CAPPED[0] += 1
+    try:
+        yield
+    finally:
+        with _CAP:
+            _CAPPED[0] -= 1
+            if not _CAPPED[0] and _CAPPED[1] > n:
+                api[1](_CAPPED[1])
 
 
 def _sims(arr: np.ndarray, q: np.ndarray) -> np.ndarray:
-    """`arr @ q` in float32 over blocks of BLOCK rows (`q`: (dim,) or (dim, k)).
-
-    Turning float16 into float32 is the cost: numpy does it one value at a time, 1.8 ms per
-    1,000 rows against 0.05 ms for the product. So a big scan converts its blocks on a few
-    threads (the copy releases the GIL) into a fixed set of buffers, and the calling thread
-    runs each product: BLAS gives every thread that calls it ~20 MB of its own scratch, which
-    would take back the private bytes the mapping saves. One big scan at a time (they share the
-    buffers); a small one converts inline."""
+    """`arr @ q` in float32, one BLAS call per block of BLOCK rows with at most BLAS_THREADS
+    threads (`q`: (dim,) or (dim, k)). `arr` is the mapped float32 matrix: a block is a view,
+    nothing is converted or copied."""
     q = np.asarray(q, np.float32)
-    n, dim = arr.shape
-    out = np.empty((n, *q.shape[1:]), np.float32)
-    starts = range(0, n, BLOCK)
-    if len(starts) < 2 * _workers():
-        for a in starts:
-            np.matmul(arr[a:a + BLOCK].astype(np.float32), q, out=out[a:a + BLOCK])
-        return out
-    with _SCAN:
-        global _BUFS
-        if not _BUFS or _BUFS[0].shape != (BLOCK, dim):
-            _BUFS = [np.empty((BLOCK, dim), np.float32) for _ in range(_workers() + 2)]
-        free, pending, todo = list(range(len(_BUFS))), deque(), iter(starts)
-
-        def convert(a: int, i: int) -> tuple[int, int, int]:
-            k = len(arr[a:a + BLOCK])
-            np.copyto(_BUFS[i][:k], arr[a:a + k])
-            return a, k, i
-        while True:
-            while free and (a := next(todo, None)) is not None:
-                pending.append(_pool().submit(convert, a, free.pop()))
-            if not pending:
-                return out
-            a, k, i = pending.popleft().result()
-            np.matmul(_BUFS[i][:k], q, out=out[a:a + k])
-            free.append(i)
+    out = np.empty((len(arr), *q.shape[1:]), np.float32)
+    with _capped(BLAS_THREADS):
+        for a in range(0, len(arr), BLOCK):
+            np.matmul(arr[a:a + BLOCK], q, out=out[a:a + BLOCK])
+    return out
