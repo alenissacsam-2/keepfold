@@ -58,7 +58,6 @@ def _gate(root: Path, sid: str, view) -> Path:
     return path
 
 
-
 def _text(note) -> str:
     return " ".join(ln.strip() for ln in note.body.splitlines()
                     if ln.strip() and not _HEAD.match(ln.strip()))
@@ -75,7 +74,10 @@ def _batches(root: Path, sid: str, batch: str) -> set[str]:
         m = json.loads(teamimport._manifest_path(root, batch).read_text("utf-8"))
     except (teamimport.ImportRefused, OSError, ValueError):
         return {batch}
-    return {v["batch"] for v in m.get("vaults", ()) if v.get("vault") == sid}
+    vs = m.get("vaults") if isinstance(m, dict) else None
+    if not (isinstance(vs, list) and all(isinstance(v, dict) for v in vs)):
+        raise ConfirmRefused("that import's manifest cannot be read")
+    return {v["batch"] for v in vs if v.get("vault") == sid and isinstance(v.get("batch"), str)}
 
 
 def _plan(root: Path, sid: str, view, batch: str | None, tag: str | None) -> dict:
@@ -104,7 +106,7 @@ def _plan(root: Path, sid: str, view, batch: str | None, tag: str | None) -> dic
                 tag is not None and tag not in (n.fields.get("tags") or ())):
             continue
         if n.kind in ("me", "person") or teamimport.screen(
-                "\n".join((_text(n), str(n.fields.get("title") or ""))), names):
+                "\n".join((n.body, str(n.fields.get("title") or ""))), names):
             out["skipped"] += 1
         elif is_private(n) or str(n.fields.get("status")) == "held":
             out["held"] += 1
@@ -115,6 +117,8 @@ def _plan(root: Path, sid: str, view, batch: str | None, tag: str | None) -> dic
              and not is_private(n)}
     pairs, seen = set(), 0
     for i in sorted(ids):
+        if seen >= MAX_PAIRS:
+            break
         for j, t in texts.items():
             seen += 1
             if seen > MAX_PAIRS:
@@ -140,32 +144,43 @@ def confirm(root: Path, sid: str, view, *, batch: str | None = None, tag: str | 
     """One `confirm` change event per page. Returns the counts and the confirm id (None when
     nothing was left to confirm)."""
     root = Path(root)
-    p = _plan(root, sid, view, batch, tag)
-    out = {k: p[k] for k in ("pages", "held", "skipped", "contradictions")}
-    out.update(confirm=None, confirmed=0)
-    if not p["ids"]:
-        return out
-    cid, done = memwrite.mint_batch(), 0
-    try:
-        with _lock, teamimport._system(root):
-            log = EventLog(Vault(spaces.space_root(root, sid)))
-            for pid in p["ids"]:
-                log.append(session="cli", kind="change", source="self", key=f"confirm:{cid}:{pid}",
-                           fields={"payload": {"note": "confirmed", "change": {
-                               "tool": "confirm", "id": pid, "kind": p["kinds"][pid],
-                               "op": "confirm", "target": None, "batch": cid,
-                               "producer": "business:import.confirm"}}})
-                done += 1
-    except (VaultError, OSError) as e:
-        audit.record(root, "import.confirm", actor=view.user_id, via=via, space=sid,
-                     result="failed", meta={"confirmed": done})
-        raise ConfirmRefused(f"stopped part way ({getattr(e, 'code', None) or type(e).__name__});"
-                             f" undo what was confirmed with: keepfold business import confirm "
-                             f"undo {cid} --space {sid}") from e
+    with _lock:  # planned under the lock, so a confirm in this process never acts on a stale plan
+        p = _plan(root, sid, view, batch, tag)
+        out = {k: p[k] for k in ("pages", "held", "skipped", "contradictions")}
+        out.update(confirm=None, confirmed=0)
+        if not p["ids"]:
+            return out
+        cid, done = memwrite.mint_batch(), 0
+        hint = f"undo it with: keepfold business import confirm undo {cid} --space {sid}"
+        try:
+            with teamimport._system(root):
+                log = EventLog(Vault(spaces.space_root(root, sid)))
+                for pid in p["ids"]:
+                    log.append(session="cli", kind="change", source="self",
+                               key=f"confirm:{cid}:{pid}", fields={"payload": {
+                                   "note": "confirmed", "change": {
+                                       "tool": "confirm", "id": pid, "kind": p["kinds"][pid],
+                                       "op": "confirm", "target": None, "batch": cid,
+                                       "producer": "business:import.confirm"}}})
+                    done += 1
+        except (VaultError, OSError, ValueError) as e:
+            try:  # best effort: the undo hint below matters more than this record
+                audit.record(root, "import.confirm", actor=view.user_id, via=via, space=sid,
+                             result="failed", meta={"confirmed": done})
+            except (OSError, ValueError):
+                pass
+            raise ConfirmRefused(f"stopped part way ({getattr(e, 'code', None) or type(e).__name__}"
+                                 f"); {done} pages confirmed; {hint}") from e
     out.update(confirm=cid, confirmed=done)
-    audit.record(root, "import.confirm", actor=view.user_id, via=via, space=sid,
-                 meta={k: out[k] for k in ("confirmed", "held", "skipped", "contradictions")})
+    try:
+        audit.record(root, "import.confirm", actor=view.user_id, via=via, space=sid,
+                     meta={k: out[k] for k in ("confirmed", "held", "skipped", "contradictions")})
+    except (OSError, ValueError) as e:
+        raise ConfirmRefused(f"{done} pages confirmed but the audit record failed "
+                             f"({type(e).__name__}); {hint}") from e
     return out
+
+
 def undo(root: Path, sid: str, view, cid: str, via: str = "cli") -> dict:
     """Void the events of confirm `cid` in space `sid`; the AI mark comes back. A second call
     finds nothing. `undo.undo_receipt` is not used: it keeps a `change` event that did not add a
@@ -177,11 +192,17 @@ def undo(root: Path, sid: str, view, cid: str, via: str = "cli") -> dict:
         ids = [e["id"] for e in live(log.iter_events())
                if e.get("kind") == "change" and isinstance((c := (e.get("payload") or {}).get(
                    "change")), dict) and c.get("tool") == "confirm" and c.get("batch") == cid]
-        for i in ids:
-            void_event(log, session="cli", event_id=i, reason="confirm undo", source="self")
+        done = 0
+        try:
+            for i in ids:
+                void_event(log, session="cli", event_id=i, reason="confirm undo", source="self")
+                done += 1
+        except (VaultError, OSError, ValueError):
+            audit.record(root, "import.confirm.undo", actor=view.user_id, via=via, space=sid,
+                         result="failed", meta={"undone": done})
+            raise
     out = {"undone": len(ids)}
     audit.record(root, "import.confirm.undo", actor=view.user_id, via=via, space=sid, meta=out)
-    return out
     return out
 
 

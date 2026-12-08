@@ -44,7 +44,7 @@ class World:
 
     def plant(self, text: str, *, kind: str = "resource", tags=(), batch: str = "B1",
               private: bool = False, status: str = "reference", tool: str = "add",
-              pid: str | None = None, sid: str = "eng") -> str:
+              pid: str | None = None, sid: str = "eng", body: str | None = None) -> str:
         """A page as the import lands it: the note, and the `add` change event that makes it AI."""
         self.n += 1
         pid = pid or f"pg-{self.n}"
@@ -53,7 +53,8 @@ class World:
         if private:
             fields["private"] = True
         with teamimport._system(self.root):
-            v.create_note(kind, pid, fields, f"# {text[:40]}\n\nSource: mem0 · Date: x\n\n{text}\n")
+            v.create_note(kind, pid, fields,
+                          body or f"# {text[:40]}\n\nSource: mem0 · Date: x\n\n{text}\n")
             EventLog(v).append(session="import", kind="change", source="imported", fields={
                 "payload": {"note": "added", "change": {
                     "tool": tool, "id": pid, "kind": kind, "op": "create", "target": None,
@@ -241,6 +242,53 @@ def test_held_person_me_and_about_a_person_are_never_confirmed(w):
     assert w.ai() == {*held, person, about}
     assert not any(e["payload"]["change"]["id"] == me for e in w.events()
                    if e["payload"].get("change", {}).get("tool") == "confirm")
+
+
+def test_a_person_named_only_in_a_heading_is_still_never_confirmed(w):
+    hid = w.plant("General team notes", body="# Priya Nair is on sick leave after her surgery"
+                  "\n\nGeneral team notes.\n")
+    ok = w.plant("The build uses Gradle")
+    assert (preview(w)["pages"], preview(w)["skipped"]) == (1, 1)
+    confirm(w)
+    assert w.ai() == {hid} and ok not in w.ai()
+
+
+def test_a_broken_manifest_is_refused_and_a_null_batch_matches_nothing(w):
+    w.plant("No batch on this one", batch=None)
+    batches = teamimport._manifest_path(w.root, "0" * 26).parent
+    batches.mkdir(parents=True, exist_ok=True)
+    (batches / f"{'0' * 26}.json").write_text("[]", "utf-8")
+    with pytest.raises(TC.ConfirmRefused):
+        preview(w, batch="0" * 26)
+    (batches / f"{'1' * 26}.json").write_text(
+        json.dumps({"vaults": [{"vault": "eng", "batch": None}]}), "utf-8")
+    assert preview(w, batch="1" * 26)["pages"] == 0
+
+
+def test_a_failed_audit_after_a_partial_confirm_still_prints_the_undo(w, monkeypatch):
+    for i in range(3):
+        w.plant(f"Fact {i}")
+    real, rec, calls = TC.EventLog.append, TC.audit.record, []
+
+    def flaky(self, *a, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real(self, *a, **kw)
+
+    def no_audit(*a, **kw):
+        raise OSError("audit disk full")
+
+    monkeypatch.setattr(TC.EventLog, "append", flaky)
+    monkeypatch.setattr(TC.audit, "record", no_audit)
+    with pytest.raises(TC.ConfirmRefused) as e:
+        confirm(w)
+    assert "1 pages confirmed" in str(e.value) and "confirm undo" in str(e.value)
+    cid = str(e.value).split("confirm undo ", 1)[1].split()[0]
+    monkeypatch.setattr(TC.EventLog, "append", real)  # not monkeypatch.undo(): fixtures share it
+    monkeypatch.setattr(TC.audit, "record", rec)
+    assert len(w.ai()) == 2
+    assert TC.undo(w.root, "eng", w.view(w.ann), cid)["undone"] == 1 and len(w.ai()) == 3
 
 
 def test_a_page_that_is_not_ai_is_left_alone(w):
