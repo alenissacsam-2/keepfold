@@ -601,7 +601,8 @@ def undo(root: Path, batch: str, actor: str = "cli", via: str = "cli") -> dict:
 
 def claim(root: Path, email: str, source_user: str, actor: str = "cli", via: str = "cli") -> dict:
     """Replay a source user's unclaimed area into the personal vault of the live user `email`
-    (as guesses, through the writer), then delete it unless something failed."""
+    (as guesses, through the writer), then delete it unless something failed; rows it cannot read
+    stay in the area."""
     st = Store(root)
     u = st.users_by_email(email)
     if u is None or u["status"] != "active":

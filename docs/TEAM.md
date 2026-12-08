@@ -238,6 +238,50 @@ Limits: 25 open proposals per person and 500 per space. A proposal holds a page 
 
 On the **Spaces and access** page an admin can set **Delete pages after (days)** for a space (1 to 3650). Every 6 hours the server removes pages not changed for that long, by the file's last change time, at most 100 pages per space per pass, and drops old open proposals. It uses the same full forget as `keepfold forget`, and writes a `retention.pass` record to the audit trail. There is no legal hold in 1.0: retention runs whatever the reason a page is kept.
 
+## Bring in a team's memory from another tool
+
+The admin runs the import on the server machine, from an export file made with the other tool:
+`keepfold business import <file> --source <tool>`, where the tool is mem0, paste, supermemory or
+zep. It takes three steps.
+
+1. **Dry run.** With no `--map`, it reads the export and writes `scope-map.yaml` next to the file,
+   and nothing else. It never overwrites a map. It prints up to 30 rows; the file has all of them,
+   up to 2000 per key (values past that use their default).
+2. **Plan.** With `--map scope-map.yaml` and no `--yes`, it checks every target and prints the
+   counts and the emails that have no account. It writes nothing.
+3. **Run.** With `--map scope-map.yaml --yes`, it lands the records and prints a batch id.
+
+The map has one row per distinct user, project, namespace, org, agent, session and tag, each with a
+count, three short masked samples and a target you edit:
+
+| Target | Where the lines go |
+|---|---|
+| `person:<email>` | That live user's personal vault, as guesses the person can confirm. |
+| `space:<id>` | An existing shared space. An import never makes a space. |
+| `unclaimed:<source user id>` | A sealed waiting area on the server, for someone with no account yet. |
+| `skip` | Nowhere. |
+
+- By default a user row whose value is a live user's email goes to that person, another source user
+  id goes to its unclaimed area, and every other row is `skip`.
+- A record goes by its user row first, then project, namespace, org, agent, session, then its tags.
+  The first target that is not `skip` wins.
+- ID numbers (Aadhaar, PAN, passport, card) are masked in every field before any text reaches the
+  server, the map's samples included.
+- A shared space never gets a private record, a held record, a health record, or a line with a
+  health, HR or family word within six words of a name. Such a line goes to its own person as a held
+  guess, else to their unclaimed area, else nowhere when no user is known. A fact bound for a space
+  becomes a page, and a chat never goes to a space.
+- A person record with an email and a role (read or write) grants that role on the mapped space to
+  a live user. It never lowers a grant.
+- `keepfold business import undo <batch>` takes back the lines, the waiting lines and the grants of
+  that run. A grant someone has changed since is left alone.
+- `keepfold business import claim <email> --source-user <id>` gives the waiting lines to that live
+  user as guesses, then deletes the area; lines it cannot read stay.
+  `keepfold business import unclaimed drop <source user id>` deletes them. A daily job deletes areas
+  older than `imports.unclaimed_days` in `team.yaml` (1 to 365, default 90).
+- The audit log holds counts only, never a line, a key or an email, and no source user id is ever a
+  file name.
+
 ## Tokens and the kill switch
 
 AI apps authenticate with a **token**: `kft_` and 43 characters. A token carries no permissions. What it may see is looked up again on every call, so a revoke or a grant change applies to the very next call.
