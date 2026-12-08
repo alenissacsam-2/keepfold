@@ -5,6 +5,7 @@ one job at a time, cancel and Quit leave no upload, and no response carries a ti
 
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -204,10 +205,13 @@ def test_quit_deletes_uploads_never_imported(vault, home, monkeypatch):
             done.set()
 
     threading.Thread(target=serve, daemon=True).start()
-    for _ in range(200):
-        if lines:
-            break
-        done.wait(0.05)
+    # the first start in a worker imports keepfold.night and its tree: 3 s idle, over 10 s on a
+    # busy macOS runner (GH 48051699541, IndexError on lines[0]); 60 s, and done.set() with no
+    # line (server.run raised) ends the wait at once
+    t0 = time.monotonic()
+    while not lines and not done.is_set() and time.monotonic() - t0 < 60:
+        time.sleep(0.05)
+    assert lines, f"no start line after {time.monotonic() - t0:.1f} s; run ended: {done.is_set()}"
     url = lines[0].split(": ", 1)[1]
     port, token = int(url.split(":")[2].split("/")[0]), url.rsplit("=", 1)[1]
     c = Client(type("A", (), {"port": port, "token": token})())

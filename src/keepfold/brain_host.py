@@ -53,6 +53,7 @@ PRIME_LANES = 2  # hook primes at once
 BUDGET_MAX_MS = 3000  # prime_hook.BUDGET: no hook asks for more
 SLACK_MS = 1800  # brain_client.SLACK_S: past budget + this, the hook stopped waiting
 RING = 50
+LOCK_WAIT_S = 2.0  # a new brain waits this long for a lock whose holder shows no brain files
 QUIET = (anyio.EndOfStream, anyio.IncompleteRead, anyio.DelimiterNotFound,
          anyio.BrokenResourceError, anyio.ClosedResourceError, OSError, TimeoutError)
 
@@ -277,6 +278,20 @@ class Election:
             except OSError:  # a client has it open (Windows): the next winner overwrites it
                 pass
         os.close(self.fd)
+
+
+def _elect(vault: Path) -> Election | None:
+    """`Election.acquire`, with a short wait when the holder shows no brain: a leaving brain's
+    release() removes its files before it lets the lock go, so a client that sees no brain and
+    starts one races the last close(). A live brain's files make this the real loser at once."""
+    from keepfold import brain_client
+
+    end = time.monotonic() + LOCK_WAIT_S
+    while (el := Election.acquire(vault)) is None:
+        if brain_client._brain(paths(vault_key(vault))) is not None or time.monotonic() >= end:
+            return None
+        time.sleep(0.02)
+    return el
 
 
 def take_over(vault: Path, *, wait_s: float = 10.0) -> Election | None:
@@ -507,7 +522,7 @@ def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float =
     """The daemon for `vault`: exit code 0 after a drain or when another brain already holds the
     vault (nothing is bound then), 1 when it could not start."""
     vault = Path(vault)
-    if (el := Election.acquire(vault)) is None:
+    if (el := _elect(vault)) is None:
         return 0
     log = _logger(vault_key(vault))
     try:

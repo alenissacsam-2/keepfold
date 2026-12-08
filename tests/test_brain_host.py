@@ -263,6 +263,32 @@ def test_preauth_and_conn_limits():
         h.close()
 
 
+def test_a_new_brain_waits_for_a_leaving_brains_lock(vault):
+    """release() unlinks the brain's files before it closes the lock, so a client that sees no
+    brain in that gap starts one while the lock is still held (POSIX CI: the new brain left at
+    once, and the proxy spawned a second, or gave up). The new brain waits and takes over."""
+    el = brain_host.Election.acquire(vault)  # the leaving brain: files gone, lock held
+    t, code = run_thread(vault, idle_s=0.5)
+    time.sleep(0.4)
+    assert t.is_alive() and not code  # waiting, not gone
+    el.release()
+    assert ping(vault, 15)  # it took over
+    t.join(20)
+    assert not t.is_alive() and code == [0]
+
+
+def test_a_new_brain_leaves_at_once_when_a_brain_runs(vault):
+    t, code = run_thread(vault, idle_s=30)
+    assert ping(vault, 15)
+    t2, code2 = run_thread(vault)
+    t2.join(1.5)  # well inside LOCK_WAIT_S: a live brain's files end the wait
+    assert not t2.is_alive() and code2 == [0]
+    with brain_client.connect(vault) as c:
+        c.request({"op": "yield"})
+    t.join(20)
+    assert not t.is_alive()
+
+
 def test_idle_exit(vault):
     async def echo(conn, req):
         await conn.send({"ok": True, "echo": req.get("x")})
