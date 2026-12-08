@@ -452,7 +452,7 @@ What changes in 0.9.0:
 - 92 common loanwords (radio, bus, camera and others) meet their Hindi and Malayalam spellings, and words students write in Hindi or Malayalam script, such as इंटरव्यू and അൽഗോരിതം, find English notes on the same thing.
 - "My most recent mock interview" puts the pages clearly about it first. Before, every match was sorted by date, so a weak match from last week came first. "The first show I watched on JioHotstar" lists that service's pages oldest first.
 - For `keepfold_recall`, a date in a question is a soft range: pages from that range come first, and pages from other days follow, marked as outside it. Chat stays strict: a question about a day shows only that day's pages, or says it found none.
-- Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, Fast went from 0.329 to 0.947 and Best for meaning from 0.867 to 0.966.
+- Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, words only went from 0.329 to 0.947, Fast from 0.380 to 0.940 and Best for meaning from 0.867 to 0.966.
 - Chat ranks pages the way `keepfold_recall` does, and a search no longer waits while new pages are embedded: that happens in the background.
 - `keepfold_recall` and `keepfold_find` answer first and write their Agent X-ray and usage rows afterwards. On the test vault with both logs full, a recall went from 86 ms to 5 ms (median) and a find from 49 ms to 2 ms.
 
@@ -736,6 +736,8 @@ uv run ruff check
 Always run Python through `uv run`. Tests use only synthetic data in `tests/fixtures/`; two read-only smoke tests run against a real vault only when `KEEPFOLD_REAL_VAULT` is set. The rules for contributors and AI agents are in [CLAUDE.md](CLAUDE.md), and [filemap.md](filemap.md) describes every file.
 
 - **README numbers:** `uv run python scripts/readme_numbers.py && uv run python scripts/readme_charts.py` re-measures everything in [How well it works](#how-well-it-works) on made-up data, redraws the charts and rewrites its tables. Run it on a quiet machine. `readme_numbers.py --quick` is a fast smoke run with small sizes.
+- **Claims ledger:** [docs/CLAIMS.md](docs/CLAIMS.md) traces every public number to its source, command and dataset hash.
+- **Corrections log:** [docs/CORRECTIONS.md](docs/CORRECTIONS.md) records published numbers that turned out wrong and how they were fixed.
 - **Long chat benchmarks:** `uv run python scripts/bench_longmemeval.py --data .bench/longmemeval/longmemeval_s_cleaned.json` and `uv run python scripts/bench_locomo.py --download` score retrieval on LongMemEval-S and LoCoMo (see [Long chat histories](#long-chat-histories)). Their data stays in the git-ignored `.bench/`.
 - **Windows installer:** `uv run python installer/build.py` builds `dist/KeepfoldSetup.exe` (Windows only). The sources are in [installer/](installer/).
 - **The `/keepfold` skill:** edit `skills/keepfold/`, then run `uv run python scripts/build_skills.py` to refresh the plugin copy and `dist/keepfold-skill.zip`.

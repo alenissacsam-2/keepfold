@@ -314,8 +314,8 @@ The Chat test checks how well the app's Chat answers. It asks Chat 60 questions 
   - the five blockers (a private leak, a stale preference, a made-up history, a wrong count, a missed deep fact);
   - how long the answers took.
 
-  A metric with no questions behind it says "no data". The pass bar is 35 of 40.
-- **Terminal options.** `--served` lists the pages each answer was given, `--out report.json` saves everything (answers and passage text), `--no-model` runs only the 14 data questions, and `--keep <new folder>` leaves the made-up notes folder there for a look.
+  A metric with no questions behind it says "no data". The pass bar is 52 of 60.
+- **Terminal options.** `--served` lists the pages each answer was given, `--out report.json` saves everything (answers and passage text), `--no-model` runs only the 15 data questions, and `--keep <new folder>` leaves the made-up notes folder there for a look.
 
 ### The agent test
 

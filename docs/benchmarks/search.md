@@ -6,7 +6,7 @@ Everything here is in the repo: the documents and questions are in [`tests/fixtu
 
 ## The data
 
-- **338 documents:** made-up notes, saved AI chat excerpts and YouTube or web visits, in English, Hindi, Malayalam and Simplified Chinese (each Indian language in its own script and in English letters).
+- **343 documents:** made-up notes, saved AI chat excerpts and YouTube or web visits, in English, Hindi, Malayalam and Simplified Chinese (each Indian language in its own script and in English letters).
 - **116 questions** with graded answers (2 = the answer, 1 = related): topics, titles, questions across languages, dates ("last week", "in May"), the first or latest time, "what did I watch", a few with two spellings, and some with no answer at all. 0.8.0's search settings were tuned on these.
 - **38 held-out questions** over the same documents, written on 30 Nov 2026 after 0.8.0's tuning (see the fixture's [README](../../tests/fixtures/bench/README.md)). They were not used to choose a setting until 0.9.0's Hindi and Malayalam word list (see below).
 
@@ -22,9 +22,11 @@ Measured on one Windows laptop, CPU only: the rows on main on 2 Dec 2026, the ot
 | Words only (BM25, no model) | 0.735 | 0.732 |
 | 0.8.0 **Fast** (the default, bge-small-en-v1.5) | **0.743** | 0.735 |
 | 0.8.0 **Best for meaning** (EmbeddingGemma) | **0.855** | 0.884 |
-| On main, coming in 0.9.0: words only | 0.758 | 0.737 |
-| On main, coming in 0.9.0: Fast | 0.788 | 0.771 |
-| On main, coming in 0.9.0: Best for meaning | 0.872 | 0.891 |
+| On main on 2 Dec: words only | 0.758 | 0.737 |
+| On main on 2 Dec: Fast | 0.788 | 0.771 |
+| On main on 2 Dec: Best for meaning | 0.872 | 0.891 |
+
+The 0.9.0 release, measured on 4 and 5 Dec after the Chinese pages joined the fixture, scores 0.757 with words only, 0.785 with Fast and 0.870 with Best for meaning on the 116 (the README's [Search quality](../../README.md#search-quality) table).
 
 The held-out questions score about the same as the tuned ones, so the 0.8.0 settings do not look fitted to the 116. The fusion settings on main were chosen on the even-numbered questions only, and the 38 held-out questions were read after choosing. The Hindi and Malayalam word list (words like "की" and "എന്തൊക്കെ" no longer count as search words) was chosen from the grammar, but its held-out scores were read before dropping a second version that also listed the romanised words, so the 38 are no longer fully held out. They were read again for the first-and-latest order below, whose cut was chosen on the 116.
 
@@ -34,7 +36,7 @@ The held-out questions score about the same as the tuned ones, so the 0.8.0 sett
 
 Search alone scores the 15 date, first/latest and "what did I watch" questions without the date filter that reads them first in real use. `--paths` runs each question the way the product does: through `keepfold_recall` over MCP (10 results, with the date and site filters), through the Related pages of `keepfold_prime` (at most 3 pages, so its score is lower by design), and through Chat with no local chat model.
 
-On main (coming in 0.9.0, not released yet):
+On main on 2 Dec, before the 0.9.0 release:
 
 | All 116 questions | Search alone | keepfold_recall | prime's Related | Chat |
 |---|---|---|---|---|
@@ -96,7 +98,7 @@ On this page's benchmark the default search (`chats=false`) did not change on an
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
-- 312 documents is small. A real vault has thousands of pages, and more pages make ranking harder.
+- 343 documents is small. A real vault has thousands of pages, and more pages make ranking harder.
 - One machine. The times per question in the script's report change with the CPU and with what else is running.
 - The browsing history Chat reads here is the fixture's 130 visits, with every title marked as fine to show. A real history has thousands of visits, and Keepfold keeps some titles private.
 
