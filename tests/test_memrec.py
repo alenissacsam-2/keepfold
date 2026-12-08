@@ -259,6 +259,16 @@ def test_broken_manifest_never_raises(tmp_path, content: bytes) -> None:
     assert memrec.read_manifest(tmp_path / "missing") == Manifest()
 
 
+def test_from_items_counts_adapter_skips_at_their_source_position() -> None:
+    rep = Report()
+    items = [(3, {"kind": "claim", "text": "a", "id": "x"}), (7, "forgotten"),
+             (9, {"kind": "claim"}), (12, ["not", "a", "dict"])]
+    recs = list(memrec.from_items(items, rep))
+    assert [r.text for r in recs] == ["a"] and rep.forbidden["id"] == 1
+    assert rep.skips == [(7, "forgotten"), (9, "no text"), (12, "not an object")]
+    assert rep.lines == rep.blank + rep.yielded + rep.skipped == 4
+
+
 def test_adapters_is_a_plain_tuple_of_names() -> None:
     assert type(memrec.ADAPTERS) is tuple
     assert all(isinstance(n, str) and n.isidentifier() for n in memrec.ADAPTERS)

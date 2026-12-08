@@ -325,6 +325,24 @@ def read_lines(lines: Iterable[bytes | None], report: Report | None = None, *,
             yield rec
 
 
+def from_items(items: Iterable[tuple[int, dict[str, Any] | str]],
+               report: Report | None = None) -> Iterator[Record]:
+    """Records from an adapter's mapped items: (its position in the source, an interchange dict)
+    or (position, the reason the adapter skips it, such as "forgotten"). Each item counts once,
+    so `lines == blank + yielded + skipped` holds and the adapter's own skips reach the receipt
+    with their source position. The dicts go through the same cleaning as a records.jsonl line."""
+    rep = report if report is not None else Report()
+    for n, item in items:
+        rep.lines += 1
+        rec = item if isinstance(item, str) else _record(item, rep) if isinstance(item, dict) \
+            else "not an object"
+        if isinstance(rec, str):
+            rep.skip(n, rec)
+        else:
+            rep.yielded += 1
+            yield rec
+
+
 def read_bytes(data: bytes, report: Report | None = None, **caps: int) -> Iterator[Record]:
     """Records from the whole content of a records.jsonl."""
     return read_lines(data.split(b"\n"), report, **caps)
