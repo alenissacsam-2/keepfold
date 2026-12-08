@@ -190,7 +190,9 @@ def _thread(t: dict[str, Any], meta: dict[str, str]) -> dict[str, Any] | str:
     turns = []
     for m in _list(t.get("messages")):
         if isinstance(m, dict) and isinstance(m.get("content"), str) and m["content"].strip():
-            role = _first_s(m.get("role"), m.get("role_type")).lower()
+            # Zep's `role` may be a speaker name ("Asha"); take whichever field is a known role
+            role = next((r for x in (m.get("role_type"), m.get("role"))
+                         if (r := _s(x).lower()) in _ROLES), "")
             turn = {"role": _ROLES.get(role, "other"), "text": m["content"]}
             if m.get("created_at") is not None:
                 turn["time"] = m["created_at"]
@@ -369,7 +371,10 @@ def _parse(p: Path) -> tuple[Any, str]:
 
 
 def _page(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Items]]:
-    if p.stat().st_size > memrec.MAX_TOTAL:
+    st = p.stat()
+    if not stat.S_ISREG(st.st_mode):  # a FIFO or device would block or never end
+        return {}, {"episodes": [(1, "not a regular file")]}
+    if st.st_size > memrec.MAX_TOTAL:
         rep.truncated = True
         return {}, {}
     obj, bad = _parse(p)

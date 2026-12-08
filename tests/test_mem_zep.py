@@ -364,6 +364,25 @@ def test_a_thread_id_comes_from_thread_id_uuid_or_id(tmp_path: Path, key: str) -
     assert rec.turns[0].role == "other"
 
 
+def test_a_known_role_type_wins_over_a_speaker_name_in_role(tmp_path: Path) -> None:
+    msgs = [{"role": "Asha", "role_type": "user", "content": "hi"},
+            {"role": "assistant", "role_type": "norole", "content": "ok"},
+            {"role": "Bot", "content": "x"}]
+    (rec,), _ = read_obj(tmp_path, {"threads": [{"thread_id": "T", "messages": msgs}]})
+    assert [t.role for t in rec.turns] == ["user", "assistant", "other"]
+
+
+def test_a_device_or_pipe_is_skipped_never_read(tmp_path: Path) -> None:
+    paths = [os.devnull]
+    if hasattr(os, "mkfifo"):  # a FIFO with no writer would block the read forever
+        os.mkfifo(tmp_path / "pipe.json")
+        paths.append(str(tmp_path / "pipe.json"))
+    for p in paths:
+        rep = Report()
+        assert list(mem_zep.read(p, rep)) == []
+        assert rep.skips == [(1, "not a regular file")]
+
+
 def test_a_thread_with_no_usable_turns_is_skipped_as_empty(tmp_path: Path) -> None:
     recs, rep = read_obj(tmp_path, {"threads": [
         {"thread_id": "a"}, {"thread_id": "b", "messages": [{"content": " "}, 3, {"content": 5}]},
