@@ -12,9 +12,9 @@ a script never shares a study session with the member's AI app; the same registr
 Bearer only. The token is checked by the same `_Auth.check` as `/mcp` (401 with `WWW-Authenticate`,
 a rate-limited `auth.fail` record, now `via=rest`). Cookies are never read here, so there is no CSRF
 surface, and no `Access-Control-*` header is ever sent: a page on another origin cannot read a
-reply. An AI app's OAuth access token is bound to this server's `/mcp` URL; the REST API is the same
-resource server behind the same gate, so `_Auth.check` is asked about `/mcp` and that token works
-here too.
+reply. An AI app's OAuth access token is bound to this server's `/mcp` URL, so `_Auth.check` is
+asked about the real path and refuses it here (401), as it does at the prime hook. The REST API
+takes the team tokens made in the CLI or the web page, which are bound to no resource.
 
   POST /api/v1/tools/{name}   JSON object = the tool's arguments; {"result": <the tool's result>}
   GET  /api/v1/find           keepfold_find (q, limit, where, since, until, source, space)
@@ -52,7 +52,7 @@ from starlette.routing import Route
 from keepfold import seams
 from keepfold_business import local_auth, spaces
 from keepfold_business.hooks import TeamHooks
-from keepfold_business.mcp_mount import MCP_PATH, Registry, _Auth, _host, _unauthorized
+from keepfold_business.mcp_mount import Registry, _Auth, _host, _unauthorized
 from keepfold_business.policy import Caller, Denied, Principal, View
 
 log = logging.getLogger("keepfold_business.server")
@@ -153,13 +153,22 @@ class Rest(_Auth):
         """(principal, view, entry) of a request that may go on, or the response to send."""
         scope = request.scope
         scope.setdefault("state", {})  # check() sets the user id for the access log in it
-        got = await self.check({**scope, "path": MCP_PATH})  # see the module doc: one resource
+        got = await self.check(scope)  # the real path: an app's OAuth token is bound to /mcp only
         if isinstance(got, Response):
-            return got
+            return self._shaped(got)
         p, view = got
         if not self.rate.allow(f"rest:{p.token_id}"):
             return self._limited()
         return p, view
+
+    @staticmethod
+    def _shaped(r: Response) -> Response:
+        """`check`'s 401 or 403 in the REST error shape (the status and WWW-Authenticate kept)."""
+        out = (_err("unauthorized", "A valid team token is needed.", 401) if r.status_code == 401
+               else _err("forbidden", "This token may not use the team server.", 403))
+        if "www-authenticate" in r.headers:
+            out.headers["WWW-Authenticate"] = r.headers["www-authenticate"]
+        return out
 
     @staticmethod
     def _limited() -> JSONResponse:
@@ -170,14 +179,14 @@ class Rest(_Auth):
     async def entry(self, request: Request, p: Principal, view: View):
         e = await self.registry.get(request.app.state.task_group, p, view, INSTANCE)
         if e.closed:  # revoked between the check and here
-            return await anyio.to_thread.run_sync(_unauthorized, self.root, "auth", True,
-                                                  _host(request.scope), "rest")
+            return self._shaped(await anyio.to_thread.run_sync(
+                _unauthorized, self.root, "auth", True, _host(request.scope), "rest"))
         return e
 
     # ---- one tool call ---------------------------------------------------------------------------
 
-    async def call(self, request: Request, name: str, args: dict) -> Response:
-        got = await self.gate(request)
+    async def call(self, request: Request, name: str, args: dict, got=None) -> Response:
+        got = got or await self.gate(request)  # `got`: the caller already ran the gate
         if isinstance(got, Response):
             return got
         p, view = got
@@ -282,30 +291,32 @@ def routes(registry: Registry) -> list:
     rest = Rest(registry.root, registry.store, registry)
 
     async def tool(request: Request) -> Response:
+        got = await rest.gate(request)  # before any parsing: no work for a caller with no token
+        if isinstance(got, Response):
+            return got
         try:
             args = json.loads((await request.body()) or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):  # a body nested too deep is no object either
             args = None
         if not isinstance(args, dict):
-            got = await rest.gate(request)  # a body that is no object: 401 before 400
-            return got if isinstance(got, Response) else _err(
-                "invalid_argument", "Send a JSON object: the tool's arguments.", 400)
-        return await rest.call(request, request.path_params["name"], args)
+            return _err("invalid_argument", "Send a JSON object: the tool's arguments.", 400)
+        return await rest.call(request, request.path_params["name"], args, got)
 
     tool.registry = registry  # as the MCP Dispatcher's: tests reach the servers through it
 
     async def find(request: Request) -> Response:
+        got = await rest.gate(request)
+        if isinstance(got, Response):
+            return got
         q = request.query_params
         args = {k: q[k] for k in ("where", "since", "until", "source", "space") if k in q}
         if "q" in q:
             args["query"] = q["q"]
         if "limit" in q:
-            if not q["limit"].isdigit():
-                got = await rest.gate(request)
-                return got if isinstance(got, Response) else _err(
-                    "invalid_argument", "limit is a whole number.", 400)
+            if not (q["limit"].isascii() and q["limit"].isdigit()):  # "²".isdigit() is True
+                return _err("invalid_argument", "limit is a whole number.", 400)
             args["limit"] = int(q["limit"])
-        return await rest.call(request, "keepfold_find", args)
+        return await rest.call(request, "keepfold_find", args, got)
 
     async def page(request: Request) -> Response:
         return await rest.call(request, "keepfold_read", {"id": request.path_params["ref"]})
@@ -330,8 +341,8 @@ def routes(registry: Registry) -> list:
             try:
                 await anyio.to_thread.run_sync(e.hooks.refresh)
             except Denied:
-                return await anyio.to_thread.run_sync(_unauthorized, rest.root, "auth", True,
-                                                      _host(request.scope), "rest")
+                return rest._shaped(await anyio.to_thread.run_sync(
+                    _unauthorized, rest.root, "auth", True, _host(request.scope), "rest"))
             except Exception:  # noqa: BLE001  (an unreadable policy lists nothing: fail closed)
                 return JSONResponse(_openapi({}))
             return JSONResponse(rest.openapi(e.server, e.hooks.off))

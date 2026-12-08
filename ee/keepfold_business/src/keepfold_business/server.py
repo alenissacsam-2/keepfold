@@ -32,6 +32,7 @@ from keepfold_business.config import TeamConfig
 
 log = logging.getLogger("keepfold_business.server")
 access = logging.getLogger("keepfold_business.access")
+PAGES_PATH = "/api/v1/pages/"  # rest.py: GET {PAGES_PATH}{page id}
 
 CSP = ("default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 HEADERS = {
@@ -123,7 +124,10 @@ class _Guard:
         finally:
             # method, path (never the query), status, user id (a handler sets request.state.user_id)
             uid = (scope.get("state") or {}).get("user_id", "-")
-            access.info("%s %s %s %s %dms", scope["method"], scope["path"], status, uid,
+            path = scope["path"]
+            if path.startswith(PAGES_PATH):  # the segment is a page id: never in a log
+                path = PAGES_PATH + "*"
+            access.info("%s %s %s %s %dms", scope["method"], path, status, uid,
                         (time.monotonic() - t0) * 1000)
 
 

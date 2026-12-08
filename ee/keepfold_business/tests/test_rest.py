@@ -158,7 +158,8 @@ def test_no_token_or_a_bad_one_is_401_with_www_authenticate(w, method, path):
                              **({"json": {}} if method == "POST" else {}))
         assert r.status_code == 401, (headers, r.status_code)
         assert www(r).startswith('Bearer realm="keepfold"')
-        assert "error" in r.json()
+        assert set(r.json()["error"]) == {"code", "message"}
+        assert r.json()["error"]["code"] == "unauthorized"
 
 
 def test_a_revoked_token_and_the_kill_switch_are_401_at_once(w):
@@ -192,15 +193,31 @@ def test_a_cookie_without_a_bearer_is_401_and_a_session_cookie_is_never_read(w):
         assert r.status_code == 401, (method, path)
 
 
-def test_the_token_is_bound_to_one_resource_the_same_as_mcp(w):
-    """An AI app's OAuth token is bound to this server's /mcp URL; REST is the same resource."""
+def test_an_oauth_token_bound_to_mcp_is_401_here_and_a_team_token_works(w):
+    """An AI app's OAuth token (a row with a resource) works at /mcp only, as at the prime hook."""
+    assert api(w, "a", "GET", "/me").status_code == 200  # no resource: a CLI or web-made token
     with w.store.tx() as con:
         con.execute("UPDATE tokens SET resource = ? WHERE id = ?",
                     ("https://team.test/mcp", w.token_ids["a"]))
         con.execute("UPDATE tokens SET resource = ? WHERE id = ?",
                     ("https://team.test/elsewhere", w.token_ids["b"]))
-    assert api(w, "a", "GET", "/me").status_code == 200
-    assert api(w, "b", "GET", "/me").status_code == 401
+    import time
+    time.sleep(tokens.Verifier.TTL + 0.1)
+    for who in ("a", "b"):
+        for method, path in ROUTES:
+            r = api(w, who, method, path, **({"json": {}} if method == "POST" else {}))
+            assert r.status_code == 401, (who, method, path)
+            assert isinstance(r.json()["error"], dict)
+
+
+def test_a_403_is_in_the_error_shape_too(w):
+    r = rest.Rest._shaped(rest.JSONResponse({"error": "forbidden"}, 403))
+    assert r.status_code == 403 and json.loads(r.body) == {"error": {
+        "code": "forbidden", "message": "This token may not use the team server."}}
+    r = rest.Rest._shaped(rest.JSONResponse({"error": "unauthorized"}, 401,
+                                            headers={"WWW-Authenticate": 'Bearer realm="k"'}))
+    assert r.status_code == 401 and r.headers["www-authenticate"] == 'Bearer realm="k"'
+    assert json.loads(r.body)["error"]["code"] == "unauthorized"
 
 
 def test_a_rest_server_is_its_own_and_a_revoke_closes_it(w):
@@ -280,6 +297,46 @@ def test_a_tool_error_keeps_its_code_and_maps_to_a_status(w):
     assert set(r.json()["error"]) <= {"code", "message", "next"}
     r = tool(w, "a", "keepfold_chats", action="list")  # refused on the team server
     assert r.status_code == 400 and r.json()["error"]["code"] == "role_refused"
+
+
+def test_a_deeply_nested_body_is_401_with_no_token_and_400_with_one(w):
+    deep = "[" * 200_000 + "]" * 200_000  # under the body cap; json.loads raises RecursionError
+    path = PREFIX_API + "/tools/keepfold_find"
+    r = w.client.post(path, content=deep, headers={"Content-Type": "application/json"})
+    assert r.status_code == 401 and isinstance(r.json()["error"], dict)
+    r = api(w, "a", "POST", "/tools/keepfold_find", content=deep,
+            headers={"Content-Type": "application/json"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_argument"
+
+
+def test_a_non_ascii_digit_limit_is_400_and_401_first(w):
+    r = w.client.get(f"{PREFIX_API}/find?q=x&limit=%C2%B2")
+    assert r.status_code == 401
+    r = api(w, "a", "GET", "/find?q=x&limit=%C2%B2")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_argument"
+
+
+def test_eighty_client_names_leave_at_most_64_seen_files(w):
+    from keepfold import mcp_server
+    mcp_server._SEEN_AT.clear()
+    for i in range(80):
+        r = api(w, "a", "POST", "/tools/keepfold_find", client=f"zz name {i}",
+                json={"query": "x"})
+        assert r.status_code == 200
+    seen = [f for d in w.root.rglob(mcp_server.SEEN) if d.is_dir() for f in d.iterdir()]
+    assert 0 < len(seen) <= mcp_server.SEEN_NAMES
+    assert len(mcp_server._SEEN_AT) <= mcp_server.SEEN_KEYS + 1
+
+
+def test_the_access_log_masks_a_page_id_in_the_path(w, caplog):
+    caplog.set_level("INFO")
+    api(w, "a", "GET", f"/pages/{A_PAGE}")
+    api(w, "a", "GET", f"/pages/{HR_REF}")
+    api(w, "a", "GET", "/me")
+    text = "\n".join(r.getMessage() for r in caplog.records
+                     if r.name == "keepfold_business.access")  # not the test client's own log
+    assert "/api/v1/pages/" in text and "/api/v1/me" in text
+    assert A_PAGE not in text and HR_PAGE not in text
 
 
 def test_too_large_is_json_for_rest_and_plain_for_mcp(w):

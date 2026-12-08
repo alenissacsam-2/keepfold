@@ -345,6 +345,7 @@ CHAT_NEXT = (" This chat is logged in Keepfold: start each later turn with keepf
              "'chat_turn', payload={{'chat': '{chat}', 'user': <their new message, verbatim>, "
              "'gist': <your last answer in one line>}}), unasked.")
 SEEN, SEEN_EVERY = ".keepfold/clients", 60.0
+SEEN_NAMES, SEEN_KEYS = 64, 1024  # most client files in SEEN; most keys in _SEEN_AT
 # v6 CONSENSUS L3: one optional cold question in `next` when a served concept is due or has a
 # confident miss; never in INSTRUCTIONS (no room) and never a gate
 OFFER = (" If it fits the chat, offer one closed-book question on {id} before explaining (ask "
@@ -895,10 +896,15 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         now, key = time.monotonic(), (str(self.vault.root), client)
         if now - _SEEN_AT.get(key, -SEEN_EVERY) < SEEN_EVERY:  # any core of this process
             return
+        if len(_SEEN_AT) > SEEN_KEYS:  # a self-reported name must not grow this without bound
+            _SEEN_AT.clear()
         _SEEN_AT[key] = now
+        path = self.vault.root / SEEN / f"{slugify(client)[:60] or 'x'}.txt"
         try:
-            self.vault.write_text(self.vault.root / SEEN / f"{slugify(client)[:60] or 'x'}.txt",
-                                  render.plain(client, 100) + "\n")
+            if not path.exists() and path.parent.is_dir() and sum(
+                    1 for _ in path.parent.iterdir()) >= SEEN_NAMES:
+                return  # a new name past the cap writes nothing; names already there keep updating
+            self.vault.write_text(path, render.plain(client, 100) + "\n")
         except (OSError, VaultError):  # a busy vault only delays the mark
             _SEEN_AT.pop(key, None)
 

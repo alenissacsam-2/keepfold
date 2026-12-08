@@ -151,3 +151,20 @@ def test_a_clients_seen_mark_is_written_once_for_all_cores_of_a_process(vault, m
     first._seen("some-app")
     second._seen("some-app")
     assert len(writes) == 1
+
+
+def test_seen_marks_stop_at_64_new_names_and_the_memory_stays_bounded(vault, monkeypatch):
+    monkeypatch.setattr(mcp_server, "_SEEN_AT", {})
+    core = Keepfold(vault)
+    for i in range(80):
+        core._seen(f"app number {i}")
+    folder = vault.root / mcp_server.SEEN
+    assert len(list(folder.iterdir())) == mcp_server.SEEN_NAMES
+    before = (folder / "app-number-0.txt").stat().st_mtime_ns
+    mcp_server._SEEN_AT.clear()
+    core._seen("app number 0")  # a name already there keeps updating
+    assert (folder / "app-number-0.txt").stat().st_mtime_ns >= before
+    assert len(list(folder.iterdir())) == mcp_server.SEEN_NAMES
+    for i in range(mcp_server.SEEN_KEYS + 5):
+        core._seen(f"more {i}")
+    assert len(mcp_server._SEEN_AT) <= mcp_server.SEEN_KEYS + 1
