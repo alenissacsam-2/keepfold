@@ -201,6 +201,40 @@ def test_file_and_folder(tmp_path) -> None:
         list(memrec.read(tmp_path / "nope.jsonl"))
 
 
+def test_total_cap_bounds_a_file_of_over_long_lines(tmp_path, monkeypatch) -> None:
+    class Counting:
+        def __init__(self, fh) -> None:
+            self.fh, self.n = fh, 0
+
+        def readline(self, size: int = -1) -> bytes:
+            b = self.fh.readline(size)
+            self.n += len(b)
+            return b
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc) -> None:
+            self.fh.close()
+
+    path = tmp_path / "records.jsonl"
+    path.write_bytes((b"x" * 49 + b"\n") * 100)
+    counted = []
+    real_open = type(path).open
+
+    def spy(self, *a, **k):
+        counted.append(Counting(real_open(self, *a, **k)))
+        return counted[-1]
+
+    rep = Report()
+    monkeypatch.setattr(type(path), "open", spy)
+    assert list(memrec.read(path, rep, max_line=10, max_total=200)) == []
+    monkeypatch.undo()
+    assert rep.truncated and 0 < rep.lines < 100 and rep.skipped == rep.lines
+    assert counted[0].n < 400
+    assert not list(memrec.read(path, max_line=10, max_total=10**6))  # no report: no error
+
+
 def test_line_exactly_at_the_cap_is_kept(tmp_path) -> None:
     ok = line({"kind": "claim", "text": "ok"})
     for tail in (b"\n", b"\r\n", b""):

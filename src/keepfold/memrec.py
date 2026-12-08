@@ -17,6 +17,10 @@ with no `time_source` is `none`.
 
 Unknown enum values fail safe: status becomes `held`, tier_hint `private`, the rest the
 neutral default. All times are normalised to `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ` (UTC).
+
+For T2: `text` and `turns` are not the only untrusted text. `title`, `note`, `category`,
+`tags`, `scope` values and `extra` values reach the vault too, so the writer's masking
+(sources.scrub, idmask in ee) must cover every one of them.
 """
 
 from __future__ import annotations
@@ -326,24 +330,37 @@ def read_bytes(data: bytes, report: Report | None = None, **caps: int) -> Iterat
     return read_lines(data.split(b"\n"), report, **caps)
 
 
-def _file_lines(fh: Any, max_line: int) -> Iterator[bytes | None]:
+def _file_lines(fh: Any, max_line: int, max_total: int, cut: list[bool]) -> Iterator[bytes | None]:
+    """The lines of a file; a line over `max_line` is swallowed unheld and yields None. Every
+    byte read counts, swallowed ones too: past `max_total` it stops and sets `cut`."""
+    read = 0
     while b := fh.readline(max_line + 2):
+        read += len(b)
         if len(b) == max_line + 2 and not b.endswith(b"\n"):  # too long: swallow the rest
-            while b and not b.endswith(b"\n"):
+            while b and not b.endswith(b"\n") and read <= max_total:
                 b = fh.readline(1 << 20)
-            yield None
-        else:
+                read += len(b)
+            if read <= max_total:
+                yield None
+        elif read <= max_total:
             yield b.removesuffix(b"\n")
+        if read > max_total:
+            cut.append(True)
+            return
 
 
 def read(path: str | Path, report: Report | None = None, **caps: int) -> Iterator[Record]:
     """Records from a records.jsonl, or from the folder that holds one. A line is read at most
-    `max_line` bytes at a time, so a hostile file never sits in memory whole. A missing file
-    raises, as any open does."""
+    `max_line` bytes at a time, and reading stops at `max_total` bytes (`report.truncated`), so
+    a hostile file never sits in memory whole nor keeps the reader busy. A missing file raises,
+    as any open does."""
     p = Path(path)
     p = p / RECORDS if p.is_dir() else p
+    rep, cut = report if report is not None else Report(), []
     with p.open("rb") as fh:
-        yield from read_lines(_file_lines(fh, caps.get("max_line", MAX_LINE)), report, **caps)
+        yield from read_lines(_file_lines(fh, caps.get("max_line", MAX_LINE),
+                                          caps.get("max_total", MAX_TOTAL), cut), rep, **caps)
+    rep.truncated = rep.truncated or bool(cut)
 
 
 # ---- writing, and the manifest ----
