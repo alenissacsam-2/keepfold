@@ -567,6 +567,14 @@ def test_undo_of_a_held_line_whose_inbox_write_fails_voids_nothing_and_can_be_re
     assert [e for e in events(root_plain) if e.get("kind") == "void"]
 
 
+def test_undo_finds_a_held_line_whose_text_holds_an_open_proposed_marker(root_plain):
+    text = "Asha saw (proposed draft"  # untrusted import text; the real marker is the last one
+    r = go(root_plain, [rec(text, sid="h", status="held")])
+    assert r.held == 1 and text in (root_plain / "inbox.md").read_text("utf-8")
+    memwrite.undo_batch(Vault(root_plain), r.batch)
+    assert text not in (root_plain / "inbox.md").read_text("utf-8")
+
+
 def test_undoing_a_batch_of_300_lines_reads_the_claim_pages_once(root_plain, monkeypatch):
     recs = memrec.from_items((n, {"kind": "claim", "text": f"Asha keeps fact number {n}",
                                   "source_id": f"s{n}", "origin": "ai"}) for n in range(300))

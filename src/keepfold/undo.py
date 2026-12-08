@@ -445,7 +445,8 @@ def _held(e: dict) -> bool:
     return c.get("kind") == "me" and c.get("tool") == "propose" and isinstance(c.get("hash"), str)
 
 
-_HELD_LINE = re.compile(r"^- [^:\n]+: (.*?)\s*\(proposed [^)]*\)\s*$")
+# the marker is the dated one at the end: line text may itself hold "(proposed " (untrusted)
+_HELD_LINE = re.compile(r"^- [^:\n]+: (.*?)\s*\(proposed \d{4}-\d{2}-\d{2}, me/[^)\s]+\)\s*$")
 
 
 def _undo_held(vault, e: dict, log: EventLog, now: datetime) -> Counter:
