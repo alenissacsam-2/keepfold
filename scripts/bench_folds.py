@@ -83,7 +83,7 @@ def build(root: Path, total: int) -> None:
 
 def child(root: Path) -> None:
     """A new process: levels from the slot and the tail."""
-    from keepfold import foldcache, levels
+    from keepfold import foldcache, index, levels  # noqa: F401  index: a host has it loaded
     from keepfold.events import EventLog
     from keepfold.vault import Vault
 
