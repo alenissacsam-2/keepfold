@@ -2,7 +2,7 @@
 
     uv run python scripts/bench_folds.py [--events 1000000] [--tmp DIR] [--keep]
 
-Builds a synthetic vault (--tmp, or KEEPFOLD_BENCH_TMP, default D:\\tmp\\bench1m-folds: the
+Builds a synthetic vault (--tmp, or KEEPFOLD_BENCH_TMP; required, on a big drive: the
 probe's event mix over 730 days and 300 concepts, one file per session and month), folds it in
 this process and writes the slot as the brain would, appends one event, then a new process reads
 the slot and the tail. Prints the three gate numbers:
@@ -100,10 +100,12 @@ def child(root: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", type=int, default=1_000_000)
-    ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP", r"D:\tmp\bench1m-folds"))
+    ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"))
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--child", type=Path, help=argparse.SUPPRESS)
     a = ap.parse_args()
+    if not a.tmp:
+        ap.error("give --tmp or set KEEPFOLD_BENCH_TMP (a folder on a big drive)")
     if a.child:
         _home(Path(a.tmp))
         return child(a.child)

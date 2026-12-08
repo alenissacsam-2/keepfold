@@ -328,6 +328,8 @@ THREADS = {
     ("app/desktop.py", "d.watch_first_load"): "watches that the first page loads",
     ("brain_host.py", "_warm_up"): "loads the embedder for the warm hook's meaning rank, off "
     "the prime (WB4)",
+    ("foldcache.py", "_commit"): "writes a fold checkpoint slot off the call (R72 T6); a failure "
+    "is logged once and the fold runs in memory",
     ("app/hello.py", "_front"): "brings the Windows Hello prompt to the front while it waits",
     ("app/routes/system.py", "warm"): "Status and Setup's slow probes, once at start",
     ("app/server.py", "body"): "a Job, one at a time (Jobs.start)",

@@ -164,7 +164,7 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     assert r.exit_code == 1 and "FAIL  Vault git" in r.output
     run("init", vault)
     r = run("doctor", "--vault", vault)
-    assert r.output.count("PASS") == 24  # + Excluded, the redaction key store, PATH, model, git
+    assert r.output.count("PASS") == 25  # + Folds, Excluded, the key store, PATH, model, git
     # identity, last commit and
     # index.lock, private browse, the chat archive, old browse files, the two client rows
     # (Claude Desktop, Claude Code: "not installed" here), import shapes ("no imported
