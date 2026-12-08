@@ -111,3 +111,10 @@ def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False,
         log.info("index store not read (%s)", type(e).__name__)
         return []
     return out
+
+
+def page_row(con: sqlite3.Connection, rel: str) -> tuple | None:
+    """(mtime_ns, size, kind, id, state, confirmed, fields JSON, body) of the page at `rel`, or
+    None: one point lookup for `vault.iter_notes(readonly=True)`, which checks the stat itself."""
+    return con.execute("SELECT mtime_ns, size, kind, id, state, confirmed, fields, body "
+                       "FROM pages WHERE rel = ?", (rel,)).fetchone()

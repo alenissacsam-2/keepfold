@@ -22,7 +22,7 @@ from keepfold import flags, levels
 from keepfold.catalog import Catalog
 from keepfold.events import KINDS, EventLog, live, local_day
 from keepfold.levels import ConceptState
-from keepfold.vault import CHECKED_RE, UNCHECKED_RE, VaultError, invalid, is_private
+from keepfold.vault import CHECKED_RE, UNCHECKED_RE, VaultError, invalid, is_private, read_notes
 
 CAP, SHORT_CAP = 15, 5
 UNCHECKED_DAYS = 7  # a concept leaves the "Taught, not yet checked" lane after this many days
@@ -81,7 +81,7 @@ def plans(vault, catalog, private: set[str] | None = None, pcs: dict | None = No
 
     private = hidden(vault, catalog) if private is None else private
     pcs = levels.problem_concepts(vault) if pcs is None else pcs
-    solved = {n.id for n in vault.iter_notes("problem") if n.fields.get("status") == "solved"}
+    solved = {n.id for n in read_notes(vault, "problem") if n.fields.get("status") == "solved"}
     out = []
     for track in vault.iter_notes("track"):
         if is_private(track) or track.id in private or ended(track):  # D1: its lines too
@@ -674,7 +674,7 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
     # ideas-r2 #5: a refresh names one problem already solved under the concept, the oldest
     # `solved_on` first (undated last), ties by id
     models: dict[str, tuple[str, str]] = {}
-    for n in vault.iter_notes("problem") if shown_ids else ():
+    for n in read_notes(vault, "problem") if shown_ids else ():
         if n.fields.get("status") == "solved" and n.id not in private and not is_private(n):
             key = (str(n.fields.get("solved_on") or "~"), n.id)
             for c in pcs.get(n.id, []):
@@ -853,12 +853,12 @@ def mock_paper(vault, catalog, states, *, now: datetime,
                                            recall(c), c))
     problems: dict[str, list[tuple[bool, str]]] = {}
     pcs = levels.problem_concepts(vault)
-    for n in vault.iter_notes("problem"):
+    for n in read_notes(vault, "problem"):
         if n.id not in private and not is_private(n):
             for c in pcs.get(n.id, []):
                 problems.setdefault(c, []).append((n.fields.get("status") == "solved", n.id))
     resources: dict[str, str] = {}
-    for n in vault.iter_notes("resource"):
+    for n in read_notes(vault, "resource"):
         if not is_private(n):
             for c in _edge_targets(n.fields.get("covers") or []):
                 resources[c] = min(resources.get(c, n.id), n.id)
@@ -894,7 +894,7 @@ def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=
     from keepfold.index import _edge_targets  # index imports planner
 
     # home's and dashboard's served vaults take no `snap`
-    walk = (lambda k: vault.iter_notes(k, snap)) if snap else vault.iter_notes
+    walk = (lambda k: vault.iter_notes(k, snap)) if snap else (lambda k: read_notes(vault, k))
     if private is None:
         private = {n.id for k in ("domain", "area", "concept") for n in walk(k)
                    if is_private(n)}

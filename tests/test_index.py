@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from keepfold import index_store
+from keepfold import index_ro, index_store
 from keepfold.catalog import Catalog
 from keepfold.index import READ_CAP_CHARS, Index, fts_query
 from keepfold.vault import Vault, VaultError
@@ -432,7 +432,9 @@ def test_a_cold_hidden_walk_reads_the_store_and_hides_the_same(vault, monkeypatc
     index_store.release_root(vault.root)  # and this process is a cold one
     kinds = ("domain", "area", "concept", "mistake")
     monkeypatch.setattr(vault_mod, "_PARSED", {})
-    want = planner.hidden(vault, cat)  # every note YAML-parsed
+    with monkeypatch.context() as m:  # hidden walks read the store now; this one must parse
+        m.setattr(index_ro, "connect", lambda root: None)
+        want = planner.hidden(vault, cat)  # every note YAML-parsed
     assert {"secret-diary", "m-private", "m-secret"} <= want and "dsa.off-by-one" not in want
     assert snapshot_lookup(vault, kinds) is None  # all cached now: nothing to read
 

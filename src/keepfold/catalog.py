@@ -23,7 +23,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from keepfold import seams
 from keepfold.events import local_day
 from keepfold.index import _edge_targets
-from keepfold.vault import ID_RE, Vault, VaultError, _to_yaml, is_private, parse_error
+from keepfold.vault import ID_RE, Vault, VaultError, _to_yaml, is_private, parse_error, read_notes
 from keepfold.vault import _yaml as _vault_yaml
 
 CATALOG = "catalog.yaml"
@@ -210,7 +210,7 @@ class Catalog:
     def area_hint(self) -> str:
         """Where a new concept can go: up to 8 non-private area ids, the id format, and the
         calls that make a domain and an area. Walks only domain and area notes (privacy)."""
-        private = {n.id for k in ("domain", "area") for n in self.vault.iter_notes(k)
+        private = {n.id for k in ("domain", "area") for n in read_notes(self.vault, k)
                    if is_private(n)}
         areas = [e.id for e in self.entries.values()
                  if e.kind == "area" and not {e.id, e.parent, e.domain} & private][:8]
@@ -344,7 +344,7 @@ class Catalog:
         report: dict[str, list[str]] = {k: [] for k in SYNC_KEYS}
         notes = {}
         for kind in KINDS:
-            for note in self.vault.iter_notes(kind):
+            for note in read_notes(self.vault, kind):
                 if "merged_into" not in note.fields:  # merge took it out of the catalog
                     notes[note.id] = (kind, note.fields)
         changed, adopted = False, {}

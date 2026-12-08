@@ -54,7 +54,7 @@ from keepfold import claims, foldcache, vault_format
 from keepfold.events import local_day
 from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 from keepfold.render import plain
-from keepfold.vault import VaultError, is_private
+from keepfold.vault import VaultError, is_private, read_notes
 
 STALE_DAYS = {"preferences": 180, "personality": 180, "profile": 365, "goals": 30}
 STALE_PER_MONTH = 3
@@ -595,7 +595,7 @@ def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
             kept.add(c.get("hash"))
     mute = xray.settings(vault)["mute"]
     out = []
-    for n in vault.iter_notes("note"):
+    for n in read_notes(vault, "note"):
         tags = n.fields.get("tags")
         if (PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags]) or is_private(n)
                 or n.id in mute or n.id in served or text_hash(n.id) in kept):
@@ -820,7 +820,7 @@ def record_baseline(vault) -> bool:
 
 
 def _private(vault) -> set[str]:
-    return {n.id for n in vault.iter_notes("me") if is_private(n)}
+    return {n.id for n in read_notes(vault, "me") if is_private(n)}
 
 
 def _page_of(vault, section: str) -> str:

@@ -13,7 +13,7 @@ from keepfold.lint import old_fleeting
 from keepfold.loops import parse_day
 from keepfold.render import plain
 from keepfold.session import AUTO_JOURNAL
-from keepfold.vault import Vault, is_private
+from keepfold.vault import Vault, is_private, read_notes
 
 UNCONFIRMED = "## About me (unconfirmed)"
 EMERGING_KINDS = ("note", "resource", "decision", "project")
@@ -48,7 +48,7 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     lines = [plain(ln.removeprefix("- "), 200)
              for ln in (pers.read_bytes().decode("utf-8").splitlines() if pers.is_file() else [])
              if (m := _CONFIRMED.search(ln)) and recent(m.group(1))]
-    notes = [n for k in ("decision", "journal", "loop") for n in vault.iter_notes(k)
+    notes = [n for k in ("decision", "journal", "loop") for n in read_notes(vault, k)
              if not is_private(n)]
     journal = [ln.strip() for n in notes if n.kind == "journal" and recent(n.fields.get("date"))
                for ln in n.body.splitlines() if re.match(r"- (\d\d:\d\d|—) ", ln)]  # — = back-dated
@@ -103,7 +103,7 @@ def emerging(vault: Vault, now: dt.datetime) -> list[dict]:
     """Recent notes that share >= 2 links or tags, grouped by connection (clusters of 3+)."""
     keys: dict[str, set[str]] = {}
     titles: dict[str, str] = {}
-    for n in vault.iter_notes():
+    for n in read_notes(vault):
         titles[n.id] = str(n.fields.get("title") or n.id)
         if (n.kind not in EMERGING_KINDS or is_private(n) or now - dt.datetime.fromtimestamp(
                 n.path.stat().st_mtime) > dt.timedelta(days=EMERGING_DAYS)):

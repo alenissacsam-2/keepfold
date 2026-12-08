@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -29,7 +30,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from keepfold import atomic, seams, vault_format
+from keepfold import atomic, index_ro, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 from keepfold.pids import alive as _pid_alive  # session.py and tests use the old name
 from keepfold.secret_rules import SECRET_RES  # noqa: F401  (re-exported)
@@ -77,7 +78,62 @@ ENUMS = {
 # path -> ((ino, mtime_ns, size), fields, body): in-process only, so re-reads skip the YAML parse.
 # shortcut: a same-size in-place rewrite within one mtime tick is missed (FAT: 2 s ticks).
 _PARSED: dict[Path, tuple[tuple[int, ...], CommentedMap, str]] = {}
+# Oldest first (dict order; a hit moves its page to the end). Over the cap, an insert drops the
+# oldest. Measured on gen_vault pages: ~11 KB a cached page (10,000 of them: +108 MB private), so
+# 5,000 keeps the cache near 55 MB. Read-only walks do not fill it (they read the store).
+_PARSED_MAX = 5_000
 _CHANGES: dict[Path, int] = {}  # vault root -> Vault.changes()
+
+
+def _remember(path: Path, hit: tuple) -> None:
+    """`hit` as the newest entry of `_PARSED`; over `_PARSED_MAX` the oldest one leaves. One
+    leaves, not down to the cap: dashboard._snapshot_parses seeds more, and takes them out."""
+    _PARSED.pop(path, None)
+    _PARSED[path] = hit
+    if len(_PARSED) > _PARSED_MAX:
+        try:
+            del _PARSED[next(iter(_PARSED))]
+        except (StopIteration, KeyError, RuntimeError):  # another thread changed it: next time
+            pass
+
+
+# A stored `fields` holding a time of day: the YAML loader reads an unquoted one as a datetime,
+# whose str() is not the ISO text JSON keeps, so that page is read from its file
+_TIMESTAMP_RE = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d')
+
+
+def _store_lookup(root: Path, con):
+    """An `iter_notes` `snap` over the read-only connection `con` to `.keepfold/index.db`: a
+    page whose stat (mtime_ns, size) still equals its row's, a settled row (confirmed) that
+    holds its text, and no time of day in its fields comes from the store, its values JSON
+    (plain dicts and lists, a date its ISO text). Anything else gives None, and the file is
+    read: a page edited outside Keepfold, a new one, a private marker, a racy stat."""
+
+    def look(path: Path, kind: str, stat) -> Note | None:
+        try:
+            r = index_ro.page_row(con, path.relative_to(root).as_posix())
+            if (r is None or (r[0], r[1]) != tuple(stat) or r[2] != kind or r[3] != path.stem
+                    or r[4] != 0 or r[5] != 1 or _TIMESTAMP_RE.search(r[6])):
+                return None
+            fields = json.loads(r[6])
+        except (sqlite3.Error, ValueError, TypeError):  # a store being rebuilt, a thread clash
+            return None
+        return Note(path, kind, path.stem, fields, r[7] or "") if isinstance(fields, dict) \
+            else None
+
+    return look
+
+
+def read_notes(vault, kind: str | None = None) -> Iterator[Note]:
+    """`vault.iter_notes(kind)` for a caller that only reads the notes it gets (never writes one
+    back): from the search store while a page is unchanged, so a walk of a big vault parses
+    nothing and fills no `_PARSED`. Another object with `iter_notes` (home's cache) serves its
+    own."""
+    if isinstance(vault, Vault):
+        return vault.iter_notes(kind, readonly=True)
+    return vault.iter_notes(kind)
+
+
 # called with (root, path) after every write or removal `_track` sees; keepfold.index_store adds
 # one, so a page written here is read again by the next `sync` without a stat scan
 on_track: list[Callable[[Path, Path], None]] = []
@@ -478,7 +534,8 @@ class Vault:
             text = path.read_bytes().decode("utf-8")
             parts = _split(text)
             fields = CommentedMap() if parts is None else _load_fm(parts[1])
-            hit = _PARSED[path] = (key, fields, text if parts is None else parts[3])
+            hit = (key, fields, text if parts is None else parts[3])
+        _remember(path, hit)
         # shortcut: a shallow copy guards top-level edits only; nested lists are shared, and
         # no caller mutates them. Deep-copy here if one ever must.
         return Note(path, kind, path.stem, copy.copy(hit[1]), hit[2])
@@ -538,26 +595,40 @@ class Vault:
                     sub.append(e.path)
             todo += reversed(sub)
 
-    def iter_notes(self, kind: str | None = None, snap=None) -> Iterator[Note]:
+    def iter_notes(self, kind: str | None = None, snap=None, readonly: bool = False
+                   ) -> Iterator[Note]:
         """Every note of `kind` (None: all kinds). `snap`: index.snapshot_lookup's, for a
-        read-only walk; its notes hold JSON values."""
+        read-only walk; its notes hold JSON values. `readonly` (for a caller that never writes
+        a note back, see `read_notes`): `snap` is the search store's, read through a read-only
+        connection, so a page whose stat still matches its row costs a lookup, not a YAML parse,
+        and none of it enters `_PARSED`. No store (a first run, memory-only, none yet) or a
+        stale row: the file is read as ever."""
         kinds = [kind] if kind else list(self.KIND_DIRS)
         sites = self.root / self.KIND_DIRS["browse"] / "sites"
-        for k in kinds:
-            if k not in self.KIND_DIRS:
-                raise VaultError("invalid_argument", f"Unknown kind '{k}'.")
-            for path in sorted(self.note_paths(k)):
-                # browse site pages (browse/sites/<category>/, up to tens of thousands) are
-                # for find and recall, which read note_paths; whole-vault walks skip them (R2-10)
-                if path.parent.parent == sites:
-                    continue
-                if not ID_RE.fullmatch(path.stem):
-                    log.warning("skipping %s: file name is not a valid id", path)
-                    continue
-                try:
-                    yield self._parse(path, k, snap)
-                except Exception as e:
-                    log.warning("skipping %s: %s", path, parse_error(e))
+        con = None
+        if readonly and snap is None:
+            if con := index_ro.connect(self.root):
+                snap = _store_lookup(self.root, con)
+        try:
+            for k in kinds:
+                if k not in self.KIND_DIRS:
+                    raise VaultError("invalid_argument", f"Unknown kind '{k}'.")
+                for path in sorted(self.note_paths(k)):
+                    # browse site pages (browse/sites/<category>/, up to tens of thousands) are
+                    # for find and recall, which read note_paths; whole-vault walks skip them
+                    # (R2-10)
+                    if path.parent.parent == sites:
+                        continue
+                    if not ID_RE.fullmatch(path.stem):
+                        log.warning("skipping %s: file name is not a valid id", path)
+                        continue
+                    try:
+                        yield self._parse(path, k, snap)
+                    except Exception as e:
+                        log.warning("skipping %s: %s", path, parse_error(e))
+        finally:
+            if con is not None:
+                con.close()
 
     # ---- lock ---------------------------------------------------------------
 

@@ -63,7 +63,7 @@ from keepfold.mcp_server import (
     page_label,
 )
 from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD
-from keepfold.vault import VaultError, check_day, invalid, is_private
+from keepfold.vault import VaultError, check_day, invalid, is_private, read_notes
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -706,7 +706,7 @@ class ReadTools:
         p = self._raw_path(rel)
         private = any(is_private(n) and n.fields.get("source")
                       and _same_file(self.vault.root / str(n.fields["source"]), p)
-                      for n in self.vault.iter_notes("resource"))
+                      for n in read_notes(self.vault, "resource"))
         if private or not p.is_file():  # a private resource's raw text looks like no file
             raise VaultError("unknown_id", f"{rel} does not exist; check the resource's "
                              "source field.")

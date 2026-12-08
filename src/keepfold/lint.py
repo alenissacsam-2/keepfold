@@ -20,7 +20,7 @@ from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
 from keepfold.render import plain
 from keepfold.textnorm import WORD_RE
-from keepfold.vault import Vault, is_private
+from keepfold.vault import Vault, is_private, read_notes
 
 MAX_FINDINGS = 30
 # Order before the cut: broken links first, unlinked mentions (the noisiest) last.
@@ -63,7 +63,7 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     {kind: total found} before any cut). `withheld`: bare ids of me/ pages whose claim text
     the caller may not see (mcp_server.Keepfold._withheld)."""
     now = now or dt.datetime.now()
-    notes = list(vault.iter_notes())
+    notes = list(read_notes(vault))
     kinds_of: dict[str, list[str]] = {}
     for n in notes:
         kinds_of.setdefault(n.id, []).append(n.kind)
@@ -257,7 +257,7 @@ def worth_a_look(vault: Vault, today: str, events=None, limit: int = 10) -> list
     last touch is the newer of its newest touch or change event and its file's mtime day."""
     seen = decay.last_touched(EventLog(vault).iter_events() if events is None else events)
     out = []
-    for n in vault.iter_notes():
+    for n in read_notes(vault):
         if n.kind not in decay.UNSCHEDULED or is_private(n):
             continue
         mday = dt.datetime.fromtimestamp(n.path.stat().st_mtime).date().isoformat()

@@ -7,7 +7,7 @@ import datetime as dt
 import re
 
 from keepfold.events import EventLog, live
-from keepfold.vault import HEADING_RE, Vault, is_private
+from keepfold.vault import HEADING_RE, Vault, is_private, read_notes
 
 REVIEW_DAYS = 21
 INTERVALS = (3, 7, 21, 60, 180)  # days after creation or the last time shown
@@ -76,14 +76,14 @@ def open_first(rows: list[dict]) -> list[dict]:
 
 
 def loops(vault: Vault, status: str | None = "open") -> list[dict]:
-    rows = [loop_row(n) for n in vault.iter_notes("loop") if not is_private(n)]
+    rows = [loop_row(n) for n in read_notes(vault, "loop") if not is_private(n)]
     return open_first([r for r in rows if status in (None, r["status"])])
 
 
 def follow_ups(vault: Vault, today: str) -> list[dict]:
     """Accepted decisions whose review date has come and whose `## Outcome` is still empty."""
     day, out = dt.date.fromisoformat(today), []
-    for n in vault.iter_notes("decision"):
+    for n in read_notes(vault, "decision"):
         if n.fields.get("status") != "accepted" or is_private(n):
             continue
         made = parse_day(n.fields.get("date"))
@@ -127,7 +127,7 @@ def resurface(vault: Vault, today: str, limit: int = 3, events=None,
     seen, added = shown_days(events), added_days(events)
     day, out, created_of = dt.date.fromisoformat(today), [], created_of or created
     for kind in ("note", "decision", "resource"):
-        for n in vault.iter_notes(kind):
+        for n in read_notes(vault, kind):
             f = n.fields
             if is_private(n) or (kind == "note" and f.get("note_type") != "permanent") or (
                     kind == "resource" and not f.get("summary")):
@@ -274,7 +274,7 @@ def _known(vault: Vault) -> dict:
     from keepfold import importers
     from keepfold.index import _edge_targets
     labels, origins, out = set(importers.LABELS.values()), {}, {}
-    for n in (*vault.iter_notes("loop"), *vault.iter_notes("assessment")):
+    for n in (*read_notes(vault, "loop"), *read_notes(vault, "assessment")):
         # an assessment's outcome is never "open", so a ticked to-do never touches it
         rec = {"id": n.id, "status": str(n.fields.get("status") or n.fields.get("outcome")
                                          or "open")}

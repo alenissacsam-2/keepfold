@@ -16,7 +16,7 @@ import numpy as np
 from keepfold import planner, render
 from keepfold.catalog import Catalog, slugify
 from keepfold.index import _edge_targets
-from keepfold.vault import ID_RE, Vault
+from keepfold.vault import ID_RE, Vault, read_notes
 
 LIMIT = 20
 NAME_RATIO = 0.85  # same as the add-time check; 0.8-0.85 was all noise when judged
@@ -85,7 +85,7 @@ def find(vault: Vault, embed=None, limit: int = LIMIT) -> tuple[list[Pair], int,
     toks = {e.id: {t for s in names[e.id].values() for t in s.split("-") if t} for e in cons}
     mats = {e.id: _matchers(names[e.id]) for e in cons}
     problems: dict[str, set[str]] = {e.id: set() for e in cons}
-    for p in vault.iter_notes("problem"):
+    for p in read_notes(vault, "problem"):
         for c in _edge_targets(p.fields.get("concepts") or []):
             if c in problems:
                 problems[c].add(p.id)

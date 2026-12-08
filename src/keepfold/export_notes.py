@@ -42,7 +42,14 @@ from pathlib import Path
 
 from keepfold import atomic, claims, sync_copies, tombstone
 from keepfold.events import local_day
-from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private
+from keepfold.vault import (
+    CHAT_ARCHIVE,
+    PRIVATE_BROWSE_DIR,
+    Vault,
+    VaultError,
+    is_private,
+    read_notes,
+)
 
 FORMATS = ("folder", "okf", "mem")
 OKF_VERSION = "0.1"
@@ -352,7 +359,7 @@ def _levels(vault: Vault, events: list[dict], now: datetime, out: set[str],
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["concept", "title", "status", "next_review", "last_seen", "graded_answers"])
     rows = 0
-    for note in vault.iter_notes("concept"):
+    for note in read_notes(vault, "concept"):
         if f"concepts/{note.path.name}" not in out:
             continue
         st = states.get(note.id)

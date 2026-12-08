@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 
 from keepfold import claims
-from keepfold.vault import is_private
+from keepfold.vault import is_private, read_notes
 
 
 def report(vault, events: Iterable[dict], today: str) -> dict:
@@ -18,7 +18,7 @@ def report(vault, events: Iterable[dict], today: str) -> dict:
     own dialog (idea 11); `reflected`: a yes in a clean reflect. Texts are raw note text:
     callers escape."""
     events = list(events)
-    private = {n.id for n in vault.iter_notes("me") if is_private(n)}
+    private = {n.id for n in read_notes(vault, "me") if is_private(n)}
     rows = claims.tiers(vault, events, today=today)  # no log: never records a baseline
     pages, total_t, how = [], Counter(), Counter()
     for page in claims.PAGES:
