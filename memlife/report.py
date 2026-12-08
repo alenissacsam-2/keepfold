@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import itertools
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -145,6 +146,81 @@ def notes(sc: SystemScores) -> list[str]:
     return out
 
 
+def served_chars(rec: dict) -> int:
+    """Characters one question-run served: the first 10 item texts plus every string under
+    `extra`. A failed call serves nothing."""
+    if rec.get("error"):
+        return 0
+    n = sum(len(it["text"]) for it in rec["items"][:10])
+    for v in (rec.get("extra") or {}).values():
+        n += sum(len(t) for t in v if isinstance(t, str))
+    return n
+
+
+def cost_stats(chars: list[int], passed: int) -> dict:
+    """Context cost of a list of per-question-run served character counts.
+
+    median: the usual middle (mean of the two middle values for even n). p95: nearest rank on
+    the sorted list, the value at index ceil(0.95 * n) - 1. passes_per_1k: 1000 * passed / total
+    characters, None when nothing was served. An empty list gives None for all three (no data).
+    """
+    if not chars:
+        return {"median": None, "p95": None, "passes_per_1k": None}
+    xs = sorted(chars)
+    n, mid = len(xs), len(xs) // 2
+    median = xs[mid] if n % 2 else (xs[mid - 1] + xs[mid]) / 2
+    total = sum(xs)
+    return {
+        "median": median,
+        "p95": xs[math.ceil(0.95 * n) - 1],
+        "passes_per_1k": 1000 * passed / total if total else None,
+    }
+
+
+def context_cost(sc: SystemScores) -> dict:
+    """{"all": stats, "<form>": stats} over the ingest 1 question-runs the system returned."""
+    by: dict[str, list[tuple[int, bool]]] = {f: [] for f in FORMS}
+    for r in sc.recs:
+        if r["ingest"] == 1:
+            ok = sc.passes[1].get(r["question_id"], {}).get(r["run"], False)
+            by[sc.qs[r["question_id"]]["form"]].append((served_chars(r), ok))
+    out = {}
+    for form, rows in [("all", [x for v in by.values() for x in v]), *by.items()]:
+        out[form] = cost_stats([c for c, _ in rows], sum(ok for _, ok in rows))
+    return out
+
+
+def _num(x) -> str:
+    if x is None:
+        return "n/a"
+    return str(int(x)) if x == int(x) else f"{x:.1f}"
+
+
+def _cost_cells(st: dict) -> str:
+    ppk = st["passes_per_1k"]
+    return f"{_num(st['median'])} | {_num(st['p95'])} | {'n/a' if ppk is None else f'{ppk:.2f}'}"
+
+
+def context_cost_section(costs: dict[str, dict], null_name: str) -> list[str]:
+    head = "| {} | median chars | p95 chars | passes per 1k chars |\n|---|---|---|---|"
+    out = [
+        "## Context cost",
+        "",
+        "Characters served per question-run (first 10 items, plus any `extra` strings; a failed "
+        "call serves 0), ingest 1 only. Passes per 1k chars is 1000 times the passing "
+        "question-runs over the total characters served. p95 is nearest rank.",
+        "",
+        head.format("system"),
+    ]
+    null = {"median": 0, "p95": 0, "passes_per_1k": None}
+    for name, c in [*costs.items(), (null_name, {"all": null})]:
+        out.append(f"| {name} | {_cost_cells(c['all'])} |")
+    for name, c in costs.items():
+        out += ["", f"### Context cost by form: {name}", "", head.format("form")]
+        out += [f"| {f} | {_cost_cells(c[f])} |" for f in FORMS]
+    return [*out, ""]
+
+
 def intervals(scs: list[SystemScores], seed: int, resamples: int) -> list[str]:
     out = []
     for a, b in itertools.combinations(scs, 2):
@@ -244,6 +320,8 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
             *notes(sc),
             "",
         ]
+    costs = {sc.system: context_cost(sc) for sc in scs}
+    md += context_cost_section(costs, null_sc.system)
     if len(scs) > 1:
         md += [
             "## Paired bootstrap intervals",
@@ -264,6 +342,7 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
                 f"{s}/{f or 'all'}": null_sc.cell(s, f) for s in STRATA for f in (*FORMS, None)
             },
         },
+        "context_cost": costs,
         "systems": {
             sc.system: {
                 "version": sc.version,

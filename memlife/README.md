@@ -83,3 +83,5 @@ named without a year is the next such day on or after the session date. The key 
   baseline row across all strata. An empty system therefore scores zero on every stratum. The
   control still only checks that the paired fact is recalled: a system can still pass an absence
   rule by selectively omitting that topic while recalling its paired control.
+
+Two strata map onto the AGM belief revision postulates (Alchourrón, Gärdenfors and Makinson, 1985). The vacuity postulate (K*4) says that revising by a belief consistent with what is held just adds it and drops nothing; the S3 supersede foil pairs test that, since a new, compatible fact must not knock out an old one. Core-retainment says a belief is given up only if keeping it would contribute to an inconsistency; S4 cascade tests that, since only the beliefs the change really contradicts become past.
