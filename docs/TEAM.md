@@ -12,7 +12,7 @@ The commands here are the ones the package has today. Where something is not bui
 
 Every space is a normal Keepfold vault: Markdown notes and JSONL events in plain files on that machine's disk. You can open, search, back up and take them with you.
 
-**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. It has no SAML and no SCIM yet (see [What is not in 1.0](#what-is-not-in-10)).
+**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. It has no SAML (see [What is not in 1.0](#what-is-not-in-10)); a SCIM endpoint lets your identity provider [add and remove people and groups](#scim-provisioning).
 
 **What stays on the machine.**
 - Pages, events, tokens, sign-in data and the audit trail never leave it. The server makes no update check, downloads no model and calls no cloud model.
@@ -319,6 +319,38 @@ curl --cacert ca.pem -H "Authorization: Bearer $KEEPFOLD_TOKEN" -H "Content-Type
   https://team.example.com:8443/api/v1/tools/keepfold_add
 ```
 
+## SCIM provisioning
+
+If your identity provider (Entra ID, Okta, or any SCIM 2.0 client) should add and remove people and keep groups in step, point it at the server's SCIM endpoint. SCIM is a second, separate door from `/mcp` and `/api/v1`: it has its own token, and a SCIM token opens nothing else.
+
+- **Base URL.** `https://<your server>/scim/v2`. The provider needs a bearer token (below). `GET /scim/v2/ServiceProviderConfig`, `/ResourceTypes` and `/Schemas` say what is supported: PATCH yes, filter yes (`maxResults` 200), Bulk, sort, ETags and change-password no.
+- **The server must be reachable by the provider.** A cloud provider (Entra, Okta) calls your server from the internet. A server on your office network, as most teams run it, is not reachable from there. Opening that path (a reverse proxy, a VPN gateway, or the provider's on-premises agent) is a step for you as the owner; Keepfold does not do it, and the server never calls out. Without it, SCIM does not run. Add and remove people on the People page, or with the command line, as before.
+- **The token.** An admin makes it on the command line (or with the admin routes under `/api/team/admin/scim/`):
+
+```
+keepfold business scim token new
+keepfold business scim token list
+keepfold business scim token revoke s-01example
+```
+
+`keepfold business scim token new` takes `--label` (where it will be used, such as `entra`) and `--days` (1 to 366, default 365). The token is `kfs_` and 43 characters, shown **once**; the server keeps only its SHA-256, in its own table. It works on `/scim/v2` only: `/mcp`, `/api/v1` and the web pages refuse it, and a member's, AI app's or command-line token (`kft_...`) is refused on `/scim/v2`. A revoked, expired or unknown token is a 401, and the kill switch refuses it too. It is checked on every request, so a revoke applies on the next call. There is a limit of 600 requests a minute on one token (a 429 with `Retry-After`).
+
+**What the provider can do**
+
+- **Users.** List (with `startIndex`, `count` and the filter), create, read, replace (PUT), PATCH (`add`, `replace`, `remove`; Entra's capital `Replace` and the string `"False"` for `active` are accepted) and delete. `userName` is the person's email, compared without regard to case. The SCIM `id` is the person's id on the server (`u-...`). `externalId` and the name (`name.formatted`, or the given and family names, or `displayName`) are stored; other attributes are ignored. A new person is a `member`, **invited**: they take a seat at their first sign-in through your provider, as for a person an admin adds. A create for an email that exists is a 409 `uniqueness`, except for a person who was deprovisioned: they are re-activated and linked, with the same id.
+- **Groups.** List, create (with members), read, replace, PATCH (`displayName`, `externalId`, `members`, `members[value eq "u-..."]`) and delete. A SCIM group is a group the provider owns; its `externalId` is the provider's, or the group's own id when none is sent. A change to its members reaches each person's next call, like any group. At most 1,000 members in one request (a 400 `tooMany`). `excludedAttributes=members` leaves the member list out of an answer.
+- **Filters.** Only `attr eq "value"`, on `userName`, `externalId`, `displayName` and `id` for users, and `displayName`, `externalId` and `id` for groups. Anything else is a 400 `invalidFilter`. A `PUT` applies the attributes it carries; it does not clear the ones it leaves out.
+
+**What the provider cannot do**
+
+- **Erase anyone.** Deleting a user, or setting `active` to `false`, **deprovisions** them: the person is disabled (their sign-ins end and their seat is freed), every token of theirs is revoked, and their personal space is zipped into `server/exports/` (kept 7 days) for an admin to hand over. Their personal space and pages are never removed by SCIM. Erasing a person stays an admin action (**Remove**, with its legal-hold check; see Forget and removing a person). Setting `active` to `true` enables them again; their old tokens stay revoked and they make new ones. SCIM never deprovisions the last active admin (a 403).
+- **Set or change a role.** Roles are set by an admin, on the People page. A `roles` attribute is ignored; as a PATCH path it is a 400.
+- **Touch a group it does not own.** A group an admin made on the People page, or one mapped to a sign-in group, is not in any SCIM answer; its id is a 404 on every method, and it cannot be changed through SCIM.
+
+Errors are SCIM errors (`urn:ietf:params:scim:api:messages:2.0:Error`, with `status` as text and a `scimType` where the standard has one). The `detail` is a fixed sentence: it never repeats a value you sent, and never a token. A body over the server's limit (1,000,000 bytes by default) is a 413.
+
+**Audit.** Every SCIM action is one record whose action begins with `scim`: a token issued or revoked, a user created, updated, deprovisioned or re-activated, and a group created, updated or deleted. A record holds ids and counts only (never a name, an email, an attribute value or a token), with `via` set to `scim` and the token's id as the actor. A refused SCIM token is `auth.fail` with `via` `scim`. A deprovision's export is also recorded as `export.personal`.
+
 ## Joining from a member's computer
 
 You need three things from your admin: the team's address (`https://...`), a **join code**, and the **CA fingerprint** (said to you by another route). The join code is a token you make yourself on the team pages, on **Apps and tokens**. Copy it when it is shown: it is shown once.
@@ -489,7 +521,7 @@ The admin page **Status** (read only) shows: the time and size of the newest bac
 
 ## What is not in 1.0
 
-- SAML, SCIM, and groups beyond Everyone.
+- SAML. SCIM is users and groups only: no Bulk, no sort, and it never erases a person or sets a role.
 - Chat, the dashboard and the brain on the team server. The server has no route for them.
 - Connectors that mirror other systems' permissions.
 - Sending the audit trail to a SIEM.
