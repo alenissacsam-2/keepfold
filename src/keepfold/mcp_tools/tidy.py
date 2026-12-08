@@ -199,7 +199,8 @@ class TidyTools:
         day = local_day(self._now())
         try:
             self.vault._mutate(self.vault.path_for("me", r["page"]),
-                               lambda t: claims.move_to_past(t, r["page"], r["id"], day)[0])
+                               lambda t: claims.move_to_past(t, r["page"], r["id"], day,
+                                                             link=keep and keep["id"])[0])
         except VaultError:
             return False
         change = {"tool": "patch", "id": r["page"], "kind": "me", "op": "retire",

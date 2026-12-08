@@ -32,6 +32,7 @@ from keepfold.index import (
     GLYPHS,
     MAX_HITS,
     READ_CAP_CHARS,
+    STOPWORDS,
     TRUNCATED,
     _edge_targets,
     _neutralise,
@@ -69,6 +70,7 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
 
 log = logging.getLogger(__name__)
 VISITS_MAX = 5  # SEARCH3: visit items a recall, find or context adds
+AS_OF_MAX = 5  # R07: claim lines an "as of" question's answer holds
 
 
 def page_day(index, id: str, n: dict, path) -> str:
@@ -165,17 +167,24 @@ class ReadTools:
         if q is not None and keep is not None and (len(hits) < cap or q.bare and q.sort) \
                 and (q.between is not None or q.sites):
             have = {h["id"] for h in hits}
-            more = [{**h, "match": "dated"} for h in self._listing(None, keep, cap, q)] \
+            more = [{**h, "match": "dated"} for h in self._listing(q.kind, keep, cap, q)] \
                 if q.bare else self.index.find(q.topic, None, cap, keep=keep, any_word=True)
             hits += [{"summary": "", **h, "match": h.get("match", "keyword")} for h in more
                      if h["id"] not in have]
         if q is not None and q.sort:
             from keepfold.query import SORT_SURE  # keepfold.dates stays out of MCP start-up
 
-            cut = 0 if q.bare else SORT_SURE * max((h.get("score") or 0 for h in hits),
-                                                   default=0)
-            hits = q.order(hits, day=self._hit_day(),
-                           weak=lambda h: (h.get("score") or 0) < cut)
+            from keepfold.semantic import STALE, STALE_WEIGHT
+
+            def score(h: dict) -> float:
+                """R07: "the earliest decision" is a superseded page: its demotion (a page that
+                no longer holds ranks under its successor) says nothing of how well it matches."""
+                n = self.index._notes.get(h["id"]) or {"kind": "", "fields": {}}
+                return (h.get("score") or 0) / (STALE_WEIGHT if (n["kind"], str(
+                    n["fields"].get("status"))) in STALE else 1)
+
+            cut = 0 if q.bare else SORT_SURE * max(map(score, hits), default=0)
+            hits = q.order(hits, day=self._hit_day(), weak=lambda h: score(h) < cut)
         hits = self._watched_first(q, hits, lambda h: h["id"])[:cap]
         if fill and q is not None and not q.bare and q.between is not None and len(hits) < cap:
             have = {h["id"] for h in hits}
@@ -319,7 +328,7 @@ class ReadTools:
             keep = self._q_keep(q, keep)
             if q is not None and q.bare and q.between is not None \
                     and kind not in ("due", "ready", "weak"):
-                hits = self._listing(kind, keep, limit, q)
+                hits = self._listing(kind or q.kind, keep, limit, q)
             else:
                 hits = self.index.find(q.topic if q else query, kind,
                                        MAX_HITS if q and q.sort else limit, keep=keep,
@@ -344,6 +353,49 @@ class ReadTools:
         notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
         return lambda h: self._day_of(h["id"], notes[h["id"]], paths.get(h["id"])) \
             if h["id"] in notes else ""
+
+    def _as_of(self, q, evs=None) -> str:
+        """R07: for a question that names a past range ("where did I live in July 2026"), the
+        claim lines about its words that held then, as plain lines (wrap them): `claims.
+        valid_between` over the me/ pages this client may see (live and `## Past`) and the log,
+        folded now; nothing is stored. "" when the question has no range or words of its own,
+        or no line held in the range (so a later line is never served as an earlier fact)."""
+        from keepfold import query as query_mod
+        from keepfold.textnorm import WORD_RE, normalize_for_search
+
+        if q is None or q.between is None or q.bare or self._core_only():
+            return ""
+
+        def words(text: str) -> set[str]:
+            return {review._stem(w) for w in WORD_RE.findall(normalize_for_search(text.lower()))
+                    if w not in STOPWORDS and w not in query_mod._GENERIC
+                    and w not in query_mod._GENERIC_IN and not w.isdigit()}
+
+        want = words(q.topic)
+        if not want:
+            return ""
+        scopes, tag, rows = self._scopes(), origin.tag(origin.AI), []
+        for page in claims.PAGES:
+            n = self.index._notes.get(page)
+            if n is None or n["kind"] != "me" or not (scopes is None or (
+                    page not in access.SECTIONED and access.scope_page(scopes, page))):
+                continue
+            drop = self._unheld(page)  # R5a, R5d: the lines every serving path holds back
+            for r in claims.parse(page, "".join(
+                    ln.removesuffix(" " + tag) if ln.rstrip().endswith(tag) else ln
+                    for ln in (drop(n["body"]) if drop else n["body"]).splitlines(keepends=True)
+                    )):
+                rows.append(r)
+        today = local_day(self._now())
+        found = claims.valid_between(rows, claims.written_days(evs if evs is not None
+                                                                else self.log.iter_events()),
+                                     q.lo, q.hi, today)
+        found = sorted(((len(want & words(claims.bare(r["text"]))), r) for r in found),
+                       key=lambda x: (-x[0], x[1]["start"] or "", x[1]["page"]))
+        return "\n".join(
+            f"- [[{r['page']}]] {origin.neutral(claims.bare(r['text']))} "
+            f"({r['start'] or 'earlier'} to {r['end'] or 'now'})"
+            for hit, r in found[:AS_OF_MAX] if hit)
 
     def _visits(self, text: str, q, meaning: bool = True, limit: int = VISITS_MAX,
                 expose: bool = True) -> list[str]:
@@ -480,6 +532,8 @@ class ReadTools:
             out["next"] = self._next(self._absent(out["searched"], weak, (
                 f'No page has "{gap}"; these hits share only other words. ' if gap else "")
                 + "Try other words" + ("." if chats else " or chats=true.")))
+        if not check and (held := self._as_of(q, evs or None)):
+            out["as_of"] = _wrap("as_of", held)  # R07: the lines that held in the range
         if not check and (seen := self._visits(q.topic if q else query, q)):
             out["visits"] = _wrap("visits", "\n".join(seen))  # SEARCH3: no page ids
         if check:
@@ -739,6 +793,8 @@ class ReadTools:
                 put("Related", "\n".join(rel), "related", CONTEXT_CAPS["related"])
             ids = [h["id"] for h in hits]
             served["related"], trimmed["related"] = ids[:len(rel)], ids[len(rel):]
+            if held := self._as_of(q, evs):  # R07: the claim lines that held in its range
+                put("As of", held, "as-of", CONTEXT_CAPS["related"])
             if seen := self._visits(topic, q):  # SEARCH3: the videos and pages visited
                 put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
         if scope in ("all", "projects") and access.scope_kind(self._scopes(), "project"):

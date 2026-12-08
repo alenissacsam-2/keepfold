@@ -289,6 +289,51 @@ def past_link(text: str) -> tuple[str | None, str | None]:
     return (m.group(1), m.group(2)) if m else (None, None)
 
 
+def written_days(events) -> dict[tuple[str, str], str]:
+    """R07: (page, claim id) -> the day a change event first wrote that line (an append or a
+    revise, not voided): where a line has no `(since …)` stamp, the day it began to hold. A pure
+    fold of the log; nothing is stored."""
+    events = list(events)
+    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    out: dict[tuple[str, str], str] = {}
+    for e in events:
+        pl = e.get("payload")
+        c = pl.get("change") if e.get("kind") == "change" and isinstance(pl, dict) else None
+        if (not isinstance(c, dict) or e.get("id") in voided or not e.get("day")
+                or c.get("op") not in ("append_to_section", "revise")):
+            continue
+        for cid in c["claim"] if isinstance(c.get("claim"), list) else [c.get("claim")]:
+            if isinstance(cid, str):
+                out.setdefault((c.get("id"), cid), str(e["day"]))
+    return out
+
+
+def valid_between(rows: list[dict], written: dict, lo: str, hi: str, today: str) -> list[dict]:
+    """R07, "as of": the claim `rows` (`rows`) that held at some day in [lo, hi], each with its
+    `start` and `end` day (None: open). A line starts on its `(since …)` day, else the day its
+    change event wrote it; it ends on its `## Past` stamp's `until` day (a Past line with none
+    has no known end, so never counts) or its own `(until …)` day; the end day itself still
+    counts, as `expired` serves it. A live line with no known start counts only when the range
+    reaches `today`. `## Not me` lines never count. A pure fold of pages and events; nothing is
+    stored."""
+    out = []
+    for r in rows:
+        if r["status"] not in ("live", "past"):
+            continue
+        start = since(r["text"]) or written.get((r["page"], r["id"]))
+        if r["status"] == "past":
+            end = past_link(r["text"])[0]
+            if end is None:
+                continue
+        else:
+            m = _UNTIL.search(r["text"])
+            end = m.group(1) if m else None
+        if (start is None and hi < today) or (start and start > hi) or (end and end < lo):
+            continue
+        out.append({**r, "start": start, "end": end})
+    return out
+
+
 def bare(text: str) -> str:
     """A claim line's words as written: no ids and no `(until …)`, `(since …)` or
     `(confirmed …)`-style stamps."""
@@ -383,11 +428,14 @@ def _append_under(lines: list[str], heading: str, new: str, nl: str) -> None:
 
 
 def move_to_past(text: str, page: str, target: str, day: str,
-                 new_line: str | None = None, until: str | None = None) -> tuple[str, str]:
+                 new_line: str | None = None, until: str | None = None,
+                 link: str | None = None) -> tuple[str, str]:
     """retire (no `new_line`) or revise: the live claim `target` moves to `## Past` with
     ` (until UNTIL[ → ^new])` (UNTIL defaults to the line's own past `(until …)` day, else
     `day`; the live marker is dropped) and keeps its id; a revise puts
-    `- new_line ^new` in its place. Returns (new text, the new id or the retired one)."""
+    `- new_line ^new` in its place. `link` (a retire only): the id of the live line that
+    replaces it, written as the revise's `→ ^new`, so the old fact points at its successor
+    (R07). Returns (new text, the new id or the retired one)."""
     cid = target.strip().lstrip("^")
     c = next((r for r in parse(page, text) if r["id"] == cid and r["status"] == "live"), None)
     if c is None:
@@ -401,7 +449,7 @@ def move_to_past(text: str, page: str, target: str, day: str,
         new_line = _ANY_ID.sub("", new_line)
         out_id = make_id(page, new_line, day, {r["id"] for r in parse(page, text)})
         lines[c["line_no"]] = f"- {new_line} ^{out_id}{nl}"
-    arrow = f" → ^{out_id}" if new_line is not None else ""
+    arrow = f" → ^{out_id}" if new_line is not None else f" → ^{link}" if link else ""
     own = _UNTIL.search(c["text"])  # the line's own expiry dates the Past line, not twice
     until = until or (own.group(1) if own and own.group(1) <= day else day)
     _append_under(lines, "Past", f"- {_UNTIL.sub('', c['text'])} (until {until}{arrow}) ^{cid}",

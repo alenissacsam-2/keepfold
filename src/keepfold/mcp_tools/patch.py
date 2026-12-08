@@ -629,9 +629,11 @@ class PatchTools:
                                 and r["status"] == "live"), None)
                     if (old and not claims.since(line) and "(until" not in line
                             and (s := review.since_for(old, {"text": line}, day, True))):
-                        done["line"] = f"{line} (since {s})"  # R13a: what it replaces
-                    new, done["id"] = claims.move_to_past(t, nid, target, day, done["line"],
-                                                          until)
+                        # R13a: what it replaces; R07: the day the old one closed (`until`)
+                        done["line"] = f"{line} (since {until if until and s == day else s})"
+                    new, done["id"] = claims.move_to_past(
+                        t, nid, target, day, done["line"], until,
+                        link=kept[0]["id"] if kept else None)
                     return new
 
                 self.vault._mutate(path, edit)

@@ -90,7 +90,7 @@ _GENERIC = frozenset(
     "do did done doing anything something everything stuff thing things happened happen "
     "note notes page pages read see saw seen watch watched visit visited work worked learn "
     "learned learnt study studied write wrote kya kiya maine mujhe entha enthu what which "
-    "show list all every i me my ve".split())
+    "show list all every i me my ve have has had".split())
 # the same in Hindi and Malayalam, romanised and in script: "I", "what", "which" and the see,
 # watch, read, write, learn and hear verbs ("kal raat maine kya dekha", "innale njan enthokke
 # kandu"), so such a question lists its range as its English twin does
@@ -112,6 +112,24 @@ _KINDS = frozenset(normalize_for_search(w) for w in (
     "വീഡിയോ വീഡിയോകൾ സിനിമ സിനിമകൾ ഷോ എപ്പിസോഡ് എപ്പിസോഡുകൾ സീരീസ്").split())
 _SAW = re.compile(rf"\b(?:watch(?:ed|ing)?|seen|saw|viewed)\b|{WATCHED_IN.pattern}", re.I)
 EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
+# R07: a decision page's text holds the word "decision" (its `## Decision` heading) and no form
+# of the verb, so "what did I decide", "फैसला", "theerumanam" and "തീരുമാനിച്ചു" read as that word.
+# The Hindi and Malayalam words always; English "decide" only in a question that also holds a
+# Hindi or Malayalam word ("rehne ke baare mein kya decide kiya tha"), so an English note that
+# says "decided" still matches an English question.
+_DECIDE_IN = re.compile(
+    rf"{_B}(?:faisl[ae]|nirnay|tay|tai|theeruma+n\w*|(?:फ़|फ़?)ैसल"
+    rf"[ाे]|निर्णय|तय|തീരുമാന[ഀ-ൿ]*){_E}", re.I)
+_DECIDE_ALL = re.compile(_DECIDE_IN.pattern + r"|\b(?:decid(?:e|es|ed|ing))\b", re.I)
+# R07: a word that names a kind of page, not what it is about: "which test do I have in
+# December" lists the assessments dated in December (a Wipro page holds no word "test")
+_ASSESSMENT = re.compile(rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
+                         rf"|{_B}(?:परीक्षा|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}", re.I)
+_INDIC_STOP = frozenset(normalize_for_search(w) for w in (
+    "ke ka ki ko se ne mein me par pe hai tha thi the baare bare liye "
+    "के का की को से ने में पर पे है था थी थे बारे लिए").split())
+# the date's own locative suffix in Malayalam: "3 August 2026-il", "12 Aug 2026il", "2026ൽ"
+_LOCATIVE = re.compile(rf"[-‐‑–]?(?:il|ൽ){_E}", re.I)
 
 
 class Query(NamedTuple):
@@ -130,6 +148,8 @@ class Query(NamedTuple):
     future: bool = False
     bare: bool = False
     span: tuple[int, int] | None = None
+    end: str | None = None  # R07: the range's last day as named, which `hi` cuts at today
+    kind: str | None = None  # R07: the kind of page a bare question names ("which test ...")
 
     @property
     def between(self) -> tuple[str, str] | None:
@@ -152,7 +172,7 @@ class Query(NamedTuple):
         outside the range follow the ones inside it."""
         parts = [" and ".join(self.sites)] if self.sites else []
         if self.between:
-            parts.append(_range(*self.between))
+            parts.append(_range(self.lo, self.end or self.hi))
         if self.sort:
             parts.append("oldest first" if self.sort == "old" else "newest first")
         return ("Searched: " + ", ".join(parts)
@@ -162,7 +182,7 @@ class Query(NamedTuple):
     def keeps(self, day: str) -> bool:
         """Whether a page dated `day` ("" undated) is inside the range: any with no range,
         never an undated one with a range."""
-        return self.between is None or bool(day) and self.lo <= day <= self.hi
+        return self.between is None or bool(day) and self.lo <= day <= (self.end or self.hi)
 
     def order(self, rows: list, day=lambda r: r.get("day") or "", weak=None) -> list:
         """`rows` earliest or latest first by `day`, undated last, each tie in its rank; the
@@ -236,12 +256,16 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     `text` itself."""
     text = text or ""
     got = dates._when(text, today, first or EPOCH)
-    lo = hi = None
+    lo = hi = end = None
     future = False
+    span = got[2] if got else None
     if got:
         future = got[0] > today
         lo, hi = got[0].isoformat(), (got[1] if future else min(got[1], today)).isoformat()
-    rest = text[:got[2][0]] + " " + text[got[2][1]:] if got else text
+        end = got[1].isoformat()  # R07: "in December" holds a test dated later in the month
+        if m := _LOCATIVE.match(text, span[1]):  # "2026-il": no word to search
+            span = (span[0], m.end())
+    rest = text[:span[0]] + " " + text[span[1]:] if got else text
     # the first sort word, a plain "first" or "last" only with no other ("newest first")
     said = [(m.start(), "old", m[0]) for m in EARLY.finditer(rest)] + \
         [(m.start(), "new", m[0]) for m in LATE.finditer(rest)]
@@ -254,11 +278,18 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     # wrappers, the order and the count are what is asked, not what it is about
     words = HOW_MANY.sub(" ", _SORT_ONLY.sub(" ", _WRAPPERS.sub(" ", rest)))
     words = _EDGE.sub("", " ".join(words.split()).strip(" ?.!,;:")).strip(" ?.!,;:")
+    indic = any(w in _GENERIC_IN for w in WORD_RE.findall(normalize_for_search(words.lower()))) \
+        or any("ऀ" <= c <= "ൿ" for c in words)
+    words = (_DECIDE_ALL if indic else _DECIDE_IN).sub("decision", words)
+    if indic:  # Hindi's "in", "of", "about": a title with "mein" is not about the topic
+        left = " ".join(w for w in words.split() if normalize_for_search(w) not in _INDIC_STOP)
+        words = left or words
     # a plain "first" or "last" that set the order stays in the words, yet names no topic
     plain = {min(said)[2].lower()} if said and not strong else set()
     kinds = _KINDS if _SAW.search(rest) else frozenset()
     held = normalize_for_search(_ZH_FILLER.sub(" ", words.lower()))
+    cue = {normalize_for_search(m[0]) for m in _ASSESSMENT.finditer(words.lower())}
     bare = not {w for w in WORD_RE.findall(held)  # words whole
-                if not w.isdigit()} - STOPWORDS - _GENERIC - _GENERIC_IN - kinds - plain
+                if not w.isdigit()} - STOPWORDS - _GENERIC - _GENERIC_IN - kinds - plain - cue
     return Query(text, words or text.strip(), lo, hi, sort, named, intent, future, bare,
-                 got[2] if got else None)
+                 span, end, "assessment" if cue else None)
