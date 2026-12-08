@@ -66,15 +66,6 @@ def _debug() -> bool:
     return os.environ.get("KEEPFOLD_DEBUG") == "1"
 
 
-def kind_key(ev: dict) -> str:
-    """The view's kind key: `kind`, but `log:<payload.kind>` for a log (`log:` with none)."""
-    k = ev.get("kind")
-    if k != "log":
-        return k
-    p = ev.get("payload")
-    return "log:" + (p.get("kind") or "" if isinstance(p, dict) else "")
-
-
 @cache
 def code_hash(modules: tuple[str, ...]) -> str:
     """Hex digest of what a fold's output depends on besides the events: the source bytes of
@@ -190,10 +181,6 @@ def register(spec: Spec, impl: Resumable) -> None:
     _IMPLS[spec.name] = impl
 
 
-def _token(view):
-    return view  # what view.stable() compares against: the snapshot this state was folded at
-
-
 def _advance(view, spec, impl, slot, s, a: int, refold_on_back_ref: bool) -> bool:
     """Feed the events of spec.kinds in view.events[a:] to `s`, with a checkpoint at every
     CKPT_EVERY positions. False: a back_ref event asks for a full refold."""
@@ -201,7 +188,7 @@ def _advance(view, spec, impl, slot, s, a: int, refold_on_back_ref: bool) -> boo
     while a < n:
         b = min(n, a + CKPT_EVERY)
         for ev in evs[a:b]:
-            if kind_key(ev) in spec.kinds:
+            if events.kind_key(ev) in spec.kinds:
                 if refold_on_back_ref and impl.back_ref(s, ev):
                     return False
                 impl.feed(s, ev)
@@ -250,11 +237,11 @@ def get(view, spec: Spec, ctx, today: str | None = None):
         slot = _C.get(spec.name)
         if slot is None or slot.code != code or slot.inputs != inputs:
             slot = _C[spec.name] = _Slot(code, inputs)
-        if slot.state is not None and slot.token is view and slot.result[0] == today:
+        if slot.state is not None and slot.token == view.token and slot.result[0] == today:
             out = slot.result[1]
         else:
             s = _resume(view, spec, impl, slot, ctx)
-            slot.state, slot.token, slot.n = s, _token(view), view.n
+            slot.state, slot.token, slot.n = s, view.token, view.n
             slot.prefix = view.digest(view.n)
             out = impl.finish(s, ctx, today)
             slot.result = (today, out)
