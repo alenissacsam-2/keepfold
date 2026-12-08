@@ -24,7 +24,7 @@ import anyio
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import BaseRoute
 
 from keepfold import taint
@@ -69,6 +69,13 @@ class _TooBig(Exception):
     pass
 
 
+def _too_large(scope) -> Response:
+    """413: JSON for the REST API (`/api/v1/`, rest.py's error shape), plain text elsewhere."""
+    if scope["path"].startswith("/api/v1/"):
+        return JSONResponse({"error": {"code": "too_large", "message": "Request too large."}}, 413)
+    return PlainTextResponse("Request too large.", 413)
+
+
 class _Guard:
     """Pure ASGI middleware: the pinned config, the body cap and the security headers. Pure ASGI
     (not BaseHTTPMiddleware) so the ContextVar set here reaches the handler's own context."""
@@ -95,7 +102,7 @@ class _Guard:
 
         declared = next((v for k, v in scope["headers"] if k == b"content-length"), b"0")
         if not declared.isdigit() or int(declared) > self.cap:
-            return await PlainTextResponse("Request too large.", 413)(scope, receive, send_h)
+            return await _too_large(scope)(scope, receive, send_h)
         seen = 0
 
         async def receive_c():
@@ -112,7 +119,7 @@ class _Guard:
                 await self.app(scope, receive_c, send_h)
         except _TooBig:
             if not started:
-                await PlainTextResponse("Request too large.", 413)(scope, receive, send_h)
+                await _too_large(scope)(scope, receive, send_h)
         finally:
             # method, path (never the query), status, user id (a handler sets request.state.user_id)
             uid = (scope.get("state") or {}).get("user_id", "-")
@@ -175,7 +182,7 @@ def build_app(root: Path, cfg: TeamConfig, routers: Iterable = (),
 
 # ---- serve ---------------------------------------------------------------------------------------
 
-PARTS = ("web_auth", "mcp_mount", "oauth", "web_member", "web_admin", "web_home", "license",
+PARTS = ("web_auth", "mcp_mount", "rest", "oauth", "web_member", "web_admin", "web_home", "license",
          "audit", "cascade", "spaces", "webhooks", "onboarding", "share")
 
 

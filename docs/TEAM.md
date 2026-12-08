@@ -270,7 +270,7 @@ The command-line `kill on` stops the AI app tokens. Only the page version also s
 
 An AI app that supports MCP sign-in can connect to `https://<your server>/mcp` with no pasted token. The app opens a browser at the team server. The person signs in there as usual (password and authenticator code, or your OIDC provider), sees which app is asking and where it will send them back, and clicks **Allow** or **Deny**.
 
-- The app gets an ordinary team token for the server's `/mcp` endpoint only; the server's other endpoints refuse it. It carries no permissions of its own: it sees exactly what that person may see, like a token made on **Apps and tokens**. It lives one hour, and the app renews it with a refresh token that works once and lasts 30 days. However often it renews, a sign-in ends after `token_ttl_days` (90 by default), and the person signs in again.
+- The app gets an ordinary team token for the server's `/mcp` endpoint and its [REST API](#rest-api), which is the same resource behind the same check; the server's pages and other endpoints refuse it. It carries no permissions of its own: it sees exactly what that person may see, like a token made on **Apps and tokens**. It lives one hour, and the app renews it with a refresh token that works once and lasts 30 days. However often it renews, a sign-in ends after `token_ttl_days` (90 by default), and the person signs in again.
 - Each app sign-in is one entry on **Apps and tokens** and in `keepfold business token list`, labelled `oauth-<app name>`. Revoking it ends the app's access and its refresh token. The kill switch stops it too, until you resume.
 - The app must send the browser back to an `https://` address or to `http://localhost` on the person's own computer. An app that only has its own kind of link (such as `cursor://`) cannot sign in by browser here; give it a team token instead.
 - An app names itself with the web address of its own public description (a client metadata document). The server fetches that once per sign-in, so it needs `zero_egress: false`. With `zero_egress` on, AI apps sign in by browser only with `oauth_dcr: true`; otherwise, use a token.
@@ -289,6 +289,35 @@ An admin can turn Keepfold tools off for one AI app, or for every app that has n
 - **Fails closed.** If the server cannot read the rules, it refuses the call and lists no tools.
 - **API** (admin only, same session and CSRF check as the other admin pages; the admin page for it comes later): `GET /api/team/admin/policy` reads the rules, and `POST /api/team/admin/policy` with `{"app": "<client id or default>", "tools": ["keepfold_find"]}` sets one (`"tools": null` removes the rule).
 - **Audit.** A change is recorded as `policy.set` (who, which app, which tools). A refused call is recorded as a normal `mcp.read` or `mcp.write` record with the result `error`, `error` set to `app_policy` and the `app` that was refused.
+
+## REST API
+
+A script can use the same Keepfold tools over plain JSON, at `https://<your server>/api/v1/`. It is the same gate as `/mcp`, not a second path: a REST call runs the same tool, for the same person, as an MCP call with the same token. So a person sees only their own space and the shared spaces they may read, a write to a shared space waits in the steward queue, IDs are masked, the kill switch, a revoked token and an admin's [rule for an app](#turning-a-tool-off-for-an-ai-app) apply on the next call, and page text comes back wrapped in `<untrusted_note>`.
+
+- **Sign-in.** `Authorization: Bearer kft_...` only: a token from **Apps and tokens**, or an AI app's browser sign-in token. A missing, wrong, expired or revoked token is a 401 with a `WWW-Authenticate` header. Cookies are never read here, and the server sends no `Access-Control-*` header, so a web page on another origin cannot call it or read an answer.
+- **Which program is calling.** A call can name its program in an `X-Keepfold-Client` header, as an AI app does in its MCP handshake; the person's [agent profiles](GUIDE.md) match on that name. Without it, the name is `keepfold-rest`, which no default profile matches: the script sees the shared spaces it may read and the pinned core page, not the person's other personal pages, until their profile names it.
+- **Endpoints.**
+
+| Route | What it does |
+|---|---|
+| `POST /api/v1/tools/{name}` | Runs a tool. The JSON body is the tool's arguments; the answer is `{"result": ...}`, exactly the tool's own result over MCP. |
+| `GET /api/v1/find` | `keepfold_find`. Query parameters `q`, `limit`, `where`, `since`, `until`, `source`, `space`. |
+| `GET /api/v1/pages/{ref}` | `keepfold_read`. `ref` is a page id or `@space/id`. |
+| `GET /api/v1/me` | Your user id, your role, and the spaces you may read and write. |
+| `GET /api/v1/openapi.json` | An OpenAPI 3.1 description of the tools you may call. |
+
+Only the tools `/mcp` lists for that person are served, minus the study tools and `keepfold_write`. A tool name that is not served is a 404, the same as an unknown route. The tools and their arguments are in [tools.md](tools.md).
+
+- **Errors** are `{"error": {"code": "...", "message": "..."}}`: 400 (the arguments do not fit: the tool's own `invalid_argument` text), 401, 403 (`not_allowed`, or `app_policy` for a tool an admin turned off for the app), 404, 413 (a body over 1,000,000 bytes), 429 (more than 120 calls a minute on one token, with `Retry-After`) and 503 (the vault is still indexing; retry). A page that is missing, in a space you cannot read or in a space that does not exist is the same 404, so an answer never tells you what exists.
+- **Audit.** Each call is recorded as `mcp.read` or `mcp.write`, like an MCP call, with `via` set to `rest`; a refused token is `auth.fail` with `via` `rest`. A record holds the tool, hashed page ids and the result, never the token, a query or page text.
+
+```
+curl --cacert ca.pem -H "Authorization: Bearer $KEEPFOLD_TOKEN" \
+  "https://team.example.com:8443/api/v1/find?q=merger"
+curl --cacert ca.pem -H "Authorization: Bearer $KEEPFOLD_TOKEN" -H "Content-Type: application/json" \
+  -d '{"kind": "note", "title": "Q3 plan", "space": "hr"}' \
+  https://team.example.com:8443/api/v1/tools/keepfold_add
+```
 
 ## Joining from a member's computer
 

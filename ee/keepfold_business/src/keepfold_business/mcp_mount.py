@@ -71,6 +71,7 @@ class _Entry:
     last: float = field(default_factory=time.monotonic)
     busy: int = 0
     closed: bool = False
+    hooks: object = None  # the server's TeamHooks (rest.py asks it which tools this caller has)
 
 
 def _finish(e: _Entry) -> None:
@@ -89,8 +90,9 @@ def _finish(e: _Entry) -> None:
 class Registry:
     """The per-(token, instance) MCP servers of one app."""
 
-    def __init__(self, root: Path, store: Store, indexes):
+    def __init__(self, root: Path, store: Store, indexes, hooks_cls=TeamHooks):
         self.root, self.store, self.indexes = Path(root).resolve(), store, indexes
+        self.hooks_cls = hooks_cls  # rest.py's subclass audits calls as via="rest"
         self._entries: OrderedDict[tuple[str, str], _Entry] = OrderedDict()
         self._lock = threading.Lock()
         self._make: anyio.Lock | None = None
@@ -109,14 +111,14 @@ class Registry:
         from keepfold.mcp_server import build_server
         from keepfold.vault import Vault
         spaces.ensure_personal(self.root, p.user_id)
-        hooks = TeamHooks(self.root, self.store, p, view, self.indexes)
+        hooks = self.hooks_cls(self.root, self.store, p, view, self.indexes)
         server = build_server(Vault(view.personal), "owner", hooks=hooks)
         add_middleware(server, hooks.tools_list)
         # the app's own Host allowlist guards DNS rebinding; the SDK's would refuse team names
         server.streamable_http_app(session_idle_timeout=IDLE_S, transport_security=(
             TransportSecuritySettings(enable_dns_rebinding_protection=False)))
         return _Entry((p.token_id or "", instance), Caller(p, view), server,
-                      server.session_manager)
+                      server.session_manager, hooks=hooks)
 
     async def _run(self, e: _Entry, *, task_status=anyio.TASK_STATUS_IGNORED) -> None:
         e.loop, e.stop = asyncio.get_running_loop(), anyio.Event()
@@ -197,15 +199,16 @@ class Registry:
 
 # ---- the bearer check ----------------------------------------------------------------------------
 
-_fails: dict[Path, float] = {}
+_fails: dict[tuple[Path, str], float] = {}
 
 
-def _unauthorized(root: Path, code: str, given: bool, host: str = "") -> Response:
+def _unauthorized(root: Path, code: str, given: bool, host: str = "",
+                  via: str = "mcp") -> Response:
     t = time.monotonic()
-    if t - _fails.get(root, -AUTH_FAIL_EVERY) >= AUTH_FAIL_EVERY:
-        _fails[root] = t
+    if t - _fails.get((root, via), -AUTH_FAIL_EVERY) >= AUTH_FAIL_EVERY:
+        _fails[root, via] = t
         try:
-            audit.record(root, "auth.fail", actor="-", via="mcp", result="error",
+            audit.record(root, "auth.fail", actor="-", via=via, result="error",
                          meta={"code": code})
         except Exception as e:  # noqa: BLE001
             log.error("audit record failed: %s", type(e).__name__)
@@ -229,8 +232,8 @@ def _bearer(scope) -> str | None:
 
 
 class _Auth:
-    def __init__(self, root: Path, store: Store):
-        self.root, self.store = Path(root).resolve(), store
+    def __init__(self, root: Path, store: Store, via: str = "mcp"):
+        self.root, self.store, self.via = Path(root).resolve(), store, via  # via: audit.fail's
         self.verifier = tokens.Verifier(store)
 
     def _who(self, raw: str, resource: str | None) -> tuple[Principal, View] | Denied:
@@ -253,7 +256,7 @@ class _Auth:
             if got.code == "policy" and raw is not None:
                 return JSONResponse({"error": "forbidden"}, 403)
             return await anyio.to_thread.run_sync(_unauthorized, self.root, got.code,
-                                                  raw is not None, host)
+                                                  raw is not None, host, self.via)
         scope.setdefault("state", {})["user_id"] = got[0].user_id  # for the access log
         return got
 

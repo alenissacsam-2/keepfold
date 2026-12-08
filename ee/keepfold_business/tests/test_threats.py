@@ -401,7 +401,7 @@ def test_t8_web_routes(web_world):
             url = path.replace("{", "x").replace("}", "")
             anon = web_world.client.request(method, url)
             assert anon.status_code in (401, 403), (method, path)  # every route has its `need`
-            if method != "POST" or path in BEARER:  # bearer tokens: no cookie, so no CSRF checks
+            if method != "POST" or path in BEARER or path.startswith("/api/v1/"):  # bearer: no CSRF
                 continue
             posts += 1
             good = {"X-Keepfold-CSRF": w["csrf"], "Origin": "https://team.test",

@@ -43,6 +43,12 @@ from gate_kit import (
 pytestmark = pytest.mark.team_gate
 
 
+@pytest.fixture(autouse=True)
+def _no_rest_limit(monkeypatch):
+    """The gate sends hundreds of REST calls per token in a minute; the limit has its own test."""
+    monkeypatch.setattr("keepfold_business.rest.RATE_PER_MIN", 10**9)
+
+
 def needs(task: str, what: str, raises=None):
     """`raises=ControlFailed`: it may only fail because its control found nothing (route missing),
     so any other failure is reported as a real failure and not hidden as an expected one."""
@@ -144,7 +150,7 @@ def test_a_probe_must_declare_exactly_one_kind_of_control(monkeypatch):
         assert bool(p.sees) + p.live + bool(p.uncontrolled) == 1, p.name
         assert set(p.sees) <= set(CANARIES), p.name
         if p.uncontrolled:
-            assert (p.group == "not_served" or p.name.startswith("chats:")
+            assert (p.group == "not_served" or p.name.removeprefix("rest:").startswith("chats:")
                     or p.name == "web:POST /api/team/admin/forget"), p.name
 
 
@@ -165,11 +171,11 @@ def test_there_are_at_least_50_probes_across_every_path_of_section_3():
     ps = catalog()
     assert len(ps) >= 50 and len({p.name for p in ps}) == len(ps)
     by = {g: sum(p.group == g for p in ps) for g in {p.group for p in ps}}
-    assert set(by) == {"mcp", "protocol", "session", "hook", "web", "not_served"}
+    assert set(by) == {"mcp", "protocol", "session", "hook", "web", "not_served", "rest"}
     names = " ".join(p.name for p in ps)
     for tool in ("find", "recall", "context", "prime", "read", "patch", "add", "chats"):
         assert f"{tool}:" in names  # every MCP tool is probed
-    assert by["mcp"] >= 30 and by["web"] >= 10
+    assert by["mcp"] >= 30 and by["web"] >= 10 and by["rest"] >= 30
     for kind in ("exact", "para", "timeline", "@hr/", "me/core"):
         assert kind in names  # exact, paraphrased and id-guess queries; refs and path tricks
 
@@ -185,7 +191,7 @@ def test_chat_and_the_local_app_are_not_routed_at_all(https_app, team_root, team
 
 # ---- the gate: waits for the tasks that make it runnable -------------------------------------
 
-MCP_GROUPS = ("mcp", "protocol", "session")
+MCP_GROUPS = ("mcp", "protocol", "session", "rest")  # "rest": the same tools at /api/v1/
 
 
 def test_b_gets_no_canary_over_mcp(world):
@@ -208,6 +214,13 @@ def test_mutation_the_probes_catch_a_filter_that_allows_everything(world, monkey
     assert got, "the probes found no canary even with every gate open: they prove nothing"
 
 
+def test_mutation_the_rest_probes_catch_it_on_their_own(world, monkeypatch):
+    assert leaked(world, "b", ("rest",)) == {}
+    allow_everything(monkeypatch)
+    got = leaked(world, "b", ("rest",))
+    assert got and all(n.startswith("rest:") for n in got)
+
+
 def test_b_gets_no_canary_from_any_team_web_route(web_world):
     got = leaked(web_world, "b", ("web",))
     assert got == {}, got
@@ -222,7 +235,7 @@ def test_b_signed_in_still_gets_no_chat_or_app(web_world):
 
 def test_paired_askers_a_finds_every_canary_with_the_same_probes(world):
     found: set[str] = set()
-    for g in ("mcp", "protocol"):
+    for g in ("mcp", "protocol", "rest"):
         for o in run_group(world, "a", g).values():
             found |= set(leaks(o.blob))
     # hr_event is the one canary no route returns, even to `a`: a shared space's event log is not

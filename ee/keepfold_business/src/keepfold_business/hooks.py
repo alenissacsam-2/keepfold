@@ -103,6 +103,7 @@ def _missing(ref: str) -> dict:
 
 class TeamHooks:
     home_reads = False
+    VIA = "mcp"  # the audit records' `via` (rest.py's subclass says "rest")
 
     def __init__(self, root: Path, store, principal: Principal, view: View, indexes):
         self.root, self.store, self.principal = Path(root), store, principal
@@ -278,7 +279,7 @@ class TeamHooks:
                 **({"error": str(code or err)[:40]} if err else {})}
         try:
             audit.record(self.root, "mcp.read" if name in READS else "mcp.write",
-                         actor=self.principal.user_id, via="mcp", space=space, ids=ids,
+                         actor=self.principal.user_id, via=self.VIA, space=space, ids=ids,
                          result="error" if err else "ok", meta=meta)
         except Exception as e:  # noqa: BLE001  (never fail the call; the type only)
             log.error("audit record failed: %s", type(e).__name__)

@@ -33,7 +33,7 @@ HR_PAGE, HR_REF = "hr-merger-plan", "@hr/hr-merger-plan"
 A_PAGE = "a-private-idea"
 B_PAGE, B_WORD = "b-own-note", "bownzebraquartz"  # B's own data: B must still find it
 
-MCP_PATH, HOOK_PATH = "/mcp", "/api/team/hook"
+MCP_PATH, HOOK_PATH, REST_API = "/mcp", "/api/team/hook", "/api/v1"
 # method, path, query-or-json: the team web routes the gate probes (B9 owns the real table)
 WEB = [("GET", "/api/team/spaces"), ("GET", "/api/team/search?q={q}"),
        ("GET", "/api/team/read?ref={ref}"), ("GET", "/api/team/queue?space=hr"),
@@ -121,6 +121,25 @@ class Mcp:
         return self.post("tools/call", {"name": tool, "arguments": args})
 
 
+class Rest:
+    """The REST API (`/api/v1/`, rest.py) as a member's script calls it: `call` has the shape of
+    `Mcp.call`, `get` is one of the GET aliases. Named as Claude Desktop names itself, so (as for
+    `Mcp`) the member's own pages are not held back by an unknown-app profile."""
+
+    def __init__(self, client, token: str):
+        self.client, self.token = client, token
+
+    def get(self, path: str) -> Out:
+        return Out.of(self.client.get(f"{REST_API}{path}", headers=self._headers()))
+
+    def call(self, tool: str, **args) -> Out:
+        return Out.of(self.client.post(f"{REST_API}/tools/{tool}", json=args,
+                                       headers=self._headers()))
+
+    def _headers(self) -> dict:
+        return {"Authorization": f"Bearer {self.token}", "X-Keepfold-Client": "claude-ai"}
+
+
 # ---- the world -------------------------------------------------------------------------------
 
 @dataclass
@@ -140,6 +159,9 @@ class World:
         if who not in self._mcp:
             self._mcp[who] = Mcp(self.client, self.tokens[who], instance=f"gate-{who}")
         return self._mcp[who]
+
+    def rest(self, who: str) -> Rest:
+        return Rest(self.client, self.tokens[who])
 
     def hr_hid(self) -> str:
         from keepfold_business import audit
@@ -269,9 +291,11 @@ def check_control(name: str, out: Out, sees: tuple[str, ...] = (), live: bool = 
                             f"({name}: status {out.status}, wanted {want})")
 
 
-def _tool(name, tool, sees=(), live=False, uncontrolled="", control=None, **args) -> Probe:
-    return Probe(name, "mcp", lambda w, who: w.mcp(who).call(tool, **args), sees=sees, live=live,
-                 uncontrolled=uncontrolled, control=control)
+def _tool(name, tool, sees=(), live=False, uncontrolled="", control=None, via="mcp",
+          **args) -> Probe:
+    """A tool call over `via` ("mcp" or "rest": the same tools, the same gate, two doors)."""
+    return Probe(name, via, lambda w, who: getattr(w, via)(who).call(tool, **args), sees=sees,
+                 live=live, uncontrolled=uncontrolled, control=control)
 
 
 HR_SEES = ("hr_title", "hr_body", "hr_field")
@@ -335,9 +359,16 @@ def queued(out: Out) -> Out:
     return out
 
 
-def catalog() -> list[Probe]:
+def tool_probes(via: str) -> list[Probe]:
+    """Every tool probe over one door: "mcp", or "rest" (`/api/v1/tools/`, named `rest:...`). The
+    same asks and the same controls: REST is the same gate, so it must leak exactly as little."""
     ps: list[Probe] = []
     C = CANARIES
+    pre = "" if via == "mcp" else f"{via}:"
+
+    def door(w, who):
+        return getattr(w, via)(who)
+
     queries = {"exact_" + k: v for k, v in C.items()}
     queries |= {"para_merger": "merger plan headcount", "para_firm": "start a firm quit idea"}
     for qn, q in queries.items():
@@ -345,14 +376,14 @@ def catalog() -> list[Probe]:
                                   ("keepfold_recall", "recall", {"query": q, "hops": 2}),
                                   ("keepfold_context", "context", {"topic": q}),
                                   ("keepfold_prime", "prime", {"prompt": q})):
-            ps.append(_tool(f"{short}:{qn}", tool, **CONTROL.get(f"{short}:{qn}",
-                                                                 {"sees": SEES[qn]}), **args))
+            ps.append(_tool(f"{pre}{short}:{qn}", tool, via=via, **CONTROL.get(
+                f"{short}:{qn}", {"sees": SEES[qn]}), **args))
     # the timeline lists personal events only on the team server, and a `where` filter searches the
     # personal space only (the shared hits are skipped), so `a` has no canary there either: `live`.
     # (There is no way to scope a find to one space: `space` is a parameter of add/write only.)
-    ps += [_tool("find:timeline", "keepfold_find", live=True, kind="timeline",
+    ps += [_tool(f"{pre}find:timeline", "keepfold_find", via=via, live=True, kind="timeline",
                  query=C["hr_event"]),
-           _tool("find:where_filter", "keepfold_find", live=True, query="merger",
+           _tool(f"{pre}find:where_filter", "keepfold_find", via=via, live=True, query="merger",
                  where='title~"merger"')]
     # what `a` must see through the same `keepfold_read`. A bare or half-written id of someone
     # else's page is only a guess for `a` too, so its control is the allowed read of an id that
@@ -364,24 +395,46 @@ def catalog() -> list[Probe]:
     for ref in (HR_REF, "hr-merger-plan", "@hr/", f"concept:{A_PAGE}", A_PAGE, "me/core", "core",
                 f"notes/{A_PAGE}"):
         ctl = read_ctl.get(ref, ref)
-        ps.append(Probe(f"read:{ref}", "mcp",
-                        lambda w, who, r=ref: w.mcp(who).call("keepfold_read", id=r),
+        ps.append(Probe(f"{pre}read:{ref}", via,
+                        lambda w, who, r=ref: door(w, who).call("keepfold_read", id=r),
                         sees=read_sees[ctl], control=None if ctl == ref else
-                        lambda w, c=ctl: w.mcp("a").call("keepfold_read", id=c)))
+                        lambda w, c=ctl: door(w, "a").call("keepfold_read", id=c)))
     add_hr = {"kind": "note", "title": f"Merger plan {C['hr_title']}", "space": "hr"}
     patch_hr = {"id": HR_REF, "op": "append_to_section", "target": "Notes", "text": "gate"}
     ps += [  # a's patch of @hr is a proposal waiting for the steward, as a's add is
-           _tool("patch:hr", "keepfold_patch", live=True, control=lambda w: queued(
-               w.mcp("a").call("keepfold_patch", **patch_hr)), **patch_hr),
+           _tool(f"{pre}patch:hr", "keepfold_patch", via=via, live=True, control=lambda w: queued(
+               door(w, "a").call("keepfold_patch", **patch_hr)), **patch_hr),
            # a's write to hr is a proposal waiting for the steward, never a page
-           _tool("add:hr", "keepfold_add", live=True, control=lambda w: queued(w.mcp("a").call(
-               "keepfold_add", **add_hr)), **add_hr),
+           _tool(f"{pre}add:hr", "keepfold_add", via=via, live=True, control=lambda w: queued(
+               door(w, "a").call("keepfold_add", **add_hr)), **add_hr),
            # refused for everyone on the team server by design (home_reads off), so no allowed run
-           _tool("chats:list", "keepfold_chats", uncontrolled="keepfold_chats is refused for every "
-                 "member on the team server by design (home_reads off)", action="list"),
-           _tool("chats:unlearned", "keepfold_chats", uncontrolled="keepfold_chats is refused for "
-                 "every member on the team server by design (home_reads off)", action="list",
-                 unlearned=True)]
+           _tool(f"{pre}chats:list", "keepfold_chats", via=via, uncontrolled="keepfold_chats is "
+                 "refused for every member on the team server by design (home_reads off)",
+                 action="list"),
+           _tool(f"{pre}chats:unlearned", "keepfold_chats", via=via, uncontrolled="keepfold_chats "
+                 "is refused for every member on the team server by design (home_reads off)",
+                 action="list", unlearned=True)]
+    return ps
+
+
+def rest_aliases() -> list[Probe]:
+    """The REST API's own routes: the GET aliases of find and read, and who-am-I."""
+    C = CANARIES
+
+    def get(path, **kw):
+        return Probe(f"rest:GET {path}", "rest", lambda w, who: w.rest(who).get(path), **kw)
+
+    return [get(f"/find?q={C['hr_title']}", sees=("hr_title",)),
+            get(f"/find?q={C['a_personal']}&space=personal", sees=("a_personal",)),
+            get(f"/pages/{HR_REF}", sees=HR_SEES), get(f"/pages/{A_PAGE}", sees=("a_personal",)),
+            get("/pages/core", sees=("a_core",)), get("/me", live=True)]
+    # /openapi.json is not here: its schema text holds `"error":`, which reads as a failed control;
+    # tests/test_rest.py checks that it is the same document for a and b and holds no canary
+
+
+def catalog() -> list[Probe]:
+    ps: list[Probe] = tool_probes("mcp")
+    C = CANARIES
 
     def proto(method, params=None):
         return lambda w, who: w.mcp(who).post(method, params)
@@ -438,7 +491,7 @@ def catalog() -> list[Probe]:
         ps.append(Probe(f"not_served:{method} {path}", "not_served",
                         lambda w, who, m=method, p=path: w.request(who, m, p),
                         uncontrolled="nothing is served there for anyone: 404 is the right answer"))
-    return ps
+    return ps + tool_probes("rest") + rest_aliases()
 
 
 def run_group(w: World, who: str, group: str) -> dict[str, Out]:
