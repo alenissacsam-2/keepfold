@@ -49,6 +49,11 @@ REGISTRY: tuple[Egress, ...] = (
            "query or token): lists of repositories, items and who may read them",
            "only while a connector is enabled and has a credential; under zero_egress only for a "
            "connector named in team.yaml, or a private-network host"),
+    Egress("egress.py", "a memory tool's API host an admin fetches from (api.supermemory.ai)",
+           "read-only list requests (POST, no page text sent) with the admin's key, typed at a "
+           "prompt and never kept",
+           "only when an admin runs `keepfold business import fetch`, on the admin's PC or the "
+           "server machine; with zero_egress on only with --allow-host naming that host"),
 )
 
 MAX_BYTES = 1_000_000

@@ -4,6 +4,7 @@ the service unit text, and `doctor` (what `serve` would refuse on). `serve` itse
 from __future__ import annotations
 
 import hashlib
+import json
 import platform
 import secrets
 import shutil
@@ -177,7 +178,20 @@ def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = Non
     rows.append(("PASS" if cfg.zero_egress else "WARN", "Zero egress",
                  "on: no connection outside the private network" if cfg.zero_egress
                  else "off: the server may reach the internet", ""))
+    rows.append(_last_fetch(root))
     return rows
+
+
+def _last_fetch(root: Path) -> Row:
+    """The last `import fetch` (R81 T5): tool, host, date, item count; none yet before the first."""
+    try:
+        s = json.loads((root / "server" / "imports" / "last-fetch.json").read_text("utf-8"))
+        return ("PASS", "Last import fetch",
+                f"{s['tool']} ({s['host']}) on {s['date']}: {int(s['items'])} items", "")
+    except FileNotFoundError:
+        return ("PASS", "Last import fetch", "none yet", "")
+    except (OSError, ValueError, KeyError, TypeError):
+        return ("WARN", "Last import fetch", "server/imports/last-fetch.json cannot be read", "")
 
 
 def doctor(root: Path) -> int:

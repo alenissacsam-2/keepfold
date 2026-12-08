@@ -701,6 +701,9 @@ def cli_import(args: list[str]) -> int:
 
     from keepfold_business.tokens import ROOT, cli_store
     first = args[0] if args else ""
+    if first == "fetch":
+        from keepfold_business import teamimport_fetch
+        return teamimport_fetch.cli(args[1:])
     if first in ("undo", "claim", "unclaimed"):
         ap = argparse.ArgumentParser(parents=[ROOT], prog=f"keepfold business import {first}")
         if first == "undo":
@@ -717,7 +720,8 @@ def cli_import(args: list[str]) -> int:
         ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business import", description=(
             "Land another memory tool's export in the team. Without --yes it only writes "
             f"{MAP_NAME} next to the file for you to edit. Also: import undo <batch>, "
-            "import claim <email> --source-user <id>, import unclaimed drop <source user id>."))
+            "import claim <email> --source-user <id>, import unclaimed drop <source user id>, "
+            "import fetch --from <tool> --namespace <ns> --out <folder>."))
         ap.add_argument("file", type=Path)
         ap.add_argument("--source", required=True, help=f"The tool: {', '.join(memrec.ADAPTERS)}.")
         ap.add_argument("--map", type=Path, help="The edited scope map.")

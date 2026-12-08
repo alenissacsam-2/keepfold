@@ -74,6 +74,7 @@ ACTIONS = frozenset(BATCHED | {
     "connector.add", "connector.update", "connector.remove", "connector.credential",
     "connector.sync", "connector.map", "connector.forget",
     "import.dryrun", "import.run", "import.undo", "import.claim", "import.unclaimed.drop",
+    "import.fetch",
     "import.unclaimed.expire",
 })
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
