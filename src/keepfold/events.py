@@ -515,17 +515,18 @@ def _grow(prev: View, files, tomb: tombstone.Tombstone):
     taken, the last one's id)."""
     tail, recs = [], {}
     for path, _, view in files:
+        # n is read once: another thread's _files() may extend this parse in place meanwhile
         p, n = _PARSED.get(path), len(view)
         rec = prev._files.get(path)
         if p is None:
             return None
         if rec is None:
-            tail += view
+            tail += view[:n]
         elif rec[0] is not p or n < rec[1] or (rec[1] and view[rec[1] - 1]["id"] != rec[2]):
             return None
         else:
-            tail += view[rec[1]:]
-        recs[path] = (p, n, view[-1]["id"] if n else "")
+            tail += view[rec[1]:n]
+        recs[path] = (p, n, view[n - 1]["id"] if n else "")
     if not prev._files.keys() <= recs.keys():
         return None
     return ([tomb.event(ev) for ev in tail] if tomb else tail), recs
@@ -572,8 +573,9 @@ class EventLog:
             ledger = _ledger_hex(tomb)
             own = all(SESSION_RE.fullmatch(os.path.splitext(os.path.basename(p))[0])
                       for p, _, _ in files)
-            grown = (_grow(prev, files, tomb)
-                     if prev is not None and own and ledger == prev.ledger else None)
+            # a view built with a conflict copy has no per-file records (_files None): rebuild
+            grown = (_grow(prev, files, tomb) if prev is not None and own
+                     and prev._files is not None and ledger == prev.ledger else None)
             if grown is not None:
                 tail, recs = grown
                 tail.sort(key=_ev_key)
@@ -592,10 +594,11 @@ class EventLog:
                     head = _index(evs, start, marks, head, pos, sums)
                 view = View(evs, gen, ledger, prev._uid, hist, marks, head, pos, sums, recs)
             else:
+                files = [(path, key, v[:]) for path, key, v in files]  # fixed lengths, as above
                 evs = _merged(_unforgotten(self.vault.root, files, tomb) if tomb else files)
                 evs.sort(key=_ev_key)
                 recs = {path: (_PARSED.get(path), len(v), v[-1]["id"] if v else "")
-                        for path, _, v in files} if own else {}
+                        for path, _, v in files} if own else None
                 marks, pos, sums, head, start = [], {}, {}, _H0, 0
                 if prev is None:
                     gen, uid, hist = 1, next(_UIDS), ()

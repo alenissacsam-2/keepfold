@@ -231,6 +231,22 @@ def test_a_conflict_copy_is_a_change_only_below_the_end(ev):
     check_view(ev, v4)
 
 
+def test_a_conflict_copy_that_leaves_does_not_double_the_log(ev):
+    # a view built with a copy keeps no per-file records, so the next one is a rebuild
+    put(ev, [row(i, i * 10) for i in range(5)])
+    copy = put(ev, [row(100 + i, 5 + i * 10) for i in range(3)], name="cli (conflict copy)")
+    v1 = ev.view()
+    assert v1.n == 8
+    copy.unlink()
+    v2 = ev.view()
+    assert v2.n == 5 and len(set(ids(v2))) == 5 and v2.gen == v1.gen + 1
+    check_view(ev, v2)
+    put(ev, [row(5, 60)])
+    v3 = ev.view()
+    assert v3.n == 6 and v3.gen == v2.gen
+    check_view(ev, v3)
+
+
 def test_a_shrunk_file_is_a_change_at_the_first_missing_event(ev):
     path = put(ev, [row(i, i * 10) for i in range(1, 6)])
     v1 = ev.view()
