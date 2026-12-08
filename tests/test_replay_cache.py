@@ -1,7 +1,7 @@
-"""F1: levels.replay keeps its last whole-log fold, and problem_concepts its last parse, in
-memory; both must give exactly the uncached answers after our own writes, edits made outside
-Keepfold and a day change. A warm keepfold_find stays quick on the 5k-note vault. Made-up vaults
-only."""
+"""F1: levels.replay folds the whole log through foldcache (R72), and problem_concepts keeps its
+last parse, in memory; both must give exactly the uncached answers after our own writes, edits
+made outside Keepfold and a day change. A warm keepfold_find stays quick on the 5k-note vault.
+Made-up vaults only."""
 
 import dataclasses
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from test_home import _big, _note
 
-from keepfold import levels, mcp_server, planner
+from keepfold import foldcache, levels, mcp_server, planner
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.index import Index
@@ -32,6 +32,8 @@ def _day(n: int, base: str = TODAY) -> str:
 
 def _uncached():
     levels._LAST.clear()
+    levels._MEMO.clear()
+    foldcache.clear()
 
 
 @pytest.fixture
@@ -146,9 +148,8 @@ def test_one_vault_at_a_time(tmp_path, vault):
     shutil.copytree(FIXTURES / "vault_mini", other)
     planner.current_states(vault, TODAY)
     planner.current_states(Vault(other), TODAY)
-    assert levels._LAST["replay"][0][0] == Vault(other).root
     assert levels._LAST["problems"][0][0] == Vault(other).root
-    assert set(levels._LAST) == {"replay", "problems"}
+    assert set(levels._LAST) == {"problems"}  # the whole-log fold is foldcache's, not _LAST's
 
 
 def test_the_scan_never_enters_browse_private(vault, monkeypatch):

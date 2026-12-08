@@ -511,7 +511,8 @@ def fresh_unchecked(states, day: date | str) -> list[str]:
 def last_questions(vault, events: list[dict] | None = None) -> dict[str, str]:
     """concept -> the last question asked on it (ask or grade events), raw untrusted text:
     Today.md's offline cue (ideas-r2 #13). The caller escapes it."""
-    events = list(EventLog(vault).iter_events()) if events is None else events
+    if events is None:  # the log's resumable fold (foldcache) carries it
+        return levels.last_questions(vault)
     out: dict[str, str] = {}
     for it in levels._items(events, levels.problem_concepts(vault)):  # ts order: last wins
         q = it.ev.get("question")
