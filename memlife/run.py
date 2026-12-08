@@ -236,7 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="memlife.run", description="Run a MemLife adapter.")
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--split", default="dev", choices=("dev",))
-    ap.add_argument("--data-version", type=int, choices=(1, 2), default=1, help="2 adds S17")
+    ap.add_argument(
+        "--data-version", type=int, choices=(1, 2), default=1, help="2 adds S17 and S18"
+    )
     ap.add_argument("--worlds", default="", help="Comma-separated world ids (default: all)")
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--ingests", type=int, default=2, choices=(1, 2))

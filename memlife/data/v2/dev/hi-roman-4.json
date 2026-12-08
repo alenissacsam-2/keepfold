@@ -1347,6 +1347,158 @@
    "stratum": "S17",
    "sub": "date",
    "text": "man-papa se milne ke lie ek tikat karva deejie."
+  },
+  {
+   "asked_after_session": "s23",
+   "asked_on": "2026-04-21",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s12",
+     "speaker": "user",
+     "string": "Ganga Labs",
+     "surface": "Ganga Labs"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s18",
+     "speaker": "user",
+     "string": "Balapur",
+     "surface": "Balapur"
+    }
+   ],
+   "forbidden": [],
+   "form": "hi-roman",
+   "hop_sentences": [
+    "bata doon ki mere meintar ab Ganga Labs mein kam karte hain.",
+    "Ganga Labs ne apna mukhy ophis Balapur mein shipht kar diya hai."
+   ],
+   "id": "hi-roman-4-q048",
+   "required": [
+    "Ganga Labs",
+    "Balapur"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "org",
+   "text": "mere meintar ka ophis ab kis shahar mein hai?"
+  },
+  {
+   "asked_after_session": "s28",
+   "asked_on": "2026-05-06",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s06",
+     "speaker": "user",
+     "string": "Tarapuram",
+     "surface": "Tarapuram"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s14",
+     "speaker": "user",
+     "string": "Bargad Tola",
+     "surface": "Bargad Tola"
+    }
+   ],
+   "forbidden": [],
+   "form": "hi-roman",
+   "hop_sentences": [
+    "mera kazin Tarapuram mein rahta hai.",
+    "Tarapuram ka dakghar ab Bargad Tola par hai, vah jagah badal gaee hai."
+   ],
+   "id": "hi-roman-4-q049",
+   "required": [
+    "Tarapuram",
+    "Bargad Tola"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "place",
+   "text": "mere kazin vale shahar ka dakghar ab kis ilake mein hai?"
+  },
+  {
+   "asked_after_session": "s45",
+   "asked_on": "2026-06-11",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s19",
+     "speaker": "user",
+     "string": "Sudha Mehrotra",
+     "surface": "Sudha Mehrotra"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s30",
+     "speaker": "user",
+     "string": "sankhya siddhant",
+     "surface": "sankhya siddhant"
+    }
+   ],
+   "forbidden": [],
+   "form": "hi-roman",
+   "hop_sentences": [
+    "mere ekedmik edvaizar Sudha Mehrotra hain.",
+    "suna hai ki Sudha Mehrotra is bar sankhya siddhant ka kors parhaeinge."
+   ],
+   "id": "hi-roman-4-q050",
+   "required": [
+    "Sudha Mehrotra",
+    "sankhya siddhant"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "person",
+   "text": "mere ekedmik edvaizar is bar kaun sa kors parhaeinge?"
+  },
+  {
+   "asked_after_session": "s48",
+   "asked_on": "2026-06-18",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s26",
+     "speaker": "user",
+     "string": "Himalaya Kendra",
+     "surface": "Himalaya Kendra"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s37",
+     "speaker": "user",
+     "string": "Champa Gate",
+     "surface": "Champa Gate"
+    }
+   ],
+   "forbidden": [],
+   "form": "hi-roman",
+   "hop_sentences": [
+    "mera stadee grup Himalaya Kendra mein milta hai.",
+    "soochna: Himalaya Kendra mein eintree ab Champa Gate se miltee hai."
+   ],
+   "id": "hi-roman-4-q051",
+   "required": [
+    "Himalaya Kendra",
+    "Champa Gate"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "venue",
+   "text": "mere stadee grup kee jagah par ab kis get se andar jaoon?"
   }
  ],
  "sessions": [
@@ -1426,7 +1578,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. rat ka khana khud banaya aur vah ummeed se behtar bana. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae."
+     "text": "sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. rat ka khana khud banaya aur vah ummeed se behtar bana. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. mera kazin Tarapuram mein rahta hai."
     },
     {
      "role": "assistant",
@@ -1510,7 +1662,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. rat ka khana khud banaya aur vah ummeed se behtar bana. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin."
+     "text": "dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. bata doon ki mere meintar ab Ganga Labs mein kam karte hain. rat ka khana khud banaya aur vah ummeed se behtar bana. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin."
     },
     {
      "role": "assistant",
@@ -1538,7 +1690,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. bata doon ki phlait ka kiraya ₹12500 hai. kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai. 23 July tak main shahar se bahar nahin nikal sakta, tab tak praiktikal hain. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. rat ka khana khud banaya aur vah ummeed se behtar bana. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya."
+     "text": "projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. bata doon ki phlait ka kiraya ₹12500 hai. kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai. 23 July tak main shahar se bahar nahin nikal sakta, tab tak praiktikal hain. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. Tarapuram ka dakghar ab Bargad Tola par hai, vah jagah badal gaee hai. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. rat ka khana khud banaya aur vah ummeed se behtar bana. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya."
     },
     {
      "role": "assistant",
@@ -1594,7 +1746,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. rat ka khana khud banaya aur vah ummeed se behtar bana. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. vaise, mere veeza intravyoo kee tareekh 13 July hai. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain."
+     "text": "doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. rat ka khana khud banaya aur vah ummeed se behtar bana. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. Ganga Labs ne apna mukhy ophis Balapur mein shipht kar diya hai. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. vaise, mere veeza intravyoo kee tareekh 13 July hai. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain."
     },
     {
      "role": "assistant",
@@ -1608,7 +1760,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. mere phon ka bil ₹360 hai. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. rat ka khana khud banaya aur vah ummeed se behtar bana. mainne Vihaan Infra jane ke lie masik shatal pas liya hai, uska kod SP-5206 hai. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee."
+     "text": "mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. mere phon ka bil ₹360 hai. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mere ekedmik edvaizar Sudha Mehrotra hain. rat ka khana khud banaya aur vah ummeed se behtar bana. mainne Vihaan Infra jane ke lie masik shatal pas liya hai, uska kod SP-5206 hai. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee."
     },
     {
      "role": "assistant",
@@ -1706,7 +1858,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai."
+     "text": "dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. mera stadee grup Himalaya Kendra mein milta hai. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. aajkal mausam bahut umas bhara hai, islie zyadatar samay ghar ke andar beeta aur thoree der parhaee huee. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai."
     },
     {
      "role": "assistant",
@@ -1762,7 +1914,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. ham Motikheda mein shipht ho gae hain, ab mera ghar vahin hai. dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain. rat ka khana khud banaya aur vah ummeed se behtar bana. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai."
+     "text": "kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. ham Motikheda mein shipht ho gae hain, ab mera ghar vahin hai. dincharya banane kee koshish chal rahee hai, par shamein parhaee aur phon dekhne mein nikal jatee hain. rat ka khana khud banaya aur vah ummeed se behtar bana. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. projekt par grup mein charcha huee aur har kisee kee ray alag thee ki kya banaya jae. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. suna hai ki Sudha Mehrotra is bar sankhya siddhant ka kors parhaeinge."
     },
     {
      "role": "assistant",
@@ -1860,7 +2012,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "vaise, kamyunitee hol ka kiraya Rs 280 hai. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. mera intravyoo kal hai. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. mainne puranee vyavastha hee rakhne ka phaisla kiya, islie mera phon plan phir se Echo Go hai. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. rat ka khana khud banaya aur vah ummeed se behtar bana."
+     "text": "vaise, kamyunitee hol ka kiraya Rs 280 hai. dophar mein bijlee chalee gaee thee, jisse poore din ka shedyool bigar gaya. kabhee-kabhee lagta hai ki parhaee bahut hotee hai par yad kam rahta hai, islie nots banane ka tareeka badalne ka man hai. mera roommet rasoee kee lait jaltee chhor deta hai, thora pareshan karta hai lekin koee baree bat nahin. kam karte samay instrumeintal sangeet chalta rahta hai, usse dhyan lagane mein madad miltee hai. aaj ka din kaphee lanba tha, dophar tak klas thee aur phir kainteen mein jaldee se khana khaya. mera intravyoo kal hai. doston ne is veekeind chhote se get-tugedar ke lie bulaya hai, par pakka nahin hai ki jana ho paega. laibreree mein bahut bheer thee, islie bas stop ke pas vale kaiphe mein parhaee karnee paree. mainne puranee vyavastha hee rakhne ka phaisla kiya, islie mera phon plan phir se Echo Go hai. sham ko man-papa se phon par bat huee aur kaphee der tak idhar-udhar kee batein hotee rahin. soochna: Himalaya Kendra mein eintree ab Champa Gate se miltee hai. rat ka khana khud banaya aur vah ummeed se behtar bana."
     },
     {
      "role": "assistant",
@@ -2697,6 +2849,102 @@
    "valid_from": "2026-04-09",
    "valid_until": null,
    "value": "18000"
+  },
+  {
+   "attribute": "place",
+   "id": "k056",
+   "origin": "user",
+   "session": "s06",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Tarapuram",
+   "valid_from": "2026-03-13",
+   "valid_until": null,
+   "value": "Tarapuram"
+  },
+  {
+   "attribute": "place",
+   "id": "k057",
+   "origin": "user",
+   "session": "s14",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Bargad Tola",
+   "valid_from": "2026-04-07",
+   "valid_until": null,
+   "value": "Bargad Tola"
+  },
+  {
+   "attribute": "org",
+   "id": "k058",
+   "origin": "user",
+   "session": "s12",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Ganga Labs",
+   "valid_from": "2026-04-03",
+   "valid_until": null,
+   "value": "Ganga Labs"
+  },
+  {
+   "attribute": "org",
+   "id": "k059",
+   "origin": "user",
+   "session": "s18",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Balapur",
+   "valid_from": "2026-04-14",
+   "valid_until": null,
+   "value": "Balapur"
+  },
+  {
+   "attribute": "person",
+   "id": "k060",
+   "origin": "user",
+   "session": "s19",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Sudha Mehrotra",
+   "valid_from": "2026-04-17",
+   "valid_until": null,
+   "value": "Sudha Mehrotra"
+  },
+  {
+   "attribute": "person",
+   "id": "k061",
+   "origin": "user",
+   "session": "s30",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "sankhya siddhant",
+   "valid_from": "2026-05-09",
+   "valid_until": null,
+   "value": "sankhya siddhant"
+  },
+  {
+   "attribute": "venue",
+   "id": "k062",
+   "origin": "user",
+   "session": "s26",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Himalaya Kendra",
+   "valid_from": "2026-05-02",
+   "valid_until": null,
+   "value": "Himalaya Kendra"
+  },
+  {
+   "attribute": "venue",
+   "id": "k063",
+   "origin": "user",
+   "session": "s37",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Champa Gate",
+   "valid_from": "2026-05-22",
+   "valid_until": null,
+   "value": "Champa Gate"
   }
  ],
  "today": "2026-06-23",
