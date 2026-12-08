@@ -1379,7 +1379,7 @@
     "Aditya Group",
     "Gopalpur"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1417,7 +1417,7 @@
     "Neelam Joshirao",
     "madhyakalin itihas"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1455,7 +1455,7 @@
     "Godavari Hall",
     "Gulmohar Gate"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1493,7 +1493,7 @@
     "Padmakheda",
     "Kumhar Gali"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",

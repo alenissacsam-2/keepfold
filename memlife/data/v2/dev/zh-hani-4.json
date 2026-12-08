@@ -1380,7 +1380,7 @@
     "锦瑟厅",
     "桂花门"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1418,7 +1418,7 @@
     "曙光软件",
     "鹿鸣县"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1456,7 +1456,7 @@
     "云阳市",
     "红砖里"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1494,7 +1494,7 @@
     "郭怀瑾",
     "数论"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",

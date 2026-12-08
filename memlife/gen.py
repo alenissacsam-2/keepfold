@@ -1097,7 +1097,7 @@ class World:
                 L.fmt(r, f"hop_{kind}_q"),
                 [bridge, value],
                 [],
-                "recall_all",
+                "hop",
                 [self.evd("required", sa), self.evd("required", sb)],
                 after=a,
                 hop_sentences=[sent_a, sent_b],

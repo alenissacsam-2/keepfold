@@ -1379,7 +1379,7 @@
     "नीलकमल केंद्र",
     "बकुल गेट"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1417,7 +1417,7 @@
     "पद्मखेड़ा",
     "मोतीबाग रोड"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1455,7 +1455,7 @@
     "विकास तिवारकर",
     "मृदा विज्ञान"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1493,7 +1493,7 @@
     "सूर्योदय सिस्टम्स",
     "बालापुर"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",

@@ -1379,7 +1379,7 @@
     "ജോസഫ് കല്ലറക്കൽ",
     "മണ്ണ് ശാസ്ത്രം"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1417,7 +1417,7 @@
     "ഭാരതപ്പുഴ കേന്ദ്രം",
     "തെങ്ങ് ഗേറ്റ്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1455,7 +1455,7 @@
     "കൊടുമൺപാല",
     "ആൽത്തറ റോഡ്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1493,7 +1493,7 @@
     "നിള ഗ്രൂപ്പ്",
     "വെളിയത്ത്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",

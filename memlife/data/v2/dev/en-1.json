@@ -1379,7 +1379,7 @@
     "Marlow Pavilion",
     "Birch Gate"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1417,7 +1417,7 @@
     "Fenwick Bay",
     "Rookfield Lane"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1455,7 +1455,7 @@
     "Ardent Fold",
     "Dunmoor"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1493,7 +1493,7 @@
     "Beatrix Olander",
     "soil science"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",

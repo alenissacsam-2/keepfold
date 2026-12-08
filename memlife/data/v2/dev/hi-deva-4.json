@@ -1379,7 +1379,7 @@
     "सुधा मेहरोत्रा",
     "समुद्री पारिस्थितिकी"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1417,7 +1417,7 @@
     "हिमालय केंद्र",
     "चंपा गेट"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1455,7 +1455,7 @@
     "आदित्य ग्रुप",
     "बालापुर"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1493,7 +1493,7 @@
     "सरयूनगर",
     "पीपल चौक"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",

@@ -1379,7 +1379,7 @@
     "Imara Quist",
     "soil science"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1417,7 +1417,7 @@
     "Quorrel Systems",
     "Isling Park"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1455,7 +1455,7 @@
     "Dunmarrow",
     "Rookfield Lane"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1493,7 +1493,7 @@
     "Pennant Library",
     "Larkspur Gate"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",

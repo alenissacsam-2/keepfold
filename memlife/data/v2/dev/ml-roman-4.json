@@ -1379,7 +1379,7 @@
     "Kodumanpala",
     "Thoppinkara"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1417,7 +1417,7 @@
     "Sagara Tech",
     "Thiruvathirappuzha"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1455,7 +1455,7 @@
     "Lathika Variyath",
     "shabdashasthram"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1493,7 +1493,7 @@
     "Malayoram Hall",
     "Kanikkonna Gate"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",

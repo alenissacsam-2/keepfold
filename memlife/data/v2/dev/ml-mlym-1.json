@@ -1379,7 +1379,7 @@
     "ആറ്റുവഞ്ചി",
     "പുഴക്കര റോഡ്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1417,7 +1417,7 @@
     "പെരിയാർ ലൈബ്രറി",
     "പ്ലാവ് ഗേറ്റ്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1455,7 +1455,7 @@
     "ജോസഫ് കല്ലറക്കൽ",
     "സമുദ്ര പരിസ്ഥിതി"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1493,7 +1493,7 @@
     "കേരള വർക്സ്",
     "ചെറുപുഴ"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",

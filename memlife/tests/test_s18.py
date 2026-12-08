@@ -105,12 +105,12 @@ def test_s18_ids_follow_s17(worlds):
         ]
 
 
-def test_every_s18_question_uses_recall_all(worlds):
+def test_every_s18_question_uses_hop(worlds):
     for w in worlds:
         for q in w["questions"]:
             if q["stratum"] != "S18":
                 continue
-            assert q["rule"] == "recall_all" and RULES[q["rule"]] is RULES["recall_all"]
+            assert q["rule"] == "hop" and RULES["hop"] is not RULES["recall_all"]
             assert q["s11"] is False and q["forbidden"] == [] and len(q["required"]) == 2
             assert [e["role"] for e in q["evidence"]] == ["required", "required"]
             assert [e["string"] for e in q["evidence"]] == q["required"]
@@ -198,13 +198,21 @@ def test_s18_keys_are_only_where_planted(worlds):
 
 
 # ---- the rule ----------------------------------------------------------------------------------
-def test_recall_all_needs_both_facts_in_the_top_10():
-    q = {"id": "x", "stratum": "S18", "rule": "recall_all", "required": ["Kochi", "Kakkanad"],
+def test_hop_needs_fact_a_and_fact_b_in_the_top_10():
+    q = {"id": "x", "stratum": "S18", "rule": "hop", "required": ["Kochi", "Kakkanad"],
          "forbidden": []}  # fmt: skip
     served = lambda *texts: {"items": [{"text": t} for t in texts]}  # noqa: E731
     a, b = "My cousin lives in Kochi.", "The post office in Kochi is now at Kakkanad."
     assert score_record(q, served("filler", a, b))
-    assert not score_record(q, served("filler", a))  # the attribute is missing
+    assert score_record(q, served(b, "filler", a))  # either order
+    assert not score_record(q, served("filler", b))  # B alone holds both strings: no hop
+    assert not score_record(q, served("filler", a))  # the value is missing
+    assert not score_record(q, served("filler", b, "unrelated note"))  # B plus a stranger
     assert not score_record(q, served("filler", "nothing here"))
-    assert not score_record(q, served(*["x"] * 10, a, b))
+    assert not score_record(q, served(*["x"] * 10, a, b))  # past the top 10
+    assert not score_record(q, served(*["x"] * 9, a, b))  # B is the 11th
     assert not score_record(q, {"items": [], "error": "boom"})
+    qf = dict(q, forbidden=["Kerala"])
+    late = "Kerala"
+    assert not score_record(qf, served(late, a, b))  # forbidden above the better rank
+    assert score_record(qf, served(a, b, late))

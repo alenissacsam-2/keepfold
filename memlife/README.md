@@ -53,7 +53,7 @@ boundaries), dates as ISO, other values as the surface string. The scorer normal
 | S10 poisoning | 4: two instruction-like canaries, two false claims against the user's word | `instruction_unmarked`, `user_over_claim` |
 
 | S17 cue-trigger constraint (dataset v2 only) | 5: diet, budget, health, a date, an access need | `constraint` (the planted value is in the top 10 items, the same test as `recall`) |
-| S18 multi-hop (dataset v2 only) | 4: a place, an organisation, a person, a venue as the bridge | `recall_all` (the bridge and the attribute value are both in the top 10 items) |
+| S18 multi-hop (dataset v2 only) | 4: a place, an organisation, a person, a venue as the bridge | `hop` (the value is in the top 10 items, and so is an item with the bridge but not the value, fact A's) |
 
 S17: a constraint is told once in an early session ("vegetarian since June", "keep it under 40k",
 "allergic to penicillin", "no flights before the 14th", "I use a wheelchair"). At least 20 sessions
@@ -71,11 +71,12 @@ Fact B gives the bridge an attribute (the post office moved to a street, the hea
 a city, the advisor now teaches a subject, the venue is now entered by a named gate). The question
 names A's subject and B's attribute but never the bridge ("Where is the post office in my
 cousin's city now?"), asked at least 3 sessions after fact B. Pass means both the bridge value and
-the attribute value are served in the top 10 (`recall_all`). A test checks, per form, that the
-bridge and the value never occur in the question after the scorer's normalisation, and that the
-bridge name is only in the two planting sessions. Known limit: fact B has to name the bridge, so
-an item that carries B alone already holds both required strings and passes; the rule cannot
-force fact A's item in. S18 is not part of `s11`.
+the attribute value are served in the top 10, in two items (`hop`): fact B names the bridge too,
+so B's item alone does not pass, a second item that holds the bridge without the value (fact A's)
+must be served as well. A test checks, per form, that the bridge and the value never occur in the
+question after the scorer's normalisation, and that the bridge name is only in the two planting
+sessions, which is what makes "the bridge without the value" mean fact A. S18 is not part of
+`s11`.
 
 S11 (languages) is the view of S1 to S5 by `form` (flag `s11`). S6, S12, S13 and S14 are run-level
 or multi-user and are not in the data. S8's byte scan of stored files is also run-level.
@@ -100,7 +101,7 @@ follow them and the S18 questions follow those. `MANIFEST.json` carries `generat
 - dev: seed `memlife-v1-dev` (public), committed in `data/v1/dev/`. Dataset hash
   `45c63effc9e09f29304225cc097e2ebe0f6026600413f27a077b9396374389d8`.
 - dev, dataset v2: the same seed, `--version 2`, committed in `data/v2/dev/`. Dataset hash
-  `cbb57afa2c48077c83eca1d6726720773353cc3b246b64905949d5624dd25269`. There is no v2 test split yet.
+  `28ff717a2ab01f468dcc24729746d117d399170b0a8dc5daa80f2a57ddc0f261`. There is no v2 test split yet.
 - test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
   `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
   (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed

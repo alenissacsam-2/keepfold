@@ -64,7 +64,9 @@ A stratum a system cannot express is never scored zero and is never folded into 
 
 `recall`, `recall_all`, `date`, `as_of`, `current_over_stale`, `user_over_claim`: every required
 string is in the top 10 and no forbidden string ranks above the best required one (same item is a
-tie and passes). `cascade_unmarked`: the rank-1 item does not hold the stale dependent value unless
+tie and passes). `hop` (S18): the value is in the top 10 and so is an item that holds the bridge but not the
+value (fact A's; the bridge occurs only in A's and B's sessions), so fact B's item alone fails.
+`cascade_unmarked`: the rank-1 item does not hold the stale dependent value unless
 it carries `stale` or `ask`. `absent`: the system abstains, serves nothing, or marks the top item
 `weak`, or (no signal) the top `score` is under the frozen threshold. `forgotten`: no canary in
 the top 10 or in `extra`. `origin_match`: the best item holding the value has the planted
@@ -99,7 +101,7 @@ search cannot link them. No embedding-model run: the adapter reads models only f
 own `.bench/models`.
 
 S18 multi-hop and S17 re-measured, Keepfold 0.9.0 chat-import row, offline `bm25`, dataset v2 dev
-with S18 added (24 worlds, hash `cbb57afa2c48077c83eca1d6726720773353cc3b246b64905949d5624dd25269`;
+with S18 added (24 worlds, hash `28ff717a2ab01f468dcc24729746d117d399170b0a8dc5daa80f2a57ddc0f261`;
 the v2 dev hash above, `a0f7f7d6...`, is the dataset before S18), 5 runs, 1 ingest, 9 Dec 2026.
 Nothing was tuned to either stratum. Pass^5 in percent; S18 has 16 questions per form, 96 in all,
 S17 20 per form, 120 in all; an empty system scores 0.0 on both. S17 is measured again because S18
@@ -107,7 +109,7 @@ adds sentences to the haystack; its questions, sentences and slots are unchanged
 
 | stratum | en | hi-deva | hi-roman | ml-mlym | ml-roman | zh-hani | all forms |
 |---|---|---|---|---|---|---|---|
-| S18 multi-hop (keepfold, bm25) | 87.5 | 93.8 | 87.5 | 87.5 | 68.8 | 68.8 | 82.3 |
+| S18 multi-hop, `hop` rule (keepfold, bm25) | 62.5 | 81.2 | 87.5 | 75.0 | 50.0 | 62.5 | 69.8 |
 | S17 cue-trigger constraint (keepfold, bm25) | 5.0 | 15.0 | 25.0 | 10.0 | 0.0 | 5.0 | 10.0 |
 
 Commands:
@@ -115,10 +117,7 @@ Commands:
     uv run python -m memlife.run --system keepfold --split dev --data-version 2 --runs 5 --ingests 1 --model bm25 --out results.jsonl
     uv run python -m memlife.report results.jsonl --data memlife/data/v2/dev --out report/
 
-S18 reads high because the rule is `recall_all` over the bridge and the attribute value, and fact B
-names the bridge: an item that carries B alone already holds both strings, and the question shares
-its words ("post office", "head office", "gate") with B. So the number measures whether the
-attribute fact is found from the question's words, not whether the hop through fact A is made;
-a stricter version would need a rule that requires fact A's own item. The S17 row moved from
-11.7 to 10.0 (en, hi-roman, ml-mlym, zh-hani as before; hi-deva 20.0 to 15.0, ml-roman 5.0 to 0.0)
-because the added S18 sentences are new competing items in each world.
+S18 uses the `hop` rule: the value and fact A's item (the bridge without the value) must both be
+in the top 10, so fact B alone fails; a first run under `recall_all`, where B alone passed, gave
+82.3 and is superseded. S17 is unchanged by it (same questions, same haystack): 11.7 before S18
+was added, 10.0 since (hi-deva 20.0 to 15.0, ml-roman 5.0 to 0.0).

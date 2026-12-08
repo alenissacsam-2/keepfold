@@ -1379,7 +1379,7 @@
     "सुधा मेहरोत्रा",
     "मध्यकालीन इतिहास"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1417,7 +1417,7 @@
     "गोदावरी हॉल",
     "चंपा गेट"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1455,7 +1455,7 @@
     "मित्र एंटरप्राइज़ेज़",
     "धनौरा"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1493,7 +1493,7 @@
     "कृष्णपाड़ा",
     "कुम्हार गली"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",

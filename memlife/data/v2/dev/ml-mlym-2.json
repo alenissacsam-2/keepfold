@@ -1379,7 +1379,7 @@
     "ചന്ദ്രിക എന്റർപ്രൈസസ്",
     "കടമ്പനാട്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1417,7 +1417,7 @@
     "തീരദേശ കേന്ദ്രം",
     "ഇലഞ്ഞി ഗേറ്റ്"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
@@ -1455,7 +1455,7 @@
     "ജോസഫ് കല്ലറക്കൽ",
     "സമുദ്ര പരിസ്ഥിതി"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1493,7 +1493,7 @@
     "കൊടുമൺപാല",
     "തോപ്പിൻകര"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",

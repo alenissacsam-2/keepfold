@@ -1379,7 +1379,7 @@
     "Tarapuram",
     "Chandan Marg"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "place",
@@ -1417,7 +1417,7 @@
     "Ganga Labs",
     "Balapur"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "org",
@@ -1455,7 +1455,7 @@
     "Ravi Karnik",
     "samudri paristhitiki"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "person",
@@ -1493,7 +1493,7 @@
     "Sahyadri Bhavan",
     "Bakul Gate"
    ],
-   "rule": "recall_all",
+   "rule": "hop",
    "s11": false,
    "stratum": "S18",
    "sub": "venue",
