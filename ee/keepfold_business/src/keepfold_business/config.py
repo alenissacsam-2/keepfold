@@ -10,6 +10,7 @@ from keepfold import atomic
 
 FILE = "team.yaml"
 DEFAULT_PORT = 8443
+UNCLAIMED_DAYS = 90
 
 
 class ConfigError(ValueError):
@@ -56,9 +57,21 @@ def _check(c: TeamConfig) -> TeamConfig:
             raise ConfigError(f"team.yaml: {key} must be true or false")
     if min(c.token_ttl_days, c.session_idle_minutes, c.session_hours, c.max_body_bytes) < 1:
         raise ConfigError("team.yaml: ttl, session and body limits must be positive")
+    imp = c.extra.get("imports")  # not a field of its own: the one key lives in `extra`
+    days = imp.get("unclaimed_days", UNCLAIMED_DAYS) if isinstance(imp, dict) else UNCLAIMED_DAYS
+    if (imp is not None and not isinstance(imp, dict)) or isinstance(days, bool) or not (
+            isinstance(days, int) and 0 < days <= 365):
+        raise ConfigError("team.yaml: imports.unclaimed_days must be a whole number of days, "
+                          "1 to 365")
     from keepfold_business import webhooks
     webhooks.validate(c.webhooks)
     return c
+
+
+def unclaimed_days(c: TeamConfig) -> int:
+    """How long an import's unclaimed lines wait for their person (`imports.unclaimed_days`)."""
+    imp = c.extra.get("imports")
+    return imp.get("unclaimed_days", UNCLAIMED_DAYS) if isinstance(imp, dict) else UNCLAIMED_DAYS
 
 
 def from_dict(data: dict) -> TeamConfig:

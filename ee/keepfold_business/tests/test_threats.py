@@ -528,6 +528,7 @@ SYSTEM_ALLOWED: dict[str, set[str] | None] = {
     "keepfold_business.spaces": SPACES_SYSTEM,
     "keepfold_business.exports": {"space", "personal"},
     "keepfold_business.cascade": None,
+    "keepfold_business.teamimport": {"_system"},  # the import writer, over each target vault
     "keepfold_business.rootbackup": {"_ledger"},  # restore: the forget list applied to a new root
 }
 

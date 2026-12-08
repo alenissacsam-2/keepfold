@@ -1,0 +1,12 @@
+{"id": "m1", "memory": "Ann Rao prefers short standups; her Aadhaar is 2345 6789 0124", "user_id": "ann@firm.test", "project_id": "proj-eng", "categories": ["user_preferences"], "created_at": "2026-05-01T09:00:00Z"}
+{"id": "m2", "memory": "Ann pays for flights with the card 4111111111111111", "user_id": "ann@firm.test", "created_at": "2026-05-02T09:00:00Z"}
+{"id": "m3", "memory": "Bob reviews pull requests every morning", "user_id": "bob@firm.test", "project_id": "proj-eng", "created_at": "2026-05-03T09:00:00Z"}
+{"id": "m4", "memory": "Carol files invoices under PAN ABCPE1234F", "user_id": "carol", "created_at": "2026-05-04T09:00:00Z"}
+{"id": "m5", "memory": "Carol's passport number K1234567 is renewed in June", "user_id": "carol", "created_at": "2026-05-05T09:00:00Z"}
+{"id": "m6", "memory": "Carol prefers Kotlin over Java", "user_id": "carol", "created_at": "2026-05-06T09:00:00Z"}
+{"id": "m7", "memory": "Dave likes green tea", "user_id": "dave@old.test", "created_at": "2026-05-07T09:00:00Z"}
+{"id": "m8", "memory": "The build uses Gradle 8 with the Kotlin DSL", "project_id": "proj-eng", "created_at": "2026-05-08T09:00:00Z"}
+{"id": "m9", "memory": "Priya Nair is on sick leave after her surgery", "project_id": "proj-eng", "created_at": "2026-05-09T09:00:00Z"}
+{"id": "m10", "memory": "Carol Das got a final warning in her performance review", "user_id": "carol", "project_id": "proj-eng", "created_at": "2026-05-10T09:00:00Z"}
+{"id": "m11", "memory": "Ann takes allergy tablets", "user_id": "ann@firm.test", "project_id": "proj-eng", "categories": ["health"], "created_at": "2026-05-11T09:00:00Z"}
+{"id": "m12", "memory": "Standups are at half past nine", "user_id": "bob@firm.test", "project_id": "proj-eng", "created_at": "2026-05-12T09:00:00Z"}
