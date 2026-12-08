@@ -7,7 +7,8 @@ Per 50k pages: 30k notes, 8k resources, 6k chat pages, 3k concept pages in 40 do
 domain pages count among them), 2k mistakes, 1k people and journal days; and about two events a
 page (100k) dated over two years. Text is the 4,000 word VOCAB (the same as bench_scale's) drawn
 Zipf; concepts, links and the events' targets follow preferential attachment, so the graph has
-hubs and bridges. Pages go through `Vault.create_note`; events are built in the shape
+hubs and bridges. Pages are written as `Vault.create_note` writes them (a test checks the
+bytes) but without its clash checks; planted pages go through it. Events are built in the shape
 `EventLog.append` stamps and written through the vault's atomic writer, one file per (month,
 session), because `append` mints random ULIDs, fsyncs per event and reads the device's key file.
 
@@ -298,6 +299,8 @@ def generate(root: Path, pages: int, seed: int = 1, plant: Path | None = None,
              events_per_page: float = 2.0) -> dict:
     """Write the vault under `root` (an existing or new folder; no page id may clash). Returns
     {counts, planted, events, bytes, notes (note ids, for a bench to edit)}."""
+    if (root / ".keepfold").exists():  # its state is deleted below: never run over a real vault
+        raise ValueError(f"{root} holds a vault's .keepfold; generate only builds new bench vaults")
     n = counts(pages)
     root.mkdir(parents=True, exist_ok=True)
     g = Gen(root, seed)

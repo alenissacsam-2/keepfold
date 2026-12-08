@@ -103,6 +103,14 @@ def test_the_graph_has_hubs(built):
     assert deg and max(deg.values()) >= 1.5 * (sum(deg.values()) / len(deg))
 
 
+def test_it_refuses_a_folder_that_holds_a_vault(gen, tmp_path):
+    (tmp_path / ".keepfold").mkdir()
+    (tmp_path / ".keepfold" / "keep.txt").write_text("x")
+    with pytest.raises(ValueError):
+        gen.generate(tmp_path, 10)
+    assert (tmp_path / ".keepfold" / "keep.txt").exists()
+
+
 def test_page_text_is_what_create_note_writes(gen, tmp_path):
     v = Vault(tmp_path / "v")
     fields = {"title": "Abc def", "kind": "note", "date": "2025-01-02",
