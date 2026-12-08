@@ -172,7 +172,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     browse = root / ".keepfold" / "browse"
     git, gitignore = root / ".git", root / ".gitignore"
     kf = root / ".keepfold"
-    skip_dirs = {kf / "backups", browse / "chat", kf / "vectors",  # vectors: f16 search caches
+    skip_dirs = {kf / "backups", browse / "chat", kf / "vectors",  # vectors: f32 search caches
                  *(() if private else (git, browse, root / PRIVATE_BROWSE_DIR))}
     every = _dbs(root)
     # search caches, never zipped: a live SQLite file plus its WAL is no consistent copy, and a

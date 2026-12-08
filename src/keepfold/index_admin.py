@@ -2,7 +2,7 @@
 `keepfold index rebuild` (the H2 rebuild command) and the `compact` request a forget or a
 rebuild sends to a brain running in another process.
 
-The store (`.keepfold/index.db`) and the vector files (`.keepfold/vectors/*.f16`) are disposable
+The store (`.keepfold/index.db`) and the vector files (`.keepfold/vectors/*.f32`) are disposable
 caches: Markdown pages and JSONL events are the truth, so deleting a cache loses nothing the next
 build does not bring back. Nothing here writes a Markdown or JSONL file. Logs name exception
 types and counts, never note text."""
@@ -38,7 +38,7 @@ def brain_compact(root: Path) -> None:
 def rebuild(vault: Vault, vectors: bool = False) -> dict:
     """The search index store deleted (the file, its -wal and -shm, quarantined copies, an old
     index-snapshot.json) and built again from the pages: {"pages": how many it holds}. With
-    `vectors` the float16 vector files too, made again from vectors.db (no model is needed or
+    `vectors` the float32 vector files too, made again from vectors.db (no model is needed or
     downloaded): {"vectors": the files made again}. VaultError when a file stays because another
     program holds it open."""
     from keepfold import semantic
@@ -65,7 +65,7 @@ def rebuild(vault: Vault, vectors: bool = False) -> dict:
 
 
 def _rebuild_vectors(vault: Vault) -> int:
-    """Each vector store's float16 file deleted and made again from its vectors.db; how many."""
+    """Each vector store's float32 file deleted and made again from its vectors.db; how many."""
     from keepfold import semantic, vecmap, vecstore
 
     n = 0
@@ -74,7 +74,7 @@ def _rebuild_vectors(vault: Vault) -> int:
         with closing(vecstore.connect(p, create=False)) as con:
             row = con.execute("SELECT dim FROM mat").fetchone() if con.execute(
                 "SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone() else None
-        for f in d.glob(f"{p.stem}-*.f16"):
+        for f in [*d.glob(f"{p.stem}-*{vecmap.SUFFIX}"), *d.glob(f"{p.stem}-*.f16")]:
             vecmap._unlink(f)  # one a program maps stays (doctor lists it); sync copes
         if row:
             vecmap.Matrix.open(p, row[0]).sync()  # built whole, from vectors.db

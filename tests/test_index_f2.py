@@ -34,7 +34,7 @@ PHRASE = "zqxforgetphrase"
 
 def _raw(root: Path) -> dict[str, int]:
     """File -> how many times PHRASE sits in its bytes, for every file of the cache registry:
-    index.db, its -wal and -shm, index.db.bad-*, vectors/*.f16."""
+    index.db, its -wal and -shm, index.db.bad-*, vectors/*.f32 and *.f16."""
     return {p.name: p.read_bytes().lower().count(PHRASE.encode())
             for p in forget.cache_files(root)}
 
@@ -128,7 +128,7 @@ def test_forget_scrubs_store_and_vectors_with_live_brain(root, monkeypatch):
     index.db, its -wal, a quarantined copy or a vector file (A2)."""
     v, idx = _forget_setup(root, monkeypatch)
     kf = root / ".keepfold"
-    assert list((kf / "vectors").glob("*.f16")), "the vector map was built"
+    assert list((kf / "vectors").glob("*.f32")), "the vector map was built"
     assert sum(_raw(root).values()) > 0, "the store holds the phrase before the forget"
     (kf / "index.db.bad-1700000000").write_bytes(
         (kf / "index.db").read_bytes() + f" {PHRASE}".encode())  # a quarantined copy
@@ -236,12 +236,13 @@ def test_doctor_deep_and_leftovers(root, monkeypatch):
     v, idx = _forget_setup(root, monkeypatch)
     kf = root / ".keepfold"
     (kf / "index.db.bad-1700000000").write_bytes(b"x")
-    (kf / "vectors" / "vectors-77.f16").write_bytes(b"\0\0")  # a generation no store uses
+    (kf / "vectors" / "vectors-77.f16").write_bytes(b"\0\0")  # an old-layout file
+    (kf / "vectors" / "vectors-77.f32").write_bytes(b"\0\0")  # a generation no store uses
     rows = doctor.check_index_store(root, deep=True)
     names = {r[1]: r for r in rows}
     assert names["Search index integrity"][0] == "PASS"
     assert names["Copies of a damaged search index"][0] == "WARN"
     assert names["Old vector files"][0] == "WARN" and "vectors-77.f16" in names[
-        "Old vector files"][2]
+        "Old vector files"][2] and "vectors-77.f32" in names["Old vector files"][2]
     res = CliRunner().invoke(app, ["doctor", "--deep", "--vault", str(root)])
     assert "Search index store" in res.output and "Search index integrity" in res.output

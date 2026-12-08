@@ -29,7 +29,7 @@ Where a page's or line's text can sit, and how a forget clears it:
   (index.db.bad-*) is deleted. A brain of another process is asked to let go of the file first
   (the `compact` op). A file that cannot be scrubbed is deleted and built again;
 - vectors (.keepfold/vectors.db, and each other search model's copy of it): the rows of pages
-  that went or changed (`semantic.prune`), zeroed in each float16 file (.keepfold/vectors/*.f16)
+  that went or changed (`semantic.prune`), zeroed in each float32 file (.keepfold/vectors/*.f32)
   too, which is then copied without its dead rows (`vecmap.Matrix.compact`);
   the old .npz the store was read from is deleted when it holds such a row;
 - the night ledger (.keepfold/night.sqlite): a forgotten page's rows, and its chats' rows,
@@ -98,10 +98,11 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 UNSWEPT = ("watch-files.json",)
 # The cache registry (R71 H2): the disposable caches under .keepfold/ that hold text or vectors of
 # pages, as patterns. `_finish` scrubs each in place (the store and its WAL through `_scrub_store`,
-# a quarantined copy deleted, the float16 files zeroed by `semantic.prune` and compacted by
+# a quarantined copy deleted, the float32 files zeroed by `semantic.prune` and compacted by
 # `_compact_vectors`); `keepfold index rebuild` brings them back. A test reads the raw bytes of
 # every file `cache_files` lists after a forget.
-CACHES = ("index.db", "index.db-wal", "index.db-shm", "index.db.bad-*", "vectors/*.f16")
+CACHES = ("index.db", "index.db-wal", "index.db-shm", "index.db.bad-*", "vectors/*.f32",
+          "vectors/*.f16")  # .f16: the old layout, a file a crash left
 SWEEP_LOCK = ".keepfold/redact-sweep.lock"  # `sweep_synced`: one sweep at a time per vault
 APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids applied here}
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
@@ -970,7 +971,7 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     if mark and (ids := tombstone.PENDING.pop(vault.root, None)):  # its sweep ended: applied
         mark_applied(vault, ids)
     out = {"index_store": int(store is not None and left == 0),
-           "vectors": semantic.prune(vault)}  # zeroes the float16 rows; VACUUM: its own DB lock
+           "vectors": semantic.prune(vault)}  # zeroes the float32 rows; VACUUM: its own DB lock
     out["vectors"] += _compact_vectors(vault)  # copied without the dead rows, the old file gone
     out["compacted"] = sum(_compact(p) for p in _stores(vault.root, DBS))
     out["damaged"] = sum(vault.remove(p) for p in quarantine.found(vault.root))
@@ -1076,7 +1077,7 @@ def _compact(path: Path) -> bool:
 
 
 def _compact_vectors(vault: Vault) -> int:
-    """Each vector store's float16 file copied without its dead rows (`prune` zeroed the rows
+    """Each vector store's float32 file copied without its dead rows (`prune` zeroed the rows
     of the pages that went), so the old generation, and with it every zeroed row, is deleted;
     the old file stays (`keepfold doctor` lists it) while a program of another process maps it.
     Dead rows that went."""

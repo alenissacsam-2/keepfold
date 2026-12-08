@@ -490,6 +490,18 @@ def test_refuses_what_it_cannot_forget(root):
             forget.forget(v, bad)
 
 
+def test_the_cache_registry_covers_the_mapped_vector_files(root):
+    """A forget sweeps `vectors/*.f32` (the map) and `*.f16` (an old-layout file a crash left):
+    `cache_files` lists both, and a test that reads their bytes covers them."""
+    d = root / ".keepfold" / "vectors"
+    d.mkdir(parents=True, exist_ok=True)
+    for name in ("vectors-3.f32", "vectors-embeddinggemma-2-1.f32", "vectors-2.f16", "x.txt"):
+        (d / name).write_bytes(b"x")
+    got = {p.name for p in forget.cache_files(root)}
+    assert {"vectors-3.f32", "vectors-embeddinggemma-2-1.f32", "vectors-2.f16"} <= got
+    assert "x.txt" not in got
+
+
 def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatch):
     """SEARCH4c: a page's rows in another search model's store (vectors-embeddinggemma-2.db)
     go with the fast store's, and that store is compacted too, so no copy keeps its id."""

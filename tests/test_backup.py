@@ -58,7 +58,7 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
     kf = root / ".keepfold"
     kf.mkdir(exist_ok=True)
     caches = ["index.db", "index.db-wal", "index.db-shm", "index.db.bad-1700000000",
-              "index-snapshot.json", "vectors/fast-1.f16"]
+              "index-snapshot.json", "vectors/fast-1.f16", "vectors/fast-1.f32"]
     for name in caches:
         (kf / name).parent.mkdir(exist_ok=True)
         (kf / name).write_bytes(b"cache")
@@ -68,8 +68,8 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
     with zipfile.ZipFile(zp) as z:
         names = set(z.namelist())
     assert pages <= names
-    assert not [n for n in names if n.startswith(".keepfold/vectors/") or n.endswith(".f16")
-                or n.removeprefix(".keepfold/") in caches]
+    assert not [n for n in names if n.startswith(".keepfold/vectors/")
+                or n.endswith((".f16", ".f32")) or n.removeprefix(".keepfold/") in caches]
     assert not [n for n in names if n.startswith(".keepfold/index")]
     backup.restore(zp, out)
     assert {p.relative_to(out).as_posix() for p in out.rglob("*.md")} == pages

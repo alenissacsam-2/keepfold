@@ -580,7 +580,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
 @index_app.command("rebuild")
 @_errors
 def index_rebuild(vault: VaultOpt = None, vectors: Annotated[bool, typer.Option(
-        "--vectors", help="Also delete the float16 vector files (.keepfold/vectors/*.f16) and "
+        "--vectors", help="Also delete the float32 vector files (.keepfold/vectors/*.f32) and "
         "make them again from vectors.db (no model is needed).")] = False) -> None:
     """Delete the search index file (index.db, its -wal and -shm, quarantined copies, an old JSON
     snapshot) and build it again from your pages. The index is a cache: your pages and events are
