@@ -1,5 +1,5 @@
-"""R22: SCIM 2.0 provisioning (`/scim/v2/*`, scim.py) over the gate world (members a and b, an admin,
-an `hr` space), with the request shapes Entra ID and Okta send."""
+"""R22: SCIM 2.0 provisioning (`/scim/v2/*`, scim.py) over the gate world (members a and b, an
+admin, an `hr` space), with the request shapes Entra ID and Okta send."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def is_error(r, status, scim_type=None):
     return j
 
 
-# ---- auth ----------------------------------------------------------------------------------------
+# ---- auth -----------
 
 def test_no_token_bad_token_revoked_expired_killed_and_member_tokens_are_401(s):
     fake = "kfs_" + secrets.token_urlsafe(32)
@@ -153,7 +153,7 @@ def test_static_documents_say_what_is_supported(s):
     is_error(call(s, "POST", "/Bulk", {}), 501)
 
 
-# ---- Entra ID ------------------------------------------------------------------------------------
+# ---- Entra ID -----------
 
 ENTRA_USER = {
     "schemas": [USER, "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"],
@@ -171,8 +171,8 @@ def test_entra_flow_user_and_group_lifecycle(s):
     assert r.status_code == 200 and r.json()["totalResults"] == 0
     assert r.json()["schemas"] == [scim.S_LIST]
     u = call(s, "POST", "/Users", ENTRA_USER)
-    assert u.status_code == 201 and u.headers["location"].endswith(f"/scim/v2/Users/{u.json()['id']}")
     doc = u.json()
+    assert u.status_code == 201 and u.headers["location"].endswith(f"/scim/v2/Users/{doc['id']}")
     uid = doc["id"]
     row = s.st.users_get(uid)
     assert row["email"] == "ann.lee@firm.test" and row["role"] == "member"  # `roles` is ignored
@@ -218,7 +218,7 @@ def test_entra_flow_user_and_group_lifecycle(s):
     assert s.st.users_get(uid)["status"] == "disabled"
 
 
-# ---- Okta ----------------------------------------------------------------------------------------
+# ---- Okta -----------
 
 def test_okta_flow_path_less_ops_and_group_pushes(s):
     r = call(s, "GET", '/Users?filter=userName eq "kim@firm.test"&startIndex=1&count=100')
@@ -259,7 +259,7 @@ def test_okta_flow_path_less_ops_and_group_pushes(s):
     assert call(s, "DELETE", f"/Groups/{g['id']}").status_code == 204
 
 
-# ---- users: errors, ownership ----------------------------------------------------------------------
+# ---- users: errors, ownership -----------
 
 def test_conflicts_mutability_and_bad_values(s):
     make_user(s, "dup@firm.test")
@@ -271,8 +271,8 @@ def test_conflicts_mutability_and_bad_values(s):
              "mutability")
     is_error(patch(s, f"/Users/{uid}", [{"op": "replace", "path": "meta", "value": {}}]), 400,
              "mutability")
-    is_error(call(s, "PUT", f"/Users/{uid}", {"userName": "other@firm.test", "id": "u-" + "0" * 26}),
-             400, "mutability")
+    is_error(call(s, "PUT", f"/Users/{uid}", {"userName": "other@firm.test",
+                                              "id": "u-" + "0" * 26}), 400, "mutability")
     is_error(patch(s, f"/Users/{uid}", [{"op": "replace", "path": "userName",
                                          "value": "dup@firm.test"}]), 409, "uniqueness")
     for ops, kind in (([{"op": "replace", "path": "roles", "value": "admin"}], "noTarget"),
@@ -317,7 +317,7 @@ def test_every_error_is_scim_shaped_and_never_holds_the_token(s):
         assert r.json()["schemas"] == [scim.S_ERROR] and s.raw not in r.text, (method, path)
 
 
-# ---- deprovisioning --------------------------------------------------------------------------------
+# ---- deprovisioning -----------
 
 def deprovision_checks(s, uid, token):
     row = s.st.users_get(uid)
@@ -384,7 +384,7 @@ def test_deprovisioning_a_person_who_never_signed_in_has_no_export(s):
     assert rec["meta"]["export"] is False and s.st.users_get(uid)["status"] == "disabled"
 
 
-# ---- groups ----------------------------------------------------------------------------------------
+# ---- groups -----------
 
 def test_scim_sees_only_its_own_groups(s):
     local = s.st.groups_add("Local team", "cli")
@@ -464,7 +464,7 @@ def test_group_member_checks_and_the_1000_cap(s):
     assert next(g for g in s.st.groups_list() if g["id"] == gid)["members"] == 0
 
 
-# ---- the filter ------------------------------------------------------------------------------------
+# ---- the filter -----------
 
 def test_filters_are_case_insensitive_for_username_and_injection_proof(s):
     ann = make_user(s, "ann@firm.test")["id"]
@@ -506,7 +506,7 @@ def test_property_a_filter_in_the_grammar_round_trips(value, attr, op):
     assert scim.parse_filter(f'{attr} {op} "{quoted}"', scim.USER_ATTRS) == (attr.lower(), value)
 
 
-# ---- the token tools -------------------------------------------------------------------------------
+# ---- the token tools -----------
 
 def test_scim_cli_issue_list_revoke(s):
     run = lambda *a: CliRunner().invoke(cli_app, [*a, "--root", str(s.root)])  # noqa: E731
@@ -561,7 +561,7 @@ def test_the_admin_routes_issue_list_and_revoke(s):
     assert [r["actor"] for r in actions(s, "scim.token.issue")][0] == s.ids["admin"]
 
 
-# ---- audit and compatibility -----------------------------------------------------------------------
+# ---- audit and compatibility -----------
 
 def test_every_scim_action_is_audited_with_ids_and_counts_only(s):
     uid = make_user(s, "aud@firm.test", displayName="Secret Name")["id"]
