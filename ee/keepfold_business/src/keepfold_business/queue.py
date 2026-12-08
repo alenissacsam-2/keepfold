@@ -229,7 +229,10 @@ def _read_rec(path: str, key: tuple) -> dict | None:
     (mtime, size, file id) and read again only when the stat changes; every write below drops its
     entry. The returned dict IS the cached one: read it, never mutate it (`_load` copies).
     shortcut: another process rewriting a record to the same size inside one clock tick, with a
-    reused file id, would be missed; a per-record version in the file name if that ever shows."""
+    reused file id (on Windows the id is always 0), would be missed. Today every writer runs in
+    the server process (web routes, hooks), and its writes drop the entry. Add a per-record
+    version in the file name if a second writer process ever appears. A racy-mtime guard would
+    stop caching the records a burst of proposals has just written."""
     if (hit := _raw.get(path)) and hit[0] == key:
         return hit[1]
     try:

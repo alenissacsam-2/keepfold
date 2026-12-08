@@ -1,4 +1,4 @@
-"""Dataset v2 and S17, the cue-trigger constraint stratum."""
+"""Dataset v2 and S17, the cue-trigger constraint stratum (v2 also carries S18, see test_s18)."""
 
 import json
 import re
@@ -12,6 +12,7 @@ import pytest
 from memlife import gen, textnorm, translit
 from memlife.score import RULES, score_record
 from memlife.templates import load
+from memlife.tests.test_s18 import strip_s18
 
 ROOT = Path(__file__).resolve().parents[2]
 V2_DEV = ROOT / "memlife" / "data" / "v2" / "dev"
@@ -104,7 +105,7 @@ def test_v1_parts_of_a_v2_world_are_v1(worlds):
     for w in worlds:
         k = int(w["world_id"].rsplit("-", 1)[1])
         v1 = gen.World(gen.DEV_SEED, w["form"], k).to_json()
-        assert strip_s17(w) == v1, w["world_id"]
+        assert strip_s17(strip_s18(w)) == v1, w["world_id"]
 
 
 # ---- the questions -----------------------------------------------------------------------------
@@ -115,7 +116,7 @@ def test_s17_counts(worlds):
         assert {q["sub"] for q in qs} == KINDS and len(qs) == 5
         per_form[w["form"]] += len(qs)
         per_kind.update((w["form"], q["sub"]) for q in qs)
-        assert len(w["questions"]) == 42 + 5
+        assert len(w["questions"]) == 42 + 5 + 4  # S18 adds four
     assert per_form == {f: 20 for f in gen.FORMS} and sum(per_form.values()) >= 96
     assert all(per_kind[f, k] == 4 for f in gen.FORMS for k in KINDS)
 

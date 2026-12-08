@@ -8,8 +8,10 @@ import copy
 import importlib
 import json
 import os
+import random
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -557,3 +559,43 @@ def test_a_mutated_export_never_raises_and_keeps_the_accounting(which: int, step
 @given(st.binary(max_size=1500), st.sampled_from(["x.json", "memories.jsonl"]))
 def test_any_bytes_never_raise(data: bytes, name: str) -> None:
     check_any(data, name)
+
+
+def test_a_hostile_chain_of_20000_versions_under_one_root_reads_fast(tmp_path: Path) -> None:
+    order = list(range(1, 20001))
+    random.Random(7).shuffle(order)
+    items = [{"id": f"v{v}", "memory": f"version {v}", "rootMemoryId": "root", "version": v}
+             for v in order]
+    start = time.perf_counter()
+    recs, rep = read_obj(tmp_path, memories(*items))
+    assert time.perf_counter() - start < 5
+    balanced(rep)
+    live = [r for r in recs if r.status == "live"]
+    assert [r.source_id for r in live] == ["v20000"]
+    assert sum(r.status == "past" for r in recs) == 19999
+
+
+def test_a_version_tie_under_one_root_takes_the_highest_index_among_the_highest_lower(
+        tmp_path: Path) -> None:
+    # by hand: d (v3) follows c, the later of the two v2s, not b; b and c follow a (v1)
+    items = [{"id": "a", "memory": "a", "rootMemoryId": "r", "version": 1},
+             {"id": "b", "memory": "b", "rootMemoryId": "r", "version": 2},
+             {"id": "c", "memory": "c", "rootMemoryId": "r", "version": 2},
+             {"id": "d", "memory": "d", "rootMemoryId": "r", "version": 3}]
+    recs, _ = read_obj(tmp_path, memories(*items))
+    c = by_id(recs)
+    assert [c[i].supersedes for i in ("a", "b", "c", "d")] == ["", "a", "a", "c"]
+
+
+def test_3000_links_from_one_claim_are_capped_and_fast(tmp_path: Path) -> None:
+    nodes = [{"id": "claim", "memory": "the claim"}]
+    nodes += [{"id": f"t{i}", "memory": f"target {i}"} for i in range(3000)]
+    edges = [{"source": "claim", "target": f"t{i}", "type": "extends"} for i in range(3000)]
+    p = tmp_path / "graph.json"
+    p.write_text(json.dumps({"nodes": nodes, "edges": edges}), encoding="utf-8")
+    start = time.perf_counter()
+    recs = list(mem_supermemory.read(p, Report()))
+    assert time.perf_counter() - start < 5
+    claim = by_id(recs)["claim"]
+    assert 0 < len(claim.links) <= memrec.MAX_LINKS
+    assert len(claim.links) == memrec.MAX_LINKS

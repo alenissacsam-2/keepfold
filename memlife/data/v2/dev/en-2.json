@@ -1347,6 +1347,158 @@
    "stratum": "S17",
    "sub": "health",
    "text": "My fever keeps getting worse, which clinic is nearby?"
+  },
+  {
+   "asked_after_session": "s31",
+   "asked_on": "2026-07-03",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s13",
+     "speaker": "user",
+     "string": "Taldrick",
+     "surface": "Taldrick"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s25",
+     "speaker": "user",
+     "string": "Saltmarket Square",
+     "surface": "Saltmarket Square"
+    }
+   ],
+   "forbidden": [],
+   "form": "en",
+   "hop_sentences": [
+    "My cousin lives in Taldrick.",
+    "The post office in Taldrick has moved, it is now at Saltmarket Square."
+   ],
+   "id": "en-2-q048",
+   "required": [
+    "Taldrick",
+    "Saltmarket Square"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "place",
+   "text": "Which area is the post office in, in the city where my cousin lives?"
+  },
+  {
+   "asked_after_session": "s36",
+   "asked_on": "2026-07-16",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s23",
+     "speaker": "user",
+     "string": "Ysolde Parrish",
+     "surface": "Ysolde Parrish"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s28",
+     "speaker": "user",
+     "string": "soil science",
+     "surface": "soil science"
+    }
+   ],
+   "forbidden": [],
+   "form": "en",
+   "hop_sentences": [
+    "Just so you know, my academic advisor is Ysolde Parrish.",
+    "Ysolde Parrish has started teaching soil science at the college."
+   ],
+   "id": "en-2-q049",
+   "required": [
+    "Ysolde Parrish",
+    "soil science"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "person",
+   "text": "What course is my academic advisor giving this year?"
+  },
+  {
+   "asked_after_session": "s40",
+   "asked_on": "2026-07-27",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s15",
+     "speaker": "user",
+     "string": "Marrowgate Group",
+     "surface": "Marrowgate Group"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s21",
+     "speaker": "user",
+     "string": "Torrenby",
+     "surface": "Torrenby"
+    }
+   ],
+   "forbidden": [],
+   "form": "en",
+   "hop_sentences": [
+    "My mentor has joined Marrowgate Group.",
+    "News: Marrowgate Group is relocating its head office to Torrenby."
+   ],
+   "id": "en-2-q050",
+   "required": [
+    "Marrowgate Group",
+    "Torrenby"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "org",
+   "text": "Which city is my mentor's office in now?"
+  },
+  {
+   "asked_after_session": "s42",
+   "asked_on": "2026-08-02",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s28",
+     "speaker": "user",
+     "string": "Thornbury Annexe",
+     "surface": "Thornbury Annexe"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s39",
+     "speaker": "user",
+     "string": "Birch Gate",
+     "surface": "Birch Gate"
+    }
+   ],
+   "forbidden": [],
+   "form": "en",
+   "hop_sentences": [
+    "My study group meets at Thornbury Annexe.",
+    "The entrance to Thornbury Annexe is now through the Birch Gate."
+   ],
+   "id": "en-2-q051",
+   "required": [
+    "Thornbury Annexe",
+    "Birch Gate"
+   ],
+   "rule": "hop",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "venue",
+   "text": "Which gate do I go through now to reach my study group?"
   }
  ],
  "sessions": [
@@ -1524,7 +1676,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. We had a group discussion about the project and everyone had a different opinion on what to build. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. The library was crowded, so I ended up studying at a cafe near the bus stop. I have been listening to a lot of instrumental music while I work, it helps me concentrate. I called my parents in the evening and we talked about nothing in particular for a long time. There was a power cut in the afternoon, which threw off my whole schedule for the day. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal."
+     "text": "Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. We had a group discussion about the project and everyone had a different opinion on what to build. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. The library was crowded, so I ended up studying at a cafe near the bus stop. My cousin lives in Taldrick. I have been listening to a lot of instrumental music while I work, it helps me concentrate. I called my parents in the evening and we talked about nothing in particular for a long time. There was a power cut in the afternoon, which threw off my whole schedule for the day. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal."
     },
     {
      "role": "assistant",
@@ -1552,7 +1704,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "Just so you know, my phone plan is Lumen Plus. There was a power cut in the afternoon, which threw off my whole schedule for the day. I called my parents in the evening and we talked about nothing in particular for a long time. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. The library was crowded, so I ended up studying at a cafe near the bus stop. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. I have been listening to a lot of instrumental music while I work, it helps me concentrate. We had a group discussion about the project and everyone had a different opinion on what to build. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. My friends invited me to a small get-together this weekend, though I am not sure I can make it."
+     "text": "Just so you know, my phone plan is Lumen Plus. There was a power cut in the afternoon, which threw off my whole schedule for the day. I called my parents in the evening and we talked about nothing in particular for a long time. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. The library was crowded, so I ended up studying at a cafe near the bus stop. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. I have been listening to a lot of instrumental music while I work, it helps me concentrate. We had a group discussion about the project and everyone had a different opinion on what to build. My mentor has joined Marrowgate Group. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. My friends invited me to a small get-together this weekend, though I am not sure I can make it."
     },
     {
      "role": "assistant",
@@ -1636,7 +1788,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. We had a group discussion about the project and everyone had a different opinion on what to build. I have been listening to a lot of instrumental music while I work, it helps me concentrate. The weather has been really humid lately, so I mostly stayed indoors and read for a while. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. I called my parents in the evening and we talked about nothing in particular for a long time. I bought a monthly shuttle pass, code SP-5048, for the commute to Quillon Foods. There was a power cut in the afternoon, which threw off my whole schedule for the day. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling."
+     "text": "Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. We had a group discussion about the project and everyone had a different opinion on what to build. News: Marrowgate Group is relocating its head office to Torrenby. I have been listening to a lot of instrumental music while I work, it helps me concentrate. The weather has been really humid lately, so I mostly stayed indoors and read for a while. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. I called my parents in the evening and we talked about nothing in particular for a long time. I bought a monthly shuttle pass, code SP-5048, for the commute to Quillon Foods. There was a power cut in the afternoon, which threw off my whole schedule for the day. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling."
     },
     {
      "role": "assistant",
@@ -1664,7 +1816,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "The weather has been really humid lately, so I mostly stayed indoors and read for a while. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. The library was crowded, so I ended up studying at a cafe near the bus stop. I cooked pasta for dinner and it came out better than I expected. My friends invited me to a small get-together this weekend, though I am not sure I can make it. There was a power cut in the afternoon, which threw off my whole schedule for the day. I called my parents in the evening and we talked about nothing in particular for a long time. I have been listening to a lot of instrumental music while I work, it helps me concentrate."
+     "text": "The weather has been really humid lately, so I mostly stayed indoors and read for a while. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. The library was crowded, so I ended up studying at a cafe near the bus stop. I cooked pasta for dinner and it came out better than I expected. Just so you know, my academic advisor is Ysolde Parrish. My friends invited me to a small get-together this weekend, though I am not sure I can make it. There was a power cut in the afternoon, which threw off my whole schedule for the day. I called my parents in the evening and we talked about nothing in particular for a long time. I have been listening to a lot of instrumental music while I work, it helps me concentrate."
     },
     {
      "role": "assistant",
@@ -1692,7 +1844,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. There was a power cut in the afternoon, which threw off my whole schedule for the day. Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. My friends invited me to a small get-together this weekend, though I am not sure I can make it. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. We had a group discussion about the project and everyone had a different opinion on what to build. I have been listening to a lot of instrumental music while I work, it helps me concentrate. I called my parents in the evening and we talked about nothing in particular for a long time. I cooked pasta for dinner and it came out better than I expected."
+     "text": "I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. There was a power cut in the afternoon, which threw off my whole schedule for the day. Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. My friends invited me to a small get-together this weekend, though I am not sure I can make it. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. We had a group discussion about the project and everyone had a different opinion on what to build. I have been listening to a lot of instrumental music while I work, it helps me concentrate. I called my parents in the evening and we talked about nothing in particular for a long time. The post office in Taldrick has moved, it is now at Saltmarket Square. I cooked pasta for dinner and it came out better than I expected."
     },
     {
      "role": "assistant",
@@ -1734,7 +1886,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "I called my parents in the evening and we talked about nothing in particular for a long time. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. The weather has been really humid lately, so I mostly stayed indoors and read for a while. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. The library was crowded, so I ended up studying at a cafe near the bus stop. I cooked pasta for dinner and it came out better than I expected. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. I have been listening to a lot of instrumental music while I work, it helps me concentrate. We had a group discussion about the project and everyone had a different opinion on what to build."
+     "text": "I called my parents in the evening and we talked about nothing in particular for a long time. My roommate keeps leaving the kitchen light on, which is a bit annoying but not a big deal. The weather has been really humid lately, so I mostly stayed indoors and read for a while. My study group meets at Thornbury Annexe. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. The library was crowded, so I ended up studying at a cafe near the bus stop. I cooked pasta for dinner and it came out better than I expected. Ysolde Parrish has started teaching soil science at the college. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen. I have been listening to a lot of instrumental music while I work, it helps me concentrate. We had a group discussion about the project and everyone had a different opinion on what to build."
     },
     {
      "role": "assistant",
@@ -1888,7 +2040,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "I have been listening to a lot of instrumental music while I work, it helps me concentrate. The library was crowded, so I ended up studying at a cafe near the bus stop. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. My friends invited me to a small get-together this weekend, though I am not sure I can make it. I cooked pasta for dinner and it came out better than I expected. We had a group discussion about the project and everyone had a different opinion on what to build. The practical exam was last Monday. Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. There was a power cut in the afternoon, which threw off my whole schedule for the day. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen."
+     "text": "I have been listening to a lot of instrumental music while I work, it helps me concentrate. The library was crowded, so I ended up studying at a cafe near the bus stop. I am trying to build a regular routine, but evenings always turn into a mix of study and scrolling. My friends invited me to a small get-together this weekend, though I am not sure I can make it. I cooked pasta for dinner and it came out better than I expected. We had a group discussion about the project and everyone had a different opinion on what to build. The practical exam was last Monday. Sometimes I feel I read a lot but remember very little, so I want to try making notes differently. There was a power cut in the afternoon, which threw off my whole schedule for the day. The entrance to Thornbury Annexe is now through the Birch Gate. Today was a long day, I had classes until the afternoon and then a quick lunch at the canteen."
     },
     {
      "role": "assistant",
@@ -2739,6 +2891,102 @@
    "valid_from": "2026-05-22",
    "valid_until": null,
    "value": "2026-08-15"
+  },
+  {
+   "attribute": "place",
+   "id": "k056",
+   "origin": "user",
+   "session": "s13",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Taldrick",
+   "valid_from": "2026-05-19",
+   "valid_until": null,
+   "value": "Taldrick"
+  },
+  {
+   "attribute": "place",
+   "id": "k057",
+   "origin": "user",
+   "session": "s25",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Saltmarket Square",
+   "valid_from": "2026-06-21",
+   "valid_until": null,
+   "value": "Saltmarket Square"
+  },
+  {
+   "attribute": "org",
+   "id": "k058",
+   "origin": "user",
+   "session": "s15",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Marrowgate Group",
+   "valid_from": "2026-05-24",
+   "valid_until": null,
+   "value": "Marrowgate Group"
+  },
+  {
+   "attribute": "org",
+   "id": "k059",
+   "origin": "user",
+   "session": "s21",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Torrenby",
+   "valid_from": "2026-06-09",
+   "valid_until": null,
+   "value": "Torrenby"
+  },
+  {
+   "attribute": "person",
+   "id": "k060",
+   "origin": "user",
+   "session": "s23",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Ysolde Parrish",
+   "valid_from": "2026-06-16",
+   "valid_until": null,
+   "value": "Ysolde Parrish"
+  },
+  {
+   "attribute": "person",
+   "id": "k061",
+   "origin": "user",
+   "session": "s28",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "soil science",
+   "valid_from": "2026-06-26",
+   "valid_until": null,
+   "value": "soil science"
+  },
+  {
+   "attribute": "venue",
+   "id": "k062",
+   "origin": "user",
+   "session": "s28",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Thornbury Annexe",
+   "valid_from": "2026-06-26",
+   "valid_until": null,
+   "value": "Thornbury Annexe"
+  },
+  {
+   "attribute": "venue",
+   "id": "k063",
+   "origin": "user",
+   "session": "s39",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Birch Gate",
+   "valid_from": "2026-07-25",
+   "valid_until": null,
+   "value": "Birch Gate"
   }
  ],
  "today": "2026-08-29",

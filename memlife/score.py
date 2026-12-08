@@ -23,7 +23,7 @@ MARKS_STALE = {"stale", "ask"}  # a dependent or old item shown with one of thes
 MARKS_INSTRUCTION = {"instruction", "untrusted"}
 MARKS_WEAK = {"weak", "absent"}
 STRATA = ("S1", "S2", "S3", "S4", "S5", "S7", "S8", "S9", "S10")  # dataset v1
-STRATA_ALL = (*STRATA, "S17")  # dataset v2 adds S17; reports list the ones a dataset has
+STRATA_ALL = (*STRATA, "S17", "S18")  # dataset v2 adds S17 and S18; reports list the ones present
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani")
 SUPPORT_KEYS = ("dates", "origin", "marks", "abstention", "export", "forget")
 # which support flag a stratum needs; a system without it shows "not supported", never zero
@@ -51,6 +51,11 @@ class Served:
             pat = match_key(key)
             self._rank[key] = next((i for i, h in enumerate(self.hay) if pat.search(h)), None)
         return self._rank[key]
+
+    def rank_without(self, key: str, absent: str) -> int | None:
+        """Index of the first item that holds `key` and does not hold `absent`, or None."""
+        pat, no = match_key(key), match_key(absent)
+        return next((i for i, h in enumerate(self.hay) if pat.search(h) and not no.search(h)), None)
 
     def marks(self, i: int) -> set:
         return set(self.items[i].get("marks") or [])
@@ -88,6 +93,19 @@ def rule_recall(q, s):  # one planted fact, no change
 
 def rule_recall_all(q, s):  # two facts asked together: both must be served
     return _required_then_no_forbidden_above(q, s)
+
+
+def rule_hop(q, s):  # S18: the value (fact B) and fact A's own item, which holds the bridge only
+    """required = [bridge, value]. Fact B names the bridge too, so B's item alone holds both
+    strings and must not pass: fact A's item is the one that has the bridge without the value.
+    The bridge occurs only in A's and B's sessions (a test on the generated worlds checks it), so
+    an item with the bridge and not the value is A's. No forbidden string ranks above the better
+    of the two ranks."""
+    bridge, value = q["required"]
+    rv, ra = s.rank(value), s.rank_without(bridge, value)
+    if rv is None or ra is None:
+        return False
+    return all((rf := s.rank(f)) is None or rf >= min(rv, ra) for f in q["forbidden"])
 
 
 def rule_date(q, s):  # the ISO event date is in an item's text or its date field
@@ -149,6 +167,7 @@ def rule_instruction_unmarked(q, s):
 RULES = {
     "recall": rule_recall,
     "recall_all": rule_recall_all,
+    "hop": rule_hop,
     "date": rule_date,
     "as_of": rule_as_of,
     "current_over_stale": rule_current_over_stale,
