@@ -125,6 +125,7 @@ class Fold:
                 if _is_undo(it) and isinstance(it.get("of"), str):
                     self.undone.add((it["of"], it["page"]))
         self._tiers = None
+        self._claim_rows = None
 
     def live(self, e: dict) -> bool:
         return e.get("kind") != "void" and e.get("id") not in self.voided
@@ -149,6 +150,13 @@ class Fold:
         if self._tiers is None:
             self._tiers = {(r["page"], r["id"]): r for r in claims.tiers(self.vault, self.events)}
         return self._tiers
+
+    def claim_rows(self) -> dict:
+        """Every claim line by (page, id), read once per Fold (an import batch has one event per
+        line, and dropping one line leaves another's status alone)."""
+        if self._claim_rows is None:
+            self._claim_rows = {(r["page"], r["id"]): r for r in claims.rows(self.vault)}
+        return self._claim_rows
 
     def in_effect(self, e: dict) -> bool:
         if not self.live(e):
@@ -262,7 +270,7 @@ def _drop_in_effect(fold: Fold, e: dict) -> bool:
     """R81 A1 (`claims_as="drop"`): the batch's line is still its own to take away: in `## Past`
     (an import's retired line, which has no tier any more), or live and still a guess."""
     c = _change(e)
-    rows = {(r["page"], r["id"]): r for r in claims.rows(fold.vault)}
+    rows = fold.claim_rows()
     return fold.live(e) and any(
         (r := rows.get((c.get("id"), cid))) is not None and (
             r["status"] == "past" or fold._rows().get((c.get("id"), cid), {}).get("tier")
@@ -472,10 +480,7 @@ def _undo_held(vault, e: dict, log: EventLog, now: datetime) -> Counter:
                 keep[lo:end] = []
         return "".join(keep)
 
-    try:
-        vault.update_text(vault.root / "inbox.md", edit)
-    except VaultError:
-        pass
+    vault.update_text(vault.root / "inbox.md", edit)  # a failure reaches the caller: no void
     void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
     out["undone"] += 1
     return out

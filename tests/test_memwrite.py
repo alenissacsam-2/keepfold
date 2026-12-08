@@ -540,3 +540,42 @@ def test_paste_adapter_records_round_trip_into_lines(root_plain):
     recs = list(mem_paste.read(FIX / "paste" / "dated.txt"))
     r = go(root_plain, recs, tool="paste")
     assert r.landed == len(recs) and r.exit_code == 0
+
+
+# ---- undo: a failed inbox write, and one read of the claim pages ---------------------------------
+
+def test_undo_of_a_held_line_whose_inbox_write_fails_voids_nothing_and_can_be_redone(
+        root_plain, monkeypatch):
+    r = go(root_plain, [rec("Asha might like jazz", sid="h", status="held")])
+    assert r.held == 1 and "Asha might like jazz" in (root_plain / "inbox.md").read_text("utf-8")
+    real, fails = Vault.update_text, [1]
+
+    def flaky(self, path, change, default=""):
+        if Path(path).name == "inbox.md" and fails:
+            fails.pop()
+            raise VaultError("busy", "the vault lock is busy")
+        return real(self, path, change, default)
+
+    monkeypatch.setattr(Vault, "update_text", flaky)
+    with pytest.raises(VaultError):
+        memwrite.undo_batch(Vault(root_plain), r.batch)
+    assert "Asha might like jazz" in (root_plain / "inbox.md").read_text("utf-8")
+    assert not [e for e in events(root_plain) if e.get("kind") == "void"]
+    got = memwrite.undo_batch(Vault(root_plain), r.batch)
+    assert got["items"] == 1
+    assert "Asha might like jazz" not in (root_plain / "inbox.md").read_text("utf-8")
+    assert [e for e in events(root_plain) if e.get("kind") == "void"]
+
+
+def test_undoing_a_batch_of_300_lines_reads_the_claim_pages_once(root_plain, monkeypatch):
+    recs = memrec.from_items((n, {"kind": "claim", "text": f"Asha keeps fact number {n}",
+                                  "source_id": f"s{n}", "origin": "ai"}) for n in range(300))
+    r = memwrite.run(Vault(root_plain), "mem0", yes=True, records=recs,
+                     settings=privacy.Settings())
+    assert r.landed == 300 and len(lines(root_plain)) >= 300
+    real, calls = claims.rows, []
+    monkeypatch.setattr(claims, "rows", lambda *a, **k: (calls.append(1), real(*a, **k))[1])
+    got = memwrite.undo_batch(Vault(root_plain), r.batch)
+    assert got["items"] == 300
+    assert len(calls) <= 2, len(calls)
+    assert not any(t.startswith("Asha keeps fact number") for t in lines(root_plain))
