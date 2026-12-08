@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path, PurePosixPath
 
-from keepfold import chats, loops, render, sources
+from keepfold import chats, loops, memrec, render, sources
 from keepfold.events import local_day
 from keepfold.vault import Vault, VaultError, truthy
 
@@ -41,7 +41,8 @@ SOURCES = {**dict.fromkeys(chats.EXPORT_DIRS, "chats"), "google-activity": "take
            "repos": "repos", "highlights": "highlights", "mail": "mail",
            "selfchat": "selfchat", "location": "location", "photos": "photos",
            "spotify": "spotify", "voice-memos": "voice-memos", "zotero": "zotero",
-           "anki": "anki", "hermes": "hermes"}
+           "anki": "anki", "hermes": "hermes",
+           **dict.fromkeys(memrec.ADAPTERS, "memory")}  # another memory tool's export (R81)
 
 GUIDES = {
     "notes": {
