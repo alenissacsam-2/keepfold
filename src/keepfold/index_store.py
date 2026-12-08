@@ -57,6 +57,9 @@ MMAP_BYTES = 1 << 30  # reads of the file map it (no copy per page): a broad mat
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
 DROPPED = -1  # a pending row-map change: the page is gone
 HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide planner.hidden
+BG_SCAN_PAGES = 20_000  # open pages from which a thread, not a tool call, scans for outside edits
+SCAN_IDLE_X = 10  # the thread waits this many times its last scan's time before the next one
+SCAN_FLOOR_S = 0.05  # and never scans more often than this (tests set the server's RESCAN_S to 0)
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
 
 
@@ -341,6 +344,11 @@ class IndexStore:
         # this store ran; the next view within RESCAN_S under the same mark skips its own
         # (mcp_server.Keepfold._scan_due). Cleared with the maps: a reopened store is scanned.
         self.scanned: tuple[float, tuple] | None = None
+        # the background scan (`start_scanner`): its thread and stop flag; `scan_gen` moves when
+        # a scan brought in a change, so a server core knows to settle its view
+        self._scanner: tuple[threading.Thread, threading.Event] | None = None
+        self.scan_gen = 0
+        self._was_big = False  # `big`: held pages enough once (a release forgets the rows)
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
@@ -520,6 +528,7 @@ class IndexStore:
         """Close the connection; the next use opens it again (forget and compact need the
         file free). The dirty set stays."""
         with self.lock:
+            self.stop_scanner()
             self._stop_check()
             if self._db is not None:
                 with contextlib.suppress(sqlite3.Error):
@@ -529,6 +538,7 @@ class IndexStore:
 
     def _quarantine_files(self, keep: bool = True) -> None:
         with self.lock:
+            self.stop_scanner()
             self._stop_check()
             self._bad_check = False
             if self._db is not None:
@@ -1092,6 +1102,118 @@ class IndexStore:
         """Has this process written a page file `sync` has not read yet?"""
         return bool(self._dirty)
 
+    # ---- the background scan for outside edits ----------------------------------------
+
+    def big(self) -> bool:
+        """Does the store hold `BG_SCAN_PAGES` open pages or more (once seen, it stays so across
+        a release)? Then a thread scans for outside edits and a tool call does not."""
+        if self._rows is not None:
+            self._was_big = len(self._rows) >= BG_SCAN_PAGES
+        elif self._db is not None and not self._was_big:  # rows not loaded yet: ask the file
+            self._was_big = self.count() >= BG_SCAN_PAGES
+        return self._was_big
+
+    def resumable_big(self) -> bool:
+        """Is the file on disk a finished store of `BG_SCAN_PAGES` pages or more? A start-up
+        then answers from it as it is and lets the thread scan, instead of scanning first."""
+        if not seams.allowed(self.vault.root, "read"):
+            return False
+        with self.lock:
+            if self._meta("complete") != "1" or self.count(open_only=False) < BG_SCAN_PAGES:
+                return False
+            self._was_big = True
+            return True
+
+    def scanning(self) -> bool:
+        """Is the background scan running?"""
+        s = self._scanner
+        return s is not None and s[0].is_alive()
+
+    def start_scanner(self, min_s: float, context=None) -> None:
+        """Start the one thread of this store that scans for outside edits (`scan_outside`),
+        every `min_s` seconds at least and each time SCAN_IDLE_X times the last scan's time
+        after it, so a slow scan never takes more than a tenth of the time. A call while it
+        runs does nothing; `release` stops it. `context`: the thread's contextvars."""
+        with self.lock:
+            if self.scanning():
+                return
+            stop = threading.Event()
+            th = threading.Thread(target=self._scan_loop, args=(stop, min_s), daemon=True,
+                                  name="keepfold-index-scan", context=context)
+            self._scanner = (th, stop)
+            th.start()
+
+    def stop_scanner(self, join: bool = False) -> None:
+        """Tell the scan thread to end. `join` waits for it: never with the lock held (the
+        thread may be waiting for it)."""
+        s, self._scanner = self._scanner, None
+        if s is not None:
+            s[1].set()
+            if join:
+                s[0].join(10)
+
+    def _scan_loop(self, stop: threading.Event, min_s: float) -> None:
+        wait = 0.0
+        while not stop.wait(wait):
+            t = time.monotonic()
+            try:
+                self.scan_outside(stop)
+            except Exception as e:  # noqa: BLE001  (a failed scan is tried again, never fatal)
+                log.warning("index store: background scan failed (%s)", type(e).__name__)
+            wait = max(min_s, SCAN_FLOOR_S, SCAN_IDLE_X * (time.monotonic() - t))
+
+    def _unconfirmed(self) -> set[str]:
+        """The rels whose stat was taken in the racy window (their hash is yet to be checked),
+        read on a connection of its own so the store's lock is free meanwhile."""
+        sql = "SELECT rel FROM pages WHERE confirmed = 0"
+        if self.path is not None:
+            con = None
+            try:
+                con = sqlite3.connect(str(self.path), timeout=5.0)
+                return {r for (r,) in con.execute(sql)}
+            except sqlite3.Error:
+                pass  # busy: read it through the store's own connection
+            finally:
+                if con is not None:
+                    with contextlib.suppress(sqlite3.Error):
+                        con.close()
+        with self.lock:
+            return {r for (r,) in self.db.execute(sql)}
+
+    def scan_outside(self, stop: threading.Event | None = None) -> int:
+        """Bring the store level with edits made outside this process (Obsidian, a sync): list
+        and stat every page file with the lock free, find the files whose stat differs from
+        `_p_stat` (and the unconfirmed rows), then read just those under the lock. Own writes
+        go first (`mark_dirty`). Returns how many pages changed. shortcut: a listing with no
+        page at all against a store with pages is a vanished folder, not a delete: skipped."""
+        root = self.vault.root
+        if not seams.allowed(root, "read"):
+            return 0
+        with self.lock:
+            if (stop is not None and stop.is_set()) or self._db is None or self.catalog is None:
+                return 0
+            known = dict(self.files()[1])  # taken before the listing: a page made between the
+            # two is new to `known`, never missing from the listing
+        n = len(str(root)) + 1
+        seen = self._scan()
+        if known and not seen:
+            return 0
+        have = {str(p): st for p, st in known.items()}
+        cand = {rel: v for rel, v in seen.items() if have.get(v[3]) != (v[1], v[2])}
+        paths = {v[3] for v in seen.values()}
+        gone = [p[n:].replace("\\", "/") for p in have if p not in paths]
+        unconf = self._unconfirmed()
+        cand |= {rel: seen[rel] for rel in unconf if rel in seen}
+        with self.lock:
+            if (stop is not None and stop.is_set()) or self._db is None:
+                return 0
+            catalog = self.catalog
+            self.sync(catalog, ())  # own writes first: they are not in the listing's picture
+            changed = self.sync(catalog, outside=(cand, gone, unconf))
+            if changed:
+                self.scan_gen += 1
+            return len(changed)
+
     def _rel_kind(self, path: Path) -> tuple[str, str] | None:
         try:
             rel = Path(path).relative_to(self.vault.root).as_posix()
@@ -1162,13 +1284,16 @@ class IndexStore:
     def _state_of(self, prep: _Prep, hidden: set[str]) -> int:
         return PRIVATE if is_private(prep.note) else HIDDEN if prep.note.id in hidden else OPEN
 
-    def sync(self, catalog, paths: Iterable[Path] | None = None) -> set[str]:
+    def sync(self, catalog, paths: Iterable[Path] | None = None,
+             outside: tuple | None = None) -> set[str]:
         """Bring the store level with the vault's files; returns the ids that changed. `paths`:
         only these files (plus any `mark_dirty` ones), each read afresh: the caller says they
         changed. None: a stat scan of every page file, which re-reads the files whose
         (mtime_ns, size) differ, the files this process marked dirty, and the unconfirmed rows
         whose content hash changed (racy stat). A busy store leaves the paths for next time;
-        a damaged file is quarantined and rebuilt."""
+        a damaged file is quarantined and rebuilt. `outside` (`scan_outside`'s): with `paths`
+        None, the scan was done already, for the files it found different: (rel -> (kind,
+        mtime_ns, size, path), the rels it found gone, the unconfirmed rels)."""
         if not seams.allowed(self.vault.root, "read"):  # an empty listing would drop every page
             return set()
         with self.lock:
@@ -1176,11 +1301,11 @@ class IndexStore:
             wanted = None if paths is None else {Path(p) for p in paths} | dirty
             if self._bad_check:  # the background quick_check failed
                 self.quarantine("quick_check")
-                wanted = None
+                wanted, outside = None, None
             for attempt in (0, 1):
                 try:
                     self._levels()
-                    return self._sync(catalog, wanted, dirty)
+                    return self._sync(catalog, wanted, dirty, outside)
                 except sqlite3.DatabaseError as e:
                     if _busy(e):
                         log.warning("index store busy, will retry")
@@ -1189,10 +1314,11 @@ class IndexStore:
                     if not _corrupt(e) or attempt:
                         raise
                     self.quarantine(type(e).__name__)
-                    wanted = None
+                    wanted, outside = None, None
             return set()
 
-    def _sync(self, catalog, wanted: set[Path] | None, dirty: set[Path]) -> set[str]:
+    def _sync(self, catalog, wanted: set[Path] | None, dirty: set[Path],
+              outside: tuple | None = None) -> set[str]:
         start, errors, changed = _now_ns(), [], set()
         db, full = self.db, wanted is None
         snap = self._load_snapshot() if full and self._import_pending else None
@@ -1200,11 +1326,19 @@ class IndexStore:
         todo: list[tuple[str, str, Path, int, int, bool]] = []
         drops: list[str] = []
         if full:
-            seen = self._scan()
-            stored = {r[0]: r for r in db.execute(
-                "SELECT rel, mtime_ns, size, confirmed FROM pages")}
+            if outside is None:
+                seen = self._scan()
+                stored = {r[0]: r for r in db.execute(
+                    "SELECT rel, mtime_ns, size, confirmed FROM pages")}
+                self._bad = {r: st for r, st in self._bad.items() if r in seen}
+            else:  # only the files the scan found different, against the stat kept per path
+                seen, gone, unconf = outside
+                have, root = self.files()[1], self.vault.root
+                stored = {rel: (rel, *st, 0 if rel in unconf else 1) for rel in (*seen, *gone)
+                          if (st := have.get(root / rel)) is not None}
+                for rel in gone:
+                    self._bad.pop(rel, None)
             drops = [rel for rel in stored if rel not in seen]
-            self._bad = {r: st for r, st in self._bad.items() if r in seen}
             for rel, (kind, mt, sz, p) in seen.items():
                 row = stored.get(rel)
                 same = row is not None and row[1] == mt and row[2] == sz

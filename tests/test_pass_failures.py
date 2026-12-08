@@ -347,6 +347,8 @@ THREADS = {
     "start (sweep_synced, wait=False)",
     ("index_store.py", "run"): "the index file's quick_check on a connection of its own, beside "
     "the first reads; a failure makes the next sync quarantine the file",
+    ("index_store.py", "self._scan_loop"): "the scan for outside edits of a store of 20,000 pages "
+    "or more, off the tool calls (F1); stopped by release",
     ("logwriter.py", "_run"): "writes the X-ray and recall-log rows after the tool answers",
     ("more_sources.py", "self._pump"): "reads a child process's output pipe",
     ("mcp_proxy.py", "pump"): "the proxy's copy of the client's stdin lines to the brain (R71 G); "

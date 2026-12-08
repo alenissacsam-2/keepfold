@@ -629,6 +629,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._index_error: BaseException | None = None
         self._ready = threading.Event()
         self._start_lock = threading.Lock()
+        self._scan_seen = -1  # the store's scan_gen this core's view has settled for
         self._build_later = build is None  # build_server's: see start_index
         # build_server's hooks (C2): its threads run in a copy of `_ctx` (its builder's context,
         # so seams.caller), its tool bodies in a worker thread under `_lock`; `home_reads` False:
@@ -661,13 +662,16 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         try:
             mark = self._rescan_mark()  # taken before the scan: a write during the build rescans
             store = IndexStore.open(self.vault)
-            scan = self._scan_due(store, mark)  # another client's core may have scanned just now
+            # a finished big store answers as it is, and the scan thread (`_bg_scan`) brings in
+            # outside edits; else scan, unless another client's core scanned just now
+            scan = not store.resumable_big() and self._scan_due(store, mark)
             self._index = Index(self.vault, self.catalog, planner.current_states(
                 self.vault, local_day(self._now()), self.catalog)[0],
                 withhold=self._index_withheld, scan=scan)
             if scan:
                 store.scanned = (time.monotonic(), mark[:SCAN_MARK])  # the build just scanned
             self._settled = mark  # what this core's view is settled for
+            self._bg_scan(store)
         except BaseException as e:  # re-raised on first use, on the caller's thread
             self._index_error = e
         finally:
@@ -1060,12 +1064,27 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
         mark = self._rescan_mark()
         store = self.index._store
-        if self._scan_due(store, mark):
+        if self._bg_scan(store):  # a thread scans for outside edits: a call never does
+            if getattr(self, "_settled", None) != mark or self._scan_seen != store.scan_gen:
+                self.index.refresh(scan=False)  # own writes, other processes, what the view hides
+            self._scan_seen = store.scan_gen
+        elif self._scan_due(store, mark):
             self.index.refresh()
             store.scanned = (time.monotonic(), mark[:SCAN_MARK])
         elif getattr(self, "_settled", None) != mark:  # no scan, but what this core's view
             self.index.refresh(scan=False)  # hides (its client, role, the profile) has changed
         self._settled = mark
+
+    def _bg_scan(self, store: IndexStore) -> bool:
+        """F1: a store of IndexStore.BG_SCAN_PAGES open pages or more is scanned for outside
+        edits by a thread of its own (one per store, every RESCAN_S or ten times the last scan's
+        time at least), never by a tool call, so an outside edit shows after the next scan, not
+        within RESCAN_S. Starts the thread; True while it runs. A smaller store keeps the scan
+        on the call (`_scan_due`)."""
+        if store.scanning() or store.big():
+            store.catalog = self.catalog  # what the thread's reads of hidden pages use
+            store.start_scanner(RESCAN_S, self._thread_ctx())  # a no-op while it runs
+        return store.scanning()
 
     @staticmethod
     def _scan_due(store: IndexStore, mark: tuple) -> bool:

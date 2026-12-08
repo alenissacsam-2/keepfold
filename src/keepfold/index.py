@@ -446,7 +446,8 @@ class Index:
             return 0
         st = self._store
         st.catalog = self.catalog
-        n = len(st.sync(self.catalog, None if scan else ()))
+        # a store with a background scan (index_store.BG_SCAN_PAGES) is never scanned here
+        n = len(st.sync(self.catalog, None if scan and not st.scanning() else ()))
         st.poll()
         self._settle_withhold()
         return n

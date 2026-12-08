@@ -1,0 +1,157 @@
+"""F1 (R71 1M profile): above index_store.BG_SCAN_PAGES a thread, not a tool call, scans the page
+files for outside edits; below it the call scans as before. Own writes stay visible at once."""
+
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from conftest import note
+
+from keepfold import index_store, mcp_server
+from keepfold.index_store import IndexStore
+from keepfold.mcp_server import Keepfold
+from keepfold.vault import Vault
+
+pytestmark = pytest.mark.usefixtures("home")
+FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
+THREAD = "keepfold-index-scan"
+
+
+@pytest.fixture
+def vault(tmp_path):
+    r = tmp_path / "vault"
+    shutil.copytree(FIXTURE, r)
+    v = Vault(r)
+    yield v
+    index_store.release_root(r)  # stops the scan thread before the folder goes
+
+
+@pytest.fixture
+def big(monkeypatch):
+    """Every vault with a page counts as big."""
+    monkeypatch.setattr(index_store, "BG_SCAN_PAGES", 1)
+
+
+@pytest.fixture
+def scans(monkeypatch):
+    """The names of the threads that ran a stat scan of the page files."""
+    seen: list[str] = []
+    real = IndexStore._scan
+
+    def counted(self):
+        seen.append(threading.current_thread().name)
+        return real(self)
+    monkeypatch.setattr(IndexStore, "_scan", counted)
+    return seen
+
+
+def until(check, secs=20.0):
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_above_the_threshold_a_tool_call_never_scans(vault, big, scans):
+    core = Keepfold(vault)
+    core.index  # noqa: B018  (the build scans: nothing is stored yet)
+    assert core.index._store.scanning()
+    for _ in range(5):
+        core._refresh_index()
+        core.index.find("two pointers")
+    assert threading.current_thread().name not in scans
+    assert until(lambda: THREAD in scans)  # the thread scans, on its own
+
+
+def test_a_vault_below_the_threshold_still_scans_on_the_call(vault, scans):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    assert not core.index._store.scanning()
+    core._refresh_index()
+    assert threading.current_thread().name in scans and THREAD not in scans
+
+
+def test_an_outside_edit_shows_after_the_background_scan(vault, big):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    path = note(vault.root, "notes/outside.md", "title: Outside\n", "# Outside\n\nzebraword")
+
+    def seen():
+        core._refresh_index()
+        return "outside" in core.index._notes
+    assert until(seen)
+    assert [h["id"] for h in core.index.find("zebraword")] == ["outside"]
+    path.write_text("---\ntitle: Outside\n---\n# Outside\n\nokapiword and more\n", encoding="utf-8")
+    assert until(lambda: core._refresh_index() or core.index.find("okapiword"))
+    assert not core.index.find("zebraword")
+    path.unlink()
+    assert until(lambda: core._refresh_index() or "outside" not in core.index._notes)
+
+
+def test_an_own_write_is_visible_at_once(vault, big, monkeypatch):
+    monkeypatch.setattr(mcp_server, "RESCAN_S", 600.0)  # the thread's next scan is far off
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    assert core.index._store.scanning()
+    vault.create_note("note", "inside", {"title": "Inside"}, "# Inside\n\nquokkaword\n")
+    core._refresh_index()
+    assert [h["id"] for h in core.index.find("quokkaword")] == ["inside"]
+
+
+def test_a_start_on_a_finished_big_store_answers_before_any_scan(vault, big, scans):
+    first = Keepfold(vault)
+    first.index  # noqa: B018
+    assert until(lambda: THREAD in scans)  # the finished store's first scan
+    scans.clear()
+    store = first.index._store
+    store.stop_scanner(join=True)
+    second = Keepfold(vault)
+    second.index  # noqa: B018  (its build: no scan on its own thread)
+    assert "keepfold-index" not in scans
+    assert second.index._notes and second.index._store.scanning()
+
+
+def test_the_thread_stops_when_the_store_is_released(vault, big):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    thread = store._scanner[0]
+    assert thread.is_alive()
+    store.release()
+    thread.join(10)
+    assert not thread.is_alive() and not store.scanning()
+
+
+def test_a_still_vault_is_found_level_by_every_scan(vault, big):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    assert until(lambda: store.scan_gen == 0 and store.scanning())
+    for _ in range(3):
+        assert store.scan_outside() == 0  # nothing differs, by stat, from what is kept
+    assert store.scan_gen == 0
+
+
+def test_scan_outside_reads_only_what_differs(vault, big, monkeypatch):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    store.stop_scanner(join=True)
+    read = []
+    real = IndexStore._read
+    monkeypatch.setattr(IndexStore, "_read", lambda self, p, k, d: read.append(p.name) or real(
+        self, p, k, d))
+    note(vault.root, "notes/a.md", "title: A\n", "# A\n\nfirst")
+    assert store.scan_outside() == 1 and read == ["a.md"]
+    store.scan_outside()  # the new page's stat is racy: its hash is looked at again, no parse
+    assert read == ["a.md"]
+    time.sleep(2.2)  # past the racy window: the next look confirms the row
+    store.scan_outside()
+    read.clear()
+    assert store.scan_outside() == 0 and read == []
+    (vault.root / "notes" / "a.md").unlink()
+    assert store.scan_outside() == 1 and "a" not in core.index._notes
