@@ -187,7 +187,8 @@ def build_app(root: Path, cfg: TeamConfig, routers: Iterable = (),
 # ---- serve ---------------------------------------------------------------------------------------
 
 PARTS = ("web_auth", "mcp_mount", "rest", "oauth", "web_member", "web_admin", "web_home", "license",
-         "audit", "cascade", "spaces", "webhooks", "onboarding", "share", "conn", "scim")
+         "audit", "cascade", "spaces", "webhooks", "onboarding", "share", "conn", "scim",
+         "teamimport")
 
 
 def collect(root: Path, cfg: TeamConfig) -> tuple[list, list[Job]]:

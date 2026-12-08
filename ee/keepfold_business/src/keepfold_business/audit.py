@@ -73,6 +73,8 @@ ACTIONS = frozenset(BATCHED | {
     "share.create", "share.revoke",
     "connector.add", "connector.update", "connector.remove", "connector.credential",
     "connector.sync", "connector.map", "connector.forget",
+    "import.dryrun", "import.run", "import.undo", "import.claim", "import.unclaimed.drop",
+    "import.unclaimed.expire",
 })
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
 _BINARY = getattr(os, "O_BINARY", 0)

@@ -181,6 +181,8 @@ _passthrough("kill", "tokens", "The kill switch: refuse every token at once (tas
 _passthrough("audit", "audit", "Verify, export and list the audit chain (task B5).")
 _passthrough("forget", "cascade", "Forget a page in every space and personal vault (task B8).")
 _passthrough("hold", "cascade", "Put a shared space on legal hold, or lift it (task R24).")
+_passthrough("import", "teamimport", "Import another memory tool's export: a scope map, then "
+             "people, spaces or the unclaimed area (task R81).")
 _passthrough("export", "exports", "Export a space or a user's personal space (task B8).")
 _passthrough("backup", "rootbackup", "Back up the team root to a folder (task B8).")
 _passthrough("restore", "rootbackup", "Restore a backup into a new or empty team root (task R32).")
