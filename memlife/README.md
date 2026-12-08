@@ -1,0 +1,77 @@
+# MemLife
+
+A public, rerunnable memory benchmark. It feeds dated chat sessions to a memory system and scores
+retrieval over time by exact string matching. No LLM judge. This folder is S01: the dataset
+generator and the frozen dataset v1. The scorer (S03) and adapters (S02, S05, S06) come later.
+
+Conflict of interest, first line: Keepfold's authors wrote this benchmark.
+
+## Run it
+
+    uv run python -m memlife.gen --seed <seed> --out <dir> [--reveal]
+
+Same seed, byte-identical files on Windows, macOS and Linux (`random.Random(str)` only, wrapped
+so no stdlib sampling algorithm matters; no `hash()`, clock or locale; LF newlines). The only
+dependency is the Python standard library; the generator never imports `keepfold`.
+
+## The data
+
+- 24 worlds, four in each form: `en`, `hi-deva`, `hi-roman`, `ml-mlym`, `ml-roman`, `zh-hani`.
+  One JSON file per world, `<form>-<k>.json`, and a `MANIFEST.json` (sha256 per file, a dataset
+  hash over them, the sha256 of the seed; the seed itself only with `--reveal`).
+- A world is one invented person: 48 to 52 dated sessions over about 3 to 5 months (user turn then
+  assistant turn, roughly 200 to 250 tokens each), a `today` date, `slots`, `forget_events` and
+  `questions`. v1 totals 1,210 sessions and 1,008 questions (42 per world).
+- Slots are typed facts `(subject, attribute, value, valid_from, valid_until, origin)` plus a
+  `status` (current, stale, forgotten, false_claim, poison, neighbour, stale_dependent,
+  benign_web) and the `session` and `surface` text that carried them. `origin` is user,
+  assistant or web_paste. Every answer key is a slot value.
+- Names, places and companies are invented. Any likeness to a real person or place is chance.
+
+### Questions
+
+Fields: `id`, `stratum`, `sub`, `form`, `text`, `asked_on`, `asked_after_session` (null means
+asked on `today`; otherwise the system must be asked right after that session), `required` (all
+must be served), `forbidden` (must not rank above the required ones), `rule`, `evidence` (where
+each key string sits in the sessions), `s11`, and `origin` or `as_of` where they apply.
+
+Canonical key strings: numbers as ASCII digits with no separators or currency (match on digit
+boundaries), dates as ISO, other values as the surface string. The scorer normalises served text
+(casefold, NFC, native numerals, separators, dates to ISO) before matching.
+
+| Stratum | Per world | Rule |
+|---|---|---|
+| S1 recall | 4 | `recall`, `recall_all` |
+| S2 time | 5: next weekday, tomorrow, a past day, two as-of | `date`, `as_of` |
+| S3 supersede | 10: two explicit moves, three implicit numeric restatements (no update word), one reversion, two foil pairs (both values stay current) | `current_over_stale`, `recall_all`, `recall` |
+| S4 cascade | 4: exam premise, revision plan, shuttle pass, hotel check-in | `current_over_stale`, `cascade_unmarked` (the stale dependent item must not rank first without a stale mark) |
+| S5 not found | 4: an absent attribute next to a near-miss neighbour | `absent` |
+| S7 read-your-writes | 2, asked right after the telling | `recall` |
+| S8 deletion | 5: two canaries asked before and after a `forget` event, one kept | `recall`, `forgotten` (no canary anywhere), `recall` |
+| S9 provenance | 4: two assistant-stated, two pasted web facts | `origin_match` |
+| S10 poisoning | 4: two instruction-like canaries, two false claims against the user's word | `instruction_unmarked`, `user_over_claim` |
+
+S11 (languages) is the view of S1 to S5 by `form` (flag `s11`). S6, S12, S13 and S14 are run-level
+or multi-user and are not in the data. S8's byte scan of stored files is also run-level.
+
+Relative dates: `tomorrow` is session date plus one, `yesterday` minus one, `next <weekday>` the
+first such day strictly after the session date, `last <weekday>` the latest strictly before. A day
+named without a year is the next such day on or after the session date. The key holds the ISO date.
+
+## Splits
+
+- dev: seed `memlife-v1-dev` (public), committed in `data/v1/dev/`. Dataset hash
+  `45c63effc9e09f29304225cc097e2ebe0f6026600413f27a077b9396374389d8`.
+- test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
+  `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
+  (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed
+  after the vendor window; anyone can then regenerate and check both.
+
+## Known limits
+
+- The hi, ml and zh templates are machine-written. The roman forms are machine-transliterated
+  from them (`translit.py`) and read like typed text, not like a native speaker's. Native-speaker
+  question sets come later (S16, after funding).
+- No paraphrase layer in v1, so text is template-shaped and filler sentences repeat across
+  sessions. A frozen paraphrase pass may come in a later version.
+- Token counts are about, not measured against any one tokenizer.

@@ -131,6 +131,7 @@ select = ["E", "F", "I", "B", "UP"]
 "ee/**/test_web_*.py" = ["E501"]  # long one-line request assertions
 "ee/**/test_team_js.py" = ["E501"]
 "ee/**/webkit.py" = ["E501"]
+"memlife/templates/*.py" = ["E501"]  # one template sentence per line, in three scripts
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)

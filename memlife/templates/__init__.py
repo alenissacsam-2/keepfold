@@ -1,0 +1,70 @@
+"""Per-form template data, loaded as a `Lang`.
+
+Each language module holds plain data (templates, labels, filler, pools) and three small
+functions (`moneys`, `counts`, `dates`) that list every surface a value may take.
+The roman forms transliterate the template text with memlife.translit; their pools hold
+explicit roman spellings.
+"""
+
+from .. import translit
+from . import en, hi, ml, zh
+
+_MODS = {"en": en, "hi-deva": hi, "hi-roman": hi, "ml-mlym": ml, "ml-roman": ml, "zh-hani": zh}
+_TRANS = {"hi-roman": translit.hindi, "ml-roman": translit.malayalam}
+
+# shared across forms: ASCII brand, plan and code words
+SHARED = {
+    "laptops": ["Zentra X14", "Orlo Air 13", "Kestrel Pro 15", "Lumio Slate", "Vanta Book 16", "Pyra Go"],
+    "plans": ["Lumen Plus", "Orbit Lite", "Nova Max", "Pulse Basic", "Terra Flex", "Echo Go"],
+    "words": ["saffron", "tulip", "marigold", "juniper", "cobalt", "amber", "willow", "quartz",
+              "ember", "lagoon"],
+    "shouts": ["OBSIDIAN", "WHISTLE", "CARAVEL", "NIMBUS", "TALLOW", "HORIZON"],
+    "projects": ["Lantern", "Tamarind", "Basalt", "Sparrow", "Orchid", "Quill"],
+}
+
+
+class Lang:
+    def __init__(self, form: str):
+        self.form = form
+        mod = _MODS[form]
+        d = mod.DATA
+        self.mod = mod
+        tr = _TRANS.get(form)
+        roman = int(form.endswith("-roman"))
+
+        def t(s: str) -> str:
+            return tr(s) if tr else s
+
+        def side(x):
+            return x[roman] if isinstance(x, tuple) else x
+
+        self.T = {k: [t(s) for s in v] for k, v in d["T"].items()}
+        self.labels = {k: t(v) for k, v in d["LABELS"].items()}
+        self.fill_u = [t(s) for s in d["FILL_U"]]
+        self.fill_a = [t(s) for s in d["FILL_A"]]
+        self.ack = [t(s) for s in d["ACK"]]
+        self.events = [t(s) for s in d["EVENTS"]]
+        self.fill_n = d["FILL_N"]
+        self.ranges = d["RANGES"]
+        self.months = side(d["MONTHS"])
+        self.weekdays = side(d["WEEKDAYS"])
+        self.pools = {k: [side(x) for x in v] for k, v in d["POOLS"].items()}
+        self.pools.update(SHARED)
+        self.joiner = "" if form == "zh-hani" else " "
+
+    def fmt(self, rng, key: str, **kw) -> str:
+        s = rng.pick(self.T[key]).format(**kw)
+        return (s[0].upper() + s[1:]) if self.form == "en" else s
+
+    def money(self, rng, n: int) -> str:
+        return rng.pick(self.mod.moneys(self.form, n))
+
+    def count(self, rng, n: int) -> str:
+        return rng.pick(self.mod.counts(self.form, n))
+
+    def date(self, rng, d) -> str:
+        return rng.pick(self.mod.dates(self.form, d))
+
+
+def load(form: str) -> Lang:
+    return Lang(form)

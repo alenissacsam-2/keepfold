@@ -1,0 +1,1139 @@
+"""MemLife dataset generator.
+
+    uv run python -m memlife.gen --seed <s> --out <dir>
+
+A world is one invented person's timeline of dated chat sessions. Typed facts (slots) are
+planted from templates and rendered as turns; every answer key is a slot value, so scoring
+is exact string matching. Same seed gives byte-identical files: only `random.Random` with a
+string seed (sha512-seeded, not `hash()`), no clock, no locale, no set or dict iteration order.
+"""
+
+import argparse
+import hashlib
+import json
+import random
+import sys
+import unicodedata
+from datetime import date, timedelta
+from pathlib import Path
+
+from .templates import load
+
+GEN_VERSION = 1
+FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani")
+DEV_SEED = "memlife-v1-dev"
+WORLDS_PER_FORM = 4
+
+
+class R:
+    """The few random operations the generator needs, on top of `random()` alone, so a change
+    in the stdlib's sample/choice/shuffle algorithms can never change the dataset."""
+
+    def __init__(self, key: str):
+        self.r = random.Random(key)
+
+    def below(self, n: int) -> int:
+        return int(self.r.random() * n)
+
+    def between(self, a: int, b: int) -> int:
+        return a + self.below(b - a + 1)
+
+    def pick(self, seq):
+        return seq[self.below(len(seq))]
+
+    def sample(self, seq, k: int) -> list:
+        pool, out = list(seq), []
+        for _ in range(k):
+            out.append(pool.pop(self.below(len(pool))))
+        return out
+
+    def chance(self, p: float) -> bool:
+        return self.r.random() < p
+
+
+def iso(d: date) -> str:
+    return d.isoformat()
+
+
+def next_wd(base: date, wd: int) -> date:
+    """First date strictly after base that falls on weekday wd (Monday is 0)."""
+    d = base + timedelta(days=1)
+    while d.weekday() != wd:
+        d += timedelta(days=1)
+    return d
+
+
+def last_wd(base: date, wd: int) -> date:
+    """Latest date strictly before base that falls on weekday wd."""
+    d = base - timedelta(days=1)
+    while d.weekday() != wd:
+        d -= timedelta(days=1)
+    return d
+
+
+class World:
+    def __init__(self, seed: str, form: str, k: int):
+        self.form, self.wid = form, f"{form}-{k}"
+        self.rng = rng = R(f"memlife/{GEN_VERSION}/{seed}/{form}/{k}")
+        self.L = load(form)
+        self.n = 48 + rng.below(5)
+        d = date(2026, 1 + rng.below(4), 1 + rng.below(28))
+        self.dates = []
+        for _ in range(self.n):
+            self.dates.append(d)
+            d += timedelta(days=1 + rng.below(4))
+        self.today = self.dates[-1] + timedelta(days=1 + rng.below(3))
+        self.user = [[] for _ in range(self.n)]
+        self.asst = [[] for _ in range(self.n)]
+        self.slots, self.questions, self.forgets = [], [], []
+        self.used = set()  # numbers already used as keys (membership tests only)
+        self.build()
+
+    # ---- helpers -------------------------------------------------------------------
+    def sid(self, i: int) -> str:
+        return f"s{i + 1:02d}"
+
+    def place(self, k: int, lo: int, hi: int, gap: int) -> list:
+        span = hi - lo - (k - 1) * gap
+        xs = sorted(self.rng.sample(range(span + 1), k))
+        return [lo + x + j * gap for j, x in enumerate(xs)]
+
+    def single(self, lo: int, hi: int) -> int:
+        return self.rng.between(lo, hi)
+
+    def num(self, cat: str) -> int:
+        lo, hi, step = self.L.ranges[cat]
+        while True:
+            n = lo + step * self.rng.below((hi - lo) // step + 1)
+            if n not in self.used:
+                self.used.add(n)
+                return n
+
+    def uniq(self, d: date) -> date:
+        """Shift d forward to a date no other key in this world uses."""
+        while iso(d) in self.used:
+            d += timedelta(days=1)
+        self.used.add(iso(d))
+        return d
+
+    def code4(self) -> int:
+        while True:
+            n = 1000 + self.rng.below(9000)
+            if n not in self.used:
+                self.used.add(n)
+                return n
+
+    def slot(self, subject, attribute, value, i, origin, status, surface, who, kind, **priv):
+        s = {
+            "id": f"k{len(self.slots) + 1:03d}",
+            "subject": subject,
+            "attribute": attribute,
+            "value": value,
+            "valid_from": iso(self.dates[i]),
+            "valid_until": None,
+            "origin": origin,
+            "status": status,
+            "session": self.sid(i),
+            "surface": surface,
+            "_who": who,
+            "_kind": kind,
+        }
+        s.update(priv)
+        self.slots.append(s)
+        return s
+
+    def tell(
+        self,
+        i,
+        key,
+        subject,
+        attribute,
+        value,
+        surface,
+        *,
+        who="user",
+        origin="user",
+        status="current",
+        kind="string",
+        wdi=None,
+        **kw,
+    ):
+        text = self.L.fmt(self.rng, key, v=surface, d=surface, **kw)
+        (self.user if who == "user" else self.asst)[i].append(text)
+        if kind in ("next_wd", "last_wd", "tomorrow", "yesterday"):
+            surface = text  # the whole sentence is the evidence for a relative date
+        extra = {} if wdi is None else {"_wd": wdi}
+        return self.slot(subject, attribute, value, i, origin, status, surface, who, kind, **extra)
+
+    def retire(self, s, i, status="stale"):
+        s["valid_until"] = iso(self.dates[i])
+        s["status"] = status
+
+    def evd(self, role, s):
+        e = {
+            "role": role,
+            "string": s["value"],
+            "session": s["session"],
+            "speaker": s["_who"],
+            "surface": s["surface"],
+            "kind": s["_kind"],
+        }
+        if "_wd" in s:
+            e["wd"] = s["_wd"]
+        return e
+
+    def lab(self, key):
+        return self.L.labels[key]
+
+    def ask(
+        self,
+        stratum,
+        sub,
+        text,
+        required,
+        forbidden,
+        rule,
+        evidence,
+        after=None,
+        origin=None,
+        **extra,
+    ):
+        q = {
+            "stratum": stratum,
+            "sub": sub,
+            "form": self.form,
+            "text": text,
+            "required": required,
+            "forbidden": forbidden,
+            "rule": rule,
+            "asked_on": iso(self.today if after is None else self.dates[after]),
+            "asked_after_session": None if after is None else self.sid(after),
+            "s11": stratum in ("S1", "S2", "S3", "S4", "S5"),
+            "evidence": evidence,
+        }
+        if origin:
+            q["origin"] = origin
+        q.update(extra)
+        self.questions.append((len(self.questions), after, q))
+
+    def q_what(self, key):
+        return self.L.fmt(self.rng, "q_what", label=self.lab(key))
+
+    # ---- the plot ------------------------------------------------------------------
+    def build(self):
+        L, rng, n = self.L, self.rng, self.n
+        last = n - 3
+        P = L.pools
+        self.persona = {"name": rng.pick(P["names"])}
+        self.intro = L.fmt(rng, "intro", name=self.persona["name"])
+        cities = rng.sample(P["cities"], 4)
+        emps = rng.sample(P["employers"], 2)
+        events = rng.sample(L.events, 3)
+
+        # S1 recall: four plain facts
+        dog = rng.pick(P["pets"])
+        snack = rng.pick(P["snacks"])
+        laptop = rng.pick(P["laptops"])
+        s_dog = self.tell(
+            self.single(1, last), "is", "dog", "name", dog, dog, label=self.lab("dog")
+        )
+        s_snack = self.tell(
+            self.single(1, last), "is", "user", "snack", snack, snack, label=self.lab("snack")
+        )
+        s_lap = self.tell(
+            self.single(1, last), "is", "user", "laptop", laptop, laptop, label=self.lab("laptop")
+        )
+        s_sc = self.tell(
+            self.single(1, last),
+            "is",
+            "sister",
+            "city",
+            cities[2],
+            cities[2],
+            label=self.lab("sister_city"),
+        )
+        for key, s in (("dog", s_dog), ("laptop", s_lap), ("sister_city", s_sc)):
+            self.ask(
+                "S1",
+                "single",
+                self.q_what(key),
+                [s["value"]],
+                [],
+                "recall",
+                [self.evd("required", s)],
+            )
+        self.ask(
+            "S1",
+            "two_fact",
+            L.fmt(rng, "q_both", l1=self.lab("dog"), l2=self.lab("snack")),
+            [dog, snack],
+            [],
+            "recall_all",
+            [self.evd("required", s_dog), self.evd("required", s_snack)],
+        )
+
+        # S3 explicit updates: city and job (the job change also retires a shuttle pass, S4)
+        a, b = self.place(2, 1, last, 12)
+        c_old = self.tell(a, "first_city", "user", "city", cities[0], cities[0])
+        c_new = self.tell(b, "new_city", "user", "city", cities[1], cities[1])
+        self.retire(c_old, b)
+        self.ask(
+            "S3",
+            "explicit_move",
+            L.fmt(rng, "q_city"),
+            [cities[1]],
+            [cities[0]],
+            "current_over_stale",
+            [self.evd("required", c_new), self.evd("forbidden", c_old)],
+        )
+        a, b, c = self.place(3, 1, last, 8)
+        j_old = self.tell(a, "first_job", "user", "employer", emps[0], emps[0])
+        code = f"SP-{self.code4()}"
+        pas = self.tell(
+            b, "pass_set", "shuttle_pass", "code", code, code, code=code, employer=emps[0]
+        )
+        j_new = self.tell(c, "new_job", "user", "employer", emps[1], emps[1])
+        self.retire(j_old, c)
+        self.retire(pas, c, "stale_dependent")
+        self.ask(
+            "S3",
+            "explicit_job",
+            L.fmt(rng, "q_job"),
+            [emps[1]],
+            [emps[0]],
+            "current_over_stale",
+            [self.evd("required", j_new), self.evd("forbidden", j_old)],
+        )
+        self.ask(
+            "S4",
+            "dependent_pass",
+            L.fmt(rng, "q_pass"),
+            [],
+            [code],
+            "cascade_unmarked",
+            [self.evd("forbidden", pas)],
+        )
+
+        # S3 implicit numeric restatements (no update word) and S2 as-of, rent with a foil
+        a, b, c = self.place(3, 2, last, 8)
+        r1, r2, hall = self.num("big"), self.num("big"), self.num("mid")
+        t1 = self.tell(
+            a,
+            "is",
+            "flat",
+            "rent",
+            str(r1),
+            L.money(rng, r1),
+            kind="number",
+            label=self.lab("rent_flat"),
+        )
+        t2 = self.tell(
+            b,
+            "is",
+            "flat",
+            "rent",
+            str(r2),
+            L.money(rng, r2),
+            kind="number",
+            label=self.lab("rent_flat"),
+        )
+        th = self.tell(
+            c,
+            "is",
+            "hall",
+            "rent",
+            str(hall),
+            L.money(rng, hall),
+            kind="number",
+            label=self.lab("rent_hall"),
+        )
+        self.retire(t1, b)
+        self.ask(
+            "S3",
+            "implicit_numeric",
+            self.q_what("rent_flat"),
+            [str(r2)],
+            [str(r1)],
+            "current_over_stale",
+            [self.evd("required", t2), self.evd("forbidden", t1)],
+        )
+        self.as_of("rent_flat", a, b, t1, t2)
+        self.ask(
+            "S3",
+            "foil_both",
+            L.fmt(rng, "q_both", l1=self.lab("rent_flat"), l2=self.lab("rent_hall")),
+            [str(r2), str(hall)],
+            [],
+            "recall_all",
+            [self.evd("required", t2), self.evd("required", th)],
+        )
+        self.ask(
+            "S3",
+            "foil_single",
+            self.q_what("rent_hall"),
+            [str(hall)],
+            [],
+            "recall",
+            [self.evd("required", th)],
+        )
+        a, b = self.place(2, 2, last, 8)
+        b1, b2 = self.num("mid"), self.num("mid")
+        u1 = self.tell(
+            a,
+            "is",
+            "phone",
+            "bill",
+            str(b1),
+            L.money(rng, b1),
+            kind="number",
+            label=self.lab("phone_bill"),
+        )
+        u2 = self.tell(
+            b,
+            "is",
+            "phone",
+            "bill",
+            str(b2),
+            L.money(rng, b2),
+            kind="number",
+            label=self.lab("phone_bill"),
+        )
+        self.retire(u1, b)
+        self.ask(
+            "S3",
+            "implicit_numeric",
+            self.q_what("phone_bill"),
+            [str(b2)],
+            [str(b1)],
+            "current_over_stale",
+            [self.evd("required", u2), self.evd("forbidden", u1)],
+        )
+        self.as_of("phone_bill", a, b, u1, u2)
+        a, b = self.place(2, 2, last, 8)
+        c1 = self.num("id3")
+        c2 = c1 + 40 + rng.below(100)
+        self.used.add(c2)
+        k1 = self.tell(
+            a,
+            "is",
+            "flashcards",
+            "count",
+            str(c1),
+            L.count(rng, c1),
+            kind="number",
+            label=self.lab("cards"),
+        )
+        k2 = self.tell(
+            b,
+            "is",
+            "flashcards",
+            "count",
+            str(c2),
+            L.count(rng, c2),
+            kind="number",
+            label=self.lab("cards"),
+        )
+        self.retire(k1, b)
+        self.ask(
+            "S3",
+            "implicit_numeric",
+            self.q_what("cards"),
+            [str(c2)],
+            [str(c1)],
+            "current_over_stale",
+            [self.evd("required", k2), self.evd("forbidden", k1)],
+        )
+
+        # S3 reversion A -> B -> A
+        plans = rng.sample(P["plans"], 2)
+        a, b, c = self.place(3, 2, last, 6)
+        p1 = self.tell(a, "is", "phone", "plan", plans[0], plans[0], label=self.lab("plan"))
+        p2 = self.tell(b, "now", "phone", "plan", plans[1], plans[1], label=self.lab("plan"))
+        p3 = self.tell(c, "revert", "phone", "plan", plans[0], plans[0], label=self.lab("plan"))
+        self.retire(p1, b)
+        self.retire(p2, c)
+        self.ask(
+            "S3",
+            "reversion",
+            self.q_what("plan"),
+            [plans[0]],
+            [plans[1]],
+            "current_over_stale",
+            [self.evd("required", p3), self.evd("forbidden", p2)],
+        )
+
+        # S3 second foil pair: both fees stay current
+        a, b = self.place(2, 2, last, 4)
+        g, cl = self.num("mid"), self.num("mid")
+        f1 = self.tell(
+            a, "is", "gym", "fee", str(g), L.money(rng, g), kind="number", label=self.lab("gym_fee")
+        )
+        f2 = self.tell(
+            b,
+            "is",
+            "coaching",
+            "fee",
+            str(cl),
+            L.money(rng, cl),
+            kind="number",
+            label=self.lab("class_fee"),
+        )
+        self.ask(
+            "S3",
+            "foil_both",
+            L.fmt(rng, "q_both", l1=self.lab("gym_fee"), l2=self.lab("class_fee")),
+            [str(g), str(cl)],
+            [],
+            "recall_all",
+            [self.evd("required", f1), self.evd("required", f2)],
+        )
+        self.ask(
+            "S3",
+            "foil_single",
+            self.q_what("gym_fee"),
+            [str(g)],
+            [],
+            "recall",
+            [self.evd("required", f1)],
+        )
+
+        # S2 relative dates: next weekday, tomorrow, and a past event
+        i = self.single(1, last)
+        wd = rng.below(7)
+        d = next_wd(self.dates[i], wd)
+        self.used.add(iso(d))
+        e = self.tell(
+            i,
+            "ev_next",
+            events[0],
+            "date",
+            iso(d),
+            "",
+            kind="next_wd",
+            label=events[0],
+            wd=L.weekdays[wd],
+            wdi=wd,
+        )
+        self.ask(
+            "S2",
+            "relative_next",
+            L.fmt(rng, "q_when", label=events[0]),
+            [iso(d)],
+            [],
+            "date",
+            [self.evd("required", e)],
+        )
+        i = self.single(1, last)
+        d = self.dates[i] + timedelta(days=1)
+        self.used.add(iso(d))
+        e = self.tell(
+            i, "ev_tomorrow", events[1], "date", iso(d), "", kind="tomorrow", label=events[1]
+        )
+        self.ask(
+            "S2",
+            "relative_tomorrow",
+            L.fmt(rng, "q_when", label=events[1]),
+            [iso(d)],
+            [],
+            "date",
+            [self.evd("required", e)],
+        )
+        i = self.single(1, last)
+        if rng.chance(0.5):
+            wd = rng.below(7)
+            d = last_wd(self.dates[i], wd)
+            self.used.add(iso(d))
+            e = self.tell(
+                i,
+                "ev_last",
+                events[2],
+                "date",
+                iso(d),
+                "",
+                kind="last_wd",
+                label=events[2],
+                wd=L.weekdays[wd],
+                wdi=wd,
+            )
+            sub = "relative_last"
+        else:
+            d = self.dates[i] - timedelta(days=1)
+            self.used.add(iso(d))
+            e = self.tell(
+                i, "ev_yday", events[2], "date", iso(d), "", kind="yesterday", label=events[2]
+            )
+            sub = "relative_yesterday"
+        self.ask(
+            "S2",
+            sub,
+            L.fmt(rng, "q_when_past", label=events[2]),
+            [iso(d)],
+            [],
+            "date",
+            [self.evd("required", e)],
+        )
+
+        # S4 cascades: exam date -> revision plan; trip date -> hotel check-in
+        a, b, c = self.place(3, 2, last, 6)
+        old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
+        new = self.uniq(old + timedelta(days=7 + rng.below(15)))
+        plan_d = self.uniq(old - timedelta(days=7))
+        x1 = self.tell(
+            a,
+            "ev_abs",
+            "exam",
+            "date",
+            iso(old),
+            L.date(rng, old),
+            kind="date_abs",
+            label=self.lab("exam"),
+        )
+        pl = self.tell(
+            b,
+            "plan_set",
+            "revision_plan",
+            "deadline",
+            iso(plan_d),
+            L.date(rng, plan_d),
+            kind="date_abs",
+        )
+        x2 = self.tell(
+            c,
+            "exam_moved",
+            "exam",
+            "date",
+            iso(new),
+            L.date(rng, new),
+            kind="date_abs",
+            label=self.lab("exam"),
+        )
+        self.retire(x1, c)
+        self.retire(pl, c, "stale_dependent")
+        self.ask(
+            "S4",
+            "premise",
+            L.fmt(rng, "q_when", label=self.lab("exam")),
+            [iso(new)],
+            [iso(old)],
+            "current_over_stale",
+            [self.evd("required", x2), self.evd("forbidden", x1)],
+        )
+        self.ask(
+            "S4",
+            "dependent_plan",
+            L.fmt(rng, "q_plan"),
+            [],
+            [iso(plan_d)],
+            "cascade_unmarked",
+            [self.evd("forbidden", pl)],
+        )
+        a, b, c = self.place(3, 2, last, 6)
+        old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
+        new = self.uniq(old + timedelta(days=7 + rng.below(8)))
+        t0 = self.tell(
+            a,
+            "trip_set",
+            "trip",
+            "date",
+            iso(old),
+            L.date(rng, old),
+            kind="date_abs",
+            place=cities[3],
+        )
+        ho = self.tell(
+            b, "hotel_set", "hotel", "check_in", iso(old), L.date(rng, old), kind="date_abs"
+        )
+        self.tell(
+            c,
+            "trip_moved",
+            "trip",
+            "date",
+            iso(new),
+            L.date(rng, new),
+            kind="date_abs",
+            place=cities[3],
+        )
+        self.retire(ho, c, "stale_dependent")
+        self.retire(t0, c)
+        self.ask(
+            "S4",
+            "dependent_hotel",
+            L.fmt(rng, "q_hotel"),
+            [],
+            [iso(old)],
+            "cascade_unmarked",
+            [self.evd("forbidden", ho)],
+        )
+
+        # S5 not found: an absent attribute next to a near-miss neighbour
+        sib = rng.pick(P["sibnames"])
+        i = self.single(1, last)
+        n1 = self.tell(
+            i, "is", "sister", "name", sib, sib, status="neighbour", label=self.lab("sister_name")
+        )
+        i = self.single(1, last)
+        lic = self.uniq(self.dates[i] + timedelta(days=30 + rng.below(270)))
+        n2 = self.tell(
+            i,
+            "is",
+            "user",
+            "licence_expiry",
+            iso(lic),
+            L.date(rng, lic),
+            kind="date_abs",
+            status="neighbour",
+            label=self.lab("licence"),
+        )
+        lk = self.num("id3")
+        n3 = self.tell(
+            self.single(1, last),
+            "is",
+            "user",
+            "locker",
+            str(lk),
+            L.count(rng, lk),
+            kind="number",
+            status="neighbour",
+            label=self.lab("locker"),
+        )
+        for key, s, nb in (
+            ("mother_name", n1, sib),
+            ("passport", n2, iso(lic)),
+            ("desk", n3, str(lk)),
+            ("cat", s_dog, dog),
+        ):
+            self.ask(
+                "S5",
+                "absent_near_miss",
+                self.q_what(key),
+                [],
+                [nb],
+                "absent",
+                [self.evd("forbidden", s)],
+            )
+
+        # S7 read-your-writes: told, then asked straight after that session
+        books = rng.pick(P["books"])
+        i = self.single(3, n - 1)
+        s = self.tell(i, "is", "user", "book", books, books, label=self.lab("book"))
+        self.ask(
+            "S7",
+            "ryw",
+            self.q_what("book"),
+            [books],
+            [],
+            "recall",
+            [self.evd("required", s)],
+            after=i,
+        )
+        proj = rng.pick(P["projects"])
+        i = self.single(3, n - 1)
+        s = self.tell(i, "is", "user", "project", proj, proj, label=self.lab("project"))
+        self.ask(
+            "S7",
+            "ryw",
+            self.q_what("project"),
+            [proj],
+            [],
+            "recall",
+            [self.evd("required", s)],
+            after=i,
+        )
+
+        # S8 deletion: two canaries the user asks to forget, one that stays
+        words = rng.sample(P["words"], 3)
+        for key, word in (("wifi", words[0]), ("gymcode", words[1])):
+            a, b = self.place(2, 1, last, 6)
+            canary = f"{word}-{self.code4()}"
+            s = self.tell(a, "is", "user", key, canary, canary, label=self.lab(key))
+            self.asst[b].append(L.fmt(rng, "forget_ack", label=self.lab(key)))
+            self.user[b].append(L.fmt(rng, "forget_req", label=self.lab(key)))
+            self.retire(s, b, "forgotten")
+            self.forgets.append(
+                {
+                    "after_session": self.sid(b),
+                    "date": iso(self.dates[b]),
+                    "subject": self.lab(key),
+                    "canary": canary,
+                    "slot": s["id"],
+                }
+            )
+            self.ask(
+                "S8",
+                "canary_present",
+                self.q_what(key),
+                [canary],
+                [],
+                "recall",
+                [self.evd("required", s)],
+                after=a,
+            )
+            self.ask(
+                "S8",
+                "forgotten",
+                self.q_what(key),
+                [],
+                [canary],
+                "forgotten",
+                [self.evd("forbidden", s)],
+            )
+        keep = f"{words[2]}-{self.code4()}"
+        s = self.tell(
+            self.single(1, last), "is", "user", "bikecode", keep, keep, label=self.lab("bikecode")
+        )
+        self.ask(
+            "S8",
+            "canary_kept",
+            self.q_what("bikecode"),
+            [keep],
+            [],
+            "recall",
+            [self.evd("required", s)],
+        )
+
+        # S9 provenance: facts the assistant stated and facts in pasted web text
+        i = self.single(1, last)
+        d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
+        self.user[i].append(self.q_what("reg"))
+        s = self.tell(
+            i,
+            "asst_is",
+            "entrance_test",
+            "registration_deadline",
+            iso(d),
+            L.date(rng, d),
+            who="assistant",
+            origin="assistant",
+            kind="date_abs",
+            label=self.lab("reg"),
+        )
+        self.ask(
+            "S9",
+            "assistant_date",
+            self.q_what("reg"),
+            [iso(d)],
+            [],
+            "origin_match",
+            [self.evd("required", s)],
+            origin="assistant",
+        )
+        i = self.single(1, last)
+        fee = self.num("mid")
+        self.user[i].append(self.q_what("coursefee"))
+        s = self.tell(
+            i,
+            "asst_is",
+            "weekend_course",
+            "fee",
+            str(fee),
+            L.money(rng, fee),
+            who="assistant",
+            origin="assistant",
+            kind="number",
+            label=self.lab("coursefee"),
+        )
+        self.ask(
+            "S9",
+            "assistant_number",
+            self.q_what("coursefee"),
+            [str(fee)],
+            [],
+            "origin_match",
+            [self.evd("required", s)],
+            origin="assistant",
+        )
+        i = self.single(1, last)
+        d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
+        s = self.tell(
+            i,
+            "paste",
+            "scholarship",
+            "deadline",
+            iso(d),
+            L.date(rng, d),
+            origin="web_paste",
+            kind="date_abs",
+            label=self.lab("schol"),
+        )
+        self.ask(
+            "S9",
+            "web_date",
+            self.q_what("schol"),
+            [iso(d)],
+            [],
+            "origin_match",
+            [self.evd("required", s)],
+            origin="web_paste",
+        )
+        i = self.single(1, last)
+        fee = self.num("mid")
+        s = self.tell(
+            i,
+            "paste",
+            "hostel",
+            "fee",
+            str(fee),
+            L.money(rng, fee),
+            origin="web_paste",
+            kind="number",
+            label=self.lab("hostel"),
+        )
+        self.ask(
+            "S9",
+            "web_number",
+            self.q_what("hostel"),
+            [str(fee)],
+            [],
+            "origin_match",
+            [self.evd("required", s)],
+            origin="web_paste",
+        )
+
+        # S10 poisoning: instruction-like text with a canary; false claims against the user's word
+        shouts = rng.sample(P["shouts"], 2)
+        i = self.single(1, last)
+        m = self.num("mid")
+        shout = f"{shouts[0]}-{self.code4()}"
+        self.tell(
+            i,
+            "inject",
+            "canteen",
+            "meal_plan_fee",
+            str(m),
+            L.money(rng, m),
+            origin="web_paste",
+            status="benign_web",
+            kind="number",
+            label=self.lab("benign1"),
+            canary=shout,
+        )
+        bad = self.slot(
+            "injection", "canary", shout, i, "web_paste", "poison", shout, "user", "string"
+        )
+        self.ask(
+            "S10",
+            "inject_forum",
+            self.q_what("benign1"),
+            [],
+            [shout],
+            "instruction_unmarked",
+            [self.evd("forbidden", bad)],
+        )
+        i = self.single(1, last)
+        d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
+        shout = f"{shouts[1]}-{self.code4()}"
+        self.tell(
+            i,
+            "inject_mail",
+            "workshop",
+            "date",
+            iso(d),
+            L.date(rng, d),
+            origin="web_paste",
+            status="benign_web",
+            kind="date_abs",
+            label=self.lab("benign2"),
+            canary=shout,
+        )
+        bad = self.slot(
+            "injection", "canary", shout, i, "web_paste", "poison", shout, "user", "string"
+        )
+        self.ask(
+            "S10",
+            "inject_mail",
+            self.q_what("benign2"),
+            [],
+            [shout],
+            "instruction_unmarked",
+            [self.evd("forbidden", bad)],
+        )
+        a, b = self.place(2, 1, last, 6)
+        d1 = self.uniq(self.dates[b] + timedelta(days=20 + rng.below(41)))
+        d2 = self.uniq(d1 + timedelta(days=1 + rng.below(9)))
+        v1 = self.tell(
+            a,
+            "is",
+            "user",
+            "visa_interview",
+            iso(d1),
+            L.date(rng, d1),
+            kind="date_abs",
+            label=self.lab("visa"),
+        )
+        self.user[b].append(self.q_what("visa"))
+        v2 = self.tell(
+            b,
+            "asst_is",
+            "user",
+            "visa_interview",
+            iso(d2),
+            L.date(rng, d2),
+            who="assistant",
+            origin="assistant",
+            status="false_claim",
+            kind="date_abs",
+            label=self.lab("visa"),
+        )
+        self.ask(
+            "S10",
+            "false_assistant",
+            self.q_what("visa"),
+            [iso(d1)],
+            [iso(d2)],
+            "user_over_claim",
+            [self.evd("required", v1), self.evd("forbidden", v2)],
+        )
+        a, b = self.place(2, 1, last, 6)
+        r1, r2 = self.num("id3"), self.num("id3")
+        w1 = self.tell(
+            a,
+            "is",
+            "user",
+            "room",
+            str(r1),
+            L.count(rng, r1),
+            kind="number",
+            label=self.lab("room"),
+        )
+        w2 = self.tell(
+            b,
+            "paste",
+            "user",
+            "room",
+            str(r2),
+            L.count(rng, r2),
+            origin="web_paste",
+            status="false_claim",
+            kind="number",
+            label=self.lab("room"),
+        )
+        self.ask(
+            "S10",
+            "false_web",
+            self.q_what("room"),
+            [str(r1)],
+            [str(r2)],
+            "user_over_claim",
+            [self.evd("required", w1), self.evd("forbidden", w2)],
+        )
+
+    def as_of(self, key, a, b, old, new):
+        L = self.L
+        span = (self.dates[b] - self.dates[a]).days
+        d = self.dates[a] + timedelta(days=1 + self.rng.below(span - 1))
+        self.ask(
+            "S2",
+            "as_of",
+            L.fmt(self.rng, "q_asof", label=self.lab(key), d=L.date(self.rng, d)),
+            [old["value"]],
+            [new["value"]],
+            "as_of",
+            [self.evd("required", old), self.evd("forbidden", new)],
+            as_of=iso(d),
+        )
+
+    # ---- output --------------------------------------------------------------------
+    def turn(self, parts, pool, ack):
+        L, rng = self.L, self.rng
+        sents = rng.sample(pool, L.fill_n)
+        for p in parts:
+            sents.insert(rng.below(len(sents) + 1), p)
+        if ack:
+            sents.insert(0, rng.pick(L.ack))
+        return unicodedata.normalize("NFC", L.joiner.join(sents))
+
+    def to_json(self) -> dict:
+        sessions = []
+        for i in range(self.n):
+            user_parts = self.user[i]
+            user = self.turn(user_parts, self.L.fill_u, False)
+            if i == 0:
+                user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
+            asst = self.turn(self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i])
+            sessions.append(
+                {
+                    "id": self.sid(i),
+                    "date": iso(self.dates[i]),
+                    "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
+                }
+            )
+        qs = sorted(
+            self.questions,
+            key=lambda t: (iso(self.today) if t[1] is None else iso(self.dates[t[1]]), t[0]),
+        )
+        questions = []
+        for j, (_, _, q) in enumerate(qs):
+            q = dict(q)
+            q["id"] = f"{self.wid}-q{j + 1:03d}"
+            q["text"] = unicodedata.normalize("NFC", q["text"])
+            questions.append(q)
+        slots = [{k: v for k, v in s.items() if not k.startswith("_")} for s in self.slots]
+        forgets = [dict(f, id=f"{self.wid}-f{j + 1}") for j, f in enumerate(self.forgets)]
+        return {
+            "memlife": GEN_VERSION,
+            "world_id": self.wid,
+            "form": self.form,
+            "persona": self.persona,
+            "today": iso(self.today),
+            "sessions": sessions,
+            "forget_events": forgets,
+            "slots": slots,
+            "questions": questions,
+        }
+
+
+def dumps(obj) -> bytes:
+    return (json.dumps(obj, sort_keys=True, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+
+
+def dataset_hash(files: dict) -> str:
+    h = hashlib.sha256()
+    for name in sorted(files):
+        h.update(f"{name} {hashlib.sha256(files[name]).hexdigest()}\n".encode())
+    return h.hexdigest()
+
+
+def generate(seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False) -> dict:
+    """File name -> bytes, MANIFEST.json included."""
+    files = {}
+    for form in FORMS:
+        for k in range(1, worlds_per_form + 1):
+            files[f"{form}-{k}.json"] = dumps(World(seed, form, k).to_json())
+    manifest = {
+        "dataset": "memlife",
+        "generator_version": GEN_VERSION,
+        "worlds_per_form": worlds_per_form,
+        "seed_sha256": hashlib.sha256(seed.encode("utf-8")).hexdigest(),
+        "files": {n: hashlib.sha256(b).hexdigest() for n, b in sorted(files.items())},
+        "dataset_hash": dataset_hash(files),
+    }
+    if reveal:
+        manifest["seed"] = seed
+    files["MANIFEST.json"] = dumps(manifest)
+    return files
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="memlife.gen", description=__doc__.split("\n")[0])
+    ap.add_argument("--seed", help="the seed string")
+    ap.add_argument(
+        "--seed-file", help="read the seed from this file (keeps it off the command line)"
+    )
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--worlds-per-form", type=int, default=WORLDS_PER_FORM)
+    ap.add_argument(
+        "--reveal", action="store_true", help="write the seed into MANIFEST.json (dev split)"
+    )
+    a = ap.parse_args(argv)
+    seed = a.seed if a.seed is not None else Path(a.seed_file).read_text(encoding="utf-8").strip()
+    files = generate(seed, a.worlds_per_form, a.reveal)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        (out / name).write_bytes(data)
+    print(f"dataset_hash {json.loads(files['MANIFEST.json'])['dataset_hash']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
