@@ -173,7 +173,6 @@ class ReadTools:
                      if h["id"] not in have]
         if q is not None and q.sort:
             from keepfold.query import SORT_SURE  # keepfold.dates stays out of MCP start-up
-
             from keepfold.semantic import STALE, STALE_WEIGHT
 
             def score(h: dict) -> float:

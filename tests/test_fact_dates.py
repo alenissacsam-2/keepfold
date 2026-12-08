@@ -2,6 +2,8 @@
 past range ("where did I live in July 2026") is answered by the claim lines that held then: a
 fold of the pages and the log at query time, with nothing stored."""
 
+from __future__ import annotations
+
 from datetime import UTC, date, datetime
 
 import pytest
@@ -25,7 +27,7 @@ class World:
         self.k = Keepfold(Vault(root))
         self.k.sessions.clock = lambda: self.now[0]
 
-    def at(self, day: str) -> "World":
+    def at(self, day: str) -> World:
         self.now[0] = datetime.fromisoformat(day).replace(hour=6, tzinfo=UTC)
         return self
 

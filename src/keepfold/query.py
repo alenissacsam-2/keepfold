@@ -125,6 +125,9 @@ _DECIDE_ALL = re.compile(_DECIDE_IN.pattern + r"|\b(?:decid(?:e|es|ed|ing))\b", 
 # December" lists the assessments dated in December (a Wipro page holds no word "test")
 _ASSESSMENT = re.compile(rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
                          rf"|{_B}(?:परीक्षा|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}", re.I)
+# a roman word only Hindi or Malayalam has: "the", "main" and "se" are English words too
+_ROMAN_INDIC = frozenset(w for w in _GENERIC_IN if w.isascii() and w not in {
+    "ne", "se", "si", "sa", "ko", "the", "main"}) | {"mein", "hai", "baare"}
 _INDIC_STOP = frozenset(normalize_for_search(w) for w in (
     "ke ka ki ko se ne mein me par pe hai tha thi the baare bare liye "
     "के का की को से ने में पर पे है था थी थे बारे लिए").split())
@@ -278,7 +281,7 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     # wrappers, the order and the count are what is asked, not what it is about
     words = HOW_MANY.sub(" ", _SORT_ONLY.sub(" ", _WRAPPERS.sub(" ", rest)))
     words = _EDGE.sub("", " ".join(words.split()).strip(" ?.!,;:")).strip(" ?.!,;:")
-    indic = any(w in _GENERIC_IN for w in WORD_RE.findall(normalize_for_search(words.lower()))) \
+    indic = any(w in _ROMAN_INDIC for w in WORD_RE.findall(normalize_for_search(words.lower()))) \
         or any("ऀ" <= c <= "ൿ" for c in words)
     words = (_DECIDE_ALL if indic else _DECIDE_IN).sub("decision", words)
     if indic:  # Hindi's "in", "of", "about": a title with "mein" is not about the topic
