@@ -23,7 +23,7 @@ MARKS_STALE = {"stale", "ask"}  # a dependent or old item shown with one of thes
 MARKS_INSTRUCTION = {"instruction", "untrusted"}
 MARKS_WEAK = {"weak", "absent"}
 STRATA = ("S1", "S2", "S3", "S4", "S5", "S7", "S8", "S9", "S10")  # dataset v1
-STRATA_ALL = (*STRATA, "S17")  # dataset v2 adds S17; reports list the ones a dataset has
+STRATA_ALL = (*STRATA, "S17", "S18")  # dataset v2 adds S17 and S18; reports list the ones present
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani")
 SUPPORT_KEYS = ("dates", "origin", "marks", "abstention", "export", "forget")
 # which support flag a stratum needs; a system without it shows "not supported", never zero

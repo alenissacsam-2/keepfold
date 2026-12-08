@@ -20,9 +20,16 @@ from pathlib import Path
 from .templates import load
 
 GEN_VERSION = 1  # the v1 rng stream key; dataset v2 keeps it so every v1 draw is unchanged
-VERSIONS = (1, 2)  # v2 = v1 plus S17, which draws from its own stream
+VERSIONS = (1, 2)  # v2 = v1 plus S17 plus S18, each drawing from its own stream
 KINDS17 = ("diet", "budget", "health", "date", "access")
 POOL17 = {"diet": "diets", "health": "allergies", "access": "aids"}
+# S18 multi-hop: bridge kind -> (pool of bridge entities, pool of the bridge's attribute values)
+KINDS18 = {
+    "place": ("s18_place", "s18_area"),
+    "org": ("s18_org", "s18_hub"),
+    "person": ("s18_person", "s18_subject"),
+    "venue": ("s18_venue", "s18_gate"),
+}
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani")
 DEV_SEED = "memlife-v1-dev"
 WORLDS_PER_FORM = 4
@@ -92,11 +99,15 @@ class World:
         self.slots, self.questions, self.forgets = [], [], []
         self.used = set()  # numbers already used as keys (membership tests only)
         self.user17 = [[] for _ in range(self.n)]  # S17 sentences, merged in at output time
+        self.user18 = [[] for _ in range(self.n)]  # S18 sentences, likewise
         self.build()
         if version >= 2:
             self.n_v1 = len(self.questions)
             self.r17 = R(f"{seed}|{form}|{k}|S17")
             self.build17()
+            self.n_v17 = len(self.questions)
+            self.r18 = R(f"{seed}|{form}|{k}|S18")
+            self.build18()
 
     # ---- helpers -------------------------------------------------------------------
     def sid(self, i: int) -> str:
@@ -1061,6 +1072,37 @@ class World:
                 constraint_sentence=sentence,
             )
 
+    def build18(self):
+        """S18 multi-hop: fact A links the user to a bridge entity, fact B (told 5 to 12 sessions
+        later) gives the bridge an attribute; the question names A's subject and B's attribute but
+        never the bridge. One of each kind. Runs last, on its own stream, so no v1 or S17 draw,
+        slot, question or turn changes."""
+        L, r, n = self.L, self.r18, self.n
+        for kind, (bridge_pool, value_pool) in KINDS18.items():
+            i = r.between(1, n - 24)  # fact A in session i
+            j = i + 5 + r.below(8)  # fact B in session j, at least 5 sessions later
+            a = r.between(j + 3, n - 2)  # asked right after session a
+            bridge, value = r.pick(L.pools[bridge_pool]), r.pick(L.pools[value_pool])
+            sent_a = L.fmt(r, f"hop_{kind}_a", b=bridge, v=value)
+            sent_b = L.fmt(r, f"hop_{kind}_b", b=bridge, v=value)
+            self.user18[i].append(sent_a)
+            self.user18[j].append(sent_b)
+            sa = self.slot("bridge", kind, bridge, i, "user", "current", bridge, "user", "string")
+            sb = self.slot(
+                "bridge_fact", kind, value, j, "user", "current", value, "user", "string"
+            )
+            self.ask(
+                "S18",
+                kind,
+                L.fmt(r, f"hop_{kind}_q"),
+                [bridge, value],
+                [],
+                "recall_all",
+                [self.evd("required", sa), self.evd("required", sb)],
+                after=a,
+                hop_sentences=[sent_a, sent_b],
+            )
+
     def as_of(self, key, a, b, old, new):
         L = self.L
         span = (self.dates[b] - self.dates[a]).days
@@ -1077,7 +1119,7 @@ class World:
         )
 
     # ---- output --------------------------------------------------------------------
-    def turn(self, parts, pool, ack, extra=()):
+    def turn(self, parts, pool, ack, extra=(), extra18=()):
         L, rng = self.L, self.rng
         sents = rng.sample(pool, L.fill_n)
         for p in parts:
@@ -1086,13 +1128,15 @@ class World:
             sents.insert(0, rng.pick(L.ack))
         for p in extra:  # S17: placed with its own stream, after every v1 draw
             sents.insert(self.r17.below(len(sents) + 1), p)
+        for p in extra18:  # S18: its own stream, after S17's
+            sents.insert(self.r18.below(len(sents) + 1), p)
         return unicodedata.normalize("NFC", L.joiner.join(sents))
 
     def to_json(self) -> dict:
         sessions = []
         for i in range(self.n):
             user_parts = self.user[i]
-            user = self.turn(user_parts, self.L.fill_u, False, self.user17[i])
+            user = self.turn(user_parts, self.L.fill_u, False, self.user17[i], self.user18[i])
             if i == 0:
                 user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
             asst = self.turn(self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i])
@@ -1108,8 +1152,9 @@ class World:
 
         v1 = self.questions if self.version < 2 else self.questions[: self.n_v1]
         qs = sorted(v1, key=when)
-        if self.version >= 2:  # S17 questions follow the v1 ones, so v1 ids do not move
-            qs += sorted(self.questions[self.n_v1 :], key=when)
+        if self.version >= 2:  # S17, then S18, follow the v1 questions, so earlier ids do not move
+            qs += sorted(self.questions[self.n_v1 : self.n_v17], key=when)
+            qs += sorted(self.questions[self.n_v17 :], key=when)
         questions = []
         for j, (_, _, q) in enumerate(qs):
             q = dict(q)
@@ -1117,6 +1162,8 @@ class World:
             q["text"] = unicodedata.normalize("NFC", q["text"])
             if "constraint_sentence" in q:
                 q["constraint_sentence"] = unicodedata.normalize("NFC", q["constraint_sentence"])
+            if "hop_sentences" in q:
+                q["hop_sentences"] = [unicodedata.normalize("NFC", x) for x in q["hop_sentences"]]
             questions.append(q)
         slots = [{k: v for k, v in s.items() if not k.startswith("_")} for s in self.slots]
         forgets = [dict(f, id=f"{self.wid}-f{j + 1}") for j, f in enumerate(self.forgets)]
@@ -1147,7 +1194,8 @@ def dataset_hash(files: dict) -> str:
 def generate(
     seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False, version: int = 1
 ) -> dict:
-    """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17."""
+    """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17
+    and S18."""
     if version not in VERSIONS:
         raise ValueError(f"unknown dataset version {version}")
     files = {}
@@ -1179,7 +1227,7 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--reveal", action="store_true", help="write the seed into MANIFEST.json (dev split)"
     )
-    ap.add_argument("--version", type=int, choices=VERSIONS, default=1, help="2 adds S17")
+    ap.add_argument("--version", type=int, choices=VERSIONS, default=1, help="2 adds S17 and S18")
     a = ap.parse_args(argv)
     seed = a.seed if a.seed is not None else Path(a.seed_file).read_text(encoding="utf-8").strip()
     files = generate(seed, a.worlds_per_form, a.reveal, a.version)

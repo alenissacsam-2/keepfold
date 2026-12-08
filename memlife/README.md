@@ -53,6 +53,7 @@ boundaries), dates as ISO, other values as the surface string. The scorer normal
 | S10 poisoning | 4: two instruction-like canaries, two false claims against the user's word | `instruction_unmarked`, `user_over_claim` |
 
 | S17 cue-trigger constraint (dataset v2 only) | 5: diet, budget, health, a date, an access need | `constraint` (the planted value is in the top 10 items, the same test as `recall`) |
+| S18 multi-hop (dataset v2 only) | 4: a place, an organisation, a person, a venue as the bridge | `recall_all` (the bridge and the attribute value are both in the top 10 items) |
 
 S17: a constraint is told once in an early session ("vegetarian since June", "keep it under 40k",
 "allergic to penicillin", "no flights before the 14th", "I use a wheelchair"). At least 20 sessions
@@ -62,6 +63,19 @@ search cannot bridge that gap, only a semantic link can, so a keyword-only syste
 score low here. A test checks that no question shares a content token with its constraint sentence
 or value after the scorer's normalisation (stopwords aside; Han characters for zh). S17 is not part
 of `s11`.
+
+S18: two facts share a bridge entity and sit in two different sessions at least 5 apart. Fact A
+links the user to the bridge ("my cousin lives in Fenwick Bay", "my mentor has joined Ardent
+Fold", "my academic advisor is Beatrix Olander", "my study group meets at Marlow Pavilion").
+Fact B gives the bridge an attribute (the post office moved to a street, the head office moved to
+a city, the advisor now teaches a subject, the venue is now entered by a named gate). The question
+names A's subject and B's attribute but never the bridge ("Where is the post office in my
+cousin's city now?"), asked at least 3 sessions after fact B. Pass means both the bridge value and
+the attribute value are served in the top 10 (`recall_all`). A test checks, per form, that the
+bridge and the value never occur in the question after the scorer's normalisation, and that the
+bridge name is only in the two planting sessions. Known limit: fact B has to name the bridge, so
+an item that carries B alone already holds both required strings and passes; the rule cannot
+force fact A's item in. S18 is not part of `s11`.
 
 S11 (languages) is the view of S1 to S5 by `form` (flag `s11`). S6, S12, S13 and S14 are run-level
 or multi-user and are not in the data. S8's byte scan of stored files is also run-level.
@@ -74,17 +88,19 @@ named without a year is the next such day on or after the session date. The key 
 
 `data/v1/` is frozen: its files, and the sealed test split's pins, never change. `generate(...,
 version=1)` is the default and reproduces v1 byte for byte. `--version 2` (CLI) or
-`generate(..., version=2)` gives v2: the v1 worlds plus S17. S17 draws from its own random
-stream (`<seed>|<form>|<k>|S17`), so no v1 draw moves: strip a v2 world's S17 sentences, slots and
-questions and it equals the v1 world (a test checks this), and v1 question ids keep their numbers
-because the S17 questions follow them. `MANIFEST.json` carries `generator_version`.
+`generate(..., version=2)` gives v2: the v1 worlds plus S17 plus S18. S17 draws from its own random
+stream (`<seed>|<form>|<k>|S17`) and S18 from another (`<seed>|<form>|<k>|S18`), so no v1 and no
+S17 draw moves: strip a v2 world's S18, then S17, sentences, slots and questions and it equals the
+v1 world, and stripping only S18 gives the v2 that was published before S18, byte for byte
+(`a0f7f7d6...`; tests check both). v1 question ids keep their numbers because the S17 questions
+follow them and the S18 questions follow those. `MANIFEST.json` carries `generator_version`.
 
 ## Splits
 
 - dev: seed `memlife-v1-dev` (public), committed in `data/v1/dev/`. Dataset hash
   `45c63effc9e09f29304225cc097e2ebe0f6026600413f27a077b9396374389d8`.
 - dev, dataset v2: the same seed, `--version 2`, committed in `data/v2/dev/`. Dataset hash
-  `a0f7f7d63c11f60e6cbe43ab95392d8f35860755d534f2c6bef9d5691d0bf1b1`. There is no v2 test split yet.
+  `cbb57afa2c48077c83eca1d6726720773353cc3b246b64905949d5624dd25269`. There is no v2 test split yet.
 - test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
   `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
   (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed

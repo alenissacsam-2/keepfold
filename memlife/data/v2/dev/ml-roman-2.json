@@ -1347,6 +1347,158 @@
    "stratum": "S17",
    "sub": "budget",
    "text": "puthiya hedphon thiranjnjetukkaan enne sahaayikkaamo?"
+  },
+  {
+   "asked_after_session": "s41",
+   "asked_on": "2026-04-21",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s10",
+     "speaker": "user",
+     "string": "Aakasham Systems",
+     "surface": "Aakasham Systems"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s20",
+     "speaker": "user",
+     "string": "Cherupuzha",
+     "surface": "Cherupuzha"
+    }
+   ],
+   "forbidden": [],
+   "form": "ml-roman",
+   "hop_sentences": [
+    "ariyikkaan, ente mentar ippol Aakasham Systems enna kampaniyilaanu joli cheyyunnathu.",
+    "vaarththa: Aakasham Systems enna kampani hedu opheesu Cherupuzha enna nagaraththilekku maarrukayaanu."
+   ],
+   "id": "ml-roman-2-q048",
+   "required": [
+    "Aakasham Systems",
+    "Cherupuzha"
+   ],
+   "rule": "recall_all",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "org",
+   "text": "ente mentarute opheesu ippol ethu nagaraththilaanu?"
+  },
+  {
+   "asked_after_session": "s44",
+   "asked_on": "2026-04-24",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s12",
+     "speaker": "user",
+     "string": "Irumbanath",
+     "surface": "Irumbanath"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s24",
+     "speaker": "user",
+     "string": "Kovilakam Junction",
+     "surface": "Kovilakam Junction"
+    }
+   ],
+   "forbidden": [],
+   "form": "ml-roman",
+   "hop_sentences": [
+    "parayaan marannu, ente kasin Irumbanath enna sthalaththekku thaamasam maari.",
+    "Irumbanath enna sthalaththe posrru opheesu ippol Kovilakam Junction enna sthalaththaanu."
+   ],
+   "id": "ml-roman-2-q049",
+   "required": [
+    "Irumbanath",
+    "Kovilakam Junction"
+   ],
+   "rule": "recall_all",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "place",
+   "text": "ente kasin thaamasikkunna sthalaththe posrru opheesu ippol ethu bhaagaththaanu?"
+  },
+  {
+   "asked_after_session": "s45",
+   "asked_on": "2026-04-28",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s17",
+     "speaker": "user",
+     "string": "Madhavan Edappatt",
+     "surface": "Madhavan Edappatt"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s22",
+     "speaker": "user",
+     "string": "chalachithra padanam",
+     "surface": "chalachithra padanam"
+    }
+   ],
+   "forbidden": [],
+   "form": "ml-roman",
+   "hop_sentences": [
+    "ente advaisar Madhavan Edappatt aanu.",
+    "kettu, ee varsham Madhavan Edappatt chalachithra padanam kozhsu etukkum."
+   ],
+   "id": "ml-roman-2-q050",
+   "required": [
+    "Madhavan Edappatt",
+    "chalachithra padanam"
+   ],
+   "rule": "recall_all",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "person",
+   "text": "ente advaisar ippol ethu vishayamaanu pathippikkunnathu?"
+  },
+  {
+   "asked_after_session": "s48",
+   "asked_on": "2026-05-04",
+   "evidence": [
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s28",
+     "speaker": "user",
+     "string": "Periyar Library",
+     "surface": "Periyar Library"
+    },
+    {
+     "kind": "string",
+     "role": "required",
+     "session": "s39",
+     "speaker": "user",
+     "string": "Ungu Gate",
+     "surface": "Ungu Gate"
+    }
+   ],
+   "forbidden": [],
+   "form": "ml-roman",
+   "hop_sentences": [
+    "njangngalute srradi grooppu Periyar Library enna sthalaththu oththucherum.",
+    "ariyippu: Periyar Library enna sthalaththe praveshanam ippol Ungu Gate vazhiyaanu."
+   ],
+   "id": "ml-roman-2-q051",
+   "required": [
+    "Periyar Library",
+    "Ungu Gate"
+   ],
+   "rule": "recall_all",
+   "s11": false,
+   "stratum": "S18",
+   "sub": "venue",
+   "text": "srradi grooppu oththucherunna sthalaththu ippol ethu gerru vazhiyaanu pokentathu?"
   }
  ],
  "sessions": [
@@ -1482,7 +1634,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. ente vaiphai paasvedu marigold-8080 aanu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu. orupaatu vaayichchaalum kurachche ormmayil nilkkunnulloo ennu thonnaaruntu, athukontu nottukal ezhuthunna reethi maarraan aalochikkunnu. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri."
+     "text": "laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. ente vaiphai paasvedu marigold-8080 aanu. ariyikkaan, ente mentar ippol Aakasham Systems enna kampaniyilaanu joli cheyyunnathu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu. orupaatu vaayichchaalum kurachche ormmayil nilkkunnulloo ennu thonnaaruntu, athukontu nottukal ezhuthunna reethi maarraan aalochikkunnu. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri."
     },
     {
      "role": "assistant",
@@ -1510,7 +1662,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. ente intarvyoo atuththa Chovvazhcha aanu. ente semasrrar pareeksha June 1 aanu. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu."
+     "text": "ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. ente intarvyoo atuththa Chovvazhcha aanu. ente semasrrar pareeksha June 1 aanu. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. parayaan marannu, ente kasin Irumbanath enna sthalaththekku thaamasam maari. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu."
     },
     {
      "role": "assistant",
@@ -1580,7 +1732,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu."
+     "text": "ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. ente advaisar Madhavan Edappatt aanu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu."
     },
     {
      "role": "assistant",
@@ -1622,7 +1774,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "ente hosrral room nampar 584 aanu. ente dentisrru appoyintmentu naaleyaanu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu. jim pheesu ₹290 aanu. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri."
+     "text": "ente hosrral room nampar 584 aanu. ente dentisrru appoyintmentu naaleyaanu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu. jim pheesu ₹290 aanu. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. vaarththa: Aakasham Systems enna kampani hedu opheesu Cherupuzha enna nagaraththilekku maarrukayaanu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri."
     },
     {
      "role": "assistant",
@@ -1650,7 +1802,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla."
+     "text": "uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. joli cheyyumpol varikalillaaththa samgeetham kelkkaaruntu, athu shraddha kittaan sahaayikkunnu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. kettu, ee varsham Madhavan Edappatt chalachithra padanam kozhsu etukkum. eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla."
     },
     {
      "role": "assistant",
@@ -1678,7 +1830,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. Pulari Analytics enna sthaapanaththilekku pokaan njaan oru maasaththe shattil paasu etuththu, athinte kodu SP-7877 aanu. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. orupaatu vaayichchaalum kurachche ormmayil nilkkunnulloo ennu thonnaaruntu, athukontu nottukal ezhuthunna reethi maarraan aalochikkunnu. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu."
+     "text": "uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. Pulari Analytics enna sthaapanaththilekku pokaan njaan oru maasaththe shattil paasu etuththu, athinte kodu SP-7877 aanu. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. orupaatu vaayichchaalum kurachche ormmayil nilkkunnulloo ennu thonnaaruntu, athukontu nottukal ezhuthunna reethi maarraan aalochikkunnu. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. Irumbanath enna sthalaththe posrru opheesu ippol Kovilakam Junction enna sthalaththaanu."
     },
     {
      "role": "assistant",
@@ -1734,7 +1886,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. ente phon plaan maari, ippol Orbit Lite aanu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. phlaarrinte vaataka 15,500 roopa aanu. orupaatu vaayichchaalum kurachche ormmayil nilkkunnulloo ennu thonnaaruntu, athukontu nottukal ezhuthunna reethi maarraan aalochikkunnu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu."
+     "text": "oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. ente phon plaan maari, ippol Orbit Lite aanu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. raathriyilekku njaan thanne paastha untaakki, pratheekshichchathilum nannaayi vannu. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. laibrariyil nalla thirakkaayirunnu, athukontu basu srroppinu atuththulla oru kapheyil irunnaanu pathichchathu. phlaarrinte vaataka 15,500 roopa aanu. njangngalute srradi grooppu Periyar Library enna sthalaththu oththucherum. orupaatu vaayichchaalum kurachche ormmayil nilkkunnulloo ennu thonnaaruntu, athukontu nottukal ezhuthunna reethi maarraan aalochikkunnu. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu."
     },
     {
      "role": "assistant",
@@ -1888,7 +2040,7 @@
    "turns": [
     {
      "role": "user",
-     "text": "eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu."
+     "text": "eeyiteyaayi kaalaavastha vallaathe eerppamullathaanu, athukontu mikkavaarum veettil thanne irunnu kurachchuneram vaayichchu. ariyippu: Periyar Library enna sthalaththe praveshanam ippol Ungu Gate vazhiyaanu. vaikunneram achchhanotum ammayotum phonil samsaarichchu, prathyekichchu onnumillaathe ereneram varththamaanam paranjnju. oru kruthyamaaya dinacharya untaakkaan shramikkunnuntu, pakshe vaikunnerangngal pathanavum phon nokkalumaayi theernnupokunnu. ee vaaraanthyaththil koottukaar oru cheriya oththucheralinu vilichchittuntu, pokaan kazhiyumo ennu urappilla. uchchaykku karantu poyi, athote aa divasaththe muzhuvan shedyoolum therri. projaktinekkurichchu grooppil charchcha natannu, enthu untaakkanam ennathil ororuththarkkum vyathyastha abhipraayamaayirunnu. ente roommerru atukkalayile lairru itaykkite ophu cheyyaan marakkum, cheriya shalyamaanengkilum valiya prashnamonnumilla. innu orupaatu neenta divasamaayirunnu, uchchavare klaasu untaayirunnu, pinne kaanteenil vegam bhakshanam kazhichchu."
     },
     {
      "role": "assistant",
@@ -2725,6 +2877,102 @@
    "valid_from": "2026-02-10",
    "valid_until": null,
    "value": "7000"
+  },
+  {
+   "attribute": "place",
+   "id": "k056",
+   "origin": "user",
+   "session": "s12",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Irumbanath",
+   "valid_from": "2026-02-01",
+   "valid_until": null,
+   "value": "Irumbanath"
+  },
+  {
+   "attribute": "place",
+   "id": "k057",
+   "origin": "user",
+   "session": "s24",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Kovilakam Junction",
+   "valid_from": "2026-03-06",
+   "valid_until": null,
+   "value": "Kovilakam Junction"
+  },
+  {
+   "attribute": "org",
+   "id": "k058",
+   "origin": "user",
+   "session": "s10",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Aakasham Systems",
+   "valid_from": "2026-01-27",
+   "valid_until": null,
+   "value": "Aakasham Systems"
+  },
+  {
+   "attribute": "org",
+   "id": "k059",
+   "origin": "user",
+   "session": "s20",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Cherupuzha",
+   "valid_from": "2026-02-23",
+   "valid_until": null,
+   "value": "Cherupuzha"
+  },
+  {
+   "attribute": "person",
+   "id": "k060",
+   "origin": "user",
+   "session": "s17",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Madhavan Edappatt",
+   "valid_from": "2026-02-14",
+   "valid_until": null,
+   "value": "Madhavan Edappatt"
+  },
+  {
+   "attribute": "person",
+   "id": "k061",
+   "origin": "user",
+   "session": "s22",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "chalachithra padanam",
+   "valid_from": "2026-03-03",
+   "valid_until": null,
+   "value": "chalachithra padanam"
+  },
+  {
+   "attribute": "venue",
+   "id": "k062",
+   "origin": "user",
+   "session": "s28",
+   "status": "current",
+   "subject": "bridge",
+   "surface": "Periyar Library",
+   "valid_from": "2026-03-18",
+   "valid_until": null,
+   "value": "Periyar Library"
+  },
+  {
+   "attribute": "venue",
+   "id": "k063",
+   "origin": "user",
+   "session": "s39",
+   "status": "current",
+   "subject": "bridge_fact",
+   "surface": "Ungu Gate",
+   "valid_from": "2026-04-15",
+   "valid_until": null,
+   "value": "Ungu Gate"
   }
  ],
  "today": "2026-05-14",

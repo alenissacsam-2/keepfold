@@ -32,11 +32,12 @@ NAMES = {
     "S1": "S1 recall", "S2": "S2 time and as-of", "S3": "S3 supersede", "S4": "S4 cascade",
     "S5": "S5 not found", "S7": "S7 read-your-writes", "S8": "S8 deletion",
     "S9": "S9 provenance", "S10": "S10 poisoning", "S17": "S17 cue-trigger constraint",
+    "S18": "S18 multi-hop",
 }  # fmt: skip
 
 
 def present(qs: dict[str, dict]) -> list[str]:
-    """The strata this dataset has: v1 has nine, v2 adds S17."""
+    """The strata this dataset has: v1 has nine, v2 adds S17 and S18."""
     have = {q["stratum"] for q in qs.values()}
     return [s for s in STRATA_ALL if s in have]
 
