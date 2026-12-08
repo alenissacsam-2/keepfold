@@ -481,7 +481,8 @@ def old_db(root: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(path) as con:
         con.executescript(schema)
-        con.execute("INSERT INTO users VALUES ('u-old', 'old@firm.test', 'Old', 'admin', 'active', "
+        con.execute("INSERT INTO users (id, email, name, role, status, created_at, disabled_at) "
+                    "VALUES ('u-old', 'old@firm.test', 'Old', 'admin', 'active', "
                     "'2026-01-01T00:00:00Z', NULL)")
         con.execute("INSERT INTO spaces (id, name, created_at) VALUES ('hr', 'HR', "
                     "'2026-01-01T00:00:00Z')")

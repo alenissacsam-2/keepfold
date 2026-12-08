@@ -13,7 +13,8 @@ What SCIM cannot do, by design:
   token of theirs is revoked, and a zip of their personal space is written to server/exports (the
   normal 7-day expiry) for an admin to hand over. The personal space is never removed here; erasure
   stays an admin action (`keepfold business users remove` / the team page, which honours legal
-  hold). `active: true` enables the user again; their tokens stay revoked.
+  hold). `active: true` enables a SCIM-deprovisioned user again (their tokens stay revoked); an
+  admin-disabled user stays disabled and is refused with 409.
 - **Set a role.** A new user is a `member`; role is admin-set. The last active admin is never
   deprovisioned through SCIM.
 - **Touch local or sign-in-mapped groups.** A SCIM group is a group with `source = "scim"` and
@@ -494,8 +495,8 @@ class Scim:
             except Exception as e:  # noqa: BLE001
                 log.error("audit record failed: %s", type(e).__name__)
 
-    def _rec(self, action: str, token: dict, **meta) -> None:
-        audit.record(self.root, action, actor=token["id"], via="scim", meta=meta)
+    def _rec(self, action: str, token: dict, result: str = "ok", **meta) -> None:
+        audit.record(self.root, action, actor=token["id"], via="scim", result=result, meta=meta)
 
     # -- users -------------------------------------------------------------------------------
 
@@ -532,7 +533,13 @@ class Scim:
         old = st.users_by_email(email)
         if old is not None and old["status"] != "disabled":
             raise ScimError(409, "uniqueness", "A user with that userName exists.")
-        if old is not None:  # deprovisioned earlier: link and re-activate the same id
+        if old is not None:  # disabled earlier: only re-enable if SCIM itself deprovisioned them
+            if old["disabled_by"] != "scim":
+                if active:
+                    self._rec("scim.user.reactivate", token, result="refused", user=old["id"])
+                    raise ScimError(409, None,
+                                    "user was disabled by an admin; re-enable in Keepfold")
+                raise ScimError(409, "uniqueness", "A user with that userName exists.")
             fields = {**({"external_id": ext} if ext else {}), **({"name": name} if name else {})}
             if fields:
                 self._store(lambda: st.users_update(old["id"], **fields))
@@ -541,8 +548,9 @@ class Scim:
                 self._rec("scim.user.reactivate", token, user=old["id"])
             uid = old["id"]
         else:
-            uid = self._store(lambda: st.users_add(email, name, "member",
-                                                   "invited" if active else "disabled"))
+            uid = self._store(lambda: st.users_add(
+                email, name, "member", "invited" if active else "disabled",
+                disabled_by=None if active else "scim"))
             if ext:
                 st.users_update(uid, external_id=ext)
             self._rec("scim.user.create", token, user=uid)
@@ -580,6 +588,9 @@ class Scim:
         reactivated = "active" in w and w["active"] and u["status"] == "disabled"
         if deprovisioned:
             self._guard_admin(u)  # before anything changes
+        if reactivated and u["disabled_by"] != "scim":  # fail closed: NULL counts as admin
+            self._rec("scim.user.reactivate", token, result="refused", user=u["id"])
+            raise ScimError(409, None, "user was disabled by an admin; re-enable in Keepfold")
         if fields:
             self._store(lambda: st.users_update(u["id"], **fields))
             self._rec("scim.user.update", token, user=u["id"], fields=len(fields))
@@ -613,7 +624,7 @@ class Scim:
     def _deprovision(self, u: dict, token: dict) -> None:
         """Disable, revoke every token, zip the personal space. Never removes it."""
         st = self.store
-        st.users_set(u["id"], status="disabled")  # first: access ends before anything else
+        st.users_set(u["id"], status="disabled", disabled_by="scim")  # access ends first
         revoked = tokens.revoke(st, user_id=u["id"], by="scim", via="scim")
         zipped = False
         try:

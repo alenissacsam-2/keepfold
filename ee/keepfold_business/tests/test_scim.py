@@ -366,7 +366,81 @@ def test_recreating_a_deprovisioned_email_reactivates_the_same_id(s):
     assert r.status_code == 201 and r.json()["id"] == uid
     row = s.st.users_get(uid)
     assert row["status"] == "active" and row["external_id"] == "ext-b" and row["name"] == "Bobby"
+    assert row["disabled_by"] is None
     assert len([u for u in s.st.users_list() if u["email"] == "b@firm.test"]) == 1
+
+
+def _admin_status(s, uid: str, status: str):
+    web_login(s.w, "admin")
+    web = s.w.web["admin"]
+    return s.client.post(
+        "/api/team/admin/users/status",
+        headers={"X-Keepfold-CSRF": web["csrf"], "Origin": "https://team.test",
+                 "Content-Type": "application/json"},
+        cookies={"kf_session": web["cookie"]},
+        json={"id": uid, "status": status},
+    )
+
+
+def test_admin_disabled_user_cannot_be_reenabled_by_scim_patch(s):
+    uid = s.ids["a"]
+    assert _admin_status(s, uid, "disabled").status_code == 200
+    assert s.st.users_get(uid)["disabled_by"] == "admin"
+    r = patch(s, f"/Users/{uid}", [
+        {"op": "replace", "path": "displayName", "value": "Renamed"},
+        {"op": "replace", "path": "active", "value": True},
+    ])
+    err = is_error(r, 409)
+    assert "admin" in err["detail"].lower()
+    row = s.st.users_get(uid)
+    assert row["status"] == "disabled" and row["disabled_by"] == "admin"
+    assert row["name"] == "Alice"  # nothing changed when the reactivation was refused
+    [rec] = actions(s, "scim.user.reactivate")
+    assert rec["result"] == "refused" and rec["actor"] == s.tid and rec["via"] == "scim"
+    assert rec["meta"] == {"user": uid}
+    text = json.dumps(rec)
+    assert "a@firm.test" not in text and "Alice" not in text and "Renamed" not in text
+
+
+def test_admin_disabled_user_cannot_be_reenabled_by_scim_post_or_put(s):
+    uid = s.ids["b"]
+    assert _admin_status(s, uid, "disabled").status_code == 200
+    r_post = call(s, "POST", "/Users", {
+        "schemas": [USER], "userName": "b@firm.test", "active": True,
+        "externalId": "ext-b", "displayName": "New Bob",
+    })
+    assert "admin" in is_error(r_post, 409)["detail"].lower()
+    r_put = call(s, "PUT", f"/Users/{uid}", {
+        "schemas": [USER], "userName": "b@firm.test", "active": True,
+        "externalId": "ext-b", "displayName": "New Bob",
+    })
+    assert "admin" in is_error(r_put, 409)["detail"].lower()
+    row = s.st.users_get(uid)
+    assert row["status"] == "disabled" and row["disabled_by"] == "admin"
+    assert row["name"] == "Bob" and row["external_id"] is None
+    recs = actions(s, "scim.user.reactivate")
+    assert len(recs) == 2
+    assert all(x["result"] == "refused" and x["meta"] == {"user": uid} for x in recs)
+    assert all("b@firm.test" not in json.dumps(x) and "Bob" not in json.dumps(x) for x in recs)
+
+
+def test_scim_deprovisioned_user_reenabled_by_scim_clears_disabled_by(s):
+    uid = s.ids["a"]
+    assert call(s, "DELETE", f"/Users/{uid}").status_code == 204
+    assert s.st.users_get(uid)["disabled_by"] == "scim"
+    r = patch(s, f"/Users/{uid}", [{"op": "replace", "path": "active", "value": True}])
+    assert r.status_code == 200 and r.json()["active"] is True
+    row = s.st.users_get(uid)
+    assert row["status"] == "active" and row["disabled_by"] is None and row["disabled_at"] is None
+
+
+def test_admin_reenable_of_scim_disabled_user_works_and_clears_disabled_by(s):
+    uid = s.ids["a"]
+    assert call(s, "DELETE", f"/Users/{uid}").status_code == 204
+    assert s.st.users_get(uid)["disabled_by"] == "scim"
+    assert _admin_status(s, uid, "active").status_code == 200
+    row = s.st.users_get(uid)
+    assert row["status"] == "active" and row["disabled_by"] is None and row["disabled_at"] is None
 
 
 def test_the_last_admin_is_never_deprovisioned_through_scim(s):
@@ -600,6 +674,33 @@ def test_a_team_db_from_before_scim_opens_and_works(team_root):
     tid, raw = scim.issue(fresh, "idp", by="cli")
     assert scim.verify(fresh, raw)["id"] == tid
     assert fresh.users_update(fresh.users_by_email("old@firm.test")["id"], external_id="x")
+
+
+def test_migrated_db_without_disabled_by_treats_null_disabled_as_admin(
+        team_root, team_cfg, https_app):
+    from keepfold_business import server
+    from keepfold_business import store as storemod
+    st = Store(team_root)
+    uid = st.users_add("legacy@firm.test", "Legacy", "member")
+    st.users_set(uid, status="disabled")
+    with sqlite3.connect(st.path) as con:
+        con.execute("ALTER TABLE users DROP COLUMN disabled_by")
+    storemod._READY.discard(st.path)
+    fresh = Store(team_root)
+    row = fresh.users_get(uid)
+    assert "disabled_by" in row and row["disabled_by"] is None and row["status"] == "disabled"
+    _, raw = scim.issue(fresh, "idp", by="cli")
+    client = https_app(*server.collect(team_root, team_cfg))
+    h = {"Authorization": f"Bearer {raw}", "Content-Type": "application/scim+json"}
+    r = client.request("PATCH", f"/scim/v2/Users/{uid}", headers=h, content=json.dumps({
+        "schemas": [PATCH], "Operations": [{"op": "replace", "path": "active", "value": True}],
+    }))
+    assert "admin" in is_error(r, 409)["detail"].lower()
+    assert fresh.users_get(uid)["status"] == "disabled"
+    assert fresh.users_get(uid)["disabled_by"] is None
+    audit.flush(team_root)
+    recs = [x for x in audit.rows(team_root, {}, 0, 1000) if x["action"] == "scim.user.reactivate"]
+    assert len(recs) == 1 and recs[0]["result"] == "refused" and recs[0]["meta"] == {"user": uid}
 
 
 def test_user_values_are_capped(s):

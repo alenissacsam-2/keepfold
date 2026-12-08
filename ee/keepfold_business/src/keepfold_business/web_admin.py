@@ -133,7 +133,7 @@ def _user_status(request, p, view, body):
     if status not in ("active", "disabled"):
         raise ValueError("status")
     u = _user(st, body.get("id"), other_than=p.user_id)
-    st.users_set(u["id"], status=status)  # Denied("license") when no seat is left
+    st.users_set(u["id"], status=status, disabled_by="admin" if status == "disabled" else None)
     note(request.app.state.root, "user.enable" if status == "active" else "user.disable",
          p.user_id, user=u["id"])
     return {"ok": True}

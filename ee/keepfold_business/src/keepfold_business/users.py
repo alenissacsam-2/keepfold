@@ -52,7 +52,8 @@ def cli_users(args: list[str]) -> int:
             store.users_set(u["id"], role=a.role)
             audit(store.root, "user.role", "cli", "cli", user=u["id"], role=a.role)
         else:
-            store.users_set(u["id"], status="active" if a.cmd == "enable" else "disabled")
+            store.users_set(u["id"], status="active" if a.cmd == "enable" else "disabled",
+                            disabled_by="admin" if a.cmd == "disable" else None)
             audit(store.root, f"user.{a.cmd}", "cli", "cli", user=u["id"])
     except (ValueError, Denied) as e:
         print(f"Not done: {e}" + (" (the license's seats are all taken)"

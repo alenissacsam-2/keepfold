@@ -24,6 +24,7 @@ from ulid import ULID
 
 ROLES = ("admin", "member", "viewer")
 STATUSES = ("invited", "active", "disabled", "deleted")
+DISABLED_BY = ("scim", "admin")
 PERMS = ("read", "write", "steward")  # each includes the ones before it
 SPACE_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,80}$")  # vault.ID_RE
 RESERVED = ("users", "server")
@@ -36,7 +37,7 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL CHECK (role IN ('admin','member','viewer')),
   status TEXT NOT NULL CHECK (status IN ('invited','active','disabled','deleted')),
-  created_at TEXT NOT NULL, disabled_at TEXT);
+  created_at TEXT NOT NULL, disabled_at TEXT, disabled_by TEXT);
 CREATE TABLE IF NOT EXISTS identities (
   issuer TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
   email_at_bind TEXT, created_at TEXT NOT NULL, PRIMARY KEY (issuer, subject));
@@ -137,9 +138,15 @@ class Store:
                         con.execute("ALTER TABLE tokens ADD COLUMN resource TEXT")
                     except sqlite3.OperationalError:
                         pass  # another process added it first
-                if "external_id" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
+                have_users = {r[1] for r in con.execute("PRAGMA table_info(users)")}
+                if "external_id" not in have_users:
                     try:  # SCIM (scim.py): the identity provider's id for the user
                         con.execute("ALTER TABLE users ADD COLUMN external_id TEXT")
+                    except sqlite3.OperationalError:
+                        pass  # another process added it first
+                if "disabled_by" not in have_users:
+                    try:  # 'scim' or 'admin'; NULL on a disabled row fails closed as 'admin'
+                        con.execute("ALTER TABLE users ADD COLUMN disabled_by TEXT")
                     except sqlite3.OperationalError:
                         pass  # another process added it first
                 have = {r[1] for r in con.execute("PRAGMA table_info(spaces)")}
@@ -209,19 +216,26 @@ class Store:
             raise Denied("license")
 
     def users_add(self, email: str, name: str = "", role: str = "member",
-                  status: str = "active") -> str:
+                  status: str = "active", *, disabled_by: str | None = None) -> str:
         """A new user (`u-` + a ULID, never reused); `status="invited"` for one who has not
         signed in yet. An active one takes a seat (Denied("license") past the cap)."""
         email = email.strip().lower()
         if "@" not in email or role not in ROLES or status not in STATUSES:
             raise ValueError("a user needs an email, a known role and a known status")
+        if disabled_by is not None and (
+                disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")):
+            raise ValueError("unknown disabled_by")
         if status == "active":
             self._seat()
         uid = f"u-{str(ULID()).lower()}"
+        off = status in ("disabled", "deleted")
         try:
             with self.tx(bump=True) as con:
-                con.execute("INSERT INTO users (id, email, name, role, status, created_at) "
-                            "VALUES (?, ?, ?, ?, ?, ?)", (uid, email, name, role, status, now()))
+                con.execute(
+                    "INSERT INTO users (id, email, name, role, status, created_at, disabled_at, "
+                    "disabled_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (uid, email, name, role, status, now(), now() if off else None,
+                     disabled_by if off else None))
         except sqlite3.IntegrityError as e:
             raise ValueError("a user with that email exists") from e
         return uid
@@ -253,14 +267,18 @@ class Store:
         return self._all("SELECT * FROM users ORDER BY created_at")
 
     def users_set(self, user_id: str, *, role: str | None = None, status: str | None = None,
-                  name: str | None = None) -> bool:
-        """Change a user's role, status or name. Activating checks the seat cap; disabling or
-        deleting ends their web sessions in the same transaction. False: no such user."""
+                  name: str | None = None, disabled_by: str | None = None) -> bool:
+        """Change a user's role, status or name. Activating checks the seat cap and clears
+        `disabled_by`; disabling or deleting ends their web sessions in the same transaction.
+        False: no such user."""
         old = self.users_get(user_id)
         if old is None:
             return False
         if (role and role not in ROLES) or (status and status not in STATUSES):
             raise ValueError("unknown role or status")
+        if disabled_by is not None and (
+                disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")):
+            raise ValueError("unknown disabled_by")
         if old["status"] == "deleted" and status not in (None, "deleted"):
             raise ValueError("a deleted user stays deleted; add them again for a new id")
         if status == "active" and old["status"] != "active":
@@ -272,8 +290,8 @@ class Store:
                 con.execute("UPDATE users SET name=? WHERE id=?", (name, user_id))
             if status:
                 off = status in ("disabled", "deleted")
-                con.execute("UPDATE users SET status=?, disabled_at=? WHERE id=?",
-                            (status, now() if off else None, user_id))
+                con.execute("UPDATE users SET status=?, disabled_at=?, disabled_by=? WHERE id=?",
+                            (status, now() if off else None, disabled_by if off else None, user_id))
                 if off:
                     con.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,))
         return True
