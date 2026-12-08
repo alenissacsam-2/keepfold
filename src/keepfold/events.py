@@ -8,6 +8,10 @@ restored backup brought in before that device saw the forget.
 
 from __future__ import annotations
 
+import bisect
+import hashlib
+import heapq
+import itertools
 import json
 import logging
 import math
@@ -15,7 +19,8 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
@@ -174,8 +179,12 @@ class _Parsed:
 # same-size rewrite) is parsed again whole. Bad lines are logged once, when first parsed.
 _PARSED: dict[str, _Parsed] = {}  # by path as os.scandir spells it
 # events folder -> (signature, every event each id once, sorted by (ts, id)): the merged view
-# iter_events() copies while no file changed. Shared: never mutate it.
+# iter_events() copies while no file changed. Shared: never mutate it. `_BUILDS` holds the View
+# whose `events` that list is; a `_VIEWS` entry without its View (a test cleared it) starts over.
 _VIEWS: dict[str, tuple[tuple, list[dict]]] = {}
+_BUILDS: dict[str, View] = {}
+_VIEW_LOCK = threading.RLock()  # one view build at a time: each builds on the one before
+_UIDS = itertools.count(1)
 # Windows' folder listing lags a file while another program holds it open for appending without
 # a flush to disk (measured on NTFS: stale size and mtime until it closes or fsyncs; Keepfold's
 # own writes fsync and close, so they show at once). So the newest two months' files are statted
@@ -348,6 +357,180 @@ def _scan(path) -> list[os.DirEntry]:
         return []
 
 
+# ---- the shared view (R72 V, R31 M3) ----------------------------------------------------------
+
+_STEP = 256  # the chained id digest is stored at every _STEP-th position
+_H0 = bytes(16)
+_MASK = (1 << 128) - 1
+_HIST = 64  # change records a View keeps for stable() and changed_from()
+
+
+def _blake(data: bytes) -> bytes:
+    return hashlib.blake2b(data, digest_size=16).digest()
+
+
+def kind_key(ev: dict) -> str:
+    """The kind an event is counted under: `kind`, but `log:<payload.kind>` for a log event
+    (`log:` alone without one)."""
+    k = ev.get("kind")
+    if k == "log":
+        p = ev.get("payload")
+        pk = p.get("kind") if isinstance(p, dict) else None
+        return "log:" + (pk if isinstance(pk, str) else "")
+    return k if isinstance(k, str) else ""
+
+
+def _ev_key(ev: dict) -> tuple[str, str]:
+    return ev["ts"], ev["id"]
+
+
+@dataclass(frozen=True)
+class Token:
+    """A View as a fold saw it: what `View.stable` and `changed_from` compare a later view with.
+    `uid` names the chain of views of one events folder in one process; a token from another
+    process, or from before this process rebuilt from scratch, is stable for 0 events."""
+    uid: int
+    gen: int
+    n: int
+    ledger: str
+
+
+class View:
+    """An immutable snapshot of the merged, redacted log: every event once, by (ts, id). Shared
+    between callers: never mutate `events` or the dicts in it (iter_events copies them).
+
+    `gen` stays while the log only grows at its end and bumps on any other change (a late older
+    event, a conflict copy, a rewritten or shrunk file, a ledger change). The chained digest
+    covers the ids in order, so `digest(k)` equals a fresh recompute over `events[:k]`."""
+    __slots__ = ("gen", "n", "events", "ledger", "_uid", "_hist", "_marks", "_head", "_pos",
+                 "_sum", "_files")
+
+    def __init__(self, events, gen, ledger, uid, hist, marks, head, pos, sums, files):
+        self.events, self.n, self.gen, self.ledger = events, len(events), gen, ledger
+        self._uid, self._hist, self._marks, self._head = uid, hist, marks, head
+        self._pos, self._sum, self._files = pos, sums, files
+
+    @property
+    def token(self) -> Token:
+        return Token(self._uid, self.gen, self.n, self.ledger)
+
+    def digest(self, k: int | None = None) -> str:
+        """Hex chained blake2b-128 over the ids of `events[:k]` (all by default): O(1) at `n`,
+        else a recompute from the nearest stored mark, at most _STEP ids."""
+        k = self.n if k is None else k
+        if not 0 <= k <= self.n:
+            raise ValueError(f"digest position {k} is outside 0..{self.n}")
+        if k == self.n:
+            return self._head.hex()
+        j = k // _STEP
+        h = self._marks[j]
+        for ev in self.events[j * _STEP:k]:
+            h = _blake(h + _blake(ev["id"].encode()))
+        return h.hex()
+
+    def pos(self, key: tuple[str, str]) -> int:
+        """The first index whose (ts, id) is greater than `key`."""
+        return bisect.bisect_right(self.events, key, key=_ev_key)
+
+    def kinds(self, keys: Iterable[str]) -> str:
+        """One digest of the events under those kind keys: changes when one of them is added,
+        removed or reordered, not when only another kind's events are."""
+        return _blake("\n".join(f"{k}={self._sum.get(k, 0):032x}"
+                                for k in sorted(set(keys))).encode()).hex()
+
+    def of_kinds(self, keys: Iterable[str]) -> list[dict]:
+        """The events under those kind keys, in view order (what a filter of `events` gives)."""
+        lists = [self._pos[k] for k in set(keys) if k in self._pos]
+        ev = self.events
+        return [ev[i] for i in (lists[0] if len(lists) == 1 else heapq.merge(*lists))]
+
+    def _since(self, token: Token) -> list[tuple] | None:
+        """The change records after `token`, or None when this view cannot tell."""
+        if token.uid != self._uid or token.gen > self.gen:
+            return None
+        if token.gen == self.gen:
+            return []
+        if not self._hist or self._hist[0][0] > token.gen + 1:
+            return None
+        return [h for h in self._hist if h[0] > token.gen]
+
+    def stable(self, token: Token) -> int:
+        """How many events from the start are the same events, in the same order, as in the
+        view `token` came from: its n after a pure append, where the first change lies after a
+        late event or a reorder, 0 after a ledger change or when unknown."""
+        recs = self._since(token)
+        if recs is None:
+            return 0
+        return min(token.n, self.n, *(lp for _, lp, _ in recs))
+
+    def changed_from(self, token: Token) -> tuple[str, str] | None:
+        """The smallest (ts, id) of a change inside the events `token`'s view held (a later
+        one, past its end, is an append to it); ("", "") when unknown or after a ledger change;
+        None when it only grew."""
+        recs = self._since(token)
+        if recs is None:
+            return "", ""
+        return min((key for _, lp, key in recs if lp < token.n), default=None)
+
+
+def _index(events: list[dict], start: int, marks: list, head: bytes, pos: dict, sums: dict):
+    """Add events[start:] to the digest marks, the per-kind position lists and kind sums, which
+    the caller owns (copies of a former view's). The kind sum adds blake2b of each id, mod 2**128:
+    it needs no order, as the order of a kind's events follows from which ids it holds."""
+    for k in {kind_key(ev) for ev in events[start:]}:
+        pos[k] = list(pos.get(k, ()))  # copy on write: a former view keeps its own lists
+    for i in range(start, len(events)):
+        ev = events[i]
+        if i % _STEP == 0:
+            marks.append(head)
+        h = _blake(ev["id"].encode())
+        head = _blake(head + h)
+        k = kind_key(ev)
+        pos[k].append(i)
+        sums[k] = (sums.get(k, 0) + int.from_bytes(h, "big")) & _MASK
+    return head
+
+
+def _ledger_hex(tomb: tombstone.Tombstone) -> str:
+    """Hex of the ledger and keys `tomb` holds (stable across processes); "" for no ledger."""
+    if not tomb:
+        return ""
+    if (h := getattr(tomb, "_view_hex", None)) is None:
+        h = tomb._view_hex = _blake("\n".join([*sorted(tomb.entries),
+                                               *sorted(tomb.ident[1])]).encode()).hex()
+    return h
+
+
+def _common(a: list[dict], b: list[dict]) -> int:
+    """How many leading events `a` and `b` share (the same dict, or an equal one)."""
+    i, n = 0, min(len(a), len(b))
+    while i < n and (a[i] is b[i] or a[i] == b[i]):
+        i += 1
+    return i
+
+
+def _grow(prev: View, files, tomb: tombstone.Tombstone):
+    """(tail events, per-file records) when `files` only grew at their ends since `prev`, each
+    parse extended in place (not read again); None otherwise. A record is (the _Parsed, events
+    taken, the last one's id)."""
+    tail, recs = [], {}
+    for path, _, view in files:
+        p, n = _PARSED.get(path), len(view)
+        rec = prev._files.get(path)
+        if p is None:
+            return None
+        if rec is None:
+            tail += view
+        elif rec[0] is not p or n < rec[1] or (rec[1] and view[rec[1] - 1]["id"] != rec[2]):
+            return None
+        else:
+            tail += view[rec[1]:]
+        recs[path] = (p, n, view[-1]["id"] if n else "")
+    if not prev._files.keys() <= recs.keys():
+        return None
+    return ([tomb.event(ev) for ev in tail] if tomb else tail), recs
+
+
 class EventLog:
     def __init__(self, vault: Vault):
         self.vault = vault
@@ -371,15 +554,75 @@ class EventLog:
             out = [tomb.event(ev) for ev in _merged(self._files(session), session)]
             out.sort(key=lambda e: (e["ts"], e["id"]))
             return iter(out)
-        files = self._files()
-        tomb = _ledger(files)
-        sig = tuple((path, key) for path, key, _ in files) + ((tomb.ident,) if tomb else ())
-        view = _VIEWS.get(str(self._dir()))
-        if view is None or view[0] != sig:
-            evs = _merged(_unforgotten(self.vault.root, files, tomb) if tomb else files)
-            evs.sort(key=lambda e: (e["ts"], e["id"]))
-            _VIEWS[str(self._dir())] = view = (sig, evs)
-        return map(dict.copy, view[1])  # copied as read: a cached view is never changed
+        return map(dict.copy, self.view().events)  # copied as read: a view is never changed
+
+    def view(self) -> View:
+        """The merged, redacted log as a shared View. After an append it adds the new events to
+        the one before (no merge, no sort of the rest) unless they sort before the last one."""
+        d = str(self._dir())
+        with _VIEW_LOCK:
+            files = self._files()
+            tomb = _ledger(files)
+            sig = tuple((path, key) for path, key, _ in files) + ((tomb.ident,) if tomb else ())
+            got, prev = _VIEWS.get(d), _BUILDS.get(d)
+            if prev is not None and (got is None or got[1] is not prev.events):
+                prev = None  # a test cleared _VIEWS: start a new chain
+            if prev is not None and got[0] == sig:
+                return prev
+            ledger = _ledger_hex(tomb)
+            own = all(SESSION_RE.fullmatch(os.path.splitext(os.path.basename(p))[0])
+                      for p, _, _ in files)
+            grown = (_grow(prev, files, tomb)
+                     if prev is not None and own and ledger == prev.ledger else None)
+            if grown is not None:
+                tail, recs = grown
+                tail.sort(key=_ev_key)
+                evs, gen, hist = prev.events, prev.gen, prev._hist
+                marks, head, pos, sums = prev._marks, prev._head, prev._pos, prev._sum
+                if tail:
+                    n = len(evs)
+                    evs = evs + tail
+                    if n and _ev_key(tail[0]) <= _ev_key(evs[n - 1]):  # a late older event
+                        evs.sort(key=_ev_key)
+                        lp = bisect.bisect_right(prev.events, _ev_key(tail[0]), key=_ev_key)
+                        gen, hist = gen + 1, (*hist, (gen + 1, lp, _ev_key(tail[0])))[-_HIST:]
+                        marks, head, pos, sums, start = [], _H0, {}, {}, 0
+                    else:
+                        marks, pos, sums, start = list(marks), dict(pos), dict(sums), n
+                    head = _index(evs, start, marks, head, pos, sums)
+                view = View(evs, gen, ledger, prev._uid, hist, marks, head, pos, sums, recs)
+            else:
+                evs = _merged(_unforgotten(self.vault.root, files, tomb) if tomb else files)
+                evs.sort(key=_ev_key)
+                recs = {path: (_PARSED.get(path), len(v), v[-1]["id"] if v else "")
+                        for path, _, v in files} if own else {}
+                marks, pos, sums, head, start = [], {}, {}, _H0, 0
+                if prev is None:
+                    gen, uid, hist = 1, next(_UIDS), ()
+                else:
+                    uid = prev._uid
+                    same = ledger == prev.ledger
+                    lp = _common(prev.events, evs) if same else 0
+                    if same and lp == len(prev.events):  # only appended: carry the index on
+                        gen, hist, start = prev.gen, prev._hist, lp
+                        marks, pos, sums, head = (list(prev._marks), dict(prev._pos),
+                                                  dict(prev._sum), prev._head)
+                    else:
+                        low = ("", "") if not same else min(
+                            _ev_key(x[lp]) for x in (prev.events, evs) if lp < len(x))
+                        gen, hist = prev.gen + 1, (*prev._hist, (prev.gen + 1, lp, low))[-_HIST:]
+                head = _index(evs, start, marks, head, pos, sums)
+                view = View(evs, gen, ledger, uid, hist, marks, head, pos, sums, recs)
+            _BUILDS[d] = view
+            _VIEWS[d] = (sig, view.events)
+            return view
+
+    def changed_from(self, token: Token) -> tuple[str, str] | None:
+        """R31 M3: the smallest (ts, id) of anything that changed among the events of the view
+        `token` came from, other than events added after its end (a late older event, a rewritten
+        or removed file, a conflict copy); ("", "") for a ledger change or an unknown token; None
+        when the log only grew."""
+        return self.view().changed_from(token)
 
     def settle(self) -> None:
         """After a forget's sweep: every event file holding nothing forgotten is recorded clean
