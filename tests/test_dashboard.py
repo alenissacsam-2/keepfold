@@ -245,7 +245,7 @@ def test_1000_note_vault_is_fast_and_small(tmp_path):
         f.read_bytes()  # a virus scanner's first look at fresh files is not build time
     t0 = time.perf_counter()
     html = dashboard.render_html(dashboard.build_data(Vault(r), now=NOW))
-    assert time.perf_counter() - t0 < 8.0  # about 2.5 s here, nearly all YAML parsing
+    assert time.perf_counter() - t0 < 8.0  # 6-7 s on a busy box: brain layout ~4 s, YAML ~2 s
     assert len(html.encode()) < 5 * 1024 * 1024
     assert len(blob(html)["pages"]) == 1000
 
