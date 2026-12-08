@@ -488,20 +488,23 @@ class Writer:
         if self.chat_ledger is None:
             self.ctx = chat_import.Ctx(self.vault, self.settings)
             self.chat_ledger = chat_import._ledger(self.evlog.iter_events())
-        # the app's own chat import writes the same ledger: one pass at a time
+        # the app's own chat import writes the same ledger: one pass at a time, and the event id
+        # is read under the same lock so a chat the app saves meanwhile is never taken for ours
         with self.vault.job_lock(chat_import.LOCK, 0, chat_import.BUSY):
             what = chat_import.one_chat(self.vault, self.evlog, self.ctx, self.chat_ledger,
                                         self.tool, path, turns, self.dry)
+            ev = self._chat_event(path) if not self.dry and what in (
+                "saved", "updated", "unchanged") else []
         if what in ("saved", "updated"):
             self.res.landed += 1
             self.res.updated += changed or what == "updated"
             if not self.dry:
-                self.done(rec, sid, sha, self._chat_event(path))
+                self.done(rec, sid, sha, ev)
                 self.ledger.flush()
         elif what == "unchanged":
             self.res.already += 1
             if not self.dry:
-                self.done(rec, sid, sha, self._chat_event(path))
+                self.done(rec, sid, sha, ev)
         elif what in ("earlier_import", "saved_by_hand", "edited_by_you", "deleted_by_you"):
             self.res.duplicate += 1
         else:
