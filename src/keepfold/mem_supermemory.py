@@ -14,6 +14,7 @@ The size is bounded by `memrec.MAX_TOTAL`; stream in two passes if that ever hur
 
 from __future__ import annotations
 
+import bisect
 import json
 import stat
 from collections import Counter
@@ -214,12 +215,13 @@ def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
         if (sid := _s(m.get("id"))) and ver is not None:
             vers[i] = ver
             groups.setdefault(root or sid, []).append(i)
+    ordered = {r: sorted((vers[j], j) for j in g) for r, g in groups.items()}  # once per root
     for i, m in enumerate(ms):
         root = _s(m.get("rootMemoryId"))
         if i not in pred and root and i in vers:
-            lower = [(vers[j], j) for j in groups[root] if vers[j] < vers[i]]
-            if lower:
-                pred[i] = max(lower)[1]
+            k = bisect.bisect_left(ordered[root], (vers[i], -1)) - 1  # last lower (version, index)
+            if k >= 0:
+                pred[i] = ordered[root][k][1]
     succ: dict[int, int] = {}
     for i, j in sorted(pred.items()):
         succ.setdefault(j, i)
@@ -266,9 +268,10 @@ def _edges(raw: Items, known: dict[str, dict[str, Any]]) -> Items:
             out.append((n, "dangling edge"))
         else:
             link = {"id": b, "rel": rel}
-            if rel in _RELATIONS and known[a]["kind"] == "claim" \
-                    and link not in known[a].setdefault("links", []):
-                known[a]["links"].append(link)
+            if rel in _RELATIONS and known[a]["kind"] == "claim":
+                links = known[a].setdefault("links", [])
+                if len(links) < memrec.MAX_LINKS and link not in links:  # memrec reads at most this
+                    links.append(link)
             out.append((n, {"kind": "link", "source_tool": TOOL, "source_id": f"{a}->{b}",
                             "text": f"{a} {rel} {b}", "links": [link], "origin": "ai"}))
     return out
