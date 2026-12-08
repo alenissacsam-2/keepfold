@@ -1,0 +1,17 @@
+{
+  "entities": [
+    {"uuid": "g-asha", "name": "Asha", "labels": ["Entity", "Person"], "summary": "Asha studies physics.", "group_id": "g1"},
+    {"uuid": "g-physics", "name": "Physics", "labels": ["Entity"]}
+  ],
+  "facts": [
+    {"uuid": "ge1", "name": "STUDIES", "fact": "Asha studies physics", "source_node_uuid": "g-asha", "target_node_uuid": "g-physics", "group_id": "g1", "valid_at": "2026-03-01T00:00:00Z"},
+    {"uuid": "ge2", "name": "MENTIONS", "source_node_uuid": "gm1", "target_node_uuid": "g-asha"}
+  ],
+  "episodes": [
+    {"uuid": "gm1", "name": "msg 1", "source": "message", "content": "Asha: I study physics", "valid_at": "2026-03-01T09:00:00Z", "group_id": "g1"},
+    {"uuid": "gm2", "name": "msg 2", "source": "message", "content": "Bot: Nice!\nWhich branch?", "valid_at": "2026-03-01T09:00:05Z", "group_id": "g1"},
+    {"uuid": "gm3", "name": "msg 0", "source": "message", "content": "Asha: hello", "valid_at": "2026-03-01T08:59:00Z", "group_id": "g1"},
+    {"uuid": "gm4", "source": "message", "content": "Ravi: hi", "valid_at": "2026-03-02T09:00:00Z", "group_id": "g2"},
+    {"uuid": "gt1", "name": "Syllabus", "source": "text", "content": "Physics syllabus: mechanics first.", "valid_at": "2026-03-03", "group_id": "g1"}
+  ]
+}

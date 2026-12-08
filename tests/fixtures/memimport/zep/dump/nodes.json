@@ -1,0 +1,5 @@
+{"nodes": [
+  {"uuid": "dn-user", "name": "Asha", "labels": ["Entity", "User"]},
+  {"uuid": "dn-ravi", "name": "Ravi", "labels": ["Entity", "Person"], "summary": "A friend of Asha."},
+  7
+]}
