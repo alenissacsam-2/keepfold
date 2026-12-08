@@ -1,0 +1,4 @@
+{"v":1,"kind":"claim","time_source":"created","source_tool":"mem0","source_id":"o1","text":"Asha likes short quizzes","source_time":"2026-05-01T06:30:00Z","origin":"ai","scope":{"user":"asha"},"extra":{"updated_at":"2026-05-01T12:00:00+05:30","meta.topic":"study"}}
+{"v":1,"kind":"claim","time_source":"created","source_tool":"mem0","source_id":"o2","text":"Ravi plays chess on Fridays","source_time":"2026-05-02T12:00:00Z","status":"held","origin":"ai","scope":{"user":"asha"}}
+{"v":1,"kind":"playbook","time_source":"created","source_tool":"mem0","source_id":"o3","text":"When a deploy fails, roll back first","source_time":"2026-05-03T12:00:00Z","kind_hint":"procedure","origin":"ai","scope":{"agent":"bot1","session":"run7"}}
+{"v":1,"kind":"playbook","time_source":"created","source_tool":"mem0","source_id":"o4","text":"Agent note without a user","source_time":"2026-05-28T20:26:40Z","kind_hint":"procedure","origin":"ai","scope":{"agent":"bot1"}}

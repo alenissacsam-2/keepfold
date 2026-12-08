@@ -1,0 +1,2 @@
+{"v":1,"kind":"claim","time_source":"created","source_tool":"mem0","source_id":"j1","text":"Asha reads on trains","source_time":"2026-06-01T00:00:00Z","origin":"ai","scope":{"user":"asha"}}
+{"v":1,"kind":"claim","time_source":"created","source_tool":"mem0","source_id":"j3","text":"Asha runs at dawn","category":"sports","source_time":"2026-06-02T00:00:00Z","kind_hint":"preference","origin":"ai","scope":{"user":"asha"},"tags":["sports"]}

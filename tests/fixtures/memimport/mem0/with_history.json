@@ -1,0 +1,15 @@
+{"results": [
+ {"id": "h1", "memory": "Asha studies maths at night", "user_id": "asha",
+  "categories": ["hobbies"], "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-03-01T00:00:00Z"},
+ {"id": "h2", "memory": "Asha has a cat", "user_id": "asha", "created_at": "2026-01-02T00:00:00Z"}],
+ "history": [
+  {"id": "r2", "memory_id": "h1", "old_memory": "Asha studies maths in the evening",
+   "new_memory": "Asha studies maths at night", "event": "UPDATE",
+   "created_at": "2026-03-01T00:00:00Z"},
+  {"memory_id": "h1", "old_memory": "Asha studies maths", "new_memory": "x", "event": "UPDATE",
+   "created_at": "2026-02-01T00:00:00Z"},
+  {"memory_id": "h1", "old_memory": null, "new_memory": "Asha studies maths", "event": "ADD",
+   "created_at": "2026-01-01T00:00:00Z"},
+  {"memory_id": "h2", "old_memory": "Asha has a cat", "new_memory": null, "event": "DELETE",
+   "created_at": "2026-03-05T00:00:00Z", "is_deleted": 1}]}
