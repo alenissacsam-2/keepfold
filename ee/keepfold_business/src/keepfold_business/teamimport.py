@@ -115,7 +115,7 @@ def _is_name(w: str, names: frozenset[str]) -> bool:
         return True
     if not w[0].isascii():
         return w[0].isalpha()  # a word in another script: could be a name, so hold
-    return len(w) > 1 and w[0].isupper() and w[1:].islower() and w not in _STOP
+    return len(w) > 1 and w[0].isupper() and w.title() not in _STOP  # ASHA and McKay too
 
 
 def screen(text: str, names: frozenset[str] = frozenset()) -> bool:
@@ -124,7 +124,7 @@ def screen(text: str, names: frozenset[str] = frozenset()) -> bool:
     for line in text.splitlines():
         ws = _words(line)
         low = [w.lower() for w in ws]
-        hits = {i for i, w in enumerate(low) if w in SENSITIVE}
+        hits = {i for i, w in enumerate(low) if any(p in SENSITIVE for p in (w, *w.split("-")))}
         for ph in PHRASES:
             n = ph.count(" ") + 1
             hits |= {j for i in range(len(low) - n + 1) if " ".join(low[i:i + n]) == ph
@@ -227,7 +227,7 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
     from ruamel.yaml import YAML
     rows: dict[tuple[str, str], dict] = {}
     per_key: Counter = Counter()
-    n = over = 0
+    n, extra = 0, set()
     for rec in records:
         n += 1
         if (rec := mask(rec)) is None:
@@ -238,7 +238,7 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
             row = rows.get((k, v))
             if row is None:
                 if per_key[k] >= MAX_ROWS:
-                    over += 1
+                    extra.add((k, v))
                     continue
                 per_key[k] += 1
                 row = rows[(k, v)] = {"key": k, "value": v, "count": 0, "samples": [],
@@ -256,7 +256,7 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
     y.default_flow_style = False
     y.dump({"source": tool, "rows": out}, buf)
     atomic.replace(path, buf.getvalue())
-    return out, n, over
+    return out, n, len(extra)
 
 
 # ---- routing ------------------------------------------------------------------------------------
@@ -345,16 +345,16 @@ class Router:
         user in its scope). Never a space."""
         held = replace(rec, tier_hint="private")
         u = rec.scope.get("user")
-        t = self.rows.get(("user", u), "skip") if u else "skip"
-        if u and t == "skip":  # a user row of skip only stops routing by user: the owner is known
-            t = default_target("user", u, self.live)
-        form, _, val = t.partition(":")
-        if form == "person" and (uid := self.live.get(val)):
-            self.add(("p", uid), held, "held_to_person")
-        elif form == "unclaimed":
-            self.add(("u", _hid(self.root, val)), held, "held_to_unclaimed")
-        else:
-            self.n["held_dropped"] += 1
+        # the user row first; a row of skip, a space or a person with no account falls back to
+        # the default, so a held line never lands in a space nor is lost while its owner is known
+        for t in (self.rows.get(("user", u), "skip"), default_target("user", u, self.live)) \
+                if u else ():
+            form, _, val = t.partition(":")
+            if form == "person" and (uid := self.live.get(val)):
+                return self.add(("p", uid), held, "held_to_person")
+            if form == "unclaimed":
+                return self.add(("u", _hid(self.root, val)), held, "held_to_unclaimed")
+        self.n["held_dropped"] += 1
 
     def role(self, rec: memrec.Record) -> None:
         form, _, sid = self.dest(rec).partition(":")
@@ -429,6 +429,16 @@ def _lines(d: Path) -> list[dict]:
         if isinstance(row, dict) and isinstance(row.get("rec"), dict):
             out.append(row)
     return out
+
+
+def _keep_only(d: Path, rows: list[dict]) -> None:
+    """Rewrite an area to `rows`, or delete it when none are left."""
+    if rows:
+        atomic.replace(d / "records.jsonl", "".join(
+            json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in rows))
+        _touch_meta(d, len(rows))
+    else:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def _record_of(row: dict) -> memrec.Record | None:
@@ -531,10 +541,11 @@ def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bo
         for (sid, uid), perm in rt.grants.items():
             prev = next((g["perm"] for g in st.grants_list(sid) if g["principal"] == uid), None)
             if prev is None or PERMS.index(prev) < PERMS.index(perm):
-                _grant(st, root, sid, uid, perm, actor, via)
+                # in the manifest before the store: undo skips a grant that never landed
                 m["grants"].append({"space": sid, "user": uid, "perm": perm, "prev": prev})
+                _save_manifest(root, m)
+                _grant(st, root, sid, uid, perm, actor, via)
                 done["grants"] += 1
-        _save_manifest(root, m)
     out.update(batch=batch, done=done)
     audit.record(root, "import.run", actor=actor, via=via,
                  meta={"tool": tool, "batch": batch, "read": n, **rt.n, **done})
@@ -570,12 +581,7 @@ def undo(root: Path, batch: str, actor: str = "cli", via: str = "cli") -> dict:
             if len(keep) == len(_lines(d)):
                 continue
             got["unclaimed"] += len(_lines(d)) - len(keep)
-            if keep:
-                atomic.replace(d / "records.jsonl", "".join(
-                    json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in keep))
-                _touch_meta(d, len(keep))
-            else:
-                shutil.rmtree(d, ignore_errors=True)
+            _keep_only(d, keep)
         for g in m.get("grants", ()):
             now = next((x["perm"] for x in st.grants_list(g["space"])
                         if x["principal"] == g["user"]), None)
@@ -608,10 +614,12 @@ def claim(root: Path, email: str, source_user: str, actor: str = "cli", via: str
     by_tool: dict[str, list[memrec.Record]] = defaultdict(list)
     got: Counter = Counter()
     with _lock:
+        bad = []
         for row in _lines(d):
             rec = _record_of(row)
             if rec is None or row.get("tool") not in memrec.ADAPTERS:
                 got["unreadable"] += 1
+                bad.append(row)  # kept for a later version or the admin, never lost silently
             else:
                 by_tool[row["tool"]].append(rec)
         path = spaces.ensure_personal(root, u["id"])
@@ -620,8 +628,9 @@ def claim(root: Path, email: str, source_user: str, actor: str = "cli", via: str
                 _tally(memwrite.run(Vault(path), tool, records=iter(recs),
                                     report=memrec.Report(), yes=True), got)
         if not got["failed"]:
-            shutil.rmtree(d, ignore_errors=True)
-            got["area_deleted"] = 1
+            _keep_only(d, bad)
+            if not d.exists():
+                got["area_deleted"] = 1
     audit.record(root, "import.claim", actor=actor, via=via, meta=dict(got))
     return dict(got)
 
@@ -763,4 +772,4 @@ def _report(r: dict, a, typer) -> int:
         return 0
     typer.echo("Landed: " + ", ".join(f"{v} {k}" for k, v in sorted(r["done"].items())))
     typer.echo(f"Batch {r['batch']}: undo it with `keepfold business import undo {r['batch']}`.")
-    return 0
+    return int(bool(r["done"].get("failed")))

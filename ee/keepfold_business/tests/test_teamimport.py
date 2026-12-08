@@ -415,6 +415,8 @@ def test_the_job_is_registered_and_nothing_is_served(w):
     "Sunita told us her wife is in hospital",
     "Notes\nMeera filed a grievance",
     "Teammate depression and Jo",
+    "ASHA has cancer",
+    "Rahul is cancer-free now",
 ])
 def test_the_screen_holds_a_sensitive_word_near_a_name(line):
     assert teamimport.screen(line)
@@ -556,3 +558,32 @@ def test_a_damaged_manifest_is_a_clean_error_not_a_path(w):
     p.write_text(json.dumps({"vaults": [{"vault": "../../x", "batch": "b"}]}), "utf-8")
     with pytest.raises(ValueError):
         teamimport.undo(w.root, "0" * 26)
+
+
+# ---- review fixes (Qoder pre-merge review, 9 Dec) ----------------------------------------------
+
+def test_a_held_line_whose_user_row_points_at_a_space_waits_for_its_owner(w):
+    w.dry()
+    r = w.run(w.edit_map(**{"user:carol": "space:eng"}))
+    assert "final warning" not in w.text_under(w.root / "spaces" / "eng")
+    assert "final warning" in (w.area("carol") / "records.jsonl").read_text("utf-8")
+    assert r["n"]["held_to_unclaimed"] >= 1
+
+
+def test_claim_keeps_a_row_it_cannot_read(w):
+    w.dry()
+    w.run(w.file.parent / teamimport.MAP_NAME)
+    w.st.users_add("carol@firm.test", "Carol", "member", "active")
+    f = w.area("carol") / "records.jsonl"
+    first = json.loads(f.read_text("utf-8").splitlines()[0])
+    f.write_bytes(f.read_bytes() + json.dumps({**first, "tool": "later-tool"}).encode() + b"\n")
+    got = teamimport.claim(w.root, "carol@firm.test", "carol")
+    assert got["unreadable"] == 1 and got["landed"] >= 3 and "area_deleted" not in got
+    assert [json.loads(x)["tool"] for x in f.read_text("utf-8").splitlines()] == ["later-tool"]
+
+
+def test_the_map_counts_each_value_past_the_cap_once(w, monkeypatch):
+    every = w.dry()["rows"]
+    (w.file.parent / teamimport.MAP_NAME).unlink()
+    monkeypatch.setattr(teamimport, "MAX_ROWS", 1)
+    assert w.dry()["over_rows"] == len(every) - len({x["key"] for x in every})
