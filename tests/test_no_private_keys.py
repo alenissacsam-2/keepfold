@@ -12,8 +12,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 PEM = re.compile("-----BEGIN [A-Z ]*" + "PRIVATE" + " KEY-----")
-# a 32-byte key (base64 or hex) assigned to a private-looking name, in code, JSON or YAML
-RAW = re.compile(r"""(?ix)["']?[\w-]*(?:priv|signing[_-]?key|seed)[\w-]*["']?\s*[:=]\s*
+# a 32-byte key (base64 or hex) assigned to a private-looking name, in code, JSON or YAML;
+# a name ending in sha256/hash/digest holds a public commitment (MemLife's sealed seed_sha256)
+RAW = re.compile(r"""(?ix)["']?[\w-]*(?:priv|signing[_-]?key|seed)[\w-]*
+                     (?<!sha256)(?<!hash)(?<!digest)["']?\s*[:=]\s*
                      ["'](?:[A-Za-z0-9+/_-]{43}={0,2}|[0-9a-f]{64})["']""")
 # fake keys on purpose: the cases for vault.scan_secrets
 FAKES = {"tests/test_vault.py"}
@@ -37,6 +39,8 @@ def test_the_patterns_catch_what_they_should():
     assert PEM.search(SAMPLES["pem"]) and RAW.search(SAMPLES["named"]) and RAW.search(
         SAMPLES["json"])
     assert not RAW.search('public_key = "' + "A" * 43 + '="')
+    assert not RAW.search('"seed_sha256": "' + "ab" * 32 + '"')
+    assert RAW.search('"seed": "' + "ab" * 32 + '"')
 
 
 def test_no_tracked_file_holds_private_key_material():
