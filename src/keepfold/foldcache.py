@@ -43,6 +43,9 @@ CKPT_KEEP = 4
 FMT = 1  # the slot file layout
 MAX_RAW = 256 << 20  # decompressed bytes a slot may hold: a planted file cannot exhaust memory
 MAX_FILE = 64 << 20  # compressed bytes
+HEAD_CHUNK = 1 << 16  # a header is inflated this much at a time
+HEAD_MAX = 8 << 20  # and may not pass this (its manifest names every event file)
+NL = b"\n"
 TAIL_MIN = 2000  # events past the last slot that make a write due
 WRITE_GAP_S = 60.0  # at most one write a minute
 IDLE_S = 600.0  # a dirty state is written after this long without a call
@@ -414,14 +417,32 @@ def _unpack(raw: bytes) -> tuple[dict, bytes]:
     return h, body
 
 
-def _peek(raw: bytes) -> dict | None:
-    """A slot's header alone (the first megabyte of it), unchecked."""
+def _header(raw: bytes) -> dict:
+    """A slot's header alone, unchecked: the stream is inflated a chunk at a time up to the first
+    newline, so a slot that fails a check costs the header and never the body. Raises _Bad."""
+    d, buf, more = zlib.decompressobj(), b"", raw
     try:
-        head, nl, _ = zlib.decompressobj().decompress(raw, 1 << 20).partition(b"\n")
-        h = json.loads(head) if nl else None
-    except (zlib.error, ValueError, RecursionError):
+        while NL not in buf:
+            chunk = d.decompress(more, HEAD_CHUNK)
+            buf, more = buf + chunk, d.unconsumed_tail
+            if NL not in buf and (len(chunk) < HEAD_CHUNK or len(buf) > HEAD_MAX):
+                raise _Bad("shape")
+        h = json.loads(buf.partition(NL)[0])
+    except zlib.error:
+        raise _Bad("zlib") from None
+    except (ValueError, RecursionError):
+        raise _Bad("json") from None
+    if not isinstance(h, dict):
+        raise _Bad("shape")
+    return h
+
+
+def _peek(raw: bytes) -> dict | None:
+    """`_header`, None for a file that has none."""
+    try:
+        return _header(raw)
+    except _Bad:
         return None
-    return h if isinstance(h, dict) else None
 
 
 def _pair(v) -> bool:
@@ -447,18 +468,25 @@ def _check(h: dict, spec: Spec, code: str, ledger: str, inputs: str) -> None:
         raise _Bad("shape")
 
 
-def _load_raw(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
-    """(header, state dict) of a slot file that passes every check; raises _Bad. None: the file
-    is gone or cannot be read (not a bad file)."""
+def _open(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
+    """(header, raw bytes) of a slot file whose header passes every check, the body not yet
+    inflated; raises _Bad. None: the file is gone or cannot be read (not a bad file)."""
     try:
         if path.stat().st_size > MAX_FILE:
             raise _Bad("size")
         raw = path.read_bytes()
     except OSError:
         return None
-    h, body = _unpack(raw)
+    h = _header(raw)
     _check(h, spec, code, ledger, inputs)
-    if hashlib.blake2b(body, digest_size=16).hexdigest() != h["sum"]:
+    return h, raw
+
+
+def _state(raw: bytes) -> dict:
+    """The state of a slot file (`_open` passed it): inflated under the size cap, its sum
+    checked; raises _Bad."""
+    h, body = _unpack(raw)
+    if hashlib.blake2b(body, digest_size=16).hexdigest() != h.get("sum"):
         raise _Bad("sum")
     try:
         state = json.loads(body)
@@ -466,7 +494,14 @@ def _load_raw(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
         raise _Bad("json") from None
     if not isinstance(state, dict):
         raise _Bad("state")
-    return h, state
+    return state
+
+
+def _load_raw(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
+    """(header, state dict) of a slot file that passes every check; raises _Bad. None: the file
+    is gone or cannot be read (not a bad file)."""
+    got = _open(path, spec, code, ledger, inputs)
+    return None if got is None else (got[0], _state(got[1]))
 
 
 def _drop(path: Path, why: str) -> None:
@@ -478,12 +513,23 @@ def _drop(path: Path, why: str) -> None:
 
 
 def _read(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
-    """`_load_raw`, with a bad file deleted."""
+    """`_open`, with a bad file deleted."""
     try:
-        return _load_raw(path, spec, code, ledger, inputs)
+        return _open(path, spec, code, ledger, inputs)
     except _Bad as e:
         _drop(path, str(e))
         return None
+
+
+def _body(path: Path, impl, raw: bytes):
+    """The loaded state of a slot file that passed `_open` and the caller's checks: only now is
+    the body inflated. None (and the file deleted) when it is bad."""
+    try:
+        state = _state(raw)
+    except _Bad as e:
+        _drop(path, str(e))
+        return None
+    return _loaded(impl, path, state)
 
 
 def _loaded(impl, path: Path, state: dict):
@@ -504,13 +550,13 @@ def _from_disk(view, spec, impl, slot, ctx, vault):
         got = _read(path, spec, code, view.ledger, inputs)
         if got is None:
             continue
-        h, state = got
+        h, raw = got
         n = h["n"]
         if n > view.n or view.digest(n) != h["prefix"]:
             continue
         if not impl.cold_ok([e for e in view.events[n:] if events.kind_key(e) in spec.kinds]):
             continue
-        if (s := _loaded(impl, path, state)) is None:
+        if (s := _body(path, impl, raw)) is None:
             continue
         slot.ckpts = [(n, h["prefix"], None)]  # no dump of a state the disk already holds
         if _advance(view, spec, impl, slot, s, n, True):
@@ -599,14 +645,14 @@ def cold(vault, spec: Spec, ctx, today: str | None = None):
         got = _read(path, spec, code, ledger, inputs)
         if got is None:
             continue
-        h, state = got
+        h, raw = got
         tail = _tail(vault, h)
         if tail is None:
             continue
         tail = [e for e in ([tomb.event(e) for e in tail] if tomb else tail)
                 if events.kind_key(e) in spec.kinds]
-        if not impl.cold_ok(tail) or (s := _loaded(impl, path, state)) is None:
-            continue
+        if not impl.cold_ok(tail) or (s := _body(path, impl, raw)) is None:
+            continue  # a miss costs the header, the tail and this check: never the body
         for e in tail:
             if impl.back_ref(s, e):
                 break
@@ -675,8 +721,14 @@ def _commit(spec, snap, vault, code, inputs, state, slot) -> None:
             d.mkdir(parents=True, exist_ok=True)
             latest = d / f"{spec.name}-latest.json.z"
             _rotate(d, spec.name, latest, snap, code)
-            if atomic.replace(latest, blob, fsync=False,
-                              guard=lambda: _ledger_now(vault) == snap.ledger):
+            done = atomic.replace(latest, blob, fsync=False,
+                                  guard=lambda: _ledger_now(vault) == snap.ledger)
+            if _ledger_now(vault) != snap.ledger:
+                # a forget in another process landed after the guard (its own `drop` ran before
+                # our replace, or before the month copy of `_rotate`): what we left holds text it
+                # forgot, so the folder goes now
+                _purge(d)
+            elif done:
                 slot.wrote_key, slot.wrote_n = (snap.prefix, snap.ledger), snap.n
                 _prune(d, spec.name)
     except Exception as e:  # noqa: BLE001
@@ -756,22 +808,29 @@ def flush() -> int:
     return n
 
 
+def _purge(d: Path) -> int:
+    """Every file of the slot folder deleted (a temp file too); the caller holds `_WRITE`."""
+    n = 0
+    try:
+        for p in d.iterdir():
+            try:
+                p.unlink()
+                n += 1
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return n
+
+
 def drop(vault) -> int:
     """A forget: every slot file of the vault deleted (a slot holds question and concept text,
-    and is a cache, so it is not scrubbed), and the warm state dropped. The number of files."""
+    and is a cache, so it is not scrubbed), and the warm state dropped. The number of files. A
+    write of another process that lands after this finds the ledger changed and deletes its own
+    file (`_commit`)."""
     clear()
-    n = 0
     with _WRITE:
-        try:
-            for p in _dir(vault).iterdir():
-                try:
-                    p.unlink()
-                    n += 1
-                except OSError:
-                    pass
-        except OSError:
-            pass
-    return n
+        return _purge(_dir(vault))
 
 
 def audit(vault, spec: Spec, ctx, today: str | None = None, limit: int = 200_000):

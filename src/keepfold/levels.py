@@ -484,7 +484,12 @@ class _Facts:
             digest_size=16).hexdigest()
 
 
-_FACT_KINDS = frozenset({"void", "remap", "log:self_report", "grade", "ask"})
+# The kinds whose events change what earlier events fold to (a void, a remap, a regrade: a
+# self_report with `regrade_of`): `_facts` reads them, and a disk slot is not resumed over a tail
+# that holds one (`cold_ok`). One set, so the two cannot drift; grade and ask are read by
+# `_facts` too (`ooo`) but only append.
+_BACK_KINDS = frozenset({"void", "remap", "log:self_report"})
+_FACT_KINDS = _BACK_KINDS | {"grade", "ask"}
 _FACTS: dict[str, tuple] = {}
 
 
@@ -911,9 +916,8 @@ class _Levels:
     def cold_ok(self, tail):
         """A tail a loaded state can take: no void, remap or regrade, whose effect reaches back
         over the events the state folded."""
-        return not any(e.get("kind") in ("void", "remap") or (
-            e.get("kind") == "log" and isinstance(e.get("payload"), dict)
-            and "regrade_of" in e["payload"]) for e in tail)
+        return not any(_events.kind_key(e) in _BACK_KINDS and (
+            e.get("kind") != "log" or "regrade_of" in e["payload"]) for e in tail)
 
 
 foldcache.register(SPEC, _Levels())

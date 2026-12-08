@@ -42,7 +42,8 @@ from keepfold_business.tokens import ROOT, cli_store
 DB_SUFFIXES = (".db", ".sqlite")
 SIDECARS = ("-wal", "-shm", "-journal")  # SQLite's own files: the online backup replaces them
 MANIFEST = "backup-manifest.json"
-CACHES = ("index.db", "index-snapshot.json", "vectors.db", "vectors/")  # in a vault's .keepfold
+# in a vault's .keepfold; folds/: the core's fold checkpoints (question text, never copied)
+CACHES = ("index.db", "index-snapshot.json", "vectors.db", "vectors/", "folds/")
 
 
 class BackupError(Exception):
@@ -116,7 +117,7 @@ def backup_root(root: Path, dest: Path, *, accept_unencrypted_disk: bool = False
         audit.copy_to(root, work / "server" / "audit")
         for v in vaults:
             with (Vault(v).lock(timeout=30) if vault_format.writable(v) else nullcontext()):
-                _copy_tree(v, work / v.relative_to(root), set(), counts)
+                _copy_tree(v, work / v.relative_to(root), {v / ".keepfold" / "folds"}, counts)
             counts["vaults"] += 1
         chain = audit.verify(work)
         if not chain["ok"]:

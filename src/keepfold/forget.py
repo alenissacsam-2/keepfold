@@ -588,6 +588,9 @@ def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=(),
     # first: an import then skips it
     if n := tombstone.add(vault, tombstone.phrases(own, chat), "phrases"):
         out["tombstone"] = n
+    from keepfold import foldcache
+
+    foldcache.drop(vault)  # `run_due` sweeps with no `_finish`: the fold slots hold question text
     if pat is None and not hashes:
         return out
 

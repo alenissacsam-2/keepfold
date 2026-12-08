@@ -78,6 +78,18 @@ def test_restore_leaves_the_caches_to_rebuild(w, tmp_path):
     assert not (out / "spaces" / "hr" / ".keepfold" / "index.db").exists()
 
 
+def test_a_backup_never_holds_the_fold_checkpoints(w, tmp_path):
+    """R72 T6: `.keepfold/folds` holds question text and is never backed up (the privacy page)."""
+    plant(w.vault("hr"))
+    d = w.vault("hr") / ".keepfold" / "folds"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "levels-latest.json.z").write_bytes(b"slot")
+    bk = tmp_path / "bk"
+    rootbackup.backup_root(w.root, bk, **ENC)
+    assert not [p for p in bk.rglob("*") if "folds" in p.parts or p.name.endswith(".json.z")]
+    assert rootbackup._cache("spaces/hr/.keepfold/folds/levels-latest.json.z")  # an older backup
+
+
 def test_restore_refuses_non_empty_target(w, tmp_path):
     bk = made(w, tmp_path)
     full = tmp_path / "full"

@@ -376,6 +376,175 @@ def test_a_forget_between_the_dump_and_the_replace_leaves_no_slot(lab):
     assert slot_files(lab) == []
 
 
+def racing_forget(lab):
+    """`atomic.replace` as another process's forget sees it: the ledger changes after the writer's
+    guard passed and before its os.replace (that forget's `drop` already ran)."""
+    real = atomic.replace
+
+    def replace(path, data, **kw):
+        g = kw.get("guard")
+        if g is not None:
+            def guard():
+                ok = g()
+                lab.forget()
+                return ok
+            kw["guard"] = guard
+        return real(path, data, **kw)
+    return patch.object(atomic, "replace", replace)
+
+
+def test_a_forget_after_the_guard_passed_leaves_no_slot(lab):
+    base(lab)
+    foldcache.persist(True)
+    view = lab.view()
+    foldcache.get(view, SPEC, ctx(lab, view), TODAY, lab.vault)
+    with racing_forget(lab):
+        foldcache.flush()
+    assert slot_files(lab) == []
+    assert list(foldcache._dir(lab.vault).iterdir()) == []  # no temp file either
+
+
+def test_a_forget_after_the_guard_takes_the_month_copy_too(lab):
+    lab.append([grade_ev(i, f"2025-11-{i:02d}T09:00:00Z", object="concept:c0") for i in (1, 2, 3)])
+    write_slot(lab)
+    lab.append([grade_ev(10 + i, f"2025-12-{i:02d}T09:00:00Z", object="concept:c1")
+                for i in (1, 2, 3)])
+    foldcache.persist(True)
+    view = lab.view()
+    foldcache.get(view, SPEC, ctx(lab, view), TODAY, lab.vault)
+    with racing_forget(lab):
+        foldcache.flush()  # rotates November's latest into its month slot, then the forget lands
+    assert list(foldcache._dir(lab.vault).iterdir()) == []
+
+
+def test_drop_removes_every_file_of_the_folder_temp_files_too(lab):
+    d = foldcache._dir(lab.vault)
+    d.mkdir(parents=True)
+    for n in ("levels-latest.json.z", "levels-2025-11.json.z", ".levels-latest.json.z.ab12.tmp"):
+        (d / n).write_bytes(b"x")
+    assert foldcache.drop(lab.vault) == 3
+    assert list(d.iterdir()) == []
+
+
+# ---- a miss costs the header, never the body ------------------------------------------------
+
+def no_body():
+    return patch.object(foldcache, "_unpack", side_effect=AssertionError("inflated the body"))
+
+
+def test_a_ledger_inputs_or_code_miss_reads_only_the_header(lab):
+    base(lab)
+    write_slot(lab)
+    p = foldcache.slots(lab.vault, "levels")[0]
+    keep = p.read_bytes()
+    with no_body():
+        reset()
+        other = levels._Ctx(None, {"p9": ["c9"]}, FROZEN)
+        assert foldcache.cold(lab.vault, SPEC, other, TODAY) is None  # inputs
+        assert slot_files(lab) == []
+        p.write_bytes(keep)
+        with patch.object(foldcache, "code_hash", lambda modules: "another code"):
+            assert cold(lab) is None  # code
+        assert slot_files(lab) == []
+        p.write_bytes(keep)
+        lab.forget()
+        assert cold(lab) is None  # ledger
+    assert slot_files(lab) == []
+
+
+def test_a_refused_tail_or_a_moved_file_reads_only_the_header(lab):
+    base(lab)
+    write_slot(lab)
+    f = lab.vault.root / "events" / "2026" / "01" / "cli.jsonl"
+    keep = f.read_bytes()
+    f.write_bytes(b"".join(keep.splitlines(keepends=True)[:-1]))  # a file shrunk under the manifest
+    with no_body():
+        assert cold(lab) is None
+    f.write_bytes(keep)
+    lab.append([ev(80, "2026-01-14T09:00:00Z", "void", ref=events_id(lab, 2),
+                   payload={"reason": "mistake"})])
+    with no_body():
+        assert cold(lab) is None  # cold_ok refuses a void
+        reset()
+        levels._folded(lab.vault, TODAY)  # the view path refuses it too, and folds in full
+    assert slot_files(lab) == ["levels-latest.json.z"]  # a refused tail is no bad file
+
+
+def test_the_view_path_with_another_id_chain_reads_only_the_header(lab):
+    base(lab)
+    write_slot(lab)
+    plant(lab, lambda h: h.update(prefix="0" * 32))
+    reset()
+    view = lab.view()
+    with no_body():
+        foldcache.get(view, SPEC, ctx(lab, view), TODAY, lab.vault)
+    assert slot_files(lab) == ["levels-latest.json.z"]
+
+
+_REAL_OBJ = zlib.decompressobj
+
+
+class _Counting:
+    """A zlib.decompressobj that adds up the bytes it has produced."""
+    total = 0
+
+    def __init__(self):
+        self.d = _REAL_OBJ()
+
+    def __getattr__(self, name):
+        return getattr(self.d, name)
+
+    def decompress(self, data, max_length=0):
+        out = self.d.decompress(data, max_length)
+        _Counting.total += len(out)
+        return out
+
+
+def test_the_header_is_read_without_inflating_the_body():
+    head = json.dumps({"fmt": 1, "pad": "h" * 100_000}).encode()
+    raw = zlib.compress(head + b"\n" + b"\0" * 30_000_000, 1)
+    _Counting.total = 0
+    with patch.object(zlib, "decompressobj", _Counting):
+        h = foldcache._header(raw)
+    assert h["fmt"] == 1
+    assert _Counting.total < len(head) + 2 * foldcache.HEAD_CHUNK  # not the 30 MB behind it
+
+
+def test_a_header_that_never_ends_or_is_not_json_is_refused():
+    with patch.object(foldcache, "HEAD_CHUNK", 1000), patch.object(foldcache, "HEAD_MAX", 5000), \
+            pytest.raises(foldcache._Bad, match="shape"):
+        foldcache._header(zlib.compress(b"x" * 100_000))  # no newline within the cap
+    with pytest.raises(foldcache._Bad, match="shape"):
+        foldcache._header(zlib.compress(b"no newline"))
+    with pytest.raises(foldcache._Bad, match="zlib"):
+        foldcache._header(b"not zlib")
+    with pytest.raises(foldcache._Bad, match="json"):
+        foldcache._header(zlib.compress(b"{nope\nbody"))
+    with pytest.raises(foldcache._Bad, match="shape"):
+        foldcache._header(zlib.compress(b"[1]\nbody"))
+
+
+# ---- cold_ok and the facts read the same kinds ---------------------------------------------
+
+BACK = {"void": {"kind": "void", "id": "a", "ref": "b"},
+        "remap": {"kind": "remap", "id": "a", "ref": "x", "object": "y"},
+        "log:self_report": {"kind": "log", "id": "a",
+                            "payload": {"kind": "self_report", "regrade_of": "b"}},
+        "grade": {"kind": "grade", "id": "a"}, "ask": {"kind": "ask", "id": "a"}}
+
+
+def test_cold_ok_refuses_exactly_the_kinds_the_facts_read_back():
+    """`levels._FACT_KINDS` (what `_facts` reads) and `cold_ok` (what a disk slot cannot take)
+    come from one set; a kind added to the facts needs a row here and a decision."""
+    assert set(BACK) == set(levels._FACT_KINDS)
+    impl = levels._Levels()
+    for k, e in BACK.items():
+        assert events.kind_key(e) == k
+        assert impl.cold_ok([e]) == (k not in levels._BACK_KINDS), k
+    plain = {"kind": "log", "id": "a", "payload": {"kind": "self_report", "verdict": "correct"}}
+    assert impl.cold_ok([plain, BACK["grade"], BACK["ask"]])  # an ordinary self_report resumes
+
+
 # ---- the write policy ----------------------------------------------------------------------
 
 def test_a_write_is_due_after_a_tail_and_at_most_once_a_minute(lab):

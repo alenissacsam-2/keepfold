@@ -515,7 +515,9 @@ def test_a_forget_deletes_the_fold_checkpoints_and_none_holds_the_phrase(root):
     slot, month = d / "levels-latest.json.z", d / "levels-2026-11.json.z"
     slot.write_bytes(zlib.compress(f'{{}}\n{{"last_q": "what is {CANARY} ?"}}'.encode()))
     month.write_bytes(slot.read_bytes())
-    assert {p.name for p in forget.cache_files(root)} >= {slot.name, month.name}
+    torn = d / ".levels-latest.json.z.ab12.tmp"  # a write that died before its replace
+    torn.write_bytes(slot.read_bytes())
+    assert {p.name for p in forget.cache_files(root)} >= {slot.name, month.name, torn.name}
     assert CANARY.encode() in zlib.decompress(slot.read_bytes())  # the check is not vacuous
     foldcache._C["levels"] = foldcache._Slot("c", "i")  # this process's warm state
     pid = f"{CANARY}-note"
@@ -528,6 +530,15 @@ def test_a_forget_deletes_the_fold_checkpoints_and_none_holds_the_phrase(root):
     assert [p for p in d.glob("*") if p.is_file()] == []
     assert not [p for p in forget.cache_files(root) if p.parent == d]
     assert "levels" not in foldcache._C
+
+
+def test_a_sweep_with_no_finish_deletes_the_fold_slots(root):
+    """`run_due` sweeps a text with `_sweep` alone: the slots must go there too."""
+    d = root / ".keepfold" / "folds"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "levels-latest.json.z").write_bytes(b"x")
+    forget._sweep(Vault(root), {f"phrase {CANARY}"})
+    assert list(d.iterdir()) == []
 
 
 def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatch):
