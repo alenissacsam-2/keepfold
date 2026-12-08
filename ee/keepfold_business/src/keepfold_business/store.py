@@ -81,6 +81,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups(name) WHERE deleted_at I
 CREATE UNIQUE INDEX IF NOT EXISTS groups_external ON groups(source, external_id)
   WHERE external_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS group_members_user ON group_members(user_id);
+CREATE TABLE IF NOT EXISTS connectors (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, config TEXT NOT NULL, audience TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, created_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL, deleted_at TEXT);
+CREATE TABLE IF NOT EXISTS conn_ids (
+  cid TEXT NOT NULL REFERENCES connectors(id), ext TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  how TEXT NOT NULL CHECK (how IN ('admin','idp','email')),
+  set_by TEXT NOT NULL, set_at TEXT NOT NULL, PRIMARY KEY (cid, ext));
+CREATE INDEX IF NOT EXISTS conn_ids_user ON conn_ids(user_id);
+CREATE TABLE IF NOT EXISTS conn_suppress (
+  cid TEXT NOT NULL REFERENCES connectors(id), hash TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (cid, hash));
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
@@ -429,8 +442,10 @@ class Store:
     # ---- spaces and grants ------------------------------------------------------------------
 
     def spaces_add(self, sid: str, name: str, retention_days: int | None = None) -> None:
-        if not SPACE_RE.match(sid) or sid in RESERVED or sid.startswith("u-"):
-            raise ValueError("a space id is a lowercase slug, not users, server or u-…")
+        if (not SPACE_RE.match(sid) or sid in RESERVED or sid.startswith("u-")
+                or sid == "conn" or sid.startswith("conn-")):  # `@conn/...` is a connector ref
+            raise ValueError("a space id is a lowercase slug, not users, server, conn, conn-… "
+                             "or u-…")
         try:
             with self.tx(bump=True) as con:
                 con.execute("INSERT INTO spaces (id, name, retention_days, created_at) "
@@ -634,6 +649,105 @@ class Store:
             finally:
                 con.execute("COMMIT")
         return groups, idents
+
+    # ---- connectors (conn.py): definitions, identity mappings, forget suppressions ------------
+    # Every change bumps policy_gen. Secrets are never here: they live in the credential store
+    # under `conn-<id>`, and `config` holds only what conn.check_config accepted.
+
+    def connectors_add(self, cid: str, kind: str, config: dict, audience: list[str],
+                       by: str) -> None:
+        """A new enabled connector; ValueError when the id is taken (ids are never reused, so the
+        credential name `conn-<id>` is not either)."""
+        try:
+            with self.tx(bump=True) as con:
+                con.execute("INSERT INTO connectors VALUES (?, ?, ?, ?, 1, ?, ?, ?, NULL)",
+                            (cid, kind, json.dumps(config, sort_keys=True),
+                             json.dumps(audience), now(), by, now()))
+        except sqlite3.IntegrityError as e:
+            raise ValueError("that connector id is taken (ids are never reused)") from e
+
+    def connectors_get(self, cid: str) -> dict | None:
+        """The live connector `cid` with `config` and `audience` decoded, else None."""
+        return _conn_row(self._one("SELECT * FROM connectors WHERE id=? AND deleted_at IS NULL",
+                                   cid))
+
+    def connectors_list(self) -> list[dict]:
+        return [_conn_row(r) for r in self._all(
+            "SELECT * FROM connectors WHERE deleted_at IS NULL ORDER BY id")]
+
+    def connectors_set(self, cid: str, **fields) -> bool:
+        """Change a live connector's `enabled`, `config` (a dict) and/or `audience` (a list);
+        False when there is none."""
+        if not fields or set(fields) - {"enabled", "config", "audience"}:
+            raise ValueError("a connector's enabled, config and audience can change")
+        vals = {k: (json.dumps(v, sort_keys=k == "config") if k != "enabled" else int(bool(v)))
+                for k, v in fields.items()}
+        sets = ", ".join(f"{k}=?" for k in vals)
+        with self.tx(bump=True) as con:
+            return con.execute(f"UPDATE connectors SET {sets}, updated_at=? "
+                               "WHERE id=? AND deleted_at IS NULL",
+                               (*vals.values(), now(), cid)).rowcount > 0
+
+    def connectors_delete(self, cid: str) -> int | None:
+        """Mark a live connector deleted (hidden at the next call) and drop its identity
+        mappings in the same transaction; how many mappings went, or None when there is none."""
+        with self.tx(bump=True) as con:
+            if not con.execute("UPDATE connectors SET deleted_at=?, enabled=0 WHERE id=? "
+                               "AND deleted_at IS NULL", (now(), cid)).rowcount:
+                return None
+            return con.execute("DELETE FROM conn_ids WHERE cid=?", (cid,)).rowcount
+
+    def conn_ids_set(self, cid: str, ext: str, user_id: str, how: str, by: str) -> bool:
+        """Map the upstream id `ext` of connector `cid` to a user. A weaker source (admin, idp,
+        email: strongest first) never replaces a stronger one: then False and nothing changes."""
+        if how not in CONN_HOW:
+            raise ValueError("a mapping is made by admin, idp or email")
+        with self.tx(bump=True) as con:
+            if not con.execute("SELECT 1 FROM connectors WHERE id=? AND deleted_at IS NULL",
+                               (cid,)).fetchone() or not con.execute(
+                    "SELECT 1 FROM users WHERE id=? AND status != 'deleted'",
+                    (user_id,)).fetchone():
+                raise ValueError("no such connector or user")
+            old = con.execute("SELECT how FROM conn_ids WHERE cid=? AND ext=?",
+                              (cid, ext)).fetchone()
+            if old and CONN_HOW.index(old[0]) < CONN_HOW.index(how):
+                return False
+            con.execute("INSERT OR REPLACE INTO conn_ids VALUES (?, ?, ?, ?, ?, ?)",
+                        (cid, ext, user_id, how, by, now()))
+            return True
+
+    def conn_ids_remove(self, cid: str, ext: str) -> bool:
+        with self.tx(bump=True) as con:
+            return con.execute("DELETE FROM conn_ids WHERE cid=? AND ext=?",
+                               (cid, ext)).rowcount > 0
+
+    def conn_ids_list(self, cid: str | None = None, user_id: str | None = None) -> list[dict]:
+        where = " AND ".join(f"{k}=?" for k, v in (("cid", cid), ("user_id", user_id)) if v)
+        return self._all("SELECT * FROM conn_ids" + (f" WHERE {where}" if where else "")
+                         + " ORDER BY cid, ext", *(v for v in (cid, user_id) if v))
+
+    def conn_ids_drop_user(self, user_id: str) -> int:
+        """Remove every mapping of `user_id` (a removed user); how many went."""
+        with self.tx(bump=True) as con:
+            return con.execute("DELETE FROM conn_ids WHERE user_id=?", (user_id,)).rowcount
+
+    def conn_suppress_add(self, cid: str, hash_: str) -> None:
+        """Keep a forgotten item's `hash_` (of its upstream key) so a re-sync never restores it."""
+        with self.tx(bump=True) as con:
+            con.execute("INSERT OR IGNORE INTO conn_suppress VALUES (?, ?, ?)",
+                        (cid, hash_, now()))
+
+    def conn_suppress_list(self, cid: str) -> set[str]:
+        return {r["hash"] for r in self._all("SELECT hash FROM conn_suppress WHERE cid=?", cid)}
+
+
+CONN_HOW = ("admin", "idp", "email")  # a mapping's source, strongest first (D8)
+
+
+def _conn_row(row: dict | None) -> dict | None:
+    return None if row is None else {**row, "config": json.loads(row["config"]),
+                                     "audience": json.loads(row["audience"]),
+                                     "enabled": bool(row["enabled"])}
 
 
 def _bump(con: sqlite3.Connection) -> None:

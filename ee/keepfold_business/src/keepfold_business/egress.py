@@ -7,7 +7,10 @@ reaches the network.
 `fetch` sends https only, never through a proxy, never follows a redirect, caps the answer at
 1 MB and, under zero egress (the default), refuses a host that does not resolve to private
 addresses only, before any connection (`serve`'s socket guard would refuse it again). Errors
-name the type only: a URL or an answer can carry a code or a token."""
+name the type only: a URL or an answer can carry a code or a token.
+
+`fetch_raw` is the same for a connector (conn.py): only the hosts the call names, the status and
+a fixed list of answer headers come back, and every status is an answer, not an error."""
 
 from __future__ import annotations
 
@@ -41,6 +44,11 @@ REGISTRY: tuple[Egress, ...] = (
            "a signed POST of one audit record (page ids hashed, no page text) or the daily "
            "chain head (seq and hash)",
            "only to endpoints an admin listed; under zero_egress only a private-network host"),
+    Egress("egress.py", "the upstream system of a connector an admin added (its API host)",
+           "read-only API requests with the connector's credential (never a member's name, "
+           "query or token): lists of repositories, items and who may read them",
+           "only while a connector is enabled and has a credential; under zero_egress only for a "
+           "connector named in team.yaml, or a private-network host"),
 )
 
 MAX_BYTES = 1_000_000
@@ -55,6 +63,22 @@ class EgressError(Exception):
 def _private(url: str) -> bool:
     from keepfold_business.server import issuer_is_private
     return issuer_is_private(url)
+
+
+def _drain(r, max_bytes: int, deadline: float) -> bytes:
+    """Read an answer through TIMEOUT-bounded socket reads and one total deadline (read1: one
+    socket read at most, so a server that trickles a byte cannot hold the thread). More than
+    `max_bytes` is an error."""
+    raw = b""
+    while len(raw) <= max_bytes:
+        if time.monotonic() > deadline:
+            raise EgressError("timeout")
+        if not (chunk := r.read1(max_bytes + 1 - len(raw))):
+            break
+        raw += chunk
+    if len(raw) > max_bytes:
+        raise EgressError("too_large")
+    return raw
 
 
 def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
@@ -80,22 +104,15 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
     req.policy = core.Policy(public_only=public_only)
     # TIMEOUT bounds each socket wait; the deadline bounds the whole answer, so a server that
     # trickles a byte every few seconds cannot hold the thread (read1: one socket read at most)
-    deadline, raw = time.monotonic() + TIMEOUT, b""
+    deadline = time.monotonic() + TIMEOUT
     try:
         with _OPENER.open(req, timeout=TIMEOUT) as r:
-            while len(raw) <= max_bytes:
-                if time.monotonic() > deadline:
-                    raise EgressError("timeout")
-                if not (chunk := r.read1(max_bytes + 1 - len(raw))):
-                    break
-                raw += chunk
+            raw = _drain(r, max_bytes, deadline)
     except (urllib.error.URLError, OSError, ValueError) as e:
         # a refused address names its reason word (not_public, link_local ...)
         why = e if isinstance(e, core.EgressDenied) else getattr(e, "reason", None)
         raise EgressError(why.reason if isinstance(why, core.EgressDenied)
                           else type(e).__name__) from None
-    if len(raw) > max_bytes:
-        raise EgressError("too_large")
     if not expect_json:
         return {}
     try:
@@ -105,3 +122,49 @@ def fetch(url: str, *, data: dict | None = None, headers: dict | None = None,
     if not isinstance(out, dict):
         raise EgressError("not_json")
     return out
+
+
+# ---- connectors (conn.py, D10) -------------------------------------------------------------------
+
+KEEP_HEADERS = ("etag", "link", "retry-after", "x-ratelimit-remaining", "x-ratelimit-reset",
+                "content-type")  # the only answer headers a connector sees
+
+
+def fetch_raw(url: str, *, hosts: tuple[str, ...], method: str = "GET",
+              headers: dict | None = None, body: bytes | None = None,
+              max_bytes: int = MAX_BYTES, zero_egress: bool = True,
+              private: Callable[[str], bool] | None = None) -> tuple[int, dict[str, str], bytes]:
+    """One request for a connector: `(status, headers, body)`. https only, no redirect (a 3xx other
+    than 304 is an error), and only a host in `hosts` (checked here and again at each connect).
+    Any other status comes back as a status, 304 and the 4xx and 5xx answers a rate limiter must
+    read included; `headers` holds only KEEP_HEADERS (lower-case names). Under zero egress (the
+    default) the host must be private (`private`, else the OS-resolver check `fetch` uses) and its
+    addresses may then be private; otherwise every address must be public. Link-local is refused
+    always. Errors name a reason word, never the URL, a header or the answer."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        raise EgressError("https_only")
+    if method not in ("GET", "POST") or (body is not None and method != "POST"):
+        raise EgressError("method")
+    if not core.host_allowed(parts.hostname, tuple(hosts)):
+        raise EgressError("host_not_allowed")
+    if zero_egress and not (private or _private)(url):
+        raise EgressError("zero_egress")
+    req = urllib.request.Request(url, data=body, method=method,
+                                 headers={"Accept": "application/json", **(headers or {})})
+    req.policy = core.Policy(public_only=not zero_egress, hosts=tuple(hosts))
+    deadline = time.monotonic() + TIMEOUT
+    try:
+        try:
+            with _OPENER.open(req, timeout=TIMEOUT) as r:
+                status, got, raw = r.status, r.headers, _drain(r, max_bytes, deadline)
+        except urllib.error.HTTPError as e:  # an answer with a status: 304, 403, 429, 502 ...
+            if 300 <= e.code < 400 and e.code != 304:
+                raise EgressError("redirect") from None
+            with e:
+                status, got, raw = e.code, e.headers, _drain(e, max_bytes, deadline)
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        why = e if isinstance(e, core.EgressDenied) else getattr(e, "reason", None)
+        raise EgressError(why.reason if isinstance(why, core.EgressDenied)
+                          else type(e).__name__) from None
+    return status, {k: v for k in KEEP_HEADERS if (v := got.get(k)) is not None}, raw
