@@ -1,0 +1,13 @@
+{"memories":[
+{"id":"m1","memory":"Asha prefers tea","metadata":{"src":"chat","n":1,"temporalContext":{"documentDate":"2026-03-14","eventDate":["2026-03-10"]}},"temporalEventStartMs":null,"temporalEventEndMs":null,"isStatic":false,"isInference":false,"isLatest":true,"isForgotten":false,"version":1,"parentMemoryId":null,"rootMemoryId":null,"containerTags":["asha-personal","asha-2"],"system":{"createdAt":"2026-03-14T10:00:00Z","updatedAt":"2026-03-14T10:00:00Z"}},
+{"id":"m2","memory":"Asha lives in Kochi","isStatic":true,"isLatest":true,"version":1,"spaceContainerTag":"asha-personal","userId":"asha","confidence":"high","embedding":[0.1,0.2],"score":0.93,"accessToken":"tok-not-real","system":{"createdAt":"2026-03-15T08:00:00Z"}},
+{"id":"m3","memory":"Asha may be preparing for exams","isInference":true,"isLatest":true,"version":1,"metadata":{"source":"chat"},"system":{"createdAt":"2026-03-16T08:00:00Z"}},
+{"id":"m4","memory":"Asha dislikes mornings","isForgotten":true,"isLatest":true,"version":1,"system":{"createdAt":"2026-03-17T08:00:00Z"}},
+{"id":"c1","memory":"Asha works at Acme","version":1,"isLatest":false,"system":{"createdAt":"2026-01-01T09:00:00Z","updatedAt":"2026-01-02T09:00:00Z"}},
+{"id":"c2","memory":"Asha works at Beta Labs","version":2,"isLatest":false,"parentMemoryId":"c1","rootMemoryId":"c1","system":{"createdAt":"2026-02-01T09:00:00Z","updatedAt":"2026-02-02T09:00:00Z"}},
+{"id":"c3","memory":"Asha works at Gamma Works","version":3,"isLatest":true,"parentMemoryId":"c2","rootMemoryId":"c1","system":{"createdAt":"2026-03-01T09:00:00Z","updatedAt":"2026-03-01T09:00:00Z"}},
+{"id":"m8","memory":"Asha has a viva","temporalEventStartMs":1773999000000,"forgetAfter":"2027-01-01","isLatest":true,"version":2,"system":{"createdAt":"2026-03-18T08:00:00Z"}},
+{"id":"m9","memory":"   ","isLatest":true},
+{"id":"m10","memory":"Asha likes Python","customId":"asha-1","relations":{"m1":"extends","m2":"updates"},"memoryRelations":{"m3":"derives"},"createdAt":"2026-03-19T08:00:00Z"},
+"junk"
+],"pagination":{"currentPage":1,"limit":50,"totalItems":11,"totalPages":1}}

@@ -1,0 +1,16 @@
+{"nodes":[
+{"id":"g1","type":"memory","data":{"memory":"Asha studies physics","isStatic":false,"isLatest":true,"version":1,"spaceContainerTag":"asha-personal","system":{"createdAt":"2026-04-01T09:00:00Z"}}},
+{"id":"g2","type":"memory","data":{"memory":"Asha plans a physics degree","isLatest":true,"version":1,"system":{"createdAt":"2026-04-02T09:00:00Z"}}},
+{"id":"g3","memory":"Asha likes optics","isInference":true,"isLatest":true,"createdAt":"2026-04-03T09:00:00Z"},
+{"id":"doc1","type":"document","data":{"title":"Physics syllabus","content":"Units: optics, waves.","url":"https://example.test/syllabus","status":"done","createdAt":"2026-03-30T09:00:00Z"}},
+{"id":"x1","type":"chunk","data":{"chunk":"text"}},
+"junk"
+],"edges":[
+{"source":"g2","target":"g1","type":"extends"},
+{"source":"g3","target":"g1","type":"derives","sourceRelevanceScore":0.5},
+{"source":"doc1","target":"g1","type":"source","sourceAddedAt":"2026-04-01T09:00:00Z","sourceRelevanceScore":0.9},
+{"source":"g1","target":"g2","type":"updates"},
+{"source":"g1","target":"missing","type":"extends"},
+{"source":"g1","type":"extends"},
+7
+],"nextCursor":null}

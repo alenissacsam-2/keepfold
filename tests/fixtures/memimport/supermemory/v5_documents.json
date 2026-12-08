@@ -1,0 +1,6 @@
+{"documents":[
+{"id":"d1","title":"Notes on tea","type":"text","summary":"short","content":"Asha keeps notes on tea blends.","url":"https://example.test/tea","metadata":{"folder":"notes","temporalContext":{"documentDate":"2026-01-01"}},"containerTags":["asha-personal"],"userId":"asha","customId":"tea-1","system":{"status":"done","createdAt":"2026-02-01T10:00:00Z","updatedAt":"2026-02-02T10:00:00Z"}},
+{"id":"d2","title":"Agent summary","type":"text","source":"agent","summary":"Asha asked about exams.","status":"queued","createdAt":"2026-02-03T10:00:00Z","apiKey":"sk-not-real"},
+{"id":"d3","title":"Empty","type":"pdf","system":{"status":"failed"}},
+{"id":"d4","content":"Plain page with no title","type":"url"}
+],"pagination":{"currentPage":1,"limit":50,"totalItems":4,"totalPages":1}}

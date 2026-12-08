@@ -1,0 +1,7 @@
+{"v":1,"kind":"page","time_source":"created","source_tool":"supermemory","source_id":"doc1","text":"Units: optics, waves.","title":"Physics syllabus","source_time":"2026-03-30T09:00:00Z","extra":{"url":"https://example.test/syllabus","status":"done"}}
+{"v":1,"kind":"claim","time_source":"created","source_tool":"supermemory","source_id":"g1","source_version":"1","text":"Asha studies physics","source_time":"2026-04-01T09:00:00Z","origin":"ai","scope":{"namespace":"asha-personal"}}
+{"v":1,"kind":"claim","time_source":"created","source_tool":"supermemory","source_id":"g2","source_version":"1","text":"Asha plans a physics degree","source_time":"2026-04-02T09:00:00Z","origin":"ai","links":[{"id":"g1","rel":"extends"}]}
+{"v":1,"kind":"claim","time_source":"created","source_tool":"supermemory","source_id":"g3","text":"Asha likes optics","source_time":"2026-04-03T09:00:00Z","status":"held","origin":"ai","links":[{"id":"g1","rel":"derives"}],"inference":true}
+{"v":1,"kind":"link","time_source":"none","source_tool":"supermemory","source_id":"g2->g1","text":"g2 extends g1","origin":"ai","links":[{"id":"g1","rel":"extends"}]}
+{"v":1,"kind":"link","time_source":"none","source_tool":"supermemory","source_id":"g3->g1","text":"g3 derives g1","origin":"ai","links":[{"id":"g1","rel":"derives"}]}
+{"v":1,"kind":"link","time_source":"none","source_tool":"supermemory","source_id":"doc1->g1","text":"doc1 source g1","origin":"ai","links":[{"id":"g1","rel":"source"}]}

@@ -1,0 +1,5 @@
+{"id":"dm1","memory":"Asha runs on Sundays","isLatest":true,"version":1,"system":{"createdAt":"2026-05-02T10:00:00Z"}}
+
+not json at all
+{"id":"dm2","memory":"Asha runs on Saturdays","isLatest":true,"version":2,"updatesMemoryId":"dm1","system":{"createdAt":"2026-05-09T10:00:00Z"}}
+[1,2]
