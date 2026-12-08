@@ -364,7 +364,8 @@ def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
     """§8.5: a page is an unsorted chat on the brain's ring exactly when the file pass reads it
     as a chat app's chat; a coding session sits with projects (CHAT-SORTING §7), never on the
     ring; the rule names every chat_import app and no other source."""
-    assert {x.lower() for x in chat_import.LABELS.values()} == topics.CHATS
+    assert {x.lower() for k, x in chat_import.LABELS.items()
+            if k not in chat_import.MEMORY_TOOLS} == topics.CHATS
     assert {chat_import.LABELS[a].lower() for a in chat_import.AGENTS} == topics.CODING
     v = Vault(vault)
     for k, src in enumerate(("Gemini", "Claude Code", "Gemini CLI", "Codex", "YouTube",

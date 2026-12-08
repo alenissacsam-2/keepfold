@@ -51,6 +51,8 @@ ALLOWED = {
     "anki.py": "copies Anki's collection into a temp folder to read it; never the vault",
     "hermes_import.py": "copies Hermes' state.db and its WAL into a tempfile.TemporaryDirectory to "
                         "read them; never the vault",
+    "mem_mempalace.py": "copies a MemPalace palace into a private bounded temp folder to read it, "
+                        "deleted after; never the vault",
 }
 
 

@@ -59,7 +59,8 @@ FILING = {"BAAI/bge-small-en-v1.5": (FLOOR, MARGIN),
           "onnx-community/embeddinggemma-2-ONNX": (0.78, 0.03)}
 # CHAT-SORTING-3DEC §8.4-5: what a chat is, for the night's file pass and the brain's "Unsorted
 # chats" ring alike: a resource whose `Source:` (page_source, lowercased) is a chat_import.LABELS
-# app. CODING: chat_import.AGENTS' labels, coding sessions, never filed under a topic.
+# app other than a MEMORY_TOOLS one. CODING: chat_import.AGENTS' labels, coding sessions, never
+# filed under a topic.
 CODING = frozenset({"claude code", "codex", "gemini cli", "copilot cli"})
 CHATS = frozenset({"claude", "chatgpt", "gemini", "perplexity", "hermes"}) | CODING
 TOUCH_FLOOR = 0.71  # prime's bare prompt vector to a hub centroid; see arena/touch-final.md
