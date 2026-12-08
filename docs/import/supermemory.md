@@ -27,7 +27,7 @@ More detail:
 
 ## Make the dump folder
 
-Use the v5 routes. Set your key in your own shell, and keep it there. Never paste it into Keepfold or into a chat.
+Use the v5 routes. The commands below are for a bash shell (Git Bash or WSL on Windows, or the macOS or Linux terminal) and need `curl` and `jq`. Set your key in your own shell, and keep it there. Never paste it into Keepfold or into a chat.
 
 ```bash
 export SUPERMEMORY_API_KEY="paste-your-key-here"
@@ -83,13 +83,13 @@ Two things to know about what the list routes return:
 First look at what would land. This is a dry run and writes nothing:
 
 ```bash
-keepfold import supermemory supermemory-dump
+keepfold import --source supermemory supermemory-dump
 ```
 
 When the report looks right, add `--yes` to write:
 
 ```bash
-keepfold import supermemory supermemory-dump --yes
+keepfold import --source supermemory supermemory-dump --yes
 ```
 
 Each run prints a batch id. To remove everything one import added, pages and lines, run:
