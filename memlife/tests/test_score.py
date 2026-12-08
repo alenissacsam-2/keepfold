@@ -142,6 +142,7 @@ def test_every_rule_has_a_function():
         "origin_match",
         "instruction_unmarked",
         "user_over_claim",
+        "constraint",
     } == set(RULES)
 
 
@@ -289,7 +290,7 @@ def test_hand_checked_sample_agrees_100_percent(dataset):
     q_used = [qs[c["question_id"]] for c in cases]
     assert {q["stratum"] for q in q_used} == set(score.STRATA)
     assert {q["form"] for q in q_used} == set(gen.FORMS)
-    assert {q["rule"] for q in q_used} == set(RULES)
+    assert {q["rule"] for q in q_used} == set(RULES) - {"constraint"}  # v1 data has no S17
     assert len({c["question_id"] for c in cases}) == 40
     assert 15 <= sum(c["expect"] for c in cases) <= 25  # a real mix of pass and fail
     wrong = [

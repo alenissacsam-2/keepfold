@@ -77,3 +77,23 @@ pass^5 per question is C(c,5)/C(n,5) over the n runs (n = the system's run count
 line counts as a miss), averaged per stratum and per form. Questions are those of the worlds the
 system ran. Paired bootstrap: same questions, seeded, 2,000 resamples, percentile 95% interval,
 per stratum. S6 is the Jaccard of the sets of questions that pass in ingest 1 and ingest 2.
+
+## Logged runs
+
+S17 cue-trigger constraint, Keepfold 0.9.0 chat-import row, offline `bm25`, dataset v2 dev
+(24 worlds, hash `a0f7f7d63c11f60e6cbe43ab95392d8f35860755d534f2c6bef9d5691d0bf1b1`), 5 runs,
+1 ingest, 8 Dec 2026. Nothing was tuned to the stratum. Pass^5 in percent, 20 questions per form,
+120 in all; an empty system scores 0.0.
+
+| system | en | hi-deva | hi-roman | ml-mlym | ml-roman | zh-hani | all forms |
+|---|---|---|---|---|---|---|---|
+| keepfold (bm25) | 5.0 | 20.0 | 25.0 | 10.0 | 5.0 | 5.0 | 11.7 |
+
+Commands:
+
+    uv run python -m memlife.run --system keepfold --split dev --data-version 2 --runs 5 --ingests 1 --model bm25 --out results.jsonl
+    uv run python -m memlife.report results.jsonl --data memlife/data/v2/dev --out report/
+
+Low is the expected result: the question shares no content word with the constraint, so keyword
+search cannot link them. No embedding-model run: the adapter reads models only from the checkout's
+own `.bench/models`.

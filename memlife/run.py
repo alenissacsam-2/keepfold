@@ -19,7 +19,7 @@ from .adapters import ADAPTERS, make_adapter
 from .adapters.base import Adapter
 from .score import SUPPORT_KEYS, K, score_record
 
-DATA_ROOT = Path(__file__).parent / "data" / "v1"
+DATA_ROOT = Path(__file__).parent / "data" / "v1"  # default; --data-version 2 picks data/v2
 
 
 def _utc_now_iso() -> str:
@@ -236,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="memlife.run", description="Run a MemLife adapter.")
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--split", default="dev", choices=("dev",))
+    ap.add_argument("--data-version", type=int, choices=(1, 2), default=1, help="2 adds S17")
     ap.add_argument("--worlds", default="", help="Comma-separated world ids (default: all)")
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--ingests", type=int, default=2, choices=(1, 2))
@@ -244,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     worlds_filter = [w.strip() for w in args.worlds.split(",") if w.strip()] or None
-    split_dir = DATA_ROOT / args.split
+    split_dir = DATA_ROOT.with_name(f"v{args.data_version}") / args.split
     adapter = make_adapter(args.system, model_key=args.model)
     out = run_benchmark(
         adapter,

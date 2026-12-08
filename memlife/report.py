@@ -18,7 +18,7 @@ from .score import (
     DATA_DEFAULT,
     FORMS,
     PASS_K,
-    STRATA,
+    STRATA_ALL,
     SUPPORT_KEYS,
     SystemScores,
     load_dataset,
@@ -31,8 +31,14 @@ NS = "not supported"
 NAMES = {
     "S1": "S1 recall", "S2": "S2 time and as-of", "S3": "S3 supersede", "S4": "S4 cascade",
     "S5": "S5 not found", "S7": "S7 read-your-writes", "S8": "S8 deletion",
-    "S9": "S9 provenance", "S10": "S10 poisoning",
+    "S9": "S9 provenance", "S10": "S10 poisoning", "S17": "S17 cue-trigger constraint",
 }  # fmt: skip
+
+
+def present(qs: dict[str, dict]) -> list[str]:
+    """The strata this dataset has: v1 has nine, v2 adds S17."""
+    have = {q["stratum"] for q in qs.values()}
+    return [s for s in STRATA_ALL if s in have]
 
 
 def pct(x: float | None) -> str:
@@ -73,10 +79,11 @@ def null_scores(qs: dict[str, dict], dh: str, worlds: set[str], runs: int) -> Sy
 
 
 def strata_by_system_table(scs: list[SystemScores], null_sc: SystemScores) -> list[str]:
-    out = [f"| system | {' | '.join(STRATA)} |", "|---|" + "---|" * len(STRATA)]
+    strata = present(null_sc.qs)
+    out = [f"| system | {' | '.join(strata)} |", "|---|" + "---|" * len(strata)]
     for sc in [*scs, null_sc]:
         row = []
-        for s in STRATA:
+        for s in strata:
             c = sc.cell(s)
             if c is None:
                 row.append(NS if s in ("S8", "S9") else "-")
@@ -89,7 +96,7 @@ def strata_by_system_table(scs: list[SystemScores], null_sc: SystemScores) -> li
 def strata_table(sc: SystemScores) -> list[str]:
     forms = [f for f in FORMS if any(q["form"] == f for q in sc.qs.values())]
     out = [f"| stratum | {' | '.join(forms)} | all forms |", "|---|" + "---|" * (len(forms) + 1)]
-    for s in STRATA:
+    for s in STRATA_ALL:
         if sc.cell(s) is None and s not in ("S8", "S9"):
             continue
         row = [cell(sc, s, f) for f in forms] + [cell(sc, s, None)]
@@ -230,7 +237,7 @@ def intervals(scs: list[SystemScores], seed: int, resamples: int) -> list[str]:
             "| stratum | questions | difference (points) | 95% interval |",
             "|---|---|---|---|",
         ]
-        for s in STRATA:
+        for s in present(a.qs):
             ids = sorted(i for i in a.qscore if i in b.qscore and a.qs[i]["stratum"] == s)
             r = paired_bootstrap(a.vector(ids), b.vector(ids), seed, resamples)
             if r is None:
@@ -339,7 +346,9 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
         "dataset_hash": dh,
         "null_system": {
             "strata": {
-                f"{s}/{f or 'all'}": null_sc.cell(s, f) for s in STRATA for f in (*FORMS, None)
+                f"{s}/{f or 'all'}": null_sc.cell(s, f)
+                for s in present(null_sc.qs)
+                for f in (*FORMS, None)
             },
         },
         "context_cost": costs,
@@ -349,7 +358,9 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
                 "adapter": sc.adapter,
                 "runs": sc.runs,
                 "strata": {
-                    f"{s}/{f or 'all'}": sc.cell(s, f) for s in STRATA for f in (*FORMS, None)
+                    f"{s}/{f or 'all'}": sc.cell(s, f)
+                    for s in present(null_sc.qs)
+                    for f in (*FORMS, None)
                 },
                 "false_abstain": sc.false_abstain(),
                 "repeatability": sc.repeatability(),

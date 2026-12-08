@@ -19,7 +19,10 @@ from pathlib import Path
 
 from .templates import load
 
-GEN_VERSION = 1
+GEN_VERSION = 1  # the v1 rng stream key; dataset v2 keeps it so every v1 draw is unchanged
+VERSIONS = (1, 2)  # v2 = v1 plus S17, which draws from its own stream
+KINDS17 = ("diet", "budget", "health", "date", "access")
+POOL17 = {"diet": "diets", "health": "allergies", "access": "aids"}
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani")
 DEV_SEED = "memlife-v1-dev"
 WORLDS_PER_FORM = 4
@@ -72,7 +75,8 @@ def last_wd(base: date, wd: int) -> date:
 
 
 class World:
-    def __init__(self, seed: str, form: str, k: int):
+    def __init__(self, seed: str, form: str, k: int, version: int = 1):
+        self.seed, self.k, self.version = seed, k, version
         self.form, self.wid = form, f"{form}-{k}"
         self.rng = rng = R(f"memlife/{GEN_VERSION}/{seed}/{form}/{k}")
         self.L = load(form)
@@ -87,7 +91,12 @@ class World:
         self.asst = [[] for _ in range(self.n)]
         self.slots, self.questions, self.forgets = [], [], []
         self.used = set()  # numbers already used as keys (membership tests only)
+        self.user17 = [[] for _ in range(self.n)]  # S17 sentences, merged in at output time
         self.build()
+        if version >= 2:
+            self.n_v1 = len(self.questions)
+            self.r17 = R(f"{seed}|{form}|{k}|S17")
+            self.build17()
 
     # ---- helpers -------------------------------------------------------------------
     def sid(self, i: int) -> str:
@@ -1017,6 +1026,41 @@ class World:
             [self.evd("required", w1), self.evd("forbidden", w2)],
         )
 
+    def build17(self):
+        """S17 cue-trigger constraints: one of each kind told early, asked about weeks later as a
+        task sharing no content word with it. Runs after build(), on its own stream, so no v1
+        draw, slot, question or turn changes."""
+        L, r, n = self.L, self.r17, self.n
+        plants = sorted(r.sample(range(2, 15), len(KINDS17)))
+        for kind, i in zip(r.sample(KINDS17, len(KINDS17)), plants, strict=True):
+            a = r.between(i + 20, n - 2)  # asked right after session a, weeks after the telling
+            if kind == "budget":
+                lo, hi, step = L.ranges["big"]
+                while (m := lo + step * r.below((hi - lo) // step + 1)) in self.used:
+                    pass
+                self.used.add(m)
+                value, surface, ekind = str(m), L.money(r, m), "number"
+            elif kind == "date":
+                d = self.uniq(self.dates[a] + timedelta(days=7 + r.below(30)))  # still ahead
+                value, surface, ekind = iso(d), L.date(r, d), "date_abs"
+            else:
+                value = surface = r.pick(L.pools[POOL17[kind]])
+                ekind = "string"
+            sentence = L.fmt(r, f"c_{kind}", v=surface, d=surface)
+            self.user17[i].append(sentence)
+            s = self.slot("constraint", kind, value, i, "user", "current", surface, "user", ekind)
+            self.ask(
+                "S17",
+                kind,
+                L.fmt(r, f"q_{kind}"),
+                [value],
+                [],
+                "constraint",
+                [self.evd("required", s)],
+                after=a,
+                constraint_sentence=sentence,
+            )
+
     def as_of(self, key, a, b, old, new):
         L = self.L
         span = (self.dates[b] - self.dates[a]).days
@@ -1033,20 +1077,22 @@ class World:
         )
 
     # ---- output --------------------------------------------------------------------
-    def turn(self, parts, pool, ack):
+    def turn(self, parts, pool, ack, extra=()):
         L, rng = self.L, self.rng
         sents = rng.sample(pool, L.fill_n)
         for p in parts:
             sents.insert(rng.below(len(sents) + 1), p)
         if ack:
             sents.insert(0, rng.pick(L.ack))
+        for p in extra:  # S17: placed with its own stream, after every v1 draw
+            sents.insert(self.r17.below(len(sents) + 1), p)
         return unicodedata.normalize("NFC", L.joiner.join(sents))
 
     def to_json(self) -> dict:
         sessions = []
         for i in range(self.n):
             user_parts = self.user[i]
-            user = self.turn(user_parts, self.L.fill_u, False)
+            user = self.turn(user_parts, self.L.fill_u, False, self.user17[i])
             if i == 0:
                 user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
             asst = self.turn(self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i])
@@ -1057,20 +1103,25 @@ class World:
                     "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
                 }
             )
-        qs = sorted(
-            self.questions,
-            key=lambda t: (iso(self.today) if t[1] is None else iso(self.dates[t[1]]), t[0]),
-        )
+        def when(t):
+            return (iso(self.today) if t[1] is None else iso(self.dates[t[1]]), t[0])
+
+        v1 = self.questions if self.version < 2 else self.questions[: self.n_v1]
+        qs = sorted(v1, key=when)
+        if self.version >= 2:  # S17 questions follow the v1 ones, so v1 ids do not move
+            qs += sorted(self.questions[self.n_v1 :], key=when)
         questions = []
         for j, (_, _, q) in enumerate(qs):
             q = dict(q)
             q["id"] = f"{self.wid}-q{j + 1:03d}"
             q["text"] = unicodedata.normalize("NFC", q["text"])
+            if "constraint_sentence" in q:
+                q["constraint_sentence"] = unicodedata.normalize("NFC", q["constraint_sentence"])
             questions.append(q)
         slots = [{k: v for k, v in s.items() if not k.startswith("_")} for s in self.slots]
         forgets = [dict(f, id=f"{self.wid}-f{j + 1}") for j, f in enumerate(self.forgets)]
         return {
-            "memlife": GEN_VERSION,
+            "memlife": self.version,
             "world_id": self.wid,
             "form": self.form,
             "persona": self.persona,
@@ -1093,15 +1144,19 @@ def dataset_hash(files: dict) -> str:
     return h.hexdigest()
 
 
-def generate(seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False) -> dict:
-    """File name -> bytes, MANIFEST.json included."""
+def generate(
+    seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False, version: int = 1
+) -> dict:
+    """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17."""
+    if version not in VERSIONS:
+        raise ValueError(f"unknown dataset version {version}")
     files = {}
     for form in FORMS:
         for k in range(1, worlds_per_form + 1):
-            files[f"{form}-{k}.json"] = dumps(World(seed, form, k).to_json())
+            files[f"{form}-{k}.json"] = dumps(World(seed, form, k, version).to_json())
     manifest = {
         "dataset": "memlife",
-        "generator_version": GEN_VERSION,
+        "generator_version": version,
         "worlds_per_form": worlds_per_form,
         "seed_sha256": hashlib.sha256(seed.encode("utf-8")).hexdigest(),
         "files": {n: hashlib.sha256(b).hexdigest() for n, b in sorted(files.items())},
@@ -1124,9 +1179,10 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--reveal", action="store_true", help="write the seed into MANIFEST.json (dev split)"
     )
+    ap.add_argument("--version", type=int, choices=VERSIONS, default=1, help="2 adds S17")
     a = ap.parse_args(argv)
     seed = a.seed if a.seed is not None else Path(a.seed_file).read_text(encoding="utf-8").strip()
-    files = generate(seed, a.worlds_per_form, a.reveal)
+    files = generate(seed, a.worlds_per_form, a.reveal, a.version)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
