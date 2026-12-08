@@ -1,0 +1,11 @@
+﻿Saved memories
+- Asha prefers tea
+* Asha likes maps
+• Asha reads at night
++ Asha uses a laptop
+1. Asha is a student
+2) Asha wants to learn Hindi
+- asha   PREFERS  tea
+This line is prose, not an entry
+
+- [2026-04-01] Asha started a new course
