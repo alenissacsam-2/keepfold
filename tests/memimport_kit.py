@@ -32,7 +32,10 @@ def parse(path: Path) -> Any:
     """A fixture as JSON, as a list of JSON lines, or as text; None for a folder."""
     if path.is_dir():
         return None
-    raw = path.read_text("utf-8")
+    try:
+        raw = path.read_text("utf-8")
+    except UnicodeDecodeError:  # a binary fixture (a SQLite file)
+        return None
     try:
         return json.loads(raw)
     except ValueError:
@@ -103,9 +106,31 @@ def mutated(draw: st.DrawFn, doc: Any) -> Any:
     return doc
 
 
+def _byte_edits(raw: bytes) -> st.SearchStrategy[bytes]:
+    """raw with 1 to 8 bytes overwritten at drawn positions."""
+    def over(edits: list[tuple[int, int]]) -> bytes:
+        out = bytearray(raw)
+        for pos, val in edits:
+            out[pos] = val
+        return bytes(out)
+    return st.lists(st.tuples(st.integers(0, len(raw) - 1), st.integers(0, 255)),
+                    min_size=1, max_size=8).map(over)
+
+
+def binary_bytes(raw: bytes) -> st.SearchStrategy[bytes]:
+    """A binary fixture as it is, with a few bytes overwritten, cut short, or random bytes."""
+    if not raw:
+        return st.binary(max_size=200)
+    return st.one_of(st.just(raw), _byte_edits(raw),
+                     st.integers(0, len(raw)).map(lambda n: raw[:n]), st.binary(max_size=200))
+
+
 def mutated_bytes(path: Path) -> st.SearchStrategy[bytes]:
-    """Bytes of a mutated fixture (JSON, JSON lines, or text), or random bytes for a folder."""
+    """Bytes of a mutated fixture (JSON, JSON lines, text or binary), or random bytes for a
+    folder."""
     doc = parse(path)
+    if doc is None and path.is_file():
+        return binary_bytes(path.read_bytes())
     if isinstance(doc, str):
         return st.tuples(st.integers(0, len(doc)), st.text(max_size=40) | ODD).map(
             lambda t: (doc[:t[0]] + t[1] + doc[t[0]:]).encode("utf-8", "replace"))
