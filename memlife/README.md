@@ -85,3 +85,16 @@ named without a year is the next such day on or after the session date. The key 
   rule by selectively omitting that topic while recalling its paired control.
 
 Two strata map onto belief revision postulates. The AGM vacuity postulate (K*4; Alchourrón, Gärdenfors and Makinson, 1985) says that revising by a belief consistent with what is held just adds it and drops nothing; the S3 supersede foil pairs test that, since a new, compatible fact must not knock out an old one. Hansson's core-retainment postulate (1991) says a belief is given up only if keeping it would contribute to an inconsistency; S4 cascade tests that, since only the beliefs the change really contradicts become past.
+
+## Running an adapter
+
+Run the benchmark runner against the dev split (offline, using an isolated temporary home and vault):
+
+    uv run python -m memlife.run --system keepfold --split dev --worlds en-1,hi-deva-1 --runs 5 --out results.jsonl
+    uv run python -m memlife.report results.jsonl --out report/
+
+Each adapter implements the six-call contract in `memlife/adapters/base.py` (`reset`, `ingest`, `settle`, `query`, `forget`, `export`) with `k = 10` items per query, fixed query-order seeds, and failed calls recorded as `error` misses:
+
+- `keepfold`: Keepfold's headline row. Ingests sessions through the chat-import path only (`chats.import_export` + `chat_import.run`), queries via `keepfold_recall` (plus `keepfold_read`), deletes via `keepfold forget`, and exports via `export_notes`. Defaults to `--model bm25` offline; a downloaded model under `.bench/models` may be selected with `--model`.
+- `keepfold-tools`: A separate, clearly labelled row showing Keepfold when an AI app writes dated notes and journal lines through its MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`). It carries its own `system` identifier (`keepfold-tools`) and is never merged with the `keepfold` chat-import row.
+

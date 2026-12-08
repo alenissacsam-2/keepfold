@@ -1,0 +1,66 @@
+"""Abstract adapter contract for MemLife (S02)."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any
+
+
+class Adapter(ABC):
+    """Six-call interface driving a memory system through a MemLife world.
+
+    Input is restricted to dated chat sessions and user forget subjects.
+    """
+
+    name: str
+    system_version: str
+    adapter_version: str = "1"
+
+    @abstractmethod
+    def support(self) -> dict[str, bool]:
+        """Capability flags: dates, origin, marks, abstention, export, forget."""
+
+    @abstractmethod
+    def reset(self) -> None:
+        """Reset the system to a fresh, isolated empty store."""
+
+    @abstractmethod
+    def ingest(self, session: dict[str, Any], date: str) -> None:
+        """Ingest one dated chat session (`{id, date, turns}`)."""
+
+    @abstractmethod
+    def settle(self) -> None:
+        """Complete any post-ingest indexing or consolidation (no-op if synchronous)."""
+
+    @abstractmethod
+    def query(self, text: str, k: int = 10) -> dict[str, Any]:
+        """Retrieve up to `k` items for `text`.
+
+        Returns ``{"items": [...], "abstained": bool | None}`` (and optional ``"error"``).
+        """
+
+    @abstractmethod
+    def forget(self, subject: str) -> None:
+        """Forget stored memories matching `subject`."""
+
+    @abstractmethod
+    def export(self) -> list[str]:
+        """Export stored user data as plain text strings."""
+
+    def set_clock(self, date: str) -> None:
+        """Set the simulated wall clock to `date` (YYYY-MM-DD), if the adapter uses one."""
+        _ = date
+
+    def extra(self) -> dict[str, list[str]]:
+        """Additional surfaces inspected by S8 deletion checks."""
+        return {"list": [], "profile": [], "export": self.export()}
+
+    def close(self) -> None:
+        """Release resources and clean up any temporary state."""
+        return None
+
+    def __enter__(self) -> Adapter:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()

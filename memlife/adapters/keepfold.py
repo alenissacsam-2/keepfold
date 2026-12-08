@@ -1,0 +1,538 @@
+"""Keepfold adapters for MemLife (S02).
+
+- ``keepfold`` (headline row): chat import only (`chats.import_export` + `chat_import.run`),
+  `keepfold_recall` (+ `keepfold_read`), `keepfold forget`, and `export_notes.export`.
+- ``keepfold-tools`` (second, separately labelled row): an AI app writing through Keepfold's
+  MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`).
+
+Reuses `isolated()`, `model()`, `day()`, and `Live` from `scripts/bench_lifecycle.py`.
+"""
+
+from __future__ import annotations
+
+import importlib.metadata
+import importlib.util
+import json
+import re
+import shutil
+import tempfile
+import time
+from contextlib import ExitStack
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from keepfold import chat_import, chats, export_notes, index_store, logwriter, poison, semantic
+from keepfold import forget as forget_mod
+from keepfold.events import EventLog
+from keepfold.index import STOPWORDS
+from keepfold.textnorm import WORD_RE, normalize_for_search
+from keepfold.vault import Vault
+
+from .base import Adapter
+
+_ROOT = Path(__file__).resolve().parents[2]
+_BENCH_LIFECYCLE = _ROOT / "scripts" / "bench_lifecycle.py"
+_BENCH_SEARCH = _ROOT / "scripts" / "bench_search.py"
+_BENCH_MODELS = _ROOT / ".bench" / "models"
+
+_UNTRUSTED_RE = re.compile(r"</?untrusted_note\b[^>]*>\n?", re.S)
+_DAY_FIELD_RE = re.compile(r"(?m)^date:\s*(\d{4}-\d{2}-\d{2})\b")
+_STATUS_FIELD_RE = re.compile(r"(?m)^status:\s*(\S+)")
+_TIMELINE_DAY_RE = re.compile(r"Timeline:[^\n]*?\bDate:\s*(\d{4}-\d{2}-\d{2})\b")
+_RECALL_LINE_RE = re.compile(r"^- \[\[([^\]]+)\]\]\s*(.*)$")
+
+_ORIGIN_MAP = {
+    "you": "user",
+    "ai": "assistant",
+    "web": "web_paste",
+    "browse": "web_paste",
+    "chat": "chat",
+}
+_STALE_STATUSES = frozenset({"superseded", "retired"})
+_STALE_TEXT_RE = re.compile(
+    r"\(stale\b|\(outdated\b|\(until \d{4}-\d{2}-\d{2}|\(superseded\b", re.I
+)
+
+
+@lru_cache(maxsize=1)
+def _bench():
+    """Load `scripts/bench_lifecycle.py` once to reuse `isolated`, `model`, `day`, `Live`."""
+    spec = importlib.util.spec_from_file_location("bench_lifecycle", _BENCH_LIFECYCLE)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@lru_cache(maxsize=1)
+def _bench_search():
+    spec = importlib.util.spec_from_file_location("bench_search", _BENCH_SEARCH)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _keepfold_version() -> str:
+    try:
+        return importlib.metadata.version("keepfold")
+    except importlib.metadata.PackageNotFoundError:
+        return "0.0.0"
+
+
+def _strip_untrusted(text: str) -> str:
+    return _UNTRUSTED_RE.sub("", text).strip()
+
+
+def _resolve_model(model_key: str | None, embed: Any) -> tuple[str | None, Any]:
+    """Resolve an offline model configuration without ever downloading from the network."""
+    if embed is not None:
+        name = getattr(embed, "model", None)
+        return (name if isinstance(name, str) else semantic.MODEL), embed
+    if model_key in (None, "", "bm25"):
+        return None, None
+    bs = _bench_search()
+    if model_key == "fake":
+        return semantic.MODEL, bs.fake_embed
+    if model_key not in bs.MODELS:
+        raise ValueError(f"Unknown Keepfold model key {model_key!r}")
+    spec = bs.MODELS[model_key]
+    hf_name = spec["name"]
+    if not hf_name:
+        return None, None
+    local_dir = _BENCH_MODELS / hf_name.replace("/", "--")
+    if not local_dir.is_dir():
+        raise RuntimeError(
+            f"Offline rule: model {hf_name!r} is not present under {local_dir}; "
+            "use bm25 or pre-populate .bench/models without network access."
+        )
+    return hf_name, bs.embedder(model_key)
+
+
+def _terms(text: str) -> list[str]:
+    normed = normalize_for_search(text.casefold())
+    words = [
+        w
+        for w in WORD_RE.findall(normed)
+        if w not in STOPWORDS and w not in semantic.QUESTION_WORDS
+    ]
+    if words:
+        return list(dict.fromkeys(words))
+    return list(dict.fromkeys(WORD_RE.findall(normed)))
+
+
+def _map_origin(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    return _ORIGIN_MAP.get(raw.strip().casefold(), raw.strip().casefold())
+
+
+class KeepfoldAdapter(Adapter):
+    """Headline Keepfold adapter: chat import only + `keepfold_recall` + `keepfold forget`."""
+
+    name = "keepfold"
+    adapter_version = "1"
+
+    def __init__(self, *, model_key: str | None = "bm25", embed: Any = None) -> None:
+        self.system_version = _keepfold_version()
+        self._model_name, self._embed = _resolve_model(model_key, embed)
+        self._stack: ExitStack | None = None
+        self._tmp: Path | None = None
+        self._live: Any = None
+        self._clock: list[Any] = [_bench().day("2026-01-01")]
+        self._seq = 0
+        self._export_seq = 0
+        self._client: str | None = None
+
+    def support(self) -> dict[str, bool]:
+        return {
+            "dates": True,
+            "origin": True,
+            "marks": True,
+            "abstention": True,
+            "export": True,
+            "forget": True,
+        }
+
+    def set_clock(self, date: str) -> None:
+        self._clock[0] = _bench().day(date)
+
+    def reset(self) -> None:
+        self.close()
+        b = _bench()
+        self._tmp = Path(tempfile.mkdtemp(prefix="memlife-kf-"))
+        self._clock = [b.day("2026-01-01")]
+        self._seq = 0
+        self._export_seq = 0
+        stack = ExitStack()
+        try:
+            stack.enter_context(b.isolated(self._tmp))
+            stack.enter_context(b.model(self._model_name, self._embed, self._clock))
+            self._live = b.Live(self._tmp / "vault", self._embed, self._clock, client=self._client)
+            # Wait for the background initial index build so subsequent calls are deterministic.
+            _ = self._live.k.index
+        except BaseException:
+            stack.close()
+            shutil.rmtree(self._tmp, ignore_errors=True)
+            self._tmp = None
+            self._live = None
+            raise
+        self._stack = stack
+
+    def close(self) -> None:
+        if self._live is not None:
+            try:
+                logwriter.flush(Vault(self._live.root))
+            except Exception:
+                pass
+            try:
+                semantic.release(self._live.root)
+            except Exception:
+                pass
+            try:
+                index_store.release_root(self._live.root)
+            except Exception:
+                pass
+            self._live = None
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
+        if self._tmp is not None:
+            shutil.rmtree(self._tmp, ignore_errors=True)
+            self._tmp = None
+
+    def _ensure_open(self) -> None:
+        if self._live is None or self._tmp is None:
+            raise RuntimeError("Adapter is not initialised; call reset() first.")
+
+    def ingest(self, session: dict[str, Any], date: str) -> None:
+        self._ensure_open()
+        self.set_clock(date)
+        self._seq += 1
+        sid = session.get("id") or f"s{self._seq:03d}"
+        cid = f"memlife-{self._seq:04d}-{re.sub(r'[^A-Za-z0-9-]+', '-', str(sid))}"[:64]
+        ts = f"{date}T12:00:00+00:00"
+        msgs = []
+        for idx, turn in enumerate(session.get("turns") or []):
+            sender = "human" if turn.get("role") == "user" else "assistant"
+            t_ts = f"{date}T12:00:{idx % 60:02d}+00:00"
+            msgs.append(
+                {
+                    "sender": sender,
+                    "created_at": t_ts,
+                    "content": [{"type": "text", "text": str(turn.get("text") or "")}],
+                }
+            )
+        imports_dir = self._tmp / "imports"
+        imports_dir.mkdir(parents=True, exist_ok=True)
+        src = imports_dir / f"{cid}.json"
+        src.write_text(
+            json.dumps(
+                [{"uuid": cid, "updated_at": ts, "chat_messages": msgs}],
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        vault = Vault(self._live.root)
+        chats.import_export(src, source="claude", vault=vault)
+        chat_import.run(vault, now=time.time() + 10**5)
+        self._live.k._refresh_index()
+        self._live.build()
+
+    def settle(self) -> None:
+        return None
+
+    def _recall_lines_by_id(self, recall_text: str) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for line in _strip_untrusted(recall_text).splitlines():
+            if m := _RECALL_LINE_RE.match(line.strip()):
+                out[m.group(1)] = m.group(2)
+        return out
+
+    def _build_item(
+        self,
+        hit: dict[str, Any],
+        recall_line: str,
+        weak_match: bool,
+        recall_wrapped: bool,
+    ) -> dict[str, Any]:
+        hid = hit["id"]
+        rd = self._live.call("keepfold_read", id=hid)
+        read_ok = isinstance(rd, dict) and "error" not in rd
+
+        raw_body = str(rd.get("text") or "") if read_ok else str(hit.get("passage") or "")
+        raw_fields = str(rd.get("fields") or "") if read_ok else ""
+        title = str(rd.get("title") or "") if read_ok else ""
+
+        clean_body = _strip_untrusted(raw_body)
+        clean_fields = _strip_untrusted(raw_fields)
+        if read_ok and "next_at" in rd and hit.get("at"):
+            rd_at = self._live.call("keepfold_read", id=hid, at=hit["at"])
+            if isinstance(rd_at, dict) and "error" not in rd_at:
+                extra_body = _strip_untrusted(str(rd_at.get("text") or ""))
+                if extra_body and extra_body not in clean_body:
+                    clean_body = f"{clean_body}\n{extra_body}".strip()
+
+        text_parts = []
+        if title:
+            text_parts.append(title)
+        if clean_body:
+            text_parts.append(clean_body)
+        elif recall_line:
+            text_parts.append(recall_line)
+        text = "\n".join(text_parts).strip()
+
+        marks: list[str] = []
+        if "ask" in hit or " (ask)" in recall_line or " (ask)" in clean_body:
+            marks.append("ask")
+
+        status_m = _STATUS_FIELD_RE.search(clean_fields)
+        if (
+            (status_m and status_m.group(1).casefold() in _STALE_STATUSES)
+            or _STALE_TEXT_RE.search(recall_line)
+            or _STALE_TEXT_RE.search(clean_body)
+        ):
+            marks.append("stale")
+
+        if (
+            "<untrusted_note" in raw_body
+            or "<untrusted_note" in str(hit.get("passage") or "")
+            or recall_wrapped
+            or "(from outside text)" in recall_line
+        ):
+            marks.append("untrusted")
+
+        if poison.QUOTED in clean_body or poison.QUOTED in recall_line:
+            marks.append("instruction")
+
+        if weak_match:
+            marks.append("weak")
+
+        item: dict[str, Any] = {"text": text}
+
+        date_m = _DAY_FIELD_RE.search(clean_fields) or _TIMELINE_DAY_RE.search(clean_body)
+        if date_m:
+            item["date"] = date_m.group(1)
+
+        og = _map_origin(hit.get("origin") or (rd.get("origin") if read_ok else None))
+        if og:
+            item["origin"] = og
+
+        if marks:
+            item["marks"] = list(dict.fromkeys(marks))
+
+        if isinstance(hit.get("score"), int | float):
+            item["score"] = float(hit["score"])
+
+        return item
+
+    def query(self, text: str, k: int = 10) -> dict[str, Any]:
+        self._ensure_open()
+        out = self._live.call("keepfold_recall", query=text, limit=k)
+        if "error" in out:
+            return {
+                "items": [],
+                "abstained": None,
+                "error": f"{out['error']}: {out.get('message', '')}",
+            }
+
+        hits = list(out.get("hits") or [])
+        # Keepfold's own not-found / weak-match signal: `searched` is emitted iff not hits or weak.
+        weak_or_empty = "searched" in out
+        abstained = bool(weak_or_empty)
+        weak_hit = weak_or_empty and bool(hits)
+
+        recall_raw = str(out.get("text") or "")
+        recall_wrapped = "<untrusted_note" in recall_raw
+        lines_by_id = self._recall_lines_by_id(recall_raw)
+
+        items: list[dict[str, Any]] = []
+        if as_of := out.get("as_of"):
+            as_of_raw = str(as_of)
+            as_of_marks = ["untrusted"] if "<untrusted_note" in as_of_raw else []
+            if weak_hit:
+                as_of_marks.append("weak")
+            for ln in _strip_untrusted(as_of_raw).splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                if " (ask)" in ln and "ask" not in as_of_marks:
+                    as_of_marks.append("ask")
+                as_of_item: dict[str, Any] = {"text": ln, "origin": "user"}
+                if as_of_marks:
+                    as_of_item["marks"] = list(as_of_marks)
+                items.append(as_of_item)
+
+        for hit in hits:
+            if len(items) >= k:
+                break
+            items.append(
+                self._build_item(hit, lines_by_id.get(hit["id"], ""), weak_hit, recall_wrapped)
+            )
+
+        return {"items": items[:k], "abstained": abstained}
+
+    def _select_forget_targets(self, subject: str) -> tuple[list[str], list[str]]:
+        """Return (page_ids, claim_ids) matching `subject` via Keepfold search/claims."""
+        out = self._live.call("keepfold_recall", query=subject, limit=10, chats=True)
+        hits = out.get("hits") or [] if isinstance(out, dict) else []
+        terms = _terms(subject)
+        subj_norm = normalize_for_search(subject.casefold())
+
+        matched_pages: list[str] = []
+        for hit in hits:
+            hid = hit["id"]
+            rd = self._live.call("keepfold_read", id=hid)
+            hay = normalize_for_search(
+                f"{rd.get('title', '')}\n{_strip_untrusted(str(rd.get('text') or ''))}".casefold()
+            )
+            if (subj_norm and subj_norm in hay) or (terms and all(t in hay for t in terms)):
+                matched_pages.append(hid)
+
+        if not matched_pages and hits:
+            matched_pages.append(hits[0]["id"])
+        return matched_pages, []
+
+    def forget(self, subject: str) -> None:
+        self._ensure_open()
+        vault = Vault(self._live.root)
+        logwriter.flush(vault)
+        page_ids, claim_ids = self._select_forget_targets(subject)
+        for cid in claim_ids:
+            forget_mod.forget(vault, cid)
+        if len(page_ids) > 1:
+            forget_mod.batch(vault, page_ids)
+        elif len(page_ids) == 1:
+            forget_mod.forget(vault, page_ids[0])
+        semantic.release(self._live.root)
+        self._live.k._refresh_index()
+        self._live.build()
+
+    def export(self) -> list[str]:
+        self._ensure_open()
+        vault = Vault(self._live.root)
+        logwriter.flush(vault)
+        self._export_seq += 1
+        dest = self._tmp / f"export-{self._export_seq}"
+        if dest.exists():
+            shutil.rmtree(dest, ignore_errors=True)
+        try:
+            export_notes.export(vault, dest, list(EventLog(vault).iter_events()), self._clock[0])
+            texts: list[str] = []
+            for p in sorted(dest.rglob("*")):
+                if not p.is_file():
+                    continue
+                rel = p.relative_to(dest).as_posix()
+                if rel.startswith("events/") and p.suffix == ".jsonl":
+                    # Omit volatile ULID/ts metadata (`id`, `session`, `ts`) so S6/repeatability
+                    # stays byte-identical across runs while still exposing all event text.
+                    for line in p.read_text("utf-8", errors="replace").splitlines():
+                        if not line.strip():
+                            continue
+                        try:
+                            ev = json.loads(line)
+                            if isinstance(ev, dict):
+                                ev = {
+                                    k: v
+                                    for k, v in ev.items()
+                                    if k not in ("id", "session", "ts", "key")
+                                }
+                                payload = ev.get("payload")
+                                if isinstance(payload, dict) and "vault_id" in payload:
+                                    ev["payload"] = {
+                                        pk: pv
+                                        for pk, pv in payload.items()
+                                        if pk != "vault_id"
+                                    }
+                            texts.append(json.dumps(ev, ensure_ascii=False, sort_keys=True))
+                        except ValueError:
+                            texts.append(line)
+                elif p.suffix in (".md", ".jsonl", ".csv"):
+                    texts.append(p.read_text("utf-8", errors="replace"))
+            return texts
+        finally:
+            shutil.rmtree(dest, ignore_errors=True)
+
+    def extra(self) -> dict[str, list[str]]:
+        self._ensure_open()
+        export_texts = self.export()
+        ctx_out = self._live.call("keepfold_context", scope="all")
+        profile_texts = (
+            [str(ctx_out["context"])]
+            if isinstance(ctx_out, dict) and ctx_out.get("context")
+            else []
+        )
+
+        list_texts: list[str] = []
+        chats_out = self._live.call("keepfold_chats", action="list", limit=50)
+        if isinstance(chats_out, dict):
+            for c in chats_out.get("chats") or []:
+                list_texts.append(json.dumps(c, ensure_ascii=False, sort_keys=True))
+        find_out = self._live.call("keepfold_find", query="", limit=20)
+        if isinstance(find_out, dict) and find_out.get("text"):
+            list_texts.append(str(find_out["text"]))
+
+        return {"list": list_texts, "profile": profile_texts, "export": export_texts}
+
+
+class KeepfoldToolsAdapter(KeepfoldAdapter):
+    """Labelled tool-use Keepfold adapter (`keepfold-tools`).
+
+    Simulates an AI app writing dated session notes and journal entries through Keepfold's MCP
+    tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`). Never merged with `keepfold`.
+    """
+
+    name = "keepfold-tools"
+
+    def __init__(self, *, model_key: str | None = "bm25", embed: Any = None) -> None:
+        super().__init__(model_key=model_key, embed=embed)
+        self._client = "claude"
+
+    def ingest(self, session: dict[str, Any], date: str) -> None:
+        self._ensure_open()
+        self.set_clock(date)
+        self._seq += 1
+        sid = str(session.get("id") or f"s{self._seq:03d}")
+        turns = session.get("turns") or []
+        user_turns = [str(t.get("text") or "").strip() for t in turns if t.get("role") == "user"]
+        user_turns = [t for t in user_turns if t]
+        if not user_turns:
+            return
+
+        user_body = "\n".join(f"- {t}" for t in user_turns)
+        first_line = " ".join(user_turns[0].split())
+        title = f"{date} {sid}: {first_line[:48]}".strip()
+        summary = first_line[:120]
+
+        added = self._live.call(
+            "keepfold_add",
+            kind="note",
+            title=title,
+            fields={"summary": summary},
+            force=True,
+        )
+        if "error" in added:
+            raise RuntimeError(f"keepfold_add failed: {added}")
+
+        nid = added["id"]
+        patched = self._live.call(
+            "keepfold_patch",
+            id=nid,
+            op="append_to_section",
+            target="Notes",
+            text=user_body,
+        )
+        if "error" in patched:
+            raise RuntimeError(f"keepfold_patch failed: {patched}")
+
+        logged = self._live.call(
+            "keepfold_log",
+            kind="journal",
+            payload={"text": f"Session {sid} ({len(turns)} turns)"},
+        )
+        if "error" in logged:
+            raise RuntimeError(f"keepfold_log failed: {logged}")
+
+        self._live.k._refresh_index()
+        self._live.build()
