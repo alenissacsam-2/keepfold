@@ -32,6 +32,7 @@ does not check (a page whose hash no longer matches any logged item is new work 
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
@@ -237,12 +238,14 @@ def _undo_items(vault, fold: Fold, e: dict, page: str | None, ledger: Ledger, no
     return out
 
 
-def _claim_change(page: str, cids: list[str], guess: bool, day: str):
-    """The page change undoing a guess (its lines to `## Not me`, dated `day`) or a retirement
-    (its lines back from `## Past`)."""
+def _claim_change(page: str, cids: list[str], guess: bool, day: str, drop: bool = False):
+    """The page change undoing a guess (its lines to `## Not me`, dated `day`; with `drop` the
+    lines go outright, in any section: R81 A1) or a retirement (its lines back from `## Past`)."""
     def edit(t: str) -> str:
         for cid in cids:
-            if guess:
+            if guess and drop:
+                t = claims.drop(t, page, cid)[0]
+            elif guess:
                 r = next((r for r in claims.parse(page, t) if r["id"] == cid
                           and r["status"] == "live"), None)
                 if r is not None:
@@ -255,32 +258,52 @@ def _claim_change(page: str, cids: list[str], guess: bool, day: str):
     return edit
 
 
-def _undo_claim(vault, fold: Fold, e: dict, log: EventLog, now: datetime) -> Counter:
+def _drop_in_effect(fold: Fold, e: dict) -> bool:
+    """R81 A1 (`claims_as="drop"`): the batch's line is still its own to take away: in `## Past`
+    (an import's retired line, which has no tier any more), or live and still a guess."""
+    c = _change(e)
+    rows = {(r["page"], r["id"]): r for r in claims.rows(fold.vault)}
+    return fold.live(e) and any(
+        (r := rows.get((c.get("id"), cid))) is not None and (
+            r["status"] == "past" or fold._rows().get((c.get("id"), cid), {}).get("tier")
+            in ("agent", "exposed")) for cid in _claims(c))
+
+
+def _undo_claim(vault, fold: Fold, e: dict, log: EventLog, now: datetime,
+                drop: bool = False) -> Counter:
     """A written line's (a guess, or on a receipt any line) or a retirement's Undo: the line to
     `## Not me`, or back from `## Past`. A keyed intent holding the page hash the inverse
     leaves, the page edit, then the void. A redo whose page already shows the inverse only
-    appends the missing void."""
+    appends the missing void. `drop`: the line of a written claim goes outright (no `## Not me`
+    line: undoing an import is not saying the line is false)."""
     c, out = _change(e), Counter()
     page, cids, guess = c["id"], _claims(c), not _retire(e)  # a line written goes to Not me
+    drop = drop and guess
     path, key = vault.path_for("me", page), f"undo:{e['id']}"
+
+    def in_effect() -> bool:
+        return _drop_in_effect(fold, e) if drop else fold.in_effect(e)
+
     with vault.lock():
         intent = next((x for x in fold.events if x.get("key") == key), None)
         if intent is None:
-            if not fold.in_effect(e):  # the owner confirmed it, or edited the line: leave it
+            if not in_effect():  # the owner confirmed it, or edited the line: leave it
                 out["kept"] += 1
                 return out
             day = local_day(now)
-            after = _claim_change(page, cids, guess, day)(path.read_bytes().decode("utf-8"))
+            after = _claim_change(page, cids, guess, day, drop)(
+                path.read_bytes().decode("utf-8"))
             intent = log.append(session=SESSION, kind="log", source=SOURCE, key=key, now=now,
                                 fields={"payload": {"kind": "not_me" if guess else "restore",
                                                     "of": e["id"], "page": page, "day": day,
-                                                    "hash": record.text_hash(after)}})
+                                                    "hash": record.text_hash(after),
+                                                    **({"drop": True} if drop else {})}})
         p = intent["payload"]
         if record.text_hash(path.read_bytes().decode("utf-8")) != p["hash"]:
-            if not fold.in_effect(e):  # changed since the intent: left as the owner made it
+            if not in_effect():  # changed since the intent: left as the owner made it
                 out["kept"] += 1
                 return out
-            vault._mutate(path, _claim_change(page, cids, guess, p["day"]))
+            vault._mutate(path, _claim_change(page, cids, guess, p["day"], drop))
     void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
     out["undone"] += 1
     return out
@@ -408,6 +431,56 @@ def _added(e: dict) -> bool:
             and isinstance(c.get("id"), str) and isinstance(c.get("kind"), str))
 
 
+def _held(e: dict) -> bool:
+    """A change that put an about-me line in the inbox to wait for a yes (`propose`)."""
+    c = _change(e)
+    return c.get("kind") == "me" and c.get("tool") == "propose" and isinstance(c.get("hash"), str)
+
+
+_HELD_LINE = re.compile(r"^- [^:\n]+: (.*?)\s*\(proposed [^)]*\)\s*$")
+
+
+def _undo_held(vault, e: dict, log: EventLog, now: datetime) -> Counter:
+    """R81 A1 (`claims_as="drop"`): the waiting line a `propose` change put in inbox.md (found by
+    the hash the change holds, never by text) goes, then the void. Nothing waiting any more
+    (decided or dismissed meanwhile) only appends the void."""
+    from keepfold import review
+
+    c, out = _change(e), Counter()
+    page, mark = c.get("id"), c["hash"]
+    done = False
+
+    def edit(text: str) -> str:
+        nonlocal done
+        keep, on = [], False
+        for line in text.splitlines(keepends=True):
+            s = line.rstrip("\r\n")
+            if s.startswith("#"):
+                on = s.strip() == "## About me (unconfirmed)"
+            elif on and not done and (m := _HELD_LINE.match(s)) and f"me/{page})" in s \
+                    and review.text_hash(m.group(1)) == mark:
+                done = True
+                continue
+            keep.append(line)
+        if done:  # the heading `_propose` added goes with its last line
+            at = next((i for i, x in enumerate(keep) if x.strip() == "## About me (unconfirmed)"),
+                      None)
+            end = next((j for j in range(at + 1, len(keep)) if keep[j].startswith("#")),
+                       len(keep)) if at is not None else 0
+            if at is not None and not any(x.strip() for x in keep[at + 1:end]):
+                lo = at - 1 if at and not keep[at - 1].strip() else at
+                keep[lo:end] = []
+        return "".join(keep)
+
+    try:
+        vault.update_text(vault.root / "inbox.md", edit)
+    except VaultError:
+        pass
+    void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
+    out["undone"] += 1
+    return out
+
+
 def _chat_saved(e: dict) -> bool:
     return e.get("kind") == "log" and _payload(e).get("kind") == "chat_saved"
 
@@ -494,15 +567,19 @@ def _restamp(vault, concepts: set[str], now: datetime) -> None:
                              st.next_due if st else None)
 
 
-def undo_receipt(vault, event_ids, *, now: datetime | None = None) -> Counter:
+def undo_receipt(vault, event_ids, *, now: datetime | None = None,
+                 claims_as: str = "not_me") -> Counter:
     """Undo one receipt (keepfold.receipts): its events, newest first, through the inverse
     table of D19 §4.1. A night event goes through `undo_event`; an about-me line is rejected
     (`## Not me`) and a retired one restored; a page the receipt added is deleted while
     unchanged since; a saved chat is voided, its page deleted while unchanged, and never
     imported again (chat_import's ledger skips a voided chat_saved); any other logged entry is
     voided. An edit of a page the receipt did not add is kept (counted), as is anything
-    changed since. A second Undo finds nothing left to do."""
+    changed since. A second Undo finds nothing left to do. `claims_as="drop"` (R81 A1, an
+    import's batch): a written line goes outright, from any section, and a waiting line leaves
+    the inbox; no `## Not me` line is written, so the same true fact can come in again."""
     now = now or datetime.now(UTC)
+    drop = claims_as == "drop"
     fold = Fold(vault)
     mine = {i for i in event_ids if i in fold.by_id}
     evs = sorted((fold.by_id[i] for i in mine), key=lambda x: (x.get("ts") or "", x["id"]),
@@ -521,7 +598,9 @@ def undo_receipt(vault, event_ids, *, now: datetime | None = None) -> Counter:
         if _night(e):
             out += undo_event(vault, e["id"], now=now)
         elif _claimed(e) or _retire(e):
-            out += _undo_claim(vault, fold, e, log, now)
+            out += _undo_claim(vault, fold, e, log, now, drop)
+        elif drop and _held(e):
+            out += _undo_held(vault, e, log, now)
         elif _added(e):
             if _drop_page(vault, fold, e, mine):
                 gone.add(_names(e))

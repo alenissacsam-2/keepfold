@@ -87,7 +87,13 @@ BUSY = "A chat import is already running."
 LABELS = {"claude-code": "Claude Code", "claude-chat": "Claude", "chatgpt": "ChatGPT",
           "gemini": "Gemini", "perplexity": "Perplexity", chats.LIVE: "Claude",
           "codex": "Codex", "gemini-cli": "Gemini CLI", "copilot-cli": "Copilot CLI",
-          "hermes": "Hermes"}
+          "hermes": "Hermes",
+          # R81: the memory tools `keepfold import --source <name>` reads (memrec.ADAPTERS and
+          # the planned ones), so no adapter ever edits this file
+          "supermemory": "Supermemory", "mem0": "Mem0", "zep": "Zep", "paste": "Pasted memory",
+          "mempalace": "MemPalace", "cogx": "CogX", "letta": "Letta", "basicmem": "Basic Memory",
+          "langmem": "LangMem", "memobase": "Memobase", "memos": "MemOS", "redis": "Redis",
+          "agentcore": "AgentCore", "vertex": "Vertex Memory Bank", "foundry": "Azure Foundry"}
 AGENTS = ("claude-code", "codex", "gemini-cli", "copilot-cli")  # coding agents' own sessions
 MINE = "My turns only"  # on the Timeline line: harvest.user_turns ends a turn at `### `
 CODING = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"}

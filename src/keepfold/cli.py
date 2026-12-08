@@ -1418,16 +1418,24 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
              "folder of voice memos (transcribed locally), Zotero's data folder or Anki "
              "(an .apkg/.colpkg export or your Anki profile folder). With "
              "--source zotero it may be left out: Keepfold finds your Zotero library. "
-             "`keepfold import hermes` reads your Hermes Agent memory, skills and chats.")] = None,
+             "`keepfold import hermes` reads your Hermes Agent memory, skills and chats. "
+             "`keepfold import --source supermemory <file>` (or mem0, paste) reads another "
+             "memory tool's export; `keepfold import undo <batch>` takes a run back.")] = None,
+        batch: Annotated[str | None, typer.Argument(
+            help="For `keepfold import undo`: the batch id an import run printed.")] = None,
         source: Annotated[str | None, typer.Option(
             help="Force the kind: claude, chatgpt, gemini, perplexity, google-activity, "
                  "obsidian, notion, notes, calendar, docs, repos, highlights, mail, "
                  "selfchat (a WhatsApp chat with yourself, Telegram Saved Messages), "
                  "location (Google Timeline), photos (a photo folder), spotify, "
                  "voice-memos (a folder of recordings), zotero (a Zotero library) or anki "
-                 "(Anki decks), hermes (Hermes Agent).")] = None,
+                 "(Anki decks), hermes (Hermes Agent), or another memory tool: "
+                 "supermemory, mem0 or paste (lines copied from an AI app).")] = None,
         dry_run: Annotated[bool, typer.Option(
             "--dry-run", help="Print counts only; write nothing.")] = False,
+        yes: Annotated[bool, typer.Option(
+            "--yes", help="For a memory tool's export: really import. Without it the run is "
+                          "a dry run.")] = False,
         home: Annotated[Path | None, typer.Option(
             help="For hermes: the Hermes folder (default: where Hermes keeps it).")] = None,
         private: Annotated[bool, typer.Option(
@@ -1441,7 +1449,7 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
         vault: VaultOpt = None) -> None:
     """Import anything about you; the kind is detected from the file. Re-importing skips notes
     and events already in and updates chats. `import-chats` still imports chat exports only."""
-    from keepfold import chats, importers, more_sources, sources
+    from keepfold import chats, importers, memrec, more_sources, sources
 
     if source is not None and source not in importers.SOURCES:
         raise VaultError("invalid_argument",
@@ -1451,6 +1459,35 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
     if private and tier not in (None, "private"):
         raise VaultError("invalid_argument", "--private is --tier private; give only one.")
     given = tier or ("private" if private else None)
+    # R81: `import undo <batch>` and `import --source <memory tool> <file>` (memwrite)
+    if source is None and path == Path("undo") and not path.exists():
+        from keepfold import memwrite
+        if not batch:
+            raise VaultError("invalid_argument", "Give the batch id: keepfold import undo <batch>.")
+        got = memwrite.undo_batch(_vault(vault), batch)
+        typer.echo(f"Undid import batch {batch}: {got['items']} item"
+                   f"{'s' * (got['items'] != 1)}, {got.get('undone', 0)} event"
+                   f"{'s' * (got.get('undone', 0) != 1)} undone, {got.get('kept', 0)} kept "
+                   "(changed since).")
+        return
+    if source in memrec.ADAPTERS:
+        from keepfold import memwrite
+        if given:
+            raise VaultError("invalid_argument", "--tier and --private do not apply to another "
+                             "memory tool's export: its lines wait in Review as guesses.")
+        if path is None:
+            raise VaultError("invalid_argument", "Give the export file or folder to import.")
+        v = _vault(vault)
+        yes = yes and not dry_run
+        if yes:
+            _sweep(v)
+        res = memwrite.run(v, source, path, yes=yes)
+        for line in memwrite.report_lines(res):
+            typer.echo(line)
+        if res.exit_code:
+            typer.echo("Nothing was imported; the reasons are above.", err=True)
+            raise typer.Exit(1)
+        return
     # `keepfold import hermes`: the word is the source unless a folder or file has that name
     if source == "hermes" or (source is None and path == Path("hermes") and not path.exists()):
         if given:
