@@ -77,6 +77,21 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
     assert not [p for p in (out / ".keepfold").glob("index*")]
 
 
+def test_the_fold_checkpoints_never_go_into_a_zip(tmp_path):
+    """R72 T6: .keepfold/folds holds question text and a refold makes it again."""
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    d = root / ".keepfold" / "folds"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "levels-latest.json.z").write_bytes(b"slot")
+    (d / "levels-2026-11.json.z").write_bytes(b"slot")
+    zp = backup.backup(root)
+    with zipfile.ZipFile(zp) as z:
+        names = z.namelist()
+    assert any(n.startswith("events/") for n in names)
+    assert not [n for n in names if ".keepfold/folds" in n or n.endswith(".json.z")]
+
+
 def test_keeps_the_last_ten_zips(tmp_path):
     root = tmp_path / "vault"
     shutil.copytree(FIXTURE, root)

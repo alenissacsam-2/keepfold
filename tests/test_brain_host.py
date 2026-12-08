@@ -422,3 +422,27 @@ def test_cli_brain_command(vault, monkeypatch):
     monkeypatch.setattr(brain_host, "run", lambda v, **kw: seen.append(v) or 0)
     r = CliRunner().invoke(cli.app, ["brain", "--vault", str(vault)])
     assert r.exit_code == 0 and seen == [vault]
+
+
+def test_the_brain_writes_fold_checkpoints_and_flushes_them_at_shutdown(vault, monkeypatch):
+    """R72 T6: the brain turns the disk tier on at start and calls `foldcache.flush()` once when
+    it stops; a flush that raises does not stop it from leaving cleanly."""
+    from keepfold import foldcache
+
+    calls: list[str] = []
+    monkeypatch.setattr(foldcache, "persist", lambda on=True: calls.append(f"persist {on}"))
+    monkeypatch.setattr(foldcache, "flush", lambda: calls.append("flush") or 0)
+    t, code = run_thread(vault, idle_s=0.5)
+    assert ping(vault, 15)
+    t.join(20)
+    assert not t.is_alive() and code == [0]
+    assert calls == ["persist True", "flush", "persist False"]
+    assert lock_free(vault)
+
+    def boom():
+        raise RuntimeError("disk")
+    monkeypatch.setattr(foldcache, "flush", boom)
+    t, code = run_thread(vault, idle_s=0.5)
+    assert ping(vault, 15)
+    t.join(20)
+    assert not t.is_alive() and code == [0]

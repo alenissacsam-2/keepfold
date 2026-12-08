@@ -102,7 +102,8 @@ UNSWEPT = ("watch-files.json",)
 # `_compact_vectors`); `keepfold index rebuild` brings them back. A test reads the raw bytes of
 # every file `cache_files` lists after a forget.
 CACHES = ("index.db", "index.db-wal", "index.db-shm", "index.db.bad-*", "vectors/*.f32",
-          "vectors/*.f16")  # .f16: the old layout, a file a crash left
+          "vectors/*.f16",  # .f16: the old layout, a file a crash left
+          "folds/*")  # fold checkpoints (R72): question and concept text; deleted, not scrubbed
 SWEEP_LOCK = ".keepfold/redact-sweep.lock"  # `sweep_synced`: one sweep at a time per vault
 APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids applied here}
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
@@ -958,9 +959,10 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     files this forget wrote (`_flow` opened the store first, so each was marked). `build`: a
     vault with no store gets one now, for the receipt's list of pages that still mention the
     text; without it (a restore's re-apply, a browse forget) there is nothing to scrub."""
-    from keepfold import quarantine, semantic
+    from keepfold import foldcache, quarantine, semantic
     from keepfold.events import EventLog
 
+    foldcache.drop(vault)  # the fold checkpoints hold question text: deleted, rebuilt by a refold
     # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
     # them instead of redacting a big log again
     EventLog(vault).settle()

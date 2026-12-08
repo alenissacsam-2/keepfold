@@ -502,6 +502,34 @@ def test_the_cache_registry_covers_the_mapped_vector_files(root):
     assert "x.txt" not in got
 
 
+def test_a_forget_deletes_the_fold_checkpoints_and_none_holds_the_phrase(root):
+    """R72 T6: `folds/*` is in the cache registry and a forget deletes the slots (they hold
+    question text, and a refold makes them again). A slot is zlib, so the check reads its
+    decompressed bytes too, after proving the phrase was in them."""
+    import zlib
+
+    from keepfold import foldcache
+
+    d = root / ".keepfold" / "folds"
+    d.mkdir(parents=True, exist_ok=True)
+    slot, month = d / "levels-latest.json.z", d / "levels-2026-11.json.z"
+    slot.write_bytes(zlib.compress(f'{{}}\n{{"last_q": "what is {CANARY} ?"}}'.encode()))
+    month.write_bytes(slot.read_bytes())
+    assert {p.name for p in forget.cache_files(root)} >= {slot.name, month.name}
+    assert CANARY.encode() in zlib.decompress(slot.read_bytes())  # the check is not vacuous
+    foldcache._C["levels"] = foldcache._Slot("c", "i")  # this process's warm state
+    pid = f"{CANARY}-note"
+    note(root, f"notes/{pid}.md", f"title: Note {CANARY}\n", f"# Note {CANARY}\n\nbody")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "note")
+
+    forget.forget(Vault(root), pid)
+
+    assert [p for p in d.glob("*") if p.is_file()] == []
+    assert not [p for p in forget.cache_files(root) if p.parent == d]
+    assert "levels" not in foldcache._C
+
+
 def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatch):
     """SEARCH4c: a page's rows in another search model's store (vectors-embeddinggemma-2.db)
     go with the fast store's, and that store is compacted too, so no copy keeps its id."""

@@ -486,6 +486,22 @@ async def _serve(host: Host, idle_s: float, mtime: float) -> None:
         tg.cancel_scope.cancel()
 
 
+def _fold_slots(log: logging.Logger, on: bool) -> None:
+    """R72 T6: at start the brain may write fold checkpoints (`foldcache.persist`); at shutdown
+    it writes what is still dirty (`foldcache.flush`). A cache: a failure never stops the brain."""
+    try:
+        from keepfold import foldcache
+
+        if on:
+            foldcache.persist(True)
+        else:
+            foldcache.flush()
+            foldcache.persist(False)
+    except Exception as e:  # noqa: BLE001
+        log.warning("fold checkpoints: %s failed (%s)", "start" if on else "flush",
+                    type(e).__name__)
+
+
 def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float = IDLE_S,
         drain_s: float = DRAIN_S) -> int:
     """The daemon for `vault`: exit code 0 after a drain or when another brain already holds the
@@ -505,10 +521,12 @@ def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float =
                       "compact": compact_op(vault), **OPS, **(ops or {})})
         el.publish(host.port, code_id(mtime))
         log.info("start pid=%d port=%d", os.getpid(), host.port)
+        _fold_slots(log, True)  # this long-lived process writes the fold checkpoints
         try:
             anyio.run(_serve, host, idle_s, mtime)
         finally:
             host._sock.close()
+            _fold_slots(log, False)  # the dirty ones are written before the brain exits
         log.info("stop")
         return 0
     except Exception as e:  # noqa: BLE001  (a daemon that cannot start leaves no files behind)

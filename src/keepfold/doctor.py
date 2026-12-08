@@ -705,6 +705,34 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
     return rows
 
 
+def check_folds(root: Path) -> tuple[str, str, str, str]:
+    """R72: the fold checkpoints (.keepfold/folds). Read-only. Each slot is loaded as a new
+    process would and the result resumed from it is compared with a full fold (a log over
+    200,000 events is not refolded here). FAIL when they differ: that is a bug, and the fix is
+    to delete the folder; WARN on a damaged file (it is deleted and refolded at the next use,
+    never a wrong answer)."""
+    from datetime import UTC, datetime
+
+    from keepfold import foldcache, levels
+    from keepfold.events import local_day
+
+    name, vault = "Fold checkpoints", Vault(root)
+    if not foldcache.slots(vault, levels.SPEC.name):
+        return "PASS", name, "none yet (made by a long-running Keepfold)", ""
+    view = EventLog(vault).view()
+    ctx = levels._Ctx(view, levels.problem_concepts(vault), frozenset())
+    rows = foldcache.audit(vault, levels.SPEC, ctx, local_day(datetime.now(UTC)))
+    count = {v: sum(r[1] == v for r in rows) for v in ("ok", "stale", "corrupt", "differs",
+                                                       "skipped")}
+    detail = ", ".join(f"{n} {v}" for v, n in count.items() if n) or "none"
+    fix = "Delete the .keepfold/folds folder; the next run folds the log again."
+    if count["differs"]:
+        return "FAIL", name, f"a resumed fold differs from the full fold ({detail})", fix
+    if count["corrupt"]:
+        return "WARN", name, f"{detail}", "A damaged file is deleted and refolded at the next use."
+    return "PASS", name, detail, ""
+
+
 def _vector_leftovers(root: Path) -> list[str]:
     """Names of the vector files' generations the stores no longer use (`Matrix.leftovers`)."""
     try:

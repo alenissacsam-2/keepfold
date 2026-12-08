@@ -9,7 +9,8 @@ under the vault lock, which commits take too, so a ref never precedes its object
 backups, the old extension's pairing token (a leftover file), the local chat history
 (.keepfold/browse/chat), lock files, the rebuilt dashboard, the search caches (index.db with its
 WAL and quarantined copies, index-snapshot.json, .keepfold/vectors/: restore rebuilds them from
-the pages), stray *.tmp files and damaged stores
+the pages; .keepfold/folds/, the fold checkpoints: a refold makes them), stray *.tmp files and
+damaged stores
 moved aside (`quarantine.found`: no use restored, and the chat import's holds raw chat turns,
 private ones too). A zip holds private
 browsing: keep it as private as the vault.
@@ -172,7 +173,8 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     browse = root / ".keepfold" / "browse"
     git, gitignore = root / ".git", root / ".gitignore"
     kf = root / ".keepfold"
-    skip_dirs = {kf / "backups", browse / "chat", kf / "vectors",  # vectors: f32 search caches
+    # vectors: f32 search caches; folds: fold checkpoints (question text, rebuilt by a refold)
+    skip_dirs = {kf / "backups", browse / "chat", kf / "vectors", kf / "folds",
                  *(() if private else (git, browse, root / PRIVATE_BROWSE_DIR))}
     every = _dbs(root)
     # search caches, never zipped: a live SQLite file plus its WAL is no consistent copy, and a
