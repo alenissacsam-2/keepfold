@@ -50,7 +50,7 @@ import re
 import sys
 import unicodedata
 
-from keepfold import claims, vault_format
+from keepfold import claims, foldcache, vault_format
 from keepfold.events import local_day
 from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 from keepfold.render import plain
@@ -1341,3 +1341,63 @@ def _today(waiting: list[dict], pairs: list[dict], rules: list[dict]) -> list[di
             + [{"type": "rule", "key": x["key"]} for x in rules]
             + [{"type": "pending", "key": p["key"]} for p in waiting
                if p not in rule and not p["single"]])
+
+
+# ---- R72 K registrations: kind-keyed memos of the folds above (src/keepfold/foldcache.py) ----
+# Each cached_* wrapper equals its reference function over the whole log (tests/test_fold_kinds.py)
+# and returns one shared result: callers must not mutate it. `ctx` carries `vault`, `today` and
+# `index.gen` (see claims.keyed).
+
+_MODULES = ("keepfold.review", "keepfold.claims")
+KNOWN_SPEC = foldcache.Spec("review.known_texts", _MODULES, frozenset(), "none", True)
+REINFORCED_SPEC = foldcache.Spec("review.reinforced", _MODULES,
+                                 frozenset({"change", "open", "void"}), "none", True)
+OUTSIDE_SPEC = foldcache.Spec("review.outside_lines", (*_MODULES, "keepfold.vault_format"),
+                              frozenset({"change", "void"}), "none", True)
+UNSAFE_SPEC = foldcache.Spec("review.unsafe_lines", _MODULES,
+                             frozenset({"change", "log:reconfirm", "void"}), "none", True)
+USE_KINDS = frozenset({"log:reconfirm", "void"})  # `use` itself; its `back` is `reinforced`
+
+
+def guard_ctx(ctx, *extra):
+    """`ctx` keyed on the baseline file and the format stamp `guard` reads besides the log and
+    the pages, plus `extra`."""
+    root = ctx.vault.root
+    return claims.keyed(ctx, claims.stat_key(root / GUARD_FILE),
+                        claims.stat_key(root / vault_format.STAMP), *extra)
+
+
+def warm_key() -> bool:
+    """Is a model in memory? `still_guessed` (so `prime.held`) answers by meaning only then."""
+    sem = sys.modules.get("keepfold.semantic")
+    return sem is not None and sem.loaded_embedder() is not None
+
+
+foldcache.memo(KNOWN_SPEC, lambda evs, ctx: known_texts(ctx.vault))
+foldcache.memo(REINFORCED_SPEC, lambda evs, ctx: reinforced(evs, known_texts(ctx.vault)))
+foldcache.memo(OUTSIDE_SPEC, lambda evs, ctx: outside_lines(ctx.vault, evs))
+foldcache.memo(UNSAFE_SPEC, lambda evs, ctx: unsafe_lines(ctx.vault, evs))
+
+
+def cached_known_texts(view, ctx) -> dict:
+    return foldcache.get(view, KNOWN_SPEC, ctx)
+
+
+def cached_reinforced(view, ctx) -> dict[str, dict]:
+    """`reinforced(events, known_texts(vault))`."""
+    return foldcache.get(view, REINFORCED_SPEC, ctx)
+
+
+def cached_outside_lines(view, ctx) -> list[dict]:
+    return foldcache.get(view, OUTSIDE_SPEC, guard_ctx(ctx))
+
+
+def cached_unsafe_lines(view, ctx) -> list[dict]:
+    return foldcache.get(view, UNSAFE_SPEC, ctx)
+
+
+def cached_use(view, ctx, before: str | None = None) -> dict[str, dict]:
+    """`use(vault, events, before)` over the events it reads only (yes reconfirms, voids) and
+    the memoised `reinforced`. Not a memo: it also reads the X-ray ring, a file outside the
+    key, and `before`; the cost left is the ring and the filtered events."""
+    return use(ctx.vault, view.of_kinds(USE_KINDS), before, back=cached_reinforced(view, ctx))

@@ -10,8 +10,11 @@ import base64
 import datetime as dt
 import functools
 import hashlib
+import os
 import re
+from types import SimpleNamespace
 
+from keepfold import foldcache
 from keepfold.reflect import UNCONFIRMED
 from keepfold.vault import VaultError, invalid
 
@@ -680,4 +683,57 @@ def recorded_pairs(events) -> tuple[dict, set]:
                 if old != new:
                     out.setdefault(pair_key(old, new), (old, new, why, u.get("rule")))
     return {k: v for k, v in out.items() if k not in kept}, kept
+
+
+# ---- R72 K registrations: kind-keyed memos of the folds above (src/keepfold/foldcache.py) ----
+# A cached_* wrapper equals its reference function over the whole log (tests/test_fold_kinds.py)
+# and returns one shared result: callers must not mutate it. `ctx` carries `vault`, `today` and
+# `index.gen` (the page generation: the claim pages are read from disk, so a page edit bumps it).
+
+_TIER_KINDS = frozenset({"change", "log:reconfirm", "void"})
+TIERS_SPEC = foldcache.Spec("claims.tiers", ("keepfold.claims",), _TIER_KINDS, "none", True)
+TIERS_LIVE_SPEC = foldcache.Spec("claims.tiers_live", ("keepfold.claims",), _TIER_KINDS, "day",
+                                 True)
+HALF_LIVED_SPEC = foldcache.Spec("claims.half_lived", ("keepfold.claims",), _TIER_KINDS, "day",
+                                 True)
+PAIRS_SPEC = foldcache.Spec("claims.recorded_pairs", ("keepfold.claims",),
+                            frozenset({"change", "void"}), "none", False)
+
+
+def stat_key(path) -> tuple[int, int] | None:
+    """(mtime_ns, size) of `path`, None when it is missing: a file input a fold reads that is
+    neither the log nor an indexed page, kept in the cache key through `keyed`."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def keyed(ctx, *extra):
+    """`ctx` with `extra` (hashable) added to its page generation: inputs a fold reads that
+    are neither events nor indexed pages (a client, a baseline file) join the cache key."""
+    return SimpleNamespace(vault=ctx.vault, today=ctx.today, client=getattr(ctx, "client", None),
+                           index=SimpleNamespace(gen=(ctx.index.gen, *extra)))
+
+
+foldcache.memo(TIERS_SPEC, lambda evs, ctx: tiers(ctx.vault, evs))
+foldcache.memo(TIERS_LIVE_SPEC, lambda evs, ctx: tiers(ctx.vault, evs, today=ctx.today))
+foldcache.memo(HALF_LIVED_SPEC, lambda evs, ctx: half_lived(tiers(ctx.vault, evs), evs, ctx.today))
+foldcache.memo(PAIRS_SPEC, lambda evs, ctx: recorded_pairs(evs))
+
+
+def cached_tiers(view, ctx, live: bool = False) -> list[dict]:
+    """`tiers(vault, events)`, or with `live` `tiers(vault, events, today=ctx.today)`."""
+    return foldcache.get(view, TIERS_LIVE_SPEC if live else TIERS_SPEC, ctx)
+
+
+def cached_half_lived(view, ctx) -> set[str]:
+    """`half_lived(tiers(vault, events), events, ctx.today)`."""
+    return foldcache.get(view, HALF_LIVED_SPEC, ctx)
+
+
+def cached_recorded_pairs(view, ctx=None) -> tuple[dict, set]:
+    """`recorded_pairs(events)`; reads no page, so `ctx` may be None."""
+    return foldcache.get(view, PAIRS_SPEC, ctx)
 

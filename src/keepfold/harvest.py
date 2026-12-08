@@ -17,7 +17,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from keepfold import chats, claims, prime, topics
+from keepfold import chats, claims, foldcache, prime, topics
 from keepfold.chat_import import MINE
 from keepfold.events import live
 from keepfold.index import GLYPHS, _wrap, link_targets
@@ -86,7 +86,34 @@ def fold(events) -> tuple[set[str], set[str], dict[str, str]]:
     return done, skipped, dupes
 
 
-_QUIET: list = [None]  # D12 B3: (log view signature, quiet's weights) of the last view folded
+# R72: kind-keyed memos. `fold` reads `harvested` log events and the voids that name them; a
+# touch or chat turn leaves the key alone. `quiet` is `fold`'s weights, so it has the same key.
+FOLD_SPEC = foldcache.Spec("harvest.fold", ("keepfold.harvest",),
+                           frozenset({"log:harvested", "void"}), "none", False)
+QUIET_SPEC = foldcache.Spec("harvest.quiet", ("keepfold.harvest",),
+                            frozenset({"log:harvested", "void"}), "none", False)
+
+
+def _weights(evs, ctx) -> dict[str, float]:  # the body of `quiet` below, without its memo
+    done, _, dupes = fold(evs)
+    return {**dict.fromkeys(done, QUIET_WEIGHT), **dict.fromkeys(dupes, 0.0)}
+
+
+foldcache.memo(FOLD_SPEC, lambda evs, ctx: fold(evs))
+foldcache.memo(QUIET_SPEC, _weights)
+
+
+def cached_fold(view, ctx=None) -> tuple[set[str], set[str], dict[str, str]]:
+    """`fold(events)` over `view`, one shared result: do not mutate it. `ctx` may be None."""
+    return foldcache.get(view, FOLD_SPEC, ctx)
+
+
+def cached_quiet(view, ctx=None) -> dict[str, float]:
+    """`quiet(events)` over `view`; a copy each call, as `quiet` returns."""
+    return dict(foldcache.get(view, QUIET_SPEC, ctx))
+
+
+_QUIET: list = [None] # D12 B3: (log view signature, quiet's weights) of the last view folded
 
 
 def quiet(events) -> dict[str, float]:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import time
 
-from keepfold import claims
+from keepfold import claims, foldcache
 from keepfold.events import live
 
 YOU, AI, CHAT, BROWSE, WEB = "you", "AI", "chat", "browse", "web"
@@ -51,6 +51,18 @@ def ai_pages(events) -> set[str]:
         if isinstance(pid, str):
             latest[pid] = c.get("tool") in AI_TOOLS and c.get("kind") != "me"
     return {i for i, ai in latest.items() if ai}
+
+
+# R72: the kind-keyed memo. `ai_pages` reads change events and the voids that name them, nothing
+# else (no page, no day), so the key is the log's change and void digests alone.
+AI_SPEC = foldcache.Spec("origin.ai_pages", ("keepfold.origin",), frozenset({"change", "void"}),
+                         "none", False)
+foldcache.memo(AI_SPEC, lambda evs, ctx: frozenset(ai_pages(evs)))
+
+
+def cached_ai_pages(view, ctx=None) -> frozenset[str]:
+    """`ai_pages(events)` over `view`, one shared result; `ctx` is unused (may be None)."""
+    return foldcache.get(view, AI_SPEC, ctx)
 
 
 _MEMO: dict = {}
