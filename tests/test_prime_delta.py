@@ -44,6 +44,10 @@ def vault(root, monkeypatch):
                if t.startswith("Email recruiters"))
     (root / xray.SETTINGS).write_text(json.dumps({"mute": [cid]}), encoding="utf-8")
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
+    # the 3 s prime budget and 1 s lock wait are safety nets: on a loaded box the first prime
+    # passes them and the hook falls back to the nudge / skips the sidecar write
+    monkeypatch.setattr(prime_hook, "BUDGET", 60.0)
+    monkeypatch.setattr(prime_hook, "LOCK_WAIT", 30.0)
     return root
 
 

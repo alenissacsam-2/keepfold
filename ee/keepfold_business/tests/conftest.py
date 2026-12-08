@@ -3,7 +3,10 @@ The kits other tasks add sit beside this file: `kit.py` (B2), `idp.py` (B4)."""
 
 from __future__ import annotations
 
+import dataclasses
+import inspect
 import os
+import threading
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,6 +66,23 @@ def team_cfg():
     return TeamConfig(hosts=(HOST, "localhost"))
 
 
+def _signalling(fn, done: threading.Event):
+    """`fn` (sync or async) that sets `done` when its first run ends, however it ends."""
+    if inspect.iscoroutinefunction(fn):
+        async def run():
+            try:
+                return await fn()
+            finally:
+                done.set()
+    else:
+        def run():
+            try:
+                return fn()
+            finally:
+                done.set()
+    return run
+
+
 @pytest.fixture
 def https_app(team_root, team_cfg):
     """`https_app(routers=(), jobs=())`: the app from `build_app` behind a Starlette TestClient
@@ -73,8 +93,20 @@ def https_app(team_root, team_cfg):
     stack = ExitStack()
 
     def make(routers=(), jobs=()):
-        app = build_app(team_root, team_cfg, routers, jobs)
-        return stack.enter_context(TestClient(app, base_url=f"https://{HOST}"))
+        # a start-up job (the license check, the sweeps) writes audit records from a worker
+        # thread: the test must not run before each has finished, or it races them
+        started, tracked = [], []
+        for j in jobs:
+            if j.on_start:
+                ev = threading.Event()
+                started.append((j.name, ev))
+                j = dataclasses.replace(j, fn=_signalling(j.fn, ev))
+            tracked.append(j)
+        app = build_app(team_root, team_cfg, routers, tracked)
+        client = stack.enter_context(TestClient(app, base_url=f"https://{HOST}"))
+        for name, ev in started:
+            assert ev.wait(60), f"start-up job {name} did not finish"
+        return client
 
     with stack:
         yield make

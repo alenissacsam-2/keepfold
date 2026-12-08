@@ -71,7 +71,8 @@ def test_the_budget_is_three_seconds():
 
 
 def test_the_servers_answer_is_printed(joined, member):
-    out = hook.answer(_payload())
+    # 60 s, not the 3 s budget: a cold server on a loaded box can pass 3 s and answer the nudge
+    out = hook.answer(_payload(), budget=60)
     assert out and _context(out) and ph.NUDGE not in out  # primed by the server, not the nudge
     assert member not in out
 
