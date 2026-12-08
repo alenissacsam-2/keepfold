@@ -84,16 +84,17 @@ log = logging.getLogger(__name__)
 FIRST_S, EVERY_S = 60, 300  # the app's first pass a minute after start, then every 5 minutes
 STATE, LOCK = ".keepfold/chat-import.sqlite", ".keepfold/chat-import.lock"
 BUSY = "A chat import is already running."
+# R81: the memory tools `keepfold import --source <name>` reads (memrec.ADAPTERS and the planned
+# ones), so no adapter ever edits this file. They are not chat apps: topics.CHATS leaves them out.
+MEMORY_TOOLS = {
+    "supermemory": "Supermemory", "mem0": "Mem0", "zep": "Zep", "paste": "Pasted memory",
+    "mempalace": "MemPalace", "cogx": "CogX", "letta": "Letta", "basicmem": "Basic Memory",
+    "langmem": "LangMem", "memobase": "Memobase", "memos": "MemOS", "redis": "Redis",
+    "agentcore": "AgentCore", "vertex": "Vertex Memory Bank", "foundry": "Azure Foundry"}
 LABELS = {"claude-code": "Claude Code", "claude-chat": "Claude", "chatgpt": "ChatGPT",
           "gemini": "Gemini", "perplexity": "Perplexity", chats.LIVE: "Claude",
           "codex": "Codex", "gemini-cli": "Gemini CLI", "copilot-cli": "Copilot CLI",
-          "hermes": "Hermes",
-          # R81: the memory tools `keepfold import --source <name>` reads (memrec.ADAPTERS and
-          # the planned ones), so no adapter ever edits this file
-          "supermemory": "Supermemory", "mem0": "Mem0", "zep": "Zep", "paste": "Pasted memory",
-          "mempalace": "MemPalace", "cogx": "CogX", "letta": "Letta", "basicmem": "Basic Memory",
-          "langmem": "LangMem", "memobase": "Memobase", "memos": "MemOS", "redis": "Redis",
-          "agentcore": "AgentCore", "vertex": "Vertex Memory Bank", "foundry": "Azure Foundry"}
+          "hermes": "Hermes", **MEMORY_TOOLS}
 AGENTS = ("claude-code", "codex", "gemini-cli", "copilot-cli")  # coding agents' own sessions
 MINE = "My turns only"  # on the Timeline line: harvest.user_turns ends a turn at `### `
 CODING = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"}

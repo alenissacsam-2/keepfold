@@ -1431,7 +1431,8 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
                  "location (Google Timeline), photos (a photo folder), spotify, "
                  "voice-memos (a folder of recordings), zotero (a Zotero library) or anki "
                  "(Anki decks), hermes (Hermes Agent), or another memory tool: "
-                 "supermemory, mem0 or paste (lines copied from an AI app).")] = None,
+                 "supermemory, mem0, zep, mempalace or paste (lines copied from an "
+                 "AI app).")] = None,
         dry_run: Annotated[bool, typer.Option(
             "--dry-run", help="Print counts only; write nothing.")] = False,
         yes: Annotated[bool, typer.Option(
