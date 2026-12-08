@@ -118,9 +118,11 @@ EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
 # Hindi or Malayalam word ("rehne ke baare mein kya decide kiya tha"), so an English note that
 # says "decided" still matches an English question.
 _DECIDE_IN = re.compile(
-    rf"{_B}(?:faisl[ae]|nirnay|tay|tai|theeruma+n\w*|(?:फ़|फ़?)ैसल"
+    rf"{_B}(?:faisl[ae]|nirnay|theeruma+n\w*|(?:फ़|फ़?)ैसल"
     rf"[ाे]|निर्णय|तय|തീരുമാന[ഀ-ൿ]*){_E}", re.I)
-_DECIDE_ALL = re.compile(_DECIDE_IN.pattern + r"|\b(?:decid(?:e|es|ed|ing))\b", re.I)
+# roman "tay" and "tai" are words outside Hindi too ("tai chi"): like "decide", only in a Hindi
+# or Malayalam question
+_DECIDE_ALL = re.compile(_DECIDE_IN.pattern + r"|\b(?:tay|tai|decid(?:e|es|ed|ing))\b", re.I)
 # R07: a word that names a kind of page, not what it is about: "which test do I have in
 # December" lists the assessments dated in December (a Wipro page holds no word "test")
 _ASSESSMENT = re.compile(rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"

@@ -195,3 +195,8 @@ def test_a_word_for_deciding_reads_as_decision(text):
 
 def test_an_english_question_keeps_its_own_word_for_deciding():
     assert query.parse("what did I decide about housing", TODAY).topic == "decide about housing"
+
+
+def test_roman_tay_reads_as_deciding_only_in_a_hindi_question():
+    assert "decision" in query.parse("ghar ke baare mein kya tay kiya", TODAY).topic.split()
+    assert "tai" in query.parse("tai chi classes in July 2026", TODAY).topic.split()
