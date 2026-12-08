@@ -7,7 +7,7 @@ import threading
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from memimport_kit import adapter, fixtures, mutated_bytes, tmp_file
+from memimport_kit import adapter, fixtures, materialize, mutated_case
 
 from keepfold import memrec
 
@@ -16,15 +16,17 @@ PROP = settings(max_examples=150, deadline=None,
 NAMES = pytest.mark.parametrize("name", memrec.ADAPTERS)
 
 
-def contents(name: str) -> st.SearchStrategy[bytes]:
-    """Arbitrary bytes, or a mutated real fixture of this adapter."""
-    return st.one_of(st.binary(max_size=300),
-                     st.sampled_from(fixtures(name)).flatmap(mutated_bytes))
+def cases(name: str) -> st.SearchStrategy[tuple]:
+    """A mutated real fixture (file with its own suffix, or folder), or random bytes under a
+    fixture's suffix."""
+    sfx = sorted({p.suffix for p in fixtures(name) if p.is_file()})
+    raw = st.tuples(st.sampled_from(sfx), st.binary(max_size=300)).map(lambda t: ("file", t))
+    return st.one_of(raw, st.sampled_from(fixtures(name)).flatmap(mutated_case))
 
 
-def run(name: str, data: bytes) -> tuple[list[memrec.Record], memrec.Report]:
+def run(name: str, case: tuple) -> tuple[list[memrec.Record], memrec.Report]:
     rep = memrec.Report()
-    with tmp_file(data) as p:
+    with materialize(case) as p:
         return list(adapter(name).read(p, rep)), rep
 
 
@@ -32,7 +34,7 @@ def run(name: str, data: bytes) -> tuple[list[memrec.Record], memrec.Report]:
 @PROP
 @given(data=st.data())
 def test_never_raises(name, data):
-    run(name, data.draw(contents(name)))
+    run(name, data.draw(cases(name)))
 
 
 @NAMES
@@ -45,7 +47,7 @@ def test_missing_file_is_oserror(name, tmp_path):
 @PROP
 @given(data=st.data())
 def test_report_accounting(name, data):
-    recs, rep = run(name, data.draw(contents(name)))
+    recs, rep = run(name, data.draw(cases(name)))
     assert rep.lines == rep.blank + rep.yielded + rep.skipped
     assert rep.yielded == len(recs)
 
@@ -54,7 +56,7 @@ def test_report_accounting(name, data):
 @PROP
 @given(data=st.data())
 def test_no_forbidden_keys(name, data):
-    recs, _ = run(name, data.draw(contents(name)))
+    recs, _ = run(name, data.draw(cases(name)))
     for r in recs:
         d = memrec.to_dict(r)
         assert not memrec.FORBIDDEN & {k.lower() for k in d}
@@ -65,7 +67,7 @@ def test_no_forbidden_keys(name, data):
 @PROP
 @given(data=st.data())
 def test_kind_and_content(name, data):
-    recs, _ = run(name, data.draw(contents(name)))
+    recs, _ = run(name, data.draw(cases(name)))
     for r in recs:
         assert r.kind in memrec.KINDS
         if r.kind == "chat":
@@ -80,8 +82,7 @@ def test_kind_and_content(name, data):
 @PROP
 @given(data=st.data())
 def test_deterministic(name, data):
-    b = data.draw(contents(name))
-    with tmp_file(b) as p:
+    with materialize(data.draw(cases(name))) as p:
         one = [memrec.to_dict(r) for r in adapter(name).read(p)]
         two = [memrec.to_dict(r) for r in adapter(name).read(p)]
     assert one == two
@@ -101,8 +102,7 @@ def test_bounded_by_max_total(name, monkeypatch):
 @PROP
 @given(data=st.data())
 def test_starts_no_thread(name, data):
-    b = data.draw(contents(name))
-    with tmp_file(b) as p:
+    with materialize(data.draw(cases(name))) as p:
         before = threading.active_count()
         seen = [threading.active_count() for _ in adapter(name).read(p)]
         assert threading.active_count() == before
@@ -124,8 +124,28 @@ def test_manifest_matches_read_on_fixtures(name):
 @PROP
 @given(data=st.data())
 def test_manifest_counts_are_nonnegative_ints(name, data):
-    b = data.draw(contents(name))
-    with tmp_file(b) as p:
+    with materialize(data.draw(cases(name))) as p:
         counts = adapter(name).manifest(p)["counts"]
     assert all(isinstance(c, int) and not isinstance(c, bool) and c >= 0
                for c in counts.values())
+
+
+# Floors: derandomized 60 mutated examples, how many still yield >= 1 record.
+# Observed counts: mem0 58, paste 60, supermemory 54 of 60.
+FLOOR = {"mem0": 29, "paste": 30, "supermemory": 27}  # about half the observed
+
+
+@NAMES
+def test_mutations_are_not_vacuous(name):
+    hits: list[bool] = []
+
+    @settings(derandomize=True, max_examples=60, deadline=None,
+              suppress_health_check=list(HealthCheck))
+    @given(case=st.sampled_from(fixtures(name)).flatmap(mutated_case))
+    def probe(case):
+        with materialize(case) as p:
+            hits.append(any(True for _ in adapter(name).read(p)))
+
+    probe()
+    print(f"VACUITY {name} {sum(hits)}/{len(hits)}")
+    assert sum(hits) >= FLOOR[name], (sum(hits), len(hits))

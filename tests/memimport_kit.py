@@ -28,15 +28,6 @@ def fixtures(name: str) -> list[Path]:
                   if not p.name.endswith(".records.jsonl") and p.name.lower() != "readme.md")
 
 
-@contextmanager
-def tmp_file(data: bytes, suffix: str = ".dat") -> Iterator[Path]:
-    """A fresh file per Hypothesis example (function-scoped pytest fixtures are not reset)."""
-    with tempfile.TemporaryDirectory(prefix="memprop-") as d:
-        p = Path(d) / f"in{suffix}"
-        p.write_bytes(data)
-        yield p
-
-
 def parse(path: Path) -> Any:
     """A fixture as JSON, as a list of JSON lines, or as text; None for a folder."""
     if path.is_dir():
@@ -122,3 +113,38 @@ def mutated_bytes(path: Path) -> st.SearchStrategy[bytes]:
         return st.binary(max_size=200)
     lines = isinstance(doc, list) and path.suffix == ".jsonl"
     return mutated(doc).map(lambda d: dump(d, lines))
+
+
+# ---- cases: what one example puts on disk (a file with its own suffix, or a folder) ----
+
+def _junk_line() -> st.SearchStrategy[bytes]:
+    return st.sampled_from([b"", b"\n{not json", b"\n[1,2", b"\n\xff\xfe", b"\n{}", b"\nnull"])
+
+
+def mutated_case(path: Path) -> st.SearchStrategy[tuple[str, Any]]:
+    """("file", (suffix, bytes)) or ("dir", {name: bytes}); a folder's files are mutated
+    one by one, line-wise, so the read path still parses mostly well-formed JSONL."""
+    if path.is_dir():
+        files = sorted(f for f in path.iterdir() if f.is_file())
+        per = [st.one_of(st.just(f.read_bytes()),
+                         st.tuples(mutated_bytes(f), _junk_line()).map(lambda t: t[0] + t[1]))
+               for f in files]
+        return st.tuples(*per).map(
+            lambda bs: ("dir", {f.name: b for f, b in zip(files, bs, strict=True)}))
+    return mutated_bytes(path).map(lambda b: ("file", (path.suffix, b)))
+
+
+@contextmanager
+def materialize(case: tuple[str, Any]) -> Iterator[Path]:
+    """The case written fresh to a temp file (keeping its suffix) or folder; yields its path."""
+    kind, payload = case
+    with tempfile.TemporaryDirectory(prefix="memprop-") as d:
+        if kind == "file":
+            p = Path(d) / f"in{payload[0]}"
+            p.write_bytes(payload[1])
+        else:
+            p = Path(d) / "dump"
+            p.mkdir()
+            for name, b in payload.items():
+                (p / name).write_bytes(b)
+        yield p
