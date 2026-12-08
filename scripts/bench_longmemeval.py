@@ -73,10 +73,13 @@ def when(s: str) -> datetime:
     return datetime.strptime(s[:10] + s[-5:], "%Y/%m/%d%H:%M")
 
 
-def sample(questions: list[dict], limit: int, seed: int, types: list[str] | None) -> list[dict]:
-    """The questions of `types` (all when None); with `limit`, a fixed stratified sample: each
-    type shuffled with `seed`, then taken in turn, type by type, so types count about equally."""
-    qs = [q for q in questions if not types or q["question_type"] in types]
+def sample(questions: list[dict], limit: int, seed: int, types: list[str] | None,
+           abstention: str = "all") -> list[dict]:
+    """The questions of `types` (all when None) and `abstention` ("all", "only" the 30 `_abs`
+    no-answer questions, "none" of them); with `limit`, a fixed stratified sample: each type
+    shuffled with `seed`, then taken in turn, type by type, so types count about equally."""
+    qs = [q for q in questions if (not types or q["question_type"] in types)
+          and (abstention == "all" or q["question_id"].endswith("_abs") == (abstention == "only"))]
     if not limit or limit >= len(qs):
         return qs
     rng = random.Random(seed)
@@ -305,11 +308,13 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="a stratified sample of N (0: all)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--types", default="", help="question types, comma separated (all)")
+    ap.add_argument("--abs", choices=("all", "only", "none"), default="all",
+                    help="the 30 no-answer `_abs` questions: with the rest, only them, or none")
     a = ap.parse_args()
     types = [t for t in a.types.split(",") if t]
     with a.data.open(encoding="utf-8") as f:
         every = json.load(f)
-    qs = sample(every, a.limit, a.seed, types)
+    qs = sample(every, a.limit, a.seed, types, a.abs)
     del every
     rows: list[dict] = []
     with tempfile.TemporaryDirectory(prefix="keepfold-lme-", ignore_cleanup_errors=True) as tmp:

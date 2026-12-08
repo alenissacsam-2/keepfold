@@ -92,4 +92,9 @@ def test_scores_and_the_stratified_sample():
     assert got == b.sample(qs, 6, 1, None)  # fixed by the seed
     assert sorted(q["question_type"] for q in got) == ["a", "a", "b", "b", "c", "c"]
     assert [q["question_type"] for q in b.sample(qs, 0, 1, ["b"])] == ["b"] * 5
+    mixed = [{"question_id": "x1", "question_type": "a"}, {"question_id": "x2_abs",
+                                                           "question_type": "a"}]
+    assert [q["question_id"] for q in b.sample(mixed, 0, 1, None, "only")] == ["x2_abs"]
+    assert [q["question_id"] for q in b.sample(mixed, 0, 1, None, "none")] == ["x1"]
+    assert len(b.sample(mixed, 0, 1, None)) == 2
     assert b.when("2023/05/30 (Tue) 23:40").isoformat() == "2023-05-30T23:40:00"
