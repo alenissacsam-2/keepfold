@@ -25,6 +25,10 @@ ALLOWED = {
                      "the vault",
     "app/targets.py": "agent rule files in other tools' folders (backed up, temp + os.replace)",
     "backup.py": "the backup zip at a path the owner names",
+    "seal.py": "SealedWriter: the sealed (age) backup zip at the path backup.py names, via "
+               "<path>.tmp, fsync and os.replace; never a vault file",
+    "backupkeys.py": "rekey_header rewrites a sealed backup's header in the backup folder "
+                     "(mkstemp beside it, fsync, os.replace); never a vault file",
     "loop_eval.py": "made-up chat transcripts and a config file in `keepfold eval loop`'s own "
                     "temp home, and a vault_mini copy there; never the owner's vault or home",
     "migrate.py": "the one-time move from Cortex: os.replace of the ~/.cortex and vault "
