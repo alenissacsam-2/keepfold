@@ -3,20 +3,30 @@ warns on a damaged file, fails when a slot resumes to something other than the f
 
 from __future__ import annotations
 
+import shutil
 import zlib
 
-from test_fold_disk import (  # noqa: F401  (_clean and lab are fixtures)
+import pytest
+from test_fold_disk import (  # noqa: F401  (_clean is an autouse fixture)
+    FIXTURES,
     TODAY,
+    Lab,
     _clean,
     base,
     ctx,
-    lab,
     plant,
     reset,
     write_slot,
 )
 
 from keepfold import doctor, foldcache, levels
+
+
+@pytest.fixture
+def lab(tmp_path, home):
+    root = tmp_path / "labvault"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    return Lab(root)
 
 
 def test_no_slots_is_a_pass(lab):

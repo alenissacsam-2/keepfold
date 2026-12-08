@@ -383,8 +383,11 @@ def test_a_write_is_due_after_a_tail_and_at_most_once_a_minute(lab):
     foldcache.persist(True)
     wrote = []
     real = foldcache._commit
-    with patch.object(foldcache, "TAIL_MIN", 3), patch.object(foldcache, "_commit",
-                                                              lambda *a: wrote.append(1) or real(*a)):
+    def counted(*a):
+        wrote.append(1)
+        return real(*a)
+
+    with patch.object(foldcache, "TAIL_MIN", 3), patch.object(foldcache, "_commit", counted):
         view = lab.view()
         foldcache.get(view, SPEC, ctx(lab, view), TODAY, lab.vault)
         foldcache._WRITER.join()
@@ -458,7 +461,8 @@ def test_a_refold_dumps_a_few_states_not_one_per_chunk(lab):
 @settings(**{**PROPS, "max_examples": 50})
 @given(histories(min_size=2, max_size=40), st.integers(1, 40), st.integers(0, 3),
        st.one_of(st.none(), st.integers(0, 1)))
-def test_a_slot_at_any_position_plus_any_tail_equals_the_full_fold(home, hist, cut, batches, forget):
+def test_a_slot_at_any_position_plus_any_tail_equals_the_full_fold(
+        home, hist, cut, batches, forget):
     cut = min(cut, len(hist))
     with tempfile.TemporaryDirectory() as root:
         shutil.copytree(FIXTURES / "vault_mini", Path(root) / "v")
