@@ -2,7 +2,8 @@
 
 A public, rerunnable memory benchmark. It feeds dated chat sessions to a memory system and scores
 retrieval over time by exact string matching. No LLM judge. This folder is S01: the dataset
-generator and the frozen dataset v1. The scorer (S03) and adapters (S02, S05, S06) come later.
+generator and the frozen dataset v1, plus the scorer and report (S03: `score.py`, `report.py`,
+result file contract in `results.md`). Adapters (S02, S05, S06) come later.
 
 Conflict of interest, first line: Keepfold's authors wrote this benchmark.
 

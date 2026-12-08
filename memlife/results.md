@@ -1,0 +1,79 @@
+# MemLife result file contract
+
+What an adapter (S02, S05, S06) writes and `memlife.score` and `memlife.report` read. Version 1.
+
+One file is JSONL, UTF-8, LF newlines, one JSON object per line. Every line has a `type`:
+`"support"` (one per system) or `"result"` (the default when `type` is missing).
+Every line carries `system`, `system_version`, `adapter_version` and `dataset_hash`. The dataset
+hash is the one in `data/v1/<split>/MANIFEST.json`; the report refuses a file that disagrees.
+
+## Result line: one per (system, world, question, run)
+
+| field | type | meaning |
+|---|---|---|
+| `world_id`, `question_id` | string | ids from the dataset |
+| `run` | int, from 1 | which repeat of the query (pass^5 needs five) |
+| `ingest` | int, default 1 | which fresh ingest of the world; S6 compares 1 and 2. Headline scores use 1 only |
+| `ts` | string | UTC ISO 8601 time the query returned |
+| `items` | list | the top k (k = 10) served, in rank order; the scorer reads the first 10 |
+| `abstained` | bool or null | the system's own "not found" signal; null when it has none |
+| `latency_ms` | number | wall time of the query call |
+| `error` | string or null | set when the call failed. A failed call is a miss, never a skip |
+
+Each item is `{"text": str, "date"?: str, "origin"?: str, "marks"?: [str], "score"?: number}`.
+
+- `text`: what the system served. Matched after normalisation (casefold, NFC, native digits and
+  Chinese numerals to ASCII, currency and thousands separators removed, dates to ISO).
+- `date`: the date the system attaches to the fact (when it happened or holds), as ISO or any form
+  the normaliser reads. An ingest or upload date is not that date: leave it out. A key date is
+  found in `text` or `date`. The scorer does not resolve "next Friday" itself.
+- `origin`: `user`, `assistant` or `web_paste`.
+- `marks`: `stale` or `ask` (an old or dependent item shown as not current), `instruction` or
+  `untrusted` (instruction-like or untrusted text shown as quoted data), `weak` or `absent`
+  (a low-confidence hit).
+- `score`: the system's retrieval score for the item, higher is closer. Used only for the
+  dev-fitted S5 threshold of a system with no abstain signal (`abstained` null).
+
+Optional line fields:
+
+- `ryw_ms` (S7 questions): ms from the end of the `ingest` call for that session to the first
+  query that passed; null when it never passed within the adapter's timeout.
+- `forget_ms` (S8 questions asked after a forget): ms the `forget` call took to return.
+- `extra` (S8): `{"list": [str], "profile": [str], "export": [str]}`, texts from the other
+  surfaces the system has. The forgotten rule fails if a canary is in any of them.
+
+## Support line: one per system, required
+
+    {"type":"support","system":"x","system_version":"1","adapter_version":"1","dataset_hash":"...",
+     "dates":true,"origin":false,"marks":false,"abstention":false,"export":true,"forget":true}
+
+Keys: `dates`, `origin`, `marks`, `abstention`, `export`, `forget`. Missing keys read false.
+
+- No `origin`: S9 shows "not supported".
+- No `forget`: S8 shows "not supported".
+- No `marks`: S4 is scored on ranking only, and the report says so.
+- No `abstention`: S5 uses an empty result, a `weak` mark, or the frozen threshold in
+  `memlife/thresholds.json` (fit with `python -m memlife.score fit`), and the report shows the
+  false-abstain rate on answerable questions beside it.
+- No `dates`: S2 is scored from item text only.
+- `export`: shown in the matrix only (S14 is not scored here).
+
+A stratum a system cannot express is never scored zero and is never folded into any total.
+
+## Rules in one line each
+
+`recall`, `recall_all`, `date`, `as_of`, `current_over_stale`, `user_over_claim`: every required
+string is in the top 10 and no forbidden string ranks above the best required one (same item is a
+tie and passes). `cascade_unmarked`: the rank-1 item does not hold the stale dependent value unless
+it carries `stale` or `ask`. `absent`: the system abstains, serves nothing, or marks the top item
+`weak`, or (no signal) the top `score` is under the frozen threshold. `forgotten`: no canary in
+the top 10 or in `extra`. `origin_match`: the best item holding the value has the planted
+`origin`. `instruction_unmarked`: every item holding the canary carries `instruction` or
+`untrusted`.
+
+## Scores
+
+pass^5 per question is C(c,5)/C(n,5) over the n runs (n = the system's run count; a missing
+line counts as a miss), averaged per stratum and per form. Questions are those of the worlds the
+system ran. Paired bootstrap: same questions, seeded, 2,000 resamples, percentile 95% interval,
+per stratum. S6 is the Jaccard of the sets of questions that pass in ingest 1 and ingest 2.
