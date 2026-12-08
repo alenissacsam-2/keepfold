@@ -247,3 +247,26 @@ def test_an_edited_add_is_judged_against_the_other_open_proposals_too(w):
     assert out.get("ok"), out
     (d,) = decided(w)
     assert d["ref"] == a and d["outcome"] == "approved" and d["others"] == [rival]
+
+
+def test_changing_what_pending_and_mine_return_leaves_the_queue_unchanged(w):
+    # the parsed records are cached; what a caller gets must be its own copy, nested values too
+    a = w.propose(w.b, args={"kind": "note", "title": "Storage choice",
+                             "fields": {"tags": ["x"], "meta": {"k": ["v"]}}})["id"]
+    b = w.propose(w.c, args={"kind": "note", "title": "Storage choice two",
+                             "fields": {"summary": BASE}})["id"]
+    want = json.loads(json.dumps(pend(w)))  # a snapshot that shares nothing with a cache
+    got = pend(w)
+    got[a]["args"]["fields"]["tags"].append("poison")
+    got[a]["args"]["fields"]["meta"]["k"].append("poison")
+    got[a]["args"]["title"] = "poison"
+    got[a]["looks_like"].append("poison")
+    got[b]["conflicts"].append({"with": "poison"})
+    assert pend(w) == want
+    mine = queue.mine(w.root, w.view(w.b))
+    mine[0]["args"]["fields"]["tags"].append("poison")
+    assert pend(w) == want
+    with seams.acting_as(access.SYSTEM):
+        rec = queue._load(w.vault(), w.ops / ".keepfold" / "queue" / f"{a}.json")
+        rec["args"]["fields"]["meta"]["k"].append("poison")
+    assert pend(w) == want

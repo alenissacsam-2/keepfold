@@ -50,9 +50,11 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import copy
 import functools
 import itertools
 import json
+import os
 import re
 from pathlib import Path
 
@@ -212,41 +214,71 @@ def _files(vault: Vault) -> list[Path]:
     return sorted(p for p in d.glob("*.json") if QID.fullmatch(p.stem)) if d.is_dir() else []
 
 
-_raw: dict[Path, tuple[tuple, str]] = {}
+_raw: dict[str, tuple[tuple, dict | None]] = {}
 
 
-def _read(path: Path) -> str:
-    """The text of a queue file. A propose, approve or reject reads every open record (to count
-    the caps and find the group), and opening a file costs ~100 times a stat, so the text is kept
-    by (mtime, size, file id) and read again only when the stat changes; every write below drops
-    its entry. Records are parsed afresh from it, so no caller shares a dict with the cache.
+def _stat_key(st: os.stat_result) -> tuple:
+    # no inode on Windows: a DirEntry's stat has none, and `_rows` reads its stats from the listing
+    return (st.st_mtime_ns, st.st_size, 0 if os.name == "nt" else st.st_ino)
+
+
+def _read_rec(path: str, key: tuple) -> dict | None:
+    """The parsed, validated proposal in `path`, or None when missing, damaged, or mismatched.
+    A propose, approve or reject reads every open record (to count the caps and find the group),
+    and opening and parsing each file grows with the open records, so the parsed record is kept by
+    (mtime, size, file id) and read again only when the stat changes; every write below drops its
+    entry. The returned dict IS the cached one: read it, never mutate it (`_load` copies).
     shortcut: another process rewriting a record to the same size inside one clock tick, with a
     reused file id, would be missed; a per-record version in the file name if that ever shows."""
-    st = path.stat()
-    key = (st.st_mtime_ns, st.st_size, st.st_ino)
     if (hit := _raw.get(path)) and hit[0] == key:
         return hit[1]
-    text = path.read_text("utf-8")
+    try:
+        rec = json.loads(Path(path).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    ok = isinstance(rec, dict) and rec.get("id") == Path(path).stem and rec.get("tool") in ARGS \
+        and isinstance(rec.get("args"), dict) and isinstance(rec.get("by"), str)
     if len(_raw) >= 1024:
         _raw.clear()
-    _raw[path] = (key, text)
-    return text
+    rec = rec if ok else None
+    _raw[path] = (key, rec)
+    return rec
 
 
 def _load(vault: Vault, path: Path) -> dict | None:
-    """The proposal in `path`, or None when it is damaged or is not the file its name says."""
+    """The proposal in `path`, or None when it is damaged or is not the file its name says. The
+    caller owns the returned record (a deep copy: its nested values may be changed freely)."""
     seams.check(vault.root, "read")
     try:
-        rec = json.loads(_read(path))
-    except (OSError, ValueError):
+        rec = _read_rec(str(path), _stat_key(path.stat()))
+    except OSError:
         return None
-    ok = isinstance(rec, dict) and rec.get("id") == path.stem and rec.get("tool") in ARGS \
-        and isinstance(rec.get("args"), dict) and isinstance(rec.get("by"), str)
-    return rec if ok else None
+    return copy.deepcopy(rec) if rec is not None else None
 
 
 def _rows(sid: str, vault: Vault) -> list[dict]:
-    return [{**r, "space": sid} for p in _files(vault) if (r := _load(vault, p))]
+    """The open proposals of the space, oldest first, each with `space`. Read-only: the nested
+    values (`args`, `conflicts`, ...) are the cache's own, so a caller that hands a row on or
+    changes it takes a `copy.deepcopy` first (`pending`, `mine` do)."""
+    d = vault.root / DIR
+    try:
+        with os.scandir(d) as it:
+            ents = sorted((e for e in it
+                           if e.name.endswith(".json") and QID.fullmatch(e.name[:-5])),
+                          key=lambda e: e.name)
+    except OSError:  # no queue folder
+        return []
+    if ents:
+        seams.check(vault.root, "read")  # depends on the root and the caller, never on the file
+    out = []
+    for e in ents:
+        try:
+            rec = _read_rec(e.path, _stat_key(e.stat()))
+        except OSError:  # closed between the listing and the stat
+            continue
+        if rec is not None:
+            out.append({**rec, "space": sid})
+    return out
 
 
 def _event(vault: Vault, kind: str, payload: dict, client: str) -> dict:
@@ -300,7 +332,7 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
             vault.write_text(vault.root / DIR / f"{ev['id']}.json",
                              json.dumps({**rec, **({"conflicts": hits} if hits else {})},
                                         ensure_ascii=False))
-            _raw.pop(vault.root / DIR / f"{ev['id']}.json", None)
+            _raw.pop(str(vault.root / DIR / f"{ev['id']}.json"), None)
             for r in open_:  # the proposals it clashes with learn of it: one write each
                 if any(h["with"] == r["id"] for h in hits) and (
                         cur := _load(vault, vault.root / DIR / f"{r['id']}.json")):
@@ -322,7 +354,7 @@ def pending(root, view, sid: str) -> list[dict]:
     path = _space(Path(root).resolve(), view, "steward", sid)
     with seams.acting_as(_caller(view)):
         vault = Vault(path)
-        rows = _rows(sid, vault)
+        rows = copy.deepcopy(_rows(sid, vault))  # the caller gets these: not the cache's own
         return [{**r, "conflicts": conflicts_for(vault, r, rows) if r.get("conflicts") else []}
                 for r in rows]
 
@@ -336,7 +368,7 @@ def mine(root, view) -> list[dict]:
         except Denied:
             continue
         with seams.acting_as(_caller(view)):
-            out += [{k: v for k, v in r.items() if k != "conflicts"}  # a steward's view only
+            out += [copy.deepcopy({k: v for k, v in r.items() if k != "conflicts"})  # steward-only
                     for r in _rows(sid, Vault(path)) if r["by"] == view.user_id]
     return sorted(out, key=lambda r: r["id"])
 
@@ -359,7 +391,7 @@ def _close(vault: Vault, p: Path, qid: str, result: str, view, rec: dict,
     clash with them as clashing with the page; for an add, `page` (the page the approval made) is
     added to their `looks_like`, which is where `conflicts_for` finds a page to compare."""
     vault.remove(p)  # the text goes first: a crash after it leaves a queued event with no file
-    _raw.pop(p, None)
+    _raw.pop(str(p), None)
     _event(vault, "queue_done", {"ref": qid, "result": result, "by": view.user_id, **more},
            view.user_id)
     named = [vault.root / DIR / f"{c['with']}.json" for c in rec.get("conflicts") or ()
@@ -577,8 +609,13 @@ def _texts(rec: dict) -> list[str]:
         parts = [a.get("text")] if a.get("op") == "append_to_section" else []
     else:
         parts = [a.get("title"), a.get("raw_text"), *(a.get("fields") or {}).values()]
-    lines = (s for p in parts if isinstance(p, str) for ln in p.splitlines() if (s := _plain(ln)))
+    lines = (s for p in parts if isinstance(p, str) for s in _plain_lines(p))
     return list(itertools.islice(lines, LINES))
+
+
+@functools.lru_cache(maxsize=2048)  # a proposal's text is split once, however many proposes see it
+def _plain_lines(text: str) -> tuple[str, ...]:
+    return tuple(s for ln in text.splitlines() if (s := _plain(ln)))
 
 
 def _bare(pid) -> str:
@@ -668,7 +705,7 @@ def _store(vault: Vault, rec: dict, conflicts: list[dict]) -> None:
     if p.is_file():
         vault.write_text(p, json.dumps({**rec, **({"conflicts": conflicts} if conflicts else {})},
                                        ensure_ascii=False))
-        _raw.pop(p, None)
+        _raw.pop(str(p), None)
 
 
 def _refresh(vault: Vault) -> None:
