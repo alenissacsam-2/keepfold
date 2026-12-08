@@ -1,0 +1,373 @@
+"""R77 (R37 T8): device keys, the signed device list and the sync envelope. No transport: the bundle
+and its signature are bytes for a later transport to carry.
+
+Keys (R37-PLAN D7). Each device holds two key pairs that are never derived from each other: an
+Ed25519 `device-sign` key and an X25519 `device-seal` key (an age recipient, through `seal.py`).
+The private halves live in `credstore` under those two names and leave it only as a signing or an
+opening call here. `kid`, a device's id, is the first 16 hex characters of SHA-256 of the raw
+Ed25519 public key (the `dev` R31 M6 puts in events).
+
+The device list `<vault>/.keepfold/devices.json` holds public halves only:
+
+    {"v": 1, "records": [{"kid", "sign_pub", "seal_pub", "name", "added_by", "added_at",
+                          "revoked_at", "sig"}, ...]}
+
+`sign_pub` and `seal_pub` are the raw 32-byte keys in lower-case hex; times are UTC
+`YYYY-MM-DDTHH:MM:SSZ`. The list is append-only, and `added_by` is the kid of the device that
+signed the record. A record with `revoked_at` null adds a device (the first device is signed by
+itself, `added_by == kid`; every later one by an enrolled, unrevoked device). A record with
+`revoked_at` set revokes: it repeats the device's kid, keys, name and `added_at`, and is signed by
+an unrevoked device (a device may revoke itself). A revocation is a new record, never an edit.
+
+Signed form. `sig` is the Ed25519 signature, in hex, over
+`b"keepfold device-list v1\\0" + canonical(record without "sig")`, where `canonical` is
+`json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`:
+keys sorted, no spaces, UTF-8, the record's exact fields and no others. `devices()` checks every
+record in order and refuses the whole list (`devices_damaged`) when one has an unknown or malformed
+field, a signer that is unknown or was revoked before that record, or a signature that fails. A list
+that does not verify is never partly used. All writes go through `Vault.write_text` (lock, temp
+file, `os.replace` with retry).
+
+Pairing. A second device `enrol`s into a pending entry (its public halves, unsigned, nowhere
+stored) that travels to an enrolled device by whatever means; both screens show `pairing_code`,
+6 decimal digits from SHA-256 of both devices' public keys (a short authentication string), and
+`approve` signs the entry only when the code the user typed matches. A pairing code guards against
+a swapped key, not against guessing: six digits give one chance in a million for each attempt a
+person makes by hand.
+
+Envelope. `seal_for_devices` seals data as an age file to every unrevoked device's `seal_pub`
+(this device included) and signs SHA-256 of `b"keepfold device-bundle v1\\0" + kind + b"\\0" + the
+whole age file` with `device-sign`. `open_from_device` checks the signer against the list and the
+signature before it decrypts anything, refuses an unknown or revoked signer (`bundle_signer`),
+a bad signature or a kind other than the one signed (`bundle_signature`), and only then opens with
+this device's `device-seal`. A `keys` bundle carries `tombstone.export_keys()`.
+
+Revocation does not reach back: a revoked device keeps every bundle it already received, and only
+bundles sealed after the revocation leave it out.
+
+No error text and no log line holds a private key, a redaction key or bundle plaintext; this
+module logs nothing.
+"""
+
+from __future__ import annotations
+
+import hmac
+import json
+import re
+from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+
+from keepfold import atomic, credstore, seal, tombstone
+from keepfold.vault import Vault, VaultError, invalid
+
+SIGN_NAME = "device-sign"
+SEAL_NAME = "device-seal"
+KINDS = ("events", "pages", "keys")
+ENTRY_LABEL = b"keepfold device-list v1\0"
+BUNDLE_LABEL = b"keepfold device-bundle v1\0"
+CODE_LABEL = b"keepfold pairing code v1\0"
+FIELDS = {"kid", "sign_pub", "seal_pub", "name", "added_by", "added_at", "revoked_at"}
+_HEX32 = re.compile(r"[0-9a-f]{64}")
+_KID = re.compile(r"[0-9a-f]{16}")
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+NAME_MAX = 64
+
+
+def _msg(code: str, text: str) -> VaultError:
+    return VaultError(code, text)
+
+
+def _damaged() -> VaultError:
+    return _msg("devices_damaged", "This vault's list of devices is damaged or was changed, so "
+                "Keepfold will not use it.")
+
+
+def _not_enrolled() -> VaultError:
+    return _msg("device_not_enrolled", "This computer is not an enrolled device of this vault, "
+                "or it was revoked.")
+
+
+def canonical(record: dict) -> bytes:
+    """The bytes a record is signed over (without the label): see the module doc."""
+    return json.dumps(record, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False).encode("utf-8")
+
+
+def kid_of(sign_pub: bytes | str) -> str:
+    raw = bytes.fromhex(sign_pub) if isinstance(sign_pub, str) else sign_pub
+    return sha256(raw).hexdigest()[:16]
+
+
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ---- this device's keys -----------------------------------------------------------------------
+
+def _keys() -> tuple[Ed25519PrivateKey, bytes, bytes]:
+    """(the sign key, the seal secret, the seal public half) of this device, made on first use.
+    Shortcut: two processes enrolling at the same moment can each mint a key; enrolment is a
+    one-off, hand-run step."""
+    out = []
+    for name in (SIGN_NAME, SEAL_NAME):
+        raw = credstore.get(name)
+        if raw is None:
+            raw = (Ed25519PrivateKey if name == SIGN_NAME else X25519PrivateKey
+                   ).generate().private_bytes_raw()
+            credstore.put(name, raw)
+            if credstore.get(name) != raw:
+                raise _msg("key_unreadable", f"{credstore.backend()} did not keep this device's "
+                           "key.")
+        if len(raw) != 32:
+            raise _msg("key_unreadable", "This device's key is damaged; Keepfold leaves it as it "
+                       "is.")
+        out.append(raw)
+    sign_secret, seal_secret = out
+    return (Ed25519PrivateKey.from_private_bytes(sign_secret), seal_secret,
+            X25519PrivateKey.from_private_bytes(seal_secret).public_key().public_bytes_raw())
+
+
+def _public(sign: Ed25519PrivateKey, seal_pub: bytes, name: str) -> dict:
+    sp = sign.public_key().public_bytes_raw()
+    return {"kid": kid_of(sp), "sign_pub": sp.hex(), "seal_pub": seal_pub.hex(), "name": name}
+
+
+def _name(name: str) -> str:
+    name = " ".join(str(name).split())
+    if not name or len(name) > NAME_MAX or name != name.encode("utf-8", "replace").decode():
+        raise invalid(f"A device's name is 1 to {NAME_MAX} characters.")
+    return name
+
+
+# ---- the list ---------------------------------------------------------------------------------
+
+def _path(vault: Vault) -> Path:
+    return vault.root / ".keepfold" / "devices.json"
+
+
+def _signed(sign: Ed25519PrivateKey, record: dict) -> dict:
+    return {**record, "sig": sign.sign(ENTRY_LABEL + canonical(record)).hex()}
+
+
+def _records(vault: Vault) -> list[dict]:
+    p = _path(vault)
+    if not p.is_file():
+        return []
+    try:
+        doc = json.loads(atomic.read_text(p))
+        recs = doc["records"]
+        if doc["v"] != 1 or set(doc) != {"v", "records"} or not isinstance(recs, list):
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        raise _damaged() from None
+    return recs
+
+
+def _fold(recs: list[dict]) -> list[dict]:
+    """The verified devices (kid, keys, name, added_by, added_at, revoked_at), in the order they
+    were added; `devices_damaged` when any record does not verify."""
+    devs: dict[str, dict] = {}
+    for rec in recs:
+        try:
+            if not isinstance(rec, dict) or set(rec) != FIELDS | {"sig"}:
+                raise ValueError
+            sig = bytes.fromhex(rec["sig"])
+            body = {k: v for k, v in rec.items() if k != "sig"}
+            ok = (all(isinstance(body[k], str) for k in FIELDS - {"revoked_at"})
+                  and _KID.fullmatch(body["kid"]) and _KID.fullmatch(body["added_by"])
+                  and _HEX32.fullmatch(body["sign_pub"]) and _HEX32.fullmatch(body["seal_pub"])
+                  and body["kid"] == kid_of(body["sign_pub"])
+                  and _TIME.fullmatch(body["added_at"])
+                  and (body["revoked_at"] is None or (isinstance(body["revoked_at"], str)
+                                                      and _TIME.fullmatch(body["revoked_at"]))))
+            if not ok or not 1 <= len(body["name"]) <= NAME_MAX or len(sig) != 64:
+                raise ValueError
+            kid, signer, old = body["kid"], body["added_by"], devs.get(body["kid"])
+            if body["revoked_at"] is None:
+                if old is not None:
+                    raise ValueError  # added twice: a revoked device is never added again
+                if not devs:
+                    if signer != kid:  # the first device signs its own entry
+                        raise ValueError
+                    key = body["sign_pub"]
+                else:
+                    key = _live(devs, signer)
+            else:
+                if old is None or old["revoked_at"] is not None or any(
+                        old[k] != body[k] for k in ("sign_pub", "seal_pub", "name", "added_at")):
+                    raise ValueError
+                key = _live(devs, signer)
+            Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
+                sig, ENTRY_LABEL + canonical(body))
+        except (ValueError, KeyError, InvalidSignature):
+            raise _damaged() from None
+        devs[kid] = {k: body[k] for k in FIELDS} if old is None else {**old, "revoked_at":
+                                                                     body["revoked_at"]}
+    return list(devs.values())
+
+
+def _live(devs: dict[str, dict], kid: str) -> str:
+    """The sign_pub of an enrolled, unrevoked device; ValueError for any other signer."""
+    d = devs.get(kid)
+    if d is None or d["revoked_at"] is not None:
+        raise ValueError
+    return d["sign_pub"]
+
+
+def devices(vault: Vault) -> list[dict]:
+    """The verified device list, [] when the vault has none yet. Raises `devices_damaged`."""
+    return _fold(_records(vault))
+
+
+def _store(vault: Vault, recs: list[dict]) -> None:
+    vault.write_text(_path(vault), json.dumps({"v": 1, "records": recs}, indent=1,
+                                              sort_keys=True) + "\n")
+
+
+def _me(vault: Vault) -> tuple[Ed25519PrivateKey, bytes, str, list[dict]]:
+    """(sign key, seal secret, kid, the verified list) of this device, which must be on the list
+    and unrevoked."""
+    sign, seal_secret, _ = _keys()
+    kid = kid_of(sign.public_key().public_bytes_raw())
+    devs = devices(vault)
+    if not any(d["kid"] == kid and d["revoked_at"] is None for d in devs):
+        raise _not_enrolled()
+    return sign, seal_secret, kid, devs
+
+
+# ---- enrolment, approval, revocation ----------------------------------------------------------
+
+def enrol(vault: Vault, name: str) -> dict:
+    """This device's public entry `{kid, sign_pub, seal_pub, name}`. A vault with no devices takes
+    it as its first (signed by itself). Otherwise the entry is pending and nothing is written: carry
+    it to an enrolled device, compare `pairing_code`, and let that device `approve` it. Asking
+    again for a device already on the list returns its entry."""
+    name = _name(name)
+    sign, _, seal_pub = _keys()
+    entry = _public(sign, seal_pub, name)
+    with vault.lock():
+        recs = _records(vault)
+        devs = _fold(recs)
+        for d in devs:
+            if d["kid"] == entry["kid"]:
+                return {k: d[k] for k in entry}
+        if not devs:
+            _store(vault, [_signed(sign, {**entry, "added_by": entry["kid"],
+                                          "added_at": _now(), "revoked_at": None})])
+    return entry
+
+
+def _checked(entry: dict) -> dict:
+    try:
+        e = {k: entry[k] for k in ("kid", "sign_pub", "seal_pub", "name")}
+        if not (_HEX32.fullmatch(e["sign_pub"]) and _HEX32.fullmatch(e["seal_pub"])
+                and e["kid"] == kid_of(e["sign_pub"])):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise invalid("That is not a device entry from Keepfold.") from None
+    e["name"] = _name(e["name"])
+    return e
+
+
+def pairing_code(a: dict, b: dict) -> str:
+    """6 decimal digits from both devices' public keys, the same whichever is `a`: SHA-256 over a
+    fixed label, the two `sign_pub` sorted, then the two `seal_pub` in that order; the first 4 bytes
+    mod 10^6, zero-padded."""
+    pair = sorted((bytes.fromhex(x["sign_pub"]), bytes.fromhex(x["seal_pub"])) for x in (a, b))
+    digest = sha256(CODE_LABEL + b"".join(s for s, _ in pair) + b"".join(k for _, k in pair))
+    return f"{int.from_bytes(digest.digest()[:4], 'big') % 10**6:06d}"
+
+
+def approve(vault: Vault, entry: dict, code: str) -> dict:
+    """Add the pending `entry` of another device, signed by this one, when `code` (the 6 digits
+    the user read off the other screen) equals `pairing_code` of both. `pairing_code` mismatch:
+    `pairing_code` error, nothing written."""
+    e = _checked(entry)
+    sign, _, seal_pub = _keys()
+    mine = _public(sign, seal_pub, "")
+    if not hmac.compare_digest(str(code).strip().encode(), pairing_code(mine, e).encode()):
+        raise _msg("pairing_code", "The code does not match the one on the other device, so "
+                   "nothing was added. Start again on both devices.")
+    with vault.lock():
+        _, _, kid, devs = _me(vault)
+        if (old := next((d for d in devs if d["kid"] == e["kid"]), None)) is not None:
+            if old["revoked_at"] is not None:
+                raise _msg("device_revoked", "That device was revoked. It needs new keys to join "
+                           "again.")
+            return old
+        rec = {**e, "added_by": kid, "added_at": _now(), "revoked_at": None}
+        _store(vault, [*_records(vault), _signed(sign, rec)])
+    return rec
+
+
+def revoke(vault: Vault, kid: str) -> dict:
+    """Revoke device `kid` with a new signed record. Bundles sealed from now on leave it out; what
+    it already received stays with it. The last unrevoked device cannot be revoked."""
+    with vault.lock():
+        sign, _, me, devs = _me(vault)
+        target = next((d for d in devs if d["kid"] == kid and d["revoked_at"] is None), None)
+        if target is None:
+            raise invalid("That device is not on this vault's list, or it is revoked already.")
+        if sum(d["revoked_at"] is None for d in devs) == 1:
+            raise invalid("That is the last device; revoking it would leave the vault with none "
+                          "to sign for a new one.")
+        rec = {**{k: target[k] for k in FIELDS}, "added_by": me, "revoked_at": _now()}
+        _store(vault, [*_records(vault), _signed(sign, rec)])
+    return rec
+
+
+# ---- the envelope -----------------------------------------------------------------------------
+
+def _digest(kind: str, blob: bytes) -> bytes:
+    if kind not in KINDS:
+        raise invalid(f"A bundle's kind is one of {', '.join(KINDS)}.")
+    return sha256(BUNDLE_LABEL + kind.encode() + b"\0" + blob).digest()
+
+
+def seal_for_devices(vault: Vault, data: bytes, kind: str) -> tuple[bytes, bytes]:
+    """`(blob, sig)`: `data` as an age file for every unrevoked device (this one included) and this
+    device's signature over the file and `kind`."""
+    sign, _, _, devs = _me(vault)
+    blob = seal.seal_bytes(data, [seal.X25519Recipient(bytes.fromhex(d["seal_pub"]))
+                                  for d in devs if d["revoked_at"] is None])
+    return blob, sign.sign(_digest(kind, blob))
+
+
+def open_from_device(vault: Vault, blob: bytes, sig: bytes, kid: str, kind: str) -> bytes:
+    """The data of a bundle from device `kid`. The signer is checked against the list and the
+    signature against the signer before anything is decrypted."""
+    digest = _digest(kind, blob)
+    _, seal_secret, _ = _keys()  # a revoked device may still open what was sealed to it before
+    devs = devices(vault)
+    signer = next((d for d in devs if d["kid"] == kid and d["revoked_at"] is None), None)
+    if signer is None:
+        raise _msg("bundle_signer", "This bundle comes from a device that is unknown or was "
+                   "revoked, so it was not opened.")
+    try:
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(signer["sign_pub"])).verify(sig, digest)
+    except (InvalidSignature, ValueError, TypeError):
+        raise _msg("bundle_signature", "This bundle's signature does not match, so it was not "
+                   "opened.") from None
+    return seal.open_bytes(blob, [seal.X25519Identity(seal_secret)])
+
+
+def send_keys(vault: Vault) -> tuple[bytes, bytes]:
+    """A `keys` bundle with this device's redaction keys, for the other devices."""
+    raw = tombstone.export_keys()
+    if not raw:
+        raise _msg("no_keys", "This device has no redaction keys yet, so there is nothing to "
+                   "send.")
+    return seal_for_devices(vault, raw, "keys")
+
+
+def receive_keys(vault: Vault, blob: bytes, sig: bytes, kid: str) -> list[str]:
+    """Open a `keys` bundle and add its redaction keys to this device's; the ids it now holds."""
+    return tombstone.import_keys(open_from_device(vault, blob, sig, kid, "keys"))
