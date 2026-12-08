@@ -1,0 +1,39 @@
+{
+  "user_id": "asha-u1",
+  "graph_id": "asha-graph",
+  "user_node_uuid": "n-user",
+  "nodes": [
+    {"uuid": "n-user", "name": "Asha", "labels": ["Entity", "User"], "summary": "Asha is a physics student.", "created_at": "2026-01-01T00:00:00Z"},
+    {"uuid": "n-ravi", "name": "Ravi", "labels": ["Entity", "Person"], "summary": "Asha's lab partner.", "name_embedding": [0.1, 0.2], "attributes": {"role": "lab partner", "embedding": [0.3], "api_token": "tok-not-real", "bio": "x"}},
+    {"uuid": "n-physics", "name": "Physics", "labels": ["Entity", "Concept"], "summary": "The study of matter."},
+    {"uuid": "n-tea", "name": "Tea", "labels": ["Entity"]},
+    {"uuid": "n-group", "name": "Study group", "labels": ["Community"], "summary": "A group of friends."}
+  ],
+  "edges": [
+    {"uuid": "e1", "name": "STUDIES", "fact": "Asha studies physics", "source_node_uuid": "n-user", "target_node_uuid": "n-physics", "group_id": "asha-u1", "created_at": "2026-01-10T10:00:00Z", "valid_at": "2026-01-10T09:00:00Z", "invalid_at": null, "expired_at": null, "episodes": ["ep1", "ep2"], "fact_embedding": [0.5]},
+    {"uuid": "e2", "name": "LIKES", "fact": "Asha prefers tea", "source_node_uuid": "n-user", "target_node_uuid": "n-tea", "created_at": "2026-02-01T10:00:00Z", "valid_at": "2026-02-01T00:00:00Z", "invalid_at": "2026-04-01T08:00:00Z", "expired_at": "2026-04-01T08:05:00Z", "episodes": ["ep1"]},
+    {"uuid": "e3", "name": "LIKES", "fact": "Asha prefers coffee", "source_node_uuid": "n-user", "target_node_uuid": "n-tea", "created_at": "2026-04-01T08:06:00Z", "valid_at": "2026-04-01T08:00:00Z", "episodes": ["ep2"]},
+    {"uuid": "e4", "name": "STUDIES", "fact": "Ravi studies physics", "source_node_uuid": "n-ravi", "target_node_uuid": "n-physics", "valid_at": "2026-01-12T00:00:00Z"},
+    {"uuid": "e5", "name": "DISLIKES", "fact": "Ravi disliked tea", "source_node_uuid": "n-ravi", "target_node_uuid": "n-tea", "valid_at": "2026-01-12", "invalid_at": "2026-03-02T00:00:00Z"},
+    {"uuid": "e6", "name": "MENTIONS", "source_node_uuid": "ep1", "target_node_uuid": "n-user"},
+    {"uuid": "e7", "name": "ATTENDS", "fact": "Asha attends lab on Fridays", "source_node_uuid": "n-user", "target_node_uuid": "n-physics", "created_at": "2026-02-20T00:00:00Z"},
+    {"uuid": "e8", "name": "KNOWS", "fact": "Someone knows Asha", "source_node_uuid": "n-missing", "target_node_uuid": "n-user"},
+    {"uuid": "e9", "name": "HAS_MEMBER", "fact": "Study group includes Asha", "source_node_uuid": "n-group", "target_node_uuid": "n-user"},
+    "junk"
+  ],
+  "episodes": [
+    {"uuid": "ep1", "name": "Physics notes", "source": "text", "source_description": "notes app", "content": "Asha wrote her physics notes.", "valid_at": "2026-01-10T09:00:00Z", "group_id": "asha-u1"},
+    {"uuid": "ep2", "source": "json", "content": "{\"course\": \"physics\"}", "valid_at": "2026-01-11T09:00:00Z"},
+    {"uuid": "ep3", "source": "message", "content": "Asha: I like tea", "valid_at": "2026-01-12T09:00:00Z"}
+  ],
+  "threads": [
+    {"thread_id": "t-1", "messages": [
+      {"role": "user", "content": "I like tea", "created_at": "2026-02-01T10:00:00Z"},
+      {"role": "assistant", "content": "Noted.", "created_at": "2026-02-01T10:00:05Z"}]},
+    {"uuid": "t-2", "messages": [
+      {"role_type": "human", "content": "Plan my week"},
+      {"role_type": "ai", "content": "Monday is lab day."},
+      {"role": "system", "content": "be kind"},
+      {"role": "user", "content": " "}]}
+  ]
+}

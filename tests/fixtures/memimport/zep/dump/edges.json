@@ -1,0 +1,4 @@
+[
+  {"uuid": "de1", "name": "LIKES", "fact": "Asha likes jazz", "source_node_uuid": "dn-user", "target_node_uuid": "dn-ravi", "valid_at": "2026-05-01T00:00:00Z"},
+  {"uuid": "de2", "name": "PLAYS", "fact": "Ravi plays drums", "source_node_uuid": "dn-ravi", "target_node_uuid": "dn-user", "valid_at": "2026-05-02T00:00:00Z"}
+]
