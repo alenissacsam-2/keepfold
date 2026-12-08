@@ -106,7 +106,7 @@ def check(lab, usable: bool):
 
 
 def slot_files(lab):
-    return sorted(p.name for p in foldcache.slots(lab.vault, "levels"))
+    return [p.name for p in foldcache.slots(lab.vault, "levels")]  # latest, then months
 
 
 def day(i):
