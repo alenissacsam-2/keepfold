@@ -902,18 +902,34 @@ class _Levels:
             [ctx.pcs, _facts(ctx.view).digest, ctx.view.token.uid], sort_keys=True).encode(),
             digest_size=16).hexdigest()
 
+    def disk_inputs(self, ctx):
+        """`inputs` for a disk slot, from the problem notes' concepts alone: a new process has
+        no view to read the facts of the log from."""
+        return hashlib.blake2b(json.dumps(ctx.pcs, sort_keys=True).encode(),
+                               digest_size=16).hexdigest()
+
+    def cold_ok(self, tail):
+        """A tail a loaded state can take: no void, remap or regrade, whose effect reaches back
+        over the events the state folded."""
+        return not any(e.get("kind") in ("void", "remap") or (
+            e.get("kind") == "log" and isinstance(e.get("payload"), dict)
+            and "regrade_of" in e["payload"]) for e in tail)
+
 
 foldcache.register(SPEC, _Levels())
 
 
 def _folded(vault, today: str | None, high: Iterable[str] | None = None):
     """The cached fold of the vault's whole log: (concepts, mistakes, last questions)."""
-    view = EventLog(vault).view()
     high = frozenset(high or ())
     token = None if today is None else (
         today if not high else f"{today}|" + hashlib.blake2b(
             "\n".join(sorted(high)).encode(), digest_size=8).hexdigest())
-    return foldcache.get(view, SPEC, _Ctx(view, problem_concepts(vault), high), token)
+    pcs = problem_concepts(vault)
+    if (hit := foldcache.cold(vault, SPEC, _Ctx(None, pcs, high), token)) is not None:
+        return hit  # a disk slot and the event files' tails: no view built
+    view = EventLog(vault).view()
+    return foldcache.get(view, SPEC, _Ctx(view, pcs, high), token, vault)
 
 
 def last_questions(vault) -> dict[str, str]:

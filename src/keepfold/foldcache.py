@@ -1,7 +1,9 @@
-"""Warm fold caches over the shared event view (R72 §3.2): `memo` (K: a result kept under the
+"""Fold caches over the shared event view (R72 §3.2): `memo` (K: a result kept under the
 digest of the kinds a fold reads) and `Resumable` + `get` (C: a fold state that takes only the
-new events). In-process only; the disk tier is a later task. A cache is never a vault
-mutation and never a source of truth: a wrong answer is a bug the self-checks below catch.
+new events), warm in the process and, for a C fold, on disk (§3.3-3.4): slots under
+`.keepfold/folds/` that a new process loads and feeds the tail, `cold` doing so without
+building the view. A cache is never a vault mutation and never a source of truth: a wrong
+answer is a bug the self-checks below catch, and a bad slot file is deleted and refolded.
 
 `KEEPFOLD_FOLDCACHE=0` turns every cache off (each call is a full fold). `KEEPFOLD_DEBUG=1`
 turns the self-checks on: a sample of the view's events is digested and rechecked at the next
@@ -20,17 +22,32 @@ import logging
 import os
 import random
 import threading
+import time
+import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import cache
+from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from keepfold import events, tombstone
+from keepfold import atomic, events, tombstone
 
 log = logging.getLogger(__name__)
 
-CKPT_EVERY = 5000  # events between in-memory checkpoints of a resumable fold's state
+# In-memory checkpoints of a resumable fold's state, compressed: at least CKPT_EVERY events apart
+# and at least a quarter of the last one's position apart, so a refold of N events dumps about 5
+# full states in all (a fixed spacing costs O(N^2 / CKPT_EVERY): minutes at a million events).
+CKPT_EVERY = 5000
 CKPT_KEEP = 4
+FMT = 1  # the slot file layout
+MAX_RAW = 256 << 20  # decompressed bytes a slot may hold: a planted file cannot exhaust memory
+MAX_FILE = 64 << 20  # compressed bytes
+TAIL_MIN = 2000  # events past the last slot that make a write due
+WRITE_GAP_S = 60.0  # at most one write a minute
+IDLE_S = 600.0  # a dirty state is written after this long without a call
+MONTHS = 3  # month slots kept next to `latest`
+ZLEVEL = 1
 CHECK_EVERY = 200  # debug: every n-th call is compared with a full fold
 SAMPLE = 50  # debug: events digested to catch a mutated view
 
@@ -56,6 +73,10 @@ class Resumable(Protocol):
     def dump(self, s) -> dict: ...
     def load(self, d: dict) -> Any: ...
     def inputs(self, ctx) -> str: ...  # digest of the non-event inputs
+    # Optional, for the disk tier (a fold without them is neither written nor read from disk):
+    #   disk_inputs(ctx) -> str: `inputs` as any process computes it from ctx alone;
+    #   cold_ok(tail: list[dict]) -> bool: False when a tail event reaches back over what a
+    #   loaded state folded (a void, a remap, a regrade): the slot is then not used.
 
 
 def enabled() -> bool:
@@ -93,15 +114,33 @@ _K: dict[str, tuple[tuple, Any]] = {}  # spec name -> (key, result): the newest 
 _KFOLDS: dict[str, Callable] = {}  # spec name -> memo wrapper
 _C: dict[str, _Slot] = {}  # spec name -> warm state
 _IMPLS: dict[str, Resumable] = {}
+_SPECS: dict[str, Spec] = {}
+_PERSIST = False  # the brain turns it on: only a long-lived process writes slots
+_TIMER: threading.Timer | None = None
+_WRITER: threading.Thread | None = None
+_WRITE = threading.Lock()  # one slot write (or a forget's delete) at a time
+_WARNED_WRITE = False
 
 
 def clear() -> None:
     """Drop every warm cache."""
-    global _sample
+    global _sample, _TIMER
     with _lock:
         _K.clear()
         _C.clear()
         _sample = None
+        if _TIMER is not None:
+            _TIMER.cancel()
+            _TIMER = None
+
+
+def persist(on: bool = True) -> None:
+    """Let this process write slots to disk (the brain does; a short-lived CLI only reads)."""
+    global _PERSIST, _TIMER
+    _PERSIST = on
+    if not on and _TIMER is not None:
+        _TIMER.cancel()
+        _TIMER = None
 
 
 def _digest(evs: Iterable[dict]) -> str:
@@ -163,27 +202,35 @@ def memo(spec: Spec, compute: Callable[[list[dict], Any], Any]) -> Callable:
     return run
 
 
+
 # ---- C: a fold state that takes the new events ----
 
 
 class _Slot:
-    """One fold's warm state after `n` events of `token`'s view (`prefix`: its id digest)."""
-    __slots__ = ("code", "inputs", "token", "n", "prefix", "state", "ckpts", "result")
+    """One fold's warm state after `n` events of `token`'s view (`prefix`: its id digest).
+    `snap` is what a disk slot of this state would record (None: it cannot be written now)."""
+    __slots__ = ("code", "inputs", "token", "n", "prefix", "state", "ckpts", "result",
+                 "vault", "snap", "disk_in", "wrote_key", "wrote_n", "wrote_at", "touched")
 
     def __init__(self, code, inputs):
         self.code, self.inputs, self.token, self.n, self.prefix = code, inputs, None, 0, ""
         self.state, self.result = None, None
-        self.ckpts: list[tuple[int, str, str]] = []  # (n, prefix, json of dump), oldest first
+        # (n, prefix, zlib of the json dump) oldest first; a None blob only marks a position
+        self.ckpts: list[tuple[int, str, bytes | None]] = []
+        self.vault, self.snap, self.disk_in = None, None, ""
+        self.wrote_key, self.wrote_n, self.wrote_at, self.touched = None, 0, 0.0, 0.0
 
 
 def register(spec: Spec, impl: Resumable) -> None:
     """The Resumable that `get` uses for `spec.name`."""
     _IMPLS[spec.name] = impl
+    _SPECS[spec.name] = spec
 
 
 def _advance(view, spec, impl, slot, s, a: int, refold_on_back_ref: bool) -> bool:
-    """Feed the events of spec.kinds in view.events[a:] to `s`, with a checkpoint at every
-    CKPT_EVERY positions. False: a back_ref event asks for a full refold."""
+    """Feed the events of spec.kinds in view.events[a:] to `s`, with a checkpoint every
+    CKPT_EVERY positions and a quarter of the last one's. False: a back_ref event asks for a
+    full refold."""
     evs, n = view.events, view.n
     while a < n:
         b = min(n, a + CKPT_EVERY)
@@ -193,8 +240,10 @@ def _advance(view, spec, impl, slot, s, a: int, refold_on_back_ref: bool) -> boo
                     return False
                 impl.feed(s, ev)
         a = b
-        if a - (slot.ckpts[-1][0] if slot.ckpts else 0) >= CKPT_EVERY:
-            slot.ckpts = [*slot.ckpts, (a, view.digest(a), json.dumps(impl.dump(s)))][-CKPT_KEEP:]
+        last = slot.ckpts[-1][0] if slot.ckpts else 0
+        if a - last >= max(CKPT_EVERY, last // 4):
+            blob = zlib.compress(json.dumps(impl.dump(s)).encode(), ZLEVEL)
+            slot.ckpts = [*slot.ckpts, (a, view.digest(a), blob)][-CKPT_KEEP:]
     return True
 
 
@@ -205,26 +254,29 @@ def _full(view, spec, impl, slot, ctx):
     return s
 
 
-def _resume(view, spec, impl, slot, ctx):
-    """The state at view.n from the warm state, an older checkpoint or zero."""
+def _resume(view, spec, impl, slot, ctx, vault=None):
+    """The state at view.n from the warm state, an older checkpoint, a disk slot or zero."""
     k = view.stable(slot.token) if slot.state is not None else 0
     if slot.state is not None and k >= slot.n and view.digest(slot.n) == slot.prefix:
         if _advance(view, spec, impl, slot, slot.state, slot.n, True):
             return slot.state
     elif slot.state is not None:
-        for n, prefix, dumped in reversed(slot.ckpts):
-            if n <= k and view.digest(n) == prefix:
+        for n, prefix, blob in reversed(slot.ckpts):
+            if blob is not None and n <= k and view.digest(n) == prefix:
                 slot.ckpts = [c for c in slot.ckpts if c[0] <= n]
-                s = impl.load(json.loads(dumped))
+                s = impl.load(json.loads(zlib.decompress(blob)))
                 if _advance(view, spec, impl, slot, s, n, True):
                     return s
                 break
+    if vault is not None and (s := _from_disk(view, spec, impl, slot, ctx, vault)) is not None:
+        return s
     return _full(view, spec, impl, slot, ctx)
 
 
-def get(view, spec: Spec, ctx, today: str | None = None):
+def get(view, spec: Spec, ctx, today: str | None = None, vault=None):
     """The fold's result over `view`: the K memo, or the resumable fold's warm state plus the
-    new events, or a full fold (cache off, nothing valid)."""
+    new events, or a disk slot plus the events after it (`vault` given), or a full fold (cache
+    off, nothing valid). A process that `persist`s also writes slots for `vault`."""
     if spec.name in _KFOLDS:
         return _KFOLDS[spec.name](view, ctx, today)
     impl = _IMPLS[spec.name]
@@ -241,14 +293,521 @@ def get(view, spec: Spec, ctx, today: str | None = None):
                 and slot.result[0] == today):
             out = slot.result[1]
         else:
-            s = _resume(view, spec, impl, slot, ctx)
+            s = _resume(view, spec, impl, slot, ctx, vault)
             slot.state, slot.token, slot.n = s, view.token, view.n
             slot.prefix = view.digest(view.n)
             slot.result = None  # a finish that raises must not leave the last view's result
             out = impl.finish(s, ctx, today)
             slot.result = (today, out)
+            if vault is not None and _PERSIST:
+                _note(view, spec, impl, slot, ctx, vault)
+        slot.touched = time.monotonic()
     if check:
         want = impl.finish(_full(view, spec, impl, _Slot("", ""), ctx), ctx, today)
         if out != want:
             _mismatch(f"fold {spec.name}: the resumed result differs from the full fold")
+    return out
+
+
+# ---- the disk tier (R72 §3.3, §3.4, §6) ----
+#
+# A slot is one file, `.keepfold/folds/<fold>-<latest | YYYY-MM>.json.z`: zlib over
+#   <header json> "\n" <state json>
+# The header: fmt, fold, code, ledger, inputs, n, upto [ts, id], prefix (the chained id digest at
+# n), files (the event files the state covers: path under events/ -> [terminated bytes, mtime_ns,
+# blake2b-64 of the last 64 of those bytes]), sum (blake2b-128 of the state's bytes) and written.
+# The file is untrusted when read: every field is checked before the state is used, and a file
+# that fails is deleted. JSON, never pickle.
+
+
+class _Bad(Exception):
+    """A slot file that cannot be used; the message is a fixed word (never note text)."""
+
+
+@dataclass(frozen=True)
+class _Snap:
+    n: int
+    upto: tuple[str, str]
+    prefix: str
+    ledger: str
+    files: dict
+
+
+def _dir(vault) -> Path:
+    return Path(vault.root) / ".keepfold" / "folds"
+
+
+def _h8(b: bytes) -> str:
+    return hashlib.blake2b(b, digest_size=8).hexdigest()
+
+
+def slots(vault, name: str) -> list[Path]:
+    """The slot files of fold `name`: latest first, then the month slots, newest first."""
+    d = _dir(vault)
+    try:
+        found = [p for p in d.iterdir() if p.name.startswith(name + "-")
+                 and p.name.endswith(".json.z")]
+    except OSError:
+        return []
+    latest = d / f"{name}-latest.json.z"
+    return ([latest] if latest in found else []) + sorted(
+        (p for p in found if p != latest), key=lambda p: p.name, reverse=True)
+
+
+def _ledger_now(vault) -> str:
+    return events._ledger_hex(events._ledger(events.EventLog(vault)._files(tombstone.SESSION)))
+
+
+def _manifest(view, vault) -> dict | None:
+    """The event files `view` was built from, as the parse saw them; None when any file moved on
+    since (another thread's append, an unterminated last line) or the view had conflict copies:
+    a state is then not written, the next call tries again."""
+    recs = getattr(view, "_files", None)
+    if recs is None:
+        return None
+    base, out = str(Path(vault.root) / "events"), {}
+    with events._PARSE_LOCK:
+        for path, (p, n, last) in recs.items():
+            if (p is None or p.key is None or len(p.view) != n or p.key[2] != p.length
+                    or (n and p.view[n - 1]["id"] != last)):
+                return None
+            out[os.path.relpath(path, base).replace(os.sep, "/")] = [
+                p.length, p.key[1], _h8(p.tail)]
+    return out
+
+
+def _snapshot(view, vault) -> _Snap | None:
+    if view.n == 0 or (files := _manifest(view, vault)) is None:
+        return None
+    last = view.events[view.n - 1]
+    return _Snap(view.n, (last["ts"], last["id"]), view.digest(), view.ledger, files)
+
+
+def _encode(spec: Spec, snap: _Snap, code: str, inputs: str, state: dict) -> bytes:
+    body = json.dumps(state, separators=(",", ":")).encode()
+    head = {"fmt": FMT, "fold": spec.name, "code": code, "ledger": snap.ledger, "inputs": inputs,
+            "n": snap.n, "upto": list(snap.upto), "prefix": snap.prefix, "files": snap.files,
+            "sum": hashlib.blake2b(body, digest_size=16).hexdigest(),
+            "written": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    return zlib.compress(json.dumps(head, separators=(",", ":")).encode() + b"\n" + body, ZLEVEL)
+
+
+def _unpack(raw: bytes) -> tuple[dict, bytes]:
+    d = zlib.decompressobj()
+    try:
+        out = d.decompress(raw, MAX_RAW + 1)
+    except zlib.error:
+        raise _Bad("zlib") from None
+    if len(out) > MAX_RAW or d.unconsumed_tail:
+        raise _Bad("size")
+    if not d.eof:
+        raise _Bad("torn")
+    head, nl, body = out.partition(b"\n")
+    if not nl:
+        raise _Bad("shape")
+    try:
+        h = json.loads(head)
+    except (ValueError, RecursionError):
+        raise _Bad("json") from None
+    if not isinstance(h, dict):
+        raise _Bad("shape")
+    return h, body
+
+
+def _peek(raw: bytes) -> dict | None:
+    """A slot's header alone (the first megabyte of it), unchecked."""
+    try:
+        head, nl, _ = zlib.decompressobj().decompress(raw, 1 << 20).partition(b"\n")
+        h = json.loads(head) if nl else None
+    except (zlib.error, ValueError, RecursionError):
+        return None
+    return h if isinstance(h, dict) else None
+
+
+def _pair(v) -> bool:
+    return isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v)
+
+
+def _check(h: dict, spec: Spec, code: str, ledger: str, inputs: str) -> None:
+    if h.get("fmt") != FMT or h.get("fold") != spec.name:
+        raise _Bad("fmt")
+    if h.get("code") != code:
+        raise _Bad("code")
+    if h.get("ledger") != ledger:
+        raise _Bad("ledger")
+    if h.get("inputs") != inputs:
+        raise _Bad("inputs")
+    files = h.get("files")
+    if (type(h.get("n")) is not int or h["n"] < 1 or not _pair(h.get("upto"))
+            or not isinstance(h.get("prefix"), str) or not isinstance(h.get("sum"), str)
+            or not isinstance(files, dict)
+            or not all(isinstance(k, str) and isinstance(v, list) and len(v) == 3
+                       and type(v[0]) is int and type(v[1]) is int and isinstance(v[2], str)
+                       for k, v in files.items())):
+        raise _Bad("shape")
+
+
+def _load_raw(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
+    """(header, state dict) of a slot file that passes every check; raises _Bad. None: the file
+    is gone or cannot be read (not a bad file)."""
+    try:
+        if path.stat().st_size > MAX_FILE:
+            raise _Bad("size")
+        raw = path.read_bytes()
+    except OSError:
+        return None
+    h, body = _unpack(raw)
+    _check(h, spec, code, ledger, inputs)
+    if hashlib.blake2b(body, digest_size=16).hexdigest() != h["sum"]:
+        raise _Bad("sum")
+    try:
+        state = json.loads(body)
+    except (ValueError, RecursionError):
+        raise _Bad("json") from None
+    if not isinstance(state, dict):
+        raise _Bad("state")
+    return h, state
+
+
+def _drop(path: Path, why: str) -> None:
+    log.warning("foldcache: dropped %s (%s)", path.name, why)
+    try:
+        path.unlink()
+    except OSError:
+        pass
+
+
+def _read(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
+    """`_load_raw`, with a bad file deleted."""
+    try:
+        return _load_raw(path, spec, code, ledger, inputs)
+    except _Bad as e:
+        _drop(path, str(e))
+        return None
+
+
+def _loaded(impl, path: Path, state: dict):
+    try:
+        return impl.load(state)
+    except Exception:  # noqa: BLE001  (a state that does not load is a bad file)
+        _drop(path, "load")
+        return None
+
+
+def _from_disk(view, spec, impl, slot, ctx, vault):
+    """The state at view.n from the newest disk slot that matches this view (code, ledger,
+    inputs, the id chain at its n) and whose tail it can take; None when none does."""
+    if not hasattr(impl, "disk_inputs"):
+        return None
+    code, inputs = code_hash(spec.modules), impl.disk_inputs(ctx)
+    for path in slots(vault, spec.name):
+        got = _read(path, spec, code, view.ledger, inputs)
+        if got is None:
+            continue
+        h, state = got
+        n = h["n"]
+        if n > view.n or view.digest(n) != h["prefix"]:
+            continue
+        if not impl.cold_ok([e for e in view.events[n:] if events.kind_key(e) in spec.kinds]):
+            continue
+        if (s := _loaded(impl, path, state)) is None:
+            continue
+        slot.ckpts = [(n, h["prefix"], None)]  # no dump of a state the disk already holds
+        if _advance(view, spec, impl, slot, s, n, True):
+            slot.wrote_key, slot.wrote_n = (h["prefix"], view.ledger), n
+            return s
+    return None
+
+
+# -- a new process, no view: the slot plus the event files' tails --
+
+
+def _parse_tail(path: str, data: bytes) -> list[dict]:
+    """The events of `data`, bytes of a file from a line start: the terminated lines, and a valid
+    last line without its newline (as the view reads it)."""
+    end = data.rfind(b"\n") + 1
+    out = events._parse_lines(Path(path), data[:end])
+    if data[end:].strip():
+        out += events._parse_lines(Path(path), data[end:], quiet=True)
+    return out
+
+
+def _tail(vault, h: dict) -> list[dict] | None:
+    """The events written since the slot `h` was made, read from the event files' manifest
+    offsets, sorted; None when the files changed in any other way (a file gone, shrunk or
+    rewritten at its end, a conflict copy, an event at or before the slot's last) or cannot be
+    read: the slot is then not usable."""
+    man, upto = h["files"], tuple(h["upto"])
+    base = Path(vault.root) / "events"
+    seen, out = set(), []
+    months = sorted(m.path for y in events._scan(base) if y.is_dir()
+                    for m in events._scan(y.path) if m.is_dir())
+    try:
+        for i, month in enumerate(months):
+            hot = i >= len(months) - 2  # the newest two months are statted afresh, as _files does
+            for f in events._scan(month):
+                if not f.name.endswith(".jsonl"):
+                    continue
+                rel = os.path.relpath(f.path, base).replace(os.sep, "/")
+                st = os.stat(f.path) if hot else f.stat()
+                m = man.get(rel)
+                if m is None:
+                    if not events.SESSION_RE.fullmatch(os.path.splitext(f.name)[0]):
+                        return None  # a sync tool's conflict copy: merged by id, not by tail
+                    with open(f.path, "rb") as fh:
+                        out += _parse_tail(f.path, fh.read())
+                    continue
+                seen.add(rel)
+                length, mtime, th = m
+                if st.st_size == length and st.st_mtime_ns == mtime:
+                    continue
+                if st.st_size < length:
+                    return None
+                start = max(0, length - 64)
+                with open(f.path, "rb") as fh:
+                    fh.seek(start)
+                    data = fh.read()
+                if len(data) < length - start or _h8(data[:length - start]) != th:
+                    return None
+                out += _parse_tail(f.path, data[length - start:])
+    except OSError:
+        return None
+    if seen != man.keys():
+        return None
+    if any((e["ts"], e["id"]) <= upto for e in out):
+        return None  # a late older event: it sorts inside what the state folded
+    out.sort(key=lambda e: (e["ts"], e["id"]))
+    return out
+
+
+def cold(vault, spec: Spec, ctx, today: str | None = None):
+    """The fold's result from a disk slot and the event files' tails, without building the view
+    (a million-event log takes tens of seconds to parse); None when no slot is usable or this
+    process already holds the state warm. `ctx` needs no view. The first full view this process
+    builds checks the slot's id chain again (`_from_disk`)."""
+    impl = _IMPLS.get(spec.name)
+    if not enabled() or impl is None or not hasattr(impl, "disk_inputs"):
+        return None
+    with _lock:
+        if (held := _C.get(spec.name)) is not None and held.state is not None:
+            return None
+    if not (found := slots(vault, spec.name)):
+        return None
+    tomb = events._ledger(events.EventLog(vault)._files(tombstone.SESSION))
+    ledger, code, inputs = events._ledger_hex(tomb), code_hash(spec.modules), impl.disk_inputs(ctx)
+    for path in found:
+        got = _read(path, spec, code, ledger, inputs)
+        if got is None:
+            continue
+        h, state = got
+        tail = _tail(vault, h)
+        if tail is None:
+            continue
+        tail = [e for e in ([tomb.event(e) for e in tail] if tomb else tail)
+                if events.kind_key(e) in spec.kinds]
+        if not impl.cold_ok(tail) or (s := _loaded(impl, path, state)) is None:
+            continue
+        for e in tail:
+            if impl.back_ref(s, e):
+                break
+            impl.feed(s, e)
+        else:
+            return impl.finish(s, ctx, today)
+    return None
+
+
+# -- writing --
+
+
+def _dirty(slot: _Slot) -> bool:
+    return (slot.vault is not None and slot.snap is not None
+            and (slot.snap.prefix, slot.snap.ledger) != slot.wrote_key)
+
+
+def _note(view, spec, impl, slot, ctx, vault) -> None:
+    """After the state advanced: record what a slot of it would hold, and write it when the
+    policy says so (a tail of TAIL_MIN events or more, at most one write per WRITE_GAP_S), else
+    leave it to the idle timer and `flush`. Never raises: a cache must not fail a call."""
+    try:
+        if not hasattr(impl, "disk_inputs"):
+            return
+        slot.vault, slot.disk_in = vault, impl.disk_inputs(ctx)
+        slot.snap = _snapshot(view, vault)
+        if not _dirty(slot):
+            return
+        if (slot.snap.n - slot.wrote_n >= TAIL_MIN
+                and time.monotonic() - slot.wrote_at >= WRITE_GAP_S):
+            _write(spec, impl, slot, sync=False)
+        else:
+            _arm()
+    except Exception as e:  # noqa: BLE001
+        _warn_write(e)
+
+
+def _warn_write(e: Exception) -> None:
+    global _WARNED_WRITE
+    if not _WARNED_WRITE:
+        _WARNED_WRITE = True
+        log.warning("foldcache: a slot could not be written (%s); folds run in memory",
+                    type(e).__name__)
+
+
+def _write(spec, impl, slot, sync: bool) -> None:
+    """Dump the state now (the caller holds `_lock`: later calls change it), then compress and
+    write on a thread, or here when `sync`."""
+    global _WRITER
+    if not sync and _WRITER is not None and _WRITER.is_alive():
+        return
+    slot.wrote_at = time.monotonic()
+    job = (spec, slot.snap, slot.vault, slot.code, slot.disk_in, impl.dump(slot.state), slot)
+    if sync:
+        _commit(*job)
+    else:
+        _WRITER = threading.Thread(target=_commit, args=job, daemon=True, name="keepfold-folds")
+        _WRITER.start()
+
+
+def _commit(spec, snap, vault, code, inputs, state, slot) -> None:
+    try:
+        blob = _encode(spec, snap, code, inputs, state)
+        with _WRITE:
+            d = _dir(vault)
+            d.mkdir(parents=True, exist_ok=True)
+            latest = d / f"{spec.name}-latest.json.z"
+            _rotate(d, spec.name, latest, snap, code)
+            if atomic.replace(latest, blob, fsync=False,
+                              guard=lambda: _ledger_now(vault) == snap.ledger):
+                slot.wrote_key, slot.wrote_n = (snap.prefix, snap.ledger), snap.n
+                _prune(d, spec.name)
+    except Exception as e:  # noqa: BLE001
+        _warn_write(e)
+
+
+def _rotate(d: Path, name: str, latest: Path, snap: _Snap, code: str) -> None:
+    """The old `latest`, when this write starts a later month, becomes its month's slot: the
+    state a late event in this month can still restart from, at the cost of a file copy."""
+    try:
+        old = latest.read_bytes()
+    except OSError:
+        return
+    h = _peek(old)
+    if not h or h.get("code") != code or h.get("ledger") != snap.ledger or not _pair(h.get("upto")):
+        return
+    month = h["upto"][0][:7]
+    if len(month) == 7 and month < snap.upto[0][:7] and month[:4].isdigit() and month[5:].isdigit():
+        atomic.replace(d / f"{name}-{month}.json.z", old, fsync=False)
+
+
+def _prune(d: Path, name: str) -> None:
+    months = sorted((p for p in d.glob(f"{name}-????-??.json.z")), key=lambda p: p.name,
+                    reverse=True)
+    for p in months[MONTHS:]:
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def _arm() -> None:
+    global _TIMER
+    if _TIMER is not None and _TIMER.is_alive():
+        return
+    _TIMER = threading.Timer(IDLE_S, _tick)
+    _TIMER.daemon = True
+    _TIMER.start()
+
+
+def _tick() -> None:
+    """The idle timer: write each dirty state that nothing has called for IDLE_S; look again
+    later at one that was called more recently."""
+    global _TIMER
+    again = False
+    with _lock:
+        _TIMER = None
+        now = time.monotonic()
+        for name, slot in list(_C.items()):
+            if not _dirty(slot) or name not in _SPECS:
+                continue
+            if now - slot.touched >= IDLE_S:
+                try:
+                    _write(_SPECS[name], _IMPLS[name], slot, sync=True)
+                except Exception as e:  # noqa: BLE001
+                    _warn_write(e)
+            else:
+                again = True
+    if again:
+        _arm()
+
+
+def flush() -> int:
+    """Write every dirty state now (the brain's shutdown); the count written. Waits for a
+    write that is running."""
+    n = 0
+    with _lock:
+        for name, slot in list(_C.items()):
+            if _dirty(slot) and name in _SPECS:
+                try:
+                    _write(_SPECS[name], _IMPLS[name], slot, sync=True)
+                    n += 1
+                except Exception as e:  # noqa: BLE001
+                    _warn_write(e)
+    if (w := _WRITER) is not None:
+        w.join()
+    return n
+
+
+def drop(vault) -> int:
+    """A forget: every slot file of the vault deleted (a slot holds question and concept text,
+    and is a cache, so it is not scrubbed), and the warm state dropped. The number of files."""
+    clear()
+    n = 0
+    with _WRITE:
+        try:
+            for p in _dir(vault).iterdir():
+                try:
+                    p.unlink()
+                    n += 1
+                except OSError:
+                    pass
+        except OSError:
+            pass
+    return n
+
+
+def audit(vault, spec: Spec, ctx, today: str | None = None, limit: int = 200_000):
+    """For `keepfold doctor`, read-only: (file, verdict, detail) per slot of the fold. Verdicts:
+    ok (resumed from it, the result equals a full fold's), stale (not for this log, code or
+    inputs: it is dropped at the next use), corrupt, differs (the resumed result is not the
+    full fold's: a bug) and skipped (the log is over `limit` events: no full fold here)."""
+    impl = _IMPLS[spec.name]
+    view = ctx.view
+    code, inputs = code_hash(spec.modules), impl.disk_inputs(ctx)
+    out = []
+    for path in slots(vault, spec.name):
+        try:
+            got = _load_raw(path, spec, code, view.ledger, inputs)
+        except _Bad as e:
+            out.append((path.name, "stale" if str(e) in ("code", "ledger", "inputs")
+                        else "corrupt", str(e)))
+            continue
+        if got is None:
+            continue
+        h, state = got
+        n = h["n"]
+        tail = [e for e in view.events[n:] if events.kind_key(e) in spec.kinds] \
+            if n <= view.n else None
+        if tail is None or view.digest(n) != h["prefix"] or not impl.cold_ok(tail):
+            out.append((path.name, "stale", "log"))
+        elif view.n > limit:
+            out.append((path.name, "skipped", f"{view.n} events"))
+        else:
+            try:
+                s = impl.load(state)
+                ok = _advance(view, spec, impl, _Slot("", ""), s, n, True)
+            except Exception:  # noqa: BLE001
+                out.append((path.name, "corrupt", "load"))
+                continue
+            want = impl.finish(_full(view, spec, impl, _Slot("", ""), ctx), ctx, today)
+            same = ok and impl.finish(s, ctx, today) == want
+            out.append((path.name, "ok" if same else "differs", ""))
     return out
