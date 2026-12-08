@@ -118,10 +118,13 @@ def _num(x: Any) -> float:
     """A chunk or line number; anything else sorts last."""
     if isinstance(x, bool):
         return float("inf")
-    if isinstance(x, int | float):
-        return float(x)
-    if isinstance(x, str) and x.strip().isdigit():
-        return float(x.strip())
+    try:  # 10**400 overflows; "²" passes isdigit but not float
+        if isinstance(x, int | float):
+            return float(x)
+        if isinstance(x, str) and x.strip().isdigit():
+            return float(x.strip())
+    except (ValueError, OverflowError):
+        pass
     return float("inf")
 
 
@@ -148,7 +151,8 @@ def _tags(*parts: Any) -> list[str]:
 def _open_regular(src: Path) -> int | None:
     """A read-only descriptor of a regular file (never through a symlink), else None."""
     try:
-        if not stat.S_ISREG(src.lstat().st_mode):  # a symlink, FIFO or device
+        seen = src.lstat()
+        if not stat.S_ISREG(seen.st_mode):  # a symlink, FIFO or device
             return None
     except OSError:
         return None
@@ -159,8 +163,9 @@ def _open_regular(src: Path) -> int | None:
     except OSError:
         return None
     try:
-        if stat.S_ISREG(os.fstat(fd).st_mode):
-            return fd
+        got = os.fstat(fd)  # the file the lstat saw: Windows has no O_NOFOLLOW, and a swap to
+        if stat.S_ISREG(got.st_mode) and (got.st_dev, got.st_ino) == (seen.st_dev, seen.st_ino):
+            return fd  # another regular file passes O_NOFOLLOW anywhere
     except OSError:
         pass
     os.close(fd)
@@ -197,6 +202,11 @@ def _harden(con: sqlite3.Connection) -> None:
                    "trusted_schema = OFF"):
         con.execute("PRAGMA " + pragma)
     con.text_factory = lambda b: b.decode("utf-8", "replace")
+    _steps(con)
+
+
+def _steps(con: sqlite3.Connection) -> None:
+    """A fresh STEPS budget for the next query."""
     left = [STEPS]
 
     def tick() -> int:
@@ -207,10 +217,18 @@ def _harden(con: sqlite3.Connection) -> None:
 
 
 def _fetch(con: sqlite3.Connection, sql: str, args: tuple = ()) -> tuple[list[tuple], bool]:
-    """Plain rows, capped at MAX_ROWS (True when it was cut)."""
-    cur = con.execute(sql, args)
-    rows = cur.fetchmany(MAX_ROWS + 1)
-    return rows[:MAX_ROWS], len(rows) > MAX_ROWS
+    """Plain rows, one at a time, capped at MAX_ROWS rows and MAX_TOTAL characters of text
+    (True when it was cut): a join over keyless tables can repeat one big cell far more times
+    than the file holds it."""
+    _steps(con)
+    rows: list[tuple] = []
+    left = memrec.MAX_TOTAL  # read at call time: the props suite patches it
+    for row in con.execute(sql, args):
+        left -= sum(len(c) for c in row if isinstance(c, str | bytes))
+        if len(rows) == MAX_ROWS or left < 0:
+            return rows, True
+        rows.append(row)
+    return rows, False
 
 
 def _kind(con: sqlite3.Connection) -> str | None:
@@ -499,7 +517,8 @@ def _fact_line(pred: str, obj: str, t: tuple) -> str:
     return line + (f" (since {day})" if _when(t[4]) is not None and (day := _day(t[4])) else "")
 
 
-def _triples(data: Any, sid_of: dict[str, str], wing_of: dict[str, str]) -> Items:
+def _triples(data: Any, sid_of: dict[str, str], wing_of: dict[str, str],
+             stats: Counter[str]) -> Items:
     ents, trips = data
     users = {i for i, (name, typ) in ents.items()
              if typ.strip().lower() in USER_TYPES or name.strip().lower() in USER_NAMES}
@@ -546,10 +565,13 @@ def _triples(data: Any, sid_of: dict[str, str], wing_of: dict[str, str]) -> Item
     _supersede(by_pred, out)
     for subj, (i, n) in slot.items():
         name, typ = ents[subj]
+        text = "\n".join(folded[subj])
+        if len(text) > MAX_TEXT:
+            stats["cut"] += 1
         out[i] = (n, {
             "kind": "page", "source_tool": TOOL, "source_id": f"mempalace-entity-{subj}",
             "title": f"MemPalace facts: {name.strip()}".strip(), "kind_hint": "summary",
-            "origin": "ai", "text": "\n".join(folded[subj])[:MAX_TEXT],
+            "origin": "ai", "text": text[:MAX_TEXT],
             "tags": _tags("" if typ.strip().lower() == "unknown" else typ)})
     return out
 
@@ -619,7 +641,7 @@ def _load(path: str | Path) -> Loaded:
     if graph is not None:
         if graph.kind != "kg" and not graph.reason:
             graph.reason = "not a palace"
-        triples = _fail(graph) + (_triples(graph.data, sid_of, wing_of)
+        triples = _fail(graph) + (_triples(graph.data, sid_of, wing_of, out.stats)
                                   if graph.data is not None else [])
         out.stats["truncated"] |= graph.cut
         out.version = out.version or graph.kind

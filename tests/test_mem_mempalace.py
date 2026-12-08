@@ -858,3 +858,63 @@ def test_a_byte_flipped_fixture_never_raises(at: int, val: int) -> None:
 
 # keep the imports the helper tests above rely on explicit
 _ = (exact, did)
+
+
+# ---- lead review fixes (Qoder chunk reviews, verified) ----
+
+def test_a_chunk_number_that_float_rejects_sorts_last_and_never_raises(tmp_path: Path) -> None:
+    rows = [(i, t, json.dumps(convo("/f", n, 3))) for i, t, n in
+            (("a", "zero", 0), ("b", "sup", "\u00b2"), ("c", "huge", 10 ** 400))]
+    exact(tmp_path / "p" / "sqlite_exact.sqlite3", rows, [])
+    (rec,), rep = load(tmp_path / "p")
+    assert rec.text == "zero\n\nsup\n\nhuge"  # both bad numbers sort last, in id order
+    balanced(rep)
+
+
+def test_rows_a_join_repeats_past_the_budget_truncate_the_import(
+        tmp_path: Path, monkeypatch) -> None:
+    db = tmp_path / "chroma.sqlite3"
+    con = sqlite3.connect(db)  # a hostile schema: embeddings with no key, so one row joins 400x
+    con.executescript(
+        "CREATE TABLE collections (id TEXT, name TEXT);"
+        "CREATE TABLE segments (id TEXT, type TEXT, scope TEXT, collection TEXT);"
+        "CREATE TABLE embeddings (id INTEGER, segment_id TEXT, embedding_id TEXT);"
+        "CREATE TABLE embedding_metadata (id INTEGER, key TEXT, string_value TEXT, "
+        "int_value INTEGER, float_value REAL, bool_value INTEGER);"
+        "INSERT INTO collections VALUES ('c', 'mempalace_drawers');"
+        "INSERT INTO segments VALUES ('s', 't', 'METADATA', 'c');")
+    con.executemany("INSERT INTO embeddings VALUES (1, 's', 'e1')", [()] * 400)
+    con.execute("INSERT INTO embedding_metadata VALUES (1, 'chroma:document', ?, NULL, NULL, "
+                "NULL)", ("x" * 10_000,))
+    con.commit()
+    con.close()
+    assert db.stat().st_size < 1_000_000
+    monkeypatch.setattr(memrec, "MAX_TOTAL", 1_000_000)  # 400 x 10,000 characters is 4x this
+    recs, rep = load(db)
+    assert recs == [] and rep.truncated
+
+
+def test_a_file_swapped_between_the_check_and_the_open_is_refused(
+        tmp_path: Path, monkeypatch) -> None:
+    p = palace(tmp_path, [("a", "hello", convo("/f", 0, 1))])
+    db, other = p / "chroma.sqlite3", tmp_path / "other.sqlite3"
+    shutil.copy(db, other)
+    real, done = os.open, []
+
+    def swap(path: Any, flags: int, *rest: Any) -> int:
+        if Path(path) == db and not done:
+            done.append(1)
+            os.replace(other, db)  # another file now sits where the checked one was
+        return real(path, flags, *rest)
+
+    monkeypatch.setattr(mem_mempalace.os, "open", swap)
+    recs, rep = load(p)
+    assert done and recs == [] and rep.reasons["not a regular file"] == 1
+
+
+def test_an_entity_page_cut_at_200000_characters_is_counted(tmp_path: Path) -> None:
+    ents = [("x", "x", "concept"), ("o1", "a" * 199_990, "concept"), ("o2", "b", "concept")]
+    p = kg_file(tmp_path, ents, [tri("t1", "x", "has", "o1"), tri("t2", "x", "has", "o2")])
+    (rec,), _ = load(p)
+    assert len(rec.text) == 200_000
+    assert mem_mempalace.manifest(p)["counts"]["cut"] == 1
