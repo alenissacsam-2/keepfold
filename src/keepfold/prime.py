@@ -28,6 +28,7 @@ from keepfold.vault import (
     VaultError,
     invalid,
     is_private,
+    read_notes,
     scan_secrets,
 )
 
@@ -254,7 +255,7 @@ def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = No
     older than its page's half-life (claims.half_lived) is (ask) too; none without it."""
     out = {}
     every = claims.rows(vault)
-    hidden = {n.id for n in vault.iter_notes("me") if is_private(n)} if any(
+    hidden = {n.id for n in read_notes(vault, "me") if is_private(n)} if any(
         r["status"] == "past" and r["page"] in cascade.PAGES for r in every) else set()
     stale = cascade.goal_lines(every, hidden)
     rows = claims.tiers(vault, events) if rows is None else rows
@@ -291,7 +292,7 @@ def held(vault: Vault, events, today: str, rows: list[dict] | None = None) -> se
     pairs, _ = claims.recorded_pairs(events)
     if not pairs:
         return out
-    hidden = {n.id for n in vault.iter_notes("me") if is_private(n)}
+    hidden = {n.id for n in read_notes(vault, "me") if is_private(n)}
     lines = [r for r in claims.rows(vault) if claims.is_live(r, today) and r["page"] not in hidden]
     live = {(r["page"], r["id"]) for r in lines}
     waiting = [(old, new, why, rule) for old, new, why, rule in pairs.values()
