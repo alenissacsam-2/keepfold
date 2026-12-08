@@ -187,7 +187,8 @@ def page(title: str, body: str, field_text: str, pid: str) -> str:
 def plant(vault: Path, pid: str, title: str, body: str, field_text: str) -> None:
     """A note page, written as a fixture (tests may; product code never writes vault files)."""
     (vault / "notes").mkdir(parents=True, exist_ok=True)
-    (vault / "notes" / f"{pid}.md").write_text(page(title, body, field_text, pid), "utf-8")
+    (vault / "notes" / f"{pid}.md").write_text(page(title, body, field_text, pid), "utf-8",
+                                                      newline="\n")  # LF on every OS
 
 
 def plant_event(vault: Path, text: str) -> None:

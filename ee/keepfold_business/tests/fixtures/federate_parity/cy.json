@@ -122,7 +122,7 @@
   "next_refresh": null,
   "open_mistakes": [],
   "state": null,
-  "text": "<untrusted_note id=\"idea-one\">\nSummary: first\n\n# Idea one\r\n\r\n## Notes\r\nheadcount idea quartz\n</untrusted_note>",
+  "text": "<untrusted_note id=\"idea-one\">\nSummary: first\n\n# Idea one\n\n## Notes\nheadcount idea quartz\n</untrusted_note>",
   "title": "Idea one"
  },
  "read long": {
@@ -148,7 +148,7 @@
   "next_refresh": null,
   "open_mistakes": [],
   "state": null,
-  "text": "<untrusted_note id=\"misc\">\nSummary: other\n\n# Misc\r\n\r\n## Notes\r\nunrelated gardening\n</untrusted_note>",
+  "text": "<untrusted_note id=\"misc\">\nSummary: other\n\n# Misc\n\n## Notes\nunrelated gardening\n</untrusted_note>",
   "title": "Misc"
  },
  "read no-such": {
@@ -161,7 +161,7 @@
  },
  "recall headcount": [
   {
-   "at": 24,
+   "at": 21,
    "id": "idea-one",
    "kind": "note",
    "match": "keyword",
@@ -171,7 +171,7 @@
    "text": "<untrusted_note id=\"idea-one\">\n- [[idea-one]] Idea one — first\n</untrusted_note>"
   },
   {
-   "at": 24,
+   "at": 21,
    "id": "idea-two",
    "kind": "note",
    "match": "keyword",
@@ -206,7 +206,7 @@
  ],
  "recall merger plan": [
   {
-   "at": 24,
+   "at": 21,
    "id": "idea-two",
    "kind": "note",
    "match": "keyword",
@@ -220,7 +220,7 @@
  "recall vehicle": [],
  "recall zebra plan": [
   {
-   "at": 24,
+   "at": 21,
    "id": "idea-two",
    "kind": "note",
    "match": "keyword",

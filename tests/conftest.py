@@ -567,7 +567,7 @@ def note(root, rel, front, body):
     """Write root/rel as a page with front matter `front` (YAML lines) and `body`."""
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(f"---\n{front}---\n{body}\n", encoding="utf-8")
+    p.write_text(f"---\n{front}---\n{body}\n", encoding="utf-8", newline="\n")  # LF on every OS
     return p
 
 def write_snapshot(vault, catalog=None) -> None:

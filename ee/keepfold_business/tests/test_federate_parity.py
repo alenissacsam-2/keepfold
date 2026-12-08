@@ -57,7 +57,7 @@ def _world(w, monkeypatch):
     plant(w.hr, "hr-child", "Child", "child body", "kid")
     page = w.hr / "notes" / "hr-child.md"
     page.write_text(page.read_text("utf-8").replace(
-        'kind: "note"', 'kind: "note"\nparent: "hr-budget"'), "utf-8")
+        'kind: "note"', 'kind: "note"\nparent: "hr-budget"'), "utf-8", newline="\n")
     plant(w.hr, "long", "Long", "\n".join(f"line {i} " + "word " * 12 for i in range(60)), "l")
     plant(w.hr, "cars", "Cars", "automobile garage", "about cars")
     plant(w.eng, "cooking", "Cooking", "pasta in the kitchen", "b")

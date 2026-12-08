@@ -133,7 +133,7 @@ def _page(root: Path, rel: str, fields: dict, body: str) -> None:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     fm = "".join(f"{k}: {json.dumps(v, ensure_ascii=False)}\n" for k, v in fields.items() if v)
-    p.write_text(f"---\n{fm}---\n{body}\n", encoding="utf-8")
+    p.write_text(f"---\n{fm}---\n{body}\n", encoding="utf-8", newline="\n")  # LF on every OS
 
 
 def make_vault(root: Path, docs: list[dict]) -> Index:
