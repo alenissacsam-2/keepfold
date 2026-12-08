@@ -613,7 +613,7 @@ def _texts(rec: dict) -> list[str]:
     return list(itertools.islice(lines, LINES))
 
 
-@functools.lru_cache(maxsize=2048)  # a proposal's text is split once, however many proposes see it
+@functools.lru_cache(maxsize=256)  # bounds memory (texts reach 20k chars); covers 200 rivals
 def _plain_lines(text: str) -> tuple[str, ...]:
     return tuple(s for ln in text.splitlines() if (s := _plain(ln)))
 
