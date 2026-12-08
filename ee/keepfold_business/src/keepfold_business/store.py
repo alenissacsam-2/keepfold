@@ -94,6 +94,10 @@ CREATE INDEX IF NOT EXISTS conn_ids_user ON conn_ids(user_id);
 CREATE TABLE IF NOT EXISTS conn_suppress (
   cid TEXT NOT NULL REFERENCES connectors(id), hash TEXT NOT NULL, at TEXT NOT NULL,
   PRIMARY KEY (cid, hash));
+CREATE TABLE IF NOT EXISTS scim_tokens (
+  id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL, created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL, expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT,
+  revoked_by TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE status != 'deleted';
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON web_sessions(user_id);
@@ -131,6 +135,11 @@ class Store:
                 if "resource" not in {r[1] for r in con.execute("PRAGMA table_info(tokens)")}:
                     try:  # a team.db from before oauth.py: the audience of an app's token
                         con.execute("ALTER TABLE tokens ADD COLUMN resource TEXT")
+                    except sqlite3.OperationalError:
+                        pass  # another process added it first
+                if "external_id" not in {r[1] for r in con.execute("PRAGMA table_info(users)")}:
+                    try:  # SCIM (scim.py): the identity provider's id for the user
+                        con.execute("ALTER TABLE users ADD COLUMN external_id TEXT")
                     except sqlite3.OperationalError:
                         pass  # another process added it first
                 have = {r[1] for r in con.execute("PRAGMA table_info(spaces)")}
@@ -269,6 +278,19 @@ class Store:
                     con.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,))
         return True
 
+    def users_update(self, user_id: str, **fields) -> bool:
+        """Set a user's `email`, `name` and/or `external_id` (SCIM). ValueError when the email is
+        taken by another live user; False: no such user."""
+        if not fields or set(fields) - {"email", "name", "external_id"}:
+            raise ValueError("a user's email, name and external_id can change here")
+        sets = ", ".join(f"{k}=?" for k in fields)
+        try:
+            with self.tx(bump=True) as con:
+                return con.execute(f"UPDATE users SET {sets} WHERE id=?",
+                                   (*fields.values(), user_id)).rowcount > 0
+        except sqlite3.IntegrityError as e:
+            raise ValueError("a user with that email exists") from e
+
     def users_delete(self, user_id: str) -> bool:
         """Mark a user deleted: the row and id stay, so the id is never given out again."""
         return self.users_set(user_id, status="deleted")
@@ -374,6 +396,35 @@ class Store:
             con.executemany("UPDATE tokens SET revoked_at=?, revoked_by=? WHERE id=?",
                             [(now(), by, i) for i in ids])
         return ids
+
+    # ---- SCIM tokens (scim.py): their own table, so no member route can ever accept one ---------
+
+    def scim_tokens_add(self, token_id: str, hash_: str, label: str, created_by: str,
+                        expires_at: str) -> None:
+        with self.tx() as con:
+            con.execute("INSERT INTO scim_tokens (id, hash, label, created_at, created_by, "
+                        "expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (token_id, hash_, label, now(), created_by, expires_at))
+
+    def scim_tokens_check(self, hash_: str) -> dict | None:
+        """The SCIM token row with the kill switch, in one read."""
+        return self._one("SELECT t.*, (SELECT value FROM settings WHERE key='kill') AS kill "
+                         "FROM scim_tokens t WHERE t.hash=?", hash_)
+
+    def scim_tokens_used(self, token_id: str) -> None:
+        with self.tx() as con:
+            con.execute("UPDATE scim_tokens SET last_used_at=? WHERE id=?", (now(), token_id))
+
+    def scim_tokens_list(self) -> list[dict]:
+        """SCIM tokens (never their hashes), newest first."""
+        return self._all("SELECT id, label, created_at, created_by, expires_at, last_used_at, "
+                         "revoked_at, revoked_by FROM scim_tokens "
+                         "ORDER BY created_at DESC, id DESC")
+
+    def scim_tokens_revoke(self, token_id: str, by: str) -> bool:
+        with self.tx() as con:
+            return con.execute("UPDATE scim_tokens SET revoked_at=?, revoked_by=? WHERE id=? AND "
+                               "revoked_at IS NULL", (now(), by, token_id)).rowcount > 0
 
     # ---- share links (share.py): a hash, never the token --------------------------------------
 
@@ -563,6 +614,18 @@ class Store:
             r["member_ids"] = [m["user_id"] for m in mem if m["group_id"] == r["id"]]
             r["members"] = len(r["member_ids"])
         return rows
+
+    def groups_rename(self, gid: str, name: str) -> bool:
+        """Rename a live group (SCIM). ValueError for a bad or taken name; False: no such group."""
+        name = name.strip() if isinstance(name, str) else ""
+        if not 1 <= len(name) <= 80 or not name.isprintable():
+            raise ValueError("a group name is 1-80 printable characters")
+        try:
+            with self.tx() as con:
+                return con.execute("UPDATE groups SET name=? WHERE id=? AND deleted_at IS NULL",
+                                   (name, gid)).rowcount > 0
+        except sqlite3.IntegrityError as e:
+            raise ValueError("a live group has that name") from e
 
     def groups_delete(self, gid: str) -> tuple[int, int] | None:
         """Soft-delete a live group; its grants and memberships go in the same transaction.

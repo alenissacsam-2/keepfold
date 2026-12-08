@@ -43,6 +43,7 @@ from keepfold_business import (
     policy,
     queue,
     rootbackup,
+    scim,
     spaces,
     tls,
     tokens,
@@ -344,6 +345,25 @@ def _kill(request, p, view, body):
     return r
 
 
+# ---- SCIM tokens (scim.py): valid on /scim/v2 only ---------------------------------------------
+
+def _scim_tokens(request, p, view, body):
+    return {"tokens": [token_row(t) for t in store(request).scim_tokens_list()],
+            "url": str(request.base_url).rstrip("/") + scim.BASE}
+
+
+def _scim_token_new(request, p, view, body):
+    days = body.get("days", scim.TTL_DAYS)
+    tid, raw = scim.issue(store(request), text(body, "label", 40), days, by=p.user_id, via="web")
+    return {"id": tid, "code": raw, "url": str(request.base_url).rstrip("/") + scim.BASE}
+
+
+def _scim_token_revoke(request, p, view, body):
+    if not scim.revoke(store(request), text(body, "id"), by=p.user_id, via="web"):
+        raise Refuse(404, "unknown_id")
+    return {"ok": True}
+
+
 # ---- audit -----------------------------------------------------------------------------------
 
 def _filters(request) -> dict:
@@ -543,7 +563,10 @@ def routes() -> list:
              ("grants", po, _grant),
              ("grants/remove", po, _ungrant), ("policy", g, _policy), ("policy", po, _policy_set),
              ("tokens", g, _tokens),
-             ("tokens/revoke", po, _token_revoke), ("kill", po, _kill), ("audit", g, _audit),
+             ("tokens/revoke", po, _token_revoke), ("scim/tokens", g, _scim_tokens),
+             ("scim/tokens/new", po, _scim_token_new),
+             ("scim/tokens/revoke", po, _scim_token_revoke), ("kill", po, _kill),
+             ("audit", g, _audit),
              ("audit/verify", g, _audit_verify), ("audit/export", po, _audit_export),
              ("exports", g, _exports), ("forget", po, _forget), ("license", g, _license),
              ("license", po, _license_install), ("settings", g, _settings), ("status", g, _status),

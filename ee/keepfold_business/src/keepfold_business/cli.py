@@ -175,6 +175,7 @@ _passthrough("groups", "groups", "Make groups, set their members, map them to si
              "groups (task R73).")
 _passthrough("connector", "conn", "Add, list, enable, disable and remove connectors, and set "
              "their credentials (task R45).")
+_passthrough("scim", "scim", "SCIM provisioning: issue, list and revoke SCIM tokens (task R22).")
 _passthrough("token", "tokens", "Issue, list and revoke member tokens (task B2).")
 _passthrough("kill", "tokens", "The kill switch: refuse every token at once (task B2).")
 _passthrough("audit", "audit", "Verify, export and list the audit chain (task B5).")
