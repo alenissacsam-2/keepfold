@@ -14,6 +14,7 @@ from keepfold.textnorm import normalize_for_search
 _LIST = """
 radio: रेडियो रेडिओ റേഡിയോ
 phone: फोन फ़ोन ഫോൺ
+gym: जिम ജിം
 mobile: मोबाइल मोबाईल മൊബൈൽ
 computer: कंप्यूटर कम्प्यूटर कंप्यूटर കമ്പ്യൂട്ടർ
 laptop: लैपटॉप लैपटाप ലാപ്ടോപ്പ്

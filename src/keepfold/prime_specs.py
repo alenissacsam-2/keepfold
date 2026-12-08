@@ -9,6 +9,7 @@ from __future__ import annotations
 from keepfold import claims, foldcache, prime, review
 
 _MODULES = ("keepfold.prime", "keepfold.review", "keepfold.claims", "keepfold.xray",
+            "keepfold.implicit", "keepfold.translit",
             "keepfold.vault_format")
 _KINDS = frozenset({"change", "log:reconfirm", "void"})  # tiers' kinds, which hold the rest's
 

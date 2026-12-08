@@ -594,7 +594,7 @@ def late_relay(r: dict) -> bool:
 
 def act_grade(row: dict, label: str) -> bool:
     """May this claim row be said as the user: an act-grade tier, not served as (ask)."""
-    return row["tier"] in ACT_TIERS and label != " (ask)"
+    return row["tier"] in ACT_TIERS and not label.endswith(" (ask)")
 
 
 def tiers(vault, events, log=None, today: str | None = None) -> list[dict]:

@@ -378,8 +378,10 @@ class PrimeTools:
         served = self._served_claims(events)
         allowed = share.allowed(self.vault, audience) - self._withheld()
         mine, card, asks, other, withheld = [], [], [], 0, 0
-        for i, r in enumerate(claims.tiers(self.vault, events)):
-            if claims.expired(r["text"], local_day(now)):  # agenda 4: past its own until day
+        every = claims.tiers(self.vault, events)
+        replaced = prime.implicit_fold(self.vault, events, every)[0]  # S07: a replaced value
+        for i, r in enumerate(every):
+            if claims.expired(r["text"], local_day(now)) or r["id"] in replaced:  # agenda 4
                 continue
             if r["page"] == "voice":
                 if r["section"].lower() not in tags:
@@ -388,7 +390,7 @@ class PrimeTools:
                 withheld += 1
                 continue
             label, score = served.get((r["page"], r["section"], r["text"]), ("", 0.5))
-            if label == " (ask)":
+            if label.endswith(" (ask)"):
                 asks.append((-score, -i, r["text"]))
             if not claims.act_grade(r, label):
                 other += r["page"] != "voice"

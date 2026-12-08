@@ -1903,6 +1903,16 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
                  keep)
 
 
+def _own_pages(index: Index, query: str) -> set[str]:
+    """implicit.own_pages over the vault, for a first-person query: a note about someone else
+    ("Arjun lives near Hinjewadi now") never outranks the user's own claim that answers it."""
+    from keepfold import implicit
+
+    private = index._private  # own `private: true`, a private parent, what this view withholds
+    return {i for i in implicit.own_pages(index.vault, query)
+            if i in index._notes and i not in private}
+
+
 def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           chats: bool = False, quiet: dict[str, float] | None = None,
           explain: dict | None = None, save: bool = True, near: bool = False,
@@ -1962,6 +1972,12 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     now, older = is_current(query), older_versions(index)
     score = {i: sc * w for i, sc in score.items()
              if (keep is None or keep(i)) and (w := _weight(index, i, chats, quiet, now, older))}
+    if own := _own_pages(index, query):  # the user's own line that answers the question leads
+        top = max(score.values(), default=0.0)
+        score = {i: s + top if i in own else s for i, s in score.items()} | {
+            i: top or 1.0 for i in own if i not in score and (keep is None or keep(i))
+            and _weight(index, i, chats, quiet, now, older)}  # a model that cannot read the
+        # page's script (bge-small, Devanagari) matched it by no word: its own line still did
     if explain is not None:
         explain.update(cos=raw_cos, kw=raw_kw, ph=raw_ph, cover=cover, ph_cover=ph_cover,
                        at=at, fused=fused, score=score, chats=chats, quiet=quiet, current=now,

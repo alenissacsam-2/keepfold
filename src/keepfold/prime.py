@@ -14,7 +14,18 @@ import re
 import sys
 from datetime import UTC, date, datetime, timedelta
 
-from keepfold import access, cascade, claims, origin, poison, render, review, tombstone, xray
+from keepfold import (
+    access,
+    cascade,
+    claims,
+    implicit,
+    origin,
+    poison,
+    render,
+    review,
+    tombstone,
+    xray,
+)
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import _VIEWS, EventLog, local_day
@@ -245,6 +256,19 @@ def contract_core(text: str) -> list[str]:
     return out
 
 
+def implicit_fold(vault: Vault, events, rows: list[dict] | None = None, today: str | None = None
+                  ) -> tuple[set[str], dict[str, str]]:
+    """S07 (keepfold.implicit.fold) over the live claim lines of the non-private me/ pages:
+    ({claim ids of the older lines an unmarked newer value replaces}, {id of the newer line: its
+    "was X, now Y? (ask)" label}). `rows`: claims.tiers' result when the caller has it."""
+    rows = claims.tiers(vault, events) if rows is None else rows
+    if not any(implicit.values(r["text"])[0] for r in rows):
+        return set(), {}
+    hidden = {n.id for n in read_notes(vault, "me") if is_private(n)}
+    return implicit.fold([r for r in rows if r["page"] not in hidden and claims.is_live(r, today)],
+                         claims.written_days(events), review.owned)
+
+
 def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = None,
                   today: str | None = None) -> dict:
     """PHASE3 H3: {(page, section, text): (label, score)} for each live claim, by tier alone.
@@ -252,7 +276,9 @@ def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = No
     exposed, or a yes the model relayed from claims.RELAYED_FROM, ranked below plain lines.
     A me/goals line that rests on a changed one (cascade.goal_lines) is (ask) too.
     `rows`: claims.tiers' result when the caller has it. With local day `today` (R04), a line
-    older than its page's half-life (claims.half_lived) is (ask) too; none without it."""
+    older than its page's half-life (claims.half_lived) is (ask) too; none without it.
+    S07: the newer line of an implicit supersede (implicit.fold) is labelled "was X, now Y? (ask)"
+    and keeps its plain rank; its older line is held (`held`)."""
     out = {}
     every = claims.rows(vault)
     hidden = {n.id for n in read_notes(vault, "me") if is_private(n)} if any(
@@ -260,11 +286,13 @@ def served_claims(vault: Vault, events: list[dict], rows: list[dict] | None = No
     stale = cascade.goal_lines(every, hidden)
     rows = claims.tiers(vault, events) if rows is None else rows
     old = claims.half_lived(rows, events, today) if today else set()
+    moved = implicit_fold(vault, events, rows, today)[1]
     for r in rows:
         ask = origin.claim(r) == origin.AI or (
             r["page"] == cascade.GOALS and r["id"] in stale) or r["id"] in old
-        out[r["page"], r["section"], r["text"]] = (" (ask)" if ask else "",
-                                                   0.5 * (ASK_WEIGHT if ask else 1))
+        out[r["page"], r["section"], r["text"]] = (
+            moved.get(r["id"]) or (" (ask)" if ask else ""),
+            0.5 * (ASK_WEIGHT if ask and r["id"] not in moved else 1))
     return out
 
 
@@ -289,6 +317,7 @@ def held(vault: Vault, events, today: str, rows: list[dict] | None = None) -> se
         out.add(x["key"])
         if x["id"]:
             out.add(xray.claim(x["id"]))
+    out |= {xray.claim(i) for i in implicit_fold(vault, events, rows, today)[0]}  # S07
     pairs, _ = claims.recorded_pairs(events)
     if not pairs:
         return out

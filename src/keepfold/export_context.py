@@ -49,10 +49,12 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
     rows: dict[str, list] = {"preferences": [], "goals": [], "profile": []}
     skipped = 0
     unsafe = {(x["page"], x["id"]) for x in review.unsafe_lines(vault, events)}  # G6
-    for i, r in enumerate(claims.tiers(vault, events)):  # live claims only
+    every = claims.tiers(vault, events)  # live claims only
+    replaced = prime.implicit_fold(vault, events, every)[0]  # S07: a value a newer one replaced
+    for i, r in enumerate(every):
         keep = keeps.get(r["page"])
         if (keep is None or not keep(r["section"].lower()) or not _page_ok(vault, r["page"])
-                or (r["page"], r["id"]) in unsafe
+                or (r["page"], r["id"]) in unsafe or r["id"] in replaced
                 or claims.expired(r["text"], local_day(now))):  # agenda 4
             continue
         label, score = served.get((r["page"], r["section"], r["text"]), ("", 0.5))
