@@ -664,3 +664,43 @@ def test_levels_after_a_touch_and_a_full_refold_at_50k(tmp_path):
           f"{statistics.median(times) * 1000:.1f} ms, max {max(times) * 1000:.1f} ms")
     assert statistics.median(times) < 0.030
     assert full < 2.155 * 1.10
+
+
+# ---- review fixes -------------------------------------------------------------------------
+
+def test_a_grade_before_its_ask_costs_no_refold_on_a_later_touch(lab):
+    """A clock behind puts a grade before the ask it names. The fold places it like `fold`
+    does, so a touch after it is fed to the warm state: no restart, no full fold."""
+    a = ask(5, "2026-01-01T10:00:00Z", "concept:c0", problem="problem:p0", also=["concept:c1"])
+    g = grade_ev(2, "2026-01-01T09:00:00Z", ref=a["id"], confidence=4)
+    run(lab, [g, a], pcs=pcs_of())
+    starts = []
+    real = levels._Levels.start
+    with patch.object(levels._Levels, "start",
+                      lambda self, ctx: starts.append(1) or real(self, ctx)):
+        for i in range(3):
+            lab.append([ev(20 + i, f"2026-01-02T09:00:0{i}Z", "log",
+                           payload={"kind": "touch", "ids": ["c"]})])
+            view = lab.view()
+            assert_equal_to_old(view, list(view.events), pcs_of(), frozenset(), "2026-01-10")
+        assert starts == []
+        lab.append([grade_ev(30, "2026-01-03T09:00:00Z", object="concept:c1")])
+        view = lab.view()
+        assert_equal_to_old(view, list(view.events), pcs_of(), frozenset(), "2026-01-10")
+        assert starts == []
+
+
+def test_a_finish_that_raises_leaves_no_stale_result(lab):
+    lab.append([grade_ev(1, "2026-01-01T09:00:00Z", object="concept:c0")])
+    assert resumed(lab.view(), "2026-01-10", {})[0]["c0"].attempts == 1
+    bad = grade_ev(2, "2026-01-02T09:00:00Z", object="concept:c0")
+    bad["day"] = "oops"
+    lab.append([bad])
+    view = lab.view()
+    for _ in range(2):  # the second call must raise too, not return the first view's result
+        with pytest.raises(ValueError):
+            resumed(view, "2026-01-10", {})
+
+
+def test_the_levels_spec_hashes_its_inputs():
+    assert {"keepfold.events", "keepfold.foldcache"} <= set(levels.SPEC.modules)

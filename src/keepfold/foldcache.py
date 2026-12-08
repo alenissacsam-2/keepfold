@@ -237,12 +237,14 @@ def get(view, spec: Spec, ctx, today: str | None = None):
         slot = _C.get(spec.name)
         if slot is None or slot.code != code or slot.inputs != inputs:
             slot = _C[spec.name] = _Slot(code, inputs)
-        if slot.state is not None and slot.token == view.token and slot.result[0] == today:
+        if (slot.state is not None and slot.token == view.token and slot.result is not None
+                and slot.result[0] == today):
             out = slot.result[1]
         else:
             s = _resume(view, spec, impl, slot, ctx)
             slot.state, slot.token, slot.n = s, view.token, view.n
             slot.prefix = view.digest(view.n)
+            slot.result = None  # a finish that raises must not leave the last view's result
             out = impl.finish(s, ctx, today)
             slot.result = (today, out)
     if check:

@@ -452,7 +452,7 @@ def _record(c: str, cell: _Cell, retention: float) -> dict:
     if rec is None:
         if len(_MEMO) >= _MEMO_MAX:
             for k in list(_MEMO)[:_MEMO_MAX // 2]:
-                del _MEMO[k]
+                _MEMO.pop(k, None)
         per_day = _per_day(c, cell)
         rec = _MEMO[cell.key] = {"loop": _summarise(per_day), "last": max(per_day), "sched": {}}
     if retention not in rec["sched"]:
@@ -475,16 +475,16 @@ class _Facts:
     fold starts over."""
     __slots__ = ("voided", "remap", "at", "moved", "digest")
 
-    def __init__(self, voided, remap, at):
+    def __init__(self, voided, remap, at, ooo=()):
         self.voided, self.remap, self.at = voided, remap, at
         self.moved = {r["id"] for rs in at.values() for r in rs}
         self.digest = hashlib.blake2b(json.dumps(
             [sorted(v for v in voided if isinstance(v, str)), sorted(remap.items()),
-             sorted(at.items())], sort_keys=True, default=str).encode(),
+             sorted(at.items()), list(ooo)], sort_keys=True, default=str).encode(),
             digest_size=16).hexdigest()
 
 
-_FACT_KINDS = frozenset({"void", "remap", "log:self_report", "grade"})
+_FACT_KINDS = frozenset({"void", "remap", "log:self_report", "grade", "ask"})
 _FACTS: dict[str, tuple] = {}
 
 
@@ -500,14 +500,20 @@ def _facts(view) -> _Facts:
                 and isinstance(e.get("payload"), dict)
                 and isinstance(e["payload"].get("regrade_of"), str)]
     at: dict[str, list[dict]] = {}
+    all_grades = view.of_kinds(("grade",))
     if regrades:
         targets = {e["payload"]["regrade_of"] for e in regrades}
-        grades = {e["id"]: e for e in view.of_kinds(("grade",))
-                  if e["id"] in voided and e["id"] in targets}
+        grades = {e["id"]: e for e in all_grades if e["id"] in voided and e["id"] in targets}
         for e in regrades:
             if (o := grades.get(e["payload"]["regrade_of"])) is not None:
                 at.setdefault(o["id"], []).append({**e, "day": o["day"], "ts": o["ts"]})
-    facts = _Facts(voided, remap, at)
+    # asks a live grade names from before them (a clock behind): `start` folds those grades with
+    # the ask, so the ask ids ride in the digest and a change of them starts the fold over
+    asked = {e["id"]: (e["ts"], e["id"]) for e in view.of_kinds(("ask",)) if e["id"] not in voided}
+    ooo = sorted({r for g in all_grades if g["id"] not in voided
+                  and isinstance(r := g.get("ref"), str) and r in asked
+                  and asked[r] > (g["ts"], g["id"])})
+    facts = _Facts(voided, remap, at, ooo)
     _FACTS["last"] = (key, facts)
     return facts
 
@@ -539,8 +545,6 @@ class _Acc:
         self.grade_refs: set = set()  # refs of every grade, voided ones too (they settle asks)
         self.open_asks: dict[str, str] = {}  # ask id -> concept, until a grade names it
         self.ask_cnt: dict[str, int] = {}  # concept -> open asks
-        self.future: set[str] = set()  # live asks of the log not fed yet
-        self.poison = False  # a grade came before the ask it names: only the full fold knows
         self.voided: set = set()
         self.at: dict[str, list[dict]] = {}
         self.moved: set[str] = set()
@@ -588,11 +592,8 @@ class _Acc:
         kind = ev.get("kind")
         if kind == "ask":
             self.b.asks[ev["id"]] = {k: ev[k] for k in _ASK_KEYS if k in ev}
-            self.future.discard(ev["id"])
         elif kind == "grade":
             self._settle(ev.get("ref"))
-            if ev.get("ref") not in self.b.asks and ev.get("ref") in self.future:
-                self.poison = True
         if (it := self.b.item(ev)) is not None:
             self._take(it)
 
@@ -731,7 +732,6 @@ class _Acc:
                          for m, ms in self.mistakes.items()],
             "grade_refs": sorted(r for r in self.grade_refs if isinstance(r, str)),
             "open_asks": self.open_asks, "ask_cnt": self.ask_cnt,
-            "future": sorted(self.future), "poison": self.poison,
             "voided": sorted(v for v in self.voided if isinstance(v, str)),
             "at": self.at, "memo": memo,
             "cells": [[c, cell.last_seen, cell.attempts, cell.last_taught_day, cell.taught_n,
@@ -749,7 +749,7 @@ class _Acc:
         s.mistakes = {m: MistakeState(m, status, count, last_day, concepts, exposures)
                       for m, status, count, last_day, concepts, exposures in d["mistakes"]}
         s.grade_refs, s.open_asks, s.ask_cnt = set(d["grade_refs"]), d["open_asks"], d["ask_cnt"]
-        s.future, s.poison, s.at = set(d["future"]), d["poison"], d["at"]
+        s.at = d["at"]
         s.voided = set(d["voided"])
         s.moved = {r["id"] for rs in s.at.values() for r in rs}
         for c, last_seen, attempts, taught_day, taught_n, verdict_n, days, key in d["cells"]:
@@ -851,7 +851,7 @@ class _AnyLog(frozenset):
                                                     and key.startswith("log:"))
 
 
-SPEC = foldcache.Spec("levels", ("keepfold.levels",),
+SPEC = foldcache.Spec("levels", ("keepfold.levels", "keepfold.events", "keepfold.foldcache"),
                       _AnyLog({"ask", "grade", "taught", "void", "remap"}), "none", False)
 
 
@@ -871,7 +871,10 @@ class _Levels:
     def start(self, ctx):
         s = _Acc(ctx.pcs)
         s.bind(_facts(ctx.view))
-        s.future = {e["id"] for e in ctx.view.of_kinds(("ask",)) if e["id"] not in s.voided}
+        # every live ask up front, as `fold` has them: a grade that sorts before its ask
+        # still takes the ask's fields
+        s.b.asks = {e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
+                    for e in ctx.view.of_kinds(("ask",)) if e["id"] not in s.voided}
         return s
 
     def feed(self, s, ev):
@@ -881,8 +884,6 @@ class _Levels:
         return s.back_ref(ev)
 
     def finish(self, s, ctx, today):
-        if s.poison:  # a grade before its ask: only the full fold places it right
-            return _reference(ctx, today)
         if today is None:
             return {}, {}, dict(s.last_q)
         day, _, _ = today.partition("|")
@@ -900,19 +901,6 @@ class _Levels:
         return hashlib.blake2b(json.dumps(
             [ctx.pcs, _facts(ctx.view).digest, ctx.view.token.uid], sort_keys=True).encode(),
             digest_size=16).hexdigest()
-
-
-def _reference(ctx, today):
-    """The full fold over the view, for a log the accumulator cannot place."""
-    pcs = ctx.pcs
-    last_q: dict[str, str] = {}
-    for it in _items(ctx.view.events, pcs):
-        q = it.ev.get("question")
-        if it.concept and isinstance(q, str) and q.strip():
-            last_q[it.concept] = q
-    if today is None:
-        return {}, {}, last_q
-    return (*fold(ctx.view.events, today.partition("|")[0], pcs, ctx.high), last_q)
 
 
 foldcache.register(SPEC, _Levels())
