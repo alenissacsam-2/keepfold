@@ -1134,6 +1134,8 @@ class IndexStore:
         every `min_s` seconds at least and each time SCAN_IDLE_X times the last scan's time
         after it, so a slow scan never takes more than a tenth of the time. A call while it
         runs does nothing; `release` stops it. `context`: the thread's contextvars."""
+        if self.scanning():  # without the lock: a tool call must not wait for the scan's holds
+            return
         with self.lock:
             if self.scanning():
                 return
@@ -1162,23 +1164,31 @@ class IndexStore:
                 log.warning("index store: background scan failed (%s)", type(e).__name__)
             wait = max(min_s, SCAN_FLOOR_S, SCAN_IDLE_X * (time.monotonic() - t))
 
-    def _unconfirmed(self) -> set[str]:
+    def _unconfirmed(self, stop: threading.Event | None = None) -> set[str]:
         """The rels whose stat was taken in the racy window (their hash is yet to be checked),
-        read on a connection of its own so the store's lock is free meanwhile."""
+        read on a read-only connection of its own (never creating the file, which a release,
+        forget or rebuild may have just removed) so the store's lock is free meanwhile. Empty
+        once `stop` is set; never opens a released store."""
         sql = "SELECT rel FROM pages WHERE confirmed = 0"
+        if stop is not None and stop.is_set():
+            return set()
         if self.path is not None:
+            from keepfold.index_ro import _uri
+
             con = None
             try:
-                con = sqlite3.connect(str(self.path), timeout=5.0)
+                con = sqlite3.connect(_uri(self.path), uri=True, timeout=5.0)
                 return {r for (r,) in con.execute(sql)}
             except sqlite3.Error:
-                pass  # busy: read it through the store's own connection
+                pass  # busy, or the file is gone: read it through the store's own connection
             finally:
                 if con is not None:
                     with contextlib.suppress(sqlite3.Error):
                         con.close()
         with self.lock:
-            return {r for (r,) in self.db.execute(sql)}
+            if (stop is not None and stop.is_set()) or self._db is None:
+                return set()
+            return {r for (r,) in self._db.execute(sql)}
 
     def scan_outside(self, stop: threading.Event | None = None) -> int:
         """Bring the store level with edits made outside this process (Obsidian, a sync): list
@@ -1196,13 +1206,13 @@ class IndexStore:
             # two is new to `known`, never missing from the listing
         n = len(str(root)) + 1
         seen = self._scan()
-        if known and not seen:
-            return 0
+        if (stop is not None and stop.is_set()) or (known and not seen):
+            return 0  # released while listing, or a vanished folder
         have = {str(p): st for p, st in known.items()}
         cand = {rel: v for rel, v in seen.items() if have.get(v[3]) != (v[1], v[2])}
         paths = {v[3] for v in seen.values()}
         gone = [p[n:].replace("\\", "/") for p in have if p not in paths]
-        unconf = self._unconfirmed()
+        unconf = self._unconfirmed(stop)
         cand |= {rel: seen[rel] for rel in unconf if rel in seen}
         with self.lock:
             if (stop is not None and stop.is_set()) or self._db is None:

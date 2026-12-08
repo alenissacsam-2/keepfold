@@ -155,3 +155,65 @@ def test_scan_outside_reads_only_what_differs(vault, big, monkeypatch):
     assert store.scan_outside() == 0 and read == []
     (vault.root / "notes" / "a.md").unlink()
     assert store.scan_outside() == 1 and "a" not in core.index._notes
+
+
+def test_a_released_store_is_not_made_again_by_the_thread(vault, big, monkeypatch, caplog):
+    inside, go = threading.Event(), threading.Event()
+    real = IndexStore._scan
+
+    def slow(self):  # the thread is in its listing when the file goes
+        if threading.current_thread().name == THREAD:
+            inside.set()
+            go.wait(10)
+        return real(self)
+    monkeypatch.setattr(IndexStore, "_scan", slow)
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    thread = store._scanner[0]
+    assert inside.wait(10)
+    db = store.path
+    store.release()  # a forget, a rebuild or a quarantine takes the file next
+    for ext in ("", "-wal", "-shm"):
+        db.with_name(db.name + ext).unlink(missing_ok=True)
+    go.set()
+    thread.join(10)
+    assert not thread.is_alive() and not store.scanning()
+    assert not db.exists() and not store.is_open()
+    assert not [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+
+
+def test_the_unconfirmed_read_never_creates_the_file_or_opens_a_released_store(vault, big):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    store.release()
+    for ext in ("", "-wal", "-shm"):
+        store.path.with_name(store.path.name + ext).unlink(missing_ok=True)
+    assert store._unconfirmed() == set()
+    assert not store.path.exists() and not store.is_open()
+    stopped = threading.Event()
+    stopped.set()
+    assert store._unconfirmed(stopped) == set() and not store.path.exists()
+
+
+def test_a_call_does_not_take_the_lock_while_the_thread_runs(vault, big):
+    core = Keepfold(vault)
+    core.index  # noqa: B018
+    store = core.index._store
+    assert store.scanning()
+    taken = threading.Event()
+    held = threading.Event()
+
+    def hold():
+        with store.lock:
+            held.set()
+            taken.wait(10)
+    th = threading.Thread(target=hold, daemon=True)  # another thread, in the middle of a scan
+    th.start()
+    held.wait(5)
+    start = time.monotonic()
+    store.start_scanner(1.0)  # must return at once, not wait for the lock
+    assert time.monotonic() - start < 1.0
+    taken.set()
+    th.join(5)
