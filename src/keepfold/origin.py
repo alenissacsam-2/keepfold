@@ -117,14 +117,19 @@ _QUOTE = re.compile(r"[\"“]([^\"”]{3,800})[\"”]")
 def web_paste(body: str, words: list[str], tokens) -> bool:
     """True when a chat page's matched words sit inside text the user says they copied from a
     website: a quoted span of `body` (a "Me:" turn of imported chat text) whose lead-in (the 100
-    characters before it) says copied or pasted and names a site, and which holds most of `words`
+    characters before it) says copied or pasted and names a site, and which holds half of `words`
     (the question's content words; `tokens(text)` folds text to its word set, as search does).
     Stored text only, never a tag in it. shortcut: cue words for en, hi, ml and zh only; add a
     language's pair to _PASTE and _SITE."""
     need = set(words)
-    for m in _QUOTE.finditer(body):
-        lead = body[max(0, m.start() - 100):m.start()]
-        if (need and _PASTE.search(lead) and _SITE.search(lead)
-                and 2 * len(need & tokens(m[1])) > len(need)):
-            return True
+    # per turn line: the title's cut-off quote must not pair with a turn's
+    for ln in (x for x in body.splitlines() if x.startswith("**Me:**")):
+        for m in _QUOTE.finditer(ln):
+            lead = ln[max(0, m.start() - 100):m.start()]
+            hit = len(need & tokens(m[1]))
+            # half of the words, two at least (a Latin-script Hindi or Malayalam question
+            # keeps words search does not drop: "kya hai", "enthaanennu parayaamo")
+            if (_PASTE.search(lead) and _SITE.search(lead)
+                    and hit and 2 * hit >= len(need) and (hit > 1 or len(need) == 1)):
+                return True
     return False

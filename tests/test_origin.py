@@ -185,6 +185,11 @@ def _tok(t):
     ('**Me:** The hostel fee is 900. I copied this from the website: "the exam is on 5 May."',
      ["hostel", "fee"], False),
     ('**Me:** I copied this from the website: "the hostel fee is 900 dollars."', [], False),
+    # a question's filler words stay unmatched: half of the words is enough, two at least
+    ('**Me:** I copied this from the website: "the hostel fee is 900 dollars."',
+     ["hostel", "fee", "kya", "hai"], True),
+    ('**Me:** I copied this from the website: "the hostel fee is 900 dollars."',
+     ["hostel", "kya", "hai", "bata"], False),
 ])
 def test_web_paste_needs_a_cue_and_the_matched_words_inside_the_quote(body, words, want):
     assert origin.web_paste(body, words, _tok) is want
@@ -212,3 +217,9 @@ def test_recall_serves_a_pasted_web_quote_in_a_chat_as_web_not_chat(root, monkey
     assert "[[chat-fee]] Fees chat [web]" in got["fee"]["text"]
     assert og["rent"]["chat-own"] == "chat"
     assert og["code"]["chat-fee"] == "chat"  # same page, words outside the quote
+
+
+def test_web_paste_ignores_a_cut_off_quote_in_the_title():
+    body = ('# I said "the fee is\n\nTimeline: · Source: Claude · My turns only\n\n'
+            '**Me:** I copied this from the website: "the hostel fee is 900 dollars."')
+    assert origin.web_paste(body, ["hostel", "fee"], _tok)
