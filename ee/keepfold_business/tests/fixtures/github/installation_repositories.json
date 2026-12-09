@@ -1,0 +1,11 @@
+{"total_count": 4,
+ "repositories": [
+  {"id": 1001, "full_name": "acme/pub", "private": false, "visibility": "public",
+   "default_branch": "main", "pushed_at": "2026-12-01T09:00:00Z", "owner": {"login": "acme", "id": 500}},
+  {"id": 1002, "full_name": "acme/priv", "private": true, "visibility": "private",
+   "default_branch": "main", "pushed_at": "2026-12-02T09:00:00Z", "owner": {"login": "acme", "id": 500}},
+  {"id": 1003, "full_name": "acme/internal", "private": true, "visibility": "internal",
+   "default_branch": "trunk", "pushed_at": "2026-12-03T09:00:00Z", "owner": {"login": "acme", "id": 500}},
+  {"id": 1009, "full_name": "otherorg/elsewhere", "private": false, "visibility": "public",
+   "default_branch": "main", "pushed_at": "2026-12-03T09:00:00Z", "owner": {"login": "otherorg", "id": 900}}
+ ]}

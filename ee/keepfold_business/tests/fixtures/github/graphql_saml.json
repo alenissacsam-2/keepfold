@@ -1,0 +1,6 @@
+{"data": {"organization": {"samlIdentityProvider": {"externalIdentities": {
+  "pageInfo": {"hasNextPage": false, "endCursor": null},
+  "nodes": [
+   {"samlIdentity": {"nameId": "bob@acme.test", "emails": [{"value": "bob.second@acme.test"}]},
+    "user": {"databaseId": 102}},
+   {"samlIdentity": {"nameId": "pending-user", "emails": []}, "user": null}]}}}}}

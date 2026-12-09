@@ -1,0 +1,5 @@
+{"data": {"organization": {"membersWithRole": {
+  "pageInfo": {"hasNextPage": false, "endCursor": null},
+  "nodes": [
+   {"databaseId": 101, "organizationVerifiedDomainEmails": ["alice@acme.test"]},
+   {"databaseId": 104, "organizationVerifiedDomainEmails": []}]}}}}

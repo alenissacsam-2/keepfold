@@ -1,0 +1,11 @@
+[
+ {"login": "alice", "id": 101, "type": "User", "site_admin": false, "role_name": "admin",
+  "permissions": {"pull": true, "triage": true, "push": true, "maintain": true, "admin": true}},
+ {"login": "bob", "id": 102, "type": "User", "site_admin": false, "role_name": "write",
+  "permissions": {"pull": true, "triage": true, "push": true, "maintain": false, "admin": false}},
+ {"login": "carol-outside", "id": 103, "type": "User", "site_admin": false, "role_name": "read",
+  "permissions": {"pull": true, "triage": false, "push": false, "maintain": false, "admin": false}},
+ {"login": "mallory", "id": 199, "type": "User", "site_admin": false, "role_name": "none",
+  "permissions": {"pull": false, "triage": false, "push": false, "maintain": false, "admin": false}},
+ {"login": "no-permissions-object", "id": 198, "type": "User", "site_admin": false}
+]

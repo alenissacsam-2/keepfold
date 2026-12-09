@@ -54,6 +54,13 @@ REGISTRY: tuple[Egress, ...] = (
            "prompt and never kept",
            "only when an admin runs `keepfold business import fetch`, on the admin's PC or the "
            "server machine; with zero_egress on only with --allow-host naming that host"),
+    Egress("egress.py", "GitHub (api.github.com, or the GitHub Enterprise Server host an admin "
+           "named) for a `github` connector",
+           "read-only GET requests (and POST for the installation token and GraphQL) with a "
+           "short-lived GitHub App token: lists of repositories, issues, comments, Markdown "
+           "files, collaborators and members; never a member's name, query or token",
+           "only while a github connector is enabled and has its App key; under zero_egress only "
+           "when team.yaml names the connector, or for a private-network GHES host"),
 )
 
 MAX_BYTES = 1_000_000

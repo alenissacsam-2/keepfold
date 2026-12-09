@@ -1,0 +1,4 @@
+{"token": "ghs_FixtureInstallationToken0001", "expires_at": "2026-12-08T13:00:00Z",
+ "permissions": {"metadata": "read", "issues": "read", "pull_requests": "read",
+                 "contents": "read", "members": "read"},
+ "repository_selection": "all"}
