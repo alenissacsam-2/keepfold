@@ -19,6 +19,9 @@ cookie, CSRF, and `require(request, need)`, which every team web handler calls f
   `invite:<user-id>`, so a new link for that person voids the old one). Spending it sets a new
   password and TOTP secret (`local_auth.enroll`); an invited person takes a seat only at their
   first sign-in after that.
+- **SAML:** `/auth/saml/start` (SP-initiated only), `/auth/saml/acs` and `/auth/saml/metadata`
+  (saml.py). The ACS POST comes from the IdP's page, cross-site, so it is the one route that is
+  exempt from `check_post` and its Origin check; the Response itself is what is checked.
 - **AI app sign-in:** `/login?next=/oauth/consent?id=…` (oauth.py) lands back on that consent
   view after a local or OIDC sign-in; any other `next` lands on HOME.
 
@@ -33,6 +36,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
@@ -40,7 +44,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from keepfold_business import local_auth, oidc
+from keepfold_business import local_auth, oidc, saml
 from keepfold_business.config import TeamConfig
 from keepfold_business.policy import Denied, Principal, View, can, view_for
 from keepfold_business.store import Store
@@ -48,6 +52,7 @@ from keepfold_business.tokens import audit
 
 COOKIE = "kf_session"
 OIDC_COOKIE = "kf_oidc"
+SAML_COOKIE = "kf_saml"  # SameSite=None: it must come back on the IdP's cross-site POST
 NEXT_COOKIE = "kf_next"  # an AI app's consent view to come back to after an OIDC sign-in
 NEXT_RE = re.compile(r"^/oauth/consent\?id=[A-Za-z0-9_-]{16,128}$")
 CSRF_HEADER = "x-keepfold-csrf"
@@ -300,7 +305,10 @@ def _script(request: Request) -> Response:
 
 
 def _providers(request: Request) -> JSONResponse:
-    return JSONResponse([{"id": p.id, "name": p.name} for p in oidc.providers(_cfg(request))])
+    cfg = _cfg(request)
+    return JSONResponse([{"id": p.id, "name": p.name, "kind": "oidc"} for p in oidc.providers(cfg)]
+                        + [{"id": p.id, "name": p.name, "kind": "saml"}
+                           for p in saml.providers(cfg)])
 
 
 async def _login(request: Request) -> Response:
@@ -393,6 +401,25 @@ def _oidc_start(request: Request) -> Response:
     return r
 
 
+def _failed_page() -> HTMLResponse:
+    return HTMLResponse("<!doctype html><title>Keepfold</title>"
+                        "<p>Sign-in failed. <a href=\"/login\">Try again</a>.</p>", 401)
+
+
+def _landing(request: Request, uid: str, next_raw) -> HTMLResponse:
+    """A provider's sign-in worked: a new session, and a page that moves on. A same-origin page
+    moves on, so the browser sends the Strict cookie on the next request (a redirect from here
+    would still count as the provider's cross-site navigation)."""
+    cfg = _cfg(request)
+    raw, _ = new_session(_store(request), uid, _ip(request),
+                         old=request.cookies.get(COOKIE) or None, cfg=cfg)
+    to = html.escape(next_page(next_raw))
+    r = HTMLResponse(f'<!doctype html><title>Keepfold</title><meta http-equiv="refresh" '
+                     f'content="0;url={to}"><p><a href="{to}">Continue</a></p>')
+    _set_session(r, raw, cfg)
+    return r
+
+
 def _oidc_callback(request: Request) -> Response:
     _limited(request)
     q, root = request.query_params, request.app.state.root
@@ -408,22 +435,74 @@ def _oidc_callback(request: Request) -> Response:
     except (oidc.OidcError, Denied) as e:
         why = e.code if isinstance(e, Denied) else str(e)[:40]
         audit(root, "auth.fail", "unknown", "web", method="oidc", reason=why, ip=_ip(request))
-        r: Response = HTMLResponse("<!doctype html><title>Keepfold</title>"
-                                   "<p>Sign-in failed. <a href=\"/login\">Try again</a>.</p>", 401)
+        r: Response = _failed_page()
     else:
         audit(root, "auth.signin", uid, "web", method="oidc", ip=_ip(request))
-        cfg = _cfg(request)
-        raw, _ = new_session(_store(request), uid, _ip(request),
-                             old=request.cookies.get(COOKIE) or None, cfg=cfg)
-        # a same-origin page moves on, so the browser sends the Strict cookie on the next request
-        # (a redirect from here would still count as the provider's cross-site navigation)
-        to = html.escape(next_page(request.cookies.get(NEXT_COOKIE)))
-        r = HTMLResponse(f'<!doctype html><title>Keepfold</title><meta http-equiv="refresh" '
-                         f'content="0;url={to}"><p><a href="{to}">Continue</a></p>')
-        _set_session(r, raw, cfg)
+        r = _landing(request, uid, request.cookies.get(NEXT_COOKIE))
     for c in (OIDC_COOKIE, NEXT_COOKIE):
         r.delete_cookie(c, path="/auth/oidc/", secure=True, httponly=True, samesite="lax")
     return r
+
+
+def _saml_start(request: Request) -> Response:
+    _limited(request)
+    q, root = request.query_params, request.app.state.root
+    try:
+        url, browser = saml.start(_store(request), _cfg(request), q.get("p", ""),
+                                  request.headers.get("host", ""), next_page(q.get("next")))
+    except saml.SamlError as e:
+        audit(root, "auth.fail", "unknown", "web", method="saml", reason=str(e)[:40],
+              ip=_ip(request))
+        raise HTTPException(404 if str(e) == "unknown_provider" else 503,
+                            "The sign-in provider is not available.") from None
+    r = RedirectResponse(url, 302)
+    r.set_cookie(SAML_COOKIE, browser, max_age=saml.PENDING_SECONDS, path="/auth/saml/",
+                 secure=True, httponly=True, samesite="none")
+    return r
+
+
+async def _saml_acs(request: Request) -> Response:
+    # No check_post here, on purpose: the IdP's page posts this form cross-site, so there is no
+    # same-origin Origin and no JSON. What stands in for it: the Response must answer a request
+    # id this server made for this browser (saml.finish), and it must be signed by the IdP.
+    _limited(request)
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != (
+            "application/x-www-form-urlencoded"):
+        raise HTTPException(415, "Send a form.")
+    try:
+        form = parse_qs((await request.body()).decode("ascii"), keep_blank_values=True,
+                        max_num_fields=8)
+    except (UnicodeDecodeError, ValueError):
+        raise HTTPException(400, "Send a form.") from None
+    root, st = request.app.state.root, _store(request)
+    got, uid = form.get("SAMLResponse") or [""], None
+    try:
+        if len(got) != 1:
+            raise saml.SamlError("bad_form")
+        who = await run_in_threadpool(saml.finish, root, st, _cfg(request), got[0],
+                                      request.cookies.get(SAML_COOKIE),
+                                      request.headers.get("host", ""))
+        uid = oidc.bind(st, who.provider.entity_id, who.name_id, who.email,
+                        email_verified=who.provider.email_trusted, domains=who.provider.domains)
+        saml.sync_groups(root, st, who, uid)
+    except (saml.SamlError, Denied) as e:
+        why = e.code if isinstance(e, Denied) else str(e)[:40]
+        audit(root, "auth.fail", "unknown", "web", method="saml", reason=why, ip=_ip(request))
+        r: Response = _failed_page()
+    else:
+        audit(root, "auth.signin", uid, "web", method="saml", ip=_ip(request))
+        r = _landing(request, uid, who.next)
+    r.delete_cookie(SAML_COOKIE, path="/auth/saml/", secure=True, httponly=True, samesite="none")
+    return r
+
+
+def _saml_metadata(request: Request) -> Response:
+    try:
+        p = saml.provider(_cfg(request), request.query_params.get("p", ""))
+    except saml.SamlError:
+        raise HTTPException(404, "The sign-in provider is not available.") from None
+    return Response(saml.metadata(request.headers.get("host", ""), p),
+                    media_type="application/samlmetadata+xml")
 
 
 def routes() -> list:
@@ -438,7 +517,10 @@ def routes() -> list:
             Route("/auth/logout", _logout, methods=["POST"]),
             Route("/auth/session", _whoami, methods=["GET"]),
             Route("/auth/oidc/start", _oidc_start, methods=["GET"]),
-            Route("/auth/oidc/callback", _oidc_callback, methods=["GET"])]
+            Route("/auth/oidc/callback", _oidc_callback, methods=["GET"]),
+            Route("/auth/saml/start", _saml_start, methods=["GET"]),
+            Route("/auth/saml/acs", _saml_acs, methods=["POST"]),
+            Route("/auth/saml/metadata", _saml_metadata, methods=["GET"])]
 
 
 def purge(root: Path, cfg: TeamConfig) -> int:

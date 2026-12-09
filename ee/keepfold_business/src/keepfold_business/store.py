@@ -47,6 +47,10 @@ CREATE TABLE IF NOT EXISTS local_creds (
 CREATE TABLE IF NOT EXISTS web_sessions (
   id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), csrf TEXT NOT NULL,
   created TEXT NOT NULL, last_seen TEXT NOT NULL, expires TEXT NOT NULL, ip TEXT);
+CREATE TABLE IF NOT EXISTS saml_pending (
+  id TEXT PRIMARY KEY, provider TEXT NOT NULL, next TEXT NOT NULL, browser TEXT NOT NULL,
+  expires TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS saml_seen (key TEXT PRIMARY KEY, expires TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tokens (
   id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL REFERENCES users(id),
   label TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL,
@@ -370,6 +374,38 @@ class Store:
         col, val = ("id_hash", id_hash) if id_hash else ("user_id", user_id)
         with self.tx() as con:
             return con.execute(f"DELETE FROM web_sessions WHERE {col}=?", (val,)).rowcount
+
+    # ---- SAML sign-in state (saml.py) -------------------------------------------------------
+
+    def saml_pending_add(self, rid: str, provider: str, next_: str, browser: str, expires: str,
+                         cap: int = 10_000) -> bool:
+        """Keep an AuthnRequest id until `expires`; False when the table is full of live rows."""
+        with self.tx() as con:
+            con.execute("DELETE FROM saml_pending WHERE expires <= ?", (now(),))
+            if con.execute("SELECT count(*) FROM saml_pending").fetchone()[0] >= cap:
+                return False
+            con.execute("INSERT INTO saml_pending VALUES (?, ?, ?, ?, ?)",
+                        (rid, provider, next_, browser, expires))
+        return True
+
+    def saml_pending_take(self, rid: str, at: str | None = None) -> dict | None:
+        """The live row of request `rid`, deleted in the same transaction: a request id is used
+        once, so a second response to it finds nothing."""
+        with self.tx() as con:
+            row = con.execute("SELECT * FROM saml_pending WHERE id=?", (rid,)).fetchone()
+            con.execute("DELETE FROM saml_pending WHERE id=?", (rid,))
+        return dict(row) if row and row["expires"] > (at or now()) else None
+
+    def saml_seen_add(self, key: str, expires: str, at: str | None = None,
+                      cap: int = 100_000) -> bool:
+        """Remember an assertion `key` until `expires`; False when it is already remembered
+        (a replay) or the table is full of live rows (fail closed)."""
+        with self.tx() as con:
+            con.execute("DELETE FROM saml_seen WHERE expires <= ?", (at or now(),))
+            if con.execute("SELECT count(*) FROM saml_seen").fetchone()[0] >= cap:
+                return False
+            return con.execute("INSERT OR IGNORE INTO saml_seen VALUES (?, ?)",
+                               (key, expires)).rowcount == 1
 
     # ---- tokens (tokens.py) -----------------------------------------------------------------
 
