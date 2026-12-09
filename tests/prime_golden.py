@@ -73,7 +73,7 @@ def _goal(c, text, page="goals", section="Now"):
 
 
 def _plans(c: Core) -> dict:
-    """Claims, tests, plans and decisions that rest on each other (tests/test_cascade.py's world)."""
+    """Claims, tests, plans and decisions resting on each other (tests/test_cascade.py's world)."""
     c.at("2026-06-01")
     ids = {"job": _goal(c, "I work at Finly as a backend engineer", "profile",
                         "Background")["claim"],

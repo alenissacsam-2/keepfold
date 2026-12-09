@@ -175,7 +175,7 @@ class PrimeTools:
         if self.role != "owner" or not access.scope_kind(self._scopes(), "assessment"):
             return ""
         q = planner.next_question(self.vault, self.catalog, self.index.states,
-                                  local_day(self._now()), self._events())
+                                  local_day(self._now()))  # the questions: levels' resumable fold
         if not q:
             return ""
         return (f" Offer one closed-book question first, ask how sure (1-4) before they answer, "
@@ -222,13 +222,14 @@ class PrimeTools:
         from keepfold import semantic, topics  # numpy and the model load on first use
 
         xs, xr = xray.settings(self.vault), {"served": {}, "trimmed": {}}
-        evs = list(self.log.iter_events())
+        view = self.log.view()  # one read of the log, shared and never mutated
+        evs = view.events
         # HANDOFF: notes other apps left lead the prime, once, for the owner only (never a
         # reader); a dry run (save False) leaves them, and its room is kept from the start
         hand, room = ("", 0) if self.role != "owner" else prime.handoff_block(
             self.vault, self._scopes(), self.sessions.client, self._now(), take=save)
         parts, left = ([], [PRIME_MAX - room]) if related_only else prime.core(
-            self.vault, prompt, evs, self._now(), self._withheld(), xr, self._allow(),
+            self.vault, prompt, view, self._now(), self._withheld(), xr, self._allow(),
             self.sessions.client, letter=self.role == "owner",  # LETTERP: never a reader
             reserve=room)
         if hand:
@@ -247,7 +248,7 @@ class PrimeTools:
         hub = None if hub in xs["mute"] else hub
         said = {h["id"]: h.get("summary") or h["title"] for h in hits}
         notes = self.index._notes  # no private or hidden page, so none can be served below
-        og = self._origin(evs)  # R05: a tag on each page line, from stored provenance
+        og = self._origin()  # R05: a tag on each page line, from stored provenance
         # R08: the pending intentions whose cue matches now (loops.active_intentions), at most
         # 2 lines; the owner only. The candidates are kept while no page changes.
         if self.role == "owner":
