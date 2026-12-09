@@ -17,9 +17,11 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from pathlib import Path, PurePosixPath
 
@@ -631,3 +633,340 @@ def import_calendar(vault: Vault, path: Path, dry_run: bool = False,
     r = sources.run(vault, calendar_source(path), _tier(private, tier), dry_run)
     return {"events": r["items"], "months": r["pages"], "new": r["imported"],
             **{k: r[k] for k in REPORT}}
+
+
+# ---- R52: Tally exports and GST returns, one client wall each ------------------------------
+
+_GSTIN = re.compile(r"(?:0[1-9]|[12]\d|3[0-8]|97|99)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]")
+_B36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_XML_BAD = re.compile(r"<!(?:DOCTYPE|ENTITY)", re.I)
+_XML_DECL = re.compile(r"^\s*<\?xml[^>]*\?>")
+# Tally writes some control characters as character references, which XML 1.0 forbids
+_XML_CTRL = re.compile(r"&#(?:[0-8]|1[12]|1[4-9]|2\d|3[01]|x[0-8]|x[bBcC]|x1[0-9a-fA-F]);")
+MAX_ROWS = 200  # rows of one list (HSN, counterparties) on one page
+
+
+def valid_gstin(s: str) -> bool:
+    """15 characters: state code (01-38, 97, 99), a PAN-shaped middle, entity, Z, and the
+    check character (GSTN's base-36 weighted sum)."""
+    if not isinstance(s, str) or not _GSTIN.fullmatch(s):
+        return False
+    tot = 0
+    for i, c in enumerate(s[:14]):
+        v = _B36.index(c) * (1 + i % 2)
+        tot += v // 36 + v % 36
+    return _B36[(36 - tot % 36) % 36] == s[14]
+
+
+def client_slug(key: str) -> str:
+    """The client's folder and space name, without the `client-` prefix (a space id adds it)."""
+    from keepfold.catalog import slugify
+    slug = slugify(key)[:60].rstrip("-")
+    if not slug:
+        raise VaultError("invalid_argument", "A client needs a name or a GSTIN to name its space.")
+    return slug
+
+
+def _inr(d) -> str:
+    """A Decimal with two places and Indian digit grouping (12,34,567.80); sign kept."""
+    d = Decimal(d).quantize(Decimal("0.01"))
+    whole, frac = f"{abs(d):.2f}".split(".")
+    if len(whole) > 3:
+        head = whole[:-3]
+        head = ",".join(reversed([head[max(i - 2, 0):i] for i in range(len(head), 0, -2)]))
+        whole = f"{head},{whole[-3:]}"
+    return f"{'-' if d < 0 else ''}{whole}.{frac}"
+
+
+def _dec(v) -> Decimal | None:
+    """A Decimal from an export value (never a float); None if it is not a number. Tally writes
+    `-1,200.50 Dr` in some reports: grouping commas and a Dr/Cr word are read, not trusted."""
+    s = re.sub(r"[ ,]|(?:Dr|Cr)$", "", str(v).strip(), flags=re.I)
+    return Decimal(s) if re.fullmatch(r"[+-]?\d{1,18}(?:\.\d{1,6})?", s) else None  # no 1e999999
+
+
+def _num(v) -> Decimal:
+    return _dec(v) or Decimal(0) if v is not None else Decimal(0)
+
+
+def _plain(v, limit: int = 200) -> str:
+    """An export's text as one safe line: no links, images or markup (it is another party's)."""
+    return _EMAIL.sub("[email]", render.plain(str(v or ""), limit=limit)).replace("\n", " ").strip()
+
+
+def _tally_xml(read):
+    """The export's root element. DTDs and entities are refused before parsing, so there is
+    nothing to expand. Tally's own files are often UTF-16."""
+    raw = read()
+    text = (raw.decode("utf-16") if raw[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+            else raw.decode("utf-8-sig", errors="replace"))
+    if _XML_BAD.search(text):
+        raise VaultError("invalid_argument", "The XML holds a DTD or entity declaration, which "
+                         "Keepfold never reads. A Tally export has neither.")
+    try:
+        return ET.fromstring(_XML_CTRL.sub("", _XML_DECL.sub("", text, 1)))
+    except ET.ParseError:
+        raise VaultError("invalid_argument", "That is not readable XML.") from None
+
+
+def _t(el, tag: str) -> str:
+    c = el.find(tag)
+    return (c.text or "").strip() if c is not None else ""
+
+
+def _tally_day(s: str) -> str | None:
+    try:
+        return datetime.strptime(s.strip()[:8], "%Y%m%d").date().isoformat()
+    except ValueError:
+        return None
+
+
+def _tally_company(root) -> str:
+    return _plain(next((e.text for e in root.iter("SVCURRENTCOMPANY") if e.text and e.text.strip()),
+                       ""), 120)
+
+
+def _tally_ledgers(root) -> tuple[list[dict], int]:
+    """(ledgers, bad GSTINs): one dict per LEDGER master."""
+    out, bad = [], 0
+    for el in root.iter("LEDGER"):
+        name = _plain(el.get("NAME") or _t(el, "NAME")
+                      or _t(el, "LANGUAGENAME.LIST/NAME.LIST/NAME"),
+                      120)
+        if not name:
+            continue
+        gst = _t(el, "PARTYGSTIN") or _t(el, "GSTIN") or _t(el, "LEDGSTREGDETAILS.LIST/GSTIN")
+        if gst and not valid_gstin(gst.upper()):
+            bad += 1
+            continue
+        out.append({"name": name, "group": _plain(_t(el, "PARENT"), 120), "gstin": gst.upper(),
+                    "open": _dec(_t(el, "OPENINGBALANCE")),
+                    "close": _dec(_t(el, "CLOSINGBALANCE"))})
+    return out, bad
+
+
+def _tally_vouchers(root) -> list[dict]:
+    """One dict per VOUCHER: day, type, party, the party's amount and its bills (name, kind,
+    amount, credit days)."""
+    out = []
+    for el in root.iter("VOUCHER"):
+        day = _tally_day(_t(el, "DATE"))
+        party = _plain(_t(el, "PARTYLEDGERNAME"), 120)
+        if not (day and party):
+            continue
+        amt, bills = None, []
+        for ent in (e for tag in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST")
+                    for e in el.findall(tag)):
+            a = _dec(_t(ent, "AMOUNT"))
+            if _plain(_t(ent, "LEDGERNAME"), 120) != party or a is None:
+                continue
+            amt = abs(a) if amt is None else amt + abs(a)
+            for b in ent.findall("BILLALLOCATIONS.LIST"):
+                n = re.match(r"\d+", _t(b, "BILLCREDITPERIOD"))
+                if (ba := _dec(_t(b, "AMOUNT"))) is not None:
+                    bills.append((_plain(_t(b, "NAME"), 80), _t(b, "BILLTYPE").lower(), abs(ba),
+                                  int(n[0]) if n else 0))
+        out.append({"day": day, "type": _plain(_t(el, "VOUCHERTYPENAME") or el.get("VCHTYPE"), 60)
+                    or "Voucher", "party": party, "amt": amt, "bills": bills})
+    return out
+
+
+def _open_bills(vs: list[dict], asof: str) -> dict[str, list[tuple]]:
+    """party -> [(bill, remaining, due day, overdue)]: `New Ref` bills less what `Agst Ref`
+    bills settle. Overdue is counted against the export's latest voucher day, not today, so a
+    re-import of the same file writes the same page."""
+    new: dict[tuple, tuple] = {}
+    paid: dict[tuple, Decimal] = {}
+    for v in vs:
+        for name, kind, a, days in v["bills"]:
+            if kind == "new ref":
+                due = (date.fromisoformat(v["day"]) + timedelta(days=days)).isoformat()
+                new[v["party"], name] = (new.get((v["party"], name), (0, due))[0] + a, due)
+            elif kind == "agst ref":
+                paid[v["party"], name] = paid.get((v["party"], name), 0) + a
+    out: dict[str, list] = {}
+    for (party, name), (a, due) in new.items():
+        if (left := a - paid.get((party, name), 0)) > 0:
+            out.setdefault(party, []).append((name, left, due, due < asof))
+    return out
+
+
+def _bal(d) -> str:
+    return _inr(d) if d is not None else "not in the export"
+
+
+def tally_sources(path: Path, client: str | None = None, files: list | None = None
+                  ) -> dict[str, sources.Source]:
+    """Tally XML exports (Export > XML: ENVELOPE/BODY/IMPORTDATA/REQUESTDATA/TALLYMESSAGE) as one
+    `sources.Source` per client, the company in SVCURRENTCOMPANY (or `client`, to name it). Per
+    ledger: one page (group, GSTIN, opening and closing balance) and, per month with vouchers,
+    one page of counts and totals per voucher type and the open bills (overdue ones marked). A
+    ledger with a malformed GSTIN is skipped and counted. The result maps a client slug to its
+    Source."""
+    files = _files(path) if files is None else files
+    runs: dict[str, list] = {}
+    for name, _, mtime, read in files:
+        if not name.lower().endswith(".xml"):
+            continue
+        root = _tally_xml(read)
+        company = client or _tally_company(root)
+        if not company:
+            raise VaultError("invalid_argument", "The export names no company (SVCURRENTCOMPANY); "
+                             "pass --client NAME.")
+        runs.setdefault(client_slug(company), []).append((company, name, mtime, root))
+    if not runs:
+        raise VaultError("invalid_argument", f"Found no Tally .xml export in {Path(path).name}.")
+    return {slug: _tally_source(slug, rs) for slug, rs in runs.items()}
+
+
+def _tally_source(slug: str, rs: list) -> sources.Source:
+    def items():
+        for company, fname, mtime, root in rs:
+            ledgers, bad = _tally_ledgers(root)
+            vs = _tally_vouchers(root)
+            asof = max((v["day"] for v in vs), default=_day(mtime))
+            bills = _open_bills(vs, asof)
+            for _ in range(bad):
+                yield "invalid GSTIN"
+            for lg in ledgers:
+                n = lg["name"]
+                lines = [f"Client: {company}", f"Ledger: {n}", f"Group: {lg['group'] or 'none'}",
+                         f"GSTIN: {lg['gstin'] or 'none'}", f"Opening balance: {_bal(lg['open'])}",
+                         f"Closing balance: {_bal(lg['close'])}"]
+                for b, left, due, over in bills.get(n, []):
+                    lines.append(f"Open bill {b}: {_inr(left)} due {due}"
+                                 f"{' (overdue at ' + asof + ')' if over else ''}")
+                yield sources.Item(f"Ledger {n}", asof, "\n".join(lines), fname,
+                                   key=f"tally:{slug}:ledger:{n.lower()}")
+            months: dict[tuple, list] = {}
+            for v in vs:
+                months.setdefault((v["party"], v["day"][:7]), []).append(v)
+            for (party, month), group in sorted(months.items()):
+                by: dict[str, list] = {}
+                for v in group:
+                    by.setdefault(v["type"], []).append(v)
+                lines = [f"Client: {company}", f"Ledger: {party}", f"Month: {month}"] + [
+                    f"{t}: {len(g)} voucher{'s' * (len(g) != 1)}, total "
+                    f"{_inr(sum((v['amt'] or 0 for v in g), Decimal(0)))}"
+                    for t, g in sorted(by.items())]
+                yield sources.Item(f"Vouchers {party} {month}", f"{month}-01", "\n".join(lines),
+                                   fname, key=f"tally:{slug}:vouchers:{party.lower()}:{month}")
+
+    return sources.Source("tally", "Tally", "file", items, prefix="tally", updates=True,
+                          default_tier=sources.Audience.LOCAL, skips=("invalid GSTIN",))
+
+
+def _gst_json(read) -> dict:
+    try:
+        d = json.loads(read().decode("utf-8-sig"), parse_float=Decimal, parse_int=Decimal)
+    except (ValueError, UnicodeDecodeError):
+        raise VaultError("invalid_argument", "That is not readable JSON.") from None
+    return d if isinstance(d, dict) else {}
+
+
+def _period(p) -> str | None:
+    return f"{p[2:]}-{p[:2]}" if isinstance(p, str) and re.fullmatch(r"(0[1-9]|1[0-2])\d{4}", p) \
+        else None
+
+
+def _need_gstin(g, where: str) -> str:
+    g = g.upper() if isinstance(g, str) else ""
+    if not valid_gstin(g):
+        raise VaultError("invalid_argument", f"The GSTIN of {where} is not a valid GSTIN "
+                         "(15 characters, state code, PAN, check character).")
+    return g
+
+
+def _tax(d: dict) -> list[Decimal]:
+    return [_num(d.get(k)) for k in ("iamt", "camt", "samt", "csamt")]
+
+
+def _gstr1(d: dict, gstin: str, per: str) -> str:
+    inv, taxable, tax, val = 0, Decimal(0), Decimal(0), Decimal(0)
+    cps = []
+    for i, cp in enumerate(d.get("b2b") or []):
+        ctin = _need_gstin(cp.get("ctin"), f"b2b counterparty {i + 1}")
+        n, v = 0, Decimal(0)
+        for iv in cp.get("inv") or []:
+            n += 1
+            v += _num(iv.get("val"))
+            for it in iv.get("itms") or []:
+                det = it.get("itm_det") or {}
+                taxable += _num(det.get("txval"))
+                tax += sum(_tax(det), Decimal(0))
+        inv, val = inv + n, val + v
+        name = _plain(cp.get("cname") or cp.get("trdnm") or cp.get("lglnm"), 80)
+        cps.append(f"{ctin} {name or '(name not in the return)'}: {n} invoice"
+                   f"{'s' * (n != 1)}, {_inr(v)}")
+    lines = [f"Client GSTIN: {gstin}", f"Return: GSTR-1, period {per}",
+             f"B2B invoices: {inv}", f"B2B taxable value: {_inr(taxable)}",
+             f"B2B tax: {_inr(tax)}", f"B2B invoice value: {_inr(val)}", "", "Counterparties:"]
+    lines += [f"- {c}" for c in cps[:MAX_ROWS]] or ["- none"]
+    hsn = [h for h in (d.get("hsn") or {}).get("data") or [] if isinstance(h, dict)]
+    lines += ["", "HSN summary:"] + [
+        f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty {_num(h.get('qty'))}, "
+        f"taxable {_inr(_num(h.get('txval')))}, tax {_inr(sum(_tax(h), Decimal(0)))}"
+        for h in hsn[:MAX_ROWS]] if hsn else ["", "HSN summary: none"]
+    return "\n".join(lines)
+
+
+def _gstr3b(d: dict, gstin: str, per: str) -> str:
+    out = (d.get("sup_details") or {}).get("osup_det") or {}
+    itc = (d.get("itc_elg") or {}).get("itc_net") or {}
+    lines = [f"Client GSTIN: {gstin}", f"Return: GSTR-3B, period {per}",
+             f"Outward taxable value: {_inr(_num(out.get('txval')))}"]
+    for h, o, c in zip(("Integrated", "Central", "State/UT", "Cess"), _tax(out), _tax(itc),
+                       strict=True):
+        lines.append(f"{h} tax: outward {_inr(o)}, ITC {_inr(c)}, payable {_inr(o - c)}")
+    return "\n".join(lines)
+
+
+def gst_sources(path: Path, client: str | None = None, files: list | None = None
+                ) -> dict[str, sources.Source]:
+    """GST return JSON (portal or offline tool) as one `sources.Source` per client, keyed by the
+    return's GSTIN (or `client`, to name it): one page per return period, GSTR-1 (B2B totals,
+    counterparties by GSTIN and name, HSN summary) or GSTR-3B (tax liability: outward tax, net
+    ITC, payable). A bad GSTIN anywhere refuses the file. Amounts are Decimals."""
+    files = _files(path) if files is None else files
+    runs: dict[str, list] = {}
+    for name, _, _, read in files:
+        if not name.lower().endswith(".json"):
+            continue
+        d = _gst_json(read)
+        if not ("b2b" in d or "hsn" in d or "sup_details" in d):
+            continue
+        gstin = _need_gstin(d.get("gstin"), "the return")
+        per = _period(d.get("ret_period") or d.get("fp"))
+        if per is None:
+            raise VaultError("invalid_argument", "The return has no period (fp or ret_period "
+                             "as MMYYYY).")
+        kind = "GSTR-3B" if "sup_details" in d else "GSTR-1"
+        text = (_gstr3b if kind == "GSTR-3B" else _gstr1)(d, gstin, per)
+        runs.setdefault(client_slug(client or gstin), []).append(
+            sources.Item(f"{kind} {per} {gstin}", f"{per}-01", text, name,
+                         key=f"gst:{gstin}:{kind}:{per}"))
+    if not runs:
+        raise VaultError("invalid_argument", f"Found no GSTR-1 or GSTR-3B JSON in "
+                         f"{Path(path).name}.")
+    return {slug: sources.Source("gst", "GST return", "file", partial(iter, its), prefix="gst",
+                                 updates=True, default_tier=sources.Audience.LOCAL)
+            for slug, its in runs.items()}
+
+
+def client_dir(vault: Vault, slug: str) -> Path:
+    """Plain Keepfold: a client's pages live in their own sub-vault, `<vault>/clients/<slug>`,
+    which the personal vault's index never reads."""
+    return vault.root / "clients" / slug
+
+
+def import_clients(vault: Vault, srcs: dict[str, sources.Source], dry_run: bool = False,
+                   tier: str | None = None) -> dict[str, dict]:
+    """Plain Keepfold: each client's Source runs into its own `clients/<slug>/` vault, private
+    unless `tier` says otherwise. Nothing goes into `vault` itself. Returns slug -> report."""
+    out = {}
+    for slug, src in srcs.items():
+        d = client_dir(vault, slug)
+        if not dry_run:
+            d.mkdir(parents=True, exist_ok=True)
+        out[slug] = sources.run(Vault(d), src, sources.tier(tier or "private"), dry_run)
+    return out
