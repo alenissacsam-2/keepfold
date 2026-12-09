@@ -606,3 +606,152 @@ def test_no_secret_in_logs_or_config(root, caplog, tmp_path):
     blob = json.dumps(caplog.text) + (Path.home() / ".keepfold" / "config.yaml").read_text("utf-8")
     assert secret not in blob and PW not in blob
     assert "recovery" in taint.config()["backup"]
+
+
+# ---- return round 1: review fixes ------------------------------------------------------------
+
+def test_a_broken_config_stops_the_backup_instead_of_writing_plain(root):
+    _seed(root)
+    _setup(root)
+    taint._config_path().write_text("backup: [unclosed\n", encoding="utf-8")
+    assert taint.config_error()
+    e = _code(backup.backup, root, reason="update")
+    assert e.code == "config_unreadable" and "config.yaml" in str(e)
+    assert not list(backup.folder(root).glob("keepfold-*"))
+
+
+def test_a_stored_recovery_key_counts_as_set_up_when_config_lost_its_key(root):
+    _seed(root)
+    _setup(root)
+    taint._config_path().write_text("version: 1\n", encoding="utf-8")
+    assert taint.config().get("backup") is None and not taint.config_error()
+    zp = backup.backup(root, reason="update")
+    assert zp.name.endswith(".zip.age") and zp.read_bytes().startswith(seal.INTRO)
+    assert (backup.restore(zp, Path(tempfile.mkdtemp()) / "r") / "notes" / "zebra.md").is_file()
+
+
+def _dot_zip(root: Path, path: Path, sealed: bool, name: str,
+             data: bytes = b"k" * 32) -> Path:
+    def fill(z):
+        z.writestr("concepts/ok.md", "# ok\n")
+        z.writestr(name, data)
+    if not sealed:
+        with zipfile.ZipFile(path, "w") as z:
+            fill(z)
+        return path
+    rec, sl = backup._sealing(root, path.parent)
+    with seal.SealedWriter(path, bk.recipients_for(bk.Mode.PORTABLE, recovery=rec,
+                                                   sealed_identity=sl)) as w, \
+            zipfile.ZipFile(w, "w") as z:
+        fill(z)
+    return path
+
+
+@pytest.mark.parametrize("sealed", [False, True])
+@pytest.mark.parametrize("name", ["./.keepfold-sealed/redaction-keys", "./.keepfold-sealed/x",
+                                  "a/../.keepfold-sealed/redaction-keys",
+                                  ".//.keepfold-sealed/redaction-keys"])
+def test_dot_segments_cannot_hide_a_sealed_member(root, tmp_path, sealed, name):
+    _setup(root)
+    vault_format.write_stamp(Vault(root))
+    folder = backup.folder(root)
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(backup.base(root) / bk.IDENTITY_FILE, folder / bk.IDENTITY_FILE)
+    zp = _dot_zip(root, folder / ("keepfold-20261201-000000-manual.zip"
+                                  + (".age" if sealed else "")), sealed, name)
+    e = _code(backup.restore, zp, tmp_path / "out")
+    assert e.code == "invalid_argument"
+    assert not (tmp_path / "out").exists() and not list(tmp_path.glob("out.partial-*"))
+    assert tombstone.keys() == ()
+    assert not (tmp_path / "out" / ".keepfold-sealed").exists()
+
+
+@pytest.mark.parametrize("data", [b"k" * (2 << 20), b"k" * 33, b""])
+def test_the_keys_member_is_capped_and_a_multiple_of_the_key_size(root, tmp_path, data):
+    _setup(root)
+    vault_format.write_stamp(Vault(root))
+    folder = backup.folder(root)
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(backup.base(root) / bk.IDENTITY_FILE, folder / bk.IDENTITY_FILE)
+    zp = _dot_zip(root, folder / "keepfold-20261201-000000-manual.zip.age", True,
+                  backup.KEYS_MEMBER, data)
+    e = _code(backup.restore, zp, tmp_path / "out")
+    assert e.code == "invalid_argument" and "redaction keys" in str(e)
+    assert not (tmp_path / "out").exists() and tombstone.keys() == ()
+
+
+def test_pruning_a_shreddable_backup_shreds_its_key(root, monkeypatch):
+    monkeypatch.setitem(backup.KEEP, "update", 1)
+    _seed(root)
+    _setup(root)
+    _shreddable(monkeypatch)
+    first = backup.backup(root, reason="update")
+    old = first.with_name("keepfold-20200101-000000-update.zip.age")
+    first.rename(old)
+    kid = backup._kid(old)
+    new = backup.backup(root, reason="update")
+    assert not old.exists() and new.exists()
+    ring = bk.Keyring.load(identities=bk.identities(), recipients=[])
+    assert kid in ring.shredded and kid not in ring.kids() and len(ring.kids()) == 1
+    assert (backup.restore(new, Path(tempfile.mkdtemp()) / "r") / "notes" / "zebra.md").is_file()
+
+
+def test_no_private_backups_carry_no_redaction_keys(root, tmp_path):
+    v = Vault(root)
+    v.create_note("note", "bike", {"title": "Bike"}, "# Bike\n\nI ride a Royal Enfield Hunter.\n")
+    forget.forget(v, "bike", also=("Royal Enfield Hunter",))
+    assert tombstone.export_keys()
+    _setup(root)
+    private = _plain_zip(backup.backup(root, reason="manual"))
+    with zipfile.ZipFile(private) as z:
+        assert backup.KEYS_MEMBER in z.namelist()
+    private.unlink()
+    open_ = _plain_zip(backup.backup(root, reason="update", private=False))
+    with zipfile.ZipFile(open_) as z:
+        assert not [n for n in z.namelist() if n.startswith(".keepfold-sealed")]
+
+
+def test_shred_trusts_only_a_kid_that_opens_under_the_keyring(root, monkeypatch):
+    _seed(root)
+    _setup(root)
+    _shreddable(monkeypatch)
+    real = backup.backup(root)
+    kid = backup._kid(real)
+    forged = real.with_name("keepfold-20200101-000000-manual.zip.age")
+    forged.write_bytes(seal.seal_bytes(b"x", [bk.KeyringRecipient(kid, os.urandom(32))]))
+    got = backup.shred_before(root, date.today())
+    assert got["shredded"] == [] and got["skipped"] == [forged.name]
+    ring = bk.Keyring.load(identities=bk.identities(), recipients=[])
+    assert ring.kids() == [kid]
+    assert (backup.restore(real, Path(tempfile.mkdtemp()) / "r") / "notes" / "zebra.md").is_file()
+
+
+def test_to_folder_never_overwrites_another_computers_escrow_files(root, tmp_path, monkeypatch):
+    _seed(root)
+    _setup(root)
+    stick = tmp_path / "stick"
+    stick.mkdir()
+    other = stick / bk.IDENTITY_FILE
+    other.write_bytes(seal.seal_bytes(b"AGE-SECRET-KEY-1OTHER", [ScryptIdentity_rcp()]))
+    before = other.read_bytes()
+    e = _code(backup.backup, root, stick)
+    assert e.code == "backup_escrow_differs" and "recovery-identity.age" in str(e)
+    assert other.read_bytes() == before and not list(stick.glob("keepfold-*"))
+    other.unlink()
+    _shreddable(monkeypatch)
+    ring_file = stick / "keyring.age"
+    ring_file.write_bytes(seal.seal_bytes(b"{}", [X25519Identity.generate().recipient()]))
+    before = ring_file.read_bytes()
+    e = _code(backup.backup, root, stick)
+    assert e.code == "backup_escrow_differs" and "keyring.age" in str(e)
+    assert ring_file.read_bytes() == before and not list(stick.glob("keepfold-*"))
+
+
+def ScryptIdentity_rcp():
+    return seal.ScryptRecipient("another passphrase entirely", log2n=10)
+
+
+def test_read_stanzas_is_public(root):
+    _setup(root)
+    zp = backup.backup(root)
+    assert [s.type for s in seal.read_stanzas(zp)] == ["X25519", "keepfold-identity"]

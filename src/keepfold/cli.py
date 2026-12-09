@@ -2378,6 +2378,10 @@ def backup_shred(before: Annotated[str, typer.Option(
     n = len(got["shredded"])
     typer.echo(f"Shredded {n} backup key{'s' * (n != 1)} ({len(got['files'])} backup file"
                f"{'s' * (len(got['files']) != 1)} made before {day} can no longer be opened).")
+    if got["skipped"]:
+        typer.echo(f"Warning: skipped {', '.join(got['skipped'])}: the key named in the file does "
+                   "not open it (damaged, forged, or another computer's), so nothing was shredded "
+                   "for it.", err=True)
     if got["portable"]:
         typer.echo(f"{len(got['portable'])} encrypted backup(s) carry their own key and cannot "
                    f"be shredded; delete the file: {', '.join(got['portable'])}")
