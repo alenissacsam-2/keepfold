@@ -1,0 +1,16 @@
+{"nodes":[
+{"id":"n1","memory":"Alice studies organic chemistry.","metadata":{"memory_type":"UserMemory","user_id":"alice","session_id":"s1","mem_cube_id":"cubeA","visibility":"private","key":"Study topic","tags":["study","chem"],"confidence":90,"status":"activated","created_at":"2026-03-01T10:00:00","updated_at":"2026-04-01T10:00:00","embedding":[0.1,0.2],"background":"b","history":[{"version":1,"memory":"Alice studies chemistry.","update_type":"conflict","created_at":"2026-03-01T10:00:00"}],"sources":[{"type":"chat","role":"user","content":"hi","chat_time":"2026-03-01"}]}},
+{"id":"n2","memory":"Prefers short answers.","metadata":{"memory_type":"PreferenceMemory","preference_type":"explicit","user_id":"alice","created_at":"2026-03-02T09:00:00"}},
+{"id":"n3","memory":"Seems to like dark mode.","metadata":{"memory_type":"PreferenceMemory","preference_type":"implicit"}},
+{"id":"n4","memory":"Old fact.","metadata":{"memory_type":"LongTermMemory","status":"activated"}},
+{"id":"n5","memory":"Newer fact.","metadata":{"memory_type":"LongTermMemory"}},
+{"id":"n6","memory":"Lecture notes text.","metadata":{"memory_type":"RawFileMemory","key":"Lecture 1","sources":[{"type":"file","doc_path":"notes/l1.pdf"}]}},
+{"id":"n7","memory":"How to reduce a ketone: use NaBH4.","metadata":{"memory_type":"SkillMemory","key":"Ketone reduction"}},
+{"id":"n8","memory":"current task scratch","metadata":{"memory_type":"WorkingMemory"}},
+{"id":"n9","memory":"schema","metadata":{"memory_type":"ToolSchemaMemory"}},
+{"id":"n10","memory":"gone","metadata":{"memory_type":"UserMemory","status":"deleted"}},
+{"id":"n11","memory":"kv cache blob","metadata":{"memory_type":"ActivationMemory"}},
+{"id":"n12","memory":"Topic summary: chemistry.","metadata":{"memory_type":"LongTermMemory","type":"summary","key":"Chemistry"}}
+],
+"edges":[{"source":"n4","target":"n5","type":"MERGED_TO"},{"source":"n1","target":"n12","type":"PARENT"},{"source":"n1","target":"n2","type":"RELATE_TO"},{"source":"n1","target":"n2","type":"FOLLOWS"},{"source":"n1","target":"nX","type":"PARENT"}],
+"total_nodes":12,"total_edges":5,"act_memory":{"kv":"x"}}
