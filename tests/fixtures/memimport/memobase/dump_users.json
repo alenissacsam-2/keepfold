@@ -1,0 +1,51 @@
+{
+  "project": "proj-1",
+  "exported_at": "2026-12-02T08:00:00Z",
+  "users": [
+    {
+      "user_id": "u1",
+      "profiles": [
+        {"id": "p1", "content": "Asha", "created_at": "2026-01-05T10:00:00Z",
+         "updated_at": "2026-01-05T10:00:00Z", "attributes": {"topic": "basic_info", "sub_topic": "name"}},
+        {"id": "p2", "content": "Likes jazz and lo-fi", "created_at": "2026-02-01T10:00:00Z",
+         "updated_at": "2026-04-10T08:00:00Z",
+         "attributes": {"topic": "interest", "sub_topic": "genre", "source": "chat"}},
+        {"id": "p3", "content": "Moved to Pune", "created_at": "2026-03-15T09:00:00Z",
+         "attributes": {"topic": "life_event", "sub_topic": "move"}},
+        {"id": "p4", "content": "Prefers short answers", "created_at": "2026-03-16T09:00:00Z",
+         "attributes": {"topic": "chat_style", "sub_topic": "length"}}
+      ],
+      "events": [
+        {"id": "e2", "created_at": "2026-03-01T10:00:00Z",
+         "event_data": {"profile_delta": [{"content": "Likes rock", "attributes": {"topic": "interest", "sub_topic": "genre"}}]}},
+        {"id": "e1", "created_at": "2026-02-01T10:00:00Z",
+         "event_data": {"profile_delta": [{"content": "Likes pop", "attributes": {"topic": "interest", "sub_topic": "genre"}}],
+                        "event_tip": "Asha talked about music",
+                        "event_tags": [{"tag": "emotion", "value": "happy"}]}},
+        {"id": "e3", "created_at": "2026-01-05T10:00:00Z",
+         "event_data": {"profile_delta": [{"content": "Asha", "attributes": {"topic": "basic_info", "sub_topic": "name"}}]}}
+      ],
+      "gists": [
+        {"id": "g1", "gist_data": {"content": "Asha picked up jazz."}, "created_at": "2026-04-10T08:00:00Z", "similarity": 0.91}
+      ],
+      "blobs": [
+        {"id": "b1", "blob_type": "chat", "created_at": "2026-02-01T09:55:00Z",
+         "blob_data": {"messages": [
+           {"role": "user", "content": "I started listening to pop.", "created_at": "2026-02-01T09:55:00Z"},
+           {"role": "assistant", "content": "Nice, any favourites?"},
+           {"role": "user", "content": "Mostly upbeat tracks."}]}},
+        {"id": "b2", "blob_type": "doc", "fields": {"title": "Study notes", "pages": 3},
+         "blob_data": {"content": "Fourier transforms turn signals into frequencies."}},
+        {"id": "b3", "blob_type": "summary", "blob_data": {"summary": "Asha is revising signals."}},
+        {"id": "b4", "blob_type": "code", "blob_data": {"content": "print(1)", "language": "python"}},
+        {"id": "b5", "blob_type": "image", "blob_data": {"url": "https://example.invalid/x.png"}}
+      ]
+    },
+    {
+      "user_id": "u2",
+      "profiles": [
+        {"id": "p5", "content": "Plays chess", "attributes": {"topic": "hobby", "sub_topic": "games"}}
+      ]
+    }
+  ]
+}
