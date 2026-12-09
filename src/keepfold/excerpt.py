@@ -1,0 +1,51 @@
+"""R06: a served line that carries a number, money amount, date or quoted span gets one short
+verbatim excerpt: the sentence of the source text that holds it. It is note text, so the caller
+serves it inside the same `<untrusted_note>` frame as the line, and it is made plain here: links,
+images and wikilinks become their text, a tag lookalike is rewritten (`origin.neutral`). It
+raises no trust: the caller labels it with the page's origin (an `[AI]`-suffixed line stays AI)."""
+from __future__ import annotations
+
+import re
+
+from keepfold import origin
+from keepfold.dates import _DATE
+
+CAP = 160  # characters of excerpt text; with the label and lead-in one excerpt adds under 190
+_ANCHOR = re.compile(rf"\"[^\"\n]{{3,120}}\"|“[^”\n]{{3,120}}”|{_DATE}"
+                     r"|[$€£₹]\s?\d[\d,.]*|\d[\d,.:%/]*", re.I)
+_SENT = re.compile(r"(?<=[.!?])\s+")
+_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)|\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]")
+_TAIL = re.compile(r"\s*(?:\^[\w-]+|\[(?:you|AI|chat|browse|web)\])\s*$")
+
+
+def _plain(s: str) -> str:
+    s = _LINK.sub(lambda m: m[1] or m[2] or "", s)
+    return " ".join(origin.neutral(s).replace("**", "").replace("`", "").split())
+
+
+def _cut(s: str) -> str:
+    if len(s) <= CAP:
+        return s
+    return s[:CAP + 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
+def of(body: str, line: str) -> tuple[str, bool] | None:
+    """(excerpt, ai) for `line`'s first number, date or quote: the sentence of `body` holding
+    it, cut to CAP at a word boundary; `ai` is True when its source line ends ` [AI]` (a me/ page
+    claim by an AI app). None when `line` has none, the body does not hold it, or `line` already
+    shows that sentence."""
+    shown = _plain(line).lower()
+    for m in _ANCHOR.finditer(line):
+        a = m[0].strip(" .,:;").lstrip("$€£₹ ")  # a symbol the page may write as a word
+        for ln in body.splitlines():
+            if a not in ln:
+                continue
+            ai = ln.rstrip().endswith(origin.tag(origin.AI))
+            for sent in _SENT.split(_TAIL.sub("", ln)):
+                if a in sent:
+                    text = _plain(sent.lstrip("#>-*• \t"))
+                    if len(text) > 3 and text.lower() not in shown:
+                        return _cut(text), ai
+                    break
+            break
+    return None

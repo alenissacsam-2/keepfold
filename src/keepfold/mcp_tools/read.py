@@ -14,6 +14,7 @@ from keepfold import (
     cascade,
     chats,
     claims,
+    excerpt,
     levels,
     loops,
     origin,
@@ -513,6 +514,7 @@ class ReadTools:
                           + (" (outside the dates asked)" if h.get("outside") else "")
                           + cascade.line(asks.get(h["id"]))
                           + (f" — {origin.neutral(str(h['summary']))}" if h["summary"] else "")
+                          + ("" if check else self._excerpt(h, og))
                           for h in hits)
         # R71 (Q2): the shared index scores with every page's statistics, so a client with a
         # withhold set gets the rank order only: a number could probe the pages it may not see
@@ -659,6 +661,15 @@ class ReadTools:
         xray.record(self.vault, "keepfold_read", self.sessions.client,  # R27b: ids only
                     {"read": _hit_ids([out])}, {}, len(str(out.get("text") or "")))
         return out
+
+    def _excerpt(self, h: dict, og) -> str:
+        """R06: ` · "<one verbatim sentence>" [origin]` when the hit's line carries a number, date
+        or quote that its page holds in another sentence; else "". Inside the recall frame."""
+        n = self.index._notes[h["id"]]
+        drop = self._unheld(h["id"])
+        got = excerpt.of(drop(n["body"]) if drop else n["body"],
+                         f"{h['title']} {h['summary'] or ''}")
+        return f' · "{got[0]}" {origin.tag(origin.AI if got[1] else og(h["id"]))}' if got else ""
 
     def _unheld(self, id: str):
         """R5a, R5d: for a me/ page, a body filter that drops the lines every serving path holds
