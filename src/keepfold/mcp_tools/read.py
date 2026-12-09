@@ -338,7 +338,8 @@ class ReadTools:
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
             evs = list(self.log.iter_events())
-            found = _find_out(hits, self._cascade(evs), self._origin(evs))
+            found = _find_out(self._tag_ai_snippets(hits, evs), self._cascade(evs),
+                              self._origin(evs))
             return self._said(q, {**found, **more, "next": self._next(
                 "Call keepfold_read on an id for details.")})
         s = self._searched(("concept",) if kind in ("due", "ready", "weak") else
@@ -346,6 +347,20 @@ class ReadTools:
         return self._said(q, {**_find_out(hits), **more, "searched": s, "next": self._next(
             self._absent(s, False, "Loosen the where filter." if listing else "Try other words or "
             "keepfold_recall (by meaning); if the user says it is new, keepfold_add it."))})
+
+    def _tag_ai_snippets(self, hits: list[dict], evs: list[dict]) -> list[dict]:
+        """R05: a me/ page's tag is [you], but a snippet may quote an AI app's claim line (an
+        agent or exposed tier): that snippet ends with ` [AI]` (`ai_snippet`), as in read.
+        A snippet is cut mid-line, so a claim matches by its id or its first 20 characters."""
+        me = [h for h in hits if h.get("kind") == "me" and h.get("snippet")]
+        if not me:
+            return hits
+        rows = [r for r in claims.tiers(self.vault, evs, past=True) if origin.claim(r) == origin.AI]
+
+        def quotes(h: dict) -> bool:
+            return any(r["page"] == h["id"] and (r["id"] in h["snippet"] or claims.bare(
+                r["text"])[:20] in h["snippet"]) for r in rows)
+        return [{**h, "ai_snippet": True} if h in me and quotes(h) else h for h in hits]
 
     def _hit_day(self):
         """A hit's day as `_day_of` dates its page ("" for none), for `Query.order`."""
@@ -643,7 +658,7 @@ class ReadTools:
         if self.index._notes.get(id, {}).get("kind") != "me":  # a me/ page's id is bare
             return None
         mute = self._held()
-        ai = {r["id"] for r in claims.tiers(self.vault, list(self.log.iter_events()))
+        ai = {r["id"] for r in claims.tiers(self.vault, list(self.log.iter_events()), past=True)
               if r["page"] == id and origin.claim(r) == origin.AI}
 
         def drop(body: str) -> str:
