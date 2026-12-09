@@ -198,6 +198,14 @@ def test_gist_and_tip_are_episodes(tmp_path: Path) -> None:
     assert not memrec.FORBIDDEN & set(memrec.to_dict(g)) and "similarity" not in g.extra
 
 
+@pytest.mark.parametrize("bad", [1, "mood", {"tag": "mood"}])
+def test_tip_with_non_list_tags_keeps_the_tip(tmp_path: Path, bad: object) -> None:
+    # found by test_memimport_props: an int here raised TypeError and lost the whole export
+    recs, _ = unit(tmp_path, events=[{"id": "e", "event_data": {
+        "event_tip": "Tip text", "event_tags": bad}}])
+    assert [(r.text, r.tags) for r in recs] == [("Tip text", ())]
+
+
 def test_gist_without_text_is_skipped(tmp_path: Path) -> None:
     recs, rep = unit(tmp_path, gists=[{"id": "g", "gist_data": {"content": 3}}])
     assert recs == [] and rep.skips == [(1, "no text")]

@@ -393,6 +393,19 @@ def test_a_chat_lands_through_chat_import_with_your_turns_only(root_plain):
     assert again.landed == 0 and again.already == 1
 
 
+def test_an_untimed_turn_takes_the_chats_own_time_not_today(root_plain):
+    # a turn with no time of its own is dated by the turn before it (or the chat's first known
+    # time), never by the import day: an old chat must not show up on today's timeline
+    turns = (memrec.Turn("user", "Help me plan my study week", None),
+             memrec.Turn("assistant", "Sure", "2025-03-01T10:00:05Z"),
+             memrec.Turn("user", "And the networks exam", None))
+    r = go(root_plain, [rec("", kind="chat", sid="c1", turns=turns)])
+    assert r.landed == 1
+    (pid,) = pages(root_plain, "resource")
+    body = Vault(root_plain).read("resource", pid).body
+    assert re.search(r"^When: 2025-03-01$", body, re.M), body
+
+
 def test_a_chat_with_no_turns_of_yours_is_skipped(root_plain):
     turns = (memrec.Turn("assistant", "hello", None),)
     r = go(root_plain, [rec("", kind="chat", sid="c1", turns=turns)])

@@ -481,8 +481,15 @@ class Writer:
     def chat(self, rec, pos, sid, sha, changed) -> None:
         if self.tool not in chat_import.LABELS:
             return self.skip(rec, sid, sha, "no chat label for this tool")
-        turns = [(t.time or rec.source_time or f"{self.today}T00:00:00Z", t.text)
-                 for t in rec.turns if t.role in MINE and t.text.strip()]
+        # an untimed turn takes the time of the turn before it (the first a chat start or the
+        # chat's first known time); the import day only when the chat has no time at all
+        last = rec.source_time or next((t.time for t in rec.turns if t.time), None) \
+            or f"{self.today}T00:00:00Z"
+        turns = []
+        for t in rec.turns:
+            last = t.time or last
+            if t.role in MINE and t.text.strip():
+                turns.append((last, t.text))
         if not turns:
             return self.skip(rec, sid, sha, "no turns of yours")
         # one chat id per source id (not per text): a chat that grew updates its page, and a

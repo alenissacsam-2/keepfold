@@ -214,7 +214,9 @@ def _events(events: list[dict[str, Any]], gists: list[dict[str, Any]], base: dic
         tip = ed.get("event_tip")
         if not isinstance(tip, str) or not tip.strip():
             continue
-        tags = [f"{_str(t.get('tag'))}:{_str(t.get('value'))}" for t in ed.get("event_tags") or []
+        raw = ed.get("event_tags")
+        tags = [f"{_str(t.get('tag'))}:{_str(t.get('value'))}"
+                for t in (raw if isinstance(raw, list) else [])
                 if isinstance(t, dict) and _str(t.get("tag"))]
         rec = dict(base, kind="claim", kind_hint="episode", inference=True, text=tip, tags=tags,
                    source_id=f"{_str(ev.get('id')) or f'u{pos}-event{i}'}@tip")
