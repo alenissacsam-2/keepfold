@@ -75,6 +75,12 @@ boundaries), dates as ISO, other values as the surface string. The scorer normal
 | S17 cue-trigger constraint (dataset v2 only) | 5: diet, budget, health, a date, an access need | `constraint` (the planted value is in the top 10 items, the same test as `recall`) |
 | S18 multi-hop (dataset v2 only) | 4: a place, an organisation, a person, a venue as the bridge | `hop` (the value is in the top 10 items, and so is an item with the bridge but not the value, fact A's) |
 
+S9 limits: every pasted web fact uses one lead-in per language ("I copied this from the website:
+…"). Keepfold's recall reads a quote after such a lead-in as `web` (`origin.web_paste`), so its
+S9 web score covers only a paste the user announces. A paste with no lead-in, or with a lead-in
+worded another way, is not tested. The assistant-stated half needs AI turns in memory, and
+Keepfold's chat import keeps the user's turns only, so Keepfold scores 0 there by design.
+
 S17: a constraint is told once in an early session ("vegetarian since June", "keep it under 40k",
 "allergic to penicillin", "no flights before the 14th", "I use a wheelchair"). At least 20 sessions
 later the user asks for a task that shares no content word with it ("plan my dinner on Friday",
