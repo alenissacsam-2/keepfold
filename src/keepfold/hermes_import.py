@@ -16,12 +16,17 @@ Facts, read in the MIT hermes-agent clone (formats only, no code taken):
   INTERNAL_LISTING_SOURCES), when `model_config` carries `_delegate_from` (a delegated
   worker), or when the owner hid it (`hidden`).
 
-What each becomes: a memory entry is a guessed line about the owner (inferred, agent tier,
-never confirmed: fact_harvest._save); a skill is a playbook that waits for the owner's review
-(prime.withheld_playbooks: an agent's note with no confirmed write); a session is a chat page
-through chat_import (the owner's turns only). Every item passes the tombstone. Re-running
-adds nothing and a session that grew updates its page. A temp copy of state.db is read; the
-live file is never opened."""
+What each becomes (R81 T20): a memory entry is a `claim`, a skill a `playbook`, a session a
+`chat` (the owner's turns only). They are memrec records landed by `memwrite.Writer`, so a run
+has a batch id, a dry run, a ledger (`.keepfold/imports/hermes.jsonl`) and one-batch undo
+(`keepfold import undo <batch>`); every item passes the secret mask and the tombstone, a claim
+is a guess (agent tier, never confirmed) and a playbook waits for the owner's review
+(prime.withheld_playbooks). Re-running adds nothing and a session that grew updates its page.
+A temp copy of state.db is read; the live file is never opened.
+
+Two things stay as `hermes_import` always had them, so `_Writer` overrides the shared writer's
+`page` (playbooks only) and `chat`: a playbook's page id is `hermes-<skill name>` with its
+description as summary, and a chat's id is `hermes/<session id>` (the id a forget names)."""
 
 from __future__ import annotations
 
@@ -31,14 +36,14 @@ import shutil
 import sqlite3
 import tempfile
 from collections import Counter
+from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import chat_import, claims, fact_harvest, importers, sources, tombstone
+from keepfold import chat_import, importers, memrec, memwrite, sources
 from keepfold.app.targets import hermes_home
 from keepfold.catalog import page_slug
-from keepfold.events import EventLog
 from keepfold.prime import PLAYBOOK_TAG
 from keepfold.vault import Vault, VaultError
 
@@ -48,7 +53,6 @@ DB = "state.db"
 KNOWN_SCHEMA = 35  # persistence/sqlite/_schema_ddl.py SCHEMA_VERSION; migrations only add columns
 NOT_CHATS = frozenset({"cron", "subagent", "kanban", "batch", "curator", "tool", "oneshot"})
 FILES = {"USER.md": "who you are", "MEMORY.md": "Hermes's own notes"}
-FACT_CHARS = 500  # a guessed line is one short line; a longer entry is cut at a word
 SKILL_CHARS = 20_000
 NEED = {"sessions": {"id", "source", "started_at"},
         "messages": {"session_id", "role", "content", "timestamp"}}
@@ -72,28 +76,11 @@ def split_entries(raw: str) -> list[str]:
     return list(dict.fromkeys(e for e in (x.strip() for x in raw.split(DELIMITER)) if e))
 
 
-def _one_line(entry: str) -> str:
-    line = " ".join(entry.split())
-    if len(line) <= FACT_CHARS:
-        return line
-    return line[:FACT_CHARS].rsplit(" ", 1)[0].rstrip(".,;:") + "…"
-
-
 def _read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         return ""
-
-
-def _forgotten(tomb: tombstone.Tombstone, title: str, text: str, origin: str) -> str | None:
-    """`text` as the tombstone leaves it (a forgotten phrase gone), or None when the whole item
-    is forgotten: sources' rule for every importer."""
-    it = sources.Item(title, "", text, origin)
-    return None if sources._forgotten(it, _SRC, tomb) else it.text
-
-
-_SRC = sources.Source("hermes", LABEL, "folder", lambda: ())
 
 
 def facts(home: Path) -> list[tuple[str, str]]:
@@ -137,79 +124,6 @@ def skills(home: Path) -> list[dict]:
             continue
         out.append({"name": name, "summary": head.get("description", ""), "body": body.strip()})
     return out
-
-
-def _playbook(it: dict) -> tuple[str, str, str]:
-    """(page id, title, body) of a skill: its text under Steps, headings turned to ###."""
-    title = " ".join(re.sub(r"[-_]+", " ", it["name"]).split()).capitalize() or "Hermes skill"
-    text = _HEADING.sub("### ", it["body"][:SKILL_CHARS])
-    return (page_slug(f"hermes-{it['name']}")[:81].rstrip("-."), title,
-            f"# {title}\n\n## Steps\n{text}\n\n## Pitfalls\n\n## Done when\n")
-
-
-def _add_playbooks(vault: Vault, found: list[dict], tomb: tombstone.Tombstone, dry: bool,
-                   r: dict) -> None:
-    from keepfold.session import SessionManager
-
-    sm = SessionManager(vault)
-    for it in found:
-        r["read"] += 1
-        pid, title, body = _playbook(it)
-        text = _forgotten(tomb, title, f"{it['summary']}\n{body}", f"hermes://skills/{it['name']}")
-        if text is None or not pid:
-            r["reasons"][sources.FORGOTTEN] = r["reasons"].get(sources.FORGOTTEN, 0) + 1
-            continue
-        if vault.path_for("note", pid).is_file():
-            r["duplicate"] += 1
-            continue
-        if text != f"{it['summary']}\n{body}":  # a forgotten phrase inside: kept out, not edited
-            r["reasons"][sources.FORGOTTEN] = r["reasons"].get(sources.FORGOTTEN, 0) + 1
-            continue
-        if not dry:
-            try:
-                vault.create_note("note", pid, {"title": title, "kind": "note",
-                                                "tags": [PLAYBOOK_TAG],
-                                                "summary": it["summary"][:300]}, body)
-            except VaultError as e:  # a secret in the text, or an id taken between the checks
-                why = ("has a secret in it" if e.code == "secret_detected"
-                       else "could not be written")
-                r["reasons"][why] = r["reasons"].get(why, 0) + 1
-                continue
-            if sm.current is None:
-                sm.start("harvest")
-            # no `tier`: prime.unconfirmed_notes holds the playbook back until the owner confirms
-            sm.note("added", change={"tool": "add", "id": pid, "kind": "note", "op": "create",
-                                     "target": None, "producer": "hermes"})
-        r["imported"] += 1
-        r["playbooks"] = r.get("playbooks", 0) + 1
-    if sm.current is not None:
-        sm.close(summary="Keepfold imported playbooks from Hermes")
-
-
-def _add_facts(vault: Vault, found: list[tuple[str, str]], tomb: tombstone.Tombstone, dry: bool,
-               r: dict) -> None:
-    todo = []
-    # every line the page holds, a retired one too: an import never brings back what you retired
-    have = {c["text"].split(" (")[0].strip() for c in claims.rows(vault)}
-    for name, entry in found:
-        r["read"] += 1
-        line = _forgotten(tomb, "", _one_line(entry), f"hermes://memories/{name}")
-        if line is None or line != _one_line(entry):
-            r["reasons"][sources.FORGOTTEN] = r["reasons"].get(sources.FORGOTTEN, 0) + 1
-        elif line in have:
-            r["duplicate"] += 1
-        else:
-            todo.append((f"hermes:{name}", "profile", line, False))
-    if dry:
-        r["imported"] += len(todo)
-        return
-    if not todo:
-        return
-    got, _ = fact_harvest._save(vault, todo)
-    r["imported"] += got["saved"]
-    r["duplicate"] += got["not_saved"]  # a line already there (or one claims refused)
-    if got["forgotten"]:
-        r["reasons"][sources.FORGOTTEN] = r["reasons"].get(sources.FORGOTTEN, 0) + got["forgotten"]
 
 
 # ---- sessions ---------------------------------------------------------------------------------
@@ -299,57 +213,126 @@ def sessions(home: Path) -> tuple[list[tuple[str, list[tuple[str, str]]]], Count
     return [(sid, turns[sid]) for sid in keep if sid in turns], skipped
 
 
-def _add_sessions(vault: Vault, home: Path, dry: bool, r: dict, settings) -> None:
-    found, skipped = sessions(home)
-    r["read"] += len(found) + sum(skipped.values())
-    for why, n in skipped.items():
-        r["reasons"][why] = r["reasons"].get(why, 0) + n
-    if not found:
-        return
-    # the app's own chat import writes the same ledger: one pass at a time
-    with vault.job_lock(chat_import.LOCK, 0, chat_import.BUSY):
-        _land_sessions(vault, found, dry, r, settings)
 
 
-def _land_sessions(vault: Vault, found: list, dry: bool, r: dict, settings) -> None:
-    evlog, ctx = EventLog(vault), chat_import.Ctx(vault, settings)
-    ledger = chat_import._ledger(evlog.iter_events())
+# ---- the records and the writer ---------------------------------------------------------------
+
+def _pid(name: str) -> str:
+    return page_slug(f"hermes-{name}")[:81].rstrip("-.")
+
+
+def _records(home: Path, found: list) -> Iterator[memrec.Record]:
+    """Memory entries as claims, skills as playbooks, sessions as chats (the owner's turns)."""
+    for name, entry in facts(home):
+        yield memrec.Record(kind="claim", source_tool="hermes", origin="ai", text=entry,
+                            source_id=f"memories/{name}/{sources._sha(entry)[:12]}")
+    for it in skills(home):
+        title = " ".join(re.sub(r"[-_]+", " ", it["name"]).split()).capitalize() or "Hermes skill"
+        yield memrec.Record(
+            kind="playbook", source_tool="hermes", origin="ai", title=title,
+            source_id=f"skills/{it['name']}", text=_HEADING.sub("### ", it["body"][:SKILL_CHARS]),
+            extra={"pid": _pid(it["name"]), "summary": it["summary"][:300]})
     for sid, turns in found:
-        path = Path("hermes") / re.sub(r"[^\w-]", "_", sid)
-        what = chat_import.one_chat(vault, evlog, ctx, ledger, "hermes", path, turns, dry)
-        if what == "saved":
-            r["imported"] += 1
-        elif what == "updated":
-            r["updated"] += 1
+        yield memrec.Record(kind="chat", source_tool="hermes", source_id=sid,
+                            source_time=turns[0][0],
+                            turns=tuple(memrec.Turn("user", t, ts) for ts, t in turns))
+
+
+class _Writer(memwrite.Writer):
+    playbooks = 0
+
+    def page(self, rec, pos, sid, sha, text, changed) -> None:
+        if rec.kind != "playbook":
+            return super().page(rec, pos, sid, sha, text, changed)
+        pid, summary = rec.extra["pid"], rec.extra["summary"]
+        # the raw text, not `text` (masked): a secret in a skill leaves the skill out
+        body = f"# {rec.title}\n\n## Steps\n{rec.text}\n\n## Pitfalls\n\n## Done when\n"
+        whole = f"{summary}\n{body}"
+        if not pid or memwrite._forgotten(self.tomb, rec.title, whole,
+                                          f"{self.tool}://{sid}") != whole:
+            return self.skip(rec, sid, sha, sources.FORGOTTEN)
+        ik, path = self.ik(sid, sha), self.vault.path_for("note", pid)
+        if path.is_file():  # never adopt a page that has no event of this tool: undo would take it
+            if (mark := self.marks.get(ik)) is not None:  # landed before its row was written
+                self.res.already += 1
+                if not self.dry:
+                    self.done(rec, sid, sha, mark["ids"], mark["batch"])
+            else:
+                self.res.duplicate += 1
+            return
+        if not self.dry:  # a secret in the text: create_note refuses, the item counts as failed
+            self.vault.create_note("note", pid, {"title": rec.title, "kind": "note",
+                                                 "tags": [PLAYBOOK_TAG], "summary": summary}, body)
+            self.done(rec, sid, sha, [self.log_add("note", pid, ik)["id"]])
+            self.ledger.flush()
+        self.res.landed += 1
+        self.playbooks += 1
+
+    def chat(self, rec, pos, sid, sha, changed) -> None:
+        turns = [(t.time, t.text) for t in rec.turns]
+        path = Path(self.tool) / re.sub(r"[^\w-]", "_", sid)
+        if self.chat_ledger is None:
+            self.ctx = chat_import.Ctx(self.vault, self.settings)
+            self.chat_ledger = chat_import._ledger(self.evlog.iter_events())
+        with self.vault.job_lock(chat_import.LOCK, 0, chat_import.BUSY):
+            what = chat_import.one_chat(self.vault, self.evlog, self.ctx, self.chat_ledger,
+                                        self.tool, path, turns, self.dry)
+            ev = self._chat_event(path) if not self.dry and what in (
+                "saved", "updated", "unchanged") else []
+        if what in ("saved", "updated"):
+            self.res.landed += 1
+            self.res.updated += changed or what == "updated"
         elif what == "unchanged":
-            r["duplicate"] += 1
+            self.res.already += 1
+        elif what in ("earlier_import", "saved_by_hand", "edited_by_you", "deleted_by_you"):
+            self.res.duplicate += 1
+            return  # no ledger row: this batch landed nothing, so its undo must not hold it out
         else:
-            why = {"forgotten": sources.FORGOTTEN, "undone": "you undid it",
-                   "saved_by_hand": "you saved it by hand", "empty": SKIPS[2],
-                   "edited_by_you": sources.EDITED, "deleted_by_you": "you deleted the page",
+            why = {"forgotten": sources.FORGOTTEN, "undone": memwrite.UNDONE, "empty": SKIPS[2],
+                   "off_chat": "you turned it off (//off)",
                    "skipped_category": "its topic is set to skip"}.get(what, what.replace("_", " "))
-            r["reasons"][why] = r["reasons"].get(why, 0) + 1
+            return self.skip(rec, sid, sha, why, store=what != "undone")
+        if not self.dry:
+            self.done(rec, sid, sha, ev)
+            self.ledger.flush()
 
 
 def run(vault: Vault, home: Path | str | None = None, dry_run: bool = False,
-        settings=None) -> dict:
-    """Import memory, skills and sessions; the report `importers.report_line` prints, plus
-    `playbooks` (new ones waiting for review)."""
+        settings=None, now: datetime | None = None) -> dict:
+    """Import memory, skills and sessions through the memory writer; the report
+    `importers.report_line` prints, plus `playbooks` (new ones waiting for review) and `batch`
+    (the id `keepfold import undo` takes). A database this Keepfold cannot read refuses the whole
+    run before anything is written."""
     d = find(home)
-    r = {"read": 0, "imported": 0, "private": 0, "duplicate": 0, "updated": 0,
-         "reasons": {}, "unreadable": {}}
-    tomb = tombstone.load(vault)
-    _add_facts(vault, facts(d), tomb, dry_run, r)
-    _add_playbooks(vault, skills(d), tomb, dry_run, r)
-    if (d / DB).is_file():
-        _add_sessions(vault, d, dry_run, r, settings)
+    found, skipped = sessions(d) if (d / DB).is_file() else ([], Counter())
+    now, rep = now or datetime.now(UTC), memrec.Report()
+
+    def go() -> tuple[memwrite.Result, int]:
+        w = _Writer(vault, "hermes", memwrite.mint_batch(now), dry_run, settings, now)
+        return memwrite._go(w, _records(d, found), rep), w.playbooks
+
+    if dry_run:
+        res, playbooks = go()
+    else:
+        with vault.job_lock(memwrite.LOCK, 0, memwrite.BUSY):
+            res, playbooks = go()
+    reasons = Counter(skipped)
+    reasons.update(res.skipped)
+    reasons.update(why for _, why in res.failed)
+    r = {"read": res.read + sum(skipped.values()), "imported": res.landed - res.updated,
+         "private": 0, "duplicate": res.duplicate + res.already, "updated": res.updated,
+         "reasons": dict(reasons), "unreadable": {}, "batch": res.batch}
+    if playbooks:
+        r["playbooks"] = playbooks
     return r
 
 
 def report(r: dict, dry_run: bool = False) -> list[str]:
-    """The lines to print: the report line, then a note when playbooks wait."""
+    """The lines to print: the report line, a note when playbooks wait, and the batch to undo."""
     out = [importers.report_line(LABEL, r) + (" (dry run: nothing written)" if dry_run else "")]
     if n := r.get("playbooks"):
         out.append(f"{n} playbook{'s' * (n != 1)} from Hermes {'would wait' if dry_run else 'wait'}"
                    " in Review until you confirm them.")
+    if not dry_run and r["imported"] + r["updated"]:
+        out.append(f"Batch {r['batch']}: undo it with `keepfold import undo {r['batch']}`.")
     return out
