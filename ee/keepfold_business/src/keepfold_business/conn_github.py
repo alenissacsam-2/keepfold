@@ -85,15 +85,13 @@ def _utcnow() -> datetime:
 
 # ---- config ------------------------------------------------------------------------------------
 
-OWN = {"org", "app_id", "installation_id", "connector_id", "host", "max_files_per_repo",
-       "max_file_kb"}
+OWN = {"org", "app_id", "installation_id", "host", "max_files_per_repo", "max_file_kb"}
 
 
 def check(rest: dict) -> dict:
     """The kind's own keys. `host` (a GitHub Enterprise Server name, https only, API under
-    /api/v3) is optional: absent means github.com. `connector_id` repeats the connector's own id,
-    because `make` is given a config and no id yet (a framework gap, reported with R46): a wrong
-    one makes every ACL refused by the store, so it fails closed."""
+    /api/v3) is optional: absent means github.com. `make` gets the connector's own id as `cid`
+    from `conn_sync`, never from the admin's config."""
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     out: dict = {}
@@ -107,10 +105,6 @@ def check(rest: dict) -> dict:
         raise ValueError("app_id must be the App id or client id")
     out["app_id"] = app
     out["installation_id"] = conn._int("installation_id", rest.get("installation_id"), 1, 2**53)
-    cid = rest.get("connector_id")
-    if not isinstance(cid, str) or not conn.CID_RE.fullmatch(cid):
-        raise ValueError("connector_id must be this connector's id")
-    out["connector_id"] = cid
     if "host" in rest and rest["host"] not in ("github.com", None):
         out["host"] = conn.check_host(rest["host"])
     out["max_files_per_repo"] = conn._int("max_files_per_repo", rest.get("max_files_per_repo", 500),
@@ -231,7 +225,7 @@ class GitHub:
     kind = "github"
 
     def __init__(self, cfg: dict):
-        self.cid = cfg.get("cid") or cfg["connector_id"]  # a framework-injected `cid` wins
+        self.cid = cfg["cid"]
         self.org, self.app_id, self.inst = cfg["org"], cfg["app_id"], cfg["installation_id"]
         host = cfg.get("host")
         self.host = host or "api.github.com"

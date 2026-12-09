@@ -29,7 +29,7 @@ from keepfold import credstore
 
 FIX = Path(__file__).parent / "fixtures" / "github"
 CID, ORG, INST = "gh", "acme", 77
-CFG = {"org": ORG, "app_id": 12345, "installation_id": INST, "connector_id": CID}
+CFG = {"org": ORG, "app_id": 12345, "installation_id": INST}
 U = {n: conn.principal(CID, "u", str(i))
      for n, i in (("alice", 101), ("bob", 102), ("carol", 103), ("dave", 104), ("zed", 999))}
 T0 = "2026-12-08T12:00:00Z"
@@ -174,11 +174,11 @@ def _clean(monkeypatch):
 @pytest.fixture
 def gh():
     fake = FakeGH()
-    return GitHub(conn.check_config("github", CFG) | {"cid": None}), fake, Direct(fake)
+    return GitHub(conn.check_config("github", CFG) | {"cid": CID}), fake, Direct(fake)
 
 
 def make(**over) -> GitHub:
-    return GitHub(conn.check_config("github", {**CFG, **over}))
+    return GitHub(conn.check_config("github", {**CFG, **over}) | {"cid": CID})
 
 
 def round_(c: GitHub, http, cursor=None, calls=60):
@@ -197,7 +197,7 @@ def round_(c: GitHub, http, cursor=None, calls=60):
 
 def test_config_defaults_and_cleaning():
     got = conn.check_config("github", {**CFG, "host": "github.com", "in_prime": True})
-    assert got == {"org": ORG, "app_id": "12345", "installation_id": INST, "connector_id": CID,
+    assert got == {"org": ORG, "app_id": "12345", "installation_id": INST,
                    "max_files_per_repo": 500, "max_file_kb": 256, "in_prime": True}
     assert conn.check_config("github", {**CFG, "host": "Ghe.Corp.Test"})["host"] == "ghe.corp.test"
     assert conn.check_config("github", {**CFG, "app_id": "Iv1.abc123"})["app_id"] == "Iv1.abc123"
@@ -208,7 +208,7 @@ def test_config_defaults_and_cleaning():
     {"app_id": ""}, {"app_id": "a b"}, {"app_id": True}, {"app_id": None},
     {"installation_id": 0}, {"installation_id": -1}, {"installation_id": True},
     {"installation_id": "7"}, {"installation_id": 1.5},
-    {"connector_id": "Bad_ID"}, {"connector_id": ""}, {"connector_id": 3},
+    {"connector_id": CID},
     {"host": "https://ghe.test"}, {"host": "ghe.test/api"}, {"host": "169.254.169.254"},
     {"host": "localhost"}, {"host": 7},
     {"max_files_per_repo": -1}, {"max_files_per_repo": True}, {"max_files_per_repo": 5001},
@@ -220,7 +220,7 @@ def test_config_refuses_every_bad_value(bad):
         conn.check_config("github", {**CFG, **bad})
 
 
-@pytest.mark.parametrize("missing", ["org", "app_id", "installation_id", "connector_id"])
+@pytest.mark.parametrize("missing", ["org", "app_id", "installation_id"])
 def test_config_needs_the_required_keys(missing):
     with pytest.raises(ValueError):
         conn.check_config("github", {k: v for k, v in CFG.items() if k != missing})
@@ -467,16 +467,6 @@ def test_acl_errors_are_typed_for_the_framework(gh):
     fake.status["/repos/acme/priv/collaborators"] = 403
     with pytest.raises(Denied):
         make().acl(http, "repo:1002", None)
-
-
-def test_a_connector_id_that_is_not_the_real_one_is_refused_by_the_store(team_root):
-    """`connector_id` is repeated config (a framework gap). A wrong one cannot widen anything: the
-    store refuses principals of another connector, the scope stays hidden, and a reason is kept."""
-    w = World(team_root, connector_id="other")
-    for _ in range(3):
-        w.sync()
-        w.clock.advance(minutes=6)
-    assert w.visible("alice") == {"issue:1001:1"}  # only the public repo, which needs no principal
 
 
 # ---- changes -------------------------------------------------------------------------------------

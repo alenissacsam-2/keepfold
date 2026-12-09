@@ -451,7 +451,7 @@ def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, pri
     run = _Run(root, cid, st, s, clock, mono, turn_s, tst.conn_suppress_list(cid))
     word, failed, pause = "", False, None
     try:
-        c = kind.make(row["config"])
+        c = kind.make({**row["config"], "cid": cid})  # a kind names its principals by it
         hosts = tuple(conn.check_host(h) for h in c.hosts())
         run.http = _Http(run, hosts, fetch or net.fetch_raw, zero_egress, private)
         run.http.auth = _auth(c, secret, run.http)
