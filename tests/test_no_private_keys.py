@@ -6,6 +6,7 @@ import base64
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -13,8 +14,10 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 PEM = re.compile("-----BEGIN [A-Z ]*" + "PRIVATE" + " KEY-----")
 # a 32-byte key (base64 or hex) assigned to a private-looking name, in code, JSON or YAML;
-# a name ending in sha256/hash/digest holds a public commitment (MemLife's sealed seed_sha256)
-RAW = re.compile(r"""(?ix)["']?[\w-]*(?:priv|signing[_-]?key|seed)[\w-]*
+# a name ending in sha256/hash/digest holds a public commitment (MemLife's sealed seed_sha256).
+# The name starts at a word start and is bounded: unbounded [\w-]* around the alternation
+# backtracks for ever on a fixture's 300k-character run (tests/fixtures/memimport/letta)
+RAW = re.compile(r"""(?ix)(?<![\w-])["']?[\w-]{0,64}(?:priv|signing[_-]?key|seed)[\w-]{0,64}
                      (?<!sha256)(?<!hash)(?<!digest)["']?\s*[:=]\s*
                      ["'](?:[A-Za-z0-9+/_-]{43}={0,2}|[0-9a-f]{64})["']""")
 # fake keys on purpose: the cases for vault.scan_secrets
@@ -63,3 +66,12 @@ def test_keys_json_holds_only_public_keys():
         for kid, value in data.items():
             assert not re.search(r"(?i)priv|secret|seed", kid), f"{p.name}: {kid}"
             assert len(base64.b64decode(value, validate=True)) == 32, f"{p.name}: {kid}"
+
+
+def test_a_long_word_run_is_scanned_fast():
+    # tests/fixtures/memimport/letta has a 300k-character run; the old unbounded name pattern
+    # backtracked on it for ever and hung the core suite
+    run = "a" * 150_000 + "seed" + "b" * 150_000
+    t = time.perf_counter()
+    assert not RAW.search(run) and not RAW.search(run + ' = "' + "A" * 43 + '="')
+    assert time.perf_counter() - t < 2
