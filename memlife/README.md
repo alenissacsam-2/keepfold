@@ -116,12 +116,28 @@ v1 world, and stripping only S18 gives the v2 that was published before S18, byt
 (`a0f7f7d6...`; tests check both). v1 question ids keep their numbers because the S17 questions
 follow them and the S18 questions follow those. `MANIFEST.json` carries `generator_version`.
 
+`--version 3` (or `generate(..., version=3)`) is v2 with different surface text in two forms: hi-roman
+and ml-roman use hand-written code-mixed Roman text (Hinglish, Manglish: English words for tech, money,
+dates and brands mixed in, the way people type in chat; `templates/hi_roman.py`, `templates/ml_roman.py`)
+instead of machine transliteration of the Devanagari and Malayalam templates. Every draw is the same:
+each template list has the same length and the same `{placeholders}` as the original at the same index,
+and pools, money, counts, dates and names are unchanged, so every slot value, question key and question
+id equals v2. Tests check that v3 equals v2 in every field except the surface text of the two roman forms
+(session turns, question text, S17 and S18 sentences, forget subjects, relative-date surfaces), that the
+other four forms are byte-equal except the `memlife` version field, and that v1 and v2 still reproduce
+their committed bytes. These roman texts are AI-written code-mixed text, not written by native speakers;
+native-speaker question sets are S16, after funding. The point is a clean A/B on the same slots: the
+per-form score difference between v2 and v3 for hi-roman and ml-roman shows how a system handles
+code-mixed input compared with transliterated input.
+
 ## Splits
 
 - dev: seed `memlife-v1-dev` (public), committed in `data/v1/dev/`. Dataset hash
   `45c63effc9e09f29304225cc097e2ebe0f6026600413f27a077b9396374389d8`.
 - dev, dataset v2: the same seed, `--version 2`, committed in `data/v2/dev/`. Dataset hash
   `28ff717a2ab01f468dcc24729746d117d399170b0a8dc5daa80f2a57ddc0f261`. There is no v2 test split yet.
+- dev, dataset v3: the same seed, `--version 3`, committed in `data/v3/dev/`. Dataset hash
+  `628a8dd41bfdaa936a3ea20d87b0256848a984a0206587c61f27a176ebee4140`. There is no v3 test split yet.
 - test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
   `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
   (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed
@@ -129,9 +145,10 @@ follow them and the S18 questions follow those. `MANIFEST.json` carries `generat
 
 ## Known limits
 
-- The hi, ml and zh templates are machine-written. The roman forms are machine-transliterated
-  from them (`translit.py`) and read like typed text, not like a native speaker's. Native-speaker
-  question sets come later (S16, after funding).
+- The hi, ml and zh templates are machine-written. In v1 and v2 the roman forms are
+  machine-transliterated from them (`translit.py`) and read like typed text, not like a native
+  speaker's. In v3 the two roman forms are hand-written code-mixed text, AI-written, still not
+  native-speaker written. Native-speaker question sets come later (S16, after funding).
 - No paraphrase layer in v1, so text is template-shaped and filler sentences repeat across
   sessions. A frozen paraphrase pass may come in a later version.
 - Token counts are about, not measured against any one tokenizer.
@@ -152,7 +169,7 @@ Run the benchmark runner against the dev split (offline, using an isolated tempo
     uv run python -m memlife.run --system keepfold --split dev --worlds en-1,hi-deva-1 --runs 5 --out results.jsonl
     uv run python -m memlife.report results.jsonl --out report/
 
-`--data-version 2` runs the v2 dev split; then pass `--data memlife/data/v2/dev` to `memlife.report`.
+`--data-version 2` runs the v2 dev split, `--data-version 3` the v3 dev split; then pass `--data memlife/data/v2/dev` (or `v3`) to `memlife.report`.
 
 Each adapter implements the six-call contract in `memlife/adapters/base.py` (`reset`, `ingest`, `settle`, `query`, `forget`, `export`) with `k = 10` items per query, fixed query-order seeds, and failed calls recorded as `error` misses:
 

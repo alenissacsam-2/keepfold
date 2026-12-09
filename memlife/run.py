@@ -19,7 +19,7 @@ from .adapters import ADAPTERS, make_adapter
 from .adapters.base import Adapter
 from .score import SUPPORT_KEYS, K, score_record
 
-DATA_ROOT = Path(__file__).parent / "data" / "v1"  # default; --data-version 2 picks data/v2
+DATA_ROOT = Path(__file__).parent / "data" / "v1"  # default; --data-version 2 or 3: data/v2 or v3
 
 
 def _utc_now_iso() -> str:
@@ -237,7 +237,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--split", default="dev", choices=("dev",))
     ap.add_argument(
-        "--data-version", type=int, choices=(1, 2), default=1, help="2 adds S17 and S18"
+        "--data-version", type=int, choices=(1, 2, 3), default=1,
+        help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman",
     )
     ap.add_argument("--worlds", default="", help="Comma-separated world ids (default: all)")
     ap.add_argument("--runs", type=int, default=5)
