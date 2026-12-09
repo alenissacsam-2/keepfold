@@ -1,0 +1,4 @@
+{"v":1,"kind":"chat","time_source":"none","source_tool":"redis","source_id":"a","scope":{"session":"a"},"turns":[{"role":"user","text":"Hello there."}]}
+{"v":1,"kind":"chat","time_source":"none","source_tool":"redis","source_id":"b","scope":{"session":"b"},"turns":[{"role":"user","text":"Second session.","time":"2026-06-01T10:00:00Z"},{"role":"assistant","text":"Reply."}]}
+{"v":1,"kind":"chat","time_source":"none","source_tool":"redis","source_id":"d","scope":{"session":"d"},"turns":[{"role":"user","text":"Last."}]}
+{"v":1,"kind":"claim","time_source":"world","source_tool":"redis","source_id":"d1","text":"A memory inside a session.","valid_from":"2026-06-02","kind_hint":"episode","origin":"ai"}

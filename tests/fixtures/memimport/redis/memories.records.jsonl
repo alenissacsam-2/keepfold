@@ -1,0 +1,2 @@
+{"v":1,"kind":"claim","time_source":"created","source_tool":"redis","source_id":"j1","text":"First line memory.","source_time":"2026-07-01T00:00:00Z","origin":"ai"}
+{"v":1,"kind":"claim","time_source":"world","source_tool":"redis","source_id":"j2","text":"Second line memory.","valid_from":"2026-07-02","kind_hint":"episode","origin":"ai"}

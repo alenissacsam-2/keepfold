@@ -1,0 +1,5 @@
+{"id": "j1", "text": "First line memory.", "memory_type": "semantic", "created_at": "2026-07-01T00:00:00Z"}
+
+{not json
+{"id": "j2", "text": "Second line memory.", "memory_type": "episodic", "event_date": "2026-07-02"}
+[1, 2]

@@ -1,0 +1,2 @@
+{"v":1,"kind":"chat","time_source":"created","source_tool":"redis","source_id":"s1","source_time":"2026-03-01T09:00:00Z","scope":{"user":"asha","session":"s1","namespace":"study"},"turns":[{"role":"user","text":"I study best in the morning.","time":"2026-03-01T09:01:00Z"},{"role":"assistant","text":"Noted, mornings it is.","time":"2026-03-01T09:01:05Z"}]}
+{"v":1,"kind":"claim","time_source":"none","source_tool":"redis","source_id":"w1","text":"Asha studies in the morning.","origin":"ai","scope":{"user":"asha","session":"s1"}}
