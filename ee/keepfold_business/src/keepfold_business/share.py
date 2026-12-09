@@ -85,6 +85,8 @@ def _create(request, p, view, body):
         raise Refuse(403, "forbidden")
     ref = text(body, "ref")
     found = spaces.parse_ref(ref)  # a bare id is a personal page: never shared
+    if ref.startswith("@conn/"):  # a connector item (R45 D12): a link opens outside its ACL
+        raise Refuse(404, "unknown_id")
     if found is None or found[0] not in view.read:
         raise Refuse(404, "unknown_id")
     days = body.get("days", longest)

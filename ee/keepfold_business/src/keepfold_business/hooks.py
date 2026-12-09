@@ -9,7 +9,10 @@ tool call:
   with either) to the steward queue (kb/queue.py, B8). A space the caller may not write and a
   missing one get the same refusal, so a write is no read oracle.
 - `after` adds the readable spaces' hits to find, recall, context and prime, ids as
-  `@<space>/<page-id>`, each passage wrapped in `<untrusted_note>` by federate.
+  `@<space>/<page-id>`, each passage wrapped in `<untrusted_note>` by federate. Connector items
+  (R45: `@conn/<cid>/<iid>`, space `conn-<cid>`) ride the same calls: find and recall get them
+  from federate, `keepfold_read` of such a ref goes to `federate.read`, and context and prime carry
+  them only for a connector with `in_prime`.
 - a tool the admin turned off for the caller's app (policy.tools_off, by the token's OAuth
   client_id) is refused with `app_policy` and audited, and left out of tools/list; an unreadable
   policy refuses (R23).
@@ -152,7 +155,8 @@ class TeamHooks:
     def after(self, name: str, kwargs: dict, out: dict) -> dict:
         n = 0
         one = name == "keepfold_find" and kwargs.get("space") is not None  # drops personal hits
-        if isinstance(out, dict) and "error" not in out and (self.view.read or one):
+        if isinstance(out, dict) and "error" not in out and (
+                self.view.read or one or federate.has_conns(self.root)):
             try:
                 with seams.acting_as(self.caller()):
                     out, n = self._merge(name, kwargs, out)
@@ -203,8 +207,12 @@ class TeamHooks:
                                     kwargs.get("at"), kwargs.get("window"))
         except VaultError as e:
             out = _error(e.code, str(e))
-        sid, pid = (out["space"], out["id"].partition("/")[2]) if "error" not in out \
-            else (None, None)
+        if "error" in out:
+            sid, pid = None, None
+        elif found := federate.conn_ref(out["id"]):  # audited as space conn-<cid>, iid hashed
+            sid, pid = out["space"], found[1]
+        else:
+            sid, pid = out["space"], out["id"].partition("/")[2]
         self._audit("keepfold_read", out, space=sid, ids=(pid,) if pid else ())
         return out
 
@@ -247,13 +255,14 @@ class TeamHooks:
                 v, idx, q, kind, kw.get("limit") or MAX_HITS, personal=False,
                 since=kw.get("since"), until=kw.get("until"), source=kw.get("source"),
                 where=kw.get("where"), only=None if space is None else str(space))
-            keys = ("id", "kind", "state", "glyph", "space")
+            keys = ("id", "kind", "state", "glyph", "space", "origin", "updated", "url")
         elif name == "keepfold_recall":
             q = str(kw.get("query") or "")
             if not q.strip() or kw.get("check") or kw.get("chats"):
                 return out, 0
             hits = federate.recall(v, idx, q, kw.get("limit") or 8, personal=False)
-            keys = ("id", "kind", "score", "match", "via", "space", "at", "passage")
+            keys = ("id", "kind", "score", "match", "via", "space", "at", "passage", "origin",
+                    "updated", "url")
         elif name in ("keepfold_context", "keepfold_prime"):
             q = str(kw.get("topic" if name == "keepfold_context" else "prompt") or "")
             block = (federate.context_block(v, idx, q, CONTEXT_CAP) if name == "keepfold_context"
