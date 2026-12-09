@@ -104,3 +104,32 @@ def claim(row: dict) -> str:
     """A claim row's origin from its tier: `AI` for an agent or exposed line, or a yes the model
     relayed (`claims.late_relay`, not act-grade); else `you` (typed, legacy, confirmed)."""
     return AI if claims.late_relay(row) or row["tier"] in ("agent", "exposed") else YOU
+
+
+# a quoted span after "I copied this from the website:" (en, hi, ml, zh; native script or the
+# Latin spelling of one, as chat users type it)
+_PASTE = re.compile(r"copied|copy|pasted?|kop(?:ee|pi|i)\b|कॉपी|पेस्ट|കോപ്പി|പേസ്റ്റ്|复制|粘贴", re.I)
+_SITE = re.compile(r"web ?site|web ?page|\bsite\b|article|blog|forum|veb(?:sait|sair)|वेबसाइट|वेबपेज"
+                   r"|വെബ്സൈറ്റ|网站|网页")
+_QUOTE = re.compile(r"[\"“]([^\"”]{3,800})[\"”]")
+
+
+def web_paste(body: str, words: list[str], tokens) -> bool:
+    """True when a chat page's matched words sit inside text the user says they copied from a
+    website: a quoted span of `body` (a "Me:" turn of imported chat text) whose lead-in (the 100
+    characters before it) says copied or pasted and names a site, and which holds half of `words`
+    (the question's content words; `tokens(text)` folds text to its word set, as search does).
+    Stored text only, never a tag in it. shortcut: cue words for en, hi, ml and zh only; add a
+    language's pair to _PASTE and _SITE."""
+    need = set(words)
+    # per turn line: the title's cut-off quote must not pair with a turn's
+    for ln in (x for x in body.splitlines() if x.startswith("**Me:**")):
+        for m in _QUOTE.finditer(ln):
+            lead = ln[max(0, m.start() - 100):m.start()]
+            hit = len(need & tokens(m[1]))
+            # half of the words, two at least (a Latin-script Hindi or Malayalam question
+            # keeps words search does not drop: "kya hai", "enthaanennu parayaamo")
+            if (_PASTE.search(lead) and _SITE.search(lead)
+                    and hit and 2 * hit >= len(need) and (hit > 1 or len(need) == 1)):
+                return True
+    return False
