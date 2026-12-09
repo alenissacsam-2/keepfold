@@ -90,6 +90,8 @@ def _what(e: dict) -> str | None:
     p = _payload(e)
     if e.get("kind") == "change":
         return {"added": "added", "patched": "changed"}.get(p.get("note"))
+    if p.get("kind") == "edges":  # R60 G4: the night's link history is bookkeeping, no pulse
+        return None
     if e.get("session") == "import" or e.get("source") in IMPORTED:
         return "import"
     if e.get("kind") == "log" and p.get("kind") == "touch":

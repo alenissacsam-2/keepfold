@@ -368,11 +368,13 @@ def _night(e: dict) -> bool:
 
 
 def night_events(events, day: str) -> list[dict]:
-    """Day `day`'s live night events, newest first."""
+    """Day `day`'s live night events, newest first. The `edges` events (R60 G4, the typed
+    links' history) are bookkeeping, not an action: never listed, so never undone."""
     evs = list(events)
     voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
     return [e for e in reversed(evs) if _night(e) and e.get("day") == day
-            and e.get("kind") != "void" and e.get("id") not in voided]
+            and e.get("kind") != "void" and e.get("id") not in voided
+            and _payload(e).get("kind") != "edges"]
 
 
 def _approved(e: dict) -> bool:
