@@ -3624,8 +3624,10 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
                          "check).")] = False,
                      fmt: Annotated[str, typer.Option(
                          "--format", help="folder (pages, levels.csv, claims.jsonl, events), "
-                         "okf (Markdown pages with a type, plus index.md) or mem (a .mem "
-                         "bundle: manifest, items, tombstones, CHECKSUMS).")] = "folder",
+                         "okf (Markdown pages with a type, plus index.md), mem (a .mem "
+                         "bundle: manifest, items, tombstones, CHECKSUMS) or memrec "
+                         "(memrec.jsonl: claims, pages, playbooks and chats as memory "
+                         "records another tool can import).")] = "folder",
                      vault: VaultOpt = None) -> None:
     """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
     read. Private pages stay out; a line an AI app guessed is marked (ask)."""
@@ -3649,7 +3651,8 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
                               include_private=include_private, plain_links=plain_links,
                               fmt=fmt)
     if fmt != "folder":
-        typer.echo(f"wrote {got['dest']} ({fmt}): {got['pages']} pages")
+        typer.echo(f"wrote {got['dest']} ({fmt}): " + (
+            f"{got['records']} records" if fmt == "memrec" else f"{got['pages']} pages"))
         if not include_private:
             typer.echo(f"left out as private: {got['private']} pages and files")
         return
