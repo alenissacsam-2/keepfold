@@ -241,8 +241,17 @@ On the **Spaces and access** page an admin can set **Delete pages after (days)**
 ## Bring in a team's memory from another tool
 
 The admin runs the import on the server machine, from an export file made with the other tool:
-`keepfold business import <file> --source <tool>`, where the tool is mem0, paste, supermemory or
-zep. It takes three steps.
+`keepfold business import <file> --source <tool>`, where the tool is mem0, mempalace, paste,
+supermemory or zep. It takes three steps.
+
+To pull a team's memory straight from Supermemory instead of from a file, run
+`keepfold business import fetch --from supermemory --namespace <ns> --out <folder>` first. It asks
+for the API key at a prompt and never stores the key, logs it or writes it to the folder or the
+audit log. It calls only `api.supermemory.ai`, through the server's egress gate, and only to list
+documents and memories. While `zero_egress` is on, add `--allow-host api.supermemory.ai`. If a
+fetch stops part way, the same command again carries on where it stopped and saves no document
+twice. `keepfold business doctor` shows the last fetch. Then import the folder as above, with
+`--source supermemory`.
 
 1. **Dry run.** With no `--map`, it reads the export and writes `scope-map.yaml` next to the file,
    and nothing else. It never overwrites a map. It prints up to 30 rows; the file has all of them,
@@ -275,6 +284,12 @@ count, three short masked samples and a target you edit:
   a live user. It never lowers a grant.
 - `keepfold business import undo <batch>` takes back the lines, the waiting lines and the grants of
   that run. A grant someone has changed since is left alone.
+- Imported pages in a shared space stay marked as AI-written until someone confirms them. A steward
+  of the space confirms them in bulk with `keepfold business import confirm --space <id>`. Without
+  `--yes` it only previews: the page count, sample lines and how many pages contradict a live page.
+  `--batch <batch>` and `--filter <tag>` narrow it. Held pages, pages about a person, `me/` and
+  person pages are never confirmed. `keepfold business import confirm undo <confirm id>` puts the
+  marks back.
 - `keepfold business import claim <email> --source-user <id>` gives the waiting lines to that live
   user as guesses, then deletes the area; lines it cannot read stay.
   `keepfold business import unclaimed drop <source user id>` deletes them. A daily job deletes areas
