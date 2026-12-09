@@ -5,14 +5,20 @@ images and wikilinks become their text, a tag lookalike is rewritten (`origin.ne
 raises no trust: the caller labels it with the page's origin (an `[AI]`-suffixed line stays AI)."""
 from __future__ import annotations
 
+import functools
 import re
 
 from keepfold import origin
-from keepfold.dates import _DATE
 
 CAP = 160  # characters of excerpt text; with the label and lead-in one excerpt adds under 190
-_ANCHOR = re.compile(rf"\"[^\"\n]{{3,120}}\"|“[^”\n]{{3,120}}”|{_DATE}"
-                     r"|[$€£₹]\s?\d[\d,.]*|\d[\d,.:%/]*", re.I)
+
+
+@functools.cache
+def _anchor() -> re.Pattern:
+    """Built on first use, so `keepfold mcp`'s start skips keepfold.dates (test_budgets)."""
+    from keepfold.dates import _DATE
+    return re.compile(rf"\"[^\"\n]{{3,120}}\"|“[^”\n]{{3,120}}”|{_DATE}"
+                      r"|[$€£₹]\s?\d[\d,.]*|\d[\d,.:%/]*", re.I)
 _SENT = re.compile(r"(?<=[.!?])\s+")
 _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)|\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]")
 _TAIL = re.compile(r"\s*(?:\^[\w-]+|\[(?:you|AI|chat|browse|web)\])\s*$")
@@ -35,7 +41,7 @@ def of(body: str, line: str) -> tuple[str, bool] | None:
     claim by an AI app). None when `line` has none, the body does not hold it, or `line` already
     shows that sentence."""
     shown = _plain(line).lower()
-    for m in _ANCHOR.finditer(line):
+    for m in _anchor().finditer(line):
         a = m[0].strip(" .,:;").lstrip("$€£₹ ")  # a symbol the page may write as a word
         # a whole token: "3" is not the 3 in "2023" or "3.5", nor "Dec 9" the start of "Dec 19"
         tok = re.compile((r"(?<![\w.,/:])" if a[:1].isalnum() else "") + re.escape(a)
