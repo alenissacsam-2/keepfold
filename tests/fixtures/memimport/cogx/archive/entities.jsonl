@@ -1,0 +1,4 @@
+{"kind":"entity","external_id":"e-asha","name":"Asha","entity_type":"Person","description":"Studies biology and prefers morning revision.","aliases":["Ash"],"attributes":{"year":2,"nested":{"x":1}},"scope":{"user_id":"u1"},"origin":{"system":"mem0","id":"m-77"}}
+{"kind":"entity","external_id":"e-bio","name":"Biology","entity_type":"Subject","description":"The life sciences course."}
+{"kind":"entity","external_id":"e-exam","name":"Final exam"}
+{"kind":"entity","external_id":"e-health","name":"Allergy","description":"Asha has a peanut allergy.","tags":["health"]}

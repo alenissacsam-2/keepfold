@@ -131,10 +131,11 @@ def test_manifest_counts_are_nonnegative_ints(name, data):
 
 
 # Floors: derandomized 60 mutated examples, how many still yield >= 1 record.
-# Observed counts: mem0 58, paste 60, supermemory 54, mempalace 46, basicmem 60 of 60.
+# Observed counts: mem0 58, paste 60, supermemory 54, mempalace 46, basicmem 60, cogx 56,
+# letta 48, langmem 46, memobase 44, memos 44, redis 54 of 60.
 # about half the observed
-FLOOR = {"mem0": 29, "paste": 30, "supermemory": 27, "zep": 29, "mempalace": 23,
-         "basicmem": 30}
+FLOOR = {"mem0": 29, "paste": 30, "supermemory": 27, "zep": 29, "mempalace": 23, "basicmem": 30,
+         "cogx": 28, "letta": 24, "langmem": 23, "memobase": 22, "memos": 22, "redis": 27}
 FLOOR_NEW = 15  # an adapter with no measured floor yet (a quarter of 60); measure and add it
 
 
