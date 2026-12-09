@@ -429,12 +429,16 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
-    return routes(), []
+    from keepfold_business import conn_ids
+    return [*routes(), *conn_ids.routes()], []
 
 
 # ---- command line --------------------------------------------------------------------------------
 
 def cli_connector(args: list[str]) -> int:
+    if args[:1] == ["map"]:  # identity mapping lives in conn_ids
+        from keepfold_business import conn_ids
+        return conn_ids.cli_map(args[1:])
     ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business connector",
                                  description="Connectors: mirror an upstream system under its "
                                  "own access rules.")
