@@ -52,7 +52,7 @@ FORBIDDEN = frozenset({
 
 # One adapter per name: `keepfold.mem_<name>` holds `read(path)` and `manifest(path)`.
 # Add one line per adapter (like server.PARTS); a plain tuple so T2 and T21 can walk it.
-ADAPTERS: tuple[str, ...] = ("mem0", "paste", "supermemory", "zep", "mempalace")
+ADAPTERS: tuple[str, ...] = ("mem0", "paste", "supermemory", "zep", "mempalace", "redis")
 
 MAX_LINE = 8 * 1024 * 1024  # one JSON line; a longer one is skipped, never held whole
 MAX_TOTAL = 2 * 1024**3  # same as importers.MAX_STREAM; not imported (T2 imports this module)

@@ -1,0 +1,2 @@
+{"v":1,"kind":"claim","time_source":"created","source_tool":"redis","source_id":"p1","text":"Ravi works on the compiler team.","source_time":"2026-05-01T12:00:00Z","origin":"ai","scope":{"user":"ravi","session":"s9","namespace":"team-a"},"tags":["work"],"extra":{"updated_at":"2026-05-02T12:00:00Z","attr.team":"compilers"}}
+{"v":1,"kind":"claim","time_source":"created","source_tool":"redis","source_id":"p2","text":"Ravi left the old team.","source_time":"2026-05-03T12:00:00Z","kind_hint":"episode","origin":"ai","scope":{"user":"ravi"},"extra":{"attr.event_date":"2026-04-30"}}

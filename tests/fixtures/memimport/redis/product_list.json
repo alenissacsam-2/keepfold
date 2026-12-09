@@ -1,0 +1,5 @@
+[
+ {"memoryId": "p1", "text": "Ravi works on the compiler team.", "memoryType": "semantic", "ownerId": "ravi", "namespaceId": "team-a", "sessionId": "s9", "attributes": {"team": "compilers", "nested": {"x": 1}}, "topics": ["work"], "revision": "r-77", "documentManaged": false, "createdAt": "2026-05-01T12:00:00Z", "updatedAt": "2026-05-02T12:00:00Z"},
+ {"memoryId": "p2", "text": "Ravi left the old team.", "memoryType": "episodic", "ownerId": "ravi", "createdAt": "2026-05-03T12:00:00Z", "attributes": {"event_date": "2026-04-30"}},
+ {"memoryId": "p3", "text": "Generated from a PDF.", "documentManaged": true}
+]

@@ -1,0 +1,6 @@
+{"sessions": [
+ {"session_id": "a", "messages": [{"role": "user", "content": "Hello there."}]},
+ {"session_id": "b", "messages": [{"role": "user", "content": "Second session.", "created_at": "2026-06-01T10:00:00Z"}, {"role": "assistant", "content": "Reply."}]},
+ {"session_id": "c", "messages": []},
+ {"session_id": "d", "messages": [{"role": "user", "content": "Last."}], "memories": [{"id": "d1", "text": "A memory inside a session.", "memory_type": "episodic", "event_date": "2026-06-02"}]}
+]}
