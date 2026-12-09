@@ -901,11 +901,11 @@ def test_a_file_swapped_between_the_check_and_the_open_is_refused(
     shutil.copy(db, other)
     real, done = os.open, []
 
-    def swap(path: Any, flags: int, *rest: Any) -> int:
+    def swap(path: Any, flags: int, *rest: Any, **kw: Any) -> int:  # rmtree passes dir_fd on POSIX
         if Path(path) == db and not done:
             done.append(1)
             os.replace(other, db)  # another file now sits where the checked one was
-        return real(path, flags, *rest)
+        return real(path, flags, *rest, **kw)
 
     monkeypatch.setattr(mem_mempalace.os, "open", swap)
     recs, rep = load(p)
