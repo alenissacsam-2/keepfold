@@ -32,6 +32,7 @@ does not check (a page whose hash no longer matches any logged item is new work 
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
@@ -496,6 +497,14 @@ def _names(e: dict) -> tuple | None:
     return (c.get("kind"), c.get("id")) if c else None
 
 
+def file_hash(path) -> str | None:
+    """A page file's bytes, hashed as `night.record.page_hash` does; None when unreadable."""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    except OSError:
+        return None
+
+
 def _drop_page(vault, fold: Fold, e: dict, mine: set[str]) -> bool:
     """Delete the page `e` added while nothing changed it since this receipt: the latest live
     event naming it is the receipt's own, and the file is no newer than that event. False (kept)
@@ -513,10 +522,14 @@ def _drop_page(vault, fold: Fold, e: dict, mine: set[str]) -> bool:
         st = path.stat()
     except OSError:
         return True
-    # shortcut: the add event records no page hash, so the file time (an event's `ts` is whole
-    # seconds and the page is written before its event) stands in for it; upgrade when the add
-    # change stamps the page's hash
-    if st.st_mtime_ns >= (parse_ts(last["ts"]).timestamp() + 1) * 1_000_000_000:
+    mark = _change(last).get("hash")
+    if isinstance(mark, str):  # the add change stamped the page's bytes (memwrite)
+        if file_hash(path) != mark:
+            return False
+    # shortcut: an add change without a hash leaves the file time (an event's `ts` is whole
+    # seconds and the page is written before its event), blind to an edit in that same second;
+    # upgrade each add path to stamp the hash
+    elif st.st_mtime_ns >= (parse_ts(last["ts"]).timestamp() + 1) * 1_000_000_000:
         return False
     vault.remove(path)
     return True

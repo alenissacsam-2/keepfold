@@ -469,12 +469,14 @@ class Writer:
 
     def log_add(self, kind: str, pid: str, ik: str) -> dict:
         """The `note added` change as `hermes_import._add_playbooks` logs it; the `key` makes
-        a retry after a crash the same event. AI origin (`origin.AI_TOOLS`), never a `tier`."""
+        a retry after a crash the same event. AI origin (`origin.AI_TOOLS`), never a `tier`.
+        `hash` is the page's bytes as written, so undo keeps a page edited since by hand."""
         return self.evlog.append(
             session="import", kind="change", source="imported", key=ik,
             fields={"payload": {"note": "added", "change": {
                 "tool": "add", "id": pid, "kind": kind, "op": "create", "target": None,
-                "producer": f"import:{self.tool}", "batch": self.batch, "chat": ik}}})
+                "producer": f"import:{self.tool}", "batch": self.batch, "chat": ik,
+                "hash": undo.file_hash(self.vault.path_for(kind, pid))}}})
 
     # -- chats --
 

@@ -3,6 +3,7 @@ undo, and a rerun that says nothing new. The Hermes home is the one tests/test_h
 builds in a temp folder; nothing real is read."""
 
 import json
+import os
 import sqlite3
 from contextlib import closing
 
@@ -83,7 +84,10 @@ def test_a_playbook_you_edited_is_kept_by_undo(root_plain, hh):  # noqa: F811
     r = _go(root_plain, hh)
     (note,) = _pages(root_plain, "note")
     p = Vault(root_plain).path_for("note", note)
+    st = p.stat()
     p.write_text(p.read_text(encoding="utf-8") + "\nMy own step.\n", encoding="utf-8")
+    # an edit in the same second as the import: the file time alone cannot tell (CI flake)
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
     _undo(root_plain, r["batch"])
     assert _pages(root_plain, "note") == [note]
 
