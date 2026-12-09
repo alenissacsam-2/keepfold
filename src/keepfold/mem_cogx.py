@@ -293,7 +293,6 @@ def _walk(op: Opener, pre: list[str], rep: memrec.Report,
             with fh:
                 cut: list[bool] = []
                 for n, raw in enumerate(memrec._file_lines(fh, memrec.MAX_LINE, left, cut), 1):
-                    left -= len(raw or b"") + 1
                     if raw is None or len(raw) > memrec.MAX_LINE:
                         pos += 1
                         yield pos, f"{fname}: line too long"
@@ -324,6 +323,7 @@ def _walk(op: Opener, pre: list[str], rep: memrec.Report,
                     res = _MAP[kind](o, names, rep)
                     for item in [f"{fname}: {res}"] if isinstance(res, str) else res:
                         yield pos, item
+                left -= fh.tell()  # every byte read, a swallowed long line's too
                 if cut:
                     rep.truncated = True
                     return

@@ -265,6 +265,16 @@ def test_zip_bomb_stops_at_the_total_cap(tmp_path: Path,
     assert rep.truncated and 0 < len(recs) < 2000
 
 
+def test_swallowed_long_lines_count_against_the_shared_cap(tmp_path: Path,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(memrec, "MAX_LINE", 100)
+    monkeypatch.setattr(memrec, "MAX_TOTAL", 1000)
+    (tmp_path / "documents.jsonl").write_bytes(b"x" * 800 + b"\n")
+    (tmp_path / "memories.jsonl").write_bytes(b"y" * 800 + b"\n" + MEM)
+    recs, rep = run(tmp_path)
+    assert rep.truncated and recs == []
+
+
 def test_folder_symlink_is_not_followed(tmp_path: Path) -> None:
     target = tmp_path / "outside.jsonl"
     target.write_bytes(MEM)
