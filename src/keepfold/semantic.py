@@ -1699,6 +1699,28 @@ just really because since though although while before after during until unless
 tomorrow yesterday tonight now later soon already still yet morning evening night week""".split())
 
 
+# The same frame romanised, for weak_word only (the ranking keeps these words: "kya", "mein"
+# went nowhere or down there, see QUESTION_WORDS): a Hinglish or Manglish question's question
+# words, pronouns, postpositions, helper verbs and request verbs, chosen from the grammar. A page
+# holds almost none of them, so each counted as a missing word of top IDF weight, and a question
+# whose content words the top page holds still read as weak ("mera commute ka shuttle pass kaun
+# sa hai"). weak_word drops one that no page holds; one a page holds counts as any word. `nu`,
+# `ine`, `yude`... are the case suffixes of "dinner-nu", "doctor-ine" (WORD_RE splits at the
+# hyphen).
+ROMAN_FRAME = frozenset("""
+kya kaun kaunsa kaunsi kaunse kis kisne kisko kisi kahan kab kaise kyun kyon kitna kitni kitne
+jahan wahan yahan jab tab us un unke unka uski uska iska iske isliye is ye woh wo unhe unko sa
+si ne ko ka ki ke mein me par pe se hai hain tha thi hoga hogi honge ho hoon hun aur ya bhi toh
+ab mera meri mere mujhe main hum humne aap tum apna apni apne baare liye
+kar karo karna karne kijiye bata batao bataiye batana bana banao banau banaiye
+entha enthanu enthu enthokke entokke ethu ethokke ethanu evide evideya eppozha eppozhaanu eppol
+eppozhekku engane aaru aano aanu aanennu undu undo illa illaa oru ee aa ente enikku enne njan
+njaan ninte nee ningal ivayokke athu ithu ippo ippol ennu ennaal
+parayamo parayoo parayu tharamo tharoo cheyyamo cheyyoo cheyyaan
+nu inu ine ode yude ude ile yil ilaanu
+""".split())
+
+
 def _units(word: str) -> list[str]:
     """`word` as weak_word weighs it: a word with Han as its Latin bits and its Han runs'
     bigrams, the terms the index matches (`han_terms`). Whole, an unspaced Chinese question is
@@ -1738,12 +1760,14 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     if counting and not names.intersection(words):
         return ""
     has = {w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
+    # a frame word no page holds is no evidence: it weighs top IDF and could be the missing word
+    words = [w for w in words if has[w] or w not in ROMAN_FRAME]
     gaps = [w for w in words if not has[w] and len(w) * (1 + bool(HAN_RE.match(w))) >= 4]
     name = next((w for w in gaps if w in names), "")
     if not gaps or counting and not name:
         return ""
     n = len(index._notes)
-    idf = {w: math.log((n + 1) / (1 + len(p))) for w, p in has.items()}
+    idf = {w: math.log((n + 1) / (1 + len(has[w]))) for w in words}
     total = sum(idf.values()) or 1.0
     # a Han title shares 3+ characters: 阿里 of 阿里巴巴 (Alibaba) is in 阿里云 (Aliyun)
     tris = {r[i:i + 3] for r in runs for i in range(len(r) - 2)}

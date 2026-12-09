@@ -93,6 +93,22 @@ def test_words_alone_label_a_thin_match_weak(vault):
         assert "searched" not in c.keepfold_recall(q), q
 
 
+def test_a_romanised_hindi_or_malayalam_frame_is_no_missing_word(vault):
+    """A Hinglish or Manglish question's frame ("kaun sa", "mera", "kahan", "entha", the "-nu"
+    of "motor-nu") is in no page and weighed as a missing word of top IDF, so a question whose
+    content words a page holds read as weak. Such a word no page holds is left out; a content
+    word in no page ("zebra") still makes the hits weak. The vault is padded so IDF tells rare
+    from common."""
+    for i in range(30):
+        note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nfiller text {i}")
+    c = Keepfold(Vault(vault))
+    for q in ("mera automobile kaun sa kis kahan", "ente automobile entha ethu evide",
+              "automobile-nu kaun sa kis kahan"):
+        assert "searched" not in c.keepfold_recall(q), q
+    out = c.keepfold_recall("zebra giraffe automobile kaun sa kis kahan")
+    assert 'No page has "zebra"' in out["next"]
+
+
 def test_a_name_in_no_page_ends_the_title_escape(vault, monkeypatch):
     """R12: a "did I ever" question names what no page has. A capitalised word in no page
     ("Tesla") makes the hits weak though a top hit's title shares another word ("Car note"),
