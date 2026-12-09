@@ -196,12 +196,19 @@ def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
     items: list[tuple[int, Any]] = []
     total = 0
     for f in files:
-        total += f.stat().st_size
-        if total > memrec.MAX_TOTAL:
-            rep.truncated = True
-            break
         try:
-            obj = json.loads(f.read_bytes().removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
+            total += f.stat().st_size
+            if total > memrec.MAX_TOTAL:
+                rep.truncated = True
+                break
+            data = f.read_bytes()
+        except OSError:  # a file you cannot open is skipped, not the whole import
+            if f is p:
+                raise
+            items.append((len(items) + 1, "unreadable"))
+            continue
+        try:
+            obj = json.loads(data.removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
                              parse_constant=_no_constant)
         except UnicodeDecodeError:
             items.append((len(items) + 1, "not utf-8"))

@@ -108,6 +108,21 @@ def test_folder_reads_json_files(tmp_path: Path) -> None:
     assert [r.source_id for r in recs] == ["1", "2"] and rep.skipped == 0
 
 
+def test_an_unreadable_file_in_a_folder_is_skipped(tmp_path: Path,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "a.json").write_text(json.dumps([{"id": "1", "memory": "one"}]))
+    (tmp_path / "b.json").write_text("[]")
+    real = Path.read_bytes
+
+    def locked(self: Path) -> bytes:
+        if self.name == "b.json":
+            raise PermissionError(self)
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", locked)
+    recs, rep = run(tmp_path)
+    assert [r.source_id for r in recs] == ["1"] and rep.reasons == {"unreadable": 1}
+
+
 def test_missing_path(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         list(mem_memos.read(tmp_path / "nope"))
