@@ -46,6 +46,7 @@ MESSAGES = {400: "Check what you entered and try again.", 403: "Forbidden.", 404
             "uses_provider": "This person signs in with your sign-in provider."}
 CODE = re.compile(r"^[a-z_]{1,32}$")
 SNIPPET = 240
+LINE_MAX = 20_000  # a connector item's line (share.py's bound)
 RECEIPT_DAYS = 30
 
 
@@ -174,9 +175,12 @@ def plain(wrapped: str) -> str:
 def _hit(h: dict) -> dict:
     head, *rest = plain(h["text"]).splitlines() or [""]
     title = head.split("]] ", 1)[1] if head.startswith("- [[") and "]] " in head else head
+    # a connector hit (R45) also shows where it came from: `origin` (member or external) and the
+    # upstream `url`, a citation shown as text and never a link; its title is already plain
+    extra = {"origin": h["origin"], "url": h["url"]} if "url" in h else {}
     return {"id": h["id"], "space": h["space"], "kind": h["kind"],
-            "title": render_plain(title, 200),
-            "snippet": " ".join(" ".join(rest).split())[:SNIPPET]}
+            "title": render_plain(h.get("title") or title, 200),
+            "snippet": " ".join(" ".join(rest).split())[:SNIPPET], **extra}
 
 
 def _search(request, p, view, body):
@@ -193,6 +197,12 @@ def _read(request, p, view, body):
     except VaultError:
         raise Refuse(404, "unknown_id") from None  # missing, forbidden and malformed read alike
     ref = out["id"]
+    if cfound := federate.conn_ref(ref):  # a connector item (R45): audited as space conn-<cid>
+        note(root, "web.read", p.user_id, space=out["space"], ids=[cfound[1]], op="read")
+        lines = (render_plain(ln, LINE_MAX) for ln in plain(out["text"]).splitlines())
+        return {"id": ref, "title": out["title"], "space": out["space"], "attribution": None,
+                "text": "\n".join(ln for ln in lines if ln),  # links, images and tags stripped
+                "url": out["url"], "origin": out["origin"], "updated": out["updated"]}
     found = spaces.parse_ref(ref)
     note(root, "web.read", p.user_id, space=found[0] if found else None,
          ids=[found[1] if found else ref], op="read")
