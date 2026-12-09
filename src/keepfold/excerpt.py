@@ -37,12 +37,15 @@ def of(body: str, line: str) -> tuple[str, bool] | None:
     shown = _plain(line).lower()
     for m in _ANCHOR.finditer(line):
         a = m[0].strip(" .,:;").lstrip("$€£₹ ")  # a symbol the page may write as a word
+        # a whole token: "3" is not the 3 in "2023" or "3.5", nor "Dec 9" the start of "Dec 19"
+        tok = re.compile((r"(?<![\w.,/:])" if a[:1].isalnum() else "") + re.escape(a)
+                         + (r"(?![\w]|[.,:/]\d)" if a[-1:].isalnum() else ""))
         for ln in body.splitlines():
-            if a not in ln:
+            if not tok.search(ln):
                 continue
             ai = ln.rstrip().endswith(origin.tag(origin.AI))
             for sent in _SENT.split(_TAIL.sub("", ln)):
-                if a in sent:
+                if tok.search(sent):
                     text = _plain(sent.lstrip("#>-*• \t"))
                     if len(text) > 3 and text.lower() not in shown:
                         return _cut(text), ai

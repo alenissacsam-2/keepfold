@@ -28,6 +28,13 @@ def test_no_excerpt_without_a_number_or_quote_or_when_line_already_is_the_source
     assert excerpt.of(BODY, "The hostel fee is 900 dollars per term, paid upfront.") is None
 
 
+def test_a_number_matches_whole_tokens_only():
+    body = "Founded in 2023 by students. Version 3.5 shipped later. Step 3 is the review."
+    assert excerpt.of(body, "Step 3")[0] == "Step 3 is the review."
+    assert excerpt.of("Founded in 2023. Version 3.5 shipped.", "Top 3 ideas") is None
+    assert excerpt.of(BODY, "Fee 90") is None  # not the 90 inside 900
+
+
 def test_cap_cuts_at_a_word_boundary():
     long = "The total was 42 " + "word " * 60 + "end."
     got = excerpt.of(long, "total 42")[0]
