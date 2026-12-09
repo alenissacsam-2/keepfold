@@ -30,6 +30,7 @@ class TeamConfig:
     oidc: tuple[dict, ...] = ()  # providers, read by B4
     saml: tuple[dict, ...] = ()  # SAML 2.0 providers (saml.py), checked here
     zero_egress: bool = True
+    zero_egress_except_connectors: tuple[str, ...] = ()  # connector ids allowed their public host
     cloud_model: str = ""  # refused while zero_egress is on
     git: bool = False  # a forget cannot reach git history: off unless an admin turns it on
     backup_dir: str = ""
@@ -66,6 +67,8 @@ def _check(c: TeamConfig) -> TeamConfig:
             isinstance(days, int) and 0 < days <= 365):
         raise ConfigError("team.yaml: imports.unclaimed_days must be a whole number of days, "
                           "1 to 365")
+    if not all(isinstance(i, str) and i for i in c.zero_egress_except_connectors):
+        raise ConfigError("team.yaml: zero_egress_except_connectors must be a list of ids")
     from keepfold_business import webhooks
     webhooks.validate(c.webhooks)
     _check_saml(c.saml)
@@ -123,7 +126,7 @@ def unclaimed_days(c: TeamConfig) -> int:
 def from_dict(data: dict) -> TeamConfig:
     known = {f.name for f in fields(TeamConfig)} - {"extra"}
     kw = {k: v for k, v in data.items() if k in known}
-    for k in ("hosts", "oidc", "saml", "webhooks"):
+    for k in ("hosts", "oidc", "saml", "webhooks", "zero_egress_except_connectors"):
         if k in kw:
             if not isinstance(kw[k], (list, tuple)):
                 raise ConfigError(f"team.yaml: {k} must be a list")

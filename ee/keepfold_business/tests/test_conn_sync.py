@@ -697,7 +697,7 @@ def test_the_job_runs_a_tick_under_the_teams_zero_egress_setting(team_root, team
     seen = []
     monkeypatch.setattr(conn_sync, "sync_all", lambda root, **kw: seen.append(kw))
     conn.team_parts(team_root, team_cfg)[1][0].fn()
-    assert seen == [{"zero_egress": True}]
+    assert seen == [{"zero_egress": True, "zero_egress_except": ()}]
 
 
 # ---- review fixes --------------------------------------------------------------------------------

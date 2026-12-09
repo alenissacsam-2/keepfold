@@ -43,7 +43,7 @@ from keepfold.vault import VaultError
 from keepfold_business import audit, conn, conn_ids
 from keepfold_business import egress as net
 from keepfold_business.conn_store import REASON_RE, ConnStore, stamp
-from keepfold_business.store import Store, reserved_space
+from keepfold_business.store import Store, db_path, reserved_space
 
 log = logging.getLogger(__name__)
 
@@ -531,10 +531,28 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
     return out
 
 
-def sync_all(root, *, zero_egress: bool = True, **kw) -> dict[str, dict]:
+def egress_exceptions(cfg, rows: list[dict]) -> tuple[list[tuple[str, str]], list[str]]:
+    """Q1: the connectors team.yaml lists as the zero-egress exception: `([(cid, host)], unknown
+    cids)`. Meaningful only while zero egress is on. A kind that cannot say its host shows `?`."""
+    by = {r["id"]: r for r in rows}
+    out = []
+    for cid in cfg.zero_egress_except_connectors:
+        r, k = by.get(cid), conn.find_kind(by[cid]["kind"]) if cid in by else None
+        if k is None:
+            continue
+        try:
+            out.append((cid, ", ".join(k.make({**r["config"], "cid": cid}).hosts())))
+        except Exception:  # noqa: BLE001  a bad config: the sync names it, not this label
+            out.append((cid, "?"))
+    return out, [c for c in cfg.zero_egress_except_connectors if c not in by]
+
+
+def sync_all(root, *, zero_egress: bool = True, zero_egress_except: tuple[str, ...] = (),
+             **kw) -> dict[str, dict]:
     """One tick: every enabled connector once. One that fails never stops the next. A space with a
     reserved id (`conn`, `conn-…`, made before they were reserved) keeps them all off; doctor
-    names it."""
+    names it. A connector in `zero_egress_except` may reach its own public host under zero egress
+    (Q1); every other one stays refused. A private host needs no listing."""
     tst = Store(root)
     if any(reserved_space(s["id"]) for s in tst.spaces_list()):
         log.error("connectors stay off: a space has a reserved id (see doctor)")
@@ -544,7 +562,8 @@ def sync_all(root, *, zero_egress: bool = True, **kw) -> dict[str, dict]:
         if not row["enabled"]:
             continue
         try:
-            r = sync_connector(root, tst, row, zero_egress=zero_egress, **kw)
+            r = sync_connector(root, tst, row, zero_egress=zero_egress
+                               and row["id"] not in zero_egress_except, **kw)
         except Exception as e:  # the type only: its text can quote an upstream answer
             log.error("connector %s sync failed: %s", row["id"], type(e).__name__)
             continue
@@ -554,6 +573,13 @@ def sync_all(root, *, zero_egress: bool = True, **kw) -> dict[str, dict]:
 
 
 def job(root, cfg):
+    from keepfold_business.config import ConfigError
     from keepfold_business.server import Job
-    return Job("conn.sync", lambda: sync_all(root, zero_egress=cfg.zero_egress), every=TICK,
-               on_start=False)
+    if cfg.zero_egress_except_connectors and (db_path(root).is_file()):
+        _, unknown = egress_exceptions(cfg, Store(root).connectors_list())
+        if unknown:
+            raise ConfigError("team.yaml: zero_egress_except_connectors names no connector: "
+                              + ", ".join(unknown))
+    return Job("conn.sync", lambda: sync_all(
+        root, zero_egress=cfg.zero_egress,
+        zero_egress_except=cfg.zero_egress_except_connectors), every=TICK, on_start=False)

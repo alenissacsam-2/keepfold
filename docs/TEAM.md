@@ -17,7 +17,7 @@ Every space is a normal Keepfold vault: Markdown notes and JSONL events in plain
 **What stays on the machine.**
 - Pages, events, tokens, sign-in data and the audit trail never leave it. The server makes no update check, downloads no model and calls no cloud model.
 - It reads nothing from the home folder of the account it runs under while serving a request: no chat transcripts, no browsing history, no watched folders.
-- The one outside connection it can make is to your own sign-in provider (OIDC), when someone signs in through it. With `zero_egress` on, which is the default, even that is refused unless the provider sits on your private network. SAML makes no connection from the server at all.
+- The one outside connection it can make is to your own sign-in provider (OIDC), when someone signs in through it. With `zero_egress` on, which is the default, even that is refused unless the provider sits on your private network. SAML makes no connection from the server at all. A connector an admin names in `team.yaml` is the one exception (see [Connectors](#connectors)).
 - With `zero_egress` off, it can also fetch an AI app's public client metadata document when that app signs in by browser (see [AI apps that sign in by browser](#ai-apps-that-sign-in-by-browser)).
 
 **Zero egress mode.** `zero_egress: true` in `team.yaml` is the default. `serve` then stops any connection to an address outside your private network (loopback, 10.x, 172.16 to 31.x, 192.168.x, link-local and `fc00::/7`). `serve` refuses to start if `team.yaml` names a cloud model or an OIDC issuer outside those ranges. Name lookups go to the computer's own resolver. The search model, if you want one, is downloaded with `keepfold model download` before you start the server.
@@ -98,6 +98,7 @@ The settings are in `team.yaml` in the team root. Edit it and restart `serve`. T
 | `oidc` | none | OIDC sign-in providers (below). |
 | `saml` | none | SAML sign-in providers (below). |
 | `zero_egress` | `true` | See above. |
+| `zero_egress_except_connectors` | none | Connector ids allowed to reach their own public host while `zero_egress` is on. See [Connectors](#connectors). |
 | `git` | `false` | Whether the vaults use git. Off, because a forget cannot reach git history. |
 | `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
 | `token_ttl_days` | `90` | How long a new token lives by default. |
@@ -549,6 +550,59 @@ The first exports the shared space `hr` and also copies the zip to a new file, `
 
 **Export always works**, in every license state, including after the license has lapsed. See [The license](#the-license).
 
+## Connectors
+
+A connector is a read-only mirror of another system, kept inside the team server. It copies what the other system holds and follows the other system's own access rules: a person sees an item in Keepfold only if the source lets them see it. Keepfold never writes anything back. The items are a cache. They are not in backups, exports or legal holds, and forgetting one removes Keepfold's copy only; the original stays where it came from.
+
+Someone removed at the source loses access in Keepfold within an hour, sooner when sync is healthy. Every 10 minutes the server asks the source again who may read each scope. A scope whose answer is older than 60 minutes (the default, `stale_after_minutes`) is hidden until the next good answer, so an outage can only hide items, never show them.
+
+The server matches people to their accounts at the source by verified email where the source vouches for it. An admin maps the rest by hand: `keepfold business connector map github --ext 4242 --user x --root /srv/keepfold-team` (`--ext` is the source's account id, `--list` shows the mappings, `--remove` drops one).
+
+### The GitHub connector
+
+It mirrors one GitHub organisation, through a GitHub App.
+
+1. In GitHub, create a GitHub App for the organisation. Give it read-only access only: Metadata, Issues, Pull requests and Contents on repositories, and Members on the organisation. Install it on the organisation, and note the App id and the installation id.
+2. Make a private key for the App and keep the `.pem` file.
+3. On the server machine, add the connector. The `--audience` says who may see the connector at all (`*`, a group or a person), and the source's rules narrow it further:
+
+```
+keepfold business connector add github --kind github --audience '*' --config '{"org": "acme", "app_id": "123456", "installation_id": 7890123}' --root /srv/keepfold-team
+```
+
+   For GitHub Enterprise Server, add `"host": "git.example.internal"` to the config. The host must be a name only, not an address with a path.
+4. Put the App's private key in with the credential command, which reads it from standard input or a hidden prompt, never from an argument: `keepfold business connector credential github --root /srv/keepfold-team`. The key goes into the server's credential store, never into `team.yaml`, the database, the audit trail or the logs.
+5. Turn it on with `keepfold business connector enable github`. `keepfold business connector list` shows each connector, whether it is on and whether its credential is set.
+
+**What it mirrors.** For each repository the App can see: issues and pull requests, their conversation comments, and the Markdown files on the default branch (by default at most 500 files a repository, `max_files_per_repo`, up to 5000, each up to 256 KB, `max_file_kb`). Review comments and wikis are left out. Nothing else is read.
+
+**Who may see an item.** A public repository is open to everyone the connector's audience names. A private repository is open to the people GitHub lists as able to read it: direct collaborators, outside collaborators, team members and organisation members through the base permission. An internal repository adds every member of the organisation. A person is matched by GitHub's numeric user id, never by login, because a login can be renamed and re-used. A person GitHub does not list sees nothing.
+
+### Zero egress and connectors
+
+With `zero_egress` on (the default), the server refuses a connection to a public host, and `api.github.com` is public. A connector is therefore refused until an admin names it in `team.yaml`:
+
+```
+zero_egress_except_connectors:
+  - github
+```
+
+That is the only exception. Each listed connector may reach its own host and nothing else, and every other connector stays refused. A connector whose host is on your private network, such as a GitHub Enterprise server inside the firm, needs no listing. A listing that names no connector is a configuration error: `serve` refuses to start, and `keepfold business doctor` fails with the name.
+
+`keepfold business doctor` and the Status page name each exception, for example "zero egress on, except: api.github.com (connector github)".
+
+### Forget, and the doctor rows
+
+An admin forgets one connector item by its reference, `@conn/<connector id>/<item id>`, which is the id the item has in search results. It works on the **Forget** page and on the command line:
+
+```
+keepfold business forget @conn/github/x --root /srv/keepfold-team
+```
+
+The item is gone from Keepfold and is not fetched again, even if it changes at the source. The audit trail records it as `connector.forget`. The sync itself is recorded as `connector.sync`, with counts and one reason word, never item text.
+
+`keepfold business doctor` has one row per connector: how many items it holds, how many scopes are fresh, stale (hidden) or still waiting for their access list, and the last sync error word. It also fails when a space has an id that connectors reserve (`conn`, or one that starts with `conn-`).
+
 ## Forget and removing a person
 
 **Forget a page.** The **Forget** page (admins) removes one page, its events and its caches from every space, and every removed person's space. Write `@space/page-id` to limit it to one space. It cannot be undone, and shows a receipt of where it was removed. The page asks for a reason code (`asked`, `legal`, `mistake`, `retention` or `other`), which the audit trail records; it never records free text. Admins and stewards have the right in code; the pages offer it to admins only. Lines a person types as `//forget` in their own notes are swept every hour in every vault.
@@ -630,13 +684,13 @@ The restore does not write an audit record into the restored chain. If you lose 
 
 ## Status
 
-The admin page **Status** (read only) shows: the time and size of the newest backup it finds (in the folder `backup_dir` names in `team.yaml`; without one, the time of the last `backup.create` record), whether the audit chain verifies and its last record number, the free space of the disk the team root is on, how many people and spaces there are, and how many spaces have a search index. It shows no page text and no folder names.
+The admin page **Status** (read only) shows: the time and size of the newest backup it finds (in the folder `backup_dir` names in `team.yaml`; without one, the time of the last `backup.create` record), whether the audit chain verifies and its last record number, the free space of the disk the team root is on, how many people and spaces there are, how many spaces have a search index, and each zero egress exception ("zero egress on, except: api.github.com (connector github)"). It shows no page text and no folder names.
 
 ## What is not in 1.0
 
 - SCIM is users and groups only: no Bulk, no sort, and it never erases a person or sets a role. SAML is sign-in only: no encrypted assertions, no sign-in that starts at the provider, no signed requests and no logout.
 - Chat, the dashboard and the brain on the team server. The server has no route for them.
-- Connectors that mirror other systems' permissions.
+- Connectors other than GitHub.
 - Sending the audit trail to a SIEM.
 - Two-steward approval, and per-app policy set by the admin.
 - Passphrase-encrypted exports and backups, and a QR code for the authenticator.

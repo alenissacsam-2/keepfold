@@ -17,9 +17,10 @@ SRC = Path(cli.__file__).parent
 # the commands that parse their own arguments: their words are checked against the module's source
 PASS = {"users": "users.py", "token": "tokens.py", "kill": "tokens.py", "audit": "audit.py",
         "backup": "rootbackup.py", "export": "exports.py", "forget": "cascade.py",
-        "hold": "cascade.py", "groups": "groups.py", "import": "teamimport.py"}
+        "hold": "cascade.py", "groups": "groups.py", "import": "teamimport.py",
+        "connector": "conn.py conn_ids.py"}
 # the others take a path, a space id or a ref
-SUBCOMMANDS = {"users", "token", "kill", "audit", "groups"}
+SUBCOMMANDS = {"users", "token", "kill", "audit", "groups", "connector"}
 
 
 def _commands() -> list[list[str]]:
@@ -42,7 +43,7 @@ def test_every_command_and_option_exists():
         if cmd.name == "license":
             cmd, rest = cmd.commands[rest[0]], rest[1:]
         if cmd.name in PASS:
-            src = (SRC / PASS[cmd.name]).read_text(encoding="utf-8")
+            src = "".join((SRC / f).read_text(encoding="utf-8") for f in PASS[cmd.name].split())
             for w in rest:
                 if w.startswith("--"):
                     assert w[2:] in src, f"`{cmd.name}` has no option {w}"
