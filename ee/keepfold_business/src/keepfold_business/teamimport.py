@@ -729,6 +729,10 @@ def cli_import(args: list[str]) -> int:
         ap.add_argument("--source", required=True, help=f"The tool: {', '.join(memrec.ADAPTERS)}.")
         ap.add_argument("--map", type=Path, help="The edited scope map.")
         ap.add_argument("--yes", action="store_true", help="Land the records (needs --map).")
+        ap.add_argument("--client", help="With --source tally or gst: name the client's space "
+                                         "(default: Tally's company, a return's GSTIN).")
+        ap.add_argument("--dry-run", action="store_true", help="With --source tally or gst: "
+                                                               "count, write nothing.")
         a = ap.parse_args(args)
         a.cmd = None
     if (store := cli_store(getattr(a, "root", None))) is None:
@@ -748,6 +752,8 @@ def cli_import(args: list[str]) -> int:
             return int(bool(got.get("failed")))
         elif a.cmd == "unclaimed":
             typer.echo(f"Dropped {drop(root, a.source_user, **who)} waiting lines.")
+        elif a.source in ("tally", "gst"):
+            return _clients(root, store, a, typer, who)
         else:
             return _report(run_import(root, a.source, a.file, a.map, a.yes, **who), a, typer)
     except ImportRefused as e:
@@ -756,6 +762,18 @@ def cli_import(args: list[str]) -> int:
     except (OSError, VaultError, ValueError, KeyError, TypeError) as e:  # a damaged manifest too
         typer.echo(f"Not imported: {getattr(e, 'code', None) or type(e).__name__}.", err=True)
         return 1
+    return 0
+
+
+def _clients(root: Path, store, a, typer, who: dict) -> int:
+    """R52: `--source tally|gst`: one space per client (spaces.import_clients), no scope map."""
+    from keepfold import importers
+    srcs = (importers.tally_sources if a.source == "tally" else importers.gst_sources)(
+        a.file, a.client)
+    for slug, r in spaces.import_clients(root, store, srcs, dry_run=a.dry_run, **who).items():
+        typer.echo(f"{spaces.CLIENT_PREFIX}{slug}: {r['imported']} new, {r['updated']} updated, "
+                   f"{r['duplicate']} already there, {sum(r['reasons'].values())} skipped"
+                   + (" (dry run: nothing written)" if a.dry_run else ""))
     return 0
 
 
