@@ -8,6 +8,7 @@ t2's allowlist half and t11 need nothing unbuilt, so they run now."""
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -814,7 +815,8 @@ def test_t16_a_connector_host_that_reaches_inside_the_network_is_refused_at_conf
     mods = sorted(pkg.glob("conn*.py"))
     assert {p.name for p in mods} >= {"conn.py", "conn_store.py", "conn_sync.py", "conn_ids.py"}
     for p in mods:
-        src = p.read_text("utf-8")
+        # urllib.parse only splits and quotes URLs (the GitHub connector builds its paths with it)
+        src = re.sub(r"^from urllib\.parse import .*$", "", p.read_text("utf-8"), flags=re.M)
         for lib in ("import urllib", "from urllib", "import http", "import socket", "import ssl",
                     "import requests", "import httpx", "import aiohttp", "urlopen", "fetch_raw("):
             if p.name == "conn_sync.py" and lib == "fetch_raw(":
