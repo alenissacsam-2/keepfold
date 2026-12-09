@@ -10,8 +10,11 @@ Who may forget where (a scope key is a space id, or a user id `u-…` for a pers
 `scope="all"` means every vault the View's user may forget from; a list of keys must all be
 allowed, or `Denied("policy")` (the same for a space that does not exist).
 
-Each vault forgotten from writes one `forget.page` audit record (hashed page id, never text);
-`remove_user` writes `forget.user`, the retention pass `retention.pass`, the sweep `forget.due`.
+An admin also forgets a connector item by its `@conn/<cid>/<iid>` ref (R45 D13).
+
+Each vault forgotten from writes one `forget.page` audit record (hashed page id, never text), a
+connector item one `connector.forget`; `remove_user` writes `forget.user`, the retention pass
+`retention.pass`, the sweep `forget.due`.
 Callers must not write a second record. The merged receipt keeps the core's `left` lines, adds
 the team's own (the exports folder) and, for another user's personal space, drops the lines that
 quote text."""
@@ -19,6 +22,7 @@ quote text."""
 from __future__ import annotations
 
 import logging
+import sqlite3
 import time
 from collections import Counter
 from pathlib import Path
@@ -26,7 +30,8 @@ from pathlib import Path
 from keepfold import forget as core_forget
 from keepfold import seams, taint
 from keepfold.vault import Vault, VaultError
-from keepfold_business import access, audit, exports, queue, spaces
+from keepfold_business import access, audit, conn, exports, queue, spaces
+from keepfold_business.conn_store import ConnStore
 from keepfold_business.policy import Denied
 from keepfold_business.store import Store
 
@@ -90,10 +95,60 @@ def _ref(page_ref) -> tuple[str | None, str]:
     return None, page_ref.strip()
 
 
+def _conn_ref(view, page_ref) -> tuple[str, str] | None:
+    """(cid, iid) of an `@conn/<cid>/<iid>` ref, else None. Only an admin forgets a connector
+    item (R45 D13): the upstream text is not a member's."""
+    got = conn.parse_ref(page_ref.strip()) if isinstance(page_ref, str) else None
+    if got and view.role != "admin":
+        raise Denied("policy")
+    return got
+
+
+def _conn_key(root: Path, cid: str, iid: str) -> str | None:
+    """The upstream key of a stored connector item, read only (never makes a store)."""
+    rd = ConnStore.reader(root, cid)
+    if rd is None:
+        return None
+    try:
+        return rd.key_of(iid)
+    finally:
+        rd.close()
+
+
+def _forget_conn(root: Path, view, cid: str, iid: str, reason: str | None) -> dict:
+    """Forget one connector item: the suppression lands first (a sync turn running now drops
+    what it puts back of it, conn_sync), then its row, FTS row and vector, then the file is
+    compacted. No legal hold: connector items are a cache of the upstream system."""
+    c = Store(root).connectors_get(cid)
+    if c is None or (key := _conn_key(root, cid, iid)) is None:
+        return {"error": "unknown_id", "message": "No such connector item.", "skipped": []}
+    Store(root).conn_suppress_add(cid, audit.hid(root, cid, key))
+    st = ConnStore.writer(root, cid, c["kind"])
+    try:
+        st.forget(iid)
+        try:
+            st.compact()
+        except sqlite3.Error as e:  # rows gone, pages zeroed; a sync turn's close checkpoints
+            log.warning("connector %s compact after forget failed: %s", cid, type(e).__name__)
+    finally:
+        st.close()
+    audit.record(root, "connector.forget", actor=view.user_id, via=_via(), space=f"conn-{cid}",
+                 ids=[iid], meta={"connector": cid, **({"reason": reason} if reason else {})})
+    return {"what": f"connector item {iid}", "vaults": [f"conn-{cid}"],
+            "removed": {"connector items": 1}, "notes": [], "skipped": [],
+            "left": [f"The text still exists upstream in {c['kind']}: Keepfold removed only its "
+                     "copy, and a later sync will not bring it back."]}
+
+
 def find_everywhere(root, view, page_ref: str) -> list[dict]:
     """Where page `page_ref` (a bare id) exists among the vaults `view`'s user may forget from:
-    [{"vault": key, "kind": "space"|"personal", "what": "note page notes/x.md"}], no text."""
+    [{"vault": key, "kind": "space"|"personal"|"connector", "what": "note page notes/x.md"}],
+    no text."""
     root = Path(root).resolve()
+    if (got := _conn_ref(view, page_ref)):
+        cid, iid = got
+        return ([{"vault": f"conn-{cid}", "kind": "connector", "what": f"connector item {iid}"}]
+                if Store(root).connectors_get(cid) and _conn_key(root, cid, iid) else [])
     only, pid = _ref(page_ref)
     found = []
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
@@ -117,6 +172,8 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
     if reason is not None and reason not in FORGET_REASONS:
         raise ValueError("reason")
     root = Path(root).resolve()
+    if (got := _conn_ref(view, page_ref)):
+        return _forget_conn(root, view, *got, reason)
     only, pid = _ref(page_ref)
     targets = _targets(root, view, [only] if only else scope)
     removed, notes, left, hit, skipped = Counter(), [], [], [], []
@@ -337,6 +394,7 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     for g in grants:
         store.grants_remove(g["space_id"], user_id)
     memberships = store.groups_drop_user(user_id)
+    mappings = store.conn_ids_drop_user(user_id)  # their connector identities (R45 D13)
     store.tokens_revoke(by, user_id=user_id)
     spaces.delete_personal(root, user_id)
     if row["status"] != "deleted":
@@ -344,9 +402,10 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     store.users_erase(user_id)  # their email, name and sign-ins: personal data
     audit.record(root, "forget.user", actor=by, via=_via(),
                  meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants),
-                       "groups": memberships, "kept_under_hold": held})
+                       "groups": memberships, "mappings": mappings, "kept_under_hold": held})
     return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,
-            "proposals": dropped, "grants": len(grants), "kept_under_hold": held}
+            "proposals": dropped, "grants": len(grants), "mappings": mappings,
+            "kept_under_hold": held}
 
 
 # ---- the jobs --------------------------------------------------------------------------------

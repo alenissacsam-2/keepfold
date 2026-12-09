@@ -179,6 +179,46 @@ def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = Non
                  "on: no connection outside the private network" if cfg.zero_egress
                  else "off: the server may reach the internet", ""))
     rows.append(_last_fetch(root))
+    return rows + _connectors(root)
+
+
+def _connectors(root: Path) -> list[Row]:
+    """A space with a reserved id (`conn`, `conn-…`: connector refs use them) fails, and the sync
+    job stays off; each connector shows its scopes (a stale one hides its items) and last error
+    word. Nothing is made: no team.db yet means no rows."""
+    from keepfold_business import conn
+    from keepfold_business.conn_store import ConnStore
+    from keepfold_business.store import Store, db_path, reserved_space
+    if not db_path(root).is_file():
+        return []
+    try:
+        st = Store(root)
+        bad = [s["id"] for s in st.spaces_list() if reserved_space(s["id"])]
+        cons = st.connectors_list()
+    except sqlite3.Error as e:
+        return [("WARN", "Connectors", f"team.db cannot be read ({type(e).__name__})", "")]
+    rows: list[Row] = [("FAIL", "Reserved space ids", f"{', '.join(bad)}: connector refs use "
+                        "`conn` and `conn-…`, so connectors stay off",
+                        "Delete or recreate the space under another id.")] if bad else []
+    for c in cons:
+        rd = ConnStore.reader(root, c["id"], c["kind"])
+        if rd is None:
+            rows.append(("PASS", f"Connector {c['id']}",
+                         "not synced yet" if c["enabled"] else "turned off", ""))
+            continue
+        try:
+            n, err = rd.counts(conn.settings(c["config"]).stale_after), rd.get_cursor("sync:err")
+        except (sqlite3.Error, ValueError) as e:  # one bad store or config: a row, not a crash
+            rows.append(("WARN", f"Connector {c['id']}", f"cannot be read ({type(e).__name__})",
+                         "The next sync sets a damaged store aside and fills a new one."))
+            continue
+        finally:
+            rd.close()
+        rows.append(("WARN" if n["stale"] or err else "PASS", f"Connector {c['id']}",
+                     f"{n['items']} items; scopes: {n['ok']} fresh, {n['stale']} stale (hidden), "
+                     f"{n['unknown']} waiting for their access list"
+                     + (f"; last sync error: {err}" if err else "")
+                     + ("" if c["enabled"] else "; turned off"), ""))
     return rows
 
 

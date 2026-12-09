@@ -121,6 +121,11 @@ def db_path(root: Path) -> Path:
     return Path(root) / "server" / "team.db"
 
 
+def reserved_space(sid: str) -> bool:
+    """`conn` and `conn-…` name connectors (`@conn/<cid>/<iid>` refs), never a space."""
+    return sid == "conn" or sid.startswith("conn-")
+
+
 class Store:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -548,7 +553,7 @@ class Store:
 
     def spaces_add(self, sid: str, name: str, retention_days: int | None = None) -> None:
         if (not SPACE_RE.match(sid) or sid in RESERVED or sid.startswith("u-")
-                or sid == "conn" or sid.startswith("conn-")):  # `@conn/...` is a connector ref
+                or reserved_space(sid)):
             raise ValueError("a space id is a lowercase slug, not users, server, conn, conn-… "
                              "or u-…")
         try:

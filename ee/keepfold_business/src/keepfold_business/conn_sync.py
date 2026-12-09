@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import logging
 import random
+import sqlite3
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -42,7 +43,7 @@ from keepfold.vault import VaultError
 from keepfold_business import audit, conn, conn_ids
 from keepfold_business import egress as net
 from keepfold_business.conn_store import REASON_RE, ConnStore, stamp
-from keepfold_business.store import Store
+from keepfold_business.store import Store, reserved_space
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +116,7 @@ class _Run:
         self.deadline = mono() + turn_s
         self.requests = 0
         self.suppressed = suppressed
+        self.put: set[str] = set()  # keys this turn stored, for the end-of-turn forget check
         self.cutoff = (clock() - timedelta(days=s.max_age_days)) if s.max_age_days else None
         self.n = dict.fromkeys(("added", "updated", "deleted", "scopes_new", "scopes_gone", "acls",
                                 "confirmed", "ids", "skipped"), 0)
@@ -327,6 +329,7 @@ def _apply(run: _Run, r: int, ops: list, cursor: str | None) -> None:
             except ValueError:  # a key, scope or kind that fails its pattern: never stored
                 run.n["skipped"] += 1
                 continue
+            run.put.add(v.key)
             if how != "same":
                 run.n["added" if how == "new" else "updated"] += 1
         if cursor is not None:
@@ -387,8 +390,11 @@ def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
                 op = _op(run, c, conn.Change(k, scope))
                 if op and op[0] == "put":
                     puts.append(op)
+        drop = stored - listed
+        if run.suppressed:  # a forget that failed after its suppression landed: the copy goes now
+            drop |= {k for k in stored if audit.hid(run.root, run.cid, k) in run.suppressed}
         with st.batch():  # the deletions and the stamp that says this listing was whole
-            _apply(run, r, [("del", k) for k in sorted(stored - listed)] + puts, None)
+            _apply(run, r, [("del", k) for k in sorted(drop)] + puts, None)
             st.set_cursor(f"rec:{scope}", stamp(run.clock()), r)
 
 
@@ -467,7 +473,25 @@ def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, pri
         word, failed = _word(e), True
     finally:
         secret = None
+    _drop_forgotten(run, tst)
     return _finish(root, row, st, s, run, word, failed, pause, clock, rng)
+
+
+def _drop_forgotten(run: _Run, tst: Store) -> None:
+    """An admin forget while this turn ran (its suppressions were read at the start): what the
+    turn stored of that item goes now. A forget after this check deletes the stored copy itself."""
+    if not run.put or (now := tst.conn_suppress_list(run.cid)) <= run.suppressed:
+        return
+    dropped = 0
+    for k in sorted(run.put):
+        if audit.hid(run.root, run.cid, k) in now:
+            dropped += run.st.delete_item(k)
+    if dropped:
+        try:
+            run.st.compact()  # as the forget itself does: no old page of it stays in the file
+        except sqlite3.Error as e:
+            log.warning("connector %s compact after a forget failed: %s", run.cid,
+                        type(e).__name__)
 
 
 def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
@@ -508,8 +532,13 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
 
 
 def sync_all(root, *, zero_egress: bool = True, **kw) -> dict[str, dict]:
-    """One tick: every enabled connector once. One that fails never stops the next."""
+    """One tick: every enabled connector once. One that fails never stops the next. A space with a
+    reserved id (`conn`, `conn-…`, made before they were reserved) keeps them all off; doctor
+    names it."""
     tst = Store(root)
+    if any(reserved_space(s["id"]) for s in tst.spaces_list()):
+        log.error("connectors stay off: a space has a reserved id (see doctor)")
+        return {}
     out = {}
     for row in tst.connectors_list():
         if not row["enabled"]:

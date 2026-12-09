@@ -112,7 +112,9 @@ def backup_root(root: Path, dest: Path, *, accept_unencrypted_disk: bool = False
     counts = {"files": 0, "databases": 0, "vaults": 0}
     try:
         vaults = _vaults(root)
-        skip = {root / "server" / "audit", *vaults}
+        # connectors/ is a cache of upstream systems: a backup would widen what forget must
+        # reach, and a restore re-syncs anyway (R45)
+        skip = {root / "server" / "audit", root / "connectors", *vaults}
         _copy_tree(root, work, skip, counts)
         audit.copy_to(root, work / "server" / "audit")
         for v in vaults:
