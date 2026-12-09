@@ -60,7 +60,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from keepfold import quarantine, seams, translit, vecmap, vecstore
+from keepfold import graph, quarantine, seams, translit, vecmap, vecstore
 from keepfold.events import local_day
 from keepfold.index import (
     PHON_SCRIPT,
@@ -249,6 +249,9 @@ PRESETS = {
 }
 MARKER = ".complete"  # doctor.MODEL_READY: `keepfold model download` writes it when done
 DECAY = 0.5  # score factor per graph hop
+ENTITY_W = 0.5  # R60 D5: a bridge weighs DECAY x this x p, under a 1-hop explicit link
+ENTITY_SLOTS = "reserved"  # "compete": no reserved slot, a bridge displaces a spare by score
+_entities = graph.neighbours  # tests swap it
 MAX_LIMIT = 20
 # a page whose status says it no longer holds, so an old decision never outranks its successor
 STALE_WEIGHT = 0.5
@@ -2031,8 +2034,33 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
                     if n not in hits and sc > linked.get(n, (0.0, ""))[0]:
                         linked[n] = (sc, f"{f} ({typ})")
             frontier = nxt
+    ent: dict[str, tuple[float, str]] = {}  # R60 D5: pages that share a rare name with a seed
+    if hops and kept:
+        graph.ensure(index._store)
+        for seed, got in _entities(index, kept).items():
+            for n, p in got:
+                if n in hits or n not in index._notes or (quiet or {}).get(n) == 0 \
+                        or keep is not None and not keep(n):
+                    continue
+                if (sc := score[seed] * DECAY * ENTITY_W * p) > ent.get(n, (0.0, ""))[0]:
+                    ent[n] = (sc, f"{seed} (entity)")
+    if explain is not None:
+        explain["entity"] = {i: (sc, via.split(" ")[0]) for i, (sc, via) in ent.items()}
+    compete = ENTITY_SLOTS == "compete"
+    if not compete:
+        for i, v in ent.items():
+            if v[0] > linked.get(i, (0.0, ""))[0]:
+                linked[i] = v
     for i, (sc, via) in sorted(linked.items(), key=lambda kv: (-kv[1][0], kv[0]))[:n_linked]:
         hits[i] = (score[i], match(i), None) if score.get(i, 0.0) > sc else (sc, "linked", via)
+    if compete:  # a bridge takes a free slot only above the spare page it would displace
+        pool = [(score[i], i, (score[i], match(i), None)) for i in spare] + [
+            (sc, i, (sc, "linked", via)) for i, (sc, via) in ent.items()
+            if score.get(i, 0.0) <= sc]
+        for _, i, v in sorted(pool, key=lambda t: (-t[0], t[1])):
+            if len(hits) >= limit:
+                break
+            hits.setdefault(i, v)
     for i in spare:
         if len(hits) >= limit:
             break
