@@ -286,8 +286,10 @@ class _Writer(memwrite.Writer):
             self.res.already += 1
         elif what in ("earlier_import", "saved_by_hand", "edited_by_you", "deleted_by_you"):
             self.res.duplicate += 1
+            return  # no ledger row: this batch landed nothing, so its undo must not hold it out
         else:
-            why = {"forgotten": sources.FORGOTTEN, "undone": memwrite.UNDONE,
+            why = {"forgotten": sources.FORGOTTEN, "undone": memwrite.UNDONE, "empty": SKIPS[2],
+                   "off_chat": "you turned it off (//off)",
                    "skipped_category": "its topic is set to skip"}.get(what, what.replace("_", " "))
             return self.skip(rec, sid, sha, why, store=what != "undone")
         if not self.dry:

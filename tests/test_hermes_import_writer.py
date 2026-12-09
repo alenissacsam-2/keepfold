@@ -3,10 +3,12 @@ undo, and a rerun that says nothing new. The Hermes home is the one tests/test_h
 builds in a temp folder; nothing real is read."""
 
 import json
+import sqlite3
+from contextlib import closing
 
 import pytest
 from conftest import events, tiers
-from test_hermes_import import _go, _pages, hh  # noqa: F401  (hh is the fixture)
+from test_hermes_import import T0, _go, _pages, hh  # noqa: F401  (hh is the fixture)
 from typer.testing import CliRunner
 
 from keepfold import fact_harvest, hermes_import
@@ -103,3 +105,19 @@ def test_an_unreadable_database_refuses_the_run_before_anything_is_written(
         _go(root_plain, hh)
     assert set(tiers(root_plain)) == {"Test learner, synthetic."}
     assert not (root_plain / ".keepfold" / "imports").exists()
+
+
+def test_a_chat_you_edited_is_left_alone_and_writes_no_row_an_undo_could_hold_out(root_plain,
+                                                                                   hh):  # noqa: F811
+    _go(root_plain, hh)
+    (pid,) = _pages(root_plain, "resource")
+    md = Vault(root_plain).path_for("resource", pid)
+    md.write_text(md.read_text(encoding="utf-8") + "My own note.\n", encoding="utf-8")
+    with closing(sqlite3.connect(hh / "state.db")) as con:
+        con.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES "
+                    "('s1', 'user', 'And what about the networks exam', ?)", (T0 + 600,))
+        con.commit()
+    r = _go(root_plain, hh)
+    assert r["imported"] == r["updated"] == 0
+    assert "networks exam" not in md.read_text(encoding="utf-8")
+    assert not [x for x in _ledger(root_plain) if x.get("batch") == r["batch"]]
