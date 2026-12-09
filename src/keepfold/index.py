@@ -740,7 +740,8 @@ class Index:
     def _edge_srcs(self, id: str, type: str, kind: str) -> list[str]:
         return [r[0] for r in self._q(
             "SELECT e.src FROM edges e JOIN nodes n ON n.id = e.src "
-            "WHERE e.dst = ? AND e.type = ? AND n.kind = ?{nw}", (id, type, kind), "e.src")]
+            "WHERE e.dst = ? AND e.type = ? AND n.kind = ?{nw} ORDER BY e.src", (id, type, kind),
+            "e.src")]  # sorted: insertion order follows the OS's directory order (Linux: unsorted)
 
     def phon_match(self, match: str) -> list[tuple[str, float]]:
         """(id, PHON_BM25) of the `phon` rows matching `match`, pages this view shows only."""

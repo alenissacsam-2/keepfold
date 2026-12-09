@@ -268,10 +268,12 @@ def test_star_is_accepted_only_for_a_public_scope(tmp_path):
 # ---- one statement, the join inside (D5) --------------------------------------------------------
 
 class _Log(list):
-    """The statements a connection ran, minus FTS5's own internal ones (its shadow tables)."""
+    """The statements a connection ran, minus FTS5's own internal ones (its shadow tables, and the
+    `PRAGMA 'main'.data_version` newer SQLite builds' FTS5 runs to check its cache)."""
 
     def add(self, sql):
-        if not sql.startswith("--") and "'main'.'fts_" not in sql:
+        if (not sql.startswith("--") and "'main'.'fts_" not in sql
+                and sql != "PRAGMA 'main'.data_version"):
             self.append(sql)
 
 
