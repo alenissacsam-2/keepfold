@@ -341,6 +341,8 @@ THREADS = {
     ("app/server.py", "updates"): "the quiet update check; its step through night.health",
     ("app/server.py", "app.warm_home"): "builds the first Home page before the window asks",
     ("app/status.py", "_refresh"): "refreshes a stale kept Status probe in the background",
+    ("graph.py", "_run"): "fills the name keys of the graph at background priority, off a query "
+    "(R60 G1); a failure is logged by type and the next query starts it again",
     ("mcp_server.py", "self._build_index"): "the search index build, off the handshake",
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "

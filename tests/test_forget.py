@@ -664,3 +664,50 @@ def test_only_names_the_vault_knows_count_as_lowercase_names(root):
     assert forget._seen(["my friend farah  siddiqui", "asha"], known) == {"Farah Siddiqui"}
     assert forget._seen(["i saw a farah siddiquite"], known) == set()
     assert forget._seen(["the weather is nice today"], known) == set()
+
+
+def _graph_bytes(root, name: str) -> int:
+    needles = {name.encode().lower(), name.casefold().encode()}
+    return sum(sum(p.read_bytes().lower().count(n) for n in needles)
+               for p in forget.cache_files(root))
+
+
+def _graph_vault(root, name, rel="notes/q1.md"):
+    from keepfold import graph, index_store
+    note(root, rel, "id: q1\ntitle: Quill page\n",
+         f"# Quill page\n\nmy aunt {name} lives far away\n")
+    note(root, "notes/q2.md", "id: q2\ntitle: Gadgets\n", "# Gadgets\n\nordinary words\n")
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    st = index_store.IndexStore.open(v)
+    graph.fill(st)
+    with st.lock:
+        assert st.db.execute("SELECT count(*) FROM ment WHERE src = 'q1'").fetchone()[0] > 0
+        st.db.execute("PRAGMA wal_checkpoint(PASSIVE)")
+    assert _graph_bytes(root, name) > 0  # the key is in the cache, so the checks below bite
+    return v
+
+
+def test_forget_scrubs_graph_keys(root):
+    name = "Quillanerith Moss"
+    v = _graph_vault(root, name)
+    forget.forget(v, "q1")
+    assert _graph_bytes(root, name) == 0
+    assert _graph_bytes(root, "quillanerith") == 0
+
+
+def test_redact_drops_graph_key(root):
+    """A page Keepfold wrote (sessions/) keeps its place and loses the name's text; its keys go
+    with the old text, and a fill over the new text brings none back."""
+    from keepfold import graph, index_store
+    name = "Quillanerith Moss"
+    v = _graph_vault(root, name, "sessions/q1.md")
+    forget.forget(v, "q2", also=(name,))
+    assert (root / "sessions" / "q1.md").is_file()
+    assert "Quillanerith" not in (root / "sessions" / "q1.md").read_text(encoding="utf-8")
+    assert _graph_bytes(root, name) == 0  # at once: the keys went with the old text
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    graph.fill(index_store.IndexStore.open(v))
+    assert _graph_bytes(root, name) == 0
+    assert _graph_bytes(root, "quillanerith") == 0

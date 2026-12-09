@@ -37,11 +37,11 @@ def brain_compact(root: Path) -> None:
 
 def rebuild(vault: Vault, vectors: bool = False) -> dict:
     """The search index store deleted (the file, its -wal and -shm, quarantined copies, an old
-    index-snapshot.json) and built again from the pages: {"pages": how many it holds}. With
-    `vectors` the float32 vector files too, made again from vectors.db (no model is needed or
-    downloaded): {"vectors": the files made again}. VaultError when a file stays because another
-    program holds it open."""
-    from keepfold import semantic
+    index-snapshot.json) and built again from the pages: {"pages": how many it holds, "graph":
+    the pages whose name keys it filled}. With `vectors` the float32 vector files too, made again
+    from vectors.db (no model is needed or downloaded): {"vectors": the files made again}.
+    VaultError when a file stays because another program holds it open."""
+    from keepfold import graph, semantic
     from keepfold.catalog import Catalog
     from keepfold.index_store import IndexStore, _unlink
 
@@ -58,7 +58,7 @@ def rebuild(vault: Vault, vectors: bool = False) -> dict:
                          "Keepfold's other windows and your AI apps, then run this again.")
     store.catalog = cat = Catalog.load(vault)
     store.sync(cat)
-    out = {"pages": store.count()}
+    out = {"pages": store.count(), "graph": graph.fill(store)}  # the name keys, filled whole
     if vectors:
         out["vectors"] = _rebuild_vectors(vault)
     return out
