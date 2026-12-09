@@ -1,0 +1,15 @@
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c1","source_version":"v3","scope":{"user":"asha","agent":"coach"},"text":"Asha prefers tea over coffee","kind_hint":"preference","category":"drinks","tags":["drinks","daily"],"valid_from":"2026-02-01","time_source":"world","origin":"ai","note":"saved by the app","extra":{"channel":"app"}}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c2","text":"Finish the networks course by June","kind_hint":"goal","source_time":"2026-03-05","time_source":"created","origin":"human"}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c3","text":"Asha studies computer science","kind_hint":"profile","origin":"ai"}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c4","text":"Asha chose SQLite for the project","kind_hint":"decision","origin":"ai"}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c5","text":"Asha lived in Pune","status":"past","valid_to":"2026-01-15","origin":"ai","supersedes":"rt-c3"}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c6","text":"Asha may be a night owl","inference":true,"origin":"ai"}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c7","text":"Asha dislikes cilantro","status":"deleted","origin":"ai"}
+{"v":1,"kind":"claim","source_tool":"mem0","source_id":"rt-c8","text":"Asha sees a doctor on Tuesdays","tier_hint":"private","origin":"ai","expires":"2027-01-01"}
+{"v":1,"kind":"page","source_tool":"mem0","source_id":"rt-p1","title":"Study plan","text":"Week one: arrays.\n\nWeek two: graphs, after [[networks-basics]].\nTimeline: not a real header line","tags":["study","plan"],"valid_from":"2026-03-01","time_source":"world","category":"plans","scope":{"project":"exam"},"links":[{"id":"rt-p2","rel":"cites"}],"note":"from the plan folder","extra":{"folder":"school"},"source_version":"2"}
+{"v":1,"kind":"page","source_tool":"mem0","source_id":"rt-p2","title":"Undated page","text":"A page with no date and no tags."}
+{"v":1,"kind":"page","source_tool":"mem0","source_id":"rt-p3","title":"Health notes","text":"Private health details.","tier_hint":"private"}
+{"v":1,"kind":"playbook","source_tool":"mem0","source_id":"rt-b1","title":"When the build fails","text":"1. Read the log.\n2. Roll back.\n3. Tell the team.","tags":["ops"],"origin":"ai"}
+{"v":1,"kind":"chat","source_tool":"mem0","source_id":"rt-ch1","title":"Weekly planning","source_time":"2026-03-01","time_source":"created","tags":["planning"],"turns":[{"role":"user","text":"Help me plan my study week","time":"2026-03-01T12:00:00Z"},{"role":"assistant","text":"Start with arrays on Monday.","time":"2026-03-01T12:00:05Z"},{"role":"user","text":"Add the networks exam.\n\nIt is on Friday.\n# not a heading\nTimeline: not a header","time":"2026-03-01T12:05:30Z"}]}
+{"v":1,"kind":"person","source_tool":"mem0","source_id":"rt-n1","title":"Ravi","text":"A friend from the course."}
+{"v":1,"kind":"link","source_tool":"mem0","source_id":"rt-l1","links":[{"id":"rt-p1","rel":"cites"},{"id":"rt-p2"}]}

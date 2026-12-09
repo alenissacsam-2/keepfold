@@ -30,7 +30,7 @@ from keepfold_business.store import Store
 
 KEEP_DAYS = 7
 # zip: the vault as it is; okf and mem (R26): its pages in those formats
-FORMATS = ("zip", *export_notes.FORMATS[1:])
+FORMATS = ("zip", "okf", "mem")  # not memrec: that one is the personal export
 GONE = ("disabled", "deleted")
 
 

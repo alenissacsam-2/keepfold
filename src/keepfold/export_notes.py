@@ -23,6 +23,14 @@ someone leaving Keepfold or opening their notes elsewhere. It writes nothing in 
   from the folder export of a staging folder next to DEST, so private pages, forgotten text and
   the never-walked folders are handled once, there. Matched from the summary of OKF v0.1 (only
   `type` required) and .mem 1.2 (manifest, items, audit, CHECKSUMS, `ext`), not the full specs.
+- `fmt` memrec (S12): the same staging folder, written as memrec records (`memrec.jsonl`, one
+  line a record, plus manifest.json), the shape `keepfold import` lands, so memory leaves Keepfold
+  as easily as it comes in. Live me/ lines are claims (origin ai for a guess, human for a line
+  that is yours or confirmed), notes, concepts and resources are pages (a note tagged playbook is
+  a playbook), a saved chat is a chat of your turns. Not exported: structure pages (areas,
+  domains, problems, ...), generated pages (sessions, journal, rollups, browse), me/ lines in
+  `## Past` or waiting in Review, and Keepfold's own stamps. docs/benchmarks/migration.md has the
+  field-loss table.
 """
 
 from __future__ import annotations
@@ -40,7 +48,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import atomic, claims, sync_copies, tombstone
+from keepfold import atomic, claims, memrec, sync_copies, tombstone
 from keepfold.events import local_day
 from keepfold.vault import (
     CHAT_ARCHIVE,
@@ -51,7 +59,7 @@ from keepfold.vault import (
     read_notes,
 )
 
-FORMATS = ("folder", "okf", "mem")
+FORMATS = ("folder", "okf", "mem", "memrec")
 OKF_VERSION = "0.1"
 MEM_VERSION = "1.2.0"
 FOLDERS = (*dict.fromkeys(Vault.KIND_DIRS.values()), CHAT_ARCHIVE)
@@ -196,7 +204,7 @@ def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
            fmt: str = "folder") -> dict:
     """Write the export into `dest` (check_dest); returns its counts: pages, private (pages and
     files left out), unreadable, copies (conflict copies left), asks, claims, concepts,
-    event_files and events_left_out. `fmt`: folder (the default), okf or mem."""
+    event_files and events_left_out. `fmt`: folder (the default), okf, mem or memrec."""
     root = vault.root
     if fmt not in FORMATS:
         raise VaultError("invalid_argument", f"Format must be one of {', '.join(FORMATS)}.")
@@ -446,6 +454,7 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
                 got["unreadable"] += 1
         files: dict[str, bytes] = {}
         tombs: list = []
+        records: list[memrec.Record] = []
         if fmt == "okf":
             for rel, kind, text, _, _ in rows:
                 files[rel] = _with_type(text, kind).encode("utf-8")
@@ -453,6 +462,14 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
             index += [f"- [{_LABEL_DROP.sub('', str(f.get('title') or i))}]({rel})\n"
                       for rel, _, _, f, i in rows]
             files["index.md"] = "".join(index).encode("utf-8")
+        elif fmt == "memrec":
+            records = _memrec(stage, rows)
+            files["memrec.jsonl"] = "".join(memrec.dumps(r) + "\n" for r in records).encode()
+            files["manifest.json"] = json.dumps(memrec.Manifest(
+                source_tool="keepfold", tool_version=version("keepfold"), adapter_version="1",
+                exported_at=now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                counts=dict(sorted(Counter(r.kind for r in records).items()))).to_dict(),
+                indent=2).encode()
         else:
             lines = []
             for rel, kind, text, f, i in rows:
@@ -488,4 +505,109 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     return {"dest": str(dest), "format": fmt, "pages": len(rows), "private": got["private"],
-            "unreadable": got["unreadable"], "tombstones": len(tombs) if fmt == "mem" else 0}
+            "unreadable": got["unreadable"], "tombstones": len(tombs) if fmt == "mem" else 0,
+            **({"records": len(records)} if fmt == "memrec" else {})}
+
+
+# ---- memrec: the staging folder as interchange records ---------------------------------------
+
+_SOURCE_HEAD = re.compile(r"Source: .* · sha: [0-9a-f]+")  # memwrite's header on a landed page
+_UNESCAPE_PAGE = re.compile(r"^\\(?=Timeline: |Topics: |Source: )", re.M)
+_UNESCAPE_CHAT = re.compile(r"^\\(?=#|Timeline: |Topics: |\*\*Me:\*\*)", re.M)
+_TURN_AT = re.compile(r"### (\d{4}-\d\d-\d\d \d\d:\d\d)")
+_ME = "**Me:** "
+MEMREC_KINDS = ("note", "concept", "resource")  # the page kinds a memrec export carries
+
+
+def _day(x) -> str | None:
+    """A frontmatter or claims.jsonl date (a string or a date object) as YYYY-MM-DD, else None."""
+    try:
+        return datetime.fromisoformat(str(x)[:10]).date().isoformat()
+    except ValueError:
+        return None
+
+
+def _clip(x, n: int = memrec.MAX_FIELD) -> str:
+    return str(x).strip()[:n]
+
+
+def _chat_turns(body: str) -> tuple[memrec.Turn, ...]:
+    """The turns chat_import wrote (`### YYYY-MM-DD HH:MM` in local time, then `**Me:** text`) as
+    user turns with a UTC time; empty when the page holds none."""
+    turns: list[tuple[str | None, list[str]]] = []
+    when = None
+    for line in body.splitlines():
+        if m := _TURN_AT.fullmatch(line):
+            when = datetime.strptime(m[1], "%Y-%m-%d %H:%M").astimezone(UTC).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")
+        elif line.startswith(_ME):
+            turns.append((when, [line[len(_ME):]]))
+            when = None
+        elif turns:
+            turns[-1][1].append(line)
+    texts = [(w, "\n".join(t).rstrip("\n")) for w, t in turns]
+    return tuple(memrec.Turn("user", _UNESCAPE_CHAT.sub("", t), w) for w, t in texts if t.strip())
+
+
+def _page_text(body: str, title: str) -> str:
+    """The page's words: the `# title` line and the Source header memwrite wrote are its own and
+    go (with the escape in front of a header-like line); any other body stays whole."""
+    text = body.removeprefix(f"# {title}\n\n") if body.startswith(f"# {title}\n") else body
+    head, sep, rest = text.partition("\n\n")
+    if sep and _SOURCE_HEAD.fullmatch(head):
+        return _UNESCAPE_PAGE.sub("", rest.removesuffix("\n"))
+    return text
+
+
+def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[memrec.Record]:
+    """The records of the staged export `stage`: claims (claims.jsonl, in its order), then pages,
+    playbooks and chats, sorted by content so that no id Keepfold stamps decides the order."""
+    from keepfold.prime import PLAYBOOK_TAG
+    from keepfold.vault import _split
+
+    out: list[memrec.Record] = []
+    cj = stage / "claims.jsonl"
+    for line in cj.read_text("utf-8").splitlines() if cj.is_file() else ():
+        c = json.loads(line)
+        since = _day(c.get("since"))
+        out.append(memrec.Record(
+            kind="claim", source_tool="keepfold", source_id=_clip(c["id"]), text=c["text"],
+            kind_hint={"preferences": "preference", "goals": "goal", "profile": "profile"}.get(
+                c["page"], "other"),
+            origin="ai" if c["status"] == "guess" else "human", valid_from=since,
+            time_source="world" if since else "none",
+            expires=_day(c["until"]) if c.get("until") else None))
+    pages: list[memrec.Record] = []
+    plays: list[memrec.Record] = []
+    chats: list[memrec.Record] = []
+    for rel, kind, text, f, i in rows:
+        chat = rel.startswith(CHAT_ARCHIVE + "/")
+        if kind not in MEMREC_KINDS or not (chat or rel.startswith(Vault.KIND_DIRS[kind] + "/")):
+            continue
+        fm = _split(text)
+        body = fm[3] if fm else text
+        title = _clip(f.get("title") or i)
+        day = _day(f.get("date")) if f.get("date") else None
+        tags = [t for t in f["tags"] if isinstance(t, str) and t.strip()] \
+            if isinstance(f.get("tags"), list) else []
+        common = {"source_tool": "keepfold", "source_id": _clip(i), "title": title,
+                  "tags": tuple(dict.fromkeys(_clip(t, 128) for t in tags))[:memrec.MAX_TAGS],
+                  "tier_hint": "private" if f.get("private") is True else "normal"}
+        if chat and (turns := _chat_turns(body)):
+            chats.append(memrec.Record(kind="chat", turns=turns, source_time=day,
+                                       time_source="created" if day else "none", **common))
+            continue
+        links = tuple(dict.fromkeys(memrec.Link(_clip(m[1])) for m in _LINK.finditer(body)
+                                    if m[1].strip()))[:memrec.MAX_LINKS]
+        steps = re.search(r"^## Steps\n(.*?)\n*^## ", body, re.M | re.S)
+        if kind == "note" and PLAYBOOK_TAG in tags and steps:
+            common["tags"] = tuple(t for t in common["tags"] if t != PLAYBOOK_TAG)
+            plays.append(memrec.Record(kind="playbook", text=steps[1], links=links, **common))
+        elif (words := _page_text(body, title)).strip():
+            pages.append(memrec.Record(kind="page", text=words, links=links, valid_from=day,
+                                       time_source="world" if day else "none", **common))
+    def chat_order(r: memrec.Record) -> tuple[str, str, str]:
+        return (r.source_time or "", r.title, r.turns[0].text)
+
+    return [*out, *sorted(pages, key=lambda r: r.source_id),
+            *sorted(plays, key=lambda r: r.source_id), *sorted(chats, key=chat_order)]
