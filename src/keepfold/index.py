@@ -725,6 +725,12 @@ class Index:
         self._fresh()
         return self._q("SELECT src, dst FROM edges WHERE 1{nw}{nw1}", (), "src", "dst")
 
+    def typed_edges(self) -> list[tuple[str, str, str]]:
+        """(src, dst, type) of every typed (non-`mentions`) edge to a page that is there and
+        open (`nodes` holds open pages only; an edge's src is always open). R60 G4's night."""
+        return self._q("SELECT e.src, e.dst, e.type FROM edges e JOIN nodes n ON n.id = e.dst "
+                       "WHERE e.type <> 'mentions'")
+
     def _edge_dsts(self, id: str, type: str) -> list[str]:
         if id in self._withheld:
             return []

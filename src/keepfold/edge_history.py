@@ -66,8 +66,7 @@ def current(index) -> set[Edge]:
     """The typed (non-`mentions`) edges of the index's open pages, to a page that is there and
     open. So no edge to a private, hidden, forgotten or never-made page is logged: its id stays
     out of the events (`nodes` holds open pages only)."""
-    return set(index._q("SELECT e.src, e.dst, e.type FROM edges e JOIN nodes n ON n.id = e.dst "
-                        "WHERE e.type <> 'mentions'"))
+    return set(index.typed_edges())
 
 
 def diff(old: set[Edge], new: set[Edge]) -> tuple[list[Edge], list[Edge]]:
