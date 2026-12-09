@@ -221,3 +221,21 @@ def test_missing_path_raises_oserror(tmp_path: Path) -> None:
 
 def test_registered() -> None:
     assert "basicmem" in memrec.ADAPTERS
+
+
+def test_an_unopenable_folder_is_skipped(tmp_path: Path,
+                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "ok.md").write_text("fine", "utf-8")
+    (tmp_path / "locked").mkdir()
+    (tmp_path / "locked" / "x.md").write_text("hidden", "utf-8")
+    real = os.scandir
+
+    def scandir(p: str | Path) -> object:
+        if Path(p).name == "locked":
+            raise PermissionError(13, "denied")
+        return real(p)
+
+    monkeypatch.setattr(mem_basicmem.os, "scandir", scandir)
+    recs, rep = run(tmp_path)
+    assert [r.title for r in recs] == ["ok"]
+    assert dict(rep.reasons) == {"unreadable": 1}

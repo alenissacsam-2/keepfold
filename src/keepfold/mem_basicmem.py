@@ -112,7 +112,12 @@ def _walk(path: Path, st: _State) -> Iterator[tuple[str, Path | None, str]]:
         return (rel, None, "file too large") if size > MAX_NOTE else (rel, p, "")
 
     def rec(d: Path, rel: str, depth: int) -> Iterator[tuple[str, Path | None, str]]:
-        for e in sorted(os.scandir(d), key=lambda e: e.name):
+        try:
+            entries = sorted(os.scandir(d), key=lambda e: e.name)
+        except OSError:  # a folder you cannot open is skipped, not the whole import
+            yield rel.rstrip("/") or d.name, None, "unreadable"
+            return
+        for e in entries:
             if e.name.startswith(".") or st.cut:
                 continue
             r = f"{rel}{e.name}"
