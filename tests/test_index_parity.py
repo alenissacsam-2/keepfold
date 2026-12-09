@@ -481,13 +481,14 @@ def test_no_raw_table_sql_outside_index():
     """Only index.py and index_store.py touch the store's tables: every other module asks an
     Index method, which applies the view's withhold set (Review Focus 1). index_ro.py is the one
     other reader: the hook's read-only open (F2), which sees owner pages through no view and is
-    never used by a server."""
+    never used by a server. graph.py (R60) is the third: its fill reads page text and gens as the
+    store's own consumer, and `neighbours` goes through `Index._q`, so the withhold set applies."""
     import re
     root = Path(__file__).resolve().parent.parent
     pat = re.compile(r"\b(FROM|JOIN)\s+(phon|phw|edges|nodes|fts|fts_v|pages|derived)\b"
                      r"|fts5vocab|INSERT\s+INTO\s+(phon|phw|edges|nodes|fts)\b")  # SQL, not prose
     own = {root / "src" / "keepfold" / "index.py", root / "src" / "keepfold" / "index_store.py",
-           root / "src" / "keepfold" / "index_ro.py",
+           root / "src" / "keepfold" / "index_ro.py", root / "src" / "keepfold" / "graph.py",
            # a connector's own database (its own fts table, principals joined in SQL), not the index
            root / "ee" / "keepfold_business" / "src" / "keepfold_business" / "conn_store.py"}
     hits = [f"{p.relative_to(root)}:{n}"

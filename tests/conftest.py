@@ -395,8 +395,9 @@ def _no_real_embedder(monkeypatch):
     what it lacks within its budgets, as before FILL_LATER (no fill thread outlives a test),
     every query is embedded again (no QUERY_LRU), and every tool call rescans the vault (tests
     write pages directly, not through Keepfold)."""
-    from keepfold import mcp_server, semantic
+    from keepfold import graph, mcp_server, semantic
 
+    monkeypatch.setattr(graph, "FILL_LATER", False)  # R60: name keys fill inline, on no thread
     monkeypatch.setattr(mcp_server, "WARM_EMBEDDER", False)
     monkeypatch.setattr(mcp_server, "RESCAN_S", 0.0)
     monkeypatch.setattr(semantic, "FILL_LATER", False)

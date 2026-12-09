@@ -1,0 +1,243 @@
+"""R60 G1: the name-key table `ment` in index.db: keys from cascade.names, an incremental fill
+that follows page generations, drops done with the page, a table added to an old file, and
+neighbours with the df cap and the withheld filter."""
+
+# ruff: noqa: F811  (mk is a fixture, taken from test_index_store)
+import hashlib
+import sqlite3
+import threading
+from pathlib import Path
+
+import pytest
+from test_index_store import mk, page  # noqa: F401
+
+from keepfold import cascade, graph, index_admin, index_store
+from keepfold.catalog import Catalog
+from keepfold.index import Index
+from keepfold.vault import Vault
+
+pytestmark = pytest.mark.usefixtures("home")
+
+# the sha256 of src/keepfold/cascade.py with LF endings: graph.RULE stands for its `names`
+CASCADE_SHA = "e83d3ee01af6346fff1e4ccfbecae031722599fd1297dceec3d73443dbe6264e"
+
+
+@pytest.fixture(autouse=True)
+def _inline(monkeypatch):
+    monkeypatch.setattr(graph, "FILL_LATER", False)
+
+
+def rows(st, src=None):
+    with st.lock:
+        q = "SELECT key, src FROM ment" + (" WHERE src = ?" if src else "")
+        return {tuple(r) for r in st.db.execute(q, (src,) if src else ())}
+
+
+def built(mk, **pages):
+    """(vault, store, catalog, root) with each `id=body` page synced, the graph not yet filled."""
+    v, st, cat = mk()
+    for id, body in pages.items():
+        page(v.root, f"notes/{id}.md", body, id=id, title=id.upper())
+    st.sync(cat)
+    return v, st, cat, v.root
+
+
+def test_rule_pins_cascade_names():
+    src = Path(cascade.__file__).read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(src).hexdigest() == CASCADE_SHA, (
+        "src/keepfold/cascade.py changed: bump graph.RULE (so every index refills its name "
+        "keys) and update CASCADE_SHA in tests/test_graph.py")
+
+
+def test_keys_shares_multiword_bridge():
+    a = graph.keys("my cousin has settled in Fenwick Bay")
+    b = graph.keys("The post office in Fenwick Bay has moved")
+    assert "fenwick bay" in a & b
+
+
+def test_keys_han_folded():
+    trad, simp = graph.keys("我認識梁書衡先生"), graph.keys("我认识梁书衡先生")
+    assert "梁书衡" in trad and "梁书衡" in simp
+
+
+def test_keys_max_keys_caps_multiword_first(monkeypatch):
+    text = "We like Fenwick Bay and Rookfield Lane and Taldrick"
+    monkeypatch.setattr(graph, "MAX_KEYS", 2)
+    got = graph.keys(text)
+    assert len(got) == 2 and all(" " in k for k in got)
+
+
+def test_keys_caseless_words_switch(monkeypatch):
+    word = "आटुवञ्चि"
+    assert word not in graph.keys(f"मैं {word} में हूं")
+    monkeypatch.setattr(graph, "CASELESS_WORDS", True)
+    assert word in graph.keys(f"मैं {word} में हूं")
+
+
+def test_fill_open_pages_only(mk):
+    v, st, cat = mk()
+    page(v.root, "notes/pub.md", "met Quillanerith Moss", id="pub", title="Pub")
+    page(v.root, "notes/priv.md", "met Quillanerith Moss", id="priv", title="Priv", private=True)
+    st.sync(cat)
+    assert graph.fill(st) == 1
+    assert {s for _, s in rows(st)} == {"pub"}
+    assert graph.pending(st) == 0
+
+
+def test_put_drops_old_keys(mk):
+    v, st, cat, root = built(mk, a="we visited Fenwick Bay")
+    graph.fill(st)
+    assert ("fenwick bay", "a") in rows(st)
+    page(root, "notes/a.md", "we visited Rookfield Lane", id="a", title="A")
+    st.sync(cat)
+    assert not any(k.startswith("fenwick") for k, _ in rows(st, "a"))  # gone before any refill
+    assert graph.pending(st) == 1
+    graph.fill(st)
+    assert ("rookfield lane", "a") in rows(st)
+
+
+def test_drop_page_removes_rows(mk):
+    v, st, cat, root = built(mk, a="we visited Fenwick Bay", b="Fenwick Bay again")
+    graph.fill(st)
+    (root / "notes" / "a.md").unlink()
+    st.sync(cat)
+    assert {s for _, s in rows(st)} == {"b"}
+
+
+def test_rule_change_refills(mk, monkeypatch):
+    v, st, cat, _ = built(mk, a="we visited Fenwick Bay")
+    graph.fill(st)
+    good = rows(st)
+    with st._tx():
+        st.db.execute("INSERT INTO ment VALUES ('zzstale', 'a')")
+    monkeypatch.setattr(graph, "RULE", "next")
+    assert graph.pending(st) == 1
+    graph.fill(st)
+    assert rows(st) == good and graph.pending(st) == 0
+
+
+def test_second_fill_is_idle(mk):
+    v, st, cat, _ = built(mk, a="we visited Fenwick Bay")
+    assert graph.fill(st) == 1 and graph.fill(st) == 0
+
+
+def test_old_store_gets_table_two_procs(mk, tmp_path):
+    v, st, cat, root = built(mk, a="we visited Fenwick Bay")
+    st.release()
+    path = root / ".keepfold" / index_store.DB_FILE
+    con = sqlite3.connect(path)  # a 0.9.x file: no ment table, no graph keys
+    con.execute("DROP TABLE ment")
+    con.execute("DELETE FROM meta WHERE k LIKE 'graph%'")
+    con.commit()
+    con.close()
+    stores, errs, gate = [], [], threading.Barrier(2)
+
+    def open_one():
+        try:
+            s = index_store.IndexStore(Vault(root))
+            stores.append(s)
+            gate.wait(5)
+            s.db  # noqa: B018
+        except BaseException as e:  # noqa: BLE001
+            errs.append(e)
+
+    ts = [threading.Thread(target=open_one) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join(10) for t in ts]
+    try:
+        assert not errs and len(stores) == 2
+        for s in stores:
+            assert s._meta("format") == "1" and s._meta("graph") == "1"
+            assert s.db.execute("SELECT count(*) FROM ment").fetchone()[0] == 0
+            assert s.count() == 1  # the pages are kept
+        assert not list(path.parent.glob("index.db.bad-*"))
+    finally:
+        for s in stores:
+            s.release()
+
+
+def test_fill_skips_changed_mid_batch(mk, monkeypatch):
+    v, st, cat, root = built(mk, a="we visited Oldname Place", b="Fenwick Bay is far")
+    real, seen = graph.keys, []
+
+    def spy(text):
+        out = real(text)
+        if "Oldname" in text:  # the page changes between its read and the write of its keys
+            seen.append(1)
+            page(root, "notes/a.md", "we visited Newname Place", id="a", title="A")
+            st.sync(cat)
+        return out
+
+    monkeypatch.setattr(graph, "keys", spy)
+    graph.fill(st)
+    got = {k for k, _ in rows(st, "a")}
+    assert seen and "newname place" in got and "oldname place" not in got
+    assert ("fenwick bay", "b") in rows(st)
+
+
+def test_index_rebuild_fills_graph(root):
+    from conftest import note
+
+    note(root, "notes/g1.md", "id: g1\ntitle: One\n", "# One\n\nI live near Fenwick Bay\n")
+    note(root, "notes/g2.md", "id: g2\ntitle: Two\n", "# Two\n\nthe Fenwick Bay post office\n")
+    v = Vault(root)
+    Index(v, Catalog.load(v))
+    out = index_admin.rebuild(v)
+    assert out["graph"] == out["pages"] > 2
+    st = index_store.IndexStore.open(v)
+    assert {("fenwick bay", "g1"), ("fenwick bay", "g2")} <= rows(st)
+    assert graph.pending(st) == 0
+
+
+def test_ensure_inline_then_background(mk, monkeypatch):
+    v, st, cat, _ = built(mk, a="Fenwick Bay one", b="Fenwick Bay two")
+    monkeypatch.setattr(graph, "INLINE", 1)
+    monkeypatch.setattr(graph, "FILL_LATER", True)
+    ran = []
+    monkeypatch.setattr(graph, "fill_later", lambda s: ran.append(s))
+    graph.ensure(st)  # 2 pending > INLINE: nothing inline, the thread is asked
+    assert ran == [st] and not rows(st)
+    monkeypatch.setattr(graph, "INLINE", 5)
+    graph.ensure(st)  # under INLINE: filled before it returns
+    assert len(ran) == 1 and rows(st)
+
+
+def test_fill_later_thread_fills(mk, monkeypatch):
+    v, st, cat, _ = built(mk, a="Fenwick Bay one", b="Fenwick Bay two")
+    monkeypatch.setattr(graph, "FILL_LATER", True)
+    t = graph.fill_later(st)
+    assert t is not None
+    t.join(10)
+    assert graph.pending(st) == 0 and ("fenwick bay", "b") in rows(st)
+
+
+def view(tmp_path, withhold=None, **pages):
+    """An Index (and so the registry's store) over `id=body` pages, the graph filled."""
+    root = tmp_path / "nv"
+    root.mkdir()
+    for id, body in pages.items():
+        page(root, f"notes/{id}.md", body, id=id, title=id.upper())
+    v = Vault(root)
+    ix = Index(v, Catalog.load(v), withhold=withhold)
+    graph.fill(ix._store)
+    return ix
+
+
+def test_neighbours_shares_rare_key_and_skips_hub(tmp_path, monkeypatch):
+    ix = view(tmp_path, a="Fenwick Bay and Taldrick", b="Fenwick Bay again",
+              c="Taldrick too, with Fenwick Bay", d="gadgets here", e="weather there")
+    got = graph.neighbours(ix, ["a"])
+    assert {i for i, _ in got["a"]} == {"b", "c"}
+    assert max(p for _, p in got["a"]) == 1.0
+    assert dict(got["a"])["c"] == 1.0 > dict(got["a"])["b"]  # c shares more keys
+    monkeypatch.setattr(graph, "DF_CAP", 2)  # 'fenwick bay' now has df 3: a hub
+    got = graph.neighbours(ix, ["a"])
+    assert {i for i, _ in got["a"]} == {"c"}  # taldrick (df 2) only
+    assert graph.neighbours(ix, ["nobody"]) == {"nobody": []}
+
+
+def test_neighbours_exclude_seeds_and_withheld(tmp_path):
+    ix = view(tmp_path, withhold=lambda _: {"c"}, a="Fenwick Bay one", b="Fenwick Bay two",
+              c="Fenwick Bay three", d="gadgets here", e="weather there")
+    assert graph.neighbours(ix, ["a", "b"]) == {"a": [], "b": []}  # b is a seed, c withheld
+    assert [i for i, _ in graph.neighbours(ix, ["a"])["a"]] == ["b"]

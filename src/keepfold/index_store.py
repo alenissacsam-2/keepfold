@@ -130,6 +130,13 @@ CREATE INDEX edges_dst ON edges(dst);
 CREATE TABLE gone(id TEXT NOT NULL, gen INTEGER NOT NULL);
 CREATE INDEX gone_gen ON gone(gen);
 """
+# R60 G1: the name keys of the graph (keepfold.graph). Apart from TABLES: a file made before it
+# gets it at open (`_add_graph`), with no FORMAT bump, so no user's index is built again
+GRAPH_TABLES = """
+CREATE TABLE IF NOT EXISTS ment(key TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY (key, src))
+  WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS ment_src ON ment(src);
+"""
 FTS_TABLES = f"""
 CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
   body, hnames, hbody, summary, content='fts_v', content_rowid='rowid',
@@ -416,6 +423,8 @@ class IndexStore:
                 meta = dict(db.execute("SELECT k, v FROM meta"))
                 if meta.get("format") != str(FORMAT):
                     raise sqlite3.DatabaseError("database disk image is malformed (format)")
+                if meta.get("graph") != "1":
+                    self._add_graph(db)
             else:
                 self._import_pending = self._create(db)
         except BaseException:
@@ -479,18 +488,34 @@ class IndexStore:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone():
                 db.execute("ROLLBACK")
                 return False
-            for stmt in (TABLES, FTS_TABLES):
+            for stmt in (TABLES, GRAPH_TABLES, FTS_TABLES):
                 for s in (x for x in stmt.split(";\n") if x.strip()):  # one statement at a time
                     db.execute(s)
             db.executemany("INSERT INTO meta VALUES (?, ?)", [
                 ("format", str(FORMAT)), ("folds", self._folds_key()),
                 ("sqlite", sqlite3.sqlite_version), ("complete", "0"),
-                ("epoch", secrets.token_hex(8)), ("gen", "0"), ("gone_floor", "0")])
+                ("epoch", secrets.token_hex(8)), ("gen", "0"), ("gone_floor", "0"),
+                ("graph", "1")])
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
             raise
         return True
+
+    @staticmethod
+    def _add_graph(db: sqlite3.Connection) -> None:
+        """The `ment` table in a file made before it. A process that loses the race finds the key
+        set and does nothing."""
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if not db.execute("SELECT 1 FROM meta WHERE k = 'graph'").fetchone():
+                for s in (x for x in GRAPH_TABLES.split(";\n") if x.strip()):
+                    db.execute(s)
+                db.execute("INSERT OR REPLACE INTO meta VALUES ('graph', '1')")
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
 
     def _folds_key(self) -> str:
         """What the stored derived rows depend on: the code of `index_cols` (its FOLDS). `derive`
@@ -685,6 +710,7 @@ class IndexStore:
         self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
+        self.db.execute("DELETE FROM ment WHERE src = ?", (id,))
 
     def _put_page(self, rel: str, kind: str, mtime_ns: int, size: int, note: Note, state: int,
                   confirmed: int = 1, hash: bytes | None = None, derived: Derived | None = None,
@@ -706,6 +732,7 @@ class IndexStore:
                 self._rewrote = True
                 if reindex:
                     c.execute("DELETE FROM edges WHERE src = ?", (note.id,))
+                    c.execute("DELETE FROM ment WHERE src = ?", (note.id,))
                 else:
                     self._unindex(*old)
             f = note.fields
