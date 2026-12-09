@@ -61,6 +61,7 @@ from keepfold.mcp_server import (
     _same_file,
     _wrap_fields,
     page_label,
+    served_title,
 )
 from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD
 from keepfold.vault import VaultError, check_day, invalid, is_private, read_notes
@@ -574,7 +575,7 @@ class ReadTools:
                 continue
             cid = hit["id"]
             st = self._state(self.index.states, cid)
-            row = {"sentence": s, "concept": cid, "title": render.plain(hit["title"], 80),
+            row = {"sentence": s, "concept": cid, "title": served_title(cid, hit["title"], 80),
                    "state": st}
             if st == "solid" or cid in applied:
                 row["verdict"] = "ok"
@@ -617,7 +618,8 @@ class ReadTools:
             # R27b: the bare id, so the X-ray shows a private person as "a private page"
             xray.record(self.vault, "keepfold_read", self.sessions.client,
                         {"read": [p["id"][len(people.PREFIX):]]}, {}, len(p["body"]))
-            return {"id": p["id"], "kind": "person", "title": render.plain(p["title"], 80),
+            return {"id": p["id"], "kind": "person",
+                    "title": served_title(p["id"], p["title"], 80),
                     "origin": origin.AI if p["id"] in origin.ai_pages(self.log.iter_events())
                     else origin.YOU,
                     "fields": _wrap_fields(p["id"], {"relation": p["relation"],
@@ -635,7 +637,7 @@ class ReadTools:
         out["recent"] = recent[-5:]
         self._expose_on(out["id"], out["kind"], out["fields"])
         out["fields"] = _wrap_fields(out["id"], out["fields"])
-        out["title"] = render.plain(out["title"], 120)  # outside <untrusted_note>
+        out["title"] = served_title(out["id"], out["title"])  # bare only when safe
         out["origin"] = self._origin()(out["id"])  # R05; a me/ page's [AI] lines tag themselves
         if similar := self._similar(out["id"]):
             out["similar"] = similar
@@ -697,7 +699,7 @@ class ReadTools:
         cos = np.stack([heads[i][0] for i in ids]) @ mine[0]
         floor = semantic.min_cos()
         best = [ids[k] for k in np.argsort(-cos, kind="stable") if cos[k] >= floor]
-        return [{"id": i, "title": render.plain(notes[i]["title"], 120)}
+        return [{"id": i, "title": served_title(i, notes[i]["title"])}
                 for i in best[:READ_SIMILAR]]
 
     def _note_recall(self, tool: str, query: str, ids: list[str]) -> None:
@@ -729,7 +731,8 @@ class ReadTools:
         owner = next((i for i, n in self.index._notes.items() if n["kind"] == "resource"
                       and n["fields"].get("source")
                       and _same_file(self.vault.root / str(n["fields"]["source"]), p)), None)
-        out = {"id": rel, "kind": "raw", "title": p.name, "size": p.stat().st_size,
+        out = {"id": rel, "kind": "raw", "title": served_title(rel, p.name, shown=p.name),
+               "size": p.stat().st_size,
                "origin": og(owner) if owner else origin.YOU}
         if p.suffix.lower() not in RAW_TEXT_SUFFIXES:
             # shortcut: metadata only for PDFs and other binaries; add text extraction if needed
@@ -788,8 +791,8 @@ class ReadTools:
                 due, note = getattr(st, "next_due", None), levels.gap_note(st)
                 mistakes = [str(m) for m in getattr(st, "open_mistakes", None) or []
                             if self._sees(str(m), hide)]
-                lines.append(f"- {GLYPHS[self.index._state(h['id'])]} "
-                             f"{render.esc(h['title'])} ({h['id']})"
+                name = served_title(h["id"], h["title"], shown=render.esc(h["title"]))
+                lines.append(f"- {GLYPHS[self.index._state(h['id'])]} {name} ({h['id']})"
                              + (f" · next due {due}" if due else "")
                              + (f" · {note}" if note else "")
                              + (f" · open mistakes: {', '.join(mistakes)}" if mistakes else ""))
@@ -873,7 +876,9 @@ class ReadTools:
             return self._harvest(id)
         if action == "list":
             saved = {c for _, c in chats.saved_ids(self.log.iter_events())}
-            found = chats.list_chats(saved, since, limit, self._learned(), unlearned)
+            found = [{**c, "first_user_line": served_title(
+                c["id"], c["first_user_line"], shown=c["first_user_line"])}
+                for c in chats.list_chats(saved, since, limit, self._learned(), unlearned)]
             return {"chats": found, "next": "Pick a chat not yet saved and read it with "
                     "action=read." if found else "No past chats found."}
         if not id:
@@ -922,6 +927,11 @@ class ReadTools:
         if not self.sessions.harvesting:  # a new harvest: earlier proposals are not its
             self.proposed.clear()
         self.sessions.serve(i for c in b["chats"] for i in (c["id"], *c["dupes"]))
+        for h in b["hubs"]:  # hub and concept titles and the path are note text
+            h["title"], h["path"] = served_title(h["id"], h["title"], 80), served_title(
+                h["id"], h["path"], 200)
+            for c in h["concepts"]:
+                c["title"] = served_title(c["id"], c["title"], 80)
         return {**b, "budget": {"about_me": self._about_me_budget()}, "next": HARVEST_NEXT}
 
     def _resurface(self, limit: int) -> dict[str, Any]:

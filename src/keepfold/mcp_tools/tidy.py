@@ -19,12 +19,30 @@ from keepfold.mcp_server import (
     SPLITS_MAX,
     STEER_PAGES,
     TIDY_FILE,
+    served_title,
 )
 from keepfold.reflect import reflect
 from keepfold.vault import VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
+
+
+def _frame_pack_titles(out: dict, pack: dict) -> None:
+    """The titles keepfold_reflect's pack names (week and portrait moves, decisions, loops,
+    emerging clusters) framed when one reads as an instruction (`served_title`)."""
+    def title(id: str, t: str) -> str:
+        return served_title(id, t, shown=t)
+
+    out["week"] = {**out["week"], "changed": [{**r, "title": title(r["id"], r["title"])}
+                                              for r in out["week"]["changed"]]}
+    for key in ("moved", "decisions"):
+        pack[key] = [{**r, "title": title(r["id"], r["title"])} for r in pack[key]]
+    for key in ("loops_opened", "loops_closed"):
+        pack[key] = [title("loop", t) for t in pack[key]]
+    out["emerging"] = [{**e, "shared": [title("topic", t) for t in e["shared"]],
+                        "suggested_title": title("topic", e["suggested_title"])}
+                       for e in out["emerging"]]
 
 
 class TidyTools:
@@ -34,6 +52,9 @@ class TidyTools:
         findings, totals = lint_mod.lint_report(
             self.vault, self._now().astimezone().replace(tzinfo=None), self._withheld())
         more = lint_mod.not_shown(findings, totals)
+        # a detail quotes page titles and link targets: framed whole when it reads as an order
+        findings = [{**f, "detail": served_title(f["id"], f["detail"], shown=f["detail"])}
+                    for f in findings]
         return {"findings": findings, "totals": totals,
                 "next": "Fix findings with keepfold_patch or keepfold_add; most severe first"
                 + (f"; not shown: {more}." if more else ".") if findings else "Nothing to fix."}
@@ -56,6 +77,7 @@ class TidyTools:
                                for f in out["old_fleeting"]]
         out["resurface"] = self._resurface_rows(3)
         pack = out["portrait"]["pack"]
+        _frame_pack_titles(out, pack)
         pack["personality"] = [_wrap("personality", t) for t in pack["personality"]]
         pack["journal_sample"] = [_wrap("journal", t) for t in pack["journal_sample"]]
         sv = out["saved"]

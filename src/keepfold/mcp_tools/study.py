@@ -30,6 +30,7 @@ from keepfold.mcp_server import (
     WHY_MAX,
     ItemType,
     Verdict,
+    served_title,
 )
 from keepfold.prime import CONTEXT_MAX
 from keepfold.reflect import unconfirmed
@@ -39,6 +40,14 @@ LOOP_LATE_DAYS = 7  # an open loop this many days past its due is asked about on
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
+
+
+def _titled(rows: list[dict]) -> list[dict]:
+    """Plan rows with each `title` (note text) framed when it reads as an instruction; the rest
+    of a safe row is as the planner made it."""
+    return [{**r, "title": served_title(str(r.get("id") or "title"), r["title"],
+                                         shown=r["title"])}
+            if isinstance(r.get("title"), str) else r for r in rows]
 
 
 class StudyTools:
@@ -114,8 +123,10 @@ class StudyTools:
             brief = MOCK_BRIEF + "\n\n" + brief
             # dogfood r4 #5: the model has no clock; one server stamp keys every phase
             extra["stamp"] = s.started.astimezone(UTC).strftime("%Y%m%d%H%M%S")
+        if "paper" in extra:
+            extra["paper"] = _titled(extra["paper"])
         return {"session": s.id, "mode": mode, "display": display, "brief": brief,
-                "contract": contract, "today": today, **extra, "next": nxt}
+                "contract": contract, "today": _titled(today), **extra, "next": nxt}
 
     def _home(self, s, states: dict, mistakes: dict, today_s: str,
               events: list[dict]) -> dict[str, Any]:
@@ -438,7 +449,7 @@ class StudyTools:
         lines = [f"Quiz: {right}/{len(batch)} correct"]
         for p in per:
             note = levels.gap_note(after.get(p["id"]))
-            lines.append(f"- {render.esc(self._title(p['id']))} "
+            lines.append(f"- {self._shown(p['id'])} "
                          f"{levels.GLYPH[p['state_before']]} → {levels.GLYPH[p['state_after']]} "
                          f"{levels.LABEL[p['state_after']]}" + (f" · {note}" if note else ""))
         mode = self.session.mode

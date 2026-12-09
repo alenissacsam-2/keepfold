@@ -34,6 +34,7 @@ from keepfold.mcp_server import (
     VERDICTS,
     _pin_day,
     _same_company,
+    served_title,
 )
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid, is_private
@@ -92,7 +93,8 @@ class LogTools:
                 sp = levels.predicted_p(evs, cid, self._now(), self._pc)
             self._append("log", {"object": obj, "payload": pl}, key, predicted_p=sp,
                          source="self")
-            line = f"{render.esc(self._title(cid) if cid else p['concept'])}: {p['verdict']}"
+            name = self._shown(cid) if cid else render.esc(p["concept"])
+            line = f"{name}: {p['verdict']}"
         elif kind == "taught":
             summary = str(p.get("summary") or "")
             if len(summary) > 300:
@@ -102,9 +104,10 @@ class LogTools:
             self._append("taught", {"object": obj, "payload": pl}, key)
             cid = obj.split(":", 1)[1] if obj.startswith("concept:") else None
             if cid:
-                self.taught[cid] = self._title(cid)
-            name = self._title(cid) if cid else p["concept"]
-            line = f"Taught, not yet checked: {render.esc(name)}"
+                t = self._title(cid)
+                self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
+            name = self._shown(cid) if cid else render.esc(p["concept"])
+            line = f"Taught, not yet checked: {name}"
         elif kind == "capture":
             line = self._log_capture(p)
         elif kind == "chat_saved":
@@ -134,8 +137,8 @@ class LogTools:
             line += " (added to inbox.md, not linked to a concept)"
         elif kind in ("self_report", "taught") and made:
             e = self.catalog.entries[cid]
-            where = " › ".join(self._title(i) for i in (e.domain, e.parent) if i)
-            line = f"Created {render.esc(e.title)} under {render.esc(where)}. " + line
+            where = " › ".join(self._shown(i) for i in (e.domain, e.parent) if i)
+            line = f"Created {self._shown(cid)} under {where}. " + line
             extra["id"] = cid
         hint = self.sessions.note("logged", cid, log_kind=kind)
         plan = self._plan_line_next() if kind == "assessment_result" else ""
@@ -266,7 +269,7 @@ class LogTools:
         title = str(self.vault.read("resource", rid).fields.get("title") or rid)
         self.vault.append_log(local_day(self._now()), "capture",
                               f"{render.plain(title, 80)} ({len(pages)} pages)")
-        return f"Captured {render.esc(title)}: {len(pages)} pages"
+        return f"Captured {served_title(rid, title, shown=render.esc(title))}: {len(pages)} pages"
 
     @staticmethod
     def _chat_ref(p: dict, kind: str) -> tuple[str, str]:
@@ -299,7 +302,8 @@ class LogTools:
         self.vault.append_log(day, "chat", f"{name} ({len(pages)} pages)")
         self.vault.append_journal(day, f"{now.astimezone():%H:%M}",
                                   f"Saved chat: {name} ({len(pages)} pages)")
-        return f"Saved chat {render.esc(title)}: {len(pages)} pages"
+        shown = served_title(chat_id, title, shown=render.esc(title))
+        return f"Saved chat {shown}: {len(pages)} pages"
 
     def _log_harvested(self, p: dict, key: str | None) -> dict[str, Any]:
         """The harvest ledger: one event per bundle (chats already logged are dropped) and a
@@ -324,6 +328,8 @@ class LogTools:
             pl = {"kind": "harvested", "outcome": outcome, "hub": hub}
             what = "skipped a private hub" if private else \
                 f"skipped {render.plain(notes[hub]['title'], 80)}"
+            said = render.esc(what) if private else "skipped " + served_title(
+                hub, notes[hub]["title"], 80, shown=render.esc(notes[hub]["title"], 80))
         else:
             ids, dupes = p.get("chats"), p.get("dupes") or {}
             pages, found = p.get("pages", []), p.get("found", 0)
@@ -357,11 +363,11 @@ class LogTools:
             pl = {"kind": "harvested", "outcome": outcome, "chats": new,
                   "dupes": {c: k for c, k in dupes.items() if c in new}, "pages": pages,
                   "found": found}
-            what = f"{len(new)} chats → {len(pages)} pages"
+            what = said = f"{len(new)} chats → {len(pages)} pages"
         self._append("log", {"payload": pl}, key)
         self.vault.append_log(local_day(self._now()), "harvest", what)
         hint = self.sessions.note("logged", log_kind="harvested")
-        return {"recorded": 1, "display_line": f"Harvest: {render.esc(what)}",
+        return {"recorded": 1, "display_line": f"Harvest: {said}",
                 "next": self._next(MORE_NEXT) + hint}
 
     @staticmethod
