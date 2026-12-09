@@ -68,7 +68,9 @@ def test_team_yaml_keys_and_defaults():
     assert re.findall(r"^  - (\w+):", TEXT, re.M)[:1] == ["issuer"]  # the oidc example's keys:
     for key in re.findall(r"^    (\w+):", TEXT, re.M):
         assert key in {"issuer", "client_id", "client_secret_file", "name", "domains",
-                       "url", "secret_env", "events", "groups_claim"}  # + the webhooks keys
+                       "url", "secret_env", "events", "groups_claim",  # + the webhooks keys
+                       "entity_id", "sso_url", "cert_file", "email_attribute",
+                       "groups_attribute", "email_trusted"}  # + the saml keys
 
 
 def test_numbers_the_page_states():

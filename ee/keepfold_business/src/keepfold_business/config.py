@@ -3,8 +3,10 @@ It is not a vault file and holds no secrets (OIDC: by file; webhooks: by env nam
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field, fields
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import urlsplit
 
 from keepfold import atomic
 
@@ -26,6 +28,7 @@ class TeamConfig:
     tls_cert: str = ""  # PEM paths, when tls == "files"
     tls_key: str = ""
     oidc: tuple[dict, ...] = ()  # providers, read by B4
+    saml: tuple[dict, ...] = ()  # SAML 2.0 providers (saml.py), checked here
     zero_egress: bool = True
     cloud_model: str = ""  # refused while zero_egress is on
     git: bool = False  # a forget cannot reach git history: off unless an admin turns it on
@@ -65,7 +68,48 @@ def _check(c: TeamConfig) -> TeamConfig:
                           "1 to 365")
     from keepfold_business import webhooks
     webhooks.validate(c.webhooks)
+    _check_saml(c.saml)
     return c
+
+
+SAML_KEYS = {"id", "name", "entity_id", "sso_url", "cert_file", "email_attribute",
+             "groups_attribute", "domains", "email_trusted"}
+SAML_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def _check_saml(entries: tuple) -> None:
+    """Refuse a bad `saml:` entry (unlike `oidc:`, where an entry without an issuer is skipped:
+    a typo here would turn a sign-in off or, worse, a safety setting off). Messages name the
+    entry's place, never a value."""
+    seen = set()
+    for i, e in enumerate(entries):
+        where = f"team.yaml: saml entry {i + 1}"
+        if not isinstance(e, dict) or not set(e) <= SAML_KEYS:
+            raise ConfigError(f"{where} must be `key: value` lines with only these keys: "
+                              + ", ".join(sorted(SAML_KEYS)))
+        for k in ("id", "entity_id", "sso_url", "cert_file"):
+            if not isinstance(e.get(k), str) or not e[k].strip():
+                raise ConfigError(f"{where} needs {k}")
+        for k in ("name", "email_attribute", "groups_attribute"):
+            if k in e and not (isinstance(e[k], str) and len(e[k]) <= 512):
+                raise ConfigError(f"{where}: {k} must be text")
+        if not SAML_ID.match(e["id"]) or e["id"] in seen:
+            raise ConfigError(f"{where}: id must be unique, 1 to 40 letters, digits, - or _")
+        seen.add(e["id"])
+        if len(e["entity_id"]) > 512 or e["entity_id"] != e["entity_id"].strip():
+            raise ConfigError(f"{where}: entity_id is not valid")
+        u = urlsplit(e["sso_url"])
+        if (u.scheme != "https" or not u.hostname or u.username or u.password or u.fragment
+                or any(c.isspace() or ord(c) < 32 for c in e["sso_url"])):
+            raise ConfigError(f"{where}: sso_url must be an https:// address")
+        cert = (PurePosixPath(e["cert_file"]), PureWindowsPath(e["cert_file"]))  # either OS's rules
+        if any(c.anchor or ".." in c.parts for c in cert):
+            raise ConfigError(f"{where}: cert_file must be a path inside the team folder")
+        if "domains" in e and not (isinstance(e["domains"], (list, tuple))
+                                   and all(isinstance(d, str) and d for d in e["domains"])):
+            raise ConfigError(f"{where}: domains must be a list of names")
+        if "email_trusted" in e and not isinstance(e["email_trusted"], bool):
+            raise ConfigError(f"{where}: email_trusted must be true or false")
 
 
 def unclaimed_days(c: TeamConfig) -> int:
@@ -77,7 +121,7 @@ def unclaimed_days(c: TeamConfig) -> int:
 def from_dict(data: dict) -> TeamConfig:
     known = {f.name for f in fields(TeamConfig)} - {"extra"}
     kw = {k: v for k, v in data.items() if k in known}
-    for k in ("hosts", "oidc", "webhooks"):
+    for k in ("hosts", "oidc", "saml", "webhooks"):
         if k in kw:
             if not isinstance(kw[k], (list, tuple)):
                 raise ConfigError(f"team.yaml: {k} must be a list")

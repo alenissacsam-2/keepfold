@@ -126,7 +126,8 @@
       const a = document.createElement("a");
       a.textContent = String(p.name);
       const back = nextPage();
-      a.setAttribute("href", "/auth/oidc/start?p=" + encodeURIComponent(String(p.id)) +
+      const start = p.kind === "saml" ? "/auth/saml/start?p=" : "/auth/oidc/start?p=";
+      a.setAttribute("href", start + encodeURIComponent(String(p.id)) +
         (back ? "&next=" + encodeURIComponent(back) : ""));
       li.appendChild(a);
       ul.appendChild(li);

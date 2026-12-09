@@ -11,6 +11,8 @@ dependencies = [
     "uvicorn>=0.40",
     "starlette>=0.50",
     "pyjwt>=2.10",
+    "signxml>=5.4",  # SAML sign-in (saml.py); lxml floor: 6.2.0 fixes the bundled libxml2 advisories
+    "lxml>=6.2",
 ]
 
 # the core finds this package through these two groups and imports nothing from it
