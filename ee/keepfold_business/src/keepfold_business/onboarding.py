@@ -46,7 +46,7 @@ def _name(st, cache: dict, uid) -> str | None:
 def _who(request, p, view, body):
     root, q = request.app.state.root, arg(request, "q")
     note(root, "web.read", p.user_id, op="who")
-    hits = [h for h in federate.find(view, indexes(root), q, limit=20)
+    hits = [h for h in federate.find(view, indexes(root), q, limit=20, connectors=False)
             if spaces.parse_ref(h["id"])] if q.strip() else []
     st, names = store(request), {}
     lines, approved, last, pages = Counter(), Counter(), {}, {}

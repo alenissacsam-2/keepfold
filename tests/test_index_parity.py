@@ -487,7 +487,9 @@ def test_no_raw_table_sql_outside_index():
     pat = re.compile(r"\b(FROM|JOIN)\s+(phon|phw|edges|nodes|fts|fts_v|pages|derived)\b"
                      r"|fts5vocab|INSERT\s+INTO\s+(phon|phw|edges|nodes|fts)\b")  # SQL, not prose
     own = {root / "src" / "keepfold" / "index.py", root / "src" / "keepfold" / "index_store.py",
-           root / "src" / "keepfold" / "index_ro.py"}
+           root / "src" / "keepfold" / "index_ro.py",
+           # a connector's own database (its own fts table, principals joined in SQL), not the index
+           root / "ee" / "keepfold_business" / "src" / "keepfold_business" / "conn_store.py"}
     hits = [f"{p.relative_to(root)}:{n}"
             for tree in (root / "src", root / "ee")
             for p in tree.rglob("*.py") if p not in own and "tests" not in p.parts

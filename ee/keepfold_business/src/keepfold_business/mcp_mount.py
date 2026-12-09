@@ -315,7 +315,7 @@ def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client
             got = json.loads(out) if out.startswith("{") else {
                 "hookSpecificOutput": {"hookEventName": ask, "additionalContext": ""}}
             spec = got.get("hookSpecificOutput")
-            if real and view.read and isinstance(spec, dict):
+            if real and (view.read or federate.has_conns(root)) and isinstance(spec, dict):
                 if block := federate.prime_block(view, indexes, prompt):
                     spec["additionalContext"] = "\n\n".join(filter(None, (
                         spec.get("additionalContext"), idmask.mask(block, idmask.active()))))
