@@ -64,8 +64,8 @@ _WAKE: dict[tuple[str, str], tuple[str, datetime]] = {}
 
 class SyncError(Exception):
     def __init__(self, reason: str):
-        super().__init__(reason)
         self.reason = reason if REASON_RE.fullmatch(reason) else "error"
+        super().__init__(self.reason)  # the exception's text is the clean word: no upstream text
 
 
 class NotFound(SyncError):  # 404 or 410: gone upstream
@@ -128,7 +128,7 @@ class _Run:
         """Is this upstream time before the retention cutoff (`max_age_days`)?"""
         try:
             t = datetime.fromisoformat(updated.strip())
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, TypeError):
             return False
         return bool(self.cutoff) and (t if t.tzinfo else t.replace(tzinfo=UTC)) < self.cutoff
 
@@ -175,7 +175,7 @@ class _Http:
     def _until(h: dict, now: datetime) -> datetime:
         try:
             t = now + timedelta(seconds=int(h["retry-after"]))
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, OverflowError):
             try:
                 t = datetime.fromtimestamp(int(h["x-ratelimit-reset"]), UTC)
             except (KeyError, ValueError, OverflowError, OSError):
@@ -306,11 +306,11 @@ def _op(run: _Run, c, ch):
         it = c.text(run.http, ch.key)
     except NotFound:
         it = None
-    if it is None or run.old(it.updated):
-        return ("del", ch.key)
-    if not isinstance(it, conn.ItemText) or it.key != ch.key:
+    if it is not None and (not isinstance(it, conn.ItemText) or it.key != ch.key):
         run.n["skipped"] += 1
         return None
+    if it is None or run.old(it.updated):
+        return ("del", ch.key)
     return ("put", it)
 
 
@@ -342,9 +342,12 @@ def _changes_pass(run: _Run, c, r: int) -> None:
         cur = st.get_cursor("changes")
         limit = max(1, min(PAGE, s.max_requests - run.requests - 1))
         got, nxt, more = c.changes(run.http, cur, limit)
+        got = list(got)
+        if len(got) > max(limit, PAGE):  # a cursor past a cut page would lose the changes cut off
+            raise SyncError("oversize_page")
         ops: list = []
         try:
-            for ch in list(got)[:1000]:
+            for ch in got:
                 if op := _op(run, c, ch):
                     ops.append(op)
         except Exception:  # keep what was fetched (progress under a small budget); no cursor
@@ -379,6 +382,9 @@ def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
                       and conn.KEY_RE.fullmatch(k)}  # complete, or it raised
         except NotFound:
             _gone(run, scope)
+            continue
+        except Denied as e:  # as in the ACL pass: this scope fails, the others still reconcile
+            st.fail_scope(scope, e.reason)
             continue
         stored = _stored_keys(st, scope)
         puts = []
@@ -482,9 +488,10 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
     state = {"sync:fails": str(fails), "sync:next_at": stamp(pause) if pause else "",
              "sync:err": word}
     before_word = st.get_cursor("sync:err") or ""
-    for name, v in state.items():
-        if st.get_cursor(name) != v:
-            st.set_cursor(name, v, 0)
+    with st.batch():  # the backoff and its pause land together or not at all
+        for name, v in state.items():
+            if st.get_cursor(name) != v:
+                st.set_cursor(name, v, 0)
     if pause:
         _WAKE[str(root), cid] = (row["updated_at"], pause)
     else:
@@ -494,10 +501,11 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
     out = {**n, "requests": run.requests, "error": word or "none",
            "scopes_ok": c["ok"], "scopes_stale": c["stale"], "scopes_unknown": c["unknown"],
            "scopes_gone_now": c["gone"], "items": c["items"]}
-    if any(n[k] for k in ("added", "updated", "deleted", "scopes_new", "scopes_gone", "acls")) \
+    if any(n[k] for k in ("added", "updated", "deleted", "scopes_new", "scopes_gone", "acls",
+                             "ids")) \
             or word != before_word:
         meta = {"connector": cid, "added": n["added"], "updated": n["updated"],
-                "deleted": n["deleted"], "acls": n["acls"], "scopes_ok": c["ok"],
+                "deleted": n["deleted"], "acls": n["acls"], "ids": n["ids"], "scopes_ok": c["ok"],
                 "scopes_stale": c["stale"], "scopes_gone": c["gone"], "items": c["items"],
                 "requests": run.requests, "error": word or "none"}
         audit.record(root, "connector.sync", actor="system", via="job", meta=meta)

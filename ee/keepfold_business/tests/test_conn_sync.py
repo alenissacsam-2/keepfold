@@ -636,8 +636,8 @@ def test_the_sync_record_holds_counts_and_a_word_only(w):
     (rec,) = sync_records(w.root)
     assert (rec["actor"], rec["via"], rec["space"], rec["ids"]) == ("system", "job", None, [])
     assert rec["meta"] == {"connector": CID, "added": 4, "updated": 0, "deleted": 0, "acls": 3,
-                           "scopes_ok": 3, "scopes_stale": 0, "scopes_gone": 0, "items": 4,
-                           "requests": 0, "error": "none"}
+                           "ids": 0, "scopes_ok": 3, "scopes_stale": 0, "scopes_gone": 0,
+                           "items": 4, "requests": 0, "error": "none"}
     blob = repr(rec)
     for text in ("SECRET-TITLE", "PRIVATE-BODY", "issue:1", "repo:", SECRET.decode()):
         assert text not in blob
@@ -698,3 +698,37 @@ def test_the_job_runs_a_tick_under_the_teams_zero_egress_setting(team_root, team
     monkeypatch.setattr(conn_sync, "sync_all", lambda root, **kw: seen.append(kw))
     conn.team_parts(team_root, team_cfg)[1][0].fn()
     assert seen == [{"zero_egress": True}]
+
+
+# ---- review fixes --------------------------------------------------------------------------------
+
+def test_a_denied_scope_in_reconcile_fails_alone_and_the_others_still_reconcile(w, monkeypatch):
+    w.sync()
+    w.up.items.pop("issue:2:1")  # dropped silently from repo:2, which reconcile must still reach
+    orig = Log.keys
+
+    def keys(self, http, scope):
+        if scope == "repo:1":
+            raise conn_sync.Denied
+        return orig(self, http, scope)
+    monkeypatch.setattr(Log, "keys", keys)
+    w.advance(hours=25)
+    r = w.sync()
+    assert r["error"] == "none" and "issue:2:1" not in w.stored() and "issue:1:1" in w.stored()
+    assert next(x for x in w.store().scopes() if x["ext"] == "repo:1")["err"] == "denied"
+
+
+def test_a_changes_page_longer_than_asked_is_refused_whole(w, monkeypatch):
+    orig = Log.changes
+
+    def changes(self, http, cursor, limit):
+        got, nxt, more = orig(self, http, cursor, limit)
+        return list(got) * (conn_sync.PAGE + 1), nxt, more
+    monkeypatch.setattr(Log, "changes", changes)
+    r = w.sync()
+    assert r["error"] == "oversize_page" and w.cursor("changes") is None and w.stored() == set()
+
+
+def test_a_sync_error_carries_only_its_clean_word():
+    e = conn_sync.Transient("refused https://user:tok@host/x?k=v")
+    assert e.reason == "error" and str(e) == "error" and e.args == ("error",)
