@@ -241,8 +241,9 @@ On the **Spaces and access** page an admin can set **Delete pages after (days)**
 ## Bring in a team's memory from another tool
 
 The admin runs the import on the server machine, from an export file made with the other tool:
-`keepfold business import <file> --source <tool>`, where the tool is mem0, mempalace, paste,
-supermemory or zep. It takes three steps.
+`keepfold business import <file> --source <tool>`, where the tool is basicmem (Basic Memory),
+cogx (Cognee), langmem, letta, mem0, memobase, memos, mempalace, paste, redis, supermemory or
+zep. It takes three steps.
 
 To pull a team's memory straight from Supermemory instead of from a file, run
 `keepfold business import fetch --from supermemory --namespace <ns> --out <folder>` first. It asks

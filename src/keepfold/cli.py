@@ -1420,7 +1420,8 @@ def import_cmd(path: Annotated[Path | None, typer.Argument(
              "--source zotero it may be left out: Keepfold finds your Zotero library. "
              "`keepfold import hermes` reads your Hermes Agent memory, skills and chats. "
              "`keepfold import --source supermemory <file>` (or mem0, paste, zep, "
-             "mempalace) reads another memory tool's export; "
+             "mempalace, basicmem, cogx, letta, langmem, memobase, memos, redis) reads "
+             "another memory tool's export; "
              "`keepfold import undo <batch>` takes a run back.")] = None,
         batch: Annotated[str | None, typer.Argument(
             help="For `keepfold import undo`: the batch id an import run printed.")] = None,
