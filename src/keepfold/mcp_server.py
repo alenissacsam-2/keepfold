@@ -487,7 +487,9 @@ def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
                      + (f" ({tag})" if tag else "")
                      + cascade.line(asks.get(h["id"]))
                      + (f" — {origin.neutral(str(h['summary']))}" if h.get("summary") else "")
-                     + (f"\n  {origin.neutral(str(h['snippet']))}" if h.get("snippet") else ""))
+                     + (f"\n  {origin.neutral(str(h['snippet']))}"
+                        + (f" {origin.tag(origin.AI)}" if h.get("ai_snippet") else "")
+                        if h.get("snippet") else ""))
     return {"hits": [{**{k: h[k] for k in ("id", "kind", "state", "glyph") if k in h},
                       **({"origin": origins(h["id"])} if origins else {}),
                       **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}

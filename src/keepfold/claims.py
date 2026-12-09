@@ -597,8 +597,9 @@ def act_grade(row: dict, label: str) -> bool:
     return row["tier"] in ACT_TIERS and not label.endswith(" (ask)")
 
 
-def tiers(vault, events, log=None, today: str | None = None) -> list[dict]:
-    """The live claims of every claim page (with `today`, none past its `(until …)` day), each
+def tiers(vault, events, log=None, today: str | None = None, past: bool = False) -> list[dict]:
+    """The live claims of every claim page (with `today`, none past its `(until …)` day; `past`: the
+    `## Past` lines too, for their origin tag), each
     with its `tier` (F3): the latest change event that wrote its id decides; else `legacy` if
     the `claims_baseline` holds it, else `typed`.
     With no baseline yet, the current lines are the baseline; with `log` it is recorded once.
@@ -647,7 +648,7 @@ def tiers(vault, events, log=None, today: str | None = None) -> list[dict]:
                        fields={"payload": {"note": "claims_baseline", "claims": base}})
     out = []
     for r in all_rows:
-        if is_live(r, today):
+        if past or is_live(r, today):
             tier, sid, day, how = wrote.get((r["page"], r["id"])) or (
                 "legacy" if r["id"] in base.get(r["page"], ()) else "typed", None, None, None)
             if tier == "confirmed":  # `reflected` is only stamped by the promote branch above
