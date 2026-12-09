@@ -1,0 +1,5 @@
+[
+ {"login": "alice", "id": 101, "type": "User", "site_admin": false},
+ {"login": "bob", "id": 102, "type": "User", "site_admin": false},
+ {"login": "dave", "id": 104, "type": "User", "site_admin": false}
+]

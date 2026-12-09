@@ -1,0 +1,4 @@
+[
+ {"login": "alice", "id": 101, "type": "User", "role_name": "admin",
+  "permissions": {"pull": true, "triage": true, "push": true, "maintain": true, "admin": true}}
+]

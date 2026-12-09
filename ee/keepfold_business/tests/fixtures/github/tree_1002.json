@@ -1,0 +1,10 @@
+{"sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "truncated": false,
+ "tree": [
+  {"path": "README.md", "mode": "100644", "type": "blob", "sha": "c1", "size": 120},
+  {"path": "docs", "mode": "040000", "type": "tree", "sha": "c2"},
+  {"path": "docs/guide.md", "mode": "100644", "type": "blob", "sha": "c3", "size": 900},
+  {"path": "docs/big.md", "mode": "100644", "type": "blob", "sha": "c4", "size": 999999},
+  {"path": "docs/link.md", "mode": "120000", "type": "blob", "sha": "c5", "size": 10},
+  {"path": "node_modules/x/readme.md", "mode": "100644", "type": "blob", "sha": "c6", "size": 50},
+  {"path": "src/main.py", "mode": "100644", "type": "blob", "sha": "c7", "size": 700}
+ ]}

@@ -1,0 +1,7 @@
+{"status": "ahead", "ahead_by": 2, "files": [
+  {"filename": "docs/guide.md", "status": "modified"},
+  {"filename": "docs/new.md", "status": "added"},
+  {"filename": "old/gone.md", "status": "removed"},
+  {"filename": "docs/moved.md", "previous_filename": "docs/old.md", "status": "renamed"},
+  {"filename": "src/x.py", "status": "modified"}
+]}

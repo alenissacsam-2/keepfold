@@ -1,0 +1,15 @@
+[
+ {"id": 7001, "number": 1, "title": "Rotate the staging deploy key", "state": "open",
+  "body": "The deploy key for staging expires on Friday. Owner: ops.",
+  "user": {"login": "alice", "id": 101}, "author_association": "OWNER",
+  "html_url": "https://github.com/acme/priv/issues/1", "updated_at": "2026-12-01T10:00:00Z"},
+ {"id": 7002, "number": 2, "title": "Add the retry budget", "state": "open",
+  "body": "Draft of the retry budget for the sync job.",
+  "user": {"login": "bob", "id": 102}, "author_association": "CONTRIBUTOR",
+  "html_url": "https://github.com/acme/priv/pull/2", "updated_at": "2026-12-01T11:00:00Z",
+  "pull_request": {"url": "https://api.github.com/repos/acme/priv/pulls/2"}},
+ {"id": 7003, "number": 3, "title": "Question from a stranger", "state": "open",
+  "body": null,
+  "user": {"login": "stranger", "id": 777}, "author_association": "NONE",
+  "html_url": "https://github.com/acme/priv/issues/3", "updated_at": "2026-12-01T12:00:00Z"}
+]
