@@ -185,7 +185,8 @@ def test_recall_fuses_words_and_meaning_by_rank_with_no_score_and_never_a_forbid
     assert CAN["aonly"] not in json.dumps(got)
     words = run(w, "admin", federate.recall, "alpha")  # no meaning needed: words still find it
     assert names(words) == {"Alpha public note", "Alpha outside report (you)"}
-    assert {h["match"] for h in words} <= {"keyword", "similar"}
+    # "pub" has a vector, but at cosine 0 to "alpha", under the model's floor: not "similar"
+    assert {h["match"] for h in words} == {"keyword"}
 
 
 def test_recall_without_a_model_is_by_words(w):

@@ -341,6 +341,20 @@ def test_recall_masks_before_scoring_and_fetches_through_the_join(tmp_path):
     assert "score" not in r.recall([U1], q, stale_after=STALE)[0]
 
 
+def test_recall_drops_an_item_under_the_cosine_floor(tmp_path):
+    w, _ = make(tmp_path)
+    near, _ = w.put_item(item("k1", body="alpha"), 1)
+    far, _ = w.put_item(item("k2", body="beta"), 1)
+    for iid, v in ((near, [1, 0, 0, 0]), (far, [0.3, 0.954, 0, 0])):
+        w.put_vectors(4, {iid: (w._q("SELECT hash FROM items WHERE iid = ?", (iid,))[0][0].hex(),
+                                True, np.array([0], np.int32), np.array([v], np.float32))})
+    open_scope(w)
+    q = np.array([1, 0, 0, 0], np.float32)
+    assert ids(w.recall([U1], q, stale_after=STALE)) == [near, far]  # no floor: every item ranks
+    assert ids(w.recall([U1], q, stale_after=STALE, floor=0.62)) == [near]
+    assert w.recall([U1], -q, stale_after=STALE, floor=0.62) == []  # nothing near: nothing back
+
+
 def test_recall_hides_a_stale_scope_and_a_deleted_item(tmp_path):
     w, clock = make(tmp_path)
     d = 4

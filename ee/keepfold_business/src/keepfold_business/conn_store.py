@@ -753,11 +753,13 @@ class ConnStore:
         return self._vmat
 
     def recall(self, mine: Iterable[str], qvec, *, stale_after: timedelta,
-               limit: int = 10) -> list[dict]:
+               limit: int = 10, floor: float | None = None) -> list[dict]:
         """Nearest items by vector, among those the caller may see. The allowed scope ids come
         from the principal join and the vector rows are masked by them BEFORE scoring, so a
         forbidden near neighbour cannot push an allowed hit out of the top `limit`; the hits are
-        fetched through the join again. Rank only, no score."""
+        fetched through the join again. `floor`: the model's cosine floor (`semantic.min_cos`),
+        under which an item is not similar to the query and never comes back (None: no floor).
+        Rank only, no score."""
         q = np.asarray(qvec, np.float32)
         n = float(np.linalg.norm(q)) if q.ndim == 1 and q.size else 0.0
         if not np.isfinite(n) or n == 0.0 or limit < 1 or not self.vpath.exists():
@@ -778,7 +780,8 @@ class ConnStore:
         except (sqlite3.DatabaseError, ValueError):
             self.damaged = True
             return []
-        order = sorted((i for i in range(len(ids)) if best[i] > -np.inf),
+        low = -np.inf if floor is None else float(floor)
+        order = sorted((i for i in range(len(ids)) if best[i] > -np.inf and best[i] >= low),
                        key=lambda i: (-float(best[i]), ids[i]))[:min(int(limit), 200)]
         wanted = [ids[i] for i in order]
         rows = self._read_rows(_HITS, {**p, "pv": PREVIEW, "ids": json.dumps(wanted)})

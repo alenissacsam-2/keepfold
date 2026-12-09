@@ -192,11 +192,12 @@ def _fuse(lists: list[list], limit: int) -> list:
     return [r[3] for r in rows[:limit]]
 
 
-def _conn_recall(c: _Conn, query: str, qvec, n: int) -> list[tuple[dict, str]]:
-    """(hit, match) of one connector for recall: words and, with a model and vectors, meaning,
-    fused by rank inside the connector; `match` is "similar" when meaning found it."""
+def _conn_recall(c: _Conn, query: str, qv, n: int) -> list[tuple[dict, str]]:
+    """(hit, match) of one connector for recall: words and, with a model and vectors, meaning
+    (`qv`: `_qvec`'s vector and floor), fused by rank inside the connector; `match` is "similar"
+    when meaning found it, and only an item at or over the model's cosine floor counts."""
     kw = c.store.search(c.mine, query, stale_after=c.stale, limit=n)
-    vec = c.store.recall(c.mine, qvec, stale_after=c.stale, limit=n) if qvec is not None else []
+    vec = c.store.recall(c.mine, qv[0], stale_after=c.stale, limit=n, floor=qv[1]) if qv else []
     hits = {h["iid"]: h for h in [*kw, *vec]}
     near = {h["iid"] for h in vec}
     ranked = _fuse([[h["iid"] for h in vec], [h["iid"] for h in kw]], n)
@@ -204,10 +205,12 @@ def _conn_recall(c: _Conn, query: str, qvec, n: int) -> list[tuple[dict, str]]:
 
 
 def _qvec(idx, query: str):
-    """The query's vector, or None when no model is downloaded (words only; never a download)."""
+    """(the query's vector, the model's cosine floor), or None when no model is downloaded
+    (words only; never a download)."""
     try:
         embed = semantic.embedder_at(idx.root)
-        return semantic.query_vector(embed, semantic.QUERY_PREFIX + query) if embed else None
+        return (semantic.query_vector(embed, semantic.QUERY_PREFIX + query),
+                semantic.min_cos(embed)) if embed else None
     except Exception as e:  # noqa: BLE001  (words only; the type only)
         log.error("connector query vector failed: %s", type(e).__name__)
         return None
