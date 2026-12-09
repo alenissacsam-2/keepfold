@@ -95,6 +95,25 @@ Search alone with Fast went from 0.808 / 0.876 to 0.814 / 0.895 with the near pl
 
 On this page's benchmark the default search (`chats=false`) did not change on any model or surface (`search-20261204-211556` and `search-20261204-220256`). Run with `--chats`, Fast search alone went from 0.814 to 0.818 on all 134 questions with an answer (+0.004, 95% interval [+0.001, +0.009], 4 up and none down), and the share of no-answer questions with no hits stayed the same (`search-20261204-211842` and `search-20261204-222603`). The near places add about 0.5 ms to a search at the median, measured by alternating the two versions question by question on the same vaults. On the LongMemEval sample (150 questions, seed 1, `chats=true`), `keepfold_recall` with Fast now finds a chat holding the answer in its top 10 for 0.944 of the questions (0.930 before) and in its top 5 for 0.894 (0.887); keyword only stays at 0.923, and the share of unanswerable questions with no hits stays at 0.250 (`longmemeval-20261204-231335`, against the 4 Dec run behind the README's 0.930). That run imported with the default privacy settings, which wrote the answer session of 12 of the 142 answerable questions private, out of the index (38 of the 470 in the full set). The script now imports with every category searchable, as the LoCoMo script does. On the same sample the top 10 is 0.965 with Fast (top 5 0.908, R_all@10 0.930, nDCG@10 0.850) and 0.944 with keyword only (top 5 0.915, R_all@10 0.873, nDCG@10 0.822); `search` alone is 0.930 with bge-small and 0.951 with bm25 (`longmemeval-20261205-015056`). Most of the gain is in multi-session, knowledge-update and single-session-user questions.
 
+## LongMemEval-S, all 500 questions (9 Dec 2026)
+
+[`scripts/bench_longmemeval.py`](../../scripts/bench_longmemeval.py) ran on all 500 LongMemEval-S questions (470 with an answer, 30 with none) at commit `bab3ebff`, CPU only, with keyword only (bm25) and Fast (bge-small). Each haystack session is imported as a chat page (user turns only, as the import ships) with every category searchable, and "today" is the question's date. A hit is a page made from an answer session. R_any@k: an answer session in the top k; R_all@k: all of them. Empty is the share of the 30 no-answer questions that got no hits at all, where higher is better, since for them nothing is the right answer.
+
+| Model | Surface | R_any@5 | R_all@5 | R_any@10 | R_all@10 | nDCG@10 | Empty | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| bm25 | search | 0.962 | 0.849 | 0.968 | 0.900 | 0.895 | 0.000 | 9 | 48 |
+| bm25 | recall | 0.953 | 0.809 | 0.966 | 0.887 | 0.879 | 0.000 | 40 | 122 |
+| bge-small | search | 0.921 | 0.874 | 0.923 | 0.911 | 0.877 | 0.200 | 37 | 277 |
+| bge-small | recall | 0.934 | 0.843 | 0.960 | 0.906 | 0.880 | 0.200 | 77 | 324 |
+
+- On the full set Fast's lead from the 150-question sample does not hold: `keepfold_recall` puts an answer session in its top 10 for 0.960 of the questions with Fast and 0.966 with keyword only (0.965 and 0.944 on the sample).
+- Fast finds more of a question's answer sessions when there are several. On the 133 multi-session questions `keepfold_recall`'s R_all@10 is 0.934 with Fast and 0.777 with keyword only.
+- Fast is weakest on the 133 temporal-reasoning questions: search alone has an answer session in its top 10 for 0.819 of them with Fast and 0.969 with keyword only (0.913 and 0.969 for `keepfold_recall`).
+- Fast returned nothing for 6 of the 30 no-answer questions; keyword only always returned something.
+- The run took 13,841 s, 27.7 s a question, most of it importing and embedding the haystack.
+
+LongMemEval's own scoring (`scripts/lme_official.py`, which applies its metric code to the same run) leaves out 81 questions: the 30 with no answer and 51 whose answer is marked only in an assistant turn, which the import leaves out. On the 419 it scores, `keepfold_recall`'s recall_any@10 is 0.962 with keyword only and 0.959 with Fast, and search alone's is 0.964 and 0.921. The run file is `longmemeval-20261209-222621`.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
