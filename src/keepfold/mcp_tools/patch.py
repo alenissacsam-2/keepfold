@@ -7,7 +7,19 @@ import json
 import re
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from keepfold import access, cascade, chats, claims, loops, planner, render, review, voice
+from keepfold import (
+    access,
+    cascade,
+    chats,
+    claims,
+    lessons,
+    loops,
+    planner,
+    prime,
+    render,
+    review,
+    voice,
+)
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day
 from keepfold.index import _wrap, link_targets
@@ -197,6 +209,8 @@ class PatchTools:
                            + ", me/".join(claims.PAGES) + ".")
             return self._held_command(
                 self._claim_op(nid, op, target, text, user_confirmed, until, said == "yes"), text)
+        if kind == "note":
+            self._lesson_gate(nid, op, target, text, user_confirmed, said == "yes")
         changed, ask = True, ""
         day = local_day(self._now())
         if sup is None and self.app_clicks and claim_page and op == "append_to_section":
@@ -489,6 +503,27 @@ class PatchTools:
         sup = [s for s in sup or () if isinstance(s, dict)
                and (s.get("page"), s.get("claim")) in live]
         return sup or None
+
+    def _lesson_gate(self, nid: str, op: str, target: str, text: str, confirmed: bool,
+                     clicked: bool) -> None:
+        """R82 L1: a write that confirms an agent's playbook needs a lesson shape (Cue, resolvable
+        Evidence not resting on web text alone), checked on the body as this patch leaves it.
+        Every confirm path (user_confirmed, the app's click, Review's Approve) comes through
+        here. An owner's own page, and any unconfirmed write, stays free-form."""
+        if not (self._tier(confirmed, clicked)["tier"] == "confirmed" or self.app_clicks):
+            return
+        n = self.vault.read("note", nid)
+        tags = n.fields.get("tags")
+        if prime.PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags]):
+            return
+        evs = list(self.log.iter_events())
+        if nid not in prime.unconfirmed_notes(self.vault, {nid}, evs):
+            return
+        body = lessons.with_appended(n.body, target, text) if op == "append_to_section" else n.body
+        if problems := lessons.shape_problems(self.vault, body, evs):
+            raise invalid("This playbook is not a lesson yet: " + " ".join(problems)
+                          + " Fill ## Cue and ## Evidence first (unconfirmed patches), then "
+                          "confirm. Nothing was written.")
 
     def _tier(self, confirmed: bool, clicked: bool = False) -> dict[str, str]:
         """v5 F3: the server-computed authorship tier of a claim this session writes; with a yes,

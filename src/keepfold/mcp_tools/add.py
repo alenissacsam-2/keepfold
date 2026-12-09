@@ -139,6 +139,10 @@ class AddTools:
             auto = self._auto_topic(kind, nid, fields)
             out["next"] = auto.pop("next", "") + out["next"]
             out.update(auto)
+        if kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
+            out["next"] = ("Fill ## Cue, ## Steps and ## Evidence with keepfold_patch "
+                           "append_to_section (Evidence: [[page]] links or event ids, plus a "
+                           "one-line contrast), then ask the user to confirm it. ") + out["next"]
         if kind == "note" and fields.get("note_type") == "permanent":
             out["next"] = ("Append each link with a short reason under ## Links "
                            "(keepfold_patch append_to_section). ") + out["next"]
@@ -266,7 +270,8 @@ class AddTools:
         elif fields.get("note_type") == "permanent" and kind == "note":
             body += "\n## Links\n"
         elif kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
-            body = f"# {title}\n\n## Steps\n\n## Pitfalls\n\n## Done when\n"  # G4, filled by patch
+            body = (f"# {title}\n\n## Cue\n\n## Steps\n\n## Pitfalls\n\n## Done when\n\n"
+                    "## Evidence\n\n## Confidence\n")  # G4 + R82 L1, filled by patch
         if kind in WIKI_DEFAULTS:
             fields = {"kind": kind, **fields}
         if exposed:  # server-stamped: never in ADD_FIELDS, so never from tool input

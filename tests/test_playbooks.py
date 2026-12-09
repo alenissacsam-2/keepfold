@@ -63,6 +63,10 @@ def test_agent_written_playbook_is_withheld_until_confirmed(root):
     async def add(call):
         await call("keepfold_add", {"kind": "note", "title": "Commit messages", "fields": {
             "tags": ["playbook"], "summary": "plain subject saying what users notice"}})
+        for head, text in (("Cue", "When writing a commit message."), ("Evidence", "[[proof]]")):
+            await call("keepfold_patch", {"id": "commit-messages", "op": "append_to_section",
+                                        "target": head, "text": text})
+    note(root, "notes/proof.md", "title: Proof\nkind: note\n", "# Proof\n\nA fact.")
     run(root, add)
     ctx = prime(root, "Write the commit messages for this change")
     assert "commit-messages" not in block(ctx) and "(ask)" not in block(ctx)
@@ -115,7 +119,8 @@ def test_add_makes_the_sections_and_refuses_an_unknown_scope(root):
         assert bad["error"] == "invalid_argument" and "scope must be one of" in bad["message"]
     run(root, body)
     text = (root / "notes/fine.md").read_text(encoding="utf-8")
-    assert 'scope: "coding"' in text and "## Steps\n\n## Pitfalls\n\n## Done when" in text
+    assert ('scope: "coding"' in text and "## Cue\n\n## Steps\n\n## Pitfalls\n\n## Done when\n\n"
+            "## Evidence\n\n## Confidence" in text)
 
 
 def test_an_out_of_scope_playbook_reaches_the_app_through_no_tool(root):
