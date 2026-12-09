@@ -1,0 +1,3 @@
+{"v":1,"kind":"claim","time_source":"world","source_tool":"cogx","source_id":"lf-1","text":"Asha likes tea.","valid_from":"2025-01-01T00:00:00Z","valid_to":"2025-06-01T00:00:00Z","status":"past","origin":"ai","extra":{"external_system":"zep"}}
+{"v":1,"kind":"link","time_source":"none","source_tool":"cogx","source_id":"Asha->tea","text":"Asha likes tea","origin":"ai","links":[{"id":"tea","rel":"likes"}],"extra":{"fact":"lf-1"}}
+{"v":1,"kind":"claim","time_source":"none","source_tool":"cogx","source_id":"lm-1","text":"Likes tea.","origin":"ai","extra":{"external_system":"mem0"}}

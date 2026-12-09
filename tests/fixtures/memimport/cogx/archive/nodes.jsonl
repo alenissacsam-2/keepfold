@@ -1,0 +1,5 @@
+{"id":"n-1","type":"Entity","name":"Mitochondria","description":"Organelle that makes ATP.","is_a":{"name":"Concept"},"created_at":1772359200000,"version":2,"belongs_to_set":["bio"],"importance_weight":0.5}
+{"id":"n-2","type":"Triplet","text":"Mitochondria produce ATP","from_node_id":"n-1","to_node_id":"n-9"}
+{"id":"n-3","type":"DocumentChunk","text":"chunk of doc-1","chunk_index":0}
+{"id":"n-4","type":"Skill","name":"Revise"}
+{"id":"n-5","type":"Entity","name":"Dr Rao","description":"Biology lecturer.","is_a":"person"}

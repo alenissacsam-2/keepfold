@@ -1,0 +1,4 @@
+{"kind":"fact","external_id":"f-1","subject_ref":"e-asha","predicate":"studies","object_ref":"e-bio","fact_text":"Asha studies Biology.","valid_at":"2026-01-10T00:00:00Z","confidence":0.9,"evidence":[{"role":"stated","ref":"doc-1","confidence":0.8}],"ai_involvement":"full"}
+{"kind":"fact","external_id":"f-2","subject_ref":"e-asha","predicate":"lives_in","object_ref":"Pune","valid_from":"2025-01-01","valid_to":"2026-02-01","invalidated_by":"f-3"}
+{"kind":"fact","external_id":"f-3","subject_ref":"e-asha","predicate":"lives_in","object_ref":"Delhi","valid_from":"2026-02-01","evidence":[{"role":"inferred","ref":"ep-1"}]}
+{"kind":"fact","external_id":"f-4","subject_ref":"e-asha","predicate":"","object_ref":""}
