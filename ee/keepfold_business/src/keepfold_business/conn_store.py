@@ -735,7 +735,10 @@ class ConnStore:
         key = (self._vstamp, self._gen, self._q("PRAGMA data_version")[0][0], dim)
         if changed or key != self._vkey or self._vmat is None:
             ids, page, _, mat = vecstore.stack(self._vcache, dim)
-            sids = dict(self._q("SELECT iid, scope FROM items"))
+            # a vector made from an item's older text is not scored: edited-out words stay out
+            man = vecstore.manifests(con)
+            sids = {i: s for i, s, h in self._q("SELECT iid, scope, hash FROM items")
+                    if man.get(i) == h.hex()}
             self._vmat = (ids, page, np.array([sids.get(i, -1) for i in ids], np.int64), mat)
             self._vkey = key
         return self._vmat

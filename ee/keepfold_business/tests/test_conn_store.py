@@ -386,6 +386,11 @@ def test_embed_queue_and_stale_vectors(tmp_path):
     assert [x[0] for x in w.embed_queue()] == [iid]
     assert w.put_vectors(4, {iid: v}) == 0  # the old manifest is refused
     assert w.put_vectors(4, {"i-" + "1" * 26: v}) == 0  # an unknown id too
+    open_scope(w)  # the old vector (of words edited out) is never scored, the new one is
+    assert w.recall([U1], np.ones(4, np.float32), stale_after=STALE) == []
+    (_, man2, _), = w.embed_queue()
+    assert w.put_vectors(4, {iid: (man2, *v[1:])}) == 1
+    assert ids(w.recall([U1], np.ones(4, np.float32), stale_after=STALE)) == [iid]
 
 
 # ---- items --------------------------------------------------------------------------------------
