@@ -11,10 +11,10 @@ Keepfold reads files only. It never runs MemPalace or Chroma, and it never reads
 | A fact about you in the knowledge graph | A claim, marked as written by an AI. |
 | A fact about you with an end date (`valid_to`) | A line under `## Past`. |
 | A fact about another person or thing | One page per entity ("MemPalace facts: <name>"), never a claim. |
-| A conversation (the chunks of one source file) | One held page that waits in Review. |
-| A diary entry | A held page that waits in Review. |
+| A conversation (the chunks of one source file) | One page marked private, so only local models read it. |
+| A diary entry | A page marked private, so only local models read it. |
 | A Markdown or text note (the chunks of one file) | One page per note file. |
-| Any other drawer | A held page that waits in Review. |
+| Any other drawer | A page marked private, so only local models read it. |
 | A code or other project file | Not imported. |
 | Revision history, closets, embeddings, vectors | Not imported. |
 

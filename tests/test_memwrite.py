@@ -212,6 +212,19 @@ def test_one_bad_item_does_not_stop_the_run_and_the_warning_lists_its_position(
     assert "Warning: 1 item failed" in text and "could not be written" in text
 
 
+def test_a_truncated_export_is_reported_and_one_with_nothing_landed_exits_1(root_plain):
+    def go_cut(recs):
+        rep = memrec.Report()
+        rep.truncated = True
+        return memwrite.run(Vault(root_plain), "mem0", yes=True, records=iter(recs), report=rep,
+                            settings=privacy.Settings())
+    r = go_cut([])  # a file over the cap is not read at all
+    assert r.exit_code == 1 and "Warning: truncated" in "\n".join(memwrite.report_lines(r))
+    r = go_cut([rec("a", kind="page", title="Good one")])  # read up to the cap
+    assert r.landed == 1 and r.exit_code == 0
+    assert "Warning: truncated" in "\n".join(memwrite.report_lines(r))
+
+
 # ---- status mapping ---------------------------------------------------------------------------
 
 def test_live_past_held_and_deleted(root_plain):

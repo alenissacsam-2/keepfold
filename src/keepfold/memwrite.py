@@ -147,7 +147,10 @@ class Result:
         """1 when something was read, nothing landed and not everything was already there: an
         item skipped or failed, or (when no item was already there to show the file is read
         right) a line the reader skipped. A re-run of a good file whose fences and notes the
-        reader skips again is "nothing new", exit 0."""
+        reader skips again is "nothing new", exit 0. Also 1 when the reader stopped at its size
+        limits (truncated) and nothing landed, even if nothing was read at all."""
+        if self.reader.truncated and self.landed == 0:
+            return 1
         left = sum(self.skipped.values()) + len(self.failed)
         proof = self.already + self.duplicate
         return int(self.read > 0 and self.landed == 0 and (
@@ -618,6 +621,10 @@ def report_lines(res: Result) -> list[str]:
         out.append(f"Warning: {len(res.failed)} item{'s' * (len(res.failed) != 1)} failed (run "
                    "again to retry them): " + ", ".join(
                        f"#{n} {why}" for n, why in res.failed[:MAX_LISTED]) + ".")
+    if res.reader.truncated:
+        out.append("Warning: truncated: the export is over one of Keepfold's read limits (its "
+                   "size, or how many files or rows it has), so part of it, or all of it, was "
+                   "not read.")
     if not res.dry and res.landed:
         out.append(f"Batch {res.batch}: undo it with `keepfold import undo {res.batch}`.")
     return out

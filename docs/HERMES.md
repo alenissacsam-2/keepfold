@@ -60,4 +60,12 @@ What comes over:
 
 Keepfold reads a copy of Hermes's `state.db` and never changes Hermes's files. If your Hermes uses a newer database format than this Keepfold knows, it says so and imports nothing from your chats. Update Keepfold and run it again.
 
-Running it again adds nothing new. Anything you told Keepfold to forget stays forgotten, and a line you retired is not brought back. The last line it prints says how many items were read, imported, already there and skipped, and why.
+Running it again adds nothing new. Anything you told Keepfold to forget stays forgotten, and a line you retired is not brought back. The first line it prints says how many items were read, imported, already there and skipped, and why.
+
+Hermes has no `--yes`: a run without `--dry-run` writes. A real run that imports something ends with a `Batch <id>` line that gives the exact undo command. A dry run prints no such line. To take a run back, run:
+
+```
+keepfold import undo <batch>
+```
+
+It removes the lines, playbooks and chat pages that run added. A page you changed since the import stays, and the undo message counts it. What you undo is not imported again on a later run.

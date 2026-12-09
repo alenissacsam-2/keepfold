@@ -11,7 +11,7 @@ Keepfold reads files only. It never talks to Zep or to your database and never s
 | A fact about you | A claim, marked as written by an AI. |
 | A fact about you that was invalidated | A line under `## Past`. |
 | A fact about another person or a thing | A page for that entity. |
-| A message episode | A held page that waits in Review. |
+| A message episode | A page marked private, so only local models read it. |
 | A thread | A chat. |
 | An embedding or a score | Not imported. |
 
@@ -19,7 +19,7 @@ More detail:
 
 - Who counts as you: a node labelled `User`, or the node named by `user_node_uuid`. Facts from that node become claims. Every other node becomes one page per entity. This rule is unverified. It was written from Zep's docs and Graphiti's classes, not from a real export.
 - A page holds the entity's summary first, then its facts. A page is never a claim. Your vault keeps lines about you only.
-- Messages: a message episode is not split by role. The messages of one group become one held page. It waits in Review until you look at it. When the dump also has threads, the threads carry those messages and the message episodes are skipped.
+- Messages: a message episode is not split by role. The messages of one group become one page marked private, so only local models read it. When the dump also has threads, the threads carry those messages and the message episodes are skipped.
 - Invalidated: a fact that was invalidated is kept, but as past, not as live.
 - Dropped: embeddings and scores are never read.
 
