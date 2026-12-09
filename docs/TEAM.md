@@ -12,12 +12,12 @@ The commands here are the ones the package has today. Where something is not bui
 
 Every space is a normal Keepfold vault: Markdown notes and JSONL events in plain files on that machine's disk. You can open, search, back up and take them with you.
 
-**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. It has no SAML (see [What is not in 1.0](#what-is-not-in-10)); a SCIM endpoint lets your identity provider [add and remove people and groups](#scim-provisioning).
+**It is not** a cloud service, a company account or a hosted product. Keepfold does not run it for you, and the license does not let anyone else host it for you either. It does not serve the Keepfold desktop app or Chat. A SCIM endpoint lets your identity provider [add and remove people and groups](#scim-provisioning).
 
 **What stays on the machine.**
 - Pages, events, tokens, sign-in data and the audit trail never leave it. The server makes no update check, downloads no model and calls no cloud model.
 - It reads nothing from the home folder of the account it runs under while serving a request: no chat transcripts, no browsing history, no watched folders.
-- The one outside connection it can make is to your own sign-in provider (OIDC), when someone signs in through it. With `zero_egress` on, which is the default, even that is refused unless the provider sits on your private network.
+- The one outside connection it can make is to your own sign-in provider (OIDC), when someone signs in through it. With `zero_egress` on, which is the default, even that is refused unless the provider sits on your private network. SAML makes no connection from the server at all.
 - With `zero_egress` off, it can also fetch an AI app's public client metadata document when that app signs in by browser (see [AI apps that sign in by browser](#ai-apps-that-sign-in-by-browser)).
 
 **Zero egress mode.** `zero_egress: true` in `team.yaml` is the default. `serve` then stops any connection to an address outside your private network (loopback, 10.x, 172.16 to 31.x, 192.168.x, link-local and `fc00::/7`). `serve` refuses to start if `team.yaml` names a cloud model or an OIDC issuer outside those ranges. Name lookups go to the computer's own resolver. The search model, if you want one, is downloaded with `keepfold model download` before you start the server.
@@ -95,7 +95,8 @@ The settings are in `team.yaml` in the team root. Edit it and restart `serve`. T
 | `port` | `8443` | The HTTPS port. |
 | `tls` | `generated` | `generated` makes its own certificate authority. `files` uses your own certificate. |
 | `tls_cert`, `tls_key` | empty | The PEM files, when `tls` is `files`. |
-| `oidc` | none | Sign-in providers (below). |
+| `oidc` | none | OIDC sign-in providers (below). |
+| `saml` | none | SAML sign-in providers (below). |
 | `zero_egress` | `true` | See above. |
 | `git` | `false` | Whether the vaults use git. Off, because a forget cannot reach git history. |
 | `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
@@ -143,12 +144,38 @@ oidc:
 
 `issuer` must be exactly what the provider puts in its tokens. `client_secret_file` is optional and is a path inside the team root. `name` and `domains` are optional. Register `https://<your host and port>/auth/oidc/callback` with the provider. People are matched by the provider's issuer and subject, never by email alone. A first sign-in matches only a person an admin already added, with that exact email, when the provider says the email is verified. Nobody is created by signing in.
 
+**Your own SAML provider.** Entra ID, Okta, Google Workspace, Keycloak and other SAML 2.0 identity providers work. Add the provider to `team.yaml`:
+
+```
+saml:
+  - id: firm
+    name: Firm sign-in
+    entity_id: https://sts.firm.example/adfs/services/trust
+    sso_url: https://sts.firm.example/adfs/ls/
+    cert_file: server/saml-firm.pem
+    email_attribute: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress
+    groups_attribute: http://schemas.microsoft.com/ws/2008/06/identity/claims/groups
+    domains: [firm.example]
+    email_trusted: true
+```
+
+Copy the values from your provider by hand: the server does not fetch its metadata. `id` is 1 to 40 letters, digits, `-` or `_`. `entity_id` is exactly the provider's own entity ID (the `Issuer` in what it sends). `sso_url` is its `https://` sign-in address. `cert_file` is the provider's signing certificate as one PEM certificate, in a file inside the team root: it is the only key the server trusts, and the certificate inside a response is never trusted. Replace the file when the provider rotates its certificate; the server reads it at each sign-in, and refuses an expired one. `name`, `email_attribute`, `groups_attribute`, `domains` and `email_trusted` are optional. A bad entry stops `serve` with a message that names the entry, never a value.
+
+Register the server with the provider. Its page at `https://<your host and port>/auth/saml/metadata?p=<id>` is the SP metadata: the entity ID (that same address), the assertion consumer service (`https://<your host and port>/auth/saml/acs`, HTTP-POST) and the name ID formats, with no key. Ask for a **persistent** name ID if the provider offers it; an email or unspecified one works. A **transient** name ID is refused, because it is different at every sign-in.
+
+- **People start at the server.** A person opens the sign-in page and picks the provider. A sign-in that starts at the provider (an app tile) is refused. Each request lasts 10 minutes and works once, and only for the browser that made it.
+- **The assertion must be signed.** A signed response around an unsigned assertion is refused. SHA-1 signatures and digests are refused. An encrypted assertion is not supported: turn assertion encryption off at the provider. The server checks the issuer, the audience (the entity ID above), the recipient, the request it answers, the times (at most 2 minutes of clock difference) and the status. It takes the person only from the part that was signed. An assertion it has already seen is refused until it expires.
+- **Who signs in.** Exactly as for OIDC: people are matched by the provider's entity ID and the name ID, never by email alone, and nobody is created by signing in. A first sign-in matches only a person an admin already added, by `email_attribute`, and only when `email_trusted` is `true` (it is `false` unless you say so: say it only if the provider checks that attribute). `domains` limits the email's domain.
+- **Groups.** Name the attribute that carries the person's groups in `groups_attribute`, and map a group with `--issuer` set to the provider's `entity_id`, as shown under Groups. The sync works as it does for OIDC. An attribute the provider did not send, or its group overage marker, leaves memberships as they are.
+- **Failures.** Every refusal reads the same on the page. The audit records `auth.fail` with a short reason word and no names. A sign-in is `auth.signin`.
+- The server makes no outbound connection for SAML: the person's browser goes to the provider, so `zero_egress` needs nothing for it. The server's requests are not signed.
+
 ### Adding a person
 
 On the **People** page, an admin adds a person with an email, a name and a role. The person is *invited*: they take a seat at their first sign-in.
 
 - **With local accounts** (no `oidc` in `team.yaml`), adding a person shows a one-time sign-in link, `https://<host>/auth/invite#<code>`. Send it to them. It works once and lasts 72 hours. They open it, set a password and an authenticator, and they are in. Only a hash of the code is kept, and a new link for the same person cancels the old one.
-- **With OIDC**, the provider signs people in, so there is no link.
+- **With OIDC or SAML**, the provider signs people in, so there is no link.
 
 ### New sign-in link: the reset
 
@@ -216,7 +243,7 @@ oidc:
     groups_claim: groups
 ```
 
-At each sign-in through that provider, the person's membership in the groups mapped to that provider is set to exactly the group values in the token (added and removed). Sync **never** creates a group, never changes a local group, and never changes a group mapped to another provider. A group value nobody mapped is ignored. If the token has no such claim, the claim is not a list, it has more than 500 values or a value longer than 256 characters, or the provider says the list was too long for the token (an overage), the memberships stay as they are and the audit records `group.sync` with `skipped` and the reason. Each sync, skipped or done, is one `group.sync` record with counts only. Making or deleting a group (`group.create`, `group.delete`), mapping it (`group.map`) and each member added or removed are audited too.
+A SAML provider works the same way with `groups_attribute` (see Your own SAML provider). At each sign-in through that provider, the person's membership in the groups mapped to that provider is set to exactly the group values in the token (added and removed). Sync **never** creates a group, never changes a local group, and never changes a group mapped to another provider. A group value nobody mapped is ignored. If the token has no such claim, the claim is not a list, it has more than 500 values or a value longer than 256 characters, or the provider says the list was too long for the token (an overage), the memberships stay as they are and the audit records `group.sync` with `skipped` and the reason. Each sync, skipped or done, is one `group.sync` record with counts only. Making or deleting a group (`group.create`, `group.delete`), mapping it (`group.map`) and each member added or removed are audited too.
 
 ### The steward queue and receipts
 
@@ -328,7 +355,7 @@ The command-line `kill on` stops the AI app tokens. Only the page version also s
 
 ### AI apps that sign in by browser
 
-An AI app that supports MCP sign-in can connect to `https://<your server>/mcp` with no pasted token. The app opens a browser at the team server. The person signs in there as usual (password and authenticator code, or your OIDC provider), sees which app is asking and where it will send them back, and clicks **Allow** or **Deny**.
+An AI app that supports MCP sign-in can connect to `https://<your server>/mcp` with no pasted token. The app opens a browser at the team server. The person signs in there as usual (password and authenticator code, or your OIDC or SAML provider), sees which app is asking and where it will send them back, and clicks **Allow** or **Deny**.
 
 - The app gets an ordinary team token for the server's `/mcp` endpoint; the server's pages and other endpoints, the [REST API](#rest-api) included, refuse it. It carries no permissions of its own: it sees exactly what that person may see, like a token made on **Apps and tokens**. It lives one hour, and the app renews it with a refresh token that works once and lasts 30 days. However often it renews, a sign-in ends after `token_ttl_days` (90 by default), and the person signs in again.
 - Each app sign-in is one entry on **Apps and tokens** and in `keepfold business token list`, labelled `oauth-<app name>`. Revoking it ends the app's access and its refresh token. The kill switch stops it too, until you resume.
@@ -581,7 +608,7 @@ The admin page **Status** (read only) shows: the time and size of the newest bac
 
 ## What is not in 1.0
 
-- SAML. SCIM is users and groups only: no Bulk, no sort, and it never erases a person or sets a role.
+- SCIM is users and groups only: no Bulk, no sort, and it never erases a person or sets a role. SAML is sign-in only: no encrypted assertions, no sign-in that starts at the provider, no signed requests and no logout.
 - Chat, the dashboard and the brain on the team server. The server has no route for them.
 - Connectors that mirror other systems' permissions.
 - Sending the audit trail to a SIEM.
