@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 # code is not hashed at run time (an install may hold no .py); bump RULE when it changes
 # (tests/test_graph.py pins its sha256) or when the keys' fold changes. RULE, DF_CAP,
 # CASELESS_WORDS and MAX_KEYS make `meta.graph_rule`; a mismatch clears `ment` and fills it again.
-RULE = "1"
+RULE = "2"
 DF_CAP = 50  # a key held by more visible pages than this is a hub and gives no neighbour
 INLINE = 64  # pending pages `ensure` fills before it returns (~300 ms); more go to a thread
 BATCH = 100  # pages per write transaction of a fill
@@ -48,13 +48,48 @@ _FILLS: dict[int, threading.Thread] = {}
 _LOCK = threading.Lock()
 
 
+# One Markdown line prefix (bullets, ordered-list numbers, heading hashes, quote marks, a bold
+# opener), repeated: "- **Source:** x" and "> 1. Claude said" both start at their first word.
+_PREFIX = re.compile(r"^[ \t]*(?:(?:[-*+>\u2022]|\d+[.)]|#{1,6})[ \t]+|\*\*|__)+")
+# a segment that opens with two capitalised words
+_CAPS2 = re.compile(r"[A-ZÀ-Þ][^\W_]*[ ]+[A-ZÀ-Þ]")
+_LATIN = re.compile(r"[A-Za-z0-9\u00c0-\u024f]+")
+
+
+_SEP = re.compile(r"\s+[·|•]\s+")  # "Source: x · Date: y", a table row, a title
+
+
+def _segments(text: str):
+    """The pieces `cascade.names` reads as one sentence each: a line (inline `**` removed, so
+    "**Me:** Sorting" starts at Sorting), less one Markdown prefix, cut at ` · ` and ` | `."""
+    for line in text.splitlines():
+        yield from _SEP.split(_PREFIX.sub("", line.replace("**", ""), count=1))
+
+
+def _junk_pair(n: str) -> bool:
+    """A lowercase pair of Latin words ("car motor"): `names` adds those for scripts with no
+    capitals, and on English they are no names. A capitalised run ("Fenwick Bay") keeps its case
+    here, so only a pair `names` casefolded has n == n.casefold()."""
+    w = n.split()
+    return len(w) > 1 and n == n.casefold() and all(_LATIN.fullmatch(x) for x in w)
+
+
 def keys(text: str) -> set[str]:
-    """The name keys of `text`: `cascade.names`, each folded (Han: Traditional to Simplified;
-    the rest: search-normalised and casefolded), so two spellings of a name are one key."""
+    """The name keys of `text`: `cascade.names` per line (it reads one line: a line start, after
+    any Markdown prefix, is a sentence start, so a label word like "Date" is no name), each folded
+    (Han: Traditional to Simplified; the rest: search-normalised and casefolded), so two spellings
+    of a name are one key. No lowercase Latin pair is a key; a pair of caseless words (Devanagari,
+    Malayalam) is."""
     out = set()
-    for n in cascade.names(text):
-        out.add(textnorm.han_fold(n) if cascade._HAN.search(n)
-                else textnorm.normalize_for_search(n).casefold())
+    for seg in _segments(text):
+        ns = cascade.names(seg)
+        if _CAPS2.match(seg):  # "Fenwick Bay called": a name phrase, not a plain first word
+            ns |= {n for n in cascade.names("x " + seg) if " " in n}
+        for n in ns:
+            if _junk_pair(n):
+                continue
+            out.add(textnorm.han_fold(n) if cascade._HAN.search(n)
+                    else textnorm.normalize_for_search(n).casefold())
     if CASELESS_WORDS:
         for m in cascade._TOKEN.finditer(text):
             if (w := textnorm.normalize_for_search(m.group()).casefold()) not in cascade._STOP \

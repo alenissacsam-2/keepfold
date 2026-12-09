@@ -65,7 +65,7 @@ def test_picked_pages_lead_the_prompt_and_a_refused_one_is_never_read(app, embed
     _note(vault, "notes", "alpha", {"title": "Alpha plan"}, "CANARY-ALPHA-41 is the plan.\n")
     _note(vault, "notes", "secret-x", {"title": "Secret", "private": True},
           "CANARY-SECRET-73 stays home.\n")
-    _note(vault, "notes", "gamma", {"title": "Gamma"}, "CANARY-GAMMA-58 here.\n")
+    _note(vault, "notes", "gamma", {"title": "Gamma"}, "TOKEN-GAMMA-58 here.\n")
     read = []
     real = ask._page
     monkeypatch.setattr(ask, "_page", lambda v, p, i: read.append(i) or real(v, p, i))
@@ -84,7 +84,7 @@ def test_picked_pages_lead_the_prompt_and_a_refused_one_is_never_read(app, embed
     read.clear()
     assert call(app, "POST", "/api/chat/settings", {"sources": OFF})[0] == 200
     chat_stream(app, {"text": "and gamma?", "pages": ["gamma"]})
-    assert "gamma" not in read and "CANARY-GAMMA-58" not in str(llm.bodies)
+    assert "gamma" not in read and "TOKEN-GAMMA-58" not in str(llm.bodies)
 
 
 def test_review_cards_carry_their_related_pages(app, vault):

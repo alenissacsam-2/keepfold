@@ -55,6 +55,35 @@ def test_keys_shares_multiword_bridge():
     assert "fenwick bay" in a & b
 
 
+def test_keys_line_start_label_words_are_no_names():
+    page_text = ("Date: 5 May 2026\nSource: chat\n- Timeline of the move\n# Notes\n"
+                 "1. Claude helped with the packing\n> Quote from a friend\n**Bold** opener\n"
+                 "We asked Claude about Fenwick Bay\n")
+    got = graph.keys(page_text)
+    assert not got & {"date", "source", "timeline", "notes", "claude helped", "quote", "bold"}
+    assert "claude" in got and "fenwick bay" in got  # mid-sentence names stay
+
+
+def test_keys_markdown_prefix_ends_before_the_first_word():
+    got = graph.keys("- **Source:** the chat\n  * Timeline: later")
+    assert not got & {"source", "timeline"}
+
+
+def test_keys_no_lowercase_latin_pairs():
+    got = graph.keys("The car motor failed and two things broke. Car motor again.")
+    assert not {k for k in got if " " in k}
+
+
+def test_keys_caseless_pair_kept():
+    got = graph.keys("गोदावरी हॉल में मिले। സുധ പെരിയാർ ലൈബ്രറി")
+    assert "गोदावरी हॉल" in got and "പെരിയാർ ലൈബ്രറി" in got
+
+
+def test_keys_s18_hop_names():
+    got = graph.keys("Met Taldrick today.\nYsolde Parrish called 梁书衡 and सुधा मेहरोत्रा")
+    assert {"taldrick", "ysolde parrish", "梁书衡", "सुधा मेहरोत्रा"} <= got
+
+
 def test_keys_han_folded():
     trad, simp = graph.keys("我認識梁書衡先生"), graph.keys("我认识梁书衡先生")
     assert "梁书衡" in trad and "梁书衡" in simp
@@ -225,7 +254,7 @@ def view(tmp_path, withhold=None, **pages):
 
 def test_neighbours_shares_rare_key_and_skips_hub(tmp_path, monkeypatch):
     ix = view(tmp_path, a="Fenwick Bay and Taldrick", b="Fenwick Bay again",
-              c="Taldrick too, with Fenwick Bay", d="gadgets here", e="weather there")
+              c="We saw Taldrick too, with Fenwick Bay", d="gadgets here", e="weather there")
     got = graph.neighbours(ix, ["a"])
     assert {i for i, _ in got["a"]} == {"b", "c"}
     assert max(p for _, p in got["a"]) == 1.0
