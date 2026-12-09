@@ -47,7 +47,8 @@ def test_each_trigger_flags(root_plain, text):
 
 
 def test_person_title_flags(root_plain):
-    put(root_plain, "people", "dana", 'title: "Dana Whitfield"\nkind: "person"\n', "x")
+    put(root_plain, "people", "dana", 'title: "Dana Whitfield"\nkind: "person"\nprivate: false\n',
+        "x")
     playbook(root_plain, steps("Ask Dana Whitfield for the draft"))
     assert [f["id"] for f in found(root_plain)] == ["pb"]
 
@@ -88,4 +89,13 @@ def test_severity_and_cap():
 @pytest.mark.parametrize("tid", sorted(templates()))
 def test_starter_playbooks_clean(root_plain, tid):
     playbook(root_plain, templates()[tid][2])
+    assert found(root_plain) == []
+
+
+@pytest.mark.parametrize("flag", ["", "private: true\n"])
+def test_a_private_person_title_never_flags(root_plain, flag):
+    # people pages are private unless they say `private: false`; a finding would
+    # tell an AI app that the name has a private person page
+    put(root_plain, "people", "dana", f'title: "Dana Whitfield"\nkind: "person"\n{flag}', "x")
+    playbook(root_plain, steps("Ask Dana Whitfield for the draft"))
     assert found(root_plain) == []

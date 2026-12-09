@@ -142,7 +142,7 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             inbound[t] += 1
 
     mention = _mention_re(notes, merged)
-    people = [t for n in notes if n.kind == "person"
+    people = [t for n in notes if n.kind == "person" and not is_private(n)
               and len(t := str(n.fields.get("title") or "").strip()) >= 3]
     for n in notes:
         if is_private(n):
