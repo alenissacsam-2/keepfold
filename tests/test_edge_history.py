@@ -89,6 +89,24 @@ def test_baseline_is_closed_by_its_last_batch(root_plain):
     assert "baseline" not in last and last["items"][0]["op"] == "add"
 
 
+def test_an_empty_first_run_still_closes_the_baseline(root_plain):
+    r = root_plain
+    for p in r.rglob("*.md"):  # a vault with no typed edge yet
+        if ".keepfold" not in p.parts:
+            p.unlink()
+    assert not now_edges(r)
+    out = tick(r, D1)
+    assert [e["payload"] for e in edge_events(r)] == [
+        {"kind": "edges", "items": [], "baseline": True, "done": True}]
+    assert out == {"added": 0, "dropped": 0, "left": 0}
+    page(r, "aa-one", related=["aa-two"])
+    tick(r, D2)
+    assert "baseline" not in edge_events(r)[-1]["payload"]
+    n = len(events(r))
+    tick(r, D3)
+    assert len(events(r)) == n
+
+
 def test_diff_logs_add_and_drop(root_plain):
     r = root_plain
     page(r, "aa-one", related=["aa-two"])

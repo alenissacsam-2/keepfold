@@ -97,7 +97,8 @@ def run(app, until: float, now=None) -> dict:
         {"op": "add", "src": s, "dst": d, "type": t} for s, d, t in added]
     baseline = not any(e["payload"].get("done") for e in evs if e.get("id") not in voided)
     out = {"added": 0, "dropped": 0, "left": len(todo)}
-    for b, i in enumerate(range(0, len(todo), BATCH)):
+    # an empty baseline is still closed (one empty event), so later edges are dated adds
+    for b, i in enumerate(range(0, max(len(todo), baseline), BATCH)):
         if time.monotonic() >= until:
             break
         chunk = todo[i:i + BATCH]
