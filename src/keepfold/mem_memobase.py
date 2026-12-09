@@ -1,0 +1,363 @@
+"""Memobase import adapter (R81 T14, research §7).
+
+Memobase has no export. The server (`memodb-io/memobase` at 358c16b, `models/response.py` and
+`models/blob.py`) lists a user's rows over HTTP: `GET /users/profile/{id}` (`ProfileData`: `id`,
+`content`, `created_at`, `updated_at`, `attributes` with `topic` and `sub_topic`),
+`GET /users/event/{id}?topk=N` (`UserEventData`: `id`, `created_at`, `event_data` with
+`profile_delta` [{content, attributes}], `event_tip`, `event_tags` [{tag, value}]), the gists in the
+same response or from `/users/event_gist/search/{id}` (`UserEventGistData`: `gist_data.content`),
+and blobs (`BlobData`: `blob_type`, `blob_data`, `fields`, `created_at`). The user runs a small
+script that loops the users and writes what the API returned; this adapter reads that dump. It
+accepts a JSON file (or JSON Lines, one user per line) of user units:
+
+    {"project": "p1", "users": [{"user_id": "u1", "profiles": [...], "events": [...],
+                                 "gists": [...], "blobs": [...]}]}
+
+`users` may be a bare list, or one unit may stand alone. Each of `profiles`, `events`, `gists`,
+`blobs` is a list of the API rows, or the API's own response (`{"data": {"profiles": [...]}}`).
+A blob row may carry an `id` (the blob id from the ids route; without one the adapter makes
+`u<position>-blob<n>`). Not confirmed: the project key header, and whether Memobase Cloud serves
+the same routes (only the open server was read); the dump shape above is this adapter's own.
+
+Mapping: a profile line to a `claim` (`profile` hint for basic_info, contact_info, education,
+demographics, work, life_event; `preference` for interest, psychological; else `other`), text
+`sub_topic: content`, topic and sub_topic as tags, origin ai, inference. An older `profile_delta`
+text of the same (topic, sub_topic) becomes a `past` claim ended by the next different delta (or
+the profile's `updated_at`), and the live line `supersedes` the newest past one. A gist or an
+`event_tip` to an `episode` claim. A chat blob to a `chat` with the user's turns only; a doc blob
+to a `page`; a summary blob to a `page` (hint `summary`, origin ai). Code, image, transcript and
+unknown blobs are skipped with a reason. Embeddings, similarity scores and the buffer never land.
+Shortcut: a delta text that returns after a change (A, B, A) is read once, at its first turn.
+Pure: no vault, no network, no lock, no thread. Never raises on content.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, NamedTuple
+
+from keepfold import memrec
+
+TOOL = "memobase"
+ADAPTER_VERSION = "1"
+_BLANK = object()  # a blank JSONL line
+_KEYS = ("profiles", "events", "gists", "blobs")
+_PROFILE = frozenset({"basic_info", "contact_info", "education", "demographics", "work",
+                      "life_event"})
+_PREFERENCE = frozenset({"interest", "psychological"})
+_SCALAR = (str, int, float, bool)
+
+
+class _Scan(NamedTuple):
+    exported_at: str | None
+    items: list[tuple[int, Any]]  # (position, dict | skip reason | _BLANK)
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(name)  # NaN and Infinity are not JSON
+
+
+def _decode(raw: bytes) -> Any:
+    return json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
+
+
+def _str(x: Any) -> str:
+    if isinstance(x, int) and not isinstance(x, bool):
+        return str(x)
+    return x.strip() if isinstance(x, str) else ""
+
+
+def _dict(x: Any) -> dict[str, Any]:
+    return x if isinstance(x, dict) else {}
+
+
+def _forbid(d: dict[Any, Any], rep: memrec.Report, *, skip_id: bool = False) -> None:
+    for k in d:
+        name = k.strip().lower() if isinstance(k, str) else ""
+        if name in memrec.FORBIDDEN and not (skip_id and name == "id"):
+            rep.forbidden[name] += 1
+
+
+def _extras(d: Any, prefix: str, skip: tuple[str, ...], rep: memrec.Report,
+            out: dict[str, Any]) -> None:
+    for k, v in _dict(d).items():
+        name = k.strip() if isinstance(k, str) else ""
+        if name.lower() in memrec.FORBIDDEN:
+            rep.forbidden[name.lower()] += 1
+        elif name and name.lower() not in skip and isinstance(v, _SCALAR):
+            out[f"{prefix}{name}"] = v
+
+
+def _rows(x: Any, key: str, pos: int, out: list[tuple[int, Any]]) -> list[dict[str, Any]]:
+    """The dict rows of a list, or of the API response around it; others are skipped."""
+    if isinstance(x, dict):
+        x = x.get("data", x)
+        x = x.get(key) if isinstance(x, dict) else x
+    rows = []
+    for r in x if isinstance(x, list) else ():
+        if isinstance(r, dict):
+            rows.append(r)
+        else:
+            out.append((pos, "not an object"))
+    return rows
+
+
+def _created(rec: dict[str, Any], created: Any) -> None:
+    if memrec._time(created) is not None:
+        rec["source_time"], rec["time_source"] = created, "created"
+
+
+def _delta(d: Any) -> tuple[str, str, str, str] | None:
+    """(topic, sub_topic, content, text) of one profile line or delta, or None."""
+    d = _dict(d)
+    a = _dict(d.get("attributes"))
+    content = d.get("content")
+    if not isinstance(content, str) or not content.strip():
+        return None
+    topic, sub = _str(a.get("topic")), _str(a.get("sub_topic"))
+    return topic, sub, content.strip(), f"{sub}: {content.strip()}" if sub else content.strip()
+
+
+def _hint(topic: str) -> str:
+    return "profile" if topic in _PROFILE else "preference" if topic in _PREFERENCE else "other"
+
+
+def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list[tuple[int, Any]]:
+    out: list[tuple[int, Any]] = []
+    _forbid(u, rep, skip_id=True)
+    uid = _str(u.get("user_id")) or _str(u.get("id")) or _str(_dict(u.get("user")).get("id"))
+    scope = {k: v for k, v in (("user", uid), ("project", project)) if v}
+    base: dict[str, Any] = {"source_tool": TOOL, "scope": scope, "origin": "ai"}
+
+    profiles = _rows(u.get("profiles"), "profiles", pos, out)
+    events = _rows(u.get("events"), "events", pos, out)
+    cur: dict[tuple[str, str], dict[str, Any]] = {}
+    for p in profiles:
+        if (d := _delta(p)) is not None:
+            cur.setdefault((d[0].lower(), d[1].lower()), p)
+
+    # profile history: each event's profile_delta, oldest first, per (topic, sub_topic)
+    seq: dict[tuple[str, str], list[tuple[str, str, int, str, Any]]] = {}
+    last_past: dict[tuple[str, str], str] = {}
+    ordered = sorted(enumerate(events), key=lambda ie: (memrec._time(ie[1].get("created_at")) or "",
+                                                         ie[0]))
+    for i, ev in ordered:
+        _forbid(ev, rep, skip_id=True)
+        eid = _str(ev.get("id")) or f"u{pos}-event{i + 1}"
+        deltas = _dict(ev.get("event_data")).get("profile_delta")
+        for j, raw in enumerate(deltas if isinstance(deltas, list) else [], 1):
+            if (d := _delta(raw)) is not None:
+                seq.setdefault((d[0].lower(), d[1].lower()), []).append(
+                    (d[2], d[3], j, eid, ev.get("created_at")))
+    for key, steps in seq.items():
+        live = _delta(cur[key]) if key in cur else None
+        firsts: list[tuple[str, str, int, str, Any]] = []
+        for s in steps:
+            if all(s[0] != f[0] for f in firsts):
+                firsts.append(s)
+        for n, (content, text, j, eid, when) in enumerate(firsts):
+            if live is not None and content == live[2]:
+                continue
+            end = firsts[n + 1][4] if n + 1 < len(firsts) else _dict(cur.get(key)).get("updated_at")
+            sid = f"{eid}@d{j}"
+            rec = dict(base, kind="claim", source_id=sid, text=text, status="past",
+                       kind_hint=_hint(key[0]), note="memobase profile_delta", inference=True,
+                       category=key[0], tags=[t for t in key if t])
+            _created(rec, when)
+            if memrec._time(end) is not None:
+                rec["valid_to"] = end
+            last_past[key] = sid
+            out.append((pos, rec))
+
+    for p in profiles:
+        _forbid(p, rep, skip_id=True)
+        d = _delta(p)
+        if d is None:
+            out.append((pos, "no text"))
+            continue
+        topic, sub, _, text = d
+        key = (topic.lower(), sub.lower())
+        rec = dict(base, kind="claim", source_id=_str(p.get("id")), text=text,
+                   kind_hint=_hint(topic.lower()),
+                   category=topic, tags=[t for t in (topic, sub) if t], inference=True)
+        _created(rec, p.get("created_at"))
+        extra: dict[str, Any] = {}
+        if isinstance(p.get("updated_at"), _SCALAR):
+            extra["updated_at"] = p["updated_at"]
+        _extras(p.get("attributes"), "attr.", ("topic", "sub_topic"), rep, extra)
+        if extra:
+            rec["extra"] = extra
+        if cur.get(key) is p and key in last_past:
+            rec["supersedes"] = last_past[key]
+        out.append((pos, rec))
+    gists = _rows(u.get("gists"), "gists", pos, out)
+    out += _events(events, gists, base, pos, rep)
+    return out + _blobs(u.get("blobs"), base, pos, rep)
+
+
+def _events(events: list[dict[str, Any]], gists: list[dict[str, Any]], base: dict[str, Any],
+            pos: int, rep: memrec.Report) -> list[tuple[int, Any]]:
+    out: list[tuple[int, Any]] = []
+    for i, g in enumerate(gists, 1):
+        _forbid(g, rep, skip_id=True)
+        rec = dict(base, kind="claim", kind_hint="episode", inference=True,
+                   source_id=_str(g.get("id")) or f"u{pos}-gist{i}")
+        gd = _dict(g.get("gist_data"))
+        if isinstance(gd.get("content"), str):
+            rec["text"] = gd["content"]
+        _created(rec, g.get("created_at"))
+        out.append((pos, rec))
+    for i, ev in enumerate(events, 1):
+        ed = _dict(ev.get("event_data"))
+        tip = ed.get("event_tip")
+        if not isinstance(tip, str) or not tip.strip():
+            continue
+        tags = [f"{_str(t.get('tag'))}:{_str(t.get('value'))}" for t in ed.get("event_tags") or []
+                if isinstance(t, dict) and _str(t.get("tag"))]
+        rec = dict(base, kind="claim", kind_hint="episode", inference=True, text=tip, tags=tags,
+                   source_id=f"{_str(ev.get('id')) or f'u{pos}-event{i}'}@tip")
+        _created(rec, ev.get("created_at"))
+        out.append((pos, rec))
+    return out
+
+
+def _blobs(x: Any, base: dict[str, Any], pos: int, rep: memrec.Report) -> list[tuple[int, Any]]:
+    out: list[tuple[int, Any]] = []
+    for n, b in enumerate(_rows(x, "blobs", pos, out), 1):
+        _forbid(b, rep, skip_id=True)
+        kind = (_str(b.get("blob_type")) or _str(b.get("type"))).lower()
+        data = b.get("blob_data") if isinstance(b.get("blob_data"), dict) else b
+        if data is not b:
+            _forbid(data, rep, skip_id=True)
+        sid = _str(b.get("id")) or _str(b.get("blob_id")) or f"u{pos}-blob{n}"
+        rec = dict(base, source_id=sid)
+        _created(rec, b.get("created_at"))
+        extra: dict[str, Any] = {}
+        _extras(b.get("fields"), "field.", (), rep, extra)
+        if kind == "chat":
+            msgs = data.get("messages")
+            rec.update(kind="chat", turns=[
+                {"role": "user", "text": m["content"], **(
+                    {"time": m["created_at"]} if memrec._time(m.get("created_at")) else {})}
+                for m in msgs if isinstance(m, dict) and _str(m.get("role")).lower() == "user"
+                and isinstance(m.get("content"), str)] if isinstance(msgs, list) else [])
+            rec.pop("origin")  # the owner's own words
+        elif kind in ("doc", "summary"):
+            text = data.get("content" if kind == "doc" else "summary")
+            rec["kind"] = "page"
+            if isinstance(text, str):
+                rec["text"] = text
+            title = extra.get("field.title") or extra.get("field.name")
+            if isinstance(title, str):
+                rec["title"] = title
+            if kind == "summary":
+                rec["kind_hint"] = "summary"
+            else:
+                rec.pop("origin")
+        elif kind == "code":
+            out.append((pos, "code blob"))
+            continue
+        else:
+            out.append((pos, "unsupported blob type"))
+            continue
+        if extra:
+            rec["extra"] = extra
+        out.append((pos, rec))
+    return out
+
+
+def _units(obj: Any) -> tuple[list[Any], str, str | None] | None:
+    """(units, project, exported_at) of one decoded JSON value, or None for an unknown shape."""
+    for _ in range(2):
+        if isinstance(obj, list):
+            return obj, "", None
+        if not isinstance(obj, dict):
+            return None
+        project = _str(obj.get("project")) or _str(obj.get("project_id"))
+        exported = memrec._time(obj["exported_at"]) if isinstance(obj.get("exported_at"), str) \
+            else None
+        if isinstance(obj.get("users"), list):
+            return obj["users"], project, exported
+        if any(k in obj for k in _KEYS):
+            return [obj], project, exported
+        obj = obj.get("data")
+    return None
+
+
+def _scan(path: str | Path, rep: memrec.Report) -> _Scan:
+    p = Path(path)
+    if p.stat().st_size > memrec.MAX_TOTAL:
+        rep.truncated = True
+        return _Scan(None, [])
+    data = p.read_bytes().removeprefix(b"\xef\xbb\xbf")
+    try:
+        got = _units(_decode(data))
+    except (ValueError, RecursionError):  # includes UnicodeDecodeError: not one JSON value
+        return _Scan(None, _scan_lines(data, rep))
+    if got is None:
+        return _Scan(None, [(1, "unknown shape")])
+    units, project, exported = got
+    items: list[tuple[int, Any]] = []
+    for pos, u in enumerate(units, 1):
+        items.extend(_one(u, pos, project, rep))
+    return _Scan(exported, items)
+
+
+def _one(u: Any, pos: int, project: str, rep: memrec.Report) -> list[tuple[int, Any]]:
+    if not isinstance(u, dict):
+        return [(pos, "not an object")]
+    if not any(k in u for k in _KEYS):
+        return [(pos, "unknown shape")]
+    return _unit(u, pos, project, rep)
+
+
+def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
+    """JSON Lines: one user unit per line; a bad or blank line keeps its line number."""
+    lines = data.split(b"\n")
+    if lines and not lines[-1]:
+        lines.pop()
+    items: list[tuple[int, Any]] = []
+    for n, raw in enumerate(lines, 1):
+        raw = raw.removesuffix(b"\r")
+        if not raw.strip():
+            items.append((n, _BLANK))
+        elif len(raw) > memrec.MAX_LINE:
+            items.append((n, "line too long"))
+        else:
+            try:
+                u = _decode(raw)
+            except UnicodeDecodeError:
+                items.append((n, "not utf-8"))
+                continue
+            except (ValueError, RecursionError):
+                items.append((n, "bad json"))
+                continue
+            items.extend(_one(u, n, "", rep))
+    return items
+
+
+def _from_items(items: list[tuple[int, Any]], rep: memrec.Report) -> Iterator[memrec.Record]:
+    """memrec.from_items, plus the blank JSONL lines, which it has no word for."""
+    kept = [(n, x) for n, x in items if x is not _BLANK]
+    rep.lines += len(items) - len(kept)
+    rep.blank += len(items) - len(kept)
+    yield from memrec.from_items(kept, rep)
+
+
+def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memrec.Record]:
+    """Records of one Memobase dump. A missing file raises OSError; content never does."""
+    rep = report if report is not None else memrec.Report()
+    yield from _from_items(_scan(path, rep).items, rep)
+
+
+def manifest(path: str | Path) -> dict[str, Any]:
+    rep = memrec.Report()
+    scan = _scan(path, rep)
+    counts = {"claim": 0, "page": 0, "chat": 0, "past": 0}
+    for rec in _from_items(scan.items, rep):
+        counts[rec.kind] = counts.get(rec.kind, 0) + 1
+        counts["past"] += rec.status == "past"
+    return memrec.Manifest(source_tool=TOOL, tool_version="dump", exported_at=scan.exported_at,
+                           adapter_version=ADAPTER_VERSION, counts=counts).to_dict()

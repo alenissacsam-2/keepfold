@@ -1,0 +1,2 @@
+{"v":1,"kind":"claim","time_source":"none","source_tool":"memobase","source_id":"r1","text":"books: Reads a lot","category":"interest","kind_hint":"preference","origin":"ai","scope":{"user":"j1"},"tags":["interest","books"],"inference":true}
+{"v":1,"kind":"claim","time_source":"none","source_tool":"memobase","source_id":"r2","text":"Went hiking.","kind_hint":"episode","origin":"ai","scope":{"user":"j2"},"inference":true}

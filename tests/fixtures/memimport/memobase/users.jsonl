@@ -1,0 +1,4 @@
+{"user_id":"j1","profiles":[{"id":"r1","content":"Reads a lot","attributes":{"topic":"interest","sub_topic":"books"}}]}
+
+{not json
+{"user_id":"j2","gists":[{"id":"r2","gist_data":{"content":"Went hiking."}}]}
