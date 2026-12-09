@@ -310,7 +310,8 @@ def test_the_caller_set_is_bound_never_formatted_into_the_sql(tmp_path):
     r = ConnStore.reader(tmp_path, CID, clock=CLOCK)
     evil = "c:gh:u:1'); DROP TABLE items;--"  # not a valid principal: dropped, never run
     assert r.search([evil], "alpha", stale_after=STALE) == []
-    assert r.search([U1], 'alpha" ; DROP "', stale_after=STALE) == []  # ANDed words, never syntax
+    # words, never syntax: the AND form finds nothing, the any-word fallback finds only "alpha"
+    assert len(r.search([U1], 'alpha" ; DROP "', stale_after=STALE)) == 1
     assert r._db.execute("SELECT count(*) FROM items").fetchone()[0] == 1
 
 
@@ -841,3 +842,23 @@ def test_find_p95_at_50000_items_under_50_ms(tmp_path):
     print(f"\nfind p95 at {n} items: specific {out['specific']:.1f} ms, "
           f"common {out['common']:.1f} ms (gate {gate_ms} ms on specific)")
     assert out["specific"] <= gate_ms
+
+
+def test_a_question_falls_back_to_any_word_and_and_hits_rank_first(tmp_path):
+    assert conn_store.match_query("how do we rotate the keys?", any_word=True) == \
+        '"we"* OR "rotate"* OR "keys"*'
+    assert conn_store.match_query("the a of", any_word=True) == ""
+    assert conn_store.match_query("the keys", any_word=True) == conn_store.match_query("keys")
+    s, _ = make(tmp_path)
+    s.put_item(item("both", title="rotate keys", body="rotate keys rotate keys"), 1)
+    s.put_item(item("one", title="keys", body="keys keys keys keys keys keys"), 1)
+    s.put_item(item("none", title="other", body="nothing"), 1)
+    open_scope(s)
+    q = "rotate the keys"
+    got = s.search([U1], q, stale_after=STALE)
+    assert [h["title"] for h in got] == ["rotate keys", "keys"]  # AND hit first, OR-only after
+    assert len(s.search([U1], q, stale_after=STALE, limit=1)) == 1
+    s2, _ = make(tmp_path / "b")
+    s2.put_item(item("one", title="keys", body="keys"), 1)
+    s2.set_acl("repo:1", (U2,), False)  # asker not a reader: the loose form hides it too
+    assert s2.search([U1], q, stale_after=STALE) == []

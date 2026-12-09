@@ -679,11 +679,16 @@ def test_conn_ids_land_in_no_file_outside_the_store(cscene, _no_real_home):
     assert [k for k, i in iids.items() if i in outside] == [], "an item id outside its store"
 
 
-@pytest.mark.xfail(strict=True, reason="C6 finding (search quality, not a leak): conn_store."
-                   "match_query ANDs every word of the query, so a question or a prompt never "
-                   "matches an item (find, recall, prime and context with in_prime). Vault pages "
-                   "rank by words and meaning; connector items need the same for a natural prompt.")
 def test_conn_recall_of_a_question_finds_the_item_that_answers_it(cscene):
     w, iids = cscene.w, cscene.iids()
     out = w.mcp("a").call("keepfold_recall", query=f"what do we know about {topic('pub')} please")
     assert "pub" in conn_found(out.blob, iids)
+
+
+def test_an_or_form_hit_the_asker_may_not_read_stays_hidden(cscene):
+    w, iids = cscene.w, cscene.iids()
+    q = f"what do we know about {topic('bonly')} please"  # only the OR fallback can match
+    assert "bonly" in conn_found(w.mcp("b").call("keepfold_recall", query=q).blob, iids)
+    for who in ("a", "admin", "d"):
+        out = w.mcp(who).call("keepfold_recall", query=q)
+        assert "bonly" not in conn_found(out.blob, iids), who
