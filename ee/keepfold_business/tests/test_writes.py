@@ -17,6 +17,8 @@ SHUTIL = {"move", "copy", "copy2", "copyfile", "copytree"}
 ALLOWED: dict[str, str] = {
     "audit.py": "server/audit/: the hash-chained log appends with O_APPEND and fsync, the HMAC key "
                 "is created O_EXCL 0600, a torn tail is moved aside (audit.DIRECT_WRITES)",
+    "conn_store.py": "connectors/<cid>/: a damaged store.db is set aside with os.replace; SQLite "
+                     "files of a connector cache under the team root, never a vault",
     "exports.py": "`export --out`: copies an export zip to a new file the operator names, outside "
                   "the team root, never into a vault",
     "rootbackup.py": "`backup`: copies the team root into a new folder the operator names, "
