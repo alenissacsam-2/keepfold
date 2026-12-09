@@ -196,7 +196,7 @@ Each line says where it holds.
 
 Everything above is about Keepfold on your own computer, and none of it changes. This section is only about the team server of the Business edition ([docs/TEAM.md](TEAM.md)), which a firm runs on one of its own machines. If you do not run or join a team server, none of this applies to you.
 
-**Where the data is.** On the firm's server machine, in the team root folder. Nothing goes to Keepfold or to any cloud. The server makes no update check, downloads no model and calls no cloud model. With zero egress on (the default) it refuses any connection outside the private network. The one call it can make is to the firm's own sign-in provider, when someone signs in through it.
+**Where the data is.** On the firm's server machine, in the team root folder. Nothing goes to Keepfold or to any cloud. The server makes no update check, downloads no model and calls no cloud model. With zero egress on (the default) it refuses any connection outside the private network. It can make two kinds of call. The first goes to the firm's own sign-in provider, when someone signs in through it. The second goes to the source of a connector an admin named in `team.yaml`, such as api.github.com for the GitHub connector. `keepfold doctor` and the Status page name every such host ("zero egress on, except: api.github.com (connector github)"). A GitHub Enterprise server inside the firm's network needs no exception.
 
 **What it stores, and who can read it.**
 - **Spaces.** Each person has a personal space, and each shared space is a vault of plain Markdown and JSONL files. Only that person reads their personal space through the server, and an admin never does while the person is active. A shared space is read by the people granted read, write or steward on it. Being an admin is not a grant to read. Someone who can open the files on the server machine itself can read all of them, which is why the server needs full-disk encryption.
@@ -208,6 +208,8 @@ Everything above is about Keepfold on your own computer, and none of it changes.
 - **The server log.** Method, path without the query, status, person id and time. Errors are logged by type only.
 - **Exports** are plain zip files in the team root for 7 days, readable by anyone with access to that folder.
 - **ID numbers.** On a team server, an ID number (Aadhaar, PAN, passport or card number) in a proposal for a shared space is removed before it is stored. The team's pages, history and exports never hold it. Your personal space and your own vault keep what you write. An admin can turn this off for the whole team in `team.yaml`.
+
+Items a connector brings in, such as GitHub issues, are a copy Keepfold refreshes from the source. They are not in backups, exports or legal holds, and forgetting one removes Keepfold's copy only; the original stays where it came from. Each person sees only the items the source lets them see, and someone removed at the source loses access in Keepfold within an hour, sooner when sync is healthy.
 
 **Prompts.** Joining a team points your AI apps at the team server. The hook sends your prompt to the server so it can find related pages, and your AI app's saves go to your personal space there. Prompts from a folder in your `exclude:` list are never sent: your own computer checks the list first. If the server does not answer within 3 seconds, the hook prints a plain reminder instead.
 
