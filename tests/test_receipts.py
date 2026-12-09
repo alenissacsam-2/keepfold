@@ -21,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import time
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -36,7 +37,7 @@ from test_night_file import run as file_run
 from test_safety_net import chat
 from test_topics import vault as vault  # noqa: F401 (fixture the `chats` one needs)
 
-from keepfold import chat_import, claims, importers, prime_hook, receipts, tags, undo
+from keepfold import chat_import, claims, edge_history, importers, prime_hook, receipts, tags, undo
 from keepfold import chats as chat_exports
 from keepfold.app import server
 from keepfold.events import EventLog, live, parse_ts
@@ -317,15 +318,23 @@ def _night_lint(request, monkeypatch):
                  write=False)
 
 
-NIGHT = {"file": _night_file, "extract": _night_extract, "lint": _night_lint}
+def _night_edges(request, monkeypatch):
+    r = request.getfixturevalue("root")  # R60 G4: logs edges events, which no receipt covers
+    return check(r, lambda: edge_history.run(SimpleNamespace(root=r), time.monotonic() + 60),
+                 monkeypatch, write=False)
+
+
+NIGHT = {"file": _night_file, "extract": _night_extract, "lint": _night_lint,
+         "edges": _night_edges}
 
 
 @pytest.mark.gate("G20")
 @pytest.mark.parametrize("name", sorted(passes._passes))
 def test_g20_night_pass(name, request, monkeypatch):
     r = NIGHT[name](request, monkeypatch)
-    if name == "lint":
-        assert r is None  # no receipt: the pass changes no page and logs no event
+    if name in ("lint", "edges"):
+        assert r is None  # no receipt: the pass changes no page; lint logs no event, and the
+        # events of edges are bookkeeping (receipts.writes skips them)
         return
     assert r["night"] and not r["toast"] and r["client"] == "Night shift"
 

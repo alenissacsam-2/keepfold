@@ -61,3 +61,11 @@ def _file(app, until):
 
 
 register("file", _file, "File into topics")  # N5; D8 §10's row name
+
+
+def _edges(app, until):
+    from keepfold import edge_history
+    return edge_history.run(app, until)
+
+
+register("edges", _edges, "Link history")  # R60 G4: the typed edges' history as events
