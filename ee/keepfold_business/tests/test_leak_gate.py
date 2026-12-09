@@ -470,7 +470,9 @@ def test_conn_one_principal_is_the_whole_difference_between_askers(cscene):
 
 def test_conn_vault_probes_are_unchanged_by_a_connector_in_the_world(cscene):
     w = cscene.w
-    assert leaked(w, "b", MCP_GROUPS + ("hook", "web")) == {}
+    # the web group first: its audit probes need a trail with no error rows in it yet
+    assert leaked(w, "b", ("web",)) == {}
+    assert leaked(w, "b", MCP_GROUPS + ("hook",)) == {}
     found: set[str] = set()
     for g in ("mcp", "protocol", "rest"):
         for o in run_group(w, "a", g).values():
