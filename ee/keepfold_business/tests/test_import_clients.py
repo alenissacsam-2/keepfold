@@ -17,7 +17,8 @@ from keepfold import importers, seams
 from keepfold.vault import VaultError
 
 FIX = Path(__file__).parents[3] / "tests" / "fixtures"
-ARORA, BHATIA = "arora-traders-pvt-ltd", "bhatia-exports"
+ARORA, BHATIA = (importers.client_slug(n) for n in ("Arora Traders Pvt Ltd", "Bhatia Exports"))
+NEW = importers.client_slug("27AAAPA1234A1ZT")  # a GST client with no space yet
 SA, SB = f"client-{ARORA}", f"client-{BHATIA}"
 A_WORD, B_WORD = "Zephyrine", "Quokka"
 A_PAGE, B_PAGE = "tally-ledger-zephyrine-mills", "tally-ledger-quokka-agro-traders"
@@ -104,9 +105,9 @@ def test_reimport_is_idempotent_and_dry_run_writes_nothing(w):
         == before
     new = importers.gst_sources(FIX / "gst")  # clients that have no space yet
     dry = spaces.import_clients(w.root, w.st, new, w.admin, dry_run=True)
-    assert dry["27aaapa1234a1zt"]["imported"] == 2
-    assert w.st.spaces_get("client-27aaapa1234a1zt") is None
-    assert not (w.root / "spaces" / "client-27aaapa1234a1zt").exists()
+    assert dry[NEW]["imported"] == 2
+    assert w.st.spaces_get(f"client-{NEW}") is None
+    assert not (w.root / "spaces" / f"client-{NEW}").exists()
 
 
 def test_import_is_audited_with_counts_and_no_client_text(w):

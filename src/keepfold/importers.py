@@ -659,12 +659,24 @@ def valid_gstin(s: str) -> bool:
 
 
 def client_slug(key: str) -> str:
-    """The client's folder and space name, without the `client-` prefix (a space id adds it)."""
+    """The client's folder and space name, without the `client-` prefix (a space id adds it): the
+    readable slug and 6 hex of the name with case, spacing and punctuation aside but `&` kept. So
+    'Arora Traders Pvt. Ltd.' and 'arora traders pvt ltd' share a wall, while 'Sharma & Sons' and
+    'Sharma and Sons', or two long names cut at the same place, never do (a slug alone would).
+    Letters, marks (an Indic vowel sign or virama tells names apart) and digits count; a name
+    with no Latin slug (all Hindi, say) is named by 16 hex alone."""
+    import hashlib
+    import unicodedata
+
     from keepfold.catalog import slugify
-    slug = slugify(key)[:60].rstrip("-")
-    if not slug:
+    folded = unicodedata.normalize("NFKC", key).casefold()
+    same = " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " if c != "&"
+                            else " & " for c in folded).split())
+    if not same:
         raise VaultError("invalid_argument", "A client needs a name or a GSTIN to name its space.")
-    return slug
+    code = hashlib.sha256(same.encode()).hexdigest()
+    slug = slugify(key)[:60].rstrip("-")
+    return f"{slug}-{code[:6]}" if slug else code[:16]
 
 
 def _inr(d) -> str:
@@ -954,8 +966,8 @@ def gst_sources(path: Path, client: str | None = None, files: list | None = None
 
 
 def client_dir(vault: Vault, slug: str) -> Path:
-    """Plain Keepfold: a client's pages live in their own sub-vault, `<vault>/clients/<slug>`,
-    which the personal vault's index never reads."""
+    """Plain Keepfold: a client's pages live in their own sub-vault, `<vault>/clients/<slug>`
+    (`client_slug`: name and code), which the personal vault's index never reads."""
     return vault.root / "clients" / slug
 
 

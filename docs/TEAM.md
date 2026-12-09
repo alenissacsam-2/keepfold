@@ -330,9 +330,12 @@ count, three short masked samples and a target you edit:
 An accounting firm keeps each client apart. `keepfold business import <file> --source tally` reads
 Tally XML exports (Export > XML, from TallyPrime or Tally.ERP 9); `--source gst` reads GSTR-1 and
 GSTR-3B return JSON from the GST portal or the offline tool. The file can be one export, a folder
-or a .zip. Each client gets its own space, `client-<name>`, made if missing: the company in the
-export for Tally, the return's GSTIN for GST. Pass `--client "<name>"` to put a client's Tally
-books and returns in one space. Nothing from one client is written into another's space or into
+or a .zip. Each client gets its own space, `client-<name>-<code>`, made if missing: the company in
+the export for Tally, the return's GSTIN for GST, and a short code from that name, so two clients
+whose names differ only in a spelled-out `&` or past 60 characters never share a space (case and
+punctuation do not count; a name with no Latin letters is `client-<code>`). The import prints each
+space. Pass `--client "<name>"` to put a client's Tally books and returns in one space. Nothing
+from one client is written into another's space or into
 anyone's personal space, and the space has no grants until you add them, so a member of one
 client's space cannot find, recall or read another's pages. `--dry-run` counts and writes nothing,
 not even the space. Re-importing the same files changes nothing; a changed export updates its pages.

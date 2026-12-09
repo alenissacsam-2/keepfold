@@ -10,7 +10,7 @@ from keepfold import importers
 from keepfold.vault import Vault, VaultError
 
 FIX = Path(__file__).parent / "fixtures" / "gst"
-A, B = "27aaapa1234a1zt", "29bbbcs5678b1z4"
+A, B = (importers.client_slug(g) for g in ("27AAAPA1234A1ZT", "29BBBCS5678B1Z4"))
 
 
 def _vault(tmp_path) -> Vault:
@@ -61,7 +61,8 @@ def test_dry_run_and_reimport(tmp_path):
 
 
 def test_client_override_groups_returns_of_one_client(tmp_path):
-    assert set(importers.gst_sources(FIX, client="Arora Traders")) == {"arora-traders"}
+    assert set(importers.gst_sources(FIX, client="Arora Traders")) == {
+        importers.client_slug("Arora Traders")}
 
 
 @pytest.mark.parametrize("edit", [

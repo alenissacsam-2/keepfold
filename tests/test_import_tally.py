@@ -11,7 +11,7 @@ from keepfold.index import Index
 from keepfold.vault import Vault, VaultError
 
 FIX = Path(__file__).parent / "fixtures" / "tally"
-ARORA = "arora-traders-pvt-ltd"
+ARORA, BHATIA = (importers.client_slug(n) for n in ("Arora Traders Pvt Ltd", "Bhatia Exports"))
 
 
 def _vault(tmp_path) -> Vault:
@@ -45,7 +45,7 @@ def test_inr_grouping_and_decimals():
 
 def test_one_source_per_company_and_pages_read(tmp_path):
     srcs = importers.tally_sources(FIX)
-    assert set(srcs) == {ARORA, "bhatia-exports"}
+    assert set(srcs) == {ARORA, BHATIA}
     v = _vault(tmp_path)
     r = importers.import_clients(v, srcs)
     a = r[ARORA]
@@ -107,7 +107,34 @@ def test_client_override_and_missing_company(tmp_path):
         "<SVCURRENTCOMPANY>Arora Traders Pvt Ltd</SVCURRENTCOMPANY>", ""), "utf-8")
     with pytest.raises(VaultError, match="names no company"):
         importers.tally_sources(src)
-    assert set(importers.tally_sources(src, client="Arora Group")) == {"arora-group"}
+    assert set(importers.tally_sources(src, client="Arora Group")) == {
+        importers.client_slug("Arora Group")}
+
+
+def test_names_one_slug_would_merge_stay_apart(tmp_path):
+    """Two companies whose slugs match (`&` spelled out, a long name cut at 60) are two clients;
+    one company in other case and punctuation is one."""
+    xml = (FIX / "bhatia.xml").read_text("utf-8")
+    for i, name in enumerate(("Sharma &amp; Sons", "Sharma and Sons", "SHARMA &amp;  SONS.")):
+        (tmp_path / f"{i}.xml").write_text(xml.replace("Bhatia Exports", name), "utf-8")
+    srcs = importers.tally_sources(tmp_path)
+    assert len(srcs) == 2 and all(s.startswith("sharma-and-sons-") for s in srcs)
+    long = "Shree Ganesh Enterprises Private Limited Trading Division Branch Office "
+    assert importers.client_slug(long + "Mumbai") != importers.client_slug(long + "Pune")
+
+
+def test_slug_spacing_and_scripts():
+    """`&` and `_` spacing never split one client; an Indic vowel sign or virama never merges
+    two; a name with no Latin slug still gets a space id; a name of punctuation alone has none."""
+    import re
+
+    s = importers.client_slug
+    assert s("Sharma&Sons") == s("Sharma & Sons") and s("Arora_Traders") == s("Arora Traders")
+    assert s("शरमा") != s("शरम") and s("ശർമ") != s("ശരമ")
+    assert all(re.fullmatch(r"[0-9a-f]{16}", s(n)) for n in ("शर्मा ट्रेडर्स", "ശർമ"))
+    assert re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,80}", "client-" + s("x" * 200))
+    with pytest.raises(VaultError):
+        s(" .,- ")
 
 
 @pytest.mark.parametrize("decl", ['<!DOCTYPE x [<!ENTITY a "b">]>', '<!doctype x>',
@@ -130,7 +157,7 @@ def test_utf16_export_with_control_references_reads(tmp_path):
     xml = (FIX / "bhatia.xml").read_text("utf-8").replace(
         "Quokka Agro Traders\">", "Quokka Agro Traders&#4;\">", 1)
     (tmp_path / "b.xml").write_bytes(xml.replace("UTF-8", "UTF-16").encode("utf-16"))
-    assert set(importers.tally_sources(tmp_path)) == {"bhatia-exports"}
+    assert set(importers.tally_sources(tmp_path)) == {BHATIA}
 
 
 def test_not_xml_and_no_xml_refused(tmp_path):
@@ -157,7 +184,7 @@ def test_untrusted_names_lose_links_and_images(tmp_path):
     (tmp_path / "b.xml").write_text(xml, "utf-8")
     v = _vault(tmp_path / "v")
     importers.import_clients(v, importers.tally_sources(tmp_path))
-    text = "\n".join(_pages(v, "bhatia-exports").values())
+    text = "\n".join(_pages(v, BHATIA).values())
     assert "http://e.test" not in text and "![" not in text
 
 
