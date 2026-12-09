@@ -42,6 +42,7 @@ from keepfold import (
     packs,
     people,
     planner,
+    poison,
     prime,
     profiles,
     render,
@@ -471,6 +472,19 @@ def _hit_ids(hits) -> list[str]:
     so the X-ray never breaks the tool."""
     return [h["id"] for h in hits if isinstance(h, dict) and isinstance(h.get("id"), str)] \
         if isinstance(hits, list) else []
+
+
+def served_title(id: str, text, limit: int = 120, shown: str | None = None) -> str:
+    """A page title (note text) as one tool field. Bare when safe: `render.plain(text, limit)`,
+    or `shown` (the caller's own rendering, e.g. `render.esc`) when given. When what `plain`
+    would serve reads as an instruction (`claims.unsafe`, `poison.instruction_like`) it is
+    framed as `<untrusted_note id="id">`, as every other note text is, so the model reads it as
+    data. The check runs on the plain text, so a tag or a link cannot hide a phrase."""
+    text = "" if text is None else str(text)
+    probe = render.plain(text, limit if shown is None else max(limit, 400))
+    if probe and (claims.unsafe(probe) or poison.instruction_like(probe)):
+        return _wrap(id, probe)
+    return render.plain(text, limit) if shown is None else shown
 
 
 def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
@@ -965,6 +979,11 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         e = self.catalog.entries.get(cid)
         return e.title if e else cid
 
+    def _shown(self, cid: str) -> str:
+        """`_title` for a line a tool serves: `render.esc`, framed if it reads as an order."""
+        t = self._title(cid)
+        return served_title(cid, t, shown=render.esc(t))
+
     def _hidden(self) -> set[str]:
         """This client's scoped view (the access gate, viewer "mcp"): the ids it may not see.
         Private subjects and what sits under them, private mistakes and mistakes about them
@@ -1012,7 +1031,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         return st.state if st else "not_started"
 
     def _line(self, cid: str, state: str) -> str:
-        return f"{levels.GLYPH[state]} {render.esc(self._title(cid))}: {levels.LABEL[state]}"
+        return f"{levels.GLYPH[state]} {self._shown(cid)}: {levels.LABEL[state]}"
 
     def _item_fields(self, *, concept, question, item_type=None, problem=None,
                      also=None, hide=None) -> dict:
@@ -1238,7 +1257,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
 
     def _resurface_rows(self, limit: int) -> list[dict]:
         rows = loops.resurface(self.vault, local_day(self._now()), limit)
-        return [{**r, "title": render.plain(r["title"], 80),
+        return [{**r, "title": served_title(r["id"], r["title"], 80),
                  "summary": _wrap("resurface", r["summary"]) if r["summary"] else ""}
                 for r in rows]
 

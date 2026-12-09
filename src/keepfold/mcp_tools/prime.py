@@ -39,6 +39,7 @@ from keepfold.mcp_server import (
     PRIME_RECALLS,
     TAGS_NEXT,
     page_label,
+    served_title,
 )
 from keepfold.prime import (
     LEGEND,
@@ -422,7 +423,8 @@ class PrimeTools:
             "next": AS_ME_NEXT}
         if person:
             src = origin.AI if person["id"] in ai else origin.YOU
-            out["person"] = {"id": person["id"], "title": render.plain(person["title"], 80),
+            out["person"] = {"id": person["id"],
+                             "title": served_title(person["id"], person["title"], 80),
                              "relation": person["relation"], "tier": person["tier"],
                              "origin": src,
                              "text": _wrap(person["id"], poison.frame(person["body"], src))}
