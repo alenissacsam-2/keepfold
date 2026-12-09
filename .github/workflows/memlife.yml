@@ -1,0 +1,40 @@
+name: MemLife
+
+# The MemLife rerun kit on a free ubuntu runner, offline: tests, `verify`, then the Keepfold
+# adapter on the dev split (dataset v2: every stratum, two worlds, bm25 so no embedding model
+# is fetched). No secrets; the token is read-only. Rivals join with S05.
+on:
+  push:
+    branches: [main]
+    paths: ["memlife/**", ".github/workflows/memlife.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memlife-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --locked
+      - run: uv run pytest memlife/tests -n 3 -q -p no:cacheprovider
+      - run: uv run python -m memlife verify
+      - name: Keepfold on the dev split
+        run: >-
+          uv run python -m memlife run --system keepfold --data-version 2
+          --worlds en-1,zh-hani-1 --runs 2 --ingests 2 --model bm25 --out "$RUNNER_TEMP/dev.jsonl"
+      - run: uv run python -m memlife verify "$RUNNER_TEMP/dev.jsonl"
+      - run: >-
+          uv run python -m memlife report "$RUNNER_TEMP/dev.jsonl"
+          --data memlife/data/v2/dev --out "$RUNNER_TEMP/report"

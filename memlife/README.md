@@ -15,6 +15,26 @@ Same seed, byte-identical files on Windows, macOS and Linux (`random.Random(str)
 so no stdlib sampling algorithm matters; no `hash()`, clock or locale; LF newlines). The only
 dependency is the Python standard library; the generator never imports `keepfold`.
 
+## Rerun
+
+A stranger's rerun, offline, no key, no model download:
+
+    git clone https://github.com/alenissacsam-2/keepfold && cd keepfold
+    uv sync
+    uv run python -m memlife verify
+    uv run python -m memlife run --system keepfold --data-version 2 --worlds en-1,zh-hani-1 --runs 2 --ingests 2 --out dev.jsonl
+    uv run python -m memlife verify dev.jsonl
+    uv run python -m memlife report dev.jsonl --data memlife/data/v2/dev --out report/
+
+`gen`, `run`, `score`, `report` and `verify` are all `uv run python -m memlife <command>`; the old
+`python -m memlife.run` forms still work. `verify` recomputes every dataset hash against its
+`MANIFEST.json` and checks that each result file's dataset hash and versions belong to a split here;
+it exits non-zero with the reason on any mismatch. `verify`, `gen`, `score` and `report` also run
+without the repo: `uvx --from "git+https://github.com/alenissacsam-2/keepfold#subdirectory=memlife" memlife verify`
+(`run` needs the clone, its adapters load the Keepfold code). A CI job (`.github/workflows/memlife.yml`)
+repeats these steps on the dev split. Docker compose for pinned open-source rivals comes with S05,
+when the first rival adapter exists.
+
 ## The data
 
 - 24 worlds, four in each form: `en`, `hi-deva`, `hi-roman`, `ml-mlym`, `ml-roman`, `zh-hani`.

@@ -1,0 +1,22 @@
+# Standalone package so `uvx --from <path-or-git#subdirectory=memlife> memlife verify` works.
+# Not a workspace member and not in the keepfold wheel. Stdlib only: gen, score, report and
+# verify run from it; `run` needs the keepfold repo (the adapters load scripts/ from a checkout).
+[project]
+name = "memlife"
+version = "0.1.0"
+description = "MemLife: a public, rerunnable memory benchmark (generator, scorer, report, verify)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+memlife = "memlife.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+include = ["*.py", "adapters/*.py", "templates/**", "data/**", "thresholds.json"]
+exclude = ["tests", "pyproject.toml"]
+sources = { "" = "memlife" }
