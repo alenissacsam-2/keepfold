@@ -810,6 +810,9 @@ def test_saml_ids_must_be_unique_and_saml_must_be_a_list():
         cfgmod.from_dict({"saml": [GOOD, GOOD]})
     with pytest.raises(cfgmod.ConfigError):
         cfgmod.from_dict({"saml": GOOD})
+    with pytest.raises(cfgmod.ConfigError):  # a wildcard Host would pick the audience
+        cfgmod.from_dict({"saml": [GOOD], "hosts": ["*"]})
+    assert cfgmod.from_dict({"saml": [GOOD], "hosts": ["team.firm.test"]}).saml
 
 
 def test_the_authnrequest_is_deflated_not_gzipped_and_escapes_what_it_carries(rig, idp):

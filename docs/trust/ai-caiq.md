@@ -92,7 +92,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | --- | --- | --- |
 | Does the team server enforce roles and least privilege? | Yes. Roles, spaces and grants apply on every request, and being an admin is not a grant to read a space | [claim: ee/keepfold_business/src/keepfold_business/policy.py::can; docs/PRIVACY.md::Team server (Business edition)] |
 | Is multi-factor sign-in supported? | Yes. Local sign-in supports an authenticator code | [claim: ee/keepfold_business/src/keepfold_business/local_auth.py::totp] |
-| Is single sign-on supported? | Partly. OpenID Connect is. SAML and SCIM are not in 1.0 | [claim: ee/keepfold_business/src/keepfold_business/oidc.py::check_id_token; docs/TEAM.md::What is not in 1.0] |
+| Is single sign-on supported? | Yes. OpenID Connect and SAML 2.0 sign-in (SAML without encrypted assertions, provider-started sign-in or logout), and SCIM for users and groups | [claim: ee/keepfold_business/src/keepfold_business/oidc.py::check_id_token; ee/keepfold_business/src/keepfold_business/saml.py::finish; docs/TEAM.md::What is not in 1.0] |
 | How do AI apps authenticate to the team server? | By token, or by browser sign-in using OAuth 2.1 with PKCE | [claim: ee/keepfold_business/src/keepfold_business/oauth.py::s256; ee/keepfold_business/src/keepfold_business/tokens.py::issue] |
 | Can access be cut off at once? | Yes. A token can be revoked, and a kill switch refuses all tokens | [claim: ee/keepfold_business/src/keepfold_business/tokens.py::kill] |
 | Is sign-in guarded against guessing? | Yes. A limiter caps attempts per address in a time window | [claim: ee/keepfold_business/src/keepfold_business/local_auth.py::Limiter] |

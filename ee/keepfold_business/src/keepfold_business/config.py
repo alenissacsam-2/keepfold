@@ -69,6 +69,8 @@ def _check(c: TeamConfig) -> TeamConfig:
     from keepfold_business import webhooks
     webhooks.validate(c.webhooks)
     _check_saml(c.saml)
+    if c.saml and any("*" in h for h in c.hosts):  # SAML's audience and ACS come from Host
+        raise ConfigError("team.yaml: with saml, hosts must be exact names (no *)")
     return c
 
 

@@ -132,5 +132,5 @@ Each line has one of three statuses:
 
 - No SOC 2 report and no ISO 27001 certificate.
 - Keepfold does not encrypt the vault, exports or backups itself.
-- No SAML, no SCIM and no SIEM feed in 1.0.
+- No SIEM feed in 1.0. SAML is sign-in only (no encrypted assertions, provider-started sign-in or logout) and SCIM is users and groups only.
 - No command that restores a team root backup. [claim: docs/TEAM.md::What is not in 1.0]

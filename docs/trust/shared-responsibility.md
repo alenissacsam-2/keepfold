@@ -36,7 +36,7 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. See the [trust centre
 | Team roles | Pick admins, stewards and grants, and review the audit trail | [claim: docs/TEAM.md::Roles, spaces and grants] |
 | People | Disable and remove people when they leave | [claim: docs/TEAM.md::Remove a person] |
 | Retention | Set how long old pages stay | [claim: docs/TEAM.md::Retention] |
-| Single sign-on and provisioning | Run your own identity provider. SAML and SCIM are not in 1.0 | [claim: docs/TEAM.md::What is not in 1.0] |
+| Single sign-on and provisioning | Run your own identity provider. Keepfold signs in through OpenID Connect or SAML 2.0 and takes users and groups through SCIM | [claim: docs/TEAM.md::What is not in 1.0] |
 | Legal duties | Decide your lawful basis, answer data subject requests and run your own risk assessment | [claim: org] |
 
 ## What the AI app vendor does
@@ -51,4 +51,4 @@ Keepfold cannot control what a vendor does with data after the tool returns it. 
 
 ## What nobody covers yet
 
-Keepfold does not encrypt the vault, exports or backups itself. The team server has no SAML, no SCIM and no way to send the audit trail to a SIEM in 1.0. [claim: docs/TEAM.md::What is not in 1.0]
+Keepfold does not encrypt the vault, exports or backups itself. The team server has no way to send the audit trail to a SIEM in 1.0. [claim: docs/TEAM.md::What is not in 1.0]
