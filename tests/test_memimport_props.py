@@ -103,10 +103,11 @@ def test_bounded_by_max_total(name, monkeypatch):
 @given(data=st.data())
 def test_starts_no_thread(name, data):
     with materialize(data.draw(cases(name))) as p:
-        before = threading.active_count()
-        seen = [threading.active_count() for _ in adapter(name).read(p)]
-        assert threading.active_count() == before
-        assert all(n == before for n in seen)
+        # by identity, not count: another test's lingering thread may end while this one reads
+        before = set(threading.enumerate())
+        seen = [set(threading.enumerate()) - before for _ in adapter(name).read(p)]
+        assert not set(threading.enumerate()) - before
+        assert not any(seen)
 
 
 @NAMES
