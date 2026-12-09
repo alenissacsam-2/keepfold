@@ -298,6 +298,29 @@ count, three short masked samples and a target you edit:
 - The audit log holds counts only, never a line, a key or an email, and no source user id is ever a
   file name.
 
+### Client books: Tally and GST returns
+
+An accounting firm keeps each client apart. `keepfold business import <file> --source tally` reads
+Tally XML exports (Export > XML, from TallyPrime or Tally.ERP 9); `--source gst` reads GSTR-1 and
+GSTR-3B return JSON from the GST portal or the offline tool. The file can be one export, a folder
+or a .zip. Each client gets its own space, `client-<name>`, made if missing: the company in the
+export for Tally, the return's GSTIN for GST. Pass `--client "<name>"` to put a client's Tally
+books and returns in one space. Nothing from one client is written into another's space or into
+anyone's personal space, and the space has no grants until you add them, so a member of one
+client's space cannot find, recall or read another's pages. `--dry-run` counts and writes nothing,
+not even the space. Re-importing the same files changes nothing; a changed export updates its pages.
+
+- Tally: one page per ledger (group, GSTIN, opening and closing balance, open bills with the overdue
+  ones marked, counted against the export's last voucher day) and one page per ledger and month
+  (voucher counts and totals per voucher type). A ledger with a malformed GSTIN is skipped and
+  counted.
+- GST: one page per return period. GSTR-1 lists B2B totals, each counterparty by GSTIN and name, and
+  the HSN summary; GSTR-3B lists outward tax, net input credit and tax payable per head. A bad GSTIN
+  (state code, PAN shape or check character) anywhere refuses the file.
+- A file with a DTD or an entity declaration is refused, the size limits of `keepfold import` apply,
+  and amounts are never read as floating point. The audit log holds counts only, never a name or a
+  GSTIN.
+
 ## Tokens and the kill switch
 
 AI apps authenticate with a **token**: `kft_` and 43 characters. A token carries no permissions. What it may see is looked up again on every call, so a revoke or a grant change applies to the very next call.

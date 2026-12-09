@@ -1,0 +1,14 @@
+{"gstin": "27AAAPA1234A1ZT", "fp": "042026", "gt": 5000000.50, "cur_gt": 1000000,
+ "b2b": [
+  {"ctin": "29BBBCS5678B1Z4", "cname": "Zephyrine Mills",
+   "inv": [{"inum": "INV-1", "idt": "05-04-2026", "val": 118000.00, "pos": "29", "rchrg": "N", "inv_typ": "R",
+            "itms": [{"num": 1, "itm_det": {"txval": 100000.00, "rt": 18, "iamt": 18000.00, "camt": 0, "samt": 0, "csamt": 0}}]},
+           {"inum": "INV-2", "idt": "12-04-2026", "val": 59000.00, "pos": "29", "rchrg": "N", "inv_typ": "R",
+            "itms": [{"num": 1, "itm_det": {"txval": 50000.00, "rt": 18, "iamt": 9000.00, "camt": 0, "samt": 0, "csamt": 0}}]}]},
+  {"ctin": "07CCCPD9012C1Z8",
+   "inv": [{"inum": "INV-3", "idt": "20-04-2026", "val": 11800.00, "pos": "27", "rchrg": "N", "inv_typ": "R",
+            "itms": [{"num": 1, "itm_det": {"txval": 10000.00, "rt": 18, "iamt": 0, "camt": 900.00, "samt": 900.00, "csamt": 0}}]}]}
+ ],
+ "hsn": {"data": [
+  {"num": 1, "hsn_sc": "5208", "desc": "Cotton woven fabric", "uqc": "MTR", "qty": 1200.5, "val": 177000.00, "txval": 150000.00, "iamt": 27000.00, "camt": 0, "samt": 0, "csamt": 0},
+  {"num": 2, "hsn_sc": "6307", "desc": "Made up textile articles", "uqc": "NOS", "qty": 40, "val": 11800.00, "txval": 10000.00, "iamt": 0, "camt": 900.00, "samt": 900.00, "csamt": 0}]}}

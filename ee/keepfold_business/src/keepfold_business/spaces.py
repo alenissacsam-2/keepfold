@@ -187,6 +187,46 @@ def delete_personal(root, user_id: str) -> None:
         _remove_vault(personal_root(root, user_id))
 
 
+CLIENT_PREFIX = "client-"
+
+
+def import_clients(root, store, srcs: dict, actor: str, dry_run: bool = False, via: str = "cli",
+                   tier: str = "normal") -> dict[str, dict]:
+    """R52: each client's Source (`keepfold.importers.tally_sources` / `gst_sources`: slug ->
+    Source) runs into that client's own space `client-<slug>`, made when missing. A client's
+    pages go nowhere else: not into another client's space, not into a personal space. Who may
+    read them is the space's grants (none until an admin adds some); `tier` "normal" because
+    the grants, not the page flag, are the wall (a private page is a marker to every reader).
+    A dry run writes nothing, not even the space. Audit: one `import.run` per client, counts
+    only."""
+    import tempfile
+
+    from keepfold import sources
+    from keepfold_business import audit, teamimport
+    t, out = sources.tier(tier), {}
+    for slug, src in srcs.items():
+        sid, path = CLIENT_PREFIX + slug, space_root(root, CLIENT_PREFIX + slug)
+        row = store.spaces_get(sid)
+        if row is not None and row["deleted_at"] is not None:
+            raise ValueError("that client's space was deleted (ids are never reused)")
+        if row is not None and not (path / seams.MARKER).is_file():
+            raise ValueError("that client's space has no vault")
+        if row is None and dry_run:  # nothing to compare with: an empty scratch vault
+            with tempfile.TemporaryDirectory() as scratch:
+                out[slug] = sources.run(Vault(Path(scratch)), src, t, True)
+            continue
+        if row is None:
+            create(root, store, sid, slug, actor)
+            audit.record(root, "space.create", actor=actor, via=via, space=sid)
+        with teamimport._system(root):
+            out[slug] = r = sources.run(Vault(path), src, t, dry_run)
+        if not dry_run:
+            audit.record(root, "import.run", actor=actor, via=via, space=sid,
+                         meta={"tool": src.id, "read": r["read"], "imported": r["imported"],
+                               "updated": r["updated"], "duplicate": r["duplicate"]})
+    return out
+
+
 # ---- one store per space, one view per request path ---------------------------------------------
 
 class _Watch:

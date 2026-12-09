@@ -1594,6 +1594,32 @@ def _clip_urls(path: Path) -> list[str]:
     return [r[col].strip() for r in rows if len(r) > col and r[col].strip()]
 
 
+@app.command("import-clients")
+@_errors
+def import_clients_cmd(
+        path: Annotated[Path, typer.Argument(help="A Tally XML export, GST return JSON, a folder "
+                                                  "of them or a .zip.")],
+        source: Annotated[str, typer.Option(help="tally or gst.")],
+        client: Annotated[str | None, typer.Option(
+            help="Name the client (default: Tally's company, a return's GSTIN).")] = None,
+        tier: Annotated[str, typer.Option(
+            help="private (default: owner only, never an AI app), normal or skip.")] = "private",
+        dry_run: Annotated[bool, typer.Option("--dry-run", help="Count; write nothing.")] = False,
+        vault: VaultOpt = None) -> None:
+    """R52: Tally exports or GST returns, one folder per client under clients/ in your vault
+    (`keepfold --vault <vault>/clients/<client> find ...` reads one client). Re-importing skips
+    what is already there and updates changed pages."""
+    from keepfold import importers
+
+    if source not in ("tally", "gst"):
+        raise VaultError("invalid_argument", "--source must be tally or gst.")
+    v = _vault(vault)
+    srcs = (importers.tally_sources if source == "tally" else importers.gst_sources)(path, client)
+    for slug, r in importers.import_clients(v, srcs, dry_run, tier).items():
+        typer.echo(importers.report_line(f"clients/{slug}", r)
+                   + (" (dry run: nothing written)" if dry_run else ""))
+
+
 @app.command("clip")
 @_errors
 def clip_cmd(urls: Annotated[list[str] | None, typer.Argument(

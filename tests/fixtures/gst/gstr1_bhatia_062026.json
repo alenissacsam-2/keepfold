@@ -1,0 +1,5 @@
+{"gstin": "29BBBCS5678B1Z4", "fp": "062026",
+ "b2b": [{"ctin": "33DDDPE3456D1Z2", "cname": "Quokka Agro Traders",
+          "inv": [{"inum": "B-9", "idt": "10-06-2026", "val": 23000.00,
+                   "itms": [{"num": 1, "itm_det": {"txval": 20000.00, "rt": 15, "iamt": 3000.00, "camt": 0, "samt": 0, "csamt": 0}}]}]}],
+ "hsn": {"data": []}}
