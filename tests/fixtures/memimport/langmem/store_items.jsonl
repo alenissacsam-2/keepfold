@@ -1,0 +1,13 @@
+{"namespace":["memories","asha"],"key":"k1","value":{"kind":"Memory","content":{"content":"Asha prefers evening study sessions."}},"created_at":"2026-03-01T10:00:00+00:00","updated_at":"2026-03-01T10:00:00+00:00"}
+{"namespace":["memories","asha"],"key":"k2","value":{"content":"Asha is preparing for the GATE exam."},"created_at":"2026-03-02T09:30:00+00:00","updated_at":"2026-04-02T09:30:00+00:00"}
+
+{"namespace":["memories","asha"],"key":"k3","value":{"kind":"Triple","content":{"subject":"Asha","predicate":"studies","object":"signals and systems","context":"exam prep"}},"created_at":"2026-03-03T08:00:00+00:00","updated_at":"2026-03-03T08:00:00+00:00"}
+{"namespace":["memories","asha"],"key":"k4","value":{"kind":"Episode","content":{"observation":"Asha stalled on Laplace transforms.","thoughts":"Needed worked examples.","action":"Gave two solved cases.","result":"She finished the set."}},"created_at":"2026-03-04T08:00:00+00:00","updated_at":"2026-03-04T08:00:00+00:00"}
+{"namespace":["memories","asha"],"key":"profile","value":{"kind":"UserProfile","content":{"name":"Asha","language":"Malayalam","timezone":"Asia/Kolkata","age":21}},"created_at":"2026-03-05T08:00:00+00:00","updated_at":"2026-03-05T08:00:00+00:00"}
+{"namespace":["memories","asha"],"key":"k6","value":{"memory":"Likes chai.","source":"chat"},"created_at":"2026-03-06T08:00:00+00:00","updated_at":"2026-03-06T08:00:00+00:00"}
+{"namespace":["acme","{user_id}","helper"],"key":"k7","value":{"topic":"graphs","level":3},"created_at":"2026-03-07T08:00:00+00:00","updated_at":"2026-03-07T08:00:00+00:00"}
+{"namespace":"docs.asha","key":"k8","value":{"text":"Dotted prefix namespace."}}
+{"namespace":["memories","asha"],"key":"k9","value":{"nothing":["nested"]}}
+{"namespace":["memories","asha"],"key":"k10"}
+[1,2]
+{broken
