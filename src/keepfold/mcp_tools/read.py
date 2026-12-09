@@ -499,6 +499,14 @@ class ReadTools:
         outside = session_mod.exposed_pages(evs) if hits else set()
         asks = self._cascade(evs) if hits and not check else {}
         og = self._origin(evs) if hits else None
+        if hits and not check:  # a chat hit whose matched words sit in a pasted web quote is `web`
+            page_og, words = og, semantic._words(q.topic if q else query)
+
+            def og(i: str) -> str:
+                t = page_og(i)
+                return origin.WEB if t == origin.CHAT and origin.web_paste(
+                    self.index._notes[i]["body"], words, lambda x: set(
+                        semantic.WORD_RE.findall(semantic.normalize_for_search(x.lower())))) else t
         lines = "\n".join(f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
                           + origin.tag(og(h["id"]))
                           + (" (from outside text)" if h["id"] in outside else "")
