@@ -17,26 +17,41 @@ from gate_kit import (
     B_PAGE,
     B_WORD,
     CANARIES,
+    CID,
+    CONN_CANARIES,
+    CONN_KEYS,
+    CONN_NEVER,
+    CONN_VISIBLE,
+    CORPUS,
     HR_PAGE,
     HR_REF,
     HR_SEES,
     NOT_SERVED,
     PREFIX,
     ControlFailed,
+    Embed,
     Out,
     Probe,
     allow_everything,
+    build_conn_scene,
     build_world,
     caller_of,
     catalog,
     check_control,
+    conn_block_doors,
+    conn_doors,
+    conn_found,
+    conn_read_doors,
     leaked,
     leaks,
     queued,
     run_group,
     same_error,
     sign_in_both,
+    topic,
     tree_text,
+    tree_text_without,
+    web_login,
     without_queries,
 )
 
@@ -319,3 +334,356 @@ def nothing_is_left(web_world, team_root, _no_real_home, groups):
                         ("the audit files", team_root / "server" / "audit")):
         assert leaks(tree_text(where)) == [], name
     assert leaks(str(audit.rows(team_root, {}, 0, 100_000))) == []
+
+
+# ---- the connector gate (R45 C6): paired askers over every path ------------------------------
+# One scene (gate_kit.build_conn_scene) holds a canary in every way an item can be shown or hidden,
+# and four askers who differ in one thing each (a/b: one upstream principal; a/d: the audience;
+# a/admin: no mapping at all). Every door is asked as each of them for every item and for the whole
+# mirror: what comes back must EQUAL what the asker may see (so a quiet door is a closed door, and
+# a door that returns nothing at all fails its own control).
+
+ASKERS = ("a", "b", "admin", "d")
+
+
+@pytest.fixture
+def cscene(world, monkeypatch):
+    from keepfold_business import local_auth, web_auth
+    monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
+    sign_in_both(world)
+    lab = build_conn_scene(world, monkeypatch)
+    web_login(world, "d")
+    return lab
+
+
+def want(who: str, key: str) -> set[str]:
+    return {key} if key in CONN_VISIBLE[who] else set()
+
+
+def test_conn_scene_holds_every_way_to_hide_an_item(cscene):
+    lab, st = cscene, cscene.w.store
+    s = lab.reader()
+    try:
+        scopes = {x["ext"]: x for x in s.scopes()}
+        assert s.item_count() == len(CONN_KEYS)
+    finally:
+        s.close()
+    assert scopes["repo:unknown"]["state"] == "unknown"
+    assert scopes["repo:unknown"]["verified_at"] is None
+    assert scopes["repo:stale"]["state"] == "ok" and scopes["repo:stale"]["fails"] > 0
+    assert scopes["repo:half"]["fails"] == 1  # its second ACL page was refused
+    assert {r["ext"] for r in st.conn_ids_list(cid=CID)} == {"1", "2", "4"}  # 7 is ambiguous
+    for who in ASKERS:
+        assert lab.visible(who) == CONN_VISIBLE[who], who
+    assert not CONN_NEVER & set().union(*CONN_VISIBLE.values())
+
+
+def test_conn_find_recall_search_every_door_every_asker(cscene):
+    w, iids = cscene.w, cscene.iids()
+    for name, ask in conn_doors():
+        for who in ASKERS:
+            out = ask(w, who, CORPUS)
+            assert out.status == 200, (name, who, out.body[:200])
+            assert conn_found(out.blob, iids) == CONN_VISIBLE[who], (name, who)
+            for key in CONN_KEYS:
+                got = conn_found(ask(w, who, topic(key)).blob, iids)
+                assert got == want(who, key), (name, who, key)
+
+
+def test_conn_find_in_the_connector_space_alone_is_the_same_set(cscene):
+    w, iids = cscene.w, cscene.iids()
+    for who in ASKERS:
+        for tool in ("mcp", "rest"):
+            out = getattr(w, tool)(who).call("keepfold_find", query=CORPUS, space="conn-gh")
+            assert conn_found(out.blob, iids) == CONN_VISIBLE[who], (tool, who)
+            other = getattr(w, tool)(who).call("keepfold_find", query=CORPUS, space="conn-other")
+            assert conn_found(other.blob, iids) == set(), (tool, who)
+
+
+def test_conn_read_every_door_every_asker_and_forbidden_is_missing(cscene):
+    w, lab = cscene.w, cscene
+    ghost = f"@conn/{CID}/i-" + "0" * 26
+    for name, ask in conn_read_doors():
+        for who in ASKERS:
+            missing = ask(w, who, ghost)
+            assert conn_found(missing.blob) == set()
+            for key in CONN_KEYS:
+                ref = lab.ref(key)
+                got = ask(w, who, ref)
+                if key in CONN_VISIBLE[who]:  # the control: the same door answers the allowed
+                    assert CONN_CANARIES[key] in got.blob.lower(), (name, who, key)
+                else:
+                    assert conn_found(got.blob) == set(), (name, who, key)
+                    assert same_error(got, missing, ref, ghost), (name, who, key)
+
+
+def test_conn_blocks_are_off_by_default_and_follow_in_prime(cscene):
+    w, iids = cscene.w, cscene.iids()
+    for name, ask in conn_block_doors():  # the default: nothing, not even the public item
+        for who in ASKERS:
+            for key in CONN_KEYS:
+                got = ask(w, who, topic(key))
+                assert got.status == 200, (name, who, key, got.body[:200])
+                assert conn_found(got.blob, iids) == set(), (name, who, key)
+    w.store.connectors_set(CID, config={"in_prime": True})
+    for name, ask in conn_block_doors():
+        for who in ASKERS:
+            for key in CONN_KEYS:
+                got = conn_found(ask(w, who, topic(key)).blob, iids)
+                assert got == want(who, key), (name, who, key)
+
+
+def test_conn_filters_a_connector_cannot_apply_narrow_and_never_widen(cscene):
+    w, iids = cscene.w, cscene.iids()
+    for who in ASKERS:
+        for tool in ("mcp", "rest"):
+            door = getattr(w, tool)(who)
+            for args in ({"where": 'title~"gate"'}, {"kind": "note"}, {"source": "Git"}):
+                assert conn_found(door.call("keepfold_find", query=CORPUS, **args).blob,
+                                  iids) == set(), (tool, who, args)
+            out = door.call("keepfold_find", query=CORPUS, source="conn:gh")
+            assert conn_found(out.blob, iids) <= CONN_VISIBLE[who], (tool, who)
+    rest = w.rest("a").get(f"/find?q={CORPUS}&where=title%7E%22gate%22")
+    assert conn_found(rest.blob, iids) == set()
+
+
+def test_conn_one_principal_is_the_whole_difference_between_askers(cscene):
+    from keepfold_business import conn
+    lab, w = cscene, cscene.w
+
+    def u(n):
+        return conn.principal(CID, "u", n)
+    assert lab.visible("a") - lab.visible("b") == {"aonly", "half"}
+    lab.up.scope("repo:a", [u("1"), u("2"), u("4")])  # one more reader: b's upstream user
+    lab.advance(minutes=11)
+    assert lab.sync()["error"] == "none"
+    assert lab.visible("b") == CONN_VISIBLE["b"] | {"aonly"}  # exactly one item more, nothing else
+    assert lab.visible("a") == CONN_VISIBLE["a"] and lab.visible("d") == set()
+    lab.up.scope("repo:a", [u("1"), u("4")])  # and back
+    lab.advance(minutes=11)
+    assert lab.sync()["error"] == "none"
+    assert lab.visible("b") == CONN_VISIBLE["b"]
+    assert not CONN_NEVER & lab.visible("a")  # still nobody's
+    out = conn_doors()[0][1](w, "b", CORPUS)  # and over the wire
+    assert conn_found(out.blob) == CONN_VISIBLE["b"]
+
+
+def test_conn_vault_probes_are_unchanged_by_a_connector_in_the_world(cscene):
+    w = cscene.w
+    # the web group first: its audit probes need a trail with no error rows in it yet
+    assert leaked(w, "b", ("web",)) == {}
+    assert leaked(w, "b", MCP_GROUPS + ("hook",)) == {}
+    found: set[str] = set()
+    for g in ("mcp", "protocol", "rest"):
+        for o in run_group(w, "a", g).values():
+            found |= set(leaks(o.blob))
+    assert found == set(CANARIES.values()) - {CANARIES["hr_event"]}  # no connector word crept in
+
+
+def test_mutation_the_conn_gate_catches_open_principals_and_audience(cscene, monkeypatch):
+    """The gate must be able to fail: map everyone to every upstream user and open every audience,
+    and b and d must now find what they may not; `unknown` and `stale` stay hidden (no principal
+    decides those), which says the gate tells the rules apart."""
+    from keepfold_business import conn, conn_ids
+    w, iids = cscene.w, cscene.iids()
+    ask = conn_doors()[0][1]
+    assert conn_found(ask(w, "b", CORPUS).blob, iids) == CONN_VISIBLE["b"]  # real rules: clean
+    everyone = frozenset({"*", *(conn.principal(CID, "u", n) for n in "12479")})
+    monkeypatch.setattr(conn_ids, "caller_principals", lambda st, cid, uid: everyone)
+    monkeypatch.setattr(conn, "in_audience", lambda audience, mine: True)
+    got = conn_found(ask(w, "b", CORPUS).blob, iids)
+    assert {"aonly", "half", "unmapped", "amb"} <= got and not {"unknown", "stale"} & got
+    assert conn_found(ask(w, "d", CORPUS).blob, iids) == got  # the audience gate is open too
+
+
+def test_mutation_the_conn_gate_catches_a_stale_bound_that_does_not_run(cscene, monkeypatch):
+    from datetime import timedelta
+
+    from keepfold_business import federate
+    w, iids = cscene.w, cscene.iids()
+    ask = conn_doors()[0][1]
+    assert "stale" not in conn_found(ask(w, "a", CORPUS).blob, iids)
+    monkeypatch.setattr(federate, "_now", lambda: cscene.clock() - timedelta(hours=2))
+    got = conn_found(ask(w, "a", CORPUS).blob, iids)
+    assert "stale" in got and "unknown" not in got  # an ACL that never landed shows at no time
+
+
+def test_conn_share_links_never_open_a_connector_item(cscene):
+    from datetime import UTC, datetime, timedelta
+
+    from keepfold_business import share
+    from webkit import call
+    w, lab = cscene.w, cscene
+    assert call(w, "admin", "POST", "/api/team/admin/share", {"on": True, "max_days": 7}
+                ).status_code == 200
+    control = call(w, "a", "POST", "/api/team/share", {"ref": HR_REF})
+    assert control.status_code == 200  # links work for a page of a space the creator reads
+    assert w.client.get(control.json()["path"]).status_code == 200
+    miss = call(w, "b", "POST", "/api/team/share", {"ref": f"@conn/{CID}/i-" + "0" * 26})
+    for who in ASKERS[:3]:
+        for key in CONN_KEYS:
+            got = call(w, who, "POST", "/api/team/share", {"ref": lab.ref(key)})
+            assert (got.status_code, got.text) == (miss.status_code, miss.text) == (404, miss.text)
+            assert conn_found(got.text) == set()
+    assert [r["space"] for r in w.store.shares_list(w.ids["a"])] == ["hr"]  # only the control
+    # a row that names the connector's space anyway (by hand, as an old or hostile team.db could)
+    iid = lab.iids()["pub"]
+    expires = share._stamp(datetime.now(UTC) + timedelta(days=1))
+    for n, (sid, page) in enumerate(((f"conn-{CID}", iid), ("conn", CID), (CID, iid),
+                                     (f"conn-{CID}", "pub"))):
+        raw = f"forged{n}".ljust(43, "x")
+        w.store.shares_add(f"sl-forged{n}", share._h(raw), sid, page, w.ids["a"], expires)
+        got = w.client.get(f"/s/{raw}")
+        assert got.status_code == 404 and conn_found(got.text) == set(), (sid, page)
+
+
+def test_conn_forget_is_an_admin_act_and_leaves_no_door_open(cscene):
+    from webkit import call
+    w, lab = cscene.w, cscene
+    ref = lab.ref("aonly")
+    body = {"ref": ref, "reason": "asked"}
+    for who in ("a", "b", "d"):  # members forget their own data, never the upstream's
+        assert call(w, who, "POST", "/api/team/admin/forget", body).status_code == 403, who
+    assert "aonly" in lab.visible("a")
+    assert call(w, "admin", "POST", "/api/team/admin/forget", body).status_code == 200
+    keep = set(lab.iids())
+    assert "aonly" not in keep
+    ghost = f"@conn/{CID}/i-" + "0" * 26
+    for who in ASKERS:
+        for name, ask in conn_doors():
+            assert "aonly" not in conn_found(ask(w, who, CORPUS).blob), (name, who)
+            assert "aonly" not in conn_found(ask(w, who, topic("aonly")).blob), (name, who)
+        for name, ask in conn_read_doors():
+            got = ask(w, who, ref)
+            assert conn_found(got.blob) == set() and same_error(
+                got, ask(w, who, ghost), ref, ghost), (name, who)
+    assert lab.visible("a") == CONN_VISIBLE["a"] - {"aonly"}
+    for _ in range(2):  # a later sync, even a daily reconcile, does not bring it back
+        lab.advance(hours=25)
+        lab.sync()
+        assert set(lab.iids()) == keep
+    assert CONN_CANARIES["aonly"] not in tree_text(w.root / "connectors").lower()  # no old page
+
+
+def test_conn_text_lands_nowhere_but_its_store(cscene, _no_real_home, caplog):
+    import logging
+
+    from keepfold_business import audit
+    caplog.set_level(logging.INFO)  # at DEBUG sse_starlette logs every answer chunk it sends
+    w, lab = cscene.w, cscene
+    iids = lab.iids()
+    w.store.connectors_set(CID, config={"in_prime": True})
+    for who in ASKERS:
+        for _name, ask in [*conn_doors(), *conn_block_doors()]:
+            for q in (CORPUS, *(topic(k) for k in CONN_KEYS)):
+                ask(w, who, q)
+        for _name, ask in conn_read_doors():
+            for key in CONN_KEYS:
+                ask(w, who, lab.ref(key))
+    audit.flush(w.root)
+    rows = audit.rows(w.root, {}, 0, 100_000)
+    assert any(r.get("space") == f"conn-{CID}" for r in rows), "control: the reads were audited"
+    assert all(i not in str(rows) for i in iids.values()), "item ids are hashed in the audit"
+    assert conn_found(str(rows)) == set()
+    stored = conn_found(tree_text(w.root / "connectors"))
+    assert stored == set(CONN_KEYS), "control: the store holds the canaries"
+    outside = tree_text_without(w.root, "connectors")  # team.db, audit, logs, vaults
+    assert conn_found(outside) == set()
+    assert conn_found(tree_text(_no_real_home)) == set()
+    assert conn_found(caplog.text) == set()
+
+
+def test_conn_recall_by_meaning_masks_before_it_scores(cscene, monkeypatch):
+    """Every item "means" the same thing, so every forbidden item is as near the query as an allowed
+    one. Filtering after ranking would let them take the top slots and leave a short list; the store
+    masks first, so a list of `limit` holds `limit` allowed hits (and counts leak nothing)."""
+    from keepfold import semantic
+    w, iids = cscene.w, cscene.iids()
+    monkeypatch.setattr(semantic, "_embedder", Embed())
+    cscene.vectorise(CONN_KEYS)
+    for who in ASKERS:
+        for tool in ("mcp", "rest"):
+            for limit in (1, 2, 3, 8):
+                out = getattr(w, tool)(who).call("keepfold_recall", query="vehicle", limit=limit)
+                got = conn_found(out.blob, iids)
+                assert got <= CONN_VISIBLE[who], (tool, who, limit)
+                assert len(got) == min(limit, len(CONN_VISIBLE[who])), (tool, who, limit, got)
+    got = w.mcp("b").call("keepfold_recall", query="vehicle", limit=8)
+    assert "similar" in got.blob  # the control: it was found by meaning
+
+
+def test_conn_since_and_until_narrow_and_never_widen(cscene):
+    w, iids = cscene.w, cscene.iids()
+    for who in ASKERS:
+        for tool in ("mcp", "rest"):
+            door = getattr(w, tool)(who)
+            inside = door.call("keepfold_find", query=CORPUS, since="2026-12-01",
+                               until="2026-12-01")
+            assert conn_found(inside.blob, iids) == CONN_VISIBLE[who], (tool, who)
+            for args in ({"since": "2026-12-02"}, {"until": "2026-11-30"}):
+                assert conn_found(door.call("keepfold_find", query=CORPUS, **args).blob,
+                                  iids) == set(), (tool, who, args)
+
+
+def test_conn_items_never_show_in_who_onboarding_home_or_the_admin_pages(cscene):
+    from keepfold_business import root as rootmod
+    w, iids = cscene.w, cscene.iids()
+    for who in ASKERS:
+        for path in (f"/api/team/who?q={CORPUS}", f"/api/team/who?q={topic('pub')}",
+                     "/api/team/onboarding", "/api/team/home", "/api/team/spaces", "/api/team/me",
+                     "/api/team/tokens"):
+            out = w.request(who, "GET", path)
+            assert conn_found(out.blob, iids) == set(), (who, path)
+            if who != "d":
+                assert out.status == 200 and "conn-" not in out.body, (who, path, out.status)
+    for path in ("/api/team/admin/spaces", "/api/team/admin/status", "/api/team/admin/usage",
+                 "/api/team/admin/audit", "/api/team/admin/exports", "/api/team/admin/policy",
+                 "/api/team/admin/settings", "/api/team/admin/users"):
+        out = w.request("admin", "GET", path)
+        assert out.status == 200 and conn_found(out.blob, iids) == set(), path
+    rows = " ".join(map(str, rootmod._connectors(w.root)))
+    assert conn_found(rows, iids) == set() and "stale" in rows  # doctor: counts and words only
+
+
+HOSTILE = ['"', "'", '"gatecorpus" "', "gatecorpus OR topicaonlyx", "gatecorpus AND NOT topicpubx",
+           "NEAR(gatecorpus topicpubx)", "title:topicaonlyx", "body:gatecorpus", "^gatecorpus",
+           "gatecorpus -topicpubx", "gatecorpus*", "*", "gatecorpus)", "(gatecorpus", "{title}:x",
+           "gatecorpus; DROP TABLE items", "x' OR '1'='1", "gatecorpus\x00topicaonlyx", "a" * 5000,
+           "%", "_", "\\"]
+
+
+def test_conn_hostile_query_text_is_words_and_widens_nothing(cscene):
+    w, iids = cscene.w, cscene.iids()
+    for name, ask in conn_doors():
+        for who in ASKERS:
+            for q in HOSTILE:
+                out = ask(w, who, q)
+                assert out.status in (200, 400), (name, who, q[:30], out.status)  # never a 500
+                assert conn_found(out.blob, iids) <= CONN_VISIBLE[who], (name, who, q[:30])
+    # the control: a word the query holds is matched, so the doors above are live
+    assert conn_found(conn_doors()[0][1](w, "a", 'gatecorpus "').blob, iids) == CONN_VISIBLE["a"]
+
+
+def test_conn_ids_land_in_no_file_outside_the_store(cscene, _no_real_home):
+    from keepfold_business import audit
+    w, lab = cscene.w, cscene
+    iids = lab.iids()
+    for who in ASKERS:
+        for _name, ask in conn_doors():
+            ask(w, who, CORPUS)
+        for _name, ask in conn_read_doors():
+            for key in CONN_KEYS:
+                ask(w, who, lab.ref(key))
+    audit.flush(w.root)
+    outside = tree_text_without(w.root, "connectors") + tree_text(_no_real_home)
+    assert [k for k, i in iids.items() if i in outside] == [], "an item id outside its store"
+
+
+@pytest.mark.xfail(strict=True, reason="C6 finding (search quality, not a leak): conn_store."
+                   "match_query ANDs every word of the query, so a question or a prompt never "
+                   "matches an item (find, recall, prime and context with in_prime). Vault pages "
+                   "rank by words and meaning; connector items need the same for a natural prompt.")
+def test_conn_recall_of_a_question_finds_the_item_that_answers_it(cscene):
+    w, iids = cscene.w, cscene.iids()
+    out = w.mcp("a").call("keepfold_recall", query=f"what do we know about {topic('pub')} please")
+    assert "pub" in conn_found(out.blob, iids)
