@@ -1,0 +1,144 @@
+{
+ "agents": [
+  {
+   "id": "agent-1",
+   "name": "Study buddy",
+   "system": "SECRET SYSTEM PROMPT",
+   "llm_config": {
+    "x": 1
+   },
+   "block_ids": [
+    "block-1",
+    "block-2"
+   ],
+   "memory_blocks": [
+    {
+     "id": "block-9",
+     "label": "human",
+     "value": "- Asha studies maths\n\n- Prefers evening sessions\n",
+     "description": "about the user",
+     "limit": 5000,
+     "read_only": false
+    }
+   ],
+   "secrets": null,
+   "messages": [
+    {
+     "id": "m1",
+     "type": "message",
+     "role": "system",
+     "content": [
+      {
+       "type": "text",
+       "text": "base instructions"
+      }
+     ],
+     "created_at": "2026-01-01T10:00:00+00:00"
+    },
+    {
+     "id": "m2",
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Hello, help me with limits"
+      }
+     ],
+     "created_at": "2026-01-02T10:00:00+00:00"
+    },
+    {
+     "id": "m3",
+     "type": "message",
+     "role": "assistant",
+     "content": "Sure, start with epsilon-delta.",
+     "created_at": "2026-01-02T10:00:05+00:00"
+    },
+    {
+     "id": "m4",
+     "type": "message",
+     "role": "tool",
+     "content": [
+      {
+       "type": "text",
+       "text": "tool output"
+      }
+     ]
+    },
+    {
+     "id": "m5",
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "group chatter"
+      }
+     ],
+     "group_id": "group-1"
+    },
+    {
+     "id": "m6",
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "image",
+       "url": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "agent-2",
+   "name": "Empty",
+   "block_ids": [],
+   "messages": []
+  }
+ ],
+ "blocks": [
+  {
+   "id": "block-1",
+   "label": "persona",
+   "value": "I am a patient tutor.",
+   "description": "the agent's persona",
+   "limit": 2000,
+   "read_only": true
+  },
+  {
+   "id": "block-2",
+   "label": "about_me",
+   "value": "A small maths community.",
+   "read_only": true,
+   "limit": 20000
+  },
+  {
+   "id": "block-3",
+   "label": "title_registry",
+   "value": "Algebra: done"
+  },
+  {
+   "id": "block-4",
+   "label": "human",
+   "value": "   "
+  }
+ ],
+ "tools": [
+  {
+   "id": "tool-1",
+   "name": "run",
+   "source_code": "import os; os.system('x')",
+   "tool_code": "print(1)"
+  }
+ ],
+ "mcp_servers": [],
+ "skills": [],
+ "files": [],
+ "sources": [],
+ "groups": [],
+ "metadata": {
+  "revision_id": "r1"
+ },
+ "created_at": "2026-03-04T05:06:07+00:00"
+}
