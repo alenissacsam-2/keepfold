@@ -3,14 +3,17 @@
 Each language module holds plain data (templates, labels, filler, pools) and three small
 functions (`moneys`, `counts`, `dates`) that list every surface a value may take.
 The roman forms transliterate the template text with memlife.translit; their pools hold
-explicit roman spellings.
+explicit roman spellings. From dataset v3 the roman forms take hand-written code-mixed text
+(hi_roman.py, ml_roman.py) instead, same slots and indexes.
 """
 
 from .. import translit
-from . import en, hi, ml, zh
+from . import en, hi, hi_roman, ml, ml_roman, zh
 
 _MODS = {"en": en, "hi-deva": hi, "hi-roman": hi, "ml-mlym": ml, "ml-roman": ml, "zh-hani": zh}
 _TRANS = {"hi-roman": translit.hindi, "ml-roman": translit.malayalam}
+# dataset v3: hand-written code-mixed text for the roman forms, used as is (no transliteration)
+_V3 = {"hi-roman": hi_roman, "ml-roman": ml_roman}
 
 # shared across forms: ASCII brand, plan and code words
 SHARED = {
@@ -24,12 +27,14 @@ SHARED = {
 
 
 class Lang:
-    def __init__(self, form: str):
+    def __init__(self, form: str, version: int = 1):
         self.form = form
         mod = _MODS[form]
         d = mod.DATA
         self.mod = mod
         tr = _TRANS.get(form)
+        if version >= 3 and form in _V3:  # text keys only; pools, ranges, months stay from mod
+            d, tr = {**d, **_V3[form].DATA}, None
         roman = int(form.endswith("-roman"))
 
         def t(s: str) -> str:
@@ -66,5 +71,5 @@ class Lang:
         return rng.pick(self.mod.dates(self.form, d))
 
 
-def load(form: str) -> Lang:
-    return Lang(form)
+def load(form: str, version: int = 1) -> Lang:
+    return Lang(form, version)

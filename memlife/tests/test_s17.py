@@ -73,7 +73,7 @@ def test_v2_is_deterministic_and_versioned(v2):
     v1 = json.loads(gen.generate(gen.DEV_SEED)["MANIFEST.json"])
     assert v1["generator_version"] == 1 and m["dataset_hash"] != v1["dataset_hash"]
     with pytest.raises(ValueError):
-        gen.generate("x", 1, version=3)
+        gen.generate("x", 1, version=4)
 
 
 def strip_s17(w):

@@ -20,7 +20,8 @@ from pathlib import Path
 from .templates import load
 
 GEN_VERSION = 1  # the v1 rng stream key; dataset v2 keeps it so every v1 draw is unchanged
-VERSIONS = (1, 2)  # v2 = v1 plus S17 plus S18, each drawing from its own stream
+VERSIONS = (1, 2, 3)  # v2 = v1 plus S17 plus S18, each drawing from its own stream;
+# v3 = v2 with hand-written code-mixed text in hi-roman and ml-roman (same draws)
 KINDS17 = ("diet", "budget", "health", "date", "access")
 POOL17 = {"diet": "diets", "health": "allergies", "access": "aids"}
 # S18 multi-hop: bridge kind -> (pool of bridge entities, pool of the bridge's attribute values)
@@ -86,7 +87,7 @@ class World:
         self.seed, self.k, self.version = seed, k, version
         self.form, self.wid = form, f"{form}-{k}"
         self.rng = rng = R(f"memlife/{GEN_VERSION}/{seed}/{form}/{k}")
-        self.L = load(form)
+        self.L = load(form, version)
         self.n = 48 + rng.below(5)
         d = date(2026, 1 + rng.below(4), 1 + rng.below(28))
         self.dates = []
@@ -1195,7 +1196,7 @@ def generate(
     seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False, version: int = 1
 ) -> dict:
     """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17
-    and S18."""
+    and S18; 3 is 2 with hand-written code-mixed text in the two roman forms."""
     if version not in VERSIONS:
         raise ValueError(f"unknown dataset version {version}")
     files = {}
@@ -1227,7 +1228,13 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--reveal", action="store_true", help="write the seed into MANIFEST.json (dev split)"
     )
-    ap.add_argument("--version", type=int, choices=VERSIONS, default=1, help="2 adds S17 and S18")
+    ap.add_argument(
+        "--version",
+        type=int,
+        choices=VERSIONS,
+        default=1,
+        help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman",
+    )
     a = ap.parse_args(argv)
     seed = a.seed if a.seed is not None else Path(a.seed_file).read_text(encoding="utf-8").strip()
     files = generate(seed, a.worlds_per_form, a.reveal, a.version)
