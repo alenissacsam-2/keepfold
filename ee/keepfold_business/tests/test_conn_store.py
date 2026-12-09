@@ -216,6 +216,14 @@ def test_gone_scope_deletes_items_hides_and_a_listing_reconciles(tmp_path):
     assert s.key_of(a) is None and s.was_gone("k1")
     assert s.check() == []
     assert s.reconcile_scopes(["repo:2", "repo:3"]) == (0, 0)
+    # listed again (access restored): back to unknown, due for a check, hidden until verified
+    assert s.reconcile_scopes(["repo:1", "repo:2", "repo:3"]) == (1, 0)
+    assert {r["ext"]: r["state"] for r in s.scopes()}["repo:1"] == "unknown"
+    assert "repo:1" in s.scopes_due(timedelta(minutes=10))
+    c, _ = s.put_item(item("k3", "repo:1", body="alpha zebra"), 2)
+    assert seen(s, [U1], "zebra") == set()
+    open_scope(s, "repo:1")
+    assert seen(s, [U1], "zebra") == {c}
 
 
 def test_acl_swap_is_whole_and_unused_acls_are_collected(tmp_path):

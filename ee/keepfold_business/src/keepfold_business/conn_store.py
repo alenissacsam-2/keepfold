@@ -444,16 +444,21 @@ class ConnStore:
 
     def reconcile_scopes(self, listing: Iterable[str]) -> tuple[int, int]:
         """A COMPLETE scope listing: new scopes start `unknown`, scopes missing from it go (rule
-        5). Never call it with a partial listing. (added, gone)."""
+        5), and a gone scope listed again starts over as `unknown` (verified before it shows).
+        Never call it with a partial listing. (added or back, gone)."""
         now = {_check_key(s, "scope") for s in listing}
         with self.batch():
             have = {e: st for e, st in self._q("SELECT ext, state FROM scopes")}
             for e in sorted(now - set(have)):
                 self.ensure_scope(e)
+            back = sorted(e for e in now & set(have) if have[e] == "gone")
+            for e in back:
+                self._db.execute("UPDATE scopes SET state = 'unknown', fails = 0, err = NULL "
+                                 "WHERE ext = ?", (e,))
             gone = [e for e, st in have.items() if e not in now and st != "gone"]
             for e in gone:
                 self.gone_scope(e)
-            return len(now - set(have)), len(gone)
+            return len(now - set(have)) + len(back), len(gone)
 
     def scopes(self) -> list[dict]:
         return [dict(zip(("ext", "state", "verified_at", "fails", "err"), r, strict=True))
