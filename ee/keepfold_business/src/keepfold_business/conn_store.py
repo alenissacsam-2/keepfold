@@ -41,6 +41,7 @@ from pathlib import Path
 import numpy as np
 
 from keepfold import index_cols, vecstore
+from keepfold.index import STOPWORDS
 from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold_business import conn
 
@@ -163,16 +164,17 @@ def _check_key(s, what: str) -> str:
     return s
 
 
-def match_query(q) -> str:
+def match_query(q, any_word: bool = False) -> str:
     """User text to a safe MATCH string: each word a quoted prefix term, ANDed, each once.
+    `any_word`: stopwords dropped, the rest ORed (the vault's fallback for a question).
     '' when there is no word. shortcut: no Han segmentation (the D4 table has plain title and
     body columns), so a Han run matches as one token; upgrade with a derived column if needed."""
     words, seen = [], set()
     for w in WORD_RE.findall(normalize_for_search(q if isinstance(q, str) else "")):
-        if w.casefold() not in seen:
+        if w.casefold() not in seen and not (any_word and w.casefold() in STOPWORDS):
             seen.add(w.casefold())
             words.append(f'"{w}"*')
-    return " ".join(words[:MAX_WORDS])
+    return (" OR " if any_word else " ").join(words[:MAX_WORDS])
 
 
 class ConnStore:
@@ -689,9 +691,16 @@ class ConnStore:
         match = match_query(q)
         if not match or limit < 1:
             return []
-        rows = self._read_rows(_SEARCH, {**self._params(mine, stale_after), "q": match,
-                                         "n": min(int(limit), 200), "pv": PREVIEW,
-                                         "since": since, "until": until})
+        n = min(int(limit), 200)
+        par = {**self._params(mine, stale_after), "n": n, "pv": PREVIEW,
+               "since": since, "until": until}
+        rows = self._read_rows(_SEARCH, {**par, "q": match})
+        loose = match_query(q, any_word=True)
+        if len(rows) < n and loose and loose != match:
+            # same statement (ACL, state, stale filters inside), looser MATCH: AND hits stay first
+            seen = {r["iid"] for r in rows}
+            rows += [r for r in self._read_rows(_SEARCH, {**par, "q": loose})
+                     if r["iid"] not in seen][:n - len(rows)]
         return [self._hit(r) for r in rows]
 
     def read(self, mine: Iterable[str], iid: str, *, stale_after: timedelta) -> dict | None:
