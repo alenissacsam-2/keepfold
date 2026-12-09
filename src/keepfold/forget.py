@@ -1162,6 +1162,17 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
     dirs = list(dict.fromkeys(filter(None, (bdir, root / ".keepfold" / "backups"))))  # + 0.x's
     for d in dirs:
         if (n := len(backup.zips(d))) or d == dirs[0]:
+            k = backup.kinds(d)
+            if k["portable"] or k["shreddable"]:  # R37: encrypted backups
+                left.append(
+                    f"Backups: {n} files in {d} hold the vault as it was: {k['plain']} plain "
+                    f"zip{'s' * (k['plain'] != 1)}, {k['portable']} encrypted and portable (the "
+                    f"file carries its own key: delete the file), {k['shreddable']} encrypted "
+                    "and shreddable (`keepfold backup shred --before <date>` makes those "
+                    "unreadable; it is not erasure: a copy of keyring.age or of the file made "
+                    "earlier still opens). So does any file made with `keepfold backup --to`; "
+                    "delete them to remove it.")
+                continue
             left.append(f"Backups: {n} zip{'s' * (n != 1)} in {d} {'hold' if n != 1 else 'holds'} "
                         "the vault as it was, as does any zip made with `keepfold backup --to`; "
                         "delete them to remove it.")
