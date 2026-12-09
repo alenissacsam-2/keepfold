@@ -179,7 +179,7 @@ def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = Non
                  "on: no connection outside the private network" if cfg.zero_egress
                  else "off: the server may reach the internet", ""))
     rows.append(_last_fetch(root))
-    return rows + _connectors(root)
+    return rows + _connectors(root) + _exceptions(root, cfg)
 
 
 def _connectors(root: Path) -> list[Row]:
@@ -220,6 +220,26 @@ def _connectors(root: Path) -> list[Row]:
                      + (f"; last sync error: {err}" if err else "")
                      + ("" if c["enabled"] else "; turned off"), ""))
     return rows
+
+
+def _exceptions(root: Path, cfg) -> list[Row]:
+    """Q1: every connector team.yaml lists as the zero-egress exception, by host. A listing that
+    names no connector fails: a typo must not look like a safe setting."""
+    from keepfold_business import conn_sync
+    from keepfold_business.store import Store, db_path
+    if not cfg.zero_egress or not cfg.zero_egress_except_connectors:
+        return []
+    try:
+        cons = Store(root).connectors_list() if db_path(root).is_file() else []
+    except sqlite3.Error:
+        return []  # `_connectors` already said so
+    named, unknown = conn_sync.egress_exceptions(cfg, cons)
+    return [("WARN", "Zero egress exception",
+             f"zero egress on, except: {host} (connector {cid})",
+             "Remove it from zero_egress_except_connectors in team.yaml to refuse it.")
+            for cid, host in named] + [
+        ("FAIL", "Zero egress exception", f"team.yaml lists {cid}, which is not a connector",
+         "Fix zero_egress_except_connectors in team.yaml.") for cid in unknown]
 
 
 def _last_fetch(root: Path) -> Row:

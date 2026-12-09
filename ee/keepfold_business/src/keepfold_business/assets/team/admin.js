@@ -285,6 +285,7 @@
       ["Audit chain", s.audit.ok ? "Verifies, " + s.audit.records + " records, head " + (s.audit.head === null ? "none" : s.audit.head) : "Broken: " + s.audit.why],
       ["Disk free", size(s.disk.free) + " of " + size(s.disk.total)],
       ["People and spaces", s.counts.users + " people, " + s.counts.spaces + " spaces"],
+      ...s.egress_exceptions.map((x) => ["Zero egress", "On, except: " + x.host + " (connector " + x.connector + ")"]),
       ["Stores", "Team database " + s.store.team_db + "; " + s.store.indexed + " of " + s.store.vaults + " spaces have a search index"],
     ];
     box.append(board("Status", "read only", table(["Check", "Result"], ...rows.map(([k, v]) => el("tr", {}, el("td", { text: k }), el("td", { class: "wrap", text: v }))))));

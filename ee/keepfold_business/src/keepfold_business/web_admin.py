@@ -37,6 +37,7 @@ from keepfold.vault import Vault
 from keepfold_business import (
     audit,
     cascade,
+    conn_sync,
     exports,
     license,
     oidc,
@@ -475,6 +476,9 @@ def status(root, cfg, st) -> dict:
             "audit": {"ok": chain["ok"], "records": chain.get("records"), "head": chain.get("head"),
                       "why": None if chain["ok"] else str(chain["error"]["why"])[:120]},
             "disk": {"free": disk.free, "total": disk.total},
+            "egress_exceptions": [{"connector": c, "host": h} for c, h in
+                                  conn_sync.egress_exceptions(
+                                      cfg, st.connectors_list())[0]] if cfg.zero_egress else [],
             "counts": {"users": sum(u["status"] != "deleted" for u in st.users_list()),
                        "spaces": len(st.spaces_list())},
             # only whether the files are there: nothing here opens or builds an index
