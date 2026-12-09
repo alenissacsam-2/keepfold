@@ -20,15 +20,15 @@ from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
 from keepfold.render import plain
 from keepfold.textnorm import WORD_RE
-from keepfold.vault import Vault, is_private, read_notes
+from keepfold.vault import Vault, VaultError, _section, is_private, read_notes
 
 MAX_FINDINGS = 30
 # Order before the cut: broken links first, unlinked mentions (the noisiest) last.
 SEVERITY = ("id_clash", "sync_conflict", "missing_link", "expired_claim",
             "contradiction", "merged_related", "orphan", "no_summary", "weak_summary",
-            "links_no_reason", "resource_no_covers",
+            "links_no_reason", "resource_no_covers", "too_specific",
             "stale_project", "long_note", "old_fleeting", "unlinked_mention")
-KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10}
+KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10, "too_specific": 10}
 # RR-26: a summary is what search and prime show; one that only restates the title, or is a
 # few words, adds no words to be found by
 SUMMARY_MIN_CHARS, SUMMARY_TITLE_OVERLAP = 30, 0.7
@@ -46,6 +46,56 @@ _BARE_LINK_RE = re.compile(r"^[-*+]\s*\[\[[^\]]*\]\]\s*$")  # a ## Links bullet 
 # an imported page (a chat, YouTube, NotebookLM) says `Source: <app>` near its top; it is filed by
 # topic, not by concept, and its text is not the user's to link: no covers or mention findings
 _IMPORTED_RE = re.compile(r"^(?:Timeline: .*?· )?Source: [^\n·]+", re.M)
+
+# R82 L6: a lesson that names one file, person, answer or prompt will not fire again (or leaks);
+# Evidence and Confidence are meant to be specific, so they are never read
+RULE_HEADINGS = ("Cue", "Steps", "Pitfalls", "Done when")
+EXEMPT_HEADINGS = ("Evidence", "Confidence")
+_CODE_RE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+_URL_RE = re.compile(r"(?:https?://|www\.)\S+")
+_SPECIFIC = (
+    ("a file path", re.compile(r"(?:[\w.-]+[\\/])+[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,4}\b")),
+    ("an email address", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
+    ("an event id", re.compile(r"\b[0-9A-HJKMNP-TV-Z]{26}\b")),
+    ("a page link", _ANY_LINK_RE),
+    ("a long quoted span", re.compile('"[^"\n]{40,}"|\u201c[^\u201d\n]{40,}\u201d')),
+)
+
+
+def _rule_text(body: str) -> str:
+    """The Cue/Steps/Pitfalls/Done when sections; none of them: the body less Evidence and
+    Confidence. Code and URLs are left out (commands and docs links are fine)."""
+    lines = body.splitlines(keepends=True)
+
+    def grab(headings) -> list[tuple[int, int]]:
+        out = []
+        for h in headings:
+            try:
+                out.append(_section(lines, h))
+            except VaultError:
+                pass
+        return out
+
+    spans = grab(RULE_HEADINGS)
+    if spans:
+        text = "\n".join("".join(lines[a:b]) for a, b in spans)
+    else:
+        skip = {i for a, b in grab(EXEMPT_HEADINGS) for i in range(a - 1, b)}
+        text = "".join(ln for i, ln in enumerate(lines) if i not in skip)
+    return _URL_RE.sub(" ", _CODE_RE.sub(" ", text))
+
+
+def too_specific(body: str, person_titles=()) -> list[str]:
+    """One detail per rule hit: the rule and at most 60 characters of the match."""
+    text, out = _rule_text(body), []
+    for rule, rx in _SPECIFIC:
+        if m := rx.search(text):
+            out.append(f"{rule} in the rule text: '{plain(m[0], 60)}' (see ## Evidence)")
+    for t in person_titles:
+        if m := re.search(rf"(?<!\w){re.escape(t)}(?!\w)", text, re.I):
+            out.append(f"a person's name in the rule text: '{plain(m[0], 60)}'")
+            break
+    return out
 
 
 def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
@@ -78,6 +128,7 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             add("id_clash", id, f"used by {', '.join(kinds)}")
 
     from keepfold import sync_copies
+    from keepfold.prime import PLAYBOOK_TAG  # prime -> ... -> lint: circular at top level
 
     for copy, orig in sync_copies.find_visible(vault)[0]:  # never a private page's
         add("sync_conflict", plain(copy), f"a sync conflict copy of {plain(orig)}: open both, "
@@ -91,6 +142,8 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             inbound[t] += 1
 
     mention = _mention_re(notes, merged)
+    people = [t for n in notes if n.kind == "person"
+              and len(t := str(n.fields.get("title") or "").strip()) >= 3]
     for n in notes:
         if is_private(n):
             continue
@@ -105,6 +158,10 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
         if n.kind == "resource" and not imported \
                 and not _edge_targets(n.fields.get("covers") or []):
             add("resource_no_covers", n.id, "covers lists no concept")
+        tags = n.fields.get("tags")
+        if n.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags]):
+            for why in too_specific(n.body, people):
+                add("too_specific", n.id, why)
         if n.kind == "project" and n.fields.get("status") == "active":
             age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
             if age > STALE_PROJECT_DAYS:
