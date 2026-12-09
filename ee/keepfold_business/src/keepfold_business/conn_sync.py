@@ -366,12 +366,6 @@ def _changes_pass(run: _Run, c, r: int) -> None:
     st.set_cursor("pass:changes", stamp(run.clock()), r)
 
 
-def _stored_keys(st: ConnStore, scope: str) -> set[str]:
-    # shortcut: reads the store's private query helper; C2 has no list-by-scope. Upgrade then.
-    return {x[0] for x in st._q("SELECT i.ext FROM items i JOIN scopes s ON s.sid = i.scope "
-                                "WHERE s.ext = ?", (scope,))}
-
-
 def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
     st = run.st
     live = {x["ext"] for x in st.scopes() if x["state"] != "gone"}
@@ -386,7 +380,7 @@ def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
         except Denied as e:  # as in the ACL pass: this scope fails, the others still reconcile
             st.fail_scope(scope, e.reason)
             continue
-        stored = _stored_keys(st, scope)
+        stored = st.keys_in(scope)
         puts = []
         for k in sorted(listed - stored)[:HEAL]:  # listed upstream, never stored: fetch them
             if audit.hid(run.root, run.cid, k) not in run.suppressed:
@@ -492,6 +486,7 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
         for name, v in state.items():
             if st.get_cursor(name) != v:
                 st.set_cursor(name, v, 0)
+        st.prune()  # the 30-day gone memory and old runs, so neither table only grows
     if pause:
         _WAKE[str(root), cid] = (row["updated_at"], pause)
     else:

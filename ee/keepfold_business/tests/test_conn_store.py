@@ -512,6 +512,21 @@ def test_delete_unseen_aged_forget_and_gone_memory(tmp_path):
     assert s.check() == []
 
 
+def test_prune_drops_old_finished_runs_never_the_newest(tmp_path):
+    s, clock = make(tmp_path)
+    r1, r2, r3 = s.begin_run("changes"), s.begin_run("acl"), s.begin_run("changes")
+    s.end_run(r1, True)
+    s.end_run(r2, True)  # r3 never ends (a crash)
+    clock.advance(days=31)
+    s.prune()
+    assert s._q("SELECT run FROM runs") == [(r3,)]
+    s.end_run(r3, True)
+    clock.advance(days=31)
+    s.prune()
+    assert s._q("SELECT run FROM runs") == [(r3,)]  # the newest stays: a run number is not reused
+    assert s.begin_run("acl") > r3
+
+
 def test_a_deleted_item_leaves_no_text_in_the_file(tmp_path):
     s, _ = make(tmp_path)
     marker = "qzxwvmarker" * 3

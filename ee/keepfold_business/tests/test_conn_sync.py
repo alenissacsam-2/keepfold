@@ -729,6 +729,18 @@ def test_a_changes_page_longer_than_asked_is_refused_whole(w, monkeypatch):
     assert r["error"] == "oversize_page" and w.cursor("changes") is None and w.stored() == set()
 
 
+def test_a_turn_prunes_the_old_runs_and_keeps_the_newest(w):
+    w.sync()
+    w.advance(days=31)
+    w.sync()
+    st = w.store()
+    try:
+        runs = [r for (r,) in st._q("SELECT run FROM runs")]
+    finally:
+        st.close()
+    assert runs and min(runs) > 1  # the first turn's runs are gone, this turn's stay
+
+
 def test_a_sync_error_carries_only_its_clean_word():
     e = conn_sync.Transient("refused https://user:tok@host/x?k=v")
     assert e.reason == "error" and str(e) == "error" and e.args == ("error",)

@@ -598,14 +598,23 @@ class ConnStore:
                             (ext_hash(key), stamp(self.clock() - timedelta(days=GONE_DAYS)))))
 
     def prune(self) -> int:
-        """Forget the `gone` rows older than 30 days."""
+        """Forget the `gone` rows older than 30 days (returns how many), and the finished runs
+        started before then, never the newest: an item's `seen` names a run, so a number used
+        again would look seen."""
+        cut = stamp(self.clock() - timedelta(days=GONE_DAYS))
         with self.batch():
-            return self._db.execute("DELETE FROM gone WHERE at < ?", (
-                stamp(self.clock() - timedelta(days=GONE_DAYS)),)).rowcount
+            self._db.execute("DELETE FROM runs WHERE finished IS NOT NULL AND started < ? "
+                             "AND run < (SELECT max(run) FROM runs)", (cut,))
+            return self._db.execute("DELETE FROM gone WHERE at < ?", (cut,)).rowcount
 
     def key_of(self, iid: str) -> str | None:
         r = self._q("SELECT ext FROM items WHERE iid = ?", (iid,))
         return r[0][0] if r else None
+
+    def keys_in(self, scope: str) -> set[str]:
+        """The keys of the items stored under `scope` (reconcile's side of a whole listing)."""
+        return {x[0] for x in self._q("SELECT i.ext FROM items i JOIN scopes s ON s.sid = i.scope "
+                                      "WHERE s.ext = ?", (scope,))}
 
     def item_count(self) -> int:
         return self._q("SELECT count(*) FROM items")[0][0]
