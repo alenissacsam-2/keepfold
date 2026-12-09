@@ -620,3 +620,11 @@ def verify(path: str | os.PathLike, identities: Sequence[Identity]) -> None:
     with SealedReader(path, identities) as r:
         for i in range(r._d.nchunks):
             r._d.chunk(i)
+
+
+def read_stanzas(path: str | os.PathLike) -> list[Stanza]:
+    """The key stanzas in the header of the file at `path`, parsed under the reading limits and
+    NOT authenticated (the header MAC needs a file key): use it to learn which kinds of key a file
+    has, never to trust a key id in it. Raises `sealed_damaged` for a header that does not parse."""
+    with open(path, "rb") as f:
+        return _parse_header(f)[0]

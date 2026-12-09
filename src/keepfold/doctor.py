@@ -292,6 +292,31 @@ def check_business(root: Path, *, runner=None, system: str | None = None
     return rows
 
 
+def check_backups(root: Path) -> list[tuple[str, str, str, str]]:
+    """R37: whether backups are encrypted (`keepfold backup setup` has run) and how many days ago
+    the passphrase last opened the recovery key (`keepfold backup check`). Also deletes stale
+    backup-snap-* files a crash left in ~/.keepfold/tmp."""
+    from datetime import date
+
+    from keepfold import backup, taint
+
+    backup.sweep_snapshots()
+    cfg = taint.config().get("backup")
+    cfg = cfg if isinstance(cfg, dict) else {}
+    name = "Backup encryption"
+    if not cfg.get("recovery"):
+        return [("WARN", name, "backups are not encrypted: a backup zip holds everything in the "
+                 "notes folder, private browsing included", "Run `keepfold backup setup`.")]
+    rows = [("PASS", name, "backups are encrypted to your recovery key", "")]
+    name = "Backup passphrase"
+    try:
+        days = (date.today() - date.fromisoformat(str(cfg.get("checked")))).days
+    except ValueError:
+        return [*rows, ("WARN", name, "never checked: nothing has shown the passphrase still "
+                        "opens your backups", "Run `keepfold backup check`.")]
+    return [*rows, ("PASS", name, f"last checked {days} days ago", "")]
+
+
 def _old_repo(root: Path) -> bool:
     """git is off but the vault still has a repo git can read: its remotes and history still
     matter for privacy, so those read-only checks still run."""

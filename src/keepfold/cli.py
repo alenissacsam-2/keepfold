@@ -19,10 +19,10 @@ from typing import Annotated
 
 import typer
 
+from keepfold import atomic, levels, planner, render, seams, taint, vault_format
 from keepfold import backup as backup_mod
 from keepfold import dashboard as dashboard_mod
 from keepfold import doctor as doctor_mod
-from keepfold import levels, planner, render, seams, taint, vault_format
 from keepfold import session as session_mod
 from keepfold._proc import NO_WINDOW, proxy_env
 from keepfold.catalog import Catalog, page_slug, resolve_or_inbox
@@ -549,6 +549,7 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
     try:
         root = _vault(vault, upgrade=False).root
         results += doctor_mod.check_business(root)  # first: a team vault denies the rest
+        results += doctor_mod.check_backups(root)
         results += [doctor_mod.check_onedrive(root), doctor_mod.check_vault_acl(root),
                     doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
@@ -2229,7 +2230,14 @@ def replay(dry_run: Annotated[bool, typer.Option(
     typer.echo(f"{changed} note(s) {'would change' if dry_run else 'updated'}")
 
 
-@app.command()
+backup_app = typer.Typer(invoke_without_command=True, help=(
+    "Zip the whole vault. After `keepfold backup setup`, every backup is encrypted."))
+app.add_typer(backup_app, name="backup")
+PassStdin = Annotated[bool, typer.Option("--passphrase-stdin", help=(
+    "Read the passphrase from one line of standard input (for scripts); never from an "
+    "argument or an environment variable."))]
+
+
 @_errors
 def backup(to: Annotated[Path | None, typer.Option(
                help="Folder for the zip, outside the vault; default ~/.keepfold/backups/<vault "
@@ -2238,7 +2246,6 @@ def backup(to: Annotated[Path | None, typer.Option(
                "Leave out private pages, pages under a private subject, their raw sources, "
                "browse/private, the browse store and .git (its history holds private pages).")),
            vault: VaultOpt = None) -> None:
-    """Zip the whole vault (with .git) to ~/.keepfold/backups/<vault id> or --to DIR."""
     v = _vault(vault)
     dest = backup_mod.backup(v.root, to, private=not no_private)
     typer.echo(f"{dest} ({dest.stat().st_size:,} bytes)")
@@ -2247,23 +2254,176 @@ def backup(to: Annotated[Path | None, typer.Option(
                    err=True)
 
 
+@backup_app.callback()
+@_errors
+def backup_cmd(ctx: typer.Context,
+               to: Annotated[Path | None, typer.Option(
+                   help="Folder for the backup, outside the vault; default ~/.keepfold/backups/"
+                        "<vault id>, or backup.folder in config.yaml.")] = None,
+               no_private: bool = typer.Option(False, "--no-private", help=(
+                   "Leave out private pages, pages under a private subject, their raw sources, "
+                   "browse/private, the browse store and .git (its history holds private "
+                   "pages).")),
+               vault: VaultOpt = None) -> None:
+    """Zip the whole vault (with .git) to ~/.keepfold/backups/<vault id> or --to DIR: a plain zip,
+    or, once `keepfold backup setup` has run, an encrypted keepfold-<time>-<reason>.zip.age that
+    age or rage can open too. Subcommands: setup, check, rekey, shred."""
+    if ctx.invoked_subcommand is None:
+        backup(to, no_private, vault)
+
+
+def _backup_secret(stdin: bool) -> tuple[str | None, str | None]:
+    """(passphrase, written recovery key) from a no-echo prompt or one stdin line: a line that is
+    a recovery key (AGE-SECRET-KEY-1...) is taken as one."""
+    from keepfold import backupkeys
+
+    line = backupkeys.prompt_passphrase(confirm=False, stdin=stdin)
+    return (None, line) if line.startswith("AGE-SECRET-KEY-1") else (line, None)
+
+
+@backup_app.command("setup")
+@_errors
+def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
+    """Make your backup recovery key and encrypt every backup from now on, the automatic ones
+    too (no prompt at backup time). Asks for a passphrase twice and prints the recovery key once."""
+    from keepfold import backupkeys
+
+    typer.echo("Choose a passphrase for your backups (at least 14 characters). If you lose it, "
+               "lose this computer and have not written down the recovery key, nobody, "
+               "Keepfold included, can open your backups.", err=True)
+    pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
+    root = _tomb_vault(vault)
+    _pub, secret = backupkeys.setup(pw, folder=backup_mod.base(root.root if root else None))
+    typer.echo("Backups are now encrypted. Your recovery key, shown this once:")
+    typer.echo(secret)
+    typer.echo("Write it down and keep it away from this computer. With it, or with your "
+               "passphrase, a backup opens on any computer (`keepfold restore FILE`, or "
+               "`age -d -i recovery-identity.age FILE`). If you lose the passphrase and the key "
+               "and this computer, nobody can open your backups.")
+
+
+@backup_app.command("check")
+@_errors
+def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
+    """Prove your passphrase still opens your recovery key (no restore needed)."""
+    from datetime import date
+
+    from keepfold import backupkeys
+
+    pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
+    root = _tomb_vault(vault)
+    if not backupkeys.check(pw, folder=backup_mod.base(root.root if root else None)):
+        raise VaultError("sealed_wrong_key", "That passphrase does not open your recovery key.")
+    today = date.today().isoformat()
+    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "checked": today}})
+    typer.echo("The passphrase opens your recovery key.")
+
+
+@backup_app.command("rekey")
+@_errors
+def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
+    """Change the backup passphrase and rewrite the header of every portable backup of this vault
+    to the new one (the data is copied unchanged). For when the old passphrase leaked. Copies of
+    an old backup made earlier, on a stick or in a cloud folder, still open with the old one."""
+    from keepfold import backupkeys
+    from keepfold.seal import X25519Recipient
+
+    v = _vault(vault)
+    if not taint.config().get("backup", {}).get("recovery"):
+        raise VaultError("invalid_argument", "Backups are not encrypted yet: run "
+                         "`keepfold backup setup` first.")
+    typer.echo("Current passphrase:", err=True)
+    old = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
+    typer.echo("New passphrase:", err=True)
+    new = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
+    where = backup_mod.base(v.root)
+    backupkeys.change_passphrase(old, new, folder=where)
+    sealed = (where / backupkeys.IDENTITY_FILE).read_bytes()
+    rec = X25519Recipient.parse(taint.config()["backup"]["recovery"])
+    ids = backupkeys.identities(old)  # this device's key, else the old passphrase
+    mine = backup_mod.folder(v.root)
+    done, failed = 0, []
+    for zp in backup_mod.zips(mine):
+        if zp.name.endswith(".age") and backup_mod._kid(zp) is None:
+            try:
+                backupkeys.rekey_header(zp, ids, rec, sealed)
+                done += 1
+            except VaultError:
+                failed.append(zp.name)
+    if mine.is_dir() and (mine / backupkeys.IDENTITY_FILE).exists():
+        atomic.replace(mine / backupkeys.IDENTITY_FILE, sealed)
+    typer.echo(f"New passphrase set. Rewrote {done} portable backup{'s' * (done != 1)}.")
+    if failed:
+        typer.echo(f"Could not rewrite: {', '.join(failed)}", err=True)
+        raise typer.Exit(1)
+
+
+@backup_app.command("shred")
+@_errors
+def backup_shred(before: Annotated[str, typer.Option(
+                     "--before", help="Shred every shreddable backup made before this date "
+                                      "(YYYY-MM-DD).")],
+                 vault: VaultOpt = None) -> None:
+    """Make old backups unreadable: shred the keys of shreddable backups (`backup.shreddable:
+    true` in config.yaml) made before a date. The files stay; Keepfold and anyone holding them can
+    no longer open them. Not erasure: a copy of keyring.age made before, or a portable backup,
+    still opens."""
+    from datetime import date
+
+    try:
+        day = date.fromisoformat(before)
+    except ValueError:
+        raise VaultError("invalid_argument", "--before takes a date, YYYY-MM-DD.") from None
+    got = backup_mod.shred_before(_vault(vault).root, day)
+    n = len(got["shredded"])
+    typer.echo(f"Shredded {n} backup key{'s' * (n != 1)} ({len(got['files'])} backup file"
+               f"{'s' * (len(got['files']) != 1)} made before {day} can no longer be opened).")
+    if got["skipped"]:
+        typer.echo(f"Warning: skipped {', '.join(got['skipped'])}: the key named in the file does "
+                   "not open it (damaged, forged, or another computer's), so nothing was shredded "
+                   "for it.", err=True)
+    if got["portable"]:
+        typer.echo(f"{len(got['portable'])} encrypted backup(s) carry their own key and cannot "
+                   f"be shredded; delete the file: {', '.join(got['portable'])}")
+    if got["plain"]:
+        typer.echo(f"{len(got['plain'])} plain zip(s) are not encrypted; delete them: "
+                   f"{', '.join(got['plain'])}")
+
+
 @app.command()
 @_errors
-def restore(zip_path: Annotated[Path, typer.Argument(metavar="ZIP", help="A backup zip.")],
+def restore(zip_path: Annotated[Path, typer.Argument(metavar="ZIP", help=(
+                "A backup: a zip, or an encrypted .zip.age."))],
             dest: Annotated[Path | None, typer.Argument(help=(
                 "A new or empty folder; default <vault>-restored-<time> beside the vault."))]
             = None,
+            passphrase_stdin: PassStdin = False,
             vault: VaultOpt = None) -> None:
-    """Unpack a backup zip into a new or empty folder, never over a vault; the restored vault
+    """Unpack a backup into a new or empty folder, never over a vault; the restored vault
     gets its own vault id, and what you forgot in the vault it is restored beside stays
-    forgotten."""
+    forgotten. An encrypted backup opens with this computer's recovery key; on another computer
+    it asks for the passphrase or the written recovery key."""
     if dest is None:
         root = _vault(vault).root
         dest = root.parent / f"{root.name}-restored-{datetime.now():%Y%m%d-%H%M}"
     beside = _tomb_vault(vault)  # its forget ledger (R17b); none on a device with no vault yet
     warned: list[str] = []
-    out = backup_mod.restore(zip_path, dest, ledger_from=beside.root if beside else None,
-                             warn=warned)
+    pw = rk = None
+    if passphrase_stdin:
+        pw, rk = _backup_secret(True)
+
+    def run() -> Path:
+        return backup_mod.restore(zip_path, dest, ledger_from=beside.root if beside else None,
+                                  warn=warned, passphrase=pw, recovery_key=rk)
+    try:
+        out = run()
+    except VaultError as e:
+        if passphrase_stdin or e.code not in ("sealed_no_key", "sealed_wrong_key"):
+            raise
+        typer.echo("This backup is encrypted. Type its passphrase, or your written recovery key.",
+                   err=True)
+        pw, rk = _backup_secret(False)
+        out = run()
     for line in warned:
         typer.echo(f"Warning: {line}", err=True)
     typer.echo(f"Restored to {out}. To use it, open the Keepfold app, Notes folder, Use this "

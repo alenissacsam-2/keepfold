@@ -1062,6 +1062,12 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
     except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
         _log_exc()
     try:
+        from keepfold import backup
+
+        backup.sweep_snapshots()  # R37: a crashed backup's plain database copies, a day old
+    except Exception:  # noqa: BLE001  (a leftover stays until the next start)
+        _log_exc()
+    try:
         news.start()  # a fresh install remembers this version, so it shows no What's new
     except Exception:  # noqa: BLE001  (an unwritable config only means no card; the app opens)
         _log_exc()
