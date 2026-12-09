@@ -429,8 +429,8 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
-    from keepfold_business import conn_ids
-    return [*routes(), *conn_ids.routes()], []
+    from keepfold_business import conn_ids, conn_sync
+    return [*routes(), *conn_ids.routes()], [conn_sync.job(root, cfg)]
 
 
 # ---- command line --------------------------------------------------------------------------------
