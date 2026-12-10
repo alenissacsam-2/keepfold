@@ -16,7 +16,7 @@ import conn_kit
 import pytest
 from conn_kit import Opener
 from gate_kit import build_world, sign_in_both
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from keepfold_business import audit, conn, egress
 from keepfold_business import store as storemod
@@ -609,6 +609,7 @@ def test_refs():
         assert conn.parse_ref(bad) is None
 
 
+@settings(deadline=None)  # a config check, not a timing test: load must not fail it
 @given(st.dictionaries(st.sampled_from([*COMMON_KEYS, "typo"]), st.one_of(
     st.integers(-5, 2000), st.booleans(), st.none(), st.sampled_from(["", "x", "api.fake.test"]))))
 def test_a_checked_config_is_always_safe_or_a_value_error(cfg):
@@ -621,6 +622,7 @@ def test_a_checked_config_is_always_safe_or_a_value_error(cfg):
     assert all(not isinstance(v, bool) for k, v in out.items() if k in conn.COMMON)
 
 
+@settings(deadline=None)
 @given(st.text(max_size=300), st.integers(0, 50))
 def test_clean_makes_an_upstream_string_safe(s, cap):
     out = conn.clean(s, cap)
