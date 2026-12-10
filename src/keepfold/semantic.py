@@ -68,6 +68,7 @@ from keepfold.index import (
     Index,
     _one_line,
     aliases,
+    fts_excluded,
     han_terms,
 )
 from keepfold.textnorm import (
@@ -1948,6 +1949,9 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
           keep=None) -> list[dict]:
     if not seams.allowed(index.vault.root, "read"):
         return []
+    if match := fts_excluded(query):  # RR-33: a -word drops every page holding it, graph pages too
+        gone = set(index.fts_ids(match))
+        keep = lambda i, k=keep: i not in gone and (k is None or k(i))  # noqa: E731
     fu = fusion(embed)
     floor = fu.floor
     kw = raw_kw = _keyword(index, query)

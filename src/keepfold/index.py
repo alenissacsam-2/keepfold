@@ -195,6 +195,17 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     return q if _fts_ok(q) else literal
 
 
+def fts_excluded(text: str) -> str:
+    """The MATCH string of the leading -words of `text` (the ones `fts_query(syntax=True)` leaves
+    out), '' if none or if no positive term is left (that query falls back to its plain words)."""
+    text = normalize_for_search(text or "")
+    if "-" not in text:
+        return ""
+    found = _SYNTAX.findall(text)
+    neg = _once([f'"{e}"' for _, e, _ in found if e])
+    return " OR ".join(neg) if neg and any(not e for _, e, _ in found) else ""
+
+
 @functools.lru_cache(maxsize=256)
 def _fts_ok(match: str) -> bool:
     """Does FTS5 parse `match`? Checked on an empty in-memory table."""

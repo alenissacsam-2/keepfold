@@ -131,3 +131,11 @@ def test_find_untouched(tmp_path, monkeypatch):
     graph.fill(Index(Vault(root), Catalog.load(Vault(root)))._store)
     monkeypatch.setattr(graph, "ensure", lambda store: pytest.fail("find touched the graph"))
     assert k.keepfold_find("cousin settled") == empty
+
+
+def test_minus_word_drops_linked_and_entity_pages(tmp_path):
+    pages = {"a": A, "l": "Notes on the zebra crossing.", "b": B + " Zebra mascot."} | FILL
+    ix = make(tmp_path, pages, a={"related": ["l"]})
+    got = by_id(rec(ix))
+    assert got["l"]["match"] == "linked" and got["b"]["via"] == "a (entity)"
+    assert not {"l", "b"} & by_id(rec(ix, Q + " -zebra")).keys()
