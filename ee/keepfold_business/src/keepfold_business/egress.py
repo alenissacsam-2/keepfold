@@ -61,6 +61,16 @@ REGISTRY: tuple[Egress, ...] = (
            "files, collaborators and members; never a member's name, query or token",
            "only while a github connector is enabled and has its App key; under zero_egress only "
            "when team.yaml names the connector, or for a private-network GHES host"),
+    Egress("egress.py", "a HashiCorp Vault Transit endpoint (`backup_kms` in team.yaml)",
+           "POST encrypt and decrypt requests with the Vault token: a 32-byte backup file key "
+           "and its context, never page text",
+           "only when a sealed backup or restore needs its key; under zero_egress only a "
+           "private-network Vault"),
+    Egress("egress.py", "AWS KMS (kms.<region>.amazonaws.com, or the VPC endpoint in `backup_kms`)",
+           "SigV4-signed POST Encrypt and Decrypt requests: a 32-byte backup file key and its "
+           "context, never page text",
+           "only when a sealed backup or restore needs its key; under zero_egress only through a "
+           "private endpoint"),
 )
 
 MAX_BYTES = 1_000_000
