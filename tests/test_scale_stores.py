@@ -199,8 +199,9 @@ def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
         assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).is_file(), (
             f"the job ended after {time.monotonic() - t0:.1f} s but {sites.DAYS} was not renamed: "
             f"job {app.jobs.view()}; lines {app.jobs.cur.lines}; stamp marker {failed}; "
-            "the cause is in the job lines or the stamp marker: a stopped step (vault.move or vault.remove hit a file another program "
-            "holds open), or the vault lock was busy past ensure's 5 s wait")
+            "the cause is in the job lines or the stamp marker: a stopped step (vault.move or "
+            "vault.remove hit a file another program holds open), or the vault lock was busy past "
+            "ensure's 5 s wait")
         assert sites.load_days(Vault(root))[0] == DAYS
     finally:
         app.stop.set()
