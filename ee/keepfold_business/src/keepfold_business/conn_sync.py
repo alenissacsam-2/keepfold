@@ -3,6 +3,9 @@
 One server job, `conn.sync`, ticks every 30 s and visits each enabled connector with a 20 s budget,
 so a slow one never starves the rest. A connector's turn runs the passes that are due:
 
+- members (X1, a kind with a `members` hook; each ACL pass, before it): the flat group closure,
+  written whole or not at all. A failed call keeps the old closure; one no successful call has
+  confirmed for `stale_after` is emptied (`members:verified_at`), so every group grant hides;
 - ACL (default every 10 min): list every scope (a complete listing or an error: scopes that are
   missing go, and their items with them), then re-verify each scope whose `verified_at` is older
   than the interval, oldest first. An ACL is replaced whole or not at all (D6 rule 2);
@@ -24,7 +27,9 @@ A connector never sees a network library: `_Http` binds `egress.fetch_raw` to it
 credential (read from the credential store for this turn only) and the run budget, and turns every
 status into a typed error. 404 and 410 raise `NotFound` (gone upstream), so a connector need not
 remember to. A connector may define `auth(secret, http) -> {header: value}` (a token exchange);
-without it the credential is sent as `Authorization: Bearer <secret>`.
+without it the credential is sent as `Authorization: Bearer <secret>`. A kind may also define
+`limited(status, body)` (X2: a rate limit said in a 200, 400 or 403 body), and a call may pass
+`auth=False` (X3: no auth header, for a pre-authenticated URL that is itself a secret).
 
 `connector.sync` audit records hold counts and one reason word, never a name, title or error text.
 A run row with `finished` NULL (a crash) forces its pass to run again from the stored cursor."""
@@ -37,6 +42,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from itertools import islice
 
 from keepfold import credstore
 from keepfold.vault import VaultError
@@ -55,6 +61,8 @@ BACKOFF_BASE, BACKOFF_CAP = 30, 30 * 60  # seconds
 PAUSE_CAP = timedelta(hours=1)  # a longer pause from the upstream is cut: it never freezes a sync
 PAUSE_DEFAULT = timedelta(seconds=60)
 HEAL = 200  # items a reconcile fetches that the store lacks, per scope
+LIMITED_BYTES = 4096  # what a kind's `limited` hook may read of an answer
+MEMBERS_MAX = 500_000  # (group, user) pairs `members` may return; more fails, never truncates
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 # connector id -> (its updated_at, earliest time anything is due): idle ticks open no store
@@ -140,10 +148,15 @@ class _Http:
         self.run, self.hosts, self.fetch = run, hosts, fetch
         self.zero_egress, self.private = zero_egress, private
         self.auth: dict[str, str] = {}
+        self.limited: Callable[[int, bytes], bool] | None = None  # the kind's X2 hook
         self.limit_until: datetime | None = None  # the upstream said "none left" on a good answer
 
     def __call__(self, url: str, *, method: str = "GET", headers: dict | None = None,
-                 body: bytes | None = None) -> tuple[int, dict[str, str], bytes]:
+                 body: bytes | None = None,
+                 auth: bool = True) -> tuple[int, dict[str, str], bytes]:
+        """`auth=False` (X3) sends none of the kind's auth headers: for a pre-authenticated URL on
+        another host. Such a URL is a bearer secret and is never logged, stored or put in an error
+        (an `EgressError` is a reason word; nothing here formats `url`)."""
         run, now = self.run, self.run.clock()
         run.check()
         if self.limit_until and now < self.limit_until:
@@ -153,13 +166,14 @@ class _Http:
         run.requests += 1
         try:
             status, h, raw = self.fetch(url, hosts=self.hosts, method=method,
-                                        headers={**(headers or {}), **self.auth}, body=body,
-                                        max_bytes=ANSWER_MAX, zero_egress=self.zero_egress,
-                                        private=self.private)
+                                        headers={**(headers or {}), **(self.auth if auth else {})},
+                                        body=body, max_bytes=ANSWER_MAX,
+                                        zero_egress=self.zero_egress, private=self.private)
         except net.EgressError as e:
             raise Transient(str(e.args[0]).lower() if e.args else "network") from None
         left = h.get("x-ratelimit-remaining")
-        if status == 429 or (status == 403 and ("retry-after" in h or left == "0")):
+        if status == 429 or (status == 403 and ("retry-after" in h or left == "0")) \
+                or self._limited(status, raw):  # X2: a limit said in the body
             raise RateLimited(self._until(h, now))
         if left == "0" and status < 300:  # a good answer, but the next one would be refused
             self.limit_until = self._until(h, now)
@@ -172,6 +186,16 @@ class _Http:
         if status != 304 and not 200 <= status < 300:
             raise Denied("rejected")
         return status, h, raw
+
+    def _limited(self, status: int, raw: bytes) -> bool:
+        """The kind's `limited(status, body)` hook (X2) on a 200, 400 or 403: its first 4 KB, never
+        logged. A hook that fails says "not limited": the answer is then typed as usual."""
+        if self.limited is None or status not in (200, 400, 403):
+            return False
+        try:
+            return self.limited(status, raw[:LIMITED_BYTES]) is True
+        except Exception:  # noqa: BLE001  a hook bug must not turn a plain Denied into a crash
+            return False
 
     @staticmethod
     def _until(h: dict, now: datetime) -> datetime:
@@ -203,6 +227,26 @@ def _at(st: ConnStore, key: str) -> datetime | None:
         return None
 
 
+def _expire(st: ConnStore, s: conn.Settings, now: datetime) -> datetime | None:
+    """X1 fail-closed: a group closure no successful `members` call has confirmed for `stale_after`
+    is emptied (every group grant hides; direct `u:` grants stay). Runs at the top of every turn,
+    and again at its end, whatever else is due, paused or failing. Returns when the stamp next
+    expires (a wake time), or None when there is no live stamp (no kind with `members` ever ran)."""
+    t = _at(st, "members:verified_at")
+    if t is None:
+        return None
+    if t + s.stale_after > now:
+        return t + s.stale_after
+    with st.batch():  # the empty closure and the cleared stamp land together
+        st.set_members([])
+        st.set_cursor("members:verified_at", "", 0)
+    return None
+
+
+def _sooner(t: datetime, other: datetime | None) -> datetime:
+    return min(t, other) if other else t
+
+
 def _plan(st: ConnStore, s: conn.Settings, now: datetime, forced: set[str]):
     """What is due now, and when the next thing is. A pass that crashed is forced due."""
     def when(key, every, kind):
@@ -213,18 +257,21 @@ def _plan(st: ConnStore, s: conn.Settings, now: datetime, forced: set[str]):
     times = {"changes": when("pass:changes", s.changes_every, "changes"),
              "scopes": when("pass:scopes", s.acl_every, "acl"),
              "identities": when("pass:identities", s.identities_every, "identities")}
+    if st.get_cursor("members:on") == "1":  # a kind with a `members` hook: its retry is due too
+        times["members"] = when("members:verified_at", s.acl_every, "members")
     acl = {x["ext"]: (datetime.fromisoformat(x["verified_at"]) + s.acl_every
                       if x["verified_at"] else EPOCH) for x in live}
     rec = {x["ext"]: when(f"rec:{x['ext']}", s.reconcile_every, "") for x in live}
     every = [*times.values(), *acl.values(), *rec.values()]
     due = {"changes": times["changes"] <= now, "scopes": times["scopes"] <= now,
            "identities": times["identities"] <= now,
+           "members": "members" in times and times["members"] <= now,
            "acl": sorted((e for e, t in acl.items() if t <= now), key=lambda e: (
                acl[e], e)),
            "reconcile": sorted((e for e, t in rec.items() if t <= now), key=lambda e: (
                rec[e], e))}
     due["any"] = bool(due["changes"] or due["scopes"] or due["identities"] or due["acl"]
-                      or due["reconcile"])
+                      or due["reconcile"] or due["members"])
     return due, min((t for t in every if t > now), default=now + timedelta(minutes=5))
 
 
@@ -262,6 +309,26 @@ def _scopes_pass(run: _Run, c, r: int) -> None:
     run.n["scopes_gone"] += gone
     run.n["deleted"] += max(before - st.item_count(), 0)
     st.set_cursor("pass:scopes", stamp(run.clock()), r)
+
+
+def _members_pass(run: _Run, c, r: int) -> None:
+    """X1: the kind's flat group closure, whole or not at all. Any failure (an error, a malformed
+    or oversize answer, a budget stop) writes nothing and does not stamp, so the old closure stands
+    until `stale_after` and `_expire` then empties it. A pair set is never trimmed to fit."""
+    t0 = run.clock()  # the answer is at least this old: the stamp must not claim better
+    try:
+        got = list(islice(c.members(run.http), MEMBERS_MAX + 1))
+        if not all(isinstance(p, (tuple, list)) and len(p) == 2
+                   and all(isinstance(x, str) for x in p) for p in got):
+            raise TypeError  # exact pairs of strings: no `None` or `5` becoming an ext
+        pairs = {(conn.principal(run.cid, "g", g), conn.principal(run.cid, "u", u)) for g, u in got}
+    except (ValueError, TypeError):  # not a pair of valid exts: the closure is unusable
+        raise SyncError("bad_members") from None
+    if len(got) > MEMBERS_MAX:
+        raise SyncError("too_many_members")
+    with run.st.batch():
+        run.st.set_members(pairs)
+        run.st.set_cursor("members:verified_at", stamp(t0), r)
 
 
 def _acl_pass(run: _Run, c, r: int) -> None:
@@ -430,31 +497,44 @@ def sync_connector(root, tst: Store, row: dict, *, zero_egress: bool = True,
 
 def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, private, turn_s):
     cid, now = row["id"], clock()
+    exp = _expire(st, s, now)  # first: a pause, backoff or missing credential never stretches it
     held = _at(st, "sync:next_at")
     if held and now < held:
-        _WAKE[str(root), cid] = (row["updated_at"], held)
+        _WAKE[str(root), cid] = (row["updated_at"], _sooner(held, exp))
         return None
     crashed = st.unfinished_runs()  # a crash left these open: their passes are forced due
     due, wake = _plan(st, s, now, {k for _, k in crashed})
     if not due["any"]:
-        _WAKE[str(root), cid] = (row["updated_at"], wake)
+        _WAKE[str(root), cid] = (row["updated_at"], _sooner(wake, exp))
         return None
     try:
         secret = credstore.get(conn.cred_name(cid))
     except VaultError:
         secret = None
     if secret is None:  # no credential (or a store that will not answer): sync nothing
-        _WAKE[str(root), cid] = (row["updated_at"], now + timedelta(seconds=60))
+        _WAKE[str(root), cid] = (row["updated_at"], _sooner(now + timedelta(seconds=60), exp))
         return None
     for r, _ in crashed:
         st.end_run(r, False, {"crashed": 1})
     run = _Run(root, cid, st, s, clock, mono, turn_s, tst.conn_suppress_list(cid))
-    word, failed, pause = "", False, None
+    word, failed, pause, member_err = "", False, None, None
     try:
         c = kind.make({**row["config"], "cid": cid})  # a kind names its principals by it
         hosts = tuple(conn.check_host(h) for h in c.hosts())
         run.http = _Http(run, hosts, fetch or net.fetch_raw, zero_egress, private)
         run.http.auth = _auth(c, secret, run.http)
+        run.http.limited = getattr(c, "limited", None)
+        if callable(getattr(c, "members", None)):  # X1: before the ACL pass (it may use the budget)
+            on = st.get_cursor("members:on") == "1"
+            if not on:
+                st.set_cursor("members:on", "1", 0)
+            if not on or due["members"] or due["scopes"]:
+                try:
+                    _pass(run, "members", lambda r: _members_pass(run, c, r))
+                except RateLimited:
+                    raise
+                except Exception as e:  # incl. Stop: a closure too big for one turn must back off,
+                    member_err = e  # not retry every tick; the old one stands, direct grants verify
         if due["scopes"] or due["acl"]:
             if due["scopes"]:
                 _pass(run, "scopes", lambda r: _scopes_pass(run, c, r))
@@ -465,8 +545,10 @@ def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, pri
             _pass(run, "identities", lambda r: _identities_pass(run, c, tst, r))
         if due["reconcile"]:
             _pass(run, "reconcile", lambda r: _reconcile_pass(run, c, r, due["reconcile"]))
+        if member_err:  # after the other passes: it backs the connector off, it does not block them
+            raise member_err
     except Stop as e:
-        word = e.reason
+        word, failed = e.reason, member_err is not None  # a failed members call still backs off
     except RateLimited as e:
         word, pause = e.reason, e.until
     except Exception as e:  # a connector bug or hostile answer must not stop the other connectors
@@ -512,7 +594,7 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
                 st.set_cursor(name, v, 0)
         st.prune()  # the 30-day gone memory and old runs, so neither table only grows
     if pause:
-        _WAKE[str(root), cid] = (row["updated_at"], pause)
+        _WAKE[str(root), cid] = (row["updated_at"], _sooner(pause, _expire(st, s, clock())))
     else:
         _WAKE.pop((str(root), cid), None)
     c = st.counts(s.stale_after)

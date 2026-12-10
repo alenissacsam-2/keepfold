@@ -23,10 +23,11 @@ import re
 import shutil
 import sys
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import NamedTuple, Protocol
 
 from starlette.routing import Route
@@ -91,7 +92,10 @@ class Http(Protocol):
     connector's hosts, credential, rate limiter and run budget (built by the sync job)."""
 
     def __call__(self, url: str, *, method: str = "GET", headers: dict | None = None,
-                 body: bytes | None = None) -> tuple[int, dict[str, str], bytes]: ...
+                 body: bytes | None = None,
+                 auth: bool = True) -> tuple[int, dict[str, str], bytes]: ...
+    # auth=False: send none of the kind's auth headers (X3: a pre-authenticated download URL, so
+    # the token never goes to another host). The URL is then a bearer secret: never log or store it.
 
 
 class Connector(Protocol):
@@ -105,6 +109,14 @@ class Connector(Protocol):
     def acl(self, http: Http, scope: str, etag: str | None) -> Acl: ...  # whole, or raise
     def keys(self, http: Http, scope: str) -> list[str]: ...  # the reconcile listing
     def identities(self, http: Http) -> list[tuple[str, str, str]]: ...  # (ext id, how, value)
+
+    # Optional hooks (a kind without one behaves as before; conn_sync looks them up with getattr):
+    #   auth(secret, http) -> {header: value}   a token exchange; default `Authorization: Bearer`
+    #   members(http) -> [(group ext, user ext)]  X1: the group closure, FLAT (nested groups
+    #       expanded to users), whole or raise. Run each ACL pass; the framework builds the
+    #       principals. A failure keeps the old closure until `stale_after`, then it is emptied.
+    #   limited(status, body) -> bool            X2: True when a 200, 400 or 403 answer (body: its
+    #       first 4 KB, bytes) is a rate limit; the framework raises RateLimited. Never log it.
 
 
 # ---- ids, refs, principals, untrusted strings ----------------------------------------------------
@@ -227,6 +239,8 @@ def check_config(kind: str, config) -> dict:
             if not isinstance(config[key], bool):
                 raise ValueError(f"{key} must be true or false")
             out[key] = config[key]
+    for key, v in k.defaults.items():  # stored, so sync and the read side see one value (X6)
+        out.setdefault(key, v)
     s = settings(out)
     if s.acl_every >= s.stale_after:  # else every item would hide between two ACL passes
         raise ValueError("acl_every_minutes must be less than stale_after_minutes")
@@ -270,16 +284,27 @@ def check_audience(st: Store, raw) -> list[str]:
 class Kind(NamedTuple):
     check: Callable[[dict], dict]  # the kind's own non-secret keys: cleaned, or ValueError
     make: Callable[[dict], Connector]  # a connector from a checked config
+    defaults: Mapping[str, int] = MappingProxyType({})  # X6: COMMON keys this kind defaults
 
 
 KINDS: dict[str, Kind] = {}
 KIND_MODULES = ("conn_github",)  # imported on first need; each calls `register`
 
 
-def register(name: str, check: Callable[[dict], dict], make: Callable[[dict], Connector]) -> None:
+def register(name: str, check: Callable[[dict], dict], make: Callable[[dict], Connector], *,
+             defaults: Mapping[str, int] | None = None) -> None:
+    """`defaults`: COMMON keys whose default differs for this kind (X6: a kind with no deletion
+    feed reconciles hourly). Range-checked here, so a bad row fails at import, never at runtime."""
     if not KIND_RE.fullmatch(name):
         raise ValueError("a kind name is a short lowercase word")
-    KINDS[name] = Kind(check, make)
+    d = dict(defaults or {})
+    for key, v in d.items():
+        if key not in COMMON:
+            raise ValueError("defaults name a common setting")
+        _int(key, v, COMMON[key][1], COMMON[key][2])
+    if (s := settings(d)).acl_every >= s.stale_after:
+        raise ValueError("acl_every_minutes must be less than stale_after_minutes")
+    KINDS[name] = Kind(check, make, MappingProxyType(d))
 
 
 def find_kind(name) -> Kind | None:
