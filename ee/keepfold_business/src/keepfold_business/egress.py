@@ -139,6 +139,15 @@ REGISTRY: tuple[Egress, ...] = (
            "key, when set); never a member's name, query or token",
            "only while a jira connector is enabled and has its credential; under zero_egress only "
            "when team.yaml names the connector"),
+    Egress("egress.py", "Microsoft Entra ID (login.microsoftonline.com, or the `authority` an "
+           "admin named) and Microsoft Graph (graph.microsoft.com, or the `graph_host` named) for "
+           "a `teams` connector",
+           "token requests signed with the app certificate's key (tenant and client id), then "
+           "read-only GET requests with the short-lived token: teams, channels, who is in them, "
+           "channel messages and replies (never a chat), and users with their verified-domain "
+           "emails; never a member's name, query or token",
+           "only while a teams connector is enabled and has its certificate key; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

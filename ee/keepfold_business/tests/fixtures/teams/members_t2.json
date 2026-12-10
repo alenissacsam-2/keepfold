@@ -1,0 +1,5 @@
+{
+  "value": [
+    {"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": ["owner"], "userId": "10000000-0000-4000-8000-000000000003", "tenantId": "11111111-2222-4333-8444-555555555555"}
+  ]
+}

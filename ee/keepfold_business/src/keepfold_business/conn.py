@@ -295,6 +295,7 @@ KIND_MODULES = (  # imported on first need; each module calls `register`
     "conn_gdrive",
     "conn_confluence",
     "conn_jira",
+    "conn_teams",
 )
 
 
