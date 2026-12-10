@@ -50,6 +50,8 @@ Changelog = "https://github.com/alenissacsam-2/keepfold/releases"
 [project.optional-dependencies]
 # voice memos: local transcription, installed only by `keepfold model download --voice`
 voice = ["faster-whisper==1.2.1"]
+# fast vector index above the exact-search limit, installed only by `keepfold model download --ann`
+ann = ["usearch==2.26.6"]
 
 [project.scripts]
 keepfold = "keepfold.taint:main"

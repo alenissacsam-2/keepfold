@@ -43,6 +43,7 @@ class FakeTier:
 def no_tiers(monkeypatch):
     monkeypatch.setattr(ann, "_TIERS", {})
     monkeypatch.setattr(ann, "_WHY", {})
+    monkeypatch.setattr(ann, "_AUTO", False)  # no USearch tier from an installed package
 
 
 def embed(texts):
@@ -233,3 +234,73 @@ def test_doctor_says_when_a_big_store_runs_exact(idx, monkeypatch):
     assert rows_of(root)[0][2] == ann.MISSING
     tier.is_ready = True
     assert rows_of(root) == []
+
+
+# ---- a failing tier does not stop a forget -----------------------------------------------------
+
+def test_every_drop_runs_then_the_first_error_is_raised(root):
+    d = root / ".keepfold" / "vectors"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"vectors-{ann.APPROX}{ann.SUFFIX}"
+    f.write_bytes(b"page vectors")
+
+    class Boom(FakeTier):
+        def drop(self, root):
+            super().drop(root)
+            raise RuntimeError(self.name)
+
+    a, b, c = Boom(), Boom(), FakeTier()
+    a.name, b.name = "first", "second"
+    ann._TIERS.update(a=a, b=b, c=c)
+    with pytest.raises(RuntimeError, match="first"):
+        ann.drop(root)
+    assert a.dropped == b.dropped == c.dropped == [root] and not f.exists()
+
+
+def test_a_forget_finishes_when_a_tier_fails(root, monkeypatch):
+    from keepfold import foldcache
+
+    class Boom(FakeTier):
+        def drop(self, root):
+            raise RuntimeError("tier")
+
+    ann.register(ann.APPROX, Boom())
+    ran = []
+    monkeypatch.setattr(foldcache, "drop", lambda v: ran.append(v))
+    note(root, "notes/zz-gone.md", "id: zz-gone\ntitle: Gone\n", "# Gone\n\nbody")
+    with pytest.raises(RuntimeError, match="tier"):
+        forget.forget(Vault(root), "zz-gone")
+    assert ran  # the fold checkpoints were still dropped
+
+
+def test_without_the_package_the_add_on_is_not_registered(monkeypatch):
+    import importlib.util
+
+    monkeypatch.setattr(ann, "_AUTO", True)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None)
+    assert ann._tier() is None and ann.APPROX not in ann._TIERS
+
+
+def test_model_download_ann_installs_the_pin_then_builds(home, monkeypatch):
+    """`keepfold model download --ann` is the one path that installs usearch (uv pip, pinned,
+    into this Python); faked here. A missing uv is a plain sentence, not a traceback."""
+    import sys
+
+    from typer.testing import CliRunner
+
+    from keepfold import ann_usearch, update
+    from keepfold.cli import app
+
+    ran, built = [], []
+    monkeypatch.setattr(ann_usearch, "available", lambda: False)
+    monkeypatch.setattr(update, "install_dir", lambda: None)
+    monkeypatch.setattr(ann_usearch.shutil, "which", lambda name: "uv")
+    monkeypatch.setattr(ann_usearch.subprocess, "run", lambda cmd, **k: ran.append(cmd))
+    monkeypatch.setattr(ann_usearch, "build_all", lambda root, say=print: built.append(root) or 1)
+    r = CliRunner().invoke(app, ["model", "download", "--ann", "--vault", str(home)])
+    assert r.exit_code == 0, r.output
+    assert ran == [["uv", "pip", "install", "--python", sys.executable, ann_usearch.PIN]]
+    assert built
+    monkeypatch.setattr(ann_usearch.shutil, "which", lambda name: None)
+    r = CliRunner().invoke(app, ["model", "download", "--ann", "--vault", str(home)])
+    assert r.exit_code == 1 and "uv is not on PATH" in r.output

@@ -158,6 +158,15 @@ def click_voice(e, monkeypatch):
         voice_memos.install(say=lambda s: None)
 
 
+def click_ann(e, monkeypatch):
+    from keepfold import ann_usearch
+    monkeypatch.setattr(ann_usearch, "available", lambda: False)
+    monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: cmd)
+    monkeypatch.setattr(update, "install_dir", lambda: None)
+    with pytest.raises(OSError):  # `keepfold model download --ann`: uv pip install usearch
+        ann_usearch.install(say=lambda s: None)
+
+
 def click_semantic(e, monkeypatch):
     monkeypatch.setattr(time, "sleep", lambda s: None)  # fastembed's retries wait 3, 9 and 27 s
     with pytest.raises(Exception):  # noqa: B017  (Download search model: fastembed's own error)
@@ -186,6 +195,7 @@ SWITCHES = {
     "webfetch.py": (web_off, web_on),
     "app/wizard.py": (no_click, click_wizard),
     "voice_memos.py": (no_click, click_voice),
+    "ann_usearch.py": (no_click, click_ann),
     "semantic.py": (no_click, click_semantic),
     "cli.py": (no_click, click_cli),
     "app/targets.py": (no_click, click_targets),
@@ -193,6 +203,7 @@ SWITCHES = {
 WANT = {"update.py": "api.github.com", "cloudllm.py": "api.openai.com",
         "webfetch.py": "example.com",
         "app/wizard.py": "registry.ollama.ai", "voice_memos.py": "pip install",
+        "ann_usearch.py": "pip install",
         "semantic.py": "huggingface.co",
         "cli.py": "marketplace add", "app/targets.py": "marketplace add"}
 

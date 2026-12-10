@@ -966,8 +966,10 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     from keepfold import ann, foldcache, quarantine, semantic
     from keepfold.events import EventLog
 
-    ann.drop(vault.root)  # approximate-tier index files hold page vectors: deleted
-    foldcache.drop(vault)  # the fold checkpoints hold question text: deleted, rebuilt by a refold
+    try:
+        ann.drop(vault.root)  # approximate-tier index files hold page vectors: deleted
+    finally:  # a failing tier must not skip the rest of the forget
+        foldcache.drop(vault)  # the fold checkpoints hold question text: deleted, rebuilt
     # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
     # them instead of redacting a big log again
     EventLog(vault).settle()
