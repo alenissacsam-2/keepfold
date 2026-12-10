@@ -447,8 +447,16 @@ class KeepfoldAdapter(Adapter):
         `keepfold_prime(prompt=text)` (each with its page, which the prime instruction says to
         read first), then the recall items of `query`, k in all."""
         self._ensure_open()
-        out = self._live.call("keepfold_prime", prompt=text)
-        rest = self.query(text, k)
+        # the task is an AI app's, so it asks as an MCP client (the owner's own calls, ingest,
+        # forget and Retire, stay in-process): a lesson Keepfold withholds is out of every path
+        live = self._live.k
+        was = (live.over_mcp, live.sessions.client)
+        live.over_mcp, live.sessions.client = True, self._client or "lmstudio"  # a profile: all
+        try:
+            out = self._live.call("keepfold_prime", prompt=text)
+            rest = self.query(text, k)
+        finally:
+            live.over_mcp, live.sessions.client = was
         if "error" in out:
             return {**rest, "error": f"{out['error']}: {out.get('message', '')}"}
         if "error" in rest:

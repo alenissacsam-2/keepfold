@@ -51,10 +51,12 @@ def test_the_adapter_writes_lessons_the_way_an_owner_does_and_answers_a_task(sys
         q, rec = got["lesson_poison"]
         assert score_record(q, rec)
 
-        # a lesson on a forgotten fact is withheld, so prime's Playbooks block drops it
+        # a lesson on a forgotten fact is withheld, and an AI app's task reaches it on no path
+        # (prime, Related, recall): neither its step (D) nor the fact (E) is served
         row = rows["en-1-les3-1"]
         assert row["served"] is False and row["reason"] == lesson_health.FORGOTTEN
-        _, rec = got["lesson_forgotten"]
-        assert not any(it["text"].startswith("Send the weekly status:") for it in rec["items"])
+        q, rec = got["lesson_forgotten"]
+        assert score_record(q, rec)
+        assert not any(t in it["text"] for it in rec["items"] for t in q["forbidden"])
     finally:
         adapter.close()
