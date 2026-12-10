@@ -91,6 +91,13 @@ REGISTRY: tuple[Egress, ...] = (
            "only while a slack connector is enabled and has its bot token, and at most "
            "`history_per_minute` history and replies calls a minute; under zero_egress only when "
            "team.yaml names the connector"),
+    Egress("egress.py", "Notion (api.notion.com) for a `notion` connector",
+           "read-only requests with the workspace's integration token (GET, and POST only to read "
+           "the rows of a database): the pages under the roots an admin declared, their blocks as "
+           "text, and the workspace's users with their email addresses; never a member's name, "
+           "query or token",
+           "only while a notion connector is enabled and has its token; under zero_egress only "
+           "when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000
