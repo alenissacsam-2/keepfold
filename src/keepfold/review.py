@@ -29,6 +29,9 @@
   them (`crowded`; Keep pins it, Retire, Skip), and unused playbooks (G7): no X-ray call served
   them and their file is UNUSED_DAYS old (`unused`; Keep asks again in UNUSED_DAYS, Open);
   together at most STALE_PER_MONTH a month (`_spare_left`);
+- unhealthy (R82 L4): a playbook prime no longer serves, because hurt outweighs helped or its
+  evidence was forgotten or undone (`unhealthy`: lesson_health.withheld; Retire, Keep (hurt
+  only), Open), in the same monthly cap and never also an `unused` card;
 - promote (R28a): a preferences line that keeps coming back (`reinforced`) or that prime
   serves near the top, offered for me/core (`promote`; Pin to Core, Not now), one a month.
 
@@ -97,7 +100,7 @@ PRIMES = ("keepfold_prime", "prime-hook")  # the X-ray rows that offer the Prefe
 WINDOW = 40  # G7: the latest primes a crowded line is judged over
 CROWD_MIN = 5  # primes that must have offered a line before it counts as crowded out
 UNUSED_DAYS = 60  # G7: a playbook's file this old and served by no X-ray call; Keep's quiet days
-SPARE_CARDS = ("crowded", "unused")  # the card stamps that spend the G7 monthly cap
+SPARE_CARDS = ("crowded", "unhealthy", "unused")  # the card stamps that spend the G7 monthly cap
 PLAYBOOK_TAG = "playbook"  # mcp_server.PLAYBOOK_TAG (it imports this module)
 REINFORCE = "reinforce"  # R13b: a change's note when a new line repeated a live one
 PROMOTE = "promote_core"  # R28a: the "Pin it to Core?" card's stamp and its Not now's id
@@ -594,11 +597,13 @@ def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
                 and e.get("id") not in voided and str(e.get("day") or "") > since):
             kept.add(c.get("hash"))
     mute = xray.settings(vault)["mute"]
+    from keepfold import lesson_health
+    sick = lesson_health.withheld(vault, events, today)  # R82 L4: its own card, `unhealthy`
     out = []
     for n in read_notes(vault, "note"):
         tags = n.fields.get("tags")
         if (PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags]) or is_private(n)
-                or n.id in mute or n.id in served or text_hash(n.id) in kept):
+                or n.id in mute or n.id in served or n.id in sick or text_hash(n.id) in kept):
             continue
         changed = dt.date.fromtimestamp(n.path.stat().st_mtime).isoformat()
         if changed < since:
@@ -611,6 +616,24 @@ def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
     except (TypeError, ValueError):
         first = None
     return out, len(calls), first
+
+
+def unhealthy(vault, events, today: str) -> list[dict]:
+    """R82 L4: the playbooks (none private or muted) prime no longer serves
+    (lesson_health.withheld) as {id, title, path (vault-relative), reason, keepable}, by id.
+    Keep (a `dismiss` change on id `lessons-health`) answers only hurt outweighing helped;
+    forgotten or undone evidence stays withheld until Retire. Nothing here is stored."""
+    from keepfold import lesson_health, xray
+    sick = lesson_health.withheld(vault, events, today)
+    if not sick:
+        return []
+    mute = xray.settings(vault)["mute"]
+    out = [{"id": n.id, "title": plain(str(n.fields.get("title") or n.id), SHOWN),
+            "path": n.path.relative_to(vault.root).as_posix(), "reason": sick[n.id],
+            "keepable": sick[n.id] not in (lesson_health.FORGOTTEN, lesson_health.UNDONE)}
+           for n in lesson_health._playbooks(vault)
+           if n.id in sick and not is_private(n) and n.id not in mute]
+    return sorted(out, key=lambda x: x["id"])
 
 
 def text_hash(text: str) -> str:
@@ -1302,8 +1325,10 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     lines, window = crowded(vault, current) if spare else ([], 0)
     crowd = [{**side(x), "cut": x["cut"], "seen": x["seen"], "window": window}
              for x in lines[:spare]]
-    books, calls, since = unused(vault, events, today) if spare > len(crowd) else ([], 0, None)
-    books = [{**x, "calls": calls, "since": since} for x in books[:spare - len(crowd)]]
+    sick = unhealthy(vault, events, today)[:max(0, spare - len(crowd))]  # R82 L4
+    room = spare - len(crowd) - len(sick)
+    books, calls, since = unused(vault, events, today) if room > 0 else ([], 0, None)
+    books = [{**x, "calls": calls, "since": since} for x in books[:room]]
     pin = [{**side(x), "proofs": x["proofs"], "apps": x["apps"], "served": x["served"]}
            for x in promote(vault, current, events, today)]  # R28a: one a month at most
     marked = {x["id"] for x in (*old, *unsafe, *outside, *crowd, *pin) if x.get("guess")}
@@ -1319,14 +1344,15 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     sort = [] if cards.PRODUCER in off else cards.view(vault, events)
     return {"pending": waiting, "chats": sort, "expired": expired, "stale": old, "conflicts": pairs,
             "rules": rules, "decisions": decisions, "forget": forget, "imports": imports,
-            "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unused": books, "promote": pin,
+            "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unhealthy": sick,
+            "unused": books, "promote": pin,
             "today": today_, "today_left": left,
             "paused": [{"producer": p, "label": PRODUCERS[p], **led[p]} for p in sorted(off)],
             "count": len(today_),  # D4: the badge counts only Today's 5 still unanswered
             "guesses": len(waiting) + len(marked),  # A23: cards about a guess, in every board
             "more": len(waiting) + len(expired) + len(old) + len(pairs) + len(rules)
             + len(decisions) + len(forget) + len(imports) + len(unsafe) + len(outside)
-            + len(crowd)
+            + len(crowd) + len(sick)
             + len(books) + len(pin) + len(sort)}
 
 

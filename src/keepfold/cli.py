@@ -2101,6 +2101,51 @@ def lessons_outcome(playbook: str, verdict: Annotated[str, typer.Argument(
     typer.echo(f"logged {pl['verdict']} on playbook {pl['playbook']}")
 
 
+@lessons_app.command("list")
+@_errors
+def lessons_list(private: Annotated[bool, typer.Option(
+                     "--private", help="Also list private pages.")] = False,
+                 json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+                 vault: VaultOpt = None) -> None:
+    """Every playbook: served or not (and why), its four verdict counts, last use and apps."""
+    from keepfold import lesson_health
+    v = _vault(vault)
+    rows = lesson_health.listing(v, EventLog(v).iter_events(), private=private)
+    if json_out:
+        typer.echo(json.dumps(rows, indent=1))
+        return
+    for r in rows:
+        c = r["counts"]
+        typer.echo(f"{r['id']}: {r['title']} | "
+                   + (f"not served: {r['reason']}" if r["reason"] else "served")
+                   + " | " + " ".join(f"{k} {n}" for k, n in c.items())
+                   + f" | last {r['last'] or 'never'}"
+                   + (f" | {', '.join(r['clients'])}" if r["clients"] else ""))
+    if not rows:
+        typer.echo("No playbooks.")
+
+
+@lessons_app.command("retire")
+@_errors
+def lessons_retire(playbook: str,
+                   why: Annotated[str | None, typer.Option(
+                       help="Why, in a line; else the reason Keepfold stopped serving it.")] = None,
+                   vault: VaultOpt = None) -> None:
+    """Retire a playbook: its tag becomes playbook-past and a line joins its Past section. The
+    page stays; tag it playbook again to revive it. `keepfold undo <session>` takes it back."""
+    from keepfold import lesson_health
+    from keepfold.mcp_server import Keepfold
+    core = Keepfold(_vault(vault), build=False)  # a page edit: no index
+    core._ready.set()
+    core.app_clicks = True  # you typed it: the write is the owner's own, as a click in the app
+    try:
+        lesson_health.retire(core, playbook, why or "")
+    finally:
+        if core.sessions.current is not None:
+            core.sessions.close(summary=f"Retired playbook {playbook}")
+    typer.echo(f"retired playbook {playbook}")
+
+
 # ---- concept --------------------------------------------------------------------
 
 @concept_app.command("add")

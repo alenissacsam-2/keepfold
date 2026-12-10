@@ -514,7 +514,8 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
     (pref_rows' terms) their title and summary share. `notes` ({id: {kind, title, fields}},
     as the index holds them) holds no private page; a muted one, or one whose `scope` the
     client's `scopes` (None: all) lack, is out, and so is each `withheld_playbooks` one (R5b:
-    an agent's until the owner confirms it). keepfold_prime and the prime hook's later-turn
+    an agent's until the owner confirms it) and each `lesson_health.withheld` one (R82 L4: hurt
+    outweighs helped, or its evidence is gone). keepfold_prime and the prime hook's later-turn
     delta (keepfold.delta.playbooks) both select with this. R82 L3: the matches are then ranked
     by lesson_health.rank (a net-negative one last, never dropped; else the page's `## Cue`
     match, then the net helped, then the last use) and a line with outcomes ends in
@@ -535,11 +536,14 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
         if i in rank or shared:
             found.append((rank.get(i, len(rank)), -shared, i, n["title"], summary))
     found.sort()
-    out = withheld_playbooks(vault, {x[2] for x in found}, evs)
+    health = lesson_health.health(evs) if health is None else health
+    ids = {x[2] for x in found}
+    # R82 L4: also one lesson_health.withheld names (hurt outweighs helped, evidence gone)
+    out = withheld_playbooks(vault, ids, evs) | set(lesson_health.withheld(
+        vault, evs, "", ids, health))
     found = [x for x in found if x[2] not in out]
     if not found:
         return []
-    health = lesson_health.health(evs) if health is None else health
     cues = {}
     for x in found:
         try:
