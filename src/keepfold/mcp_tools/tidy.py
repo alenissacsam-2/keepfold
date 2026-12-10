@@ -8,7 +8,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import claims, review, xray
+from keepfold import claims, lesson_candidates, levels, review, xray
 from keepfold import lint as lint_mod
 from keepfold.events import local_day
 from keepfold.index import _wrap
@@ -22,7 +22,7 @@ from keepfold.mcp_server import (
     served_title,
 )
 from keepfold.reflect import reflect
-from keepfold.vault import VaultError, invalid
+from keepfold.vault import VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -59,12 +59,14 @@ class TidyTools:
                 "next": "Fix findings with keepfold_patch or keepfold_add; most severe first"
                 + (f"; not shown: {more}." if more else ".") if findings else "Nothing to fix."}
 
-    def keepfold_reflect(self, action: Literal["pack", "lint", "split"] = "pack",
+    def keepfold_reflect(self, action: Literal["pack", "lint", "split", "lessons"] = "pack",
                        hub: str | None = None, hash: str | None = None,
                        children: list[dict[str, Any]] | None = None, key: str | None = None,
                        ctx: Context | None = None) -> dict[str, Any]:
         if action == "lint":
             return self._lint()
+        if action == "lessons":
+            return self._lessons()
         if action == "split":
             if hub is None or hash is None or children is None:
                 raise invalid("action=split needs hub, hash and children from a splits entry.")
@@ -97,6 +99,42 @@ class TidyTools:
             " On a yes to clusters: per splits entry, name each cluster (a 2-6 word title, a "
             "12-30 word description from its terms and titles), show the user, then call "
             "keepfold_reflect(action='split', hub, hash, children)." if out["splits"] else "")}
+
+    def _lessons(self) -> dict[str, Any]:
+        """R82 L5: lesson candidates from this MCP session's events and the last 30 days of the log
+        (`keepfold.lesson_candidates`). Read-only: no event, no write. Each cue is built from page
+        titles and tags only and framed as note text."""
+        s, today = self.session, local_day(self._now())
+        evs = self._events()
+        hide, withheld = self._hidden(), self._withheld()
+
+        def label(key: str) -> tuple[str, list[str]] | None:
+            kind, _, id = key.partition(":")
+            if kind == "me":
+                return None if id in withheld else (f"me/{id}", [])
+            if id in hide:
+                return None
+            e = self.catalog.entries.get(id)
+            try:
+                n = self.vault.read(kind, id)
+            except VaultError:
+                n = None
+            if n is not None and is_private(n):
+                return None
+            if e is None and n is None:
+                return None
+            title = e.title if e else str(n.fields.get("title") or id)
+            tags = n.fields.get("tags") if n is not None else None
+            return title, [str(t) for t in tags] if isinstance(tags, list) else []
+
+        found = [] if s is None else lesson_candidates.candidates(
+            list(self.log.iter_events(session=s.id)), evs, s.id, today,
+            {m.id for m in levels.fold(evs, today, self._pc, self._exam)[1].values()
+             if m.status == "open"}, label)
+        if not found:
+            return {"candidates": [], "next": lesson_candidates.NONE_NEXT}
+        return {"candidates": [{**c, "cue": _wrap("lesson_cue", c["cue"])} for c in found],
+                "next": lesson_candidates.NEXT}
 
     def _split_pack(self) -> list[dict]:
         """REVIEW-1005 §6.2: split proposals for at most SPLITS_MAX big hubs (none without the

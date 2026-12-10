@@ -8,4 +8,5 @@ Call `keepfold_reflect()` and walk the learner through it. By default keep it to
 5. **`keepfold_reflect(action="lint")`:** fix the orphans, broken links and long notes the learner cares about.
 6. **Monthly self-portrait:** when `portrait.due`, follow the portrait step in `modes/second-brain.md`.
 7. **Grader spot-check (`spot_check`):** show each row (question, answer, verdict) and ask "Keep or flip?" in one card. Log `keepfold_log(kind="spot_check", payload={event_id, verdict: correct|partial|wrong})`; a different verdict voids the grade and regrades it. The agreement rate shows in `keepfold eval learning`.
+7b. **Lessons (`keepfold_reflect(action="lessons")`):** call it at the end of a working session. For each candidate (at most 5), draft a playbook with `keepfold_add` (kind note, tag `playbook`; sections Cue, Steps, Pitfalls, Done when, Evidence citing the `evidence` ids, Confidence), unconfirmed, and tell the learner they approve it in Review. Never confirm or serve a lesson yourself.
 End with `keepfold_end`.
