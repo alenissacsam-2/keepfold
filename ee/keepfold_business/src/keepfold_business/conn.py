@@ -292,6 +292,7 @@ KINDS: dict[str, Kind] = {}
 KIND_MODULES = (  # imported on first need; each module calls `register`
     "conn_github", "conn_slack", "conn_linear", "conn_notion",
     "conn_sharepoint",
+    "conn_gdrive",
 )
 
 

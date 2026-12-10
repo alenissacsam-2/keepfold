@@ -1,0 +1,4 @@
+{"kind": "admin#directory#groups", "groups": [
+  {"id": "g-eng", "email": "eng@firm.test"},
+  {"id": "g-plat", "email": "plat@firm.test"}
+]}

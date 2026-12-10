@@ -113,6 +113,13 @@ REGISTRY: tuple[Egress, ...] = (
            "site-group users, and the files' bytes from their download links; never a member's "
            "name, query or token",
            "only while a sharepoint connector is enabled and has its certificate key; under "
+    Egress("egress.py", "Google (www.googleapis.com, admin.googleapis.com and the token host "
+           "oauth2.googleapis.com) for a `gdrive` connector",
+           "read-only GET requests, and a POST of a signed service-account JWT for a short-lived "
+           "read-only access token: lists of the listed shared drives' files and their "
+           "permissions, exported file text, and the Directory's users, groups, group members and "
+           "verified domains; never a member's name, query or token",
+           "only while a gdrive connector is enabled and has its service-account key; under "
            "zero_egress only when team.yaml names the connector"),
 )
 
