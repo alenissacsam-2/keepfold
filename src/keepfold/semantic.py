@@ -1455,6 +1455,8 @@ def release(root: Path | None = None) -> None:
     """Drop this process's copy of `root`'s vectors (None: every vault's), so the mapped
     float16 files (`vecmap`) close: Windows cannot delete or move a vault folder while one is
     mapped. The next search reads the store again."""
+    global _ROWS
+    _ROWS = (None, {})
     for d in (_MEM, _FAST, _DONE):
         for k in [k for k in d if root is None or (k[0] if isinstance(k, tuple) else k) == root]:
             del d[k]
@@ -1933,6 +1935,42 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
                  keep)
 
 
+RANK_K = 4  # `_rank` scores this many x limit pages by cosine first, and doubles on a doubt
+
+_ROWS: tuple = (None, {})  # the last stack's ids list and its id -> row
+
+
+def _row_of(ids: list) -> dict[str, int]:
+    """id -> row of a stack's page list, built when the list is a new one (`search_vectors`
+    hands out the same list until its cache changes, `release` drops it)."""
+    global _ROWS
+    got = _ROWS
+    if got[0] is not ids:
+        got = _ROWS = (ids, {i: r for r, i in enumerate(ids)})
+    return got[1]
+
+
+def _w_max(quiet: dict[str, float] | None, current: bool) -> float:
+    """The largest product `_factors` can give: the best of a quiet weight and the chat weight
+    (only one applies), x the two STALE_WEIGHTs, x the recency boost; STALE_WEIGHT can only
+    lower a page, so under 1 it counts as 1."""
+    stale = max(1.0, STALE_WEIGHT) ** 2
+    return max(1.0, fusion().chat, *(quiet or {}).values()) * stale \
+        * (1 + (CURRENT_BOOST if current else RECENT_BOOST))
+
+
+def _top_ids(best: np.ndarray, ids: list, k: int) -> set[str]:
+    """The k pages of the best cosines, ties by id (what heapq.nsmallest over the dict of
+    {id: cosine} with key (-cosine, id) gives, without building the dict)."""
+    n = len(best)
+    if k >= n:
+        return set(ids)
+    t = np.partition(best, n - k)[n - k]
+    above = np.flatnonzero(best > t).tolist()
+    tied = sorted(ids[r] for r in np.flatnonzero(best == t).tolist())[:k - len(above)]
+    return {ids[r] for r in above} | set(tied)
+
+
 def _own_pages(index: Index, query: str) -> set[str]:
     """implicit.own_pages over the vault, for a first-person query: a note about someone else
     ("Arjun lives near Hinjewadi now") never outranks the user's own claim that answers it."""
@@ -1957,20 +1995,21 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     kw = raw_kw = _keyword(index, query)
     ph = raw_ph = _phonetic(index, query)
     cos: dict[str, float] = {}
-    raw_cos: dict[str, float] = {}
+    raw_cos: dict[str, float] = {}  # the candidate set's cosines (every page's when `full`)
     cover: dict[str, float] = {}
     ph_cover: dict[str, float] = {}
-    at: dict[str, int] = {}  # page -> start of its best chunk
+    at: dict[str, int] = {}  # page -> start of its best chunk (explain only; `at_of` otherwise)
     use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
     unread: set[str] = set()  # keyword hits the background fill has not embedded yet
+    full = explain is not None or fuse == "rrf"  # both read every page's cosine
+    rowof: dict[str, int] = {}
     if use_cos:
         q = _unit(query_vector(embed, QUERY_PREFIX + query))
         ids, page, start, m = search_vectors(index, embed, len(q), save=save)
         best, where = best_chunks(page, start, m @ q, len(ids))
-        at = dict(zip(ids, where.tolist(), strict=True))
-        # under the floor a page is only a hit through a keyword match of most query terms,
-        # so one shared common word ("best") is no hit, while an exact id or title still is
-        raw_cos = dict(zip(ids, best.tolist(), strict=True))
+        rowof = _row_of(ids)
+        if explain is not None:
+            at = dict(zip(ids, where.tolist(), strict=True))
         # A page with no vector yet (an import's first hour: fill_later embeds newest first) has
         # no cosine, which is not a low one: it ranks as keyword search ranks it, with no cover
         # floor and the keyword-only weights. Before, it needed half the query's terms and then
@@ -1979,38 +2018,78 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # questions at 75% / 50% / 25% filled: bge-small .725/.672/.635 -> .798/.790/.789,
         # gemma2 .726/.656/.597 -> .862/.840/.819, words alone .781; fully filled, unchanged.
         # Dropping the meaning arm under 95% filled (memhtml's rule) gave .781/.786 throughout.
-        unread = {i for i in kw.keys() | ph.keys() if i not in raw_cos}
-        if fu.low is not None and near and max(raw_cos.values(), default=0.0) >= fu.floor:
+        unread = {i for i in kw.keys() | ph.keys() if i not in rowof}
+        if fu.low is not None and near and (float(best.max()) if len(best) else 0.0) >= fu.floor:
             floor = min(fu.low, fu.floor)  # a floor set under `low` (tests, the bench) wins
-        cos = {i: c for i, c in raw_cos.items() if c >= floor}
         cover = _cover(index, query) if kw else {}
-        kw = {i: v for i, v in kw.items()
-              if i in cos or i in unread or cover.get(i, 0.0) >= MIN_KW_COVER}
         ph_cover = _cover(index, query, phon=True) if ph else {}
-        ph = {i: v for i, v in ph.items()
-              if i in cos or i in unread or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
     w_cos, w_kw = (fu.w_cos, fu.w_kw) if use_cos else (0.0, 1.0)
     w_ph = W_PHON * w_kw
-    score = {i: kw.get(i, 0.0) + W_PHON * ph.get(i, 0.0) if i in unread
-             else w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
-             for i in set(cos) | set(kw) | set(ph) if i in index._notes}
-    if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
-        score = dict.fromkeys(score, 0.0)
-        for d in (cos, kw, ph):
-            for r, i in enumerate(sorted(d, key=lambda i: (-d[i], i))):
-                if i in score:
-                    score[i] += 1 / (RRF_K + r + 1)
-    fused = score
-    # after the floors, so a chat page that is the only match still shows
+    own = _own_pages(index, query)  # the user's own line that answers the question leads
     now, older = is_current(query), older_versions(index)
-    score = {i: sc * w for i, sc in score.items()
-             if (keep is None or keep(i)) and (w := _weight(index, i, chats, quiet, now, older))}
-    if own := _own_pages(index, query):  # the user's own line that answers the question leads
+    weights: dict[str, float] = {}
+
+    def weigh(i: str) -> float:
+        if i not in weights:
+            weights[i] = _weight(index, i, chats, quiet, now, older)
+        return weights[i]
+
+    def rc(i: str) -> float:  # a page's cosine, 0 for one with no vector
+        return float(best[rowof[i]]) if i in rowof else 0.0
+
+    def at_of(i: str) -> int:
+        return int(where[rowof[i]]) if i in rowof else 0
+
+    k = RANK_K * limit
+    while True:
+        bound = None  # a page outside the candidate set scores at most this (None: none does)
+        if use_cos:
+            n = len(best)
+            if full or k >= n:
+                rows = np.arange(n)
+            else:
+                t = np.partition(best, n - k)[n - k]  # the k-th best cosine; every tie stays in
+                rows = np.union1d(np.flatnonzero(best >= t), np.fromiter(
+                    (rowof[i] for i in raw_kw.keys() | raw_ph.keys() | own if i in rowof),
+                    np.intp))
+                if t >= floor:  # under it a page outside scores nothing
+                    bound = max(0.0, w_cos * float(t) * _w_max(quiet, now) * (1 + 1e-9))
+            raw_cos = dict(zip(map(ids.__getitem__, rows.tolist()), best[rows].tolist(),
+                               strict=True))
+            # under the floor a page is only a hit through a keyword match of most query terms,
+            # so one shared common word ("best") is no hit, while an exact id or title still is
+            cos = {i: c for i, c in raw_cos.items() if c >= floor}
+            kw = {i: v for i, v in raw_kw.items()
+                  if i in cos or i in unread or cover.get(i, 0.0) >= MIN_KW_COVER}
+            ph = {i: v for i, v in raw_ph.items()
+                  if i in cos or i in unread or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
+        score = {i: kw.get(i, 0.0) + W_PHON * ph.get(i, 0.0) if i in unread
+                 else w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
+                 for i in set(cos) | set(kw) | set(ph) if i in index._notes}
+        if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
+            score = dict.fromkeys(score, 0.0)
+            for d in (cos, kw, ph):
+                for r, i in enumerate(sorted(d, key=lambda i: (-d[i], i))):
+                    if i in score:
+                        score[i] += 1 / (RRF_K + r + 1)
+        fused = score
+        # after the floors, so a chat page that is the only match still shows
+        score = {i: sc * w for i, sc in score.items()
+                 if (keep is None or keep(i)) and (w := weigh(i))}
         top = max(score.values(), default=0.0)
-        score = {i: s + top if i in own else s for i, s in score.items()} | {
-            i: top or 1.0 for i in own if i not in score and (keep is None or keep(i))
-            and _weight(index, i, chats, quiet, now, older)}  # a model that cannot read the
-        # page's script (bge-small, Devanagari) matched it by no word: its own line still did
+        if bound is not None and top <= bound:  # `top` below must be the whole vault's
+            k *= 2
+            continue
+        if own:
+            score = {i: s + top if i in own else s for i, s in score.items()} | {
+                i: top or 1.0 for i in own if i not in score and (keep is None or keep(i))
+                and weigh(i)}  # a model that cannot read the
+            # page's script (bge-small, Devanagari) matched it by no word: its own line still did
+        # exact only if `limit` candidates beat every page outside the set
+        if bound is not None and sum(s > bound for s in score.values()) < limit:
+            k *= 2
+            continue
+        break
     if explain is not None:
         explain.update(cos=raw_cos, kw=raw_kw, ph=raw_ph, cover=cover, ph_cover=ph_cover,
                        at=at, fused=fused, score=score, chats=chats, quiet=quiet, current=now,
@@ -2057,6 +2136,12 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         for i, v in ent.items():
             if v[0] > linked.get(i, (0.0, ""))[0]:
                 linked[i] = v
+    if use_cos:  # a linked page outside the candidate set: scored as the full pass would
+        for i in (linked.keys() | ent.keys()) - raw_cos.keys():
+            if (r := rowof.get(i)) is not None and (c := float(best[r])) >= floor \
+                    and (w := weigh(i)):
+                cos[i] = c
+                score[i] = w_cos * c * w
     for i, (sc, via) in sorted(linked.items(), key=lambda kv: (-kv[1][0], kv[0]))[:n_linked]:
         hits[i] = (score[i], match(i), None) if score.get(i, 0.0) > sc else (sc, "linked", via)
     if compete:  # a bridge takes a free slot only above the spare page it would displace
@@ -2079,13 +2164,13 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         # shortcut: the candidates are each arm's 4 x limit best (a full pass that sums the
         # arms per page cost ~20 ms on 5,000 pages); sum over every page if one ever belongs
         k = 4 * limit + len(hits)
-        pool = {i for d in (raw_cos, raw_kw, raw_ph)
-                for i in heapq.nsmallest(k, d, key=lambda i: (-d[i], i))}  # ties: by id
+        pool = _top_ids(best, ids, k) | {
+            i for d in (raw_kw, raw_ph)
+            for i in heapq.nsmallest(k, d, key=lambda i: (-d[i], i))}  # ties: by id
         rest = {i: s for i in pool
                 if i not in hits and i in index._notes and (keep is None or keep(i))
-                and (s := (w_cos * raw_cos.get(i, 0.0) + w_kw * raw_kw.get(i, 0.0)
-                           + w_ph * raw_ph.get(i, 0.0))
-                     * _weight(index, i, chats, quiet, now, older)) > 0}
+                and (s := (w_cos * rc(i) + w_kw * raw_kw.get(i, 0.0)
+                           + w_ph * raw_ph.get(i, 0.0)) * weigh(i)) > 0}
         last, top = min(v[0] for v in hits.values()), max(rest.values(), default=1.0)
         for i in sorted(rest, key=lambda i: (-rest[i], i))[:limit - len(hits)]:
             hits[i] = (last * DECAY * rest[i] / top, "near", None)
@@ -2096,7 +2181,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         out.append({"id": i, "kind": n["kind"], "title": n["title"],
                     "summary": _one_line(str(summary)) if summary else "",
                     "score": round(sc, 3), "match": how, **({"via": via} if via else {}),
-                    **({"at": at[i]} if at.get(i) else {})})
+                    **({"at": a} if (a := at_of(i)) else {})})
     return out
 
 
