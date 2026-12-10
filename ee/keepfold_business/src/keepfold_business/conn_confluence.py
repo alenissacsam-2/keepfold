@@ -5,7 +5,8 @@ client credentials, `api.atlassian.com/ex/confluence/<cloud id>`, cursor paging,
 What it mirrors: pages only (`status=current`; blog posts, folders and whiteboards wait). Scope and
 item are the same page: scope `page:<id>`, key `page:<id>`. The text is the `body.storage` XHTML
 reduced to plain text; macros (`ac:structured-macro`) are dropped with their bodies. At most
-`max_pages` pages (default 5000), the most recently modified first; a page that falls outside the cap
+`max_pages` pages (default 5000), the most recently modified first; a page that falls outside the
+cap
 leaves the mirror like a deleted one. Archived and trashed pages are deleted.
 
 Who may read a page (the ACL). No endpoint lists a page's viewers, so it is COMPUTED:
@@ -14,11 +15,14 @@ Who may read a page (the ACL). No endpoint lists a page's viewers, so it is COMP
 
 - The space readers are read in the mode the site is in (`/space-role-mode`): `PRE_ROLES` uses
   `/spaces/{id}/permissions` (the `read` operation on target `space`); `ROLES` uses
-  `/spaces/{id}/role-assignments` for the roles whose `spacePermissions` hold `read/space`. Any other
+  `/spaces/{id}/role-assignments` for the roles whose `spacePermissions` hold `read/space`. Any
+  other
   mode (`ROLES_TRANSITION`, an unknown word) fails the scope with the reason `roles_mode`: which
-  listing is authoritative then is unclear in the docs, and nothing is guessed. A site that answers 404
+  listing is authoritative then is unclear in the docs, and nothing is guessed. A site that
+  answers 404
   to the mode call has no roles, so it is `PRE_ROLES`.
-- A node (the page, or an ancestor: a page, folder, whiteboard or database) is view restricted when its
+- A node (the page, or an ancestor: a page, folder, whiteboard or database) is view restricted
+when its
   `restriction-state` is `VIEW_RESTRICTED`; then `restriction/byOperation/read` (v1) names the users
   and groups. A restricted node that names nobody (for example one restricted to an Atlassian Team,
   which the APIs do not list) has NO readers, and so has a node of a type this module cannot ask
@@ -31,23 +35,32 @@ Who may read a page (the ACL). No endpoint lists a page's viewers, so it is COMP
 - Grants nobody (narrower than Confluence, plan L3 and T23): `ACCESS_CLASS` principals
   (`anonymous-users`, `authenticated-users`, `all-licensed-users`), a principal of any other type,
   public links (they have no API and ignore restrictions, so they are never asked for), a group that
-  `membersByGroupId` no longer finds, and app and customer accounts. The scope is never public (`*`).
+  `membersByGroupId` no longer finds, and app and customer accounts. The scope is never public
+  (`*`).
 - Guests and external collaborators are not special here: they map to a team user only through the
   identity mapping (D8), which they normally fail.
 - Ancestors are asked fresh for every ACL (a move is seen at the next pass); the restriction of an
-  ancestor and the space readers are cached 5 minutes in memory, so the pages of one tree share calls.
+  ancestor and the space readers are cached 5 minutes in memory, so the pages of one tree share
+  calls. The plan says 10 minutes for space ACLs; 5 is kept on purpose: `acl_every_minutes`
+  defaults to 10, so a 10 minute cache could carry a revoked grant across two passes, and 5
+  minutes never does at the default (a revocation is seen by the next pass).
   The page's own state is never cached. A restriction change does not touch `lastmodified`, so
-  the ACL pass re-reads every page: about 3 requests a page plus one per restricted node, so a site of
-  5000 pages should lengthen `acl_every_minutes`. A failing call fails that scope only (the framework
+  the ACL pass re-reads every page: about 3 requests a page plus one per restricted node, so a
+  site of
+  5000 pages should lengthen `acl_every_minutes`. A failing call fails that scope only (the
+  framework
   keeps its last ACL until `stale_after`); a 404 on a page deletes it; a 404 on anything else a page
   depends on is the reason `missing`, never a delete.
 
-Identities: from the helper (the organization admin API, managed accounts only). Without `org_api_key`
+Identities: from the helper (the organization admin API, managed accounts only). Without
+`org_api_key`
 and `org_id` only admin mappings work. The accountId ext holds a colon as a dot (`account_ext`).
 
-Sync: `changes` walks `GET /pages?status=current&sort=-modified-date&body-format=storage` newest first
+Sync: `changes` walks `GET /pages?status=current&sort=-modified-date&body-format=storage` newest
+first
 to the previous round's newest time minus 2 minutes (`lastmodified` has minute granularity), then
-reads one page each of `status=trashed` and `status=archived` (the trash order is unclear in the docs,
+reads one page each of `status=trashed` and `status=archived` (the trash order is unclear in the
+docs,
 so it is not cut by time) and emits those as deletions. There is no purge feed: `keys` lists the
 current pages, and the kind default for `reconcile_every_minutes` is 60 (X6).
 
@@ -334,9 +347,10 @@ class Confluence(Atlassian):
     def _read_roles(self, http) -> frozenset[str]:
         def ask():
             roles = self._sub_all(http, "/wiki/api/v2/space-roles", {"limit": V2_PER})
-            return frozenset(r["id"] for r in roles if isinstance(r.get("id"), str) and "read/space"
-                             in (r["spacePermissions"] if isinstance(r.get("spacePermissions"), list)
-                                 else ()))
+            return frozenset(
+                r["id"] for r in roles if isinstance(r.get("id"), str)
+                and "read/space" in (r["spacePermissions"]
+                                     if isinstance(r.get("spacePermissions"), list) else ()))
         return _cached(self._key("roles"), _now(http), ask)
 
     def _space(self, http, space: str) -> tuple[frozenset[str], frozenset[str]]:
@@ -449,7 +463,7 @@ class Confluence(Atlassian):
         for r in rows:
             nid = _id(r.get("id"))
             if nid is None or not isinstance(r.get("type"), str):
-                raise SyncError("bad_answer")  # never skipped: a skipped ancestor is a lost restriction
+                raise SyncError("bad_answer")  # never skipped: that would lose a restriction
             out.append((r["type"], nid))
         return out
 
@@ -504,13 +518,14 @@ class Confluence(Atlassian):
             since = _t(st["s"])
             cut = since - OVERLAP if since else None
             end = False
+            top = d.get("_links") if isinstance(d.get("_links"), dict) else {}
             for r in _rows(d, "results"):
                 if st["n"] >= self.max_pages or (
                         cut and (mod := _t(_updated(r))) is not None and mod < cut):
                     end = True
                     break
                 st["n"] += 1
-                if (it := self._item(r)) is not None:
+                if (it := self._item(r, top.get("base"))) is not None:
                     self._texts[it.key] = it
                     out.append(conn.Change(it.key, it.scope, updated=it.updated))
                     if (mod := _t(it.updated)) and (not st["m"] or mod > _t(st["m"])):
@@ -534,21 +549,22 @@ class Confluence(Atlassian):
 
     # -- one item
 
-    def _item(self, d) -> conn.ItemText | None:
-        """The item of a page answer (a list row or a single page); None: not a current page."""
+    def _item(self, d, base=None) -> conn.ItemText | None:
+        """The item of a page answer (a list row or a single page; a list row has no `base` of its
+        own, the list's is passed); None: not a current page."""
         pid = _id(d.get("id")) if isinstance(d, dict) else None
         if pid is None or d.get("status") != "current":
             return None
         body = d.get("body")
         stored = body.get("storage") if isinstance(body, dict) else None
         xhtml = stored.get("value") if isinstance(stored, dict) else ""
-        links = d.get("_links") if isinstance(d.get("_links"), dict) else {}
+        links = {"base": base, **(d["_links"] if isinstance(d.get("_links"), dict) else {})}
         return conn.ItemText(f"page:{pid}", f"page:{pid}", "page", d.get("title"),
                              storage_text(xhtml), self._link_url(links), "", "member", _updated(d))
 
     def _link_url(self, links: dict) -> str:
         web, base = links.get("webui"), links.get("base")
-        if not isinstance(web, str) or not PATH_RE.fullmatch(web):
+        if not isinstance(web, str) or not PATH_RE.fullmatch(web) or "//" in web:
             return ""
         if self.site:
             return f"https://{self.site}/wiki{web}"
