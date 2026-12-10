@@ -1,0 +1,7 @@
+{
+  "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!Site_Pages-0001/root/delta?token=PD1",
+  "value": [
+    {"id": "01PROOTAAA", "name": "root", "root": {}, "folder": {"childCount": 1}},
+    {"id": "01PAGEAAAA", "name": "Home.aspx", "size": 700, "file": {"mimeType": "text/html"}, "lastModifiedDateTime": "2026-12-01T10:15:00Z"}
+  ]
+}

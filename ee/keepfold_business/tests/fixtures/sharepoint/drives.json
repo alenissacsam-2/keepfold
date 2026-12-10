@@ -1,0 +1,8 @@
+{
+  "value": [
+    {"id": "b!Aa0-Bb1_Cc2xyz", "name": "Documents", "driveType": "documentLibrary"},
+    {"id": "b!Site_Pages-0001", "name": "Site Pages", "driveType": "documentLibrary"},
+    {"id": "b!PersonalDriveNotMirrored", "name": "Personal", "driveType": "personal"},
+    {"id": "b!bad/id", "name": "Odd", "driveType": "documentLibrary"}
+  ]
+}

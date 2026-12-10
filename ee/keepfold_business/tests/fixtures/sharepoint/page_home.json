@@ -1,0 +1,16 @@
+{
+  "@odata.type": "#microsoft.graph.sitePage",
+  "id": "40000000-0000-4000-8000-000000000001",
+  "title": "Welcome to Engineering",
+  "canvasLayout": {
+    "horizontalSections": [
+      {"layout": "oneColumn", "columns": [{"width": 12, "webparts": [
+        {"@odata.type": "#microsoft.graph.textWebPart", "id": "w1", "innerHtml": "<h2>Our handbook</h2><p>Deploys happen on <b>Tuesdays</b>.</p><script>alert('x')</script>"},
+        {"@odata.type": "#microsoft.graph.standardWebPart", "id": "w2", "data": {"title": "Not text"}}
+      ]}]}
+    ],
+    "verticalSection": {"emphasis": "none", "webparts": [
+      {"@odata.type": "#microsoft.graph.textWebPart", "id": "w3", "innerHtml": "<p>Sidebar contosocorpus note</p>"}
+    ]}
+  }
+}
