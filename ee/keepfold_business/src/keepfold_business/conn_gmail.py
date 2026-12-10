@@ -13,10 +13,10 @@ text; attachments are never read. Every item's origin is `external`: a `From` he
 Who may read a mailbox (the ACL): `u:<Directory user id>` of the owner, plus each delegate from
 `users.settings.delegates.list` whose `verificationStatus` is exactly `accepted` and whose email is
 an active user of the Directory snapshot (an external, pending, rejected, expired or unknown
-delegate grants nothing; the upstream caps delegates at 25 and a longer list is refused as not
-read whole). Admin access to a mailbox is not mirrored. `public` is never set. A delegate removed
-upstream loses the mail at the next ACL pass; a mailbox removed from config is gone (the scopes
-pass) and its items are deleted.
+delegate grants nothing; Gmail allows 1000 delegates and `delegates.list` has no paging, so a
+longer list is refused as not one Gmail sends). Admin access to a mailbox is not mirrored.
+`public` is never set. A delegate removed upstream loses the mail at the next ACL pass; a mailbox
+removed from config is gone (the scopes pass) and its items are deleted.
 
 Auth: the helper's service account, one delegated token per mailbox (the subject is its owner).
 Reads use `gmail.readonly`. The delegate list asks for `gmail.readonly` first; only when Gmail
@@ -74,7 +74,7 @@ API = "https://gmail.googleapis.com/gmail/v1/users/me"
 HOSTS = (*conn_google.HOSTS, "gmail.googleapis.com")
 LIST_PAGE = 500  # threads.list's largest page
 MAX_PAGES = 200  # a list longer than this many pages is an error, never a silent cut
-MAX_DELEGATES = 25  # Gmail's own cap: a longer list is not one we read whole
+MAX_DELEGATES = 1000  # Gmail's cap since Jan 2021 (the API guide still says 25); no paging
 EXCLUDED = frozenset({"SPAM", "TRASH", "DRAFT", "CHAT"})
 HISTORY_TYPES = ("messageAdded", "messageDeleted", "labelAdded", "labelRemoved")
 MAX_PARTS, MAX_DEPTH = 200, 20  # a MIME tree this big is cut: only its text parts matter

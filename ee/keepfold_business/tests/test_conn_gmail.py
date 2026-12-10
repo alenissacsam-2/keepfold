@@ -491,10 +491,12 @@ def test_a_delegate_list_that_is_not_whole_raises_and_never_returns_a_part(un):
     with pytest.raises(SyncError):
         un.c.acl(un.http, f"mbox:{ID_A}", None)
     rows = [{"delegateEmail": f"u{i}@firm.test", "verificationStatus": "accepted"}
-            for i in range(26)]  # Gmail's cap is 25: more is not a list we trust
+            for i in range(1001)]  # Gmail's cap is 1000 (raised from 25 in 2021): more is odd
     un.fake.force[DELEGATES_PATH] = (200, json.dumps({"delegates": rows}).encode())
     with pytest.raises(SyncError, match="too_many_delegates"):
         un.c.acl(un.http, f"mbox:{ID_A}", None)
+    un.fake.force[DELEGATES_PATH] = (200, json.dumps({"delegates": rows[:26]}).encode())
+    assert un.c.acl(un.http, f"mbox:{ID_A}", None).readers  # 26 is a list Gmail allows
     un.fake.force[DELEGATES_PATH] = (500, b"{}")
     with pytest.raises(Transient):
         un.c.acl(un.http, f"mbox:{ID_A}", None)
