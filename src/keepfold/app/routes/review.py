@@ -308,6 +308,46 @@ class ReviewRoutes:
             "page": "playbooks", "section": "Playbooks", "text": pid, "waiting": False},
             "unused")
 
+    def _unhealthy(self, body: dict) -> dict:
+        """R82 L4: the `review.unhealthy` row whose id `body` names, else NotFound."""
+        from keepfold import review
+        from keepfold.events import EventLog
+        v, pid = self._vault(), body.get("id")
+        x = next((x for x in review.unhealthy(v, list(EventLog(v).iter_events()), self._today())
+                  if x["id"] == pid), None)
+        if x is None:
+            raise NotFound
+        return x
+
+    def review_lesson_keep(self, body: dict) -> dict:
+        """R82 L4: Keep, on a playbook prime stopped serving because hurt outweighed helped: a
+        `dismiss` change on id `lessons-health` holding its id's hash, so the outcomes logged
+        so far no longer count (lesson_health.withheld); stamped `unhealthy` for the monthly cap.
+        Forgotten or undone evidence has no Keep (404): only Retire answers it."""
+        from keepfold import lesson_health
+        x = self._unhealthy(body)
+        if not x["keepable"]:
+            raise NotFound
+        return self._click("keepfold_patch", "_dismiss", {
+            "page": lesson_health.KEEP, "section": "Lessons", "text": x["id"], "waiting": False},
+            "unhealthy")
+
+    def review_lesson_retire(self, body: dict) -> dict:
+        """R82 L4: Retire a playbook prime stopped serving (lesson_health.retire: the tag becomes
+        `playbook-past`, a `Retired <day>: <reason>` line joins `## Past`), stamped `unhealthy`
+        for the monthly cap, in one session so `keepfold undo` takes it back."""
+        from keepfold import lesson_health
+        x = self._unhealthy(body)
+
+        def run(core) -> None:
+            core.sessions.stamp = {"card": "unhealthy"}
+            try:
+                lesson_health.retire(core, x["id"])
+            finally:
+                core.sessions.stamp = {}
+        self._with_core(run, "Retired a playbook")  # a VaultError is a refusal, as elsewhere
+        return self.review()
+
     def _promoted(self, body: dict) -> dict:
         """R28a: the offered "Pin it to Core?" line (review.promote) whose id `body` names."""
         from keepfold import review

@@ -26,9 +26,10 @@ MAX_FINDINGS = 30
 # Order before the cut: broken links first, unlinked mentions (the noisiest) last.
 SEVERITY = ("id_clash", "sync_conflict", "missing_link", "expired_claim",
             "contradiction", "merged_related", "orphan", "no_summary", "weak_summary",
-            "links_no_reason", "resource_no_covers", "too_specific",
+            "links_no_reason", "resource_no_covers", "too_specific", "stale_lesson",
             "stale_project", "long_note", "old_fleeting", "unlinked_mention")
-KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10, "too_specific": 10}
+KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10, "too_specific": 10, "stale_lesson": 10}
+STALE_LESSON_DAYS = 90  # R82 L4: a playbook unused this long, whose cue or evidence page moved on
 # RR-26: a summary is what search and prime show; one that only restates the title, or is a
 # few words, adds no words to be found by
 SUMMARY_MIN_CHARS, SUMMARY_TITLE_OVERLAP = 30, 0.7
@@ -98,6 +99,35 @@ def too_specific(body: str, person_titles=()) -> list[str]:
     return out
 
 
+def stale_lesson(n, notes, used: dict, now: dt.datetime) -> str:
+    """R82 L4: why playbook `n` may be stale, else "". No live `lesson_outcome` in
+    STALE_LESSON_DAYS days (none ever, with its file that old: `used` is lesson_health.health),
+    and a page its Cue or Evidence links changed after its last use (after its own file date when
+    never used), or its Evidence links a page that no longer exists. A private page's name is
+    never given."""
+    from keepfold import lesson_health, lessons
+    sec = lessons.sections(n.body)
+    own = dt.date.fromtimestamp(n.path.stat().st_mtime)
+    last = used.get(n.id)
+    since = dt.date.fromisoformat(last.last_day) if last and last.last_day else own
+    if (now.date() - since).days <= STALE_LESSON_DAYS:
+        return ""
+    by_id: dict[str, list] = {}
+    for p in notes:
+        by_id.setdefault(p.id, []).append(p)
+    for part, missing in (("Cue", False), ("Evidence", True)):
+        for ref in lesson_health.refs(sec.get(part, "")):
+            hit = by_id.get(ref)
+            if hit is None:
+                if missing:
+                    return f"its Evidence links [[{plain(ref, 60)}]], which no longer exists"
+            elif not any(is_private(p) for p in hit) and any(
+                    dt.date.fromtimestamp(p.path.stat().st_mtime) > since for p in hit):
+                return (f"[[{plain(ref, 60)}]], which its {part} links, changed after the "
+                        f"playbook was last used ({since.isoformat()})")
+    return ""
+
+
 def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
     """(valid-id targets from frontmatter edges, raw wikilink targets from the body)."""
     fm = {t for k in EDGE_KEYS if k in fields for t in _edge_targets(fields[k])}
@@ -142,6 +172,8 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             inbound[t] += 1
 
     mention = _mention_re(notes, merged)
+    from keepfold import lesson_health
+    used = lesson_health.health(EventLog(vault).iter_events())  # R82 L4: last use of a playbook
     people = [t for n in notes if n.kind == "person" and not is_private(n)
               and len(t := str(n.fields.get("title") or "").strip()) >= 3]
     for n in notes:
@@ -162,6 +194,8 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
         if n.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags]):
             for why in too_specific(n.body, people):
                 add("too_specific", n.id, why)
+            if why := stale_lesson(n, notes, used, now):
+                add("stale_lesson", n.id, why)
         if n.kind == "project" and n.fields.get("status") == "active":
             age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
             if age > STALE_PROJECT_DAYS:

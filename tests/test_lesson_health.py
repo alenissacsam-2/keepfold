@@ -182,11 +182,10 @@ def test_net_negative_is_last_and_still_served(root):
     q = "Help me write the CV bullets"
     book(root, "cv-a", "CV bullets a", "x", "## Cue\nWhen writing CV bullets.\n")
     book(root, "cv-b", "CV bullets b", "x")
-    outcome(root, "cv-a", "hurt")
-    outcome(root, "cv-a", "hurt")
+    outcome(root, "cv-a", "hurt")  # one hurt: last, still served (two hurt are withheld: L4)
     outcome(root, "cv-b", "no_effect")
     text = served(root, q)
-    assert ids(text) == ["cv-b", "cv-a"] and "(hurt 2" in text
+    assert ids(text) == ["cv-b", "cv-a"] and "(hurt 1" in text
 
 
 def test_recency_breaks_a_tie(root):

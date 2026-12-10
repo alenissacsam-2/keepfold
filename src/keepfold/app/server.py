@@ -393,6 +393,8 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/review/outside/remove": self.review_outside_remove,
             "/api/review/crowded/keep": self.review_crowded_keep,
             "/api/review/playbook/keep": self.review_playbook_keep,
+            "/api/review/lesson/keep": self.review_lesson_keep,
+            "/api/review/lesson/retire": self.review_lesson_retire,
             "/api/review/promote/pin": self.review_promote_pin,
             "/api/review/promote/later": self.review_promote_later,
             "/api/xray/pin": self.xray_pin, "/api/xray/mute": self.xray_mute,

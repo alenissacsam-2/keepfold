@@ -6,11 +6,13 @@ are untrusted text when shown (`suffix`: plain, clipped, at most 3 clients named
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
 from keepfold import foldcache, lessons, origin, render
 from keepfold.events import LESSON_VERDICTS, kind_key, live
+from keepfold.vault import ID_RE, VaultError, is_private, read_notes
 
 KIND = "lesson_outcome"
 RECENT = 10  # verdicts kept, oldest first
@@ -129,3 +131,161 @@ def says() -> str:
     """The sentence prime adds to the playbook instruction: log the outcome when the task ends."""
     return (f" At the end log keepfold_log(kind='{KIND}', payload={{'playbook': <id>, "
             f"'verdict': {'|'.join(LESSON_VERDICTS)}}}).")
+
+
+# ---- R82 L4: retirement (what prime does not serve, and the owner's Retire) -----------------
+
+KEEP = "lessons-health"  # id of the Review Keep's `dismiss` change (holds the playbook id's hash)
+LAST, HURT_MIN = 5, 2  # rule (a): the last LAST outcomes since a Keep hold HURT_MIN hurt or more
+FORGOTTEN, UNDONE = "its evidence was forgotten", "its evidence was undone"
+PAST = "Past"
+
+
+def _tags(fields) -> list:
+    t = fields.get("tags")
+    return t if isinstance(t, list) else [t]
+
+
+def refs(text: str) -> list[str]:
+    """The pages `[[linked]]` in `text`, once each (`[[folder/id]]` is its id)."""
+    return list(dict.fromkeys(r.strip().rsplit("/", 1)[-1] for r in lessons._LINK.findall(text)))
+
+
+def _since_keep(events, want: set[str]) -> dict[str, list[str]]:
+    """{playbook id: its live verdicts logged after its last Keep, oldest first} for `want`.
+    A Keep is a live `dismiss` change on KEEP holding the id's hash (review.text_hash)."""
+    from keepfold.review import text_hash
+    hashes = {text_hash(p): p for p in want}
+    out: dict[str, list[str]] = {p: [] for p in want}
+    for e in live(events):
+        p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+        if kind_key(e) == f"log:{KIND}":
+            if p.get("playbook") in out and p.get("verdict") in LESSON_VERDICTS:
+                out[p["playbook"]].append(p["verdict"])
+        elif e.get("kind") == "change":
+            c = p.get("change")
+            if (isinstance(c, dict) and c.get("tool") == "dismiss" and c.get("id") == KEEP
+                    and c.get("hash") in hashes):
+                out[hashes[c["hash"]]] = []
+    return out
+
+
+def _hurt(verdicts: list[str]) -> str | None:
+    last = verdicts[-LAST:]
+    h, ok = last.count("hurt"), last.count("helped")
+    if h > ok and h >= HURT_MIN:
+        return f"hurt {h}, helped {ok} in the last {len(last)} uses"
+    return None
+
+
+def _gone(vault, body: str, evs: list[dict]) -> str | None:
+    """Rule (b): why the `## Evidence` of `body` is gone, else None. Redaction (keepfold forget)
+    leaves `[forgotten]` in a page's text and in an event's payload and a tombstone `i:` entry
+    for a page's id; an undone event is a `void` target. A cited id that never existed, or a page
+    the owner deleted by hand, is not a reason (the stale_lesson lint names those)."""
+    from keepfold import tombstone
+    ev = lessons.sections(body).get("Evidence", "")
+    if tombstone.MARK in ev:
+        return FORGOTTEN
+    ids = set(lessons._EVENT.findall(ev))
+    if ids:
+        voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
+        for e in evs:
+            if e.get("id") in ids and e.get("kind") != "void":
+                if tombstone.MARK in json.dumps(e.get("payload"), default=str):
+                    return FORGOTTEN
+                if e["id"] in voided:
+                    return UNDONE
+    for ref in refs(ev):
+        if ID_RE.fullmatch(ref) and not any(vault.path_for(k, ref).is_file()
+                                            for k in vault.KIND_DIRS) \
+                and tombstone.read(vault).has(*tombstone.id_entry(ref)):
+            return FORGOTTEN
+    return None
+
+
+def withheld(vault, events, today: str = "", ids: set[str] | None = None,
+             health_of: dict | None = None) -> dict[str, str]:
+    """{playbook id: why it is not served}, a pure fold over the live `events` (nothing is stored;
+    only the owner's Retire writes to a page). Rule (b), evidence forgotten or undone, wins over
+    rule (a), hurt outweighing helped in the last LAST outcomes since the last Keep (a Keep does
+    not reach (b)). `ids`: only those playbooks (prime's matches); `health_of`: `health(events)`
+    when the caller holds it, so rule (a) reads the log only for a page with HURT_MIN hurt.
+    `today` is for symmetry with the Review lists; the fold has no clock."""
+    evs = list(events)
+    health_of = health(evs) if health_of is None else health_of
+    out: dict[str, str] = {}
+    hurt = {p for p, h in health_of.items() if h.counts["hurt"] >= HURT_MIN
+            and (ids is None or p in ids)}
+    if hurt:
+        out = {p: why for p, vs in _since_keep(evs, hurt).items() if (why := _hurt(vs))}
+    for pid in (ids if ids is not None else [n.id for n in _playbooks(vault)]):
+        try:
+            body = vault.read("note", pid).body
+        except VaultError:
+            continue
+        if why := _gone(vault, body, evs):
+            out[pid] = why
+    return out
+
+
+def _playbooks(vault) -> list:
+    """The `note` pages tagged `playbook`, private ones too (a caller drops what it must)."""
+    from keepfold.review import PLAYBOOK_TAG
+    return [n for n in read_notes(vault, "note") if PLAYBOOK_TAG in _tags(n.fields)]
+
+
+def retire(core, pid: str, why: str = "") -> dict:
+    """The owner's Retire of playbook `pid`, through `core` (an mcp_server.Keepfold with
+    `app_clicks`, so every write here is the owner's own): one session, so `keepfold undo` takes
+    it all back. The page's tag `playbook` becomes `playbook-past` and `Retired <day>: <why, or
+    the reason it was withheld>` joins its `## Past`, by keepfold_patch's own logged path. The
+    page stays; tagging it `playbook` again revives it. VaultError for a page that is no
+    playbook."""
+    from keepfold.events import local_day
+    from keepfold.review import PLAYBOOK_TAG
+    v = core.vault
+    tags = _tags(v.read("note", pid).fields)
+    if PLAYBOOK_TAG not in tags:
+        raise VaultError("invalid_argument", f"{pid} is not a playbook (it has no `playbook` tag), "
+                         "so there is nothing to retire.")
+    core.sessions.require("patch", "retire a playbook")  # opens the session before the first write
+    day = local_day(core._now())
+    note = " ".join(str(why).split())[:300] or withheld(
+        v, core.log.iter_events(), day, {pid}).get(pid) or "retired by you"
+    core._ensure_section(pid, PAST, kind="note")
+    v._edit_fields("note", pid, {"tags": [PLAYBOOK_TAG + "-past" if t == PLAYBOOK_TAG else t
+                                          for t in tags]})
+    out = core._call("keepfold_patch", core.keepfold_patch, {
+        "id": f"{v.KIND_DIRS['note']}/{pid}", "op": "append_to_section", "target": PAST,
+        "text": f"Retired {day}: {note}", "user_confirmed": True})
+    if "error" in out:
+        raise VaultError(out["error"], out.get("message") or out["error"])
+    return out
+
+
+def listing(vault, events, today: str = "", private: bool = False) -> list[dict]:
+    """One row per playbook for `keepfold lessons list`: {id, title (plain), served, reason (why
+    not, else ""), counts (the four verdicts), last (the day of the last use), clients (at most
+    NAMED names, most outcomes first, plain)}. A private page only with `private`. Not served:
+    private, withheld (rule a or b), an agent's until the owner confirms it, or flagged unsafe."""
+    from keepfold import prime
+    evs = list(events)
+    held = health(evs)
+    rows = [n for n in _playbooks(vault) if private or not is_private(n)]
+    ids = {n.id for n in rows}
+    sick = withheld(vault, evs, today, ids, held)
+    unconfirmed = prime.unconfirmed_notes(vault, ids, evs)
+    unsafe = prime.withheld_playbooks(vault, ids, evs)
+    out = []
+    for n in sorted(rows, key=lambda n: n.id):
+        h = held.get(n.id)
+        why = ("private: never served" if is_private(n) else sick.get(n.id)
+               or ("waiting for your confirmation" if n.id in unconfirmed else
+                   "flagged unsafe" if n.id in unsafe else ""))
+        by = sorted(((-sum(c.values()), k) for k, c in (h.by_client if h else {}).items()))
+        out.append({"id": n.id, "title": render.plain(str(n.fields.get("title") or n.id), 80),
+                    "served": not why, "reason": why,
+                    "counts": dict(h.counts) if h else dict.fromkeys(LESSON_VERDICTS, 0),
+                    "last": h.last_day if h else "", "clients": [_name(k) for _, k in by[:NAMED]]})
+    return out

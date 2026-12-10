@@ -2274,6 +2274,13 @@
         const s = btn('Skip', () => { reviewSkipped.add(id); renderReview(lastReview); }, null, { 'aria-label': `Skip: ${x.text}`, 'aria-keyshortcuts': 'S' });
         return rel(card(x.text, where(x), `Cut for space in ${x.cut} of the ${x.seen} primes that offered it, in the last ${x.window} primes`, [y[0], r[0], s], { y, r }, id), x);
       }), 'No line is crowded out.')),
+      // R82 L4: a playbook Keepfold stopped serving (hurt outweighed helped, or its evidence was forgotten or undone)
+      board('Stopped serving this playbook', { note: String((d.unhealthy || []).length) }, ...list((d.unhealthy || []).filter((x) => !reviewSkipped.has(`unhealthy:${x.id}`)).map((x) => {
+        const y = x.keepable ? kb('Keep', () => act('/api/review/lesson/keep', { id: x.id }, 'Kept. Earlier results no longer count.'), 'btn lit', `Keep: ${x.title}`) : null;
+        const r = kb('Retire', () => act('/api/review/lesson/retire', { id: x.id }, 'Retired. The page stays; tag it playbook again to bring it back.'), y ? null : 'btn lit', `Retire: ${x.title}`);
+        const o = btn('Open', () => post('/api/open', { what: 'page', path: x.path }), null, { 'aria-label': `Open in Obsidian: ${x.title}` });
+        return card(x.title, 'Playbook', `Not served: ${x.reason}`, [...(y ? [y[0]] : []), r[0], o], { r, ...(y ? { y } : {}) }, `unhealthy:${x.id}`);
+      }), 'Every playbook is still served.')),
       board('Still how you do this?', { note: String((d.unused || []).length) }, ...list((d.unused || []).filter((x) => !reviewSkipped.has(`unused:${x.id}`)).map((x) => {
         const y = kb('Keep', () => act('/api/review/playbook/keep', { id: x.id }, 'Kept. Asked again in 60 days.'), 'btn lit', `Keep: ${x.title}`);
         const o = btn('Open', () => post('/api/open', { what: 'page', path: x.path }), null, { 'aria-label': `Open in Obsidian: ${x.title}` });
