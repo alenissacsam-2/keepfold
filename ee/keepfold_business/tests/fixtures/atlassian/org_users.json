@@ -1,0 +1,9 @@
+{"data": [
+  {"account_id": "712020:aaaa1111-2222-3333-4444-555566667777", "account_type": "atlassian", "account_status": "active", "name": "Alice", "email": "alice@acme.example"},
+  {"account_id": "5b10ac8d82e05b22cc7d4ef5", "account_type": "atlassian", "account_status": "active", "name": "Bob", "email": "bob@acme.example"},
+  {"account_id": "712020:cccc", "account_type": "atlassian", "account_status": "inactive", "email": "carol@acme.example"},
+  {"account_id": "712020:dddd", "account_type": "app", "account_status": "active", "email": "bot@acme.example"},
+  {"account_id": "701.020:dot", "account_type": "atlassian", "account_status": "active", "email": "dot@acme.example"},
+  {"account_id": "712020:eeee", "account_type": "atlassian", "account_status": "active"},
+  {"account_id": "70:20:20:multi", "account_type": "atlassian", "account_status": "active", "email": "multi@acme.example"}
+], "meta": {"total": 7}}
