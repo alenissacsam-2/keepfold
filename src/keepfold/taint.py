@@ -547,8 +547,8 @@ def main() -> None:
         return
     if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         utf8_stdio()  # as the CLI's callback does
-        if os.environ.get("KEEPFOLD_BRAIN") == "1":  # R71 G: the proxy imports neither the SDK
-            from keepfold import mcp_proxy  # nor keepfold.vault; it falls back to mcp_server
+        from keepfold import mcp_proxy  # R71 G: the proxy imports neither the SDK
+        if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server
             try:
                 if code := mcp_proxy.main(**opts):
                     raise SystemExit(code)

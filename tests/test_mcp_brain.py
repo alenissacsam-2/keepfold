@@ -144,6 +144,36 @@ def test_every_fallback_runs_in_process(root, brain_env, monkeypatch, home, why)
     assert not list((proto.home() / "brains").glob("*.json"))  # none started (spawn: failed)
 
 
+@pytest.mark.parametrize("env,private,on", [
+    ({}, False, True),  # the default (R71 K1)
+    ({"KEEPFOLD_BRAIN": "1"}, False, True),  # still accepted
+    ({"KEEPFOLD_NO_BRAIN": "1"}, False, False),
+    ({"KEEPFOLD_BRAIN": "0"}, False, False),
+    ({}, True, False)])
+def test_brain_is_on_by_default(monkeypatch, env, private, on):
+    for k in ("KEEPFOLD_BRAIN", "KEEPFOLD_NO_BRAIN"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert mcp_proxy.wanted(private) is on
+
+
+def test_default_brain_down_serves_in_process(root, monkeypatch):
+    """No env at all: an unreachable brain ends in None (the caller serves in-process) within the
+    spawn wait, and no connect is tried when the user opted out."""
+    for k in ("KEEPFOLD_BRAIN", "KEEPFOLD_NO_BRAIN"):
+        monkeypatch.delenv(k, raising=False)
+    tried = []
+    monkeypatch.setattr(brain_client, "connect",
+                        lambda *a, **k: tried.append(k) or None)
+    t0 = time.monotonic()
+    assert mcp_proxy.connect(root, "owner", False) is None and tried
+    assert time.monotonic() - t0 < brain_client.SPAWN_WAIT_S
+    tried.clear()
+    monkeypatch.setenv("KEEPFOLD_NO_BRAIN", "1")
+    assert mcp_proxy.connect(root, "owner", False) is None and not tried
+
+
 def test_preamble_env_allowlist(root, brain_env, monkeypatch):
     """A variable outside brain_mcp.ENV_ALLOW never reaches the core: not from the proxy (its
     preamble drops it) and not from a raw frame (the brain drops it too). An allowlisted one
