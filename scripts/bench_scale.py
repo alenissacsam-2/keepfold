@@ -435,6 +435,10 @@ _SYL = "ka lo mi ne ru sa te vi zo ba de fi gu ho ja ku le mo nu pi".split()
 VOCAB = np.array(sorted({a + b + c for a in _SYL for b in _SYL for c in _SYL}))[:4000]
 
 
+GRAPH = {"on": False, "names": False}  # --graph / --names (R60 G3)
+_PLACE = "Bay Hall Lane Court Ridge Mill Quay Park Hill Row".split()
+
+
 def scale_vault(root: Path, pages: int, seed: int = 3) -> None:
     """`pages` notes and resources of ~1.5 KB each (Zipf-drawn words from VOCAB, so a query
     word is common or rare as in real text), linked in chains of ten as `bench_vault`'s. Fast
@@ -447,6 +451,10 @@ def scale_vault(root: Path, pages: int, seed: int = 3) -> None:
         link = f'related: ["[[page-{i - 1}]]"]\n' if i % 10 else ""
         words = VOCAB[(rng.zipf(1.2, 216) - 1) % len(VOCAB)]
         body = "\n".join(" ".join(words[j:j + 12]) for j in range(0, 216, 12))
+        if GRAPH["names"]:  # --names: 6 capitalised two-word names a page, Zipf over 4,000 of them
+            nm = (rng.zipf(1.3, 6) - 1) % 4000
+            body += "\nWe met " + ", ".join(
+                f"{VOCAB[n].title()} {_PLACE[n % len(_PLACE)]}" for n in nm) + " again.\n"
         (root / f"{kind}s" / f"page-{i}.md").write_text(
             f'---\nid: page-{i}\ntitle: "Page {i}"\nkind: {kind}\n{link}---\n'
             f"# Page {i}\n\n{body}\n", encoding="utf-8")
@@ -579,8 +587,35 @@ def baseline_build(root: Path) -> dict:
 
     t = time.perf_counter()
     v = Vault(root)
-    Index(v, Catalog.load(v))
-    return {"index_build_s": time.perf_counter() - t, **_memory()}
+    idx = Index(v, Catalog.load(v))
+    out = {"index_build_s": time.perf_counter() - t, **_memory()}
+    return {**out, "graph": _graph_fill(idx)} if GRAPH["on"] else out
+
+
+def _graph_fill(idx) -> dict:
+    """--graph: the name keys filled the way a user's store gets them (the background thread,
+    `fill_later`), timed; the keys per page and index.db's size before and after (WAL included
+    after a truncating checkpoint)."""
+    from keepfold import graph
+
+    store, db = idx._store, Path(idx._store.path)
+
+    def size():
+        with store.lock:
+            store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return db.stat().st_size / 1e6
+    before = size()
+    t = time.perf_counter()
+    th = graph.fill_later(store)
+    th.join()
+    fill_s = time.perf_counter() - t
+    assert graph.pending(store) == 0, "the fill left pages"
+    with store.lock:
+        rows, pages_with = store.db.execute(
+            "SELECT count(*), count(DISTINCT src) FROM ment").fetchone()
+        n = store.db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
+    return {"fill_s": fill_s, "rows": rows, "pages": n, "keys_per_page": rows / max(n, 1),
+            "pages_with_keys": pages_with, "index_mb_before": before, "index_mb_after": size()}
 
 
 def baseline_run(root: Path, n: int) -> dict:
@@ -599,6 +634,8 @@ def baseline_run(root: Path, n: int) -> dict:
     assert core.keepfold_find(qs[1]).get("hits"), "a mid-frequency query finds pages"
     out["find"] = _lat(core.keepfold_find, qs[1:])
     out["prime"] = _lat(lambda q: core.keepfold_prime(f"what do I know about {q}?"), qs[1:])
+    if GRAPH["on"]:
+        out["graph"] = _graph_run(core, qs[1:], out["prime"])
 
     from keepfold import semantic
     embed = FastEmbed()
@@ -613,6 +650,28 @@ def baseline_run(root: Path, n: int) -> dict:
         return semantic.best_chunks(page, start, m @ qv, len(ids))
     out["recall_vectors"] = _lat(vector_part, qs[1:])
     return {**out, **_memory()}
+
+
+def _graph_run(core, qs: list[str], prime: dict) -> dict:
+    """--graph, in this process: prime with the entity step off (same warm caches, same queries,
+    measured before and after the graph-on `prime` above, so a drift shows), and
+    `graph.neighbours` for 8 random seeds (p50 / p95 over 200 calls)."""
+    from keepfold import graph, semantic
+
+    def prime_q(q):
+        return core.keepfold_prime(f"what do I know about {q}?")
+    real = semantic._entities
+    semantic._entities = lambda index, seeds: {s: [] for s in seeds}
+    try:
+        off = _lat(prime_q, qs)
+    finally:
+        semantic._entities = real
+    on2 = _lat(prime_q, qs)
+    ids = sorted(core.index._notes)
+    rng = np.random.default_rng(7)
+    sets = [[ids[i] for i in rng.integers(0, len(ids), 8)] for _ in range(201)]
+    got = _lat(lambda s: graph.neighbours(core.index, s), sets)
+    return {"prime_off": off, "prime_on_again": on2, "neighbours_8": got}
 
 
 def _du(root: Path) -> tuple[float, float]:
@@ -684,12 +743,13 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
     _fill(root, pages)
     write_s = time.perf_counter() - t
     print(f"  wrote {pages} pages in {write_s:.1f} s")
-    flags = ["--vault", str(root), "--queries", str(n)] + (
+    flags = ["--vault", str(root), "--queries", str(n)] + (["--graph"] if GRAPH["on"] else []) + (
         ["--tmp", tmp_root] if tmp_root else []) + (["--cap-gb", str(cap_gb)] if cap_gb else [])
 
     build, run = (_child(w, flags) for w in ("baseline-build", "baseline-run"))
     md_mb, vault_mb = _du(root)
     label = f"{pages:,}" + (", rich" if RICH["on"] else "") + (
+        ", graph" if GRAPH["on"] else "") + (", names" if GRAPH["names"] else "") + (
         f", {cap_gb:g} GB cap" if cap_gb else "")
     row = {"pages": pages, "cap_gb": cap_gb, "write_s": write_s, "build": build, "run": run,
            "md_mb": md_mb, "vault_mb": vault_mb, "machine": _machine(),
@@ -717,7 +777,8 @@ def _need(mode: str, *mods: str) -> bool:
 
 
 def _flags(root: Path, tmp_root: str | None) -> list[str]:
-    return ["--vault", str(root)] + (["--tmp", tmp_root] if tmp_root else [])
+    return ["--vault", str(root)] + (["--tmp", tmp_root] if tmp_root else []) + (
+        ["--graph"] if GRAPH["on"] else [])
 
 
 def _built(tmp: Path, pages: int):
@@ -1014,6 +1075,12 @@ def main() -> None:
                                      "forget", "forget-run", "recall"))
     ap.add_argument("--rich", action="store_true",
                     help="the vault from scripts/gen_vault.py (events, concepts, chats...)")
+    ap.add_argument("--graph", action="store_true",
+                    help="baseline, reopen: fill the name keys (graph.fill_later) after the build "
+                         "and measure prime with them on and off, and graph.neighbours")
+    ap.add_argument("--names", action="store_true",
+                    help="baseline, reopen: the plain vault's pages also hold 6 capitalised "
+                         "two-word names each, so the name graph has keys (the plain one has ~2)")
     ap.add_argument("--plant", type=Path, nargs="?", const=TESTS / "fixtures" / "bench",
                     help="with --rich or recall: plant the search fixture corpus (a folder)")
     ap.add_argument("--cap-gb", type=float, help="baseline: cap committed memory (Windows)")
@@ -1034,6 +1101,7 @@ def main() -> None:
                     help="home: keep the stored layout (no first-layout start)")
     args = ap.parse_args()
     RICH["on"], RICH["plant"] = args.rich, args.plant
+    GRAPH["on"], GRAPH["names"] = args.graph, args.names
     _check_big(args.pages, args.tmp)
     if args.tmp:
         Path(args.tmp).mkdir(parents=True, exist_ok=True)
