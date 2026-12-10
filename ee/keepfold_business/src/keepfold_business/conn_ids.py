@@ -58,7 +58,7 @@ def caller_principals(st: Store, cid: str, user_id: str) -> frozenset[str]:
     if c is None or not c["enabled"] or u is None or u["status"] != "active":
         return frozenset()
     exts = {r["ext"] for r in st.conn_ids_list(cid=cid, user_id=user_id)}
-    if c["kind"] == "google":
+    if c["kind"] in ("google", "gdrive", "gmail"):  # `sub` == Directory id is undocumented
         exts |= {i["subject"] for i in st.principal_rows(user_id)[1] if i["issuer"] == GOOGLE}
     exts = {e for e in exts if conn.EXT_RE.fullmatch(e)}  # a pending `login:` row grants nothing
     out = {"*", *(conn.principal(cid, "u", e) for e in exts)}
