@@ -1,4 +1,4 @@
-"""R37 D4/T5a: key-service adapters for sealed backups (BYOK). Two classes implement core's
+"""R37 D4/T5a, T5b: key-service adapters for sealed backups (BYOK). Four classes implement core's
 `keepfold.backupkeys.KeyWrapper`, and `pyproject.toml` lists them under the entry-point group
 `keepfold.kms`, so the core finds them without importing this package:
 
@@ -8,9 +8,29 @@
   `hashlib`; the context is one `EncryptionContext` entry, and `Decrypt` names `KeyId`, so a blob
   from another key is refused by the service.
 
+- `Azure`: Key Vault `wrapkey` and `unwrapkey` (api-version 7.4, RSA-OAEP-256) with a Microsoft
+  Entra ID client-credentials token (v2.0 endpoint, scope `https://vault.azure.net/.default`).
+  Key Vault wrapkey has no additional authenticated data, so the context is bound inside the
+  wrapped bytes: `sha256(context) + file_key`, checked on unwrap (`kms_rejected` on mismatch).
+  Docs: https://learn.microsoft.com/rest/api/keyvault/keys/wrap-key/wrap-key,
+  .../unwrap-key/unwrap-key and
+  https://learn.microsoft.com/entra/identity-platform/v2-oauth2-client-creds-grant-flow.
+  `key` is the key's URL, `https://<vault>.vault.azure.net/keys/<name>[/<version>]`; optional
+  `authority` (default `https://login.microsoftonline.com`) and `scope` for another cloud.
+- `Gcp`: Cloud KMS `encrypt` and `decrypt` (v1 REST) with `additionalAuthenticatedData` for the
+  context; a service-account JWT (RS256, signed with PyJWT and `cryptography`, as the GitHub
+  connector signs its App JWT) is exchanged at the token endpoint for a one-hour access token.
+  Docs: cloud.google.com/kms/docs/reference/rest/v1/projects.locations.keyRings.cryptoKeys/encrypt
+  and https://developers.google.com/identity/protocols/oauth2/service-account#httprest.
+  `key` is `projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>`; optional `endpoint` and
+  `token_endpoint` (a private Service Connect address). The token host is fixed (the file's
+  `token_uri` is ignored), so a credential file cannot point Keepfold at another host.
+A token is kept in memory per adapter until 60 s before it expires, never on disk.
+
 team.yaml holds `backup_kms: {provider, key, endpoint?, region?, mount?}` and no secret. The
 credential sits in `credstore` as `kms-<provider>`: the Vault token as text, the AWS keys as JSON
-`{"access_key_id", "secret_access_key", "session_token"?}`. The core calls the entry point with no
+`{"access_key_id", "secret_access_key", "session_token"?}`, Azure `{"tenant_id", "client_id",
+"client_secret"}`, GCP the service-account JSON file. The core calls the entry point with no
 argument, so an adapter reads team.yaml from `$KEEPFOLD_TEAM_ROOT` (else the working folder).
 
 Every call goes through `egress.fetch_raw` (only the one endpoint host). Under zero egress (the
@@ -28,9 +48,14 @@ import hmac
 import json
 import os
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
+
+import jwt
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from keepfold import credstore
 from keepfold.vault import VaultError
@@ -67,6 +92,15 @@ def _unb64(text) -> bytes:
         raise KmsError("kms_bad_reply") from None
 
 
+def _origin(url) -> tuple[str, str]:
+    """(netloc, host) of a bare https origin; `kms_config` for anything else."""
+    u = urlsplit(url) if isinstance(url, str) else None
+    if not u or u.scheme != "https" or not u.hostname or u.username or u.password \
+            or u.path not in ("", "/") or u.query or u.fragment:
+        raise KmsError("kms_config")
+    return u.netloc, u.hostname
+
+
 class _Adapter:
     provider = ""
 
@@ -88,11 +122,8 @@ class _Adapter:
         self._secret, self._fetch, self._private = secret, fetch, private
         self._zero = True if zero_egress is None else zero_egress
         self._now = now or (lambda: datetime.now(UTC))
-        url = urlsplit(self._endpoint())
-        if url.scheme != "https" or not url.hostname or url.username or url.password \
-                or url.path not in ("", "/") or url.query or url.fragment:
-            raise KmsError("kms_config")
-        self.netloc, self.host = url.netloc, url.hostname
+        self.netloc, self.host = _origin(self._endpoint())
+        self._token: tuple[str, datetime] | None = None  # in memory only, never written
 
     def ref(self) -> str:
         return self.key
@@ -111,25 +142,40 @@ class _Adapter:
     def _endpoint(self) -> str:
         raise NotImplementedError
 
+    def _bearer(self, fetch_token) -> str:
+        """The cached access token until 60 s before it expires, else a fresh one:
+        `fetch_token()` returns (token, lifetime in seconds)."""
+        now = self._now()
+        if self._token and now < self._token[1]:
+            return self._token[0]
+        tok, life = fetch_token()
+        if not isinstance(tok, str) or not re.fullmatch(r"[\x21-\x7e]+", tok) \
+                or isinstance(life, bool) or not isinstance(life, (int, float)) or life <= 0:
+            raise KmsError("kms_bad_reply")
+        self._token = (tok, now + timedelta(seconds=max(life - 60, 0)))
+        return tok
+
     def _error(self, headers: dict, raw: bytes) -> str | None:
         """A reason word from the service's own error type, or None to go by the status."""
         return None
 
-    def _post(self, path: str, headers: dict, body: bytes) -> dict:
+    def _post(self, url: str, headers: dict, body: bytes, *, token: bool = False) -> dict:
+        """POST and read a JSON object. `token`: a sign-in call, where any 4xx but 429 is a
+        refused credential."""
+        host = urlsplit(url).hostname
         try:
-            status, h, raw = self._fetch(f"https://{self.netloc}{path}", hosts=(self.host,),
-                                          method="POST", headers=headers, body=body,
-                                          zero_egress=self._zero, private=self._private)
+            status, h, raw = self._fetch(url, hosts=(host,), method="POST", headers=headers,
+                                         body=body, zero_egress=self._zero, private=self._private)
         except egress.EgressError as e:
             if e.args[:1] == ("zero_egress",):
                 raise KmsError("kms_public_host",
-                               f"Zero egress is on and {self.host} is not a private-network host: "
+                               f"Zero egress is on and {host} is not a private-network host: "
                                "reach the key service through a private endpoint or set "
                                "zero_egress: false.") from None
             raise KmsError("kms_unreachable") from None
         if status != 200 and (why := self._error(h, raw)):
             raise KmsError(why)
-        if status in (401, 403):
+        if status in (401, 403) or (token and 400 <= status < 500 and status != 429):
             raise KmsError("kms_denied")
         if status == 429 or status >= 500:
             raise KmsError("kms_unreachable")
@@ -160,7 +206,7 @@ class Vault(_Adapter):
             raise KmsError("kms_bad_credential") from None
         if not token or any(c.isspace() or ord(c) < 33 for c in token):
             raise KmsError("kms_bad_credential")
-        out = self._post(f"/v1/{mount}/{op}/{quote(self.key, safe='')}",
+        out = self._post(f"https://{self.netloc}/v1/{mount}/{op}/{quote(self.key, safe='')}",
                          {"X-Vault-Token": token, "Content-Type": "application/json"},
                          json.dumps(body).encode())
         data = out.get("data")
@@ -277,7 +323,8 @@ class Aws(_Adapter):
         auth = sigv4(method="POST", netloc=self.netloc, headers=head, payload=raw,
                      access_key=access, secret_key=secret, region=self._region(),
                      service="kms", amz_date=stamp)
-        return self._post("/", {**head, "X-Amz-Date": stamp, "Authorization": auth}, raw)
+        return self._post(f"https://{self.netloc}/",
+                          {**head, "X-Amz-Date": stamp, "Authorization": auth}, raw)
 
     def wrap(self, file_key: bytes, context: bytes) -> bytes:
         out = self._call("Encrypt", {"KeyId": self.key, "Plaintext": _b64(file_key),
@@ -288,3 +335,132 @@ class Aws(_Adapter):
         out = self._call("Decrypt", {"KeyId": self.key, "CiphertextBlob": _b64(bytes(blob)),
                                      "EncryptionContext": {"keepfold": _b64(context)}})
         return _unb64(out.get("Plaintext"))
+
+
+# ---- Azure Key Vault -----------------------------------------------------------------------------
+
+def _b64u(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _unb64u(text) -> bytes:
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", text):  # urlsafe_b64decode would skip bad bytes
+            raise ValueError
+        return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    except (binascii.Error, ValueError, TypeError):
+        raise KmsError("kms_bad_reply") from None
+
+
+class Azure(_Adapter):
+    provider = "azure"
+    _KEY = re.compile(r"/keys/([A-Za-z0-9-]{1,127})(?:/([A-Za-z0-9]{1,64}))?")
+    API = "7.4"
+
+    def _key_url(self):
+        u = urlsplit(self.key)
+        if not (m := self._KEY.fullmatch(u.path)) or u.query or u.fragment:
+            raise KmsError("kms_config")
+        return u, m
+
+    def _endpoint(self) -> str:
+        u, _ = self._key_url()
+        return f"{u.scheme}://{u.netloc}"
+
+    def _access(self) -> str:
+        try:
+            c = json.loads(self._credential())
+            tenant, client, secret = c["tenant_id"], c["client_id"], c["client_secret"]
+        except (ValueError, KeyError, AttributeError, TypeError):
+            raise KmsError("kms_bad_credential") from None
+        if not (isinstance(tenant, str) and re.fullmatch(r"[A-Za-z0-9.-]{1,128}", tenant)
+                and isinstance(client, str) and client.isascii() and client
+                and isinstance(secret, str) and secret.isascii() and secret):
+            raise KmsError("kms_bad_credential")
+        authority = self.cfg.get("authority", "https://login.microsoftonline.com")
+        _origin(authority)
+        scope = self.cfg.get("scope", "https://vault.azure.net/.default")
+
+        def fresh():
+            out = self._post(
+                f"{authority.rstrip('/')}/{tenant}/oauth2/v2.0/token",
+                {"Content-Type": "application/x-www-form-urlencoded"},
+                urlencode({"client_id": client, "client_secret": secret, "scope": scope,
+                           "grant_type": "client_credentials"}).encode(), token=True)
+            return out.get("access_token"), out.get("expires_in")
+        return self._bearer(fresh)
+
+    def _call(self, op: str, value: bytes) -> bytes:
+        u, m = self._key_url()
+        path = f"/keys/{m[1]}" + (f"/{m[2]}" if m[2] else "")
+        out = self._post(f"https://{u.netloc}{path}/{op}?api-version={self.API}",
+                         {"Authorization": f"Bearer {self._access()}",
+                          "Content-Type": "application/json"},
+                         json.dumps({"alg": "RSA-OAEP-256", "value": _b64u(value)}).encode())
+        v = out.get("value")
+        if not isinstance(v, str):
+            raise KmsError("kms_bad_reply")
+        return _unb64u(v)
+
+    def wrap(self, file_key: bytes, context: bytes) -> bytes:
+        return self._call("wrapkey", hashlib.sha256(context).digest() + file_key)
+
+    def unwrap(self, blob: bytes, context: bytes) -> bytes:
+        raw = self._call("unwrapkey", bytes(blob))
+        if len(raw) <= 32 or not hmac.compare_digest(raw[:32], hashlib.sha256(context).digest()):
+            raise KmsError("kms_rejected")
+        return raw[32:]
+
+
+# ---- Google Cloud KMS ----------------------------------------------------------------------------
+
+class Gcp(_Adapter):
+    provider = "gcp"
+    _KEY = re.compile(r"projects/[a-z][a-z0-9:.-]{4,99}/locations/[a-z0-9-]{1,40}"
+                      r"/keyRings/[A-Za-z0-9_-]{1,63}/cryptoKeys/[A-Za-z0-9_-]{1,63}")
+    TOKEN_URL = "https://oauth2.googleapis.com/token"
+    SCOPE = "https://www.googleapis.com/auth/cloudkms"
+
+    def _endpoint(self) -> str:
+        if not self._KEY.fullmatch(self.key):
+            raise KmsError("kms_config")
+        return self.cfg.get("endpoint") or "https://cloudkms.googleapis.com"
+
+    def _access(self) -> str:
+        try:
+            c = json.loads(self._credential())
+            email, pem = c["client_email"], c["private_key"]
+            key = serialization.load_pem_private_key(pem.encode(), password=None)
+        except (ValueError, KeyError, AttributeError, TypeError, UnsupportedAlgorithm):
+            raise KmsError("kms_bad_credential") from None
+        if not isinstance(email, str) or not email.isascii() or not email \
+                or not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
+            raise KmsError("kms_bad_credential")
+        url = self.cfg.get("token_endpoint", self.TOKEN_URL)
+        if urlsplit(url).scheme != "https" or not urlsplit(url).hostname:
+            raise KmsError("kms_config")
+
+        def fresh():
+            iat = int(self._now().timestamp())
+            assertion = jwt.encode({"iss": email, "scope": self.SCOPE, "aud": url, "iat": iat,
+                                    "exp": iat + 3600}, key, algorithm="RS256")
+            out = self._post(url, {"Content-Type": "application/x-www-form-urlencoded"},
+                             urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                        "assertion": assertion}).encode(), token=True)
+            return out.get("access_token"), out.get("expires_in")
+        return self._bearer(fresh)
+
+    def _call(self, op: str, body: dict) -> dict:
+        return self._post(f"https://{self.netloc}/v1/{self.key}:{op}",
+                          {"Authorization": f"Bearer {self._access()}",
+                           "Content-Type": "application/json"}, json.dumps(body).encode())
+
+    def wrap(self, file_key: bytes, context: bytes) -> bytes:
+        out = self._call("encrypt", {"plaintext": _b64(file_key),
+                                     "additionalAuthenticatedData": _b64(context)})
+        return _unb64(out.get("ciphertext"))
+
+    def unwrap(self, blob: bytes, context: bytes) -> bytes:
+        out = self._call("decrypt", {"ciphertext": _b64(bytes(blob)),
+                                     "additionalAuthenticatedData": _b64(context)})
+        return _unb64(out.get("plaintext"))

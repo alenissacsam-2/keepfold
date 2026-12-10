@@ -71,6 +71,19 @@ REGISTRY: tuple[Egress, ...] = (
            "context, never page text",
            "only when a sealed backup or restore needs its key; under zero_egress only through a "
            "private endpoint"),
+    Egress("egress.py", "Azure Key Vault (the vault host in `backup_kms`) and its Microsoft Entra "
+           "ID sign-in host (login.microsoftonline.com, or the `authority` named there)",
+           "a client-credentials token request (tenant, client id and secret), then POST wrapkey "
+           "and unwrapkey with a 32-byte backup file key and a hash of its context, never page "
+           "text",
+           "only when a sealed backup or restore needs its key; under zero_egress only through a "
+           "private endpoint"),
+    Egress("egress.py", "Google Cloud KMS (cloudkms.googleapis.com, or the `endpoint` in "
+           "`backup_kms`) and Google's token host (oauth2.googleapis.com)",
+           "a service-account JWT sent for an access token, then POST encrypt and decrypt with a "
+           "32-byte backup file key and its context, never page text",
+           "only when a sealed backup or restore needs its key; under zero_egress only through "
+           "private endpoints"),
 )
 
 MAX_BYTES = 1_000_000

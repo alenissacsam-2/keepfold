@@ -26,6 +26,8 @@ business = "keepfold_business.cli:app"
 [project.entry-points."keepfold.kms"]
 vault = "keepfold_business.kms:Vault"
 aws = "keepfold_business.kms:Aws"
+azure = "keepfold_business.kms:Azure"
+gcp = "keepfold_business.kms:Gcp"
 
 [tool.uv.sources]
 keepfold = { workspace = true }

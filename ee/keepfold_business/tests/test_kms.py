@@ -335,3 +335,275 @@ def test_team_yaml_backup_kms_is_checked():
                 {"provider": "aws", "key": "k", "secret_access_key": "x"}):
         with pytest.raises(cfgmod.ConfigError):
             cfgmod.from_dict({"backup_kms": bad})
+
+
+# ---- T5b: Azure Key Vault and Google Cloud KMS --------------------------------------------------
+
+from datetime import UTC, datetime, timedelta  # noqa: E402
+from urllib.parse import parse_qs  # noqa: E402
+
+import jwt  # noqa: E402
+from cryptography.hazmat.primitives import serialization  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
+
+AZ_KEY = "https://team-vault.vault.azure.net/keys/backup-key"
+AZ_CRED = {"tenant_id": "11111111-2222-3333-4444-555555555555", "client_id": "app-id-1",
+           "client_secret": "AZ~CLIENT~SECRET"}
+GCP_KEY = "projects/my-proj/locations/europe-west1/keyRings/ring/cryptoKeys/backup"
+_RSA = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+GCP_CRED = {"type": "service_account", "client_email": "svc@my-proj.iam.gserviceaccount.com",
+            "token_uri": "https://evil.example/token",
+            "private_key": _RSA.private_bytes(serialization.Encoding.PEM,
+                                              serialization.PrivateFormat.PKCS8,
+                                              serialization.NoEncryption()).decode()}
+SECRETS += [AZ_CRED["client_secret"], "AZ-ACCESS-TOKEN", "GCP-ACCESS-TOKEN",
+            GCP_CRED["private_key"][40:80]]
+T0 = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
+
+
+class Clock:
+    def __init__(self):
+        self.t = T0
+
+    def __call__(self):
+        return self.t
+
+
+def azure_service(call):
+    if "oauth2/v2.0/token" in call["url"]:
+        return 200, {"access_token": "AZ-ACCESS-TOKEN", "expires_in": 3599}
+    assert call["headers"]["Authorization"] == "Bearer AZ-ACCESS-TOKEN"
+    value = json.loads(call["body"])["value"]
+    return 200, {"kid": AZ_KEY, "value": value[::-1]}  # a stand-in cipher: reversible
+
+
+def gcp_service(call):
+    if call["url"].startswith("https://oauth2.googleapis.com/"):
+        return 200, {"access_token": "GCP-ACCESS-TOKEN", "expires_in": 3600}
+    body = json.loads(call["body"])
+    if call["url"].endswith(":encrypt"):
+        ct = {"p": body["plaintext"], "a": body["additionalAuthenticatedData"]}
+        return 200, {"ciphertext": base64.b64encode(json.dumps(ct).encode()).decode()}
+    ct = json.loads(base64.b64decode(body["ciphertext"]))
+    if ct["a"] != body["additionalAuthenticatedData"]:
+        return 400, {"error": {"message": "decryption failed"}}
+    return 200, {"plaintext": ct["p"]}
+
+
+def azure(reply=azure_service, secret=None, clock=None, **cfg):
+    return kms.Azure(cfg={"provider": "azure", "key": AZ_KEY, **cfg},
+                     secret=json.dumps(secret or AZ_CRED).encode(), fetch=Fake(reply),
+                     now=clock or Clock())
+
+
+def gcp(reply=gcp_service, secret=None, clock=None, **cfg):
+    return kms.Gcp(cfg={"provider": "gcp", "key": GCP_KEY, **cfg},
+                   secret=json.dumps(secret or GCP_CRED).encode(), fetch=Fake(reply),
+                   now=clock or Clock())
+
+
+@pytest.mark.parametrize("make", [azure, gcp])
+def test_azure_and_gcp_round_trip_and_context_binding(make):
+    k = make()
+    blob = k.wrap(KEY, CTX)
+    assert k.unwrap(blob, CTX) == KEY
+    with pytest.raises(kms.KmsError) as e:
+        k.unwrap(blob, b"another context")
+    assert e.value.code == "kms_rejected"
+
+
+def test_azure_request_shapes_and_the_context_hash_inside_the_wrapped_bytes():
+    import hashlib
+    k = azure()
+    blob = k.wrap(KEY, CTX)
+    tok, wrap = k._fetch.calls
+    assert tok["url"] == ("https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555"
+                          "/oauth2/v2.0/token")
+    assert tok["hosts"] == ("login.microsoftonline.com",) and tok["method"] == "POST"
+    assert {k_: v[0] for k_, v in parse_qs(tok["body"].decode()).items()} == {
+        "client_id": "app-id-1", "client_secret": "AZ~CLIENT~SECRET",
+        "scope": "https://vault.azure.net/.default", "grant_type": "client_credentials"}
+    assert wrap["url"] == f"{AZ_KEY}/wrapkey?api-version=7.4"
+    assert wrap["hosts"] == ("team-vault.vault.azure.net",)
+    body = json.loads(wrap["body"])
+    assert body["alg"] == "RSA-OAEP-256"
+    sent = base64.urlsafe_b64decode(body["value"] + "==")
+    assert sent == hashlib.sha256(CTX).digest() + KEY and "=" not in body["value"]
+    k.unwrap(blob, CTX)
+    assert k._fetch.calls[-1]["url"] == f"{AZ_KEY}/unwrapkey?api-version=7.4"
+    assert k.ref() == AZ_KEY
+    k = kms.Azure(
+        cfg={"provider": "azure", "key": AZ_KEY + "/0123456789abcdef", "authority":
+             "https://login.microsoftonline.us"}, secret=json.dumps(AZ_CRED).encode(),
+        fetch=Fake(azure_service), now=Clock())
+    k.wrap(KEY, CTX)
+    assert k._fetch.calls[0]["url"].startswith("https://login.microsoftonline.us/")
+    assert k._fetch.calls[1]["url"].startswith(f"{AZ_KEY}/0123456789abcdef/wrapkey")
+
+
+def test_gcp_request_shapes_and_the_signed_assertion():
+    k = gcp()
+    k.wrap(KEY, CTX)
+    tok, enc = k._fetch.calls
+    assert tok["url"] == "https://oauth2.googleapis.com/token"  # the file's token_uri is ignored
+    assert tok["hosts"] == ("oauth2.googleapis.com",)
+    form = {k_: v[0] for k_, v in parse_qs(tok["body"].decode()).items()}
+    assert form["grant_type"] == "urn:ietf:params:oauth:grant-type:jwt-bearer"
+    claims = jwt.decode(form["assertion"], _RSA.public_key(), algorithms=["RS256"],
+                        audience="https://oauth2.googleapis.com/token",
+                        options={"verify_exp": False, "verify_iat": False})
+    assert claims["iss"] == GCP_CRED["client_email"]
+    assert claims["scope"] == "https://www.googleapis.com/auth/cloudkms"
+    assert claims["exp"] - claims["iat"] == 3600 and claims["iat"] == int(T0.timestamp())
+    assert enc["url"] == f"https://cloudkms.googleapis.com/v1/{GCP_KEY}:encrypt"
+    assert enc["headers"]["Authorization"] == "Bearer GCP-ACCESS-TOKEN"
+    assert json.loads(enc["body"]) == {
+        "plaintext": base64.b64encode(KEY).decode(),
+        "additionalAuthenticatedData": base64.b64encode(CTX).decode()}
+    k.unwrap(k.wrap(KEY, CTX), CTX)
+    assert k._fetch.calls[-1]["url"].endswith(f"{GCP_KEY}:decrypt")
+    assert k.ref() == GCP_KEY
+
+
+@pytest.mark.parametrize("make", [azure, gcp])
+def test_a_token_is_cached_until_60_seconds_before_it_expires(make):
+    clock = Clock()
+    k = make(clock=clock)
+    for _ in range(3):
+        k.wrap(KEY, CTX)
+    assert sum("token" in c["url"] for c in k._fetch.calls) == 1
+    life = 3599 if make is azure else 3600
+    clock.t = T0 + timedelta(seconds=life - 61)
+    k.wrap(KEY, CTX)
+    assert sum("token" in c["url"] for c in k._fetch.calls) == 1
+    clock.t = T0 + timedelta(seconds=life - 59)
+    k.wrap(KEY, CTX)
+    assert sum("token" in c["url"] for c in k._fetch.calls) == 2
+
+
+@pytest.mark.parametrize("make", [azure, gcp])
+@pytest.mark.parametrize("status, code", [(400, "kms_denied"), (401, "kms_denied"),
+                                          (429, "kms_unreachable"), (503, "kms_unreachable")])
+def test_a_refused_sign_in_is_kms_denied(make, status, code):
+    def reply(call):
+        return (status, {"error": "invalid_client", "error_description": "LEAK SECRET"}) \
+            if "token" in call["url"] else (200, {})
+
+    with pytest.raises(kms.KmsError) as e:
+        make(reply).wrap(KEY, CTX)
+    assert e.value.code == code and "LEAK" not in str(e.value)
+
+
+@pytest.mark.parametrize("make, svc", [(azure, azure_service), (gcp, gcp_service)])
+@pytest.mark.parametrize("status, code", [(401, "kms_denied"), (403, "kms_denied"),
+                                          (404, "kms_rejected"), (429, "kms_unreachable"),
+                                          (500, "kms_unreachable")])
+def test_service_status_to_reason_word(make, svc, status, code):
+    def reply(call):
+        return svc(call) if "token" in call["url"] else (status, {"error": "x"})
+
+    with pytest.raises(kms.KmsError) as e:
+        make(reply).wrap(KEY, CTX)
+    assert e.value.code == code
+
+
+@pytest.mark.parametrize("make", [azure, gcp])
+def test_a_strange_token_or_answer_is_kms_bad_reply(make):
+    svc = azure_service if make is azure else gcp_service
+    for bad in ({"access_token": "t"}, {"access_token": 5, "expires_in": 5},
+                {"access_token": "t", "expires_in": -1}, {"access_token": "t y", "expires_in": 9}):
+        with pytest.raises(kms.KmsError) as e:
+            make(lambda c, bad=bad: (200, bad) if "token" in c["url"] else svc(c)).wrap(KEY, CTX)
+        assert e.value.code == "kms_bad_reply"
+    for bad in ({}, {"value": 7, "ciphertext": 7}, {"value": "!!", "ciphertext": "!!"}):
+        with pytest.raises(kms.KmsError) as e:
+            make(lambda c, bad=bad: svc(c) if "token" in c["url"] else (200, bad)).wrap(KEY, CTX)
+        assert e.value.code == "kms_bad_reply"
+
+
+def test_azure_refuses_an_answer_whose_hash_prefix_is_short():
+    k = azure(lambda c: azure_service(c) if "token" in c["url"] else (
+        200, {"value": base64.urlsafe_b64encode(b"short").decode().rstrip("=")}))
+    with pytest.raises(kms.KmsError) as e:
+        k.unwrap(b"x", CTX)
+    assert e.value.code == "kms_rejected"
+
+
+@pytest.mark.parametrize("make", [azure, gcp])
+def test_zero_egress_names_the_host_for_the_token_host_too(make):
+    seen = []
+
+    def fetch(url, **kw):
+        seen.append(kw["hosts"])
+        raise egress.EgressError("zero_egress")
+
+    k = make()
+    k._fetch = fetch
+    with pytest.raises(kms.KmsError) as e:
+        k.wrap(KEY, CTX)
+    host = seen[0][0]
+    assert e.value.code == "kms_public_host" and host in str(e.value)
+    assert host in ("login.microsoftonline.com", "oauth2.googleapis.com")
+
+
+@pytest.mark.parametrize("cls, cfg", [
+    (kms.Azure, {"provider": "azure", "key": "https://v.vault.azure.net/secrets/x"}),
+    (kms.Azure, {"provider": "azure", "key": "http://v.vault.azure.net/keys/x"}),
+    (kms.Azure, {"provider": "azure", "key": AZ_KEY, "authority": "http://login.local"}),
+    (kms.Gcp, {"provider": "gcp", "key": "projects/p/locations/l/keyRings/r"}),
+    (kms.Gcp, {"provider": "gcp", "key": GCP_KEY, "endpoint": "http://kms.local"}),
+    (kms.Gcp, {"provider": "gcp", "key": GCP_KEY, "token_endpoint": "http://t.local"})])
+def test_a_bad_azure_or_gcp_config_is_kms_config(cls, cfg):
+    with pytest.raises(kms.KmsError) as e:
+        cls(cfg=cfg, secret=json.dumps(AZ_CRED if cls is kms.Azure else GCP_CRED).encode(),
+            fetch=Fake(azure_service), now=Clock()).wrap(KEY, CTX)
+    assert e.value.code == "kms_config"
+
+
+@pytest.mark.parametrize("cls, key, secret", [
+    (kms.Azure, AZ_KEY, b"nope"), (kms.Azure, AZ_KEY, b'{"tenant_id": "t"}'),
+    (kms.Azure, AZ_KEY, json.dumps({**AZ_CRED, "tenant_id": "../x"}).encode()),
+    (kms.Gcp, GCP_KEY, b"nope"), (kms.Gcp, GCP_KEY, b'{"client_email": "a"}'),
+    (kms.Gcp, GCP_KEY, json.dumps({**GCP_CRED, "private_key": "-----BEGIN X-----"}).encode())])
+def test_a_bad_azure_or_gcp_credential(cls, key, secret):
+    with pytest.raises(kms.KmsError) as e:
+        cls(cfg={"provider": cls.provider, "key": key}, secret=secret,
+            fetch=Fake(azure_service), now=Clock()).wrap(KEY, CTX)
+    assert e.value.code == "kms_bad_credential"
+
+
+def test_azure_and_gcp_entry_points_exist():
+    eps = {e.name: e.value for e in metadata.entry_points(group="keepfold.kms")}
+    assert eps["azure"] == "keepfold_business.kms:Azure" and eps["gcp"] == (
+        "keepfold_business.kms:Gcp")
+
+
+def test_no_azure_or_gcp_credential_appears_in_any_error_or_log(caplog):
+    caplog.set_level(logging.DEBUG)
+    seen = []
+    leak = json.dumps({"error": AZ_CRED["client_secret"], "access_token": "GCP-ACCESS-TOKEN"})
+    cases = [
+        lambda: azure(lambda c: (401, leak)).wrap(KEY, CTX),
+        lambda: azure(lambda c: (200, leak.encode())).wrap(KEY, CTX),
+        lambda: azure(lambda c: azure_service(c) if "token" in c["url"] else (403, leak)
+                      ).unwrap(b"x", CTX),
+        lambda: azure(secret={**AZ_CRED, "client_id": 5}).wrap(KEY, CTX),
+        lambda: gcp(lambda c: (400, leak)).wrap(KEY, CTX),
+        lambda: gcp(lambda c: gcp_service(c) if "token" in c["url"] else (403, leak)
+                    ).unwrap(b"x", CTX),
+        lambda: gcp(lambda c: gcp_service(c) if "token" in c["url"] else (200, leak.encode())
+                    ).unwrap(b"x", CTX),
+        lambda: gcp(secret={**GCP_CRED, "private_key": GCP_CRED["private_key"][:-60]}
+                    ).wrap(KEY, CTX),
+    ]
+    for case in cases:
+        with pytest.raises(kms.KmsError) as e:
+            case()
+        seen += [str(e.value), repr(e.value), e.value.code]
+    blob = "\n".join(seen + [r.getMessage() for r in caplog.records])
+    assert not caplog.records
+    for secret in SECRETS:
+        assert secret not in blob
+    k = gcp()
+    k.wrap(KEY, CTX)
+    assert not [r for r in caplog.records]
