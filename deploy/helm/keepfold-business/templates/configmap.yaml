@@ -1,0 +1,21 @@
+{{- $t := .Values.team }}
+{{- $k := .Values.kms }}
+{{- if and $k.provider (not $k.existingSecret) }}{{ fail "kms.provider needs kms.existingSecret (a Secret you made; never a value here)" }}{{ end }}
+{{- if and $k.provider (not (has $k.provider (list "vault" "aws" "azure" "gcp"))) }}{{ fail "kms.provider must be vault, aws, azure or gcp" }}{{ end }}
+{{- $cfg := dict "hosts" $t.hosts "port" $t.port "zero_egress" $t.zeroEgress }}
+{{- range $key, $v := $t.extra }}{{ $_ := set $cfg $key $v }}{{ end }}
+{{- if $k.provider }}
+{{- $kms := dict "provider" $k.provider "key" $k.key }}
+{{- if $k.endpoint }}{{ $_ := set $kms "endpoint" $k.endpoint }}{{ end }}
+{{- if $k.region }}{{ $_ := set $kms "region" $k.region }}{{ end }}
+{{- if $k.mount }}{{ $_ := set $kms "mount" $k.mount }}{{ end }}
+{{- $_ := set $cfg "backup_kms" $kms }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kfb.name" . }}
+  labels: {{- include "kfb.labels" . | nindent 4 }}
+data:
+  team.yaml: |
+{{ toYaml $cfg | indent 4 }}

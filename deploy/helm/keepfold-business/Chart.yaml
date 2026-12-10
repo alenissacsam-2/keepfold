@@ -1,0 +1,6 @@
+apiVersion: v2
+name: keepfold-business
+description: The Keepfold Business team server, with an optional customer-managed key service (KMS) for sealed backups.
+type: application
+version: 0.1.0
+appVersion: "0.9.0"

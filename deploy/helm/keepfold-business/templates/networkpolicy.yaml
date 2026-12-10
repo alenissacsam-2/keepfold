@@ -1,0 +1,37 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kfb.name" . }}
+  labels: {{- include "kfb.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "kfb.selector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: {{ .Values.team.port }}
+          protocol: TCP
+      {{- with .Values.networkPolicy.ingressFrom }}
+      from: {{ toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    # DNS only, by default
+    - to:
+        - namespaceSelector:
+            matchLabels: {{ toYaml .Values.networkPolicy.egress.dnsNamespaceSelector | nindent 14 }}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    {{- range .Values.networkPolicy.egress.allowedCIDRs }}
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr }}
+      {{- with .ports }}
+      ports:
+        {{- range . }}
+        - {port: {{ . }}, protocol: TCP}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+{{- end }}
