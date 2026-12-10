@@ -3,17 +3,26 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
+from dataclasses import replace
+from datetime import date, timedelta
+from pathlib import Path
 
 import kit
 import pytest
-from keepfold_business import access, audit, cascade, exports, policy, queue, spaces
+from keepfold_business import access, audit, cascade, exports, policy, queue, rootbackup, spaces
+from keepfold_business import config as cfgmod
 from keepfold_business import root as rootmod
+from test_cli_ops import ENC
+from test_cli_ops import World as SealedWorld
 
-from keepfold import seams
+from keepfold import backupkeys as bk
+from keepfold import credstore, seal, seams
 from keepfold.events import EventLog
-from keepfold.vault import Vault
+from keepfold.seal import SealedReader
+from keepfold.vault import Vault, VaultError
 
 C = "g4canary7x"
 PID = "merger-plan"
@@ -264,3 +273,274 @@ def test_the_jobs_are_offered_and_none_runs_at_start(w, team_cfg):
     from keepfold_business import server
     assert "cascade" in server.PARTS
     assert {j.name for j in server.collect(w.root, team_cfg)[1]} >= {j.name for j in jobs}
+
+
+# ---- backup keys: shred, remove_user, what a forget leaves (R37 T7) ---------------------------
+
+PW = "correct horse battery staple"
+OFF = dict(runner=lambda args: (0, "0\n") if args[0] == "powershell" else (1, ""), system="Windows")
+
+
+def sealed_world(tmp_path, monkeypatch):
+    """A team root with a recovery key (so backups are sealed) and a page in hr, mia's and gus's
+    (gus is disabled). Scrypt at log2 N = 10."""
+    monkeypatch.setattr(seal, "SCRYPT_LOG2N", 10)
+    credstore.use(None)
+    sw = SealedWorld(tmp_path / "w")
+    for key in ("hr", sw.mia, sw.gus):
+        plant(sw.vault(key))
+    audit.record(sw.root, "token.create", actor="t", via="web")
+    sw.public, sw.recovery = rootbackup.setup_recovery(sw.root, PW)
+    sw.out = tmp_path / "out"
+    cfg = cfgmod.load(sw.root)
+    cfgmod.save(sw.root, replace(cfg, backup_dir=str(sw.out)))
+    sw.admin_view = policy.view_for(sw.root, kit.principal(sw.admin))
+    return sw
+
+
+@pytest.fixture
+def sw(tmp_path, monkeypatch):
+    yield sealed_world(tmp_path, monkeypatch)
+    credstore.use(None)
+
+
+def backup(sw, name="bk") -> Path:
+    d = sw.out / name
+    rootbackup.backup_root(sw.root, d, **OFF)
+    return d
+
+
+def back_date(d: Path, day="2020-01-01") -> None:
+    """Make backup `d` look made on `day` (the manifest's date is only read, not signed)."""
+    m = json.loads((d / rootbackup.MANIFEST).read_text("utf-8"))
+    m["made"] = f"{day}T00:00:00.000Z"
+    (d / rootbackup.MANIFEST).write_text(json.dumps(m), "utf-8")
+
+
+def tomorrow() -> date:
+    return date.today() + timedelta(days=1)
+
+
+def keyring(sw, which: str) -> bk.Keyring:
+    """The keyring copy `which` ("live" or an escrow file's path), alone."""
+    ids = rootbackup.sealing(sw.root, True).identities()
+    live = rootbackup.keys_dir(sw.root) / rootbackup.KEYRING_FILE
+    if which == "live":
+        return bk.Keyring.load(live, None, identities=ids, recipients=[])
+    return bk.Keyring.load(live.with_name("nope.age"), Path(which), identities=ids, recipients=[])
+
+
+def records(root, action):
+    audit.flush(root)
+    return [r for r in audit.rows(root, {}, 0, 300) if r["action"] == action]
+
+
+def test_remove_user_shreds_the_subject_key_in_both_keyring_copies(sw, tmp_path):
+    d = backup(sw)
+    kid = rootbackup.subject_kid(sw.gus)
+    assert kid in keyring(sw, "live").kids() and kid in keyring(sw, d.parent / "keyring.age").kids()
+    out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    assert out["ok"] and out["backup_key"] == "shredded" and "unreadable" in out["left"][0]
+    for ring in (keyring(sw, "live"), keyring(sw, d.parent / "keyring.age")):
+        assert kid not in ring.kids() and kid in ring.shredded
+    # the old backup: their personal space is shredded, everything else opens
+    n = rootbackup.restore_root(d, tmp_path / "back", **ENC)
+    assert n["shredded"] == [sw.gus] and n["vaults"] == 3
+    assert not (tmp_path / "back" / "users" / sw.gus).exists()
+    assert (tmp_path / "back" / "users" / sw.mia).is_dir()
+    with pytest.raises(VaultError) as e:
+        SealedReader(d / "users" / f"{sw.gus}.zip.age", bk.keyring_identities(
+            keyring(sw, "live")))
+    assert e.value.code == "sealed_shredded"
+    (rec,) = records(sw.root, "backup.shred")
+    assert rec["meta"]["keys"] == 1 and rec["meta"]["kids"] == kid and rec["meta"]["subject"]
+    (fu,) = records(sw.root, "forget.user")
+    assert fu["meta"]["backup_key"] == "shredded"
+    # a later backup leaves them out (T6): a new key would undo the shred
+    rootbackup.backup_root(sw.root, sw.out / "bk2", **OFF)
+    assert not (sw.out / "bk2" / "users" / f"{sw.gus}.zip.age").exists()
+
+
+def test_remove_user_with_no_recovery_key_changes_no_key(w):
+    out = cascade.remove_user(w.root, w.st, w.gone, w.admin, export=False)
+    assert out["ok"] and out["backup_key"] == "none" and not records(w.root, "backup.shred")
+    assert "Plain backups" in out["left"][0]
+
+
+def test_remove_user_when_no_backup_ever_held_their_key_changes_no_key(sw):
+    out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    assert out["backup_key"] == "none" and not records(sw.root, "backup.shred")
+
+
+def test_keep_backup_key_leaves_the_old_backup_readable_and_the_audit_names_it(sw, tmp_path):
+    d = backup(sw)
+    kid = rootbackup.subject_kid(sw.gus)
+    before = [keyring(sw, "live").gen, keyring(sw, d.parent / "keyring.age").gen]
+    out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False,
+                              keep_backup_key=True, reason="Claim 4417 against Acme")
+    assert out["ok"] and out["backup_key"] == "kept" and "on purpose" in out["left"][0]
+    assert [keyring(sw, "live").gen, keyring(sw, d.parent / "keyring.age").gen] == before
+    assert kid in keyring(sw, "live").kids()
+    n = rootbackup.restore_root(d, tmp_path / "back", **ENC)  # their space still opens
+    assert n["shredded"] == [] and (tmp_path / "back" / "users" / sw.gus).is_dir()
+    (rec,) = records(sw.root, "backup.shred")
+    assert rec["result"] == "kept" and rec["meta"]["kids"] == kid
+    assert rec["meta"]["reason_len"] == len("Claim 4417 against Acme")
+    (fu,) = records(sw.root, "forget.user")
+    assert fu["meta"]["backup_key"] == "kept" and fu["meta"]["reason_len"] == 23
+    assert "4417" not in json.dumps(rec) + json.dumps(fu)  # the length, never the text
+    assert sw.st.users_get(sw.gus)["status"] == "deleted"  # the live data went all the same
+
+
+def test_keep_backup_key_needs_a_reason_and_refuses_before_anything_changes(sw):
+    backup(sw)
+    for reason in (None, "", "   "):
+        out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, keep_backup_key=True,
+                                  reason=reason)
+        assert out["error"] == "invalid_argument"
+    assert sw.pg.exists() and sw.st.users_get(sw.gus)["status"] == "disabled"
+    assert not records(sw.root, "forget.user")
+
+
+def test_a_key_that_cannot_be_shredded_does_not_stop_the_removal_and_a_rerun_retries(sw, caplog):
+    d = backup(sw)
+    credstore.delete(rootbackup.TEAM_CRED)  # the keyring cannot be opened on this computer now
+    with caplog.at_level(logging.DEBUG):
+        out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    assert out["ok"] and out["backup_key"] == "failed"
+    assert out["backup_key_code"] == "backup_key_missing" and "again" in out["left"][0]
+    assert not sw.pg.exists() and sw.st.users_get(sw.gus)["status"] == "deleted"
+    (fu,) = records(sw.root, "forget.user")
+    assert fu["meta"]["backup_key"] == "failed"
+    credstore.put(rootbackup.TEAM_CRED, sw.recovery.encode("ascii"))
+    out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    assert out["backup_key"] == "shredded"
+    assert rootbackup.subject_kid(sw.gus) in keyring(sw, d.parent / "keyring.age").shredded
+
+
+def test_every_shred_runs_under_the_backup_lock(sw, monkeypatch):
+    backup(sw)
+    seen = []
+    real = rootbackup.keylock
+    monkeypatch.setattr(rootbackup, "keylock", lambda root, name: seen.append(name) or real(
+        root, name))
+    cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    cascade.shred_backups(sw.root, tomorrow())
+    assert seen == ["backup", "backup"]
+
+
+def test_shred_before_makes_old_backups_unreadable_and_keeps_newer_and_personal_ones(sw, tmp_path):
+    old, new = backup(sw, "old"), backup(sw, "new")
+    back_date(old)
+    out = cascade.shred_backups(sw.root, date(2021, 1, 1))
+    # root, hr and ops: one key each; the two personal files share their people's subject keys
+    assert out["backups"] == ["old"] and len(out["shredded"]) == 3
+    assert out["subject_files"] == 2 and out["skipped"] == 0 and out["escrows"] == 1
+    for name in ("root.zip.age", "spaces/hr.zip.age", "spaces/ops.zip.age"):
+        with pytest.raises(VaultError) as e:
+            SealedReader(old / name, bk.keyring_identities(keyring(sw, "live")))
+        assert e.value.code == "sealed_shredded"
+        with SealedReader(new / name, bk.keyring_identities(keyring(sw, "live"))):
+            pass
+    with pytest.raises(rootbackup.BackupError) as e:
+        rootbackup.restore_root(old, tmp_path / "r1", **ENC)
+    assert e.value.code == "sealed_shredded"
+    assert rootbackup.restore_root(new, tmp_path / "r2", **ENC)["vaults"] == 4
+    esc = keyring(sw, old.parent / "keyring.age")
+    assert set(esc.shredded) == set(out["shredded"]) and esc.gen == keyring(sw, "live").gen
+    (rec,) = records(sw.root, "backup.shred")
+    assert rec["result"] == "ok" and rec["meta"]["keys"] == 3 and rec["meta"]["held"] == 0
+    assert rec["meta"]["kids"].split(",") == out["shredded"][:3]
+    assert cascade.shred_backups(sw.root, date(2021, 1, 1))["shredded"] == []  # nothing left
+
+
+def test_shred_reaches_every_escrow_copy_it_knows(sw, tmp_path):
+    a = backup(sw, "a")
+    rootbackup.backup_root(sw.root, tmp_path / "usb" / "b", **OFF)
+    back_date(a)
+    back_date(tmp_path / "usb" / "b")
+    out = cascade.shred_backups(sw.root, date(2021, 1, 1), [tmp_path / "usb"])
+    assert sorted(out["backups"]) == ["a", "b"] and out["escrows"] == 2
+    live = keyring(sw, "live")
+    for esc in (a.parent / "keyring.age", tmp_path / "usb" / "keyring.age"):
+        ring = keyring(sw, str(esc))
+        assert ring.kids() == live.kids() and ring.shredded == live.shredded
+
+
+def test_shred_refuses_a_foreign_escrow_before_changing_anything(sw, tmp_path):
+    a = backup(sw, "a")
+    back_date(a)
+    (tmp_path / "usb").mkdir()
+    (tmp_path / "usb" / "keyring.age").write_bytes(b"not our keyring")
+    snap = (rootbackup.keys_dir(sw.root) / rootbackup.KEYRING_FILE).read_bytes()
+    with pytest.raises(rootbackup.BackupError) as e:
+        cascade.shred_backups(sw.root, date(2021, 1, 1), [tmp_path / "usb"])
+    assert e.value.code == "backup_escrow_differs"
+    assert (rootbackup.keys_dir(sw.root) / rootbackup.KEYRING_FILE).read_bytes() == snap
+    assert not records(sw.root, "backup.shred")
+
+
+def test_shred_refusals_without_a_key_or_a_backup_folder(tmp_path, sw):
+    cfg = cfgmod.load(sw.root)
+    cfgmod.save(sw.root, replace(cfg, backup_dir=""))
+    with pytest.raises(rootbackup.BackupError) as e:
+        cascade.shred_backups(sw.root, tomorrow())
+    assert e.value.code == "backup_dir_unknown"
+    cfgmod.save(sw.root, replace(cfgmod.load(sw.root), extra={}))  # no backup_recovery key
+    with pytest.raises(rootbackup.BackupError) as e:
+        cascade.shred_backups(sw.root, tomorrow(), [tmp_path])
+    assert e.value.code == "backup_no_recovery"
+
+
+def test_shred_skips_a_forged_file_and_a_plain_backup_and_says_so(sw, tmp_path):
+    old = backup(sw, "old")
+    back_date(old)
+    rootbackup.backup_root(sw.root, tmp_path / "usb" / "plain", seal=False, **ENC)
+    back_date(tmp_path / "usb" / "plain")
+    other = old / "spaces" / "hr.zip.age"
+    other.write_bytes(other.read_bytes()[:60])  # a header cut short: nothing opens
+    out = cascade.shred_backups(sw.root, date(2021, 1, 1), [tmp_path / "usb"])
+    assert out["plain"] == ["plain"] and out["skipped"] == 1 and len(out["shredded"]) == 2
+
+
+def test_forget_names_the_backups_shredded_and_those_that_still_hold_the_page(sw, tmp_path):
+    old = backup(sw, "old")
+    backup(sw, "new")
+    back_date(old)
+    cascade.shred_backups(sw.root, date(2021, 1, 1))
+    got = cascade.forget(sw.root, sw.admin_view, ["hr"], PID)
+    text = "\n".join(got["left"])
+    assert "unreadable by a shredded key" in text and "old" in text.split("still hold")[0]
+    assert "still hold the page as it was: new" in text and "backup-shred" in text
+    assert "Backups" in text  # the line the page and CLI show
+
+
+def test_forget_without_a_backup_folder_keeps_the_general_line(w):
+    plant(w.vault("s1"))
+    got = cascade.forget(w.root, w.view(w.admin), "all", PID)
+    assert any(x.startswith("Backups of the team root") for x in got["left"])
+
+
+def test_a_personal_space_forget_reads_its_subject_file(sw):
+    backup(sw)
+    got = cascade.forget(sw.root, sw.admin_view, [sw.gus], PID)
+    assert any("still hold the page as it was: bk" in x for x in got["left"])
+    cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    left = cascade._backups_left(sw.root, [sw.gus])  # noqa: SLF001
+    assert any("unreadable by a shredded key" in x for x in left)
+
+
+def test_the_cli_shreds_and_says_what_it_did(sw, capsys):
+    old = backup(sw)
+    back_date(old)
+    root = str(sw.root)
+    assert cascade.cli_backup_shred(["--before", "20 Jan", "--root", root]) == 2
+    assert "YYYY-MM-DD" in capsys.readouterr().err
+    assert cascade.cli_backup_shred(["--before", "2021-01-01", "--root", root]) == 0
+    got = capsys.readouterr().out
+    assert "Shredded 3 backup keys" in got and "2 personal-space file(s) in them still open" in got
+    assert cascade.cli_backup_shred(["--before", "2021-01-01", "--root", root]) == 0
+    assert "Shredded 0 backup keys" in capsys.readouterr().out
+    cfgmod.save(sw.root, replace(cfgmod.load(sw.root), backup_dir=""))
+    assert cascade.cli_backup_shred(["--before", "2021-01-01", "--root", root]) == 1
+    assert "backup_dir_unknown" in capsys.readouterr().err
