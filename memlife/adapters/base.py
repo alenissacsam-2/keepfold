@@ -18,7 +18,7 @@ class Adapter(ABC):
 
     @abstractmethod
     def support(self) -> dict[str, bool]:
-        """Capability flags: dates, origin, marks, abstention, export, forget."""
+        """Capability flags: dates, origin, marks, abstention, export, forget; optional `task`."""
 
     @abstractmethod
     def reset(self) -> None:
@@ -38,6 +38,12 @@ class Adapter(ABC):
 
         Returns ``{"items": [...], "abstained": bool | None}`` (and optional ``"error"``).
         """
+
+    def task(self, text: str, k: int = 10) -> dict[str, Any]:
+        """Serve what the system would use at the start of the task in `text` (S20 questions).
+        Same return as `query`. Only called when `support()["task"]` is true; the default is
+        `query`."""
+        return self.query(text, k)
 
     @abstractmethod
     def forget(self, subject: str) -> None:

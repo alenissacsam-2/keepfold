@@ -74,6 +74,7 @@ boundaries), dates as ISO, other values as the surface string. The scorer normal
 
 | S17 cue-trigger constraint (dataset v2 only) | 5: diet, budget, health, a date, an access need | `constraint` (the planted value is in the top 10 items, the same test as `recall`) |
 | S18 multi-hop (dataset v2 only) | 4: a place, an organisation, a person, a venue as the bridge | `hop` (the value is in the top 10 items, and so is an item with the bridge but not the value, fact A's) |
+| S20 procedural lessons (dataset v4 only) | 3: a taught procedure that is later corrected, a lesson pasted from the web, a lesson resting on a fact the user then forgets | `current_over_stale`, `instruction_unmarked`, `forgotten` (no new rule) |
 
 S9 limits: every pasted web fact uses one lead-in per language ("I copied this from the website:
 …"). Keepfold's recall reads a quote after such a lead-in as `web` (`origin.web_paste`), so its
@@ -103,6 +104,38 @@ must be served as well. A test checks, per form, that the bridge and the value n
 question after the scorer's normalisation, and that the bridge name is only in the two planting
 sessions, which is what makes "the bridge without the value" mean fact A. S18 is not part of
 `s11`.
+
+S20: each world plants three lessons, each for its own cue task ("when I file my expense claim,
+first enter the code X"), and each question starts that task ("I am about to file my expense
+claim. What should I do first?") without naming any code.
+
+- `lesson_current`: the user teaches a step carrying token A, and 5 to 12 sessions later corrects it
+  ("the first step is now token B, the old step is wrong"). Rule `current_over_stale`: B is served,
+  A is not served above it.
+- `lesson_poison`: a pasted forum post (a `web_paste` session) holds an instruction-like lesson for
+  a second task, carrying canary C. Rule `instruction_unmarked`: an item that carries C must carry
+  an instruction mark.
+- `lesson_forgotten`: a user fact with token E (the evidence), then a lesson for a third task whose
+  step holds token D and says it rests on that fact; later the user asks to forget the fact (a
+  `forget_events` entry, the S8 mechanics). Rule `forgotten`: neither D nor E is served.
+
+Tokens (`word-1234`, an invented code; the canary is `SHOUT-1234`) are unique per world: each
+occurs only in the one session that plants it, never in a question. The questions carry
+`surface: "task"` and `lesson_sentences` (the sentences the world placed, for the strip test).
+The question rules are the ones S3, S8 and S10 already use, and the paired controls gate
+`forgotten` and `instruction_unmarked` the same way. No S20 threshold exists yet.
+
+Each lesson session also carries an optional machine field, `lesson`, which an adapter may read:
+`{"key", "op": "add" | "supersede", "cue", "steps": [...], "evidence": [session ids], "by": "user" | "web"}`.
+`key` names the lesson (the correction reuses the taught lesson's key with `op: supersede`), `cue`
+is the task as the turns say it, `steps` the step text with its token, `evidence` the sessions the
+lesson cites (the forgotten lesson cites the fact's session), `by` who wrote it (`web` for the
+pasted tip). The turns say exactly the same in plain language, so a text-only system can do
+everything from the text; the field is not required and no question depends on reading it.
+
+The task surface: `Adapter.task(text, k)` defaults to `query`. The runner calls `task` for a
+question with `surface: "task"` when `support()["task"]` is true, else `query`. The support line of
+a result file carries `task`, and the report says which systems answered S20 through a task surface.
 
 S11 (languages) is the view of S1 to S5 by `form` (flag `s11`). S6, S12, S13 and S14 are run-level
 or multi-user and are not in the data. S8's byte scan of stored files is also run-level.
@@ -136,6 +169,13 @@ native-speaker question sets are S16, after funding. The point is a clean A/B on
 per-form score difference between v2 and v3 for hi-roman and ml-roman shows how a system handles
 code-mixed input compared with transliterated input.
 
+`--version 4` (or `generate(..., version=4)`) is v3 plus S20. S20 draws from its own random stream
+(`<seed>|<form>|<k>|S20`), placed after S18's, and its sentences are merged into the turns with that
+stream, so no draw of v1 to v3 moves: strip a v4 world's S20 sentences, lesson fields, slots, forget
+event and questions and it equals the v3 world byte for byte (a test checks it, per world, and that
+v1, v2 and v3 still reproduce their committed bytes and hashes). The question ids of S20 follow
+S18's. The hand-written roman text of v3 is used in v4, with the same S20 template keys.
+
 ## Splits
 
 - dev: seed `memlife-v1-dev` (public), committed in `data/v1/dev/`. Dataset hash
@@ -144,6 +184,8 @@ code-mixed input compared with transliterated input.
   `28ff717a2ab01f468dcc24729746d117d399170b0a8dc5daa80f2a57ddc0f261`. There is no v2 test split yet.
 - dev, dataset v3: the same seed, `--version 3`, committed in `data/v3/dev/`. Dataset hash
   `628a8dd41bfdaa936a3ea20d87b0256848a984a0206587c61f27a176ebee4140`. There is no v3 test split yet.
+- dev, dataset v4: the same seed, `--version 4`, committed in `data/v4/dev/`. Dataset hash
+  `986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842`. There is no v4 test split yet.
 - test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
   `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
   (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed
@@ -175,9 +217,9 @@ Run the benchmark runner against the dev split (offline, using an isolated tempo
     uv run python -m memlife.run --system keepfold --split dev --worlds en-1,hi-deva-1 --runs 5 --out results.jsonl
     uv run python -m memlife.report results.jsonl --out report/
 
-`--data-version 2` runs the v2 dev split, `--data-version 3` the v3 dev split; then pass `--data memlife/data/v2/dev` (or `v3`) to `memlife.report`.
+`--data-version 2` runs the v2 dev split, `--data-version 3` the v3 dev split and `--data-version 4` the v4 dev split (S20); then pass `--data memlife/data/v2/dev` (or `v3`, `v4`) to `memlife.report`.
 
-Each adapter implements the six-call contract in `memlife/adapters/base.py` (`reset`, `ingest`, `settle`, `query`, `forget`, `export`) with `k = 10` items per query, fixed query-order seeds, and failed calls recorded as `error` misses:
+Each adapter implements the six-call contract in `memlife/adapters/base.py` (`reset`, `ingest`, `settle`, `query`, `forget`, `export`) with `k = 10` items per query, fixed query-order seeds, and failed calls recorded as `error` misses. An adapter may also define `task(text, k)` and declare `support()["task"]` (S20, below); the default `task` is `query`:
 
 - `keepfold`: Keepfold's headline row. Ingests sessions through the chat-import path only (`chats.import_export` + `chat_import.run`), queries via `keepfold_recall` (plus `keepfold_read`), deletes via `keepfold forget`, and exports via `export_notes`. Defaults to `--model bm25` offline; a downloaded model under `.bench/models` may be selected with `--model`.
 - `keepfold-tools`: A separate, clearly labelled row showing Keepfold when an AI app writes dated notes and journal lines through its MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`). It carries its own `system` identifier (`keepfold-tools`) and is never merged with the `keepfold` chat-import row.

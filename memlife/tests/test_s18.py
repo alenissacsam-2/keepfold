@@ -63,7 +63,7 @@ def user_text(w, sid):
 
 # ---- the files ---------------------------------------------------------------------------------
 def test_strata_lists():
-    assert STRATA_ALL == (*STRATA, "S17", "S18") and "S18" not in STRATA
+    assert STRATA_ALL == (*STRATA, "S17", "S18", "S20") and "S18" not in STRATA
 
 
 def test_s18_is_deterministic(v2):
