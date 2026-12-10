@@ -116,12 +116,25 @@ ALLOWED_SINKS = {
 }
 
 
+def test_the_next_ui_source_has_no_html_sink():
+    """web/src is what the React bundle is made from. The bundle holds React DOM's own
+    `innerHTML` (its `dangerouslySetInnerHTML` path and an inert <script> shell), so the rule is
+    kept on the source: no sink and no `dangerouslySetInnerHTML` in anything we wrote."""
+    src = sorted((ASSETS.parents[2] / "web" / "src").rglob("*.ts*"))
+    assert {p.name for p in src} >= {"main.tsx", "App.tsx"}
+    for p in src:
+        text = p.read_text("utf-8")
+        assert not SINKS.search(text) and "dangerouslySetInnerHTML" not in text, p.name
+
+
 def test_no_html_sinks_in_any_page_script():
     scripts = sorted(ASSETS.rglob("*.js"))
     assert {p.name for p in scripts} >= {"app.js", "capture.js", "dashboard.js", "brain3d.js"}
     hits = {}
     for p in scripts:
         found = sorted({m.group(0) for m in SINKS.finditer(p.read_text("utf-8"))})
+        if p.name == "next.js":  # React DOM's own `innerHTML`; the source is scanned instead
+            found = [f for f in found if f != "innerHTML"]
         if found and p.name not in ALLOWED_SINKS:
             hits[p.relative_to(ASSETS).as_posix()] = found
     assert not hits, f"a page script writes HTML from a string: {hits}"

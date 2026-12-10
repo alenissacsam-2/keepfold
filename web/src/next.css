@@ -1,0 +1,11 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+.skeleton {
+  padding: 1rem;
+}
+.skeleton .gone {
+  padding: 0.5rem 1rem;
+  border: 1px solid currentcolor;
+}

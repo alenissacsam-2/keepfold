@@ -1,0 +1,299 @@
+"""P2 walking skeleton: the built React page (web/, committed in src/keepfold/assets/web) under the
+app's real CSP. `/next` serves with the app header and the same {{T}}/{{REOPEN}}/{{READONLY}}
+templating as /manage; the page keeps the key as app.js does and renders one /api/status field;
+the snapshot function inlines the build under a hash-only meta CSP; the committed build is not
+stale; the bundle holds no eval. The page tests run in a real headless Chrome or Edge (a small
+CDP driver in node) and are skipped without node 22+ or a Chromium browser."""
+
+import base64
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from test_app import _serve, call, fakes  # noqa: F401  (a fixture: nothing real runs)
+from test_dashboard_js import BROWSER, BROWSER_ENV
+
+from keepfold import dashboard
+from keepfold.app import server
+
+pytestmark = pytest.mark.usefixtures("home", "fakes")
+ROOT = Path(__file__).resolve().parents[1]
+WEB = server.WEB
+HEX = re.compile(r"[0-9a-f]+")
+
+# node driver: open the page in a headless browser and print one JSON line with what happened
+DRIVER = r"""
+const { spawn } = require('child_process');
+const fs = require('fs'), path = require('path');
+const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + cfg.profile,
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
+  '--disable-background-networking', '--mute-audio', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
+const out = { errors: [], csp: [], urls: [], headers: {}, main: null };
+setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
+  process.stdout.write(JSON.stringify({ fatal: 'watchdog: 90 s' }) + '\n', () => process.exit(3)); }, 90000).unref();
+(async () => {
+  let port = null;
+  for (let i = 0; i < 1200 && !port; i++) {
+    try { port = fs.readFileSync(path.join(cfg.profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim() || null; }
+    catch (e) { /* not written yet */ }
+    if (!port) await sleep(50);
+  }
+  if (!port) throw new Error('the browser wrote no DevToolsActivePort in 60 s');
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r));
+  let id = 0;
+  const waiting = new Map();
+  ws.addEventListener('message', (m) => {
+    const msg = JSON.parse(m.data);
+    if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); return; }
+    const p = msg.params || {};
+    if (msg.method === 'Runtime.exceptionThrown') {
+      const d = p.exceptionDetails;
+      out.errors.push((d.exception && d.exception.description) || d.text);
+    } else if (msg.method === 'Runtime.consoleAPICalled' && p.type === 'error') {
+      out.errors.push('console.error ' + p.args.map((a) => a.value || a.description).join(' '));
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
+      out.errors.push('log ' + p.entry.source + ': ' + p.entry.text);  // a blocked load or CSP report
+    } else if (msg.method === 'Network.requestWillBeSent') {
+      out.urls.push(p.request.url);
+      if (p.request.url.includes('/api/')) out.headers[p.request.url] = p.request.headers;
+    } else if (msg.method === 'Network.responseReceived' && p.type === 'Document' && !out.main) {
+      out.main = { url: p.response.url, status: p.response.status, headers: p.response.headers };
+    }
+  });
+  const send = (method, params) => new Promise((r) => { const i = ++id; waiting.set(i, r); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+  const ev = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.result.value;
+  for (const d of ['Runtime', 'Log', 'Page', 'Network']) await send(d + '.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source:
+    "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));" });
+  await send('Page.navigate', { url: cfg.url });
+  // the page is up when #land (the field) or #gone (the banner) has its text
+  for (let i = 0; i < 200; i++) {
+    const t = await ev("(document.getElementById('land') || document.getElementById('gone') || {}).textContent || ''");
+    if (t && !t.endsWith('...')) break;
+    await sleep(50);
+  }
+  await sleep(300);  // a late report or error still lands
+  out.land = await ev("(document.getElementById('land') || {}).textContent || null");
+  out.gone = await ev("(document.getElementById('gone') || {}).textContent || null");
+  out.title = await ev('document.title');
+  out.csp = await ev('window.__csp');
+  out.href = await ev('location.href');
+  out.stored = await ev("sessionStorage.getItem('keepfold.key')");
+  out.styleEls = await ev("document.querySelectorAll('style').length");
+  out.rootKids = await ev("document.getElementById('root').children.length");
+  out.bg = await ev("getComputedStyle(document.querySelector('.skeleton')).paddingTop");
+  process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) { /* gone */ } process.exit(0); });
+})().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
+"""  # noqa: E501  (JavaScript)
+
+
+def _page(tmp_path, url: str) -> dict:
+    node = shutil.which("node")
+    if node is None or BROWSER is None:
+        pytest.skip("needs node and a Chromium browser (Chrome or Edge)")
+    major = subprocess.run([node, "--version"], capture_output=True, text=True).stdout
+    if int((major.strip().lstrip("v").split(".") or ["0"])[0] or 0) < 22:
+        pytest.skip("needs node 22 or newer (a global WebSocket)")
+    run = tmp_path / f"run-{len(list(tmp_path.glob('run-*')))}"
+    run.mkdir()
+    (run / "driver.cjs").write_text(DRIVER, encoding="utf-8")
+    (run / "cfg.json").write_text(json.dumps({"browser": BROWSER, "profile": str(run / "profile"),
+                                              "url": url}), encoding="utf-8")
+    r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
+                       text=True, encoding="utf-8", env=BROWSER_ENV, timeout=300)
+    # node on Windows can abort while the browser's handles close, after the line was flushed
+    crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
+    assert r.returncode == 0 or crashed_on_exit, r.stderr or r.stdout[-2000:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert "fatal" not in out, out["fatal"]
+    return out
+
+
+@pytest.fixture
+def live(root_committed):
+    (root_committed / ".keepfold").mkdir(exist_ok=True)
+    srv, app = _serve(root_committed)
+    yield app
+    srv.shutdown()
+    srv.server_close()
+
+
+def _sha(text: str) -> str:
+    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
+
+
+def _snapshot_parts(html: str) -> tuple[str, str, str]:
+    """(the meta CSP, the inlined module script, the inlined style)."""
+    csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', html)[1]
+    js = re.search(r'<script type="module">(.*?)</script>', html, re.S)[1]
+    css = re.search(r"<style>(.*?)</style>", html, re.S)[1]
+    return csp, js, css
+
+
+# ---- the files and the route (no browser) ----
+
+def test_the_build_is_four_fixed_names_with_no_inline_code():
+    assert sorted(p.name for p in WEB.iterdir()) == ["index.html", "next.css", "next.js"]
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r"<script\b[^>]*>", html) == ['<script type="module" crossorigin '
+                                                    'src="./next.js?t={{T}}">']
+    assert "<style" not in html and 'style="' not in html
+    assert 'href="./next.css?t={{T}}"' in html
+    # the three tokens /manage has, for the server to fill
+    assert "{{READONLY}}" in html and 'data-reopen="{{REOPEN}}"' in html
+
+
+def test_next_serves_under_the_app_csp_with_the_templating_filled(live):
+    st, _, raw, r = call(live, "GET", f"/next?t={live.token}", token=False)
+    assert st == 200 and r.getheader("Content-Security-Policy") == server.CSP
+    assert r.getheader("Content-Type") == "text/html; charset=utf-8"
+    assert r.getheader("Cache-Control") == "no-store"
+    assert b"{{" not in raw and f'src="./next.js?t={live.token}"'.encode() in raw
+    assert f'href="./next.css?t={live.token}"'.encode() in raw
+    assert server.reopen().encode() in raw
+    for name, ctype in (("next.js", server._JS), ("next.css", server._CSS)):
+        st, _, body, r = call(live, "GET", f"/{name}?t={live.token}", token=False)
+        assert st == 200 and body == (WEB / name).read_bytes()
+        assert r.getheader("Content-Type") == ctype
+        assert r.getheader("Content-Security-Policy") == server.CSP
+    # without the key in the link, none goes into the page
+    raw = call(live, "GET", "/next", token=False)[2]
+    assert live.token.encode() not in raw and b'next.js?t="' in raw and b"{{" not in raw
+    raw = call(live, "GET", "/next?t=wrong", token=False)[2]
+    assert live.token.encode() not in raw
+    # the old pages are untouched, and the API still needs the key
+    assert call(live, "GET", f"/manage?t={live.token}", token=False)[0] == 200
+    assert call(live, "GET", "/api/status", token=False)[0] == 401
+
+
+def test_next_shows_the_read_only_banner_like_manage(live, monkeypatch):
+    monkeypatch.setattr(type(live), "banner", lambda self: b'<p class="readonly">R</p>')
+    raw = call(live, "GET", f"/next?t={live.token}", token=False)[2]
+    assert b'<p class="readonly">R</p>' in raw and b"{{READONLY}}" not in raw
+
+
+# one entry per string a reader of the bundle would flag: what it is and why it is there
+BUNDLE_URLS = {
+    "http://www.w3.org/2000/svg": "SVG namespace, an identifier React sets on elements",
+    "http://www.w3.org/1998/Math/MathML": "MathML namespace, same",
+    "http://www.w3.org/1999/xlink": "XLink namespace, same",
+    "http://www.w3.org/XML/1998/namespace": "XML namespace, same",
+    "https://react.dev/errors/": "the text of React's minified error message, never fetched",
+}
+
+
+def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
+    js = (WEB / "next.js").read_text(encoding="utf-8")
+    assert not re.search(r"\beval\s*\(|new\s+Function\b|\bFunction\s*\(", js)
+    assert not re.search(r"\b(XMLHttpRequest|WebSocket|sendBeacon|importScripts|EventSource)\b", js)
+    assert not re.search(r"setAttribute\(\s*[`'\"]style", js)
+    found = set(re.findall(r"https?://[^`'\"\s)]*", js))
+    assert found == set(BUNDLE_URLS), found ^ set(BUNDLE_URLS)
+    # React can hoist a <style precedence> element; this page renders none (the one `style`
+    # element it creates is that path), so a style the CSP would block cannot appear here
+    assert js.count("createElement(`style`)") == 1
+    assert "<style" not in (ROOT / "web" / "src" / "App.tsx").read_text(encoding="utf-8")
+    # the one fetch is the app's own status call
+    assert re.findall(r"fetch\(([^,)]*)", js) == [r"`/api/status`"]
+
+
+def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
+    html = dashboard.render_next_html({"land": "status", "note": "</script><b>x</b> http://x"})
+    csp, js, css = _snapshot_parts(html)
+    assert csp == (f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
+                   "img-src data:; font-src data:")
+    assert "unsafe" not in csp
+    shell = html.replace(js, "")  # the build itself holds `<script` strings (React makes one)
+    assert shell.count("<script") == 2 and shell.count("<style") == 1  # the build and the data
+    assert "{{" not in html and "<link" not in shell.replace('<link rel="icon" href="data:,">', "")
+    assert re.search(r"<script\b[^>]*\bsrc=", shell) is None
+    # the inlined build is the committed one, only `</script` and `<!--` escaped
+    built = (WEB / "next.js").read_text(encoding="utf-8")
+    assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
+    assert css == (WEB / "next.css").read_text(encoding="utf-8")
+    # the data block: no way out of it, no URL a reader of the file would see as one
+    blob = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)[1]
+    assert "<" not in blob and "http://" not in blob
+    assert json.loads(blob) == {"land": "status", "note": "</script><b>x</b> http://x"}
+
+
+# ---- the page in a real browser ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path, live):
+    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/next?t={live.token}")
+    assert out["errors"] == [] and out["csp"] == []
+    assert out["main"]["status"] == 200
+    sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
+    assert sent["content-security-policy"] == server.CSP
+    expected = call(live, "GET", "/api/status")[1]["land"]
+    assert out["land"] == f"Next screen: {expected}" and out["gone"] is None
+    assert out["title"] == "Keepfold" and out["rootKids"] == 1
+    assert out["bg"] == "16px"  # the built CSS applied: next.css was loaded and allowed
+    assert out["styleEls"] == 0
+    # the key flow: kept in the tab, off the address bar, sent as the header
+    assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/next"
+    api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
+    assert len(api) == 1
+    assert {k.lower(): v for k, v in api[0].items()}["x-keepfold-token"] == live.token
+    # nothing was asked of any origin but this one
+    assert all(u.startswith(f"http://127.0.0.1:{live.port}/") or u.startswith("data:")
+               for u in out["urls"]), out["urls"]
+    assert not any("t=" in u and live.token in u for u in out["urls"] if "/api/" in u)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_wrong_key_shows_the_lost_its_key_banner(tmp_path, live):
+    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/next?t=wrong")
+    assert out["land"] is None
+    assert out["gone"] == "This page lost its key. " + server.reopen()
+    assert out["csp"] == []  # the 401 is an answer, not a CSP report
+    assert out["href"] == f"http://127.0.0.1:{live.port}/next"  # the bad key is off the bar too
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_opens_from_disk_with_no_violation_and_no_request(tmp_path):
+    f = tmp_path / "snap.html"
+    f.write_text(dashboard.render_next_html({"land": "status"}), encoding="utf-8")
+    out = _page(tmp_path, f.as_uri())
+    assert out["errors"] == [] and out["csp"] == []
+    assert out["land"] == "Next screen: status" and out["rootKids"] == 1
+    assert out["bg"] == "16px" and out["styleEls"] == 1
+    assert all(u.startswith("file:") or u.startswith("data:") for u in out["urls"]), out["urls"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_hash_is_enforced(tmp_path):
+    """The control for the test above: one changed byte in the script and the browser refuses it."""
+    html = dashboard.render_next_html({"land": "status"})
+    f = tmp_path / "tampered.html"
+    f.write_text(html.replace('<script type="module">', '<script type="module">/* x */', 1),
+                 encoding="utf-8")
+    out = _page(tmp_path, f.as_uri())
+    assert out["land"] is None and any(v.startswith("script-src") for v in out["csp"])
+
+
+# ---- the committed build is the one the source makes ----
+
+def test_the_committed_build_is_not_stale():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node (the web job in CI runs this check too)")
+    if not (ROOT / "web" / "node_modules" / "vite").is_dir():
+        pytest.skip("web/node_modules is absent: run `npm ci --ignore-scripts` in web/ first")
+    r = subprocess.run([node, "scripts/check.mjs"], cwd=ROOT / "web", capture_output=True,
+                       text=True, encoding="utf-8", timeout=300)
+    assert r.returncode == 0, (r.stderr or r.stdout)[-1500:]

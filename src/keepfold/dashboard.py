@@ -1018,6 +1018,37 @@ def render_html(data: dict) -> str:
     return _SLOT.sub(lambda m: slots[m.group(1)], read("dashboard.html.tmpl"))
 
 
+WEB = ASSETS / "web"  # the built React UI (web/ at the repo root; the build is committed)
+_NEXT_JS = re.compile(r'<script\b[^>]*\bsrc="\./next\.js[^"]*"[^>]*></script>')
+_NEXT_CSS = re.compile(r'<link\b[^>]*\bhref="\./next\.css[^"]*"[^>]*>')
+
+
+def render_next_html(data: dict) -> str:
+    """The next UI as one self-contained page (P2 skeleton): the built script and style inlined
+    under a meta CSP that names each by sha256, so no 'unsafe-inline'. `data` is the JSON block
+    the page reads in place of calling the app (nothing is fetched; the CSP allows no connect)."""
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    # inside a <script>, `</script` and `<!--` would end or change the block; both are only ever
+    # inside a string, regex or comment in the bundle, where the escaped forms mean the same
+    js = (WEB / "next.js").read_text(encoding="utf-8").replace(
+        "</script", "<\\/script").replace("<!--", "<\\!--")
+    css = (WEB / "next.css").read_text(encoding="utf-8")
+    if "</style" in css:
+        raise ValueError("the built CSS holds </style: it cannot be inlined")
+    csp = (f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
+           "img-src data:; font-src data:")
+    blob = (json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            .replace("<", "\\u003c").replace("://", ":\\/\\/"))
+    page = _NEXT_JS.sub(lambda m: f'<script type="module">{js}</script>', page)
+    page = _NEXT_CSS.sub(lambda m: f"<style>{css}</style>", page)
+    page = page.replace(
+        '<meta charset="utf-8">',
+        f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
+    page = page.replace("</body>", f'<script type="application/json" id="data">{blob}</script>\n'
+                        "</body>", 1)
+    return page.replace("{{T}}", "").replace("{{REOPEN}}", "").replace("{{READONLY}}", "")
+
+
 LIVE_FILES = ("d3.v7.min.js", "brain3d.js", "dashboard.js")
 
 

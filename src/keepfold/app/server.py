@@ -82,6 +82,7 @@ UPLOAD_EXT = (".zip", ".json", ".html", ".md", ".txt", ".ics", ".mbox",
               ".pdf", ".docx",  # these two: a document, or a file attached in Chat (C1)
               ".apkg", ".colpkg")  # Anki exports (R22)
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "app"
+WEB = ASSETS.parent / "web"  # the built React UI (web/ at the repo root; the build is committed)
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 # path -> (its file, type); "/" is the live home, filled by dashboard.render_live
 STATIC = {"/": (None, "text/html; charset=utf-8"),
@@ -90,6 +91,9 @@ STATIC = {"/": (None, "text/html; charset=utf-8"),
           # quick capture's box (the desktop app's hotkey): its own small page
           "/capture": (ASSETS / "capture.html", "text/html; charset=utf-8"),
           "/capture.js": (ASSETS / "capture.js", _JS),
+          # the next UI (P2 skeleton): same templating as /manage, its files named next.*
+          "/next": (WEB / "index.html", "text/html; charset=utf-8"),
+          "/next.js": (WEB / "next.js", _JS), "/next.css": (WEB / "next.css", _CSS),
           "/dashboard.css": (ASSETS.parent / "dashboard.css", _CSS),
           "/favicon.ico": (ASSETS.parent / "keepfold.ico", "image/x-icon"),  # browsers ask unasked
           **{"/" + n: (ASSETS.parent / n, _JS) for n in ("d3.v7.min.js", "brain3d.js",
@@ -690,10 +694,10 @@ def _handler(app: App):
                         b"<body>", b"<body>" + app.banner(), 1)
                 else:
                     data = path.read_bytes()
-                if url.path in ("/manage", "/capture"):
+                if url.path in ("/manage", "/capture", "/next"):
                     data = data.replace(b"{{T}}", key.encode()) \
                         .replace(b"{{REOPEN}}", reopen().encode())
-                if url.path == "/manage":
+                if url.path in ("/manage", "/next"):
                     data = data.replace(b"{{READONLY}}", app.banner(), 1)
                 self._send(200, data, ctype)
             elif url.path == "/api/vault/snapshot":  # Export snapshot in the browser: a download
