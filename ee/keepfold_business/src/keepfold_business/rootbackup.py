@@ -80,6 +80,10 @@ MANIFEST = "backup-manifest.json"
 # in a vault's .keepfold; folds/: the core's fold checkpoints (question text, never copied)
 CACHES = ("index.db", "index-snapshot.json", "vectors.db", "vectors/", "folds/")
 SEALED_FORMAT = 2
+# the team's recovery private half. Not core's `backup-recovery`: core's backup() treats that name
+# as "this person set up backups" and would seal every vault backup made on the server (exports
+# stage through it) to the team key and demand its own recovery-identity.age
+TEAM_CRED = "backup-recovery-team"
 KMS_STANZA = "keepfold-kms"
 KMS_CONTEXT = b"keepfold-backup-keyring"  # bound into a KMS wrap where the service supports it
 SEALED_NAME = re.compile(r"(root|(?:spaces|users)/[A-Za-z0-9][A-Za-z0-9._-]{0,90})\.zip\.age")
@@ -488,6 +492,16 @@ def _wrapper(root, team):
     return cls(cfg=team.backup_kms, zero_egress=team.zero_egress)
 
 
+def _team_identities() -> list:
+    """The team recovery key in the credential store, as an identity (none when it is not there)."""
+    raw = credstore.get(TEAM_CRED)
+    try:
+        return [X25519Identity.parse(raw.decode("ascii"))] if raw else []
+    except (VaultError, UnicodeDecodeError):
+        raise VaultError("credstore_error", "The stored team recovery key is damaged; Keepfold "
+                         "leaves it as it is.") from None
+
+
 @dataclass(frozen=True)
 class Sealing:
     rec: X25519Recipient  # the recovery public key
@@ -499,7 +513,7 @@ class Sealing:
     def identities(self) -> list:
         """What opens the keyring on this server: the recovery key in the credential store, and
         the key service. Never a prompt."""
-        return [*bk.identities(), *([KmsIdentity(self.wrapper)] if self.wrapper else [])]
+        return [*_team_identities(), *([KmsIdentity(self.wrapper)] if self.wrapper else [])]
 
 
 def sealing(root, seal: bool | None = None) -> Sealing | None:
@@ -534,7 +548,7 @@ def sealing(root, seal: bool | None = None) -> Sealing | None:
 
 def setup_recovery(root, passphrase: str) -> tuple[str, str]:
     """Make the team's recovery identity: the private half to the credential store
-    (`backup-recovery`), `server/keys/recovery-identity.age` (the private half under the
+    (`backup-recovery-team`), `server/keys/recovery-identity.age` (the private half under the
     passphrase: a standard scrypt age file) and the public half to team.yaml `backup_recovery`.
     Returns (public key, recovery key `AGE-SECRET-KEY-1...`): the caller shows the second once.
     Refused when a recovery key already exists here (replacing it orphans every backup sealed to
@@ -542,14 +556,14 @@ def setup_recovery(root, passphrase: str) -> tuple[str, str]:
     key and no credential store cannot be recovered by anyone."""
     pw = bk.validate_passphrase(passphrase)
     folder = keys_dir(root)
-    if credstore.get(bk.CRED_NAME) is not None or (folder / bk.IDENTITY_FILE).exists():
+    if credstore.get(TEAM_CRED) is not None or (folder / bk.IDENTITY_FILE).exists():
         raise BackupError("A recovery key already exists here.", "backup_key_exists")
     ident = X25519Identity.generate()
     secret, public = ident.secret_string(), str(ident.recipient())
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     atomic.replace(folder / bk.IDENTITY_FILE, sealmod.seal_bytes(
         secret.encode("ascii"), [sealmod.ScryptRecipient(pw, log2n=sealmod.SCRYPT_LOG2N)]))
-    credstore.put(bk.CRED_NAME, secret.encode("ascii"))
+    credstore.put(TEAM_CRED, secret.encode("ascii"))
     cfg = cfgmod.load(root)
     cfgmod.save(root, replace(cfg, extra={**cfg.extra, "backup_recovery": public}))
     return public, secret
@@ -756,7 +770,7 @@ def _unpack_sealed(backup: Path, work: Path | None, m: dict, live: Path | None, 
     if not names or names[0] != "root.zip.age" or not all(SEALED_NAME.fullmatch(n) for n in names):
         raise BackupError("This backup's file list is not one Keepfold's sealed backup makes, so "
                           "nothing was restored.", "sealed_damaged")
-    ids = bk.identities(passphrase, recovery_key, folder=backup.parent)
+    ids = [*_team_identities(), *bk.identities(passphrase, recovery_key, folder=backup.parent)]
     if wrapper is not None:
         ids.append(KmsIdentity(wrapper))
     box: list[bk.Keyring] = []

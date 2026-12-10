@@ -77,10 +77,10 @@ def _ring_op(root, s, fn):
         raise rootbackup._vault_error(e) from None  # noqa: SLF001
 
 
-def _plain(src: Path, s):
+def _plain(src: Path):
     """The bytes of the core's zip `src`: it is already sealed (to the core's own recovery key) when
     the server's user ran `keepfold backup setup`, and then opens with that key."""
-    return SealedReader(src, s.identities()) if src.suffix == ".age" else open(src, "rb")
+    return SealedReader(src, bk.identities()) if src.suffix == ".age" else open(src, "rb")
 
 
 def _archive_sealed(root, path: Path, dest: Path, fmt: str, s) -> Path:
@@ -96,7 +96,7 @@ def _archive_sealed(root, path: Path, dest: Path, fmt: str, s) -> Path:
         rcp = bk.recipients_for(bk.Mode.SHREDDABLE, keyring_key=(kid, key))
         with SealedWriter(out, rcp) as w:
             if fmt == "zip":
-                with _plain(backup.backup(path, stage, private=True), s) as f:
+                with _plain(backup.backup(path, stage, private=True)) as f:
                     shutil.copyfileobj(f, w)
             else:
                 v = Vault(path)
