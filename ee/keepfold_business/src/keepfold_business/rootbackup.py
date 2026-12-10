@@ -819,6 +819,35 @@ def _fail(prefix: str, e: Exception) -> str:
     return f"{prefix} ({code}): {e}" if code and code != "backup_refused" else f"{prefix}: {e}"
 
 
+def cli_backup_setup(args: list[str]) -> int:
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business backup-setup",
+                                 description="Make the team's backup recovery key. Once it exists, "
+                                 "backups and exports are sealed (encrypted).")
+    ap.add_argument("--passphrase-stdin", action="store_true",
+                    help="Read the passphrase as one line from standard input.")
+    a = ap.parse_args(args)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    if a.passphrase_stdin:
+        pw = sys.stdin.readline().rstrip("\r\n")
+    else:
+        import getpass
+        pw = getpass.getpass("Passphrase: ")
+        if getpass.getpass("Again: ") != pw:
+            typer.echo("Not set up: the two passphrases differ.", err=True)
+            return 1
+    try:
+        public, secret = setup_recovery(store.root, pw)
+    except (BackupError, VaultError, OSError) as e:
+        typer.echo(_fail("Not set up", e), err=True)
+        return 1
+    typer.echo(f"Recovery public key: {public}")
+    typer.echo(f"Recovery key: {secret}")
+    typer.echo("Write the recovery key down now and keep it offline. It is shown only this once. "
+               "Backups and exports are sealed from now on.")
+    return 0
+
+
 def cli_backup(args: list[str]) -> int:
     ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business backup",
                                  description="A consistent copy of the whole team root, made "

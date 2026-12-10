@@ -35,7 +35,7 @@ def _not_built(what: str) -> typer.Exit:
 
 
 def _delegate(command: str, module: str, args: list[str]) -> None:
-    fn = _later(module, f"cli_{command}")
+    fn = _later(module, f"cli_{command.replace('-', '_')}")
     if fn is None:
         raise _not_built(command)
     raise typer.Exit(fn(list(args)) or 0)
@@ -185,4 +185,8 @@ _passthrough("import", "teamimport", "Import another memory tool's export: a sco
              "people, spaces or the unclaimed area (task R81).")
 _passthrough("export", "exports", "Export a space or a user's personal space (task B8).")
 _passthrough("backup", "rootbackup", "Back up the team root to a folder (task B8).")
-_passthrough("restore", "rootbackup", "Restore a backup into a new or empty team root (task R32).")
+_passthrough("backup-setup", "rootbackup", "Make the team's backup recovery key, so backups and "
+             "exports are sealed (R37 T6).")
+_passthrough("backup-shred", "cascade", "Shred the backup keys of backups older than a date, after "
+             "the legal-hold check (R37 T7).")
+_passthrough("restore","rootbackup", "Restore a backup into a new or empty team root (task R32).")
