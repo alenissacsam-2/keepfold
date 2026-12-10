@@ -1,0 +1,10 @@
+{
+  "id": "AAMkAlice-Inbox-1=",
+  "subject": "Quarterly forecast alphamail",
+  "isDraft": false,
+  "body": {"contentType": "text", "content": "Hi Alice,\r\nthe forecast is attached. alicealpha mailcorpus\r\n"},
+  "from": {"emailAddress": {"name": "Carol Contoso", "address": "carol@contoso.com"}},
+  "receivedDateTime": "2026-12-01T09:30:00Z",
+  "sentDateTime": "2026-12-01T09:29:55Z",
+  "webLink": "https://outlook.office365.com/owa/?ItemID=AAMkAlice-Inbox-1%3D&exvsurl=1&viewmodel=ReadMessageItem"
+}

@@ -130,6 +130,16 @@ REGISTRY: tuple[Egress, ...] = (
            "their emails (with an org API key, when set); never a member's name, query or token",
            "only while a confluence connector is enabled and has its credential; under "
            "zero_egress only when team.yaml names the connector"),
+    Egress("egress.py", "Microsoft Entra ID (login.microsoftonline.com, or the `authority` an "
+           "admin named) and Microsoft Graph (graph.microsoft.com, or the `graph_host` named) for "
+           "an `outlook` connector",
+           "token requests signed with the app certificate's key (tenant and client id), then "
+           "read-only GET requests with the short-lived token: the Inbox and Sent Items messages "
+           "(subject, text, sender name, time and link) of only the mailboxes an admin listed, "
+           "those mailboxes' own user records, group members, and users with their "
+           "verified-domain emails; never a member's name, query or token",
+           "only while an outlook connector is enabled and has its certificate key; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

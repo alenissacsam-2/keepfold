@@ -1,0 +1,10 @@
+{
+  "id": "AAMkAlice-Inbox-2",
+  "subject": "Lunch",
+  "isDraft": false,
+  "body": {"contentType": "text", "content": "Noon? alicelunch mailcorpus"},
+  "from": {"emailAddress": {"name": "Dave", "address": "dave@fabrikam.com"}},
+  "receivedDateTime": "2026-12-02T11:00:00Z",
+  "sentDateTime": "2026-12-02T10:59:00Z",
+  "webLink": "https://outlook.office365.com/owa/?ItemID=AAMkAlice-Inbox-2&viewmodel=ReadMessageItem"
+}

@@ -1,0 +1,6 @@
+{
+  "value": [
+    {"id": "contoso.com", "isVerified": true, "isDefault": true, "isInitial": false, "authenticationType": "Managed"},
+    {"id": "fabrikam.onmicrosoft.com", "isVerified": true, "isDefault": false, "isInitial": false, "authenticationType": "Managed"}
+  ]
+}
