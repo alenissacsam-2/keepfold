@@ -27,7 +27,14 @@ from keepfold import session as session_mod
 from keepfold._proc import NO_WINDOW, proxy_env
 from keepfold.catalog import Catalog, page_slug, resolve_or_inbox
 from keepfold.catalog import sync as catalog_sync
-from keepfold.events import EventLog, local_day, log_assessment, parse_ts, void_event
+from keepfold.events import (
+    EventLog,
+    lesson_outcome_payload,
+    local_day,
+    log_assessment,
+    parse_ts,
+    void_event,
+)
 from keepfold.session import _git
 from keepfold.update import CHECKOUT, REPO  # stdlib-only; update must not import cli (a cycle)
 from keepfold.vault import (
@@ -53,6 +60,8 @@ app = typer.Typer(no_args_is_help=True, epilog=EPILOG)
 log_app = typer.Typer(no_args_is_help=True, help="Record evidence (source external).")
 concept_app = typer.Typer(no_args_is_help=True, help="Edit the concept catalog.")
 app.add_typer(log_app, name="log")
+lessons_app = typer.Typer(no_args_is_help=True, help="Lessons (playbooks) and how they worked.")
+app.add_typer(lessons_app, name="lessons")
 app.add_typer(concept_app, name="concept")
 catalog_app = typer.Typer(no_args_is_help=True, help="Keep catalog.yaml in step with the notes.")
 app.add_typer(catalog_app, name="catalog")
@@ -2075,6 +2084,21 @@ def log_taught(concept: str, vault: VaultOpt = None) -> None:
     EventLog(v).append(session="cli", kind="taught", source="external", fields={"object": obj})
     typer.echo(f"logged taught on {obj}" + (" (added to inbox.md)" if
                                            obj.startswith("inbox:") else ""))
+
+
+@lessons_app.command("outcome")
+@_errors
+def lessons_outcome(playbook: str, verdict: Annotated[str, typer.Argument(
+                        help="helped|hurt|no_effect|confounded")],
+                    evidence: Annotated[str | None, typer.Option(
+                        help="One line on why, up to 300 characters.")] = None,
+                    vault: VaultOpt = None) -> None:
+    """Record your own verdict on a playbook (source external: it outranks an app's report)."""
+    v = _vault(vault)
+    pl = lesson_outcome_payload(v, {"playbook": playbook, "verdict": verdict,
+                                    **({"evidence": evidence} if evidence is not None else {})})
+    EventLog(v).append(session="cli", kind="log", source="external", fields={"payload": pl})
+    typer.echo(f"logged {pl['verdict']} on playbook {pl['playbook']}")
 
 
 # ---- concept --------------------------------------------------------------------

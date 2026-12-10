@@ -75,7 +75,8 @@
         "harvested",
         "void",
         "spot_check",
-        "chat_turn"
+        "chat_turn",
+        "lesson_outcome"
        ],
        "type": "string"
       },
@@ -530,7 +531,8 @@
         "harvested",
         "void",
         "spot_check",
-        "chat_turn"
+        "chat_turn",
+        "lesson_outcome"
        ],
        "type": "string"
       },
@@ -1237,7 +1239,8 @@
         "harvested",
         "void",
         "spot_check",
-        "chat_turn"
+        "chat_turn",
+        "lesson_outcome"
        ],
        "type": "string"
       },
@@ -1900,7 +1903,8 @@
         "harvested",
         "void",
         "spot_check",
-        "chat_turn"
+        "chat_turn",
+        "lesson_outcome"
        ],
        "type": "string"
       },
@@ -2542,7 +2546,8 @@
         "harvested",
         "void",
         "spot_check",
-        "chat_turn"
+        "chat_turn",
+        "lesson_outcome"
        ],
        "type": "string"
       },

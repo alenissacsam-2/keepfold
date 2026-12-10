@@ -25,7 +25,13 @@ from keepfold import (
 )
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug, slugify
-from keepfold.events import check_assessment_result, local_day, log_assessment, void_event
+from keepfold.events import (
+    check_assessment_result,
+    lesson_outcome_payload,
+    local_day,
+    log_assessment,
+    void_event,
+)
 from keepfold.mcp_server import (
     ASSESSMENT_KINDS,
     MORE_NEXT,
@@ -50,7 +56,8 @@ class LogTools:
                                        "problem_status", "capture", "journal",
                                        "chat_saved", "resurfaced", "need", "need_skip",
                                        "chat_learned", "reconfirm", "voice_sample", "touch",
-                                       "harvested", "void", "spot_check", "chat_turn"],
+                                       "harvested", "void", "spot_check", "chat_turn",
+                                       "lesson_outcome"],
                    payload: dict[str, Any], key: str | None = None,
                    ctx: Context | None = None) -> dict[str, Any]:
         if kind == "access":  # V5: written by the server only
@@ -125,6 +132,11 @@ class LogTools:
             line = self._log_reconfirm(p, key)
         elif kind == "spot_check":
             line = self._log_spot_check(p, key)
+        elif kind == "lesson_outcome":  # R82 L2: an app's verdict on a playbook it used
+            self._refresh_index()
+            pl = lesson_outcome_payload(self.vault, p, hidden=self.index._private)
+            self._append("log", {"payload": pl}, key)  # source tutor; the owner's CLI is external
+            line = f"Lesson outcome: {render.esc(pl['playbook'])} {pl['verdict']}"
         elif kind == "voice_sample":  # V1: voice/, not the event log
             # R70: `via` is server-stamped (voice.fields keeps only its own keys): as_me says an AI
             # app logged the sample, as the user's CLI import (no `via`) is the user's own
