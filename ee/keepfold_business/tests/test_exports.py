@@ -341,3 +341,24 @@ def test_the_team_key_is_not_the_cores_so_a_core_backup_on_the_server_stays_plai
     with seams.acting_as(access.SYSTEM):
         z = backup.backup(sealed.root / "spaces" / "hr", tmp_path / "plain")
     assert z.name.endswith(".zip") and zipfile.ZipFile(z).namelist()
+
+
+@pytest.mark.xfail(strict=True, raises=zipfile.BadZipFile,
+                   reason="web_member._export serves the file as application/zip; once the team "
+                          "has a recovery key that is a sealed .zip.age no member can open. Not "
+                          "this task's file: serve exports.open_zip's plain bytes, or make a "
+                          "download export portable")
+def test_the_web_export_download_is_still_a_zip_once_the_team_has_a_recovery_key(
+        team_root, team_cfg, https_app, monkeypatch):
+    import io
+
+    from gate_kit import build_world, sign_in_both
+    from webkit import call
+    monkeypatch.setattr(seal, "SCRYPT_LOG2N", 10)
+    credstore.use(None)
+    w = sign_in_both(build_world(team_root, team_cfg, https_app))
+    rootbackup.setup_recovery(w.root, PW)
+    r = call(w, "b", "POST", "/api/team/export")
+    assert r.status_code == 200
+    assert zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    credstore.use(None)
