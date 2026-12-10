@@ -38,6 +38,8 @@ ALLOWED = {
     "browse/store.py": "browse page zips: temp + os.replace under the browse job lock",
     "chats.py": "imported chat logs in the chats export folder (~/.keepfold), not vault pages",
     "cli.py": "--out files the owner names and the model-ready mark in ~/.keepfold/models",
+    "export_notes.py": "open_sealed: an encrypted export unpacked into a new or empty folder the "
+                       "owner names (a .partial temp folder beside it, then os.replace)",
     "redteam.py": "P2's made-up chat export in the red team's own temp folder, not a vault file",
     "semantic.py": "the meaning preset's tokenizer_config.json in ~/.keepfold/models (adds the "
                    "model_max_length fastembed needs), not the vault",
