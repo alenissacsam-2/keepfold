@@ -73,7 +73,7 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import semantic
+from keepfold import graph, semantic
 from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.vault import Vault
@@ -85,6 +85,15 @@ TODAY = "2026-11-29"
 NOW = datetime(2026, 11, 29, 6, 30, tzinfo=UTC)  # TODAY at noon in India: the MCP server's clock
 LIMIT = 10
 MAX_GB = 2.5
+# A rank dump must be byte-stable: a threaded BLAS adds in a different order from run to run, and
+# a score then differs in its last bits. --dump pins every BLAS to one thread in the children.
+BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+# The name keys and the chunk vectors fill on a thread when many pages are pending, and a query
+# then ranks over whatever rows the thread has written so far (a score in the dump moved by one
+# float32 step, or a page by a place, from run to run). The bench fills inline, so a rank is a
+# function of the corpus alone.
+graph.FILL_LATER = False
+semantic.FILL_LATER = False
 
 # key: the Hugging Face repo, the query and passage prefixes the model card asks for, and for a
 # model fastembed does not list, how to load its ONNX export (add_custom_model); `mrl` keeps
@@ -682,6 +691,9 @@ def main() -> None:
     questions = load("questions.jsonl")[:a.questions or None]
     modes, fills = a.modes.split(","), tuple(float(f) for f in a.fill.split(","))
     if a.one:
+        if a.dump and any(os.environ.get(v) != "1" for v in BLAS_THREADS):
+            raise SystemExit(f"--dump needs {', '.join(BLAS_THREADS)} = 1 before numpy loads; "
+                             "run without --one, which sets them")
         with contextlib.ExitStack() as st:
             f = st.enter_context(open(a.dump, "a", encoding="utf-8", newline="\n")) \
                 if a.dump else None
@@ -696,6 +708,8 @@ def main() -> None:
         # the child never sees the real home: no ~/.keepfold, no Hugging Face token or cache
         env = os.environ | {"HOME": home, "USERPROFILE": home, "HF_HUB_DISABLE_TELEMETRY": "1",
                             "HF_HOME": str(BENCH / "hf"), "PYTHONIOENCODING": "utf-8"}
+        if a.dump:
+            env |= dict.fromkeys(BLAS_THREADS, "1")
         results = []
         for key in a.models.split(","):
             p = subprocess.run([sys.executable, __file__, "--one", key,
