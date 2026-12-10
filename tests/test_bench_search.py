@@ -178,3 +178,28 @@ def test_bench_dump_stable(tmp_path):
     assert len(rows) == 12 and {r["model"] for r in rows} == {"fake", "bm25"}
     assert all(len(r["ids"]) == len(r["scores"]) <= 50 for r in rows) and any(
         len(r["ids"]) > 10 for r in rows)  # deeper than recall's limit of 10
+
+
+def test_bench_dump_pins_blas_and_is_byte_stable_across_processes(tmp_path):
+    """--dump sets every BLAS to one thread for its children, and a child started by hand
+    without that refuses; two whole runs of the fake embedder write the same bytes."""
+    import os
+    import subprocess
+    import sys
+
+    base = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+        base.pop(v, None)
+    base |= {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
+    args = [sys.executable, str(SCRIPT), "--modes", "weighted", "--questions", "6"]
+    bare = subprocess.run([*args, "--one", "fake", "--dump", str(tmp_path / "x.jsonl")],
+                          env=base, capture_output=True, text=True, timeout=300)
+    assert bare.returncode and "OPENBLAS_NUM_THREADS" in bare.stderr
+    outs = []
+    for n in (1, 2):
+        p = tmp_path / f"d{n}.jsonl"
+        r = subprocess.run([*args, "--models", "fake", "--dump", str(p)], env=base,
+                           capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0, r.stderr
+        outs.append(p.read_bytes())
+    assert outs[0] == outs[1] and outs[0]
