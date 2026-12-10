@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv sync --locked
+      - run: uv sync --locked --extra ann
       - run: uv run ruff check
       # the core suite without the business package installed, as ci.yml runs it; the browser
       # tests alone after: on a 4-core runner they time out beside the other workers

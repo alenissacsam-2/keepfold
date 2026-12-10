@@ -69,3 +69,11 @@ def _edges(app, until):
 
 
 register("edges", _edges, "Link history")  # R60 G4: the typed edges' history as events
+
+
+def _ann(app, until):
+    from keepfold import ann_usearch
+    return ann_usearch.night(app, until)
+
+
+register("ann", _ann, "Fast search index")  # R58 T4u: rebuild a stale usearch index (add-on only)

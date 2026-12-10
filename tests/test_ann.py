@@ -257,8 +257,28 @@ def test_every_drop_runs_then_the_first_error_is_raised(root):
     assert a.dropped == b.dropped == c.dropped == [root] and not f.exists()
 
 
-def test_a_forget_finishes_when_a_tier_fails(root, monkeypatch):
+def test_a_forget_finishes_when_a_tier_fails_then_raises(root, monkeypatch):
+    """Every step of the forget runs (fold caches, store scrub, vector prune), then the tier's
+    error comes out."""
+    import sqlite3
+    from contextlib import closing
+
+    from conftest import FakeEmbed
+
     from keepfold import foldcache
+
+    for i in range(6):
+        note(root, f"notes/f{i}.md", f"id: f{i}\ntitle: Fox {i}\n", f"# Fox {i}\n\nfox {i}")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    semantic.vectors(idx, FakeEmbed(), 4)
+
+    def stored():
+        (db,) = semantic.stores(root)
+        with closing(sqlite3.connect(db)) as con:
+            return {r[0] for r in con.execute("SELECT id FROM vecs")}
+
+    assert "f3" in stored()
 
     class Boom(FakeTier):
         def drop(self, root):
@@ -267,10 +287,10 @@ def test_a_forget_finishes_when_a_tier_fails(root, monkeypatch):
     ann.register(ann.APPROX, Boom())
     ran = []
     monkeypatch.setattr(foldcache, "drop", lambda v: ran.append(v))
-    note(root, "notes/zz-gone.md", "id: zz-gone\ntitle: Gone\n", "# Gone\n\nbody")
     with pytest.raises(RuntimeError, match="tier"):
-        forget.forget(Vault(root), "zz-gone")
+        forget.forget(Vault(root), "f3")
     assert ran  # the fold checkpoints were still dropped
+    assert "f3" not in stored() and not (root / "notes" / "f3.md").exists()  # and the rest ran
 
 
 def test_without_the_package_the_add_on_is_not_registered(monkeypatch):

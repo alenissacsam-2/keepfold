@@ -193,3 +193,40 @@ def install(say=print) -> None:
     say(f"installing {PIN} ...")
     subprocess.run(cmd, check=True, env=env, cwd=cwd, creationflags=NO_WINDOW)
     importlib.invalidate_caches()
+
+
+def stale_stores(root: Path) -> list[tuple[Path, int]]:
+    """(store .db, dim) of each vector store under `root` above the exact limit whose index is
+    missing or out of date: what `build` would redo."""
+    from keepfold import semantic
+
+    out = []
+    for p in semantic.stores(Path(root)):
+        if ann._live_rows(p) <= ann.EXACT_LIMIT_ROWS:
+            continue
+        with closing(vecstore.connect(p, create=False)) as con:
+            has = con.execute("SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone()
+            row = con.execute("SELECT dim FROM mat").fetchone() if has else None
+        if row is None:
+            continue
+        mx = vecmap.Matrix.open(p, row[0])
+        mx.sync()
+        if not TIER.ready(ann._file(ann.base(p)), mx._need(fresh=True).stamp()):
+            out.append((p, row[0]))
+    return out
+
+
+def night(app, until: float) -> dict:
+    """The night pass `ann`: rebuild the index of each big store whose index is stale or missing
+    (every edit makes it stale). Off, and free, when usearch is not installed. One build may run
+    past `until`; none starts after it. Counts: `built`, `left`."""
+    if not available():
+        return {}
+    todo = stale_stores(app.root)
+    built = 0
+    for p, dim in todo:
+        if time.monotonic() >= until:
+            break
+        build(p, dim)
+        built += 1
+    return {"built": built, "left": len(todo) - built}

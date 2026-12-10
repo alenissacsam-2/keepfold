@@ -176,3 +176,30 @@ def test_a_stale_index_that_still_lists_a_dead_page_is_filtered_by_the_seam(worl
     rowof = {f"f{i:02d}": i - (i > 3) for i in range(N) if i != 3}
     rows, _ = ann.top_rows(best, 5, np.zeros(0, np.intp), ann.Choice(t), q, rowof)
     assert len(rows) >= 5 and len(rowof) == N - 1  # f03 is no row at all
+
+
+def test_the_night_pass_rebuilds_only_a_stale_big_store(world, monkeypatch):
+    import time
+    from types import SimpleNamespace
+
+    root, _, db, dim = world
+    app = SimpleNamespace(root=root)
+    assert ann_usearch.night(app, time.monotonic() + 60) == {"built": 1, "left": 0}  # missing
+    path = ann._file(ann.base(db))
+    assert path.is_file()
+    assert ann_usearch.night(app, time.monotonic() + 60) == {"built": 0, "left": 0}  # fresh
+    vecmap.Matrix.open(db, dim).append("f-new", np.ones((1, dim), np.float32) / np.sqrt(dim))
+    assert ann_usearch.night(app, time.monotonic() - 1) == {"built": 0, "left": 1}  # no time
+    assert ann_usearch.night(app, time.monotonic() + 60) == {"built": 1, "left": 0}  # stale
+    monkeypatch.setattr(ann, "EXACT_LIMIT_ROWS", 10 ** 9)
+    assert ann_usearch.night(app, time.monotonic() + 60) == {"built": 0, "left": 0}  # small
+
+
+def test_the_night_pass_is_registered_and_off_without_the_package(world, monkeypatch):
+    from types import SimpleNamespace
+
+    from keepfold.night import health, passes
+
+    assert "ann" in passes._passes and health.PASSES["ann"] == "Fast search index"
+    monkeypatch.setattr(ann_usearch, "available", lambda: False)
+    assert ann_usearch.night(SimpleNamespace(root=world[0]), 0.0) == {}
