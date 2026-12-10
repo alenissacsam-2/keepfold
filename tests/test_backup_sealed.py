@@ -228,6 +228,7 @@ def test_sealed_errors(root, tmp_path, monkeypatch):
 
     only_kms = tmp_path / "keepfold-20261201-000003-manual.zip.age"
     only_kms.write_bytes(seal.seal_bytes(b"x", [_KmsRecipient()]))
+    monkeypatch.setattr(bk, "entry_points", lambda group: [])  # core alone: no Business adapters
     e = _code(backup.restore, only_kms, tmp_path / "d")
     assert e.code == "sealed_kms" and "Keepfold Business" in str(e)
     texts.append(str(e))

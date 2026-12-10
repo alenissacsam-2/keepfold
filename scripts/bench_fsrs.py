@@ -47,7 +47,7 @@ is fitted per user, so it should beat both rows.
 Rerun (pyarrow only through `--with`, never a project dependency; at most 3 processes):
 
     uv run --with pyarrow python scripts/bench_fsrs.py \\
-        --data D:/bench-data/srs --users 200 --seed 13
+        --data path/to/anki-revlogs-10k --users 200 --seed 13
 
 Read-only on the data; writes nothing but an optional `--json FILE` of per-user numbers.
 """
