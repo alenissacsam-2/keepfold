@@ -40,6 +40,7 @@ class TeamConfig:
     max_body_bytes: int = 1_000_000
     oauth_dcr: bool = False  # AI apps may register themselves (RFC 7591, deprecated): oauth.py
     webhooks: tuple[dict, ...] = ()  # SIEM/webhook endpoints: name, url, secret_env, events
+    backup_kms: dict = field(default_factory=dict)  # BYOK key service (kms.py): provider, key, ...
     extra: dict = field(default_factory=dict)  # keys this version does not know (kept on save)
 
 
@@ -72,9 +73,25 @@ def _check(c: TeamConfig) -> TeamConfig:
     from keepfold_business import webhooks
     webhooks.validate(c.webhooks)
     _check_saml(c.saml)
+    _check_kms(c.backup_kms)
     if c.saml and any("*" in h for h in c.hosts):  # SAML's audience and ACS come from Host
         raise ConfigError("team.yaml: with saml, hosts must be exact names (no *)")
     return c
+
+
+def _check_kms(k: dict) -> None:
+    """`backup_kms` names a key service and its key, never a secret (those sit in credstore)."""
+    if not k:
+        return
+    if not isinstance(k, dict) or k.get("provider") not in ("vault", "aws", "azure", "gcp") \
+            or not isinstance(k.get("key"), str) or not k["key"]:
+        raise ConfigError("team.yaml: backup_kms needs provider (vault, aws, azure or gcp) "
+                          "and key")
+    for name, v in k.items():
+        if not isinstance(v, str) or re.search(r"secret|token|password|credential", str(name),
+                                               re.I):
+            raise ConfigError("team.yaml: backup_kms holds names and addresses as text, never a "
+                              "secret (the credential store keeps those)")
 
 
 SAML_KEYS = {"id", "name", "entity_id", "sso_url", "cert_file", "email_attribute",

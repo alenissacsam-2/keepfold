@@ -22,6 +22,13 @@ filter = "keepfold_business.access:Filter"
 [project.entry-points."keepfold.cli"]
 business = "keepfold_business.cli:app"
 
+# sealed-backup key services (kms.py); the core looks them up by name and imports nothing from here
+[project.entry-points."keepfold.kms"]
+vault = "keepfold_business.kms:Vault"
+aws = "keepfold_business.kms:Aws"
+azure = "keepfold_business.kms:Azure"
+gcp = "keepfold_business.kms:Gcp"
+
 [tool.uv.sources]
 keepfold = { workspace = true }
 

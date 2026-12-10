@@ -61,6 +61,29 @@ REGISTRY: tuple[Egress, ...] = (
            "files, collaborators and members; never a member's name, query or token",
            "only while a github connector is enabled and has its App key; under zero_egress only "
            "when team.yaml names the connector, or for a private-network GHES host"),
+    Egress("egress.py", "a HashiCorp Vault Transit endpoint (`backup_kms` in team.yaml)",
+           "POST encrypt and decrypt requests with the Vault token: a 32-byte backup file key "
+           "and its context, never page text",
+           "only when a sealed backup or restore needs its key; under zero_egress only a "
+           "private-network Vault"),
+    Egress("egress.py", "AWS KMS (kms.<region>.amazonaws.com, or the VPC endpoint in `backup_kms`)",
+           "SigV4-signed POST Encrypt and Decrypt requests: a 32-byte backup file key and its "
+           "context, never page text",
+           "only when a sealed backup or restore needs its key; under zero_egress only through a "
+           "private endpoint"),
+    Egress("egress.py", "Azure Key Vault (the vault host in `backup_kms`) and its Microsoft Entra "
+           "ID sign-in host (login.microsoftonline.com, or the `authority` named there)",
+           "a client-credentials token request (tenant, client id and secret), then POST wrapkey "
+           "and unwrapkey with a 32-byte backup file key and a hash of its context, never page "
+           "text",
+           "only when a sealed backup or restore needs its key; under zero_egress only through a "
+           "private endpoint"),
+    Egress("egress.py", "Google Cloud KMS (cloudkms.googleapis.com, or the `endpoint` in "
+           "`backup_kms`) and Google's token host (oauth2.googleapis.com)",
+           "a service-account JWT sent for an access token, then POST encrypt and decrypt with a "
+           "32-byte backup file key and its context, never page text",
+           "only when a sealed backup or restore needs its key; under zero_egress only through "
+           "private endpoints"),
 )
 
 MAX_BYTES = 1_000_000
