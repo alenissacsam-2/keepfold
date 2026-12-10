@@ -444,6 +444,10 @@ def test_the_total_time_also_cuts_a_connect(net, monkeypatch):
 # ---- rate limit ----------------------------------------------------------------------------------
 
 def test_one_request_a_second_per_host(net, monkeypatch):
+    # a frozen clock: the slot is a second after the first request's start, so a slow first
+    # request on a loaded runner (0.8 s seen) must not shorten the wait this test reads
+    now = time.monotonic()  # the real clock's value: egress checks the deadline against it
+    monkeypatch.setattr(webfetch, "_clock", lambda: now)
     fetch("http://one.example/")
     assert net.sleeps == []
     fetch("http://one.example/")  # the same host straight away: wait about a second

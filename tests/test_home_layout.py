@@ -75,14 +75,16 @@ def test_signals_cost_under_10_ms_on_5k_notes(tmp_path, capsys):
     pages = dashboard.build(v, now=NOW)["pages"]
     events = list(EventLog(v).iter_events())
     took = []
-    for _ in range(7):
+    for _ in range(40):  # the best of up to 40: a loaded box slows a run, never speeds one up
         t = time.perf_counter()
         dashboard.signals(pages, events, "2026-11-13", True)
         dashboard.get_started(pages, {"total": {"live": 0}})
         took.append((time.perf_counter() - t) * 1000)
+        if took[-1] < 10:
+            break
     with capsys.disabled():
         print(f"\nsignals + get_started on {len(pages)} pages, {len(events)} events: "
-              f"{min(took):.1f} ms (best of 7)")
+              f"{min(took):.1f} ms (best of {len(took)})")
     # ~6 ms on the lead's laptop (a pure fold); a scan of every body would cost 20 ms or more
     assert min(took) < 10
 

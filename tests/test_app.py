@@ -2251,6 +2251,19 @@ def test_capture_takes_only_its_own_threads_output(capsys):
     assert "from another thread" in capsys.readouterr().out
 
 
+def test_a_route_over_a_closed_stream_flushes_without_raising():
+    """`capture` leaves its _Route as sys.stdout; pytest (or a console) later closes the stream
+    under it, and the route's own finalizer then flushes it: that must stay silent (CI logs
+    showed "ValueError: I/O operation on closed file" at exit)."""
+    import io
+
+    orig = io.TextIOWrapper(io.BytesIO())  # a real stream, as pytest's capture is
+    route = actions._Route(orig)
+    orig.close()
+    route.flush()
+    route.close()  # what the garbage collector runs
+
+
 def test_llm_settings_refuse_no_model_but_keep_the_switch(app):
     """QA 6: Save with no model is refused (never `model: null`); the on/off switch alone
     still saves; the page gets Ollama's state in Setup's words."""

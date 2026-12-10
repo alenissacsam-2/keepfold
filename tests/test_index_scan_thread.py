@@ -80,11 +80,11 @@ def test_an_outside_edit_shows_after_the_background_scan(vault, big):
     core.index  # noqa: B018
     path = note(vault.root, "notes/outside.md", "title: Outside\n", "# Outside\n\nzebraword")
 
-    def seen():
-        core._refresh_index()
-        return "outside" in core.index._notes
+    def seen():  # not just the row: `note` creates the file, then writes it, and the thread
+        core._refresh_index()  # can stat it in between (an empty page, found by id alone)
+        return [h["id"] for h in core.index.find("zebraword")] == ["outside"]
     assert until(seen)
-    assert [h["id"] for h in core.index.find("zebraword")] == ["outside"]
+    assert "outside" in core.index._notes
     path.write_text("---\ntitle: Outside\n---\n# Outside\n\nokapiword and more\n", encoding="utf-8")
     assert until(lambda: core._refresh_index() or core.index.find("okapiword"))
     assert not core.index.find("zebraword")
