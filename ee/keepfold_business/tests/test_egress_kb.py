@@ -71,7 +71,7 @@ def test_only_registered_modules_reach_the_network():
 
 def test_the_registry_is_oidc_client_metadata_webhooks_and_connectors_and_still_reached():
     flagged = _flagged(SRC)
-    assert [e.module for e in egress.REGISTRY] == ["egress.py"] * 16
+    assert [e.module for e in egress.REGISTRY] == ["egress.py"] * 17
     assert "OIDC" in egress.REGISTRY[0].dest and "client metadata" in egress.REGISTRY[1].dest
     assert "webhook" in egress.REGISTRY[2].dest and "connector" in egress.REGISTRY[3].dest
     assert "api.supermemory.ai" in egress.REGISTRY[4].dest
@@ -82,6 +82,7 @@ def test_the_registry_is_oidc_client_metadata_webhooks_and_connectors_and_still_
     assert "Notion" in egress.REGISTRY[12].dest and "SharePoint" in egress.REGISTRY[13].dest
     assert "gdrive" in egress.REGISTRY[14].dest
     assert "Atlassian" in egress.REGISTRY[15].dest
+    assert "jira" in egress.REGISTRY[16].dest
     assert all(m in flagged for m in ALLOWED), "drop stale ALLOWED entries"
 
 
