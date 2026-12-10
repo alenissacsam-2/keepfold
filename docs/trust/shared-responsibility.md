@@ -28,8 +28,11 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. See the [trust centre
 
 | Area | What you do | Where |
 | --- | --- | --- |
-| Disk encryption | Turn on BitLocker, FileVault or LUKS. Keepfold does not encrypt files itself | [claim: docs/TEAM.md::Full-disk encryption] |
-| Backups | Keep backups on an encrypted disk. Exports and backups are plain files | [claim: docs/TEAM.md::Exports] |
+| Disk encryption | Turn on BitLocker, FileVault or LUKS. Keepfold does not encrypt the live vault or team root itself | [claim: docs/TEAM.md::Full-disk encryption; docs/TEAM.md::Disk encryption by Keepfold itself] |
+| Backups | Run `keepfold backup setup` (or `keepfold business backup-setup`) and keep the recovery key and passphrase offline. Without them a backup is a plain zip and needs an encrypted disk | [claim: src/keepfold/backup.py::_sealing; docs/TEAM.md::Backups of the team root are sealed once you set up a recovery key] |
+| Exports | Treat a downloaded team export, and the `--out` copy, as a plain zip | [claim: docs/TEAM.md::The downloads are plain] |
+| Key service | If you use your own key service, run it and keep its credential. Keepfold has no command yet to put that credential on the machine | [claim: docs/TEAM.md::Bring your own key (BYOK)] |
+| Restore on a new machine | Expect to restore the data but not the recovery key. No command moves the key into the new machine's credential store yet | [claim: docs/TEAM.md::Restoring on a new machine] |
 | Device security | Lock your screen, patch your operating system and control who can use your account | [claim: org] |
 | Choosing AI apps | Decide which AI apps to connect and which folders to exclude | [claim: docs/PRIVACY.md::What the AI model sees] |
 | Cloud processing | Decide whether to turn on a cloud model for any category | [claim: docs/PRIVACY.md::Your cloud model's address] |
@@ -51,4 +54,4 @@ Keepfold cannot control what a vendor does with data after the tool returns it. 
 
 ## What nobody covers yet
 
-Keepfold does not encrypt the vault, exports or backups itself. The team server has no way to send the audit trail to a SIEM in 1.0. [claim: docs/TEAM.md::What is not in 1.0]
+Keepfold does not encrypt the live vault or team root, and the downloads of server exports are plain zips. No command moves the recovery key into a new machine's credential store after a restore. The team server has no way to send the audit trail to a SIEM in 1.0. [claim: docs/TEAM.md::What is not in 1.0]

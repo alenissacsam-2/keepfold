@@ -27,8 +27,8 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 
 | Question | Answer | Evidence |
 | --- | --- | --- |
-| Can the user back up and restore their data? | Yes. `keepfold backup` writes a zip of the vault, and an update backs the vault up first | [claim: src/keepfold/backup.py; docs/STABILITY.md::Update backs up first] |
-| Can a team admin back up the team server? | Yes. `keepfold business backup` copies the team root. Restore is by hand | [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; docs/TEAM.md::What is not in 1.0] |
+| Can the user back up and restore their data? | Yes. `keepfold backup` writes a zip of the vault, `keepfold restore` unpacks one into a new or empty folder, and an update backs the vault up first | [claim: src/keepfold/backup.py::restore; docs/STABILITY.md::Update backs up first] |
+| Can a team admin back up the team server? | Yes. `keepfold business backup` copies the team root, and `keepfold business restore` puts a backup into a new or empty folder. Restoring on a new machine does not put the recovery key into its credential store, and no command does that yet | [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; ee/keepfold_business/src/keepfold_business/rootbackup.py::restore_root; docs/TEAM.md::Restoring on a new machine] |
 | Does Keepfold protect against half-written files? | Yes. Writes use a lock, a temporary file and an atomic replace | [claim: src/keepfold/vault.py::lock; src/keepfold/atomic.py::replace] |
 | Is there a disaster recovery site or a service level? | N/A. Keepfold runs on the user's machine and sells no hosted service | [claim: n/a] |
 
@@ -44,12 +44,14 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 
 | Question | Answer | Evidence |
 | --- | --- | --- |
-| Does Keepfold encrypt the vault at rest? | No. It relies on the operating system's full-disk encryption | [claim: docs/TEAM.md::Encryption by Keepfold itself] |
+| Does Keepfold encrypt the live vault at rest? | No. The live vault and the live team root are not encrypted by Keepfold. They rely on the operating system's full-disk encryption | [claim: docs/TEAM.md::Disk encryption by Keepfold itself] |
 | Does the team server require an encrypted disk? | Yes. It refuses to start on a disk not shown to be encrypted, unless the admin accepts the risk, and that choice is audited | [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; ee/keepfold_business/src/keepfold_business/rootbackup.py::DiskRefused] |
 | Is data encrypted in transit on the team server? | Yes. The server makes its own certificate authority and server certificate for TLS | [claim: ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
 | How are passwords and tokens stored? | Passwords as salted scrypt hashes, tokens as SHA-256 hashes, and the authenticator secret sealed with a key made from the password | [claim: ee/keepfold_business/src/keepfold_business/local_auth.py::hash_password; ee/keepfold_business/src/keepfold_business/tokens.py::_hash] |
 | Are licence keys signed? | Yes, with Ed25519 | [claim: ee/keepfold_business/src/keepfold_business/license.py::Ed25519PrivateKey] |
-| Are exports and backups encrypted? | No. They are plain zip files | [claim: docs/TEAM.md::They are plain zips, not encrypted] |
+| Are exports and backups encrypted? | Backups are, once a recovery key is set up: each is a sealed age file, and without a key the backup is a plain zip (`--plain` on the team server also writes one). Team server exports in `server/exports/` are sealed, but the downloads and the `--out` copy are plain zips. A core `keepfold export notes --encrypt` file is sealed under a passphrase | [claim: src/keepfold/backup.py::_sealing; src/keepfold/export_notes.py::export_sealed; docs/TEAM.md::Sealed exports; docs/TEAM.md::The downloads are plain] |
+| Can the keys that seal backups be held by the customer? | Yes. The team server wraps its keyring with Azure Key Vault, Google Cloud KMS, AWS KMS or HashiCorp Vault Transit. Keepfold has no command yet to put that service's credential into the credential store | [claim: ee/keepfold_business/src/keepfold_business/kms.py::Azure; docs/TEAM.md::Bring your own key (BYOK)] |
+| Can old backups be made unreadable? | Yes. A shred destroys the keys of sealed backups made before a date, so they cannot be opened. It is not erasure under the GDPR, a copy of the keyring made earlier still opens them, and a legal hold blocks it | [claim: ee/keepfold_business/src/keepfold_business/cascade.py::shred_backups; src/keepfold/backup.py::shred_before; docs/TEAM.md::A shred is not erasure under the GDPR] |
 
 ## Data centre security
 
