@@ -283,7 +283,8 @@
       "enum": [
        "pack",
        "lint",
-       "split"
+       "split",
+       "lessons"
       ],
       "type": "string"
      },
