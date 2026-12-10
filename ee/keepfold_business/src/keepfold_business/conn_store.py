@@ -90,9 +90,13 @@ CREATE VIRTUAL TABLE fts USING fts5(title, body, content='items', content_rowid=
 INSERT INTO fts(fts, rank) VALUES('secure-delete', 1);
 """
 
-# the principal join (D5): `:mine` is one JSON parameter, never formatted into the SQL
+# the principal join (D5): `:mine` is one JSON parameter, never formatted into the SQL. The group
+# closure counts only while its `members:verified_at` stamp is inside the stale bound (X1 at read
+# time, so a dead sync job cannot keep a group grant alive; an emptied closure clears the stamp)
 _ME = """WITH me(p) AS (SELECT value FROM json_each(:mine)
-       UNION SELECT grp FROM ext_members WHERE member IN (SELECT value FROM json_each(:mine))),
+       UNION SELECT grp FROM ext_members WHERE member IN (SELECT value FROM json_each(:mine))
+         AND NOT EXISTS (SELECT 1 FROM cursors WHERE name = 'members:verified_at'
+                         AND value <> '' AND value < :fresh)),
      ok(acl) AS (SELECT DISTINCT r.acl FROM readers r JOIN me ON r.principal = me.p)
 """
 _VISIBLE = "s.state = 'ok' AND s.verified_at >= :fresh AND s.acl IN (SELECT acl FROM ok)"

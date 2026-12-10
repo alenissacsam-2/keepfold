@@ -845,8 +845,11 @@ def test_t17_no_secret_and_no_text_in_team_db_audit_logs_or_errors(cscene, caplo
     lab.up.boom = RuntimeError(f"upstream said: token {secret} {GATE_SECRET.decode()} "
                                f"{CONN_CANARIES['aonly']}")
     lab.advance(minutes=11)
-    out = lab.sync()  # the turn fails; its error text must not be kept
-    assert out["error"] == "runtimeerror"
+    out = lab.sync()  # each scope fails (F1b: one bug no longer ends the pass); no text is kept
+    assert out["error"] == "none" and out["scopes_failed"] > 0
+    audit.flush(w.root)
+    sync = audit.rows(w.root, {"action": "connector.sync"}, 0, 1)[0]["meta"]
+    assert sync["fail_runtimeerror"] == out["scopes_failed"]
     for who in ("a", "b", "admin"):  # reads and queries leave records too
         for _n, ask in conn_doors():
             ask(w, who, topic("pub"))

@@ -70,12 +70,26 @@ def caller_principals(st: Store, cid: str, user_id: str) -> frozenset[str]:
 
 # ---- the identities pass (D8 sources idp and email, and resolving admin logins) ------------------
 
+def team_domains(cfg) -> frozenset[str]:
+    """L4: the email domains the team's identity providers list (`domains` of every OIDC and SAML
+    entry in team.yaml). None listed: empty, so an unverified upstream email grants nobody."""
+    out = set()
+    for e in (*cfg.oidc, *cfg.saml):
+        d = e.get("domains") if isinstance(e, dict) else None
+        if isinstance(d, (list, tuple)):
+            out |= {x.strip().lower() for x in d if isinstance(x, str) and x.strip()}
+    return frozenset(out)
+
+
 def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system",
-                     via: str = "job") -> dict[str, int]:
+                     via: str = "job",
+                     email_domains: frozenset[str] | None = None) -> dict[str, int]:
     """Apply a connector's `identities()` answer: `(ext, how, value)` with `how` in `idp` or
     `email` (value: an email matched to exactly one active user) or `login` (value: the login
     that `ext` now has, which settles a pending admin mapping). Returns counts. Nothing is written
-    for a weaker source over a stronger one, nor for an ambiguous or unknown id."""
+    for a weaker source over a stronger one, nor for an ambiguous or unknown id. `email_domains`
+    (L4, a kind whose upstream does not vouch for an email): an `email` entry counts only when its
+    domain is in this set (empty: none does); None: no check."""
     n = {"added": 0, "changed": 0, "ambiguous": 0}
     if st.connectors_get(cid) is None:
         return n
@@ -89,6 +103,9 @@ def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system
         if how == "login":
             logins.setdefault(value, set()).add(ext)
         elif how in ("idp", "email") and "@" in value:
+            if how == "email" and email_domains is not None \
+                    and value.rpartition("@")[2] not in email_domains:
+                continue  # not a team domain: this email is only the upstream's word
             u = st.users_by_email(value)
             ids = cand.setdefault(ext, {}).setdefault(how, set())
             if u and u["status"] == "active":

@@ -285,6 +285,7 @@ class Kind(NamedTuple):
     check: Callable[[dict], dict]  # the kind's own non-secret keys: cleaned, or ValueError
     make: Callable[[dict], Connector]  # a connector from a checked config
     defaults: Mapping[str, int] = MappingProxyType({})  # X6: COMMON keys this kind defaults
+    email_verified: bool = True  # L4: False = upstream does not vouch for an email, see conn_ids
 
 
 KINDS: dict[str, Kind] = {}
@@ -292,9 +293,11 @@ KIND_MODULES = ("conn_github", "conn_slack")  # imported on first need; each cal
 
 
 def register(name: str, check: Callable[[dict], dict], make: Callable[[dict], Connector], *,
-             defaults: Mapping[str, int] | None = None) -> None:
-    """`defaults`: COMMON keys whose default differs for this kind (X6: a kind with no deletion
-    feed reconciles hourly). Range-checked here, so a bad row fails at import, never at runtime."""
+             defaults: Mapping[str, int] | None = None, email_verified: bool = True) -> None:
+    """`email_verified=False` (L4): the upstream does not say an email is verified (Notion, Linear),
+    so `conn_ids` maps its `email` identities only for a team domain. `defaults`: COMMON keys whose
+    default differs for this kind (X6: a kind with no deletion feed reconciles hourly).
+    Range-checked here, so a bad row fails at import, never at runtime."""
     if not KIND_RE.fullmatch(name):
         raise ValueError("a kind name is a short lowercase word")
     d = dict(defaults or {})
@@ -304,7 +307,9 @@ def register(name: str, check: Callable[[dict], dict], make: Callable[[dict], Co
         _int(key, v, COMMON[key][1], COMMON[key][2])
     if (s := settings(d)).acl_every >= s.stale_after:
         raise ValueError("acl_every_minutes must be less than stale_after_minutes")
-    KINDS[name] = Kind(check, make, MappingProxyType(d))
+    if not isinstance(email_verified, bool):
+        raise ValueError("email_verified is true or false")
+    KINDS[name] = Kind(check, make, MappingProxyType(d), email_verified)
 
 
 def find_kind(name) -> Kind | None:
