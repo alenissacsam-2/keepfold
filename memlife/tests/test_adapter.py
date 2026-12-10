@@ -81,7 +81,8 @@ def test_adapter_registry_and_contract():
     assert issubclass(KeepfoldToolsAdapter, Adapter)
     a = make_adapter("keepfold", embed=_bench_search().prefixed(FakeEmbed()))
     assert a.name == "keepfold"
-    assert set(a.support()) == set(score.SUPPORT_KEYS)
+    # `task` (S20, R82 L7b) is not a support-matrix column, so SUPPORT_KEYS does not hold it
+    assert set(a.support()) == {*score.SUPPORT_KEYS, "task"}
     a.close()
 
 

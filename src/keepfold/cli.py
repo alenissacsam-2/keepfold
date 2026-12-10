@@ -504,7 +504,7 @@ def _init_pointer(root: Path, default: bool, did: list[str], skipped: list[str],
 def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
         "--privacy", help="Print only where Keepfold connects.")] = False,
         security: Annotated[bool, typer.Option(
-            "--security", help="Fire six memory attacks at a throwaway made-up vault "
+            "--security", help="Fire known memory attacks at a throwaway made-up vault "
             "(never your notes) and say PASS or FAIL for each.")] = False,
         report: Annotated[bool, typer.Option(
             "--report", help="Print the details to paste into a bug report: versions and "

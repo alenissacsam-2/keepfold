@@ -38,6 +38,7 @@ from keepfold import (
     claims,
     foldcache,
     idmask,
+    lesson_health,
     levels,
     loops,
     origin,
@@ -652,6 +653,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.tagged = False  # R3-5: set by keepfold.tags while it writes a //tag the owner typed
         self.over_mcp = False  # a tool call came over MCP: the client's profile applies
         self._uid = next(_UIDS)  # keeps this core's K memo of the index-bound cascade its own
+        self._lesson_memo: tuple | None = None  # _withheld_lessons: (store gen, log token), ids
         self.sessions = session_mod.SessionManager(vault)
         self.session: session_mod.Session | None = None
         self.log = self.sessions.log
@@ -737,9 +739,12 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         and for a profiled client every me/ page, since prime and context serve only its
         scopes' sections of them, and each playbook whose own `scope:` its profile lacks
         (access.scope_own, the Playbooks block's rule; R12). A core-only client gets no page
-        at all (fail closed, profiles.DEFAULT's `unknown`). `index`: the one asking."""
+        at all (fail closed, profiles.DEFAULT's `unknown`). R82 L7b: and, for an MCP client, each
+        lesson lesson_health.withheld names. `index`: the one asking."""
         out = self._withheld()
         idx = index or self._index
+        if self.over_mcp and not self.app_clicks and idx is not None:
+            out |= self._withheld_lessons(idx)
         if (scopes := self._scopes()) is not None:
             out |= {p.stem for p in self.vault.note_paths("me")}
             books = getattr(idx, "playbook_scopes", {})
@@ -748,6 +753,25 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             idx.save = False  # its empty view must not replace the vault's shared snapshot
             out |= set(idx._ids.values())
         return out
+
+    def _withheld_lessons(self, idx: Index) -> frozenset[str]:
+        """R82 L7b: the playbooks lesson_health.withheld names (hurt outweighs helped, evidence
+        forgotten or undone: the rule prime.playbooks serves by), kept out of find, recall, read
+        and every prime block for an MCP client; the app's Review (app_clicks) still sees them to
+        Keep or Retire. Nothing is deleted: the owner's page stays, and a Keep or an undo brings
+        it back. Memoized on the store's gen (a page changed) and the log's token (an event
+        added or forgotten), so an unchanged vault and log cost a dict lookup, not a fold."""
+        books = idx.playbook_scopes  # every playbook id the store holds, hidden ones too
+        if not books:
+            return frozenset()
+        view = self.log.view()
+        key = (idx._store.gen, view.token)
+        if self._lesson_memo is not None and self._lesson_memo[0] == key:
+            return self._lesson_memo[1]
+        got = frozenset(lesson_health.withheld(
+            self.vault, view.events, "", set(books), lesson_health.cached(view)))
+        self._lesson_memo = (key, got)
+        return got
 
     def _core_only(self) -> bool:
         """R12: this client's profile holds no scope but `core` (an app no profile names)."""

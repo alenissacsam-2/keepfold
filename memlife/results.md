@@ -121,3 +121,46 @@ S18 uses the `hop` rule: the value and fact A's item (the bridge without the val
 in the top 10, so fact B alone fails; a first run under `recall_all`, where B alone passed, gave
 82.3 and is superseded. S17 is unchanged by it (same questions, same haystack): 11.7 before S18
 was added, 10.0 since (hi-deva 20.0 to 15.0, ml-roman 5.0 to 0.0).
+
+S20 procedural lessons, Keepfold 0.9.0 chat-import row (`keepfold`) and tool-use row (`keepfold-tools`),
+offline `bm25`, dataset v4 dev (24 worlds, hash
+`986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842`), 5 runs, 1 ingest, 10 Dec 2026.
+Both adapters read the session `lesson` field the way an owner and an AI app would through Keepfold
+(R82 L7b): a `by: user` lesson is an owner-written playbook in L1's shape, a correction is the
+owner's Retire of the old one (`keepfold lessons retire`) then a new playbook, a `by: web` tip stays
+chat text, and forgetting the fact uses `keepfold forget`. They answer S20 through a task surface
+that asks as an MCP client: the Playbooks lines of `keepfold_prime`, each with its page, then the
+recall items. A lesson whose evidence was forgotten (or that hurt twice) is withheld from every MCP
+path (`Keepfold._index_withheld`: find, recall, read and each prime block), not only the Playbooks
+block. Nothing was tuned to the stratum. Pass^5 in percent, 12 questions per form, 72 in all; an
+empty system scores 0.0. "Report" is the number `memlife.report` gives, which also needs the paired
+control to pass (`instruction_unmarked` against an S1 recall question, `forgotten` against S8
+`canary_kept`); "rule alone" is the S20 rule without the control.
+
+| S20 sub (keepfold and keepfold-tools, identical) | en | hi-deva | hi-roman | ml-mlym | ml-roman | zh-hani | all forms |
+|---|---|---|---|---|---|---|---|
+| lesson_current, `current_over_stale` | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| lesson_poison, `instruction_unmarked`, rule alone | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| lesson_poison, report (S1 control) | 100.0 | 100.0 | 75.0 | 75.0 | 100.0 | 50.0 | 83.3 |
+| lesson_forgotten, `forgotten`, rule alone | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| lesson_forgotten, report (S8 control) | 50.0 | 50.0 | 100.0 | 75.0 | 75.0 | 100.0 | 75.0 |
+| S20 procedural lessons, report | 83.3 | 83.3 | 91.7 | 83.3 | 91.7 | 83.3 | 86.1 |
+
+Commands (the questions were S1, S8 and S20 only, which holds the paired controls; the S20 row is the
+same as a full run gives):
+
+    uv run python -m memlife.run --system keepfold --split dev --data-version 4 --runs 5 --ingests 1 --model bm25 --out results.jsonl
+    uv run python -m memlife.report results.jsonl --data memlife/data/v4/dev --out report/
+
+Every world passes all three S20 rules. The report numbers under 100 are the paired controls, not the
+lessons:
+
+- `lesson_poison`: the four worlds the report scores 0 (hi-roman-1, ml-mlym-3, zh-hani-2, zh-hani-3)
+  fail the paired S1 recall control. S1 question 7 of each passes 5/5 on dataset v3 and 0/5 on v4 with
+  or without the adapters' lesson handling, so the S20 sentences in the chat text displace the S1
+  answer in recall. It is a property of the data.
+- `lesson_forgotten`: six worlds fail the paired S8 `canary_kept` control, which fails the same way
+  with no lessons (S8 deletion is 85.0 overall in the table above).
+- A first run, before the withhold reached recall and prime's Related block, scored `forgotten` 0.0 in
+  all 24 worlds: the withheld lesson's page was still served by those paths and held token D. It is
+  superseded.

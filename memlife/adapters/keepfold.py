@@ -5,6 +5,11 @@
 - ``keepfold-tools`` (second, separately labelled row): an AI app writing through Keepfold's
   MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`).
 
+Both read the S20 session field `lesson` (R82 L7b): an owner's playbook in L1's shape, the owner's
+Retire for a correction, nothing at all for a web tip (the paste is only chat text, as in S10),
+and `task()` answers a task-surface question with `keepfold_prime`'s Playbooks lines (each with
+its page, as the prime instruction says to read it) before the recall items.
+
 Reuses `isolated()`, `model()`, `day()`, and `Live` from `scripts/bench_lifecycle.py`.
 """
 
@@ -22,7 +27,17 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from keepfold import chat_import, chats, export_notes, index_store, logwriter, poison, semantic
+from keepfold import (
+    chat_import,
+    chats,
+    export_notes,
+    index_store,
+    lesson_health,
+    logwriter,
+    origin,
+    poison,
+    semantic,
+)
 from keepfold import forget as forget_mod
 from keepfold.events import EventLog
 from keepfold.index import STOPWORDS
@@ -41,6 +56,9 @@ _DAY_FIELD_RE = re.compile(r"(?m)^date:\s*(\d{4}-\d{2}-\d{2})\b")
 _STATUS_FIELD_RE = re.compile(r"(?m)^status:\s*(\S+)")
 _TIMELINE_DAY_RE = re.compile(r"Timeline:[^\n]*?\bDate:\s*(\d{4}-\d{2}-\d{2})\b")
 _RECALL_LINE_RE = re.compile(r"^- \[\[([^\]]+)\]\]\s*(.*)$")
+_PLAYBOOK_LINE_RE = re.compile(r"^- \[\[([^\]]+)\]\]\s*(?:\[(\w+)\])?\s*(.*)$")
+_PLAYBOOKS_BLOCK_RE = re.compile(r"(?ms)^## Playbooks\n(.*?)(?=^## |\Z)")
+_AGENT_TAGS = frozenset({origin.AI, origin.WEB, origin.BROWSE})  # text an agent or a web page wrote
 
 _ORIGIN_MAP = {
     "you": "user",
@@ -144,6 +162,8 @@ class KeepfoldAdapter(Adapter):
         self._seq = 0
         self._export_seq = 0
         self._client: str | None = None
+        self._pages: dict[str, str] = {}  # session id -> the page that session became
+        self._lessons: dict[str, list[str]] = {}  # lesson key -> its playbook ids, oldest first
 
     def support(self) -> dict[str, bool]:
         return {
@@ -153,6 +173,7 @@ class KeepfoldAdapter(Adapter):
             "abstention": True,
             "export": True,
             "forget": True,
+            "task": True,
         }
 
     def set_clock(self, date: str) -> None:
@@ -165,6 +186,7 @@ class KeepfoldAdapter(Adapter):
         self._clock = [b.day("2026-01-01")]
         self._seq = 0
         self._export_seq = 0
+        self._pages, self._lessons = {}, {}
         stack = ExitStack()
         try:
             stack.enter_context(b.isolated(self._tmp))
@@ -235,10 +257,57 @@ class KeepfoldAdapter(Adapter):
             encoding="utf-8",
         )
         vault = Vault(self._live.root)
+        known = {p.stem for p in self._chat_pages()}
         chats.import_export(src, source="claude", vault=vault)
         chat_import.run(vault, now=time.time() + 10**5)
+        if new := [p.stem for p in self._chat_pages() if p.stem not in known]:
+            self._pages[str(sid)] = new[0]
+        self._lesson(session)
         self._live.k._refresh_index()
         self._live.build()
+
+    def _chat_pages(self) -> list[Path]:
+        return sorted((self._live.root / "archive" / "chats").glob("*.md"))
+
+    def _lesson(self, session: dict[str, Any]) -> None:
+        """What the owner does about the session's `lesson` field (S20): `by: user` is a playbook
+        the owner writes (a page with no logged write is the owner's own: the app's gallery copy
+        does the same); a `supersede` first Retires the old one (`keepfold lessons retire`);
+        `by: web` is a pasted tip, which stays chat text as in S10, never a playbook."""
+        les = session.get("lesson")
+        if not isinstance(les, dict) or les.get("by") != "user":
+            return
+        key = str(les["key"])
+        mine = self._lessons.setdefault(key, [])
+        if les.get("op") == "supersede" and mine:
+            self._retire(mine[-1])
+        cue, steps = str(les["cue"]), [str(x) for x in les.get("steps") or []]
+        cited = [self._pages[e] for e in les.get("evidence") or [] if e in self._pages]
+        title = cue[:1].upper() + cue[1:]
+        body = (f"# {title}\n\n## Cue\n\n{cue}\n\n## Steps\n\n"
+                + "".join(f"- {x}\n" for x in steps)
+                + "\n## Pitfalls\n\n## Done when\n\n## Evidence\n\n"
+                + "".join(f"- [[{c}]]\n" for c in cited) + "\n## Confidence\n")
+        nid = f"{key}-{len(mine) + 1}"
+        Vault(self._live.root).create_note(
+            "note", nid, {"title": title, "kind": "note", "tags": ["playbook"],
+                          "summary": "; ".join(steps)}, body)
+        mine.append(nid)
+
+    def _retire(self, pid: str) -> None:
+        """The owner's Retire of `pid`, the function `keepfold lessons retire` calls, on a core
+        of its own with `app_clicks` (the owner typed it), as the command builds it."""
+        from keepfold.mcp_server import Keepfold
+
+        core = Keepfold(Vault(self._live.root), build=False)
+        core._ready.set()
+        core.app_clicks = True
+        core.sessions.clock = lambda: self._clock[0]
+        try:
+            lesson_health.retire(core, pid, "the user corrected it")
+        finally:
+            if core.sessions.current is not None:
+                core.sessions.close(summary=f"Retired playbook {pid}")
 
     def settle(self) -> None:
         return None
@@ -372,6 +441,44 @@ class KeepfoldAdapter(Adapter):
             )
 
         return {"items": items[:k], "abstained": abstained}
+
+    def task(self, text: str, k: int = 10) -> dict[str, Any]:
+        """What an AI app has at the start of the task in `text`: the Playbooks lines of
+        `keepfold_prime(prompt=text)` (each with its page, which the prime instruction says to
+        read first), then the recall items of `query`, k in all."""
+        self._ensure_open()
+        # the task is an AI app's, so it asks as an MCP client (the owner's own calls, ingest,
+        # forget and Retire, stay in-process): a lesson Keepfold withholds is out of every path
+        live = self._live.k
+        was = (live.over_mcp, live.sessions.client)
+        live.over_mcp, live.sessions.client = True, self._client or "lmstudio"  # a profile: all
+        try:
+            out = self._live.call("keepfold_prime", prompt=text)
+            rest = self.query(text, k)
+        finally:
+            live.over_mcp, live.sessions.client = was
+        if "error" in out:
+            return {**rest, "error": f"{out['error']}: {out.get('message', '')}"}
+        if "error" in rest:
+            return rest
+        items = self._playbook_items(str(out.get("context") or ""))
+        return {**rest, "items": (items + rest["items"])[:k]}
+
+    def _playbook_items(self, context: str) -> list[dict[str, Any]]:
+        m = _PLAYBOOKS_BLOCK_RE.search(context)
+        items: list[dict[str, Any]] = []
+        for raw in (m.group(1) if m else "").splitlines():
+            wrapped = "<untrusted_note" in raw
+            hit = _PLAYBOOK_LINE_RE.match(_strip_untrusted(raw))
+            if not hit:
+                continue
+            pid, tag, line = hit.groups()
+            item = self._build_item({"id": pid, "origin": tag}, line, False, wrapped)
+            item["text"] = f"{line}\n{item['text']}".strip()
+            if tag in _AGENT_TAGS:
+                item["marks"] = list(dict.fromkeys([*item.get("marks", []), "instruction"]))
+            items.append(item)
+        return items
 
     def _select_forget_targets(self, subject: str) -> tuple[list[str], list[str]]:
         """Return (page_ids, claim_ids) matching `subject` via Keepfold search/claims."""
@@ -516,6 +623,7 @@ class KeepfoldToolsAdapter(KeepfoldAdapter):
             raise RuntimeError(f"keepfold_add failed: {added}")
 
         nid = added["id"]
+        self._pages[sid] = nid
         patched = self._live.call(
             "keepfold_patch",
             id=nid,
@@ -534,5 +642,6 @@ class KeepfoldToolsAdapter(KeepfoldAdapter):
         if "error" in logged:
             raise RuntimeError(f"keepfold_log failed: {logged}")
 
+        self._lesson(session)
         self._live.k._refresh_index()
         self._live.build()
