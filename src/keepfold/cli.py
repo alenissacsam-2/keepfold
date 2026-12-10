@@ -3800,7 +3800,7 @@ def export_context_cmd(out: Annotated[Path | None, typer.Argument(
 @_errors
 def export_notes_cmd(dest: Annotated[Path, typer.Argument(
                          help="A new or empty folder outside the vault and the Keepfold "
-                              "repo.")],
+                              "repo; with --encrypt, the name of the new DEST.zip.age file.")],
                      plain_links: Annotated[bool, typer.Option(
                          "--plain-links", help="Write wiki links as relative Markdown links, "
                          "for tools other than Obsidian.")] = False,
@@ -3814,14 +3814,24 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
                          "bundle: manifest, items, tombstones, CHECKSUMS) or memrec "
                          "(memrec.jsonl: claims, pages, playbooks and chats as memory "
                          "records another tool can import).")] = "folder",
+                     encrypt: Annotated[bool, typer.Option(
+                         "--encrypt", help="Write one passphrase-encrypted DEST.zip.age file "
+                         "(opens with `keepfold export open`, or `age -d`) instead of a "
+                         "folder; no plain copy is left anywhere.")] = False,
+                     passphrase_stdin: PassStdin = False,
                      vault: VaultOpt = None) -> None:
     """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
     read. Private pages stay out; a line an AI app guessed is marked (ask)."""
-    from keepfold import export_notes
+    from keepfold import backupkeys, export_notes
 
     _refuse_excluded("export")
     v = _vault(vault)
-    export_notes.check_dest(dest, v)  # refuse before any prompt
+    if passphrase_stdin and not encrypt:
+        raise VaultError("invalid_argument", "--passphrase-stdin goes with --encrypt.")
+    if encrypt:
+        export_notes.check_sealed_dest(dest, v)
+    else:
+        export_notes.check_dest(dest, v)  # refuse before any prompt
     if include_private:
         if not _tty():
             typer.echo("Refused: --include-private runs only in a real terminal, never in one "
@@ -3833,6 +3843,19 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
         if not ok:
             typer.echo(f"Refused: {why or 'not verified'}", err=True)
             raise typer.Exit(1)
+    if encrypt:
+        if not passphrase_stdin:
+            typer.echo("Choose a passphrase for this export (at least 14 characters). Keepfold "
+                       "cannot open it without it, and nobody can recover it.", err=True)
+        pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
+        got = export_notes.export_sealed(
+            v, dest, list(EventLog(v).iter_events()), datetime.now(UTC), pw,
+            include_private=include_private, plain_links=plain_links, fmt=fmt)
+        typer.echo(f"wrote {got['dest']} (encrypted, {fmt}); open it with `keepfold export "
+                   "open FILE FOLDER` or `age -d FILE`")
+        if not include_private:
+            typer.echo(f"left out as private: {got['private']} pages and files")
+        return
     got = export_notes.export(v, dest, list(EventLog(v).iter_events()), datetime.now(UTC),
                               include_private=include_private, plain_links=plain_links,
                               fmt=fmt)
@@ -3856,6 +3879,23 @@ def export_notes_cmd(dest: Annotated[Path, typer.Argument(
     if got["copies"]:
         typer.echo(f"sync conflict copies left out: {got['copies']} (`keepfold doctor` names "
                    "them)", err=True)
+
+
+@export_app.command("open")
+@_errors
+def export_open_cmd(file: Annotated[Path, typer.Argument(
+                        metavar="FILE", help="An encrypted export, DEST.zip.age.")],
+                    dest: Annotated[Path, typer.Argument(
+                        help="A new or empty folder to unpack it into.")],
+                    passphrase_stdin: PassStdin = False) -> None:
+    """Decrypt and unpack an export made with `export notes --encrypt` into a new or empty
+    folder. The whole file is checked first; nothing is written if it was damaged, changed
+    or the passphrase is wrong."""
+    from keepfold import backupkeys, export_notes
+
+    pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
+    out = export_notes.open_sealed(file, dest, pw)
+    typer.echo(f"Unpacked to {out}")
 
 
 # ---- the Keepfold app ----------------------------------------------

@@ -31,6 +31,13 @@ someone leaving Keepfold or opening their notes elsewhere. It writes nothing in 
   domains, problems, ...), generated pages (sessions, journal, rollups, browse), me/ lines in
   `## Past` or waiting in Review, and Keepfold's own stamps. docs/benchmarks/migration.md has the
   field-loss table.
+- `--encrypt` (R37 T4, `export_sealed`): the same export, built in
+  `~/.keepfold/tmp/export-<random>/` (never beside DEST; removed in `finally`, on error and
+  Ctrl-C too) and streamed into `DEST.zip.age`, a standard age file with a scrypt passphrase
+  stanza only (`age -d` opens it).
+  It never carries redaction keys. `open_sealed` (`keepfold export open`) is its reader: whole
+  file verified first, every member checked with `backup._check`, unpacked into a new or empty
+  folder through a `.partial` folder.
 """
 
 from __future__ import annotations
@@ -39,11 +46,14 @@ import csv
 import hashlib
 import io
 import json
+import ntpath
 import os
 import posixpath
 import re
 import shutil
 import tempfile
+import unicodedata
+import zipfile
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -201,14 +211,16 @@ def _write(path: Path, data: bytes) -> None:
 
 def export(vault: Vault, dest: Path, events: list[dict], now: datetime, *,
            include_private: bool = False, plain_links: bool = False,
-           fmt: str = "folder") -> dict:
+           fmt: str = "folder", staged: bool = False) -> dict:
     """Write the export into `dest` (check_dest); returns its counts: pages, private (pages and
     files left out), unreadable, copies (conflict copies left), asks, claims, concepts,
-    event_files and events_left_out. `fmt`: folder (the default), okf, mem or memrec."""
+    event_files and events_left_out. `fmt`: folder (the default), okf, mem or memrec. `staged`:
+    `dest` is a staging folder this module made itself (the sealed path), so the place check,
+    which would refuse a staging folder inside the vault, is skipped."""
     root = vault.root
     if fmt not in FORMATS:
         raise VaultError("invalid_argument", f"Format must be one of {', '.join(FORMATS)}.")
-    dest = check_dest(dest, vault)
+    dest = Path(dest) if staged else check_dest(dest, vault)
     if fmt != "folder":
         return _bundle(vault, dest, events, now, fmt, include_private, plain_links)
     tomb = tombstone.read(vault)  # R17b: what was forgotten stays out of the copy
@@ -440,7 +452,7 @@ def _bundle(vault: Vault, dest: Path, events: list[dict], now: datetime, fmt: st
     stage = Path(tempfile.mkdtemp(prefix=f".{dest.name}-stage-", dir=dest.parent))
     try:
         got = export(vault, stage, events, now, include_private=include_private,
-                     plain_links=plain_links)
+                     plain_links=plain_links, staged=True)  # beside the DEST just checked
         rows: list[tuple[str, str, str, dict, str]] = []  # (rel, kind, text, fields, id)
         for p in sorted(stage.rglob("*.md")):
             rel = p.relative_to(stage).as_posix()
@@ -611,3 +623,126 @@ def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[me
 
     return [*out, *sorted(pages, key=lambda r: r.source_id),
             *sorted(plays, key=lambda r: r.source_id), *sorted(chats, key=chat_order)]
+
+
+# ---- sealed exports (R37 T4) -----------------------------------------------------------------
+
+SEALED_SUFFIX = ".zip.age"
+
+
+def check_sealed_dest(dest: Path, vault: Vault) -> Path:
+    """The file a sealed export writes: DEST with `.zip.age` added (unless it already ends so),
+    outside the vault, the Keepfold repo and any `exclude:` folder. A file already there is
+    refused, never overwritten."""
+    from keepfold import export_context
+
+    p = Path(dest).expanduser()
+    if not p.name.endswith(SEALED_SUFFIX):
+        p = p.with_name(p.name + SEALED_SUFFIX)
+    p = export_context.check_target(p, vault)
+    if p.exists() or p.is_symlink():
+        raise VaultError("invalid_argument", f"{p} already exists; Keepfold never overwrites an "
+                         "export. Pick another name, or move that file away.")
+    return p
+
+
+def export_sealed(vault: Vault, dest: Path, events: list[dict], now: datetime, passphrase: str, *,
+                  include_private: bool = False, plain_links: bool = False,
+                  fmt: str = "folder") -> dict:
+    """`export` into one encrypted file (`check_sealed_dest`): a standard age file with a single
+    scrypt passphrase stanza (`passphrase` passes `backupkeys.validate_passphrase`), holding a zip
+    of the export. The plain export is built in a private folder under ~/.keepfold/tmp and
+    removed in `finally`; the zip streams into the sealed file, which is renamed into place only
+    when complete. No redaction key goes in. Returns `export`'s counts plus `dest`."""
+    from keepfold import backup, seal
+    from keepfold import backupkeys as bk
+
+    out = check_sealed_dest(dest, vault)
+    if fmt not in FORMATS:
+        raise VaultError("invalid_argument", f"Format must be one of {', '.join(FORMATS)}.")
+    pw = bk.validate_passphrase(passphrase)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix="export-", dir=backup.tmp_dir()))
+    try:
+        plain = stage / "out"
+        got = export(vault, plain, events, now, include_private=include_private,
+                     plain_links=plain_links, fmt=fmt, staged=True)
+        with seal.SealedWriter(out, [seal.ScryptRecipient(pw, seal.SCRYPT_LOG2N)]) as w, \
+                zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted(plain.rglob("*")):
+                if p.is_file():
+                    z.write(p, p.relative_to(plain).as_posix())
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return {**got, "dest": str(out)}
+
+
+def open_sealed(src: Path, dest: Path, passphrase: str) -> Path:
+    """Unpack the sealed export `src` into `dest`, a new or empty folder. The first bytes must be
+    an age header; the whole file is verified (every chunk's tag) before a member is read, so a
+    wrong passphrase gives `sealed_wrong_key` and a damaged or truncated file `sealed_damaged`,
+    and nothing is written. Members go through `backup._check` (no absolute path, drive letter,
+    `..`, symlink, oversize member or zip bomb), a name twice, and a `.keepfold-sealed/` member
+    (a backup's own, never in an export) is refused. Unpacked into a .partial folder beside
+    `dest`, renamed when whole; removed on any failure. No decrypted zip is written to disk."""
+    from keepfold import backup, seal
+
+    src, dest = Path(src).expanduser().resolve(), Path(dest).expanduser().resolve()
+    if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
+        raise VaultError("invalid_argument", f"{dest} is not an empty folder. Open an export only "
+                         "into a new or empty folder.")
+    try:
+        with open(src, "rb") as f:
+            head = f.read(len(seal.INTRO))
+    except OSError as e:
+        raise VaultError("invalid_argument", f"{src} cannot be read: {e}") from None
+    if head != seal.INTRO:
+        raise VaultError("invalid_argument", "This file is not an encrypted Keepfold export.")
+    ident = [seal.ScryptIdentity(unicodedata.normalize("NFC", passphrase))]
+    with seal.SealedReader(src, ident) as reader:
+        while reader.read(1 << 22):  # every chunk's tag, before one byte is used
+            pass
+        reader.seek(0)
+        try:
+            z = zipfile.ZipFile(reader)
+        except (OSError, zipfile.BadZipFile):
+            raise seal.damaged() from None
+        with z:
+            infos = z.infolist()
+            for i in infos:
+                backup._check(i)
+            names = [i.filename.rstrip("/").casefold() for i in infos]
+            if len(set(names)) != len(names):
+                raise backup._refuse("This export names one file twice, which Keepfold never "
+                                     "unpacks.")
+            if any(posixpath.normpath(n).startswith(backup.SEALED_DIR) for n in names):
+                raise backup._refuse("This export holds a Keepfold backup's own member, which "
+                                     "an export never carries: it looks crafted.")
+            total = sum(i.file_size for i in infos)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if total > backup.MAX_TOTAL or total >= shutil.disk_usage(dest.parent).free:
+                raise backup._refuse(f"This export unpacks to {total >> 20:,} MB: more than "
+                                     f"{dest.parent} has free or than Keepfold unpacks.")
+            partial = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
+            try:
+                for i in infos:
+                    out = partial / i.filename
+                    if (not out.resolve().is_relative_to(partial.resolve())
+                            or (os.name == "nt"
+                                and any(ntpath.isreserved(x) for x in Path(i.filename).parts))):
+                        # CON, NUL.txt: a Windows device (resolve() no longer shows them)
+                        raise backup._refuse(f"{i.filename[:200]!r} in this export is not a "
+                                             "plain file name.")
+                    if i.is_dir():
+                        out.mkdir(parents=True, exist_ok=True)
+                        continue
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(i) as s, open(out, "xb") as d:
+                        shutil.copyfileobj(s, d)
+                if dest.exists():
+                    dest.rmdir()
+                os.replace(partial, dest)
+            except BaseException:
+                shutil.rmtree(partial, ignore_errors=True)
+                raise
+    return dest
