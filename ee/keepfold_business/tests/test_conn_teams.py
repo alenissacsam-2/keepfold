@@ -610,6 +610,19 @@ def test_an_expired_link_starts_the_stream_over_and_a_corrupt_cursor_starts_the_
     assert not any(c[1] != GRAPH and c[1] != LOGIN for c in fake.calls)  # never off the Graph host
 
 
+def test_a_stream_whose_first_page_keeps_answering_404_is_passed_not_retried(env, clock):
+    fake, c, http = env
+    gone = c._streams(http)[0][1]  # the first stream is a team stream
+    real = fake._all_messages
+    fake._all_messages = lambda team, path, q: (
+        (404, {}, b"{}") if team == gone else real(team, path, q))
+    got, cur, more = c.changes(http, None, 50)
+    st = json.loads(cur)
+    assert got == [] and more and st["p"] == 1 and st["u"] == "" and gone not in st["s"]
+    rest, _ = drain(fake, clock)  # the round ends and still reads every other stream
+    assert rest
+
+
 def test_a_cursor_link_to_another_host_is_refused_not_followed(env, clock):
     fake, c, http = env
     bad = json.dumps({"p": 0, "s": {}, "w": "2026-12-08T12:00:00.000Z",

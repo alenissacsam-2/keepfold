@@ -334,16 +334,22 @@ class Teams:
         sid, team, chan = streams[pos]
         if st["u"] and _time(st["w"]) is None:
             st["u"] = ""  # a cursor that lost its sweep bound starts the stream over
-        if not st["u"]:
+        fresh = not st["u"]
+        if fresh:
             now = _utcnow()
             since = _time(st["s"].get(sid)) or now - self.age
             st["w"] = _iso(now)
             st["u"] = self._first(team, chan, _iso(max(since, now - self.age)), st["w"])
         try:
             rows, nxt, _ = self.g.page(http, st["u"])
-        except NotFound:  # an expired link (or a team that left): start this stream over
-            st["u"] = st["w"] = ""
-            return [], _dump(st), True
+        except NotFound:  # an expired link starts this stream over once; a first page that
+            st["u"] = st["w"] = ""  # answers 404 (a team that left) passes it, `s` kept, so a
+            if not fresh:  # stream that keeps answering 404 cannot starve the ones after it
+                return [], _dump(st), True
+            pos += 1
+            more = pos < len(streams)
+            st["p"] = pos if more else 0
+            return [], _dump(st), more
         got = self._rows(http, team, chan, rows, _time(st["s"].get(sid)) or _utcnow() - self.age)
         if nxt:
             st["u"] = nxt
