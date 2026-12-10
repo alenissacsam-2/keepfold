@@ -728,9 +728,9 @@ def open_sealed(src: Path, dest: Path, passphrase: str) -> Path:
                 for i in infos:
                     out = partial / i.filename
                     if (not out.resolve().is_relative_to(partial.resolve())
-                            or (os.name == "nt"
-                                and any(ntpath.isreserved(x) for x in Path(i.filename).parts))):
-                        # CON, NUL.txt: a Windows device (resolve() no longer shows them)
+                            or any(ntpath.isreserved(x) for x in Path(i.filename).parts)):
+                        # CON, NUL.txt: a Windows device; refused on every OS so an export
+                        # that opens on Linux also opens on Windows
                         raise backup._refuse(f"{i.filename[:200]!r} in this export is not a "
                                              "plain file name.")
                     if i.is_dir():

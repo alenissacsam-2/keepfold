@@ -765,7 +765,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         if not books:
             return frozenset()
         view = self.log.view()
-        key = (idx._store.gen, view.token)
+        key = (id(idx._store), idx._store.gen, view.token)  # gen restarts with a new store
         if self._lesson_memo is not None and self._lesson_memo[0] == key:
             return self._lesson_memo[1]
         got = frozenset(lesson_health.withheld(
