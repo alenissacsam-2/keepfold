@@ -13,12 +13,14 @@ import os
 import re
 import sys
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 
 from keepfold import (
     access,
     cascade,
     claims,
     implicit,
+    lesson_health,
     origin,
     poison,
     render,
@@ -28,7 +30,7 @@ from keepfold import (
 )
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
-from keepfold.events import _VIEWS, EventLog, local_day
+from keepfold.events import _VIEWS, EventLog, View, local_day
 from keepfold.index import STOPWORDS, TRUNCATED, _edge_targets, _neutralise, _wrap
 from keepfold.textnorm import WORD_RE
 from keepfold.vault import (
@@ -204,16 +206,20 @@ def profile_summary(vault: Vault, today: str, served: dict | None = None,
                          summary == PROFILE_TEMPLATE or not claims.unsafe(ln, "profile"))).strip()
 
 
-def contract(vault: Vault, domains: set, events=None) -> str:
+def contract(vault: Vault, domains: set, events=None, outside=None) -> str:
     """me/teaching-contract.md with the overrides of `domains`, cut at CONTRACT_MAX, without
     the lines changed outside Keepfold (R5a, review.outside_lines over `events`, else the log)
-    until the owner keeps them."""
+    until the owner keeps them. `outside`: a function that gives that fold's result (core's K
+    memo), used instead of the fold."""
     p = vault.root / "me/teaching-contract.md"
     raw = p.read_bytes().decode("utf-8") if p.is_file() else ""
     if raw:
-        evs = EventLog(vault).iter_events() if events is None else events
-        out = {x["key"] for x in review.outside_lines(vault, evs)
-               if x["page"] == "teaching-contract"}
+        if outside is None:
+            evs = EventLog(vault).iter_events() if events is None else events
+            lines = review.outside_lines(vault, evs)
+        else:
+            lines = outside()
+        out = {x["key"] for x in lines if x["page"] == "teaching-contract"}
         if out:
             raw = "".join(ln for ln in raw.splitlines(keepends=True)
                           if review.line_key("teaching-contract", ln) not in out)
@@ -495,20 +501,25 @@ def more(n: int, what: str) -> str:
 # G4: playbooks (notes tagged `playbook`) the prompt matches, out of the Related budget
 PRIME_PLAYBOOKS, PLAYBOOK_TAG, PLAYBOOK_SUMMARY = 2, "playbook", 60
 PLAYBOOK_SAYS = ("Follow it for this task (keepfold_read it first); if the user corrects how, "
-                 "keepfold_patch that playbook.")
+                 "keepfold_patch that playbook." + lesson_health.says())
 # a playbook file changed this long after the last write Keepfold logged on it: the owner edited it
 OWNER_EDIT_SLACK = 2
 
 
 def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: set[str],
-              scopes, evs: list[dict]) -> list[tuple[str, str]]:
+              scopes, evs: list[dict], client: str | None = None,
+              health: dict | None = None) -> list[tuple[str, str]]:
     """G4: [(id, "- [[id]] title: summary")] of the playbooks (`note` pages tagged
     `playbook`) the prompt matches, best first: recall `hits`, then by the content words
     (pref_rows' terms) their title and summary share. `notes` ({id: {kind, title, fields}},
     as the index holds them) holds no private page; a muted one, or one whose `scope` the
     client's `scopes` (None: all) lack, is out, and so is each `withheld_playbooks` one (R5b:
     an agent's until the owner confirms it). keepfold_prime and the prime hook's later-turn
-    delta (keepfold.delta.playbooks) both select with this."""
+    delta (keepfold.delta.playbooks) both select with this. R82 L3: the matches are then ranked
+    by lesson_health.rank (a net-negative one last, never dropped; else the page's `## Cue`
+    match, then the net helped, then the last use) and a line with outcomes ends in
+    lesson_health.suffix for `client`. `health`: lesson_health.health(evs), when the caller
+    holds it memoized; a page's outcomes count the same whoever logged them."""
     want = terms(prompt)
     rank = {h["id"]: n for n, h in enumerate(hits) if h.get("match") != "linked"}
     found = []
@@ -525,10 +536,22 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
             found.append((rank.get(i, len(rank)), -shared, i, n["title"], summary))
     found.sort()
     out = withheld_playbooks(vault, {x[2] for x in found}, evs)
+    found = [x for x in found if x[2] not in out]
+    if not found:
+        return []
+    health = lesson_health.health(evs) if health is None else health
+    cues = {}
+    for x in found:
+        try:
+            cues[x[2]] = lesson_health.cue_hits(vault.read("note", x[2]).body, want)
+        except VaultError:
+            pass
+    found = lesson_health.rank([(x[2], *x) for x in found], health, cues)
     # R05: an agent's playbook is withheld until the owner confirms it, so one served is [you]
     return [(i, f"- [[{i}]] {origin.tag(origin.YOU)} {origin.neutral(str(title))}"
-             + (f": {origin.neutral(summary)}" if summary else ""))
-            for _, _, i, title, summary in found if i not in out]
+             + (f": {origin.neutral(summary)}" if summary else "")
+             + lesson_health.suffix(health.get(i), client))
+            for i, _, _, _, title, summary in found]
 
 
 def withheld_playbooks(vault: Vault, ids: set[str], evs: list[dict]) -> set[str]:
@@ -812,20 +835,36 @@ def use_order(vault: Vault, events, today: str, known: dict | None = None,
             for c, x in review.use(vault, events, today, known, back).items()}
 
 
-# D12 B3: core's prompt-free folds, per vault, in memory only (nothing is written)
+# D12 B3, R72: core's prompt-free folds. They come from the K memos of foldcache (claims, review
+# and prime_specs: each keyed by the digests of the event kinds it reads, so a `touch` or chat
+# turn leaves them valid), over the log's View. A list that is not the log's own View is folded
+# afresh; so is every call with MEMO off.
 MEMO = True  # off only to compare the two (tests/test_prime_memo.py)
-MEMO_VAULTS = 8  # past this many vaults the memo starts over
-_MEMO: dict = {}  # str(vault root) -> (key, folds)
+MEMO_VAULTS = 8  # past this many vaults the page memo starts over
+_MEMO: dict = {}  # str(vault root) -> (stats, X-ray settings, claim ids): what the me/ pages decide
 
 
 def view_sig(events: list[dict], where: str | None = None) -> tuple | None:
     """D12 B3: the signature (EventLog.signature's, as iter_events took it) of the cached event
     view `events` was copied from: one with the same ids in the same order, under `where` (its
-    events folder) or, without it, the only such view; None for any other list."""
+    events folder) or, without it, the only such view; None for any other list. R72: only
+    harvest.quiet (the list form) still asks; core uses `log_view`."""
     hits = [sig for w, (sig, evs) in list(_VIEWS.items())
             if (where is None or w == where) and len(evs) == len(events)
             and all(a.get("id") == b["id"] for a, b in zip(events, evs, strict=True))]
     return hits[0] if len(hits) == 1 else None
+
+
+def log_view(vault: Vault, events) -> View | None:
+    """The log's View that `events` is: itself, or a list that has the ids of the current View in
+    its order (what `iter_events` returns, a copy of it); None for any other list."""
+    if isinstance(events, View):
+        return events
+    view = EventLog(vault).view()
+    if len(events) == view.n and all(
+            a.get("id") == b["id"] for a, b in zip(events, view.events, strict=True)):
+        return view
+    return None
 
 
 def _stat(path) -> tuple:
@@ -836,55 +875,71 @@ def _stat(path) -> tuple:
     return st.st_ino, st.st_size, st.st_mtime_ns
 
 
-def _stats(vault: Vault) -> tuple:
-    """Every file the memoised folds read, with its stat: the me/ pages, the X-ray settings
-    and the R5a guard baseline. Stat only: nothing is read to check."""
+def stats(vault: Vault) -> tuple:
+    """Every file the folds read that is neither the log nor an indexed page, with its stat: the
+    me/ pages, the X-ray settings and the R5a guard baseline. Stat only: nothing is read."""
     return tuple((str(p), _stat(p)) for p in [*sorted(vault.note_paths("me")),
                                               vault.root / xray.SETTINGS,
                                               vault.root / review.GUARD_FILE])
 
 
-def _folds(vault: Vault, events: list[dict], day: str) -> dict:
-    """D12 B3: what core folds that no prompt changes. Memoised when `events` is the log's
-    cached view (view_sig), by its signature, `day` and _stats; else (or with MEMO off) folded
-    afresh. `cross` (by app), `rules` and `use_n` are filled as core needs them. `use_n`: each
-    claim's review.use count less the X-ray ring's part, which core adds back on every call (each
-    prime adds to the ring); None when not memoised."""
-    key = None
-    if MEMO and (sig := view_sig(events, str(vault.root / "events"))) is not None:
-        key = (sig, day, _stats(vault))  # taken before the folds: a change meanwhile misses next
-        hit = _MEMO.get(str(vault.root))
-        if hit is not None and hit[0] == key:
-            return hit[1]
+def fold_ctx(vault: Vault, today: str, client: str | None = None, *gen):
+    """What the K folds take as `ctx`: the vault, the day, the client and a page generation made
+    of the vault's root, the me/ pages' stats (read from disk each call, as the folds do) and `gen`
+    (the index generation, for a caller that has an index). The root keeps two vaults' results
+    apart (an empty log has the same digest in both)."""
+    return SimpleNamespace(vault=vault, today=today, client=client, index=SimpleNamespace(
+        gen=(str(vault.root), stats(vault), *gen)))
+
+
+def _pages(vault: Vault, stat: tuple) -> tuple[dict, dict]:
+    """(xray.settings, claim_ids) of the vault while `stat` (its `stats`) holds."""
+    hit = _MEMO.get(str(vault.root))
+    if hit is not None and hit[0] == stat:
+        return hit[1], hit[2]
+    xs, ids = xray.settings(vault), claim_ids(vault)
+    if len(_MEMO) >= MEMO_VAULTS:
+        _MEMO.clear()
+    _MEMO[str(vault.root)] = (stat, xs, ids)
+    return xs, ids
+
+
+def _folds(vault: Vault, events, view: View | None, day: str, client: str | None) -> dict:
+    """D12 B3: what core folds that no prompt changes: the claim rows, the served labels, the held
+    and cross-app ids and the reinforcement fold. With the log's `view` (and MEMO on) each is a
+    K memo (R72), so only the `stats` (a stat per me/ page) and the memos' own digests are read;
+    else (or with MEMO off) folded afresh over `events`. `cross` (by app) and `rules` are filled
+    as core needs them. `ctx`: fold_ctx's, None without a view."""
+    if MEMO and view is not None:
+        from keepfold import prime_specs
+
+        ctx = fold_ctx(vault, day, client)  # taken before the folds: a change meanwhile misses next
+        again = review.cached_reinforced(view, ctx)
+        xs, ids = _pages(vault, ctx.index.gen[1])
+        return {"rows": claims.cached_tiers(view, ctx),
+                "served": prime_specs.cached_served_claims(view, ctx), "xs": xs, "ids": ids,
+                "held": prime_specs.cached_held(view, ctx), "known": review.cached_known_texts(
+                    view, ctx), "again": again,
+                "back": {xray.claim(c): x["last"] for c, x in again.items()},
+                "cross": None, "ctx": ctx}
+    events = list(events)
     rows = claims.tiers(vault, events)
     known = review.known_texts(vault)
     again = review.reinforced(events, known)
-    f = {"rows": rows, "served": served_claims(vault, events, rows, day),
-         "xs": xray.settings(vault), "ids": claim_ids(vault),
-         "held": held(vault, events, day, rows), "known": known,
-         "again": again, "back": {xray.claim(c): x["last"] for c, x in again.items()},
-         "cross": {}, "rules": None, "use_n": None}
-    if key is not None:
-        ring = _stat(vault.root / xray.RING)
-        n = {c: x["n"] for c, x in review.use(vault, events, day, known, again).items()}
-        for c, x in review.use(vault, [], day, known, {}).items():  # the ring alone
-            n[c] = n.get(c, 0) - x["n"]
-        if _stat(vault.root / xray.RING) == ring:  # else the two reads differ: not memoised
-            f["use_n"] = n
-            if len(_MEMO) >= MEMO_VAULTS:
-                _MEMO.clear()
-            _MEMO[str(vault.root)] = (key, f)
-    return f
+    return {"rows": rows, "served": served_claims(vault, events, rows, day),
+            "xs": xray.settings(vault), "ids": claim_ids(vault),
+            "held": held(vault, events, day, rows), "known": known, "again": again,
+            "back": {xray.claim(c): x["last"] for c, x in again.items()},
+            "cross": None, "ctx": None}
 
 
-def _use(vault: Vault, f: dict, events: list[dict], day: str) -> dict[str, int]:
-    """use_order from the folds: their events part plus the ring as it is now."""
-    if f["use_n"] is None:
-        return use_order(vault, events, day, f["known"], f["again"])
-    n = dict(f["use_n"])
-    for c, x in review.use(vault, [], day, f["known"], {}).items():
-        n[c] = n.get(c, 0) + x["n"]
-    return {xray.claim(c): k.bit_length() for c, k in n.items() if k}
+def _use(vault: Vault, f: dict, view: View | None, events, day: str) -> dict[str, int]:
+    """use_order from the folds: the log's reconfirms and voids (the K memo of `reinforced` behind
+    them) and the X-ray ring as it is now."""
+    if f["ctx"] is not None:
+        return {xray.claim(c): x["n"].bit_length()
+                for c, x in review.cached_use(view, f["ctx"], day).items()}
+    return use_order(vault, events, day, f["known"], f["again"])
 
 
 def letter_lines(vault: Vault, events: list[dict], now: datetime) -> list[str]:
@@ -1007,7 +1062,7 @@ def handoff_block(vault: Vault, scopes, client: str | None, now: datetime,
     return block, len(block) + 2
 
 
-def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
+def core(vault: Vault, prompt: str, events: list[dict] | View, now: datetime,
          withheld: set[str] = frozenset(), xr: dict | None = None, allow=None,
          client: str | None = None, rank: str | None = None,
          letter: bool = False, reserve: int = 0) -> tuple[list[str], list[int]]:
@@ -1017,7 +1072,9 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     Teaching contract (core), the legend, Preferences (the owner's
     standing text), Learned lately (A21: `learned`'s newest LEARNED_MAX lines, left out of
     Profile and Preferences), then the prompt's Attempt first line.
-    `withheld`: bare ids of me/ pages left out (a non-owner server or an agent profile);
+    `events`: the log as a list, or its View (R72: no copy, and the folds are K memos; a list
+    that has the View's ids in its order is taken for the View). `withheld`: bare ids of me/
+    pages left out (a non-owner server or an agent profile);
     `allow(page, heading)`: the preference and personality sections an agent profile allows
     (None: all). The X-ray's pinned claims lead Preferences and muted ones are left out; `xr`,
     if given, gets the `served` and `trimmed` ids by block (keepfold.xray). `client`: the AI app
@@ -1031,10 +1088,16 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     parts: list[str] = []
     left = [PRIME_MAX - reserve]  # `reserve`: the caller's own first block (HANDOFF)
     put = putter(parts, left)
-    f = _folds(vault, events, local_day(now))
+    view = log_view(vault, events) if MEMO else None
+    events = events.events if isinstance(events, View) else events  # read-only: never mutated here
+    f = _folds(vault, events, view, local_day(now), client)
     rows, served, xs, ids = f["rows"], f["served"], f["xs"], f["ids"]
-    if (cross := f["cross"].get(app := _app(client))) is None:
-        cross = f["cross"][app] = cross_app(vault, events, client, rows)
+    if f["ctx"] is not None:
+        from keepfold import prime_specs
+
+        cross = prime_specs.cached_cross_app(view, f["ctx"])
+    else:
+        cross = cross_app(vault, events, client, rows)
     # R3-3: as muted while its pair waits; R5d: another app's guesses until the owner's yes
     waits = f["held"] | cross
     xs = {**xs, "mute": xs["mute"] | waits}
@@ -1081,9 +1144,9 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
         put(GOALS_HEAD, "\n".join(ln for ln, _ in goals), "me/goals", GOALS_MAX)
     goal_ask = any(ln.endswith(" (ask)") for ln, _ in goals) and bool(parts) and parts[
         -1].startswith(f"## {GOALS_HEAD}\n")
-    if "teaching-contract" not in withheld and f["rules"] is None:
-        f["rules"] = contract_core(contract(vault, set(), events))
-    if "teaching-contract" not in withheld and (rules := f["rules"]):
+    if "teaching-contract" not in withheld and (rules := contract_core(contract(
+            vault, set(), events, None if f["ctx"] is None else lambda: review.cached_outside_lines(
+                view, f["ctx"])))):
         # whole rules that fit, else the first one cut by put
         lines = fit(rules, "me/teaching-contract", PRIME_CAPS["contract"], left[0],
                     "contract") or rules[:1]
@@ -1094,7 +1157,7 @@ def core(vault: Vault, prompt: str, events: list[dict], now: datetime,
     rows = pref_rows(vault, prompt, served, local_day(now),
                      [*pinned, *(f"- {b}" for _, _, b in always)], withheld, allow, ids,
                      {**xs, "mute": xs["mute"] | set(slot) | kept}, f["back"],
-                     _use(vault, f, events, local_day(now)), meaning)
+                     _use(vault, f, view, events, local_day(now)), meaning)
     # the prompt's Attempt first line follows Preferences (the owner's standing text first, so
     # it stays the same from chat to chat) and still comes out of the preferences cap
     problem = named_problem(vault, prompt)

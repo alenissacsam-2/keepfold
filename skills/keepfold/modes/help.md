@@ -54,6 +54,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `recall "query"` | Searches your notes folder by meaning and keywords |
 | `log assessment\|result\|solved\|taught` | Records results by hand |
 | `reflect` | The weekly review pack |
+| `lessons outcome <playbook> <verdict>` | Record how a lesson (a playbook) worked: helped, hurt, no_effect or confounded |
 | `claims` (`--summary`, `--unasked`) | Lines about you: all, how well Keepfold knows you per page, or saved without asking |
 | `chats` / `import-chats` | Past chats / import a claude.ai export |
 | `clip <address>...` | Save web pages as vault pages (`--file`, `--dry-run`, `--tier`) |

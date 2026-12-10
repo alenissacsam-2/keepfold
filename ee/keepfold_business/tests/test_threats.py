@@ -173,7 +173,10 @@ MODULES_ON_THE_REQUEST_PATH = (
 # in) and test_t2_home_canary proves it. A NEW entry here is a new way to leak between users: it
 # needs a review, not just an addition to this list.
 CORE_HOME_CALLERS = {
-    "keepfold.backup:folder", "keepfold.chats:_files", "keepfold.chats:_save",
+    "keepfold.backup:folder",
+    # R37 T3: folder became base; snapshots wait in ~/.keepfold/tmp (backup, restore only)
+    "keepfold.backup:base", "keepfold.backup:tmp_dir", "keepfold.backup:sweep_snapshots",
+    "keepfold.chats:_files", "keepfold.chats:_save",
     "keepfold.chats:codex_files", "keepfold.chats:copilot_files", "keepfold.chats:cowork_files",
     "keepfold.chats:export_root", "keepfold.chats:gemini_files", "keepfold.chats:log_live",
     "keepfold.chats:path_for", "keepfold.chats:root", "keepfold.chats:source_of",

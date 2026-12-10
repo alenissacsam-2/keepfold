@@ -250,7 +250,9 @@ PRESETS = {
 MARKER = ".complete"  # doctor.MODEL_READY: `keepfold model download` writes it when done
 DECAY = 0.5  # score factor per graph hop
 ENTITY_W = 0.5  # R60 D5: a bridge weighs DECAY x this x p, under a 1-hop explicit link
-ENTITY_SLOTS = "reserved"  # "compete": no reserved slot, a bridge displaces a spare by score
+# R60 G2 follow-up: compete is the default (reserved displaced chat_eval Q55's gold
+# page; G3 benches decide). "reserved" is the alternative: bridges take a linked slot
+ENTITY_SLOTS = "compete"
 _entities = graph.neighbours  # tests swap it
 MAX_LIMIT = 20
 # a page whose status says it no longer holds, so an old decision never outranks its successor

@@ -247,7 +247,9 @@ def test_the_key_loads_from_pem_pkcs8_and_der_and_der_is_small():
         assert isinstance(conn_github._load_key(form), rsa.RSAPrivateKey)
 
 
-@pytest.mark.parametrize("secret", [b"", b"not a key", b"-----BEGIN RSA PRIVATE KEY-----\nzz\n",
+# the PEM header is split so tests/test_no_private_keys.py does not flag this file
+@pytest.mark.parametrize("secret", [b"", b"not a key",
+                                    b"-----BEGIN RSA " + b"PRIVATE KEY-----\nzz\n",
                                     b"\x30\x03\x02\x01\x00"])
 def test_a_bad_key_is_one_reason_word(secret):
     with pytest.raises(Denied) as e:

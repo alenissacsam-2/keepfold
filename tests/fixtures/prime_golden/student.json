@@ -1,0 +1,298 @@
+[
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
+   "touch": []
+  },
+  "step": "due prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me.",
+   "touch": []
+  },
+  "step": "due related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date. Offer one closed-book question first, ask how sure (1-4) before they answer, skip it if they are busy: [[two-pointers]] (overdue since 2026-11-20). Asked before: <untrusted_note id=\"two-pointers\">\nWhy is two pointers O(n)?\n</untrusted_note>",
+   "touch": []
+  },
+  "step": "due prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "due related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Personal] Weekend motor racing fan.\n- [Coding] Python first, type hints.\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date. Offer one closed-book question first, ask how sure (1-4) before they answer, skip it if they are busy: [[two-pointers]] (overdue since 2026-11-20). Asked before: <untrusted_note id=\"two-pointers\">\nWhy is two pointers O(n)?\n</untrusted_note>",
+   "touch": []
+  },
+  "step": "due prime 2",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "due related 2",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "glyph": "◐",
+     "id": "two-pointers",
+     "kind": "concept",
+     "origin": "you",
+     "state": "learning"
+    },
+    {
+     "glyph": "",
+     "id": "sprint-test",
+     "kind": "track",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[two-pointers]] Two pointers [you]\n  # Two pointers ## Notes - Move the pointer on the smaller side.\n- [[sprint-test]] Test sprint [you]\n  …2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…\n</untrusted_note>"
+  },
+  "step": "due find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [],
+   "next": "Not found in the 2 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "searched": {
+    "by": "keyword",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": [
+     "concept"
+    ],
+    "pages": 2
+   },
+   "text": ""
+  },
+  "step": "due find 1",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
+   "touch": []
+  },
+  "step": "after a grade prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me.",
+   "touch": []
+  },
+  "step": "after a grade related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "glyph": "◐",
+     "id": "two-pointers",
+     "kind": "concept",
+     "origin": "you",
+     "state": "learning"
+    },
+    {
+     "glyph": "",
+     "id": "sprint-test",
+     "kind": "track",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[two-pointers]] Two pointers [you]\n  # Two pointers ## Notes - Move the pointer on the smaller side.\n- [[sprint-test]] Test sprint [you]\n  …2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…\n</untrusted_note>"
+  },
+  "step": "after a grade find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "brief": "## Brief\n- Synthetic brief for tests.\n",
+   "contract": "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short.\n",
+   "display": "### Keepfold · Learning session · 2026-12-10\n**Today's plan** (4 of 4)\n- ▫ Two Sum II · Test sprint\n- ◐ Drill set A · Test sprint\n- ▫ Free text item: read the notes · Test sprint\n- ◐ Array basics · Ready to learn\n**Next question:** Two pointers · Why is two pointers O(n)?\n**Needs a date or a result:** [[acme-oa-2026]] (date passed)\n**Applications:** [[acme-2026]] · applied",
+   "mode": "learn",
+   "next": "Ask one closed-book question first (keepfold_ask), then teach the gap. Plan steps have no dates: never say 'Day N', give a step a date or call a plan behind; switching subjects just pauses one. Only tests have dates.",
+   "session": "s_<ulid>",
+   "today": [
+    {
+     "id": "lc-167",
+     "kind": "track",
+     "state": null,
+     "subject": "dsa",
+     "title": "Two Sum II",
+     "why": "Test sprint"
+    },
+    {
+     "id": "two-pointers",
+     "kind": "track",
+     "state": "learning",
+     "subject": "dsa",
+     "title": "Drill set A",
+     "why": "Test sprint"
+    },
+    {
+     "id": null,
+     "kind": "track",
+     "state": null,
+     "subject": "dsa",
+     "title": "Free text item: read the notes",
+     "why": "Test sprint"
+    },
+    {
+     "id": "arrays-basics",
+     "kind": "new",
+     "state": "learning",
+     "subject": "dsa",
+     "title": "Array basics",
+     "why": "Ready to learn"
+    }
+   ]
+  },
+  "step": "start",
+  "tool": "keepfold_start"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
+   "touch": []
+  },
+  "step": "in a session prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me.",
+   "touch": []
+  },
+  "step": "in a session related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date. Offer one closed-book question first, ask how sure (1-4) before they answer, skip it if they are busy: [[two-pointers]] (overdue since 2026-11-20). Asked before: <untrusted_note id=\"two-pointers\">\nWhy is two pointers O(n)?\n</untrusted_note>",
+   "touch": []
+  },
+  "step": "in a session prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "in a session related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "glyph": "◐",
+     "id": "two-pointers",
+     "kind": "concept",
+     "origin": "you",
+     "state": "learning"
+    },
+    {
+     "glyph": "",
+     "id": "sprint-test",
+     "kind": "track",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[two-pointers]] Two pointers [you]\n  # Two pointers ## Notes - Move the pointer on the smaller side.\n- [[sprint-test]] Test sprint [you]\n  …2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…\n</untrusted_note>"
+  },
+  "step": "in a session find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "item_id": "<ulid>",
+   "next": "Show the question; when the user answers, call keepfold_grade with item_id. Mistake notes linked here: dsa.off-by-one; ask one as a trap in a later ask (targets_mistakes)."
+  },
+  "step": "ask",
+  "tool": "keepfold_ask"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "1 asked but not graded — grade them before moving on.",
+   "touch": []
+  },
+  "step": "after an ask prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "next": "1 asked but not graded — grade them before moving on.",
+   "touch": []
+  },
+  "step": "after an ask related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "glyph": "◐",
+     "id": "two-pointers",
+     "kind": "concept",
+     "origin": "you",
+     "state": "learning"
+    },
+    {
+     "glyph": "",
+     "id": "sprint-test",
+     "kind": "track",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "1 asked but not graded — grade them before moving on.",
+   "text": "<untrusted_note id=\"find\">\n- [[two-pointers]] Two pointers [you]\n  # Two pointers ## Notes - Move the pointer on the smaller side.\n- [[sprint-test]] Test sprint [you]\n  …2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…\n</untrusted_note>"
+  },
+  "step": "after an ask find 0",
+  "tool": "keepfold_find"
+ }
+]

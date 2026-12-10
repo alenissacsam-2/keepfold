@@ -99,14 +99,16 @@ def lines(vault, prompt: str, parts: list[str], seen) -> tuple[str, list[str]]:
     return f"{HEAD}{legend}\n{body}", ids
 
 
-def playbooks(vault, prompt: str, seen, scopes, events: list[dict]) -> tuple[str, list[str]]:
+def playbooks(vault, prompt: str, seen, scopes, events: list[dict],
+              client: str | None = None) -> tuple[str, list[str]]:
     """G4 in a later turn: the playbooks prime.playbooks (keepfold_prime's selection, with no
     recall hits) matches in `prompt` that the chat was not served (`seen`), at most
     PRIME_PLAYBOOKS whole lines within MAX chars, and their ids; ("", []) when none. `scopes`:
-    the client's profile scopes (None: all); muted pages are out."""
+    the client's profile scopes (None: all); muted pages are out. `client`: the current app,
+    for the lesson provenance suffix (prime.playbooks)."""
     notes = {i: n for i, n in _books(vault).items() if i not in seen}
     found = prime.playbooks(vault, prompt, [], notes, xray.settings(vault)["mute"], scopes,
-                            events)[:prime.PRIME_PLAYBOOKS]
+                            events, client)[:prime.PRIME_PLAYBOOKS]
     keep, ids = [], []
     for i, ln in found:
         if len(_wrap("playbooks", "\n".join([*keep, ln]))) <= MAX:

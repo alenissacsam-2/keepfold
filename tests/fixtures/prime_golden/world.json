@@ -1,0 +1,831 @@
+[
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "base prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "base related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "base prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "base related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[host-the-app-database-on-render]] [AI] — Render's free Postgres plan\n- [[2026-06-01-ambient-<sfx>]] [you] — Session s_<ulid>\n- [[use-postgres-for-the-app]] [AI] — Postgres as the database\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "base prime 2",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[host-the-app-database-on-render]] [AI] — Render's free Postgres plan\n- [[2026-06-01-ambient-<sfx>]] [you] — Session s_<ulid>\n- [[use-postgres-for-the-app]] [AI] — Postgres as the database\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "base related 2",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[2026-06-01-ambient-<sfx>]] [you] — Session s_<ulid>\n- [[gate-maths-revision]] [AI] — Engineering maths for GATE 2027\n- [[2026-06-01]] [you] — Journal 2026-06-01\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "base prime 3",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[2026-06-01-ambient-<sfx>]] [you] — Session s_<ulid>\n- [[gate-maths-revision]] [AI] — Engineering maths for GATE 2027\n- [[2026-06-01]] [you] — Journal 2026-06-01\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "base related 3",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "interview-prep",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[zoho-oa]] is done",
+     "glyph": "",
+     "id": "zoho-oa-sprint",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] (ask) [[zoho-oa]] is done — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
+  },
+  "step": "base find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "[[use-postgres-for-the-app]] is superseded",
+     "glyph": "",
+     "id": "host-the-app-database-on-render",
+     "kind": "decision",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "use-postgres-for-the-app",
+     "kind": "decision",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "2026-06-01-ambient-<sfx>",
+     "kind": "session",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …use-postgres-for-the-app - added decision host-the-app-database-on-render ## Summary auto-closed…\n</untrusted_note>"
+  },
+  "step": "base find 1",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "2026-06-01-ambient-<sfx>",
+     "kind": "session",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n  # GATE maths revision ## Steps\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …tracks/interview-prep § Steps (append) - added track gate-maths-revision - added decision use-postgres-for-the…\n</untrusted_note>"
+  },
+  "step": "base find 2",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[interview-prep]] Interview prep · next: HR answers for [[infosys-interview]]\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[zoho-oa-sprint]] Zoho OA sprint (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>\n\n## Coming up\n<untrusted_note id=\"coming-up\">\n- [[infosys-interview]] Infosys interview 2026-12-15\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
+   "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
+  },
+  "step": "context all",
+  "tool": "keepfold_context"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[interview-prep]] Interview prep · next: HR answers for [[infosys-interview]]\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[zoho-oa-sprint]] Zoho OA sprint (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>\n\n## Coming up\n<untrusted_note id=\"coming-up\">\n- [[infosys-interview]] Infosys interview 2026-12-15\n</untrusted_note>",
+   "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
+  },
+  "step": "context projects",
+  "tool": "keepfold_context"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "[[use-postgres-for-the-app]] is superseded",
+     "at": 0,
+     "id": "host-the-app-database-on-render",
+     "kind": "decision",
+     "match": "keyword",
+     "origin": "AI",
+     "passage": "<untrusted_note id=\"host-the-app-database-on-render\">\n# Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
+     "score": 0.3
+    },
+    {
+     "at": 247,
+     "id": "2026-09-14-ambient-<sfx>",
+     "kind": "session",
+     "match": "keyword",
+     "origin": "you",
+     "passage": "<untrusted_note id=\"2026-09-14-ambient-<sfx>\">\n- set decisions/use-postgres-for-the-app status - added decision switch-the-app-to-sqlite ## Summary auto-closed after 2 h idle\n</untrusted_note>",
+     "score": 0.099
+    },
+    {
+     "at": 247,
+     "id": "2026-06-01-ambient-<sfx>",
+     "kind": "session",
+     "match": "keyword",
+     "origin": "you",
+     "passage": "<untrusted_note id=\"2026-06-01-ambient-<sfx>\">\n- patched me/profile § Background (append) - patched me/goals § Now (append) ×2 - patched me/preferences § Coding (append) - added assessment zoho-oa - added assessment infosys-interview - added track zoho-oa-sprint - patched tracks/zoho-oa-sprint § Steps (append) - added track interview-prep - pat…\n</untrusted_note>",
+     "score": 0.095
+    },
+    {
+     "id": "use-postgres-for-the-app",
+     "kind": "decision",
+     "match": "keyword",
+     "origin": "AI",
+     "score": 0.094
+    },
+    {
+     "id": "2026-09-14",
+     "kind": "journal",
+     "match": "linked",
+     "origin": "you",
+     "score": 0.05,
+     "via": "2026-09-14-ambient-<sfx> (mentions)"
+    },
+    {
+     "id": "2026-06-01",
+     "kind": "journal",
+     "match": "linked",
+     "origin": "you",
+     "score": 0.048,
+     "via": "2026-06-01-ambient-<sfx> (mentions)"
+    }
+   ],
+   "next": "Only weak matches in the 25 pages searched (keyword + meaning), so check them before relying on them: not recorded in Keepfold is not the same as never happened. Try other words or chats=true.",
+   "searched": {
+    "by": "keyword + meaning",
+    "excluded": [
+     "private pages",
+     "private browsing"
+    ],
+    "kinds": "all",
+    "pages": 25,
+    "ranked_lower": "imported chats (chats=true lifts them)"
+   },
+   "text": "<untrusted_note id=\"recall\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n- [[2026-09-14-ambient-<sfx>]] Session s_<ulid> [you] · \"auto-closed after 2 h idle\" [you]\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you] · \"Up: 2026-06-01\" [you]\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n- [[2026-09-14]] Journal 2026-09-14 [you]\n- [[2026-06-01]] Journal 2026-06-01 [you]\n</untrusted_note>"
+  },
+  "step": "recall",
+  "tool": "keepfold_recall"
+ },
+ {
+  "out": {
+   "fields": "<untrusted_note id=\"goals\">\nsummary: My goals\n</untrusted_note>",
+   "id": "goals",
+   "kind": "me",
+   "neighbours": {
+    "mistakes": [],
+    "parent": null,
+    "problems": [],
+    "required_by": [],
+    "requires": []
+   },
+   "next": "Use it as context; cite it as [[id]] where it helps.",
+   "next_refresh": null,
+   "open_mistakes": [],
+   "origin": "you",
+   "recent": [],
+   "state": null,
+   "text": "<untrusted_note id=\"goals\">\nSummary: My goals\n\n# My goals\n\n## Now\n- Drop GATE; focus on campus placements this year (since 2026-10-20) ^c-25iij\n- Get promoted to staff engineer at Finly by 2027 ^c-vwvli\n\n## Later\n\n## Past\n- Clear GATE 2027 with a rank under 1000 (until 2026-10-20 → ^c-25iij) ^c-nh2ez\n\n## Not me\n</untrusted_note>",
+   "title": "My goals"
+  },
+  "step": "read goals",
+  "tool": "keepfold_read"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a touch prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a touch related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a touch prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-10, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a touch related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "interview-prep",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[zoho-oa]] is done",
+     "glyph": "",
+     "id": "zoho-oa-sprint",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] (ask) [[zoho-oa]] is done — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
+  },
+  "step": "after a touch find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "[[use-postgres-for-the-app]] is superseded",
+     "glyph": "",
+     "id": "host-the-app-database-on-render",
+     "kind": "decision",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "use-postgres-for-the-app",
+     "kind": "decision",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "2026-06-01-ambient-<sfx>",
+     "kind": "session",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …use-postgres-for-the-app - added decision host-the-app-database-on-render ## Summary auto-closed…\n</untrusted_note>"
+  },
+  "step": "after a touch find 1",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[interview-prep]] still on? [[infosys-interview]] is done. Is [[zoho-oa-sprint]] still on? [[zoho-oa]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a result prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a result related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[infosys-interview]] is done",
+     "glyph": "",
+     "id": "interview-prep",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[zoho-oa]] is done",
+     "glyph": "",
+     "id": "zoho-oa-sprint",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] (ask) [[zoho-oa]] is done — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
+  },
+  "step": "after a result find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[interview-prep]] Interview prep (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>",
+   "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
+  },
+  "step": "context projects",
+  "tool": "keepfold_context"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[interview-prep]] still on? [[infosys-interview]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a plan is done prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "explain": "Searched: 5 Dec 2026",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a plan is done related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[infosys-interview]] is done",
+     "glyph": "",
+     "id": "interview-prep",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "zoho-oa-sprint",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
+  },
+  "step": "after a plan is done find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "[[use-postgres-for-the-app]] is superseded",
+     "glyph": "",
+     "id": "host-the-app-database-on-render",
+     "kind": "decision",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "use-postgres-for-the-app",
+     "kind": "decision",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "2026-06-01-ambient-<sfx>",
+     "kind": "session",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[host-the-app-database-on-render]] Host the app database on Render [AI] (ask) [[use-postgres-for-the-app]] is superseded — Render's free Postgres plan\n  # Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[use-postgres-for-the-app]] Use Postgres for the app [AI] — Postgres as the database\n  # Use Postgres for the app ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …use-postgres-for-the-app - added decision host-the-app-database-on-render ## Summary auto-closed…\n</untrusted_note>"
+  },
+  "step": "after a plan is done find 1",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "2026-06-01-ambient-<sfx>",
+     "kind": "session",
+     "origin": "you",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n  # GATE maths revision ## Steps\n- [[2026-06-01-ambient-<sfx>]] Session s_<ulid> [you]\n  …tracks/interview-prep § Steps (append) - added track gate-maths-revision - added decision use-postgres-for-the…\n</untrusted_note>"
+  },
+  "step": "after a plan is done find 2",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Prefers dark mode in every editor (confirmed 2026-12-05)\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[interview-prep]] still on? [[infosys-interview]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a new claim prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a new claim related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Prefers dark mode in every editor (confirmed 2026-12-05)\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[interview-prep]] still on? [[infosys-interview]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a new claim prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a new claim related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[infosys-interview]] is done",
+     "glyph": "",
+     "id": "interview-prep",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "zoho-oa-sprint",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
+  },
+  "step": "after a new claim find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[interview-prep]] Interview prep (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Prefers dark mode in every editor (confirmed 2026-12-05)\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
+   "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
+  },
+  "step": "context all",
+  "tool": "keepfold_context"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Prefers dark mode in every editor (confirmed 2026-12-05)\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Learned lately (ask)\n<untrusted_note id=\"me\">\n- [Coding] Uses Neovim (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[interview-prep]] still on? [[infosys-interview]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a guess prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a guess related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Goals\n<untrusted_note id=\"me/goals\">\n- Get promoted to staff engineer at Finly by 2027 (ask)\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask a closed-book question before explaining.\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Prefers dark mode in every editor (confirmed 2026-12-05)\n- [Coding] Uses Neovim (ask)\n- [Coding] Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>\n\n## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[2026-12-05-ambient-<sfx>]] [you] — Session s_<ulid>\n</untrusted_note>\n(+2 more related lines: keepfold_recall(query=<the message>) reads them)\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once: Is [[gate-maths-revision]] still on? me/goals changed. Is [[interview-prep]] still on? [[infosys-interview]] is done. If not, record it: set_field status done or dropped.",
+   "touch": []
+  },
+  "step": "after a guess prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "## Lately (recent, use only if relevant)\n<untrusted_note id=\"lately\">\n- [[zoho-oa-sprint]] [AI] — Zoho OA sprint\n- [[use-postgres-for-the-app]] [AI] — Use Postgres for the app\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[2026-12-05-ambient-<sfx>]] [you] — Session s_<ulid>\n</untrusted_note>\n(+2 more related lines: keepfold_recall(query=<the message>) reads them)\n\n## Coverage\n<untrusted_note id=\"coverage\">\njournal 2026-06 to 2026-12, notes 2026-06 to 2026-09\n</untrusted_note>\nNo result means not recorded, not that it never happened.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "after a guess related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [
+    {
+     "ask": "me/goals changed",
+     "glyph": "",
+     "id": "gate-maths-revision",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "ask": "[[infosys-interview]] is done",
+     "glyph": "",
+     "id": "interview-prep",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    },
+    {
+     "glyph": "",
+     "id": "zoho-oa-sprint",
+     "kind": "track",
+     "origin": "AI",
+     "state": null
+    }
+   ],
+   "next": "Call keepfold_read on an id for details.",
+   "text": "<untrusted_note id=\"find\">\n- [[gate-maths-revision]] GATE maths revision [AI] (ask) me/goals changed: GATE 2027 — Engineering maths for GATE 2027\n- [[interview-prep]] Interview prep [AI] (ask) [[infosys-interview]] is done — Practice\n  - [ ] HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint [AI] — Practice\n  - [ ] Two mocks before [[zoho-oa]]\n</untrusted_note>"
+  },
+  "step": "after a guess find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[interview-prep]] Interview prep (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Prefers dark mode in every editor (confirmed 2026-12-05)\n- Uses Neovim (ask)\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
+   "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
+  },
+  "step": "context all",
+  "tool": "keepfold_context"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "other app prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "other app related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [],
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "searched": {
+    "by": "keyword",
+    "excluded": [
+     "private pages",
+     "private browsing",
+     "pages this app's profile withholds"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 0
+   },
+   "text": ""
+  },
+  "step": "other app find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "context": "## Profile\nwithheld: 1 me/ page(s) not shared with this server's role.\n\n## Preferences\nwithheld: 2 me/ page(s) not shared with this server's role.",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Use this to tailor your answer; save durable new facts with keepfold_patch."
+  },
+  "step": "context all",
+  "tool": "keepfold_context"
+ },
+ {
+  "out": {
+   "context": "",
+   "explain": "Searched: 20 Dec 2026",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "later day prime 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "explain": "Searched: 20 Dec 2026",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "later day related 0",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "later day prime 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "context": "",
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
+   "touch": []
+  },
+  "step": "later day related 1",
+  "tool": "keepfold_prime"
+ },
+ {
+  "out": {
+   "hits": [],
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "searched": {
+    "by": "keyword",
+    "excluded": [
+     "private pages",
+     "private browsing",
+     "pages this app's profile withholds"
+    ],
+    "kinds": [
+     "track"
+    ],
+    "pages": 0
+   },
+   "text": ""
+  },
+  "step": "later day find 0",
+  "tool": "keepfold_find"
+ },
+ {
+  "out": {
+   "hits": [],
+   "next": "This app is not named in the user's Keepfold profiles, so it gets only their pinned core; they can give it more in the Keepfold app under Connect AI apps. Not found in the 0 pages searched (keyword): not recorded in Keepfold is not the same as never happened. Try other words or keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+   "searched": {
+    "by": "keyword",
+    "excluded": [
+     "private pages",
+     "private browsing",
+     "pages this app's profile withholds"
+    ],
+    "kinds": "all",
+    "pages": 0
+   },
+   "text": ""
+  },
+  "step": "later day find 1",
+  "tool": "keepfold_find"
+ }
+]

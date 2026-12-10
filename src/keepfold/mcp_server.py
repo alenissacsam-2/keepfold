@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextvars
 import functools
+import itertools
 import json
 import logging
 import os
@@ -35,6 +36,7 @@ from keepfold import (
     cascade,
     chats,
     claims,
+    foldcache,
     idmask,
     levels,
     loops,
@@ -44,8 +46,10 @@ from keepfold import (
     planner,
     poison,
     prime,
+    prime_specs,
     profiles,
     render,
+    review,
     seams,
     share,
     taint,
@@ -609,6 +613,17 @@ async def _ask_click(ctx: Context, id: str, op: str, text: str,
     return ("yes" if r.data.yes else "no") if r.action == "accept" else r.action
 
 
+_UIDS = itertools.count(1)
+# R72: the cascade fold (`Keepfold._cascade_fold`) as a K memo. It reads the change and void events
+# (`cascade.pages`, `claims.recorded_pairs`) and, through `_held`, what prime.held and
+# prime.cross_app read; the index (its generation), the day, the client, the guard files and a model
+# in memory join the key through the ctx `_cascade` builds.
+CASCADE_SPEC = foldcache.Spec("mcp.cascade", ("keepfold.mcp_server", "keepfold.cascade",
+                                              *prime_specs._MODULES),
+                              prime_specs._KINDS | {"open"}, "day", True)
+foldcache.memo(CASCADE_SPEC, lambda evs, ctx: ctx.server._cascade_fold(evs, ctx.view))
+
+
 # A1: the tool groups live in keepfold.mcp_tools; they import the names above from this module
 from keepfold.mcp_tools.add import AddTools  # noqa: E402
 from keepfold.mcp_tools.log import LogTools  # noqa: E402
@@ -636,6 +651,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self.app_clicks = False
         self.tagged = False  # R3-5: set by keepfold.tags while it writes a //tag the owner typed
         self.over_mcp = False  # a tool call came over MCP: the client's profile applies
+        self._uid = next(_UIDS)  # keeps this core's K memo of the index-bound cascade its own
         self.sessions = session_mod.SessionManager(vault)
         self.session: session_mod.Session | None = None
         self.log = self.sessions.log
@@ -1122,7 +1138,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         """Recall weights of harvested chats and their folded copies (harvest.quiet)."""
         from keepfold import harvest
 
-        return harvest.quiet(self.log.iter_events())
+        return harvest.cached_quiet(self.log.view())
 
     def _raw_path(self, rel: str):
         """A path under raw/, refused if it resolves anywhere else."""
@@ -1183,29 +1199,34 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
 
     def _held(self) -> set[str]:
         """R3-3: the older lines of recorded pairs still waiting in Review, and every other
-        line prime.held holds; R5d: another AI app's guesses (prime.cross_app)."""
-        evs = list(self.log.iter_events())
-        return (prime.held(self.vault, evs, local_day(self._now()))
-                | prime.cross_app(self.vault, evs, self.sessions.client))
+        line prime.held holds; R5d: another AI app's guesses (prime.cross_app). K memos over the
+        log's View (R72): a touch or a chat turn leaves them valid."""
+        view, ctx = self.log.view(), prime.fold_ctx(
+            self.vault, local_day(self._now()), self.sessions.client)
+        return prime_specs.cached_held(view, ctx) | prime_specs.cached_cross_app(view, ctx)
 
     def _cascade(self, evs: list[dict] | None = None) -> dict[str, tuple[str, str]]:
         """cascade.pages over the index (refreshed by the caller) and the log: {page id: (why,
-        detail)} of the pages resting on a changed premise. One fold per change: kept while the
-        index generation, the day and the log stay the same. `evs`: the caller's one read of the
-        log, shared with `_origin` (each read copies every event)."""
-        evs = list(self.log.iter_events()) if evs is None else evs
-        key = (self.index.gen, local_day(self._now()), len(evs), evs[-1]["id"] if evs else None)
-        if (memo := getattr(self, "_cascaded", None)) is None or memo[0] != key:
-            memo = self._cascaded = (key, self._cascade_fold(evs))
+        detail)} of the pages resting on a changed premise. One fold per change: a K memo (R72)
+        of the kinds it reads, kept while the index generation, the day, the client and the
+        pages it reads stay the same. `evs`: the caller's read of the log, no longer needed
+        (the fold reads the View)."""
+        view = self.log.view()
+        ctx = review.guard_ctx(prime.fold_ctx(
+            self.vault, local_day(self._now()), self.sessions.client, self.index.gen, self._uid),
+            prime._app(self.sessions.client), review.warm_key())
+        ctx.server, ctx.view = self, view
+        found = foldcache.get(view, CASCADE_SPEC, ctx)
         # a why that names a page this client may not get (a test, for a client without the
         # learning scope) is left out: the plan is then served as current to that client
         scopes, notes = self._scopes(), self.index._notes
-        return {i: f for i, f in memo[1].items() if all(
+        return {i: f for i, f in found.items() if all(
             access.scope_kind(scopes, notes.get(j, {}).get("kind", ""))
             for j in re.findall(r"\[\[([^\]]+)\]\]", f[0]))}
 
-    def _cascade_fold(self, evs: list[dict]) -> dict[str, tuple[str, str]]:
-        """cascade.pages for every client: _cascade caches it and filters it by scope."""
+    def _cascade_fold(self, evs: list[dict], view) -> dict[str, tuple[str, str]]:
+        """cascade.pages for every client: _cascade keeps it and filters it by scope. `evs`: the
+        events of CASCADE_SPEC's kinds."""
         rows, waits = claims.rows(self.vault), self._held()
         live = {(r["page"], r["id"]): r["text"] for r in rows if r["status"] == "live"}
         # shortcut: an old line counts as changed when held for any reason while its pair waits
@@ -1216,20 +1237,16 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
 
     def _origin(self, evs: list[dict] | None = None):
         """R05: `origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
-        change events; the AI-written set is kept while the index generation and the log stay
-        the same. A shown tag never changes a rank, weight or level."""
-        evs = list(self.log.iter_events()) if evs is None else evs
-        key = (self.index.gen, len(evs), evs[-1]["id"] if evs else None)
-        if (memo := getattr(self, "_ai_memo", None)) is None or memo[0] != key:
-            memo = self._ai_memo = (key, frozenset(origin.ai_pages(evs)))
-        notes, ai = self.index._notes, memo[1]
+        change events; the AI-written set is a K memo (R72) of the change and void events. A
+        shown tag never changes a rank, weight or level. `evs`: no longer needed."""
+        notes, ai = self.index._notes, origin.cached_ai_pages(self.log.view())
         return lambda i: origin.page(notes[i], i, ai) if i in notes else origin.YOU
 
     def _served_claims(self, events: list[dict] | None = None) -> dict:
-        """keepfold.prime.served_claims over `events`, else one read of the log."""
-        return prime.served_claims(self.vault, list(self.log.iter_events())
-                                   if events is None else events,
-                                   today=local_day(self._now()))
+        """keepfold.prime.served_claims over the log: a K memo (R72) over its View. `events`: no
+        longer needed."""
+        return prime_specs.cached_served_claims(self.log.view(), prime.fold_ctx(
+            self.vault, local_day(self._now()), self.sessions.client))
 
     def _claim_sections(self, page: str, keep, served: dict,
                         xr: tuple = (None, frozenset(), None)) -> tuple[str, bool]:
