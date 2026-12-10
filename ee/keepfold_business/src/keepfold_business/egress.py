@@ -91,6 +91,14 @@ REGISTRY: tuple[Egress, ...] = (
            "only while a slack connector is enabled and has its bot token, and at most "
            "`history_per_minute` history and replies calls a minute; under zero_egress only when "
            "team.yaml names the connector"),
+    Egress("egress.py", "Atlassian Cloud (api.atlassian.com and auth.atlassian.com) for a "
+           "`confluence` connector",
+           "a client-credentials token request (client id and secret), then read-only GET "
+           "requests with the service account's token: pages, their restrictions and space "
+           "permissions, groups and their members, and the organization's managed accounts with "
+           "their emails (with an org API key, when set); never a member's name, query or token",
+           "only while a confluence connector is enabled and has its credential; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

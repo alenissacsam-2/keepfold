@@ -1,0 +1,94 @@
+{
+  "users": {
+    "712020:alice0001": {"email": "alice@acme.example"},
+    "712020:bob00002": {"email": "bob@acme.example"},
+    "5b10ac8d82e05b22cc7d4ef5": {"email": "carol@acme.example"},
+    "712020:dave0004": {"email": "dave@acme.example"}
+  },
+  "org_users": [
+    {"account_id": "712020:alice0001", "account_type": "atlassian", "account_status": "active", "email": "alice@acme.example"},
+    {"account_id": "712020:bob00002", "account_type": "atlassian", "account_status": "active", "email": "bob@acme.example"},
+    {"account_id": "5b10ac8d82e05b22cc7d4ef5", "account_type": "atlassian", "account_status": "active", "email": "carol@acme.example"},
+    {"account_id": "712020:gone0009", "account_type": "atlassian", "account_status": "inactive", "email": "gone@acme.example"}
+  ],
+  "groups": {
+    "11111111-1111-4111-8111-111111111111": {"name": "engineering", "members": ["712020:alice0001", "712020:bob00002"]},
+    "22222222-2222-4222-8222-222222222222": {"name": "operations", "members": ["5b10ac8d82e05b22cc7d4ef5"]}
+  },
+  "roles": [
+    {"id": "role-viewer", "type": "SYSTEM", "name": "Viewer", "spacePermissions": ["read/space", "create/page"]},
+    {"id": "role-poster", "type": "CUSTOM", "name": "Poster", "spacePermissions": ["create/page"]}
+  ],
+  "spaces": {
+    "1001": {
+      "key": "ENG",
+      "permissions": [
+        {"id": "p1", "principal": {"type": "group", "id": "11111111-1111-4111-8111-111111111111"}, "operation": {"key": "read", "targetType": "space"}},
+        {"id": "p2", "principal": {"type": "group", "id": "11111111-1111-4111-8111-111111111111"}, "operation": {"key": "create", "targetType": "page"}},
+        {"id": "p3", "principal": {"type": "user", "id": "712020:dave0004"}, "operation": {"key": "read", "targetType": "space"}},
+        {"id": "p4", "principal": {"type": "role", "id": "r-anyone"}, "operation": {"key": "read", "targetType": "space"}},
+        {"id": "p5", "principal": {"type": "group", "id": "22222222-2222-4222-8222-222222222222"}, "operation": {"key": "update", "targetType": "page"}}
+      ],
+      "role_assignments": [
+        {"principal": {"principalType": "USER", "principalId": "712020:dave0004"}, "roleId": "role-viewer"},
+        {"principal": {"principalType": "GROUP", "principalId": "11111111-1111-4111-8111-111111111111"}, "roleId": "role-viewer"},
+        {"principal": {"principalType": "ACCESS_CLASS", "principalId": "anonymous-users"}, "roleId": "role-viewer"},
+        {"principal": {"principalType": "ACCESS_CLASS", "principalId": "all-licensed-users"}, "roleId": "role-viewer"},
+        {"principal": {"principalType": "GROUP", "principalId": "22222222-2222-4222-8222-222222222222"}, "roleId": "role-poster"}
+      ]
+    },
+    "1002": {
+      "key": "OPS",
+      "permissions": [
+        {"id": "q1", "principal": {"type": "group", "id": "22222222-2222-4222-8222-222222222222"}, "operation": {"key": "read", "targetType": "space"}}
+      ],
+      "role_assignments": [
+        {"principal": {"principalType": "GROUP", "principalId": "22222222-2222-4222-8222-222222222222"}, "roleId": "role-viewer"}
+      ]
+    }
+  },
+  "folders": {
+    "900": {"state": "VIEW_RESTRICTED", "users": ["712020:bob00002"], "groups": []}
+  },
+  "pages": [
+    {"id": "101", "title": "Handbook", "spaceId": "1001", "parentId": null, "parentType": null, "status": "current",
+     "modified": "2026-12-01T09:00:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<h1>Handbook</h1><p>Welcome to the handbook &amp; the rules.</p><ac:structured-macro ac:name=\"info\"><ac:rich-text-body><p>macrosecret</p></ac:rich-text-body></ac:structured-macro><p>Last line.</p>"},
+    {"id": "102", "title": "Runbook", "spaceId": "1001", "parentId": "101", "parentType": "page", "status": "current",
+     "modified": "2026-12-01T09:10:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>The runbook for the night shift.</p>"},
+    {"id": "103", "title": "Salary", "spaceId": "1001", "parentId": "101", "parentType": "page", "status": "current",
+     "modified": "2026-12-01T09:20:00.000Z", "state": "VIEW_RESTRICTED", "users": ["712020:alice0001"], "groups": [],
+     "body": "<p>The salary bands. salarycanary</p>"},
+    {"id": "104", "title": "Payroll details", "spaceId": "1001", "parentId": "103", "parentType": "page", "status": "current",
+     "modified": "2026-12-01T09:30:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>The payroll details.</p>"},
+    {"id": "105", "title": "Operations plan", "spaceId": "1002", "parentId": null, "parentType": null, "status": "current",
+     "modified": "2026-12-01T09:40:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>The operations plan.</p>"},
+    {"id": "106", "title": "Teamonly notes", "spaceId": "1001", "parentId": null, "parentType": null, "status": "current",
+     "modified": "2026-12-01T09:50:00.000Z", "state": "VIEW_RESTRICTED", "users": [], "groups": [],
+     "body": "<p>Restricted to an Atlassian Team the APIs do not list.</p>"},
+    {"id": "107", "title": "Folderdoc", "spaceId": "1001", "parentId": "900", "parentType": "folder", "status": "current",
+     "modified": "2026-12-01T10:00:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>A page in a restricted folder.</p>"},
+    {"id": "108", "title": "Editlocked", "spaceId": "1001", "parentId": null, "parentType": null, "status": "current",
+     "modified": "2026-12-01T10:10:00.000Z", "state": "EDIT_RESTRICTED", "users": ["712020:alice0001"], "groups": [],
+     "body": "<p>Anyone may read, few may edit.</p>"},
+    {"id": "109", "title": "Grouprestricted", "spaceId": "1001", "parentId": null, "parentType": null, "status": "current",
+     "modified": "2026-12-01T10:20:00.000Z", "state": "VIEW_RESTRICTED", "users": [], "groups": ["11111111-1111-4111-8111-111111111111"],
+     "body": "<p>Only the engineering group.</p>"},
+    {"id": "110", "title": "Hiddenfromus", "spaceId": "1001", "parentId": null, "parentType": null, "status": "current",
+     "modified": "2026-12-01T10:30:00.000Z", "state": "OPEN", "users": [], "groups": [], "hidden": true,
+     "body": "<p>The service account cannot see this one.</p>"},
+    {"id": "111", "title": "Embedded", "spaceId": "1001", "parentId": "950", "parentType": "embed", "status": "current",
+     "modified": "2026-12-01T10:40:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>Under an embed, whose restriction nobody can ask.</p>"},
+    {"id": "112", "title": "Oldtrash", "spaceId": "1001", "parentId": null, "parentType": null, "status": "trashed",
+     "modified": "2026-11-01T10:00:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>Trashed.</p>"},
+    {"id": "113", "title": "Oldarchive", "spaceId": "1001", "parentId": null, "parentType": null, "status": "archived",
+     "modified": "2026-11-02T10:00:00.000Z", "state": "OPEN", "users": [], "groups": [],
+     "body": "<p>Archived.</p>"}
+  ]
+}
