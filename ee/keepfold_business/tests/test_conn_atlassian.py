@@ -133,7 +133,7 @@ class FakeAtl:
         chunk = rows[p * 4:(p + 1) * 4]
         d: dict = {"data": chunk, "meta": self.users["meta"], "links": {"self": "x"}}
         if (p + 1) * 4 < len(rows):
-            d["links"]["next"] = f"https://api.atlassian.com{path}?cursor=p{p + 2}"
+            d["links"]["next"] = f"p{p + 2}"  # the admin API gives a bare cursor token
         return 200, {}, json.dumps(d).encode()
 
 
@@ -396,6 +396,58 @@ def test_a_next_link_may_only_continue_the_same_list(fake, link):
         c.cursor_all(h, "/wiki/api/v2/spaces")
     assert e.value.reason == "bad_link"
     assert fake.paths("evil.example") == []  # nothing was sent anywhere else
+
+
+def test_admin_cursor_is_a_bare_token_and_a_full_url_still_works(fake):
+    c, h = started(fake)
+    users = c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)
+    assert len(users) == 7
+    calls = [q for _, _, p, q, *_ in fake.calls if p.startswith("/admin/")]
+    assert calls == [{}, {"cursor": "p2"}]  # the same endpoint, the token as `cursor`
+    fake.calls.clear()  # the same list, `next` given as a full admin URL
+    base = fake.admin
+    fake.admin = lambda path, q: (lambda r: (r[0], r[1], r[2].replace(
+        b'"next": "p2"', b'"next": "https://api.atlassian.com%b?cursor=p2"' % path.encode())))(
+        base(path, q))
+    assert len(c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)) == 7
+
+
+def test_a_cursor_is_quoted_and_keeps_the_rest_of_the_query(fake):
+    c, h = started(fake)
+    path = f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"
+    pages = iter([{"results": [{"id": "1"}], "_links": {"next": "kloHX1ZQ~_-=.%3D"}},
+                  {"results": [{"id": "2"}]}])
+    fake.override[path] = lambda q: (200, {}, json.dumps(next(pages)).encode())
+    assert len(c.cursor_all(h, "/wiki/api/v2/spaces", {"limit": 2})) == 2
+    q = [q for _, _, p, q, *_ in fake.calls if p == path]
+    assert q == [{"limit": "2"}, {"limit": "2", "cursor": "kloHX1ZQ~_-=.%3D"}]
+
+
+@pytest.mark.parametrize("token", ["a b", "a/b", "a?b", "a#b", "a\\b", "x" * 513, "a\nb", "é"])
+def test_a_refused_cursor_token_sends_nothing(fake, token):
+    c, h = started(fake)
+    fake.admin = lambda path, q: (200, {}, json.dumps(
+        {"data": [], "links": {"next": token}}).encode())
+    n = len(fake.calls)
+    with pytest.raises(SyncError) as e:
+        c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)
+    assert e.value.reason == "bad_link" and len(fake.calls) == n + 1  # no second request
+
+
+def test_an_empty_next_ends_paging(fake):
+    c, h = started(fake)
+    fake.admin = lambda path, q: (200, {}, json.dumps(
+        {"data": [{"id": 1}], "links": {"next": ""}}).encode())
+    assert c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True) == [{"id": 1}]
+
+
+def test_a_repeated_cursor_is_a_loop(fake):
+    c, h = started(fake)
+    fake.admin = lambda path, q: (200, {}, json.dumps(
+        {"data": [], "links": {"next": "same"}}).encode())
+    with pytest.raises(SyncError) as e:
+        c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)
+    assert e.value.reason == "bad_link"
 
 
 def test_a_link_loop_ends_with_an_error(fake):

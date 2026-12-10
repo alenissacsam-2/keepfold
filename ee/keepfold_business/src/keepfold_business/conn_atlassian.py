@@ -57,7 +57,7 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
-from urllib.parse import quote, unquote, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from keepfold_business import conn
 from keepfold_business.conn_sync import Denied, SyncError
@@ -77,6 +77,7 @@ ORG_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 SECRET_RE = re.compile(r"[\x21-\x7e]{1,4096}")  # printable ASCII, no space: header- and form-safe
 PATH_RE = re.compile(r"/[A-Za-z0-9._~%@:=+/-]{1,400}")
 GROUP_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+CURSOR_RE = re.compile(r"[A-Za-z0-9_.~=%-]{1,512}")  # a bare next-page cursor (the admin API)
 
 # (start parameter, limit parameter) of the two offset-paged APIs
 CONF, JIRA = ("start", "limit"), ("startAt", "maxResults")
@@ -279,18 +280,24 @@ class Atlassian:
             out += _rows(d, key)
             if (link := _link(d)) is None:
                 return out
-            url = self._follow(link, urlsplit(url).path, "" if org else self.root)
+            url = self._follow(link, url, "" if org else self.root)
         raise SyncError("too_many_pages")
 
     @staticmethod
-    def _follow(link, current: str, root: str) -> str:
+    def _follow(link, url: str, root: str) -> str:
+        """The next page's URL. A bare token is a cursor for the same call; a URL or path may only
+        continue the same endpoint on `api.atlassian.com`."""
         if not isinstance(link, str) or len(link) > 2000 or "\\" in link:
             raise SyncError("bad_link")
+        cur = urlsplit(url)
+        if CURSOR_RE.fullmatch(link):  # no `/`, `?`, `#` or `\`: it can only be a cursor value
+            q = [(k, v) for k, v in parse_qsl(cur.query) if k != "cursor"] + [("cursor", link)]
+            return f"https://{API_HOST}{cur.path}?{urlencode(q, quote_via=quote)}"
         p = urlsplit(link)
         if p.netloc and not (p.scheme == "https" and p.netloc == API_HOST):
             raise SyncError("bad_link")
         path = p.path if p.netloc or p.path.startswith(("/ex/", "/admin/")) else root + p.path
-        if unquote(path) != unquote(current) or not p.query:
+        if unquote(path) != unquote(cur.path) or not p.query:
             raise SyncError("bad_link")
         return f"https://{API_HOST}{path}?{p.query}"
 
