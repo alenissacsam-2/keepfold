@@ -3,6 +3,8 @@ ambiguity rule, the admin route and the CLI, and the audit and policy_gen on eve
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import conn_kit
 import pytest
 from gate_kit import build_world, sign_in_both
@@ -324,7 +326,8 @@ def test_the_route_refuses_bad_input(w, body):
 
 
 def test_the_route_is_mounted_by_team_parts():
-    routes, _ = conn.team_parts(None, None)
+    cfg = SimpleNamespace(zero_egress=False, zero_egress_except_connectors=None)  # R46D reads it
+    routes, _ = conn.team_parts(None, cfg)
     paths = {r.path for r in routes}
     assert {"/api/team/admin/connectors", A, A + "/remove"} <= paths
 
