@@ -56,7 +56,8 @@ def test_via_carries_no_name(tmp_path):
     assert vias and all("fenwick" not in v.lower() and "rookfield" not in v.lower() for v in vias)
 
 
-def test_explicit_link_outranks_entity(tmp_path):
+def test_explicit_link_outranks_entity(tmp_path, monkeypatch):
+    monkeypatch.setattr(semantic, "ENTITY_SLOTS", "reserved")
     ix = make(tmp_path, {"a": A, "b": B, "x": "Unrelated gizmo notes."} | FILL,
               a={"related": ["[[x]]"]})
     hits = by_id(rec(ix, limit=4))  # one reserved linked slot
@@ -115,6 +116,7 @@ def test_compete_takes_no_reserved_slot(tmp_path, monkeypatch):
     spares = {f"s{i}": f"My cousin settled in spring, note {i}." for i in range(6)}
     ix = make(tmp_path, {"a": A + " Cousin settled spring, cousin settled spring.", "b": B}
               | spares | FILL)
+    monkeypatch.setattr(semantic, "ENTITY_SLOTS", "reserved")
     assert "b" in by_id(rec(ix, limit=4))  # reserved: B takes the linked slot
     monkeypatch.setattr(semantic, "ENTITY_SLOTS", "compete")
     assert "b" not in by_id(rec(ix, limit=4))
