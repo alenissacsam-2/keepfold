@@ -1,0 +1,8 @@
+{"kind": "admin#directory#groups", "groups": [
+  {"id": "g-eng", "email": "eng@acme.example"},
+  {"id": "g-plat", "email": "platform@acme.example"},
+  {"id": "g-all", "email": "all@acme.example"},
+  {"id": "g-loopa", "email": "loop-a@acme.example"},
+  {"id": "g-loopb", "email": "loop-b@acme.example"},
+  {"id": "g-empty", "email": "empty@acme.example"}
+]}

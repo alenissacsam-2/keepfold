@@ -1,0 +1,10 @@
+{"g-eng": [{"id": "1001", "type": "USER", "email": "alice@acme.example"},
+           {"id": "g-plat", "type": "GROUP", "email": "platform@acme.example"},
+           {"id": "9999", "type": "USER", "email": "outsider@elsewhere.example"}],
+ "g-plat": [{"id": "1002", "type": "USER"}, {"id": "1003", "type": "USER"},
+            {"id": "g-eng", "type": "GROUP"}],
+ "g-all": [{"id": "g-eng", "type": "GROUP"}, {"id": "g-empty", "type": "GROUP"},
+           {"id": "C01abcd", "type": "CUSTOMER"}, {"id": "7777", "type": "EXTERNAL"}],
+ "g-loopa": [{"id": "g-loopb", "type": "GROUP"}],
+ "g-loopb": [{"id": "g-loopa", "type": "GROUP"}, {"id": "1006", "type": "USER"}],
+ "g-empty": []}

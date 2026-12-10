@@ -1,0 +1,5 @@
+{"kind": "admin#directory#users", "nextPageToken": "page2", "users": [
+  {"id": "1001", "primaryEmail": "alice@acme.example", "suspended": false, "archived": false},
+  {"id": "1002", "primaryEmail": "Bob@Acme.Example", "suspended": false},
+  {"id": "1003", "primaryEmail": "carol@acme.example", "suspended": true}
+]}
