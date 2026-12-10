@@ -717,6 +717,9 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
         rows.append(("WARN", "Old vector files", ", ".join(left),
                      "A program kept an old generation mapped when it was replaced; it goes at "
                      "the next search, or run `keepfold index rebuild --vectors`."))
+    if msg := _ann_status(root):
+        rows.append(("WARN", "Fast vector index", msg,
+                     "Search still works and is exact; only a very large vault is slower."))
     if deep and store.mode == "disk" and file.is_file():
         try:
             ok = store.integrity()
@@ -728,6 +731,14 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
                     if ok else ("FAIL", "Search index integrity", "the index file is damaged",
                                 STORE_FIX))
     return rows
+
+
+def _ann_status(root: Path) -> str:
+    try:
+        from keepfold import ann
+    except ImportError:  # numpy is missing: no vectors
+        return ""
+    return ann.status(root)
 
 
 def check_folds(root: Path) -> tuple[str, str, str, str]:
