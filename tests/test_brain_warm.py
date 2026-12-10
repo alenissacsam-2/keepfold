@@ -19,6 +19,9 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
+# "within RESCAN_S" for any stall of a loaded runner: a 60 s window ran out once on Windows CI
+# (a second core scanned, scans == [1, 1]), and the test then saw the outside page
+WITHIN = 3600.0
 
 
 @pytest.fixture
@@ -42,7 +45,7 @@ def scans(monkeypatch):
 
 
 def test_a_second_core_within_rescan_s_does_not_scan_again(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 60.0)
+    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
     first = Keepfold(vault)
     first.index  # noqa: B018  (a build at a time: two at once would both scan)
     second = Keepfold(vault)
@@ -54,7 +57,7 @@ def test_a_second_core_within_rescan_s_does_not_scan_again(vault, monkeypatch, s
 
 
 def test_a_second_core_scans_once_the_scan_is_older_than_rescan_s(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 60.0)
+    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
     first = Keepfold(vault)
     first.index  # noqa: B018
     outside = note(vault.root, "notes/outside.md", "title: Outside\n", "# Outside\n\nzebraword")
@@ -68,7 +71,7 @@ def test_a_second_core_scans_once_the_scan_is_older_than_rescan_s(vault, monkeyp
 
 
 def test_a_page_another_client_wrote_shows_at_once(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 60.0)
+    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
     writer = Keepfold(vault)
     writer.index  # noqa: B018
     reader = Keepfold(vault)
@@ -80,7 +83,7 @@ def test_a_page_another_client_wrote_shows_at_once(vault, monkeypatch, scans):
 
 
 def test_a_core_settles_its_own_view_without_a_scan(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 60.0)
+    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
     core = Keepfold(vault)
     core.index  # noqa: B018
     calls = []

@@ -39,11 +39,17 @@ def plant(vault, pid=PID, title=TITLE, body=f"Headcount cut {C}", field=f"{C} fi
                                       fields={"payload": {"text": f"saved {title}"}})
 
 
+def _holds(p) -> bool:
+    try:
+        return C.encode() in p.read_bytes()
+    except FileNotFoundError:  # a SQLite -wal or -shm file goes when its last connection closes
+        return False  # (one a collector or another thread closed between the listing and here)
+
+
 def holders(root, skip=("server/exports",)):
     """The files under `root` (but the exports) that hold the canary, as bytes."""
     return [p.relative_to(root).as_posix() for p in sorted(root.rglob("*"))
-            if p.is_file() and not p.relative_to(root).as_posix().startswith(skip)
-            and C.encode() in p.read_bytes()]
+            if p.is_file() and not p.relative_to(root).as_posix().startswith(skip) and _holds(p)]
 
 
 class World:
