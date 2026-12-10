@@ -100,7 +100,7 @@ The settings are in `team.yaml` in the team root. Edit it and restart `serve`. T
 | `zero_egress` | `true` | See above. |
 | `zero_egress_except_connectors` | none | Connector ids allowed to reach their own public host while `zero_egress` is on. See [Connectors](#connectors). |
 | `git` | `false` | Whether the vaults use git. Off, because a forget cannot reach git history. |
-| `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
+| `backup_dir` | empty | Where you keep backups. Used to check that its disk is encrypted (for plain copies), by `backup-shred` to find the backups whose keys it destroys, by the forget receipt to say which backups still hold a page, and by **Status** for the newest backup. |
 | `token_ttl_days` | `90` | How long a new token lives by default. |
 | `session_idle_minutes`, `session_hours` | `30`, `8` | When a web sign-in ends: after this much quiet, or this long in all. |
 | `webhooks` | none | Endpoints that get each audit record, signed, and a daily chain head. See [SIEM push and webhooks](#the-audit-trail-and-exports). |
@@ -534,7 +534,7 @@ ok = verify(secret, request_headers, raw_body_bytes, tolerance_s=300)
 **Exports.** An export is a zip of one space, made with the core's backup code.
 - Any member can export their **own** personal space (**My export**).
 - A steward of a space, or an admin, can export that space. An admin's export is written to the audit trail as an admin export.
-- Exports sit in `server/exports/` for 7 days and are then deleted. They are plain zips, not encrypted: take the file where it should go, then remove it.
+- Exports sit in `server/exports/` for 7 days and are then removed. Once the team has a recovery key (see [Backup and recovery](#backup-and-recovery)) each one is an encrypted `.zip.age` file whose key only this server holds. Before that, they are plain zips, not encrypted: take the file where it should go, then remove it.
 
 On the server machine, the command line does the same with the same rules:
 
@@ -546,7 +546,13 @@ keepfold business export hr --format mem --root /srv/keepfold-team
 
 `--format` is `zip` (the default: the vault as it is), `okf` or `mem`. `okf` and `mem` are for handing a space to another tool or to a reviewer: the pages as Markdown that each have a `type` plus an index.md (`okf`), or a .mem bundle with a manifest, one line a page, the forget list as keyed hashes (never the forgotten text) and a CHECKSUMS file (`mem`). Both are still one zip in `server/exports/`, made after the same role check, and both include private pages, as the zip does. The audit record of an `okf` or `mem` export also names the format.
 
-The first exports the shared space `hr` and also copies the zip to a new file, `hr.zip`. The zip stays in `server/exports/` for its 7 days either way. The second exports a person's personal space. For anyone but its owner, the person must be disabled or removed, and you must give a `--reason`, as on the pages. An admin never exports an active person's personal space. The command prints where the zip is. The audit trail records these as made by `cli`.
+The first exports the shared space `hr` and also copies it to a new file, `hr.zip`, a plain zip even when the one in `server/exports/` is sealed. The export stays in `server/exports/` for its 7 days either way. The second exports a person's personal space. For anyone but its owner, the person must be disabled or removed, and you must give a `--reason`, as on the pages. An admin never exports an active person's personal space. The command prints where the zip is. The audit trail records these as made by `cli`.
+
+**Sealed exports.** With a recovery key, every export in `server/exports/` is sealed: a new key is made for each export and kept in `server/keys/export-keyring.age`, sealed to the recovery key (and to the key service, if `backup_kms` is set). That keyring is a separate file from the backup keyring: the `keyring.age` beside a backup never holds an export key, and a sealed backup leaves `server/keys/` out. `--format okf` and `--format mem` are sealed too.
+
+- **Expiry destroys the key.** When an export is 7 days old the server destroys its key, then removes the folder. A copy of the `.zip.age` that left the folder can no longer be opened after that. If the key cannot be destroyed at that moment, the folder stays and the next run tries again. A copy of `export-keyring.age` made before the expiry still opens the export, for example in a disk snapshot or a sync service's version history.
+- **The downloads are plain.** The **My export** download, a steward's or admin's space export on the pages, and the `--out` copy are plain, unencrypted zips: the server opens its own sealed file to make them. Protect that copy as you would the vault itself. The sealed original is destroyed at expiry; the copy you took is not.
+- **Not included:** passphrase-encrypted exports. A sealed export has no passphrase to hand over, because its key is held by this server alone. If you need a file that someone outside can open with a passphrase, use the core's `keepfold export notes --encrypt` on a person's own notes folder; the server does not offer it.
 
 **Export always works**, in every license state, including after the license has lapsed. See [The license](#the-license).
 
@@ -903,26 +909,84 @@ The license is a legal and practical boundary, not copy protection. Someone coul
 
 ## Backup and recovery
 
-One command copies the whole team root, on the server machine, while the server keeps running:
+Backups of the team root are sealed once you set up a recovery key. A sealed backup is encrypted with the age file format. Do this once, on the server machine:
+
+```
+keepfold business backup-setup
+```
+
+It asks for a passphrase twice (at least 14 characters, at least 6 different ones; add `--passphrase-stdin` to read it from one line of input in a script, and `--root` to name the team root). It then prints the recovery public key and the recovery key, a line that starts `AGE-SECRET-KEY-1`, once. Write the recovery key down and keep it offline.
+
+Where it goes: the private half stays in the server machine's credential store; `server/keys/recovery-identity.age` holds it under your passphrase (a standard age file); the public half is `backup_recovery` in `team.yaml`. A second run refuses, because a new key would orphan every backup made with the old one. If you lose the passphrase and the written recovery key, and the credential store with them, nobody can open your backups, Keepfold included.
+
+Then one command copies the whole team root, on the server machine, while the server keeps running:
 
 ```
 keepfold business backup /mnt/backup/keepfold-2026-12-06 --root /srv/keepfold-team
 ```
 
-The folder must be new or empty, outside the team root, and on an encrypted disk. It is the same check as `serve`, so an unreadable disk counts as not encrypted. `--accept-unencrypted-disk` goes ahead anyway and writes that choice to the audit trail. Use it for a test, not for real work.
+With `backup_recovery` in `team.yaml` the backup is sealed by itself. `--seal` makes it sealed or refuses, if there is no key. `--plain` writes the old plain copy instead.
+
+**What a sealed backup holds.** The folder must be new or empty and outside the team root. It holds only ciphertext, so its disk need not be encrypted:
+
+- `backup-manifest.json`: the size and SHA-256 of each file, and nothing readable but space and user ids.
+- `root.zip.age`: `team.yaml`, the rest of `server/` (including `server/tls/`, the license key and the audit key), and the audit chain, checked before sealing. Left out: `server/keys/`, `server/exports/` and `server/tmp/` (exports carry their own keys), and `connectors/` (a cache that a restore syncs again).
+- `spaces/<space-id>.zip.age`, one for each shared space.
+- `users/<user-id>.zip.age`, one for each person's personal space, sealed under that person's own key.
+
+Next to the backup folder, in the folder that holds it, sit two more files: `keyring.age` (the keys of every backup there, sealed to the recovery key) and a copy of `recovery-identity.age`. Keep both with the backups. Keep the passphrase and the written recovery key somewhere else. The live keyring is `server/keys/backup-keyring.age`; it is written again, and so is `keyring.age`, by every backup and every shred.
+
+Every file in a sealed backup is **shreddable**: it has no key of its own, and its key lives only in the keyring. That is what makes a shred possible (below). Anyone with a sealed file but no key sees file names, sizes, dates and key ids, not pages.
+
+**A plain copy** (`--plain`, or before setup) keeps the old rules: the folder must be on an encrypted disk, the same check as `serve`, so an unreadable disk counts as not encrypted. `--accept-unencrypted-disk` goes ahead anyway and writes that choice to the audit trail. Use it for a test, not for real work. A plain copy holds every space in plain files, and every key.
 
 How the copy stays whole while people work:
 - `team.db` and the search stores inside each vault are copied with SQLite's own online backup, so you never get a half-written database.
 - Each space and personal space is copied while holding its lock, the one every write takes. Its pages and events are from one moment. Different spaces are copied at slightly different moments.
 - The audit trail is copied in one piece, then checked: the command verifies the chain on the copy. If it does not verify, the command says so, keeps no backup and exits with an error.
-- Everything else is copied as it is: `team.yaml`, `server/tls/`, the license key, the audit key and any exports.
-- The copy is built beside its folder and renamed at the end, so a folder that is there is a whole backup.
+- The work is staged in `server/tmp/` on the team root's own disk and removed when the command ends, so no plain copy is left in the backup folder, whatever fails.
+- The copy is built beside its folder and renamed at the end, so a folder that is there is a whole backup. If the rename fails or the command is stopped, the keys it made are shredded and nothing is left.
 
-The command writes a `backup.create` record with counts of files, databases and spaces, never a page or a path. A restore writes a `restore.create` record on the new root with its counts of files, vaults, records and forgets applied again; a dry run writes nothing.
+The command writes a `backup.create` record with counts of files, databases and spaces, never a page or a path. A restore writes a `restore.create` record on the new root with its counts of files, vaults, records and forgets applied again; a dry run writes nothing. The folder's `backup-manifest.json` is checked on restore. Do not edit a backup.
 
-A backup holds every space in plain files, and every key. Keep it on a disk as protected as the server's. A page you forget stays in older backups until you delete them.
+**Bring your own key (BYOK).** You can also seal the keyring to a key that your firm keeps in its own key service. The adapters are Azure Key Vault, Google Cloud KMS, AWS KMS and HashiCorp Vault Transit. Name the key in `team.yaml`; the file holds names and addresses, never a secret:
 
-The copy also holds `backup-manifest.json`: the size and SHA-256 of every file. Do not edit a backup.
+```yaml
+backup_kms:
+  provider: azure        # vault, aws, azure or gcp
+  key: https://contoso-vault.vault.azure.net/keys/keepfold-backup
+```
+
+What `key` is for each provider:
+- `azure`: the key's URL, `https://<vault>.vault.azure.net/keys/<name>`, an RSA key. `authority` and `scope` are optional, for another cloud.
+- `gcp`: `projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>`. `endpoint` and `token_endpoint` are optional, for a private address.
+- `aws`: the key id or ARN. `region` is read from an ARN, or given.
+- `vault`: the Transit key name. `endpoint` is needed (Vault has no default address), and `mount` if it is not `transit`.
+
+The credential for the service sits in the server machine's credential store under the name `kms-<provider>` (for example `kms-azure`): the Vault token as text, AWS keys, an Azure tenant, client id and secret, or the Google service-account file as JSON. Keepfold has no command to put it there yet. It never goes in `team.yaml`.
+
+What the key service does:
+- It wraps the keyring files only: the backup keyring and the export keyring each get a second way in, next to the recovery key. A file of a backup is never wrapped by the service on its own, so a shred (below) stays possible.
+- The service sees a 32-byte key and a context, never a page. Its answers can refuse service. A dead service stops a backup with its reason and leaves nothing behind. The passphrase and the written recovery key still open a backup while the service is down.
+- Hosts and the zero egress rule: each adapter calls only its own service (Azure and Google also call their sign-in host). Under zero egress (the default) a public host is refused and the error names it. Reach the service through a private endpoint (a VPC endpoint, Private Link, Vault on your network), or set `zero_egress: false`.
+- Without Keepfold Business, a core restore of a backup that only the key service opens says so.
+
+**Shred a backup's key.** `keepfold business backup-shred` destroys the keys of the sealed backups made before a date (add `--before 2026-06-01`). It looks in the folder `backup_dir` names in `team.yaml`, and in any folder you add with `--dir`. Both keyring copies change. The files stay on disk, but they can no longer be opened, by Keepfold or by anyone who holds them, wherever they are. A restore of one says "This backup's key was shredded on <date>, so it can no longer be opened."
+
+- **Legal hold blocks it.** If any backup it would reach holds a space that is on [legal hold](#legal-hold), nothing is shredded and nothing changes. The command says which spaces, and a refused `backup.shred` record is written.
+- **Personal spaces are not shredded by date.** A person's key covers all of their backups, so it is shredded when that person is removed, not by `backup-shred`. The command says how many personal-space files still open.
+- **A removed person.** When a person is removed, their key is shredded last, after their export and the deletions. Their personal space in every older sealed backup becomes unreadable, and no backup is rewritten. Their name and email in older copies of `team.db`, and their pages and events in shared spaces, stay in those backups until the backups themselves are shredded or deleted. If the key cannot be shredded at that moment, the removal still goes through and says so; run it again to retry. The code has a way to keep the key for a legal claim (`keep_backup_key`, with a reason of up to 200 characters, recorded by length only), but no page or command offers it yet.
+- **Plain and portable backups.** A plain copy has no key to destroy: the command names it, and you delete the file. Files that do not open under this team's keyring (damaged, forged, or another server's) are named and left alone.
+- **Records.** Each run writes one `backup.shred` record with key ids and counts only.
+
+The claim, exactly: shredding a backup's key makes that backup unreadable. This holds only while no copy of the key survives. Copies can survive in:
+- a copy of `keyring.age` made before the shred, for example on another disk, in a sync service's version history or in a file-system snapshot;
+- an escrow copy in a folder you did not name to the command;
+- anything already opened, such as a restored root or an export someone unpacked.
+
+A shred is not erasure under the GDPR, and no regulator has accepted it as erasure. It does not touch live data: forget and remove person do that.
+
+A page you forget stays in older backups until you shred their keys or delete them. The forget receipt says which of the team's backups are unreadable already and which still hold the page.
 
 ## Restore
 
@@ -934,9 +998,14 @@ keepfold business restore /mnt/backup/keepfold-2026-12-06 /srv/keepfold-team-new
 2. Run the command. Add `--dry-run` first to check the backup and the target and write nothing.
 3. Start the server on the new folder: `keepfold business serve /srv/keepfold-team-new`.
 
+**Opening a sealed backup.** On the same server, the recovery key in its credential store opens it with no prompt. On another machine, give the passphrase or the written recovery key, one line each from standard input: `--passphrase-stdin` reads the passphrase, `--recovery-key-stdin` reads the key (the passphrase first, if you give both). Without either, a terminal asks for the passphrase. Keep `recovery-identity.age` and `keyring.age` beside the backup folder, as they were made. If the key service is set up in `team.yaml`, it opens the keyring too.
+
+**Restoring on a new machine.** The restore works, and the new root gets the keyring and `recovery-identity.age`. It does not put the recovery key into the new machine's credential store, and there is no command for that yet. Until there is, on the restored root `keepfold business backup` stops with `backup_key_missing` ("The recovery key is not in this computer's credential store, so the keyring cannot be opened"), and so do the commands that open the keyring. The restored data is whole; the new sealed backups wait for that command.
+
 What the command does, in order:
-- It checks every file of the backup against the manifest. A backup with a changed, missing or extra file, a link, or no manifest is refused, and nothing is written.
+- It checks every file of the backup against the manifest. A backup with a changed, missing or extra file, a link, or no manifest is refused, and nothing is written. For a sealed backup it also opens each file and checks every block of it before a byte is used, so a changed, cut or reordered file is refused too. The backup is never written to disk as a plain zip: only the new root is.
 - It copies into a folder beside the target and renames it into place at the end, so the target is either whole or absent. It follows no link and writes nothing outside the target.
+- If a removed person's key was shredded, their personal space is skipped, not an error, and the command lists the ids it skipped. If a shared space's key was shredded, the restore stops and says why.
 - It verifies the audit chain on the copy. If the chain does not verify, nothing is restored.
 - It applies the forget list again to every space and personal space, so a page you forgot after the backup does not come back. Forgets made after the backup come from the old root when you pass it as `--root /srv/keepfold-team`, and otherwise from this machine's own record of them. If a forget cannot be applied (its key is not on this machine), the restore stops and says so.
 - The search indexes and vectors are not restored. They are rebuilt the first time they are used.
@@ -954,8 +1023,10 @@ The admin page **Status** (read only) shows: the time and size of the newest bac
 - Connectors other than GitHub.
 - Sending the audit trail to a SIEM.
 - Two-steward approval, and per-app policy set by the admin.
-- Passphrase-encrypted exports and backups, and a QR code for the authenticator.
-- Encryption by Keepfold itself. It relies on the operating system's full-disk encryption.
+- Passphrase-encrypted exports from the server, and a QR code for the authenticator. A server export is sealed with a key only the server holds, and its downloads are plain zips.
+- A command to put the recovery key into a new machine's credential store after a restore, and one to put the key service credential there. Neither exists yet.
+- Keeping a removed person's backup key for a legal claim from a page or a command. The code can; nothing offers it.
+- Disk encryption by Keepfold itself. The live team root relies on the operating system's full-disk encryption. Only backups and exports are sealed by Keepfold.
 - Deleting a space. The pages also cannot export a disabled person's personal space: `keepfold business export` does that one.
 - Running on a real Mac or Linux server has not been tried yet.
 
@@ -982,6 +1053,8 @@ While a space is held:
 - The scheduled `//forget` sweep skips it.
 - A forget of a page in it is refused with "This space is on legal hold; an admin must lift the hold first." The refusal is audited as a `forget.page` record with result `refused`, and nothing is changed in any space.
 - Removing a person still removes their account and erases their data everywhere else, but their open proposals in a held space are kept. The `forget.user` record says how many were kept. This is the exemption for legal claims in Article 17(3)(e) of the GDPR.
+
+- A shred of backup keys that would reach a backup holding the space is refused, and nothing changes. See [Backup and recovery](#backup-and-recovery). Removing a person still shreds their personal-space key, because a personal space cannot be held.
 
 Lifting the hold does not delete anything by itself. Retention and the sweep take up the space again at their next run.
 

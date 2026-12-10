@@ -164,12 +164,40 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold eval` | How well search and the study forecasts are doing |
 | `keepfold chat eval` | The Chat test: 60 questions on a made-up notes folder, scored in code ([below](#the-chat-test)) |
 | `keepfold eval agent` | The agent test: does each AI app get the right lines about you ([below](#the-agent-test)) |
-| `keepfold backup` | Zips the whole notes folder, private browsing and its stored visit history included (not chat history; see [PRIVACY.md](PRIVACY.md#your-data)), into `~/.keepfold/backups/<vault id>`, outside the notes folder (or `--to <folder>`, or `backup.folder` in config.yaml). It keeps the newest 10; Update in the app makes its own before installing, unless one is under a day old, and keeps the newest 3 of those. Keep the zips as private as the notes folder |
-| `keepfold restore <zip> [folder]` | Unpacks a backup into a new or empty folder, never over a notes folder; the restored notes folder gets its own id. To use it instead of your notes folder, run `keepfold init <folder> --default` |
+| `keepfold backup` | Zips the whole notes folder, private browsing and its stored visit history included (not chat history; see [PRIVACY.md](PRIVACY.md#your-data)), into `~/.keepfold/backups/<vault id>`, outside the notes folder (or `--to <folder>`, or `backup.folder` in config.yaml). It keeps the newest 10; Update in the app makes its own before installing, unless one is under a day old, and keeps the newest 3 of those. Until you run `keepfold backup setup` these are plain zips: anyone who has the file can read everything in it. After setup every backup is encrypted ([below](#encrypted-backups-restore-and-shred)). Keep the files as private as the notes folder |
+| `keepfold restore <zip> [folder]` | Unpacks a backup (a plain `.zip`, or an encrypted `.zip.age`) into a new or empty folder, never over a notes folder; the restored notes folder gets its own id. An encrypted one opens with this computer's recovery key, or asks for your passphrase or the written recovery key. To use it instead of your notes folder, run `keepfold init <folder> --default` |
+| `keepfold backup setup` / `check` / `rekey` / `shred --before <date>` | Make the recovery key and encrypt every backup from then on / prove your passphrase still opens it / change the passphrase / make old backups unreadable ([below](#encrypted-backups-restore-and-shred)) |
 | `keepfold exclude add <folder>` | Turns Keepfold off in a folder (e.g. a work repo) |
 | `keepfold kill` | Emergency stop for anything that acts as you |
 
 `keepfold --help` lists everything.
+
+### Encrypted backups, restore and shred
+
+A backup zip holds everything in your notes folder, private browsing included. Until you set up encryption it is a plain zip, and `keepfold doctor` warns "backups are not encrypted".
+
+**Set up.** `keepfold backup setup` asks for a passphrase twice (at least 14 characters, at least 6 different ones, typed at a prompt or with `--passphrase-stdin`, never in an argument). It then prints your recovery key, a line that starts `AGE-SECRET-KEY-1`, once. Write it down and keep it away from this computer. From then on every backup is a `.zip.age` file, the automatic ones made before an update or a migration too, with no prompt at backup time. Old plain zips stay as they are; delete them yourself if they should not exist. If a backup cannot be encrypted, for example because `recovery-identity.age` is missing from the backup folder, no backup is made, and it never falls back to a plain zip.
+
+**If you lose everything.** If you lose the passphrase, lose this computer and did not write down the recovery key, nobody can open your backups, Keepfold included. `keepfold backup check` proves the passphrase still opens your recovery key without restoring anything, and `keepfold doctor` shows how many days ago you last ran it.
+
+**Open one.** On this computer, `keepfold restore FILE` needs no prompt. On another computer give it the passphrase or the written recovery key, and keep `recovery-identity.age` beside the file if you use the passphrase. Without Keepfold, a portable backup opens with `age -d -i recovery-identity.age FILE` (it asks for the passphrase) and gives back the plain zip, which `keepfold restore` also takes. A file that was changed, cut short or damaged is refused before anything is unpacked, and the restore goes into a new folder as always. The forget list is applied again, so a page you forgot before the backup stays gone, and the keys it needs travel inside the encrypted backup.
+
+**Change the passphrase.** `keepfold backup rekey` asks for the old and the new one and rewrites the header of each portable backup of this notes folder; the data is copied unchanged. A copy you made earlier, on a stick or in a cloud folder, still opens with the old passphrase.
+
+**Shreddable backups, and shred.** Backups are portable by default: each carries its own key, sealed with your passphrase, so it opens anywhere. If you keep other people's data in your notes, set `backup.shreddable: true` in config.yaml. A shreddable backup has no key of its own. Its key lives only in a key file, `~/.keepfold/keys/backup-keyring.age`, with a copy `keyring.age` beside your backups. To restore one on another computer you need the backup file, `keyring.age` and the passphrase (or the written recovery key); without `keyring.age` it says so and stays closed. Only Keepfold reads `keyring.age`, so `age` alone cannot open a shreddable backup.
+
+`keepfold backup shred --before 2026-06-01` destroys the keys of the shreddable backups made before that date, in both copies. The files stay on disk, but they can no longer be opened by Keepfold or by anyone who holds them, wherever they are. Backups carrying their own key cannot be shredded: the command names them and you delete the file. Plain zips are named too.
+
+What a shred does not do:
+- It does not touch your live notes. `keepfold forget` does that.
+- It is not erasure in the sense of the GDPR, and no regulator has accepted it as erasure.
+- It holds only while no copy of the key survives. A copy of `keyring.age` made before the shred, for example on another disk, in a sync service's version history or in a file-system snapshot, still opens those backups. So does a backup made in portable mode, and anything already opened, such as a restored folder.
+
+**Restoring on a new computer.** The restore itself works (above). It does not put your recovery key into the new computer's credential store, and there is no command for that yet. Until there is, the new computer keeps making plain zips, because it does not know it was set up, and `keepfold backup setup` refuses while the backup folder holds a `recovery-identity.age`. The way that works today is to point `backup.folder` in config.yaml at a new, empty folder and run `keepfold backup setup` there. That makes a new recovery key and a new passphrase. Backups made before still open with their old passphrase or written key.
+
+**Encrypted exports.** `keepfold export notes <file> --encrypt` writes one `.zip.age` file under a passphrase you choose, and `keepfold export open FILE FOLDER` unpacks it. It is a separate passphrase from the backup one. Not included: the keys that apply your forgets (an export carries none), and private pages and forgotten text, unless you add `--include-private` in a real terminal. The passphrase is the only way in: lose it and the export cannot be opened.
+
+An age file does not say who wrote it. Anyone who knows your recovery public key (it is in config.yaml) can make a file that opens with it, which is why a restore always goes into a new folder.
 
 ### The security self-test
 
