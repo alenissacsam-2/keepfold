@@ -569,8 +569,8 @@ Someone removed at the source loses access in Keepfold within an hour, sooner wh
 | `teams` | Threads of team channels (never chats) | Entra app certificate key | `login.microsoftonline.com`, `graph.microsoft.com` |
 | `outlook` | Inbox and Sent Items of the listed mailboxes | Entra app certificate key | `login.microsoftonline.com`, `graph.microsoft.com` |
 | `gmail` | Threads of the listed mailboxes | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `gmail.googleapis.com` |
-| `confluence` | Current pages of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth` + `.atlassian.com` |
-| `jira` | Issues of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth` + `.atlassian.com` |
+| `confluence` | Current pages of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
+| `jira` | Issues of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
 
 ### Setting one up
 
@@ -710,7 +710,7 @@ It mirrors the document libraries of the sites an admin lists, read as an Entra 
 
 It mirrors the files of the shared drives an admin lists, read through a service account with domain-wide delegation. My Drive is not mirrored.
 
-**Upstream.** In Google Cloud, create a service account and a key for it. In the Google Workspace admin console, a super admin authorizes the service account's client id for domain-wide delegation with these scopes: `drive.readonly` and four Directory scopes written `admin.directory.<resource>.readonly`, where `<resource>` is `user`, `group`, `domain` or `group` + `.member`. All are read-only. Delegation can take up to 24 hours to apply. The delegated user (`admin` below) must be a Manager of every listed shared drive, so that the permission lists are whole, and must hold read-only Directory roles. The credential is the service account's private key in PEM form (the `private_key` value of the key file, not the whole JSON file).
+**Upstream.** In Google Cloud, create a service account and a key for it. In the Google Workspace admin console, a super admin authorizes the service account's client id for domain-wide delegation with these scopes: `drive.readonly` and four Directory scopes: `admin.directory.user.readonly`, `admin.directory.group.readonly`, `admin.directory.domain.readonly` and `admin.directory.group.member.readonly`. All are read-only. Delegation can take up to 24 hours to apply. The delegated user (`admin` below) must be a Manager of every listed shared drive, so that the permission lists are whole, and must hold read-only Directory roles. The credential is the service account's private key in PEM form (the `private_key` value of the key file, not the whole JSON file).
 
 **Config.** `client_email` (the service account's address, ending `.gserviceaccount.com`), `key_id`, `admin` and `drives` (1 to 50 shared drive ids) are required. `customer` (default `my_customer`) and `max_files` (1 to 5000, default 5000) are optional.
 
@@ -813,7 +813,7 @@ It mirrors one Confluence Cloud site's current pages, under the page restriction
 
 **Removing someone.** A restriction change does not change a page's modified time, so the ACL pass re-reads every page, and a restriction added upstream hides the page at the next pass. The space's readers and each ancestor's restriction are cached for 5 minutes, so at the default settings the next pass sees a revocation. A group change re-expands within `stale_after_minutes`. A page that moves takes the readers of its new place. A trashed page leaves at the next changes pass; a purged page, at the hourly reconcile. A failing page fails its scope only, and the last list stands until `stale_after_minutes`.
 
-**Hosts.** `api.atlassian.com` and `auth` + `.atlassian.com` (the token host).
+**Hosts.** `api.atlassian.com` and `auth.atlassian.com` (the token host).
 
 **Limits.** The ACL pass costs about 3 requests a page plus one per restricted node, so on a site near 5000 pages raise `acl_every_minutes`. Email mapping reads the organization's managed accounts only, and only with `org_id` and `org_api_key`.
 
@@ -835,7 +835,7 @@ It mirrors one Jira Cloud site's issues, under the browse rules of each project'
 
 **Removing someone.** A person removed from a group loses read at the next refresh of the group's member list. A scheme change shows at the next ACL pass. A failing project keeps its last list until `stale_after_minutes`, then hides. A moved issue takes the readers of its new project. There is no deletion feed: a deleted issue is removed by the hourly reconcile.
 
-**Hosts.** `api.atlassian.com` and `auth` + `.atlassian.com` (the token host).
+**Hosts.** `api.atlassian.com` and `auth.atlassian.com` (the token host).
 
 **Limits.** The field names were read from the published API shapes and have not been checked against a live site. Email mapping needs `org_id` and `org_api_key`, as for Confluence.
 

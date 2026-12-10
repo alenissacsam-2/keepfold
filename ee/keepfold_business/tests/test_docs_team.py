@@ -96,7 +96,8 @@ def test_the_page_no_longer_says_the_operator_commands_are_missing():
 
 def test_audit_actions_it_names_exist():
     prefixes = {a.split(".")[0] for a in audit.ACTIONS}
-    words = re.findall(r"([a-z]+[.][a-z]+)", TEXT)
+    # whole tokens only: a host (auth.atlassian.com) or scope part is not an action name
+    words = re.findall(r"(?<![\w.])([a-z]+[.][a-z]+)(?!\w|[.]\w)", TEXT)
     named = {n for n in words if n.split(".")[0] in prefixes and n != "audit.jsonl"}
     assert {"retention.pass", "token.create", "backup.create"} <= named
     assert named <= audit.ACTIONS, named - audit.ACTIONS
