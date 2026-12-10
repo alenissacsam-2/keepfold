@@ -188,12 +188,19 @@ def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
     p.write_text(json.dumps(DAYS), encoding="utf-8")
     srv, app, _ = server.start(root, idle=False, echo=lambda s: None)
     try:
-        end = time.monotonic() + 120  # a loaded Windows CI runner took longer than 30 s once
-        while app.jobs.running() and time.monotonic() < end:
+        t0 = time.monotonic()
+        while app.jobs.running() and time.monotonic() - t0 < 120:
             time.sleep(0.05)
-        assert not app.jobs.running(), "the upgrade job was still running after 120 s"
+        assert not app.jobs.running(), (
+            f"the upgrade job is still running after {time.monotonic() - t0:.0f} s (slow runner, "
+            f"not a failed step): {app.jobs.view()}")
         assert app.jobs.cur is not None and app.jobs.cur.name == "Upgrading the notes"
-        assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).is_file()
+        failed = vault_format.state(root).stamp.get("migrating")
+        assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).is_file(), (
+            f"the job ended after {time.monotonic() - t0:.1f} s but {sites.DAYS} was not renamed: "
+            f"job {app.jobs.view()}; lines {app.jobs.cur.lines}; stamp marker {failed}; "
+            "the cause is in the job lines or the stamp marker: a stopped step (vault.move or vault.remove hit a file another program "
+            "holds open), or the vault lock was busy past ensure's 5 s wait")
         assert sites.load_days(Vault(root))[0] == DAYS
     finally:
         app.stop.set()
@@ -255,7 +262,10 @@ def test_background_embedding_uses_a_capped_model_at_low_priority(home, monkeypa
     if k:
         assert got["prio"] == -1 and k.GetThreadPriority(k.GetCurrentThread()) == before
     # neither copy keeps onnxruntime's CPU arena: it would hold the largest batch's peak
-    assert arenas == [False, False]
+    assert arenas == [False, False], (
+        f"a model was loaded with the CPU arena on; semantic.ARENA is {semantic.ARENA} "
+        "(`keepfold model build` sets it True for its own process: a test that ran it in this "
+        "worker without restoring it leaks it here)")
 
 
 class Counted:
