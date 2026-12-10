@@ -172,7 +172,7 @@ class FakeJira:
             assert "project = " in jql, jql
         if m := re.search(r"project = (\d+)", jql):
             rows = [i for i in rows if i["project"] == m[1]]
-        rows.sort(key=lambda i: (when(i["updated"]), int(i["id"])))
+        rows.sort(key=lambda i: (when(i["updated"]), int(i["id"])), reverse="DESC" in jql)
         tok = b.get("nextPageToken", "")
         if tok and self.bad_tokens:
             return 400, {}, b'{"errorMessages": ["bad token"]}'
@@ -435,12 +435,12 @@ def test_identities_are_the_active_managed_accounts_and_none_without_the_org_key
 def test_the_first_round_lists_the_mirrorable_issues_and_deletes_the_secured_ones(jr):
     c, fake, h, _ = jr
     got, cursor, n = round_(c, h)
-    assert [ch.key for ch in got] == [I[n] for n in (301, 302, 303, 304, 305, 306, 307)]
+    assert [ch.key for ch in got] == [I[n] for n in range(307, 300, -1)]  # newest first
     assert {ch.key for ch in got if ch.deleted} == {I[303], I[306]}  # a level; no `security` field
     scopes = {ch.key: ch.scope for ch in got}
     assert scopes[I[301]] == "project:10000" and scopes[I[304]] == "project:10001"
     assert n == 3 and 'updated >= "1990-01-01 00:00"' in fake.jql[0]  # a bounded first query
-    assert all(j.endswith("ORDER BY updated ASC") for j in fake.jql)
+    assert all(j.endswith("ORDER BY updated DESC") for j in fake.jql)
     assert json.loads(cursor) == {"m": "", "s": stamp_of("17:10"), "t": ""}
 
 
@@ -450,20 +450,49 @@ def test_the_next_round_is_bounded_by_a_relative_time_never_a_zone(jr):
     fake.jql.clear()
     got, cursor2, n = round_(c, h, cursor)
     # newest 17:10 +0530 = 11:40Z, now 12:00Z: 20 minutes late, plus the 10 minute overlap
-    assert set(fake.jql) == {"updated >= -30m ORDER BY updated ASC"}  # the same on every page
+    assert set(fake.jql) == {"updated >= -30m ORDER BY updated DESC"}  # the same on every page
     assert {ch.key for ch in got} == {I[k] for k in range(301, 308)}  # the overlap re-reads
     assert cursor2 == cursor and n == 3
+
+
+def test_a_round_keeps_its_query_while_the_clock_moves_between_pages(jr):
+    c, fake, h, clock = jr
+    _, cursor, _ = round_(c, h)
+    fake.jql.clear()
+    _, cur, more = c.changes(h, cursor, 50)
+    assert more and json.loads(cur)["b"] == "-30m"
+    clock.advance(minutes=3)  # a page token belongs to its query: the bound must not move
+    got, cur, more = c.changes(h, cur, 50)
+    assert set(fake.jql) == {"updated >= -30m ORDER BY updated DESC"}
+    # this fake's token is an offset and the window's far end slid 3 minutes: newest first, the
+    # rows that dropped off are the oldest, inside the overlap the last round read; none is skipped
+    assert not more and "b" not in json.loads(cur) and got  # the next round gets a fresh bound
+    assert json.loads(cur)["s"] == json.loads(cursor)["s"]
+
+
+def test_an_issue_edited_mid_round_is_never_skipped(jr):
+    c, fake, h, clock = jr
+    got, cursor, _ = c.changes(h, None, 50)  # page 1 of the first round, newest first
+    first = {ch.key for ch in got}
+    unread = [i for i in fake.issues.values() if I[int(i["id"])] not in first]
+    edited = min(unread, key=lambda i: when(i["updated"]))
+    edited["updated"] = stamp_of("17:30")  # an unread issue edited while the round pages
+    rest, cursor, _ = round_(c, h, cursor)
+    nxt, _, _ = round_(c, h, cursor)
+    this = first | {ch.key for ch in rest}
+    assert this >= {I[int(i["id"])] for i in unread} - {I[int(edited["id"])]}  # none skipped
+    assert I[int(edited["id"])] in {ch.key for ch in nxt}  # the edit itself: next round at most
 
 
 def test_the_relative_bound_is_exact_for_a_positive_offset_three_hours_later(jr):
     c, fake, h, clock = jr
     clock.advance(hours=3)  # 15:00Z; the newest time written in +0530 is 11:40Z: 200 minutes
     c.changes(h, json.dumps({"s": stamp_of("17:10"), "m": "", "t": ""}), 50)
-    assert fake.jql[-1] == "updated >= -210m ORDER BY updated ASC"
+    assert fake.jql[-1] == "updated >= -210m ORDER BY updated DESC"
     c.changes(h, json.dumps({"s": "2026-12-08T17:10:30.000+0530", "m": "", "t": ""}), 50)
-    assert fake.jql[-1] == "updated >= -210m ORDER BY updated ASC"  # 199.5 rounds up to 200
+    assert fake.jql[-1] == "updated >= -210m ORDER BY updated DESC"  # 199.5 rounds up to 200
     c.changes(h, json.dumps({"s": "2026-12-08T17:09:30.000+0530", "m": "", "t": ""}), 50)
-    assert fake.jql[-1] == "updated >= -211m ORDER BY updated ASC"  # 200.5 rounds up to 201
+    assert fake.jql[-1] == "updated >= -211m ORDER BY updated DESC"  # 200.5 rounds up to 201
 
 
 def test_the_relative_bound_reads_a_negative_or_zero_offset_by_its_instant(jr):
@@ -471,10 +500,10 @@ def test_the_relative_bound_reads_a_negative_or_zero_offset_by_its_instant(jr):
     # 03:40 -0800 is 11:40Z; 11:40 +0000 is the same instant: the same 20 + 10 minutes
     for s in ("2026-12-08T03:40:00.000-0800", "2026-12-08T11:40:00.000+0000"):
         c.changes(h, json.dumps({"s": s, "m": "", "t": ""}), 50)
-        assert fake.jql[-1] == "updated >= -30m ORDER BY updated ASC"
+        assert fake.jql[-1] == "updated >= -30m ORDER BY updated DESC"
     # a newest time ahead of this clock (skew) never gives a bound under the overlap
     c.changes(h, json.dumps({"s": "2026-12-08T19:00:00.000+0530", "m": "", "t": ""}), 50)
-    assert fake.jql[-1] == f"updated >= -{conn_jira.OVERLAP_MIN}m ORDER BY updated ASC"
+    assert fake.jql[-1] == f"updated >= -{conn_jira.OVERLAP_MIN}m ORDER BY updated DESC"
     assert not any('"' in j.split("ORDER")[0] for j in fake.jql)  # no absolute date, no zone
 
 

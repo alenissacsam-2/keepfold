@@ -32,13 +32,17 @@ shape skips it. `changes` turns such an issue into a deletion, and so does `keys
 listing leaves it out), so a level added later, which has no signal of its own, goes at the next
 pass. The reconcile default is hourly (X6).
 
-Sync: `changes` is `POST /search/jql` with `updated >= -<N>m ORDER BY updated ASC`, paged by
+Sync: `changes` is `POST /search/jql` with `updated >= -<N>m ORDER BY updated DESC`, paged by
 `nextPageToken`. JQL reads an absolute time in the account's profile time zone, which Jira's own
 written offset need not match, so the bound is RELATIVE and no zone is ever named: N is the
 minutes from the newest `updated` seen (the cursor keeps it as Jira wrote it, with its offset) to
 now on the job clock, rounded up, plus a 10 minute overlap that also absorbs a clock skew between
 this server and Jira. Only the first round, which has no newest time, uses an absolute date far in
-the past. A page token Jira refuses (a 400) restarts the round from its start. There is no
+the past. A round keeps its query text while it pages (a token belongs to its query), so the
+relative window's far end slides later as the round runs; newest first means that end, inside
+the overlap the last round read, is where rows drop off, and an issue edited mid-round moves to
+the front (read twice, or next round), never past an unread row. A page token Jira refuses (a
+400) restarts the round from its start. There is no
 deletion feed: `keys` lists the ids of one project (`fields=id,security`, 1000 a page) and a
 vanished id is deleted by the reconcile. An issue moved to another project is a `Change` with the
 new scope.
@@ -98,6 +102,7 @@ KEY_RE = re.compile(r"issue:([0-9]{1,18})")
 ID_RE = re.compile(r"[0-9]{1,18}")
 ISSUE_KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,254}-[0-9]{1,18}")
 TOKEN_RE = re.compile(r"[\x21-\x7e]{1,2000}")
+BOUND_RE = re.compile(r"-\d{1,9}m")  # a round's pinned relative bound
 OWN = {"cloud_id", "org_id", "site"}
 BLOCKS = {"paragraph", "heading", "blockquote", "codeBlock", "bulletList", "orderedList",
           "listItem", "table", "tableRow", "rule", "panel", "expand", "taskList", "taskItem",
@@ -216,7 +221,13 @@ def _cursor(raw) -> dict:
     def s(k, ok):
         return d[k] if isinstance(d.get(k), str) and ok(d[k]) else ""
     return {"s": s("s", lambda v: _t(v) is not None), "m": s("m", lambda v: _t(v) is not None),
-            "t": s("t", TOKEN_RE.fullmatch)}
+            "t": s("t", TOKEN_RE.fullmatch), "b": s("b", BOUND_RE.fullmatch)}
+
+
+def _dump(st: dict) -> str:
+    """The cursor as JSON; an unset pinned bound is left out."""
+    return json.dumps({k: v for k, v in st.items() if k != "b" or v}, separators=(",", ":"),
+                      sort_keys=True)
 
 
 # ---- the connector -----------------------------------------------------------------------------
@@ -373,23 +384,27 @@ class Jira(Atlassian):
 
     def changes(self, http, cursor: str | None, limit: int):
         """One page of the round per call. The cursor: `s` the newest `updated` of the last whole
-        round (as Jira wrote it), `m` the newest of this round, `t` the next page token."""
+        round (as Jira wrote it), `m` the newest of this round, `t` the next page token, `b` the
+        round's relative bound, kept while it pages (a token belongs to its query)."""
         self._texts.clear()
         st = _cursor(cursor)
         since = _t(st["s"])
-        if since is None:
+        if st["t"] and st["b"]:
+            bound = st["b"]  # a round pages with the JQL it began with: the token is the query's
+        elif since is None:
             bound = f'"{FIRST}"'
         else:  # relative: no time zone is named, so none can be wrong
             late = (_now(http) - since.astimezone(UTC)).total_seconds()
             bound = f"-{max(0, math.ceil(late / 60)) + OVERLAP_MIN}m"
-        jql = f"updated >= {bound} ORDER BY updated ASC"
+        st["b"] = bound if BOUND_RE.fullmatch(bound) else ""
+        jql = f"updated >= {bound} ORDER BY updated DESC"  # newest first: see the docstring
         try:
             rows, token = self._search(http, jql, FIELDS, max(1, min(limit, PER)), st["t"])
         except Denied as e:
             if e.reason != "rejected" or not st["t"]:
                 raise
-            st["t"] = ""  # a refused page token: the round starts again (changes are upserts)
-            return [], json.dumps(st, separators=(",", ":"), sort_keys=True), True
+            st["t"] = st["b"] = ""  # a refused page token: the round starts again (upserts)
+            return [], _dump(st), True
         out: list[conn.Change] = []
         newest = _t(st["m"])
         for r in rows:
@@ -411,8 +426,8 @@ class Jira(Atlassian):
         if token:
             st["t"] = token
         else:  # the round is whole: its newest time is the next round's `since`
-            st = {"s": st["m"] or st["s"], "m": "", "t": ""}
-        return out, json.dumps(st, separators=(",", ":"), sort_keys=True), bool(token)
+            st = {"s": st["m"] or st["s"], "m": "", "t": "", "b": ""}
+        return out, _dump(st), bool(token)
 
     # -- one item
 
