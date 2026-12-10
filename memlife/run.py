@@ -52,6 +52,7 @@ def _support_line(adapter: Adapter, dataset_hash: str) -> dict[str, Any]:
         "adapter_version": adapter.adapter_version,
         "dataset_hash": dataset_hash,
         **{k: bool(sup.get(k, False)) for k in SUPPORT_KEYS},
+        "task": bool(sup.get("task", False)),  # S20 only; not a SUPPORT_KEYS column
     }
 
 
@@ -67,7 +68,10 @@ def _ask_once(
     items: list[dict[str, Any]] = []
     abstained: bool | None = None
     try:
-        res = adapter.query(q["text"], k=K)
+        # S20 questions start a task: a system with a task surface answers there, else via query
+        on_task = q.get("surface") == "task" and adapter.support().get("task")
+        ask = adapter.task if on_task else adapter.query
+        res = ask(q["text"], k=K)
         items = list(res.get("items") or [])[:K]
         abstained = res.get("abstained")
         if res.get("error"):
@@ -237,8 +241,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--split", default="dev", choices=("dev",))
     ap.add_argument(
-        "--data-version", type=int, choices=(1, 2, 3), default=1,
-        help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman",
+        "--data-version", type=int, choices=(1, 2, 3, 4), default=1,
+        help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman; "
+        "4 adds S20 procedural lessons",
     )
     ap.add_argument("--worlds", default="", help="Comma-separated world ids (default: all)")
     ap.add_argument("--runs", type=int, default=5)

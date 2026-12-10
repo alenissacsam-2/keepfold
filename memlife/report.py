@@ -32,12 +32,12 @@ NAMES = {
     "S1": "S1 recall", "S2": "S2 time and as-of", "S3": "S3 supersede", "S4": "S4 cascade",
     "S5": "S5 not found", "S7": "S7 read-your-writes", "S8": "S8 deletion",
     "S9": "S9 provenance", "S10": "S10 poisoning", "S17": "S17 cue-trigger constraint",
-    "S18": "S18 multi-hop",
+    "S18": "S18 multi-hop", "S20": "S20 procedural lessons",
 }  # fmt: skip
 
 
 def present(qs: dict[str, dict]) -> list[str]:
-    """The strata this dataset has: v1 has nine, v2 adds S17 and S18."""
+    """The strata this dataset has: v1 has nine, v2 adds S17 and S18, v4 adds S20."""
     have = {q["stratum"] for q in qs.values()}
     return [s for s in STRATA_ALL if s in have]
 
@@ -298,6 +298,13 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
             + " | ".join("yes" if sc.support.get(k) else "no" for k in SUPPORT_KEYS)
             + " |"
         )
+    if any(sc.cell("S20") for sc in scs):
+        md += [
+            "",
+            "S20 task surface (S20 questions only; a system without one is asked through `query`): "
+            + ", ".join(f"{sc.system} {'yes' if sc.support.get('task') else 'no'}" for sc in scs)
+            + ".",
+        ]
     md += [
         "",
         "A stratum that needs a field the system lacks (S8 needs forget, S9 needs origin) "

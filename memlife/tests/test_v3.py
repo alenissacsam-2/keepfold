@@ -88,7 +88,7 @@ def test_v3_dev_is_current_deterministic_and_pinned(v3):
     assert m["generator_version"] == 3 and m["seed"] == gen.DEV_SEED
     assert m["dataset_hash"] == V3_DEV_HASH
     with pytest.raises(ValueError):
-        gen.generate("x", 1, version=4)
+        gen.generate("x", 1, version=5)
 
 
 # ---- the templates -----------------------------------------------------------------------------

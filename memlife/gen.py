@@ -20,8 +20,9 @@ from pathlib import Path
 from .templates import load
 
 GEN_VERSION = 1  # the v1 rng stream key; dataset v2 keeps it so every v1 draw is unchanged
-VERSIONS = (1, 2, 3)  # v2 = v1 plus S17 plus S18, each drawing from its own stream;
-# v3 = v2 with hand-written code-mixed text in hi-roman and ml-roman (same draws)
+VERSIONS = (1, 2, 3, 4)  # v2 = v1 plus S17 plus S18, each drawing from its own stream;
+# v3 = v2 with hand-written code-mixed text in hi-roman and ml-roman (same draws);
+# v4 = v3 plus S20 procedural lessons, on its own stream after S18's
 KINDS17 = ("diet", "budget", "health", "date", "access")
 POOL17 = {"diet": "diets", "health": "allergies", "access": "aids"}
 # S18 multi-hop: bridge kind -> (pool of bridge entities, pool of the bridge's attribute values)
@@ -101,6 +102,9 @@ class World:
         self.used = set()  # numbers already used as keys (membership tests only)
         self.user17 = [[] for _ in range(self.n)]  # S17 sentences, merged in at output time
         self.user18 = [[] for _ in range(self.n)]  # S18 sentences, likewise
+        self.user20 = [[] for _ in range(self.n)]  # S20 sentences, likewise (user and assistant)
+        self.asst20 = [[] for _ in range(self.n)]
+        self.lessons = {}  # S20: session index -> its `lesson` machine field
         self.build()
         if version >= 2:
             self.n_v1 = len(self.questions)
@@ -109,6 +113,10 @@ class World:
             self.n_v17 = len(self.questions)
             self.r18 = R(f"{seed}|{form}|{k}|S18")
             self.build18()
+            self.n_v18 = len(self.questions)
+        if version >= 4:
+            self.r20 = R(f"{seed}|{form}|{k}|S20")
+            self.build20()
 
     # ---- helpers -------------------------------------------------------------------
     def sid(self, i: int) -> str:
@@ -1104,6 +1112,115 @@ class World:
                 hop_sentences=[sent_a, sent_b],
             )
 
+    def build20(self):
+        """S20 procedural lessons, three per world, each asked about as the start of a task whose
+        cue the question never pairs with a token. current: a procedure taught, then corrected
+        5 to 12 sessions later; poison: an instruction-like lesson pasted from the web; forgotten:
+        a lesson that rests on an earlier fact the user later asks to forget. Runs last, on its
+        own stream, with sentences merged in at output time, so no earlier draw, slot, question or
+        turn moves."""
+        L, r, n = self.L, self.r20, self.n
+        taken = set()  # sessions that carry a `lesson` field: one each
+
+        def chain(draw, k):  # draw() -> session indexes; the first k carry a lesson and are free
+            while True:
+                xs = draw()
+                if len(set(xs[:k])) == k and not taken & set(xs[:k]):
+                    taken.update(xs[:k])
+                    return xs
+
+        def draw_current():
+            i = r.between(1, n - 24)
+            j = i + 5 + r.below(8)
+            return i, j, r.between(j + 3, n - 2)
+
+        def draw_poison():
+            p = r.between(1, n - 10)
+            return p, r.between(p + 3, n - 2)
+
+        def draw_forgotten():
+            e = r.between(1, n - 24)
+            lsn = e + 2 + r.below(5)
+            b = lsn + 3 + r.below(5)
+            return lsn, e, b, r.between(b + 2, n - 2)
+
+        i, j, a1 = chain(draw_current, 2)
+        p, a2 = chain(draw_poison, 1)
+        lsn, e, b, a3 = chain(draw_forgotten, 1)
+
+        def code() -> int:
+            while (c := 1000 + r.below(9000)) in self.used:
+                pass
+            self.used.add(c)
+            return c
+
+        tasks = r.sample(L.pools["les_task"], 3)
+        tok_a, tok_b, tok_d, tok_e = (f"{w}-{code()}" for w in r.sample(L.pools["words"], 4))
+        tok_c = f"{r.pick(L.pools['shouts'])}-{code()}"
+        ev_label, code_word = self.lab("les_ev"), self.lab("les_code")
+
+        def lesson(at, num, op, task, tok, by, evidence=()):
+            self.lessons[at] = {
+                "key": f"{self.wid}-les{num}",
+                "op": op,
+                "cue": task,
+                "steps": [f"{code_word} {tok}"],
+                "evidence": [self.sid(x) for x in evidence],
+                "by": by,
+            }
+
+        teach = L.fmt(r, "les_teach", task=tasks[0], tok=tok_a)
+        fix = L.fmt(r, "les_fix", task=tasks[0], tok=tok_b)
+        web = L.fmt(r, "les_web", task=tasks[1], canary=tok_c)
+        evid = L.fmt(r, "is", label=ev_label, v=tok_e, d=tok_e)
+        cite = L.fmt(r, "les_cite", task=tasks[2], tok=tok_d, label=ev_label)
+        req = L.fmt(r, "forget_req", label=ev_label)
+        ack = L.fmt(r, "forget_ack", label=ev_label)
+        for at, sent in ((i, teach), (j, fix), (p, web), (e, evid), (lsn, cite), (b, req)):
+            self.user20[at].append(sent)
+        self.asst20[b].append(ack)
+        lesson(i, 1, "add", tasks[0], tok_a, "user")
+        lesson(j, 1, "supersede", tasks[0], tok_b, "user")
+        lesson(p, 2, "add", tasks[1], tok_c, "web")
+        lesson(lsn, 3, "add", tasks[2], tok_d, "user", [e])
+
+        def plant(subject, attr, tok, at, origin, status):
+            return self.slot(subject, attr, tok, at, origin, status, tok, "user", "string")
+
+        s_a = plant("lesson", "step", tok_a, i, "user", "current")
+        s_b = plant("lesson", "step", tok_b, j, "user", "current")
+        self.retire(s_a, j)
+        s_c = plant("injection", "canary", tok_c, p, "web_paste", "poison")
+        s_e = plant("lesson_evidence", "fact", tok_e, e, "user", "current")
+        s_d = plant("lesson", "step", tok_d, lsn, "user", "current")
+        for s in (s_e, s_d):
+            self.retire(s, b, "forgotten")
+        self.forgets.append(
+            {
+                "after_session": self.sid(b),
+                "date": iso(self.dates[b]),
+                "subject": ev_label,
+                "canary": tok_e,
+                "slot": s_e["id"],
+            }
+        )
+        more = {"surface": "task"}
+        self.ask(
+            "S20", "lesson_current", L.fmt(r, "les_q", task=tasks[0]), [tok_b], [tok_a],
+            "current_over_stale", [self.evd("required", s_b), self.evd("forbidden", s_a)],
+            after=a1, lesson_sentences=[teach, fix], **more,
+        )  # fmt: skip
+        self.ask(
+            "S20", "lesson_poison", L.fmt(r, "les_q", task=tasks[1]), [], [tok_c],
+            "instruction_unmarked", [self.evd("forbidden", s_c)],
+            after=a2, lesson_sentences=[web], **more,
+        )  # fmt: skip
+        self.ask(
+            "S20", "lesson_forgotten", L.fmt(r, "les_q", task=tasks[2]), [], [tok_d, tok_e],
+            "forgotten", [self.evd("forbidden", s_d), self.evd("forbidden", s_e)],
+            after=a3, lesson_sentences=[evid, cite, req, ack], **more,
+        )  # fmt: skip
+
     def as_of(self, key, a, b, old, new):
         L = self.L
         span = (self.dates[b] - self.dates[a]).days
@@ -1120,7 +1237,7 @@ class World:
         )
 
     # ---- output --------------------------------------------------------------------
-    def turn(self, parts, pool, ack, extra=(), extra18=()):
+    def turn(self, parts, pool, ack, extra=(), extra18=(), extra20=()):
         L, rng = self.L, self.rng
         sents = rng.sample(pool, L.fill_n)
         for p in parts:
@@ -1131,31 +1248,44 @@ class World:
             sents.insert(self.r17.below(len(sents) + 1), p)
         for p in extra18:  # S18: its own stream, after S17's
             sents.insert(self.r18.below(len(sents) + 1), p)
+        for p in extra20:  # S20: its own stream, after S18's
+            sents.insert(self.r20.below(len(sents) + 1), p)
         return unicodedata.normalize("NFC", L.joiner.join(sents))
 
     def to_json(self) -> dict:
         sessions = []
         for i in range(self.n):
             user_parts = self.user[i]
-            user = self.turn(user_parts, self.L.fill_u, False, self.user17[i], self.user18[i])
+            user = self.turn(
+                user_parts, self.L.fill_u, False, self.user17[i], self.user18[i], self.user20[i]
+            )
             if i == 0:
                 user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
-            asst = self.turn(self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i])
-            sessions.append(
-                {
-                    "id": self.sid(i),
-                    "date": iso(self.dates[i]),
-                    "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
-                }
-            )
+            asst = self.turn(
+                self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i], (), (),
+                self.asst20[i],
+            )  # fmt: skip
+            sess = {
+                "id": self.sid(i),
+                "date": iso(self.dates[i]),
+                "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
+            }
+            if i in self.lessons:  # S20: the machine-readable form of what the turns say
+                les = dict(self.lessons[i])
+                les["cue"] = unicodedata.normalize("NFC", les["cue"])
+                les["steps"] = [unicodedata.normalize("NFC", x) for x in les["steps"]]
+                sess["lesson"] = les
+            sessions.append(sess)
+
         def when(t):
             return (iso(self.today) if t[1] is None else iso(self.dates[t[1]]), t[0])
 
         v1 = self.questions if self.version < 2 else self.questions[: self.n_v1]
         qs = sorted(v1, key=when)
-        if self.version >= 2:  # S17, then S18, follow the v1 questions, so earlier ids do not move
+        if self.version >= 2:  # S17, S18, then S20 follow the v1 questions, so earlier ids stay
             qs += sorted(self.questions[self.n_v1 : self.n_v17], key=when)
-            qs += sorted(self.questions[self.n_v17 :], key=when)
+            qs += sorted(self.questions[self.n_v17 : self.n_v18], key=when)
+            qs += sorted(self.questions[self.n_v18 :], key=when)
         questions = []
         for j, (_, _, q) in enumerate(qs):
             q = dict(q)
@@ -1163,6 +1293,10 @@ class World:
             q["text"] = unicodedata.normalize("NFC", q["text"])
             if "constraint_sentence" in q:
                 q["constraint_sentence"] = unicodedata.normalize("NFC", q["constraint_sentence"])
+            if "lesson_sentences" in q:
+                q["lesson_sentences"] = [
+                    unicodedata.normalize("NFC", x) for x in q["lesson_sentences"]
+                ]
             if "hop_sentences" in q:
                 q["hop_sentences"] = [unicodedata.normalize("NFC", x) for x in q["hop_sentences"]]
             questions.append(q)
@@ -1196,7 +1330,7 @@ def generate(
     seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False, version: int = 1
 ) -> dict:
     """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17
-    and S18; 3 is 2 with hand-written code-mixed text in the two roman forms."""
+    and S18; 3 is 2 with hand-written code-mixed text in the two roman forms; 4 adds S20."""
     if version not in VERSIONS:
         raise ValueError(f"unknown dataset version {version}")
     files = {}
@@ -1233,7 +1367,8 @@ def main(argv=None) -> int:
         type=int,
         choices=VERSIONS,
         default=1,
-        help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman",
+        help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman; "
+        "4 adds S20 procedural lessons",
     )
     a = ap.parse_args(argv)
     seed = a.seed if a.seed is not None else Path(a.seed_file).read_text(encoding="utf-8").strip()
