@@ -60,7 +60,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from keepfold import graph, quarantine, seams, translit, vecmap, vecstore
+from keepfold import ann, graph, quarantine, seams, translit, vecmap, vecstore
 from keepfold.events import local_day
 from keepfold.index import (
     PHON_SCRIPT,
@@ -2048,10 +2048,10 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
             if full or k >= n:
                 rows = np.arange(n)
             else:
-                t = np.partition(best, n - k)[n - k]  # the k-th best cosine; every tie stays in
-                rows = np.union1d(np.flatnonzero(best >= t), np.fromiter(
+                db = index.vault.root / store_rel(CACHE, model_of(embed, len(q)))
+                rows, t = ann.top_rows(best, k, np.fromiter(
                     (rowof[i] for i in raw_kw.keys() | raw_ph.keys() | own if i in rowof),
-                    np.intp))
+                    np.intp), ann.choose(len(m), ann.base(db), ann.stamp_of(m)), q, rowof)
                 if t >= floor:  # under it a page outside scores nothing
                     bound = max(0.0, w_cos * float(t) * _w_max(quiet, now) * (1 + 1e-9))
             raw_cos = dict(zip(map(ids.__getitem__, rows.tolist()), best[rows].tolist(),
