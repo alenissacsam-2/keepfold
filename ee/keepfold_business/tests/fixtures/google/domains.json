@@ -1,0 +1,6 @@
+{"kind": "admin#directory#domains", "domains": [
+  {"domainName": "acme.example", "verified": true, "isPrimary": true,
+   "domainAliases": [{"domainAliasName": "acme.test", "verified": true}]},
+  {"domainName": "pending.example", "verified": false, "isPrimary": false},
+  {"domainName": "odd.example", "verified": "yes"}
+]}
