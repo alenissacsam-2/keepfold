@@ -97,6 +97,13 @@ REGISTRY: tuple[Egress, ...] = (
            "and issues with their comments; never a member's name, query or token",
            "only while a linear connector is enabled and has its OAuth app credential; under "
            "zero_egress only when team.yaml names the connector"),
+    Egress("egress.py", "Notion (api.notion.com) for a `notion` connector",
+           "read-only requests with the workspace's integration token (GET, and POST only to read "
+           "the rows of a database): the pages under the roots an admin declared, their blocks as "
+           "text, and the workspace's users with their email addresses; never a member's name, "
+           "query or token",
+           "only while a notion connector is enabled and has its token; under zero_egress only "
+           "when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000
