@@ -2093,7 +2093,7 @@ def lessons_outcome(playbook: str, verdict: Annotated[str, typer.Argument(
                     evidence: Annotated[str | None, typer.Option(
                         help="One line on why, up to 300 characters.")] = None,
                     vault: VaultOpt = None) -> None:
-    """Record your own verdict on a playbook (source external: it outranks an app's report)."""
+    """Record your own verdict on a playbook (it counts the same as an app's report)."""
     v = _vault(vault)
     pl = lesson_outcome_payload(v, {"playbook": playbook, "verdict": verdict,
                                     **({"evidence": evidence} if evidence is not None else {})})
