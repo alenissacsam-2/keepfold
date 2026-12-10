@@ -46,8 +46,9 @@ class Fake:
 
     def __call__(self, url, **kw):
         self.calls.append({"url": url, **kw})
-        status, body = self.reply(self.calls[-1])
-        return status, {}, json.dumps(body).encode() if not isinstance(body, bytes) else body
+        status, body, *h = self.reply(self.calls[-1])
+        return status, (h[0] if h else {}), (
+            json.dumps(body).encode() if not isinstance(body, bytes) else body)
 
 
 def vault_service(call):
@@ -209,6 +210,48 @@ def test_status_to_reason_word(status, code):
     with pytest.raises(kms.KmsError) as e:
         vault(lambda c: (status, {})).wrap(KEY, CTX)
     assert e.value.code == code
+
+
+@pytest.mark.parametrize("name, code", [
+    ("AccessDeniedException", "kms_denied"), ("UnrecognizedClientException", "kms_denied"),
+    ("InvalidSignatureException", "kms_denied"), ("IncompleteSignature", "kms_denied"),
+    ("ExpiredTokenException", "kms_denied"), ("InvalidClientTokenId", "kms_denied"),
+    ("MissingAuthenticationToken", "kms_denied"), ("NotAuthorized", "kms_denied"),
+    ("ThrottlingException", "kms_unreachable"), ("KMSInternalException", "kms_unreachable"),
+    ("DependencyTimeoutException", "kms_unreachable"),
+    ("KeyUnavailableException", "kms_unreachable"),
+    ("DisabledException", "kms_rejected"), ("NotFoundException", "kms_rejected"),
+    ("KMSInvalidStateException", "kms_rejected"), ("InvalidCiphertextException", "kms_rejected"),
+    ("IncorrectKeyException", "kms_rejected"), ("InvalidKeyUsageException", "kms_rejected"),
+    ("SomethingNew", "kms_rejected")])
+def test_aws_error_type_decides_the_reason_word(name, code):
+    """The type names come from AWS's KMS API reference: Common Errors
+    (https://docs.aws.amazon.com/kms/latest/APIReference/CommonErrors.html), and the Errors
+    sections of Encrypt (.../API_Encrypt.html) and Decrypt (.../API_Decrypt.html). Common Errors
+    spells the signature fault `IncompleteSignature` (no -Exception) and adds NotAuthorized and
+    OptInRequired; InvalidSignatureException, InvalidClientTokenId and MissingAuthenticationToken
+    are not on those pages but are what AWS JSON services return for them, so they stay.
+    Everything comes as HTTP 400 here, as JSON 1.1 does; a `message` must never reach the error."""
+    for typ in (name, f"com.amazonaws.kms#{name}", f"{name}:http://internal.amazon.com/x"):
+        with pytest.raises(kms.KmsError) as e:
+            aws(lambda c, typ=typ: (400, {"__type": typ, "message": "LEAK-ME SECRETKEY"})
+                ).wrap(KEY, CTX)
+        assert e.value.code == code and "LEAK" not in str(e.value)
+
+
+def test_aws_error_type_in_the_header_alone():
+    for name, code in (("AccessDeniedException", "kms_denied"),
+                       ("ThrottlingException", "kms_unreachable"),
+                       ("DisabledException", "kms_rejected")):
+        with pytest.raises(kms.KmsError) as e:
+            aws(lambda c, name=name: (400, b"", {"x-amzn-errortype": name + ":"})).wrap(KEY, CTX)
+        assert e.value.code == code
+
+
+def test_aws_unknown_type_keeps_the_status_mapping():
+    with pytest.raises(kms.KmsError) as e:
+        aws(lambda c: (503, {"__type": "Weird"})).wrap(KEY, CTX)
+    assert e.value.code == "kms_unreachable"
 
 
 @pytest.mark.parametrize("answer", [b"not json", b"[1]", b'{"data": 3}', b'{"data": {}}',

@@ -111,9 +111,13 @@ class _Adapter:
     def _endpoint(self) -> str:
         raise NotImplementedError
 
+    def _error(self, headers: dict, raw: bytes) -> str | None:
+        """A reason word from the service's own error type, or None to go by the status."""
+        return None
+
     def _post(self, path: str, headers: dict, body: bytes) -> dict:
         try:
-            status, _h, raw = self._fetch(f"https://{self.netloc}{path}", hosts=(self.host,),
+            status, h, raw = self._fetch(f"https://{self.netloc}{path}", hosts=(self.host,),
                                           method="POST", headers=headers, body=body,
                                           zero_egress=self._zero, private=self._private)
         except egress.EgressError as e:
@@ -123,6 +127,8 @@ class _Adapter:
                                "reach the key service through a private endpoint or set "
                                "zero_egress: false.") from None
             raise KmsError("kms_unreachable") from None
+        if status != 200 and (why := self._error(h, raw)):
+            raise KmsError(why)
         if status in (401, 403):
             raise KmsError("kms_denied")
         if status == 429 or status >= 500:
@@ -205,8 +211,36 @@ def sigv4(*, method: str, netloc: str, path: str = "/", query: str = "", headers
             f"Signature={sig}")
 
 
+_AWS_DENIED = {"AccessDeniedException", "UnrecognizedClientException", "InvalidSignatureException",
+               "IncompleteSignature", "IncompleteSignatureException", "ExpiredTokenException",
+               "ExpiredToken", "InvalidClientTokenId", "MissingAuthenticationToken",
+               "NotAuthorized", "OptInRequired"}
+_AWS_BUSY = {"ThrottlingException", "KMSInternalException", "DependencyTimeoutException",
+             "KeyUnavailableException", "InternalFailure", "ServiceUnavailable",
+             "RequestTimeoutException"}
+_AWS_REJECTED = {"DisabledException", "NotFoundException", "KMSInvalidStateException",
+                 "InvalidCiphertextException", "IncorrectKeyException", "InvalidKeyUsageException",
+                 "InvalidGrantTokenException", "DryRunOperationException", "ValidationError"}
+
+
 class Aws(_Adapter):
     provider = "aws"
+
+    def _error(self, headers: dict, raw: bytes) -> str | None:
+        """JSON 1.1 sends most errors as HTTP 400 with the type in `x-amzn-ErrorType` or the
+        body's `__type` (maybe `prefix#Name`, maybe `Name:url`). Only the type is read, never the
+        `message`. An unknown type falls back to the status mapping."""
+        t = headers.get("x-amzn-errortype")
+        if not isinstance(t, str):
+            try:
+                t = json.loads(raw).get("__type")
+            except (ValueError, AttributeError):
+                t = None
+        if not isinstance(t, str):
+            return None
+        t = t.split("#")[-1].split(":")[0]
+        return ("kms_denied" if t in _AWS_DENIED else "kms_unreachable" if t in _AWS_BUSY
+                else "kms_rejected" if t in _AWS_REJECTED else None)
     _REGION = re.compile(r"[a-z]{2,4}(?:-[a-z]+)+-\d{1,2}")
 
     def _region(self) -> str:
