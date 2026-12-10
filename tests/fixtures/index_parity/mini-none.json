@@ -4514,13 +4514,17 @@
 "dsa.arrays",
 "arrays-basics",
 "dsa",
-"sprint-test"
+"sprint-test",
+"lc-167",
+"lc-1"
 ],
 "recall-hop:arrays -two": [
 "dsa.arrays",
 "arrays-basics",
 "dsa",
-"sprint-test"
+"sprint-test",
+"lc-167",
+"lc-1"
 ],
 "recall-hop:concept": [
 "hush-p"
@@ -4590,7 +4594,8 @@
 "recall-hop:sprint": [
 "sprint-test",
 "arrays-basics",
-"lc-1"
+"lc-1",
+"lc-167"
 ],
 "recall-hop:sum": [
 "lc-167",
@@ -4660,13 +4665,17 @@
 "dsa.arrays",
 "arrays-basics",
 "dsa",
-"sprint-test"
+"sprint-test",
+"lc-167",
+"lc-1"
 ],
 "recall:arrays -two": [
 "dsa.arrays",
 "arrays-basics",
 "dsa",
-"sprint-test"
+"sprint-test",
+"lc-167",
+"lc-1"
 ],
 "recall:concept": [
 "hush-p"
@@ -4735,7 +4744,8 @@
 "recall:sprint": [
 "sprint-test",
 "arrays-basics",
-"lc-1"
+"lc-1",
+"lc-167"
 ],
 "recall:sum": [
 "lc-167",
