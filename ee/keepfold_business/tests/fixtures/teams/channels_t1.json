@@ -1,0 +1,10 @@
+{
+  "value": [
+    {"id": "19:aaaa1111general@thread.tacv2", "membershipType": "standard"},
+    {"id": "19:bbbb2222private@thread.tacv2", "membershipType": "private"},
+    {"id": "19:cccc3333shared@thread.tacv2", "membershipType": "shared"},
+    {"id": "19:dddd4444odd@thread.tacv2", "membershipType": "unknownFutureValue"},
+    {"id": "19:bad channel@thread.tacv2", "membershipType": "standard"},
+    {"id": "not-a-channel-id", "membershipType": "standard"}
+  ]
+}

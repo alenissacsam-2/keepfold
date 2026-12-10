@@ -1,0 +1,7 @@
+{
+  "value": [
+    {"id": "contoso.com", "isVerified": true},
+    {"id": "contoso.onmicrosoft.com", "isVerified": true},
+    {"id": "pending.example", "isVerified": false}
+  ]
+}

@@ -289,7 +289,8 @@ class Kind(NamedTuple):
 
 
 KINDS: dict[str, Kind] = {}
-KIND_MODULES = ("conn_github", "conn_slack")  # imported on first need; each calls `register`
+# imported on first need; each calls `register`
+KIND_MODULES = ("conn_github", "conn_slack", "conn_teams")
 
 
 def register(name: str, check: Callable[[dict], dict], make: Callable[[dict], Connector], *,
