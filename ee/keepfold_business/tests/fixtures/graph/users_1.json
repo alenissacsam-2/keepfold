@@ -1,0 +1,13 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users(id,mail,userPrincipalName,userType,accountEnabled)",
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/users?$select=id,mail,userPrincipalName,userType,accountEnabled&$top=999&$skiptoken=PAGE2",
+  "value": [
+    {"id": "10000000-0000-4000-8000-000000000001", "mail": "alice@contoso.com", "userPrincipalName": "alice@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000002", "mail": null, "userPrincipalName": "bob@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000003", "mail": "carol@unverified.org", "userPrincipalName": "carol@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000004", "mail": "dave@contoso.com", "userPrincipalName": "dave_contoso.com#EXT#@fabrikam.onmicrosoft.com", "userType": "Guest", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000005", "mail": "erin@contoso.com", "userPrincipalName": "erin@contoso.com", "userType": "Member", "accountEnabled": false},
+    {"id": "10000000-0000-4000-8000-000000000006", "mail": null, "userPrincipalName": "frank@unverified.org", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000007", "mail": "gina@contoso.com", "userPrincipalName": "gina@contoso.com", "userType": null, "accountEnabled": true}
+  ]
+}

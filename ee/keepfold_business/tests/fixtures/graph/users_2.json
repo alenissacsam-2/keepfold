@@ -1,0 +1,9 @@
+{
+  "value": [
+    {"id": "10000000-0000-4000-8000-000000000008", "mail": "HANK@Contoso.com", "userPrincipalName": "hank@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000009", "mail": "shared@contoso.com", "userPrincipalName": "ivy@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-00000000000a", "mail": "shared@contoso.com", "userPrincipalName": "ivan@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "not-a-guid", "mail": "jo@contoso.com", "userPrincipalName": "jo@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-00000000000b", "mail": "kim@contoso.com", "userPrincipalName": "kim@contoso.com", "userType": "Member", "accountEnabled": "true"}
+  ]
+}
