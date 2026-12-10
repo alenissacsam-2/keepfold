@@ -233,3 +233,18 @@ def test_a_supersedes_cycle_terminates(tmp_path_factory, edges):
                           text=f"Asha item {s} {i}", supersedes=f"{t}{i}" if t else "")
             for i, (s, t) in enumerate(edges)]
     assert go(root, recs).landed == len(recs)
+
+
+def test_two_held_records_with_one_text_run_twice_land_once(tmp_path_factory):
+    """Pinned from a Hypothesis counterexample: id-1 and id-2 say the same line, to different
+    pages, both held. Run one lands id-1 and counts id-2 a duplicate (no ledger row); run two
+    must not land id-2 now that id-1's line sits in Review."""
+    root = vault(tmp_path_factory)
+    recs = [memrec.Record(kind="claim", source_tool="mem0", source_id=f"id-{i}", origin="ai",
+                          text="chess violin violin", inference=True, kind_hint=hint)
+            for i, hint in ((1, "episode"), (2, "goal"))]
+    assert go(root, recs).landed == 1
+    before, n = files(root), len(events(root))
+    again = go(root, recs)
+    assert again.landed == 0
+    assert files(root) == before and len(events(root)) == n
