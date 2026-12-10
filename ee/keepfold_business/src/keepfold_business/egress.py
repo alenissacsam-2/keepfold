@@ -91,6 +91,16 @@ REGISTRY: tuple[Egress, ...] = (
            "only while a slack connector is enabled and has its bot token, and at most "
            "`history_per_minute` history and replies calls a minute; under zero_egress only when "
            "team.yaml names the connector"),
+    Egress("egress.py", "Microsoft Entra ID (login.microsoftonline.com, or the `authority` an "
+           "admin named), Microsoft Graph (graph.microsoft.com, or the `graph_host` named) and the "
+           "tenant's SharePoint host for a `sharepoint` connector",
+           "token requests signed with the app certificate's key (tenant and client id), then "
+           "read-only GET requests with the short-lived tokens: sites, drives, files and who may "
+           "read them, group members, users with their verified-domain emails, SharePoint "
+           "site-group users, and the files' bytes from their download links; never a member's "
+           "name, query or token",
+           "only while a sharepoint connector is enabled and has its certificate key; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

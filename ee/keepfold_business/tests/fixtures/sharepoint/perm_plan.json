@@ -1,0 +1,15 @@
+{
+  "value": [
+    {"id": "p1", "roles": ["write"], "grantedToV2": {"user": {"id": "10000000-0000-4000-8000-000000000001", "displayName": "Alice"}}},
+    {"id": "p2", "roles": ["read"], "grantedToV2": {"group": {"id": "20000000-0000-4000-8000-000000000001", "displayName": "Eng"}}},
+    {"id": "p3", "roles": ["read"], "grantedToV2": {"siteGroup": {"id": "5", "displayName": "Eng Visitors"}}},
+    {"id": "p4", "roles": ["read"], "link": {"scope": "users", "type": "view"}, "grantedToIdentitiesV2": [{"user": {"id": "10000000-0000-4000-8000-000000000002"}}]},
+    {"id": "p5", "roles": ["read"], "link": {"scope": "organization", "type": "view"}, "grantedToIdentitiesV2": [{"user": {"id": "10000000-0000-4000-8000-000000000003"}}]},
+    {"id": "p6", "roles": ["read"], "link": {"scope": "anonymous", "type": "view"}},
+    {"id": "p7", "roles": ["read"], "grantedToV2": {"group": {"id": "spo-grid-all-users/11111111-2222-4333-8444-555555555555", "displayName": "Everyone except external users"}, "siteUser": {"loginName": "c:0-.f|rolemanager|spo-grid-all-users/11111111-2222-4333-8444-555555555555"}}},
+    {"id": "p8", "roles": ["read"], "grantedToV2": {"user": {"id": "10000000-0000-4000-8000-000000000004", "displayName": "Dave (guest)"}}},
+    {"id": "p9", "roles": ["sp.limited access"], "grantedToV2": {"user": {"id": "10000000-0000-4000-8000-00000000000a"}}},
+    {"id": "p10", "grantedToV2": {"user": {"id": "10000000-0000-4000-8000-000000000009"}}},
+    {"id": "p11", "roles": ["read"], "grantedToV2": {"user": {"id": "10000000-0000-4000-8000-000000000005", "displayName": "Erin (disabled)"}}}
+  ]
+}

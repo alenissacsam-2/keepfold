@@ -1,0 +1,10 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)",
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/drives/b!Aa0-Bb1_Cc2xyz/root/delta?token=P2",
+  "value": [
+    {"id": "01ROOTAAAA", "name": "root", "root": {}, "folder": {"childCount": 4}},
+    {"id": "01DOCAAAAA", "name": "Plan.docx", "size": 4000, "file": {"mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}, "lastModifiedDateTime": "2026-12-01T10:00:00Z"},
+    {"id": "01XLSAAAAA", "name": "Budget.xlsx", "size": 3000, "file": {"mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}, "lastModifiedDateTime": "2026-12-01T10:05:00Z"},
+    {"id": "01PDFAAAAA", "name": "scan.pdf", "size": 9000, "file": {"mimeType": "application/pdf"}, "lastModifiedDateTime": "2026-12-01T10:06:00Z"}
+  ]
+}

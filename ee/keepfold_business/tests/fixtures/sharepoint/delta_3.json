@@ -1,0 +1,7 @@
+{
+  "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!Aa0-Bb1_Cc2xyz/root/delta?token=D2",
+  "value": [
+    {"id": "01TXTAAAAA", "deleted": {"state": "deleted"}},
+    {"id": "01DOCAAAAA", "name": "Plan.docx", "size": 4000, "file": {"mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}, "lastModifiedDateTime": "2026-12-02T09:00:00Z"}
+  ]
+}

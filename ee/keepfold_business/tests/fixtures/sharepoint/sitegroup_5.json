@@ -1,0 +1,13 @@
+{
+  "value": [
+    {"LoginName": "i:0#.f|membership|hank@contoso.com", "PrincipalType": 1},
+    {"LoginName": "i:0#.f|membership|dave_contoso.com#ext#@fabrikam.onmicrosoft.com", "PrincipalType": 1},
+    {"LoginName": "i:0#.f|membership|nobody@contoso.com", "PrincipalType": 1},
+    {"LoginName": "c:0t.c|tenant|20000000-0000-4000-8000-000000000002", "PrincipalType": 4},
+    {"LoginName": "c:0o.c|federateddirectoryclaimprovider|20000000-0000-4000-8000-000000000003", "PrincipalType": 4},
+    {"LoginName": "c:0o.c|federateddirectoryclaimprovider|20000000-0000-4000-8000-000000000004_o", "PrincipalType": 4},
+    {"LoginName": "c:0-.f|rolemanager|spo-grid-all-users/11111111-2222-4333-8444-555555555555", "PrincipalType": 4},
+    {"LoginName": "c:0(.s|true", "PrincipalType": 4},
+    {"LoginName": "SHAREPOINT\\system", "PrincipalType": 1}
+  ]
+}

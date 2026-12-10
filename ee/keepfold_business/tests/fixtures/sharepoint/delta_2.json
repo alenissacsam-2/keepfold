@@ -1,0 +1,8 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)",
+  "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!Aa0-Bb1_Cc2xyz/root/delta?token=D1",
+  "value": [
+    {"id": "01FOLDAAAA", "name": "Docs", "folder": {"childCount": 0}},
+    {"id": "01TXTAAAAA", "name": "notes.txt", "size": 40, "file": {"mimeType": "text/plain"}, "lastModifiedDateTime": "2026-12-01T10:10:00Z"}
+  ]
+}

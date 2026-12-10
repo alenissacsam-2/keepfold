@@ -1,0 +1,7 @@
+{
+  "value": [
+    {"@odata.type": "#microsoft.graph.user", "id": "10000000-0000-4000-8000-000000000009"},
+    {"@odata.type": "#microsoft.graph.group", "id": "20000000-0000-4000-8000-000000000001", "displayName": "Nested"},
+    {"@odata.type": "#microsoft.graph.user", "id": "10000000-0000-4000-8000-000000000006"}
+  ]
+}

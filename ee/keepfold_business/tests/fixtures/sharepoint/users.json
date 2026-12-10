@@ -1,0 +1,14 @@
+{
+  "value": [
+    {"id": "10000000-0000-4000-8000-000000000001", "mail": "alice@contoso.com", "userPrincipalName": "alice@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000002", "mail": null, "userPrincipalName": "bob@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000003", "mail": "carol@contoso.com", "userPrincipalName": "carol@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000004", "mail": "dave@contoso.com", "userPrincipalName": "dave_contoso.com#EXT#@fabrikam.onmicrosoft.com", "userType": "Guest", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000005", "mail": "erin@contoso.com", "userPrincipalName": "erin@contoso.com", "userType": "Member", "accountEnabled": false},
+    {"id": "10000000-0000-4000-8000-000000000006", "mail": "frank@contoso.com", "userPrincipalName": "frank@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000007", "mail": "gina@contoso.com", "userPrincipalName": "gina@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000008", "mail": "hank@contoso.com", "userPrincipalName": "hank@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-000000000009", "mail": "iris@contoso.com", "userPrincipalName": "iris@contoso.com", "userType": "Member", "accountEnabled": true},
+    {"id": "10000000-0000-4000-8000-00000000000a", "mail": "jules@contoso.com", "userPrincipalName": "jules@contoso.com", "userType": "Member", "accountEnabled": true}
+  ]
+}
