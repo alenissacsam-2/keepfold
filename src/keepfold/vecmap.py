@@ -178,6 +178,20 @@ class Matrix:
                         break
             return out
 
+    def heads(self, vgen: int, vdels: int) -> tuple[list[str], np.ndarray] | None:
+        """(ids, float32 (n, dim)) of each live page's first row, read from the mapping, when
+        the file holds the vecs table as of `vgen` and `vdels` (its `gen` and `dels` counters);
+        None when it is not built, stale or another `dim`. Reads only, never syncs."""
+        with self.lock:
+            try:
+                st = self._need(fresh=True)
+            except (LookupError, sqlite3.Error, OSError):
+                return None
+            if st.dim != self.dim or (st.vgen, st.vdels) != (vgen, vdels):
+                return None
+            k = np.flatnonzero(st.alive)
+            return [st.ids[i] for i in k.tolist()], np.array(st.arr[st.row0[k]], np.float32)
+
     def stack(self, cache: dict) -> tuple | None:
         """`vecstore.stack(cache, dim)`'s (ids, row -> page index, row chunk start, rows), but
         the rows are a `Rows` over the mapping, and each entry of `cache` ({id: (manifest,
