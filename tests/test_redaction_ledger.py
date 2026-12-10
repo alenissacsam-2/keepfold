@@ -702,11 +702,13 @@ def _gone(t: str, ps) -> bool:
 @settings(deadline=None, suppress_health_check=QUICK)
 @given(st.sets(phrase, max_size=3), text, st.booleans())
 @example({"alpha"}, "alpha-", False)  # id-shaped, but nothing in it outlives the forget
+@example({"alpha"}, "alpha-gamma-", False)  # a live id: gamma outlives the forget, so it stays
 def test_redact_is_idempotent_and_leaves_no_forgotten_phrase(ps, t, chat):
     tomb = _tomb(ps, ps if chat else ())
     once = tomb.redact(t, chat)
     assert tomb.redact(once, chat) == once
-    assert _gone(once, ps)
+    live_id = tombstone.ID_RE.fullmatch(t) and set(_ws(t)) - {w for p in ps for w in _ws(p)}
+    assert _gone(once, ps) or (live_id and once == t)
     s = tomb.scrub({"a": [t, {"b": t, t: 1}], "concept": t}, chat)
     assert tomb.scrub(s, chat) == s and s["concept"] == t and s["a"][0] == once
 

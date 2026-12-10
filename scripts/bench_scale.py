@@ -852,7 +852,8 @@ class McpClient:
         self.p = subprocess.Popen(
             [sys.executable, "-m", "keepfold", "mcp", "--vault", str(root)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path), "KEEPFOLD_BRAIN": "1"})
+            # the bench needs the brain; a test run's KEEPFOLD_NO_BRAIN=1 must not reach it
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path), "KEEPFOLD_NO_BRAIN": ""})
         self.n = 0
         self.call("initialize", protocolVersion="2025-06-18", capabilities={},
                   clientInfo={"name": "bench", "version": "0"})
