@@ -1,0 +1,7 @@
+{"kind": "admin#directory#users", "users": [
+  {"id": "1001", "primaryEmail": "a@firm.test", "suspended": false},
+  {"id": "1002", "primaryEmail": "b@firm.test", "suspended": false},
+  {"id": "1003", "primaryEmail": "c@firm.test", "suspended": true},
+  {"id": "1004", "primaryEmail": "d@firm.test"},
+  {"id": "1005", "primaryEmail": "e@pending.example"}
+]}

@@ -158,6 +158,15 @@ REGISTRY: tuple[Egress, ...] = (
            "verified-domain emails; never a member's name, query or token",
            "only while an outlook connector is enabled and has its certificate key; under "
            "zero_egress only when team.yaml names the connector"),
+    Egress("egress.py", "Google (gmail.googleapis.com, admin.googleapis.com and the token host "
+           "oauth2.googleapis.com) for a `gmail` connector",
+           "read-only GET requests, and a POST of a signed service-account JWT for a short-lived "
+           "access token per listed mailbox: the mailbox's threads and their text, who it has "
+           "accepted as delegates (a gmail.settings.basic token, only if Gmail refuses "
+           "gmail.readonly for that list), and the Directory's users and verified domains; never "
+           "a member's name, query or token",
+           "only while a gmail connector is enabled and has its service-account key; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

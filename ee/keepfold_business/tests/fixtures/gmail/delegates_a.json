@@ -1,0 +1,7 @@
+{"delegates": [
+  {"delegateEmail": "b@firm.test", "verificationStatus": "accepted"},
+  {"delegateEmail": "d@firm.test", "verificationStatus": "pending"},
+  {"delegateEmail": "outsider@other.example", "verificationStatus": "accepted"},
+  {"delegateEmail": "c@firm.test", "verificationStatus": "accepted"},
+  {"delegateEmail": "nobody@firm.test", "verificationStatus": "accepted"}
+]}

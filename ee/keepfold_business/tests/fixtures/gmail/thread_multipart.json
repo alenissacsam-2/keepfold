@@ -1,0 +1,86 @@
+{
+ "id": "17aa00000000beef",
+ "historyId": "1100",
+ "messages": [
+  {
+   "id": "17aa00000000beef",
+   "threadId": "17aa00000000beef",
+   "labelIds": [
+    "INBOX",
+    "IMPORTANT"
+   ],
+   "snippet": "Quarterly planword",
+   "historyId": "1100",
+   "internalDate": "1796000000000",
+   "payload": {
+    "partId": "",
+    "mimeType": "multipart/mixed",
+    "filename": "",
+    "headers": [
+     {
+      "name": "From",
+      "value": "Pat Boss <pat@firm.test>"
+     },
+     {
+      "name": "Subject",
+      "value": "Quarterly plan"
+     }
+    ],
+    "body": {
+     "size": 0
+    },
+    "parts": [
+     {
+      "partId": "0",
+      "mimeType": "multipart/alternative",
+      "filename": "",
+      "body": {
+       "size": 0
+      },
+      "parts": [
+       {
+        "partId": "0.0",
+        "mimeType": "text/plain",
+        "filename": "",
+        "headers": [
+         {
+          "name": "Content-Type",
+          "value": "text/plain; charset=\"UTF-8\""
+         }
+        ],
+        "body": {
+         "size": 40,
+         "data": "UXVhcnRlcmx5IGNvcnB1cyBwbGFud29yZCBmb3IgdGhlIHRlYW0u"
+        }
+       },
+       {
+        "partId": "0.1",
+        "mimeType": "text/html",
+        "filename": "",
+        "headers": [
+         {
+          "name": "Content-Type",
+          "value": "text/html; charset=\"UTF-8\""
+         }
+        ],
+        "body": {
+         "size": 60,
+         "data": "PGRpdj5RdWFydGVybHkgPGI-aHRtbHdvcmQ8L2I-IGZvciB0aGUgdGVhbS48L2Rpdj4="
+        }
+       }
+      ]
+     },
+     {
+      "partId": "1",
+      "mimeType": "application/pdf",
+      "filename": "plan.pdf",
+      "body": {
+       "attachmentId": "ANGjdJ_attachment",
+       "size": 12345
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

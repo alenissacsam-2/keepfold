@@ -297,6 +297,7 @@ KIND_MODULES = (  # imported on first need; each module calls `register`
     "conn_jira",
     "conn_teams",
     "conn_outlook",
+    "conn_gmail",
 )
 
 
