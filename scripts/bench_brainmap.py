@@ -104,7 +104,8 @@ def digest(blob: dict, root: Path) -> dict:
     return {"blob": hashlib.sha256(flat.encode()).hexdigest(),
             "layout": hashlib.sha256(lay).hexdigest(),
             "near": hashlib.sha256(blob["near"]["ids"].encode()).hexdigest(),
-            "fibres": hashlib.sha256(json.dumps(blob["fibres"], sort_keys=True).encode()).hexdigest()}
+            "fibres": hashlib.sha256(
+                json.dumps(blob["fibres"], sort_keys=True).encode()).hexdigest()}
 
 
 def run(n: int, keep: bool, tmp: str | None, profile: bool) -> dict:
