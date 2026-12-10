@@ -536,6 +536,8 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
         if i in rank or shared:
             found.append((rank.get(i, len(rank)), -shared, i, n["title"], summary))
     found.sort()
+    if not found:  # no match: skip the health fold over every event
+        return []
     health = lesson_health.health(evs) if health is None else health
     ids = {x[2] for x in found}
     # R82 L4: also one lesson_health.withheld names (hurt outweighs helped, evidence gone)

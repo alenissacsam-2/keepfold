@@ -1325,7 +1325,8 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     lines, window = crowded(vault, current) if spare else ([], 0)
     crowd = [{**side(x), "cut": x["cut"], "seen": x["seen"], "window": window}
              for x in lines[:spare]]
-    sick = unhealthy(vault, events, today)[:max(0, spare - len(crowd))]  # R82 L4
+    # R82 L4: the unhealthy playbooks share the monthly cap, after the crowded lines
+    sick = unhealthy(vault, events, today)[:spare - len(crowd)] if spare > len(crowd) else []
     room = spare - len(crowd) - len(sick)
     books, calls, since = unused(vault, events, today) if room > 0 else ([], 0, None)
     books = [{**x, "calls": calls, "since": since} for x in books[:room]]
