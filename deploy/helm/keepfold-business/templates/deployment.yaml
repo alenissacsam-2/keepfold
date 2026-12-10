@@ -1,3 +1,4 @@
+{{- if gt (int .Values.replicaCount) 1 }}{{ fail "replicaCount must be 1: two pods on one team root corrupt its state (no HA in 1.0)" }}{{ end }}
 {{- $k := .Values.kms }}
 apiVersion: apps/v1
 kind: Deployment
@@ -32,7 +33,7 @@ spec:
               set -e
               mkdir -p /data/team /data/home/.keepfold/keys
               chmod 700 /data/home/.keepfold /data/home/.keepfold/keys
-              cp /config/team.yaml /data/team/team.yaml
+              python /usr/local/lib/keepfold/merge_team_yaml.py /config/team.yaml /data/team/team.yaml
               if [ ! -d /data/team/server ]; then
                 keepfold business init /data/team
               fi

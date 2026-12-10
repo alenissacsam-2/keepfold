@@ -6,10 +6,12 @@ imagePullSecrets: []
 
 # One replica only. High availability is out of scope for 1.0: the team root is one folder on one
 # volume with file locks, so two pods on it would corrupt state.
-replicaCount: 1
+replicaCount: 1  # the chart refuses more than 1
 
-# Written to team.yaml by a ConfigMap. The server treats the ConfigMap as the source of truth and
-# copies it over the volume's team.yaml at every start.
+# Written to a ConfigMap and merged into the volume's team.yaml at every start: the keys here win,
+# and keys the server wrote itself (such as backup_recovery from `backup-setup`) are kept. Never put
+# backup_recovery here unless it is the server's own value. A key you drop from here stays in the
+# volume's file until you remove it by hand.
 team:
   hosts: [localhost]  # names clients use; the first goes into links and certificate names
   port: 8443

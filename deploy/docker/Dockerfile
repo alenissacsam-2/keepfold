@@ -17,6 +17,7 @@ WORKDIR /src
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
 COPY ee ./ee
+
 RUN uv sync --frozen --no-dev --no-editable --all-packages
 
 # ---- run stage ----
@@ -26,6 +27,7 @@ RUN groupadd --gid 10001 keepfold \
  && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /data/home --shell /usr/sbin/nologin keepfold \
  && mkdir -p /data && chown 10001:10001 /data
 COPY --from=build /opt/venv /opt/venv
+COPY deploy/docker/merge_team_yaml.py /usr/local/lib/keepfold/merge_team_yaml.py
 # One writable volume: /data holds the team root and HOME (the credential file store). The root
 # filesystem can be read only; Kubernetes mounts an emptyDir on /tmp.
 ENV PATH=/opt/venv/bin:$PATH HOME=/data/home KEEPFOLD_TEAM_ROOT=/data/team PYTHONUNBUFFERED=1

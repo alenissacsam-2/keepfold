@@ -110,3 +110,54 @@ def test_helm_lint_and_template(tmp_path):
         args += ["-f", str(kms)]
         r = subprocess.run(["helm", *args], capture_output=True, text=True, timeout=120)
         assert r.returncode == 0, r.stderr
+
+
+def test_replica_guard_and_merge_wired():
+    dep = text("deployment.yaml")
+    assert "gt (int .Values.replicaCount) 1" in dep and "fail" in dep.splitlines()[0]
+    assert "merge_team_yaml.py /config/team.yaml /data/team/team.yaml" in dep
+    assert "cp /config/team.yaml" not in dep
+    assert "merge_team_yaml.py" in DOCKERFILE.read_text(encoding="utf-8")
+
+
+def _merge_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "merge_team_yaml", DEPLOY / "docker" / "merge_team_yaml.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_merge_keeps_server_keys_and_configmap_wins(tmp_path):
+    merge = _merge_module().merge
+    src, dst = tmp_path / "cm.yaml", tmp_path / "root" / "team.yaml"
+    dst.parent.mkdir()
+    dst.write_text("hosts: [old]\nport: 8443\nbackup_recovery: age1abc\n", encoding="utf-8")
+    src.write_text("hosts: [new.example]\nzero_egress: true\n", encoding="utf-8")
+    merge(src, dst)
+    got = load(dst)
+    assert got["backup_recovery"] == "age1abc"  # (a) survives
+    assert got["hosts"] == ["new.example"]  # (b) the ConfigMap wins
+    assert got["port"] == 8443 and got["zero_egress"] is True
+    assert [p.name for p in dst.parent.iterdir()] == ["team.yaml"]  # no temp file left
+
+
+def test_merge_without_target_is_a_copy(tmp_path):
+    src, dst = tmp_path / "cm.yaml", tmp_path / "new" / "team.yaml"
+    src.write_text("hosts: [a]\nport: 9000\n", encoding="utf-8")
+    _merge_module().merge(src, dst)
+    assert load(dst) == {"hosts": ["a"], "port": 9000}
+
+
+def test_merged_file_loads_in_ee_config(tmp_path):
+    cfgmod = pytest.importorskip("keepfold_business.config")
+    src, dst = tmp_path / "cm.yaml", tmp_path / "team.yaml"
+    dst.write_text("backup_recovery: age1abc\n", encoding="utf-8")
+    src.write_text("hosts: [kf.example]\nport: 8443\nzero_egress: true\n"
+                   "backup_kms: {provider: vault, key: k, endpoint: 'https://v:8200'}\n",
+                   encoding="utf-8")
+    _merge_module().merge(src, dst)
+    cfg = cfgmod.load(tmp_path)
+    assert cfg.hosts == ("kf.example",) and cfg.backup_kms["provider"] == "vault"
+    assert cfg.extra["backup_recovery"] == "age1abc"

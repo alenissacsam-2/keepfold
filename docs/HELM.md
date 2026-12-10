@@ -7,7 +7,7 @@ This chart runs one Keepfold Business team server. Read [TEAM.md](TEAM.md) first
 - One Deployment with one replica and a `Recreate` strategy.
 - A PersistentVolumeClaim for the whole team root and the server's credential files.
 - A ClusterIP Service on the HTTPS port (8443).
-- A ConfigMap that holds `team.yaml`. The server copies it over the volume's `team.yaml` at every start, so the chart's values are the source of truth.
+- A ConfigMap that holds `team.yaml`. At every start a small script merges it into the volume's `team.yaml`. The ConfigMap's keys win. Keys the server wrote itself, such as `backup_recovery`, are kept. Do not put `backup_recovery` in your values unless it is the server's own value. A key you remove from the values stays in the volume's file until you remove it by hand.
 - A NetworkPolicy. Egress is DNS only until you add address ranges.
 - An Ingress, only if you turn it on.
 - The pod runs as user 10001, not root, with a read-only root filesystem, no Linux capabilities, and the default seccomp profile. It never mounts a service account token.
@@ -90,11 +90,17 @@ Run the backup command inside the pod, with the folder on the volume (see TEAM.m
 kubectl exec deploy/team-keepfold-business -- keepfold business backup /data/team --help
 ```
 
+To make backups sealed, run the setup once inside the pod. The recovery key lands in the volume, in `$HOME/.keepfold/keys/` (the file store, because the container has no secret-tool or session bus), so it survives restarts:
+
+```
+kubectl exec -i deploy/team-keepfold-business -- keepfold business backup-setup --root /data/team --passphrase-stdin
+```
+
 Also take a snapshot of the volume with your storage tools. With `kms` set, the sealed keyring opens with the key service, the written recovery key, or the passphrase, as TEAM.md says.
 
 ## What the chart does not do
 
-- High availability. The server has one writer on one volume. Do not raise `replicaCount`.
+- High availability. The server has one writer on one volume. The chart refuses a `replicaCount` above 1.
 - Autoscaling.
 - A public image. You build and host your own.
 - Certificates from an issuer. The server makes its own CA and certificate (`tls: generated`), and members pin the CA. For an Ingress, set the backend protocol to HTTPS in `ingress.annotations`.
