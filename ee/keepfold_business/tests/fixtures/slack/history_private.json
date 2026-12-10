@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "messages": [
+    {"type": "message", "user": "U0ALICE001", "ts": "1796644900.000100", "text": "Budget cuts for next year secretcanary"}
+  ],
+  "has_more": false,
+  "response_metadata": {"next_cursor": ""}
+}

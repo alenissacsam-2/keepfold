@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "channels": [
+    {"id": "C0PUB0001", "name": "general", "is_channel": true, "is_private": false, "is_member": true, "is_archived": false, "is_shared": false},
+    {"id": "C0PRIV0002", "name": "leadership", "is_channel": false, "is_group": true, "is_private": true, "is_member": true, "is_archived": false},
+    {"id": "C0ARCH0003", "name": "old-project", "is_channel": true, "is_private": false, "is_member": true, "is_archived": true},
+    {"id": "C0LEFT0004", "name": "not-ours", "is_channel": true, "is_private": false, "is_member": false, "is_archived": false},
+    {"id": "D0DIRECT01", "is_im": true, "is_member": true, "is_archived": false, "user": "U0ALICE001"},
+    {"id": "G0GROUPDM1", "name": "mpdm-alice--bob-1", "is_mpim": true, "is_group": true, "is_private": true, "is_member": true, "is_archived": false}
+  ],
+  "response_metadata": {"next_cursor": ""}
+}

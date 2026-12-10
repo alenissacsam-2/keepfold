@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "messages": [
+    {"type": "message", "subtype": "tombstone", "ts": "1796645600.000600", "thread_ts": "1796645600.000600", "reply_count": 1, "text": "This message was deleted."},
+    {"type": "message", "subtype": "bot_message", "bot_id": "B0BOT00001", "ts": "1796645500.000500", "text": "deploy finished"},
+    {"type": "message", "subtype": "thread_broadcast", "user": "U0ALICE001", "ts": "1796645400.000200", "thread_ts": "1796644800.000100", "text": "Noting for the channel"},
+    {"type": "message", "subtype": "channel_join", "user": "U0BOB00002", "ts": "1796645100.000400", "text": "<@U0BOB00002> has joined the channel"},
+    {"type": "message", "user": "U0BOB00002", "ts": "1796645000.000300", "text": "Lunch menu on Friday"},
+    {"type": "message", "user": "U0ALICE001", "ts": "1796644800.000100", "thread_ts": "1796644800.000100", "reply_count": 2, "latest_reply": "1796645400.000200", "text": "Release plan for the quarter\nsecond line"}
+  ],
+  "has_more": false,
+  "response_metadata": {"next_cursor": ""}
+}

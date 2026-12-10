@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "messages": [
+    {"type": "message", "user": "U0ALICE001", "ts": "1796644800.000100", "thread_ts": "1796644800.000100", "reply_count": 2, "latest_reply": "1796645400.000200", "text": "Release plan for the quarter\nsecond line"},
+    {"type": "message", "user": "U0BOB00002", "ts": "1796645200.000150", "thread_ts": "1796644800.000100", "parent_user_id": "U0ALICE001", "text": "Agreed, shipping Monday"},
+    {"type": "message", "subtype": "thread_broadcast", "user": "U0ALICE001", "ts": "1796645400.000200", "thread_ts": "1796644800.000100", "text": "Noting for the channel"}
+  ],
+  "has_more": false,
+  "response_metadata": {"next_cursor": ""}
+}
