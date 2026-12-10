@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from keepfold import (
     claims,
     delta,
+    lesson_health,
     loops,
     origin,
     people,
@@ -270,7 +271,9 @@ class PrimeTools:
         # repeated in Related or Lately
         before, found = left[0], self._playbooks(prompt, hits, notes, xs["mute"], evs)
         say = len(PLAYBOOK_SAYS) + 1  # the instruction line follows the wrapped lines
-        cap = PRIME_CAPS["related"] * 4 // 5  # Related keeps a fifth (R05: a tag on each line)
+        # Related keeps a fifth (R05: a tag on each line); L3: the outcome sentence of
+        # PLAYBOOK_SAYS is not paid out of the lines' room
+        cap = PRIME_CAPS["related"] * 4 // 5 + len(lesson_health.says())
         lines = prime.fit([ln for _, ln in found[:PRIME_PLAYBOOKS]], "playbooks", cap - say,
                           left[0] - say)
         if any(ln.endswith(" (ask)") for ln in lines) and not any(
@@ -356,7 +359,8 @@ class PrimeTools:
     def _playbooks(self, prompt: str, hits: list[dict], notes: dict, mute: set[str],
                    evs: list[dict]) -> list[tuple[str, str]]:
         """G4: prime.playbooks under this client's profile."""
-        return prime.playbooks(self.vault, prompt, hits, notes, mute, self._scopes(), evs)
+        return prime.playbooks(self.vault, prompt, hits, notes, mute, self._scopes(), evs,
+                               self.sessions.client, lesson_health.cached(self.log.view()))
 
     def keepfold_as_me(self, task: str, audience: str, act: str | None = None,
                      channel: str | None = None, ctx: Context | None = None) -> dict[str, Any]:

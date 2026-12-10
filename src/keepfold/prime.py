@@ -20,6 +20,7 @@ from keepfold import (
     cascade,
     claims,
     implicit,
+    lesson_health,
     origin,
     poison,
     render,
@@ -500,20 +501,25 @@ def more(n: int, what: str) -> str:
 # G4: playbooks (notes tagged `playbook`) the prompt matches, out of the Related budget
 PRIME_PLAYBOOKS, PLAYBOOK_TAG, PLAYBOOK_SUMMARY = 2, "playbook", 60
 PLAYBOOK_SAYS = ("Follow it for this task (keepfold_read it first); if the user corrects how, "
-                 "keepfold_patch that playbook.")
+                 "keepfold_patch that playbook." + lesson_health.says())
 # a playbook file changed this long after the last write Keepfold logged on it: the owner edited it
 OWNER_EDIT_SLACK = 2
 
 
 def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: set[str],
-              scopes, evs: list[dict]) -> list[tuple[str, str]]:
+              scopes, evs: list[dict], client: str | None = None,
+              health: dict | None = None) -> list[tuple[str, str]]:
     """G4: [(id, "- [[id]] title: summary")] of the playbooks (`note` pages tagged
     `playbook`) the prompt matches, best first: recall `hits`, then by the content words
     (pref_rows' terms) their title and summary share. `notes` ({id: {kind, title, fields}},
     as the index holds them) holds no private page; a muted one, or one whose `scope` the
     client's `scopes` (None: all) lack, is out, and so is each `withheld_playbooks` one (R5b:
     an agent's until the owner confirms it). keepfold_prime and the prime hook's later-turn
-    delta (keepfold.delta.playbooks) both select with this."""
+    delta (keepfold.delta.playbooks) both select with this. R82 L3: the matches are then ranked
+    by lesson_health.rank (a net-negative one last, never dropped; else the page's `## Cue`
+    match, then the net helped, then the last use) and a line with outcomes ends in
+    lesson_health.suffix for `client`. `health`: lesson_health.health(evs), when the caller
+    holds it memoized; a page's outcomes count the same whoever logged them."""
     want = terms(prompt)
     rank = {h["id"]: n for n, h in enumerate(hits) if h.get("match") != "linked"}
     found = []
@@ -530,10 +536,22 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
             found.append((rank.get(i, len(rank)), -shared, i, n["title"], summary))
     found.sort()
     out = withheld_playbooks(vault, {x[2] for x in found}, evs)
+    found = [x for x in found if x[2] not in out]
+    if not found:
+        return []
+    health = lesson_health.health(evs) if health is None else health
+    cues = {}
+    for x in found:
+        try:
+            cues[x[2]] = lesson_health.cue_hits(vault.read("note", x[2]).body, want)
+        except VaultError:
+            pass
+    found = lesson_health.rank([(x[2], *x) for x in found], health, cues)
     # R05: an agent's playbook is withheld until the owner confirms it, so one served is [you]
     return [(i, f"- [[{i}]] {origin.tag(origin.YOU)} {origin.neutral(str(title))}"
-             + (f": {origin.neutral(summary)}" if summary else ""))
-            for _, _, i, title, summary in found if i not in out]
+             + (f": {origin.neutral(summary)}" if summary else "")
+             + lesson_health.suffix(health.get(i), client))
+            for i, _, _, _, title, summary in found]
 
 
 def withheld_playbooks(vault: Vault, ids: set[str], evs: list[dict]) -> set[str]:

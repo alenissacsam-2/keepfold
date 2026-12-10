@@ -429,7 +429,7 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 ids += served["related"]  # a later prompt never serves them again
             else:
                 out, ids = delta.lines(vault, prompt, parts, seen)
-                books, bids = delta.playbooks(vault, prompt, seen, scopes, evs)
+                books, bids = delta.playbooks(vault, prompt, seen, scopes, evs, client)
                 pages, rids = delta.related(_related(vault, prompt, None, scopes, held, seen), ai)
                 served = {"preferences": ids, "playbooks": bids, "related": rids}
                 trimmed = {}
