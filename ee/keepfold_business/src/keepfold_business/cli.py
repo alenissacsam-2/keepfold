@@ -189,4 +189,4 @@ _passthrough("backup-setup", "rootbackup", "Make the team's backup recovery key,
              "exports are sealed (R37 T6).")
 _passthrough("backup-shred", "cascade", "Shred the backup keys of backups older than a date, after "
              "the legal-hold check (R37 T7).")
-_passthrough("restore","rootbackup", "Restore a backup into a new or empty team root (task R32).")
+_passthrough("restore", "rootbackup", "Restore a backup into a new or empty team root (task R32).")
