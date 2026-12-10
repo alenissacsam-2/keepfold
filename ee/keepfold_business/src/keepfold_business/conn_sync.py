@@ -132,6 +132,7 @@ class _Run:
         self.failed: dict[str, int] = {}  # scopes that failed this turn, by reason word
         self.checked = False  # an ACL or reconcile pass ran: `failed` is this turn's whole answer
         self.team_domains: frozenset[str] = frozenset()  # L4, for a kind with email_verified False
+        self.mapped: frozenset[str] = frozenset()  # Y2: upstream ids mapped to an active member
         self.http: _Http
 
     def check(self) -> None:
@@ -343,10 +344,24 @@ def _members_pass(run: _Run, c, r: int) -> None:
         run.st.set_cursor("members:verified_at", stamp(t0), r)
 
 
+def _mapped(tst: Store, cid: str) -> frozenset[str]:
+    """Y2: the upstream ids this connector maps to an active Keepfold user. Never a pending `login:`
+    row, and never a name: only ids the identity map already holds."""
+    rows = [r for r in tst.conn_ids_list(cid=cid) if conn.EXT_RE.fullmatch(r["ext"])]
+    active = {u for u in {r["user_id"] for r in rows}
+              if (tst.users_get(u) or {}).get("status") == "active"}
+    return frozenset(r["ext"] for r in rows if r["user_id"] in active)
+
+
 def _acl_pass(run: _Run, c, r: int) -> None:
     st = run.st
     run.checked = True
-    for scope in st.scopes_due(run.s.acl_every):
+    due = st.scopes_due(run.s.acl_every)
+    try:  # Y2: hints for a kind that reads them; a kind that cannot take them runs as before
+        c.due, c.mapped = tuple(due), run.mapped
+    except AttributeError:
+        pass
+    for scope in due:
         run.check()
         try:
             try:
@@ -556,6 +571,7 @@ def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, pri
                 except Exception as e:  # incl. Stop: a closure too big for one turn must back off,
                     member_err = e  # not retry every tick; the old one stands, direct grants verify
         if due["scopes"] or due["acl"]:
+            run.mapped = _mapped(tst, cid)
             if due["scopes"]:
                 _pass(run, "scopes", lambda r: _scopes_pass(run, c, r))
             _pass(run, "acl", lambda r: _acl_pass(run, c, r))
