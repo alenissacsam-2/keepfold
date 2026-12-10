@@ -3,17 +3,33 @@ remove_user keeps its proposals there (Art. 17(3)(e)); only an admin sets or lif
 
 from __future__ import annotations
 
+import base64
+import json
+import logging
 import os
+from datetime import date
 
 import kit
 import pytest
 from gate_kit import HR_REF, build_world, sign_in_both
-from keepfold_business import audit, cascade, policy, queue
+from keepfold_business import audit, cascade, policy, queue, rootbackup, spaces
 from keepfold_business.store import Store
-from test_cascade import PID, C, World, age, plant
+from test_cascade import (
+    PID,
+    PW,
+    C,
+    World,
+    age,
+    back_date,
+    backup,
+    keyring,
+    plant,
+    sealed_world,
+)
+from test_cli_ops import ENC
 from webkit import call
 
-from keepfold import seams
+from keepfold import credstore, seams
 
 A = "/api/team/admin/"
 REFUSAL = "This space is on legal hold; an admin must lift the hold first."
@@ -183,3 +199,108 @@ def test_a_dry_or_refused_call_changes_no_file(web):
     assert snap(root / "spaces" / "hr") == before
     assert Store(root).spaces_get("hr")["held_at"] is None
     assert os.path.isdir(root / "spaces" / "hr")
+
+
+# ---- legal hold blocks a backup shred (R37 T7, plan D5) --------------------------------------
+
+@pytest.fixture
+def sw(tmp_path, monkeypatch):
+    yield sealed_world(tmp_path, monkeypatch)
+    credstore.use(None)
+
+
+def keyring_files(sw, escrow) -> dict[str, bytes]:
+    return {"live": (rootbackup.keys_dir(sw.root) / rootbackup.KEYRING_FILE).read_bytes(),
+            "escrow": escrow.read_bytes()}
+
+
+def test_a_hold_refuses_the_shred_and_changes_neither_keyring_copy(sw, tmp_path, caplog):
+    old = backup(sw)
+    back_date(old)
+    escrow = old.parent / "keyring.age"
+    before = keyring_files(sw, escrow)
+    gens = (keyring(sw, "live").gen, keyring(sw, str(escrow)).gen)
+    cascade.set_hold(sw.root, sw.st, "hr", True, "Dispute with a supplier", sw.admin)
+    with caplog.at_level(logging.DEBUG):
+        out = cascade.shred_backups(sw.root, date(2021, 1, 1))
+    assert out["error"] == "on_hold" and out["message"] == REFUSAL
+    assert out["held"] == 1 and out["held_spaces"] == ["hr"]
+    assert keyring_files(sw, escrow) == before  # the bytes: neither copy was rewritten
+    assert (keyring(sw, "live").gen, keyring(sw, str(escrow)).gen) == gens
+    assert keyring(sw, "live").shredded == {}
+    assert rootbackup.restore_root(old, tmp_path / "r1", **ENC)["vaults"] == 4  # still opens
+    (rec,) = records(sw.root, "backup.shred")
+    assert rec["result"] == "refused" and rec["meta"]["keys"] == 0 and rec["meta"]["held"] == 1
+    assert rec["meta"]["blocked"] == 3 and len(rec["meta"]["kids"].split(",")) == 3
+    # lifted, the same call shreds
+    cascade.set_hold(sw.root, sw.st, "hr", False, None, sw.admin)
+    assert len(cascade.shred_backups(sw.root, date(2021, 1, 1))["shredded"]) == 3
+    with pytest.raises(rootbackup.BackupError) as e:
+        rootbackup.restore_root(old, tmp_path / "r2", **ENC)
+    assert e.value.code == "sealed_shredded"
+    assert [r["result"] for r in records(sw.root, "backup.shred")] == ["ok", "refused"]
+
+
+def test_a_hold_blocks_only_the_backups_that_hold_that_space(sw, tmp_path):
+    old = backup(sw, "old")  # made before the space "later" existed
+    back_date(old)
+    spaces.create(sw.root, sw.st, "later", "Later", by=sw.admin)
+    plant(sw.vault("later"))
+    new = backup(sw, "new")
+    assert (new / "spaces" / "later.zip.age").exists()
+    cascade.set_hold(sw.root, sw.st, "later", True, "Claim", sw.admin)
+    out = cascade.shred_backups(sw.root, date(2021, 1, 1))
+    assert out["backups"] == ["old"] and len(out["shredded"]) == 3
+    assert rootbackup.restore_root(new, tmp_path / "r", **ENC)["vaults"] == 5
+    back_date(new)  # now the held space is in a backup the shred would reach
+    out = cascade.shred_backups(sw.root, date(2021, 1, 1))
+    assert out["error"] == "on_hold" and out["held_spaces"] == ["later"]
+
+
+def test_a_hold_does_not_stop_the_subject_key_shred_of_a_removed_person(sw, tmp_path):
+    old = backup(sw)
+    cascade.set_hold(sw.root, sw.st, "hr", True, "Claim", sw.admin)
+    out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
+    assert out["backup_key"] == "shredded"  # a personal space cannot be held
+    n = rootbackup.restore_root(old, tmp_path / "r", **ENC)
+    assert n["shredded"] == [sw.gus]
+    assert (tmp_path / "r" / "spaces" / "hr" / "notes" / f"{PID}.md").exists()  # hr's key stands
+
+
+def test_the_cli_refuses_a_held_shred_and_says_which_spaces(sw, capsys):
+    old = backup(sw)
+    back_date(old)
+    cascade.set_hold(sw.root, sw.st, "ops", True, "Claim", sw.admin)
+    before = keyring_files(sw, old.parent / "keyring.age")
+    assert cascade.cli_backup_shred(["--before", "2021-01-01", "--root", str(sw.root)]) == 1
+    err = capsys.readouterr().err
+    assert REFUSAL in err and "ops" in err and "Nothing was changed" in err
+    assert keyring_files(sw, old.parent / "keyring.age") == before
+
+
+def test_no_key_or_passphrase_in_any_error_log_or_audit_record_of_a_shred(sw, tmp_path, caplog):
+    old = backup(sw)
+    back_date(old)
+    ring = keyring(sw, "live")
+    secrets = [PW, sw.recovery, "AGE-SECRET-KEY"]
+    for kid in ring.kids():
+        secrets += [ring.get(kid).hex(), base64.b64encode(ring.get(kid)).decode()]
+    seen = []
+    with caplog.at_level(logging.DEBUG):
+        cascade.set_hold(sw.root, sw.st, "hr", True, "Claim", sw.admin)
+        seen.append(str(cascade.shred_backups(sw.root, date(2021, 1, 1))))  # refused
+        cascade.set_hold(sw.root, sw.st, "hr", False, None, sw.admin)
+        credstore.delete(rootbackup.TEAM_CRED)
+        with pytest.raises(rootbackup.BackupError) as e:
+            cascade.shred_backups(sw.root, date(2021, 1, 1))
+        seen.append(str(e.value))
+        seen.append(str(cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)))
+        credstore.put(rootbackup.TEAM_CRED, sw.recovery.encode("ascii"))
+        seen.append(str(cascade.shred_backups(sw.root, date(2021, 1, 1))))
+    audit.flush(sw.root)
+    seen.append(json.dumps(audit.rows(sw.root, {}, 0, 500)))
+    seen.append(caplog.text)
+    blob = "\n".join(seen)
+    assert "backup.shred" in blob and "backup_key_missing" in blob
+    for s in secrets:
+        assert s not in blob

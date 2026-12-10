@@ -15,6 +15,11 @@ An admin also forgets a connector item by its `@conn/<cid>/<iid>` ref (R45 D13).
 Each vault forgotten from writes one `forget.page` audit record (hashed page id, never text), a
 connector item one `connector.forget`; `remove_user` writes `forget.user`, the retention pass
 `retention.pass`, the sweep `forget.due`.
+Backups (R37 T7): `remove_user` shreds the person's subject key, `shred_backups` (`keepfold business
+backup-shred --before DATE`) the keys of older sealed backups, after the legal-hold check; each
+writes a `backup.shred` record (key ids and counts only). Every keyring change is under
+`rootbackup.keylock(root, "backup")`. A forget's `left` names the backups that are unreadable and
+those that still hold the page.
 Callers must not write a second record. The merged receipt keeps the core's `left` lines, adds
 the team's own (the exports folder) and, for another user's personal space, drops the lines that
 quote text."""
@@ -25,12 +30,16 @@ import logging
 import sqlite3
 import time
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
+from keepfold import atomic, seams, taint
+from keepfold import backupkeys as bk
 from keepfold import forget as core_forget
-from keepfold import seams, taint
+from keepfold.seal import SealedReader, read_stanzas
 from keepfold.vault import Vault, VaultError
-from keepfold_business import access, audit, conn, exports, queue, spaces
+from keepfold_business import access, audit, conn, exports, queue, rootbackup, spaces
+from keepfold_business import config as cfgmod
 from keepfold_business.conn_store import ConnStore
 from keepfold_business.policy import Denied
 from keepfold_business.store import Store
@@ -217,8 +226,7 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
         left.append(f"Exports: {len(zs)} zip{'s' * (len(zs) != 1)} in {root / 'server' / 'exports'}"
                     f" made earlier may hold it (they are deleted after {exports.KEEP_DAYS} days; "
                     "delete them now to remove it).")
-    left.append("Backups of the team root (`keepfold business backup`) hold the page as it "
-                "was until you delete them.")
+    left += _backups_left(root, hit)
     return {"what": f"page {pid}", "vaults": hit, "removed": dict(removed),
             "notes": list(dict.fromkeys(notes)), "left": list(dict.fromkeys(left)),
             "skipped": skipped}
@@ -333,6 +341,299 @@ def cli_hold(args: list[str]) -> int:
     return 0
 
 
+# ---- backup keys: shred, and what a forget leaves in backups (R37 T7, plan D5 and D6) ----------
+
+ESCROW = "keyring.age"
+
+
+def _escrow_parents(root: Path, dirs=()) -> dict[Path, list[tuple[Path, dict]]]:
+    """{escrow folder: [(backup folder, manifest)]} for the folders that hold backups: team.yaml's
+    `backup_dir` and `dirs`. A folder named is either the one that holds backup folders (and the
+    escrow `keyring.age`), or one backup folder (its parent then). Manifests are read, not
+    verified."""
+    names = [*dirs]
+    try:
+        if (bd := cfgmod.load(root).backup_dir):
+            names.insert(0, bd)
+    except cfgmod.ConfigError:
+        pass
+    out: dict[Path, dict[Path, dict]] = {}
+    for n in names:
+        d = Path(n).resolve()
+        try:
+            if not d.is_dir():
+                continue
+            if (m := rootbackup.read_manifest(d)):
+                out.setdefault(d.parent, {})[d] = m
+                continue
+            out.setdefault(d, {})
+            for c in sorted(d.iterdir()):
+                if c.is_dir() and not c.is_symlink() and (m := rootbackup.read_manifest(c)):
+                    out[d][c] = m
+        except OSError:
+            continue
+    return {p: list(f.items()) for p, f in out.items()}
+
+
+def _kid(path: Path) -> str | None:
+    try:
+        for st in read_stanzas(path):
+            if st.type in (bk.KEYRING, bk.SUBJECT) and len(st.args) > 1:
+                return st.args[1]
+    except (OSError, VaultError):
+        pass
+    return None
+
+
+def _probe(path: Path, ring: bk.Keyring) -> tuple[str | None, str]:
+    """(key id, "open" | "gone" | "unknown") of a sealed backup file. The id in a header is not
+    authenticated, so "open" needs the header to check out under the key `ring` holds for it (a
+    forged or damaged file, or one of another team's, is "unknown"); "gone" is a shredded key."""
+    kid = _kid(path)
+    if kid is None:
+        return None, "unknown"
+    try:
+        with SealedReader(path, bk.keyring_identities(ring)):
+            return kid, "open"
+    except VaultError as e:
+        return kid, "gone" if e.code == "sealed_shredded" else "unknown"
+    except OSError:
+        return kid, "unknown"
+
+
+def _open_ring(root: Path, s, parents) -> tuple[bk.Keyring, list[Path]]:
+    """The live keyring with the first escrow copy that exists, and every escrow copy that exists
+    (each checked to be this team's: `backup_escrow_differs` otherwise, before anything changes).
+    Caller holds `rootbackup.keylock(root, "backup")`."""
+    live = rootbackup.keys_dir(root) / rootbackup.KEYRING_FILE
+    esc = [p / ESCROW for p in parents if (p / ESCROW).is_file()]
+    for e in [None, *esc]:  # None first: no recovery key on this computer is `backup_key_missing`
+        rootbackup.open_ring(root, s, live, e)
+    return rootbackup.open_ring(root, s, live, esc[0] if esc else None), esc
+
+
+def _shred_keys(root: Path, ring: bk.Keyring, esc: list[Path], kids, held: set[str]) -> list[str]:
+    """Shred `kids` in the live keyring and every escrow copy; the core writes the live copy and
+    the first escrow, the rest get the same file. A held space in a key's `covers` refuses the
+    whole call (core: VaultError "held") before anything changes."""
+    done = ring.shred(kids, lambda covers: bool(held & set(covers)), HOLD_REFUSAL)
+    if done and len(esc) > 1:
+        blob = (rootbackup.keys_dir(root) / rootbackup.KEYRING_FILE).read_bytes()
+        for e in esc[1:]:
+            atomic.replace(e, blob)
+    return done
+
+
+def _held(root: Path) -> set[str]:
+    return {sp["id"] for sp in Store(root).spaces_list() if sp["held_at"]}
+
+
+def _names(xs: list[str]) -> str:
+    xs = sorted(set(xs))
+    return ", ".join(x[:40] for x in xs[:5]) + (f" and {len(xs) - 5} more" if len(xs) > 5 else "")
+
+
+def _kids_note(kids: list[str]) -> dict:
+    """Key ids for an audit record: a meta value is one short string, so the first three, and the
+    count of the rest."""
+    return {"kids": ",".join(kids[:3]), "more": max(len(kids) - 3, 0)}
+
+
+def shred_backups(root, before: date, dirs=(), by: str = "cli") -> dict:
+    """Shred the keys of every sealed team backup made before `before` (the manifest's date), so
+    those backups can no longer be opened, by anyone, wherever the files are (plan D5). The
+    backups are the ones in team.yaml's `backup_dir` and in `dirs` (see `_escrow_parents`); both
+    keyring copies change, live and escrow. Legal hold: if any such backup holds a space that is on
+    hold, nothing is shredded and nothing changes: {"error": "on_hold", "message": HOLD_REFUSAL,
+    "held": count, "held_spaces": ids}. A personal space's key is shared by all of that person's
+    backups, so it is left alone (`remove_user` shreds it): `subject_files` counts those files.
+    Returns {"shredded": key ids, "backups": names, "subject_files", "skipped" (files that did not
+    open under the keyring), "plain" (plain backups: delete them), "escrows" (copies reached)}.
+    One `backup.shred` record, ids and counts only, a refused one too. BackupError for a missing
+    recovery key (`backup_no_recovery`), no known backup folder (`backup_dir_unknown`), a keyring
+    that cannot be opened, or another backup running (`backup_busy`). Limits: a copy of
+    `keyring.age` made earlier, and an escrow copy in a folder not named here, still hold the
+    keys; a portable or plain backup carries its own key or none."""
+    root = Path(root).resolve()
+    s = rootbackup.sealing(root, True)
+    if not (parents := _escrow_parents(root, dirs)):
+        raise rootbackup.BackupError("No backup folder is known. Name one with --dir, or set "
+                                     "backup_dir in team.yaml.", "backup_dir_unknown")
+    cut = before.isoformat()
+    out = {"shredded": [], "backups": [], "subject_files": 0, "skipped": 0, "plain": [],
+           "escrows": 0}
+    try:
+        with rootbackup.keylock(root, "backup"):
+            held = _held(root)
+            ring, esc = _open_ring(root, s, parents)
+            kids: dict[str, None] = {}
+            names: set[str] = set()
+            for _parent, folders in parents.items():
+                for f, m in folders:
+                    if str(m.get("made", ""))[:10] >= cut:
+                        continue
+                    if m["format"] != rootbackup.SEALED_FORMAT:
+                        out["plain"].append(f.name)
+                        continue
+                    for rel in m["files"]:
+                        if not rootbackup.SEALED_NAME.fullmatch(rel):
+                            continue
+                        kid, state = _probe(f.joinpath(*rel.split("/")), ring)
+                        out["skipped"] += state == "unknown"
+                        if state != "open":
+                            continue
+                        if rel.startswith("users/"):
+                            out["subject_files"] += 1
+                        else:
+                            kids[kid] = None
+                            names.add(f.name)
+            hit = {c for k in kids for c in ring.covers(k)} & held
+            if hit:
+                audit.record(root, "backup.shred", actor=by, via=_via(), result="refused",
+                             meta={"keys": 0, "held": len(hit), "blocked": len(kids),
+                                   **_kids_note(list(kids))})
+                return {"error": "on_hold", "message": HOLD_REFUSAL, "held": len(hit),
+                        "held_spaces": sorted(hit)}
+            out["shredded"] = _shred_keys(root, ring, esc, list(kids), held)
+            out["escrows"] = len(esc)
+    except VaultError as e:
+        raise rootbackup.BackupError(str(e), e.code) from None
+    out["backups"] = sorted(names)
+    audit.record(root, "backup.shred", actor=by, via=_via(),
+                 meta={"keys": len(out["shredded"]), "held": 0, **_kids_note(out["shredded"]),
+                       "plain": len(out["plain"]), "skipped": out["skipped"]})
+    return out
+
+
+def _shred_subject(root: Path, user_id: str, by: str) -> tuple[str, str | None]:
+    """Shred the subject key SK_uid of `user_id` (everything of theirs in older sealed backups
+    becomes unreadable). (state, reason word): "shredded", "none" (no recovery key, or no backup
+    ever held a key for them), or "failed" with the code: the caller goes on, since the live data
+    must go whatever the backups do, and says so; running `remove_user` again retries."""
+    kid = rootbackup.subject_kid(user_id)
+    try:
+        s = rootbackup.sealing(root, True)
+    except rootbackup.BackupError as e:
+        return ("none", None) if e.code == "backup_no_recovery" else ("failed", e.code)
+    try:
+        with rootbackup.keylock(root, "backup"):
+            ring, esc = _open_ring(root, s, _escrow_parents(root))
+            done = _shred_keys(root, ring, esc, [kid], set())
+    except (rootbackup.BackupError, VaultError) as e:
+        code = e.code
+    except OSError:
+        code = "backup_io"
+    else:
+        if done:
+            audit.record(root, "backup.shred", actor=by, via=_via(),
+                         meta={"keys": 1, "held": 0, "subject": True, **_kids_note(done)})
+        return ("shredded" if done else "none"), None
+    log.warning("backup key of a removed person was not shredded (%s)", code)
+    return "failed", code
+
+
+def _backups_left(root: Path, keys: list[str]) -> list[str]:
+    """The `left` lines of a forget about backups: which of the team's backups (the folders
+    team.yaml `backup_dir` names) are unreadable now (their key was shredded) and which still
+    hold the vaults `keys` as they were. Without a known backup folder, or when the keyring
+    cannot be read, the one general line."""
+    general = ["Backups of the team root (`keepfold business backup`) hold the page as it was "
+               "until you delete them, or shred their keys with `keepfold business "
+               "backup-shred`."]
+    try:
+        parents = _escrow_parents(root)
+        if not parents:
+            return general
+        gone, holds, ring = [], [], None
+        for parent, folders in parents.items():
+            for f, m in folders:
+                rels = [(f"users/{k}" if k.startswith("u-") else f"spaces/{k}") for k in keys]
+                if m["format"] != rootbackup.SEALED_FORMAT:
+                    if any(r.startswith(rel + "/") for r in m["files"] for rel in rels):
+                        holds.append(f.name)
+                    continue
+                for rel in rels:
+                    if f"{rel}.zip.age" not in m["files"]:
+                        continue
+                    if ring is None:
+                        ring, _ = _open_ring(root, rootbackup.sealing(root, True), [parent])
+                    _, state = _probe(f.joinpath(*f"{rel}.zip.age".split("/")), ring)
+                    (gone if state == "gone" else holds).append(f.name)
+    except (rootbackup.BackupError, VaultError, OSError):
+        return general
+    gone = sorted(set(gone) - set(holds))
+    out = []
+    if gone:
+        out.append(f"Backups made unreadable by a shredded key, though the files are still on "
+                   f"disk: {_names(gone)}.")
+    if holds:
+        out.append(f"Backups that still hold the page as it was: {_names(holds)}. Delete them, or "
+                   "run `keepfold business backup-shred --before DATE` (it refuses while a space "
+                   "is on legal hold).")
+    if not (gone or holds):
+        out.append("No backup in the backup folder holds it.")
+    out.append("Backups kept in other folders are not checked, and a copy of `keyring.age` made "
+               "before a shred still opens what that key covered.")
+    return out
+
+
+def cli_backup_shred(args: list[str]) -> int:
+    """`keepfold business backup-shred --before DATE [--dir FOLDER ...] [--root DIR]`: shred the
+    keys of the team's sealed backups made before DATE, after checking legal hold."""
+    import argparse
+
+    import typer
+
+    from keepfold_business.tokens import ROOT, cli_store
+    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business backup-shred",
+                                 description="Make old team backups unreadable: shred the keys of "
+                                 "the sealed backups made before a date. The files stay; nobody "
+                                 "can open them. Refused while a space on legal hold is in one. "
+                                 "Not erasure: a copy of keyring.age made before still opens them.")
+    ap.add_argument("--before", required=True, help="Shred backups made before this date "
+                    "(YYYY-MM-DD).")
+    ap.add_argument("--dir", action="append", default=[], metavar="FOLDER",
+                    help="A folder that holds backups and their keyring.age, besides the one "
+                    "backup_dir names in team.yaml (repeat for more).")
+    a = ap.parse_args(args)
+    try:
+        day = date.fromisoformat(a.before)
+    except ValueError:
+        typer.echo("--before takes a date, YYYY-MM-DD.", err=True)
+        return 2
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    root = store.root.resolve()
+    op = exports.operator(root)
+    try:
+        with seams.acting_as(op):
+            out = shred_backups(root, day, a.dir, by=op.view.user_id)
+    except rootbackup.BackupError as e:
+        typer.echo(f"Not shredded ({e.code}): {e}" if e.code != "backup_refused"
+                   else f"Not shredded: {e}", err=True)
+        return 1
+    if "error" in out:
+        typer.echo(f"Not shredded: {out['message']} {out['held']} space(s) on hold are in "
+                   f"backups made before {day}: {', '.join(out['held_spaces'])}. Nothing was "
+                   "changed.", err=True)
+        return 1
+    n = len(out["shredded"])
+    typer.echo(f"Shredded {n} backup key{'s' * (n != 1)}: {len(out['backups'])} backup(s) made "
+               f"before {day} can no longer be opened"
+               + (f" ({_names(out['backups'])})." if out["backups"] else "."))
+    if out["subject_files"]:
+        typer.echo(f"{out['subject_files']} personal-space file(s) in them still open: a person's "
+                   "key is shredded when that person is removed.")
+    if out["skipped"]:
+        typer.echo(f"Warning: {out['skipped']} file(s) do not open under this team's keyring "
+                   "(damaged, forged, or another server's), so nothing was shredded for them.",
+                   err=True)
+    if out["plain"]:
+        typer.echo(f"{len(out['plain'])} plain backup(s) are not encrypted; delete them: "
+                   f"{_names(out['plain'])}")
+    return 0
+
+
 # ---- offboarding -----------------------------------------------------------------------------
 
 def _drop_proposals(root: Path, who, result: str) -> tuple[int, int]:
@@ -363,7 +664,8 @@ def _drop_proposals(root: Path, who, result: str) -> tuple[int, int]:
     return n, kept
 
 
-def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict:
+def remove_user(root, store, user_id: str, by: str, export: bool = True,
+                keep_backup_key: bool = False, reason: str | None = None) -> dict:
     """Offboard a user who is already disabled (or deleted): their personal space is zipped first
     (`export`: the path is returned), then removed with its SQLite stores compacted; their open
     proposals are deleted, their tokens revoked and grants removed, and the user is marked deleted
@@ -374,8 +676,21 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     proposals in a space on legal hold are kept, and `forget.user` says how many (a count, never
     text). That is the GDPR Art. 17(3)(e) exemption: erasure does not apply where the data is
     needed for the establishment, exercise or defence of legal claims. An admin lifting the hold
-    does not erase them later by itself; the person's account is gone, so a steward closes them."""
+    does not erase them later by itself; the person's account is gone, so a steward closes them.
+    Backups (R37, plan D6): their subject key SK_uid is shredded last, after the export and the
+    deletions, in the live keyring and every escrow copy `shred_backups` reaches, so their personal
+    space in every older sealed backup becomes unreadable with no backup rewritten ("backup_key":
+    "shredded"; "none" when the team has no recovery key or no backup ever held a key for them).
+    Their name and email in older copies of team.db, and their pages in shared spaces, stay in
+    those backups. A key that cannot be shredded now ("failed", with "backup_key_code") does not
+    stop the removal: the live data goes whatever the backups do; run it again to retry.
+    `keep_backup_key` (with a `reason`, 200 characters, needed) keeps the key for the Art. 17(3)(e)
+    case: older backups stay readable on purpose, and `forget.user` and a `backup.shred` record
+    (result "kept") name the key id and the reason's length, never its text."""
     root = Path(root).resolve()
+    reason = (reason or "").strip()[:200]
+    if keep_backup_key and not reason:
+        return {"error": "invalid_argument", "message": "Keeping the backup key needs a reason."}
     try:
         path = spaces.personal_root(root, user_id)
     except ValueError:
@@ -400,12 +715,33 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True) -> dict
     if row["status"] != "deleted":
         store.users_set(user_id, status="deleted")
     store.users_erase(user_id)  # their email, name and sign-ins: personal data
+    code = None
+    if keep_backup_key:
+        state = "kept"
+        audit.record(root, "backup.shred", actor=by, via=_via(), result="kept",
+                     meta={"keys": 0, "held": 0, "subject": True, "reason_len": len(reason),
+                           **_kids_note([rootbackup.subject_kid(user_id)])})
+    else:
+        state, code = _shred_subject(root, user_id, by)
     audit.record(root, "forget.user", actor=by, via=_via(),
                  meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants),
-                       "groups": memberships, "mappings": mappings, "kept_under_hold": held})
+                       "groups": memberships, "mappings": mappings, "kept_under_hold": held,
+                       "backup_key": state, **({"backup_key_code": code} if code else {}),
+                       **({"reason_len": len(reason)} if keep_backup_key else {})})
+    left = {"shredded": "Their personal space in older team backups is now unreadable. Their name "
+                        "and email in older copies of team.db, and their pages and events in "
+                        "shared spaces, stay in those backups until the backups are shredded or "
+                        "deleted.",
+            "kept": "Their backup key was kept on purpose (legal claims): older backups still "
+                    "open with their personal space in them.",
+            "failed": "Their backup key could not be shredded now (the removal is done). Fix the "
+                      "cause and run the removal again.",
+            "none": "No backup key of theirs was found, so older backups are unchanged. Plain "
+                    "backups hold their personal space until you delete them."}[state]
     return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,
             "proposals": dropped, "grants": len(grants), "mappings": mappings,
-            "kept_under_hold": held}
+            "kept_under_hold": held, "backup_key": state, "left": [left],
+            **({"backup_key_code": code} if code else {})}
 
 
 # ---- the jobs --------------------------------------------------------------------------------
