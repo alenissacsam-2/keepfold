@@ -1,0 +1,9 @@
+{"data": {"users": {"pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": [
+  {"id": "a0000000-0000-4000-8000-000000000001", "email": "alice@acme.test", "active": true, "guest": false},
+  {"id": "a0000000-0000-4000-8000-000000000002", "email": "bob@acme.test", "active": true, "guest": false},
+  {"id": "a0000000-0000-4000-8000-000000000003", "email": "zed@acme.test", "active": true, "guest": true},
+  {"id": "a0000000-0000-4000-8000-000000000004", "email": "carl@other.test", "active": true, "guest": false},
+  {"id": "a0000000-0000-4000-8000-000000000005", "email": "gone@acme.test", "active": false, "guest": false},
+  {"id": "a0000000-0000-4000-8000-000000000006", "email": null, "active": true, "guest": false},
+  {"id": "a0000000-0000-4000-8000-000000000007", "email": "guest7@acme.test", "active": true, "guest": true}
+]}}}

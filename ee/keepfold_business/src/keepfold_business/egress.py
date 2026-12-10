@@ -91,6 +91,12 @@ REGISTRY: tuple[Egress, ...] = (
            "only while a slack connector is enabled and has its bot token, and at most "
            "`history_per_minute` history and replies calls a minute; under zero_egress only when "
            "team.yaml names the connector"),
+    Egress("egress.py", "Linear (api.linear.app) for a `linear` connector",
+           "one POST for an app token (the OAuth app's client id and secret), then read-only "
+           "GraphQL POST queries with that token: teams, their members, users with their emails, "
+           "and issues with their comments; never a member's name, query or token",
+           "only while a linear connector is enabled and has its OAuth app credential; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

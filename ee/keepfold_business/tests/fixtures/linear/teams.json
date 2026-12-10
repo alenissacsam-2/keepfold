@@ -1,0 +1,6 @@
+{"data": {"teams": {"pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": [
+  {"id": "7e000000-0000-4000-8000-000000000001", "visibility": "public", "archivedAt": null},
+  {"id": "7e000000-0000-4000-8000-000000000002", "visibility": "private", "archivedAt": null},
+  {"id": "7e000000-0000-4000-8000-000000000003", "visibility": "restricted", "archivedAt": null},
+  {"id": "7e000000-0000-4000-8000-000000000004", "visibility": "public", "archivedAt": "2026-11-01T00:00:00.000Z"}
+]}}}
