@@ -1,0 +1,4 @@
+{"kind": "admin#directory#domains", "domains": [
+  {"domainName": "firm.test", "verified": true, "isPrimary": true},
+  {"domainName": "pending.example", "verified": false, "isPrimary": false}
+]}

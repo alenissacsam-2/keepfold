@@ -1,0 +1,25 @@
+{
+ "doc-plan": [
+  {"id": "p1", "type": "user", "emailAddress": "a@firm.test", "role": "writer"},
+  {"id": "p2", "type": "group", "emailAddress": "eng@firm.test", "role": "reader"},
+  {"id": "p3", "type": "anyone", "role": "reader", "allowFileDiscovery": false},
+  {"id": "p4", "type": "user", "emailAddress": "outsider@gmail.com", "role": "reader"}
+ ],
+ "doc-budget": [{"id": "p5", "type": "user", "emailAddress": "A@Firm.Test", "role": "organizer"}],
+ "sheet-kpi": [{"id": "p6", "type": "domain", "domain": "firm.test", "role": "reader",
+                "allowFileDiscovery": true}],
+ "txt-notes": [
+  {"id": "p7", "type": "user", "emailAddress": "b@firm.test", "role": "reader"},
+  {"id": "p8", "type": "domain", "domain": "firm.test", "role": "reader", "allowFileDiscovery": false},
+  {"id": "p9", "type": "anyone", "role": "reader", "allowFileDiscovery": true},
+  {"id": "p10", "type": "anyone", "role": "reader", "view": "published"},
+  {"id": "p11", "type": "user", "emailAddress": "a@firm.test", "role": "reader", "view": "metadata"},
+  {"id": "p12", "type": "domain", "domain": "acme.audience.googledomains.com", "role": "reader",
+   "allowFileDiscovery": true},
+  {"id": "p13", "type": "user", "emailAddress": "a@firm.test", "role": "reader", "deleted": true}
+ ],
+ "md-readme": [{"id": "p14", "type": "user", "emailAddress": "a@firm.test", "role": "reader"},
+               {"id": "p15", "type": "user", "emailAddress": "b@firm.test", "role": "commenter"}],
+ "docx-memo": [{"id": "p16", "type": "user", "emailAddress": "a@firm.test", "role": "writer"}],
+ "doc-huge": [{"id": "p17", "type": "user", "emailAddress": "a@firm.test", "role": "writer"}]
+}

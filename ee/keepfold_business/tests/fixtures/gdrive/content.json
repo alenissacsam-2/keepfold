@@ -1,0 +1,8 @@
+{
+ "doc-plan": "\ufeffRelease plan corpus: ship the planword on Monday.",
+ "doc-budget": "\ufeffBudget corpus: budgetword cuts for next year.",
+ "sheet-kpi": "metric,value\nkpiword corpus,42\n",
+ "txt-notes": "Plain notes corpus with the notesword inside.",
+ "md-readme": "# Readme\n\nMarkdown corpus with the readmeword inside.\n",
+ "doc-huge": "never read"
+}
