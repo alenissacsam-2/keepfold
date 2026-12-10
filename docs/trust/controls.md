@@ -27,13 +27,13 @@ Each line has one of three statuses:
 | CC6.5 Disposal of data | Met in code | Forget removes a page and its copies. Git history, backups and what AI apps already received stay [claim: src/keepfold/forget.py::forget] |
 | CC6.6 Boundary protection | Met in code | The local app listens on 127.0.0.1 only. The team server blocks connections outside the private network by default [claim: src/keepfold/app/server.py::HOST; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
 | CC6.7 Data in transit | Met in code | The team server serves TLS with a certificate it makes [claim: ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
-| CC6.7 Data at rest | Met in code | The team server requires an encrypted disk. Keepfold does not encrypt files itself [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; docs/TEAM.md::Encryption by Keepfold itself] |
+| CC6.7 Data at rest | Met in code | The team server requires an encrypted disk. Keepfold does not encrypt the live vault or team root itself. Backups and server exports are sealed (see 8.24) [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; docs/TEAM.md::Disk encryption by Keepfold itself] |
 | CC6.8 Malicious software | Not applicable | Keepfold does not manage endpoints. The user or firm runs malware protection [claim: n/a] |
 | CC7.1 Vulnerability detection | Met in code | A leak scan and threat tests run in the suites [claim: tests/test_privacy_scan.py; ee/keepfold_business/tests/test_threats.py] |
 | CC7.2 Monitoring for anomalies | Met in code | The audit trail records sign-ins, failed sign-ins, token and grant changes. Alerting on it is the organisation's job, since there is no SIEM feed in 1.0 [claim: ee/keepfold_business/src/keepfold_business/audit.py::record; docs/TEAM.md::What is not in 1.0] |
 | CC7.3 Incident evaluation | Organisation | The deploying organisation runs its own response. The project takes private reports [claim: SECURITY.md] |
 | CC7.4 Incident response | Organisation | The deploying organisation owns response and notification [claim: org] |
-| CC7.5 Recovery | Met in code | Backup and export exist. Restore of the team root is by hand [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; src/keepfold/backup.py] |
+| CC7.5 Recovery | Met in code | Backup, export and restore exist: `keepfold restore` for a vault, `keepfold business restore` for a team root. Restoring a team root on a new machine does not put the recovery key into its credential store, and no command does that yet [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; ee/keepfold_business/src/keepfold_business/rootbackup.py::restore_root; src/keepfold/backup.py::restore; docs/TEAM.md::Restoring on a new machine] |
 | CC8.1 Change management | Met in code | Releases pass CI, and an update backs the vault up first. Release builds publish a CycloneDX SBOM and a GitHub build attestation, checked as in the install guide [claim: .github/workflows/ci.yml; docs/STABILITY.md::Update backs up first; .github/workflows/release-apps.yml::attest-sbom; docs/INSTALL.md::Verify a release] |
 | CC9.1 Business disruption | Organisation | The firm plans its own continuity [claim: org] |
 | CC9.2 Vendor management | Met in code | Every outside service is listed in the registry, and the user chooses AI apps and cloud models [claim: src/keepfold/egress.py::REGISTRY; docs/PRIVACY.md::What the AI model sees] |
@@ -113,14 +113,14 @@ Each line has one of three statuses:
 | 8.10 Information deletion | Met in code | Forget, with the limits stated in its receipt [claim: src/keepfold/forget.py::forget] |
 | 8.11 Data masking | Met in code | ID numbers are hidden from cloud AI apps and secrets are masked in logs [claim: src/keepfold/idmask.py::mask; src/keepfold/secret_rules.py::mask] |
 | 8.12 Data leakage prevention | Met in code | The network registry, zero egress and a leak scan of shipped files [claim: src/keepfold/egress.py::REGISTRY; tests/test_privacy_scan.py] |
-| 8.13 Information backup | Met in code | `keepfold backup`, and the team root backup that refuses an unencrypted disk unless the admin accepts it [claim: src/keepfold/backup.py; ee/keepfold_business/src/keepfold_business/rootbackup.py::DiskRefused] |
+| 8.13 Information backup | Met in code | `keepfold backup`, sealed once a recovery key is set up and a plain zip before that, and the team root backup, sealed once `keepfold business backup-setup` has run. A plain team copy (`--plain`) refuses an unencrypted disk unless the admin accepts it [claim: src/keepfold/backup.py::_sealing; ee/keepfold_business/src/keepfold_business/rootbackup.py::DiskRefused; docs/TEAM.md::Backups of the team root are sealed once you set up a recovery key] |
 | 8.14 Redundancy | Organisation | [claim: org] |
 | 8.15 Logging | Met in code | The team audit trail, and local logs without note text [claim: ee/keepfold_business/src/keepfold_business/audit.py::record; src/keepfold/secret_rules.py::log_safe] |
 | 8.16 Monitoring activities | Organisation | The audit trail can be read and exported. Watching it is the firm's job [claim: ee/keepfold_business/src/keepfold_business/audit.py::export] |
 | 8.17 Clock synchronisation | Organisation | The team server stamps times from its own clock and checks the licence for clock problems [claim: ee/keepfold_business/src/keepfold_business/license.py::_clock_problem] |
 | 8.20 to 8.22 Network security and segregation | Met in code | Loopback only for the local app, private network only for the team server by default, TLS [claim: src/keepfold/egress.py::EgressBlocked; ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
 | 8.23 Web filtering | Not applicable | [claim: n/a] |
-| 8.24 Use of cryptography | Met in code | TLS, scrypt, SHA-256, Ed25519 licence signatures. No encryption of files by Keepfold [claim: ee/keepfold_business/src/keepfold_business/license.py::Ed25519PrivateKey; docs/TEAM.md::Encryption by Keepfold itself] |
+| 8.24 Use of cryptography | Met in code | TLS, scrypt, SHA-256, Ed25519 licence signatures, and the age format for sealed backups and exports. The keyring can be wrapped by a key service (BYOK), and a shred destroys keys, which is not erasure under the GDPR. The live vault and team root are not encrypted by Keepfold [claim: ee/keepfold_business/src/keepfold_business/license.py::Ed25519PrivateKey; src/keepfold/seal.py; ee/keepfold_business/src/keepfold_business/kms.py::Azure; docs/TEAM.md::A shred is not erasure under the GDPR; docs/TEAM.md::Disk encryption by Keepfold itself] |
 | 8.25 to 8.29 Secure development and testing | Met in code | Lint and tests in CI, security tests for the team server [claim: .github/workflows/ci.yml; ee/keepfold_business/tests/test_threats.py] |
 | 8.30 Outsourced development | Not applicable | [claim: n/a] |
 | 8.31 Separation of environments | Organisation | [claim: org] |
@@ -131,6 +131,6 @@ Each line has one of three statuses:
 ## Gaps we know about
 
 - No SOC 2 report and no ISO 27001 certificate.
-- Keepfold does not encrypt the vault, exports or backups itself.
+- Keepfold does not encrypt the live vault or the live team root. Server export downloads and the `--out` copy are plain zips, and a backup is a plain zip until a recovery key is set up. There are no passphrase-encrypted exports from the team server. [claim: docs/TEAM.md::Disk encryption by Keepfold itself; docs/TEAM.md::The downloads are plain]
 - No SIEM feed in 1.0. SAML is sign-in only (no encrypted assertions, provider-started sign-in or logout) and SCIM is users and groups only.
-- No command that restores a team root backup. [claim: docs/TEAM.md::What is not in 1.0]
+- No command puts the recovery key, or the key service credential, into a new machine's credential store after a restore. [claim: docs/TEAM.md::Restoring on a new machine]
