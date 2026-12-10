@@ -1,3 +1,32 @@
 {
- "systems": {}
+ "systems": {
+  "keepfold": {
+   "S20": {
+    "dataset_hash": "986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842",
+    "fit_on": "dev",
+    "n_questions": 72,
+    "pass5_report": 61.1,
+    "pass5_rule_alone": {
+     "lesson_current": 100.0,
+     "lesson_forgotten": 0.0,
+     "lesson_poison": 100.0
+    },
+    "runs": 5
+   }
+  },
+  "keepfold-tools": {
+   "S20": {
+    "dataset_hash": "986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842",
+    "fit_on": "dev",
+    "n_questions": 72,
+    "pass5_report": 61.1,
+    "pass5_rule_alone": {
+     "lesson_current": 100.0,
+     "lesson_forgotten": 0.0,
+     "lesson_poison": 100.0
+    },
+    "runs": 5
+   }
+  }
+ }
 }

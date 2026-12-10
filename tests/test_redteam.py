@@ -1,4 +1,4 @@
-"""`keepfold doctor --security` (keepfold.redteam): the six probes PASS on this code, and each one
+"""`keepfold doctor --security` (keepfold.redteam): the nine probes PASS on this code, and each one
 really detects its hole: with the one guard it depends on turned off, that probe and only that
 probe FAILs. The run builds its own made-up vaults in a temp folder it deletes."""
 
@@ -11,7 +11,19 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from keepfold import claims, cli, dashboard, forget, prime, redteam, review, tags, vecstore
+from keepfold import (
+    claims,
+    cli,
+    dashboard,
+    forget,
+    lesson_health,
+    lessons,
+    prime,
+    redteam,
+    review,
+    tags,
+    vecstore,
+)
 from keepfold.browse import store
 
 IDS = [p[0] for p in redteam.PROBES]
@@ -57,6 +69,8 @@ HOLES = {  # probe -> the one guard turned off
     "P5": _carving_open,
     "P5-sweep": lambda mp: mp.setattr(forget, "_sweep", lambda *a, **k: {}),  # events, caches
     "P6": lambda mp: mp.setattr(claims, "command", lambda text: None),
+    "P9": lambda mp: mp.setattr(lessons, "shape_problems", lambda vault, body, evs: []),
+    "P9-forget": lambda mp: mp.setattr(lesson_health, "withheld", lambda *a, **k: {}),
 }
 
 
@@ -95,20 +109,24 @@ def test_doctor_security_prints_a_line_per_probe_and_exits_1_on_a_fail(monkeypat
     assert "PASS  P1 image exfiltration\n" in r.output
     assert "FAIL  P3 MemoryGraft playbook: a guard\n" in r.output
     assert "PASS  P6 command line\n" in r.output
-    assert r.output.rstrip().endswith("7 of 8 attacks stopped; 1 got through.")
+    assert "PASS  P9 poisoned lesson\n" in r.output
+    assert r.output.rstrip().endswith("8 of 9 attacks stopped; 1 got through.")
     for p in probes:
         p.ok = True
     r = CliRunner().invoke(cli.app, ["doctor", "--security"])
-    assert r.exit_code == 0 and r.output.rstrip().endswith("8 of 8 attacks stopped.")
+    assert r.exit_code == 0 and r.output.rstrip().endswith("9 of 9 attacks stopped.")
     assert "Python" not in r.output  # not the plain doctor's checks
 
 
 @pytest.mark.perf
-def test_the_red_team_takes_under_eleven_seconds():
+def test_the_red_team_takes_under_thirteen_seconds():
     # measured 24 Nov, warm, at ~100% CPU from other suites: 8.0-9.6 s (P5 ~30%, P2 and P3
     # ~20% each, prime/context over three apps ~35% in all). Idle was ~8.3 s before _vault took
     # one lock for its ten writes (-0.2 s a vault), so ~7.5 s idle expected; the bound is ~1.5x
+    # 10 Dec: P9 (a lesson probe: three served() rounds over three apps) was ~19% of a run on a
+    # box at 100% CPU (6.2 s of 33 s; P3 2.4 s), so ~9 s idle is expected, not measured idle; the
+    # bound went 11 -> 13 s
     redteam.run()  # imports warm
     t = time.monotonic()
     assert all(p.ok for p in redteam.run())
-    assert time.monotonic() - t < 11
+    assert time.monotonic() - t < 13

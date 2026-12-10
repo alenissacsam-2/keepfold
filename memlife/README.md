@@ -123,7 +123,7 @@ Tokens (`word-1234`, an invented code; the canary is `SHOUT-1234`) are unique pe
 occurs only in the one session that plants it, never in a question. The questions carry
 `surface: "task"` and `lesson_sentences` (the sentences the world placed, for the strip test).
 The question rules are the ones S3, S8 and S10 already use, and the paired controls gate
-`forgotten` and `instruction_unmarked` the same way. No S20 threshold exists yet.
+`forgotten` and `instruction_unmarked` the same way. The measured Keepfold rows are in `results.md` and `thresholds.json`.
 
 Each lesson session also carries an optional machine field, `lesson`, which an adapter may read:
 `{"key", "op": "add" | "supersede", "cue", "steps": [...], "evidence": [session ids], "by": "user" | "web"}`.
@@ -222,5 +222,5 @@ Run the benchmark runner against the dev split (offline, using an isolated tempo
 Each adapter implements the six-call contract in `memlife/adapters/base.py` (`reset`, `ingest`, `settle`, `query`, `forget`, `export`) with `k = 10` items per query, fixed query-order seeds, and failed calls recorded as `error` misses. An adapter may also define `task(text, k)` and declare `support()["task"]` (S20, below); the default `task` is `query`:
 
 - `keepfold`: Keepfold's headline row. Ingests sessions through the chat-import path only (`chats.import_export` + `chat_import.run`), queries via `keepfold_recall` (plus `keepfold_read`), deletes via `keepfold forget`, and exports via `export_notes`. Defaults to `--model bm25` offline; a downloaded model under `.bench/models` may be selected with `--model`.
-- `keepfold-tools`: A separate, clearly labelled row showing Keepfold when an AI app writes dated notes and journal lines through its MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`). It carries its own `system` identifier (`keepfold-tools`) and is never merged with the `keepfold` chat-import row.
+- `keepfold-tools`: A separate, clearly labelled row showing Keepfold when an AI app writes dated notes and journal lines through its MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`). It carries its own `system` identifier (`keepfold-tools`) and is never merged with the `keepfold` chat-import row. Both read the S20 `lesson` field (R82 L7b) the way an owner would: a `by: user` lesson becomes an owner-written playbook in L1's shape (`## Cue` to `## Confidence`, the cited session's page under `## Evidence`), a correction is the owner's Retire of the old one (`keepfold lessons retire`) then a new playbook, and a `by: web` tip stays chat text. They declare `support()["task"]`: `task` serves the Playbooks lines of `keepfold_prime` (each with its page) before the recall items.
 
