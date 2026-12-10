@@ -110,7 +110,7 @@ A block that lost whole lines to its cap (Preferences, Teaching contract (core),
 ### keepfold_find
 | Arg | Type | Notes |
 |---|---|---|
-| query | string | full-text search over title, aliases, headings, body; each word a prefix term, all required. A `"quoted span"` is an exact phrase and a leading `-word` leaves that word out (`index.fts_query(syntax=True)`; no stemming); a query with only exclusions, or one FTS5 refuses, falls back to the plain words |
+| query | string | full-text search over title, aliases, headings, body; each word a prefix term, all required. A `"quoted span"` is an exact phrase and a leading `-word` leaves that word out (`index.fts_query(syntax=True)`; no stemming; recall also drops linked and entity pages that hold it); a query with only exclusions, or one FTS5 refuses, falls back to the plain words |
 | kind | enum concept, area, domain, mistake, problem, assessment, application, resource, note, project, decision, journal, loop, track, due, ready, weak, resurface, timeline? | `due`, `ready` and `weak` ignore `query` if it is empty; `resurface` ignores it (see kind `resurface` below); `timeline` takes a page id or words (see kind `timeline` below); `due` is the planner's due set (Needs refresh, or `next_due` today or earlier) |
 | limit | int 1–8 (1–12 for `timeline`) | default 8; 3 for `resurface`; 12 for `timeline` |
 | since | YYYY-MM-DD? | only pages dated on or after it (RR-31; ignored by `resurface`): a page's `date`, its `Date:` line or a day in its id, else for a note or resource the day its file last changed (Chat's `ask._note_day` rule); an undated page never passes; a malformed or impossible day, or `since` after `until`, is `invalid_argument` |

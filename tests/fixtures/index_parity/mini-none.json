@@ -4521,10 +4521,7 @@
 "recall-hop:arrays -two": [
 "dsa.arrays",
 "arrays-basics",
-"dsa",
-"sprint-test",
-"lc-167",
-"lc-1"
+"dsa"
 ],
 "recall-hop:concept": [
 "hush-p"
@@ -4672,10 +4669,7 @@
 "recall:arrays -two": [
 "dsa.arrays",
 "arrays-basics",
-"dsa",
-"sprint-test",
-"lc-167",
-"lc-1"
+"dsa"
 ],
 "recall:concept": [
 "hush-p"
