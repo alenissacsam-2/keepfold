@@ -74,6 +74,7 @@ class FakeSlack:
         self.users = fx("users_list")["members"]
         self.errors: dict[str, str] = {}
         self.status: dict[str, int] = {}
+        self.poison: dict[tuple, str] = {}  # (channel, root ts) -> the `ok: false` word
         self.retry_after = "120"
         self.clamp = 1000  # a distributed app's is 15
         self.calls: list[tuple] = []
@@ -113,6 +114,8 @@ class FakeSlack:
                 q.get("oldest", 0))), key=lambda r: r["ts"], reverse=True)
             return self.page(rows, "messages", q, self.clamp)
         if m == "conversations.replies":
+            if (ch, q["ts"]) in self.poison:
+                return {"ok": False, "error": self.poison[ch, q["ts"]]}
             rows = self.replies.get((ch, q["ts"])) or [r for r in self.history.get(ch, [])
                                                         if r["ts"] == q["ts"]]
             return self.page(rows, "messages", q, self.clamp) if rows else {
@@ -149,11 +152,17 @@ class Direct:
         return s, h, raw
 
 
+def restart() -> None:
+    """A new process: every in-memory cache of the connector and the job is empty."""
+    for cache in (conn_slack._CALLS, conn_slack._PAGES, conn_slack._PART, conn_slack._LIST,
+                  conn_slack._ITEMS, conn_slack._SWEPT, conn_slack._LISTED, conn_slack._REFRESH,
+                  conn_slack._FAILS, conn_sync._WAKE):
+        cache.clear()
+
+
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    for cache in (conn_slack._CALLS, conn_slack._PAGES, conn_slack._PART, conn_slack._LIST,
-                  conn_slack._ITEMS, conn_sync._WAKE):
-        cache.clear()
+    restart()
     real = time.sleep
 
     def sleep(*a):  # a connector or the job never sleeps (the vault index may, elsewhere)
@@ -827,3 +836,155 @@ def test_a_stale_scope_hides_for_members_too(gate):
         world.sync()
     assert run(w, "a", federate.find, "budget") == []  # past stale_after: hidden, not open
     assert run(w, "a", federate.find, "release")
+
+
+# ---- old threads that get a late reply: the reconcile queues them, the sweep reads them first ---
+
+A_TS = "1796644800.000100"
+
+
+def body_of(world, key) -> str:
+    s = world.reader()
+    try:
+        return s._q("SELECT body FROM items WHERE ext = ?", (key,))[0][0]
+    finally:
+        s.close()
+
+
+def late_reply(world, chan, root_ts, text, when=None):
+    """A reply now to a thread: its history row (reply count, latest reply) and its replies."""
+    new = conn_slack._ts(conn_slack._micro(when or world.clock()))
+    world.fake.replies[(chan, root_ts)].append(
+        {"user": BOB, "ts": new, "thread_ts": root_ts, "text": text})
+    row = next(r for r in world.fake.history[chan] if r["ts"] == root_ts)
+    row.update(reply_count=len(world.fake.replies[(chan, root_ts)]) - 1, latest_reply=new)
+
+
+def run_until(world, done, turns=200, **step):
+    for _ in range(turns):
+        world.sync()
+        if done():
+            return
+        world.clock.advance(**(step or {"seconds": 20}))
+    raise AssertionError("not settled")
+
+
+def test_a_reply_three_days_after_its_root_shows_after_one_reconcile_and_one_changes_turn(world):
+    world.sync()
+    world.clock.advance(days=2)
+    world.sync()  # a quiet sweep and the first reconcile
+    world.clock.advance(minutes=10)
+    late_reply(world, PUB, A_TS, "three days later")  # the root is 3 days old: outside the window
+    world.clock.advance(hours=24)
+    n = len(world.fake.of("conversations.replies"))
+    world.sync()  # the sweep passes the thread by; the reconcile sees its newer reply and queues it
+    assert "three days later" not in body_of(world, THREAD)
+    assert len(world.fake.of("conversations.replies")) == n
+    assert list(conn_slack._REFRESH[CID, PUB]) == [A_TS]
+    world.clock.advance(minutes=6)
+    world.sync()  # one changes turn: the queue is read before the sweep
+    assert "three days later" in body_of(world, THREAD)
+    assert len(world.fake.of("conversations.replies")) == n + 1
+    assert not conn_slack._REFRESH[CID, PUB]
+    assert world.visible("bob") >= {THREAD}
+
+
+def test_a_restart_before_the_reconcile_loses_nothing(world):
+    world.sync()
+    world.clock.advance(days=2)
+    world.sync()
+    world.clock.advance(minutes=10)
+    late_reply(world, PUB, A_TS, "after a restart")
+    restart()  # no `_SWEPT`, no `_LISTED`: the listing looks back one reconcile interval
+    world.clock.advance(hours=24)
+    world.sync()
+    world.clock.advance(minutes=6)
+    world.sync()
+    assert "after a restart" in body_of(world, THREAD)
+
+
+def test_a_restart_after_the_refresh_refetches_nothing_extra(world):
+    world.sync()
+    world.clock.advance(days=2)
+    world.sync()
+    world.clock.advance(minutes=10)
+    late_reply(world, PUB, A_TS, "refreshed once")
+    world.clock.advance(hours=24)
+    world.sync()
+    world.clock.advance(minutes=6)
+    world.sync()
+    assert "refreshed once" in body_of(world, THREAD)
+    restart()
+    n = len(world.fake.of("conversations.replies"))
+    world.clock.advance(hours=25)
+    world.sync()
+    world.clock.advance(minutes=6)
+    world.sync()
+    assert len(world.fake.of("conversations.replies")) == n and not conn_slack._REFRESH.get(
+        (CID, PUB))
+
+
+def test_the_refresh_queue_obeys_history_per_minute(team_root):
+    w = World(team_root, {"history_per_minute": 1, "page_size": 15})
+    olds = [f"17963{i:05}.000100" for i in range(3)]  # 4 to 5 days before the first sweep
+    for i, ts in enumerate(olds):
+        root = {"user": ALICE, "ts": ts, "thread_ts": ts, "reply_count": 1,
+                "latest_reply": ts[:-6] + "5.000200", "text": f"release old thread {i}"}
+        w.fake.history[PUB].append(root)
+        w.fake.replies[(PUB, ts)] = [root, {"user": BOB, "ts": ts[:-6] + "5.000200",
+                                            "thread_ts": ts, "text": "first reply"}]
+    keys = [f"{PUB}:{ts}" for ts in olds]
+    run_until(w, lambda: all(len(w.visible("alice") & {k}) for k in keys + [THREAD]))
+    w.clock.advance(days=2)
+    run_until(w, lambda: (CID, PUB) in conn_slack._LISTED)  # a reconcile with nothing new yet
+    for i, ts in enumerate(olds):
+        late_reply(w, PUB, ts, f"late reply {i}")
+    w.clock.advance(hours=25)
+    run_until(w, lambda: all(f"late reply {i}" in body_of(w, k) for i, k in enumerate(keys)))
+    assert w.fake.per_window("conversations.replies") == 1
+    assert w.fake.per_window("conversations.history") == 1
+
+
+# ---- a thread whose replies keep failing must not stall the channels ---------------------------
+
+@pytest.mark.parametrize("word", ["weird_thing", "internal_error"])
+def test_a_poison_thread_stalls_two_turns_and_the_third_moves_on(world, caplog, word):
+    caplog.set_level(logging.WARNING)
+    root = {"user": ALICE, "ts": "1796645900.000900", "thread_ts": "1796645900.000900",
+            "reply_count": 1, "latest_reply": "1796645950.000100", "text": "poison"}
+    world.fake.history[PRIV].insert(0, root)  # PRIV is first in id order: PUB waits behind it
+    world.fake.poison[PRIV, root["ts"]] = word
+    for _ in range(2):
+        r = world.sync()
+        assert r["error"] in ("upstream_error", "server_error")
+        assert world.visible("alice") == set()  # the whole round is held, PUB too
+        world.clock.advance(hours=3)  # past the backoff
+    assert not [x for x in caplog.records if x.name == conn_slack.__name__]
+    assert world.sync()["error"] == "none"
+    assert world.visible("alice") == {SECRET, THREAD, LONE, BOT}  # the others arrived; not the root
+    warned = [x for x in caplog.records if x.name == conn_slack.__name__]
+    assert len(warned) == 1 and "poison" not in warned[0].getMessage()
+    assert word not in warned[0].getMessage().replace("upstream_error", "").replace(
+        "server_error", "") and ("upstream_error" in warned[0].getMessage()
+                                 or "server_error" in warned[0].getMessage())
+    assert f"{PRIV}:{root['ts']}" not in world.visible("alice")
+
+
+def test_a_success_resets_the_count_and_an_auth_word_is_never_skipped(world):
+    root = {"user": ALICE, "ts": "1796645900.000900", "thread_ts": "1796645900.000900",
+            "reply_count": 1, "latest_reply": "1796645950.000100", "text": "budget denied"}
+    world.fake.history[PRIV].insert(0, root)
+    world.fake.poison[PRIV, root["ts"]] = "no_permission"
+    for _ in range(5):
+        assert world.sync()["error"] == "denied"
+        world.clock.advance(hours=3)
+    assert world.visible("alice") == set() and not conn_slack._FAILS
+    world.fake.poison[PRIV, root["ts"]] = "weird_thing"
+    world.sync()
+    world.clock.advance(hours=3)
+    assert conn_slack._FAILS == {(CID, PRIV, root["ts"]): 1}
+    del world.fake.poison[PRIV, root["ts"]]
+    world.fake.replies[(PRIV, root["ts"])] = [root, {"user": BOB, "ts": "1796645950.000100",
+                                                       "thread_ts": root["ts"], "text": "ok"}]
+    assert world.sync()["error"] == "none" and not conn_slack._FAILS
+    assert f"{PRIV}:{root['ts']}" in world.visible("alice")

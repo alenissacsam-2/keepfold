@@ -35,12 +35,18 @@ a write scope. The credential is the bot token (`xoxb-...`) in the credential st
 any other token kind is refused. Nothing is ever written upstream.
 
 Changes: per channel, history newest first from the last sweep's start minus `thread_days` (default
-1: a recent thread that gets a reply or an edit is read again; 0: new roots only; the first sweep
-reads all, down to `max_age_days` when set). A thread whose root is older than that window is not
-refreshed when it gets a new reply or an edit; a reply that is edited or deleted inside a thread
-shows at the thread's next refresh. Under 1 call a minute a sweep of a busy workspace takes a long
-time: that is Slack's limit, not a fault. Work that waits for the limit is kept in the cursor, or
-in this process's memory (a restart redoes it).
+1: a recent thread that gets a reply or an edit is read again soon; 0: only new roots; the first
+sweep reads all, down to `max_age_days` when set). A thread whose root is older than that window is
+refreshed by the reconcile instead: its listing (`keys`) sees each root's newest reply and edit, and
+queues the threads that changed since the last listing for the next sweeps, which read them first.
+That queue is in this process's memory: a restart loses what was queued but not yet read (the first
+listing after it looks back one reconcile interval, so it may read a thread twice, never miss one).
+A reply that is edited or deleted inside a thread shows at the thread's next refresh. Under 1 call
+a minute a sweep of a busy workspace takes a long time: that is Slack's limit, not a fault. Work
+that waits for the limit is kept in the cursor, or in this process's memory (a restart redoes it).
+A thread whose replies call fails three turns in a row with an unknown or server error word is
+skipped in that sweep (the counts are in memory), so it cannot stall its channel and those after
+it; the next window or refresh tries it again. Auth words still stop the sweep.
 
 Deletions: history by `oldest` cannot see a deleted message. The framework's reconcile (every
 `reconcile_every_minutes`, default 24 h) calls `keys`, a full listing of a channel's thread roots
@@ -59,6 +65,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from collections import deque
 from datetime import UTC, datetime, timedelta
@@ -66,6 +73,8 @@ from urllib.parse import urlencode
 
 from keepfold_business import conn
 from keepfold_business.conn_sync import Denied, NotFound, RateLimited, Stop, SyncError
+
+log = logging.getLogger(__name__)
 
 BASE = "https://slack.com/api"
 HOST = "slack.com"
@@ -105,6 +114,13 @@ _PAGES: dict[tuple, tuple[datetime, list, str]] = {}  # a history page: (when, r
 _PART: dict[tuple, tuple[datetime, list, str]] = {}  # a thread cut by the limit: (when, msgs, cur)
 _LIST: dict[tuple, dict] = {}  # an unfinished or just finished listing of a channel's roots
 _ITEMS: dict[tuple, tuple[datetime, conn.ItemText]] = {}  # items fetched for an aborted pass
+_SWEPT: dict[tuple, int] = {}  # (cid, chan) -> start of the channel's last finished sweep
+_LISTED: dict[tuple, int] = {}  # (cid, chan) -> start of the channel's last whole listing
+_REFRESH: dict[tuple, dict] = {}  # (cid, chan) -> root ts of old threads that changed (a set)
+_FAILS: dict[tuple, int] = {}  # (cid, chan, ts) -> turns in a row its replies call failed softly
+REFRESH_CAP = 2000  # threads queued per channel; the rest wait for a later listing
+SOFT_FAILS = 3  # turns in a row a thread may fail with a soft word before a sweep skips it
+SOFT = ("upstream_error", "server_error")  # the reason words of a refusal that is not about auth
 
 
 def _utcnow() -> datetime:
@@ -221,7 +237,8 @@ def _cursor_in(raw) -> dict:
     cs = {}
     for k, v in (d["c"].items() if isinstance(d.get("c"), dict) else ()):
         if isinstance(k, str) and CHAN_RE.fullmatch(k) and isinstance(v, dict):
-            cs[k] = {x: v[x] for x in ("d", "t", "f", "k") if type(v.get(x)) is int and v[x] >= 0}
+            cs[k] = {x: v[x] for x in ("d", "t", "f", "k", "x")
+                     if type(v.get(x)) is int and v[x] >= 0}
             if isinstance(v.get("h"), str) and len(v["h"]) <= 500:
                 cs[k]["h"] = v["h"]
     return {"p": d["p"] if isinstance(d.get("p"), int) else 0, "c": cs}
@@ -238,6 +255,8 @@ class Slack:
         self.page = cfg.get("page_size", 15)
         self.window = cfg.get("thread_days", 1) * 86_400 * 1_000_000
         self.max_age = cfg.get("max_age_days")
+        self.reconcile = cfg.get("reconcile_every_minutes",
+                                 conn.COMMON["reconcile_every_minutes"][0]) * 60_000_000
         self._chans: dict[str, dict] | None = None
         self._texts: dict[str, conn.ItemText] = {}  # items a changes page already carried
         self._used = 0  # upstream calls this connector made in this turn
@@ -383,6 +402,25 @@ class Slack:
             raise
         return msgs
 
+    def _fetch(self, http, chan: str, ts: str) -> list[dict] | None:
+        """A thread, or None when it is to be skipped: its replies call failed with a soft word on
+        the third turn in a row (it would stall the sweep for ever). Any other error raises."""
+        key = (self.cid, chan, ts)
+        try:
+            msgs = self._thread(http, chan, ts)
+        except Denied as e:
+            if e.reason not in SOFT:
+                raise
+            n = _FAILS.get(key, 0) + 1
+            if n < SOFT_FAILS:
+                _keep(_FAILS, key, n)
+                raise
+            _FAILS.pop(key, None)
+            log.warning("slack thread skipped after %d failures: %s", n, e.reason)
+            return None
+        _FAILS.pop(key, None)
+        return msgs
+
     def _item(self, chan: str, msgs: list[dict]) -> conn.ItemText | None:
         """The thread as one item, or None when its root is not an item (a tombstone)."""
         root = _root(msgs[0]) if msgs else None
@@ -434,9 +472,40 @@ class Slack:
         _keep(_PAGES, key, (now, roots, nxt), 64)
         return roots, nxt
 
+    def _drain(self, http, chan: str, limit: int, out: list) -> bool:
+        """Read the old threads the reconcile queued, before the sweep, within the same budget and
+        pacing. True when some are left (the call is full or the limit paused it)."""
+        q = _REFRESH.get((self.cid, chan))
+        while q:
+            if len(out) >= PER:
+                return True
+            ts = next(iter(q))
+            try:
+                if self._used >= limit - 1:
+                    raise Stop("budget")
+                msgs = self._fetch(http, chan, ts)
+            except NotFound:  # deleted since: nothing to mirror
+                msgs = None
+            except (RateLimited, Stop):
+                if not out:
+                    raise
+                return True
+            del q[ts]
+            if msgs and (it := self._item(chan, msgs)) is not None:
+                self._texts[it.key] = it
+                out.append(conn.Change(it.key, it.scope, updated=it.updated))
+        return False
+
     def _sweep(self, http, chan: str, cs: dict, limit: int):
-        """(changes, whether this channel's sweep is whole). Roots are handled in page order; the
-        cursor moves only past what was handled, so a pause loses nothing."""
+        """(changes, whether this channel's sweep is whole). The queued old threads come first, then
+        roots in page order; the cursor moves only past what was handled, so a pause loses
+        nothing."""
+        out: list[conn.Change] = []
+        left = self._drain(http, chan, limit, out)
+        if out:
+            cs["x"] = cs.get("x", 0) + 1  # the cursor moves with every queued thread read
+        if left:
+            return out, False
         d = cs.get("d", 0)
         if "t" not in cs:  # a new sweep: roots newer than the last one's start, minus the window
             t = _micro(_now(http))
@@ -445,9 +514,12 @@ class Slack:
             roots, nxt = self._page(http, chan, cs)
         except NotFound:  # the bot left or the channel was archived since the listing
             cs.clear()
-            return [], True
+            return out, True
+        except (RateLimited, Stop):
+            if out:
+                return out, False
+            raise
         k0 = i = cs["k"]
-        out: list[conn.Change] = []
         cut = d - SKEW
         try:
             while i < len(roots) and len(out) < PER:
@@ -457,9 +529,9 @@ class Slack:
                     continue
                 if self._used >= limit - 1:
                     raise Stop("budget")
-                msgs = self._thread(http, chan, r["ts"]) if r["n"] else [r["m"]]
+                msgs = self._fetch(http, chan, r["ts"]) if r["n"] else [r["m"]]
                 i += 1
-                if (it := self._item(chan, msgs)) is not None:
+                if msgs and (it := self._item(chan, msgs)) is not None:
                     self._texts[it.key] = it
                     out.append(conn.Change(it.key, it.scope, updated=it.updated))
         except NotFound:  # the thread went between the page and now: nothing to mirror
@@ -477,6 +549,7 @@ class Slack:
         t = cs["t"]
         cs.clear()
         cs["d"] = t
+        _keep(_SWEPT, (self.cid, chan), t)
         return out, True
 
     # -- one item
@@ -507,7 +580,12 @@ class Slack:
         key, now = (self.cid, chan), _now(http)
         part = _LIST.get(key)
         if part is None or now - part["at"] >= KEEP_TTL:
-            part = {"keys": set(), "ph": 0, "h": "", "t": 0, "s": 0, "at": now}
+            # `ref`: what changed after it was not seen by an earlier listing; `bound`: a root older
+            # than it is outside the window of the next sweep (a restart knows neither, so it
+            # looks back one reconcile interval and takes now as the sweep start)
+            ref = (_LISTED.get(key) or _micro(now) - self.reconcile) - SKEW
+            part = {"keys": set(), "ph": 0, "h": "", "t": 0, "s": 0, "at": now, "ref": ref,
+                    "bound": (_SWEPT.get(key) or _micro(now)) - self.window}
         elif part["ph"] == 2:  # finished before: one more top-up, from the last phase's start
             part |= {"ph": 1, "h": ""}
         _keep(_LIST, key, part, 50)
@@ -519,10 +597,14 @@ class Slack:
                 oldest = floor if part["ph"] == 0 else max(part["t"] - SKEW, floor)
                 roots, nxt = self._history(http, chan, oldest, part["h"])
                 part["keys"].update(f"{chan}:{r['ts']}" for r in roots)
+                if part["ph"] == 0:
+                    self._queue(chan, roots, part)
                 if len(part["keys"]) > MAX_KEYS:
                     raise SyncError("truncated")
                 part["h"], part["at"] = nxt, now
                 if not nxt:
+                    if part["ph"] == 0:
+                        _keep(_LISTED, key, part["s"])
                     part["ph"], part["t"] = part["ph"] + 1, part["s"]
         except (RateLimited, Stop):
             raise
@@ -530,6 +612,19 @@ class Slack:
             _LIST.pop(key, None)
             raise
         return sorted(part["keys"])
+
+    def _queue(self, chan: str, roots: list[dict], part: dict) -> None:
+        """Old roots (outside the next sweep's window) with a reply or an edit newer than the last
+        listing: the sweeps will never reach them, so the next ones read them first."""
+        if len(_REFRESH) > 400:  # bounded like the other caches
+            _REFRESH.pop(next(iter(_REFRESH)))
+        q = _REFRESH.setdefault((self.cid, chan), {})
+        for r in roots:
+            if r["us"] < part["bound"] and max(r["latest"], r["edited"]) > part["ref"]:
+                if len(q) < REFRESH_CAP:
+                    q[r["ts"]] = None
+        if not q:
+            _REFRESH.pop((self.cid, chan), None)
 
     # -- identities
 
