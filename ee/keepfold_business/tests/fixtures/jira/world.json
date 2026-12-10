@@ -1,0 +1,77 @@
+{
+  "groups": {
+    "11111111-1111-4111-8111-111111111111": {"name": "jira-developers",
+      "members": ["712020:alice0001", "712020:bob00002"]},
+    "22222222-2222-4222-8222-222222222222": {"name": "jira-ops", "members": ["5b10ac8d82e05b22cc7d4ef5"]}
+  },
+  "org_users": [
+    {"account_id": "712020:alice0001", "account_type": "atlassian", "account_status": "active", "email": "alice@acme.example"},
+    {"account_id": "712020:bob00002", "account_type": "atlassian", "account_status": "active", "email": "bob@acme.example"},
+    {"account_id": "5b10ac8d82e05b22cc7d4ef5", "account_type": "atlassian", "account_status": "active", "email": "carol@acme.example"},
+    {"account_id": "712020:dave0004", "account_type": "atlassian", "account_status": "inactive", "email": "dave@acme.example"}
+  ],
+  "projects": {
+    "10000": {"key": "ENG", "lead": "712020:fay00006", "scheme": "20000", "listed": true},
+    "10001": {"key": "OPS", "lead": null, "scheme": "20001", "listed": true},
+    "10002": {"key": "OPEN", "lead": null, "scheme": "20002", "listed": true},
+    "10003": {"key": "TEAM", "lead": null, "scheme": null, "listed": true},
+    "10004": {"key": "HID", "lead": null, "scheme": "20001", "listed": false}
+  },
+  "schemes": {
+    "20000": [
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "group", "parameter": "jira-developers", "value": "11111111-1111-4111-8111-111111111111", "expand": "group", "group": {"name": "jira-developers", "groupId": "11111111-1111-4111-8111-111111111111"}}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "user", "parameter": "712020:dave0004", "value": "712020:dave0004", "expand": "user", "user": {"accountId": "712020:dave0004"}}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "projectRole", "parameter": "10100", "value": "10100", "expand": "projectRole", "projectRole": {"id": 10100, "name": "Developers"}}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "projectLead"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "anyone"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "applicationRole", "parameter": "jira-software", "value": "jira-software"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "reporter"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "assignee"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "userCustomField", "parameter": "customfield_10200", "value": "customfield_10200"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "groupCustomField", "parameter": "customfield_10201", "value": "customfield_10201"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "somethingNew", "value": "712020:gus00007"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "group", "parameter": "liar", "value": "33333333-3333-4333-8333-333333333333", "expand": "group", "group": {"name": "liar", "groupId": "44444444-4444-4444-8444-444444444444"}}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "user", "value": "70.1:dotted"}},
+      {"permission": "EDIT_ISSUES", "holder": {"type": "group", "value": "22222222-2222-4222-8222-222222222222", "group": {"groupId": "22222222-2222-4222-8222-222222222222"}}},
+      {"permission": "CREATE_ISSUES", "holder": {"type": "user", "value": "712020:gus00007", "user": {"accountId": "712020:gus00007"}}}
+    ],
+    "20001": [
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "group", "value": "22222222-2222-4222-8222-222222222222", "group": {"groupId": "22222222-2222-4222-8222-222222222222"}}}
+    ],
+    "20002": [
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "anyone"}},
+      {"permission": "BROWSE_PROJECTS", "holder": {"type": "applicationRole"}}
+    ]
+  },
+  "roles": {
+    "10000": {"10100": [
+      {"type": "atlassian-user-role-actor", "actorUser": {"accountId": "712020:erin0005"}},
+      {"type": "atlassian-group-role-actor", "actorGroup": {"groupId": "22222222-2222-4222-8222-222222222222", "name": "jira-ops"}},
+      {"type": "atlassian-group-role-actor-id", "actorGroup": {"groupId": "55555555-5555-4555-8555-555555555555"}},
+      {"type": "atlassian-user-role-actor", "actorUser": {"accountId": "70.2:dotted"}}
+    ]}
+  },
+  "issues": [
+    {"id": "301", "key": "ENG-1", "project": "10000", "summary": "Pipeline broken", "updated": "2026-12-08T17:00:00.000+0530",
+     "security": null, "reporter": {"displayName": "Alice", "accountType": "atlassian"},
+     "description": {"type": "doc", "version": 1, "content": [
+       {"type": "paragraph", "content": [{"type": "text", "text": "The pipelinecanary fails "}, {"type": "mention", "attrs": {"id": "x", "text": "@Fay"}}]},
+       {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "first item"}]}]}]}]},
+     "comments": [
+       {"id": "1", "created": "2026-12-08T16:00:00.000+0530", "body": "publiccomment words"},
+       {"id": "2", "created": "2026-12-08T16:10:00.000+0530", "body": "secretcomment words", "visibility": {"type": "role", "value": "Administrators"}},
+       {"id": "3", "created": "2026-12-08T16:20:00.000+0530", "body": "internalcomment words", "jsdPublic": false}]},
+    {"id": "302", "key": "ENG-2", "project": "10000", "summary": "Outage runbook", "updated": "2026-12-08T17:05:00.000+0530",
+     "security": null, "reporter": {"displayName": "Bob", "accountType": "atlassian"}, "description": "outagecanary plain text", "comments": []},
+    {"id": "303", "key": "ENG-3", "project": "10000", "summary": "Payroll leak", "updated": "2026-12-08T17:06:00.000+0530",
+     "security": {"id": "10500", "name": "Staff only"}, "description": "payrollcanary", "comments": []},
+    {"id": "304", "key": "OPS-1", "project": "10001", "summary": "Budget review", "updated": "2026-12-08T17:07:00.000+0530",
+     "security": null, "reporter": {"displayName": "Customer Joe", "accountType": "customer"}, "description": "budgetcanary", "comments": []},
+    {"id": "305", "key": "OPEN-1", "project": "10002", "summary": "Anyone issue", "updated": "2026-12-08T17:08:00.000+0530",
+     "security": null, "description": "anyonecanary", "comments": []},
+    {"id": "306", "key": "ENG-4", "project": "10000", "summary": "Mystery", "updated": "2026-12-08T17:09:00.000+0530",
+     "nosecurity": true, "description": "mysterycanary", "comments": []},
+    {"id": "307", "key": "TEAM-1", "project": "10003", "summary": "Team managed", "updated": "2026-12-08T17:10:00.000+0530",
+     "security": null, "description": "teamcanary", "comments": []}
+  ]
+}

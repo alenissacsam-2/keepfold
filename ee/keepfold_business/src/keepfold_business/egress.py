@@ -91,6 +91,15 @@ REGISTRY: tuple[Egress, ...] = (
            "only while a slack connector is enabled and has its bot token, and at most "
            "`history_per_minute` history and replies calls a minute; under zero_egress only when "
            "team.yaml names the connector"),
+    Egress("egress.py", "Atlassian Cloud (api.atlassian.com and auth.atlassian.com) for a "
+           "`jira` connector",
+           "a client-credentials token request (client id and secret), then read-only requests "
+           "with the service account's token (GET, and POST for the JQL issue search): projects, "
+           "issues with their comments, permission schemes, project roles, groups and their "
+           "members, and the organization's managed accounts with their emails (with an org API "
+           "key, when set); never a member's name, query or token",
+           "only while a jira connector is enabled and has its credential; under zero_egress only "
+           "when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000
