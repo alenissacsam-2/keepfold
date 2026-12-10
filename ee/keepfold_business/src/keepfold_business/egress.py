@@ -113,6 +113,7 @@ REGISTRY: tuple[Egress, ...] = (
            "site-group users, and the files' bytes from their download links; never a member's "
            "name, query or token",
            "only while a sharepoint connector is enabled and has its certificate key; under "
+           "zero_egress only when team.yaml names the connector"),
     Egress("egress.py", "Google (www.googleapis.com, admin.googleapis.com and the token host "
            "oauth2.googleapis.com) for a `gdrive` connector",
            "read-only GET requests, and a POST of a signed service-account JWT for a short-lived "
@@ -120,6 +121,7 @@ REGISTRY: tuple[Egress, ...] = (
            "permissions, exported file text, and the Directory's users, groups, group members and "
            "verified domains; never a member's name, query or token",
            "only while a gdrive connector is enabled and has its service-account key; under "
+           "zero_egress only when team.yaml names the connector"),
     Egress("egress.py", "Atlassian Cloud (api.atlassian.com and auth.atlassian.com) for a "
            "`confluence` connector",
            "a client-credentials token request (client id and secret), then read-only GET "
