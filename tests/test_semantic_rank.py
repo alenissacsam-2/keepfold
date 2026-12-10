@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from conftest import note
 
-from keepfold import semantic
+from keepfold import graph, semantic
 from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.vault import Vault
@@ -121,3 +121,41 @@ def test_w_max_bounds_every_page_weight(idx):
     cap = semantic._w_max(quiet, True)
     for i in idx._notes:
         assert semantic._weight(idx, i, False, quiet, True) <= cap
+
+
+@pytest.fixture
+def named(tmp_path, monkeypatch):
+    """More pages than graph.INLINE, so a cold first search starts the graph's background fill
+    (`graph.ensure`) and serves part of the entity rows: `settled` below waits for it."""
+    root = tmp_path / "vault"
+    root.mkdir()
+    for i in range(graph.INLINE + 20):  # "alpha" only in the Quillon pages of every 18th
+        h = zlib.crc32(str(i).encode())
+        words = [WORDS[1 + (h >> (3 * j)) % 7] for j in range(1 + h % 5)]
+        who = (" We met Quillon Marsh there." + " alpha alpha alpha" * (i % 18 == 0)
+               if i % 9 == 0 else "") + (" Then Ysolde Parrish came." if i % 11 == 0 else "")
+        note(root, f"notes/p{i:02d}.md", f"title: Page {i:02d}\n",
+             f"# Page {i:02d}\n\n{' '.join(words)}.{who}")
+    monkeypatch.setitem(semantic.FUSION, semantic.MODEL, semantic.fusion()._replace(floor=0.2))
+    v = Vault(root)
+    return Index(v, Catalog.load(v))
+
+
+def settled(idx):
+    """The entity rows all written: a cold search then sees what a later one does."""
+    t = graph._FILLS.get(id(idx._store))
+    if t is not None:
+        t.join()
+    graph.fill(idx._store)
+
+
+def test_a_cold_first_call_serves_what_the_full_pass_serves(named, monkeypatch):
+    """R58 T2 review: the first top-k call on a cold Index (no stack row map, no vectors read
+    yet) is the full pass's answer, entity bridges included. The graph's own background fill
+    (more than INLINE pending pages) changes the first calls of ANY pass, so it settles first."""
+    settled(named)
+    semantic.release()  # nothing of the stack kept: this call is the cold one
+    monkeypatch.setattr(semantic, "RANK_K", 1)
+    cold = ranks(named, "alpha", limit=6, hops=1)
+    assert any("(entity)" in h.get("via", "") for h in cold)  # the bridges are in play
+    assert cold == full(named, "alpha", monkeypatch, limit=6, hops=1)
