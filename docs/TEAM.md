@@ -100,7 +100,7 @@ The settings are in `team.yaml` in the team root. Edit it and restart `serve`. T
 | `zero_egress` | `true` | See above. |
 | `zero_egress_except_connectors` | none | Connector ids allowed to reach their own public host while `zero_egress` is on. See [Connectors](#connectors). |
 | `git` | `false` | Whether the vaults use git. Off, because a forget cannot reach git history. |
-| `backup_dir` | empty | Where you keep backups. Only used to check that its disk is encrypted. |
+| `backup_dir` | empty | Where you keep backups. Used to check that its disk is encrypted (for plain copies), by `backup-shred` to find the backups whose keys it destroys, by the forget receipt to say which backups still hold a page, and by **Status** for the newest backup. |
 | `token_ttl_days` | `90` | How long a new token lives by default. |
 | `session_idle_minutes`, `session_hours` | `30`, `8` | When a web sign-in ends: after this much quiet, or this long in all. |
 | `webhooks` | none | Endpoints that get each audit record, signed, and a daily chain head. See [SIEM push and webhooks](#the-audit-trail-and-exports). |
