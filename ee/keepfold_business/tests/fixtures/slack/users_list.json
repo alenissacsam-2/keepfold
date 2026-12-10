@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "members": [
+    {"id": "U0ALICE001", "deleted": false, "is_bot": false, "is_email_confirmed": true, "profile": {"email": "alice@acme.test"}},
+    {"id": "U0BOB00002", "deleted": false, "is_bot": false, "is_email_confirmed": true, "profile": {"email": "bob@acme.test"}},
+    {"id": "U0GONE0003", "deleted": true, "is_bot": false, "is_email_confirmed": true, "profile": {"email": "gone@acme.test"}},
+    {"id": "U0BOTUSR04", "deleted": false, "is_bot": true, "is_email_confirmed": true, "profile": {"email": "bot@acme.test"}},
+    {"id": "U0UNCONF05", "deleted": false, "is_bot": false, "is_email_confirmed": false, "profile": {"email": "unconfirmed@acme.test"}},
+    {"id": "U0NOMAIL06", "deleted": false, "is_bot": false, "is_email_confirmed": true, "profile": {}}
+  ],
+  "response_metadata": {"next_cursor": ""}
+}

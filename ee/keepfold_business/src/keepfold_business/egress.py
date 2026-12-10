@@ -61,6 +61,13 @@ REGISTRY: tuple[Egress, ...] = (
            "files, collaborators and members; never a member's name, query or token",
            "only while a github connector is enabled and has its App key; under zero_egress only "
            "when team.yaml names the connector, or for a private-network GHES host"),
+    Egress("egress.py", "Slack (slack.com) for a `slack` connector",
+           "read-only GET requests with the workspace's bot token: lists of channels, their "
+           "members and threads, and of users with their confirmed email addresses; never a "
+           "direct message, and never a member's name, query or token",
+           "only while a slack connector is enabled and has its bot token, and at most "
+           "`history_per_minute` history and replies calls a minute; under zero_egress only when "
+           "team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000
