@@ -36,7 +36,7 @@ jobs:
         run: uv run pytest -n 1 --dist loadgroup -q --junitxml=junit/browser.xml tests/test_dashboard_js.py tests/test_home_layout.py tests/test_motion.py
       # the business package's tests, as its README runs them; --all-packages installs it
       - if: ${{ !cancelled() }}
-        run: uv run --locked --all-packages pytest ee/keepfold_business/tests -n auto --dist loadgroup -q --junitxml=junit/ee.xml
+        run: uv run --locked --all-packages pytest ee/keepfold_business/tests sdk/python/tests -n auto --dist loadgroup -q --junitxml=junit/ee.xml
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
