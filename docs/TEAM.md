@@ -384,7 +384,7 @@ The command-line `kill on` stops the AI app tokens. Only the page version also s
 
 An AI app that supports MCP sign-in can connect to `https://<your server>/mcp` with no pasted token. The app opens a browser at the team server. The person signs in there as usual (password and authenticator code, or your OIDC or SAML provider), sees which app is asking and where it will send them back, and clicks **Allow** or **Deny**.
 
-- The app gets an ordinary team token for the server's `/mcp` endpoint; the server's pages and other endpoints, the [REST API](#rest-api) included, refuse it. It carries no permissions of its own: it sees exactly what that person may see, like a token made on **Apps and tokens**. It lives one hour, and the app renews it with a refresh token that works once and lasts 30 days. However often it renews, a sign-in ends after `token_ttl_days` (90 by default), and the person signs in again.
+- The app gets an ordinary team token for the server's `/mcp` endpoint; the server's pages and other endpoints, the [REST API](#rest-api-and-sdks) included, refuse it. It carries no permissions of its own: it sees exactly what that person may see, like a token made on **Apps and tokens**. It lives one hour, and the app renews it with a refresh token that works once and lasts 30 days. However often it renews, a sign-in ends after `token_ttl_days` (90 by default), and the person signs in again.
 - Each app sign-in is one entry on **Apps and tokens** and in `keepfold business token list`, labelled `oauth-<app name>`. Revoking it ends the app's access and its refresh token. The kill switch stops it too, until you resume.
 - The app must send the browser back to an `https://` address or to `http://localhost` on the person's own computer. An app that only has its own kind of link (such as `cursor://`) cannot sign in by browser here; give it a team token instead.
 - An app names itself with the web address of its own public description (a client metadata document). The server fetches that once per sign-in, so it needs `zero_egress: false`. With `zero_egress` on, AI apps sign in by browser only with `oauth_dcr: true`; otherwise, use a token.
@@ -404,7 +404,7 @@ An admin can turn Keepfold tools off for one AI app, or for every app that has n
 - **API** (admin only, same session and CSRF check as the other admin pages; the admin page for it comes later): `GET /api/team/admin/policy` reads the rules, and `POST /api/team/admin/policy` with `{"app": "<client id or default>", "tools": ["keepfold_find"]}` sets one (`"tools": null` removes the rule).
 - **Audit.** A change is recorded as `policy.set` (who, which app, which tools). A refused call is recorded as a normal `mcp.read` or `mcp.write` record with the result `error`, `error` set to `app_policy` and the `app` that was refused.
 
-## REST API
+## REST API and SDKs
 
 A script can use the same Keepfold tools over plain JSON, at `https://<your server>/api/v1/`. It is the same gate as `/mcp`, not a second path: a REST call runs the same tool, for the same person, as an MCP call with the same token. So a person sees only their own space and the shared spaces they may read, a write to a shared space waits in the steward queue, IDs are masked, the kill switch, a revoked token and an admin's [rule for an app](#turning-a-tool-off-for-an-ai-app) apply on the next call, and page text comes back wrapped in `<untrusted_note>`.
 
@@ -432,6 +432,39 @@ curl --cacert ca.pem -H "Authorization: Bearer $KEEPFOLD_TOKEN" -H "Content-Type
   -d '{"kind": "note", "title": "Q3 plan", "space": "hr"}' \
   https://team.example.com:8443/api/v1/tools/keepfold_add
 ```
+
+### SDKs
+
+Two small clients live in the repo under `sdk/`. They are not published. Both send the same requests as the `curl` lines above, use only their language's standard tools (no dependencies), and keep to these rules:
+
+- The token goes into one header. It is never in a `repr`, `str`, error message or log line.
+- A base URL must be `https`. `http` is accepted only for `localhost`, `127.0.0.1` and `::1`.
+- A redirect is never followed, so the token cannot be sent to another host.
+- A failed call raises `KeepfoldError` with `code`, `message` and `status` (0 when the server did not answer). A body over the server's cap gets a 413, but the closing connection can hide it: an oversized upload may show as status 0.
+
+**Python** (`sdk/python/`, package `keepfold-client`, standard library only):
+
+```python
+from keepfold_client import Client
+
+c = Client("https://team.example.com:8443", token, ca_file="ca.pem")
+c.find("merger", limit=5)           # GET /api/v1/find
+c.read("@hr/some-page")             # GET /api/v1/pages/{ref}
+c.add("note", "Q3 plan", space="hr")
+c.me()
+c.call("keepfold_recall", query="merger")
+```
+
+**TypeScript** (`sdk/typescript/`, `fetch` only; `typescript` is a dev dependency):
+
+```ts
+import { KeepfoldClient } from "./src/index.ts";
+
+const c = new KeepfoldClient("https://team.example.com:8443", token);
+await c.find("merger", { limit: 5 });
+```
+
+The server's certificate comes from its own authority: pass `ca_file` in Python, or set `NODE_EXTRA_CA_CERTS` for Node. Each client has a README with the full list. Python tests run against a real local server: `uv run pytest --rootdir sdk/python sdk/python/tests`. TypeScript tests: `node --test "test/*.test.ts"` in `sdk/typescript`.
 
 ## SCIM provisioning
 
