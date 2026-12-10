@@ -2211,10 +2211,11 @@ def main(vault: Path | None, role: str = "owner", private: bool = False) -> None
     """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
     the CLI (keepfold.taint.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
     neither on a joined computer, `keepfold business bridge` serves the team instead.
-    With KEEPFOLD_BRAIN=1 (R71 G, opt-in until K) the proxy tries the vault's brain first and
-    falls back to `main_inproc` (all of the rest) when it cannot or must not use it."""
-    if os.environ.get("KEEPFOLD_BRAIN") == "1":
-        from keepfold import mcp_proxy  # stdlib only
+    By default (R71 K1; KEEPFOLD_NO_BRAIN=1 or KEEPFOLD_BRAIN=0 opts out) the proxy tries the
+    vault's brain first and falls back to `main_inproc`
+    (all of the rest) when it cannot or must not use it."""
+    from keepfold import mcp_proxy  # stdlib only
+    if mcp_proxy.wanted(private):
         if code := mcp_proxy.main(vault, role, private):
             raise SystemExit(code)
         return

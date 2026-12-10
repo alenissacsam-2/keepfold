@@ -1,4 +1,4 @@
-"""`keepfold mcp` as a thin proxy (R71 G, G2): when KEEPFOLD_BRAIN=1 it connects to the vault's
+"""`keepfold mcp` as a thin proxy (R71 G, G2): it connects to the vault's
 brain (starting one if none runs), sends the preamble (cwd, CLAUDE_PROJECT_DIR, the KEEPFOLD_* names
 brain_mcp.ENV_ALLOW lists, the role) and then copies MCP JSON lines between stdin/stdout and the
 brain's socket. Stdlib only (keepfold.brain_client, keepfold.brain_proto, keepfold.taint and
@@ -6,7 +6,8 @@ keepfold.brain_mcp are stdlib at import): no ruamel, no SDK, so it starts in ten
 
 It runs today's in-process server (`mcp_server.main_inproc`) instead, before it has read one byte
 of stdin, when any of these holds:
-- KEEPFOLD_NO_BRAIN=1, or --private (browse search stays in this process: a privacy rule);
+- KEEPFOLD_NO_BRAIN=1, KEEPFOLD_BRAIN=0, or --private (browse search stays in this process: a
+  privacy rule);
 - this computer joined a team and no --vault was given (the bridge path);
 - the role is not owner or reader, or no vault folder is found (the in-process server says why);
 - no brain answers within SPAWN_WAIT_S, or it refuses the preamble, or its version is not ours and
@@ -62,7 +63,9 @@ log = LazyLog("keepfold.mcp_proxy")
 
 
 def wanted(private: bool = False) -> bool:
-    return os.environ.get("KEEPFOLD_BRAIN") == "1" and os.environ.get("KEEPFOLD_NO_BRAIN") != "1" \
+    """On by default (R71 K1). Off for --private, KEEPFOLD_NO_BRAIN=1 and KEEPFOLD_BRAIN=0;
+    KEEPFOLD_BRAIN=1 is accepted and means the default."""
+    return os.environ.get("KEEPFOLD_BRAIN") != "0" and os.environ.get("KEEPFOLD_NO_BRAIN") != "1" \
         and not private
 
 

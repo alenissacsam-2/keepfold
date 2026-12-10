@@ -21,6 +21,10 @@ import pytest
 for _name in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
     os.environ.pop(_name, None)
 
+# the brain is on by default (R71 K1); tests serve in-process unless they ask for the brain
+# (test_mcp_brain.py, test_mcp_failover.py and brain_transport.py clear this)
+os.environ["KEEPFOLD_NO_BRAIN"] = "1"
+
 # newer git starts maintenance in the background after a commit, which creates and removes
 # .git/objects/maintenance.lock while a test copies or snapshots a vault; off for the whole
 # session, in the env so the git every subprocess runs sees it too

@@ -53,6 +53,7 @@ class BrainTransport:
     @asynccontextmanager
     async def _open(self):
         with mock.patch.dict(os.environ, {"KEEPFOLD_BRAIN": "1", **self.env}):
+            os.environ.pop("KEEPFOLD_NO_BRAIN", None)  # restored by patch.dict on exit
             got = mcp_proxy.connect(self.root, self.role)
         assert got is not None, "the proxy fell back in-process"
         conn, self.info = got
