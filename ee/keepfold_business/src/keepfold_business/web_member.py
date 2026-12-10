@@ -22,7 +22,13 @@ from pathlib import Path
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    Response,
+    StreamingResponse,
+)
 from starlette.routing import Route
 
 import keepfold
@@ -305,7 +311,15 @@ def _export(request, p, view, body):
     fmt = body.get("format") or "zip"
     path = (exports.space(root, view, sid, p.user_id, fmt) if isinstance(sid, str) and sid
             else exports.personal(root, view, p.user_id, "", fmt))
-    return FileResponse(path, media_type="application/zip", filename=path.name)
+    if path.suffix != ".age":
+        return FileResponse(path, media_type="application/zip", filename=path.name)
+
+    def chunks():  # a sync generator: starlette runs it in the threadpool
+        with exports.open_plain(root, path) as f:
+            while block := f.read(1 << 20):
+                yield block
+    return StreamingResponse(chunks(), media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="{path.name.removesuffix(".age")}"'})
 
 
 # ---- the page shell --------------------------------------------------------------------------

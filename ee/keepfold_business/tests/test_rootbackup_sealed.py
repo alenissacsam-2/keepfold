@@ -530,3 +530,58 @@ def test_a_hand_built_zip_member_cannot_leave_the_restored_root(w, tmp_path):
 
 
 from keepfold.vault import VaultError as VaultErrorLike  # noqa: E402
+
+# ---- backup-setup / backup-shred wiring (R37 T6b) --------------------------------------------
+
+def _setup_runner(monkeypatch):
+    from keepfold import credstore, seal
+    monkeypatch.setattr(seal, "SCRYPT_LOG2N", 10)
+    credstore.use(None)
+
+
+def test_backup_setup_prints_the_recovery_key_once_and_a_second_run_refuses(
+        team_root, monkeypatch, caplog):
+    import logging
+
+    from keepfold_business import root as rootmod
+    from keepfold_business.cli import app
+    from typer.testing import CliRunner
+    _setup_runner(monkeypatch)
+    rootmod.set_setting(team_root, "team_id", "t-test")
+    caplog.set_level(logging.DEBUG)
+    args = ["backup-setup", "--root", str(team_root), "--passphrase-stdin"]
+    r = CliRunner().invoke(app, args, input="correct horse battery staple\n")
+    assert r.exit_code == 0, r.output
+    keys = [ln for ln in r.output.splitlines() if "AGE-SECRET-KEY-1" in ln]
+    assert len(keys) == 1
+    secret = keys[0].split()[-1]
+    assert r.output.count(secret) == 1 and "age1" in r.output and "only this once" in r.output
+    assert secret not in "\n".join(x.getMessage() for x in caplog.records)
+    r2 = CliRunner().invoke(app, args, input="correct horse battery staple\n")
+    assert r2.exit_code == 1 and "backup_key_exists" in r2.output
+    assert "Traceback" not in r2.output and secret not in r2.output
+
+
+def test_backup_setup_asks_twice_and_refuses_a_mismatch(team_root, monkeypatch):
+    import getpass
+
+    from keepfold_business import root as rootmod
+    from keepfold_business.cli import app
+    from typer.testing import CliRunner
+    _setup_runner(monkeypatch)
+    rootmod.set_setting(team_root, "team_id", "t-test")
+    answers = iter(["correct horse battery staple", "something else entirely"])
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
+    r = CliRunner().invoke(app, ["backup-setup", "--root", str(team_root)])
+    assert r.exit_code == 1 and "differ" in r.output
+
+
+def test_hyphenated_passthroughs_resolve_and_backup_shred_says_not_built_until_it_lands(
+        monkeypatch):
+    from keepfold_business import cli
+    from typer.testing import CliRunner
+    r = CliRunner().invoke(cli.app, ["backup-setup", "--help"])
+    assert r.exit_code == 0 and "passphrase-stdin" in r.output
+    monkeypatch.setattr(cli, "_later", lambda module, func: None)
+    r = CliRunner().invoke(cli.app, ["backup-shred"])
+    assert r.exit_code == 2 and "not built yet" in r.output

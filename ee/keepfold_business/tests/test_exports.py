@@ -343,12 +343,7 @@ def test_the_team_key_is_not_the_cores_so_a_core_backup_on_the_server_stays_plai
     assert z.name.endswith(".zip") and zipfile.ZipFile(z).namelist()
 
 
-@pytest.mark.xfail(strict=True, raises=zipfile.BadZipFile,
-                   reason="web_member._export serves the file as application/zip; once the team "
-                          "has a recovery key that is a sealed .zip.age no member can open. Not "
-                          "this task's file: serve exports.open_zip's plain bytes, or make a "
-                          "download export portable")
-def test_the_web_export_download_is_still_a_zip_once_the_team_has_a_recovery_key(
+def test_the_web_export_download_is_a_plain_zip_once_the_team_has_a_recovery_key(
         team_root, team_cfg, https_app, monkeypatch):
     import io
 
@@ -360,5 +355,31 @@ def test_the_web_export_download_is_still_a_zip_once_the_team_has_a_recovery_key
     rootbackup.setup_recovery(w.root, PW)
     r = call(w, "b", "POST", "/api/team/export")
     assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
+    cd = r.headers["content-disposition"]
+    assert cd.startswith("attachment") and ".zip" in cd and ".age" not in cd
     assert zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     credstore.use(None)
+
+
+def test_open_plain_yields_the_zip_bytes_of_a_sealed_and_a_plain_export(sealed, w):
+    z = exports.space(w.root, w.view(w.stew), "hr", w.stew)
+    assert z.name.endswith(".zip.age")
+    with exports.open_plain(w.root, z) as f:
+        data = f.read()
+    assert data[:4] == b"PK\x03\x04"
+    with seams.acting_as(access.SYSTEM):
+        p = exports.archive(w.root, w.root / "spaces" / "hr", "plain", seal=False)
+    with exports.open_plain(w.root, p) as f:
+        assert f.read(4) == b"PK\x03\x04"
+
+
+def test_cli_export_out_writes_a_plain_zip_and_says_to_protect_it(sealed, tmp_path):
+    from keepfold_business.cli import app
+    from typer.testing import CliRunner
+    out = tmp_path / "copy.zip"
+    r = CliRunner().invoke(app, ["export", "hr", "--root", str(sealed.root), "--out", str(out)])
+    assert r.exit_code == 0, r.output
+    z = zipfile.ZipFile(out)
+    assert CANARY in "\n".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
+    assert "plain, unencrypted zip" in r.output and "destroyed at expiry" in r.output

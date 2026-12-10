@@ -146,23 +146,31 @@ def archive(root, path: Path, label: str, fmt: str = "zip", *, seal: bool | None
 
 
 @contextlib.contextmanager
-def open_zip(root, path):
-    """The `zipfile.ZipFile` inside the export `path`, plain or sealed (opened with the export
-    keyring, so only this server can): for the route that serves an export. `sealed_shredded`
-    (a BackupError) once it expired."""
+def open_plain(root, path):
+    """A binary file of the plain zip bytes of the export `path`: a plain zip opens directly, a
+    sealed one is decrypted on the fly with the export keyring (only this server can; nothing
+    plain touches disk). `sealed_shredded` (a BackupError) once it expired."""
     path = Path(path)
     if path.suffix != ".age":
-        with zipfile.ZipFile(path) as z:
-            yield z
+        with open(path, "rb") as f:
+            yield f
         return
     s = rootbackup.sealing(root, True)
     try:
         ring = rootbackup.open_ring(root, s, rootbackup.keys_dir(root)
                                     / rootbackup.EXPORT_KEYRING_FILE)
-        with SealedReader(path, bk.keyring_identities(ring)) as r, zipfile.ZipFile(r) as z:
-            yield z
+        with SealedReader(path, bk.keyring_identities(ring)) as r:
+            yield r
     except VaultError as e:
         raise rootbackup._vault_error(e) from None  # noqa: SLF001
+
+
+@contextlib.contextmanager
+def open_zip(root, path):
+    """The `zipfile.ZipFile` inside the export `path`, plain or sealed: for the route that serves
+    an export."""
+    with open_plain(root, path) as f, zipfile.ZipFile(f) as z:
+        yield z
 
 
 def _fmt(fmt: str) -> None:
@@ -251,7 +259,8 @@ def cli_export(args: list[str]) -> int:
     ap.add_argument("--reason", default="", help="Why, for another person's personal space.")
     ap.add_argument("--format", choices=FORMATS, default="zip", help="zip (the vault as it is), "
                     "or okf or mem (the pages in those formats, private pages included).")
-    ap.add_argument("--out", type=Path, help="Also copy the zip to this new file.")
+    ap.add_argument("--out", type=Path, help="Also write the zip to this new file, as a plain "
+                    "unencrypted zip (a sealed export is decrypted for it).")
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
@@ -281,8 +290,18 @@ def cli_export(args: list[str]) -> int:
         typer.echo(f"It stays in server/exports for {KEEP_DAYS} days. It is a plain zip, not "
                    "encrypted: take it where it should go, then delete it.")
     if a.out:
-        shutil.copyfile(zp, a.out)
-        typer.echo(f"Copied to {a.out.resolve()}")
+        try:
+            with open_plain(root, zp) as src, open(a.out, "xb") as dst:
+                shutil.copyfileobj(src, dst)
+        except (rootbackup.BackupError, OSError) as e:
+            a.out.unlink(missing_ok=True)
+            typer.echo(f"Exported, but the copy to {a.out} failed: {e}", err=True)
+            return 1
+        typer.echo(f"Wrote {a.out.resolve()}: a plain, unencrypted zip. Protect it as you would "
+                   "the vault itself.")
+        if zp.name.endswith(".age"):
+            typer.echo("The sealed original in server/exports is destroyed at expiry; this copy "
+                       "is not.")
     return 0
 
 
