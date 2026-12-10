@@ -1,0 +1,10 @@
+{
+  "id": "AAMkSupport-Sent-1",
+  "subject": "Re: Ticket 4411",
+  "isDraft": false,
+  "body": {"contentType": "text", "content": "We are on it. supportsent mailcorpus"},
+  "from": {"emailAddress": {"name": "Support", "address": "support@contoso.com"}},
+  "receivedDateTime": "2026-12-03T08:00:00Z",
+  "sentDateTime": "2026-12-03T08:00:00Z",
+  "webLink": "https://outlook.office365.com/owa/?ItemID=AAMkSupport-Sent-1&viewmodel=ReadMessageItem"
+}

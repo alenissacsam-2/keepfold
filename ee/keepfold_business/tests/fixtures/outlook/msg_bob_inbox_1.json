@@ -1,0 +1,10 @@
+{
+  "id": "AAMkBob-Inbox-1",
+  "subject": "Budget bobbeta",
+  "isDraft": false,
+  "body": {"contentType": "text", "content": "Bob only. bobbeta mailcorpus"},
+  "from": {"emailAddress": {"name": "Erin", "address": "erin@contoso.com"}},
+  "receivedDateTime": "2026-12-01T08:00:00Z",
+  "sentDateTime": "2026-12-01T07:59:00Z",
+  "webLink": "https://outlook.office365.com/owa/?ItemID=AAMkBob-Inbox-1&viewmodel=ReadMessageItem"
+}

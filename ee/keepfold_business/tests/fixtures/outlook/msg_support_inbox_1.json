@@ -1,0 +1,10 @@
+{
+  "id": "AAMkSupport-Inbox-1",
+  "subject": "Ticket 4411 supportgamma",
+  "isDraft": false,
+  "body": {"contentType": "html", "content": "<html><body><p>Printer is down.</p><script>alert('x')</script><style>p{}</style><p>supportgamma mailcorpus</p></body></html>"},
+  "from": {"emailAddress": {"name": "", "address": "customer@example.org"}},
+  "receivedDateTime": "2026-12-03T07:00:00Z",
+  "sentDateTime": "2026-12-03T06:59:00Z",
+  "webLink": "https://outlook.office365.com/owa/?ItemID=AAMkSupport-Inbox-1&viewmodel=ReadMessageItem"
+}

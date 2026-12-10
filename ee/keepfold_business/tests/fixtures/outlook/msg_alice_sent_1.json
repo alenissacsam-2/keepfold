@@ -1,0 +1,10 @@
+{
+  "id": "AAMkAlice-Sent-1",
+  "subject": "Re: Quarterly forecast",
+  "isDraft": false,
+  "body": {"contentType": "text", "content": "Thanks Carol. alicesent mailcorpus"},
+  "from": {"emailAddress": {"name": "Alice Contoso", "address": "alice@contoso.com"}},
+  "receivedDateTime": "2026-12-01T10:00:00Z",
+  "sentDateTime": "2026-12-01T10:00:00Z",
+  "webLink": "https://outlook.office365.com/owa/?ItemID=AAMkAlice-Sent-1&viewmodel=ReadMessageItem"
+}
