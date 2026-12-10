@@ -1,0 +1,8 @@
+{"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": [
+  {"accountId": "712020:aaaa1111-2222-3333-4444-555566667777", "accountType": "atlassian", "active": true},
+  {"accountId": "5b10ac8d82e05b22cc7d4ef5", "accountType": "atlassian", "active": true},
+  {"accountId": "712020:cccc", "accountType": "atlassian", "active": true}
+],
+"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": [
+  {"accountId": "712020:aaaa1111-2222-3333-4444-555566667777", "accountType": "atlassian", "active": true}
+]}

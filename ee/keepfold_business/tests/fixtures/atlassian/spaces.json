@@ -1,0 +1,4 @@
+[
+  {"results": [{"id": "1", "key": "ENG"}, {"id": "2", "key": "OPS"}], "_links": {"next": "/wiki/api/v2/spaces?cursor=c2&limit=2", "base": "https://acme.atlassian.net/wiki"}},
+  {"results": [{"id": "3", "key": "HR"}], "_links": {"base": "https://acme.atlassian.net/wiki"}}
+]
