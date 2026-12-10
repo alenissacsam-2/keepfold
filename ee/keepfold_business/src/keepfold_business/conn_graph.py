@@ -6,8 +6,9 @@ kind. A kind builds a `Graph` from its config, delegates `hosts()` and `auth()` 
 Vendor docs this follows (read 10 Dec 2026, read only):
 - client credentials with a certificate:
   https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow
-- the client assertion (claims, `x5t#S256` header, `aud` = the token endpoint, `nbf` to `exp` at
-  most 5 to 10 minutes): https://learn.microsoft.com/en-us/entra/identity-platform/certificate-credentials
+- the client assertion (alg PS256 with PSS padding, `x5t#S256` header, claims, `aud` = the token
+  endpoint, `nbf` to `exp` at most 5 to 10 minutes):
+  https://learn.microsoft.com/en-us/entra/identity-platform/certificate-credentials
 - SharePoint app-only access takes a certificate and a token for the tenant's SharePoint host:
   https://learn.microsoft.com/en-us/sharepoint/dev/solution-guidance/security-apponly-azuread
 - paging, `@odata.nextLink` used whole: https://learn.microsoft.com/en-us/graph/paging
@@ -22,8 +23,8 @@ Vendor docs this follows (read 10 Dec 2026, read only):
 
 Credential: the certificate's private key as DER (or PEM) in the credstore blob `conn-<cid>`. The
 tenant, client id and the certificate's SHA-256 thumbprint are config, not secret. The assertion is
-signed RS256 (the plan's choice; the vendor page now says PS256, a one line change of
-`ASSERTION_ALG`, both are accepted by Entra today).
+signed PS256 (RSA-PSS), the only algorithm the vendor page names for an assertion with the SHA-256
+`x5t#S256` header (RS256 goes with the legacy SHA-1 `x5t`, which this helper never sends).
 
 Tokens: one per resource (Graph, and the tenant's SharePoint host), in this process only, kept until
 5 minutes before their own expiry and dropped at the first refusal. A token is only ever sent to
@@ -60,7 +61,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from keepfold_business import conn
 from keepfold_business.conn_sync import Denied, NotFound, SyncError
 
-ASSERTION_ALG = "RS256"
+ASSERTION_ALG = "PS256"
 DEFAULT_AUTHORITY, DEFAULT_GRAPH = "login.microsoftonline.com", "graph.microsoft.com"
 ASSERTION_LIFE, ASSERTION_SKEW = 240, 60  # s: nbf back-dated 60 s, so exp is 300 s after nbf
 TOKEN_MARGIN = timedelta(minutes=5)  # never use a token within 5 minutes of its own expiry

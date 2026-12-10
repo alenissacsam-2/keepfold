@@ -17,8 +17,9 @@ from urllib.parse import parse_qsl, urlsplit
 import conn_kit
 import jwt
 import pytest
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from keepfold_business import conn, conn_graph, conn_sync
 from keepfold_business import egress as net
 from keepfold_business.conn_graph import Graph
@@ -105,7 +106,7 @@ class FakeMS:
         form = dict(parse_qsl(body.decode()))
         signed = form["client_assertion"]
         header = jwt.get_unverified_header(signed)
-        claims = jwt.decode(signed, self.pub, algorithms=["RS256"], audience=url.split("?")[0],
+        claims = jwt.decode(signed, self.pub, algorithms=["PS256"], audience=url.split("?")[0],
                             options={"verify_exp": False, "verify_nbf": False,
                                      "verify_iat": False})
         self.assertions.append({"signed": signed, "header": header, "claims": claims,
@@ -196,7 +197,7 @@ def test_the_assertion_has_the_documented_header_claims_and_signature(env, clock
     fake, g, _ = env
     a = fake.assertions[0]
     assert a["url"] == f"https://login.microsoftonline.com/{TENANT}/oauth2/v2.0/token"
-    assert a["header"]["alg"] == conn_graph.ASSERTION_ALG == "RS256"
+    assert a["header"]["alg"] == conn_graph.ASSERTION_ALG == "PS256"
     assert a["header"]["x5t#S256"] == THUMB and a["header"]["typ"] == "JWT"
     c, now = a["claims"], int(clock().timestamp())
     assert c["aud"] == a["url"] and c["iss"] == c["sub"] == CLIENT
@@ -210,6 +211,22 @@ def test_the_assertion_has_the_documented_header_claims_and_signature(env, clock
     m, host, _, hdr = fake.calls[0]
     assert (m, host) == ("POST", "login.microsoftonline.com")
     assert "authorization" not in hdr  # the token request carries no bearer
+
+
+def test_the_assertion_is_pss_signed_and_an_rs256_decode_fails(env):
+    """The vendor page names PS256 for the `x5t#S256` header: the algorithm must not slip back."""
+    a = env[0].assertions[0]
+    assert a["header"]["alg"] == "PS256" and "x5t" not in a["header"]
+    with pytest.raises(jwt.InvalidAlgorithmError):
+        jwt.decode(a["signed"], PUB, algorithms=["RS256"], options={"verify_aud": False})
+    # the signature is RSA-PSS, not PKCS#1 v1.5: the PKCS#1 check of the same bytes fails
+    sig = a["signed"].split(".")[2]
+    raw = base64.urlsafe_b64decode(sig + "=" * (-len(sig) % 4))
+    body = a["signed"].rsplit(".", 1)[0].encode()
+    with pytest.raises(InvalidSignature):
+        PUB.verify(raw, body, padding.PKCS1v15(), hashes.SHA256())
+    PUB.verify(raw, body, padding.PSS(padding.MGF1(hashes.SHA256()), hashes.SHA256.digest_size),
+               hashes.SHA256())
 
 
 def test_a_custom_authority_is_the_audience_and_the_host(clock):
