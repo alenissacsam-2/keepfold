@@ -1,0 +1,98 @@
+{{- if gt (int .Values.replicaCount) 1 }}{{ fail "replicaCount must be 1: two pods on one team root corrupt its state (no HA in 1.0)" }}{{ end }}
+{{- $k := .Values.kms }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kfb.name" . }}
+  labels: {{- include "kfb.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate  # one writer on one volume
+  selector:
+    matchLabels: {{- include "kfb.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "kfb.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        - name: prepare
+          image: {{ include "kfb.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              mkdir -p /data/team /data/home/.keepfold/keys
+              chmod 700 /data/home/.keepfold /data/home/.keepfold/keys
+              python /usr/local/lib/keepfold/merge_team_yaml.py /config/team.yaml /data/team/team.yaml
+              if [ ! -d /data/team/server ]; then
+                keepfold business init /data/team
+              fi
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: keepfold-business
+          image: {{ include "kfb.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - serve
+            - /data/team
+            {{- if .Values.acceptUnencryptedDisk }}
+            - --accept-unencrypted-disk
+            {{- end }}
+          ports:
+            - {name: https, containerPort: {{ .Values.team.port }}}
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: https}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $k.provider }}
+            # the core's file credential store reads $HOME/.keepfold/keys/kms-<provider>.key
+            - name: kms
+              mountPath: /data/home/.keepfold/keys/kms-{{ $k.provider }}.key
+              subPath: {{ $k.secretKey }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ default (include "kfb.name" .) .Values.persistence.existingClaim }}
+        - name: config
+          configMap:
+            name: {{ include "kfb.name" . }}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 256Mi}
+        {{- if $k.provider }}
+        - name: kms
+          secret:
+            secretName: {{ $k.existingSecret }}
+            defaultMode: 0400
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{ toYaml . | nindent 8 }}
+      {{- end }}

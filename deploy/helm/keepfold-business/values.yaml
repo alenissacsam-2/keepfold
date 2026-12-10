@@ -1,0 +1,82 @@
+image:
+  repository: keepfold-business  # build it yourself (docs/HELM.md); there is no public image
+  tag: "0.9.0"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# One replica only. High availability is out of scope for 1.0: the team root is one folder on one
+# volume with file locks, so two pods on it would corrupt state.
+replicaCount: 1  # the chart refuses more than 1
+
+# Written to a ConfigMap and merged into the volume's team.yaml at every start: the keys here win,
+# and keys the server wrote itself (such as backup_recovery from `backup-setup`) are kept. Never put
+# backup_recovery here unless it is the server's own value. A key you drop from here stays in the
+# volume's file until you remove it by hand.
+team:
+  hosts: [localhost]  # names clients use; the first goes into links and certificate names
+  port: 8443
+  zeroEgress: true  # keep on; the NetworkPolicy below is the second lock
+  extra: {}  # any other team.yaml key (oidc, saml, backup_dir ...), as YAML; no secrets here
+
+# Serve checks that the disk is encrypted and cannot see through a container. Use a StorageClass
+# that encrypts, then set this to true. false makes the pod refuse to start.
+acceptUnencryptedDisk: false
+
+# Key service for sealed backups (kms.py). Leave provider empty for no KMS.
+kms:
+  provider: ""  # vault, aws, azure or gcp
+  key: ""  # vault: transit key name; aws: key id or ARN; azure: key URL; gcp: key resource path
+  endpoint: ""  # https origin; required for vault, optional for gcp
+  region: ""  # aws, if the key is not an ARN
+  mount: ""  # vault transit mount, if not "transit"
+  # The credential comes only from a Kubernetes Secret you made. Its single key holds exactly what
+  # docs/TEAM.md names for the provider (Vault token text, AWS or Azure JSON, GCP service-account
+  # JSON). It is mounted as a read-only file in the server's credential store. No value in this file.
+  existingSecret: ""
+  secretKey: credential
+
+persistence:
+  size: 10Gi
+  storageClassName: ""  # an encrypting class
+  accessModes: [ReadWriteOnce]
+  existingClaim: ""
+
+service:
+  type: ClusterIP
+  port: 8443
+
+# The server speaks HTTPS itself (TLS 1.3), so the ingress must reach it over HTTPS.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []  # [{host: keepfold.example.com, path: /}]
+  tls: []
+
+# Egress is off except DNS. Add the KMS endpoint and connector hosts as CIDRs.
+networkPolicy:
+  enabled: true
+  ingressFrom: []  # list of NetworkPolicy "from" entries; empty allows any source to the port
+  egress:
+    dnsNamespaceSelector: {kubernetes.io/metadata.name: kube-system}
+    allowedCIDRs: []  # e.g. [{cidr: 10.20.0.0/24, ports: [8200]}]
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {cpu: "2", memory: 2Gi}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
