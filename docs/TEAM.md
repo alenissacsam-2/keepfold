@@ -554,40 +554,301 @@ The first exports the shared space `hr` and also copies the zip to a new file, `
 
 A connector is a read-only mirror of another system, kept inside the team server. It copies what the other system holds and follows the other system's own access rules: a person sees an item in Keepfold only if the source lets them see it. Keepfold never writes anything back. The items are a cache. They are not in backups, exports or legal holds, and forgetting one removes Keepfold's copy only; the original stays where it came from.
 
-Someone removed at the source loses access in Keepfold within an hour, sooner when sync is healthy. Every 10 minutes the server asks the source again who may read each scope. A scope whose answer is older than 60 minutes (the default, `stale_after_minutes`) is hidden until the next good answer, so an outage can only hide items, never show them.
+Every kind was tested on fake servers built from the vendor docs. The Microsoft kinds (SharePoint, Teams, Outlook) and the Google kinds (Drive, Gmail) have not run against a live tenant yet. The Atlassian, Linear and Notion field names were also read from the docs only, and wait for a live check.
 
-The server matches people to their accounts at the source by verified email where the source vouches for it. An admin maps the rest by hand: `keepfold business connector map github --ext 4242 --user x --root /srv/keepfold-team` (`--ext` is the source's account id, `--list` shows the mappings, `--remove` drops one).
+Someone removed at the source loses access in Keepfold within an hour, sooner when sync is healthy. Every 10 minutes the server asks the source again who may read each scope. A scope whose answer is older than 60 minutes (the default, `stale_after_minutes`) is hidden until the next good answer, so an outage can only hide items, never show them. Notion is the one exception: Keepfold cannot see Notion sharing, so only an edit of the declared readers changes who reads.
+
+| Kind | What it mirrors | Credential | Hosts |
+|---|---|---|---|
+| `github` | Issues, pull requests, comments and Markdown files of one organisation | GitHub App private key | `api.github.com`, or your GitHub Enterprise Server host |
+| `slack` | Threads of public and private channels the bot is in | Bot token (`xoxb-`) | `slack.com` |
+| `linear` | Issues and their last 50 comments, by team | OAuth app id and secret (JSON) | `api.linear.app` |
+| `notion` | Pages under the roots an admin declares | Internal integration token | `api.notion.com` |
+| `sharepoint` | Files and site pages of the listed sites | Entra app certificate key | `login.microsoftonline.com`, `graph.microsoft.com`, your SharePoint host |
+| `gdrive` | Files of the listed shared drives | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `www.googleapis.com` |
+| `teams` | Threads of team channels (never chats) | Entra app certificate key | `login.microsoftonline.com`, `graph.microsoft.com` |
+| `outlook` | Inbox and Sent Items of the listed mailboxes | Entra app certificate key | `login.microsoftonline.com`, `graph.microsoft.com` |
+| `gmail` | Threads of the listed mailboxes | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `gmail.googleapis.com` |
+| `confluence` | Current pages of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth` + `.atlassian.com` |
+| `jira` | Issues of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth` + `.atlassian.com` |
+
+### Setting one up
+
+The steps are the same for every kind. Each kind's page below gives its upstream setup, its config and its credential.
+
+1. Create the app or account upstream, with the permissions the kind's page lists.
+2. Add the connector. `--audience` says who may see the connector at all (`*`, a group or a person); the source's own rules narrow it further. `--config` is a JSON object with no secrets in it. Connector configuration lives in the database, not in `team.yaml`; the one `team.yaml` key a connector needs is `zero_egress_except_connectors`, below.
+3. Put the credential in with `keepfold business connector credential <id> --root /srv/keepfold-team`. It reads the credential from standard input or a hidden prompt, never from an argument, and it goes into the server's credential store: never into `team.yaml`, the database, the audit trail or the logs. A private key is piped from its file, for example `keepfold business connector credential sp < key.pem`, and is kept as given (up to 8192 bytes).
+4. Under `zero_egress`, name the connector in `team.yaml` (see [Zero egress and connectors](#zero-egress-and-connectors)).
+5. Turn it on with `keepfold business connector enable <id> --root /srv/keepfold-team`. `keepfold business connector list` shows each connector, whether it is on and whether its credential is set.
+
+Every kind also takes these optional settings in its config. A value outside its range is refused.
+
+| Setting | Default | Range |
+|---|---|---|
+| `stale_after_minutes` | 60 | 15 to 1440 |
+| `changes_every_minutes` | 5 | 1 to 1440 |
+| `acl_every_minutes` | 10 | 1 to 1440, and below `stale_after_minutes` |
+| `identities_every_minutes` | 60 | 1 to 1440 |
+| `reconcile_every_minutes` | 1440 (60 for Linear, Notion, Teams, Confluence and Jira) | 60 to 10080 |
+| `max_requests` | 600 | 1 to 600 (a run's budget; it can only be lowered) |
+| `max_items` | 200000 (3000 for SharePoint) | 1 to 200000 |
+| `max_age_days` | none (90 for Teams) | 1 to 36500 |
+
+The server matches people to their accounts at the source by verified email where the source vouches for it. An admin maps the rest by hand: `keepfold business connector map github --ext 4242 --user x --root /srv/keepfold-team` (`--ext` is the source's account id, `--list` shows the mappings, `--remove` drops one). A source account with no Keepfold user mapped to it grants nobody. Linear and Notion do not say an email is verified, so their emails map only when the domain is one of the `domains` of an identity provider in `team.yaml`; with none listed, only an admin mapping works.
 
 ### The GitHub connector
 
 It mirrors one GitHub organisation, through a GitHub App.
 
-1. In GitHub, create a GitHub App for the organisation. Give it read-only access only: Metadata, Issues, Pull requests and Contents on repositories, and Members on the organisation. Install it on the organisation, and note the App id and the installation id.
-2. Make a private key for the App and keep the `.pem` file.
-3. On the server machine, add the connector. The `--audience` says who may see the connector at all (`*`, a group or a person), and the source's rules narrow it further:
+**Upstream.** Create a GitHub App for the organisation. Give it read-only access only: Metadata, Issues, Pull requests and Contents on repositories, and Members on the organisation. Install it on the organisation and note the App id and the installation id. Make a private key for the App and keep the `.pem` file. No permission is a write permission.
+
+**Config and credential.** `org` (the organisation login), `app_id` and `installation_id` are required. `host` (a GitHub Enterprise Server name only, not an address with a path), `max_files_per_repo` (0 to 5000, default 500) and `max_file_kb` (1 to 256, default 256) are optional. The credential is the App's private key.
 
 ```
 keepfold business connector add github --kind github --audience '*' --config '{"org": "acme", "app_id": "123456", "installation_id": 7890123}' --root /srv/keepfold-team
 ```
 
-   For GitHub Enterprise Server, add `"host": "git.example.internal"` to the config. The host must be a name only, not an address with a path.
-4. Put the App's private key in with the credential command, which reads it from standard input or a hidden prompt, never from an argument: `keepfold business connector credential github --root /srv/keepfold-team`. The key goes into the server's credential store, never into `team.yaml`, the database, the audit trail or the logs.
-5. Turn it on with `keepfold business connector enable github`. `keepfold business connector list` shows each connector, whether it is on and whether its credential is set.
-
-**What it mirrors.** For each repository the App can see: issues and pull requests, their conversation comments, and the Markdown files on the default branch (by default at most 500 files a repository, `max_files_per_repo`, up to 5000, each up to 256 KB, `max_file_kb`). Review comments and wikis are left out. Nothing else is read.
+**What it mirrors.** For each repository the App can see: issues and pull requests, their conversation comments, and the Markdown files on the default branch. Review comments and wikis are left out. Nothing else is read.
 
 **Who may see an item.** A public repository is open to everyone the connector's audience names. A private repository is open to the people GitHub lists as able to read it: direct collaborators, outside collaborators, team members and organisation members through the base permission. An internal repository adds every member of the organisation. A person is matched by GitHub's numeric user id, never by login, because a login can be renamed and re-used. A person GitHub does not list sees nothing.
 
+**Removing someone.** A person removed upstream loses the repository at the next ACL pass (10 minutes by default). A repository the App can no longer see is deleted at once. A repository whose collaborator list cannot be read keeps its last list until `stale_after_minutes`, then hides.
+
+**Hosts.** `api.github.com`, or the Enterprise Server host in `host`.
+
+### The Slack connector
+
+It mirrors the public and private channels of one workspace, read with a bot token.
+
+**Upstream.** Create a Slack app in the workspace and install it. Give the bot these scopes, all read-only: `channels:read`, `groups:read`, `channels:history`, `groups:history`, and for people `users:read` and `users:read.email`. Never give it `im:*`, `mpim:*` or a write scope. Invite the bot to each channel to mirror: a channel the bot is not in is not mirrored. The credential is the bot token that starts with `xoxb-`; any other token kind, a user token included, is refused before a request is made.
+
+**Config.** `workspace` is required: the subdomain of `acme.slack.com`, used for links only. `history_per_minute` (1 to 50, default 1) is how many history calls and how many replies calls the connector makes in a minute. `page_size` (1 to 200, default 15) is the messages asked per call. `thread_days` (0 to 30, default 1) is how far back a late reply to an old thread is looked for. The defaults fit an app that Slack rate-limits strictly. If the app is an internal app of the workspace, raise `history_per_minute` and `page_size`.
+
+```
+{"workspace": "acme", "history_per_minute": 40, "page_size": 200}
+```
+
+**What it mirrors.** Threads: a root message with all its replies is one item, and a message without replies is its own item. Messages written by apps and webhooks are left out. Direct messages and group direct messages are never listed, asked for or stored, even if the token could see them. An archived channel is not mirrored.
+
+**Who may see an item.** The members of the channel. A public channel is not open to everyone: only its members read it, which is narrower than in Slack. A Slack user with no Keepfold user mapped to them grants nobody. A member list that cannot be read whole fails the scope, and the scope keeps its last list.
+
+**Removing someone.** A person who leaves a channel loses it at the next ACL pass. A channel that is archived, or that the bot has left, is gone at once and its items go with it. If the member list cannot be read, the last list stands until `stale_after_minutes`, then the channel hides.
+
+**Hosts.** `slack.com`.
+
+**Limits.** With the default of one history call a minute, the first sweep of a busy workspace takes a long time; that is Slack's limit for most apps, not a fault. A thread older than `thread_days` is refreshed by the reconcile, which also finds deleted messages (daily by default). A restart loses the queue of threads waiting to be refreshed; the next listing may read a thread twice and never misses one. A thread whose replies fail three turns in a row is skipped in that sweep so it cannot stall its channel.
+
+### The Linear connector
+
+It mirrors one Linear workspace's issues, through an OAuth app that acts as itself.
+
+**Upstream.** Create an OAuth app in Linear and turn on its client credentials grant with the `read` scope. The scope is read-only. The credential is JSON, `{"client_id": "...", "client_secret": "..."}`. A personal API key is refused before a request, because it carries one person's private-team access. The app sees every public team. Add the app to each private team to mirror: a team it cannot see is not mirrored.
+
+**Config.** None of its own, only the settings in the table above. Linear has no feed for hard deletes, so the reconcile runs hourly by default.
+
+```
+{}
+```
+
+**What it mirrors.** Issues: title, description and the last 50 comments, by team. Documents, projects and per-issue sharing are not mirrored.
+
+**Who may see an item.** A public team is read by every active, non-guest user of the workspace and by the team's own members (so a guest who belongs to the team reads it). Any other team, and any team whose visibility is missing or unknown, is read by its members only. Nothing is open to everyone. The readers are worked out from visibility and membership, not from what an answer contains. A guest or an inactive user never maps from an email.
+
+**Removing someone.** A person removed from a team loses read at the next refresh of the team's member list. A member list that no pass confirms for `stale_after_minutes` is emptied, so only direct grants remain. A change of a team's visibility shows at the next ACL pass. An archived issue is deleted by the next changes pass, and a hard delete by the hourly reconcile.
+
+**Hosts.** `api.linear.app`.
+
+**Limits.** The app token lives in memory only, at most 24 hours. A rate limit pauses the turn.
+
+### The Notion connector
+
+It mirrors the pages under roots an admin declares, for the readers the admin declares. **Keepfold cannot see Notion sharing; the readers you declare are the readers.** Notion's API has no per-page reader list, so Keepfold does not guess one. Nothing is mirrored until a root is declared.
+
+**Upstream.** Create an internal integration in Notion with the read content and read user information (with email) capabilities, and share each root page with it. An integration sees only what is shared with it. The credential is the integration token. Nothing is written upstream.
+
+**Config.** `roots` is a list of up to 50 entries, each `{"page": "<page id>", "readers": [...]}`. A root with no readers is refused. A reader is `user:<Notion user id>`, `group:<name>` or `domain:<domain>`. `groups` (optional, up to 100) maps a lower-case group name to 1 to 1000 Notion user ids.
+
+```
+{"roots": [{"page": "0f3c1b9a2d4e4f6a8b7c9d0e1f2a3b4c", "readers": ["group:eng", "user:11111111-2222-3333-4444-555555555555"]}],
+ "groups": {"eng": ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]}}
+```
+
+**What it mirrors.** Pages: the pages, database rows and child pages below each declared root, read as plain text. A page's public link is never read. Text stops at 5 levels of blocks and 2000 blocks a page; the tree is walked at most 10 pages deep and 5000 pages a root; child pages beyond those cuts are not mirrored.
+
+**Who may see an item.** The declared readers of the page's root. A root nested inside another root is read only by people who are readers of both: the readers are the intersection of every declared root above the page, and an empty intersection reads for nobody. A `domain:` reader meets only the same `domain:` reader. Nothing is public. A person not declared reads nothing.
+
+**Removing someone.** Notion sharing changes upstream do not reach Keepfold. A revocation takes effect when an admin edits the declaration (the server audits every edit as `connector.update`, with the actor), at the next ACL pass. A page put in the trash leaves at the next changes pass; a page moved out of the tree leaves at the hourly reconcile; a root that Notion no longer shows goes stale and hides at `stale_after_minutes`.
+
+**Hosts.** `api.notion.com`.
+
+**Limits.** An edit is seen at minute resolution, so a page edited in the same minute as the last walk is read again, never missed. The kind defaults to an hourly reconcile.
+
+### The SharePoint connector
+
+It mirrors the document libraries of the sites an admin lists, read as an Entra app with a certificate.
+
+**Upstream.** Register an app in Microsoft Entra ID, add a certificate to it, and note the tenant id, the application (client) id and the certificate's SHA-256 thumbprint (the SHA-1 thumbprint the portal shows first is refused). Give the app these application permissions: `Sites.Read.All`, `Files.Read.All`, `GroupMember.Read.All`, `User.Read.All` and `Domain.Read.All`. All are read-only. Never give it `Sites.FullControl.All`. The credential is the certificate's RSA private key (2048 bits or more, PEM or DER).
+
+**Config.** `tenant` (the directory id or its domain name; `common`, `organizations` and `consumers` are refused), `client_id`, `thumbprint` and `sharepoint_host` are required, and `sites` is a list of 1 to 20 entries of the form `<sharepoint host>:/sites/<name>` on that host. `authority` and `graph_host` are optional and name another Microsoft cloud.
+
+```
+{"tenant": "00000000-0000-0000-0000-000000000001", "client_id": "00000000-0000-0000-0000-000000000002", "thumbprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sharepoint_host": "acme.sharepoint.com", "sites": ["acme.sharepoint.com:/sites/handbook"]}
+```
+
+**What it mirrors.** One item per file in a library of a listed site, for `.docx`, `.xlsx`, `.pptx`, `.txt`, `.md`, `.markdown` and `.csv`, and one per site page (`.aspx`, its text web parts). A PDF, an image or a folder is left out. Personal OneDrives are not mirrored: only the listed sites are read.
+
+**Who may see an item.** The people and groups the item's permission list gives a role that reads (read, write or owner, and the SharePoint roles that include read). An Entra group's members come from the group's flat member list; a SharePoint site group is expanded through SharePoint's own API. A sharing link counts only when it names specific people. Grants nobody: a link for the whole organisation, an anonymous link, "Everyone" and "Everyone except external users", and any guest.
+
+**Removing someone.** Permissions are re-read at every ACL pass, and a site group is expanded again each pass even when the permission list is unchanged, so a person removed from a site group loses read at the next pass. A person removed from an Entra group loses read when the group's member list refreshes. A permission list or site group that cannot be read whole keeps its last good state until `stale_after_minutes`, then hides. A deleted file is deleted by the next changes pass.
+
+**Hosts.** `login.microsoftonline.com`, `graph.microsoft.com` and the SharePoint host in `sharepoint_host` (or the `authority` and `graph_host` you named).
+
+**Limits.** At most 3000 items by default (`max_items`), because reading one item's permissions costs five SharePoint units. Permission changes are not taken from the change feed (that needs `Sites.FullControl.All`), so only the ACL pass sees them. File bytes come from each file's pre-authenticated download link, which is never logged or stored.
+
+### The Google Drive connector
+
+It mirrors the files of the shared drives an admin lists, read through a service account with domain-wide delegation. My Drive is not mirrored.
+
+**Upstream.** In Google Cloud, create a service account and a key for it. In the Google Workspace admin console, a super admin authorizes the service account's client id for domain-wide delegation with these scopes: `drive.readonly` and four Directory scopes written `admin.directory.<resource>.readonly`, where `<resource>` is `user`, `group`, `domain` or `group` + `.member`. All are read-only. Delegation can take up to 24 hours to apply. The delegated user (`admin` below) must be a Manager of every listed shared drive, so that the permission lists are whole, and must hold read-only Directory roles. The credential is the service account's private key in PEM form (the `private_key` value of the key file, not the whole JSON file).
+
+**Config.** `client_email` (the service account's address, ending `.gserviceaccount.com`), `key_id`, `admin` and `drives` (1 to 50 shared drive ids) are required. `customer` (default `my_customer`) and `max_files` (1 to 5000, default 5000) are optional.
+
+```
+{"client_email": "<name>@<project>.iam.gserviceaccount.com", "key_id": "0123456789abcdef", "admin": "drive-admin@example.com", "drives": ["0AAAAAAAAAAAAAAAAAAAA"]}
+```
+
+**What it mirrors.** One item per file of the listed shared drives. Docs and Slides are read as text, Sheets as CSV (the first sheet), text and Markdown files as they are, and `.docx`, `.pptx` and `.xlsx` through the Office reader. Other types, a file over 4 MB, and an export Drive refuses are not mirrored. At most `max_files` files, the oldest by creation, so a new file never displaces an old one.
+
+**Who may see an item.** The user, group and domain permissions on the file, inherited ones included. A user is matched by the Directory, so an outside or deleted account grants nothing. A domain permission counts only when the file is discoverable and the Directory marks the domain verified. Grants nobody: `anyone`, a link-only domain permission, a target audience, published or metadata-only views, and an unknown type or role. A file under a limited-access folder, or itself limited, is not mirrored, and neither is a file whose folder chain cannot be followed up to a listed drive.
+
+**Removing someone.** The ACL pass re-reads every file each `acl_every_minutes`, because Drive's change feed may not show sharing edits. A person removed from a file loses it at the next pass; one removed from a group, at the next group refresh. A file not re-verified within `stale_after_minutes` is invisible. A removed, trashed, moved-out or newly limited file is deleted at once by the changes pass.
+
+**Hosts.** `oauth2.googleapis.com`, `admin.googleapis.com` and `www.googleapis.com`.
+
+**Limits.** The ACL pass costs one request per file per pass: 5000 files take about nine 600-request turns, and the changes pass waits meanwhile. Oversize and unsupported files are fetched again at each reconcile.
+
+### The Teams connector
+
+It mirrors the channels of the teams an admin lists, read as an Entra app with a certificate. Chats are never read: no chat path exists in the module.
+
+**Upstream.** Register an Entra app with a certificate, as for SharePoint. Give it these application permissions, all read-only: `ChannelMessage.Read.All`, `ChannelMember.Read.All`, `TeamMember.Read.All`, `Channel.ReadBasic.All`, `Team.ReadBasic.All`, `User.Read.All` and `Domain.Read.All`. `ChannelMessage.Read.All` is a protected API: the tenant files a request with Microsoft before it works. The credential is the certificate's private key.
+
+**Config.** `tenant`, `client_id` and `thumbprint` as for SharePoint, and `teams`: the word `all`, or a list of 1 to 200 team ids. `authority` and `graph_host` are optional. The kind defaults `reconcile_every_minutes` to 60 and `max_age_days` to 90.
+
+```
+{"tenant": "00000000-0000-0000-0000-000000000001", "client_id": "00000000-0000-0000-0000-000000000002", "thumbprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "teams": ["00000000-0000-0000-0000-0000000000a1"]}
+```
+
+**What it mirrors.** One item per thread (a root message and its replies) of every standard, private and shared channel of the listed teams. System events and deleted messages are left out.
+
+**Who may see an item.** A standard channel is read by the members of its team. A private or shared channel is read by its own members. A member counts only when the tenant's directory lists them as an enabled member: a guest, a user from another tenant, a disabled user, and anything that is not an Entra user grant nobody, even with an admin mapping. A member list that cannot be read whole fails that channel and keeps its last list.
+
+**Removing someone.** A person removed from a private channel loses it at the next ACL pass. A person removed from a team loses its standard channels when the team's member list refreshes. A refused list keeps the last good state until `stale_after_minutes`, then hides. A deleted channel takes its threads with it; a deleted message is deleted by the changes pass, or at the hourly reconcile when Microsoft does not return it.
+
+**Hosts.** `login.microsoftonline.com` and `graph.microsoft.com` (or the `authority` and `graph_host` you named).
+
+**Limits.** A shared channel's whole message list is re-read each sweep. `teams: all` lists up to 200 teams, and it is documented by Microsoft but has not run against a live tenant; list team ids to go past 200. The first sweep reaches back `max_age_days`.
+
+### The Outlook connector
+
+It mirrors the Inbox and Sent Items of the mailboxes an admin lists, and no other mailbox, read as an Entra app with a certificate.
+
+**Upstream.** Register an Entra app with a certificate, as for SharePoint. Give it these application permissions, all read-only: `Mail.Read`, `User.Read.All`, `GroupMember.Read.All` and `Domain.Read.All`. `Mail.Read` reaches every mailbox in the tenant until it is scoped. Scope it to the listed mailboxes with RBAC for Applications in Exchange and remove the Entra-level consent for it. Keepfold cannot check this. `rbac_confirmed: true` is the admin's statement that this was done, and the config is refused without it. The credential is the certificate's private key.
+
+**Config.** `tenant`, `client_id` and `thumbprint` as for SharePoint, `rbac_confirmed` (must be `true`) and `mailboxes` (1 to 50): an Entra object id for a user mailbox, or `{"id": "<object id>", "readers_group": "<Entra group id>"}` for a shared mailbox. A shared mailbox without `readers_group` is refused. Mailboxes not listed are never read.
+
+```
+{"tenant": "00000000-0000-0000-0000-000000000001", "client_id": "00000000-0000-0000-0000-000000000002", "thumbprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "rbac_confirmed": true,
+ "mailboxes": ["00000000-0000-0000-0000-0000000000b1", {"id": "00000000-0000-0000-0000-0000000000b2", "readers_group": "00000000-0000-0000-0000-0000000000c1"}]}
+```
+
+**What it mirrors.** One item per message in the Inbox or Sent Items of a listed mailbox: subject, text, sender, time and link. Attachments, other folders, drafts and conversation grouping are left out. Mail text is untrusted and always marked external.
+
+**Who may see an item.** A user mailbox is read by its owner alone, and only while the owner is an enabled member of the tenant. FullAccess holders and delegates are not mirrored: Microsoft Graph cannot list them, and Keepfold does not run Exchange PowerShell. A shared mailbox is read by the members of its `readers_group`, which is the admin's declaration, not what Exchange enforces. Anything unreadable or unknown grants nobody.
+
+**Removing someone.** An owner who is disabled or leaves loses the mailbox at the next ACL read. A person removed from a `readers_group` loses it when the group's member list refreshes; if the list cannot be read, the last good list stands until `stale_after_minutes`, then hides. A mailbox taken out of the config, or deleted upstream, goes at the next scope pass and its items are deleted. A turn that cannot list the mailboxes hides everything at `stale_after_minutes`.
+
+**Hosts.** `login.microsoftonline.com` and `graph.microsoft.com` (or the `authority` and `graph_host` you named).
+
+**Limits.** A message moved between the two folders can show again only at the next reconcile. With `max_age_days` set, only mail received since then is read.
+
+### The Gmail connector
+
+It mirrors the mailboxes an admin lists, read through a service account with domain-wide delegation, one delegated token per mailbox.
+
+**Upstream.** Create a service account and a key, and have a super admin authorize its client id for domain-wide delegation, as for Google Drive, with these scopes: `gmail.readonly` and the same four read-only Directory scopes as for Google Drive. The only scope that is not read-only is `gmail.settings.basic`. Keepfold asks for it only when Gmail refuses `gmail.readonly` for the list of a mailbox's delegates, uses it for no other call, and sends only GET with it. Authorize it too if that refusal happens in your domain. The credential is the service account's private key in PEM form.
+
+**Config.** `client_email`, `key_id` and `admin` (a Directory reader) as for Google Drive, and `mailboxes` (1 to 50 email addresses). `customer` and `max_threads` (1 to 20000 per mailbox, default 2000, the newest) are optional. A listed address the Directory does not know as an active user is not mirrored.
+
+```
+{"client_email": "<name>@<project>.iam.gserviceaccount.com", "key_id": "0123456789abcdef", "admin": "dir-admin@example.com", "mailboxes": ["ceo@example.com"]}
+```
+
+**What it mirrors.** One item per thread of a listed mailbox. A thread with any message labelled spam, trash, draft or chat is not mirrored, and a thread that gains such a label is deleted. Text comes from the plain-text parts (an HTML-only part is reduced to text); attachments are never read. Mail is marked external.
+
+**Who may see an item.** The mailbox's owner, and each delegate the owner has accepted who is an active user of the Directory. A delegate who is external, pending, rejected, expired or unknown grants nobody. Gmail allows up to 1000 delegates (raised from 25 in January 2021); a longer list is refused as not one Gmail sends. Admin access to a mailbox is not mirrored. Nothing is public.
+
+**Removing someone.** A delegate removed upstream loses the mail at the next ACL pass. A mailbox taken out of the config, or whose owner leaves the Directory, goes at the next scope pass and its items are deleted. If the delegate list cannot be read, the last list stands until `stale_after_minutes`, then the mailbox hides.
+
+**Hosts.** `oauth2.googleapis.com`, `admin.googleapis.com` and `gmail.googleapis.com`.
+
+**Limits.** A mailbox of 2000 threads takes about four 600-request turns to fetch, and the ACL pass waits meanwhile. Gmail keeps history for about a week: a mailbox idle longer is listed again, and a thread trashed meanwhile is removed by the next reconcile (daily), not at once.
+
+### The Confluence connector
+
+It mirrors one Confluence Cloud site's current pages, under the page restrictions of the site.
+
+**Upstream.** Create a service account in Atlassian admin with an OAuth 2.0 credential (client credentials), and add it to every space to mirror: a page it cannot see is not mirrored. Give the credential these read-only granular scopes: `read:page:confluence`, `read:content.metadata:confluence`, `read:folder:confluence`, `read:whiteboard:confluence`, `read:database:confluence`, `read:space:confluence`, `read:space` + `.permission` + `:confluence`, `read:configuration:confluence`, `read:content-details:confluence`, `read:group:confluence` and `read:user:confluence`. The credential is JSON: `{"client_id": "...", "client_secret": "..."}`, plus `"org_api_key"` if you want email mapping (see below).
+
+**Config.** `cloud_id` (the site's UUID) is required. `org_id` (the Atlassian organization id), `site` (a name under `atlassian.net`) and `max_pages` (1 to 50000, default 5000, the most recently modified) are optional. Without `org_id` and the `org_api_key`, only admin mappings work.
+
+```
+{"cloud_id": "00000000-0000-0000-0000-0000000000d1", "org_id": "00000000-0000-0000-0000-0000000000d2", "site": "acme.atlassian.net"}
+```
+
+**What it mirrors.** Pages with the status current, as plain text from the page body. Macros are dropped with their bodies. Blog posts, folders and whiteboards are not mirrored. Archived and trashed pages are deleted.
+
+**Who may see an item.** No Confluence endpoint lists a page's viewers, so Keepfold works them out: the space's readers, narrowed by the view restriction of every ancestor and of the page itself. With no restriction, the readers are the space's users and groups. With any restriction, they are the intersection, as users. Grants nobody: the access classes (anonymous, authenticated users, all licensed users), principals of any other type, public links (never asked for), a group that no longer exists, app and customer accounts, a restriction that names nobody (for example one to an Atlassian Team, which the APIs do not list), and a node whose state Keepfold does not know. Guests map to a team user only through the identity mapping, which they normally fail. A site in a role mode Keepfold cannot read (`ROLES_TRANSITION`) fails the scope with `roles_mode`, and nothing from that scope is mirrored.
+
+**Removing someone.** A restriction change does not change a page's modified time, so the ACL pass re-reads every page, and a restriction added upstream hides the page at the next pass. The space's readers and each ancestor's restriction are cached for 5 minutes, so at the default settings the next pass sees a revocation. A group change re-expands within `stale_after_minutes`. A page that moves takes the readers of its new place. A trashed page leaves at the next changes pass; a purged page, at the hourly reconcile. A failing page fails its scope only, and the last list stands until `stale_after_minutes`.
+
+**Hosts.** `api.atlassian.com` and `auth` + `.atlassian.com` (the token host).
+
+**Limits.** The ACL pass costs about 3 requests a page plus one per restricted node, so on a site near 5000 pages raise `acl_every_minutes`. Email mapping reads the organization's managed accounts only, and only with `org_id` and `org_api_key`.
+
+### The Jira connector
+
+It mirrors one Jira Cloud site's issues, under the browse rules of each project's permission scheme.
+
+**Upstream.** Create a service account in Atlassian admin with an OAuth 2.0 credential (client credentials). It needs Browse Projects on every project to mirror and Administer Jira, so that it can read the permission schemes and the project role actors. That is a broad account whatever the scopes are: keep its credential only in the server's credential store. Give the credential these read-only scopes: `read:jira-work`, `read:jira-user`, `read:permission-scheme:jira` and `read:project-role:jira`, plus the scopes that let it list groups and their members. The credential is JSON, as for Confluence.
+
+**Config.** `cloud_id` is required; `org_id` and `site` are optional, as for Confluence.
+
+```
+{"cloud_id": "00000000-0000-0000-0000-0000000000d1", "org_id": "00000000-0000-0000-0000-0000000000d2"}
+```
+
+**What it mirrors.** Issues of the live projects the account can browse: summary, description and the last 50 comments, as text. A comment limited to a role or group, and an internal Service Management comment, is left out. An issue with an issue security level is never mirrored, and a level added later removes the issue at the next reconcile.
+
+**Who may see an item.** The people who may browse the project, worked out from its permission scheme: groups, named users, project roles and the project lead. Grants nobody: `anyone`, application roles, reporter, assignee, custom-field holders and any holder type Keepfold does not know. A team-managed project, which has no scheme, stays hidden.
+
+**Removing someone.** A person removed from a group loses read at the next refresh of the group's member list. A scheme change shows at the next ACL pass. A failing project keeps its last list until `stale_after_minutes`, then hides. A moved issue takes the readers of its new project. There is no deletion feed: a deleted issue is removed by the hourly reconcile.
+
+**Hosts.** `api.atlassian.com` and `auth` + `.atlassian.com` (the token host).
+
+**Limits.** The field names were read from the published API shapes and have not been checked against a live site. Email mapping needs `org_id` and `org_api_key`, as for Confluence.
+
 ### Zero egress and connectors
 
-With `zero_egress` on (the default), the server refuses a connection to a public host, and `api.github.com` is public. A connector is therefore refused until an admin names it in `team.yaml`:
+With `zero_egress` on (the default), the server refuses a connection to a public host, and every host in the table above, except an Enterprise Server or private-network host, is public. A connector is therefore refused until an admin names it, by its connector id, in `team.yaml`:
 
 ```
 zero_egress_except_connectors:
   - github
 ```
 
-That is the only exception. Each listed connector may reach its own host and nothing else, and every other connector stays refused. A connector whose host is on your private network, such as a GitHub Enterprise server inside the firm, needs no listing. A listing that names no connector is a configuration error: `serve` refuses to start, and `keepfold business doctor` fails with the name.
+That is the only exception. A listed connector may reach its own hosts and nothing else, and every other connector stays refused. A connector whose host is on your private network, such as a GitHub Enterprise server inside the firm, needs no listing. A listing that names no connector is a configuration error: `serve` refuses to start, and `keepfold business doctor` fails with the name.
 
 `keepfold business doctor` and the Status page name each exception, for example "zero egress on, except: api.github.com (connector github)".
 
