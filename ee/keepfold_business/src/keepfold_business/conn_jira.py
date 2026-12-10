@@ -32,11 +32,13 @@ shape skips it. `changes` turns such an issue into a deletion, and so does `keys
 listing leaves it out), so a level added later, which has no signal of its own, goes at the next
 pass. The reconcile default is hourly (X6).
 
-Sync: `changes` is `POST /search/jql` with `updated >= "<newest seen - 2 min>" ORDER BY updated
-ASC`, paged by `nextPageToken`. JQL reads its minute in the account's time zone, which the zone
-database (not shipped on every platform) would be needed to name, so the cursor keeps the newest
-`updated` exactly as Jira wrote it, with its offset, and the next query is built from that same
-wall clock. A page token Jira refuses (a 400) restarts the round from its start. There is no
+Sync: `changes` is `POST /search/jql` with `updated >= -<N>m ORDER BY updated ASC`, paged by
+`nextPageToken`. JQL reads an absolute time in the account's profile time zone, which Jira's own
+written offset need not match, so the bound is RELATIVE and no zone is ever named: N is the
+minutes from the newest `updated` seen (the cursor keeps it as Jira wrote it, with its offset) to
+now on the job clock, rounded up, plus a 10 minute overlap that also absorbs a clock skew between
+this server and Jira. Only the first round, which has no newest time, uses an absolute date far in
+the past. A page token Jira refuses (a 400) restarts the round from its start. There is no
 deletion feed: `keys` lists the ids of one project (`fields=id,security`, 1000 a page) and a
 vanished id is deleted by the reconcile. An issue moved to another project is a `Change` with the
 new scope.
@@ -66,8 +68,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from keepfold_business import conn, conn_atlassian
 from keepfold_business.conn_atlassian import (
@@ -83,7 +86,7 @@ PER = 50  # items per changes call: the framework's page size
 KEYS_PER = 1000  # ids asked per page of the reconcile listing
 MAX_PAGES = 200
 COMMENTS = 50  # the last comments kept
-OVERLAP = timedelta(minutes=2)  # JQL has minute granularity
+OVERLAP_MIN = 10  # minutes re-read before the newest time: minute granularity and clock skew
 ADF_MAX = 400_000  # characters of one ADF document read
 ADF_DEPTH = 40
 FIRST = "1990-01-01 00:00"  # search/jql refuses an unbounded query: the first round starts here
@@ -135,6 +138,12 @@ def _t(s) -> datetime | None:
     except (ValueError, TypeError):
         return None
     return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def _now(http) -> datetime:
+    """The job's clock when the connector runs under it (so a fake clock drives the bound)."""
+    run = getattr(http, "run", None)
+    return run.clock() if run is not None and hasattr(run, "clock") else datetime.now(UTC)
 
 
 def _gext(v) -> str | None:
@@ -368,8 +377,12 @@ class Jira(Atlassian):
         self._texts.clear()
         st = _cursor(cursor)
         since = _t(st["s"])
-        jql = (f'updated >= "{(since - OVERLAP).strftime("%Y-%m-%d %H:%M")}"' if since
-               else f'updated >= "{FIRST}"') + " ORDER BY updated ASC"
+        if since is None:
+            bound = f'"{FIRST}"'
+        else:  # relative: no time zone is named, so none can be wrong
+            late = (_now(http) - since.astimezone(UTC)).total_seconds()
+            bound = f"-{max(0, math.ceil(late / 60)) + OVERLAP_MIN}m"
+        jql = f"updated >= {bound} ORDER BY updated ASC"
         try:
             rows, token = self._search(http, jql, FIELDS, max(1, min(limit, PER)), st["t"])
         except Denied as e:

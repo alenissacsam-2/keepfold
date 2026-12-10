@@ -99,6 +99,7 @@ class FakeJira:
         self.page_cap, self.list_cap, self.embed_cap = 3, 2, None
         self.status: dict[str, int] = {}
         self.bad_tokens = False
+        self.now = None  # the job clock, set by `http_for`
         self.calls: list[tuple] = []  # method, host, path, query, headers
         self.jql: list[str] = []
 
@@ -164,6 +165,11 @@ class FakeJira:
         if m := re.search(r'updated >= "(\d{4}-\d\d-\d\d \d\d:\d\d)"', jql):
             since = datetime.strptime(m[1], "%Y-%m-%d %H:%M").replace(tzinfo=ZONE)
             rows = [i for i in rows if when(i["updated"]) >= since]
+        elif m := re.search(r"updated >= -(\d+)m ORDER", jql):  # relative: no zone at all
+            since = self.now() - timedelta(minutes=int(m[1]))
+            rows = [i for i in rows if when(i["updated"]) >= since]
+        else:  # an unbounded query is only the reconcile's, and it names a project
+            assert "project = " in jql, jql
         if m := re.search(r"project = (\d+)", jql):
             rows = [i for i in rows if i["project"] == m[1]]
         rows.sort(key=lambda i: (when(i["updated"]), int(i["id"])))
@@ -230,6 +236,7 @@ class FakeJira:
 def http_for(fake: FakeJira, clock=None) -> conn_sync._Http:
     run = SimpleNamespace(clock=clock or conn_kit.Clock(T0), check=lambda: None, requests=0,
                           s=SimpleNamespace(max_requests=600))
+    fake.now = run.clock  # the fake reads a relative bound against the same clock
     return conn_sync._Http(run, ("api.atlassian.com", "auth.atlassian.com"), fake, True, None)
 
 
@@ -437,18 +444,43 @@ def test_the_first_round_lists_the_mirrorable_issues_and_deletes_the_secured_one
     assert json.loads(cursor) == {"m": "", "s": stamp_of("17:10"), "t": ""}
 
 
-def test_the_next_round_starts_two_minutes_before_the_newest_time_in_the_accounts_own_zone(jr):
+def test_the_next_round_is_bounded_by_a_relative_time_never_a_zone(jr):
     c, fake, h, _ = jr
     _, cursor, _ = round_(c, h)
     fake.jql.clear()
     got, cursor2, n = round_(c, h, cursor)
-    assert fake.jql == ['updated >= "2026-12-08 17:08" ORDER BY updated ASC']  # +0530 wall clock
-    assert {ch.key for ch in got} == {I[305], I[306], I[307]}  # the overlap re-reads, no more
-    assert cursor2 == cursor and n == 1
+    # newest 17:10 +0530 = 11:40Z, now 12:00Z: 20 minutes late, plus the 10 minute overlap
+    assert set(fake.jql) == {"updated >= -30m ORDER BY updated ASC"}  # the same on every page
+    assert {ch.key for ch in got} == {I[k] for k in range(301, 308)}  # the overlap re-reads
+    assert cursor2 == cursor and n == 3
+
+
+def test_the_relative_bound_is_exact_for_a_positive_offset_three_hours_later(jr):
+    c, fake, h, clock = jr
+    clock.advance(hours=3)  # 15:00Z; the newest time written in +0530 is 11:40Z: 200 minutes
+    c.changes(h, json.dumps({"s": stamp_of("17:10"), "m": "", "t": ""}), 50)
+    assert fake.jql[-1] == "updated >= -210m ORDER BY updated ASC"
+    c.changes(h, json.dumps({"s": "2026-12-08T17:10:30.000+0530", "m": "", "t": ""}), 50)
+    assert fake.jql[-1] == "updated >= -210m ORDER BY updated ASC"  # 199.5 rounds up to 200
+    c.changes(h, json.dumps({"s": "2026-12-08T17:09:30.000+0530", "m": "", "t": ""}), 50)
+    assert fake.jql[-1] == "updated >= -211m ORDER BY updated ASC"  # 200.5 rounds up to 201
+
+
+def test_the_relative_bound_reads_a_negative_or_zero_offset_by_its_instant(jr):
+    c, fake, h, clock = jr
+    # 03:40 -0800 is 11:40Z; 11:40 +0000 is the same instant: the same 20 + 10 minutes
+    for s in ("2026-12-08T03:40:00.000-0800", "2026-12-08T11:40:00.000+0000"):
+        c.changes(h, json.dumps({"s": s, "m": "", "t": ""}), 50)
+        assert fake.jql[-1] == "updated >= -30m ORDER BY updated ASC"
+    # a newest time ahead of this clock (skew) never gives a bound under the overlap
+    c.changes(h, json.dumps({"s": "2026-12-08T19:00:00.000+0530", "m": "", "t": ""}), 50)
+    assert fake.jql[-1] == f"updated >= -{conn_jira.OVERLAP_MIN}m ORDER BY updated ASC"
+    assert not any('"' in j.split("ORDER")[0] for j in fake.jql)  # no absolute date, no zone
 
 
 def test_an_updated_issue_comes_back_and_an_old_one_does_not(jr):
     c, fake, h, _ = jr
+    fake.issues["301"]["updated"] = stamp_of("15:00")  # long before the next round's window
     _, cursor, _ = round_(c, h)
     fake.issues["302"]["updated"] = stamp_of("17:20")
     got, cursor, _ = round_(c, h, cursor)
@@ -648,6 +680,7 @@ class World:
     def __init__(self, root, cfg_=None, store=None, fake=None):
         self.root, self.clock = root, conn_kit.Clock(T0)
         self.fake = fake or FakeJira()
+        self.fake.now = self.clock
         self.team = store or Store(root)
         self.team.connectors_add(CID, "jira", conn.check_config("jira", {**CFG, **(cfg_ or {})}),
                                  ["*"], "t")
