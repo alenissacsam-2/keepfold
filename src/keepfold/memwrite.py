@@ -47,6 +47,7 @@ from keepfold import chat_import, claims, fact_harvest, memrec, sources, tombsto
 from keepfold.catalog import page_slug
 from keepfold.events import EventLog, live, local_day
 from keepfold.prime import PLAYBOOK_TAG
+from keepfold.reflect import UNCONFIRMED
 from keepfold.vault import Vault, VaultError
 
 LEDGER_DIR = ".keepfold/imports"
@@ -211,12 +212,25 @@ class Writer:
         self.marks = self._marks(events)
         rows = claims.rows(vault)
         self.have = {claims.norm(claims.bare(r["text"])): r["status"] for r in rows}
+        for text in self._waiting():  # a line waiting in Review is already there too
+            self.have.setdefault(claims.norm(claims.bare(text)), "held")
         self.status = {(r["page"], r["id"]): r["status"] for r in rows}
         self.hashes = sources._known_hashes(vault)
         self.chat_ledger: dict | None = None
         self.ctx: chat_import.Ctx | None = None
 
     # -- helpers --
+
+    def _waiting(self) -> list[str]:
+        """The texts of the lines under `## About me (unconfirmed)` in inbox.md (`_propose` writes
+        `- <section>: <text> (proposed DAY, me/page)`)."""
+        p, on, out = self.vault.root / "inbox.md", False, []
+        for ln in (p.read_text("utf-8", errors="replace").splitlines() if p.is_file() else []):
+            if ln.startswith("#"):
+                on = ln.strip() == UNCONFIRMED
+            elif on and ln.startswith("- ") and ": " in ln:
+                out.append(ln[2:].split(": ", 1)[1])
+        return out
 
     def _marks(self, events: list[dict]) -> dict[str, dict[str, Any]]:
         """The events earlier runs wrote for each item: {item key: ids, claim id, batch}."""
