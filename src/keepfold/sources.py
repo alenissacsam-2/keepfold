@@ -434,7 +434,7 @@ def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> 
                 f" · sha: {h}\n\n{body}\n")
         if old is None:
             if not dry_run:
-                vault.create_note("resource", nid, fields, page, cut=True)
+                vault.create_note("resource", nid, fields, page, cap=False)
                 if src.made:
                     src.made(vault, it, nid, hidden, r)
             continue
@@ -470,7 +470,7 @@ def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> 
         if not dry_run:  # by_origin, keeps_edits: a page edited since the check keeps its edit
             vault.update_text(old, lambda cur, t=text, was=was: cur if (
                 src.by_origin and untouched(cur) is False) or (
-                src.keeps_edits and _edited(cur, was)) else t)
+                src.keeps_edits and _edited(cur, was)) else t, cap=False)
             if src.made:
                 src.made(vault, it, nid, hidden, r)
 
@@ -615,11 +615,11 @@ def _months(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) ->
             if q.is_file() and (q == p or theirs):
                 vault.update_text(q, lambda t, s=swap: "".join(
                     s.get(x.rstrip("\r\n"), x.rstrip("\r\n")) + x[len(x.rstrip("\r\n")):]
-                    for x in t.splitlines(keepends=True)))
+                    for x in t.splitlines(keepends=True)), cap=False)
         if mine or not add:
             # shortcut: later imports append, so a month is sorted within each import only
             if add:
-                vault.append_to_section("resource", nid, heading, "\n".join(add))
+                vault.append_to_section("resource", nid, heading, "\n".join(add), cap=False)
             continue
         fields = {"title": f"{src.label} {month}", "kind": "resource", "resource_type": "other",
                   "status": "reference", "covers": [], "related": [], "date": f"{month}-01",
@@ -628,5 +628,5 @@ def _months(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) ->
             fields["private"] = True
         vault.create_note("resource", nid, fields, f"# {src.label} {month}\n\nSource: "
                           f"{src.label} · Date: {month}-01\n\n## {heading}\n" + "\n".join(add)
-                          + "\n", cut=True)
+                          + "\n", cap=False)
     r["duplicate"] = r["items"] - r["imported"] - r["updated"]

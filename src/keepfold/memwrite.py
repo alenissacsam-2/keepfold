@@ -470,7 +470,7 @@ class Writer:
             head = f"Source: {self.label} · Date: {date} · From: {sources.scrub(origin)} · " \
                    f"sha: {sha}"
             self.vault.create_note("resource", pid, fields, f"# {title}\n\n{head}\n\n{text}\n",
-                                   cut=True)
+                                   cap=False)
             self.hashes[sha] = path
         ev = self.log_add(kind, pid, ik)
         self.res.landed += 1

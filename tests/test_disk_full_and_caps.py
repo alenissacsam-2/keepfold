@@ -14,12 +14,10 @@ from keepfold import events
 from keepfold.events import EventLog
 from keepfold.mcp_server import ERROR_NEXT
 from keepfold.vault import (
-    CUT_NOTE,
     MAX_EVENT_BYTES,
     MAX_PAGE_BYTES,
     Vault,
     VaultError,
-    cut_page,
 )
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -158,12 +156,52 @@ def test_page_cap(tmp_path):
     v.update_text(v.path_for("note", "big"), lambda t: t[:-10] + "\n")  # shrinking passes
 
 
-def test_importers_cut_instead_of_failing(tmp_path):
+def test_imports_are_stored_whole_and_tools_are_capped(tmp_path):
     root = tmp_path / "vault"
     shutil.copytree(FIXTURE, root)
     v = Vault(root)
+    body = "é" * MAX_PAGE_BYTES  # 2 MB of UTF-8
     v.create_note("resource", "huge", {"title": "Huge", "kind": "resource"},
-                  "é" * MAX_PAGE_BYTES, cut=True)
-    raw = v.path_for("resource", "huge").read_bytes()
-    assert len(raw) <= MAX_PAGE_BYTES and raw.decode("utf-8").endswith(CUT_NOTE)
-    assert cut_page("short") == "short"
+                  "## Log\n" + body, cap=False)
+    path = v.path_for("resource", "huge")
+    assert path.stat().st_size > MAX_PAGE_BYTES
+    # a month page over 1 MB still appends for an importer, and an agent's append is refused
+    v.append_to_section("resource", "huge", "Log", "- more", cap=False)
+    assert path.read_text(encoding="utf-8").rstrip().endswith("- more")
+    with pytest.raises(VaultError) as e:
+        v.append_to_section("resource", "huge", "Log", "- again")
+    assert e.value.code == "invalid_argument" and "split it into several pages" in str(e.value)
+    v.update_text(path, lambda t: t + "tail\n", cap=False)
+    assert path.read_text(encoding="utf-8").endswith("tail\n")
+
+
+def test_chat_import_and_sources_pass_cap_false(monkeypatch):
+    import inspect
+
+    from keepfold import chat_import, memwrite, sources
+    for mod in (chat_import, sources, memwrite):
+        text = inspect.getsource(mod)
+        assert "cap=False" in text and "cut=True" not in text
+
+
+def test_keepfold_add_over_the_cap_is_invalid_argument(root):
+    async def body(call):
+        out = await call("keepfold_add", {"kind": "resource", "title": "Huge",
+                                          "raw_text": "a" * (MAX_PAGE_BYTES + 10)})
+        assert out["error"] == "invalid_argument"
+        assert "split it into several pages" in out["message"]
+
+    run(root, body)
+
+
+def test_keepfold_patch_growing_a_page_past_the_cap_is_refused(root):
+    Vault(root).create_note("note", "bigpage", {"title": "Big page", "kind": "note"},
+                            "## Notes\n" + "b" * MAX_PAGE_BYTES, cap=False)
+
+    async def body(call):
+        out = await call("keepfold_patch", {"id": "bigpage", "op": "append_to_section",
+                                            "target": "Notes", "text": "- one more"})
+        assert out["error"] == "invalid_argument"
+        assert "split it into several pages" in out["message"]
+
+    run(root, body)
