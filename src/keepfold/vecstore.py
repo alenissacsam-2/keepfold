@@ -25,10 +25,10 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-import numpy as np
-
 from keepfold import quarantine
+from keepfold._lazynp import lazy_np
 
+np = lazy_np(globals())  # numpy loads on first use
 log = logging.getLogger(__name__)
 
 _DDL = """

@@ -30,10 +30,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-import numpy as np
-
 from keepfold import vecmap, vecstore
+from keepfold._lazynp import lazy_np
 
+np = lazy_np(globals())  # numpy loads on first use
 log = logging.getLogger(__name__)
 
 # Chunk rows the exact scan keeps up with. The bench sets the number (the largest row count

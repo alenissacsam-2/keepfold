@@ -19,7 +19,8 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 # the sha256 of src/keepfold/cascade.py with LF endings: graph.RULE stands for its `names`
-CASCADE_SHA = "e83d3ee01af6346fff1e4ccfbecae031722599fd1297dceec3d73443dbe6264e"
+# (R57b moved its claims and review imports into the functions: `names` is unchanged, no bump)
+CASCADE_SHA = "6ff3f7d2dc5dc80346c8d52c74f7d7dafb01300468126df8250e5591957cc8cc"
 
 
 @pytest.fixture(autouse=True)

@@ -7,10 +7,17 @@ import os
 import signal
 import subprocess
 import threading
-import urllib.request
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _PROXY_VARS = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
+
+
+def __getattr__(name: str):  # tests patch `_proc.urllib.request.getproxies`: keep `_proc.urllib`
+    if name == "urllib":
+        import urllib.request
+
+        return urllib
+    raise AttributeError(name)
 
 
 def proxy_env(base: dict | None = None) -> dict:
@@ -18,6 +25,8 @@ def proxy_env(base: dict | None = None) -> dict:
     as HTTP(S)_PROXY/NO_PROXY when neither is set, for downloaders that read only the env (uv,
     hf_xet, ollama). shortcut: a PAC file (automatic proxy script) is not read; a network that
     needs one still needs HTTPS_PROXY set by hand."""
+    import urllib.request  # lazy: http.client and email cost ~0.1 s at import
+
     env = dict(os.environ if base is None else base)
     if not any(env.get(k) for k in _PROXY_VARS):
         for scheme, url in urllib.request.getproxies().items():

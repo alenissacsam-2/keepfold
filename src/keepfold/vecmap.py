@@ -44,10 +44,10 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
-
 from keepfold import vecstore
+from keepfold._lazynp import lazy_np
 
+np = lazy_np(globals())  # numpy loads on first use
 log = logging.getLogger(__name__)
 
 BLOCK = 65_536  # rows per scoring block (a view of the mapping, nothing is copied): 100k rows
@@ -563,7 +563,10 @@ class Rows:
     dead and left-out ones skipped."""
 
     ndim = 2
-    dtype = np.dtype(np.float32)
+
+    @property
+    def dtype(self):  # a property: a class attribute would load numpy at import
+        return np.dtype(np.float32)
 
     def __init__(self, owner: Matrix, arr: np.ndarray, sel: np.ndarray | None):
         self.owner, self.arr, self.sel = owner, arr, sel  # owner: keeps the Matrix alive
