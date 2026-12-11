@@ -53,4 +53,4 @@ Detection rule, choose one:
 
 Prefer the file rule, since the venv step is where a blocked proxy fails. Supersedence: give the new app version "Supersede" on the old app, or just update the same app's file and detection version.
 
-Status: the MSI builds and its tables were read back (`wix msi decompile`: UpgradeCode, MajorUpgrade, the two custom actions, the PATH entry). An install on a test machine, the Intune upload and the proxy behaviour are **untested**: the maintainer's PC has no admin test box.
+Status: the MSI builds and its tables were read back (`wix msi decompile`: UpgradeCode, MajorUpgrade, the two custom actions, the PATH entry). An install on a test machine, the Intune upload and the proxy behaviour are **untested**: the maintainer's PC has no admin test box. `.github/workflows/fleet.yml` (job `msi`) installs and removes it on a clean runner; until that run is green the install stays unproven.

@@ -32,4 +32,4 @@ sudo apt update && sudo apt install keepfold
 
 Replace `apt.example.org` with where you host the repo. For a fleet, push the keyring file and the `.list` line with your config management (Ansible, Puppet, cloud-init), then `apt install keepfold` as a normal package; `unattended-upgrades` then updates it.
 
-Test without signing (never in production): `deb [arch=amd64 trusted=yes] file:/path/to/dist/apt stable main`.
+Test without signing (never in production): `deb [arch=amd64 trusted=yes] file:/path/to/dist/apt stable main`. `.github/workflows/fleet.yml` (job `apt`) runs exactly this in a clean `ubuntu:24.04` container.

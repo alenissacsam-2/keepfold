@@ -19,10 +19,10 @@ Copy-Item $uv "$payload\uv.exe"
 # MSI ProductVersion is numeric a.b.c: drop any pre-release suffix
 $ver = (& $uv version --short).Trim() -replace '^(\d+\.\d+\.\d+).*', '$1'
 $out = "$root\dist\Keepfold-$ver.msi"
-$wix = if ($WixDir) { @('dotnet', "$WixDir\wix.dll") } else { @('wix') }
+$wix = @(if ($WixDir) { 'dotnet', "$WixDir\wix.dll" } else { 'wix' })
 $args2 = @('build', '-arch', 'x64', '-d', "Version=$ver", '-d', "PayloadDir=$payload",
            '-b', $PSScriptRoot, '-o', $out, "$PSScriptRoot\keepfold.wxs")
-& $wix[0] @($wix[1..($wix.Length - 1)] | Where-Object { $_ }) @args2
+& $wix[0] @($wix | Select-Object -Skip 1) @args2
 if ($LASTEXITCODE) { throw 'wix build failed' }
 (Get-FileHash $out -Algorithm SHA256).Hash.ToLower() + "  Keepfold-$ver.msi" |
     Set-Content -Encoding ascii "$out.sha256"
