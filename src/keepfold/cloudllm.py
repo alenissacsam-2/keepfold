@@ -103,6 +103,7 @@ class CloudRunner(localllm.Runner):
     skipped: int = 0  # calls refused for a secret
     local_server: bool = False  # the owner's own server on a private address
     chat_path = "/chat/completions"
+    cache_prompt = False  # llama.cpp-only key: a hosted API may reject it
 
     def _chat(self, system: str, user: str, **kw) -> str | None:
         if self.items >= self.max_items:

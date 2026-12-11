@@ -1986,3 +1986,32 @@ def test_a_page_with_no_vector_yet_is_not_noise(vault, monkeypatch):
                      only={"kitchen-day"})  # engines (1 of the 6 words: "motor") has none
     got = ask._passages(vault, "motor quantum foam lattice spin glass", 8, sources=ask.SOURCES)
     assert ("notes/engines.md", None) in [(p["path"], p.get("noise")) for p in got]
+
+
+# ---- R66: prefix caching ---------------------------------------------------------------------
+
+def test_the_system_message_is_byte_stable_across_turns(vault, stream):
+    _me(vault, "core", "", CORE)
+    _me(vault, "profile", "summary: CS student in Kochi, revising for exams.\n", "# Profile\n")
+    s = stream("ollama", ["Answer [1]."])
+    cid = None
+    for q in ("car motor", "car motor torque", "car motor pistons " + "z" * 1500,
+              "car motor valves"):
+        cid, _ = _turn(vault, cid, q, s.runner())  # the last one trims the oldest history
+    systems = [b["messages"][0] for b in s.bodies]
+    assert len(systems) == 4 and "Call me Sam" in systems[0]["content"]
+    assert all(m["role"] == "system" and m["content"] == systems[0]["content"] for m in systems)
+
+
+def test_cache_prompt_goes_to_openai_compatible_runners_only(stream):
+    for kind in ("openai", "ollama"):
+        s = stream(kind, ["Hi"])
+        r = s.runner()
+        list(r.stream(MSGS))
+        r.chat("sys", "user")
+        assert [("cache_prompt" in b) for b in s.bodies] == [kind == "openai"] * 2
+    assert s.bodies and "cache_prompt" not in json.dumps(s.bodies)  # ollama: none
+
+    from keepfold import cloudllm
+    c = cloudllm.CloudRunner("openai", "https://api.example.com/v1", "m")
+    assert c.cache_prompt is False  # a hosted API may reject the key
