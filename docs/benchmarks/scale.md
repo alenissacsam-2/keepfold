@@ -150,9 +150,9 @@ is deterministic, the same vault giving the same HTML. A first layout still leav
 What each gate says:
 
 - **dashboard_s**: the first build of the page, which lays out every page of the brain. The
-  gate is 1.5 x the 200 s measured; of its 185 CPU seconds, about 135 are the brain's layout
-  (the push rounds of `room` and `apart`, each round putting 3,000 to 22,000 pages through
-  `settle`) and about 50 the rest of the build, the rebuild's cost.
+  gate is 1.5 x the 98 s measured since T8g (it was 300 s, 1.5 x the 200 s of T8c); of its 94 CPU
+  seconds, about 48 are the brain's layout (`room` and the `apart` pass, below) and about 46 the
+  rest of the build, the rebuild's cost.
 - **today_s**: the planner's pass and the render of `Today.md`; linear, well inside the plan.
 - **rollups_s**: the first run, which writes every rollup page it needs; linear.
 - **rollups_noop_s**: the stamp check when nothing changed; a listing of the inputs.
@@ -180,6 +180,63 @@ What the T8b fixes were, one line each:
 No `-m perf` test pins these: the lint and edges costs only show at thousands of pages, and a
 vault small enough to run in 60 s does not tell the old code from the new. The golden
 tests (`tests/test_lint_scale.py`, `tests/test_dashboard_scale.py`) pin the output instead.
+
+### The brain's first layout at 50k, again (R58 T8g)
+
+The same dashboard build and render in a fresh process on the rich synthetic vault (`gen_vault`,
+seed 3), first (no stored layout) and rebuild (layout stored), old and new run one after the
+other on a box other builders shared; 11 Dec 2026. Wall seconds, CPU seconds in brackets:
+
+| pages | first, T8c code | first, T8g | rebuild, T8c code | rebuild, T8g |
+|---|---|---|---|---|
+| 20k | 109 (103) | 93 (90) | 21.2 (20.3) | 21.0 (20.2) |
+| 50k | 178 (170) | 98 (94) | 53.1 (51.4) | 52.9 (51.7) |
+
+A second pair of 50k first builds gave 184 (170) and 115 (102). Inside the first build,
+`brainmap.build`: 50k 124 s -> 48 s, 20k 87 s -> 74 s. At 50k `room` 7.2 -> 4.9 s, the first
+`apart` pass 47.8 -> 20.7 s, the second 20.6 -> 10.9 s. The plan's 30 s is still out of reach:
+the rest of the build (reading and folding 50k pages, about 46 s) is not the brain's.
+
+Layout quality at 50k, the same vault (a stored layout read back):
+
+| | T8c code | T8g |
+|---|---|---|
+| pages overlapping after the first `apart` pass | 5,890 | 5,384 |
+| pages overlapping after the second (as drawn) | 1,923 | 1,027 |
+| median distance to the nearest page | 0.01164 | 0.01165 |
+| pages with a neighbour under 0.35 of the even spacing | 7,945 | 7,209 |
+| 0.02-cells holding a page | 35,201 | 35,305 |
+
+(Not every pair can be apart: the hubs' discs, 5 % of the pages, have up to 12 times a page's
+radius and fill a share of the region that no packing of spheres reaches, so the 60 rounds do not
+reach zero; 1,027 is of 49,500.)
+
+What changed, all in `brainmap.py`:
+
+- `_apart` spent a third of its time in `free_keep`, a page snapped back to its region searching
+  the 60,000 samples and every page for its spot, one page after another (3.4 ms a page, about 150
+  a round). In a region of CROWD_MIN pages or more the snapped pages of a round now take their
+  spots together: the 24 nearest samples from a grid of the region's samples (`_spots`, widening
+  the search while a sample may be nearer outside it; exact against the all-samples sort, a test
+  checks it), the clearest by a grid of the pages (`_clearest`), no two on one sample. `settle`
+  snaps by the same grid. The spots differ from the one-at-a-time search's (a page does not see
+  where the others of its round went), the overlap counts above are the proof they are as good.
+- `_pairs` found each cell's first point by a binary search; now by a lookup in a table of cell
+  starts (while it has at most 4M cells), and sums the squares as `.sum(1)` did. Same pairs in the
+  same order (`tests/test_brainmap_crowd.py` keeps the old function and compares over random
+  point sets); about 1.8 x faster on its own, and it serves every size.
+- The pages placed by their links or by chance (one `settle` call each, 25 s at 50k) in a region
+  with a crowd are only given a place to sort by there; `_level` and one `settle` of the crowd
+  follow, as before. (The HTML is the same as with a `settle` for each.)
+- Tried and dropped: spreading the crowd over a lattice instead of the region's random samples
+  (`room` 4.9 -> 0.8 s) left more pages overlapping (6,245 and 1,413), so the code is not kept.
+
+Small vaults: the 3k, 10k and 20k (a 19,600-page region, under CROWD_MIN) first builds give the
+same HTML byte for byte before and after (hashes compared with the path of the vault taken out;
+3k 402efb41..., 10k 15aaf15a..., 20k 9edd0dc3...), and `tests/test_brainmap_crowd.py` checks that
+nothing of the crowd path runs below CROWD_MIN. The 50k layout differs from T8c's and is
+deterministic (the same vault gave the same HTML, 69e1c59a..., in five runs). REVISION stays 2:
+a stored layout is read back as it is, and only the first layout of a crowd differs.
 
 ### The page walk at 50k (R58 T8d)
 

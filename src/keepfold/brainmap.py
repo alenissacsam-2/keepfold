@@ -397,6 +397,90 @@ def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
     return arg
 
 
+def _grid(x: np.ndarray, per: float):
+    """A hash of the points `x` by cubic cells of about `per` points each, as (lo, side, dims,
+    order, start): the points of cell c are `order[start[c]:start[c + 1]]`."""
+    lo, ext = x.min(0), np.maximum(x.max(0) - x.min(0), 1e-9)
+    side = max(float(np.prod(ext) * per / len(x)) ** (1 / 3), 1e-9)
+    dims = np.floor(ext / side).astype(np.int64) + 1
+    c = np.floor((x - lo) / side).astype(np.int64)
+    key = (c[:, 0] * dims[1] + c[:, 1]) * dims[2] + c[:, 2]
+    order = np.argsort(key, kind="stable")
+    return lo, side, dims, order, np.searchsorted(key[order], np.arange(int(dims.prod()) + 1))
+
+
+def _cells(g, y: np.ndarray, reach: int = 1):
+    """The points of the grid `g` in the cell of each row of `y` and the cells within `reach` of
+    it (the nearest cell of the grid, for a row outside it): (row, point) pairs, the rows
+    ascending, and each row's count. Every point within `reach` cell sides of a row is among its
+    row's."""
+    lo, side, dims, order, start = g
+    c = np.clip(np.floor((y - lo) / side).astype(np.int64), 0, dims - 1)
+    r = range(-reach, reach + 1)
+    off = np.array([(a, b, d) for a in r for b in r for d in r])
+    cc = c[:, None] + off[None]  # S x cells x 3
+    ok = ((cc >= 0) & (cc < dims)).all(2)
+    cc = np.clip(cc, 0, dims - 1)
+    key = (cc[..., 0] * dims[1] + cc[..., 1]) * dims[2] + cc[..., 2]
+    cnt = np.where(ok, start[key + 1] - start[key], 0).ravel()
+    at = np.repeat(np.arange(cnt.size), cnt)
+    within = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+    return (at // len(off), order[start[key.ravel()[at]] + within],
+            cnt.reshape(-1, len(off)).sum(1))
+
+
+def _spots(q: np.ndarray, gq, x: np.ndarray, k: int = APART_SPOTS) -> np.ndarray:
+    """The `k` rows of `q` (`gq` its grid) nearest each row of `x`, as indices, nearest first:
+    from the cells within 1, then 2, then 4 cell sides of a row while some of the `k` may lie
+    farther, and then from all of `q`."""
+    out = np.empty((len(x), k), np.int64)
+    todo = np.arange(len(x))
+    for reach in (1, 2, 4, 0):
+        if not len(todo):
+            break
+        if not reach:  # the few left: every sample
+            for t in todo:
+                out[t] = np.argsort(((q - x[t]) ** 2).sum(1), kind="stable")[:k]
+            break
+        r, i, cnt = _cells(gq, x[todo], reach)
+        at = np.arange(len(r)) - (np.cumsum(cnt) - cnt)[r]  # a column in the row's
+        d2 = np.full((len(todo), max(int(cnt.max(initial=0)), k)), np.inf)
+        ids = np.full(d2.shape, -1)
+        d2[r, at], ids[r, at] = ((q[i] - x[todo][r]) ** 2).sum(1), i
+        top = np.argpartition(d2, k - 1, axis=1)[:, :k]
+        top = np.take_along_axis(top, np.argsort(np.take_along_axis(d2, top, 1), axis=1,
+                                                 kind="stable"), 1)
+        got = np.take_along_axis(d2, top, 1)
+        sure = got[:, -1] <= (reach * gq[1]) ** 2
+        out[todo[sure]] = np.take_along_axis(ids, top, 1)[sure]
+        todo = todo[~sure]
+    return out
+
+
+def _clearest(q: np.ndarray, gq, cur: np.ndarray, own: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """For each row of `x` (a page pushed out of its region) the one of its APART_SPOTS nearest
+    samples in `q` (`gq` its grid) farthest from the pages `cur` (all the rows but its own, `own`
+    its index), up to one cell of a grid of `cur` (about a page's room) away, and no two on the
+    same sample: all the pages at once, where a one at a time search measures every page."""
+    nn = _spots(q, gq, x)  # S x k
+    c = q[nn]  # S x k x 3
+    gp = _grid(cur, 1.0)
+    flat, who = c.reshape(-1, 3), np.repeat(own, c.shape[1])
+    clear = np.full(len(flat), gp[1] ** 2)  # no page in its cells: this clear
+    for a in range(0, len(flat), 4000):
+        r, i, cnt = _cells(gp, flat[a:a + 4000])
+        d2 = np.where(i == who[a:a + 4000][r], np.inf, ((cur[i] - flat[a:a + 4000][r]) ** 2).sum(1))
+        some = np.flatnonzero(cnt)
+        clear[a + some] = np.minimum(
+            np.minimum.reduceat(d2, (np.cumsum(cnt) - cnt)[some]), clear[a + some])
+    taken, out = set(), np.empty((len(x), 3))
+    for t, rank in enumerate(np.argsort(-clear.reshape(c.shape[:2]), axis=1, kind="stable")):
+        j = next((j for j in rank if nn[t, j] not in taken), rank[0])  # no two on one sample
+        taken.add(nn[t, j])
+        out[t] = c[t, j]
+    return out
+
+
 def _level(p: np.ndarray, q: np.ndarray) -> np.ndarray:
     """The points `p` moved onto samples `q`, rank for rank in a walk of each along a Z-order
     curve: a pile of points opens to the density of the samples, and points near each other
@@ -814,21 +898,30 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray):
     dim = c.max(0) + 2
     key = (c[:, 0] * dim[1] + c[:, 1]) * dim[2] + c[:, 2]
     o = np.argsort(key, kind="stable")
-    sk = key[o]
+    cells = int(dim.prod())
+    if cells <= 1 << 22:  # where each cell's first index is a lookup, not a search
+        first = np.zeros(cells + 1, np.int64)
+        np.cumsum(np.bincount(key, minlength=cells), out=first[1:])
+    else:
+        sk = key[o]
     off = np.array([(x * dim[1] + y) * dim[2] + z
                     for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)])
+    cols = [np.ascontiguousarray(p[:, i]) for i in range(3)]
     out = []
     # in blocks of queries: the candidates of a crowded cell grow as n^2 (GBs at 50k pages)
     for s in range(0, max(len(q), 1), 1024):
         qs = q[s:s + 1024]
         nk = key[qs][:, None] + off
-        lo = np.searchsorted(sk, nk).ravel()
-        cnt = np.searchsorted(sk, nk, "right").ravel() - lo
+        if cells <= 1 << 22:
+            lo, cnt = first[nk].ravel(), (first[nk + 1] - first[nk]).ravel()
+        else:
+            lo = np.searchsorted(sk, nk).ravel()
+            cnt = np.searchsorted(sk, nk, "right").ravel() - lo
         a = np.repeat(np.repeat(qs, 27), cnt)
         b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
-        d = p[a] - p[b]
-        m = (a != b) & ((d * d).sum(1) < h * h)
-        out.append((a[m], b[m], d[m]))
+        d = [x[a] - x[b] for x in cols]  # the squares summed in the order `.sum(1)` took
+        m = (a != b) & (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < h * h)
+        out.append((a[m], b[m], np.stack([x[m] for x in d], 1)))
     return tuple(np.concatenate(x) for x in zip(*out, strict=True))
 
 
@@ -1938,7 +2031,14 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     def jitter(rows, tag, size):
         return (np.array([_u(f"{tag}:{ids[r]}", 3) for r in rows]).reshape(-1, 3) - 0.5) * size
 
-    def settle(k, pts, rows):
+    grids = {}  # each region's sample grid, for a crowd
+
+    def grid(k):
+        if k not in grids:
+            grids[k] = _grid(regions[k][4], 16)
+        return grids[k]
+
+    def settle(k, pts, rows, crowd=False):
         """Into lobe k's region: points outside it, near a border or near the surface snap
         to its nearest interior sample."""
         _, j, s, wt, q = regions[k]
@@ -1946,7 +2046,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         cell, gap = _assign(pts, s, wt)
         bad = np.flatnonzero((cell != j) | (gap < GAP / 2) | (_field(pts) > -MARGIN / 2))
         if len(bad):
-            near = _nearest(q, pts[bad])
+            near = (_spots(q, grid(k), pts[bad], 1)[:, 0] if crowd else _nearest(q, pts[bad]))
             pts[bad] = q[near] + jitter([rows[i] for i in bad], "snap", 0.6 * GAP)
         pos[rows] = np.round(pts, 5)
         return pos[rows]
@@ -2009,6 +2109,11 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         wgt = np.exp(50 * (sims - sims[:, :1]))  # the closest in meaning weighs most
         pt = (wgt[..., None] * pos[pool[best]]).sum(1) / wgt.sum(1, keepdims=True)
         settle(k, pt + jitter(emb, "new", 0.3 * spacing(k)), emb)
+    crowd = set()  # the lobes of a region with a crowd: its pages are settled together below
+    if len(later) >= CROWD_MIN:
+        for ks in regs.values():
+            if np.isin(pl[later], ks).sum() >= CROWD_MIN:
+                crowd.update(ks)
     for r in sorted(later, key=lambda r: (-deg[r], ids[r])):  # by links, else a seeded spot
         k = pl[r]
         placed = [x for x in nbrs[r] if not np.isnan(pos[x, 0])]
@@ -2017,14 +2122,18 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         else:
             q = regions[k][4]
             pt = q[int(_u(f"seed:{ids[r]}", 1)[0] * len(q))] + jitter([r], "seed", 0.5 * GAP)[0]
-        settle(k, pt[None], [r])
+        if k in crowd:  # (a place to sort by: `_level` and the settle below take it from here)
+            pos[r] = np.round(pt, 5)
+        else:
+            settle(k, pt[None], [r])
     if len(later) >= CROWD_MIN:
         rows = np.array(sorted(later))
         for ks in regs.values():
             rr = rows[np.isin(pl[rows], ks)]
             if len(rr) >= CROWD_MIN:
                 q = regions[ks[0]][4]
-                settle(ks[0], _level(pos[rr], q) + jitter(rr, "level", 0.5 * spacing(ks[0])), rr)
+                settle(ks[0], _level(pos[rr], q) + jitter(rr, "level", 0.5 * spacing(ks[0])), rr,
+                       True)
 
     wide = n >= 65535
     none = 0xFFFFFFFF if wide else 65535
@@ -2097,7 +2206,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         g = np.where(grp[rr] >= 0, pl[rr] * GROUP_MAX + grp[rr], -1)
         if mv.any():
             _room(pos[rr], np.flatnonzero(mv), (RELAX if full else ROOM) * s, [ids[r] for r in rr],
-                  lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i]),
+                  lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i], len(rr) >= CROWD_MIN),
                   RELAX_ROUNDS if full else ROOM_ROUNDS,
                   g if full and (g >= 0).any() else None, GROUP_GAP)
 
@@ -2116,10 +2225,15 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         return pos[rr[idx]]
 
     def free_keep(k, pts, idx, rr):  # settle; a page snapped back takes the clearest spot near
-        out = settle(k, pts, rr[idx])  # (a snap lands on the same spot each time: no way out)
+        crowd = len(rr) >= CROWD_MIN
+        out = settle(k, pts, rr[idx], crowd)  # (a snap lands on the same spot: no way out)
         q = regions[k][4]
         snapped = np.flatnonzero(np.linalg.norm(out - pts, axis=1) > 2e-5).tolist()
         if not snapped:
+            return pos[rr[idx]]
+        if crowd:  # a crowd: the snapped pages together, not one after another
+            pos[rr[idx[snapped]]] = np.round(
+                _clearest(q, grid(k), pos[rr], idx[snapped], pts[snapped]), 5)
             return pos[rr[idx]]
         # a column a coordinate: an N x 3 sum over the short axis is several times slower
         cur, reach = pos[rr], 4 * spacing(k)  # `cur` follows `pos`: each snap moves one page
