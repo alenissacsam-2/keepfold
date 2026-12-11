@@ -45,7 +45,8 @@ class SystemRoutes:
 
     def status_report(self) -> dict:
         """Copy details: the same block as `keepfold doctor --report` (no paths, notes, values)."""
-        return {"text": status.report(self.root)}
+        from keepfold import diagnostics
+        return {"text": diagnostics.bundle(self.root)}
 
     def _paused_rows(self) -> list[dict]:
         """RR-10: one Status row per paused Review producer, with its Resume; "imports" also
