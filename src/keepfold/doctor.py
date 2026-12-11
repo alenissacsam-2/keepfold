@@ -352,12 +352,38 @@ def check_backups(root: Path) -> list[tuple[str, str, str, str]]:
     """R37: whether backups are encrypted (`keepfold backup setup` has run) and how many days ago
     the passphrase last opened the recovery key (`keepfold backup check`). Also deletes stale
     backup-snap-* files a crash left in ~/.keepfold/tmp."""
-    from datetime import date
-
     from keepfold import backup, taint
 
     backup.sweep_snapshots()
-    cfg = taint.config().get("backup")
+    rows = _encryption_rows(taint.config().get("backup"))
+    return [rows[0], *_age_rows(root), *rows[1:]]
+
+
+def _age_rows(root: Path) -> list[tuple[str, str, str, str]]:
+    """G12: when the newest backup was made, and the free space on the vault's drive (G05)."""
+    import shutil
+
+    from keepfold import backup
+
+    age = backup.age_days(root)
+    if age is not None and age < 8:
+        rows = [("PASS", "Last backup", f"{age} days ago", "")]
+    else:
+        rows = [("WARN", "Last backup", *backup.stale(root))]
+    try:
+        free = shutil.disk_usage(root).free
+    except OSError:
+        return rows
+    if free < 1e9:
+        return [*rows, ("WARN", "Free space", f"only {free / 1e6:.0f} MB free on the vault's "
+                        "drive: a backup needs twice the vault's size", "Free some space, or "
+                        "move the backups to another drive (`backup.folder` in config.yaml).")]
+    return [*rows, ("PASS", "Free space", f"{free / 1e9:.0f} GB free on the vault's drive", "")]
+
+
+def _encryption_rows(cfg) -> list[tuple[str, str, str, str]]:
+    from datetime import date
+
     cfg = cfg if isinstance(cfg, dict) else {}
     name = "Backup encryption"
     if not cfg.get("recovery"):
