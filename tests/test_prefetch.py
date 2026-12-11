@@ -290,6 +290,20 @@ def test_a_handoff_note_is_served_once_never_from_the_cache(zebra, cache):
     assert "quokka" not in second["context"] and second == third and len(cache) == 1
 
 
+def test_the_morning_letter_is_served_once_never_from_the_cache(zebra, cache, monkeypatch):
+    from keepfold import prime as prime_mod
+
+    letter = [True]  # until a prime has served it
+    monkeypatch.setattr(prime_mod, "letter_lines",
+                        lambda *a: ["- the night read your week"] if letter[0] else [])
+    c = core(zebra, cache)
+    first = prime(c, related_only=False)
+    assert "the night read your week" in first["context"] and len(cache) == 0  # not stored
+    letter[0] = False
+    second = prime(c, related_only=False)
+    assert "the night read" not in second["context"] and len(cache) == 1
+
+
 def test_a_session_touch_changes_the_key(zebra, cache, computes):
     c = core(zebra, cache)
     prime(c)

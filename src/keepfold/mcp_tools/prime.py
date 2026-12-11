@@ -247,7 +247,9 @@ class PrimeTools:
             self._prime_stored = True
             return parts, xr, hits
         parts, xr, hits = self._prime_select(prompt, related_only, take=take, refresh=False)
-        if not xr["served"].get("handoff"):  # serving it took the note: a hit must not repeat that
+        # a handoff note is taken and the morning letter is served once a day (the X-ray row
+        # this call writes is what says so): a hit must not repeat either
+        if not (xr["served"].get("handoff") or xr["served"].get("letter")):
             try:
                 if prefetch.marker(self) == mark:  # nothing moved while it ran: else a stale entry
                     cache.put(k, mark, (parts, xr, hits, self._prime_seen))

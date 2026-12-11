@@ -12,8 +12,9 @@ nor cached.
 What is cached is the selection's pure result `(parts, xr, hits, visits seen)`, never the tool's
 output: everything `keepfold_prime` does around it (the chat log, tags, the X-ray row, the next
 line, the session's exposure) runs on every call, hit or miss, and a page served as outside text
-exposes the session on a hit as on a miss (`Keepfold._prime_picked`). A result whose block holds a
-handoff note is never stored: serving it takes the note, which a hit must not repeat.
+exposes the session on a hit as on a miss (`Keepfold._prime_picked`). A result that holds a handoff
+note or the morning letter is never stored: serving the first takes the note and the second is
+served once a day (the X-ray row of the call that served it says so), which a hit must not repeat.
 
 Valid means nothing the selection reads has changed. `key` holds every input of the caller's
 context and `marker` every store it reads; both are listed below with their reason. Only brain
