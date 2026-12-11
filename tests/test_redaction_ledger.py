@@ -692,6 +692,17 @@ def _ws(t: str) -> list[str]:
     return [w for w, _, _ in tombstone.words(t)]
 
 
+def _loose(t: str, ps) -> set[str]:
+    """The words of `t` that no occurrence of a phrase of `ps` covers: what makes an id live."""
+    ws, hit = _ws(t), set()
+    for p in ps:
+        if pw := _ws(p):
+            for i in range(len(ws) - len(pw) + 1):
+                if ws[i:i + len(pw)] == pw:
+                    hit.update(range(i, i + len(pw)))
+    return {w for i, w in enumerate(ws) if i not in hit}
+
+
 def _gone(t: str, ps) -> bool:
     """No phrase of `ps` is left in `t`, word for word."""
     ws = _ws(t)
@@ -703,11 +714,12 @@ def _gone(t: str, ps) -> bool:
 @given(st.sets(phrase, max_size=3), text, st.booleans())
 @example({"alpha"}, "alpha-", False)  # id-shaped, but nothing in it outlives the forget
 @example({"alpha"}, "alpha-gamma-", False)  # a live id: gamma outlives the forget, so it stays
+@example({"alpha", "alpha alpha gamma"}, "alpha-gamma-", False)  # gamma is in no phrase that occurs
 def test_redact_is_idempotent_and_leaves_no_forgotten_phrase(ps, t, chat):
     tomb = _tomb(ps, ps if chat else ())
     once = tomb.redact(t, chat)
     assert tomb.redact(once, chat) == once
-    live_id = tombstone.ID_RE.fullmatch(t) and set(_ws(t)) - {w for p in ps for w in _ws(p)}
+    live_id = tombstone.ID_RE.fullmatch(t) and _loose(t, ps)
     assert _gone(once, ps) or (live_id and once == t)
     s = tomb.scrub({"a": [t, {"b": t, t: 1}], "concept": t}, chat)
     assert tomb.scrub(s, chat) == s and s["concept"] == t and s["a"][0] == once
