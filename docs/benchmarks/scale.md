@@ -71,3 +71,72 @@ Taken 6 Dec 2026 on a quiet CPU (Windows 11, AMD Family 25 Model 68, 16 logical 
   private bytes is there from the start, before any vault work.
 - **Disk**: the vault's `.keepfold` folder (snapshot, vectors, logs) is about 3x the Markdown
   (312 MB against 82 MB at 50k).
+
+## The rest at 50k
+
+R58 T8 and T8b: the parts of a night and a morning that are not search, on the rich synthetic
+vault of `scripts/gen_vault.py`, in fresh processes. Command (the vault is written, its index
+built in its own process, then `rest-run` times the rest):
+
+```
+uv run python scripts/bench_scale.py rest --pages 10000 --rich --tmp <folder on D:>
+uv run python scripts/bench_scale.py rest --pages 50000 --rich --tmp <folder on D:>
+```
+
+Machine: Windows 11 AMD64, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, 16 logical CPUs,
+24 GB RAM, Python 3.14.0, 11 Dec 2026. The box was shared with other builders and a test gate:
+the 50k column ran on a loaded box (the numbers are higher than a quiet run's) and the 10k
+"after" on a quiet one. "Before" is the first measurement of the previous worker, main at
+b8dbb041, also on a loaded box, so ratios are rough.
+
+| step (seconds) | 10k before | 10k after | 50k after (loaded) | gate at 50k |
+|---|---|---|---|---|
+| dashboard build and render (first build, brain laid out) | 108.9 | 34.0 | 3900 | 6000 |
+| Today.md (planner pass and render) | 3.2 | 0.8 | 5.2 | 8 |
+| rollups, first run (writes 134 pages) | 8.5 | 4.1 | 22.8 | 35 |
+| rollups, nothing changed | 0.38 | 0.07 | 0.32 | 0.5 |
+| lint (`lint_report`) | 117.9 | 7.5 | 57.7 | 90 |
+| night lint pass (lint and `worth_a_look`, ledger rows) | 132.6 | 10.4 | 63.9 | 100 |
+| night edges pass (first run, logs every edge) | 78.6 | 6.2 | 64.3 | 100 |
+| peak private memory of the run, MB | 3825 | 955 | 6248 | not gated |
+| peak working set of the run, MB | 2892 | 465 | 5746 | not gated |
+
+The 50k column was run before the last memory fix (`_pairs` in blocks); the same fix gives a
+20k first build a 684 MB peak working set, and a second build of the 50k vault (layout stored)
+a 1.67 GB peak working set and 1387 s.
+
+What each gate says:
+
+- **dashboard_s**: the first build of the page, which lays out every page of the brain; the
+  rest of the build is now a few minutes at 50k. A 50k build is far over the plan's 30 s: the
+  brain's overlap pass (`brainmap._apart`, up to 60 rounds, each scanning the 27 grid cells
+  round every point) grows as n squared when the pages crowd the same volume, and this bench
+  vault has no vectors, so every page is placed one at a time. Not fixed here; it needs a change
+  of the layout, not a faster loop. The gate is a ceiling on today's number, not a target.
+- **today_s**: the planner's pass and the render of `Today.md`; linear, well inside the plan.
+- **rollups_s**: the first run, which writes every rollup page it needs; linear.
+- **rollups_noop_s**: the stamp check when nothing changed; a listing of the inputs.
+- **lint_s**: about 1.2 ms a page on the loaded box, most of it reading every page from the
+  index store (about 0.3 ms a page when quiet), the typed edges, and the events; the plan's 30 s
+  needs a bulk read of the store, which this change does not add.
+- **night_lint_s**: `lint_report` once more, plus `worth_a_look` (a second walk of the pages)
+  and the ledger rows.
+- **night_edges_s**: the first night logs every typed edge, 50 to an event, each event
+  fsynced and scanned for secrets; later nights log the difference only.
+
+What the T8b fixes were, one line each:
+
+- lint: the unlinked-mention regex was a flat alternation of every concept title, tried at each
+  text position (now a trie), and `kinds_of.keys() - {id}` copied every page id for each page
+  (O(pages squared)).
+- dashboard: `build_data` re-parsed most pages from YAML past 5,000 pages because the parse
+  cache's cap evicted the rows the build had seeded (now `read_notes`, the index store); and
+  the first layout snapped each page to its nearest of 60,000 samples with a dense matrix,
+  GBs of memory and most of the time (now box-pruned groups, exact).
+- night edges: one new `EventLog` per batch, each re-reading every event's key before it
+  appends (now one for the pass).
+- memory: the dense snap matrix and `_pairs`'s candidate arrays (now in blocks).
+
+No `-m perf` test pins these: the lint and edges costs only show at thousands of pages, and a
+vault that small enough to run in 60 s does not tell the old code from the new. The golden
+tests (`tests/test_lint_scale.py`, `tests/test_dashboard_scale.py`) pin the output instead.
