@@ -36,11 +36,11 @@ repeats these steps on the dev split. Pinned open-source rivals run in their own
 
 With Docker instead of uv (from the repo root; the image installs Keepfold and memlife from the clone, no rivals by default):
 
-    mkdir -p memlife/out
+    mkdir -p memlife/out && chmod 777 memlife/out
     docker compose -f memlife/compose.yaml run --rm memlife verify
     docker compose -f memlife/compose.yaml run --rm memlife run --system keepfold --data-version 2 --worlds en-1,zh-hani-1 --runs 2 --ingests 2 --out /out/dev.jsonl
 
-Results land in `memlife/out/`; model downloads sit in named volumes, so `warm` fetches once. Rivals: `RIVALS="mem0 graphiti" docker compose -f memlife/compose.yaml --profile rivals build`, then `run --rm --entrypoint python memlife-rivals -m memlife.adapters.rival_base warm mem0`. The image uses the `SUPPLY.md` pins. `MEMLIFE_GRAPHITI_LLM_*` pass through from your shell only; no key is in the image.
+Results land in `memlife/out/`; model downloads sit in named volumes, so `warm` fetches once. Rivals: `RIVALS="mem0 graphiti" docker compose -f memlife/compose.yaml --profile rivals build`, then `run --rm --entrypoint python memlife-rivals -m memlife.adapters.rival_base warm mem0`. The image uses the `SUPPLY.md` pins. After changing pins, run `docker volume rm memlife_rivals` (the volume keeps the old venvs and warm models). `MEMLIFE_GRAPHITI_LLM_*` pass through from your shell only; no key is in the image.
 
 ## The data
 
