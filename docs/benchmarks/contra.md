@@ -134,18 +134,19 @@ before and reported.
 
 | pages | no-change tick (T4 -> F2) | floor | first tick (stores fingerprint) | backlog s per 1k (T4 -> F2) | bar | longest tick |
 |---|---|---|---|---|---|---|
-| 10,000 | 0.372 s -> 0.120 s (p95 0.170 s) | 0.103 s | 1.84 s | 1,602 -> 37.5 | 60 | 30.04 s |
-| 50,000 | 2.041 s -> 0.708 s (p95 0.917 s) | 0.688 s | 3.72 s | 8,649 -> 69.0 | 72 | 30.04 s |
+| 10,000 | 0.372 s -> 0.139 s (p95 0.187 s) | 0.109 s | 1.63 s | 1,602 -> 39.3 | 60 | 30.06 s |
+| 50,000 | 2.041 s -> 0.809 s (p95 0.853 s) | 0.699 s | 2.96 s | 8,649 -> 67.1 | 72 | 30.04 s |
 
-Backlog in full (10k): 801 pages a tick, so about 12.5 ticks = 6.2 min; (50k): 435 pages in a
-tick, so about 115 ticks = 57 min of tick time. 50k is 4% under its bar: tight, and it moves
-with the box's load (78.7 s per 1k was seen on a loaded run before the strict-first search). Name-key fill
-(shared, once): 3.7 s at 10k, 19.5 s at 50k; in the app it runs on a thread and a tick only
+Last run (with the ids hash in the fingerprint); box CPU at 73-80% from other agents.
+Backlog in full (10k): 764 pages a tick, so about 13 ticks = 6.6 min; (50k): 448 pages in a
+tick, so about 112 ticks = 56 min of tick time. 50k is 7% under its bar: tight, and it moves
+with the box's load (78.7 s per 1k was seen on a loaded run before the strict-first
+search). Name-key fill (shared, once): 4.2 s at 10k, 19.5 s at 50k; in the app it runs on a thread and a tick only
 fills 64 pages inline.
 
 What changed (before: T4's cost centres):
 - No-change tick: one fingerprint of the pages (count, newest mtime, summed sizes and
-  mtimes), the ledger's rows of the pass, the private pages and `ext`, kept in ledger meta
+  mtimes, a hash of the ids: a rename keeps size and mtime but is a page never read), the ledger's rows of the pass, the private pages and `ext`, kept in ledger meta
   `nli_fp` after a tick that left nothing to do. Equal -> return, before the event log, `elig`
   and the ledger rows are read. What is left is the index open (the floor). shortcut: a page
   that stops being a folded duplicate changes none of these and waits for its next edit.
@@ -163,18 +164,30 @@ What changed (before: T4's cost centres):
   at 50k came from a cold graph fill running inline in the tests (the conftest turns the fill
   thread off); the fill is now done before the timed ticks, and in the app it is a thread.
 
-Candidate quality (100 sampled pages of the 10k fixture, partners and rules as in a tick;
-`rule:*` flags that SHIP names):
+Candidate quality: flags found over 100 sampled pages of the 10k fixture, partners and rules as
+in a tick, every partner statement pair that a rule flags counted once. Old = T4's
+`semantic.recall` search with every partner (224 flags with the three rule kinds, 140 with
+`rule:polarity` and `rule:date` alone, the kinds F1 ships). New = the shipped `_search`
+(strict-first, numbers last) with a cap on partner pages. "of all" = the share of the same
+search with no cap. Yield is a count, so box load does not touch it.
 
-| partner search | flags found | time |
-|---|---|---|
-| T4: `semantic.recall`, top 8, all partners | 224 | 163 s (1.6 s a page) |
-| FTS5, 3 rarest words, all partners | 260 (82% of the 224 are among them) | 7 s |
-| FTS5, 2 rarest words, at most 12 partners (about what ships) | 116 (52% of the yield) | 4 s |
+| SEARCH_TERMS | MAX_PARTNERS | 3 kinds | of old 224 | of all | polarity+date | of old 140 | of all |
+|---|---|---|---|---|---|---|---|
+| 2 | 6 | 126 | 56% | 21% | 85 | 61% | 26% |
+| 2 | 8 | 156 | 70% | 26% | 105 | 75% | 32% |
+| 2 | 10 | 193 | 86% | 33% | 131 | 94% | 40% |
+| 2 | **12** (ships) | 215 | 96% | 36% | 146 | 104% | 45% |
+| 2 | 20 | 315 | 141% | 53% | 194 | 139% | 59% |
+| 2 | 32 | 447 | 200% | 76% | 264 | 189% | 81% |
+| 2 | all | 590 | 263% | 100% | 327 | 234% | 100% |
+| 3 | 12 | 232 | 104% | 42% | 123 | 88% | 52% |
+| 3 | all | 559 | 250% | 100% | 235 | 168% | 100% |
 
-The new search finds more than the old one at equal partner counts; the yield falls with the
-partner cap, which buys the speed. Here every page shares names with hundreds of others, so the
-flags are about the cap, not about the best hit; in a vault with a rare name per entity the
-neighbours and the best hit come first and fit under the cap. The fixture does not measure that.
-A hit that needs a word prefix, a stem or the warm embedder is lost (shortcut in `_search`). A
-raise of MAX_PARTNERS to 32 gives about the old yield and costs about 30% of the backlog rate (measured at 10k: 66 against 47 CPU-s per 1k).
+The smallest setting that keeps at least 90% of the old yield on both counts is 2 words and 12
+partners (cap 10 loses 14% of the three-kind yield). 3 words at cap 12 gives more
+three-kind flags but fewer polarity+date flags (88%), the kinds that ship, so 2 words stays.
+The backlog bars (60 s and 72 s per 1,000 pages) are met at this setting, so they stay. A cap of 32
+instead cost about 30% of the backlog rate in an earlier run (66 against 47 CPU-s per 1k at
+10k, before the strict-first search). In a vault with a rare name per entity the neighbours and
+the best hit come first and fit under the cap; the fixture does not measure that. A hit that
+needs a word prefix, a stem or the warm embedder is lost (shortcut in `_search`).
