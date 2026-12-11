@@ -63,7 +63,7 @@ PROBE = r"""
   out.picked = b.selected;
   await sleep(900);
   ptr('pointerdown', at(hub));
-  await sleep(450);
+  await until(() => b.physics.grabbed);  // HOLD_MS, then a GPU pick: late on a loaded runner
   out.grab = b.physics.grabbed;
   ptr('pointerup', at(hub));
   await until(() => !b.physics.active || !b.physics.grabbed);
