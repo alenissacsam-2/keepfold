@@ -46,6 +46,12 @@ def config_vault(home: Path) -> Path | None:
     return Path(m.group(2)) if m else None
 
 
+def holds_vault(p: Path) -> bool:
+    """A vault's own `.keepfold/` folder at `p` or one level down: kept even when config.yaml
+    is missing or cannot be read (the config is not the only guard)."""
+    return (p / ".keepfold").is_dir() or any(c.is_dir() for c in p.glob("*/.keepfold"))
+
+
 def folders(home: Path, vault: Path | None) -> list[tuple[Path, int, bool]]:
     """(folder, bytes, is_vault_related) for every folder in `home`; sorted by name."""
     v = None
@@ -60,7 +66,8 @@ def folders(home: Path, vault: Path | None) -> list[tuple[Path, int, bool]]:
     for p in sorted(home.iterdir()):
         if p.is_dir() and not p.is_symlink():
             r = p.resolve()
-            out.append((p, size(p), v is not None and (r == v or r in v.parents or v in r.parents)))
+            near = v is not None and (r == v or r in v.parents or v in r.parents)
+            out.append((p, size(p), near or holds_vault(p)))
     return out
 
 

@@ -71,3 +71,15 @@ def test_locked_file_is_reported_and_fails(kf, monkeypatch):
     r = run(cli.app, ["uninstall", "--remove-app-data", "--yes"], input="n\n")
     assert r.exit_code == 1 and "could not remove" in r.output and "in use" in r.output
     assert not (kf / "logs").exists()  # the rest went on
+
+
+def test_a_vault_folder_is_kept_when_the_config_cannot_be_read(tmp_path):
+    home = tmp_path / ".keepfold"
+    (home / "myvault" / ".keepfold").mkdir(parents=True)
+    (home / "nested" / "v" / ".keepfold").mkdir(parents=True)
+    (home / "cache").mkdir()
+    said: list[str] = []
+    appdata.remove(home, None, said.append, backups=True)  # no config.yaml: no vault from it
+    assert (home / "myvault" / ".keepfold").is_dir()
+    assert (home / "nested" / "v" / ".keepfold").is_dir()
+    assert not (home / "cache").exists()
