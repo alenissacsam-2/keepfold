@@ -786,8 +786,6 @@ def _top(a: np.ndarray, b: np.ndarray, k: int, block: int = 1024
 def _pairs(p: np.ndarray, h: float, q: np.ndarray):
     """Pairs (a, b) of distinct points of `p` closer than `h`, a among the indices `q`, and
     p[a] - p[b]: a grid hash of cells h, each a searched in its 27 cells."""
-    # shortcut: memory grows as n^2 for n points in one cell; chunk the queries if
-    # thousands ever land on one spot
     c = np.floor(p / h).astype(np.int64)
     c -= c.min(0) - 1
     dim = c.max(0) + 2
@@ -796,14 +794,19 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray):
     sk = key[o]
     off = np.array([(x * dim[1] + y) * dim[2] + z
                     for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)])
-    nk = key[q][:, None] + off
-    lo = np.searchsorted(sk, nk).ravel()
-    cnt = np.searchsorted(sk, nk, "right").ravel() - lo
-    a = np.repeat(np.repeat(q, 27), cnt)
-    b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
-    d = p[a] - p[b]
-    m = (a != b) & ((d * d).sum(1) < h * h)
-    return a[m], b[m], d[m]
+    out = []
+    # in blocks of queries: the candidates of a crowded cell grow as n^2 (GBs at 50k pages)
+    for s in range(0, max(len(q), 1), 1024):
+        qs = q[s:s + 1024]
+        nk = key[qs][:, None] + off
+        lo = np.searchsorted(sk, nk).ravel()
+        cnt = np.searchsorted(sk, nk, "right").ravel() - lo
+        a = np.repeat(np.repeat(qs, 27), cnt)
+        b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
+        d = p[a] - p[b]
+        m = (a != b) & ((d * d).sum(1) < h * h)
+        out.append((a[m], b[m], d[m]))
+    return tuple(np.concatenate(x) for x in zip(*out, strict=True))
 
 
 def _room(p: np.ndarray, move, h: float, keys: list[str], keep,

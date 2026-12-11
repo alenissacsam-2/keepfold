@@ -15,3 +15,14 @@ def test_nearest_matches_the_dense_matrix(n, m, seed, flat):
     p = rng.random((m, 3)) * 2 - 0.5  # some well outside the samples
     dense = np.argmin(((p[:, None] - q[None]) ** 2).sum(2), axis=1)
     assert (brainmap._nearest(q, p) == dense).all()
+
+
+def test_pairs_in_blocks_match_brute_force():
+    """_pairs reads its queries in blocks of 1,024: 2,500 points cross two block edges."""
+    rng = np.random.default_rng(1)
+    p, h = rng.random((2500, 3)), 0.05
+    a, b, d = brainmap._pairs(p, h, np.arange(2500))
+    dist = np.linalg.norm(p[:, None] - p[None], axis=2)
+    want = {(i, j) for i, j in zip(*np.nonzero(dist < h), strict=True) if i != j}
+    assert {(int(i), int(j)) for i, j in zip(a, b, strict=True)} == want
+    assert len(a) == len(want) and np.allclose(d, p[a] - p[b])
