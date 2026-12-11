@@ -125,19 +125,29 @@ def test_only_the_first_lines_of_a_proposal_are_compared(page):
 def test_each_propose_costs_the_same_with_200_open_rivals(page, monkeypatch):
     monkeypatch.setattr(queue, "PER_PROPOSER", 10_000)
     rnd, words = random.Random(5), [f"w{i}" for i in range(60)]
-    took = []
+    took, work, calls = [], [], []
+    real_key, real_opposed = queue._key, queue.review.opposed
+    monkeypatch.setattr(queue, "_key", lambda ln: calls.append(1) or real_key(ln))
+    monkeypatch.setattr(queue.review, "opposed", lambda a, b: calls.append(1) or real_opposed(a, b))
     for i in range(200):
         text = lines(rnd, 8, words) + f"\n- Item {i}: the service {'never ' if i % 2 else ''}"\
             f"uses cache tier {i % 7}"
+        before = len(calls)
         t = time.perf_counter()
         got = page.propose(page.b, tool="keepfold_patch", args=patch(text))
         took.append(time.perf_counter() - t)
+        work.append(len(calls) - before)
         assert got.get("id"), got
     # a fixed bound for the proposes, a busy PC included: the third slowest, since a stall of
     # the scheduler or the collector hits one or two calls (one 3 s call among 0.05 s ones)
     assert sorted(took)[-3] < 1.5, sorted(took)[-3:]
-    first, last = sorted(took[:10])[5], sorted(took[-10:])[5]  # medians
-    assert last < 2.5 * first, (first, last)
+    # "the same cost" is that a propose does work per rival line, never per pair of lines or per
+    # pair of proposals: the key lookups and comparisons it makes are 18 a rival (9 lines each
+    # side; comparing line by line would be 81), and 2.0x as many at 199 rivals as at 100 (a
+    # rescan per rival would be 4x). Counted, not timed: a propose's wall time is a fixed part
+    # (lock, write) plus the scan of the rivals, and their ratio is the machine's (1.3x on a
+    # slow disk, 4.3x on CI's fast one) while the work per rival is the same.
+    assert work[-1] < 2.5 * work[100] and work[-1] <= 20 * 199, (work[100], work[-1])
 
 
 # ---- #3: an approved add's "clashes with the page" flag shows ---------------------------------
