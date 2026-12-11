@@ -1183,3 +1183,21 @@ def test_enter_runs_the_focused_button_else_the_lit_one():
         setup_app.press_enter(focused, lambda: lit.append(1))
     assert lit == [1, 1]
     setup_app.press_enter(None, None)  # no lit button: nothing happens
+
+
+def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(tmp_path, calls,
+                                                                       monkeypatch):
+    """G24: --remove-app-data deletes ~/.keepfold's folders, not backups/ or the vault."""
+    h = tmp_path / "home"
+    k = h / ".keepfold"
+    for n in ("models", "backups", "vault"):
+        (k / n).mkdir(parents=True)
+        (k / n / "f").write_bytes(b"x")
+    (k / "config.yaml").write_text(f"vault: {k / 'vault'}\n", encoding="utf-8")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: h))
+    d = tmp_path / "Keepfold"
+    _install_tree(d)
+    opts = setup_app.parse_args(["--uninstall", "--keep-ai-apps", "--remove-app-data",
+                                 "--dir", str(d)])
+    setup_app.uninstall(d, opts, lambda s: None)
+    assert sorted(p.name for p in k.iterdir()) == ["backups", "config.yaml", "vault"]

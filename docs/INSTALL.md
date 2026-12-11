@@ -330,6 +330,8 @@ To remove Keepfold completely:
 
 `keepfold uninstall` (step 3's command, run first) also removes the `keepfold-ollama` systemd user unit that Setup wrote on Linux. Ollama and its models stay; remove them from your apps list if you no longer want them.
 
+`keepfold uninstall --remove-app-data` (and a tick box in the Windows uninstaller) also deletes Keepfold's own folders in `~/.keepfold`: models, logs, chat copies, downloads. It lists each folder with its size and asks first. `backups/` gets its own second question that `--yes` does not answer (`--yes-backups` does, for scripts), and the Windows box for backups is separate and off. Your vault is never deleted, even if it sits inside `~/.keepfold`. If a file is in use, the command says which and exits with an error; close the program and run it again.
+
 Your vault folder is yours. Keep it, back it up with `keepfold backup`, or delete it.
 
 ## Fleet install
