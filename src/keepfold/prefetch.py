@@ -121,6 +121,18 @@ def _stat(path: Path) -> tuple:
     return st.st_ino, st.st_size, st.st_mtime_ns
 
 
+def _vectors(root: Path) -> tuple:
+    """The vector stores' files under .keepfold (`vectors*.db`, their -wal, the maps' folder), by
+    name with (mtime, size): a save by any process changes one. Stats the listing, so it never
+    opens a store or reads the config, as `semantic.stamp` does."""
+    try:
+        with os.scandir(root / ".keepfold") as it:
+            return tuple(sorted((e.name, st.st_mtime_ns, st.st_size) for e in it
+                                if e.name.startswith("vectors") for st in (e.stat(),)))
+    except OSError:
+        return ()
+
+
 def marker(core) -> tuple:
     """What the selection reads, as of now; an entry is valid while it is equal. Call it after
     `core._refresh_index()` (which takes in this process's own writes and a due scan).
@@ -130,8 +142,9 @@ def marker(core) -> tuple:
       ledger), read from the event files, so another process's events show;
     - the files the folds read that are neither: `prime.stats` (me/ pages, X-ray settings, the
       guard baseline), the profiles, the catalog, the browse store and its WAL (the Visits
-      block), ~/.keepfold/config.yaml (flags, privacy), and the vector store's stamp (a
-      filling store changes what a search finds).
+      block), ~/.keepfold/config.yaml (flags, privacy), the models folder (a download changes
+      the preset `semantic.active` picks) and the vector stores' files (a filling store changes
+      what a search finds).
     A page edited by an outside editor shows when the index has scanned it: the miss path has
     the same bound (`RESCAN_S`)."""
     from keepfold import catalog, prime, profiles, semantic, taint
@@ -143,7 +156,7 @@ def marker(core) -> tuple:
     return (id(s), s.gen, view.token, view.digest(), prime.stats(v),
             _stat(v.root / profiles.PATH), _stat(v.root / catalog.CATALOG),
             _stat(v.root / store.PATH), _stat(v.root / f"{store.PATH}-wal"),
-            _stat(taint._config_path()), semantic.stamp(v.root))
+            _stat(taint._config_path()), _stat(semantic.models_dir()), _vectors(v.root))
 
 
 # -- the prefetch -----------------------------------------------------------------------------
