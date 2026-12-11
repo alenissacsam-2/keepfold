@@ -10,8 +10,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 pytest.importorskip("usearch")
+from usearch.index import Index as USearchIndex  # noqa: E402
 
-from keepfold import ann, ann_usearch, forget, semantic, vecmap  # noqa: E402
+from keepfold import ann, ann_usearch, forget, semantic, vecmap, vecstore  # noqa: E402
 from keepfold.catalog import Catalog  # noqa: E402
 from keepfold.index import Index  # noqa: E402
 from keepfold.vault import Vault  # noqa: E402
@@ -225,3 +226,29 @@ def test_a_forget_during_a_build_leaves_no_index_file(world, monkeypatch):
     assert not ann_usearch.TIER.ready(ann._file(ann.base(db)), None)
     monkeypatch.setattr(ann_usearch, "_replace", real)  # a build with no forget keeps its files
     assert ann_usearch.build(db, dim) is not None and list(d.glob("*.ann"))
+
+
+def test_a_query_that_covers_the_whole_index_sees_every_page(tmp_path):
+    """HNSW alone drops nodes even when asked for all of them (the CI flake: the true nearest
+    page missing, 56 of 60 returned); a request that covers the index must be exact. Without
+    that, about 1 build in 60 of these vectors lost pages (more on other vectors), so 400 builds
+    fail with p > 0.998."""
+    db = tmp_path / ".keepfold" / "vectors.db"
+    vecstore.connect(db).close()
+    mx = vecmap.Matrix.open(db, DIM)
+    texts = [f"fox {i} word{i} word{i * 7} word{i * 13} " + "jumps " * (i % 5) for i in range(N)]
+    vecs = embed(texts)
+    vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
+    for i in range(N):
+        mx.append(f"f{i:02d}", vecs[i:i + 1])
+    q = embed(["word3 word21 word39"])[0]
+    q = q / np.linalg.norm(q)
+    for _ in range(400):  # the index is built here, not by `build`, which costs 0.2 s a go
+        index = USearchIndex(ndim=DIM, metric="cos", dtype="i8",
+                             connectivity=ann_usearch.CONNECTIVITY,
+                             expansion_add=ann_usearch.EXPANSION_ADD,
+                             expansion_search=ann_usearch.EXPANSION_SEARCH)
+        index.add(np.arange(N, dtype=np.uint64), vecs)
+        ann_usearch._HERE.cur = (index, db, DIM)
+        got = list(ann_usearch.TIER.candidates(q, N))
+        assert len(got) == N and got[0] == "f03"
