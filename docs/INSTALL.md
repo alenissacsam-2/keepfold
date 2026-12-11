@@ -328,6 +328,8 @@ To remove Keepfold completely:
 6. Delete the Keepfold-app folder.
 7. If you connected other AI apps, remove Keepfold from them in the app (**Connect AI apps** → **Remove**) before step 3. Then delete the `*.keepfold-*.bak` files Keepfold left beside other AI apps' config and rules files: they hold copies of your pinned lines. The installer's log is `%TEMP%\keepfold-setup.log`.
 
+`keepfold uninstall` (step 3's command, run first) also removes the `keepfold-ollama` systemd user unit that Setup wrote on Linux. Ollama and its models stay; remove them from your apps list if you no longer want them.
+
 Your vault folder is yours. Keep it, back it up with `keepfold backup`, or delete it.
 
 ## Fleet install
