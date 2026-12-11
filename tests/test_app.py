@@ -262,7 +262,7 @@ def test_status_shapes(app, vault):
     _, js, _, _ = call(app, "GET", "/api/status")
     assert js["first_run"] is False and js["vault"] == str(vault.resolve())
     ids = [r["id"] for r in js["rows"]]
-    assert ids == ["vault", "git", "embed", "apps", "llm", "history"]  # "moved": had Cortex only
+    assert ids == ["vault", "backup", "git", "embed", "apps", "llm", "history"]  # "backup": G12
     for r in js["rows"]:
         assert r["state"] in ("ok", "warn", "off") and r["label"] and r["detail"]
     v = js["rows"][0]
