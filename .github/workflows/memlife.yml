@@ -38,3 +38,18 @@ jobs:
       - run: >-
           uv run python -m memlife report "$RUNNER_TEMP/dev.jsonl"
           --data memlife/data/v2/dev --out "$RUNNER_TEMP/report"
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f memlife/Dockerfile -t memlife:ci .
+      - run: docker run --rm memlife:ci verify
+      - name: Keepfold on one world, in the container
+        run: |
+          mkdir out && chmod 777 out
+          docker run --rm -v "$PWD/out:/out" memlife:ci run --system keepfold --data-version 2 --worlds en-1 --runs 1 --ingests 1 --model bm25 --out /out/ci.jsonl
+          docker run --rm -v "$PWD/out:/out" memlife:ci verify /out/ci.jsonl

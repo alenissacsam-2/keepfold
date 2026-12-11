@@ -1,0 +1,14 @@
+# Context is the repo root: send only what the image copies.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src
+!skills
+!docs/GUIDE.md
+!ee
+!scripts
+!memlife
+**/__pycache__
+**/.pytest_cache
