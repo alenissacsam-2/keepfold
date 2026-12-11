@@ -273,11 +273,14 @@ def llm_yes(runner, query: str, passages: list[str]) -> bool | None:
     return None if word is None else word[1] == "yes"
 
 
-def ollama(model: str):
+def ollama(model: str, url: str | None = None):
+    """The tier-3 reader: Ollama, or an OpenAI-compatible server at `url` (LM Studio)."""
     from keepfold import localllm
 
     if re.search(r"(?<!\d)9b", model.lower()):
         raise SystemExit("the 9B model is never used here (2B only)")
+    if url:
+        return localllm.Runner("openai", url.rstrip("/"), model)
     return localllm.Runner("ollama", "http://127.0.0.1:11434", model)
 
 
@@ -438,6 +441,9 @@ def main() -> None:
                     "lme-KofN.jsonl (a resume reads every lme*.jsonl)")
     ap.add_argument("--no-ce", action="store_true", help="skip tier 2")
     ap.add_argument("--llm", metavar="MODEL", help="tier 3: an Ollama 2B tag (not run by S08 T1)")
+    ap.add_argument("--llm-url", metavar="URL",
+                    help="tier 3 on an OpenAI-compatible server instead of Ollama (LM Studio: "
+                    "http://127.0.0.1:1234); --llm is then its model id")
     a = ap.parse_args()
     runs, keys = a.run.split(","), a.models.split(",")
     if not set(keys) <= {"bm25", "bge-small"}:
@@ -451,7 +457,7 @@ def main() -> None:
                    lme.Cached(load_bge(a.models_dir)) if bs.MODELS[k]["name"] else None)
                   for k in keys]
         ce = None if a.no_ce else load_ce(a.models_dir)
-        runner = ollama(a.llm) if a.llm else None
+        runner = ollama(a.llm, a.llm_url) if a.llm else None
         t0 = time.perf_counter()
         if "lme" in runs:
             qs = json.loads(a.lme.read_text("utf-8"))
