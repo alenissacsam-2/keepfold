@@ -13,6 +13,8 @@ of the three. scale.md's table is not changed: it is re-measured on a quiet box.
 
 An earlier series (before the last two cuts) gave 504 / 1451 and 327 / 873 at 50k.
 
+One more pair on a quieter box, after merging main (9af5637b): 50k base 332 / 900 ms, now 156 / 480 ms.
+
 ## Where the time went (50k, cProfile, base)
 
 A broad query matches about 12,000 pages of 50,000 here (a Zipf vocabulary), and `recall` works on
