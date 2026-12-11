@@ -348,7 +348,8 @@ def test_the_badge_and_the_review_page(tmp_path):
                              "Rarely reach your apps: still worth keeping?",
                              "Stopped serving this playbook", "Still how you do this?",
                              "Unsorted chats",
-                             "Lines that may conflict", "Corrections you repeat",
+                             "Lines that may conflict", "Lines that may disagree",
+                             "Corrections you repeat",
                              "Decisions in your commits",
                              "Lines you asked to forget", "Imported notes you edited",
                              "Lines that may steer an AI", "Changed outside Keepfold"]

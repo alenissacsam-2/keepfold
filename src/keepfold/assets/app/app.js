@@ -2121,6 +2121,14 @@
       if (c.right.guess) el.querySelector('.sub').append(' ', guessChip());
       return el;
     };
+    // R61 T3: two lines that may disagree, in the conflict card's own slots (no new element); Keepfold never says which is right
+    const contraCard = (c, id) => {
+      const at = (s) => [s.title, s.date, s.origin].filter(Boolean).join(' · ');
+      const no = kb('Not a clash', () => act('/api/review/contra', { key: c.key, answer: 'dismiss' }, 'Dismissed. It will not be flagged again.'), null, `Not a clash: ${c.a.text} and ${c.b.text}`);
+      const both = kb('Both hold', () => act('/api/review/contra', { key: c.key, answer: 'both' }, 'Kept both.'), null, `Both hold: ${c.a.text} and ${c.b.text}`);
+      const open = btn('Open page', () => post('/api/open', { what: 'page', path: c.b.path }), null, { 'aria-label': `Open page: ${c.b.title}` });
+      return card(c.a.text, at(c.a), `or: ${c.b.text} (${at(c.b)}) · ${c.by}`, [no[0], both[0], open], { n: no }, id);
+    };
     const ruleCard = (x, id) => {
       const y = kb('Approve', () => act('/api/review/rule/approve', { key: x.key }, x.page === 'core' ? 'Added to your core lines.' : 'Added to your preferences.'), 'btn lit', `Approve: ${x.text}`);
       const n = kb('Dismiss', () => act('/api/review/rule/dismiss', { key: x.key }, 'Dismissed. It will not be suggested again.'), null, `Dismiss: ${x.text}`);
@@ -2147,13 +2155,13 @@
       const y = kb('Still true', () => act('/api/review/still', { id: x.id }, 'Kept.'), 'btn lit', `Still true: ${x.text}`), r = retire(x);
       return rel(card(x.text, `Still your goal? ${where(x)}`, `${x.guess ? 'Saved' : 'Last confirmed'} ${x.since}`, [y[0], r[0]], { y, r }, id), x);
     };
-    return { where, two, kb, rel, guessed, pendingCard, conflictCard, ruleCard, retire, unsafeCard, outsideCard, goalCard };
+    return { where, two, kb, rel, guessed, pendingCard, conflictCard, contraCard, ruleCard, retire, unsafeCard, outsideCard, goalCard };
   }
   // R3-4's Today's 5 board (Review and Tonight): the view's `today` keys as cards, skips left out;
   // D4: once none is left, the board says Done for today
   function todayBoard(d, m) {
-    const find = { pending: d.pending || [], conflict: d.conflicts || [], rule: d.rules || [], unsafe: d.unsafe || [], outside: d.outside || [], goal: d.stale || [] };
-    const make = { pending: m.pendingCard, conflict: m.conflictCard, rule: m.ruleCard, unsafe: m.unsafeCard, outside: m.outsideCard, goal: m.goalCard };
+    const find = { pending: d.pending || [], conflict: d.conflicts || [], contra: d.contra || [], rule: d.rules || [], unsafe: d.unsafe || [], outside: d.outside || [], goal: d.stale || [] };
+    const make = { pending: m.pendingCard, conflict: m.conflictCard, contra: m.contraCard, rule: m.ruleCard, unsafe: m.unsafeCard, outside: m.outsideCard, goal: m.goalCard };
     const today = (d.today || []).filter((t) => !reviewSkipped.has(`${t.type}:${t.key}`)).map((t) => {
       const x = (find[t.type] || []).find((y) => y.key === t.key);
       return x ? make[t.type](x, `${t.type}:${t.key}`) : null;
@@ -2178,13 +2186,13 @@
     badge(d.count);
     const act = (path, body, said) => post(path, body, (r) => { renderReview(r); toast.ok(said); });
     const m = reviewCards(act);
-    const { where, two, kb, rel, pendingCard, conflictCard, ruleCard, retire, unsafeCard, outsideCard, goalCard } = m;
+    const { where, two, kb, rel, pendingCard, conflictCard, contraCard, ruleCard, retire, unsafeCard, outsideCard, goalCard } = m;
     // D4: every board but Today's 5 sits folded under one section, closed until opened; the fold
     // leaves out the cards Today's 5 shows above and counts only what it holds
     const above = new Set((d.today || []).map((t) => `${t.type}:${t.key}`).filter((k) => !reviewSkipped.has(k)));
     const rest = (type, rows) => (rows || []).filter((x) => !above.has(`${type}:${x.key}`));
-    const pending = rest('pending', d.pending), pairs = rest('conflict', d.conflicts), rules = rest('rule', d.rules), unsafe = rest('unsafe', d.unsafe), outside = rest('outside', d.outside), stale = rest('goal', d.stale);
-    const folded = (d.more || 0) - [[d.pending, pending], [d.conflicts, pairs], [d.rules, rules], [d.unsafe, unsafe], [d.outside, outside], [d.stale, stale]]
+    const pending = rest('pending', d.pending), pairs = rest('conflict', d.conflicts), flags = rest('contra', d.contra), rules = rest('rule', d.rules), unsafe = rest('unsafe', d.unsafe), outside = rest('outside', d.outside), stale = rest('goal', d.stale);
+    const folded = (d.more || 0) - [[d.pending, pending], [d.conflicts, pairs], [d.contra, flags], [d.rules, rules], [d.unsafe, unsafe], [d.outside, outside], [d.stale, stale]]
       .reduce((n, [all, left]) => n + (all || []).length - left.length, 0);
     const allRules = rules.length > 1 ? ['Approve all', () => act('/api/review/rule/approve-all', { keys: rules.map((x) => x.key) }, 'Added to your lines.'),
       { 'aria-label': `Approve all ${rules.length} repeated corrections` }] : null;
@@ -2296,6 +2304,8 @@
       'No chats wait for a topic.')),
       board('Lines that may conflict', { note: String(pairs.length) }, ...list(pairs.map((c) => conflictCard(c)),
       'No lines seem to conflict.')),
+      board('Lines that may disagree', { note: String(flags.length) }, ...list(flags.map((c) => contraCard(c)),
+      'No lines seem to disagree.')),
       board('Corrections you repeat', { note: String(rules.length), btn: allRules }, ...list(rules.map((x) => ruleCard(x)),
       'No repeated corrections found.')),
       board('Decisions in your commits', { note: String((d.decisions || []).length) }, ...list((d.decisions || []).map((x) => {

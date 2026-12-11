@@ -429,6 +429,40 @@ class ReviewRoutes:
             for n, r in enumerate(review.copies(rows, pair["right" if keep == "left"
                                                      else "left"]))])
 
+    def review_contra(self, body: dict) -> dict:
+        """R61 D10, a night disagreement flag (night.nli): `answer` "dismiss" (Not a clash) or
+        "both" (Both hold) writes the one `change` night.nli.answered reads: `confirm: clicked`,
+        the `night_contra` producer and the flag's pid as `hash`. Only this route writes it; no
+        MCP tool does. Dismiss counts as a reject vote, Both as an accept (review.ledger)."""
+        from keepfold.night import nli
+        v, key, answer = self._vault(), body.get("key"), body.get("answer")
+        if answer not in ("dismiss", "both"):
+            raise ValueError("answer must be dismiss or both.")
+        if not isinstance(key, str) or not any(f["pid"] == key for f in nli.pending(
+                v, self._today())):
+            raise NotFound
+        tool, op = ("dismiss", "dismiss") if answer == "dismiss" else ("decide", "keep_both")
+
+        def write() -> dict:
+            core.sessions.note("patched", change={
+                "tool": tool, "id": nli.ASK_ID, "kind": "contra", "op": op, "target": key,
+                "hash": key, "confirm": "clicked", "producer": nli.PRODUCER})
+            return {"changed": True, "summary": "answered a disagreement flag"}
+
+        def run(c) -> dict:
+            nonlocal core
+            core = c
+            c.sessions.stamp = {"card": nli.ASK_ID, "producer": nli.PRODUCER, "pid": key}
+            try:
+                return c._call("keepfold_patch", write, {})
+            finally:
+                c.sessions.stamp = {}
+        core = None
+        out = self._with_core(run, "Needs you in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return self.review()
+
     def _rule(self, body: dict) -> dict:
         from keepfold import corrections, review
         from keepfold.events import EventLog
@@ -510,7 +544,8 @@ class ReviewRoutes:
             "page": "decisions", "section": x["project"], "text": f"{x['page']} {x['hash']}",
             "waiting": False}, "decision", "decisions")
 
-    POST = {"/api/review/night": "review_night", "/api/review/chats": "review_chats"}
+    POST = {"/api/review/night": "review_night", "/api/review/chats": "review_chats",
+            "/api/review/contra": "review_contra"}
 
     def review_chats(self, body: dict) -> dict:
         """CHAT-SORTING-3DEC §7: {"pid", "answer": "yes" | "no", "name"?, "picks"?} on a card

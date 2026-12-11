@@ -81,7 +81,8 @@ INFERRED = ("agent", "exposed")  # D1/D2: the tiers of a line a chat inferred (c
 TIDY_MAX = 200  # D1/D2: automatic retires in one sweep
 TODAY_MAX = 5  # R3-4: Today's 5, cards a day
 GOAL = "goal"  # PLAN §13.2 1b: the Still your goal? card's kind in Today's 5
-TODAY_CARDS = ("pending", "conflict", "rule", GOAL)  # the kinds of card Today's 5 offers
+CONTRA = "contra"  # R61 T3: the Lines that may disagree card's kind (night.nli.ASK_ID)
+TODAY_CARDS = ("pending", "conflict", "rule", GOAL, CONTRA)  # the kinds of card Today's 5 offers
 SIGHTINGS = 2  # chats that must propose the same line before it is offered in Today's 5
 SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days after its stamp
 # RR-10: what makes Review cards, as the Status line names them
@@ -89,7 +90,13 @@ PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported cha
              "corrections": "Corrections you repeat", "decisions": "Decisions in your commits",
              "forget": "//forget cards", "night_facts": "Facts from your chats",
              "night_pages": "Decisions and projects from your chats",  # N7: the night's
-             "night_filing": "Topics for your unsorted chats"}  # night.cards (D8 §6.2)
+             "night_filing": "Topics for your unsorted chats",  # night.cards (D8 §6.2)
+             "night_contra": "Lines that may disagree"}  # night.nli (R61 T3)
+# R61 D8: the Keepfold words of a flag's `by` tag, and of a side's origin (night.nli.pending)
+CONTRA_BY = {"rule:polarity": "one says no", "rule:number": "different numbers",
+             "rule:date": "different dates", "nli": "meaning check"}
+CONTRA_ORIGIN = {"you": "you wrote", "chat": "you said in chat", "AI": "an AI wrote",
+                 "web": "from the web"}
 PAUSE_AFTER = 20  # decided cards before a producer whose rejects exceed its accepts pauses
 NIGHT = ("night_facts", "night_pages")  # N7: the night's producers (night.extract, proposals)
 # PLAN §11's L1 pause for them: UNDO_RUN rejects in a row, or over REJECT_SHARE of the last
@@ -1337,27 +1344,79 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     marked |= {c["id"] for g in forget for c in g["candidates"] if c.get("guess")}
     left = max(0, TODAY_MAX - answered_today(events, today, {
         r["id"] for r in rows if r["page"] == "goals"}))
+    contra = [] if "night_contra" in off else contra_cards(vault, events, today)
     first = ([{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
              + [{"type": OUTSIDE, "key": x["key"]} for x in outside])  # R5a: likewise
     goal = [{"type": GOAL, "key": x["key"]} for x in old if x.get("ask")]  # 1b: next, when room
-    today_ = first + (goal + _today(waiting, pairs, rules))[:max(0, left - len(first))]
+    today_ = first + (goal + _today(waiting, pairs, rules, contra))[:max(0, left - len(first))]
     from keepfold.night import cards  # CHAT-SORTING-3DEC §7: the unsorted chats' cards
     sort = [] if cards.PRODUCER in off else cards.view(vault, events)
     return {"pending": waiting, "chats": sort, "expired": expired, "stale": old, "conflicts": pairs,
-            "rules": rules, "decisions": decisions, "forget": forget, "imports": imports,
+            "contra": contra, "rules": rules, "decisions": decisions, "forget": forget,
+            "imports": imports,
             "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unhealthy": sick,
             "unused": books, "promote": pin,
             "today": today_, "today_left": left,
             "paused": [{"producer": p, "label": PRODUCERS[p], **led[p]} for p in sorted(off)],
             "count": len(today_),  # D4: the badge counts only Today's 5 still unanswered
             "guesses": len(waiting) + len(marked),  # A23: cards about a guess, in every board
-            "more": len(waiting) + len(expired) + len(old) + len(pairs) + len(rules)
-            + len(decisions) + len(forget) + len(imports) + len(unsafe) + len(outside)
+            "more": len(waiting) + len(expired) + len(old) + len(pairs) + len(contra)
+            + len(rules) + len(decisions) + len(forget) + len(imports) + len(unsafe) + len(outside)
             + len(crowd) + len(sick)
             + len(books) + len(pin) + len(sort)}
 
 
-def _today(waiting: list[dict], pairs: list[dict], rules: list[dict]) -> list[dict]:
+def contra_cards(vault, events, today: str) -> list[dict]:
+    """R61 T3: the night's disagreement flags that wait (night.nli.pending) as Review cards
+    {key (the pid), by (Keepfold's words), a, b}, each side {page, title, date, origin (words),
+    text}; every text is note text, shown through `plain`. Keepfold never says which side is
+    right. Nothing is read unless a flag event exists (pending opens the index)."""
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.night import nli, record
+    if not any(e.get("kind") == "log" and e.get("source") == record.SOURCE
+               and _payload(e).get("kind") == nli.KIND for e in events):
+        return []
+    idx = Index(vault, Catalog.load(vault))
+    try:
+        flags = nli.pending(vault, today, events, idx)
+        paths = {i: idx._rel(p) for p, i in idx._ids.items()} if flags else {}
+    finally:
+        idx.close()
+
+    def side(x: dict) -> dict:
+        word = CONTRA_ORIGIN.get(x["origin"], "imported")
+        if x["origin"] == "chat" and not x["own"]:
+            word = "imported"
+        return {"page": x["page"], "path": paths.get(x["page"]), "title": plain(x["title"], 80),
+                "date": x["date"] or "", "origin": word, "text": plain(x["text"], SHOWN)}
+    return [{"key": f["pid"], "by": CONTRA_BY.get(f["by"], "meaning check"),
+             "a": side(f["a"]), "b": side(f["b"])} for f in flags]
+
+
+def contra_asks(vault, view, idx, today: str, memo: dict, in_scope) -> dict[str, tuple[str, str]]:
+    """R61 D9: {page id: (why, detail)} for a served row's "(ask)" mark (cascade.line): a page
+    in a waiting flag whose other page `in_scope(id)` says the client may get. `why` holds ids
+    only; `detail` is the other statement, plain, at most 120 characters (note text: the caller
+    serves it inside the untrusted wrap). The flags are folded once per log, index and day
+    (`memo`, the caller's dict); nothing is read while the log holds no flag."""
+    if not view.of_kinds(("log:contradiction",)):
+        return {}
+    from keepfold.night import nli
+    key = (view.kinds(("log:contradiction", "change", "void")), idx.gen, today)
+    if memo.get("key") != key:
+        memo["flags"] = nli.pending(vault, today, view.events, idx)
+        memo["key"] = key
+    out: dict[str, tuple[str, str]] = {}
+    for f in memo["flags"]:
+        for x, y in ((f["a"], f["b"]), (f["b"], f["a"])):
+            if x["page"] not in out and in_scope(y["page"]):
+                out[x["page"]] = (f"may disagree with [[{y['page']}]]", plain(y["text"], 120))
+    return out
+
+
+def _today(waiting: list[dict], pairs: list[dict], rules: list[dict],
+           contra: list[dict] = ()) -> list[dict]:
     """R3-4's order, as {type, key} of cards in the boards (after G6's unsafe lines, which
     `view` puts first): teaching-rule proposals, then contradiction pairs, repeated
     corrections, and last the other waiting lines that 2+ chats proposed (a single inference
@@ -1365,6 +1424,7 @@ def _today(waiting: list[dict], pairs: list[dict], rules: list[dict]) -> list[di
     rule = [p for p in waiting if p["page"] == "teaching-contract"]
     return ([{"type": "pending", "key": p["key"]} for p in rule]
             + [{"type": "conflict", "key": c["key"]} for c in pairs]
+            + [{"type": CONTRA, "key": c["key"]} for c in contra]
             + [{"type": "rule", "key": x["key"]} for x in rules]
             + [{"type": "pending", "key": p["key"]} for p in waiting
                if p not in rule and not p["single"]])

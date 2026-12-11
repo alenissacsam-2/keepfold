@@ -1251,9 +1251,17 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         # a why that names a page this client may not get (a test, for a client without the
         # learning scope) is left out: the plan is then served as current to that client
         scopes, notes = self._scopes(), self.index._notes
-        return {i: f for i, f in found.items() if all(
+        out = {i: f for i, f in found.items() if all(
             access.scope_kind(scopes, notes.get(j, {}).get("kind", ""))
             for j in re.findall(r"\[\[([^\]]+)\]\]", f[0]))}
+        # R61 D9: a page a night flag says may disagree with another page this client may get;
+        # a cascade flag on the same page wins (one mark per row)
+        for i, f in review.contra_asks(
+                self.vault, view, self.index, local_day(self._now()),
+                self.__dict__.setdefault("_contra_memo", {}),
+                lambda j: access.scope_kind(scopes, notes.get(j, {}).get("kind", ""))).items():
+            out.setdefault(i, f)
+        return out
 
     def _cascade_fold(self, evs: list[dict], view) -> dict[str, tuple[str, str]]:
         """cascade.pages for every client: _cascade keeps it and filters it by scope. `evs`: the
