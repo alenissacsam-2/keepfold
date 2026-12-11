@@ -276,10 +276,9 @@ def test_a_clash_between_two_pages_is_one_flag_with_ids_and_hashes_only(root_pla
     assert "Berlin" in f["a"]["text"] and f["a"]["title"] in ("aa-one", "bb-two")
 
 
-def test_number_and_date_clashes_are_flags_too(root_plain, monkeypatch):
+def test_number_and_date_clashes_are_flags_too(root_plain):
     r = root_plain
-    assert nli.SHIP == {"rule:polarity", "rule:date"}  # R61 F1: number is computed, not shipped
-    monkeypatch.setattr(nli, "SHIP", nli.SHIP | {"rule:number"})
+    assert nli.SHIP == {"rule:polarity", "rule:date", "rule:number"}  # R61 F1: go on every form
     page(r, "aa-pay", "I paid 450 rupees for the Kindle.")
     page(r, "bb-pay", "I paid 500 rupees for the Kindle.")
     page(r, "cc-exam", "The Acme Corp exam is on 12 March 2027.")
@@ -426,7 +425,6 @@ def test_new_flags_and_open_flags_are_capped(root_plain, monkeypatch):
         page(r, f"a{i}-pay", f"I paid {450 + i} rupees for the Kindle {chr(65 + i)} book.")
         page(r, f"b{i}-pay", f"I paid {900 + i} rupees for the Kindle {chr(65 + i)} book.")
     monkeypatch.setattr(nli, "MAX_NEW", 2)
-    monkeypatch.setattr(nli, "SHIP", nli.SHIP | {"rule:number"})
     assert tick(r)["flags"] == 2
     assert tick(r)["flags"] == 0  # the night's cap is spent
     assert tick(r, now=NOW + timedelta(days=1))["flags"] == 2
@@ -497,10 +495,8 @@ def test_the_model_sees_the_gated_pairs_the_rules_left_and_flags_as_nli(root_pla
     assert all("not" not in b for _, b in m2.seen)
 
 
-def test_a_model_that_says_no_or_fails_flags_nothing_and_never_stops_the_rules(
-        root_plain, monkeypatch):
+def test_a_model_that_says_no_or_fails_flags_nothing_and_never_stops_the_rules(root_plain):
     r = root_plain
-    monkeypatch.setattr(nli, "SHIP", nli.SHIP | {"rule:number"})
     reworded(r)
     assert tick(r, model=Fake(False))["flags"] == 0
 

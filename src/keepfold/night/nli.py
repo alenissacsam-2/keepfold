@@ -13,7 +13,7 @@ Tier R (rules, no model), the first that holds: `rule:polarity` (the same facts,
 disjoint days; a relative date resolves against its own page's date) and `rule:number` (the same
 facts, numbers differing; ranges and "about" widen a value). A line that says something ended
 ("used to", "no longer") or has another past tense never clashes with a present one: that is a
-change over time. SHIP names the kinds allowed to flag; T4 trims it from the frozen test split.
+change over time. SHIP names the kinds allowed to flag; R61 F1 set it from the held-out fresh split.
 Tier M is a seam: `run(..., model=)` takes `model(pairs) -> list[bool]` over the gated pairs the
 rules left (T2 builds it); with `model=None` the tick is Tier R alone.
 
@@ -66,7 +66,7 @@ OPEN_DAYS = 30
 MIN_WORDS, MAX_WORDS, MAX_CHARS, MAX_STMTS = 4, 40, 300, 40
 PARTNER_TOP, SEARCH_LIMIT, JACCARD = 3, 8, 0.2
 MAX_READ, MAX_NEW, MAX_OPEN, MAX_PER_PAGE, MODEL_PAIRS = 400, 5, 20, 2, 2000
-SHIP = frozenset({"rule:polarity", "rule:date"})  # R61 F1: number computed, not shipped
+SHIP = frozenset({"rule:polarity", "rule:date", "rule:number"})  # go on every form: R61 F1
 SKIP_KINDS = frozenset(anchor.MACHINE) | {"person", "people"}
 Model = Callable[[list[tuple[str, str]]], list[bool]]
 

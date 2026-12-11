@@ -1,4 +1,9 @@
-# Contradiction rules (R61 T4): test-split evaluation
+# Contradiction rules (R61 T4 test split, R61 F1 fixes and fresh split)
+
+Status after R61 F1 (11 Dec): the test split below is the T4 run, kept as it was read. It is now
+development data (the defects were fixed on dev + test); the held-out result is the "Fresh split"
+section. `nli.SHIP` = `rule:polarity`, `rule:date`, `rule:number` (go on every form on the fresh
+split). The defect list further down is the T4 finding; its status is in "After the F1 fixes".
 
 Tier R only (`night/nli.py` `clash`, rules `polarity`, `date`, `number`). Fixture:
 `tests/fixtures/contra/pairs.jsonl`, 3,094 invented pairs in six forms, written by
@@ -90,9 +95,123 @@ zh; date on en, hi-deva, hi-roman, ml-mlym, ml-roman. zh date had 10 flags on de
 | rule:date | en, hi-deva, hi-roman, ml-mlym, ml-roman, zh (zh with low confidence) | none | 0 false flags on test and dev, all forms |
 | rule:number | none | all six | 5.5-8.3% of hard negatives flagged (limit 2%): every miss is a year beside a count |
 
-`SHIP` is one global set; it has no form axis. Cells above need the per-form gate table T2 plans
-(or a script test in `nli.clash`); `rule:number` should leave `SHIP` until its defect is fixed.
-A fixed rule must be re-measured on fresh pairs: the test split is spent.
+`SHIP` is one global set; it has no form axis. This was the T4 recommendation; R61 F1 fixed the
+defects and re-measured on fresh pairs (below): all three kinds ship. The test split is spent.
+
+## After the F1 fixes (dev + test, development data)
+
+Defects D1-D4 fixed in `night/nli.py` (rule half) on these two splits only, one unit test group
+each in `tests/test_night_nli.py`. Both splits together (3,094 pairs; per form n = 80 positives
+a category): no hard negative is flagged by any kind on any form, and every (kind, form) cell is
+go. `GO_DEV` (the fast gate, `tests/test_contra_eval.py`) holds all 18 cells.
+
+| category | form | recall before | recall after |
+|---|---|---|---|
+| polarity | en | 0.637 | 1.000 |
+| polarity | ml-mlym | 0.000 | 1.000 |
+| polarity | ml-roman | 0.000 | 1.000 |
+| polarity | zh | 0.675 | 1.000 |
+| date | zh | 0.512 | 1.000 |
+| date_relative | zh | 0.000 | 1.000 |
+
+rule:number flagged 16 hard negatives a form before (all `number_year`), now 0.
+Other categories are unchanged (polarity and date on hi forms, date on en/ml, number: 1.000;
+antonym, cross_language and entity_swap stay 0 by design, D5). Fixes:
+- D1 number: a year (1900-2100 after in/during/since/until/year/fy, or any other beside another
+  number) is no count; two lines whose years differ never clash on their counts (it is a change
+  of period). Limit: a lone 4-digit number is a count, and "paid 2000 rupees for 3 kindles" reads
+  2000 as a year (a missed clash at worst, never a false flag).
+- D2 en polarity: has/have, is/are/am, was/were, can/cannot, will/won't and the do-family agree
+  under negation (auxiliary classes, not stems); a different auxiliary (is / was not, can /
+  won't, has / had) is another claim and never flags.
+- D3 ml polarity: ഇല്ല/അല്ല (illa/alla) and the word it answers (ഉണ്ട്, ആണ്, und, aanu) are one
+  slot; a negation suffix on the last word (-illa, -alla, ല്ല) is read against the other line's
+  tense ending (-nnu, -i, -um, ാണ്, ുണ്ട്).
+- D4 zh: 没有 is the negated 有; an ISO date inside a Han run is padded so the date reader sees
+  it; 在/于 before the day is not part of what the line says, so 昨天/前天/今天 against an ISO
+  date resolve against the page's date.
+
+## Fresh split (held out; R61 F1, final)
+
+Fixture: `tests/fixtures/contra/fresh.jsonl`, 1,578 invented pairs from
+`tests/fixtures/contra/gen_fresh.py` (new names, objects, places, sentence frames and word order
+from `gen_pairs.py`; six forms; the same categories; extra year-beside-count hard negatives,
+three frame shapes). sha256 `be53eca6561c5e3b7e7656cce3c31f779297ad04dca853ea93ae8e553b0dcdc5`,
+checked on every load. Pre-registered in `scripts/bench_contra.py` in the commit that added the
+file, before any rule change: bar unchanged; a kind ships only if every form where it fires is
+go; read once, after the fixes; the result is final and nothing was tuned after it. The rows
+were never opened by hand. Reproduce: `uv run python scripts/bench_contra.py --split fresh`.
+
+Split: fresh, 1578 pairs. Bar: precision >= 0.9, Wilson 95% LB >= 0.8, hard-negative false-flag rate <= 2%.
+
+| rule kind | form | flagged | true | precision | Wilson LB | hard neg flagged | hard neg rate | go/no-go |
+|---|---|---|---|---|---|---|---|---|
+| rule:polarity | en | 36 | 36 | 1.000 | 0.904 | 0/134 | 0.000 | GO |
+| rule:polarity | hi-deva | 36 | 36 | 1.000 | 0.904 | 0/124 | 0.000 | GO |
+| rule:polarity | hi-roman | 36 | 36 | 1.000 | 0.904 | 0/126 | 0.000 | GO |
+| rule:polarity | ml-mlym | 36 | 36 | 1.000 | 0.904 | 0/125 | 0.000 | GO |
+| rule:polarity | ml-roman | 36 | 36 | 1.000 | 0.904 | 0/125 | 0.000 | GO |
+| rule:polarity | zh | 25 | 25 | 1.000 | 0.867 | 0/136 | 0.000 | GO |
+| rule:date | en | 42 | 42 | 1.000 | 0.916 | 0/134 | 0.000 | GO |
+| rule:date | hi-deva | 36 | 36 | 1.000 | 0.904 | 0/124 | 0.000 | GO |
+| rule:date | hi-roman | 36 | 36 | 1.000 | 0.904 | 0/126 | 0.000 | GO |
+| rule:date | ml-mlym | 36 | 36 | 1.000 | 0.904 | 0/125 | 0.000 | GO |
+| rule:date | ml-roman | 36 | 36 | 1.000 | 0.904 | 0/125 | 0.000 | GO |
+| rule:date | zh | 40 | 40 | 1.000 | 0.912 | 0/136 | 0.000 | GO |
+| rule:number | en | 44 | 44 | 1.000 | 0.920 | 0/134 | 0.000 | GO |
+| rule:number | hi-deva | 44 | 44 | 1.000 | 0.920 | 0/124 | 0.000 | GO |
+| rule:number | hi-roman | 44 | 44 | 1.000 | 0.920 | 0/126 | 0.000 | GO |
+| rule:number | ml-mlym | 44 | 44 | 1.000 | 0.920 | 0/125 | 0.000 | GO |
+| rule:number | ml-roman | 44 | 44 | 1.000 | 0.920 | 0/125 | 0.000 | GO |
+| rule:number | zh | 44 | 44 | 1.000 | 0.920 | 0/136 | 0.000 | GO |
+
+Recall (a SHIP rule flags the pair; no bar), bootstrap 95% CI, 1,000 resamples, seed 0:
+
+| category | form | n | recall | 95% CI |
+|---|---|---|---|---|
+| antonym | en | 14 | 0.000 | 0.000-0.000 |
+| cross_language | hi-deva | 12 | 0.000 | 0.000-0.000 |
+| cross_language | hi-roman | 10 | 0.000 | 0.000-0.000 |
+| cross_language | ml-mlym | 11 | 0.000 | 0.000-0.000 |
+| cross_language | ml-roman | 11 | 0.000 | 0.000-0.000 |
+| cross_language | zh | 8 | 0.000 | 0.000-0.000 |
+| date | en | 36 | 1.000 | 1.000-1.000 |
+| date | hi-deva | 36 | 1.000 | 1.000-1.000 |
+| date | hi-roman | 36 | 1.000 | 1.000-1.000 |
+| date | ml-mlym | 36 | 1.000 | 1.000-1.000 |
+| date | ml-roman | 36 | 1.000 | 1.000-1.000 |
+| date | zh | 36 | 1.000 | 1.000-1.000 |
+| date_relative | en | 6 | 1.000 | 1.000-1.000 |
+| date_relative | zh | 4 | 1.000 | 1.000-1.000 |
+| entity_swap | en | 6 | 0.000 | 0.000-0.000 |
+| entity_swap | hi-deva | 6 | 0.000 | 0.000-0.000 |
+| entity_swap | hi-roman | 6 | 0.000 | 0.000-0.000 |
+| entity_swap | ml-mlym | 6 | 0.000 | 0.000-0.000 |
+| entity_swap | ml-roman | 6 | 0.000 | 0.000-0.000 |
+| entity_swap | zh | 6 | 0.000 | 0.000-0.000 |
+| number | en | 44 | 1.000 | 1.000-1.000 |
+| number | hi-deva | 44 | 1.000 | 1.000-1.000 |
+| number | hi-roman | 44 | 1.000 | 1.000-1.000 |
+| number | ml-mlym | 44 | 1.000 | 1.000-1.000 |
+| number | ml-roman | 44 | 1.000 | 1.000-1.000 |
+| number | zh | 44 | 1.000 | 1.000-1.000 |
+| polarity | en | 36 | 1.000 | 1.000-1.000 |
+| polarity | hi-deva | 36 | 1.000 | 1.000-1.000 |
+| polarity | hi-roman | 36 | 1.000 | 1.000-1.000 |
+| polarity | ml-mlym | 36 | 1.000 | 1.000-1.000 |
+| polarity | ml-roman | 36 | 1.000 | 1.000-1.000 |
+| polarity | zh | 36 | 0.694 | 0.528-0.833 |
+
+Kinds that ship (fire somewhere, go on every form where they fire): rule:polarity, rule:date, rule:number
+
+Reading it: precision 1.000 and 0 false flags on 1,578 pairs (124-136 hard negatives a form, 22 of
+them years beside a count). rule:number passes on all six forms and goes back
+into `SHIP`. Recall on the fresh frames: polarity 1.000 on five forms and 0.694 on zh (the
+affirmative frame "拿着" against "没拿": the aspect particle 着 is a second difference the rules
+do not read); date and number 1.000 on every form; date_relative 1.000. As before, antonym,
+cross_language and entity_swap are 0 (not rule work: Tier M). The fresh frames are still
+templated (three to six shapes a form), so this says "the fixes generalise to new frames", not
+"no false flag on real prose".
 
 ## nli.py defects found (failing examples)
 
