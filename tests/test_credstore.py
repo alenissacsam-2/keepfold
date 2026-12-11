@@ -270,6 +270,10 @@ class Mem:
 
 def _file(*keys):
     credstore.FileStore().put(NAME, b"".join(keys))
+    # A thread an earlier test of this worker left behind can ask `tombstone.keys()` (it follows
+    # the patched Path.home, so it reads this test's home) before the file is here, and its
+    # empty answer then stays for RESTAT_S. Drop it: the file is what this test brings.
+    tombstone._KEYS.clear()
 
 
 def _migrated():
