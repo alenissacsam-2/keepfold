@@ -47,6 +47,19 @@ def test_normal_start_has_the_threads(vault, monkeypatch):  # noqa: F811
         server.finish(srv, app)
 
 
+def test_finish_ends_the_watch_of_an_app_never_served(vault, monkeypatch):  # noqa: F811
+    """CI flake: after `start` with no serve_forever, `finish` left the watch thread waiting in
+    srv.shutdown() for good, so a later safe-mode test on that worker saw two watch threads."""
+    monkeypatch.setenv("KEEPFOLD_NO_BRAIN", "0")
+    monkeypatch.setattr(vault_format, "SAFE", False)
+    before = set(threading.enumerate())
+    srv, app, _ = server.start(vault, echo=lambda *x: None, safe=True)
+    [watch] = [t for t in threading.enumerate() if t not in before and t.name.endswith("-watch")]
+    server.finish(srv, app)
+    watch.join(5)
+    assert not watch.is_alive()
+
+
 def test_writes_refuse_read_only(safe_app, vault):  # noqa: F811
     with pytest.raises(VaultError) as e, Vault(vault).lock():
         pass

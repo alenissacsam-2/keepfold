@@ -59,7 +59,7 @@ RUN set -e; \
     done
 
 RUN useradd --create-home --uid 10001 memlife \
-    && mkdir -p /out /cache/hf /rivals /home/memlife/.keepfold \
+    && mkdir -p /out /cache/hf /rivals /home/memlife/.keepfold /opt/uv-python \
     && chown -R memlife /out /cache /rivals /home/memlife /opt/uv-python
 USER memlife
 WORKDIR /out

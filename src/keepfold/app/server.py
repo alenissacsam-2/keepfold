@@ -299,6 +299,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.files = askfile.Store()  # C1: files attached in Chat, in memory only
         self.last = time.monotonic()
         self.stop = threading.Event()
+        self.finished = False  # `finish` ran
         self.desktop = None  # desktop.Desktop (window and tray) in the desktop app, else None
         self.private_until = 0.0  # the Private switch: ?private=1 applies until this monotonic
         self.private_refused_until = 0.0  # a Chat reply's refused Hello prompt holds till then
@@ -1107,7 +1108,8 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
                 break
             app.drop_dry()
         app.stop.set()
-        srv.shutdown()
+        if not app.finished:  # after `finish`, shutdown() would wait forever on a server never served
+            srv.shutdown()
 
     def forget_due():  # R10: a //forget's sweep, queued by a hook or keepfold_prime
         if app.read_only():  # D7 §2.6: no background pass writes a vault that refuses writes
@@ -1211,6 +1213,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
 
 def finish(srv: ThreadingHTTPServer, app: App) -> None:
     """After serving: app.json, brain.json and unused uploads go; the ports close."""
+    app.finished = True  # first: the watch thread wakes on stop
     app.stop.set()
     if getattr(app, "brain", None) is not None:
         app.brain.close()
