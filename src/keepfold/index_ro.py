@@ -113,8 +113,17 @@ def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False,
     return out
 
 
-def page_row(con: sqlite3.Connection, rel: str) -> tuple | None:
-    """(mtime_ns, size, kind, id, state, confirmed, fields JSON, body) of the page at `rel`, or
-    None: one point lookup for `vault.iter_notes(readonly=True)`, which checks the stat itself."""
-    return con.execute("SELECT mtime_ns, size, kind, id, state, confirmed, fields, body "
-                       "FROM pages WHERE rel = ?", (rel,)).fetchone()
+def page_rows(con: sqlite3.Connection, kind: str, skip: str | None = None) -> dict[str, tuple]:
+    """rel -> (mtime_ns, size, id, fields JSON, body) of every open, settled (confirmed) page of
+    `kind`, in one query: the bulk read of `vault.iter_notes(readonly=True)`, which checks each
+    stat itself. `skip`: a folder (rel prefix, no `%` or `_`) whose pages are left out. A page
+    that is private, unconfirmed or of another kind has no entry; neither does any page when the
+    store cannot be read (the caller reads the files)."""
+    sql = ("SELECT rel, mtime_ns, size, id, fields, body FROM pages "
+           "WHERE kind = ? AND state = 0 AND confirmed = 1")
+    try:
+        cur = con.execute(sql + " AND rel NOT LIKE ?", (kind, skip + "%")) if skip \
+            else con.execute(sql, (kind,))
+        return {r[0]: r[1:] for r in cur}
+    except sqlite3.Error:  # a store being rebuilt, a thread clash
+        return {}

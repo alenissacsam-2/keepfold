@@ -158,9 +158,9 @@ What each gate says:
 - **rollups_noop_s**: the stamp check when nothing changed; a listing of the inputs.
 - **lint_s**: about 1.2 ms a page on the loaded box, most of it reading every page from the
   index store (about 0.3 ms a page when quiet), the typed edges, and the events; the plan's 30 s
-  needs a bulk read of the store, which this change does not add.
-- **night_lint_s**: `lint_report` once more, plus `worth_a_look` (a second walk of the pages)
-  and the ledger rows.
+  needs a bulk read of the store. T8d added it (below): 39 s at 50k, the plan's 30 s still not met.
+- **night_lint_s**: `lint_report` once more, plus `worth_a_look` and the ledger rows (T8d: the two
+  share one walk of the pages). Gate 65 s since T8d (42 s measured).
 - **night_edges_s**: the first night logs every typed edge, 50 to an event, each event
   fsynced and scanned for secrets; later nights log the difference only.
 
@@ -180,3 +180,52 @@ What the T8b fixes were, one line each:
 No `-m perf` test pins these: the lint and edges costs only show at thousands of pages, and a
 vault small enough to run in 60 s does not tell the old code from the new. The golden
 tests (`tests/test_lint_scale.py`, `tests/test_dashboard_scale.py`) pin the output instead.
+
+### The page walk at 50k (R58 T8d)
+
+The read-only walk (`vault.read_notes`) read the store with one SQL point query and one `stat`
+per page. Now: one query a kind (`index_ro.page_rows`: the open, settled rows of that kind; a
+walk holds the rows of the kind it is in only), the stat from the directory listing
+(`os.DirEntry.stat`, free on Windows) and a sort on the case-folded path string, not on `Path`s.
+A page that would be read from its file before (stat changed, new, private, unconfirmed, a time
+of day in its fields, no store) still is: `tests/test_bulk_walk.py` (hypothesis) gives the same
+ids, kinds, paths, fields, bodies and order from the bulk walk, the per-page lookup and the file
+walk, over fresh, edited-outside (the size kept, too), private, unconfirmed, time-of-day, new and
+removed pages, and over a parse cache seeded from the store as the dashboard does. A page in
+`_PARSED` with an inode in its key still takes `path.stat()`. Two more cuts in `lint.py`: a
+finding's text is built only for the findings the cut keeps (a 50k vault finds 340,000 of them,
+and `plain()` of each was 15 % of the run), and the night pass walks the pages once for
+`lint_report` and `worth_a_look`.
+
+Profile of a 20k rebuild before (cProfile, tottime, one box shared with other builders):
+`levels._Items.item` 6.0 s (238k calls), `dict.get` 5.6, `os.stat` 2.8 (46k calls), a regex
+`search` 2.0, `dashboard._row` 1.3; `vault.iter_notes` 10.8 s cumulative of 61.7 s, the
+`levels.fold` pair 12.6. Of `lint_report` (38 s under the profiler): `iter_notes` 9.4,
+`findall` of the mention regex 6.4, `render.plain` 5.6, the link scan 2.9, events 3.1.
+After: the dashboard's `iter_notes` 4.6 s cumulative of 41.5; lint's `findall` 5.9 is now its top
+cost, then the link scan 2.1, then `page_rows` 1.2.
+
+Wall seconds (CPU in brackets), a fresh process each, the store built, the layout stored, a box
+other builders shared:
+
+| step | 20k before | 20k after | 50k before | 50k after |
+|---|---|---|---|---|
+| the walk alone (`iter_notes(readonly=True)`) | 4.1 (3.8) | 2.4 (2.2) | not measured | not measured |
+| dashboard rebuild (`build` + `render_html`) | 24.8 (23.4) | 24.8 (23.0) | 62.7 (59.1) | 61.0 (58.0) |
+| `lint_report` | 20.0 (19.1) | 15.5 (14.7) | 54.6 (51.6) | 39.0 (36.8) |
+| night lint pass (first run, fresh ledger) | 25.7 (24.0) | 17.0 (15.4) | 67.7 (65.2) | 42.3 (39.8) |
+| peak working set, rebuild, MB | 577 | 607 | 1302 | 1383 |
+| peak working set, lint, MB | 363 | 255 | 947 | 556 |
+
+(The night pass "after" at 50k includes the shared walk; with the two cuts but separate walks it
+was 50.0 s.) The 50k first build of the dashboard (layout) took 195 s, as in T8c.
+
+The plan's bars: lint 39 s against 30 s, not met. The dashboard rebuild 61 s against 30 s, not
+met, and the walk was not where its time is: the walk is about 2.5 s of a 20k rebuild, and the
+rest is `levels.fold` (run twice, the second to a cut day for the "before" board), the
+confidence mirror, `planner.today` and `last_active`, the event view and `brainmap.build` (4 s),
+none in a file T8d may edit. The next cut is the fold in `levels.py`: `_Items.item` resolves each
+event's concept (`follow`, `concept_of`, `linked`): 238k calls and 9.6 million `dict.get` calls
+in a 20k rebuild under the profiler, and the dashboard runs it for the fold, the cut fold and again for the mirror and
+the evidence. Lint's floor is the mention regex (a trie over every concept title, run over every
+page's text) at about a quarter of it.

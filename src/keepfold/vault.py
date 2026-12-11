@@ -108,18 +108,29 @@ def _store_lookup(root: Path, con):
     page whose stat (mtime_ns, size) still equals its row's, a settled row (confirmed) that
     holds its text, and no time of day in its fields comes from the store, its values JSON
     (plain dicts and lists, a date its ISO text). Anything else gives None, and the file is
-    read: a page edited outside Keepfold, a new one, a private marker, a racy stat."""
+    read: a page edited outside Keepfold, a new one, a private marker, a racy stat.
+
+    The rows of one kind come in one query (`index_ro.page_rows`), when the first page of that
+    kind asks; a walk goes kind by kind, so only the latest kind's rows are held."""
+    prefix, held = str(root) + os.sep, {"kind": None, "rows": {}}
 
     def look(path: Path, kind: str, stat) -> Note | None:
         try:
-            r = index_ro.page_row(con, path.relative_to(root).as_posix())
-            if (r is None or (r[0], r[1]) != tuple(stat) or r[2] != kind or r[3] != path.stem
-                    or r[4] != 0 or r[5] != 1 or _TIMESTAMP_RE.search(r[6])):
+            if held["kind"] != kind:
+                held["kind"], held["rows"] = kind, {}  # the old kind's rows go before the query
+                held["rows"] = index_ro.page_rows(
+                    con, kind, "browse/sites/" if kind == "browse" else None)
+            s = str(path)
+            rel = (s[len(prefix):] if s.startswith(prefix) else path.relative_to(root).as_posix()
+                   ).replace(os.sep, "/")
+            r = held["rows"].get(rel)
+            if r is None or (r[0], r[1]) != tuple(stat) or r[2] != path.stem \
+                    or _TIMESTAMP_RE.search(r[3]):
                 return None
-            fields = json.loads(r[6])
+            fields = json.loads(r[3])
         except (sqlite3.Error, ValueError, TypeError):  # a store being rebuilt, a thread clash
             return None
-        return Note(path, kind, path.stem, fields, r[7] or "") if isinstance(fields, dict) \
+        return Note(path, kind, path.stem, fields, r[4] or "") if isinstance(fields, dict) \
             else None
 
     return look
@@ -562,11 +573,27 @@ class Vault:
 
     # ---- reading ----------------------------------------------------------
 
-    def _parse(self, path: Path, kind: str, snap=None) -> Note:
+    def _parse(self, path: Path, kind: str, snap=None, entry: os.DirEntry | None = None) -> Note:
         seams.check(self.root, "read")  # before the cache: it may hold a page from before the mark
+        hit = _PARSED.get(path)
+        if entry is not None and (hit is None or len(hit[0]) == 2):
+            # a walk (iter_notes): the stat from the directory listing, which Windows gives
+            # free, for what needs no inode: the store's row, and a cache entry seeded from the
+            # store (a 2-tuple key). A page cached with its inode takes the path.stat below.
+            try:
+                es = entry.stat()
+            except OSError:
+                es = None
+            if es is not None:
+                k2 = (es.st_mtime_ns, es.st_size)
+                if hit is not None and hit[0] == k2:
+                    _remember(path, hit)
+                    return Note(path, kind, path.stem, copy.copy(hit[1]), hit[2])
+                if hit is None and snap is not None and (note := snap(path, kind, k2)):
+                    return note
         st = path.stat()  # before the read: a change after it misses the cache next time
         key = (st.st_ino, st.st_mtime_ns, st.st_size)  # an atomic replace gets a new file id
-        hit = _PARSED.get(path)
+        hit = _PARSED.get(path)  # again: another thread may have changed it
         # key[1:]: dashboard._snapshot_parses seeds from the index snapshot, which has no inode
         if hit is None or hit[0] not in (key, key[1:]):
             # `snap` (iter_notes): a read-only walk's index snapshot; never cached, as its
@@ -655,17 +682,21 @@ class Vault:
             for k in kinds:
                 if k not in self.KIND_DIRS:
                     raise VaultError("invalid_argument", f"Unknown kind '{k}'.")
-                for path in sorted(self.note_paths(k)):
+                # sorted as the Paths would be (their parts, case folded on Windows), without
+                # building a Path per comparison
+                sep, fold = os.sep, os.path.normcase
+                for e in sorted(self.note_entries(k), key=lambda e: fold(e.path).split(sep)):
+                    path = Path(e.path)
                     # browse site pages (browse/sites/<category>/, up to tens of thousands) are
                     # for find and recall, which read note_paths; whole-vault walks skip them
                     # (R2-10)
-                    if path.parent.parent == sites:
+                    if k == "browse" and path.parent.parent == sites:  # only browse/ has sites/
                         continue
                     if not ID_RE.fullmatch(path.stem):
                         log.warning("skipping %s: file name is not a valid id", path)
                         continue
                     try:
-                        yield self._parse(path, k, snap)
+                        yield self._parse(path, k, snap, e)
                     except Exception as e:
                         log.warning("skipping %s: %s", path, parse_error(e))
         finally:
