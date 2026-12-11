@@ -1488,7 +1488,14 @@ void main() {
     // from 2000-01-01 as 1. The replay's months, the scrubber's bars and the lobes' growth all read it.
     days(nodes) {
       const b = view(bytes(nodes && nodes.born), Uint16Array), n = nodes && Array.isArray(nodes.ids) ? nodes.ids.length : 0;
-      return Array.from({ length: n }, (_, i) => (i < b.length && b[i] ? new Date(Date.UTC(2000, 0, b[i])).toISOString().slice(0, 10) : ''));
+      const day = new Map();  // a vault has a few hundred distinct days, not one a page
+      return Array.from({ length: n }, (_, i) => {
+        const d = i < b.length ? b[i] : 0;
+        if (!d) return '';
+        let s = day.get(d);
+        if (s === undefined) day.set(d, s = new Date(Date.UTC(2000, 0, d)).toISOString().slice(0, 10));
+        return s;
+      });
     },
     // a page's day in the replay: its stamp, else its own date, else its file's day
     birth(p, born) { return String((p && p.born) || born || (p && (p.date || p.updated)) || ''); },
