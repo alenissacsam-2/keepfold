@@ -228,6 +228,62 @@ def check_vault_acl(root: Path) -> tuple[str, str, str, str]:
     return "WARN", ACL_NAME, detail, f"{ACL_FIX}; then {who} can open it."
 
 
+def check_home_acl() -> tuple[str, str, str, str]:
+    """G22: WARN when `~/.keepfold` (config, logs, chat copies, backups) is open to other accounts
+    on POSIX. On Windows the profile folder's ACL is already private to you, so it is a PASS."""
+    name, home = "Keepfold home folder permissions", Path.home() / ".keepfold"
+    if not home.exists():
+        return "PASS", name, f"{home}: not made yet", ""
+    if sys.platform == "win32":
+        return "PASS", name, f"{home}: your Windows profile is private", ""
+    if home.stat().st_mode & 0o077:
+        return ("WARN", name, f"{home}: other accounts on this computer can open it",
+                "Run `chmod 700 ~/.keepfold`")
+    return "PASS", name, f"{home}: only you can open it", ""
+
+
+def _newest_event(root: Path) -> dict | None:
+    """The event with the newest `ts`, read from the tail of each log file in the newest month
+    folder (a future-dated event sits in a future month folder). shortcut: 64 KB tails, so a
+    newest line longer than that is skipped; fine for a warning."""
+    months = sorted(p for y in (Path(root) / "events").glob("*") for p in y.glob("*") if p.is_dir())
+    best = None
+    for f in months[-1].glob("*.jsonl") if months else ():
+        with f.open("rb") as fh:
+            size = f.stat().st_size
+            fh.seek(max(0, size - 65536))
+            lines = fh.read().splitlines()
+        for line in lines[1:] if size > 65536 else lines:  # the first of a tail may be cut
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and isinstance(e.get("ts"), str) and (
+                    best is None or e["ts"] > best["ts"]):
+                best = e
+    return best
+
+
+def check_clock(root: Path, now=None) -> tuple[str, str, str, str]:
+    """G07: FAIL when the newest event is dated over a day ahead of now (a clock set too far
+    ahead; the log is append-only, so such an event is cancelled with `keepfold void`)."""
+    from datetime import UTC, datetime, timedelta
+
+    name, now = "Clock skew", now or datetime.now(UTC)
+    e = _newest_event(root)
+    if e is None:
+        return "PASS", name, "no events yet", ""
+    try:
+        ts = datetime.strptime(e["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return "PASS", name, "newest event has no readable time", ""
+    if ts > now + timedelta(days=1):
+        return ("FAIL", name, f"event {e.get('id')} is dated {e['ts']}, in the future",
+                "Fix the computer's clock, then run `keepfold void <id> --reason \"clock was "
+                "wrong\"` for each future event.")
+    return "PASS", name, "the newest event is not in the future", ""
+
+
 # ---- full-disk encryption, and a business vault with no business package -----------
 
 def is_business(root: Path) -> bool:
