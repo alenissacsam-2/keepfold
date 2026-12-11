@@ -116,3 +116,24 @@ def test_doctor_restore_row(root, home):
     assert row()[0] == "WARN" and "31 days ago" in row()[2]
     taint.write_config({"backup": {**cfg, "verified": {"at": day(1), "ok": False}}})
     assert row()[0] == "WARN" and "did not match" in row()[2]
+
+
+def test_page_deleted_after_backup_is_not_a_failure(made):
+    root, _, _ = made
+    p = _page(root)
+    rel = p.relative_to(root).as_posix()
+    p.unlink()
+    r = _verify(root)
+    assert r.exit_code == 0, r.output
+    assert "deleted from the vault since the backup" in r.output and rel in r.output
+
+
+def test_verify_leaves_no_ledger_record_for_the_temp_copy(made, home):
+    from keepfold import tombstone
+
+    root, _, _ = made
+    d = home / ".keepfold" / tombstone.MIRROR
+    before = set(d.glob("*.jsonl")) if d.is_dir() else set()
+    assert _verify(root).exit_code == 0
+    after = set(d.glob("*.jsonl")) if d.is_dir() else set()
+    assert after == before

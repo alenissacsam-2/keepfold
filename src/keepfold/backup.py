@@ -824,14 +824,18 @@ def verify(root: Path, zp: Path, *, passphrase: str | None = None,
            recovery_key: str | None = None) -> dict:
     """Restore backup `zp` into a fresh temp folder and compare it with the live vault `root`:
     {"when": zip time, "pages", "events" (counts in the backup), "missing" (live, not in the
-    backup), "extra" (in the backup, gone from the vault), "changed", "newer" (differences from
-    edits made after the backup's time: expected, not failures)}. The temp folder is always
-    deleted. Raises VaultError when the backup cannot be opened."""
+    backup), "extra" (in the backup, deleted from the vault since: expected), "changed", "newer"
+    (differences from edits made after the backup's time: expected, not failures)}. The temp
+    folder, and the ledger record restore writes for its new vault id, are always deleted. Raises
+    VaultError when the backup cannot be opened."""
+    from keepfold import tombstone
+
     root, zp = Path(root).resolve(), Path(zp)
     when = zp.stat().st_mtime
-    tmp = Path(tempfile.mkdtemp(prefix="keepfold-verify-"))
+    tmp, temp_id = Path(tempfile.mkdtemp(prefix="keepfold-verify-")), None
     try:
         dest = restore(zp, tmp / "restored", passphrase=passphrase, recovery_key=recovery_key)
+        temp_id = tombstone._vault_id(Vault(dest))
         got, live = _kept(dest), _kept(root)
         res: dict = {"when": when, "missing": [], "extra": [], "changed": [], "newer": [],
                      "pages": sum(k.endswith(".md") for k in got), "events": 0}
@@ -856,3 +860,5 @@ def verify(root: Path, zp: Path, *, passphrase: str | None = None,
         return res
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        if temp_id and (m := tombstone.mirror_file(temp_id)) is not None:
+            m.unlink(missing_ok=True)  # the temp copy's ledger record would outlive it

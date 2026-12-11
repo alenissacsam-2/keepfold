@@ -2421,12 +2421,16 @@ def backup_verify(latest: Annotated[str | None, typer.Option(
                    err=True)
         raise typer.Exit(2) from None
     day = datetime.fromtimestamp(res["when"]).strftime("%Y-%m-%d %H:%M")
-    bad = [f"{k}: {r}" for k in ("missing", "extra", "changed") for r in res[k]]
+    bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
     taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "verified": {
         "at": datetime.now().date().isoformat(), "ok": not bad}}})
     if res["newer"]:
         typer.echo(f"{len(res['newer'])} file(s) changed since the backup (expected): "
                    + ", ".join(res["newer"][:5]) + (" ..." if len(res["newer"]) > 5 else ""))
+    if res["extra"]:  # a file is in the zip only because it was in the vault when it was made
+        typer.echo(f"{len(res['extra'])} file(s) deleted from the vault since the backup "
+                   "(expected): " + ", ".join(res["extra"][:5])
+                   + (" ..." if len(res["extra"]) > 5 else ""))
     if not bad:
         typer.echo(f"Backup of {day} restores: {res['pages']} pages, {res['events']} events "
                    "match.")
