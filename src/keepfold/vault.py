@@ -443,7 +443,7 @@ def _holder_text(path: Path) -> str:
     """Why a lock file is held, for a person: the holder its "pid ts host born" token names, else
     just which file. shortcut: no process name (it needs more than the stdlib, and the token holds
     none); the pid and start time let Task Manager find it."""
-    where = f"the lock file {path}"
+    where = f"the lock file .keepfold/{path.name}"  # no full path: it reaches AI apps
     try:
         pid, ts, host, *rest = path.read_text(encoding="utf-8", errors="replace").split()
         started = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(rest[0]) or float(ts)

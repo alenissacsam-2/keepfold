@@ -75,6 +75,11 @@ class _Log:
     def isatty(self) -> bool:
         return False
 
+    encoding = "utf-8"  # click and rich read it from sys.stdout
+
+    def fileno(self) -> int:  # faulthandler (the --smoke deadline) writes to the fd itself
+        return self.f.fileno()
+
 
 def stamp(s: str) -> str:
     """`s` led by the local time to the second, for a log line."""
