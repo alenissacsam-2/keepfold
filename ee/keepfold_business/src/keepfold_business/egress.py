@@ -167,6 +167,12 @@ REGISTRY: tuple[Egress, ...] = (
            "a member's name, query or token",
            "only while a gmail connector is enabled and has its service-account key; under "
            "zero_egress only when team.yaml names the connector"),
+    Egress("egress.py", "HubSpot (api.hubapi.com) for a `hubspot` connector",
+           "read-only requests with the private app token (searches are POSTs): the deals and "
+           "tickets in the pipelines an admin listed (a fixed set of fields), their notes, and the "
+           "portal's owners, users and teams; never a member's name, query or token",
+           "only while a hubspot connector is enabled and has its token; under zero_egress only "
+           "when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

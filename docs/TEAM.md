@@ -610,6 +610,7 @@ Someone removed at the source loses access in Keepfold within an hour, sooner wh
 | `gmail` | Threads of the listed mailboxes | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `gmail.googleapis.com` |
 | `confluence` | Current pages of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
 | `jira` | Issues of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
+| `hubspot` | Deals, tickets and their notes in listed pipelines | Private app access token | `api.hubapi.com` |
 
 ### Setting one up
 
@@ -877,6 +878,37 @@ It mirrors one Jira Cloud site's issues, under the browse rules of each project'
 **Hosts.** `api.atlassian.com` and `auth.atlassian.com` (the token host).
 
 **Limits.** The field names were read from the published API shapes and have not been checked against a live site. Email mapping needs `org_id` and `org_api_key`, as for Confluence.
+
+### The HubSpot connector
+
+It mirrors the deals and tickets of the pipelines an admin lists, with their notes, read through a HubSpot private app token. Contacts, companies and logged emails are never read.
+
+**Upstream.** Create a private app in HubSpot and give it these read-only scopes: `crm.objects.deals.read`, `crm.objects.tickets.read`, `crm.objects.owners.read`, `settings.users.read` and `settings.users.teams.read`. HubSpot's scope list names no scope for notes, calls and meetings. If the notes read is refused (a 403 on `/crm/v3/objects/notes`), check the "Required Scopes" part of that endpoint's reference page and add what it names. Add no write scope. The credential is the private app's access token, as it is shown once.
+
+**Config.** `pipelines` and `view_rules_confirmed` are required. Other keys are optional.
+
+- `pipelines`: the pipeline ids to mirror, for each of `deals` and `tickets` that `objects` lists, as `{"deals": ["default"], "tickets": ["0"]}`. A pipeline HubSpot does not know stops the sync. Records in other pipelines are never read for text.
+- `view_rules_confirmed`: must be `true`. It states that the listed pipelines have no access restriction and that the mirrored fields (deal name, stage, close date and description; ticket subject, content and stage; note, call and meeting text) have no field permission. HubSpot's API cannot show either, so the config is refused without it.
+- `objects`: a subset of `deals`, `tickets`, `notes`, `calls` and `meetings`. The default is `deals`, `tickets` and `notes`. At least one of `deals` and `tickets` is needed.
+- `team_view` (default `false`): see below.
+- `all_viewers`: HubSpot user ids that hold the "All" view of deals and tickets. They read every mirrored record.
+- `deny_users`: HubSpot user ids that read nothing, even a record they own. A user id in `all_viewers` or `deny_users` that HubSpot does not list stops the sync.
+
+The kind defaults `reconcile_every_minutes` to 60.
+
+```
+{"pipelines": {"deals": ["default"], "tickets": ["0"]}, "view_rules_confirmed": true, "objects": ["deals", "tickets", "notes"]}
+```
+
+**What it mirrors.** One item per deal, ticket, note (and call and meeting, when listed) in the listed pipelines. A note, call or meeting is mirrored only when it is attached to a mirrored deal or ticket. A property that your portal marks sensitive is never read.
+
+**Who may see an item.** HubSpot's API does not show what each seat may view, so Keepfold grants only what it can prove or what you declare. A deal or ticket is read by its owner, by every Super Admin, and by the `all_viewers`. With `team_view: true`, which states that every primary member of every team has team view or wider on deals and tickets, the owner's primary team reads it too. Secondary team members and parent teams read nothing. An unassigned record, an archived owner and an owner without a user grant nobody beyond the Super Admins and `all_viewers`. A note, call or meeting is read by everyone who reads any of its mirrored deals and tickets. A seat whose CRM view right is "None" can still read the records it owns, because the API does not show that right. List such a seat in `deny_users`.
+
+**Removing someone.** A change of owner shows at the next ACL pass. A person removed from a team, or deactivated, loses read at the next refresh of the team list. A deleted or merged record, and one that leaves a listed pipeline, is removed at the next scopes pass. A failing list keeps the last ACL until `stale_after_minutes`, then hides.
+
+**Hosts.** `api.hubapi.com`.
+
+**Limits.** Keepfold reads at most four searches a second and 600 requests a turn. A 429 pauses the connector for the time HubSpot names, or 60 seconds. The listing reads every record of each listed object, so an object with more than 60 000 records stops with `too_many_pages`. The field names were read from the published API shapes and have not been checked against a live portal.
 
 ### Zero egress and connectors
 

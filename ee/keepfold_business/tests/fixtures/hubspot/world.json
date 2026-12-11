@@ -1,0 +1,65 @@
+{
+  "users": [
+    {"id": "501", "email": "alice@acme.example", "superAdmin": false, "primaryTeamId": "9001"},
+    {"id": "502", "email": "bob@acme.example", "superAdmin": false, "primaryTeamId": "9001"},
+    {"id": "503", "email": "carol@acme.example", "superAdmin": false, "primaryTeamId": "9002", "secondaryTeamIds": ["9001"]},
+    {"id": "504", "email": "dave@acme.example", "superAdmin": true, "primaryTeamId": "9002"},
+    {"id": "505", "email": "erin@acme.example", "superAdmin": false}
+  ],
+  "teams": [
+    {"id": "9001", "name": "Sales East", "userIds": ["501", "502"], "secondaryUserIds": ["503"]},
+    {"id": "9002", "name": "Sales West", "userIds": ["503", "504"], "secondaryUserIds": []}
+  ],
+  "owners": [
+    {"id": "101", "email": "alice@acme.example", "userId": 501, "archived": false,
+     "teams": [{"id": "9001", "name": "Sales East", "primary": true}]},
+    {"id": "102", "email": "bob@acme.example", "userId": 502, "archived": false,
+     "teams": [{"id": "9001", "name": "Sales East", "primary": true}]},
+    {"id": "103", "email": "carol@acme.example", "userId": 503, "archived": false,
+     "teams": [{"id": "9002", "name": "Sales West", "primary": true},
+               {"id": "9001", "name": "Sales East", "primary": false}]},
+    {"id": "140", "email": "gone@acme.example", "userId": 506, "archived": true, "teams": []},
+    {"id": "150", "email": "nouser@acme.example", "archived": false, "teams": []}
+  ],
+  "properties": {
+    "deals": [
+      {"name": "dealname"}, {"name": "dealstage"}, {"name": "closedate"}, {"name": "description"},
+      {"name": "hubspot_owner_id"}, {"name": "hs_lastmodifieddate"},
+      {"name": "pipeline", "options": [{"label": "Sales", "value": "default"},
+                                       {"label": "Partners", "value": "p2"},
+                                       {"label": "Board", "value": "secret"}]}
+    ],
+    "tickets": [
+      {"name": "subject"}, {"name": "content"}, {"name": "hs_pipeline_stage"},
+      {"name": "hs_pipeline", "options": [{"label": "Support", "value": "0"}]}
+    ],
+    "notes": [{"name": "hs_note_body"}],
+    "calls": [{"name": "hs_call_title"}, {"name": "hs_call_body"}],
+    "meetings": [{"name": "hs_meeting_title"}, {"name": "hs_meeting_body"}]
+  },
+  "records": {
+    "deals": [
+      {"id": "1001", "properties": {"dealname": "Acme renewal", "dealstage": "contractsent", "pipeline": "default", "closedate": "2027-01-15", "description": "renewalcanary price talks", "hubspot_owner_id": "101", "hs_lastmodifieddate": "2026-12-08T10:00:00.000Z"}},
+      {"id": "1002", "properties": {"dealname": "Beta expansion", "dealstage": "qualified", "pipeline": "default", "description": "betacanary seats", "hubspot_owner_id": "103", "hs_lastmodifieddate": "2026-12-08T10:01:00.000Z"}},
+      {"id": "1003", "properties": {"dealname": "Unassigned lead", "dealstage": "qualified", "pipeline": "default", "description": "unassignedcanary", "hs_lastmodifieddate": "2026-12-08T10:02:00.000Z"}},
+      {"id": "1004", "properties": {"dealname": "Orphaned deal", "pipeline": "default", "description": "archivedcanary", "hubspot_owner_id": "140", "hs_lastmodifieddate": "2026-12-08T10:03:00.000Z"}},
+      {"id": "1005", "properties": {"dealname": "Seatless owner", "pipeline": "default", "description": "nouserowncanary", "hubspot_owner_id": "150", "hs_lastmodifieddate": "2026-12-08T10:04:00.000Z"}},
+      {"id": "1006", "properties": {"dealname": "Board deal", "pipeline": "secret", "description": "hiddencanary", "hubspot_owner_id": "101", "hs_lastmodifieddate": "2026-12-08T10:05:00.000Z"}},
+      {"id": "1007", "properties": {"dealname": "Bob own deal", "pipeline": "default", "description": "bobdealcanary", "hubspot_owner_id": "102", "hs_lastmodifieddate": "2026-12-08T10:06:00.000Z"}}
+    ],
+    "tickets": [
+      {"id": "2001", "properties": {"subject": "Login broken", "content": "loginticketcanary cannot sign in", "hs_pipeline": "0", "hs_pipeline_stage": "1", "hubspot_owner_id": "102", "hs_lastmodifieddate": "2026-12-08T10:10:00.000Z"}},
+      {"id": "2002", "properties": {"subject": "Invoice wrong", "content": "billingcanary", "hs_pipeline": "0", "hs_pipeline_stage": "2", "hubspot_owner_id": "101", "hs_lastmodifieddate": "2026-12-08T10:11:00.000Z"}}
+    ],
+    "notes": [
+      {"id": "3001", "properties": {"hs_note_body": "<p>Call recap <b>notecanary</b> &amp; next steps</p><script>x</script>", "hs_lastmodifieddate": "2026-12-08T10:20:00.000Z"}, "assoc": {"deals": ["1001", "1002"], "contacts": ["7001"]}},
+      {"id": "3002", "properties": {"hs_note_body": "<p>contactnotecanary</p>", "hs_lastmodifieddate": "2026-12-08T10:21:00.000Z"}, "assoc": {"contacts": ["7001"]}},
+      {"id": "3003", "properties": {"hs_note_body": "<p>unlistednotecanary</p>", "hs_lastmodifieddate": "2026-12-08T10:22:00.000Z"}, "assoc": {"deals": ["1006"]}},
+      {"id": "3004", "properties": {"hs_note_body": "<p>ticketnotecanary</p>", "hs_lastmodifieddate": "2026-12-08T10:23:00.000Z"}, "assoc": {"tickets": ["2001"]}}
+    ],
+    "calls": [
+      {"id": "4001", "properties": {"hs_call_title": "Kickoff call", "hs_call_body": "callcanary", "hs_lastmodifieddate": "2026-12-08T10:30:00.000Z"}, "assoc": {"deals": ["1001"]}}
+    ],
+    "meetings": []
+  }
+}
