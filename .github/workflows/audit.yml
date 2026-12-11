@@ -1,0 +1,29 @@
+name: Dependency audit
+
+# Weekly check of the locked dependency tree (uv.lock, every workspace package) against the
+# OSV/PyPI advisory data that pip-audit reads. Fails the run on a known advisory. No bot PRs:
+# a finding is read here and fixed by hand. The audit tool is run with uvx, not a repo dependency.
+on:
+  schedule:
+    - cron: "30 3 * * 1"  # Mondays 03:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit (locked tree)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: "Export the locked requirements (local paths dropped: pip-audit cannot audit them)"
+        run: |
+          uv export --frozen --all-packages --no-hashes --no-emit-project -o req-all.txt
+          grep -v '^-e ' req-all.txt > req.txt
+      - name: Audit for known advisories
+        run: uvx pip-audit==2.10.1 -r req.txt --strict

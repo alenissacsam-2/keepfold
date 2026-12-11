@@ -263,6 +263,18 @@ Start with `keepfold doctor` (or **Status** in the app): it checks each part and
 
 **My day ends late.** Keepfold starts a new day at 04:00 in your computer's time zone.
 
+**The app does not open.** Read `app.log` in `~/.keepfold/logs/` ([details](docs/INSTALL.md#10-troubleshooting)).
+
+**"These notes were changed by a newer Keepfold."** Another version wrote them; this one reads but does not change them. Update Keepfold ([section 11](docs/INSTALL.md#11-updating-and-uninstalling)).
+
+**"The vault is busy."** Wait a minute and retry. If it stays busy, close other Keepfold windows and run `keepfold doctor`.
+
+**An upgrade stopped.** Nothing was lost; Keepfold retries when it next opens your notes. Details in [INSTALL](docs/INSTALL.md#10-troubleshooting).
+
+**Search seems stale.** Run `keepfold index rebuild`.
+
+**My AI app lost Keepfold after an update.** Run `keepfold setup`, then restart the app.
+
 **I don't study. Do I see the study parts?** No. The Study tab, exams and deadlines and the study lines on the home card appear only once your vault has a concept, a test or a grade.
 
 **Can I use it without Claude?** Yes. Any MCP client can connect, and the CLI, the app and the dashboard work on their own. The `/keepfold` study modes are a Claude skill.
