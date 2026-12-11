@@ -128,10 +128,16 @@ def test_page_deleted_after_backup_is_not_a_failure(made):
     assert "deleted from the vault since the backup" in r.output and rel in r.output
 
 
-def test_verify_leaves_no_ledger_record_for_the_temp_copy(made, home):
+def test_verify_leaves_no_ledger_record_for_the_temp_copy(made, home, monkeypatch):
     from keepfold import tombstone
 
     root, _, _ = made
+
+    def record(v):  # a vault with forgets: restore records its ledger under the new vault id
+        f = tombstone.mirror_file(tombstone._vault_id(v))
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(backup, "_mirror", record)
     d = home / ".keepfold" / tombstone.MIRROR
     before = set(d.glob("*.jsonl")) if d.is_dir() else set()
     assert _verify(root).exit_code == 0
