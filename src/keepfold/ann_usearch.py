@@ -123,9 +123,11 @@ class Tier:
 TIER = Tier()
 
 
-def build(db: Path, dim: int) -> Path:
-    """(Re)build the index of the vector store `db` from its mapped matrix; the index path.
-    Syncs the matrix with vectors.db first. Live chunk rows only, so dead ones never enter."""
+def build(db: Path, dim: int) -> Path | None:
+    """(Re)build the index of the vector store `db` from its mapped matrix; the index path, or
+    None when the matrix changed while it was built (a forget ran: the files are deleted again,
+    so no index holds a forgotten vector). Syncs the matrix with vectors.db first. Live chunk
+    rows only, so dead ones never enter."""
     from usearch.index import Index
 
     mx = vecmap.Matrix.open(db, dim)
@@ -145,11 +147,22 @@ def build(db: Path, dim: int) -> Path:
     del index
     side = _stamp_file(out)
     side.unlink(missing_ok=True)  # no stamp for a moment: a reader sees "not ready", not a mismatch
-    _replace(tmp, out)
     stamp_tmp = side.with_name(side.stem + ".tmp" + ann.SUFFIX)
-    stamp_tmp.write_text(json.dumps({"stamp": list(st.stamp()), "live": len(live), "dim": dim}),
-                         encoding="utf-8")
-    _replace(stamp_tmp, side)
+    try:
+        _replace(tmp, out)
+        stamp_tmp.write_text(json.dumps({"stamp": list(st.stamp()), "live": len(live),
+                                         "dim": dim}), encoding="utf-8")
+        _replace(stamp_tmp, side)
+        # a forget that ran since the rows were read changed the stamp before its own `ann.drop`,
+        # which may have run before these files landed: whichever came last, no forgotten vector
+        # stays
+        done = mx._need(fresh=True).stamp() == st.stamp()
+    except FileNotFoundError:  # `ann.drop` deleted a temp file under us: a forget is running
+        done = False
+    if not done:
+        for f in (out, side, tmp, stamp_tmp):
+            f.unlink(missing_ok=True)
+        return None
     return out
 
 

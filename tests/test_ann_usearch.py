@@ -203,3 +203,25 @@ def test_the_night_pass_is_registered_and_off_without_the_package(world, monkeyp
     assert "ann" in passes._passes and health.PASSES["ann"] == "Fast search index"
     monkeypatch.setattr(ann_usearch, "available", lambda: False)
     assert ann_usearch.night(SimpleNamespace(root=world[0]), 0.0) == {}
+
+
+def test_a_forget_during_a_build_leaves_no_index_file(world, monkeypatch):
+    """The forget runs between the build's row read and its replace (its stamp change, then its
+    `ann.drop` before the files land): the build must not leave a file with the forgotten vector."""
+    root, _, db, dim = world
+    real, ran = ann_usearch._replace, []
+
+    def forget_first(src, dst):
+        if not ran:  # the first replace: the index is written, nothing is in place yet
+            ran.append(1)
+            vecmap.Matrix.open(db, dim).kill("f03")  # the forget zeroes and kills its rows
+            ann.drop(root)  # and drops the index files, which are not there yet
+        real(src, dst)
+
+    monkeypatch.setattr(ann_usearch, "_replace", forget_first)
+    assert ann_usearch.build(db, dim) is None
+    d = root / ".keepfold" / "vectors"
+    assert not list(d.glob("*.ann"))
+    assert not ann_usearch.TIER.ready(ann._file(ann.base(db)), None)
+    monkeypatch.setattr(ann_usearch, "_replace", real)  # a build with no forget keeps its files
+    assert ann_usearch.build(db, dim) is not None and list(d.glob("*.ann"))
