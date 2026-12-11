@@ -990,7 +990,8 @@ def uninstall_steps(say) -> bool:
     if unit.exists():
         try:
             if subprocess.run(["systemctl", "--user", "disable", "--now", unit.name],
-                              capture_output=True, timeout=30).returncode != 0:
+                              capture_output=True, timeout=30,
+                              creationflags=NO_WINDOW).returncode != 0:
                 say("systemctl could not stop the Ollama service; removing its unit file anyway.")
         except (OSError, subprocess.SubprocessError):
             say("systemctl is not available; removing the Ollama service's unit file anyway.")
@@ -1003,7 +1004,7 @@ def uninstall_steps(say) -> bool:
         else:
             try:  # best effort: the reload only makes systemd forget the removed unit
                 subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True,
-                               timeout=30)
+                               timeout=30, creationflags=NO_WINDOW)
             except (OSError, subprocess.SubprocessError):
                 pass
     say("Ollama and its models stay; remove them from your apps list if you no longer want them.")

@@ -121,6 +121,12 @@ def test_auth_and_get_changes_nothing(app, vault, home):
     for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json", "index.db",
                  "index.db-wal", "index.db-shm"):  # and the search index, a cache (R71)
         after.pop(str(vault / ".keepfold" / name), None)
+    # Copy details runs the doctor, whose child processes (powershell, whoami, git) let Windows
+    # make its own empty profile folders; a file there would still count as a change
+    for k in [k for k, v in after.items() if v is None and k not in before
+              and Path(k).is_relative_to(home)
+              and Path(k).relative_to(home).parts[0] in ("AppData", "LOCALAPPDATA")]:
+        after.pop(k)
     assert after == before
 
 

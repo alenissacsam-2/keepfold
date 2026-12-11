@@ -11,8 +11,8 @@ busy share over the run (Windows `GetSystemTimes`).
   light      `semantic._Light` (no fastembed), ENABLE_ALL: today's default, the same vectors
   light-ext  `semantic._Light`, ENABLE_EXTENDED: a quicker session, a slower first embed
 
-    uv run python scripts/bench_cold.py --home D:/tmp/r57home [--runs 10] [--variants a,b]
-    uv run python scripts/bench_cold.py --home D:/tmp/r57home --diff   (vector max abs diff)
+    uv run python scripts/bench_cold.py --home <scratch dir> [--runs 10] [--variants a,b]
+    uv run python scripts/bench_cold.py --home <scratch dir> --diff   (vector max abs diff)
 
 --home holds `.keepfold/models` (`keepfold model download` with USERPROFILE set to it); it is
 required, so a run never reads the real ~/.keepfold. Nothing is downloaded.
