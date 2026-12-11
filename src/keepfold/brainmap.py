@@ -1454,12 +1454,18 @@ def _memo_knn(root) -> tuple | None:
 def _if_current(vault, key, *writes) -> bool:
     """Run `writes` only while the vector store's stamp is still `key`, checked under the vault
     lock a forget holds while it deletes vectors and sweeps the caches: a build or a pass that
-    read the vectors before a forget must not write the forgotten page's id back."""
-    with vault.lock():
-        if semantic.stamp(vault.root) != key:
-            return False
-        for w in writes:
-            w()
+    read the vectors before a forget must not write the forgotten page's id back. A vault that
+    refuses writes (made by a newer Keepfold, or its format file unreadable) keeps no view cache:
+    the next build draws it again."""
+    try:
+        with vault.lock():
+            if semantic.stamp(vault.root) != key:
+                return False
+            for w in writes:
+                w()
+    except VaultError as e:
+        log.warning("brain view cache not saved: %s", e)
+        return False
     return True
 
 

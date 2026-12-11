@@ -1,8 +1,8 @@
 """R58 T4u: the gates of the USearch tier (plan 5.2 and 2.3), on synthetic and planted data only.
 
     uv run --extra ann python scripts/bench_ann.py synthetic --rows 2000000 [--out DIR]
-    uv run --extra ann python scripts/bench_ann.py planted --pages 50000 --tmp D:/tmp/ann
-        [--out DIR]    (KEEPFOLD_BENCH_MODELS=D:/Dev/K-Graph/.bench/models)
+    uv run --extra ann python scripts/bench_ann.py planted --pages 50000 --tmp <temp dir>
+        [--out DIR]    (KEEPFOLD_BENCH_MODELS=.bench/models)
 
 synthetic  clustered unit vectors (384 dimensions, one chunk row = one page) go into an index
            built with the tier's own parameters; prints build time, index bytes, search ms and the

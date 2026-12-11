@@ -324,17 +324,31 @@ def _night_edges(request, monkeypatch):
                  monkeypatch, write=False)
 
 
+def _night_brain(request, monkeypatch):
+    r = request.getfixturevalue("root")  # R58 T6: keeps the brain's view cache only
+    from keepfold import brainmap
+    return check(r, lambda: brainmap.refresh(r, time.monotonic() + 60), monkeypatch, write=False)
+
+
+def _night_ann(request, monkeypatch):
+    r = request.getfixturevalue("root")  # R58 T4u: rebuilds the add-on's index files only
+    from keepfold import ann_usearch
+    return check(r, lambda: ann_usearch.night(SimpleNamespace(root=r), time.monotonic() + 60),
+                 monkeypatch, write=False)
+
+
 NIGHT = {"file": _night_file, "extract": _night_extract, "lint": _night_lint,
-         "edges": _night_edges}
+         "edges": _night_edges, "brain": _night_brain, "ann": _night_ann}
 
 
 @pytest.mark.gate("G20")
 @pytest.mark.parametrize("name", sorted(passes._passes))
 def test_g20_night_pass(name, request, monkeypatch):
     r = NIGHT[name](request, monkeypatch)
-    if name in ("lint", "edges"):
+    if name in ("lint", "edges", "brain", "ann"):
         assert r is None  # no receipt: the pass changes no page; lint logs no event, and the
-        # events of edges are bookkeeping (receipts.writes skips them)
+        # events of edges are bookkeeping (receipts.writes skips them); brain and ann keep
+        # caches under .keepfold only
         return
     assert r["night"] and not r["toast"] and r["client"] == "Night shift"
 

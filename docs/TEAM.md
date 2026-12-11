@@ -973,7 +973,7 @@ The credential is the certificate's RSA private key (PEM or DER, 2048 bits or mo
 **Config.** `host` (your My Domain host, ending in `.my.salesforce.com`), `client_id` (the app's consumer key) and `username` (the integration user's username) are required. `login_host` is `login.salesforce.com` (the default) or `test.salesforce.com` for a sandbox. `objects` is `opportunity`, `case` or both (the default). `notes` (default true) turns notes on or off, and `emails` (default false) turns Case emails on. `max_records` (default 5000, 1 to 50000) caps the records of each object, newest first.
 
 ```
-{"host": "acme.my.salesforce.com", "client_id": "3MVG9...", "username": "keepfold@acme.example", "emails": true}
+{"host": "acme.my.salesforce.com", "client_id": "3MVG9...", "username": "keepfold@example.com", "emails": true}
 ```
 
 This kind checks access every 30 minutes (`acl_every_minutes`) and reconciles every 60.

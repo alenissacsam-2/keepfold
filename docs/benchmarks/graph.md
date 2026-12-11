@@ -46,7 +46,7 @@ The guard holds: no drop, and R_all@10 is up 5.0 and 5.8 points. `scripts/lme_of
 
 The plain scale vault has about 2 keys a page and the rich one about 1, under the plan's 5. `bench_scale.py` gets `--graph` (fill the keys on the background thread after the build, then time prime with the entity step on and off, and `graph.neighbours` for 8 seeds) and `--names` (6 capitalised two-word names a page, Zipf over 4,000). With `--names` a page has 14.3 keys on average.
 
-Command: `uv run python scripts/bench_scale.py baseline --pages 10000 --graph --names --tmp D:/tmp/pt`. Raw: `scale-10k-names.log`.
+Command: `uv run python scripts/bench_scale.py baseline --pages 10000 --graph --names --tmp <temp dir>`. Raw: `scale-10k-names.log`.
 
 | measure | result | budget |
 |---|---|---|
