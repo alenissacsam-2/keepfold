@@ -65,7 +65,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from datetime import UTC, date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -766,6 +766,92 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
     print(_table({label: row}))
 
 
+# ---- R58 T8: the rest at 50k -------------------------------------------------------------
+
+REST_GATES = {  # seconds at 50,000 pages (docs/benchmarks/scale.md, "The rest at 50k")
+    "dashboard_s": 30.0, "today_s": 10.0, "rollups_s": 60.0, "rollups_noop_s": 2.0,
+    "lint_s": 30.0, "night_lint_s": 40.0, "night_edges_s": 40.0}
+
+
+def _med(fn, reps: int = 3, slow_s: float = 20.0) -> float:
+    """Median of `reps` runs; one run when the first is over `slow_s` (50k builds take minutes)."""
+    xs = []
+    for _ in range(reps):
+        t = time.perf_counter()
+        fn()
+        xs.append(time.perf_counter() - t)
+        if xs[0] > slow_s:
+            break
+    return statistics.median(xs)
+
+
+def rest_run(root: Path) -> dict:
+    """A fresh process on a built vault: the dashboard build and render, Today.md's planner
+    pass and render, the rollups (the first run writes; a second is the stamp check), lint, and
+    the night's lint and edges passes (the ledger and event writes go to this synthetic vault).
+    The brain pass needs vectors: it is timed by `home` and `brainmap`'s bench, not here."""
+    from types import SimpleNamespace
+
+    from keepfold import dashboard, lint, planner, render, rollups
+    from keepfold.catalog import Catalog
+    from keepfold.events import local_day
+    from keepfold.night import lint as night_lint
+    from keepfold.vault import Vault
+
+    vault, now = Vault(root), datetime.now(UTC)
+    out: dict = {}
+
+    def dash():
+        dashboard.render_html(dashboard.build(vault, now=now))
+    out["dashboard_s"] = _med(dash)
+
+    def today():
+        day, cat = local_day(now), Catalog.load(vault)
+        states, _ = planner.current_states(vault, day, cat)
+        render.today_md(
+            today=planner.today(vault, cat, states, now=now),
+            assessments=planner.assessments(vault), as_of=day,
+            cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, day),
+            overdue=planner.overdue_plans(vault, day),
+            applications=planner.applications(vault, day))
+    out["today_s"] = _med(today)
+
+    t = time.perf_counter()
+    out["rollups_written"] = (rollups.run(vault) or {}).get("written", 0)
+    out["rollups_s"] = time.perf_counter() - t
+    out["rollups_noop_s"] = _med(lambda: rollups.run(vault))
+
+    out["lint_s"] = _med(lambda: lint.lint_report(vault))
+    app = SimpleNamespace(root=root)
+    t = time.perf_counter()
+    night_lint.run(app, time.monotonic() + 1e6)
+    out["night_lint_s"] = time.perf_counter() - t
+    from keepfold import edge_history
+    t = time.perf_counter()
+    edge_history.run(app, time.monotonic() + 1e6)
+    out["night_edges_s"] = time.perf_counter() - t
+    return {**out, **_memory()}
+
+
+def bench_rest(tmp: Path, pages: int, tmp_root: str | None) -> None:
+    """--rich recommended. One size: the vault, an index build (its own process, which saves the
+    snapshot the dashboard reads), then `rest_run`; rows and gates (50k)."""
+    root = _vault(tmp)
+    t = time.perf_counter()
+    _fill(root, pages)
+    print(f"  wrote {pages} pages in {time.perf_counter() - t:.1f} s")
+    _child("baseline-build", _flags(root, tmp_root))
+    r = _child("rest-run", _flags(root, tmp_root))
+    for k, gate in REST_GATES.items():
+        verdict = "" if pages < 50_000 else ("  ok" if r[k] <= gate else "  MISS")
+        print(f"rest: {pages:>6} {k:<16}{r[k]:9.2f} s  (gate {gate:g} s at 50k){verdict}")
+    out = HERE.parent / ".bench"
+    out.mkdir(exist_ok=True)
+    (out / f"rest-{pages}.json").write_text(json.dumps(
+        {"pages": pages, "rich": RICH["on"], "gates": REST_GATES, **r, "machine": _machine(),
+         "date": date.today().isoformat()}, indent=1) + "\n", encoding="utf-8")
+
+
 # ---- R71 modes ----------------------------------------------------------------------------
 
 def _need(mode: str, *mods: str) -> bool:
@@ -1063,7 +1149,7 @@ def _check_big(pages: int, tmp_root: str | None) -> None:
 
 R71 = {"reopen": bench_reopen, "incremental": bench_incremental, "scan": bench_scan,
        "brain": bench_brain, "clients": bench_clients, "forget": bench_forget,
-       "failover": bench_failover}
+       "failover": bench_failover, "rest": bench_rest}
 
 
 def main() -> None:
@@ -1071,7 +1157,7 @@ def main() -> None:
     ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once",
                                      "baseline", "baseline-build", "baseline-run", "reopen",
                                      "reopen-run", "incremental", "scan", "brain", "clients",
-                                     "failover",
+                                     "failover", "rest", "rest-run",
                                      "forget", "forget-run", "recall"))
     ap.add_argument("--rich", action="store_true",
                     help="the vault from scripts/gen_vault.py (events, concepts, chats...)")
@@ -1115,6 +1201,9 @@ def main() -> None:
             return
         if args.what == "baseline-run":
             print(json.dumps(baseline_run(args.vault, args.queries)))
+            return
+        if args.what == "rest-run":
+            print(json.dumps(rest_run(args.vault)))
             return
         if args.what == "reopen-run":
             print(json.dumps(reopen_run(args.vault)))
