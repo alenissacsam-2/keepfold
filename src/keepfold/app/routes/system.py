@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import threading
+from pathlib import Path
 
 from keepfold import update
 from keepfold.app import actions, news, status, targets
@@ -172,7 +173,7 @@ class SystemRoutes:
             info, out = self._check(job)
             if not out["newer"]:  # the same or a lower version is never installed
                 return {**out, "launched": False}
-            self._backup_first(job)
+            saved = self._backup_first(job)
 
             def said(got, total):
                 job.say(f"downloaded {got >> 20} of {total >> 20} MB")
@@ -185,24 +186,33 @@ class SystemRoutes:
             if exe is None:
                 return {"cancelled": True}
             job.say("checked; starting the installer")
+            update.keep_previous(update.install_dir(), saved)  # to go back (update_back)
             update.launch(exe, os.getpid(), update.install_dir())
             threading.Timer(2, self.stop.set).start()  # the page reads the result first
             return {**out, "launched": True}
         return self.jobs.start("Updating Keepfold", "update", run, cancellable=True)
 
-    def _backup_first(self, job) -> None:
+    def update_back(self, body: dict) -> dict:
+        """Go back to the version before the last update (the Windows installer keeps one copy);
+        the app quits so that installer can replace its files."""
+        r = update.go_back(os.getpid())
+        threading.Timer(2, self.stop.set).start()  # the page reads the result first
+        return r
+
+    def _backup_first(self, job) -> Path | None:
         """D7 §6: an `update` backup before a new version runs, unless the last backup is under a
-        day old. A refusal (no free space) stops the update with its reason."""
+        day old. A refusal (no free space) stops the update with its reason. Returns the backup
+        that guards this update, None when there is no vault."""
         import time
 
         from keepfold import backup
         if self.root is None or not (self.root / ".keepfold").is_dir():
-            return
+            return None
         last = backup.last(self.root)
         if last is not None and time.time() - last.stat().st_mtime < 86400:
-            return
+            return last
         job.say("backing up your notes folder first")
-        backup.backup(self.root, reason="update")
+        return backup.backup(self.root, reason="update")
 
     def _swap(self, job, info: dict, out: dict, said, close: list[int]) -> dict:
         """Mac/Linux Update now (D22: only on this click): download this computer's file, swap

@@ -700,3 +700,60 @@ def test_the_real_opener_speaks_https_only(url):
     import urllib.request
     with pytest.raises(URLError, match="unknown url type"):
         update._opener(urllib.request.Request(url), timeout=1)
+
+# ---- Windows: one go-back copy and the pre-update backup (keep_previous, go_back) -------------
+
+
+def _install(tmp_path, body: bytes) -> Path:
+    d = tmp_path / "Keepfold"
+    d.mkdir(exist_ok=True)
+    (d / update.EXE).write_bytes(body)
+    return d
+
+
+def test_keep_previous_keeps_one_copy_and_a_stamp(tmp_path, monkeypatch):
+    monkeypatch.setattr(update, "current", lambda: "0.1.0")
+    backup = tmp_path / "bk" / "keepfold-update.zip"
+    update.keep_previous(_install(tmp_path, b"MZ old"), backup)
+    prev = update.previous_dir()
+    stamp = json.loads((prev / update.STAMP).read_text(encoding="utf-8"))
+    assert (prev / update.EXE).read_bytes() == b"MZ old"
+    assert stamp == {"version": "0.1.0", "sha256": hashlib.sha256(b"MZ old").hexdigest(),
+                     "backup": str(backup)}
+    monkeypatch.setattr(update, "current", lambda: "0.2.0")  # the next update replaces it
+    update.keep_previous(_install(tmp_path, b"MZ newer"), None)
+    assert sorted(p.name for p in prev.iterdir()) == [update.EXE, update.STAMP]
+    assert (prev / update.EXE).read_bytes() == b"MZ newer"
+    assert json.loads((prev / update.STAMP).read_text(encoding="utf-8"))["backup"] is None
+
+
+def test_keep_previous_without_an_install_folder_drops_the_stale_stamp(tmp_path):
+    update.keep_previous(_install(tmp_path, b"MZ old"), None)
+    update.keep_previous(None, None)  # nothing to keep: no go-back rather than a wrong one
+    assert not (update.previous_dir() / update.STAMP).exists()
+    with pytest.raises(update.UpdateError, match="No earlier version"):
+        update.go_back(1)
+
+
+def test_go_back_reinstalls_and_names_the_backup(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(update, "launch", lambda *a: seen.append(a))
+    monkeypatch.setattr(update, "install_dir", lambda: tmp_path / "Keepfold")
+    monkeypatch.setattr(update, "current", lambda: "0.1.0")
+    update.keep_previous(_install(tmp_path, b"MZ old"), tmp_path / "keepfold-update.zip")
+    r = update.go_back(4242)
+    assert seen == [(update.previous_dir() / update.EXE, 4242, tmp_path / "Keepfold")]
+    assert r["launched"] is True and r["version"] == "0.1.0"
+    assert r["backup"] == str(tmp_path / "keepfold-update.zip")
+    assert r["note"] == ("Notes changed by the newer version open read-only until you restore "
+                         f"the backup made before the update: {r['backup']}.")
+
+
+def test_go_back_with_no_previous_copy_or_a_damaged_one_is_a_clear_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(update, "launch", lambda *a: pytest.fail("started an installer"))
+    with pytest.raises(update.UpdateError, match="No earlier version"):
+        update.go_back(1)
+    update.keep_previous(_install(tmp_path, b"MZ old"), None)
+    (update.previous_dir() / update.EXE).write_bytes(b"tampered")
+    with pytest.raises(update.UpdateError, match="damaged"):
+        update.go_back(1)

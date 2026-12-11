@@ -77,7 +77,7 @@ That does not cover lines an AI app writes about you. They are saved at once, bu
 - **Update backs up first.** Before the app's **Update now** installs a new version, it zips your vault into `~/.keepfold/backups/<vault id>` (by default), unless the newest backup there is under a day old. If the backup cannot be made (for example, not enough free space), the update stops and says why. Keepfold keeps the newest 3 of these `update` backups.
 - **A format upgrade backs up first.** Before Keepfold changes a vault to a newer format, it zips the vault into the same folder. It keeps the newest 3 of these `migrate` backups.
 - **Backups and restore.** `keepfold backup` zips your vault into the same folder and keeps the newest 10 of its own. `keepfold restore ZIP [DEST]` unpacks a backup into a new or empty folder, never over a vault, and refuses a backup made by a newer Keepfold. `keepfold restore --latest [update|migrate]` picks this vault's newest backup for you. The restored vault gets a new vault id.
-- **Going back to an older Keepfold.** Versions from before the stamp do not check it. To go back to one, restore the backup made before the update.
+- **Going back to an older Keepfold.** A newer vault format opens read-only in an older Keepfold. On Windows, before **Update now** installs, Keepfold keeps the previous installer (one copy, in `~/.keepfold/previous`) and notes the backup it made, so the app can reinstall that version and name the backup to restore. Versions from before the stamp do not check it, so for those restoring the backup made before the update is enough.
 
 ## Deprecation
 
