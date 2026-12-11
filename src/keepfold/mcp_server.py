@@ -33,6 +33,7 @@ if TYPE_CHECKING:  # the SDK takes ~1.6 s to import, so build_server imports it:
 
 from keepfold import (
     access,
+    anchor,
     cascade,
     chats,
     claims,
@@ -503,13 +504,15 @@ def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
                                          h.get("due") and f"due {h['due']}") if x)
         lines.append(f"- [[{h['id']}]] {origin.neutral(str(h['title']))}"
                      + (f" {origin.tag(origins(h['id']))}" if origins else "")
+                     + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
                      + (f" ({tag})" if tag else "")
                      + cascade.line(asks.get(h["id"]))
                      + (f" — {origin.neutral(str(h['summary']))}" if h.get("summary") else "")
                      + (f"\n  {origin.neutral(str(h['snippet']))}"
                         + (f" {origin.tag(origin.AI)}" if h.get("ai_snippet") else "")
                         if h.get("snippet") else ""))
-    return {"hits": [{**{k: h[k] for k in ("id", "kind", "state", "glyph") if k in h},
+    return {"hits": [{**{k: h[k] for k in ("id", "kind", "state", "glyph", "anchor_for")
+                         if k in h},
                       **({"origin": origins(h["id"])} if origins else {}),
                       **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                      for h in hits], "text": _wrap("find", "\n".join(lines)) if hits else ""}

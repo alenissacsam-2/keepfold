@@ -309,7 +309,7 @@ class ReadTools:
         self._refresh_index()
         keep = self._keep(since, until, source, where)
         listing = where is not None and not (query or "").strip()
-        q = None
+        q, anchoring = None, False
         if kind == "loop":  # open first; with no query, list them (FTS needs a query)
             rows = [r for r in loops.loops(self.vault, None) if keep is None or keep(r["id"])]
             if query:
@@ -336,11 +336,14 @@ class ReadTools:
                                        MAX_HITS if q and q.sort else limit, keep=keep,
                                        syntax=True)
                 hits = self._q_hits(q, hits, None, limit) if q else hits
+                anchoring = kind is None  # S10b: a find across kinds anchors an outside hit
         # SEARCH3: a plain search also finds the visit items, by their words
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
             evs = list(self.log.iter_events())
+            if anchoring:
+                hits = self._anchored(hits, q.topic if q else query, keep, evs)
             found = _find_out(self._tag_ai_snippets(hits, evs), self._cascade(evs),
                               self._origin(evs))
             return self._said(q, {**found, **more, "next": self._next(
@@ -672,6 +675,17 @@ class ReadTools:
         got = excerpt.of(drop(n["body"]) if drop else n["body"],
                          f"{h['title']} {h['summary'] or ''}")
         return f' · "{got[0]}" {origin.tag(origin.AI if got[1] else og(h["id"]))}' if got else ""
+
+    def _anchored(self, hits: list[dict], topic: str, keep, evs: list[dict],
+                  me: bool = True) -> list[dict]:
+        """S10b: `hits` with the user's own statement directly above each outside hit
+        (anchor.serve); the tags a caller shows stay `self._origin`'s."""
+        from keepfold import semantic
+
+        og = origin.for_query(self._origin(evs), self.index._notes, semantic._words(topic),
+                              anchor.tokens)
+        return anchor.serve(self.index, self.vault, hits, topic, evs=evs, og=og, keep=keep,
+                            quiet=self._quiet(), me=me, ai_lines=self._ai_lines)
 
     def _ai_lines(self, id: str) -> set[str]:
         """S10b: a me/ page's lines that are no anchor: the AI app's claims and the held lines

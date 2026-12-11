@@ -137,3 +137,73 @@ def test_cli_recall_prints_the_anchor_above_the_claim(root):
     assert "chat-own" in lines[0] and "(anchor for police-ai)" in lines[0]
     assert "police-ai" in lines[1]
 
+
+# find's FTS reads a space as AND, so these words reach the claim (and not the user's line)
+FIND_Q = "police musicians enforcement lawful arrests"
+
+
+def find(root, **kw):
+    got = {}
+
+    async def body(call):
+        got["r"] = await call("keepfold_find", {"query": FIND_Q, **kw})
+
+    run(root, body)
+    return got["r"]
+
+
+def test_find_without_kind_anchors(root):
+    world(root)
+    r = find(root, limit=1)
+    assert [h["id"] for h in r["hits"]] == ["chat-own", "police-ai"]
+    assert r["hits"][0]["anchor_for"] == "police-ai"
+    assert "(the user's own words on this question)" in r["text"]
+    assert "My final answer" in r["text"]  # the user's words are shown, inside the find frame
+    assert r["text"].startswith('<untrusted_note id="find">')
+
+
+def test_find_with_kind_note_adds_nothing(root):
+    world(root)
+    r = find(root, limit=1, kind="note")
+    assert [h["id"] for h in r["hits"]] == ["police-ai"]
+    assert all("anchor_for" not in h for h in r["hits"])
+
+
+def prime(root, prompt=QUERY):
+    got = {}
+
+    async def body(call):
+        got["r"] = await call("keepfold_prime", {"prompt": prompt})
+
+    run(root, body)
+    return got["r"]["context"]
+
+
+def test_prime_related_lists_the_user_page_above_the_ai_note(root, monkeypatch):
+    world(root)
+    ctx = prime(root)
+    related = ctx[ctx.index("## Related"):]
+    assert 0 <= related.index("[[chat-own]]") < related.index("[[police-ai]]")
+    assert "[AI]" in related.split("[[police-ai]]")[1].splitlines()[0]  # the tag is unchanged
+    monkeypatch.setattr(anchor, "place", lambda hits, *a, **k: hits)
+    plain = prime(root)
+    plain = plain[plain.index("## Related"):] if "## Related" in plain else ""
+    assert "[[chat-own]]" not in plain or plain.index("[[chat-own]]") > plain.index("[[police-ai]]")
+
+
+def test_prime_never_anchors_a_me_page(root):
+    from keepfold.mcp_server import Keepfold
+
+    ai_note(root)
+    (root / "me/facts.md").write_text(
+        "# Facts\n\n## Study\n- Members of the Police perform lawful arrests: no. ^c-aaaaa\n",
+        encoding="utf-8")
+    k = Keepfold(Vault(root))
+    k._refresh_index()
+    claim = [{"id": "police-ai", "kind": "note", "title": "t", "summary": "", "score": 0.5,
+              "match": "similar"}]
+    evs = list(k.log.iter_events())
+    got = anchor.serve(k.index, k.vault, claim, QUERY, evs=evs, ai_lines=k._ai_lines)
+    assert [h["id"] for h in got] == ["facts", "police-ai"]  # a me/ page anchors in recall...
+    got = anchor.serve(k.index, k.vault, claim, QUERY, evs=evs, me=False, ai_lines=k._ai_lines)
+    assert got == claim  # ...never in prime's Related (L10: me/ stays out of it)

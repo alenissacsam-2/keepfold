@@ -296,6 +296,9 @@ class PrimeTools:
         q = self._query(prompt)
         keep = self._q_keep(q, None)
         ranked = self._q_hits(q, hits, keep, PRIME_POOL) if keep is not None or q.sort else hits
+        # S10b: the user's own statement above an outside page (not a me/ page: its lines are
+        # the blocks above); the displayed tags below stay `og`'s
+        ranked = self._anchored(ranked, prompt, keep, evs, me=False)
         ids = list(dict.fromkeys(  # X-ray pins first, then the ranked hits
             [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])]
             + [h["id"] for h in ranked if (n := notes.get(h["id"])) and not topics.is_hub(n)
