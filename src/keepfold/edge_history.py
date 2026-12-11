@@ -90,7 +90,8 @@ def run(app, until: float, now=None) -> dict:
         new = current(idx)
     finally:
         idx.close()
-    evs, voided = _edges_events(EventLog(vault).iter_events())
+    log = EventLog(vault)  # one for every batch: a new one reads every event's key afresh
+    evs, voided = _edges_events(log.iter_events())
     added, dropped = diff(_fold(evs, voided), new)
     todo = [{"op": "drop", "src": s, "dst": d, "type": t} for s, d, t in dropped] + [
         {"op": "add", "src": s, "dst": d, "type": t} for s, d, t in added]
@@ -106,7 +107,7 @@ def run(app, until: float, now=None) -> dict:
         # the key holds a running count, so an edge added, dropped and added again is three events
         key = record.event_key(PASS, [str(len(evs) + b), *(
             f"{it['op']}|{it['src']}|{it['dst']}|{it['type']}" for it in chunk)])
-        record.log_items(vault, PASS, KIND, chunk, key=key, extra=extra, now=now)
+        record.log_items(vault, PASS, KIND, chunk, key=key, extra=extra, now=now, log=log)
         out["dropped"] += sum(it["op"] == "drop" for it in chunk)
         out["added"] += sum(it["op"] == "add" for it in chunk)
         out["left"] -= len(chunk)
