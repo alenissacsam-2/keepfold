@@ -67,7 +67,10 @@ import hashlib
 import json
 import logging
 import math
+import sqlite3
+import time
 from collections import Counter
+from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
@@ -75,7 +78,7 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import semantic
+from keepfold import seams, semantic, vecmap, vecstore
 from keepfold.browse import lists
 from keepfold.events import EventLog
 from keepfold.index import STOPWORDS
@@ -635,6 +638,22 @@ def _stamp(path) -> tuple[int, int] | None:
     return st.st_mtime_ns, st.st_size
 
 
+def _heads(root, key) -> tuple[list[str], np.ndarray]:
+    """`semantic.heads(root)`: the mapped float32 file's first rows when it holds the store as
+    of stamp `key` (no float16 blob is read or widened: R58 T6), else the store's."""
+    if key is not None and seams.allowed(root, "read"):
+        try:
+            p = root / semantic.store_rel(semantic.CACHE, semantic.active_model(root))
+            with closing(vecstore.connect(p, create=False)) as con:
+                dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
+            got = vecmap.Matrix.open(p, dim).heads(key[1], key[2]) if dim else None
+            if got is not None:
+                return got
+        except (sqlite3.Error, OSError):
+            pass  # the file is a cache: the store answers
+    return semantic.heads(root)
+
+
 def _vectors(root, ids: list[str], memo: dict | None = None
              ) -> tuple[np.ndarray, np.ndarray, bool]:
     """Unit page vectors (each page's head chunk) from the semantic cache, a has-vector mask,
@@ -645,7 +664,7 @@ def _vectors(root, ids: list[str], memo: dict | None = None
         key = semantic.stamp(root)
         hit = memo.get("vectors") if memo is not None else None
         if hit is None or hit[0] != key or key is None:
-            vid, unit = semantic.heads(root)  # FileNotFoundError when there is none
+            vid, unit = _heads(root, key)  # FileNotFoundError when there is none
             norm = np.linalg.norm(unit, axis=1)
             ok = np.isfinite(norm) & (norm > 0)
             unit[ok] /= norm[ok, None]
@@ -666,23 +685,44 @@ def _vectors(root, ids: list[str], memo: dict | None = None
     return out, has, True
 
 
-def _knn(x: np.ndarray, k: int, block: int = 1024) -> tuple[np.ndarray, np.ndarray]:
-    """Each row's k nearest other rows by dot product, best first (ties by index)."""
+def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=None,
+              part: dict | None = None) -> tuple[np.ndarray, np.ndarray] | None:
+    """For each of `rows` (None: every row, read as slices of `x`, so the dot products are the
+    ones a dense `x @ x.T` gives to the last bit), its k nearest other rows of `x` by dot
+    product, best first, a tie by index (argmax takes the first of equals): one block matmul
+    per `block` rows, then k argmax passes (4 times faster than argpartition for a small k).
+    `k` is at most len(x) - 1. With `until` (a time.monotonic() deadline) and `part` (a dict the
+    caller keeps), a search that
+    runs out of time keeps its finished blocks in `part` and returns None; given the same
+    `part` again it goes on from there."""
+    nrows = len(x) if rows is None else len(rows)
+    idx, sim, at = ((part["idx"], part["sim"], part["at"]) if part else
+                    (np.zeros((nrows, k), np.int64), np.zeros((nrows, k), np.float32), 0))
+    for s in range(at, nrows, block):
+        if until is not None and time.monotonic() >= until:
+            if part is not None:
+                part.update(idx=idx, sim=sim, at=s)
+            return None
+        r = np.arange(s, min(s + block, nrows)) if rows is None else rows[s:s + block]
+        m = (x[s:s + block] if rows is None else x[r]) @ x.T
+        q = np.arange(len(r))
+        m[q, r] = -np.inf
+        for t in range(k):
+            j = m.argmax(1)
+            idx[s + q, t], sim[s + q, t] = j, m[q, j]
+            m[q, j] = -np.inf
+    return idx, sim
+
+
+def _knn(x: np.ndarray, k: int, block: int = 1024, until=None, part: dict | None = None
+         ) -> tuple[np.ndarray, np.ndarray] | None:
+    """Each row's k nearest other rows by dot product, best first (ties by index); `until` and
+    `part` as `_knn_rows`."""
     n = len(x)
     k = max(0, min(k, n - 1))
-    idx, sim = np.zeros((n, k), np.int64), np.zeros((n, k), np.float32)
     if not k:
-        return idx, sim
-    for s in range(0, n, block):
-        m = x[s:s + block] @ x.T
-        r = np.arange(len(m))
-        m[r, s + r] = -np.inf
-        part = np.argpartition(-m, k - 1, axis=1)[:, :k]
-        val = np.take_along_axis(m, part, 1)
-        o = np.lexsort((part, -val), axis=1)
-        idx[s:s + block], sim[s:s + block] = (np.take_along_axis(part, o, 1),
-                                              np.take_along_axis(val, o, 1))
-    return idx, sim
+        return np.zeros((n, 0), np.int64), np.zeros((n, 0), np.float32)
+    return _knn_rows(x, None, k, block, until, part)
 
 
 def _top(a: np.ndarray, b: np.ndarray, k: int, block: int = 1024
@@ -853,62 +893,64 @@ def _digests(x: np.ndarray) -> np.ndarray:
     return np.ascontiguousarray(w @ mix).astype("<u8").view(np.uint8).reshape(-1, 16)
 
 
-def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int
-          ) -> tuple[np.ndarray, np.ndarray]:
-    """_knn's indices and dot products for rows named `keys`. With `memo`, when only a few rows
-    came, went or changed vector since the last call, only those and the rows that lost a
-    neighbour are searched again; every other row merges its old neighbours with the new rows.
-    Ties are by index, as in _knn; a near-tie may order differently from a full search (the dot
-    products come from a different matrix product, equal only to the last bit or so)."""
-    old = memo.get("knn") if memo is not None else None
-    if old is not None and old[2].dtype == np.uint8:  # from MEMO: the rows' digests, not rows
-        # an old row is its key's new row while their digests agree, else NaN (it changed)
-        at = {key: i for i, key in enumerate(keys)}
-        j = np.array([at.get(key, -1) for key in old[1]], np.int64)
-        ok = j >= 0
-        ok[ok] = (old[2][ok] == _digests(x[j[ok]])).all(1)
-        rows = np.full((len(j), x.shape[1]), np.nan, x.dtype)
-        rows[ok] = x[j[ok]]
-        old = memo["knn"] = (old[0], old[1], rows, old[3], old[4])
+def _patch(old: tuple, keys: list[str], x: np.ndarray, dig: np.ndarray, k: int):
+    """`_knn(x, k)` from the table `old` (k, keys, row digests, indices, dot products) of an
+    earlier call, when few rows came, went or changed vector: only those rows and the rows
+    that lost a neighbour are searched again, every other row merges its old neighbours with
+    the changed rows. None when so many changed that a full search is as cheap."""
+    n = len(keys)
+    oi = {key: i for i, key in enumerate(old[1])}
+    com = np.array([oi.get(key, -1) for key in keys], np.int64)
+    same = com >= 0
+    same[same] = (old[2][com[same]] == dig[same]).all(1)
+    fresh = np.flatnonzero(~same)
+    if len(fresh) + len(old[1]) - int(same.sum()) > max(8, n // 50):
+        return None
+    to_new = np.full(len(old[1]), -1, np.int64)
+    to_new[com[same]] = np.flatnonzero(same)
+    oidx = to_new[old[3][com[same]]]  # the kept rows' old neighbours, renumbered
+    lost = (oidx < 0).any(1)
+    rows = np.flatnonzero(same)
+    redo = np.concatenate([fresh, rows[lost]]).astype(np.int64)
+    if len(redo) > max(8, n // 4):
+        return None
+    idx, sim = np.zeros((n, k), np.int64), np.zeros((n, k), np.float32)
+    merge = rows[~lost]
+    if len(merge):
+        ci = np.concatenate([oidx[~lost], np.broadcast_to(fresh, (len(merge), len(fresh)))], 1)
+        cs = np.concatenate([old[4][com[merge]], (x @ x[fresh].T)[merge]], 1)
+        o = np.lexsort((ci, -cs), axis=1)[:, :k]
+        idx[merge], sim[merge] = np.take_along_axis(ci, o, 1), np.take_along_axis(cs, o, 1)
+    if len(redo):
+        idx[redo], sim[redo] = _knn_rows(x, redo, k)
+    return idx, sim
+
+
+def _near(memo: dict | None, keys: list[str], x: np.ndarray, k: int, until=None,
+          part: dict | None = None) -> tuple[np.ndarray, np.ndarray] | None:
+    """_knn's indices and dot products for rows named `keys`. With `memo` (`memo["knn"]`: k,
+    keys, each row's digest, indices, dot products), when only a few rows came, went or changed
+    vector since the last call, only those and the rows that lost a neighbour are searched
+    again (`_patch`); a row is the same while its key and digest are. Ties are by index in both,
+    and a near-tie may order differently from a full search (the dot products come from a
+    different matrix product, equal only to the last bit or so). `until` and `part` as
+    `_knn_rows`: None when a full search ran out of time."""
     n = len(keys)
     k = max(0, min(k, n - 1))
-    fresh = gone = None
-    if old is not None and old[0] == k and old[1] == keys and np.array_equal(old[2], x):
-        return old[3], old[4]  # nothing came, went or moved
-    if old is not None and old[0] == k and old[2].shape[1] == x.shape[1]:
-        okeys, oi = old[1], {key: i for i, key in enumerate(old[1])}
-        com = np.array([oi.get(key, -1) for key in keys], np.int64)
-        same = com >= 0
-        same[same] = (old[2][com[same]] == x[same]).all(1)
-        fresh = np.flatnonzero(~same)
-        kept = set(com[same].tolist())
-        gone = len(okeys) - len(kept)
-        if len(fresh) + gone > max(8, n // 50):  # many changes: a full search is as cheap
-            fresh = None
-    if fresh is None:
-        idx, sim = _knn(x, k)
-    else:
-        idx, sim = np.zeros((n, k), np.int64), np.zeros((n, k), np.float32)
-        to_new = np.full(len(old[1]), -1, np.int64)
-        to_new[com[same]] = np.flatnonzero(same)
-        oidx = to_new[old[3][com[same]]]  # the kept rows' old neighbours, renumbered
-        lost = (oidx < 0).any(1)
-        rows = np.flatnonzero(same)
-        redo = np.concatenate([fresh, rows[lost]]).astype(np.int64)
-        merge = rows[~lost]
-        if len(merge):
-            ci = np.concatenate([oidx[~lost], np.broadcast_to(fresh, (len(merge), len(fresh)))], 1)
-            cs = np.concatenate([old[4][com[merge]], x[merge] @ x[fresh].T], 1)
-            o = np.lexsort((ci, -cs), axis=1)[:, :k]
-            idx[merge], sim[merge] = np.take_along_axis(ci, o, 1), np.take_along_axis(cs, o, 1)
-        for r in redo:  # few: one row against all
-            s = x @ x[r]
-            s[r] = -np.inf
-            o = np.lexsort((np.arange(n), -s))[:k]
-            idx[r], sim[r] = o, s[o]
+    dig = _digests(x) if n else np.zeros((0, 16), np.uint8)
+    old = memo.get("knn") if memo is not None else None
+    got = None
+    if old is not None and old[0] == k and k:
+        if old[1] == keys and np.array_equal(old[2], dig):
+            return old[3], old[4]  # nothing came, went or moved
+        got = _patch(old, keys, x, dig, k)
+    if got is None:
+        got = _knn(x, k, until=until, part=part)
+        if got is None:
+            return None
     if memo is not None:
-        memo["knn"] = (k, list(keys), x.copy(), idx, sim)
-    return idx, sim
+        memo["knn"] = (k, list(keys), dig, *got)
+    return got
 
 
 def _affinity(cent, hasc, links: np.ndarray, pl: np.ndarray, clusters: list[dict]) -> np.ndarray:
@@ -1105,8 +1147,69 @@ def _labels(docs: list[list[str]]) -> list[str]:
     return [", ".join(sorted(b, key=lambda w: (-b[w] * idf[w], w))[:2]) for b in bags]
 
 
+def _bridge_hits(x: np.ndarray, seg: np.ndarray, ends: np.ndarray, d: float):
+    """Every pair of rows (i, j) of `x` in different lobes, i in the earlier one, with a dot
+    product of at least BRIDGE_MIN - d: the later lobes' rows against each lobe's, in blocks."""
+    hits = [(np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.float32))]
+    for a in range(len(seg)):
+        for c in range(seg[a], ends[a], 1024):
+            for s in range(ends[a], len(x), 8192):
+                m = x[s:s + 8192] @ x[c:min(c + 1024, ends[a])].T
+                j, i = np.nonzero(m >= BRIDGE_MIN - d)
+                hits.append((i + c, j + s, m[j, i]))
+    return tuple(np.concatenate(h) for h in zip(*hits, strict=True))
+
+
+def _bridge_hits_kept(memo: dict | None, keys: list[str], lobes: np.ndarray, x: np.ndarray,
+                      lab: np.ndarray, seg: np.ndarray, ends: np.ndarray, d: float):
+    """`_bridge_hits`, from the pairs of the last call (`memo["bhits"]`) when few rows came,
+    went, changed vector or changed lobe: a pair between two rows that stayed is kept, and only
+    the changed rows are searched again, each against every row."""
+    nr = len(keys)
+    dig = _digests(x) if nr else np.zeros((0, 16), np.uint8)
+    old = memo.get("bhits") if memo is not None else None
+    got = None
+    if old is not None:
+        if old[0] == keys:
+            com = np.arange(nr)
+        else:
+            oi = {key: i for i, key in enumerate(old[0])}
+            com = np.array([oi.get(key, -1) for key in keys], np.int64)
+        same = com >= 0
+        same[same] = ((old[1][com[same]] == dig[same]).all(1)
+                      & (old[2][com[same]] == lobes[same]))
+        fresh = np.flatnonzero(~same)
+        if old[0] == keys and not len(fresh):
+            got = old[3:6]  # nothing came, went, changed vector or lobe
+        elif len(fresh) + len(old[0]) - int(same.sum()) <= max(8, nr // 50):
+            to_new = np.full(len(old[0]), -1, np.int64)
+            to_new[com[same]] = np.flatnonzero(same)
+            i, j, v = to_new[old[3]], to_new[old[4]], old[5]
+            ok = (i >= 0) & (j >= 0)
+            i, j, v = i[ok], j[ok], v[ok]
+            i, j = np.where(lab[i] < lab[j], i, j), np.where(lab[i] < lab[j], j, i)  # lobes moved
+            if len(fresh):
+                m = x[fresh] @ x.T
+                r, c = np.nonzero(m >= BRIDGE_MIN - d)
+                keep = (r_ := fresh[r]) != c
+                keep &= lab[r_] != lab[c]
+                r_, c, w = r_[keep], c[keep], m[r, c][keep]
+                lo = np.where(lab[r_] < lab[c], r_, c)
+                hi = np.where(lab[r_] < lab[c], c, r_)
+                _, u = np.unique(lo * nr + hi, return_index=True)  # both ends changed: twice
+                i, j, v = (np.concatenate([i, lo[u]]), np.concatenate([j, hi[u]]),
+                           np.concatenate([v, w[u]]))
+            got = i, j, v
+    if got is None:
+        got = _bridge_hits(x, seg, ends, d)
+    if memo is not None:
+        memo["bhits"] = (list(keys), dig, lobes, *got)
+    return got
+
+
 def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarray, n: int,
-             r10: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+             r10: np.ndarray, memo: dict | None = None, names: list[str] | None = None,
+             lobes: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Each pair of lobes' best page pair by CSLS (2 cos - r10(a) - r10(b), `r10` by page)
     across them that is not a link (`rows`: the pages that may take part, in lobe order), among
     pairs of cosine BRIDGE_MIN or more; the N_BRIDGES best: (a, b, CSLS), best first. A matmul
@@ -1127,14 +1230,8 @@ def _bridges(vec: np.ndarray, rows: np.ndarray, pl: np.ndarray, links: np.ndarra
     # dense 1024-row blocks' own cosines, as before (tests/test_brain_groups.py's _old_bridges)
     d = 4 * x.shape[1] * 2.0 ** -24
     big = 2 * d + 1e-6
-    hits = [(np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.float32))]
-    for a in range(ns):  # the later lobes' rows against each lobe's, in blocks
-        for c in range(seg[a], ends[a], 1024):
-            for s in range(ends[a], nr, 8192):
-                m = x[s:s + 8192] @ x[c:min(c + 1024, ends[a])].T
-                j, i = np.nonzero(m >= BRIDGE_MIN - d)
-                hits.append((i + c, j + s, m[j, i]))
-    i, j, v = (np.concatenate(h) for h in zip(*hits, strict=True))
+    i, j, v = (_bridge_hits(x, seg, ends, d) if names is None else
+               _bridge_hits_kept(memo, names, lobes, x, lab, seg, ends, d))
     keep = ~np.isin(i * max(nr, 1) + j, la * max(nr, 1) + lb)
     i, j, v = i[keep], j[keep], v[keep]
     pair, score = lab[i] * ns + lab[j], 2 * v - rr[i] - rr[j]
@@ -1251,21 +1348,49 @@ def _memo_text(data) -> str:
     return json.dumps(data, separators=(",", ":"))
 
 
+def _knn_json(knn: tuple) -> list:
+    k, keys, dig, idx, sim = knn
+    return [k, keys, _b64(dig, "u1"), _b64(idx, "<u4"), _b64(sim, "<f4")]
+
+
+def _knn_load(data: list, keys: list[str] | None = None) -> tuple:
+    """`memo["knn"]` from its stored form (the older form has no keys: they are `keys`). Shapes
+    and indices are checked: a file is never trusted to be the size it says."""
+    def arr(s, dtype, *shape):
+        return np.frombuffer(base64.b64decode(s), dtype).reshape(*shape).astype(dtype.lstrip("<"))
+    k, *rest = data
+    if len(rest) == 4:
+        keys = rest[0]
+    elif keys is None or len(rest) != 3:
+        raise ValueError("nearest-page table without its keys")
+    dig, idx, sim = rest[-3:]
+    if not isinstance(k, int) or not isinstance(keys, list) or k < 0 or len(set(keys)) != len(keys):
+        raise ValueError("nearest-page table")
+    n = len(keys)
+    out = (k, keys, arr(dig, "u1", n, 16), arr(idx, "<u4", n, k).astype(np.int64),
+           arr(sim, "<f4", n, k))
+    if n and k and (out[3].max() >= n or not np.isfinite(out[4]).all()):
+        raise ValueError("nearest-page table out of range")
+    return out
+
+
 def _write_memo(vault, key: str, memo: dict) -> None:
     """MEMO for the blob stored under `key`: `memo`'s lobe geometry (its mesh is the blob's),
-    each lobe's groups and nearest-page search (its rows' digests; its keys are the blob's
-    embedded pages), and a digest of all that, so a file changed since (a forget's sweep) is not
-    read."""
+    each lobe's groups and nearest-page search (its keys and rows' digests), and a digest of all
+    that, so a file changed since (a forget's sweep) is not read."""
     regions, centre, anchor, normal, area, _, color, vol = memo["geometry"][1]
-    k, _, x, idx, sim = memo["knn"]
     body = {b: [_b64(s, "<f8"), _b64(wt, "<f8")] for b, _, s, wt, _ in regions.values()}
-    text = _memo_text({
+    _put_memo(vault, key, {
         "geometry": [memo["geometry"][0], body,
                      [[r, b, j, _b64(q, "<f8")] for r, (b, j, _, _, q) in regions.items()],
                      *(_b64(a, "<f8") for a in (centre, anchor, normal, area)), color, vol],
         "groups": [[i, d.hex(), None if g is None else _b64(g, "<i8")]
                    for (i, d), g in memo["groups"].items()],
-        "knn": [k, _b64(_digests(x), "u1"), _b64(idx, "<u4"), _b64(sim, "<f4")]})
+        "knn": _knn_json(memo["knn"])})
+
+
+def _put_memo(vault, key: str, data: dict) -> None:
+    text = _memo_text(data)
     try:
         vault.write_text(vault.root / MEMO, f'{{"key":"{key}","sum":"'
                          f'{hashlib.sha256(text.encode()).hexdigest()}","memo":{text}}}')
@@ -1273,35 +1398,118 @@ def _write_memo(vault, key: str, memo: dict) -> None:
         log.warning("brain memo not saved: %s", e)
 
 
-def _read_memo(root, memo: dict) -> None:
-    """MEMO back into `memo` when it was stored with the blob this process read (`memo["blob"]`,
-    `memo["out"]`) and is unchanged since; nothing otherwise."""
+def _read_memo(root, memo: dict, knn_only: bool = False) -> None:
+    """MEMO back into `memo` when it is unchanged since it was written. Its geometry, groups
+    and nearest pages only when it was stored with the blob this process read (`memo["blob"]`,
+    `memo["out"]`); with `knn_only`, just the nearest-page table, which is a function of the
+    vectors alone (every row is checked by its digest when it is used): the first build of a
+    process whose stored blob is stale (a page changed while the app was closed)."""
     def arr(s, dtype, *shape):
         return np.frombuffer(base64.b64decode(s), dtype).reshape(*shape).astype(dtype.lstrip("<"))
     try:
         got = json.loads((root / MEMO).read_text(encoding="utf-8"))
         data = got["memo"]
-        if got["key"] != memo["blob"] or got["sum"] != hashlib.sha256(
-                _memo_text(data).encode()).hexdigest():
+        if got["sum"] != hashlib.sha256(_memo_text(data).encode()).hexdigest():
             return
-        gkey, body, regs, centre, anchor, normal, area, color, vol = data["geometry"]
-        sw = {b: (arr(s, "<f8", -1, 3), arr(w, "<f8", -1)) for b, (s, w) in body.items()}
-        regions = {r: (b, j, *sw[b], arr(q, "<f8", -1, 3)) for r, b, j, q in regs}
-        geometry = (gkey, (regions, *(arr(a, "<f8", -1, 3) for a in (centre, anchor, normal)),
-                           arr(area, "<f8", -1), memo["out"]["mesh"], color, vol))
-        groups = {(i, bytes.fromhex(d)): None if g is None else arr(g, "<i8", -1)
-                  for i, d, g in data["groups"]}
-        nodes = memo["out"]["nodes"]
-        has = np.frombuffer(base64.b64decode(nodes["embedded"]), "u1").astype(bool).tolist()
-        keys = [i for i, h in zip(nodes["ids"], has, strict=True) if h]
-        k, rows, idx, sim = data["knn"]
-        knn = (k, keys, arr(rows, "u1", len(keys), 16), arr(idx, "<u4", len(keys), k)
-               .astype(np.int64), arr(sim, "<f4", len(keys), k))
+        same = not knn_only and got["key"] == memo["blob"]
+        if same:
+            nodes = memo["out"]["nodes"]
+            has = np.frombuffer(base64.b64decode(nodes["embedded"]), "u1").astype(bool).tolist()
+            keys = [i for i, h in zip(nodes["ids"], has, strict=True) if h]
+        elif len(data["knn"]) < 5:
+            return  # the older form needs the blob's ids
+        else:
+            keys = None
+        knn = _knn_load(data["knn"], keys)
+        if same:
+            gkey, body, regs, centre, anchor, normal, area, color, vol = data["geometry"]
+            sw = {b: (arr(s, "<f8", -1, 3), arr(w, "<f8", -1)) for b, (s, w) in body.items()}
+            regions = {r: (b, j, *sw[b], arr(q, "<f8", -1, 3)) for r, b, j, q in regs}
+            geometry = (gkey, (regions, *(arr(a, "<f8", -1, 3) for a in (centre, anchor, normal)),
+                               arr(area, "<f8", -1), memo["out"]["mesh"], color, vol))
+            groups = {(i, bytes.fromhex(d)): None if g is None else arr(g, "<i8", -1)
+                      for i, d, g in data["groups"]}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         if not isinstance(e, FileNotFoundError):
             log.warning("brain memo unreadable, computing it again: %s", e)
         return
-    memo["geometry"], memo["groups"], memo["knn"] = geometry, groups, knn
+    if same:
+        memo["geometry"], memo["groups"] = geometry, groups
+    memo["knn"] = knn
+
+
+def _memo_knn(root) -> tuple | None:
+    """The nearest-page table MEMO holds (new form only), when the file is intact."""
+    try:
+        got = json.loads((root / MEMO).read_text(encoding="utf-8"))
+        data = got["memo"]
+        if got["sum"] == hashlib.sha256(_memo_text(data).encode()).hexdigest() \
+                and len(data["knn"]) == 5:
+            return _knn_load(data["knn"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def _if_current(vault, key, *writes) -> bool:
+    """Run `writes` only while the vector store's stamp is still `key`, checked under the vault
+    lock a forget holds while it deletes vectors and sweeps the caches: a build or a pass that
+    read the vectors before a forget must not write the forgotten page's id back."""
+    with vault.lock():
+        if semantic.stamp(vault.root) != key:
+            return False
+        for w in writes:
+            w()
+    return True
+
+
+_PART: dict = {}  # vault root -> (stamp, rows, the unfinished full search of the last tick)
+
+
+def refresh(root, until: float) -> dict:
+    """The night pass `brain` (R58 T6): bring MEMO's nearest-page table up to the vectors, so
+    the app's next build after a restart patches it instead of searching every page against
+    every page (minutes at 50,000 pages). A few changed pages are patched; a table that is
+    missing or far behind is searched in full, a block of pages at a time, and a tick that runs
+    out of time (`until`, a time.monotonic() deadline) goes on from its finished blocks at the
+    next one. Counts only: `pages`, `left` (1: unfinished), `saved` (1: MEMO rewritten)."""
+    from keepfold.vault import Vault
+
+    key = semantic.stamp(root)
+    if key is None:
+        return {"pages": 0, "left": 0, "saved": 0}
+    from keepfold import dashboard
+
+    vault = Vault(root)
+    shown = dashboard.open_ids(vault, datetime.now(UTC))  # a build's rows: no private, no hidden
+    ids, unit = _heads(root, key)
+    norm = np.linalg.norm(unit, axis=1)
+    ok = np.isfinite(norm) & (norm > 0) & np.array([str(i) in shown for i in ids], bool)
+    unit[ok] /= norm[ok, None]
+    keys, x = [str(i) for i, g in zip(ids, ok.tolist(), strict=True) if g], unit[ok]
+    old = _memo_knn(root)
+    memo = {"knn": old} if old is not None else {}
+    k = max(N_NEAR, CSLS_K)
+    sig = (key, len(keys))
+    held = _PART.get(str(root))
+    part = held[1] if held and held[0] == sig else {}
+    got = _near(memo, keys, x, k, until, part)
+    if got is None:
+        _PART[str(root)] = (sig, part)
+        return {"pages": len(keys), "left": 1, "saved": 0}
+    _PART.pop(str(root), None)
+    new, wrote = memo["knn"], False
+    if new is not old:
+        try:
+            data = json.loads((root / MEMO).read_text(encoding="utf-8"))
+            tag, body = data["key"], data["memo"]
+            if data["sum"] != hashlib.sha256(_memo_text(body).encode()).hexdigest():
+                raise ValueError("changed")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            tag, body = "", {}
+        wrote = _if_current(vault, key,
+                            lambda: _put_memo(vault, tag, {**body, "knn": _knn_json(new)}))
+    return {"pages": len(keys), "left": 0, "saved": int(wrote)}
 
 
 def _now() -> str:
@@ -1508,6 +1716,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
                 return got
     if memo is not None and memo.pop("restore", False):
         _read_memo(root, memo)
+    elif memo is not None and "knn" not in memo:  # a stale blob's table still serves
+        _read_memo(root, memo, knn_only=True)
     ids = [p["id"] for p in pages]
     at = {i: k for k, i in enumerate(ids)}
     lid = [c["id"] for c in clusters]
@@ -1739,7 +1949,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     key = (stamp, [ids[r] for r in rows], pl[rows].tobytes(), links.tobytes(), r10.tobytes())
     hit = memo.get("bridges") if memo is not None else None
     if not stamp or hit is None or hit[0] != key:
-        hit = (key, _bridges(vec, rows, pl, links, n, r10))
+        hit = (key, _bridges(vec, rows, pl, links, n, r10, memo, [ids[r] for r in rows],
+                             np.array([lid[k] for k in pl[rows]])))
         if memo is not None:
             memo["bridges"] = hit
     ba, bb, bs = hit[1]
@@ -1927,9 +2138,9 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     if inputs is not None:  # the layout as it is now on disk: this build may have written it
         memo["inputs"], memo["out"] = (*inputs[:4], _stamp(root / LAYOUT)), out
         key = _blob_key(memo["inputs"], pages)
-        if memo.get("blob") != key:
-            _write_blob(vault, key, out, st["added"])
-            _write_memo(vault, key, memo)
+        if memo.get("blob") != key and _if_current(
+                vault, inputs[3], lambda: _write_blob(vault, key, out, st["added"]),
+                lambda: _write_memo(vault, key, memo)):
             memo["blob"] = key
     return out
 

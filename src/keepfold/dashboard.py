@@ -293,6 +293,38 @@ def home_layout(cfg: dict | None = None) -> list[str] | None:
     return v if ok else None
 
 
+def _closed(vault: Vault, catalog: Catalog, notes: dict, mstates) -> tuple[set, set]:
+    """(private ids, hidden ids): the pages no view shows."""
+    private = {n.id for ns in notes.values() for n in ns if is_private(n)}
+    hidden = planner.hidden(vault, catalog, private)
+    private |= planner.hidden_mistakes(mstates, hidden)  # OQ-22: mistakes about private subjects
+    return private, hidden
+
+
+def _open_notes(flat: list, hidden: set) -> dict:
+    """The notes the reader view and the brain show, by id (an id clash keeps the first kind, as
+    wikilinks do)."""
+    keep = {}
+    for n in flat:
+        if n.id not in hidden and not is_private(n):
+            keep.setdefault(n.id, n)
+    return keep
+
+
+def open_ids(vault: Vault, now: datetime) -> set[str]:
+    """The ids of the pages `build_data` puts in its `pages` (so in the brain): what the night
+    pass `brain` searches, so its table and a build's have the same rows."""
+    catalog = Catalog.load(vault)
+    day = local_day(now)
+    events = list(EventLog(vault).iter_events())
+    with _snapshot_parses(vault):
+        notes = {k: list(vault.iter_notes(k)) for k in Vault.KIND_DIRS}
+    pc = levels.problem_concepts(vault)
+    _, mstates = levels.fold(events, day, pc, planner.exam_concepts(vault, catalog, day))
+    _, hidden = _closed(vault, catalog, notes, mstates)
+    return set(_open_notes([n for ns in notes.values() for n in ns], hidden))
+
+
 def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
                auto_relayout: bool = True, memo: dict | None = None) -> dict:
     """The dashboard blob; private notes never enter it.
@@ -312,9 +344,7 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
     exam = planner.exam_concepts(vault, catalog, day)
     states, mstates = _once(memo, "fold", (gen, day, pc, exam),
                             lambda: levels.fold(events, day, pc, exam))
-    private = {n.id for ns in notes.values() for n in ns if is_private(n)}
-    hidden = planner.hidden(vault, catalog, private)
-    private |= planner.hidden_mistakes(mstates, hidden)  # OQ-22: mistakes about private subjects
+    private, hidden = _closed(vault, catalog, notes, mstates)
     entries = [e for e in catalog.entries.values() if e.id not in hidden]
     concepts = [e for e in entries if e.kind == "concept"]
     visible = {e.id for e in concepts}
@@ -856,10 +886,7 @@ def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
     if (hit and hit[1] == catalog.entries and hit[2] == hidden and hit[4] == aside
             and len(hit[0]) == len(flat) and all(map(operator.is_, hit[0], flat, strict=True))):
         return hit[3]
-    keep = {}
-    for n in flat:
-        if n.id not in hidden and not is_private(n):
-            keep.setdefault(n.id, n)  # an id clash keeps the first kind, as wikilinks do
+    keep = _open_notes(flat, hidden)
     old = memo.get("rows", {}) if memo is not None else {}
     got = {}
     for i, n in keep.items():

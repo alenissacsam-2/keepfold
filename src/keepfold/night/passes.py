@@ -69,3 +69,11 @@ def _edges(app, until):
 
 
 register("edges", _edges, "Link history")  # R60 G4: the typed edges' history as events
+
+
+def _brain(app, until):
+    from keepfold import brainmap  # heavy imports: only when a tick runs
+    return brainmap.refresh(app.root, until)
+
+
+register("brain", _brain, "Brain map")  # R58 T6: the brain's nearest-page table, kept current
