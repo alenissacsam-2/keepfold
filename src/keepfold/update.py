@@ -374,6 +374,61 @@ def launch(exe: Path, app_pid: int, install: Path | None = None) -> None:
                      env={**proxy_env(), "PYINSTALLER_RESET_ENVIRONMENT": "1"})
 
 
+STAMP = "previous.json"
+
+
+def previous_dir() -> Path:
+    return Path.home() / ".keepfold" / "previous"
+
+
+def _put(dest: Path, write) -> None:
+    """Make `dest` whole or not at all: write a temp file beside it, then os.replace."""
+    tmp = dest.with_name(dest.name + ".tmp")
+    try:
+        write(tmp)
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def keep_previous(install: Path | None, backup: Path | None) -> None:
+    """Windows, before an update installs: keep this install's KeepfoldSetup.exe (setup_app copies
+    itself there) as the one go-back copy in ~/.keepfold/previous, with a stamp naming its version,
+    its checksum and the backup made before the update (`backup`, None when there was none). A
+    copy that cannot be made only costs the go-back; the update goes on."""
+    d = previous_dir()
+    try:
+        exe = d / EXE
+        d.mkdir(parents=True, exist_ok=True)
+        _put(exe, lambda t: shutil.copy2(install / EXE, t))
+        stamp = {"version": current(), "sha256": _sha256(exe), "backup": str(backup) if backup
+                 else None}
+        _put(d / STAMP, lambda t: t.write_text(json.dumps(stamp), encoding="utf-8"))
+    except (OSError, TypeError):  # TypeError: no install folder (a dev install)
+        (d / STAMP).unlink(missing_ok=True)
+
+
+def go_back(app_pid: int | None = None) -> dict:
+    """Reinstall the copy `keep_previous` kept: start its installer (as `launch` does; the caller
+    then quits the app). {"launched", "version", "backup", "note"}; the note says the notes a
+    newer version changed open read-only until the pre-update backup is restored."""
+    exe = previous_dir() / EXE
+    try:
+        stamp = json.loads((previous_dir() / STAMP).read_text(encoding="utf-8"))
+        ok = _sha256(exe) == stamp["sha256"]
+    except (OSError, ValueError, KeyError, TypeError):
+        ok = False
+    if not ok:
+        raise UpdateError("No earlier version of Keepfold is kept on this computer (or its copy "
+                          "is damaged); nothing was changed.")
+    launch(exe, app_pid or os.getpid(), install_dir())
+    bk = stamp.get("backup")
+    note = ("Notes changed by the newer version open read-only until you restore the backup made "
+            f"before the update: {bk}." if bk else "No backup was made before the update. Notes "
+            "changed by the newer version open read-only until you restore an older backup.")
+    return {"launched": True, "version": stamp.get("version"), "backup": bk, "note": note}
+
+
 # ---- Mac and Linux: Update now swaps in the new version (port DESIGN.md 5.1, 5.2) ------------
 
 LAUNCHER = Path("/usr/bin/keepfold-app")  # the .deb's: runs the newest copy (tests replace this)

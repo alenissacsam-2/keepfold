@@ -3727,3 +3727,18 @@ def test_uninstall_steps_failure_is_reported(app, uninstall, monkeypatch):
     monkeypatch.setattr(cli, "uninstall_steps", lambda say: True)
     call(app, "POST", "/api/app/uninstall", {})
     assert wait_job(app)["result"]["steps_failed"] is True
+
+
+def test_update_back_reinstalls_the_kept_copy_and_quits(app, github, monkeypatch, tmp_path):
+    from keepfold import update
+    code, js, _, _ = call(app, "POST", "/api/update/back", {})  # nothing kept yet
+    assert code == 400 and "No earlier version" in js["error"] and github == []
+    inst = tmp_path / "Keepfold"
+    inst.mkdir()
+    (inst / update.EXE).write_bytes(b"MZ old")
+    monkeypatch.setattr(update, "install_dir", lambda: inst)
+    update.keep_previous(inst, tmp_path / "bk.zip")
+    code, js, _, _ = call(app, "POST", "/api/update/back", {})
+    assert code == 200 and js["launched"] is True and js["backup"] == str(tmp_path / "bk.zip")
+    assert github == [(update.previous_dir() / update.EXE, os.getpid(), inst)]
+    assert app.stop.wait(5)
