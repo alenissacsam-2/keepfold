@@ -229,6 +229,10 @@ keepfold sample remove
 
 **Context packs.** For web chats with no MCP (ChatGPT, Gemini), **Connect AI apps → Context packs** shows **General**, **Coding** and **Writing**, and the role packs **Interview** (career and communication), **Research** (learning, projects and communication) and **Review** (coding and communication): your pinned core first, then that pack's preference and personality lines, at 1,500 or 5,000 characters (a switch above each pack), with a **Copy** button (if copying is blocked, the text is selected for Ctrl+C). After you copy a pack, it shows "Changed since your last copy" once its text changes (you edited me/core.md, say), so you know to paste it again. Only lines you wrote or approved go in; never a private page or a line naming a private subject. `keepfold pack general|coding|writing|interview|research|review --chars 1500|5000` prints the same text (1,500 by default).
 
+### Many AI apps at once
+
+If you start many MCP clients (several chat windows, an editor, a terminal agent and the app, say), you do not need to set anything. They all share one brain per notes folder, so the notes load once and each new client starts in a fraction of a second. To make every client run its own copy instead, set `KEEPFOLD_NO_BRAIN=1` in that client's environment. `keepfold brain` runs the brain by hand; see [GUIDE.md](GUIDE.md#4-terminal-commands-worth-knowing).
+
 ## 6. Claude Code
 
 [CONNECT.md](CONNECT.md#claude-code-in-a-terminal) walks through Claude Code in a terminal and in the Claude desktop app's Code tab: what to install first, what Keepfold writes, how to check it works and what to do when it doesn't. From a source checkout, if the setup did not install the plugin for you, type `/plugin marketplace add <your Keepfold-app folder>` and then `/plugin install keepfold@keepfold` in Claude Code, and restart it.
@@ -301,6 +305,12 @@ keepfold doctor
 | Doctor warns about cloud sync | Move the vault out of OneDrive, Dropbox, Google Drive or iCloud. Sync can break Keepfold's file lock and copies private pages off your machine |
 | `git push` is refused | On purpose: the vault's pre-push hook keeps it local |
 | A day ends late | Keepfold starts a new day at 04:00 in your computer's time zone |
+| The app does not open | Read `app.log` in `%USERPROFILE%\.keepfold\logs\` on Windows, or `~/.keepfold/logs/` elsewhere. A failed start also names that file in a message box. The login receiver writes `receiver.log` in the same folder |
+| "These notes were changed by a newer Keepfold" (read-only) | Another Keepfold version wrote these notes. This one can read them but will not change them. Update Keepfold (section 11), then open the app again |
+| "The vault is busy; try again in a moment." | Another Keepfold process holds the vault's lock. Wait a minute and retry. If it stays busy, close other Keepfold windows and run `keepfold doctor` |
+| "The upgrade stopped at ..." after an update | Nothing was lost. If Keepfold made a backup zip first, its name is in the message (backups are in `~/.keepfold/backups/` unless you set `backup.folder`). Keepfold tries again the next time it opens these notes. Run `keepfold doctor` for the details |
+| Search seems stale or finds nothing new | Run `keepfold index rebuild`. Your pages are not touched; only the search index is built again |
+| My AI app lost Keepfold after an update | Run `keepfold setup`. It is safe to rerun; it adds Keepfold back to the Claude desktop app and Claude Code. Then restart that app. For other apps, `keepfold setup --print-mcp-config` prints the entry |
 
 ## 11. Updating and uninstalling
 

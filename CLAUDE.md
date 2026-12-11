@@ -30,7 +30,7 @@
 
 ## Docs
 - User guide: `docs/GUIDE.md`
-- Install: `docs/INSTALL.md`; setup details: `docs/SETUP.md`
+- Install and setup: `docs/INSTALL.md`
 - Privacy: `docs/PRIVACY.md`
 - Tool schemas: `docs/tools.md`
 - Navigation: `filemap.md`
