@@ -229,3 +229,38 @@ event's concept (`follow`, `concept_of`, `linked`): 238k calls and 9.6 million `
 in a 20k rebuild under the profiler, and the dashboard runs it for the fold, the cut fold and again for the mirror and
 the evidence. Lint's floor is the mention regex (a trie over every concept title, run over every
 page's text) at about a quarter of it.
+
+### The mention scan at 50k (R58 T8f)
+
+`lint._mention_scanner` replaces `mention[0].findall(...)`: the page text is lowercased once and
+matched by the same trie **without** `re.IGNORECASE`. The flag is what made the scan slow: with
+it sre cannot skip positions by a first-character set, so the regex ran at every position
+(`findall` over a 20k vault's text: 7.1 s with the flag, 3.3 s lowercased; both measured in one
+process on the same bodies). A word-token scan (a dict of casefolded titles by word n-gram) was
+tried first and dropped: `re.findall(r"\w+")` over the same text costs 2.7 s, as much as the
+regex it would replace. Two more cuts: the link strip and the wikilink scan (`_out_edges`) are
+skipped for a body with no `[[`.
+
+The scan is exact, not approximate. sre's ignore-case match of a literal is `lower(text char)
+== lower(title char)`, except for the case partners in `re._casefix._EXTRA_CASES` (dotless i,
+long s, Greek variants, old Cyrillic forms, ...). So the scanner sends a text to the
+old regex when it holds a partner of any character of any title, when `.lower()` changes its
+length (U+0130), or when a title holds sigma (contextual lowering); and for the whole run when
+`re._casefix` is missing or a title character is not a `.lower()` fixed point.
+`tests/test_lint_mentions.py` (hypothesis, 1,000 generated cases of Unicode letters, partners,
+Indic marks, digits, `_`, `-`, `'`, prefix titles, repeated and adjacent mentions, stripped links)
+gives the same keys and matched text as the old regex; one test checks the Unicode facts over all
+1.1 million code points. With the fallback removed the test fails (`ab ı` vs `ab i`).
+
+`lint_report`, a fresh process each, the store built, the box shared (CPU in brackets; wall of a
+busy box varies by 10 s, CPU is the steadier number), the best of two:
+
+| step | 20k before | 20k after | 50k before | 50k after |
+|---|---|---|---|---|
+| `lint_report` | 18.5 (15.9) | 17.1 (14.1) | 52.8 (40.4) | 41.2 (36.2) |
+
+Same findings (the report's hash is equal at both sizes). 36 s of CPU at 50k against the plan's
+30 s: **not met**, about 10 % off. What is left at 20k under the profiler: the scan 4.9 s, the
+wikilink scan (`relink.TOKEN_RE`, not in lint.py) 2.6 s, `page_rows` 1.4 s, building the
+report's 350,000 findings 1 s. The scan's floor is 100 ns a character: 32 million characters of
+page text. The gates stay (lint 60 s, night lint 65 s): the 50k wall on this box ranged 41 to 81 s.

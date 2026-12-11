@@ -130,7 +130,8 @@ def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
     fm = {t for k in EDGE_KEYS if k in fields for t in _edge_targets(fields[k])}
     # [[people/x]] (the people hub's form) is the person note x
     # TOKEN_RE skips fenced blocks and inline code, as Obsidian does
-    raw = (_tgt(m["t"]) for m in TOKEN_RE.finditer(body) if m["t"] is not None)
+    raw = (_tgt(m["t"]) for m in TOKEN_RE.finditer(body if "[[" in body else "")
+           if m["t"] is not None)  # no `[[`: no link token to scan for
     return fm, {t.removeprefix(PREFIX) for t in raw if t}
 
 
@@ -182,6 +183,7 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
                 inbound[t] += 1
 
     mention = _mention_re(notes, merged)
+    scan = _mention_scanner(mention) if mention else None
     from keepfold import lesson_health
     used = lesson_health.health(EventLog(vault).iter_events())  # R82 L4: last use of a playbook
     people = [t for n in notes if n.kind == "person" and not is_private(n)
@@ -229,12 +231,12 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             if t in merged:
                 add("merged_related", n.id, f"related points at [[{t}]], which was merged")
         if mention and n.kind not in NOT_ORPHANS and not imported:
-            found = {m.lower(): m for m in mention[0].findall(_ANY_LINK_RE.sub(" ", n.body))}
-            for low, text in sorted(found.items()):
+            text = _ANY_LINK_RE.sub(" ", n.body) if "[[" in n.body else n.body
+            for low, (a, b) in sorted(scan(text).items()):
                 cid = mention[1].get(low)  # None if case folding differs from lower()
                 if cid and cid != n.id and cid not in fm and cid not in body:
-                    add("unlinked_mention", n.id, lambda text=text, cid=cid: (
-                        f"mentions '{plain(text, 60)}' without [[{cid}]]"))
+                    add("unlinked_mention", n.id, lambda t=text[a:b], cid=cid: (
+                        f"mentions '{plain(t, 60)}' without [[{cid}]]"))
 
     from keepfold import claims  # claims -> reflect -> lint: a top-level import is circular
 
@@ -337,6 +339,38 @@ def _mention_re(notes, merged: set[str]):
     if not titles:
         return None
     return re.compile(rf"(?<!\w)(?:{_trie_alt(titles)})(?!\w)", re.IGNORECASE), titles
+
+
+def _mention_scanner(mention):
+    """text -> {lowercased match: (start, end)} of its last occurrence: what
+    `{m.lower(): m for m in rx.findall(text)}` gives for `mention = _mention_re(...)` (the
+    matched text is `text[start:end]`), from a faster scan. The text is lowercased once and
+    matched by the same trie without IGNORECASE (the flag turns off sre's skip over characters
+    that cannot start a match; this runs twice as fast). The two agree unless a text character
+    is a case partner of a title character that `.lower()` does not fold to it (sre's
+    `_EXTRA_CASES`: dotless i, long s, Greek variants) or the lowering changes the length
+    ('İ'): such a text goes to the regex."""
+    rx, titles = mention
+
+    def slow(text):
+        return {m[0].lower(): m.span() for m in rx.finditer(text)}
+    try:
+        from re._casefix import _EXTRA_CASES as partners
+    except ImportError:  # not CPython's re: the partners are unknown
+        return slow
+    chars = set("".join(titles))
+    if any(c.lower() != c for c in chars) or chars & {"σ", "ς"}:
+        return slow  # a title character `.lower()` would change; sigma's lowering is contextual
+    bad = {chr(q) for c in chars for q in partners.get(ord(c), ())}
+    bad_rx = re.compile("[" + "".join(map(re.escape, sorted(bad))) + "]") if bad else None
+    fast = re.compile(rf"(?<!\w)(?:{_trie_alt(titles)})(?!\w)")
+
+    def scan(text):
+        low = text.lower()
+        if len(low) != len(text) or (bad_rx and bad_rx.search(low)):
+            return slow(text)
+        return {m[0]: m.span() for m in fast.finditer(low)}
+    return scan
 
 
 def _trie_alt(words) -> str:
