@@ -529,10 +529,12 @@ def next_question(vault, catalog, states, day: str, events: list[dict] | None = 
     student edition."""
     if flags.edition() != "student":
         return None
-    asked, hide = last_questions(vault, events), hidden(vault, catalog)
+    asked = last_questions(vault, events)
     rows = [(not st.confident_miss, str(st.next_due or "")[:10], c) for c, st in states.items()
-            if c in asked and c not in hide and c in catalog.entries
-            and (st.confident_miss or is_due(st, day))]
+            if c in asked and c in catalog.entries and (st.confident_miss or is_due(st, day))]
+    if rows:  # `hidden` walks the vault: only when a question is a candidate
+        hide = hidden(vault, catalog)
+        rows = [r for r in rows if r[2] not in hide]
     if not rows:
         return None
     plain, due, c = min(rows)

@@ -1081,6 +1081,17 @@ def _factors(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
     return f
 
 
+def _plain(index: Index, id: str, seen: dict[str, bool]) -> bool:
+    """A page `_factors` gives nothing on its own: no chat, no STALE status, not a journal (its
+    recency). Kept in `seen` (`Index.memo`: one entry per page until a page changes), so a broad
+    query that weighs thousands of keyword hits reads each page once."""
+    if (p := seen.get(id)) is None:
+        n = index._notes[id]
+        p = seen[id] = n["kind"] != "journal" and not _chat_page(index, id, n) and (
+            n["kind"], str(n["fields"].get("status"))) not in STALE
+    return p
+
+
 def _weight(index: Index, id: str, chats: bool, quiet: dict[str, float] | None,
             current: bool = False, older: frozenset[str] = frozenset()) -> float:
     """The product of the page's `_factors`; 0 drops it."""
@@ -1979,7 +1990,9 @@ def _phonetic(index: Index, query: str) -> dict[str, float]:
 def _scaled(index: Index, terms: list[str]) -> dict[str, float]:
     if not terms:
         return {}
-    return _top_one({i: -b for i, b in index.fts_scores(f"({' OR '.join(terms)})")})
+    got = index.fts_scores(f"({' OR '.join(terms)})")
+    top = max((-b for _, b in got), default=0.0)  # _top_one, in one pass
+    return {i: -b / top for i, b in got} if top > 0 else {}
 
 
 def _top_one(s: dict[str, float]) -> dict[str, float]:
@@ -2165,6 +2178,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     ph_cover: dict[str, float] = {}
     at: dict[str, int] = {}  # page -> start of its best chunk (explain only; `at_of` otherwise)
     use_cos = embed is not None and bool((query or "").strip()) and cosine_counts(query, embed)
+    shown = index.memo("shown_ids", lambda: frozenset(index._notes))  # one membership test per page
     unread: set[str] = set()  # keyword hits the background fill has not embedded yet
     full = explain is not None or fuse == "rrf"  # both read every page's cosine
     rowof: dict[str, int] = {}
@@ -2193,10 +2207,12 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
     own = _own_pages(index, query)  # the user's own line that answers the question leads
     now, older = is_current(query), older_versions(index)
     weights: dict[str, float] = {}
+    plain = index.memo("weigh_plain", dict)  # id -> no page-borne factor (per generation)
 
     def weigh(i: str) -> float:
         if i not in weights:
-            weights[i] = _weight(index, i, chats, quiet, now, older)
+            weights[i] = 1.0 if not now and i not in older and (quiet or {}).get(i) is None \
+                and _plain(index, i, plain) else _weight(index, i, chats, quiet, now, older)
         return weights[i]
 
     def rc(i: str) -> float:  # a page's cosine, 0 for one with no vector
@@ -2230,7 +2246,7 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
                   if i in cos or i in unread or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
         score = {i: kw.get(i, 0.0) + W_PHON * ph.get(i, 0.0) if i in unread
                  else w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
-                 for i in set(cos) | set(kw) | set(ph) if i in index._notes}
+                 for i in set(cos) | set(kw) | set(ph) if i in shown}
         if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
             score = dict.fromkeys(score, 0.0)
             for d in (cos, kw, ph):
@@ -2264,7 +2280,8 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
         return "keyword" if w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0) \
             > w_cos * cos.get(i, 0.0) else "similar"
 
-    ranked = sorted((i for i in score if score[i] > 0), key=lambda i: (-score[i], i))[:limit]
+    ranked = heapq.nsmallest(limit, (i for i in score if score[i] > 0),  # sorted()[:limit], faster
+                             key=lambda i: (-score[i], i))
     n_linked = min(max(1, limit // 4), limit - 1) if hops else 0
     kept, spare = ranked[:limit - n_linked], ranked[limit - n_linked:]
     hits = {i: (score[i], match(i), None) for i in kept}

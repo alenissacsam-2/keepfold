@@ -508,7 +508,7 @@ OWNER_EDIT_SLACK = 2
 
 def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: set[str],
               scopes, evs: list[dict], client: str | None = None,
-              health: dict | None = None) -> list[tuple[str, str]]:
+              health: dict | None = None, pool=None) -> list[tuple[str, str]]:
     """G4: [(id, "- [[id]] title: summary")] of the playbooks (`note` pages tagged
     `playbook`) the prompt matches, best first: recall `hits`, then by the content words
     (pref_rows' terms) their title and summary share. `notes` ({id: {kind, title, fields}},
@@ -520,11 +520,13 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
     by lesson_health.rank (a net-negative one last, never dropped; else the page's `## Cue`
     match, then the net helped, then the last use) and a line with outcomes ends in
     lesson_health.suffix for `client`. `health`: lesson_health.health(evs), when the caller
-    holds it memoized; a page's outcomes count the same whoever logged them."""
+    holds it memoized; a page's outcomes count the same whoever logged them. `pool`: the ids
+    of every playbook page (`playbook_ids`), when the caller keeps them per generation; None reads
+    every page of `notes`."""
     want = terms(prompt)
     rank = {h["id"]: n for n, h in enumerate(hits) if h.get("match") != "linked"}
     found = []
-    for i, n in notes.items():
+    for i, n in (notes.items() if pool is None else ((i, n) for i in pool if (n := notes.get(i)))):
         f, tags = n["fields"], n["fields"].get("tags")
         if (n["kind"] != "note" or i in mute or PLAYBOOK_TAG not in (
                 tags if isinstance(tags, list) else [tags])):
@@ -558,6 +560,12 @@ def playbooks(vault: Vault, prompt: str, hits: list[dict], notes: dict, mute: se
              + (f": {origin.neutral(summary)}" if summary else "")
              + lesson_health.suffix(health.get(i), client))
             for i, _, _, _, title, summary in found]
+
+
+def playbook_ids(notes) -> list[str]:
+    """The ids of the pages `playbooks` can serve: a `note` tagged `playbook`."""
+    return [i for i, n in notes.items() if n["kind"] == "note" and PLAYBOOK_TAG in (
+        t if isinstance(t := n["fields"].get("tags"), list) else [t])]
 
 
 def withheld_playbooks(vault: Vault, ids: set[str], evs: list[dict]) -> set[str]:
