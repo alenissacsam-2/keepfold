@@ -2,7 +2,9 @@
 
 from .base import Adapter
 from .basic_memory import BasicMemoryAdapter
+from .graphiti import GraphitiAdapter
 from .keepfold import KeepfoldAdapter, KeepfoldToolsAdapter
+from .mem0_oss import Mem0Adapter
 from .mempalace import MemPalaceAdapter
 
 ADAPTERS: dict[str, type[Adapter]] = {
@@ -10,6 +12,8 @@ ADAPTERS: dict[str, type[Adapter]] = {
     "keepfold-tools": KeepfoldToolsAdapter,
     "mempalace": MemPalaceAdapter,
     "basic-memory": BasicMemoryAdapter,
+    "mem0": Mem0Adapter,
+    "graphiti": GraphitiAdapter,
 }
 
 
@@ -26,8 +30,10 @@ __all__ = [
     "ADAPTERS",
     "Adapter",
     "BasicMemoryAdapter",
+    "GraphitiAdapter",
     "KeepfoldAdapter",
     "KeepfoldToolsAdapter",
+    "Mem0Adapter",
     "MemPalaceAdapter",
     "make_adapter",
 ]
