@@ -24,7 +24,7 @@ def note(tmp_path: Path, text: str | bytes, name: str = "n.md") -> tuple[list[Re
     return run(tmp_path)
 
 
-@pytest.mark.parametrize("case", ["folder", "single.md"])
+@pytest.mark.parametrize("case", ["folder", "single.md", "real_vault"])
 def test_golden(case: str) -> None:
     recs, _ = run(FIX / case)
     golden = FIX / (case.removesuffix(".md") + ".records.jsonl")
@@ -34,6 +34,14 @@ def test_golden(case: str) -> None:
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
+
+
+def test_claim_path_is_the_note_not_a_relation_kind() -> None:
+    # bug found by the real basic-memory export: a loop variable leaked into extra.path
+    recs, _ = run(FIX / "real_vault")
+    paths = {r.extra["path"] for r in recs if r.kind == "claim"}
+    assert paths == {"decisions/Use SQLite.md", "orgs/Example Labs.md", "people/Asha Rao.md",
+                     "people/Ravi Menon.md"}
 
 
 def test_vault_report() -> None:

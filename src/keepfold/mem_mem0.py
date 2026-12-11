@@ -123,13 +123,16 @@ def _unit(m: dict[str, Any], pos: int, hist: dict[str, list[Any]], by_id: dict[s
     updates = [(i, r) for i, r in enumerate(rows, 1)
                if str(r.get("event")).strip().upper() == "UPDATE"
                and isinstance(r.get("old_memory"), str) and r["old_memory"].strip()]
-    updates.sort(key=lambda ir: (ir[1]["created_at"] if isinstance(ir[1].get("created_at"), str)
-                                 else "", ir[0]))
+    def when(r: dict[str, Any]) -> Any:
+        # real history rows keep the memory's own created_at; the change time is updated_at
+        return r.get("updated_at") if r.get("updated_at") is not None else r.get("created_at")
+
+    updates.sort(key=lambda ir: (when(ir[1]) if isinstance(when(ir[1]), str) else "", ir[0]))
     for i, r in updates:
         rec = dict(base, source_id=f"{mid}@h{_sid(r.get('id')) or i}", text=r["old_memory"],
                    status="past", note="mem0 history row")
-        if r.get("created_at") is not None:
-            rec["valid_to"] = r["created_at"]
+        if when(r) is not None:
+            rec["valid_to"] = when(r)
         if mid:
             out.append((pos, rec))
 
