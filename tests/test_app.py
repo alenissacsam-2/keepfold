@@ -39,7 +39,7 @@ def _free_port() -> int:
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
     """Record what would run; nothing real starts, opens or answers."""
-    from keepfold import localllm
+    from keepfold import fde, localllm
 
     calls: list = []
 
@@ -61,6 +61,11 @@ def fakes(monkeypatch):
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
     monkeypatch.setattr(server, "PORT", 0)  # never the owner's app port
+    # the doctor's disk-encryption probe (Copy details runs the doctor) starts PowerShell, which
+    # makes its own AppData folders in the temp home; `runner` binds fde.run at definition time
+    real_fde = fde.status
+    monkeypatch.setattr(fde, "status", lambda path, **k: real_fde(
+        path, **{**k, "runner": lambda args, timeout=20: (1, "faked")}))
     return calls
 
 
