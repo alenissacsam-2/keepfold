@@ -264,3 +264,54 @@ Same findings (the report's hash is equal at both sizes). 36 s of CPU at 50k aga
 wikilink scan (`relink.TOKEN_RE`, not in lint.py) 2.6 s, `page_rows` 1.4 s, building the
 report's 350,000 findings 1 s. The scan's floor is 100 ns a character: 32 million characters of
 page text. The gates stay (lint 60 s, night lint 65 s): the 50k wall on this box ranged 41 to 81 s.
+
+### The dashboard rebuild's repeated passes (R58 T8e)
+
+A rebuild resolved the event log once per pass: `levels.fold` for today, `levels.fold` again to
+the cut day for the "before" board, `levels._items` for the evidence, the confidence mirror,
+`planner.today`, `last_active` and `calibrated`. Each ran `placed` (a sort), the remap map and
+`_Items.item` (`follow`, `concept_of`, `linked`) over every event: 238k `item` calls for a 20k
+vault's 40k events. Now `dashboard.build_data` opens `levels.sharing()`, and inside it:
+
+- `levels._stream` resolves the log once: the placed events, each one's `_Item` and the
+  `_Items` state. `_items` and `fold` read it while the events are the same objects (a list
+  copy and an `is` check per event, not equality) and the problem concepts equal; any other
+  call resolves its own events and leaves the shared stream alone.
+- The "before" board needs only the mistakes as of the cut day (`levels.mistakes_as_of`), and
+  those are a fold of the items alone. When the items of the events up to the cut day are the
+  first ones of the whole log's (the events are a prefix of the placed list, the remap map and
+  the asks their grades name are the same: a later void, remap, regrade or ask, or a clock
+  that put a day out of order, fails the check) they come from the shared stream; else that
+  slice is resolved by itself. No FSRS pass, no second `result`.
+- `planner.hidden` walks the vault once (three calls in a rebuild).
+
+`_row` took each page's `mtime` with a `stat`; a folder's listing now gives them all
+(`dashboard._mtime`, one `scandir` per folder, the page's own `stat` when the listing lacks
+it). `_Items.follow` returns at once for an object no remap names.
+
+Equivalence: `tests/test_dashboard_fold_reuse.py` (hypothesis over `foldgen.histories`: voids,
+regrades, remap chains and cycles, problem links, skewed clocks) gives the shared items, the
+fold, a fold of a filtered copy or a generator, and the cut-day mistakes (inside and outside a
+block, from the stream and from the slice) equal to the old code copied into
+`test_levels_resume.py` (`old_items`, `old_fold`), by hand the cases that must not read the
+stream, and a dashboard built both ways equal. On the 20k and 50k vaults below the blob (every
+key but the shipped help text, which the old source tree lacked) hashes the same before and
+after (sha256 over the sorted JSON, 20k: 46,127,748 bytes, 50k: 114,393,476).
+
+Wall seconds (CPU in brackets), a fresh process each, `build` + `render_html`, the store built,
+the layout stored, a box other builders kept at full load (the old column is `c0c78128`'s
+source on the same vault, runs interleaved):
+
+| vault | before | after |
+|---|---|---|
+| 20k pages (40k events) | 26.5 (23.2), 21.0 (20.3), 23.0 (22.2) | 16.6 (16.0), 16.9 (16.3), 16.5 (15.9) |
+| 50k pages (100k events) | 57.2 (54.9), 55.6 (53.9), 57.4 (55.4) | 40.1 (38.6), 41.0 (39.6) |
+
+Under cProfile, a 20k rebuild: `levels._Items.item` 238k calls (T8d) to 40k; the `levels.fold`
+pair 12.6 s (T8d) to 5.4 s cumulative (of it the stream 2.5 s, FSRS `result` 2.1 s), and the
+cut-day board 1.0 s on top; the `os.stat` calls (2.3 s, 21k of them) became one listing a folder. What is left at 50k (cProfile, so about 1.7x the wall): the
+page rows (`_row` 15 s: the link scan, `page_date`, `plain`), the walk 12 s, the
+fold 12 s (`item` 4.0, `placed` 2.8 twice, `result` 4.7 of FSRS for 2,955 concepts), the event
+files 6 s, the brain 6 s. The plan's bar is 30 s: not met (40 s), and the page rows and the walk
+are not in the fold's files. `dashboard_s` in `scripts/bench_scale.py` (300 s) is the first
+build, with the brain's layout (195 s in T8c), which this does not touch: not tightened.

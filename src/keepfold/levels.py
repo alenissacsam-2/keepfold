@@ -9,8 +9,11 @@ import copy
 import hashlib
 import json
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
+from operator import is_
 
 from fsrs import Card, Rating, Scheduler, State
 
@@ -143,7 +146,10 @@ class _Items:
         self.graded: set[tuple[str | None, str | None]] = set()  # (problem id, day) with a grade
 
     def follow(self, obj: str | None) -> str | None:
-        remap, seen = self.remap, set()
+        remap = self.remap
+        if obj not in remap:  # nearly every object
+            return obj
+        seen = set()
         while obj in remap and obj not in seen:  # transitive, cycle-safe
             seen.add(obj)
             obj = remap[obj]
@@ -223,18 +229,56 @@ class _Items:
         return item
 
 
-def _items(events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None,
-           ) -> Iterator[_Item]:
-    """Apply void, regrade and remap, resolve each event's concept, and pull out its verdict."""
+_share: ContextVar[dict | None] = ContextVar("keepfold_levels_share", default=None)
+
+
+@contextmanager
+def sharing():
+    """One rebuild's view of the log. Inside the block, `_items`, `fold` and `mistakes_as_of`
+    over the same event objects and problem concepts read one resolved stream (void, regrade,
+    remap and each event's concept done once) instead of resolving it again for each pass, and
+    `planner.hidden` walks the vault once (it keeps its answer in the dict `shared()` gives).
+    Nothing outlives the block; the log and the notes must not change while it is open."""
+    token = _share.set({})
+    try:
+        yield
+    finally:
+        _share.reset(token)
+
+
+def shared() -> dict | None:
+    """The open `sharing()` block's dict (a pass keeps what it reads once under its own key), or
+    None outside one."""
+    return _share.get()
+
+
+def _stream(events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None,
+            share: bool = True) -> tuple[list[dict], list[_Item | None], _Items]:
+    """The placed events, each one's `_Item` (None when it is not evidence) and the `_Items`
+    state after the last one. Shared inside `sharing()` while the events are the same objects."""
+    events = events if isinstance(events, list) else list(events)
+    pcs = problem_concepts or {}
+    cache = _share.get() if share else None
+    hit = cache.get("s") if cache is not None else None
+    if (hit and hit[3] == pcs and len(hit[0]) == len(events)
+            and all(map(is_, hit[0], events, strict=True))):
+        return hit[1], hit[2], hit[4]
     evs = placed(events)
-    b = _Items(problem_concepts)
+    b = _Items(pcs)
     b.remap = {e["ref"]: e["object"] for e in evs
                if e.get("kind") == "remap" and e.get("ref") and e.get("object")}
     b.asks = {e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
               for e in evs if e.get("kind") == "ask"}
-    for ev in evs:
-        if (it := b.item(ev)) is not None:
-            yield it
+    its = [b.item(ev) for ev in evs]
+    if cache is not None:
+        cache["s"] = (list(events), evs, its, dict(pcs), b)  # a list of its own
+    return evs, its, b
+
+
+def _items(events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None,
+           ) -> Iterator[_Item]:
+    """Apply void, regrade and remap, resolve each event's concept, and pull out its verdict."""
+    return (it for it in _stream(events, problem_concepts)[1] if it is not None)
 
 
 def _score(it: _Item) -> float:
@@ -636,7 +680,11 @@ class _Acc:
                 self.evidence.add(a)
                 self._add(sa, day, (True, None, it.confidence, it.hints, it.item_type,
                                     it.warm, it.primed))
-        mistakes = self.mistakes
+        self._mistaken(it)
+
+    def _mistaken(self, it: _Item) -> None:
+        """What a graded item does to the mistakes (all of it that does not touch a cell)."""
+        ev, c, day, mistakes = it.ev, it.concept, it.ev.get("day"), self.mistakes
         if it.verdict in ("wrong", "partial"):
             for m in ev.get("mistakes") or []:
                 ms = mistakes.setdefault(m, MistakeState(m))
@@ -782,17 +830,50 @@ def fold(events: Iterable[dict], today: str,
     This is the full fold, the reference the resumable one (`replay`) must equal.
     """
     events = list(events)
-    evs = placed(events)
+    evs, its, b = _stream(events, problem_concepts)
     acc = _Acc(problem_concepts)
-    acc.b.remap = {e["ref"]: e["object"] for e in evs
-                   if e.get("kind") == "remap" and e.get("ref") and e.get("object")}
-    acc.b.asks = {e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
-                  for e in evs if e.get("kind") == "ask"}
+    acc.b = b
     # a voided grade still settles its ask (B1): a void or a flip must not reopen it for good
     acc.grade_refs = {e.get("ref") for e in events if e.get("kind") == "grade"}
-    for ev in evs:
-        acc.apply(ev)
+    for ev, it in zip(evs, its, strict=True):  # `apply`, with the items resolved already
+        if ev.get("kind") == "grade":
+            acc._settle(ev.get("ref"))
+        if it is not None:
+            acc._take(it)
     return acc.result(today, high_retention or frozenset())
+
+
+def mistakes_as_of(events: Iterable[dict], day: str,
+                   problem_concepts: dict[str, str | list[str]] | None = None,
+                   ) -> dict[str, MistakeState]:
+    """`fold(old, day, ...)[1]` for old = the events whose day is not after `day` (a missing day
+    reads as before it): the mistakes as the log stood then, a later void, remap or regrade not
+    yet written. The mistakes are a fold of the items alone, so when the items of `old` are the
+    first ones of the whole log's (the usual case: days follow ts) they come from the shared
+    stream; else `old` is resolved by itself."""
+    events = events if isinstance(events, list) else list(events)
+    old = [e for e in events if str(e.get("day", "")) <= day]
+    evs, its, b = _stream(events, problem_concepts)
+    evs_old = placed(old)
+    k = len(evs_old)
+    # the first k items are `old`'s own when the events are the same, and so are what an item
+    # reads from the rest of the log: the remap map and the asks its grades name
+    asks_old = {e["id"]: {key: e[key] for key in _ASK_KEYS if key in e}
+                for e in evs_old if e.get("kind") == "ask"}
+    remap_old = {e["ref"]: e["object"] for e in evs_old
+                 if e.get("kind") == "remap" and e.get("ref") and e.get("object")}
+    if (k <= len(evs) and remap_old == b.remap
+            and all(x is y or x == y for x, y in zip(evs_old, evs, strict=False))
+            and all(b.asks.get(r) == asks_old.get(r) for ev in evs_old
+                    if ev.get("kind") == "grade" and (r := ev.get("ref")) in b.asks)):
+        its_old = its[:k]
+    else:
+        its_old = _stream(old, problem_concepts, share=False)[1]
+    acc = _Acc(problem_concepts)
+    for it in its_old:
+        if it is not None and it.verdict is not None and it.ev.get("kind") != "ask":
+            acc._mistaken(it)
+    return acc.mistakes
 
 
 def predicted_p(events: Iterable[dict], concept: str, now: datetime,

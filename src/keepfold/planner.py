@@ -892,6 +892,16 @@ def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=
     Also every mistake note that is private or about a hidden concept (OQ-22: a mistake is a
     study item, `access.audience_of_study`); `mistakes`, those notes (the index's), saves that
     walk too. `snap`: index.snapshot_lookup's, for the walks of a cold process."""
+    share = levels.shared()  # a rebuild asks for the same ids again and again (levels.sharing)
+    if share is None or private is not None or mistakes is not None or snap is not None:
+        return _hidden(vault, catalog, private, mistakes, snap)
+    hit = share.get("hidden")
+    if hit is None or hit[0] is not catalog or hit[1] is not vault:
+        hit = share["hidden"] = (catalog, vault, _hidden(vault, catalog))
+    return set(hit[2])  # a copy: a caller adds to it
+
+
+def _hidden(vault, catalog, private=None, mistakes=None, snap=None) -> set[str]:
     from keepfold import access
     from keepfold.index import _edge_targets  # index imports planner
 

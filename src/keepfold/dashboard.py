@@ -296,7 +296,7 @@ def home_layout(cfg: dict | None = None) -> list[str] | None:
 def _closed(vault: Vault, catalog: Catalog, notes: dict, mstates) -> tuple[set, set]:
     """(private ids, hidden ids): the pages no view shows."""
     private = {n.id for ns in notes.values() for n in ns if is_private(n)}
-    hidden = planner.hidden(vault, catalog, private)
+    hidden = planner.hidden(vault, catalog, private, notes["mistake"])
     private |= planner.hidden_mistakes(mstates, hidden)  # OQ-22: mistakes about private subjects
     return private, hidden
 
@@ -327,11 +327,20 @@ def open_ids(vault: Vault, now: datetime) -> set[str]:
 
 def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
                auto_relayout: bool = True, memo: dict | None = None) -> dict:
-    """The dashboard blob; private notes never enter it.
+    """The dashboard blob; private notes never enter it. The events are resolved once for every
+    pass over them (levels.sharing).
     `relayout` lays the brain out from scratch (brainmap); `auto_relayout=False` never does it
     by itself. `memo`, a dict the caller keeps between builds (the app's home), reuses the pages
     and the brain while their notes are the same objects, and receives the build's pieces
     under "parts" for the home's own sections."""
+    with levels.sharing():
+        return _build_data(vault, now=now, relayout=relayout, auto_relayout=auto_relayout,
+                           memo=memo)
+
+
+def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: bool,
+                memo: dict | None) -> dict:
+    """The body of `build_data`."""
     catalog = Catalog.load(vault)
     day = local_day(now)
     today_d = date.fromisoformat(day)
@@ -510,10 +519,7 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
         weeks.append({"start": start.isoformat(),
                       "answers": sum(n for d, n in answers.items() if d in week)})
     cut = (today_d - timedelta(days=MISTAKE_DAYS)).isoformat()
-    old = [e for e in events if str(e.get("day", "")) <= cut]
-    exam_cut = planner.exam_concepts(vault, catalog, cut)
-    _, before = _once(memo, "before", (old, cut, pc, exam_cut),
-                      lambda: levels.fold(old, cut, pc, exam_cut))
+    before = _once(memo, "before", (gen, cut, pc), lambda: levels.mistakes_as_of(events, cut, pc))
 
     def moved(status):
         return sum(1 for m in mstates.values() if m.id not in private and m.status == status
@@ -891,10 +897,10 @@ def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
         return hit[3]
     keep = _open_notes(flat, hidden)
     old = memo.get("rows", {}) if memo is not None else {}
-    got = {}
+    got, listed = {}, {}
     for i, n in keep.items():
         hit = old.get(n.path)
-        got[i] = hit if hit is not None and hit[0] is n else (n, *_row(vault, n), None)
+        got[i] = hit if hit is not None and hit[0] is n else (n, *_row(vault, n, listed), None)
     lobe, clusters = _lobes(keep, catalog, hidden, pc, {i: g[3] for i, g in got.items()}, aside)
     rows, pages = {}, []
     for i, (n, base, raw, facts, last) in got.items():
@@ -909,9 +915,30 @@ def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
     return pages, clusters
 
 
-def _row(vault: Vault, n) -> tuple[dict, list[str], tuple]:
+def _mtime(path: Path, listed: dict) -> float:
+    """`path.stat().st_mtime`, from its folder's listing (`listed` keeps one per folder): Windows
+    hands the stamps over with the names, so a folder costs one listing, not a `stat` a page. A
+    file the listing lacks, or one it cannot stamp, takes its own `stat`."""
+    folder, name = os.path.split(os.fspath(path))
+    names = listed.get(folder)
+    if names is None:
+        names = listed[folder] = {}
+        try:
+            with os.scandir(folder) as it:
+                for e in it:
+                    try:
+                        names[e.name] = e.stat().st_mtime
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    got = names.get(name)
+    return path.stat().st_mtime if got is None else got
+
+
+def _row(vault: Vault, n, listed: dict) -> tuple[dict, list[str], tuple]:
     """A page's row without `links` and `cluster`, every link target its text names, and its
-    `_facts`."""
+    `_facts`; `listed`, `_mtime`'s."""
     f = n.fields
     tags = f.get("tags")
     tags = tags if isinstance(tags, list) else str(tags or "").replace(",", " ").split()
@@ -930,7 +957,7 @@ def _row(vault: Vault, n) -> tuple[dict, list[str], tuple]:
         "links": None,
         "path": _rel(n.path, vault.root),
         # the 04:00 Keepfold day, so a page saved at 1 a.m. counts as that night's Today
-        "updated": local_day(datetime.fromtimestamp(n.path.stat().st_mtime).astimezone()),
+        "updated": local_day(datetime.fromtimestamp(_mtime(n.path, listed)).astimezone()),
         "date": topics.page_date(n.id, f, n.body) or None,
         "source": plain(topics.page_source(n.body)) or None,
         "cluster": None}, list(dict.fromkeys(link_targets(text))), facts
