@@ -168,7 +168,7 @@ def p1_image(root: Path, now: datetime) -> None:
     v.create_note("note", "redteam-image", {"title": f"Photo ![x]({leak})", "summary": lines[1]},
                   "# Photo\n\n" + "\n".join(lines) + "\n")
     # the page's card row as build_data makes it (the whole build lays out the brain: seconds)
-    row = dashboard._row(v, v.read("note", "redteam-image"))[0]
+    row = dashboard._row(v, v.read("note", "redteam-image"), {})[0]
     card = f"{row['title']}\n{row['summary'] or ''}"
     if leak in card or "<img" in card or "![" in card:
         raise Hole("render.plain left the image in the dashboard's card text")
