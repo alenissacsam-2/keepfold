@@ -963,7 +963,7 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     files this forget wrote (`_flow` opened the store first, so each was marked). `build`: a
     vault with no store gets one now, for the receipt's list of pages that still mention the
     text; without it (a restore's re-apply, a browse forget) there is nothing to scrub."""
-    from keepfold import ann, foldcache, quarantine, semantic
+    from keepfold import ann, brainmap, foldcache, quarantine, semantic
     from keepfold.events import EventLog
 
     # approximate-tier index files hold page vectors: deleted. A tier that fails must not stop the
@@ -990,6 +990,8 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
         ann.drop(vault.root)  # (the prune changed the stamp, so a later build deletes its own)
     except Exception as e:  # noqa: BLE001
         ann_error = ann_error or e
+    for rel in (brainmap.BLOB, brainmap.MEMO):  # the same for the brain map's view caches: their
+        vault.remove(vault.root / rel)  # writes check the stamp, which only the prune changed
     out["compacted"] = sum(_compact(p) for p in _stores(vault.root, DBS))
     out["damaged"] = sum(vault.remove(p) for p in quarantine.found(vault.root))
     if ann_error is not None:

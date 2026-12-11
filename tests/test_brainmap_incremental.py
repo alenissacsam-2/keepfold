@@ -316,3 +316,20 @@ def test_the_night_table_has_a_builds_rows_so_a_restart_patches(made, monkeypatc
     monkeypatch.setattr(brainmap, "_knn", lambda *a, **k: pytest.fail("a full search"))
     _brain(root, memo={})
     assert patched
+
+
+def test_a_forget_removes_brain_caches_written_before_its_prune(made, monkeypatch):  # noqa: F811
+    """A refresh or build that read the vectors before a forget passes its stamp check until the
+    prune: a cache it wrote after the forget's sweep is removed once the prune ran."""
+    from keepfold import forget
+    from keepfold.vault import Vault
+
+    root, _ = made
+
+    def late_write(vault):  # a racing write that passed its check: the stamp is not changed yet
+        for rel in (brainmap.BLOB, brainmap.MEMO):  # (the fixture's fake manifests: no real prune)
+            (root / rel).write_text('{"knn": ["p-0-01"]}', encoding="utf-8")
+        return 0
+    monkeypatch.setattr(semantic, "prune", late_write)
+    forget.forget(Vault(root), "p-0-01")
+    assert not (root / brainmap.BLOB).exists() and not (root / brainmap.MEMO).exists()
