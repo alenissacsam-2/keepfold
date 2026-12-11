@@ -305,6 +305,7 @@ keepfold doctor
 | Doctor warns about cloud sync | Move the vault out of OneDrive, Dropbox, Google Drive or iCloud. Sync can break Keepfold's file lock and copies private pages off your machine |
 | `git push` is refused | On purpose: the vault's pre-push hook keeps it local |
 | A day ends late | Keepfold starts a new day at 04:00 in your computer's time zone |
+| A hook or the server failed silently (`keepfold doctor` shows "Hidden process errors") | Read `crash.log` in `~/.keepfold/logs/` (`%USERPROFILE%\.keepfold\logs\` on Windows). Each line is a time, the process, and the error's type and place; it holds no note text. Include the lines when you report the problem |
 | The app does not open | Read `app.log` in `%USERPROFILE%\.keepfold\logs\` on Windows, or `~/.keepfold/logs/` elsewhere. A failed start also names that file in a message box. The login receiver writes `receiver.log` in the same folder |
 | "These notes were changed by a newer Keepfold" (read-only) | Another Keepfold version wrote these notes. This one can read them but will not change them. Update Keepfold (section 11), then open the app again |
 | "The vault is busy; try again in a moment." | Another Keepfold process holds the vault's lock. Wait a minute and retry. If it stays busy, close other Keepfold windows and run `keepfold doctor` |

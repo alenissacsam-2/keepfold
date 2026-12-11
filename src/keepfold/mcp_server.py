@@ -37,6 +37,7 @@ from keepfold import (
     cascade,
     chats,
     claims,
+    crashlog,
     foldcache,
     idmask,
     lesson_health,
@@ -1870,8 +1871,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         if "claudecode" not in profiles.norm(name or core.sessions.client or ""):
             try:
                 _ = core.catalog
-            except Exception:  # noqa: BLE001  (never fail the message: a tool call reports it)
-                pass
+            except Exception as e:  # noqa: BLE001  (never fail the message: a call reports it)
+                crashlog.record("mcp_server", e)
         out = await call_next(ctx)
         if ctx.method == "tools/list" and isinstance(out, dict):  # the wire dict, built per call
             client = client_name(ctx)
@@ -2262,6 +2263,9 @@ def serve(vault: Vault, role: str = "owner", excluded: str | None = None, *,
         forget.sweep_synced(vault, wait=False)
     try:
         server.run("stdio")
+    except Exception as e:  # G04: nobody sees this process's stderr
+        crashlog.record("mcp_server", e)
+        raise
     finally:  # stdin closed: the client session ended, so close (and commit) ours now
         if server.keepfold.sessions.current is not None:
             try:

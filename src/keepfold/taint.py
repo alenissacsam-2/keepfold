@@ -471,7 +471,9 @@ def run(raw: str) -> bool:
             {"ts": time.time(), "tool_name": tool[:200],
              "session_id": sid[:200] if isinstance(sid, str) else None}) + "\n")
         return True
-    except Exception:  # noqa: BLE001  (garbage stdin, a busy vault lock, a secret-scan refusal)
+    except Exception as e:  # noqa: BLE001  (garbage stdin, a busy lock, a secret-scan refusal)
+        from keepfold import crashlog  # G04
+        crashlog.record("taint", e)
         return False
 
 
@@ -519,8 +521,9 @@ def main() -> None:
                 utf8_stdio()  # as the CLI's callback does for `keepfold business hook`
                 if to_team(["hook", "--client", client or "claude-code"]) is None:
                     read_stdin()  # no business package: nothing to prime from, and no split
-            except Exception:  # noqa: BLE001  (a hook never fails the chat)
-                pass
+            except Exception as e:  # noqa: BLE001  (a hook never fails the chat)
+                from keepfold import crashlog  # G04
+                crashlog.record("prime_hook", e)
             return
         from keepfold import brain_client
         raw, pending = read_stdin(), None

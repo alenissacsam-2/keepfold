@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from keepfold import claims, share
+from keepfold import claims, crashlog, share
 from keepfold._proc import NO_WINDOW
 from keepfold.app import targets
 from keepfold.clients import claude_desktop_config_paths
@@ -966,6 +966,18 @@ def check_clients(root: Path, settings: Path | None = None,
                  "Restart Claude Code and start a new chat; if no call shows up, see "
                  "docs/INSTALL.md (Troubleshooting)."))
     return rows
+
+
+def check_hidden_errors() -> tuple[str, str, str, str]:
+    """G04: WARN when a hook or the MCP server crashed in the last 7 days (crashlog: type and
+    place only, never a message)."""
+    name, rows = "Hidden process errors", crashlog.recent()
+    if not rows:
+        return "PASS", name, "none in the last 7 days", ""
+    where, typ = rows[-1]
+    return ("WARN", name, f"{len(rows)} in the last 7 days; newest: {where}, {typ}",
+            f"A hook or the server failed without telling you. See {crashlog.path()} (it holds "
+            "no note text) and report the line.")
 
 
 def check_duplicate_servers(settings: Path | None = None,
