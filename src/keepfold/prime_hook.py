@@ -223,14 +223,21 @@ def _answer(raw, client, dirs, vault_env, budget, mark_first, late, rank) -> str
                 sessions.pop(sid, None)
                 sessions[sid] = {"n": 1, "ids": got[1] if got else []}
                 _save(vault, sessions)
-        except Exception:  # noqa: BLE001  (a busy vault: the delta may repeat a line)
-            pass
+        except Exception as e:  # noqa: BLE001  (a busy vault: the delta may repeat a line)
+            _crash(e)
         return _out(ask,
                     "\n\n".join([HEAD, out, NEXT_FIVE if _five(root, name) else NEXT, *note])
                     if out is not None
                     else "\n\n".join([NUDGE, *note]))
-    except Exception:  # noqa: BLE001  (garbage stdin, a busy vault lock, a broken vault)
+    except Exception as e:  # noqa: BLE001  (garbage stdin, a busy vault lock, a broken vault)
+        _crash(e)
         return ""
+
+
+def _crash(e: BaseException) -> None:
+    """G04: what a swallowed error was, in ~/.keepfold/logs/crash.log (never its message)."""
+    from keepfold import crashlog
+    crashlog.record("prime_hook", e)
 
 
 def _five(root, name: str) -> bool:
@@ -265,8 +272,8 @@ def ring_add(root, row: dict, wait: float = 0.2) -> None:
         vault = Vault(root)
         with vault.lock(wait):
             vault.write_text(vault.root / RING, json.dumps([*ring(root), row][-RING_KEEP:]))
-    except Exception:  # noqa: BLE001  (a busy lock, a read-only vault: the row is only a count)
-        pass
+    except Exception as e:  # noqa: BLE001  (a busy lock, a read-only vault: only a count)
+        _crash(e)
 
 
 def _mark(vault, sid: str) -> None:
@@ -331,7 +338,8 @@ def _tags(root, prompt: str) -> tuple[list[str], list[str]]:
         day = local_day(datetime.now(UTC))
         return tags.apply_in(Vault(root), [(t, x, day) for t, x in tags.find(prompt)],
                              refused=refused), refused
-    except Exception:  # noqa: BLE001  (a tag must never cost the prompt)
+    except Exception as e:  # noqa: BLE001  (a tag must never cost the prompt)
+        _crash(e)
         return [], refused
 
 
@@ -381,7 +389,8 @@ def _later(root, sid: str, prompt: str, client: str = "claude-code", budget=None
             sessions[sid] = mine
             _save(vault, sessions)
         return [x for x in (text, delta.nudge(mine["n"])) if x]
-    except Exception:  # noqa: BLE001  (the prompt goes on as before)
+    except Exception as e:  # noqa: BLE001  (the prompt goes on as before)
+        _crash(e)
         return []
 
 
@@ -443,8 +452,8 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                 from keepfold import tools5
                 out = tools5.prose(out)  # the hook sees no MCP study session
             box["out"] = out, ids
-        except Exception:  # noqa: BLE001  (no traceback on the hook's stderr; nudge instead)
-            pass
+        except Exception as e:  # noqa: BLE001  (no traceback on stderr; nudge instead)
+            _crash(e)
 
     # the caller's context goes with it: a team server's read gate asks who reads (seams)
     t = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True)
