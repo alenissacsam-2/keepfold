@@ -1,6 +1,6 @@
 """R61 T4: the evaluation of the night pass's contradiction rules (Tier R) on the pair fixture.
 
-Run: uv run python scripts/bench_contra.py [--split test|dev|all] [--out docs/benchmarks/contra.md]
+Run: uv run python scripts/bench_contra.py [--split test|dev|all|fresh] [--out FILE]
 
 For each pair of `tests/fixtures/contra/pairs.jsonl` the rules see what the night pass would show
 them: a pair is flagged when both lines are checkable (`nli.checkable`) and `nli.clash` names a
@@ -20,6 +20,23 @@ bar of R61-PLAN section 5, unchanged, and the dev split only decided which cells
   generation, which this pair-level bench does not run (the haystack bench does).
 - GO_DEV, the cells that meet the bar on dev, is fixed here and the dev gate asserts it:
 GO_DEV below.
+
+PRE-REGISTRATION, R61 F1 (11 Dec, written in the commit that adds tests/fixtures/contra/fresh.jsonl,
+before any rule change and before any fresh row was read). pairs.jsonl (dev and test) is now
+development data: the rule fixes D1-D4 are made on it only. fresh.jsonl (1,578 pairs, six forms,
+the same categories and hard negatives plus extra year-beside-count ones, new names, objects,
+topics and sentence frames from tests/fixtures/contra/gen_fresh.py) is the held-out set:
+- the bar is unchanged: precision >= 0.90, Wilson 95% lower bound >= 0.80 and hard-negative
+  false-flag rate <= 2%, per rule kind and form (a cell that fires and misses is no-go);
+- a kind ships (nli.SHIP) only if every form where it fires is go; a kind that fires on no
+  form is not shipped; `rule:number` is out of SHIP until it passes everywhere;
+- the fresh set is read once, with `--split fresh`, after the fixes and the unit tests; its
+  result is final, with no tuning after it; its rows are never opened by hand (the sha256
+  below is checked on every load);
+- SHIP at the time of this commit: rule:polarity and rule:date (rule:number is dropped: all 48
+  test-split false flags were a year beside a count).
+FRESH_SHA256 is the sha256 of fresh.jsonl.
+
 - Not covered here (stated, not silently skipped): "own vs outside" is the pass's eligibility,
   tested in tests/test_night_nli.py; XNLI and the other public sets are out of scope (no
   download); Tier M is not built, so only rule tiers appear.
@@ -42,16 +59,16 @@ sys.path.insert(0, str(ROOT / "src"))
 from keepfold.night import nli  # noqa: E402
 
 PAIRS = ROOT / "tests" / "fixtures" / "contra" / "pairs.jsonl"
+FRESH = ROOT / "tests" / "fixtures" / "contra" / "fresh.jsonl"
+FRESH_SHA256 = "be53eca6561c5e3b7e7656cce3c31f779297ad04dca853ea93ae8e553b0dcdc5"
 TODAY = date(2026, 12, 11)
 FORMS = ["en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh"]
 KINDS = ["rule:polarity", "rule:date", "rule:number"]
 BAR_P, BAR_LB, BAR_HN = 0.90, 0.80, 0.02
-# the cells (kind, form) that meet the bar on dev: filled from `--split dev` before any test run
-GO_DEV: set[tuple[str, str]] = (
-    {("rule:polarity", f) for f in ("en", "hi-deva", "hi-roman", "zh")}
-    | {("rule:date", f) for f in ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman")})
-# dev: no rule:number cell is go (a year beside a count reads as a number clash: "sold 39 in
-# 2025" vs "sold 75 in 2026"), polarity is silent on both Malayalam forms and date on zh is weak
+# the cells (kind, form) that meet the bar on dev, as of the R61 F1 fixes (they decide the fast
+# gate only; the shipped kinds come from `--split fresh`). Before F1: polarity on en, hi-deva,
+# hi-roman, zh and date on en, hi-deva, hi-roman, ml-mlym, ml-roman; no rule:number cell.
+GO_DEV: set[tuple[str, str]] = {(k, f) for k in KINDS for f in FORMS}
 
 
 def split_of(pid: str) -> str:
@@ -59,6 +76,11 @@ def split_of(pid: str) -> str:
 
 
 def load(split: str) -> list[dict]:
+    if split == "fresh":
+        raw = FRESH.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != FRESH_SHA256:
+            raise SystemExit("fresh.jsonl changed: it is frozen (FRESH_SHA256)")
+        return [json.loads(ln) for ln in raw.decode("utf-8").splitlines() if ln]
     rows = [json.loads(ln) for ln in PAIRS.read_text(encoding="utf-8").splitlines() if ln]
     return [r for r in rows if split == "all" or split_of(r["id"]) == split]
 
@@ -144,7 +166,17 @@ def render(split: str) -> str:
               " seed 0:", "", "| category | form | n | recall | 95% CI |", "|---|---|---|---|---|"]
     for cat, form, k, r, lo, hi in rc:
         lines.append(f"| {cat} | {form} | {k} | {r:.3f} | {lo:.3f}-{hi:.3f} |")
+    if split == "fresh":
+        lines += ["", "Kinds that ship (fire somewhere, go on every form where they fire): "
+                  + (", ".join(ships(cs)) or "none")]
     return "\n".join(lines) + "\n"
+
+
+def ships(cs: list[dict]) -> list[str]:
+    """The kinds that may ship: they fire on at least one form and every form where they fire is
+    go (the pre-registered rule)."""
+    return [k for k in KINDS if any(c["flagged"] for c in cs if c["kind"] == k)
+            and all(c["go"] for c in cs if c["kind"] == k and c["flagged"])]
 
 
 def go_cells(split: str) -> set[tuple[str, str]]:
@@ -153,7 +185,7 @@ def go_cells(split: str) -> set[tuple[str, str]]:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["dev", "test", "all"], default="test")
+    ap.add_argument("--split", choices=["dev", "test", "all", "fresh"], default="test")
     ap.add_argument("--out")
     a = ap.parse_args()
     text = render(a.split)

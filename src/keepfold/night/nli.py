@@ -13,7 +13,7 @@ Tier R (rules, no model), the first that holds: `rule:polarity` (the same facts,
 disjoint days; a relative date resolves against its own page's date) and `rule:number` (the same
 facts, numbers differing; ranges and "about" widen a value). A line that says something ended
 ("used to", "no longer") or has another past tense never clashes with a present one: that is a
-change over time. SHIP names the kinds allowed to flag; T4 trims it from the frozen test split.
+change over time. SHIP names the kinds allowed to flag; R61 F1 set it from the held-out fresh split.
 Tier M is a seam: `run(..., model=)` takes `model(pairs) -> list[bool]` over the gated pairs the
 rules left (T2 builds it); with `model=None` the tick is Tier R alone.
 
@@ -66,41 +66,88 @@ OPEN_DAYS = 30
 MIN_WORDS, MAX_WORDS, MAX_CHARS, MAX_STMTS = 4, 40, 300, 40
 PARTNER_TOP, SEARCH_LIMIT, JACCARD = 3, 8, 0.2
 MAX_READ, MAX_NEW, MAX_OPEN, MAX_PER_PAGE, MODEL_PAIRS = 400, 5, 20, 2, 2000
-SHIP = frozenset({"rule:polarity", "rule:date", "rule:number"})
+SHIP = frozenset({"rule:polarity", "rule:date", "rule:number"})  # go on every form: R61 F1
 SKIP_KINDS = frozenset(anchor.MACHINE) | {"person", "people"}
 Model = Callable[[list[tuple[str, str]]], list[bool]]
 
 
 # ---- Tier R -------------------------------------------------------------------------------
 
-_INDIC_NEG = frozenset("नहीं नही नहि मत nahi nahin nhi ഇല്ല അല്ല".split())
+_INDIC_NEG = frozenset("नहीं नही नहि मत nahi nahin nhi ഇല്ല അല്ല illa alla".split())
+# the word a Malayalam illa/alla answers: it replaces the verb, so the pair is one slot
+_INDIC_POS = frozenset("ഉണ്ട് ആണ് und undu aanu".split())
+_INDIC_SLOT = _INDIC_NEG | _INDIC_POS
+# Malayalam also negates the last word by a suffix (വിൽക്കുന്നു / വിൽക്കുന്നില്ല)
+_ML_NEG = re.compile(r"(?:ില്ല|ല്ല|[ia]lla)$")
+_ML_YES = re.compile(r"(?:ുണ്ട്|ാണ്|ും|ു|ി|und|aanu|um|u|i)$")
 _HAN_NEG = re.compile("没有|不|没|未|别")
 _AUX = frozenset({"do", "does", "did"})
+# an auxiliary's class, "" for the do-family: has/have, is/are/am and was/were agree under "n't"
+_AUXES = {"do": "", "does": "", "did": "", "has": "have", "have": "have", "had": "had",
+          "is": "be", "are": "be", "am": "be", "was": "was", "were": "was", "will": "will",
+          "would": "would", "can": "can", "could": "could", "shall": "shall", "should": "should"}
+_NT = {"wo": "will", "ca": "can", "sha": "shall", "ai": "be"}  # won't, can't, shan't, ain't
 _SPREAD = re.compile(r"(?<=\d)(?=[^\W\d_])|(?<=[^\W\d_])(?=\d)")  # "3年" -> "3 年"
 _NUM = re.compile(r"(?<![\w.])(\d+(?:[.,]\d+)*)(?:\s*(?:-|–|—|to)\s*(\d+(?:[.,]\d+)*))?(?![\w])")
 _APPROX = re.compile(r"\b(?:about|around|approximately|approx|roughly|nearly|almost)\b|[~≈]"
                      r"|大约|大概|左右|लगभग|करीब|ഏകദേശം", re.I)
 _HAN = re.compile("[\u4e00-\u9fff]")
+_YEAR = re.compile(r"(?:19|20)\d\d")
+_YEAR_AFTER = re.compile(r"\b(?:in|during|since|until|till|year|fy)\s*$", re.I)
+_ISO = re.compile(r"\d{4}-\d{1,2}-\d{1,2}")
 
 
-def _core(text: str) -> tuple[frozenset, bool]:
-    """(the content words without negation words, whether the line says no)."""
+def _aux(w: str) -> str | None:
+    """The class of auxiliary word `w` ("" for do/does/did), None for any other word."""
+    if w == "cannot":
+        return "can"
+    return _AUXES.get(_NT.get(w[:-3], w[:-3]) if w.endswith("n't") else w)
+
+
+def _core(text: str, aux: bool = False, ml: bool = False) -> tuple[frozenset, bool]:
+    """(the content words without negation words, whether the line says no). `aux`: the
+    auxiliaries stay as classes ("§have"), so "has" and "doesn't have" agree. `ml`: the last word
+    of a Malayalam line loses its negation or tense suffix (the verb ending carries the "no")."""
     words = review._words(text)
     neg = (review.negated(text) or any(w in _INDIC_NEG for w in words)
            or bool(_HAN_NEG.search(text)))
-    rest = _HAN_NEG.sub("", " ".join(w for w in words if w not in _INDIC_NEG))
-    return review._bag(rest) - review._POLE - _AUX, neg
+    if ml and words:
+        if m := _ML_NEG.search(words[-1]):
+            words[-1], neg = words[-1][:m.start()], True
+        else:
+            words[-1] = _ML_YES.sub("", words[-1])
+    cls: set[str] = set()
+    if aux:
+        keep = []
+        for w in words:
+            c = _aux(w)
+            if c is None:
+                keep.append(w)
+            elif c:
+                cls.add("§" + c)
+        words = keep
+    rest = _HAN_NEG.sub(lambda m: "有" if m[0] == "没有" else "",  # 没有 is the negated 有
+                        " ".join(w for w in words if w and w not in _INDIC_SLOT))
+    return (review._bag(rest) - review._POLE - _AUX) | cls, neg
 
 
 def _tense(text: str) -> tuple:
     return review.ended(text), review._past(text)
 
 
+def _ml_neg(text: str) -> bool:
+    words = review._words(text)
+    return bool(words and _ML_NEG.search(words[-1]))
+
+
 def _polarity(a: str, b: str) -> bool:
     if _tense(a) != _tense(b):
         return False
-    (x, nx), (y, ny) = _core(a), _core(b)
-    return (bool(x) and x == y and nx != ny) or review.opposed(a, b)
+    for ml in (False, True) if _ml_neg(a) or _ml_neg(b) else (False,):
+        (x, nx), (y, ny) = _core(a, True, ml), _core(b, True, ml)
+        if any(not t.startswith("§") for t in x) and x == y and nx != ny:
+            return True
+    return review.opposed(a, b)
 
 
 def _value(s: str) -> float:
@@ -108,26 +155,34 @@ def _value(s: str) -> float:
     return float(s.replace(",", "") if thousands else s.replace(",", "."))
 
 
-def _numbers(text: str) -> tuple[list[tuple[float, float]], str] | None:
-    """(the value range of each number in order, the text without them); None when a number
-    does not parse. A range is its two ends; "about" widens a value by a tenth. Explicit dates
-    are no numbers here (`rule:date` reads them)."""
+def _numbers(text: str) -> tuple[list[tuple[float, float]], str, tuple] | None:
+    """(the value range of each number in order, the text without them, the years); None when a
+    number does not parse. A range is its two ends; "about" widens a value by a tenth. Explicit
+    dates are no numbers here (`rule:date` reads them). A year (1900-2100) is no count: one after
+    in/during/since/until/year, or any other beside a count ("sold 14 kites in 2025")."""
     text = _SPREAD.sub(" ", re.sub(dates._DATE, " ", text, flags=re.I))
-    wide, out = bool(_APPROX.search(text)), []
+    wide, out, years = bool(_APPROX.search(text)), [], []
+    found = list(_NUM.finditer(text))
+    like = [bool(_YEAR.fullmatch(m[1]) and (not m[2] or _YEAR.fullmatch(m[2]))) for m in found]
     try:
-        for m in _NUM.finditer(text):
+        for m, y in zip(found, like, strict=True):
+            if y and (_YEAR_AFTER.search(text[:m.start()]) or not all(like)):
+                years += [m[1], m[2]] if m[2] else [m[1]]
+                continue
             lo = _value(m[1])
             hi = _value(m[2]) if m[2] else lo
             lo, hi = min(lo, hi), max(lo, hi)
             out.append((lo * 0.9, hi * 1.1) if wide else (lo, hi))
     except ValueError:
         return None
-    return out, _NUM.sub(" ", text)
+    return out, _NUM.sub(" ", text), tuple(sorted(years))
 
 
 def _number_clash(a: str, b: str) -> bool:
+    """Years that differ are two periods, never a clash of the counts beside them."""
     na, nb = _numbers(a), _numbers(b)
-    if na is None or nb is None or not na[0] or len(na[0]) != len(nb[0]) or _tense(a) != _tense(b):
+    if (na is None or nb is None or not na[0] or len(na[0]) != len(nb[0]) or na[2] != nb[2]
+            or _tense(a) != _tense(b)):
         return False
     (x, nx), (y, ny) = _core(na[1]), _core(nb[1])
     return bool(x) and x == y and nx == ny and any(
@@ -147,13 +202,16 @@ def _day(text: str, own: date | None, today: date):
 
 def _date_clash(a: str, b: str, da: date | None, db: date | None, today: date) -> bool:
     """Two relative dates on two pages differ only because the pages do: one side must be
-    absolute."""
+    absolute. An ISO date is read apart from the word before it ("在2026-03-22"), and a
+    Chinese 在/于 before a day is no part of what the sentence says."""
+    a, b = _ISO.sub(" \\g<0> ", a), _ISO.sub(" \\g<0> ", b)
     ga, gb = _day(a, da, today), _day(b, db, today)
     if ga is None or gb is None or (ga[3] and gb[3]):
         return False
     if _tense(a) != _tense(b) or not (ga[1] < gb[0] or gb[1] < ga[0]):
         return False
-    ra, rb = a[:ga[2][0]] + " " + a[ga[2][1]:], b[:gb[2][0]] + " " + b[gb[2][1]:]
+    ra = re.sub("[在于於]\\s*$", "", a[:ga[2][0]]) + " " + a[ga[2][1]:]
+    rb = re.sub("[在于於]\\s*$", "", b[:gb[2][0]]) + " " + b[gb[2][1]:]
     (x, nx), (y, ny) = _core(ra), _core(rb)
     return bool(x) and x == y and nx == ny
 

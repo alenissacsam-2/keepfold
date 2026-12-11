@@ -34,6 +34,12 @@ def test_split_is_stable(bench):
     assert all(bench.split_of(i) == "dev" for i in list(dev_ids)[:50])
 
 
+def test_fresh_set_is_frozen(bench):
+    """The held-out file is read once, at the end (R61 F1): its bytes never change."""
+    import hashlib
+    assert hashlib.sha256(bench.FRESH.read_bytes()).hexdigest() == bench.FRESH_SHA256
+
+
 def test_forms_have_enough_test_pairs(bench):
     test = bench.load("test")
     for form in bench.FORMS:
