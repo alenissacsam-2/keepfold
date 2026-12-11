@@ -684,6 +684,32 @@ def check_local_model() -> tuple[str, str, str, str]:
     return "PASS", name, runner.describe(), ""
 
 
+def check_gpu() -> tuple[str, str, str, str]:
+    """R64 T1/R68: the NVIDIA GPU and the optional GPU pack, a state; WARN only when the pack is
+    installed but cannot run (driver below 580, no nvidia-smi, or the last run fell back)."""
+    from keepfold.gpu import detect
+
+    got, name = detect.state(), "GPU"
+    if got["name"] is None:
+        text = detect.NONE
+    else:
+        short = got["name"].removeprefix("NVIDIA GeForce ").removeprefix("NVIDIA ")
+        text = f"{short}, driver {got['driver']}, {round(got['vram_mb'] / 1024)} GB"
+    if got["pack"] is None:
+        if got["name"] is None:
+            return "PASS", name, text, ""
+        return ("PASS", name, text + "; GPU pack not installed (optional, about 1.2 GB: "
+                "`keepfold model download --gpu`)", "")
+    if not got["usable"]:
+        return ("WARN", name, f"{text}; GPU pack installed, but {got['why']}",
+                "Update the NVIDIA driver to 580 or newer, or run `keepfold model remove --gpu`.")
+    if why := detect.last_failure():
+        return ("WARN", name, f"{text}; GPU pack installed, but the last run fell back to the "
+                f"CPU ({why})", "Run `keepfold doctor --report` to share it, or `keepfold model "
+                "remove --gpu`.")
+    return "PASS", name, text + "; GPU pack installed", ""
+
+
 def check_kill(root: Path) -> tuple[str, str, str, str]:
     """v5 PHASE4 V5: show the kill switch state (a state, not a fault)."""
     on = share.killed(Vault(root))
