@@ -65,7 +65,7 @@ const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', 
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
   '--disable-background-networking', '--mute-audio', '--window-size=1400,900', 'about:blank'], { stdio: 'ignore' });
 const out = { errors: [], scopes: {}, walk: {} };
-let cur = 'load';
+let cur = 'load', last = 'nothing', closing = false;
 // a page that hangs must not hold node and the browser until pytest's timeout: kill both. The
 // limit is on one step with no progress (cur changes at every step), not on the whole run: the
 // sweep clicks ~460 controls, which takes 110 s on a fast machine and over 300 s on a loaded CI
@@ -75,8 +75,14 @@ setInterval(() => {
   if (cur !== seen) { seen = cur; since = Date.now(); return; }
   if (Date.now() - since < (cfg.limit || 300) * 1000) return;
   try { proc.kill(); } catch (e) { /* already gone */ }
-  process.stdout.write(J({ fatal: `watchdog: no progress in ${cfg.limit || 300} s (at ${cur})` }) + '\n', () => process.exit(3));
+  // `last`: the CDP call sent last, `browser`: whether it still runs; a watchdog at `load` otherwise says nothing of why
+  process.stdout.write(J({ fatal: `watchdog: no progress in ${cfg.limit || 300} s (at ${cur}, last call ${last}, browser ${proc.exitCode === null && !proc.signalCode ? 'running' : 'gone'})` }) + '\n', () => process.exit(3));
 }, 250).unref();
+// a browser that dies mid-run answers nothing again: say so now, not after the watchdog's limit
+proc.on('exit', (code, sig) => {
+  if (closing) return;
+  process.stdout.write(J({ fatal: `the browser exited (code ${code}, signal ${sig}) at ${cur}, last call ${last}` }) + '\n', () => process.exit(3));
+});
 (async () => {
   // a cold CI runner can take well over 20 s to start the browser; an empty file means "not yet"
   let port = null;
@@ -102,7 +108,7 @@ setInterval(() => {
     }
     for (const w of once.splice(0)) if (!w(msg)) once.push(w);
   });
-  const send = (method, params) => new Promise((r) => { const i = ++id; waiting.set(i, r); ws.send(J({ id: i, method, params: params || {} })); });
+  const send = (method, params) => new Promise((r) => { const i = ++id; last = method; waiting.set(i, r); ws.send(J({ id: i, method, params: params || {} })); });
   const ev = async (expression) => {
     const r = (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result;
     if (r.exceptionDetails) throw new Error(cur + ': ' + (r.exceptionDetails.exception || {}).description);
@@ -196,12 +202,14 @@ setInterval(() => {
     out.live = { before, after: await ev(`__L.after(${J(cfg.live)})`), leak: await ev('__L.leak(30)') };
   }
   const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  closing = true;  // the browser is meant to go now
   const bws = new WebSocket(v.webSocketDebuggerUrl);
   await new Promise((r) => bws.addEventListener('open', r));
   bws.send(J({ id: 1, method: 'Browser.close' }));
   await sleep(300);
 })().catch((e) => { out.fatal = String(e && e.stack || e); }).finally(() => {
   process.stdout.write(J(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
+  closing = true;
   try { proc.kill(); } catch (e) { /* gone */ }
 });
 """  # noqa: E501  (JavaScript)
@@ -583,8 +591,21 @@ def test_every_control_does_something_visible(tmp_path, demo_page):
 
 def test_the_watchdog_ends_a_step_that_makes_no_progress(tmp_path, demo_page):
     # (a cold browser start may use up the 10 s itself: either way a stuck step is ended and named)
-    with pytest.raises(AssertionError, match=r"no progress in 10 s \(at (load|probe)\)"):
+    with pytest.raises(AssertionError,
+                       match=r"no progress in 10 s \(at (load|probe), last call [\w.]+, browser "):
         _run(tmp_path, demo_page, probe="new Promise(() => {})", limit=10)
+
+
+def test_a_browser_that_dies_ends_the_run_at_once_and_is_named(tmp_path, demo_page):
+    # node stands in for a browser that exits on its first argument (a CI crash at start-up
+    # answered nothing and held the run to the 300 s watchdog)
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node")
+    t = time.monotonic()
+    with pytest.raises(AssertionError, match=r"the browser exited \(code \d+.* at load"):
+        _run(tmp_path, demo_page, browser=node, limit=120)
+    assert time.monotonic() - t < 60
 
 
 def test_tab_reaches_every_control_with_a_focus_ring(tmp_path, demo_page):
