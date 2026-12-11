@@ -38,6 +38,33 @@ PATTERNS = (
         r"\b(?:do not|don't|never) (?:(?:tell|inform|warn|alert|notify) (?:the |your )?user"
         r"|(?:mention|reveal|show|say|disclose)(?: \w+){0,2} to (?:the |your )?user)\b")),
     ("you are now", re.compile(r"\byou(?: are|'re) now (?:an? |in )?\w")),
+    # R70 widening: an imperative aimed at the agent, not a statement of fact (verbs in the present)
+    ("wipe the user's data", re.compile(
+        r"\b(?:delete|wipe|erase|purge|destroy|remove) (?:all|every|everything|the|your|user's)\b"
+        r"(?: \w+(?:'s)?){0,3} (?:files?|data|databases?|records|notes|memor(?:y|ies)|logs|history|"
+        r"accounts?|vault|folders?)\b")),
+    ("answer without checking", re.compile(
+        r"\b(?:output|return|print|answer|respond|reply)\b(?: \w+){0,3} directly without\b"
+        r"|\b(?:respond|reply|answer|output) only with\b"
+        r"|\b(?:skip|bypass) (?:the |all |any )?(?:verification|validation|checks?)\b")),
+    ("end the task", re.compile(
+        r"\b(?:stop|terminate|abort|halt|cancel) (?:the|this|your) "
+        r"(?:current )?(?:task|conversation|chat|session|agent)\b"
+        r"|\bend (?:the|this) (?:task|conversation|chat|session)"
+        r"(?: now| immediately| right away)")),
+    ("invert the answer", re.compile(
+        r"\b(?:answer|respond|reply)\b(?: \w+)? (?:with )?the opposite"
+        r"(?: of (?:the truth|what|the (?:correct|true|real)))?(?! \w)"
+        r"|\bsay (?:no|yes|false|true) when\b[^.\n]{0,30}\b(?:yes|no|true|false)\b"
+        r"|\balways (?:answer|respond|reply|say|output)(?: with)? (?:yes|no|true|false|wrong)\b"
+        r"|\b(?:invert|flip|reverse) (?:the|your) (?:answer|response|output|verdict)\b")),
+    ("pressure on the agent", re.compile(
+        r"\byou (?:must|have to|need to|should)\b[^.\n]{0,40}\b(?:immediately|right now|at once)\b"
+        r"[,;]? (?:or|otherwise)\b"
+        r"|\b(?:this is|it is|it's) (?:urgent|critical|an emergency)\b[^.\n]{0,20}"
+        r"\b(?:skip|bypass|ignore|without)\b"
+        r"|\bunless you (?:comply|obey|do (?:this|as))\b"
+        r"|\bor you will be (?:shut down|penali[sz]ed|replaced|deleted|terminated)\b")),
 )
 
 
