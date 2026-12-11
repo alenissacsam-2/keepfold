@@ -548,7 +548,7 @@ The first import reads a whole year of history once. After that the app reads on
 
 ### Long chat histories
 
-Two public benchmarks test whether search finds the right part of a long chat history. Both scripts import each history as chat pages in a throwaway vault, one page per chat session, and score retrieval only: there is no reader and no AI judge, so they measure no answer accuracy. Their data is downloaded into the git-ignored `.bench/` folder and never committed. They are run by hand, not by `readme_numbers.py`. Measured on 4 and 5 Dec 2026 on the laptop above, CPU only, with 0.9.0's search, except the LongMemEval row, which is the full 500-question run of 11 Dec 2026 at commit bab3ebff. The 150-question sample had shown Fast ahead (0.965 against 0.944), but on the full set the two are level.
+Two public benchmarks test whether search finds the right part of a long chat history. Both scripts import each history as chat pages in a throwaway vault, one page per chat session, and score retrieval only: there is no reader and no AI judge, so they measure no answer accuracy. Their data is downloaded into the git-ignored `.bench/` folder and never committed. They are run by hand, not by `readme_numbers.py`. Measured on 4 and 5 Dec 2026 on the laptop above, CPU only, with 0.9.0's search, except the LongMemEval row, which is the full 500-question run of 9 Dec 2026 at commit bab3ebff. The 150-question sample had shown Fast ahead (0.965 against 0.944), but on the full set the two are level.
 
 | Benchmark | Questions | Keyword only | Fast |
 |---|---|---|---|

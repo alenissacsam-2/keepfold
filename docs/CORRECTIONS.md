@@ -12,7 +12,7 @@ When a published quantitative claim in `README.md`, `memlife/README.md`, or `doc
 
 | Date | File | Old value | New value | Cause | Commit |
 |---|---|---|---|---|---|
-| 2026-12-11 | `README.md` | "142 with an answer, of a 150-question sample (seed 1): 0.944 / 0.965" | "470 with an answer, of all 500: 0.966 / 0.960" | The row showed a 150-question sample; the full 500-question run (`docs/benchmarks/search.md`, `bab3ebff`) shows keyword and Fast level, so the sample overstated Fast's lead. | `e7abe32e` |
+| 2026-12-11 | `README.md` | "142 with an answer, of a 150-question sample (seed 1): 0.944 / 0.965" | "470 with an answer, of all 500: 0.966 / 0.960" | The row showed a 150-question sample; the full 500-question run (`docs/benchmarks/search.md`, `bab3ebff`) shows keyword and Fast level, so the sample overstated Fast's lead. | `1996d557` |
 | 2026-12-08 | `README.md` | "On 17 Chinese questions, Fast went from 0.329 to 0.947" | words only `0.329` to `0.947`, Fast `0.380` to `0.940` | The README gave the words-only before and after values as Fast's; `docs/benchmarks/search.md` had them right. | `ad8b0af6d60ac10d66fe3ee83936a09b68ab0c90` |
 | 2026-12-08 | `docs/GUIDE.md` | Chat test pass bar `35 of 40`; `--no-model` runs `14` data questions | `52 of 60`; `15` | Stale from the 40-question suite; `chat_eval.json` has 60 questions, `pass_bar` 52 and 15 code questions. | `ad8b0af6d60ac10d66fe3ee83936a09b68ab0c90` |
 | 2026-12-08 | `docs/benchmarks/search.md` | `338` and `312` documents; 2 Dec rows labelled "coming in 0.9.0" | `343` documents; rows labelled "On main on 2 Dec", plus the 0.9.0 release scores | The fixture grew to 343 documents on 3 to 5 Dec and 0.9.0 has shipped. | `ad8b0af6d60ac10d66fe3ee83936a09b68ab0c90` |
