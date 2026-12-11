@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import functools
+import hashlib
 import html
 import itertools
 import json
@@ -522,10 +523,14 @@ class Index:
             "SELECT id, mtime_ns, size FROM pages WHERE state = 0")}
 
     def page_fingerprint(self) -> tuple:
-        """(count, newest mtime_ns, summed sizes, summed mtime_ns >> 20) of the live pages: one
-        statement, for a "nothing changed" compare (a sum of full mtimes would overflow)."""
-        return tuple(self._q("SELECT count(*), max(mtime_ns), sum(size), sum(mtime_ns >> 20) "
-                             "FROM pages WHERE state = 0")[0])
+        """(count, newest mtime_ns, summed sizes, summed mtime_ns >> 20, a hash of the ids) of the
+        live pages: two statements, for a "nothing changed" compare (a sum of full mtimes would
+        overflow; the ids catch a rename, which keeps the size and the mtime)."""
+        row = tuple(self._q("SELECT count(*), max(mtime_ns), sum(size), sum(mtime_ns >> 20) "
+                            "FROM pages WHERE state = 0")[0])
+        ids = self._q("SELECT group_concat(id, char(10)) FROM (SELECT id FROM pages "
+                      "WHERE state = 0 ORDER BY id)")[0][0] or ""
+        return (*row, hashlib.sha1(ids.encode()).hexdigest()[:16])
 
     def fts_top(self, match: str, limit: int) -> list[str]:
         """The ids of the best `limit` pages this view shows for the FTS5 expression `match`, by
