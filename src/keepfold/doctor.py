@@ -694,19 +694,18 @@ def check_gpu() -> tuple[str, str, str, str]:
         text = detect.NONE
     else:
         short = got["name"].removeprefix("NVIDIA GeForce ").removeprefix("NVIDIA ")
-        text = f"{short}, driver {got['driver']}, {round(got['vram_mb'] / 1024)} GB"
+        text = (f"{short}, driver {got['driver']}, {round(got['vram_mb'] / 1024)} GB "
+                f"({round(got['free_mb'] / 1024)} GB free)")
     if got["pack"] is None:
         if got["name"] is None:
-            return "PASS", name, text, ""
-        return ("PASS", name, text + "; GPU pack not installed (optional, about 1.2 GB: "
-                "`keepfold model download --gpu`)", "")
+            return "PASS", name, "none found (not needed; Keepfold runs on the CPU)", ""
+        return "PASS", name, text + "; Keepfold embeds on the CPU in this version", ""
     if not got["usable"]:
         return ("WARN", name, f"{text}; GPU pack installed, but {got['why']}",
-                "Update the NVIDIA driver to 580 or newer, or run `keepfold model remove --gpu`.")
+                "Update the NVIDIA driver to 580 or newer.")
     if why := detect.last_failure():
         return ("WARN", name, f"{text}; GPU pack installed, but the last run fell back to the "
-                f"CPU ({why})", "Run `keepfold doctor --report` to share it, or `keepfold model "
-                "remove --gpu`.")
+                f"CPU ({why})", "Run `keepfold doctor --report` to share it.")
     return "PASS", name, text + "; GPU pack installed", ""
 
 

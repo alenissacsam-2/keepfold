@@ -95,9 +95,11 @@ def test_import_starts_no_process():
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
 
 
+_REAL_STATE = detect.state
+
+
 def row(monkeypatch, r):
-    real = detect.state
-    monkeypatch.setattr(detect, "state", lambda: real(r))
+    monkeypatch.setattr(detect, "state", lambda: _REAL_STATE(r))
     return doctor.check_gpu()
 
 
@@ -110,13 +112,13 @@ def home(tmp_path, monkeypatch):
 def test_doctor_gpu_no_pack(home, monkeypatch):
     status, name, detail, _ = row(monkeypatch, one())
     assert (status, name) == ("PASS", "GPU")
-    assert detail == ("RTX 4050 Laptop GPU, driver 610.62, 6 GB; GPU pack not installed "
-                      "(optional, about 1.2 GB: `keepfold model download --gpu`)")
+    assert detail == ("RTX 4050 Laptop GPU, driver 610.62, 6 GB (6 GB free); "
+                      "Keepfold embeds on the CPU in this version")
 
 
 def test_doctor_no_gpu(home, monkeypatch):
     status, _, detail, _ = row(monkeypatch, runner(exc=FileNotFoundError()))
-    assert (status, detail) == ("PASS", "no NVIDIA GPU found")
+    assert (status, detail) == ("PASS", "none found (not needed; Keepfold runs on the CPU)")
 
 
 def test_doctor_pack_ok(home, monkeypatch):
@@ -146,3 +148,20 @@ def test_doctor_last_failure_warns(home, monkeypatch):
 def test_doctor_last_failure_without_pack_is_state(home, monkeypatch):
     last(home)
     assert row(monkeypatch, one())[0] == "PASS"
+
+
+def test_cpu_only_machine_doctor_is_informational_and_embedding_unaffected(home, monkeypatch):
+    status, _, detail, fix = row(monkeypatch, runner(exc=FileNotFoundError()))
+    assert status not in ("WARN", "FAIL") and "--gpu" not in detail + fix
+    # no wording path may name `model download --gpu` while no such command exists
+    pack(home)
+    last(home)
+    for r in (runner(exc=FileNotFoundError()), runner(exc=subprocess.TimeoutExpired("x", 3)),
+              runner("garbage"), runner(code=1), one(), one("579.0")):
+        _, _, detail, fix = row(monkeypatch, r)
+        assert "--gpu" not in detail + fix
+    for d in ("ort-1.2/.complete", "last.json"):
+        (home / ".keepfold" / "gpu" / d).unlink()
+    for r in (runner(exc=FileNotFoundError()), runner("garbage"), one(), one("579.0")):
+        _, _, detail, fix = row(monkeypatch, r)
+        assert "--gpu" not in detail + fix
