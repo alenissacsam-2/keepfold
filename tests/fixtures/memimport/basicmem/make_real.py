@@ -13,9 +13,12 @@ bm, proj = sys.argv[1], sys.argv[2]
 
 NOTES = [
     ("Asha Rao", "people", "person", ["team", "friend"],
-     "# Asha Rao\n\n## Observations\n- [role] Data engineer at Example Labs #work\n"
-     "- [preference] Prefers async updates (weekly)\n- [goal] Finish the migration guide by March\n\n"
-     "## Relations\n- works_at [[Example Labs]]\n- mentors [[Ravi Menon]]\n- see also [[Missing Note]]\n"),
+     "# Asha Rao\n\n## Observations\n"
+     "- [role] Data engineer at Example Labs #work\n"
+     "- [preference] Prefers async updates (weekly)\n"
+     "- [goal] Finish the migration guide by March\n\n"
+     "## Relations\n- works_at [[Example Labs]]\n- mentors [[Ravi Menon]]\n"
+     "- see also [[Missing Note]]\n"),
     ("Ravi Menon", "people", "person", ["team"],
      "# Ravi Menon\n\n## Observations\n- [role] Junior analyst\n- [skill] SQL and dbt #tools\n\n"
      "## Relations\n- reports_to [[Asha Rao]]\n- [[Use SQLite]]\n"),
@@ -23,7 +26,8 @@ NOTES = [
      "# Example Labs\n\nA small invented lab.\n\n## Observations\n- [fact] Founded in 2019\n\n"
      "## Relations\n- employs [[Asha Rao]]\n"),
     ("Use SQLite", "decisions", "decision", ["db"],
-     "# Use SQLite\n\n## Observations\n- [decision] Local first, no server\n- [risk] Single writer\n\n"
+     "# Use SQLite\n\n## Observations\n- [decision] Local first, no server\n"
+     "- [risk] Single writer\n\n"
      "## Relations\n- decided_by [[Asha Rao]]\n"),
 ]
 for title, d, typ, tags, body in NOTES:

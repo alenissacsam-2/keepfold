@@ -1,0 +1,99 @@
+{
+ "results": [
+  {
+   "id": "674aa5d7-27b1-4326-ab54-8d6a728fa98e",
+   "memory": "Asha likes strong filter coffee",
+   "hash": "dd72c849137b54dd2fed639f873b11b4",
+   "metadata": {
+    "source": "chat"
+   },
+   "created_at": "2026-12-11T06:40:52.960419+00:00",
+   "updated_at": "2026-12-11T06:40:52.960419+00:00",
+   "user_id": "asha",
+   "role": "user"
+  },
+  {
+   "id": "a81f65b1-0cb6-4aee-b2d5-b354679ad456",
+   "memory": "Asha is learning Rust and SQL for the data pipeline",
+   "hash": "26d4735fe8921fddaccc174d7899be8e",
+   "metadata": null,
+   "created_at": "2026-12-11T06:40:52.978633+00:00",
+   "updated_at": "2026-12-11T06:40:52.998872+00:00",
+   "user_id": "asha",
+   "role": "user"
+  },
+  {
+   "id": "ff22d62e-168a-42f8-8e76-b5864a4a764a",
+   "memory": "Ravi prefers morning standups",
+   "hash": "d54537ca1f64c325ab4ca3b9ef2a5bbd",
+   "metadata": null,
+   "created_at": "2026-12-11T06:40:52.989873+00:00",
+   "updated_at": "2026-12-11T06:40:52.989873+00:00",
+   "user_id": "ravi",
+   "agent_id": "planner",
+   "role": "user"
+  }
+ ],
+ "history": [
+  {
+   "id": "130b8a12-959c-47ca-8f1f-e819680af077",
+   "memory_id": "674aa5d7-27b1-4326-ab54-8d6a728fa98e",
+   "old_memory": null,
+   "new_memory": "Asha likes strong filter coffee",
+   "event": "ADD",
+   "created_at": "2026-12-11T06:40:52.960419+00:00",
+   "updated_at": "2026-12-11T06:40:52.960419+00:00",
+   "is_deleted": false,
+   "actor_id": null,
+   "role": "user"
+  },
+  {
+   "id": "0a06b14d-a26e-48af-a4a3-973afb8c24ea",
+   "memory_id": "a81f65b1-0cb6-4aee-b2d5-b354679ad456",
+   "old_memory": null,
+   "new_memory": "Asha is learning Rust for the data pipeline",
+   "event": "ADD",
+   "created_at": "2026-12-11T06:40:52.978633+00:00",
+   "updated_at": "2026-12-11T06:40:52.978633+00:00",
+   "is_deleted": false,
+   "actor_id": null,
+   "role": "user"
+  },
+  {
+   "id": "81403deb-3f3e-4c6f-b1d1-7e24fe3bb7bc",
+   "memory_id": "a81f65b1-0cb6-4aee-b2d5-b354679ad456",
+   "old_memory": "Asha is learning Rust for the data pipeline",
+   "new_memory": "Asha is learning Rust and SQL for the data pipeline",
+   "event": "UPDATE",
+   "created_at": "2026-12-11T06:40:52.978633+00:00",
+   "updated_at": "2026-12-11T06:40:52.998872+00:00",
+   "is_deleted": false,
+   "actor_id": null,
+   "role": "user"
+  },
+  {
+   "id": "6b3cbc33-bf41-444b-994a-4ab8a90280ef",
+   "memory_id": "a7fcd388-c858-4480-8a6c-38f8f1ae441e",
+   "old_memory": null,
+   "new_memory": "Asha has a cat named Mochi",
+   "event": "ADD",
+   "created_at": "2026-12-11T06:40:53.010874+00:00",
+   "updated_at": "2026-12-11T06:40:53.010874+00:00",
+   "is_deleted": false,
+   "actor_id": null,
+   "role": "user"
+  },
+  {
+   "id": "f3721960-c637-43e6-b753-18e2b2322a1b",
+   "memory_id": "a7fcd388-c858-4480-8a6c-38f8f1ae441e",
+   "old_memory": "Asha has a cat named Mochi",
+   "new_memory": null,
+   "event": "DELETE",
+   "created_at": "2026-12-11T06:40:53.010874+00:00",
+   "updated_at": "2026-12-11T06:40:53.021878+00:00",
+   "is_deleted": true,
+   "actor_id": null,
+   "role": "user"
+  }
+ ]
+}

@@ -18,7 +18,8 @@ from keepfold import mem_mem0, memrec
 from keepfold.memrec import Record, Report
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "mem0"
-CASES = ("platform_page.json", "oss_list.json", "oss.jsonl", "with_history.json")
+CASES = ("platform_page.json", "oss_list.json", "oss.jsonl", "with_history.json",
+         "real_oss_list.json", "real_with_history.json")  # real_*: mem0ai 2.2.1, R81 T22
 
 
 def run(obj: Any, tmp_path: Path, name: str = "x.json") -> tuple[list[Record], Report]:
@@ -49,6 +50,17 @@ def test_golden(case: str) -> None:
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
+
+
+def test_history_change_time_is_updated_at(tmp_path: Path) -> None:
+    # bug found by real mem0ai 2.2.1: UPDATE rows keep the memory's created_at;
+    # updated_at is the change time
+    recs, _ = run({"results": [{"id": "m", "memory": "new",
+                                "created_at": "2026-01-01T00:00:00Z"}],
+                   "history": [{"memory_id": "m", "old_memory": "old", "new_memory": "new",
+                                "event": "UPDATE", "created_at": "2026-01-01T00:00:00Z",
+                                "updated_at": "2026-02-02T00:00:00Z"}]}, tmp_path)
+    assert recs[0].valid_to == "2026-02-02T00:00:00Z"
 
 
 # ---- inputs ----

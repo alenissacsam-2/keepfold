@@ -1,0 +1,37 @@
+{
+ "results": [
+  {
+   "id": "674aa5d7-27b1-4326-ab54-8d6a728fa98e",
+   "memory": "Asha likes strong filter coffee",
+   "hash": "dd72c849137b54dd2fed639f873b11b4",
+   "metadata": {
+    "source": "chat"
+   },
+   "created_at": "2026-12-11T06:40:52.960419+00:00",
+   "updated_at": "2026-12-11T06:40:52.960419+00:00",
+   "user_id": "asha",
+   "role": "user"
+  },
+  {
+   "id": "a81f65b1-0cb6-4aee-b2d5-b354679ad456",
+   "memory": "Asha is learning Rust and SQL for the data pipeline",
+   "hash": "26d4735fe8921fddaccc174d7899be8e",
+   "metadata": null,
+   "created_at": "2026-12-11T06:40:52.978633+00:00",
+   "updated_at": "2026-12-11T06:40:52.998872+00:00",
+   "user_id": "asha",
+   "role": "user"
+  },
+  {
+   "id": "ff22d62e-168a-42f8-8e76-b5864a4a764a",
+   "memory": "Ravi prefers morning standups",
+   "hash": "d54537ca1f64c325ab4ca3b9ef2a5bbd",
+   "metadata": null,
+   "created_at": "2026-12-11T06:40:52.989873+00:00",
+   "updated_at": "2026-12-11T06:40:52.989873+00:00",
+   "user_id": "ravi",
+   "agent_id": "planner",
+   "role": "user"
+  }
+ ]
+}
