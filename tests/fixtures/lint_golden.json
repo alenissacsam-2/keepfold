@@ -1,0 +1,1070 @@
+{
+ "capped": [
+  [
+   {
+    "kind": "id_clash",
+    "id": "dup",
+    "detail": "used by concept, note"
+   },
+   {
+    "kind": "missing_link",
+    "id": "broken",
+    "detail": "links to [[ghost-page]], which does not exist"
+   },
+   {
+    "kind": "missing_link",
+    "id": "broken",
+    "detail": "links to [[nobody]], which does not exist"
+   },
+   {
+    "kind": "missing_link",
+    "id": "pb1",
+    "detail": "links to [[ghost-evidence]], which does not exist"
+   },
+   {
+    "kind": "orphan",
+    "id": "dup",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "zq",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "imp1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "res1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "broken",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "dup",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "lonely",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "perm1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "talk",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "weak1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "proj1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "2024-12-09",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "no_summary",
+    "id": "perm1",
+    "detail": "permanent note has no summary"
+   },
+   {
+    "kind": "weak_summary",
+    "id": "weak1",
+    "detail": "summary is under 30 characters"
+   },
+   {
+    "kind": "links_no_reason",
+    "id": "perm1",
+    "detail": "## Links is empty"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-babami-badesa-136",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-bafimi-fidete-147",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-lekavi-fileho-148",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-logumo-balole-146",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babade-babavi-babane-135",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babagu-deviba-bababa-142",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babaho-babasa-badeho-150",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babaku-filelo-denefi-141",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babami-barumi-bafilo-138",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "badegu-holomi-balode-144",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bafifi-hokumi-depimo-140",
+    "detail": "covers lists no concept"
+   }
+  ],
+  {
+   "id_clash": 1,
+   "unlinked_mention": 107,
+   "orphan": 12,
+   "resource_no_covers": 43,
+   "missing_link": 3,
+   "too_specific": 3,
+   "stale_lesson": 1,
+   "long_note": 1,
+   "no_summary": 1,
+   "links_no_reason": 1,
+   "weak_summary": 1,
+   "stale_project": 1,
+   "old_fleeting": 1
+  }
+ ],
+ "all": [
+  [
+   {
+    "kind": "id_clash",
+    "id": "dup",
+    "detail": "used by concept, note"
+   },
+   {
+    "kind": "missing_link",
+    "id": "broken",
+    "detail": "links to [[ghost-page]], which does not exist"
+   },
+   {
+    "kind": "missing_link",
+    "id": "broken",
+    "detail": "links to [[nobody]], which does not exist"
+   },
+   {
+    "kind": "missing_link",
+    "id": "pb1",
+    "detail": "links to [[ghost-evidence]], which does not exist"
+   },
+   {
+    "kind": "orphan",
+    "id": "dup",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "zq",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "imp1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "res1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "broken",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "dup",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "lonely",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "perm1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "talk",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "weak1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "proj1",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "orphan",
+    "id": "2024-12-09",
+    "detail": "no links in or out"
+   },
+   {
+    "kind": "no_summary",
+    "id": "perm1",
+    "detail": "permanent note has no summary"
+   },
+   {
+    "kind": "weak_summary",
+    "id": "weak1",
+    "detail": "summary is under 30 characters"
+   },
+   {
+    "kind": "links_no_reason",
+    "id": "perm1",
+    "detail": "## Links is empty"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-babami-badesa-136",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-bafimi-fidete-147",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-lekavi-fileho-148",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-logumo-balole-146",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babade-babavi-babane-135",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babagu-deviba-bababa-142",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babaho-babasa-badeho-150",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babaku-filelo-denefi-141",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babami-barumi-bafilo-138",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "badegu-holomi-balode-144",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bafifi-hokumi-depimo-140",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bafiku-bafiku-babalo-149",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "baguvi-banuka-bafilo-133",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bakaru-jadete-babaka-134",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bakulo-babagu-bahofi-143",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "barunu-bavizo-deloho-139",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "dederu-bagumi-bamole-137",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "kukuku-bamoja-demosa-145",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bababa-babale-bakanu-117",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babade-bajaka-bababa-128",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babagu-debaru-babade-129",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babaja-firugu-bazosa-130",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babanu-kusasa-bababa-131",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "babazo-bafika-derulo-113",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "badede-bahonu-fitede-123",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "badeka-babasa-bahole-120",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bafiku-bafilo-bababa-116",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bagude-devija-bababa-111",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bakaho-baguho-bavimi-121",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "baloba-babade-babaka-109",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "bamite-babagu-babamo-119",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "baviru-bajane-bapika-115",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "defimi-bababa-bababa-114",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "dekaho-jafigu-babaru-132",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "dezote-babaja-baminu-124",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "fikane-guloka-bababa-112",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "gubavi-bafile-babaku-125",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "gudeja-babade-bakulo-110",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "gukaho-babagu-badelo-126",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "gukuja-bafizo-bababa-127",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "hojapi-gulonu-kakuja-118",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "logulo-hofine-badelo-122",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "resource_no_covers",
+    "id": "res1",
+    "detail": "covers lists no concept"
+   },
+   {
+    "kind": "too_specific",
+    "id": "pb1",
+    "detail": "a file path in the rule text: 'src/x/run.py' (see ## Evidence)"
+   },
+   {
+    "kind": "too_specific",
+    "id": "pb1",
+    "detail": "an email address in the rule text: 'a@b.co' (see ## Evidence)"
+   },
+   {
+    "kind": "too_specific",
+    "id": "pb1",
+    "detail": "a page link in the rule text: 'bababa-bademi-8' (see ## Evidence)"
+   },
+   {
+    "kind": "stale_lesson",
+    "id": "pb1",
+    "detail": "[[bababa-bademi-8]], which its Cue links, changed after the playbook was last used (2026-06-01)"
+   },
+   {
+    "kind": "stale_project",
+    "id": "proj1",
+    "detail": "active, not updated for 183 days"
+   },
+   {
+    "kind": "long_note",
+    "id": "perm1",
+    "detail": "400 words; split it into atomic notes"
+   },
+   {
+    "kind": "old_fleeting",
+    "id": "inbox:old-thought",
+    "detail": "fleeting since 2026-11-01; process it into a note or drop it"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "desazo-kudefi-4",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "fivine-badevi-5",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaja-bababa-badeho-14",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bafilo-bafika-bababa-10",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "baguho-badefi-kakafi-13",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "hodete-bafiho-kasaka-15",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-bafimi-fidete-147",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-lekavi-fileho-148",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-logumo-balole-146",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babagu-deviba-bababa-142",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaho-babasa-badeho-150",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaku-filelo-denefi-141",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babami-barumi-bafilo-138",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badegu-holomi-balode-144",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bafifi-hokumi-depimo-140",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bafiku-bafiku-babalo-149",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "baguvi-banuka-bafilo-133",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakaru-jadete-babaka-134",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakaru-jadete-babaka-134",
+    "detail": "mentions 'bakaja babade' without [[bakaja-babade-3]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakulo-babagu-bahofi-143",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "barunu-bavizo-deloho-139",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "dederu-bagumi-bamole-137",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "kukuku-bamoja-demosa-145",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babale-bakanu-117",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babade-bajaka-bababa-128",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babagu-debaru-babade-129",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaja-firugu-bazosa-130",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babanu-kusasa-bababa-131",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babanu-kusasa-bababa-131",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babazo-bafika-derulo-113",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badeka-babasa-bahole-120",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bafiku-bafilo-bababa-116",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bagude-devija-bababa-111",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakaho-baguho-bavimi-121",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "baloba-babade-babaka-109",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "baloba-babade-babaka-109",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bamite-babagu-babamo-119",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "baviru-bajane-bapika-115",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "defimi-bababa-bababa-114",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "fikane-guloka-bababa-112",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "gubavi-bafile-babaku-125",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "gudeja-babade-bakulo-110",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "gukaho-babagu-badelo-126",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "gukuja-bafizo-bababa-127",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "hojapi-gulonu-kakuja-118",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "logulo-hofine-badelo-122",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "res1",
+    "detail": "mentions 'zorp quux' without [[zq]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-bababa-bababa-54",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-bababa-bababa-54",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-bababa-loloka-39",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babafi-babaka-104",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babafi-baleho-20",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babagu-bababa-35",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babagu-bavite-57",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babaja-fidesa-58",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babalo-bababa-43",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-babasa-badeku-94",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-badesa-hodemi-32",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-bajami-baderu-50",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-bakalo-babaka-78",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bababa-kabagu-babafi-30",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babade-bababa-bakuho-74",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babade-babade-bagumi-63",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babafi-babaja-delote-81",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babafi-balozo-bababa-100",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babafi-bamiku-dedenu-75",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babagu-defimo-badevi-67",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaho-babafi-jalelo-25",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaja-bababa-defiho-28",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaja-finelo-babaka-41",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaku-babagu-bagule-21",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaku-badenu-bababa-76",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babaku-kazoho-gumiho-31",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babamo-bababa-dekanu-97",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babane-lekagu-levile-49",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babane-lekagu-levile-49",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babanu-bapilo-babafi-107",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "babapi-bafile-bababa-79",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badeba-badeku-babami-95",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badegu-bajane-fifizo-89",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badeja-badeja-bababa-71",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badelo-badeho-bapine-103",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "badene-dedeba-gutele-70",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bagunu-lezoku-bahopi-88",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bagunu-lezoku-bahopi-88",
+    "detail": "mentions 'babaja banuku' without [[babaja-banuku-9]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bahoba-barupi-demonu-68",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bahoho-guhonu-bababa-102",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakaba-gumovi-fibaka-92",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakaku-dekasa-babamo-80",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "bakate-fidelo-babafi-56",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "basaja-banupi-babaja-24",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "batemo-bababa-denemi-77",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "dedelo-babafi-hoguku-27",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "dejasa-bababa-bafiku-37",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "dezopi-babade-desafi-52",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "gudeka-babade-bababa-23",
+    "detail": "mentions 'bababa bademi' without [[bababa-bademi-8]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "gudeka-babade-bababa-23",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "guguba-bajami-homoba-105",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "hofite-bamoho-hosaru-106",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "jateru-babavi-fizolo-87",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "kabafi-bamoka-babaka-101",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "karumi-filene-babamo-83",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "kumomo-babamo-fileka-73",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "kusagu-lomomo-bazoka-48",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "lozolo-babade-bapile-53",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "talk",
+    "detail": "mentions 'zorp quux' without [[zq]]"
+   },
+   {
+    "kind": "unlinked_mention",
+    "id": "2024-12-09",
+    "detail": "mentions 'babade bababa' without [[babade-bababa-7]]"
+   }
+  ],
+  {
+   "id_clash": 1,
+   "unlinked_mention": 107,
+   "orphan": 12,
+   "resource_no_covers": 43,
+   "missing_link": 3,
+   "too_specific": 3,
+   "stale_lesson": 1,
+   "long_note": 1,
+   "no_summary": 1,
+   "links_no_reason": 1,
+   "weak_summary": 1,
+   "stale_project": 1,
+   "old_fleeting": 1
+  }
+ ]
+}

@@ -352,6 +352,47 @@ def _assign(p: np.ndarray, s: np.ndarray, w: np.ndarray):
     return a, (cost[r, a2] - c1) / (2 * np.linalg.norm(s[a] - s[a2], axis=1) + 1e-9)
 
 
+def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """Index in `q` (M x 3) of the row nearest each row of `p` (a lower index on a tie). The
+    samples are grouped by a coarse grid (about 64 a group, each with its bounding box): a point
+    scans the group whose box is nearest, then only the groups whose box is nearer than what it
+    found. (A dense `p x q` distance matrix was GBs, and most of the build's time, at 3k pages:
+    a 60,000 sample region, with the points it snaps often far from it.)"""
+    q, p = np.asarray(q, float), np.asarray(p, float)
+    lo, ext = q.min(0), q.max(0) - q.min(0)
+    side = max(float(np.prod(np.maximum(ext, 1e-9)) * 64 / len(q)) ** (1 / 3), 1e-9)
+    dims = np.floor(ext / side).astype(np.int64) + 1
+    c = np.floor((q - lo) / side).astype(np.int64)
+    key = (c[:, 0] * dims[1] + c[:, 1]) * dims[2] + c[:, 2]
+    order = np.argsort(key, kind="stable")  # a group's samples stay in index order
+    start = np.unique(key[order], return_index=True)[1]
+    end = np.append(start[1:], len(q))
+    qs = q[order]
+    gl, gh = np.minimum.reduceat(qs, start, axis=0), np.maximum.reduceat(qs, start, axis=0)
+    best, arg = np.full(len(p), np.inf), np.zeros(len(p), np.int64)
+
+    def scan(g: int, rows: np.ndarray) -> None:
+        idx = order[start[g]:end[g]]
+        d = ((qs[start[g]:end[g]][None] - p[rows][:, None]) ** 2).sum(2)
+        k = d.argmin(1)
+        dk, ik = d[np.arange(len(rows)), k], idx[k]
+        win = (dk < best[rows]) | ((dk == best[rows]) & (ik < arg[rows]))
+        best[rows[win]], arg[rows[win]] = dk[win], ik[win]
+
+    for a in range(0, len(p), 256):
+        rows = np.arange(a, min(a + 256, len(p)))
+        gap = np.maximum(np.maximum(gl[None] - p[rows][:, None], p[rows][:, None] - gh[None]), 0)
+        lb = (gap * gap).sum(2)  # squared distance from each point to each group's box
+        first = lb.argmin(1)
+        for g in np.unique(first):
+            scan(g, rows[first == g])
+        for g in range(len(start)):
+            todo = np.flatnonzero((lb[:, g] <= best[rows]) & (first != g))
+            if len(todo):
+                scan(g, rows[todo])
+    return arg
+
+
 def _capacity(p: np.ndarray, s: np.ndarray, target: np.ndarray, r2: np.ndarray,
               wt: np.ndarray | None = None, rounds: int = 60) -> np.ndarray:
     """Power weights until each site's cell holds about its target count of samples."""
@@ -745,8 +786,6 @@ def _top(a: np.ndarray, b: np.ndarray, k: int, block: int = 1024
 def _pairs(p: np.ndarray, h: float, q: np.ndarray):
     """Pairs (a, b) of distinct points of `p` closer than `h`, a among the indices `q`, and
     p[a] - p[b]: a grid hash of cells h, each a searched in its 27 cells."""
-    # shortcut: memory grows as n^2 for n points in one cell; chunk the queries if
-    # thousands ever land on one spot
     c = np.floor(p / h).astype(np.int64)
     c -= c.min(0) - 1
     dim = c.max(0) + 2
@@ -755,14 +794,19 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray):
     sk = key[o]
     off = np.array([(x * dim[1] + y) * dim[2] + z
                     for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)])
-    nk = key[q][:, None] + off
-    lo = np.searchsorted(sk, nk).ravel()
-    cnt = np.searchsorted(sk, nk, "right").ravel() - lo
-    a = np.repeat(np.repeat(q, 27), cnt)
-    b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
-    d = p[a] - p[b]
-    m = (a != b) & ((d * d).sum(1) < h * h)
-    return a[m], b[m], d[m]
+    out = []
+    # in blocks of queries: the candidates of a crowded cell grow as n^2 (GBs at 50k pages)
+    for s in range(0, max(len(q), 1), 1024):
+        qs = q[s:s + 1024]
+        nk = key[qs][:, None] + off
+        lo = np.searchsorted(sk, nk).ravel()
+        cnt = np.searchsorted(sk, nk, "right").ravel() - lo
+        a = np.repeat(np.repeat(qs, 27), cnt)
+        b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
+        d = p[a] - p[b]
+        m = (a != b) & ((d * d).sum(1) < h * h)
+        out.append((a[m], b[m], d[m]))
+    return tuple(np.concatenate(x) for x in zip(*out, strict=True))
 
 
 def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
@@ -1851,7 +1895,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         cell, gap = _assign(pts, s, wt)
         bad = np.flatnonzero((cell != j) | (gap < GAP / 2) | (_field(pts) > -MARGIN / 2))
         if len(bad):
-            near = np.argmin((q * q).sum(1)[None] - 2 * pts[bad] @ q.T, axis=1)
+            near = _nearest(q, pts[bad])
             pts[bad] = q[near] + jitter([rows[i] for i in bad], "snap", 0.6 * GAP)
         pos[rows] = np.round(pts, 5)
         return pos[rows]

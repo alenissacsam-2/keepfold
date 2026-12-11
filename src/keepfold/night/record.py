@@ -268,12 +268,13 @@ def settle(vault, ledger: Ledger, pass_: str, ev: dict, state: str = "done",
 
 def log_items(vault, pass_: str, kind: str, items: list[dict], *, source: str = SOURCE,
               session: str = SESSION, key: str | None = None, extra: dict | None = None,
-              now=None) -> dict:
+              now=None, log: EventLog | None = None) -> dict:
     """One keyed `log` event of `items` (its key from the items unless given): the logged event
-    (the earlier one when the key exists, so a redo gets back what was logged)."""
+    (the earlier one when the key exists, so a redo gets back what was logged). `log`: an
+    EventLog a caller writing many events keeps, as each new one reads every key afresh."""
     if not TOKEN.fullmatch(pass_):
         raise ValueError("pass must be a type-name token")
-    return EventLog(vault).append(
+    return (log or EventLog(vault)).append(
         session=session, kind="log", source=source, now=now,
         key=key or event_key(pass_, [_item_key(kind, it) for it in items]),
         fields={"payload": {"kind": kind, "items": items, **(extra or {})}})
