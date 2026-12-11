@@ -1108,7 +1108,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
                 break
             app.drop_dry()
         app.stop.set()
-        if not app.finished:  # after `finish`, shutdown() would wait forever on a server never served
+        if not app.finished:  # after `finish`, shutdown() waits forever on a server never served
             srv.shutdown()
 
     def forget_due():  # R10: a //forget's sweep, queued by a hook or keepfold_prime
