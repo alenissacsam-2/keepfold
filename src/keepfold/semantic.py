@@ -60,9 +60,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-import numpy as np
-
 from keepfold import ann, graph, quarantine, seams, translit, vecmap, vecstore
+from keepfold._lazynp import lazy_np
 from keepfold.events import local_day
 from keepfold.index import (
     PHON_SCRIPT,
@@ -85,6 +84,7 @@ from keepfold.textnorm import (
 from keepfold.topics import is_hub, page_date, page_source
 from keepfold.vault import VaultError
 
+np = lazy_np(globals())  # numpy loads on first use
 log = logging.getLogger(__name__)
 
 MODEL = "BAAI/bge-small-en-v1.5"

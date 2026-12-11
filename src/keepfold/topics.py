@@ -27,8 +27,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 
-import numpy as np
-
+from keepfold._lazynp import lazy_np
 from keepfold.catalog import page_slug
 from keepfold.index import STOPWORDS, Index, _edge_targets, _target
 from keepfold.relink import TOPIC_MAP as ROOT
@@ -47,6 +46,7 @@ from keepfold.vault import (
     scan_secrets,
 )
 
+np = lazy_np(globals())  # numpy loads on first use
 log = logging.getLogger(__name__)
 
 MARGIN = 0.02  # REVIEW-1005 §1.7: 72% attached at 0.93 precision

@@ -20,8 +20,6 @@ from __future__ import annotations
 import re
 import sys
 
-from keepfold import claims, review
-
 # the version of `guess`'s rule, recorded with each guess (change.rests.rule); `pages` trusts
 # only guesses of this version
 RULE = 1
@@ -118,6 +116,7 @@ def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
     work at Finly" changes and the goal "Get promoted to staff engineer at Finly" rests on it).
     shortcut: one shared word, no stemming ("promoted" is not "promotion"); `guess` is the
     sharper check when a model is warm."""
+    from keepfold import claims  # lazy: claims pulls the vault and fold stack, graph imports this
     out: dict[str, dict] = {}
     for p in ps:
         for r in rows:
@@ -154,6 +153,7 @@ def premises(rows: list[dict], held: dict | None = None) -> list[dict]:
     newer line followed to the live end, so a line that came back is no change; None when
     retired; `day`: its until day) and each line `held` maps {(page, id): newer line}
     (prime.held's pairs; no day). `rows`: claims.rows, any status."""
+    from keepfold import claims
     by_id = {(r["page"], r["id"]): r for r in rows}
     out = []
     for r in rows:
@@ -186,6 +186,7 @@ def guess(old: str, new: str | None, rows: list[dict], tracks: dict[str, str]) -
     (semantic.Fusion.rests) from it and review.MARGIN ahead of the next plan. [] without a warm
     model or a measured cut. keepfold_patch records them with RULE when the line changes
     (`_guessed`), so a server with no model in memory serves them alike."""
+    from keepfold import claims, review
     sem = sys.modules.get("keepfold.semantic")
     cut = sem.fusion().rests if sem is not None else None
     gone = dropped(old, new)
@@ -244,6 +245,7 @@ def goal_lines(rows: list[dict], hidden: set[str] = frozenset()) -> set[str]:
     """The ids of the live me/goals lines that share a name a changed line of PAGES dropped
     (premises over `## Past` lines; job-to-goal: "Get promoted at Finly" once "I work at Finly"
     is revised), none on a `hidden` (private) page. `rows`: claims.rows, any status."""
+    from keepfold import claims
     if GOALS in hidden:
         return set()
     ps = [p for p in premises(rows) if p["page"] not in hidden]
