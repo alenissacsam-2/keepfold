@@ -238,35 +238,62 @@ templated (three to six shapes a form), so this says "the fixes generalise to ne
 7. Hard-negative note: no false flag from "used to"/"no longer", "about", ranges, other subject,
    other object, reworded lines or one day written two ways on any form.
 
-## Performance (`tests/test_contra_perf.py`, `-m perf -n 0`; synthetic vaults, rules only)
+## Perf (R61 F2, `tests/test_contra_perf.py`, `-m perf -n 0 -p no:randomly`; synthetic vaults, rules only)
 
-Box loaded. No-change tick = every page already in the ledger; floor = opening the index and the
-ledger without any pass; 3 rounds of 3 alternating runs (9 samples; p95 is the 9-sample 95th).
-Backlog rows are single runs (one tick of at most 30 s).
+Synthetic vaults: 300 person names, 6 lines a page, so a name sits on about 200 pages at 10k and
+1,000 at 50k (a real vault has far more names). The box was shared with other agents (CPU near
+100% from other processes), so wall times carry noise of about 20%. The test asserts the bars:
+no-change tick (median of 9, alternating with a floor that opens the index and the ledger and
+runs no pass) <= 1 s; every tick <= CAP_S + 1 s; backlog per 1,000 pages <= 60 s at 10k (10
+min in all) and <= 72 s at 50k (60 min in all). The backlog row is one tick of 30 s with the
+per-day read and new-flag budgets lifted and `EventLog.append` stubbed (a flag is one fsynced
+event, about 0.1 s here, and capped at MAX_NEW a day; this fixture clashes far more than a real
+vault); the shared name-key fill (`graph.fill`, once per vault, on a thread in the app) is done
+before and reported.
 
-| pages | no-change tick median | p95 | floor median | bar |
-|---|---|---|---|---|
-| 10,000 | 0.372 s | 3.434 s (first, cold run) | 0.170 s | none stated at 10k |
-| 50,000 | 2.041 s | 5.238 s | 0.754 s | <= 1 s: MISS |
+| pages | no-change tick (T4 -> F2) | floor | first tick (stores fingerprint) | backlog s per 1k (T4 -> F2) | bar | longest tick |
+|---|---|---|---|---|---|---|
+| 10,000 | 0.372 s -> 0.120 s (p95 0.170 s) | 0.103 s | 1.84 s | 1,602 -> 37.5 | 60 | 30.04 s |
+| 50,000 | 2.041 s -> 0.708 s (p95 0.917 s) | 0.688 s | 3.72 s | 8,649 -> 69.0 | 72 | 30.04 s |
 
-| pages | backlog tick, real budgets | backlog, rules only, budgets lifted |
+Backlog in full (10k): 801 pages a tick, so about 12.5 ticks = 6.2 min; (50k): 435 pages in a
+tick, so about 115 ticks = 57 min of tick time. 50k is 4% under its bar: tight, and it moves
+with the box's load (78.7 s per 1k was seen on a loaded run before the strict-first search). Name-key fill
+(shared, once): 3.7 s at 10k, 19.5 s at 50k; in the app it runs on a thread and a tick only
+fills 64 pages inline.
+
+What changed (before: T4's cost centres):
+- No-change tick: one fingerprint of the pages (count, newest mtime, summed sizes and
+  mtimes), the ledger's rows of the pass, the private pages and `ext`, kept in ledger meta
+  `nli_fp` after a tick that left nothing to do. Equal -> return, before the event log, `elig`
+  and the ledger rows are read. What is left is the index open (the floor). shortcut: a page
+  that stops being a folded duplicate changes none of these and waits for its next edit.
+- `elig` is built for the changed pages and their partners only; the ledger rows come back as
+  tuples, not dicts.
+- `_search`: `semantic.recall` weighed every page (0.71 s a search at 50k) and is replaced by one
+  FTS5 BM25 statement (`Index.fts_top`): the statement's 2 rarest non-number words must both be on
+  the page, and with fewer than SEARCH_LIMIT such pages the rarest alone decides and the other
+  ranks. Document frequencies are kept for the tick. A search costs 2.5 ms at 10k and about 4.5 ms
+  at 50k here.
+- Per-page bounds: MAX_SEARCHES 8 statements, MAX_PARTNERS 12 pages (neighbours, links, then each
+  statement's best hit first), a statement cache of 4,096 pages.
+- Deadlines: the dating loop, every statement search and every partner read check `until`; a page
+  cut short is not marked done, so the next tick starts it again. T4's 30.16 s and 35 s ticks
+  at 50k came from a cold graph fill running inline in the tests (the conftest turns the fill
+  thread off); the fill is now done before the timed ticks, and in the app it is a thread.
+
+Candidate quality (100 sampled pages of the 10k fixture, partners and rules as in a tick;
+`rule:*` flags that SHIP names):
+
+| partner search | flags found | time |
 |---|---|---|
-| 10,000 | 12.4 s, 6 pages | 19 pages in 30.4 s = 1,602 s per 1k pages |
-| 50,000 | 30.16 s, 0 pages done | 5 pages in 43.2 s = 8,649 s per 1k pages |
+| T4: `semantic.recall`, top 8, all partners | 224 | 163 s (1.6 s a page) |
+| FTS5, 3 rarest words, all partners | 260 (82% of the 224 are among them) | 7 s |
+| FTS5, 2 rarest words, at most 12 partners (about what ships) | 116 (52% of the yield) | 4 s |
 
-Bars: <= 10 min of backlog at 10k pages (60 ms a page) and <= 60 min at 50k: both missed by
-about 25x. A tick stays inside CAP_S at 10k; at 50k it overran it by 0.16 s with no page done.
-
-Cost centres (cProfile):
-- No-change tick at 50k (3.5 s profiled): `Index.__init__` -> `index_store.sync` 1.09 s (the
-  floor, not the pass); `Ledger.items(PASS)` 0.61 s (all 50k rows fetched as dicts every tick);
-  `idx._private`/`_ok`/`seams.business_mode` for 100k calls 0.6 s (the `elig` set built over
-  every page); the rest is `_tick` own time 0.43 s (sigs dict, `harvest.quiet`, loops).
-  `list(log.iter_events())` and `harvest.quiet` are not the top cost on this vault (few events).
-  Fix: skip the whole tick when one compare says nothing changed (e.g. max mtime_ns and page
-  count against a ledger meta), before `elig`, `rows` and `sigs` are built.
-- Backlog (profile, 10k pages): `nli._search` -> `semantic.recall` -> `_rank` is 21.4 of 23 s,
-  0.71 s per statement: `_rank` runs `weigh` over every page (263,079 weigh calls in 30
-  searches, 8.8k a call), so one search costs O(pages). `graph.ensure` and the index sync cost
-  8-12 s on the first tick. Fix: do not call `semantic.recall` per statement; look the keys up
-  in the index or the graph, or use a bounded FTS query without weighing every page.
+The new search finds more than the old one at equal partner counts; the yield falls with the
+partner cap, which buys the speed. Here every page shares names with hundreds of others, so the
+flags are about the cap, not about the best hit; in a vault with a rare name per entity the
+neighbours and the best hit come first and fit under the cap. The fixture does not measure that.
+A hit that needs a word prefix, a stem or the warm embedder is lost (shortcut in `_search`). A
+raise of MAX_PARTNERS to 32 gives about the old yield and costs about 30% of the backlog rate (measured at 10k: 66 against 47 CPU-s per 1k).

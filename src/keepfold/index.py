@@ -516,6 +516,24 @@ class Index:
                 nw=self._not_withheld(col) if col else "",
                 nw1=self._not_withheld(col1) if col1 else ""), args).fetchall()
 
+    def page_sigs(self) -> dict[str, str]:
+        """id -> "mtime_ns:size" of every live page (the night ledger's sig), withheld ones too."""
+        return {i: f"{mt}:{sz}" for i, mt, sz in self._q(
+            "SELECT id, mtime_ns, size FROM pages WHERE state = 0")}
+
+    def page_fingerprint(self) -> tuple:
+        """(count, newest mtime_ns, summed sizes, summed mtime_ns >> 20) of the live pages: one
+        statement, for a "nothing changed" compare (a sum of full mtimes would overflow)."""
+        return tuple(self._q("SELECT count(*), max(mtime_ns), sum(size), sum(mtime_ns >> 20) "
+                             "FROM pages WHERE state = 0")[0])
+
+    def fts_top(self, match: str, limit: int) -> list[str]:
+        """The ids of the best `limit` pages this view shows for the FTS5 expression `match`, by
+        the weighted BM25 that `semantic` ranks with, ties in no set order."""
+        return [i for i, _ in self._by_rowid(
+            f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT {int(limit)}",
+            match)]
+
     def _top(self, cols: str, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
              ) -> list[tuple]:
         """`SELECT <cols> FROM fts WHERE <where> ORDER BY <score>, id LIMIT <limit>` (`cols` starts

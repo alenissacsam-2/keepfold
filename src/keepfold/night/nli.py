@@ -19,11 +19,14 @@ rules left (T2 builds it); with `model=None` the tick is Tier R alone.
 
 Candidates (D5) come from changed pages only: a page whose (mtime_ns, size) or the rule/model
 `ext` differs from its ledger row (pass `nli`, page ids and sigs only, no text), newest first.
-Partners are the page's graph neighbours, its typed-edge links and the keyword (or warm-embedder)
-hits of its statements; a statement pair needs a shared name key, or two shared content words
-with Jaccard 0.2; the best PARTNER_TOP partner statements a statement keep. Caps: MAX_READ
-statements, MAX_NEW flags and MODEL_PAIRS model pairs a Keepfold day, MAX_OPEN open flags,
-MAX_PER_PAGE open flags a page. A page's ledger row is written once all its pairs are done.
+Partners are the page's graph neighbours, its typed-edge links and the FTS5 BM25 hits of its
+statements (`_search`: the rarest words of a statement, no model), at most MAX_PARTNERS; a
+statement pair needs a shared name key, or two shared content words with Jaccard 0.2; the best
+PARTNER_TOP partner statements a statement keep. Caps: MAX_READ statements, MAX_NEW flags and
+MODEL_PAIRS model pairs a Keepfold day, MAX_OPEN open flags, MAX_PER_PAGE open flags a page. A
+page's ledger row is written once all its pairs are done. Speed: a tick with no changed page
+returns at one fingerprint compare (meta `nli_fp`), and no tick runs past its deadline: every
+long loop checks it, and a page cut short is not marked done.
 
 A flag (D7) is a `log` event of payload kind `contradiction`, key `night:nli:<sha1(pid)[:16]>`:
 the pid, `ext`, the two (page, linehash) pairs and `by`; no text, no score. `pending` folds the
@@ -38,6 +41,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from itertools import zip_longest
 from typing import NamedTuple
 
 from keepfold import (
@@ -467,6 +471,13 @@ def pending(vault: Vault, today: str, events=None, idx=None) -> list[dict]:
 
 # ---- the pass -----------------------------------------------------------------------------
 
+# the tick's speed knobs (R61 F2)
+SEARCH_TERMS = 2  # the statement's rarest words a search uses
+MAX_PARTNERS = 12  # partner pages a page is read against: neighbours, links, then search hits
+CACHE_PAGES = 4096  # pages whose statements one tick keeps
+MAX_SEARCHES = 8  # statements of a page that search for partners (own first)
+
+
 def _links(idx) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for s, d, _ in edge_history.current(idx):
@@ -475,15 +486,36 @@ def _links(idx) -> dict[str, set[str]]:
     return out
 
 
-def _search(idx, text: str) -> list[str]:
-    """Keyword hits of `text`, or the warm embedder's when one is loaded: never a model load."""
+def _search(idx, text: str, dfs: dict[str, int] | None = None) -> list[str]:
+    """The SEARCH_LIMIT best pages for `text`: BM25 over the index's FTS table, no model and no
+    per-page weighing (`semantic.recall` weighs every page, O(pages)). Of the statement's plain
+    words (numbers last) the SEARCH_TERMS with the lowest document frequency do the search: a
+    page holding all of them ranks first (few pages to walk); with too few such pages, the
+    rarest alone must be on the page and the others rank it. A statement with no such word (Han,
+    or words the vault never says) is ranked over all its terms. `dfs`: a word's document
+    frequency, kept by the caller for a tick. shortcut: exact words (no prefixes, no stemming)
+    and no warm-embedder hits; a hit that needs either is one more candidate lost."""
     from keepfold import semantic
     try:
-        hits = semantic.recall(idx, text, semantic.loaded_embedder(), limit=SEARCH_LIMIT, hops=0,
-                               save=False)
+        terms = semantic._terms(text)
+        plain = {t.strip('"*'): f'"{t.strip(chr(34) + "*")}"' for t in terms
+                 if re.fullmatch(r'"[^\s"*]+"\*?', t)}
+        dfs = {} if dfs is None else dfs
+        if need := [w for w in plain if w not in dfs]:
+            got = idx.vocab(need)[1]
+            dfs.update({w: got.get(w, 0) for w in need})
+        # numbers rank last: a partner that differs in a number or a day is the one to find
+        words = [plain[w] for *_, w in sorted(
+            (not any(c.isalpha() for c in w), dfs[w], w) for w in plain if dfs[w])[:SEARCH_TERMS]]
+        if not words:
+            return idx.fts_top(" OR ".join(terms), SEARCH_LIMIT) if terms else []
+        hits = idx.fts_top(" AND ".join(words), SEARCH_LIMIT)  # all of them: the few pages to rank
+        if len(hits) < SEARCH_LIMIT and len(words) > 1:  # too few: the rarest alone, others rank
+            more = idx.fts_top(f"{words[0]} AND ({' OR '.join(words)})", SEARCH_LIMIT)
+            hits += [i for i in more if i not in hits][:SEARCH_LIMIT - len(hits)]
+        return hits
     except Exception:  # noqa: BLE001  (a search that fails only costs candidates)
         return []
-    return [h["id"] for h in hits]
 
 
 def _ref(n: dict, pid: str) -> date | None:
@@ -515,24 +547,62 @@ def run(app, until: float, now: datetime | None = None, model: Model | None = No
         idx.close()
 
 
+def _fingerprint(idx, led, ext: str) -> str:
+    """One compare for "no page changed": the pages' count, newest mtime, summed sizes and
+    mtimes, the ledger's rows of this pass, the private pages and `ext`. Meta `nli_fp` holds it
+    after a tick that left nothing to do. shortcut: a page that stops being a folded duplicate
+    (a voided harvest) changes none of these, and waits for its next edit or an RULES bump."""
+    held = led.db.execute("SELECT count(*) FROM items WHERE pass = ?", (PASS,)).fetchone()[0]
+    key = repr((ext, idx.page_fingerprint(), held, len(idx._private)))
+    return "f" + hashlib.sha1(key.encode()).hexdigest()[:24]
+
+
+class _Late(Exception):
+    """The tick's deadline passed inside a long loop."""
+
+
 def _tick(vault, idx, led, until, now, model) -> dict:
+    def check() -> None:
+        if time.monotonic() >= until:
+            raise _Late
+
+    rev = getattr(model, "revision", "")  # a model's revision joins the ledger ext
+    ext = RULES + (f".{rev}" if rev else "")
+    fp = _fingerprint(idx, led, ext)
+    if led.meta("nli_fp") == fp:  # nothing changed since a tick that left nothing to do
+        return dict(Counter(pages=0, pairs=0, flags=0, model_pairs=0, left=0))
     log = EventLog(vault)
     evs = list(log.iter_events())
     today = local_day(now)
     today_d = date.fromisoformat(today)
-    rev = getattr(model, "revision", "")  # a model's revision joins the ledger ext
-    ext = RULES + (f".{rev}" if rev else "")
-    notes, quiet = idx._notes, harvest.quiet(evs)
-    elig = {i for i in notes if i not in idx._private and notes[i]["kind"] not in SKIP_KINDS
-            and quiet.get(i, 1.0) != 0}
-    sigs = {r[0]: f"{r[1]}:{r[2]}" for r in idx._q("SELECT id, mtime_ns, size FROM pages "
-                                                   "WHERE state = 0")}
-    rows = {r["item"]: r for r in led.items(PASS)}
-    dated = {i: topics.page_date(i, notes[i].get("fields") or {}, notes[i]["body"]) for i in elig
-             if (r := rows.get(i)) is None or r["sig"] != sigs.get(i) or r["ext"] != ext}
+    notes, quiet, private = idx._notes, harvest.quiet(evs), idx._private
+    memo: dict[str, bool] = {}
+    dfs: dict[str, int] = {}  # a word's document frequency, for the searches
+
+    def elig(i: str) -> bool:  # asked for the changed pages and their partners only
+        if i not in memo:
+            memo[i] = (i in notes and i not in private and notes[i]["kind"] not in SKIP_KINDS
+                       and quiet.get(i, 1.0) != 0)
+        return memo[i]
+
+    sigs = idx.page_sigs()
+    rows = {r[0]: r[1:] for r in led.db.execute("SELECT item, sig, ext FROM items WHERE pass = ?",
+                                                (PASS,))}
+    changed = [i for i in notes if rows.get(i) != (sigs.get(i), ext)]
+    dated = {}
+    try:
+        for n, i in enumerate(changed):
+            if n % 256 == 0:
+                check()
+            if elig(i):
+                dated[i] = topics.page_date(i, notes[i].get("fields") or {}, notes[i]["body"])
+    except _Late:  # too many to date inside the tick: the next one dates the rest
+        return dict(Counter(pages=0, pairs=0, flags=0, model_pairs=0,
+                            left=len(changed)))
     todo = sorted(dated, key=lambda i: (dated[i], i), reverse=True)  # newest first
     out = Counter(pages=0, pairs=0, flags=0, model_pairs=0, left=len(todo))
     if not todo:
+        led.set_meta("nli_fp", fp)
         return dict(out)
     graph.ensure(idx._store)  # the name keys neighbours reads: a few inline, more on a thread
     ai, held, links = origin.ai_for(vault), _ai_lines(vault, evs), _links(idx)
@@ -546,6 +616,8 @@ def _tick(vault, idx, led, until, now, model) -> dict:
 
     def stmts(i: str) -> list[Stmt]:
         if i not in cache:
+            if len(cache) >= CACHE_PAGES:
+                cache.clear()
             cache[i] = statements(notes[i], i, ai, held)
         return cache[i]
 
@@ -571,6 +643,10 @@ def _tick(vault, idx, led, until, now, model) -> dict:
     def full() -> bool:
         return new_today >= MAX_NEW or len(open_flags) + out["flags"] >= MAX_OPEN
 
+    def stmts_c(i: str) -> list[Stmt]:
+        check()  # a partner page's statements are read here: the long loop
+        return stmts(i)
+
     for page in todo:
         if time.monotonic() >= until or full():
             break
@@ -578,22 +654,30 @@ def _tick(vault, idx, led, until, now, model) -> dict:
         if read and read + len(sp) > MAX_READ:
             break
         partners: list[str] = []
-        if sp:
-            seen = {i for i, _ in graph.neighbours(idx, [page]).get(page, ())} | links.get(
-                page, set())
-            for s in sp:
-                seen.update(_search(idx, s.text))
-            partners = sorted(i for i in seen if i in elig and i != page)
         pairs, stop = {}, False
-        for s in sp:
-            best = []
-            for q in partners:
-                for t in stmts(q):
-                    if _allowed(s, t) and (g := _gate(s, t)):
-                        best.append((g, t.text, t))
-            best.sort(key=lambda x: (-x[0], x[1]))
-            for _, _, t in best[:PARTNER_TOP]:
-                pairs.setdefault(pid_of(s, t), (s, t))
+        try:
+            if sp:
+                order = [i for i, _ in graph.neighbours(idx, [page]).get(page, ())]
+                order += sorted(links.get(page, set()))
+                found = []
+                for s in sp[:MAX_SEARCHES]:
+                    check()
+                    found.append(_search(idx, s.text, dfs))
+                for rank in zip_longest(*found):  # every statement's best hit first
+                    order += [i for i in rank if i is not None]
+                partners = [i for i in dict.fromkeys(order) if elig(i) and i != page][
+                    :MAX_PARTNERS]
+            for s in sp:
+                best = []
+                for q in partners:
+                    for t in stmts_c(q):
+                        if _allowed(s, t) and (g := _gate(s, t)):
+                            best.append((g, t.text, t))
+                best.sort(key=lambda x: (-x[0], x[1]))
+                for _, _, t in best[:PARTNER_TOP]:
+                    pairs.setdefault(pid_of(s, t), (s, t))
+        except _Late:  # the page is not done: the next tick starts it again
+            break
         later = []
         for s, t in pairs.values():
             if time.monotonic() >= until or full():
@@ -630,4 +714,6 @@ def _tick(vault, idx, led, until, now, model) -> dict:
         led.put(PASS, page, "done", sig=sigs.get(page), ext=ext, at=time.time())
         out["pages"] += 1
         out["left"] -= 1
+    if not out["left"]:
+        led.set_meta("nli_fp", _fingerprint(idx, led, ext))
     return dict(out)
