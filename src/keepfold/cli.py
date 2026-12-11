@@ -500,56 +500,9 @@ def _init_pointer(root: Path, default: bool, did: list[str], skipped: list[str],
     return did, skipped, warned
 
 
-@app.command()
-def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
-        "--privacy", help="Print only where Keepfold connects.")] = False,
-        security: Annotated[bool, typer.Option(
-            "--security", help="Fire known memory attacks at a throwaway made-up vault "
-            "(never your notes) and say PASS or FAIL for each.")] = False,
-        report: Annotated[bool, typer.Option(
-            "--report", help="Print the details to paste into a bug report: versions and "
-            "each check's state, no paths, names or notes.")] = False,
-        fix_permissions: Annotated[bool, typer.Option(
-            "--fix-permissions", help="Let only you (on Windows also SYSTEM and "
-            "Administrators) open the vault folder.")] = False,
-        deep: Annotated[bool, typer.Option(
-            "--deep", help="Also check the search index file from end to end (SQLite and "
-            "full-text integrity): slow on a big vault.")] = False) -> None:
-    """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
-    then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
-    (keepfold.redteam) instead. --report: the details for a bug report. --fix-permissions:
-    owner-only permissions for the vault folder (D6 fix 4), the only way an existing vault's
-    permissions change."""
-    if fix_permissions:
-        root = _vault(vault, upgrade=False).root
-        if why := doctor_mod.lock_down(root):
-            typer.echo(f"WARN  {why}")
-            raise typer.Exit(1)
-        typer.echo(f"PASS  {doctor_mod.check_vault_acl(root)[2]}")
-        return
-    if report:
-        from keepfold.app import status
-        try:
-            root = _vault(vault, upgrade=False).root
-        except VaultError:
-            root = None
-        typer.echo(status.report(root))
-        return
-    if privacy:
-        typer.echo("\n".join(doctor_mod.connects()))
-        return
-    if security:
-        from keepfold import redteam
-
-        probes = redteam.run()
-        for p in probes:
-            typer.echo(p.line())
-        bad = sum(not p.ok for p in probes)
-        typer.echo(f"\n{len(probes) - bad} of {len(probes)} attacks stopped"
-                   + (f"; {bad} got through." if bad else "."))
-        if bad:
-            raise typer.Exit(1)
-        return
+def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
+    """Every doctor check as (status, name, detail, fix); `keepfold doctor` prints them and
+    `keepfold.diagnostics` reads the failing ones."""
     results = [doctor_mod.check_python(), doctor_mod.check_duplicate_servers(),
                doctor_mod.check_hidden_errors(),
                doctor_mod.check_exclude(), doctor_mod.check_key_store(),
@@ -579,6 +532,64 @@ def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
                         "Keepfold up, or pass --vault."))
     # the vault's folder even when opening it failed (a move from Cortex it waits for)
     results += doctor_mod.check_moved(Path(vault) if vault else taint._vault_root())
+    return results
+
+
+@app.command()
+def doctor(vault: VaultOpt = None, privacy: Annotated[bool, typer.Option(
+        "--privacy", help="Print only where Keepfold connects.")] = False,
+        security: Annotated[bool, typer.Option(
+            "--security", help="Fire known memory attacks at a throwaway made-up vault "
+            "(never your notes) and say PASS or FAIL for each.")] = False,
+        report: Annotated[bool, typer.Option(
+            "--report", help="Print the details to paste into a bug report: versions, each "
+            "check's state and reason, counts, free disk space, and masked log tails. No "
+            "paths, names or notes.")] = False,
+        no_logs: Annotated[bool, typer.Option(
+            "--no-logs", help="With --report, leave out the log tails.")] = False,
+        fix_permissions: Annotated[bool, typer.Option(
+            "--fix-permissions", help="Let only you (on Windows also SYSTEM and "
+            "Administrators) open the vault folder.")] = False,
+        deep: Annotated[bool, typer.Option(
+            "--deep", help="Also check the search index file from end to end (SQLite and "
+            "full-text integrity): slow on a big vault.")] = False) -> None:
+    """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
+    then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
+    (keepfold.redteam) instead. --report: the details for a bug report (--no-logs drops the
+    log tails). --fix-permissions:
+    owner-only permissions for the vault folder (D6 fix 4), the only way an existing vault's
+    permissions change."""
+    if fix_permissions:
+        root = _vault(vault, upgrade=False).root
+        if why := doctor_mod.lock_down(root):
+            typer.echo(f"WARN  {why}")
+            raise typer.Exit(1)
+        typer.echo(f"PASS  {doctor_mod.check_vault_acl(root)[2]}")
+        return
+    if report:
+        from keepfold import diagnostics
+        try:
+            root = _vault(vault, upgrade=False).root
+        except VaultError:
+            root = None
+        typer.echo(diagnostics.bundle(root, logs=not no_logs))
+        return
+    if privacy:
+        typer.echo("\n".join(doctor_mod.connects()))
+        return
+    if security:
+        from keepfold import redteam
+
+        probes = redteam.run()
+        for p in probes:
+            typer.echo(p.line())
+        bad = sum(not p.ok for p in probes)
+        typer.echo(f"\n{len(probes) - bad} of {len(probes)} attacks stopped"
+                   + (f"; {bad} got through." if bad else "."))
+        if bad:
+            raise typer.Exit(1)
+        return
+    results = _doctor_results(vault, deep)
     for status, name, detail, fix in results:
         typer.echo(f"{status:<4}  {name}: {detail}")
         if fix:
