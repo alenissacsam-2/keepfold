@@ -91,7 +91,7 @@ b8dbb041, also on a loaded box, so ratios are rough.
 
 | step (seconds) | 10k before | 10k after | 50k after (loaded) | gate at 50k |
 |---|---|---|---|---|
-| dashboard build and render (first build, brain laid out) | 108.9 | 34.0 | 3900 | 6000 |
+| dashboard build and render (first build, brain laid out) | 108.9 | 34.0 | 3900 | 300 (T8c) |
 | Today.md (planner pass and render) | 3.2 | 0.8 | 5.2 | 8 |
 | rollups, first run (writes 134 pages) | 8.5 | 4.1 | 22.8 | 35 |
 | rollups, nothing changed | 0.38 | 0.07 | 0.32 | 0.5 |
@@ -105,14 +105,54 @@ The 50k column was run before the last memory fix (`_pairs` in blocks); the same
 20k first build a 684 MB peak working set, and a second build of the 50k vault (layout stored)
 a 1.67 GB peak working set and 1387 s.
 
+### The brain's layout at 50k (R58 T8c)
+
+The dashboard build, first (no stored layout) and second (layout stored, nothing changed), on
+the rich synthetic vault, `prof.py`-style runs of `dashboard.build` and `render_html` in a fresh
+process; 11 Dec 2026, a box other builders shared (CPU 70-100 % busy while these ran). Wall
+seconds, with the process's CPU seconds in brackets:
+
+| pages | first build, T8b | first build, T8c | rebuild, T8b | rebuild, T8c |
+|---|---|---|---|---|
+| 10k | 34 | 34 (29) | not measured | 10 (9) |
+| 20k | not measured | 73 (70) | not measured | 18 (18) |
+| 50k | 3900 | 200 (185) | 1387 | 53 (51) |
+
+The plan's 30 s is out of reach for the 50k first build (200 s) and its rebuild (53 s). What is
+left of the rebuild is not the brain (about 4 s of it): reading 50k pages from the store, a
+`stat` of each, the fold of the events and the rows, together about 50 s.
+
+What T8c changed:
+
+- `brainmap._apart` searched from every point each round, and every big page out to twice the
+  largest radius: at 50k that is a million candidate pairs a round. Now a round searches from the
+  points that still overlapped (a pair that did not, and whose points did not move, cannot now),
+  the bigs in tiers of radius (a big out to its own radius plus the common one), and the bigs
+  among themselves. The pairs found are the same ones, so the layout is: `tests/test_brainmap_apart.py`
+  compares it with the every-point search on random crowds.
+- `free_keep` (a page snapped back takes the clearest of its 24 nearest samples) measured the
+  distance to every page for each snap, on N x 3 arrays: 15 ms a snap. Now columns, a box of
+  pages round the spots, and a selection of the 24 nearest; the same floats, the same pick.
+- A rebuild with nothing changed ran the 60 rounds again, as the stored layout still had touching
+  discs, and moved pages each time. The layout now keeps a digest of the page ids and sizes the
+  last pass saw (`apart`); the same digest, no new page and none moved by `room`: no pass.
+- Pages placed by their links or by chance piled into 7 % of their region at 50k (mean of their
+  neighbours), so the push rounds ran out (30 for `room`, 60 for `apart`, 47k of 49k pages
+  overlapping every round). From 20,000 such pages in a region (`CROWD_MIN`) they are spread over
+  the region's samples rank for rank along a Z-order walk (`_level`) before the push rounds.
+
+Below 20,000 pages in a region the layout is unchanged byte for byte: the 3k and 10k HTML were
+compared with the code before T8c (same hashes), and the 10k stored layout equals the old one but
+for the new `apart` key. At 50k the layout is different from T8b's (the pile is opened first); it
+is deterministic, the same vault giving the same HTML. A first layout still leaves pages touching after the
+60 rounds (the last round of the first pass had 8,900 pages in an overlap, of the second 3,200).
+
 What each gate says:
 
-- **dashboard_s**: the first build of the page, which lays out every page of the brain; the
-  rest of the build is now a few minutes at 50k. A 50k build is far over the plan's 30 s: the
-  brain's overlap pass (`brainmap._apart`, up to 60 rounds, each scanning the 27 grid cells
-  round every point) grows as n squared when the pages crowd the same volume, and this bench
-  vault has no vectors, so every page is placed one at a time. Not fixed here; it needs a change
-  of the layout, not a faster loop. The gate is a ceiling on today's number, not a target.
+- **dashboard_s**: the first build of the page, which lays out every page of the brain. The
+  gate is 1.5 x the 200 s measured; of its 185 CPU seconds, about 135 are the brain's layout
+  (the push rounds of `room` and `apart`, each round putting 3,000 to 22,000 pages through
+  `settle`) and about 50 the rest of the build, the rebuild's cost.
 - **today_s**: the planner's pass and the render of `Today.md`; linear, well inside the plan.
 - **rollups_s**: the first run, which writes every rollup page it needs; linear.
 - **rollups_noop_s**: the stamp check when nothing changed; a listing of the inputs.
