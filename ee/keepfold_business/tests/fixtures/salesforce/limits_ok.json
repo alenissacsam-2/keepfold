@@ -1,0 +1,10 @@
+{
+  "DailyApiRequests": {
+    "Max": 100000,
+    "Remaining": 90000
+  },
+  "DailyBulkApiBatches": {
+    "Max": 15000,
+    "Remaining": 15000
+  }
+}

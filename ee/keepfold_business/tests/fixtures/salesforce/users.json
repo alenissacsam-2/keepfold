@@ -1,0 +1,66 @@
+{
+  "totalSize": 5,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005000000000001AAA"
+      },
+      "Id": "005000000000001AAA",
+      "Username": "alice.sf@firm.example",
+      "Email": "a@firm.test",
+      "FederationIdentifier": "a@firm.test",
+      "IsActive": true,
+      "UserType": "Standard"
+    },
+    {
+      "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005000000000002AAA"
+      },
+      "Id": "005000000000002AAA",
+      "Username": "bob.sf@firm.example",
+      "Email": "b@firm.test",
+      "FederationIdentifier": null,
+      "IsActive": true,
+      "UserType": "Standard"
+    },
+    {
+      "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005000000000003AAA"
+      },
+      "Id": "005000000000003AAA",
+      "Username": "portal.sf@firm.example",
+      "Email": "portal@firm.test",
+      "FederationIdentifier": null,
+      "IsActive": true,
+      "UserType": "CspLitePortal"
+    },
+    {
+      "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005000000000004AAA"
+      },
+      "Id": "005000000000004AAA",
+      "Username": "gone.sf@firm.example",
+      "Email": "gone@firm.test",
+      "FederationIdentifier": "gone@firm.test",
+      "IsActive": false,
+      "UserType": "Standard"
+    },
+    {
+      "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005000000000005AAA"
+      },
+      "Id": "005000000000005AAA",
+      "Username": "carol.sf@firm.example",
+      "Email": "carol@firm.test",
+      "FederationIdentifier": null,
+      "IsActive": true,
+      "UserType": "Standard"
+    }
+  ]
+}

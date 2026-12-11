@@ -1,0 +1,66 @@
+{
+  "totalSize": 6,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "ObjectPermissions",
+        "url": "/services/data/v62.0/sobjects/ObjectPermissions/op1"
+      },
+      "Id": "op1",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Opportunity",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "ObjectPermissions",
+        "url": "/services/data/v62.0/sobjects/ObjectPermissions/op2"
+      },
+      "Id": "op2",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Case",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "ObjectPermissions",
+        "url": "/services/data/v62.0/sobjects/ObjectPermissions/op3"
+      },
+      "Id": "op3",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Opportunity",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "ObjectPermissions",
+        "url": "/services/data/v62.0/sobjects/ObjectPermissions/op4"
+      },
+      "Id": "op4",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Case",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "ObjectPermissions",
+        "url": "/services/data/v62.0/sobjects/ObjectPermissions/op5"
+      },
+      "Id": "op5",
+      "ParentId": "0PS000000000003AAA",
+      "SobjectType": "Opportunity",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "ObjectPermissions",
+        "url": "/services/data/v62.0/sobjects/ObjectPermissions/op98"
+      },
+      "Id": "op98",
+      "ParentId": "0PS000000000004AAA",
+      "SobjectType": "Case",
+      "PermissionsRead": false
+    }
+  ]
+}

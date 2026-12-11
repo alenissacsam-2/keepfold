@@ -1,0 +1,19 @@
+{
+  "totalSize": 1,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "EmailMessage",
+        "url": "/services/data/v62.0/sobjects/EmailMessage/02s000000000001AAA"
+      },
+      "Id": "02s000000000001AAA",
+      "ParentId": "500000000000001AAA",
+      "Subject": "Re: login fails",
+      "TextBody": "emailoneword: still cannot sign in. sfcorpus",
+      "FromName": "A. Customer",
+      "MessageDate": "2026-12-08T10:00:00.000+0000",
+      "SystemModstamp": "2026-12-08T10:00:00.000+0000"
+    }
+  ]
+}

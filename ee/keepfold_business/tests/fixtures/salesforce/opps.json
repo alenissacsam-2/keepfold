@@ -1,0 +1,45 @@
+{
+  "totalSize": 3,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "Opportunity",
+        "url": "/services/data/v62.0/sobjects/Opportunity/006000000000001AAA"
+      },
+      "Id": "006000000000001AAA",
+      "Name": "Alpha renewal",
+      "StageName": "Negotiation",
+      "CloseDate": "2026-12-31",
+      "NextStep": "Send the quote",
+      "Description": "alphaoppword: renewal of the support plan. sfcorpus",
+      "SystemModstamp": "2026-12-01T10:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "Opportunity",
+        "url": "/services/data/v62.0/sobjects/Opportunity/006000000000002AAA"
+      },
+      "Id": "006000000000002AAA",
+      "Name": "Beta expansion",
+      "StageName": "Prospecting",
+      "CloseDate": "2027-02-15",
+      "NextStep": null,
+      "Description": "betaoppword: a second site. sfcorpus",
+      "SystemModstamp": "2026-12-02T10:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "Opportunity",
+        "url": "/services/data/v62.0/sobjects/Opportunity/006000000000003AAA"
+      },
+      "Id": "006000000000003AAA",
+      "Name": "Gamma secret",
+      "StageName": "Qualification",
+      "CloseDate": "2027-03-01",
+      "NextStep": "Call",
+      "Description": "gammaoppword: a deal nobody mapped may see. sfcorpus",
+      "SystemModstamp": "2026-12-03T10:00:00.000+0000"
+    }
+  ]
+}

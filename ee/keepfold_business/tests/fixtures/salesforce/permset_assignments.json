@@ -1,0 +1,46 @@
+{
+  "totalSize": 4,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "PermissionSetAssignment",
+        "url": "/services/data/v62.0/sobjects/PermissionSetAssignment/pa1"
+      },
+      "Id": "pa1",
+      "AssigneeId": "005000000000001AAA",
+      "PermissionSetId": "0PS000000000001AAA",
+      "PermissionSetGroupId": null
+    },
+    {
+      "attributes": {
+        "type": "PermissionSetAssignment",
+        "url": "/services/data/v62.0/sobjects/PermissionSetAssignment/pa2"
+      },
+      "Id": "pa2",
+      "AssigneeId": "005000000000002AAA",
+      "PermissionSetId": "0PS000000000002AAA",
+      "PermissionSetGroupId": null
+    },
+    {
+      "attributes": {
+        "type": "PermissionSetAssignment",
+        "url": "/services/data/v62.0/sobjects/PermissionSetAssignment/pa3"
+      },
+      "Id": "pa3",
+      "AssigneeId": "005000000000002AAA",
+      "PermissionSetId": "0PS000000000003AAA",
+      "PermissionSetGroupId": null
+    },
+    {
+      "attributes": {
+        "type": "PermissionSetAssignment",
+        "url": "/services/data/v62.0/sobjects/PermissionSetAssignment/pa4"
+      },
+      "Id": "pa4",
+      "AssigneeId": "005000000000005AAA",
+      "PermissionSetId": "0PS000000000004AAA",
+      "PermissionSetGroupId": "0PG000000000001AAA"
+    }
+  ]
+}

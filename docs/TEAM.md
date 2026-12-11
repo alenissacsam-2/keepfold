@@ -610,6 +610,7 @@ Someone removed at the source loses access in Keepfold within an hour, sooner wh
 | `gmail` | Threads of the listed mailboxes | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `gmail.googleapis.com` |
 | `confluence` | Current pages of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
 | `jira` | Issues of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
+| `salesforce` | Opportunities and Cases with their notes, comments and case emails | Connected app private key | `login.salesforce.com` or `test.salesforce.com`, and your My Domain host |
 
 ### Setting one up
 
@@ -877,6 +878,39 @@ It mirrors one Jira Cloud site's issues, under the browse rules of each project'
 **Hosts.** `api.atlassian.com` and `auth.atlassian.com` (the token host).
 
 **Limits.** The field names were read from the published API shapes and have not been checked against a live site. Email mapping needs `org_id` and `org_api_key`, as for Confluence.
+
+### The Salesforce connector
+
+It mirrors one Salesforce org's Opportunities and Cases, with their notes, case comments and case emails, under Salesforce's own record access. A person reads a record in Keepfold only when Salesforce says they can read it and they hold read on every field Keepfold mirrors.
+
+**Upstream.** Create an integration user and a connected app (or External Client App) that uses the OAuth 2.0 JWT bearer flow. Upload a certificate for it, give it the OAuth scope `api`, and pre-authorize the integration user for the app. Salesforce has no read-only OAuth scope, so read-only is the integration user's own permissions. The user needs these, and no edit right of any kind:
+
+- Read and View All on Opportunity and Case, so that record access can be asked for every mapped user.
+- View Setup and Configuration, to read field and object permissions, permission set assignments and the user list.
+- View Restriction and Scoping Rules, to read restriction rules (see Limits).
+- API Only, so the account cannot sign in.
+
+The credential is the certificate's RSA private key (PEM or DER, 2048 bits or more).
+
+**Config.** `host` (your My Domain host, ending in `.my.salesforce.com`), `client_id` (the app's consumer key) and `username` (the integration user's username) are required. `login_host` is `login.salesforce.com` (the default) or `test.salesforce.com` for a sandbox. `objects` is `opportunity`, `case` or both (the default). `notes` (default true) turns notes on or off, and `emails` (default false) turns Case emails on. `max_records` (default 5000, 1 to 50000) caps the records of each object, newest first.
+
+```
+{"host": "acme.my.salesforce.com", "client_id": "3MVG9...", "username": "keepfold@acme.example", "emails": true}
+```
+
+This kind checks access every 30 minutes (`acl_every_minutes`) and reconciles every 60.
+
+**What it mirrors.** Opportunity name, stage, close date, next step and description (not the amount). Case subject, status and description, with its case comments inside the Case item. A classic Note that is not private, a ContentNote linked to a mirrored record, and, when `emails` is on, the emails of a mirrored Case. Not read: tasks, events, accounts, contacts, leads, files and custom objects.
+
+**Who may see an item.** For each person who is mapped to a Salesforce user, Keepfold asks Salesforce whether they can read the record. That answer already covers sharing rules, the role hierarchy, territories, teams and View All. Keepfold then keeps only people who can read the object and every mirrored field. A permission that reaches a field only through a permission set group grants nothing. A note, a case comment and a case email take the readers of their record. A ContentNote takes the readers of every mirrored record it is linked to, and a note with no mirrored record is not mirrored. Portal, community, guest and integration users never read. A person nobody mapped to a Salesforce user is never asked about and reads nothing.
+
+The people are matched to Salesforce users by the user's federation id (a single sign-on name that is an email), or by hand: `keepfold business connector map sf --ext 005000000000001AAA --user x --root /srv/keepfold-team`. Salesforce does not say an email is verified, so an email matches only for a domain listed under an identity provider in `team.yaml`. A person who was just mapped reads nothing until the next ACL pass.
+
+**Removing someone.** A change of sharing does not touch the record, so it shows at the next ACL pass, 30 minutes at most. A user made inactive leaves every record at that pass. A failing batch keeps the last list until `stale_after_minutes`, then hides. Deleted records come from Salesforce's deletion feed, and the hourly reconcile catches the rest.
+
+**Hosts.** `login.salesforce.com` (or `test.salesforce.com`) for the token, and the My Domain host from `host`. The token answer must name that same host; if it names another, the run fails and nothing is sent there.
+
+**Limits.** The field names were read from the published API shapes and have not been checked against a live org. Restriction rules can narrow records that the access answer still allows, so Keepfold reads them on every run. A rule on Opportunity, Case, Note, ContentNote or EmailMessage stops that kind. If the rules cannot be read, the sync stops. Salesforce meters API calls per day. Keepfold reads the quota once per run and pauses for one hour when less than 20 percent is left, and also on a limit error. A full ACL pass costs about one call per 1000 records and mapped users (30 mapped users and 5000 records take about 150 calls). A comment deleted from a Case shows at the next change of the Case or the reconcile. Salesforce's API logs show which users Keepfold asks about.
 
 ### Zero egress and connectors
 
