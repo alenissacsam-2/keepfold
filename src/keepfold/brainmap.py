@@ -359,6 +359,24 @@ def _assign(p: np.ndarray, s: np.ndarray, w: np.ndarray):
 NEAR_DENSE = 1 << 21  # points x samples below which _nearest scans each point against every sample
 
 
+def _scan(q: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """`_nearest` by scanning every sample for each point: `((q - x) ** 2).sum(1).argmin()`, the
+    same sums in the same order, by columns (numpy sums a length-3 axis slowly)."""
+    q0, q1, q2 = (np.ascontiguousarray(q[:, i]) for i in range(3))
+    out = np.empty(len(p), np.int64)
+    for k, (x, y, z) in enumerate(p):
+        d = q0 - x
+        d *= d
+        e = q1 - y
+        e *= e
+        d += e
+        e = q2 - z
+        e *= e
+        d += e
+        out[k] = d.argmin()
+    return out
+
+
 def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
     """Index in `q` (M x 3) of the row nearest each row of `p` (a lower index on a tie). The
     samples are grouped by a coarse grid (about 64 a group, each with its bounding box): a point
@@ -367,7 +385,7 @@ def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
     a 60,000 sample region, with the points it snaps often far from it.)"""
     q, p = np.asarray(q, float), np.asarray(p, float)
     if len(p) * len(q) <= NEAR_DENSE:  # a few points (most settle calls snap one): the grid costs
-        return np.array([((q - x) ** 2).sum(1).argmin() for x in p], np.int64)  # more than a scan
+        return _scan(q, p)  # more than a scan
     lo, ext = q.min(0), q.max(0) - q.min(0)
     side = max(float(np.prod(np.maximum(ext, 1e-9)) * 64 / len(q)) ** (1 / 3), 1e-9)
     dims = np.floor(ext / side).astype(np.int64) + 1
