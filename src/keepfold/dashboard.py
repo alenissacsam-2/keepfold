@@ -43,7 +43,7 @@ from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.index import _edge_targets, link_targets
 from keepfold.render import index_md, plain
-from keepfold.vault import TOOL_PROPS, Vault, is_private
+from keepfold.vault import TOOL_PROPS, Vault, is_private, read_notes
 
 ASSETS = Path(__file__).parent / "assets"
 YOU = "@you"  # not a valid note id, so it never collides with one
@@ -318,7 +318,7 @@ def open_ids(vault: Vault, now: datetime) -> set[str]:
     day = local_day(now)
     events = list(EventLog(vault).iter_events())
     with _snapshot_parses(vault):
-        notes = {k: list(vault.iter_notes(k)) for k in Vault.KIND_DIRS}
+        notes = {k: list(read_notes(vault, k)) for k in Vault.KIND_DIRS}
     pc = levels.problem_concepts(vault)
     _, mstates = levels.fold(events, day, pc, planner.exam_concepts(vault, catalog, day))
     _, hidden = _closed(vault, catalog, notes, mstates)
@@ -336,7 +336,10 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
     day = local_day(now)
     today_d = date.fromisoformat(day)
     events = list(EventLog(vault).iter_events())
-    notes = {k: list(vault.iter_notes(k)) for k in Vault.KIND_DIRS}  # parsing dominates; once
+    # read_notes: an unchanged page comes from the index store. Seeding `_PARSED` with them
+    # (`_snapshot_parses`) was not enough: its cap (5,000) evicted the seeds the walk had not
+    # reached, and those pages were YAML-parsed after all (most of a 10k build, 79 of 143 s)
+    notes = {k: list(read_notes(vault, k)) for k in Vault.KIND_DIRS}  # parsing dominates; once
     pc = levels.problem_concepts(vault)
     if memo is not None and memo.get("events") != events:  # a generation per event log content
         memo["events"], memo["gen"] = events, memo.get("gen", 0) + 1
