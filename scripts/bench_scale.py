@@ -835,7 +835,7 @@ def rest_run(root: Path) -> dict:
 
 def bench_rest(tmp: Path, pages: int, tmp_root: str | None) -> None:
     """--rich recommended. One size: the vault, an index build (its own process, which saves the
-    snapshot the dashboard reads), then `rest_run`; rows, gates (50k only) and .bench/rest-N.json."""
+    snapshot the dashboard reads), then `rest_run`; rows and gates (50k)."""
     root = _vault(tmp)
     t = time.perf_counter()
     _fill(root, pages)
