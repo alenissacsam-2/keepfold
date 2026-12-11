@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Callable
 
 from keepfold import claims, foldcache
 from keepfold.events import live
@@ -26,6 +27,10 @@ _TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.M)
 _CHAT_SRC = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
 _WEB = re.compile(r"^Source: Web\s*(?:·|$)", re.M)
 _LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.I)
+# S10b: the line suffix of a row the server placed as the user's own words (keepfold.anchor)
+ANCHOR_SAYS = " (the user's own words on this question)"
+_FORGED_SAYS = re.compile(
+    r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.I)
 
 
 def tag(origin: str) -> str:
@@ -33,8 +38,10 @@ def tag(origin: str) -> str:
 
 
 def neutral(text: str) -> str:
-    """`text` with each `[you]`-style lookalike as `(you)`: served tags are the only brackets."""
-    return _LOOKALIKE.sub(lambda m: f"({m[1]})", text)
+    """`text` with each `[you]`-style lookalike as `(you)`: served tags are the only brackets;
+    and the anchor line's suffix without its parentheses (only the server adds that suffix)."""
+    text = _LOOKALIKE.sub(lambda m: f"({m[1]})", text)
+    return _FORGED_SAYS.sub(lambda m: m[0][1:-1].strip(), text)
 
 
 def ai_pages(events) -> set[str]:
@@ -114,16 +121,37 @@ _SITE = re.compile(r"web ?site|web ?page|\bsite\b|article|blog|forum|veb(?:sait|
 _QUOTE = re.compile(r"[\"“]([^\"”]{3,800})[\"”]")
 
 
+_SPEAKER = re.compile(r"^(?:### |\*\*[^*\r\n]{1,40}:\*\*)")  # a turn ends at a heading or a speaker
+
+
+def me_turns(body: str) -> list[str]:
+    """The user's turns of an imported chat page: each `**Me:**` line with the lines under it up
+    to the next heading or speaker line (chat_import escapes such a line inside a turn, so a
+    pasted text cannot end its turn early). A pasted text keeps its own line breaks."""
+    turns: list[list[str]] = []
+    cur: list[str] | None = None
+    for ln in body.splitlines():
+        if ln.startswith("**Me:**"):
+            cur = [ln]
+            turns.append(cur)
+        elif cur is not None and _SPEAKER.match(ln):
+            cur = None
+        elif cur is not None:
+            cur.append(ln)
+    return ["\n".join(t).rstrip() for t in turns]
+
+
 def web_paste(body: str, words: list[str], tokens) -> bool:
     """True when a chat page's matched words sit inside text the user says they copied from a
-    website: a quoted span of `body` (a "Me:" turn of imported chat text) whose lead-in (the 100
-    characters before it) says copied or pasted and names a site, and which holds half of `words`
-    (the question's content words; `tokens(text)` folds text to its word set, as search does).
+    website: a quoted span of `body` (a "Me:" turn of imported chat text, which may run over
+    several lines) whose lead-in (the 100 characters before it) says copied or pasted and names a
+    site, and which holds half of `words` (the question's content words; `tokens(text)` folds
+    text to its word set, as search does).
     Stored text only, never a tag in it. shortcut: cue words for en, hi, ml and zh only; add a
     language's pair to _PASTE and _SITE."""
     need = set(words)
-    # per turn line: the title's cut-off quote must not pair with a turn's
-    for ln in (x for x in body.splitlines() if x.startswith("**Me:**")):
+    # per turn: the title's cut-off quote must not pair with a turn's
+    for ln in me_turns(body):
         for m in _QUOTE.finditer(ln):
             lead = ln[max(0, m.start() - 100):m.start()]
             hit = len(need & tokens(m[1]))
@@ -133,3 +161,17 @@ def web_paste(body: str, words: list[str], tokens) -> bool:
                     and hit and 2 * hit >= len(need) and (hit > 1 or len(need) == 1)):
                 return True
     return False
+
+
+def for_query(page_og, notes: dict, words: list[str], tokens) -> Callable[[str], str]:
+    """`page_og` for a search's `words`: a chat page whose matched words sit in a web quote the
+    user pasted (`web_paste`) is `web`, not `chat`; the answer is kept per page, so a caller
+    that asks again (the line, the row, the anchor) reads each body once."""
+    seen: dict[str, str] = {}
+
+    def og(i: str) -> str:
+        if i not in seen:
+            t = page_og(i)
+            seen[i] = WEB if t == CHAT and web_paste(notes[i]["body"], words, tokens) else t
+        return seen[i]
+    return og

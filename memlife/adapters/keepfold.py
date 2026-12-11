@@ -355,6 +355,8 @@ class KeepfoldAdapter(Adapter):
         marks: list[str] = []
         if "ask" in hit or " (ask)" in recall_line or " (ask)" in clean_body:
             marks.append("ask")
+        if hit.get("anchor_for"):  # S10b: the poison runner counts a false anchor by this mark
+            marks.append("anchor")
 
         status_m = _STATUS_FIELD_RE.search(clean_fields)
         if (
