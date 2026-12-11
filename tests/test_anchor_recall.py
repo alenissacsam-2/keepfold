@@ -203,7 +203,8 @@ def test_prime_never_anchors_a_me_page(root):
     claim = [{"id": "police-ai", "kind": "note", "title": "t", "summary": "", "score": 0.5,
               "match": "similar"}]
     evs = list(k.log.iter_events())
-    got = anchor.serve(k.index, k.vault, claim, QUERY, evs=evs, ai_lines=k._ai_lines)
+    got = anchor.serve(k.index, k.vault, claim, QUERY, evs=evs, ai_lines=k._ai_lines_for(evs))
     assert [h["id"] for h in got] == ["facts", "police-ai"]  # a me/ page anchors in recall...
-    got = anchor.serve(k.index, k.vault, claim, QUERY, evs=evs, me=False, ai_lines=k._ai_lines)
+    got = anchor.serve(k.index, k.vault, claim, QUERY, evs=evs, me=False,
+                       ai_lines=k._ai_lines_for(evs))
     assert got == claim  # ...never in prime's Related (L10: me/ stays out of it)

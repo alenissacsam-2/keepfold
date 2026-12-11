@@ -213,4 +213,5 @@ def serve(index, vault, hits: list[dict], topic: str, *, evs: list[dict], og=Non
         return n
     return place(hits, tokens(" ".join(base)), og, outside,
                  lambda: semantic._keyword(index, topic), note, ai_lines,
-                 lambda h: semantic._chunk_text(notes[h["id"]], h.get("at", 0)))
+                 lambda h: semantic._chunk_text(n, h.get("at", 0)) if (n := notes.get(h["id"]))
+                 else "")

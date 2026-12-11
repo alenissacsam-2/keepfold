@@ -511,7 +511,7 @@ class ReadTools:
             # S10b: the user's own statement on the question goes directly above an outside hit
             hits = anchor.serve(self.index, self.vault, hits, q.topic if q else query, evs=evs,
                                 og=og, keep=keep, quiet=self._quiet(), outside=outside,
-                                ai_lines=self._ai_lines)
+                                ai_lines=self._ai_lines_for(evs))
         lines = "\n".join(f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
                           + origin.tag(og(h["id"]))
                           + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
@@ -685,23 +685,35 @@ class ReadTools:
         og = origin.for_query(self._origin(evs), self.index._notes, semantic._words(topic),
                               anchor.tokens)
         return anchor.serve(self.index, self.vault, hits, topic, evs=evs, og=og, keep=keep,
-                            quiet=self._quiet(), me=me, ai_lines=self._ai_lines)
+                            quiet=self._quiet(), me=me, ai_lines=self._ai_lines_for(evs))
 
-    def _ai_lines(self, id: str) -> set[str]:
-        """S10b: a me/ page's lines that are no anchor: the AI app's claims and the held lines
-        (`_unheld`), as claim ids and 20-character line starts; empty for any other page."""
-        drop = self._unheld(id)
-        return anchor.held_lines(self.index._notes[id]["body"], drop) if drop else set()
+    def _ai_lines_for(self, evs: list[dict]):
+        """S10b: `ai_lines(id)` for `anchor.serve`: a me/ page's lines that are no anchor, the AI
+        app's claims and the held lines (`_unheld`), as claim ids and 20-character line starts;
+        empty for any other page. The tiers and the held set are read once, on the first me/
+        page, however many the anchor looks at."""
+        got: list = []
 
-    def _unheld(self, id: str):
+        def ai_lines(id: str) -> set[str]:
+            if self.index._notes.get(id, {}).get("kind") != "me":
+                return set()
+            if not got:
+                got.extend((claims.tiers(self.vault, evs, past=True), self._held()))
+            drop = self._unheld(id, *got)
+            return anchor.held_lines(self.index._notes[id]["body"], drop) if drop else set()
+        return ai_lines
+
+    def _unheld(self, id: str, tiers: list[dict] | None = None, mute: set[str] | None = None):
         """R5a, R5d: for a me/ page, a body filter that drops the lines every serving path holds
         back (self._held: prime.held and prime.cross_app), by claim id or card key; None else.
         R05: a line of an AI app's claim (`origin.claim`, by tier) ends with ` [AI]`; an untagged
-        line of a me/ page is [you]."""
+        line of a me/ page is [you]. `tiers`, `mute`: the caller's reads of `claims.tiers(...,
+        past=True)` and `self._held()`, for a caller that asks about several pages."""
         if self.index._notes.get(id, {}).get("kind") != "me":  # a me/ page's id is bare
             return None
-        mute = self._held()
-        ai = {r["id"] for r in claims.tiers(self.vault, list(self.log.iter_events()), past=True)
+        mute = self._held() if mute is None else mute
+        ai = {r["id"] for r in (claims.tiers(self.vault, list(self.log.iter_events()), past=True)
+                                if tiers is None else tiers)
               if r["page"] == id and origin.claim(r) == origin.AI}
 
         def drop(body: str) -> str:
