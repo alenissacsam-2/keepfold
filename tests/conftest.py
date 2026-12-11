@@ -586,3 +586,12 @@ def write_snapshot(vault, catalog=None) -> None:
     idx.save = True  # only for the file: its store is private, in memory
     idx.save_snapshot()
     idx.close()
+
+
+def has_plain_magic(data: bytes, *texts: bytes) -> bool:
+    """Is `data` a plain zip or SQLite file, or does it hold one of `texts`? For asserting that an
+    age-sealed file is ciphertext. The 4-byte zip signatures turn up by chance in random bytes
+    (about 1 in 2**32 per offset), so one alone proves nothing; a real zip has a local header
+    and an end record, so two or more do."""
+    return (any(m in data for m in (b"SQLite format 3\0", *texts))
+            or data.count(b"PK\x03\x04") + data.count(b"PK\x05\x06") >= 2)

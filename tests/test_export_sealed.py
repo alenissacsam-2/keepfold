@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from conftest import has_plain_magic
 from typer.testing import CliRunner
 
 from keepfold import backup, export_notes, seal, tombstone
@@ -26,7 +27,7 @@ CANARY = "ZEBRA-CANARY-91"
 FORGOT = "Quokka-7h3k-zzy"
 NOW = datetime(2026, 12, 10, 9, tzinfo=UTC)
 FORMATS = ("folder", "okf", "mem", "memrec")
-MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"SQLite format 3\0", CANARY.encode(), FORGOT.encode())
+TEXTS = (CANARY.encode(), FORGOT.encode())
 
 
 @pytest.fixture(autouse=True)
@@ -74,7 +75,7 @@ def _leaks(*dirs: Path, skip: tuple[Path, ...] = ()) -> list[str]:
         for p in d.rglob("*"):
             if p.is_file() and not any(p.is_relative_to(s) for s in skip):
                 data = p.read_bytes()
-                if any(m in data for m in MAGIC):
+                if has_plain_magic(data, *TEXTS):
                     bad.append(str(p))
     return bad
 
@@ -106,7 +107,7 @@ def test_round_trip_matches_the_plain_export(root, tmp_path, fmt):
     assert CANARY.encode() not in blob and FORGOT.encode() not in blob  # private, forgotten
     assert not (unpacked / "notes" / "diary.md").exists()
     raw = out.read_bytes()
-    assert raw.startswith(seal.INTRO) and not any(m in raw for m in MAGIC)
+    assert raw.startswith(seal.INTRO) and not has_plain_magic(raw, *TEXTS)
 
 
 def test_one_scrypt_stanza_and_no_redaction_key(root, tmp_path):
@@ -367,3 +368,17 @@ def test_cli_refusals_never_echo_the_passphrase(root, tmp_path):
              "--passphrase-stdin", pw="wrong wrong wrong wrong\n")
     assert r.exit_code == 1 and "sealed_wrong_key" in r.output
     assert "wrong wrong" not in r.output and not (tmp_path / "o").exists()
+
+
+def test_the_magic_check_flags_plain_files_and_not_chance_bytes():
+    one_file = io.BytesIO()
+    with zipfile.ZipFile(one_file, "w") as z:
+        z.writestr("a.txt", "x")
+    assert has_plain_magic(one_file.getvalue())  # a local header and an end record
+    assert has_plain_magic(b"SQLite format 3\0" + bytes(100))
+    assert has_plain_magic(b"xx" + CANARY.encode() + b"yy", *TEXTS)
+    noise = os.urandom(4096)
+    while b"PK" in noise:
+        noise = os.urandom(4096)
+    assert not has_plain_magic(noise[:100] + b"PK\x03\x04" + noise[100:])  # one chance hit
+    assert not has_plain_magic(noise, *TEXTS)

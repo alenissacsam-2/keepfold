@@ -13,6 +13,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from conftest import has_plain_magic
 from typer.testing import CliRunner
 
 from keepfold import backup, credstore, forget, seal, taint, tombstone, vault_format
@@ -23,7 +24,7 @@ from keepfold.vault import Vault, VaultError
 
 PW = "correct horse battery staple"
 CANARY = "ZEBRA-CANARY-91"
-MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"SQLite format 3\0", CANARY.encode())
+TEXTS = (CANARY.encode(),)
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +86,8 @@ def _bad_files(*dirs: Path) -> list[str]:
         for p in Path(d).rglob("*") if Path(d).exists() else ():
             if p.is_file():
                 data = p.read_bytes()
-                out += [f"{p}: {m!r}" for m in MAGIC if m in data]
+                if has_plain_magic(data, *TEXTS):
+                    out.append(str(p))
     return out
 
 
@@ -386,8 +388,8 @@ def test_no_plaintext_left_after_a_sealed_backup_and_restore(root, tmp_path):
     zp = backup.backup(root)
     backup.restore(zp, tmp_path / "restored")
     assert _bad_files(*_scan_dirs(root)) == []
-    assert not [p for p in _before(root) - before if p.is_file() and any(
-        m in p.read_bytes() for m in MAGIC)]
+    assert not [p for p in _before(root) - before if p.is_file() and
+        has_plain_magic(p.read_bytes(), *TEXTS)]
     assert [p for p in (Path.home() / ".keepfold" / "tmp").glob("backup-snap-*")] == []
     assert _bad_files(backup.folder(root)) == [] and zp.stat().st_size > 0
 
@@ -424,8 +426,8 @@ def test_no_plaintext_left_after_a_failed_backup(root, monkeypatch, what, sealed
             backup.backup(root)
     assert isinstance(e.value, (OSError, RuntimeError, KeyboardInterrupt))
     assert _bad_files(*_scan_dirs(root)) == []
-    assert not [p for p in _before(root) - before if p.is_file() and any(
-        m in p.read_bytes() for m in MAGIC)]
+    assert not [p for p in _before(root) - before if p.is_file() and
+        has_plain_magic(p.read_bytes(), *TEXTS)]
     assert not list(backup.folder(root).glob("keepfold-*"))
 
 
