@@ -12,6 +12,7 @@ import pytest
 from conftest import note
 
 from keepfold import brain_proto, mcp_server
+from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.index_store import IndexStore
 from keepfold.mcp_server import Keepfold
@@ -32,13 +33,17 @@ def vault(tmp_path):
 
 
 @pytest.fixture
-def scans(monkeypatch):
-    """The stat scans the store runs, counted."""
+def scans(monkeypatch, vault):
+    """The stat scans this vault's store runs, counted. Not another vault's: IndexStore._scan is
+    patched on the class, and a scan of any other store in the process (a build or scan thread a
+    test before this one left running) would count too, which failed the "scans once" tests on
+    a loaded box."""
     seen: list[int] = []
     real = IndexStore._scan
 
     def counted(self):
-        seen.append(1)
+        if self.vault.root == vault.root:
+            seen.append(1)
         return real(self)
     monkeypatch.setattr(IndexStore, "_scan", counted)
     return seen
@@ -53,6 +58,15 @@ def test_a_second_core_within_rescan_s_does_not_scan_again(vault, monkeypatch, s
     assert len(scans) == 1
     second._refresh_index()
     first._refresh_index()
+    assert len(scans) == 1
+
+
+def test_scans_counts_only_the_scans_of_its_own_vault(vault, scans, tmp_path):
+    other = tmp_path / "other"
+    shutil.copytree(FIXTURE, other)
+    Index(Vault(other), Catalog.load(Vault(other)))  # builds, so scans, a store of another vault
+    assert scans == []
+    Index(vault, Catalog.load(vault))
     assert len(scans) == 1
 
 
