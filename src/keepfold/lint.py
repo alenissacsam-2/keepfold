@@ -135,12 +135,15 @@ def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
 
 
 def lint_report(vault: Vault, now: dt.datetime | None = None,
-                withheld: set[str] = frozenset()) -> tuple[list[dict], dict]:
+                withheld: set[str] = frozenset(), notes: list | None = None
+                ) -> tuple[list[dict], dict]:
     """(findings sorted by SEVERITY, capped per KIND_CAP and at MAX_FINDINGS;
     {kind: total found} before any cut). `withheld`: bare ids of me/ pages whose claim text
-    the caller may not see (mcp_server.Keepfold._withheld)."""
+    the caller may not see (mcp_server.Keepfold._withheld). `notes`: `list(read_notes(vault))`
+    of a caller that walks the pages for more than this (the night pass)."""
     now = now or dt.datetime.now()
-    notes = list(read_notes(vault))
+    if notes is None:
+        notes = list(read_notes(vault))
     kinds_of: dict[str, list[str]] = {}
     by_id: dict[str, list] = {}
     for n in notes:
@@ -148,9 +151,15 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
         by_id.setdefault(n.id, []).append(n)
     merged = {n.id for n in notes if n.kind == "concept" and n.fields.get("merged_into")}
     out: list[dict] = []
+    totals: Counter = Counter()
 
-    def add(kind: str, id: str, detail: str) -> None:
-        out.append({"kind": kind, "id": id, "detail": detail})
+    def add(kind: str, id: str, detail) -> None:
+        # only what the cut keeps is built: a vault of 50,000 pages finds hundreds of thousands
+        # of missing links, and `detail` (a string, or a function of none that gives it) is
+        # formatted for the first KIND_CAP of a kind only; every one counts in `totals`
+        totals[kind] += 1
+        if totals[kind] <= KIND_CAP.get(kind, MAX_FINDINGS):
+            out.append({"kind": kind, "id": id, "detail": detail() if callable(detail) else detail})
 
     private_ids = {n.id for n in notes if is_private(n)}
     for id, kinds in sorted(kinds_of.items()):
@@ -183,7 +192,8 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
         fm, body = edges[(n.kind, n.id)]
         for t in sorted(fm | body):
             if t not in kinds_of and not t.startswith("raw/"):
-                add("missing_link", n.id, f"links to [[{plain(t, 60)}]], which does not exist")
+                add("missing_link", n.id, lambda t=t: f"links to [[{plain(t, 60)}]], which does "
+                    "not exist")
         linked = (fm | body) & kinds_of.keys()  # not `- {n.id}` over the keys: a copy of all
         linked.discard(n.id)
         if not linked and not inbound[n.id] and n.kind not in NOT_ORPHANS:
@@ -222,9 +232,9 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             found = {m.lower(): m for m in mention[0].findall(_ANY_LINK_RE.sub(" ", n.body))}
             for low, text in sorted(found.items()):
                 cid = mention[1].get(low)  # None if case folding differs from lower()
-                if cid and cid != n.id and cid not in fm | body:
-                    add("unlinked_mention", n.id, f"mentions '{plain(text, 60)}' without "
-                        f"[[{cid}]]")
+                if cid and cid != n.id and cid not in fm and cid not in body:
+                    add("unlinked_mention", n.id, lambda text=text, cid=cid: (
+                        f"mentions '{plain(text, 60)}' without [[{cid}]]"))
 
     from keepfold import claims  # claims -> reflect -> lint: a top-level import is circular
 
@@ -250,15 +260,9 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     for text, since in old_fleeting(vault, now):
         add("old_fleeting", f"inbox:{page_slug(text)}", f"fleeting since {since}; "
             "process it into a note or drop it")
-    totals = Counter(f["kind"] for f in out)
     rank = {k: i for i, k in enumerate(SEVERITY)}
     out.sort(key=lambda f: rank.get(f["kind"], len(SEVERITY)))  # stable: vault order within
-    shown, kept = Counter(), []
-    for f in out:
-        if shown[f["kind"]] < KIND_CAP.get(f["kind"], MAX_FINDINGS):
-            shown[f["kind"]] += 1
-            kept.append(f)
-    return kept[:MAX_FINDINGS], dict(totals)
+    return out[:MAX_FINDINGS], dict(totals)
 
 
 def _words(text) -> set[str]:
@@ -368,13 +372,15 @@ def old_fleeting(vault: Vault, now: dt.datetime) -> list[tuple[str, str]]:
             if m and (now.date() - dt.date.fromisoformat(m[2])).days > FLEETING_DAYS]
 
 
-def worth_a_look(vault: Vault, today: str, events=None, limit: int = 10) -> list[tuple[str, float]]:
+def worth_a_look(vault: Vault, today: str, events=None, limit: int = 10, notes=None
+                 ) -> list[tuple[str, float]]:
     """(page id, decay.forgotten) of the pages FSRS does not schedule, most worth a look again
     first. Only an ordering for review prompts (decay.py); private pages are left out. A page's
-    last touch is the newer of its newest touch or change event and its file's mtime day."""
+    last touch is the newer of its newest touch or change event and its file's mtime day.
+    `notes`: the pages, when the caller has walked them already (`lint_report`'s)."""
     seen = decay.last_touched(EventLog(vault).iter_events() if events is None else events)
     out = []
-    for n in read_notes(vault):
+    for n in read_notes(vault) if notes is None else notes:
         if n.kind not in decay.UNSCHEDULED or is_private(n):
             continue
         mday = dt.datetime.fromtimestamp(n.path.stat().st_mtime).date().isoformat()

@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from keepfold import lint
 from keepfold.events import local_day
 from keepfold.night import ledger
-from keepfold.vault import Vault
+from keepfold.vault import Vault, read_notes
 
 PASS = "lint"
 LABEL = "Tidy check"
@@ -33,9 +33,10 @@ def rows(vault: Vault) -> list[dict]:
 def run(app, until: float) -> Counter:
     """Findings per kind (and `revisit`) written this tick."""
     vault = Vault(app.root)
-    findings, _ = lint.lint_report(vault)
+    notes = list(read_notes(vault))  # one walk of the pages for both
+    findings, _ = lint.lint_report(vault, notes=notes)
     revisit = [{"kind": "revisit", "id": i} for i, _ in
-               lint.worth_a_look(vault, local_day(datetime.now(UTC)), limit=REVISIT)]
+               lint.worth_a_look(vault, local_day(datetime.now(UTC)), limit=REVISIT, notes=notes)]
     led = ledger.Ledger(vault)
     try:
         new = {ledger.key(f"{f['kind']}:{f['id']}"): f["kind"] for f in findings + revisit}
