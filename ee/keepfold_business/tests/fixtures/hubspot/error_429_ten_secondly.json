@@ -1,0 +1,1 @@
+{"status": "error", "message": "You have reached your secondly limit. leaky-upstream-text-123", "errorType": "RATE_LIMIT", "correlationId": "00000000-0000-4000-8000-000000000001", "policyName": "TEN_SECONDLY_ROLLING", "category": "RATE_LIMITS"}
