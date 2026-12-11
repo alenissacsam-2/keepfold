@@ -135,7 +135,7 @@ def clock(_clean):
 
 def run_http(fake: FakeMS, g: Graph, clock, *, secret=KEY):
     """What the framework does at the top of a turn: a real `_Http`, then the kind's auth hook."""
-    r = conn_sync._Run(None, CID, None, conn.settings({}), clock, time.monotonic, 20.0, set())
+    r = conn_sync._Run(None, CID, None, conn.settings({}), clock, lambda: 0.0, 20.0, set())
     http = conn_sync._Http(r, g.hosts(), fake, True, lambda url: True)
     r.http = http
     http.auth = g.auth(secret, http)

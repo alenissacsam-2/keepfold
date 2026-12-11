@@ -338,7 +338,7 @@ class Unit:
         self.clock = conn_kit.Clock(T0)
         self.fake = fake or FakeGmail(self.clock)
         monkeypatch.setattr(conn_google, "_utcnow", self.clock)
-        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, time.monotonic, 20.0,
+        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0,
                              set())
         self.http = conn_sync._Http(run, make().hosts(), self.fake, True, lambda url: True)
         self.c = make(**over)

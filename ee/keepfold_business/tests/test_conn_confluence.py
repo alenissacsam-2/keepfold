@@ -874,7 +874,7 @@ def test_a_purged_page_is_removed_by_the_scopes_pass_and_by_the_reconcile_alone(
     # the reconcile on its own: the scope is still known, the listing no longer has the page
     del world.fake.pages["102"]
     st = ConnStore.writer(world.root, CID, "confluence", world.clock)
-    run = conn_sync._Run(world.root, CID, st, conn.settings({}), world.clock, time.monotonic, 20.0,
+    run = conn_sync._Run(world.root, CID, st, conn.settings({}), world.clock, lambda: 0.0, 20.0,
                          set())
     c = Confluence(cfg())
     run.http = conn_sync._Http(run, c.hosts(), world.fake, True, None)
@@ -889,7 +889,7 @@ def test_a_purged_page_is_removed_by_the_scopes_pass_and_by_the_reconcile_alone(
 def test_a_reconcile_that_cannot_finish_deletes_nothing(world):
     world.sync()
     st = ConnStore.writer(world.root, CID, "confluence", world.clock)
-    run = conn_sync._Run(world.root, CID, st, conn.settings({}), world.clock, time.monotonic, 20.0,
+    run = conn_sync._Run(world.root, CID, st, conn.settings({}), world.clock, lambda: 0.0, 20.0,
                          set())
     c = Confluence(cfg())
     run.http = conn_sync._Http(run, c.hosts(), world.fake, True, None)

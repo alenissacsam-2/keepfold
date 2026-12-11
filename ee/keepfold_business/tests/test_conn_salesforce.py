@@ -359,7 +359,7 @@ class Unit:
         self.fake = fake or FakeSF(conn_kit.Clock(T0))
         self.clock = self.fake.clock
         self.over, self.mapped = {"emails": True, **over}, frozenset(mapped)
-        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, time.monotonic, 20.0,
+        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0,
                              set())
         self.http = conn_sync._Http(run, make().hosts(), self.fake, True, lambda url: True)
         run.http = self.http

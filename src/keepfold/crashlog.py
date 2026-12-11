@@ -12,6 +12,7 @@ from pathlib import Path
 
 MAX_BYTES = 256 * 1024  # past this, crash.log moves to crash.log.1 (one older file is kept)
 DAY_S = 86400
+BUSY = {"vault_locked", "busy"}  # VaultError codes of a held lock (vault.lock, job_lock)
 
 
 def path() -> Path:
@@ -21,6 +22,8 @@ def path() -> Path:
 def record(where: str, e: BaseException) -> None:
     """Append one line; never raises and never waits (open, append, close, no lock: a line torn
     by a second writer costs a diagnostic, not a prompt)."""
+    if getattr(e, "code", None) in BUSY:
+        return  # another write held the vault lock a moment: expected, not a crash
     try:
         from keepfold import secret_rules
         line = f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {where} {secret_rules.log_where(e)}"

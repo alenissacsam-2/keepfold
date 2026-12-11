@@ -178,8 +178,9 @@ class Runner:
     base: str
     model: str
     chat_path = "/v1/chat/completions"  # an openai runner's chat endpoint under `base`
-    # llama.cpp's server reuses the KV cache of a shared prompt prefix only when asked; LM Studio
-    # ignores the key. A hosted API may reject an unknown key, so cloudllm turns this off.
+    # R66: reuse the KV cache of the shared prompt prefix (system + about). Newer llama.cpp servers
+    # do it by default, older ones only when asked; LM Studio is expected to ignore the key
+    # (untested). A hosted API may reject an unknown key, so cloudllm turns this off.
     cache_prompt = True
 
     def describe(self) -> str:

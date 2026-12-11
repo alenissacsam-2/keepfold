@@ -166,3 +166,11 @@ def test_the_server_records_an_unexpected_crash_and_still_raises(home, root, mon
     with pytest.raises(ValueError):
         mcp.serve(vault_mod.Vault(root))
     _only(home, "mcp_server")
+
+
+def test_a_busy_vault_lock_is_not_recorded(home):
+    crashlog.record("prime_hook", vault_mod.VaultError("vault_locked", "busy"))
+    crashlog.record("prime_hook", vault_mod.VaultError("busy", "busy"))
+    assert not crashlog.path().exists()
+    crashlog.record("prime_hook", vault_mod.VaultError("invalid_argument", "x"))
+    assert crashlog.recent() == [("prime_hook", "VaultError")]

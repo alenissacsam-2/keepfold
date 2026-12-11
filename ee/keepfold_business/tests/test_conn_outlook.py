@@ -13,7 +13,6 @@ import hashlib
 import json
 import logging
 import re
-import time
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -251,7 +250,7 @@ def clock(_clean):
 
 def run_http(fake: FakeMS, c: Outlook, clock, *, secret=KEY):
     """What the framework does at the top of a turn: a real `_Http`, then the kind's auth hook."""
-    r = conn_sync._Run(None, CID, None, conn.settings({}), clock, time.monotonic, 20.0, set())
+    r = conn_sync._Run(None, CID, None, conn.settings({}), clock, lambda: 0.0, 20.0, set())
     http = conn_sync._Http(r, c.hosts(), fake, True, lambda url: True)
     r.http = http
     http.auth = c.auth(secret, http)
