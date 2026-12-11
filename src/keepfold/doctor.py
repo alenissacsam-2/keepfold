@@ -313,8 +313,26 @@ def check_backups(root: Path) -> list[tuple[str, str, str, str]]:
         days = (date.today() - date.fromisoformat(str(cfg.get("checked")))).days
     except ValueError:
         return [*rows, ("WARN", name, "never checked: nothing has shown the passphrase still "
-                        "opens your backups", "Run `keepfold backup check`.")]
-    return [*rows, ("PASS", name, f"last checked {days} days ago", "")]
+                        "opens your backups", "Run `keepfold backup check`."), _restore_test(cfg)]
+    rows.append(("PASS", name, f"last checked {days} days ago", ""))
+    return [*rows, _restore_test(cfg)]
+
+
+def _restore_test(cfg: dict) -> tuple[str, str, str, str]:
+    """G13: when `keepfold backup verify` last restored a backup and compared it with the vault."""
+    from datetime import date
+
+    name, fix = "Last restore test", "Run `keepfold backup verify`."
+    v = cfg.get("verified")
+    try:
+        days = (date.today() - date.fromisoformat(str(v["at"]))).days
+    except (TypeError, KeyError, ValueError):
+        return ("WARN", name, "never run: nothing has shown a backup restores", fix)
+    if not v.get("ok"):
+        return ("WARN", name, f"{days} days ago: the backup did not match the vault", fix)
+    if days > 30:
+        return ("WARN", name, f"last passed {days} days ago", fix)
+    return ("PASS", name, f"passed {days} days ago", "")
 
 
 def _old_repo(root: Path) -> bool:
