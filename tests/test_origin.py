@@ -219,6 +219,19 @@ def test_recall_serves_a_pasted_web_quote_in_a_chat_as_web_not_chat(root, monkey
     assert og["code"]["chat-fee"] == "chat"  # same page, words outside the quote
 
 
+def test_web_paste_reads_a_quote_that_runs_over_several_lines_and_stops_at_the_turn_end():
+    paste = 'I copied this from the website: "the hostel fee is\n900 dollars.\nPay by May."'
+    body = ("# t\n\nTimeline: · Source: Claude · My turns only\n\n### 2026-03-05 10:00\n"
+            f"**Me:** {paste}\n\n### 2026-03-05 10:05\n**Me:** My rent is 1750 dollars.\n")
+    assert origin.web_paste(body, ["hostel", "fee"], _tok)
+    assert not origin.web_paste(body, ["rent", "dollars"], _tok)  # the second turn is not a quote
+    assert origin.me_turns(body) == [f"**Me:** {paste}", "**Me:** My rent is 1750 dollars."]
+    # a speaker line ends the turn: the assistant's reply is not the user's text
+    chat = ("**Me:** I copied this from the website: \"the hostel fee is\n"
+            "**Claude:** the hostel fee is 900 dollars.\"")
+    assert not origin.web_paste(chat, ["hostel", "fee"], _tok)
+
+
 def test_web_paste_ignores_a_cut_off_quote_in_the_title():
     body = ('# I said "the fee is\n\nTimeline: · Source: Claude · My turns only\n\n'
             '**Me:** I copied this from the website: "the hostel fee is 900 dollars."')
