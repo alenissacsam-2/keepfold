@@ -508,7 +508,7 @@ def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
                doctor_mod.check_exclude(), doctor_mod.check_home_acl(),
                doctor_mod.check_key_store(),
                doctor_mod.check_search_model(),
-               doctor_mod.check_on_path(), doctor_mod.check_local_model(),
+               doctor_mod.check_on_path(), doctor_mod.check_local_model(), doctor_mod.check_gpu(),
                doctor_mod.check_ai_apps(), *doctor_mod.check_skills()]
     try:
         root = _vault(vault, upgrade=False).root
