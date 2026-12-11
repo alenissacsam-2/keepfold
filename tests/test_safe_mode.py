@@ -17,7 +17,9 @@ pytestmark = pytest.mark.usefixtures("home")
 
 @pytest.fixture
 def safe_app(vault, monkeypatch):  # noqa: F811
-    monkeypatch.delenv("KEEPFOLD_NO_BRAIN", raising=False)
+    # setenv records "unset" for teardown (delenv of an absent var records nothing), so the
+    # "1" start() writes does not leak into the worker's later tests
+    monkeypatch.setenv("KEEPFOLD_NO_BRAIN", "0")
     monkeypatch.setattr(vault_format, "SAFE", False)  # restored after the test
     srv, app, _ = server.start(vault, echo=lambda *x: None, safe=True)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
