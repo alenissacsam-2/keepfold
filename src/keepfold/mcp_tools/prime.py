@@ -363,7 +363,9 @@ class PrimeTools:
                    evs: list[dict]) -> list[tuple[str, str]]:
         """G4: prime.playbooks under this client's profile."""
         return prime.playbooks(self.vault, prompt, hits, notes, mute, self._scopes(), evs,
-                               self.sessions.client, lesson_health.cached(self.log.view()))
+                               self.sessions.client, lesson_health.cached(self.log.view()),
+                               self.index.memo("playbook_ids", lambda: prime.playbook_ids(
+                                   self.index._notes)))
 
     def keepfold_as_me(self, task: str, audience: str, act: str | None = None,
                      channel: str | None = None, ctx: Context | None = None) -> dict[str, Any]:
