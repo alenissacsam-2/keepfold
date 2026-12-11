@@ -408,6 +408,39 @@ def terminate(pids: list[int], *dirs: Path) -> None:
         k.CloseHandle(h)
 
 
+def brain_pids() -> set[int]:
+    """pids in the discovery files of Keepfold's own brain daemons (~/.keepfold/brains/*.json,
+    read only); an unreadable or odd file is skipped, never an error."""
+    out = set()
+    for js in (Path.home() / ".keepfold" / "brains").glob("*.json"):
+        try:
+            out.add(int(json.loads(js.read_text(encoding="utf-8"))["pid"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return out
+
+
+def end_brains(busy: list[tuple[int, str]], again, *dirs: Path) -> list[tuple[int, str]]:
+    """When every busy program is a brain daemon (it idles 20 minutes after any AI use and is
+    ours), end them and return `again()`, what still runs; else return `busy` untouched: a
+    connected AI app would just start another brain. A brain's venv python.exe launcher (its
+    parent, another image) goes with it; the spawner, the same image, does not. Safe: Windows
+    drops the brain's lock with it, vault writes are temp file + os.replace, the fold cache is
+    only a cache."""
+    brains = brain_pids() & {pid for pid, _ in busy}
+    if not brains:
+        return busy
+    path, parent, mine = dict(busy), parents(), set(brains)
+    for pid in brains:
+        up = parent.get(pid)
+        if up in path and os.path.normcase(path[up]) != os.path.normcase(path[pid]):
+            mine.add(up)
+    if mine != set(path):
+        return busy
+    terminate(sorted(mine), *dirs)
+    return again()
+
+
 def in_use_text(procs: list[tuple[int, str]]) -> str:
     n = len(procs)
     return (f"Keepfold is in use by {n} program{'s' * (n != 1)} (the Keepfold connection of AI "
@@ -511,7 +544,7 @@ def install(d: Path, opts: argparse.Namespace, say,
         raise SetupError(f"Keepfold is not installed in {d}; run {EXE} without --update.")
     old = old_install()
     # uv cannot replace a running bin\keepfold.exe (os error 32); an old Cortex is closed too
-    if busy := in_use_all(d):
+    if busy := end_brains(in_use_all(d), lambda: in_use_all(d), *folders(d)):
         raise SetupError(in_use_text(busy) + " Close them, then run setup again: "
                          + "; ".join(f"{path} (process {pid})" for pid, path in busy))
     fresh = not d.exists() or not any(d.iterdir())  # an install or update over one: left as is
@@ -830,7 +863,7 @@ def uninstall(d: Path, opts: argparse.Namespace, say) -> bool:
         disconnect_apps(d, say)
     retry = (f"then uninstall again from Installed apps (or run {EXE} --uninstall in {d}). "
              "Nothing else was removed.")
-    if busy := in_use(d):
+    if busy := end_brains(in_use(d), lambda: in_use(d), d):
         raise SetupError(in_use_text(busy) + " Close them, " + retry + " Still running: "
                          + "; ".join(f"{path} (process {pid})" for pid, path in busy))
     me = Path(sys.executable).resolve()
@@ -1274,7 +1307,8 @@ def window(opts: argparse.Namespace, say_file) -> int:
             time.sleep(0.3)
 
     def check_busy() -> None:
-        if busy := in_use_all(opts.dir):
+        if busy := end_brains(in_use_all(opts.dir), lambda: in_use_all(opts.dir),
+                              *folders(opts.dir)):
             ask_busy(busy)
         else:
             go()
@@ -1446,7 +1480,8 @@ def uninstall_window(root, opts: argparse.Namespace, say_file) -> int:
     if not opts.remove_app_data:
         ask_app_data(root, t, opts)
     try:
-        if (busy := in_use(opts.dir)) and not ask_close(root, t, busy, "uninstall", opts.dir):
+        busy = end_brains(in_use(opts.dir), lambda: in_use(opts.dir), opts.dir)
+        if busy and not ask_close(root, t, busy, "uninstall", opts.dir):
             return 1
         later = uninstall(opts.dir, opts, say_file)
     except Exception as e:  # noqa: BLE001

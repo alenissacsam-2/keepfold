@@ -26,6 +26,7 @@ app_exe = setup_app.app_exe
 REAL_MAKE_SHORTCUTS = setup_app.make_shortcuts
 REAL_REGISTER = setup_app.register
 REAL_RUN = setup_app.run
+REAL_TERMINATE = setup_app.terminate
 
 BIN = r"C:\Users\x\AppData\Local\Programs\Keepfold\bin"
 
@@ -1201,3 +1202,118 @@ def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(tmp_path
                                  "--dir", str(d)])
     setup_app.uninstall(d, opts, lambda s: None)
     assert sorted(p.name for p in k.iterdir()) == ["backups", "config.yaml", "vault"]
+
+
+# ---- Keepfold's own idle brain daemons never block an uninstall or an update --------------------
+
+# a venv python.exe launcher and its child, the real python
+LAUNCHER, REAL = (10, r"X\venv\python.exe"), (11, r"X\base\python.exe")
+
+
+def _brain_file(pid, name="b.json", text=None):
+    brains = Path.home() / ".keepfold" / "brains"
+    brains.mkdir(parents=True, exist_ok=True)
+    (brains / name).write_text(text if text is not None else f'{{"v": 3, "pid": {pid}}}')
+
+
+@pytest.fixture
+def brainy(tmp_path, calls, monkeypatch):
+    """An install folder where `busy` runs; a fake `terminate` empties it, or not (`survive`)."""
+    d = tmp_path / "Keepfold"
+    _install_tree(d)
+    st = SimpleNamespace(busy=[LAUNCHER, REAL], ended=[], survive=False, d=d)
+    monkeypatch.setattr(setup_app, "in_use", lambda dd, procs=None: list(st.busy))
+    monkeypatch.setattr(setup_app, "parents", lambda: {11: 10, 12: 99})
+
+    def kill(pids, *dirs):
+        st.ended.append((pids, dirs))
+        st.busy = st.busy if st.survive else [p for p in st.busy if p[0] not in pids]
+    monkeypatch.setattr(setup_app, "terminate", kill)
+    st.opts = setup_app.parse_args(["--uninstall", "--keep-ai-apps", "--dir", str(d)])
+    return st
+
+
+def test_uninstall_ends_idle_brains_itself(brainy):
+    _brain_file(11)
+    assert setup_app.uninstall(brainy.d, brainy.opts, lambda s: None) is False
+    assert brainy.ended == [([10, 11], (brainy.d,))] and not (brainy.d / "bin").exists()
+
+
+def test_a_brain_beside_another_program_refuses_and_kills_nothing(brainy):
+    _brain_file(11)
+    brainy.busy = [LAUNCHER, REAL, (50, r"X\base\keepfold.exe")]
+    with pytest.raises(setup_app.SetupError, match="by 3 programs"):
+        setup_app.uninstall(brainy.d, brainy.opts, lambda s: None)
+    assert brainy.ended == [] and (brainy.d / "bin").is_dir()
+
+
+def test_the_spawner_of_a_brain_is_not_a_brain(brainy):
+    """The AI app's proxy (same image as the brain it started) stays: it would just respawn one."""
+    _brain_file(11)
+    brainy.busy = [(12, REAL[1]), REAL]
+    with pytest.raises(setup_app.SetupError, match="by 2 programs"):
+        setup_app.uninstall(brainy.d, brainy.opts, lambda s: None)
+    assert brainy.ended == []
+
+
+@pytest.mark.parametrize("text", ["not json", "[1]", '{"pid": "x"}', '{"v": 3}', '{"pid": null}',
+                                  ""])
+def test_a_discovery_file_that_is_not_a_brain_is_ignored(brainy, text):
+    _brain_file(0, text=text)
+    _brain_file(77, "other.json")  # a pid that is not busy
+    assert setup_app.brain_pids() == {77}
+    with pytest.raises(setup_app.SetupError, match="by 2 programs"):
+        setup_app.uninstall(brainy.d, brainy.opts, lambda s: None)
+    assert brainy.ended == []
+
+
+def test_no_brains_folder_is_fine(brainy):
+    assert setup_app.brain_pids() == set()
+
+
+def test_a_brain_that_survives_refuses_as_before(brainy):
+    _brain_file(11)
+    brainy.survive = True
+    with pytest.raises(setup_app.SetupError, match="by 2 programs"):
+        setup_app.uninstall(brainy.d, brainy.opts, lambda s: None)
+    assert len(brainy.ended) == 1 and (brainy.d / "bin").is_dir()
+
+
+def test_install_and_update_end_idle_brains_too(brainy, payload, calls, monkeypatch):
+    _brain_file(11)
+    monkeypatch.setattr(setup_app, "in_use_all", lambda d: setup_app.in_use(d))
+    monkeypatch.setattr(setup_app, "old_install", lambda: None)
+    opts = setup_app.parse_args(["--quiet", "--update", "--dir", str(brainy.d)])
+    setup_app.install(brainy.d, opts, lambda s: None, src=payload)
+    assert brainy.ended == [([10, 11], (brainy.d,))]
+
+
+def test_a_real_brain_process_is_ended_and_a_stranger_is_not(tmp_path, monkeypatch):
+    """The real `terminate`, on copies of ping.exe standing in for a brain (its pid is in a
+    discovery file) and a stranger: a stranger beside the brain stops everything."""
+    import time
+    d = tmp_path / "Keepfold"
+    (d / "bin").mkdir(parents=True)
+    ping = d / "bin" / "ping.exe"
+    shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "PING.EXE", ping)
+    brain, other = (subprocess.Popen([str(ping), "-n", "120", "127.0.0.1"],
+                                     stdout=subprocess.DEVNULL) for _ in range(2))
+    monkeypatch.setattr(setup_app, "terminate", REAL_TERMINATE)
+    try:
+        time.sleep(0.5)
+        _brain_file(brain.pid)
+        busy = setup_app.in_use(d)
+        assert {pid for pid, _ in busy} >= {brain.pid, other.pid}
+        assert setup_app.end_brains(busy, lambda: setup_app.in_use(d), d) == busy
+        assert brain.poll() is None and other.poll() is None
+        other.kill()
+        other.wait()
+        time.sleep(0.3)
+        busy = setup_app.in_use(d)
+        assert [pid for pid, _ in busy] == [brain.pid]
+        assert setup_app.end_brains(busy, lambda: setup_app.in_use(d), d) == []
+        assert brain.poll() is not None
+    finally:
+        for p in (brain, other):
+            p.kill()
+            p.wait()
