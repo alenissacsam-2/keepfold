@@ -356,6 +356,9 @@ def _assign(p: np.ndarray, s: np.ndarray, w: np.ndarray):
     return a, (cost[r, a2] - c1) / (2 * np.linalg.norm(s[a] - s[a2], axis=1) + 1e-9)
 
 
+NEAR_DENSE = 1 << 21  # points x samples below which _nearest scans each point against every sample
+
+
 def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
     """Index in `q` (M x 3) of the row nearest each row of `p` (a lower index on a tie). The
     samples are grouped by a coarse grid (about 64 a group, each with its bounding box): a point
@@ -363,6 +366,8 @@ def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
     found. (A dense `p x q` distance matrix was GBs, and most of the build's time, at 3k pages:
     a 60,000 sample region, with the points it snaps often far from it.)"""
     q, p = np.asarray(q, float), np.asarray(p, float)
+    if len(p) * len(q) <= NEAR_DENSE:  # a few points (most settle calls snap one): the grid costs
+        return np.array([((q - x) ** 2).sum(1).argmin() for x in p], np.int64)  # more than a scan
     lo, ext = q.min(0), q.max(0) - q.min(0)
     side = max(float(np.prod(np.maximum(ext, 1e-9)) * 64 / len(q)) ** (1 / 3), 1e-9)
     dims = np.floor(ext / side).astype(np.int64) + 1

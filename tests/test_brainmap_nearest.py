@@ -1,4 +1,5 @@
-"""R58 T8b: brainmap._nearest (a grid) gives the nearest sample the dense distance matrix gave."""
+"""R58 T8b: brainmap._nearest (a per-point scan or a grid) gives the nearest sample the dense
+distance matrix gave."""
 
 import numpy as np
 from hypothesis import given, settings
@@ -14,7 +15,12 @@ def test_nearest_matches_the_dense_matrix(n, m, seed, flat):
     q = rng.random((n, 3)) * (1, 1, 0 if flat else 1)  # flat: a plane (a thin region)
     p = rng.random((m, 3)) * 2 - 0.5  # some well outside the samples
     dense = np.argmin(((p[:, None] - q[None]) ** 2).sum(2), axis=1)
-    assert (brainmap._nearest(q, p) == dense).all()
+    assert (brainmap._nearest(q, p) == dense).all()  # a few points: the per-point scan
+    keep, brainmap.NEAR_DENSE = brainmap.NEAR_DENSE, 0  # the grid, as for many points
+    try:
+        assert (brainmap._nearest(q, p) == dense).all()
+    finally:
+        brainmap.NEAR_DENSE = keep
 
 
 def test_pairs_in_blocks_match_brute_force():
