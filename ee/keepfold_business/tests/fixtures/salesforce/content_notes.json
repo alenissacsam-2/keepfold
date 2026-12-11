@@ -1,0 +1,33 @@
+{
+  "totalSize": 3,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "ContentNote",
+        "url": "/services/data/v62.0/sobjects/ContentNote/069000000000001AAA"
+      },
+      "Id": "069000000000001AAA",
+      "Title": "Board note",
+      "SystemModstamp": "2026-12-07T10:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "ContentNote",
+        "url": "/services/data/v62.0/sobjects/ContentNote/069000000000002AAA"
+      },
+      "Id": "069000000000002AAA",
+      "Title": "Gamma note",
+      "SystemModstamp": "2026-12-07T11:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "ContentNote",
+        "url": "/services/data/v62.0/sobjects/ContentNote/069000000000003AAA"
+      },
+      "Id": "069000000000003AAA",
+      "Title": "Account only note",
+      "SystemModstamp": "2026-12-07T12:00:00.000+0000"
+    }
+  ]
+}

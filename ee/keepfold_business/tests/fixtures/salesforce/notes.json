@@ -1,0 +1,66 @@
+{
+  "totalSize": 4,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "Note",
+        "url": "/services/data/v62.0/sobjects/Note/002000000000001AAA"
+      },
+      "Id": "002000000000001AAA",
+      "ParentId": "006000000000001AAA",
+      "Title": "Call notes",
+      "Body": "noteoneword: they want a discount. sfcorpus",
+      "IsPrivate": false,
+      "Parent": {
+        "Type": "Opportunity"
+      },
+      "SystemModstamp": "2026-12-06T10:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "Note",
+        "url": "/services/data/v62.0/sobjects/Note/002000000000002AAA"
+      },
+      "Id": "002000000000002AAA",
+      "ParentId": "006000000000001AAA",
+      "Title": "Private jotting",
+      "Body": "privatenoteword: for me only. sfcorpus",
+      "IsPrivate": true,
+      "Parent": {
+        "Type": "Opportunity"
+      },
+      "SystemModstamp": "2026-12-06T11:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "Note",
+        "url": "/services/data/v62.0/sobjects/Note/002000000000003AAA"
+      },
+      "Id": "002000000000003AAA",
+      "ParentId": "001000000000001AAA",
+      "Title": "Account note",
+      "Body": "accountnoteword: on an account. sfcorpus",
+      "IsPrivate": false,
+      "Parent": {
+        "Type": "Account"
+      },
+      "SystemModstamp": "2026-12-06T12:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "Note",
+        "url": "/services/data/v62.0/sobjects/Note/002000000000004AAA"
+      },
+      "Id": "002000000000004AAA",
+      "ParentId": "500000000000001AAA",
+      "Title": "Case note",
+      "Body": "casenoteword: escalated. sfcorpus",
+      "IsPrivate": false,
+      "Parent": {
+        "Type": "Case"
+      },
+      "SystemModstamp": "2026-12-06T13:00:00.000+0000"
+    }
+  ]
+}

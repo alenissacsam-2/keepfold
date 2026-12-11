@@ -187,6 +187,15 @@ REGISTRY: tuple[Egress, ...] = (
            "groups and verified domains; never a member's name, query or token",
            "only while a gmeet connector is enabled and has its service-account key; under "
            "zero_egress only when team.yaml names the connector"),
+    Egress("egress.py", "Salesforce (the org's My Domain host and login.salesforce.com or "
+           "test.salesforce.com) for a `salesforce` connector",
+           "read-only queries (Composite batches are POSTs), and a POST of a signed JWT for a "
+           "short-lived token: the Opportunities and Cases of the objects an admin listed (a fixed "
+           "set of fields), their notes, comments and case emails, which mapped users may read "
+           "each record, field permissions, active users, restriction rules and API limits; "
+           "never a member's name, query or token",
+           "only while a salesforce connector is enabled and has its private key; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

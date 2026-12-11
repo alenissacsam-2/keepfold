@@ -1,0 +1,51 @@
+{
+  "totalSize": 5,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "ContentDocumentLink",
+        "url": "/services/data/v62.0/sobjects/ContentDocumentLink/06A000000000001AAA"
+      },
+      "Id": "06A000000000001AAA",
+      "ContentDocumentId": "069000000000001AAA",
+      "LinkedEntityId": "006000000000001AAA"
+    },
+    {
+      "attributes": {
+        "type": "ContentDocumentLink",
+        "url": "/services/data/v62.0/sobjects/ContentDocumentLink/06A000000000002AAA"
+      },
+      "Id": "06A000000000002AAA",
+      "ContentDocumentId": "069000000000001AAA",
+      "LinkedEntityId": "006000000000002AAA"
+    },
+    {
+      "attributes": {
+        "type": "ContentDocumentLink",
+        "url": "/services/data/v62.0/sobjects/ContentDocumentLink/06A000000000003AAA"
+      },
+      "Id": "06A000000000003AAA",
+      "ContentDocumentId": "069000000000001AAA",
+      "LinkedEntityId": "005000000000005AAA"
+    },
+    {
+      "attributes": {
+        "type": "ContentDocumentLink",
+        "url": "/services/data/v62.0/sobjects/ContentDocumentLink/06A000000000004AAA"
+      },
+      "Id": "06A000000000004AAA",
+      "ContentDocumentId": "069000000000002AAA",
+      "LinkedEntityId": "006000000000003AAA"
+    },
+    {
+      "attributes": {
+        "type": "ContentDocumentLink",
+        "url": "/services/data/v62.0/sobjects/ContentDocumentLink/06A000000000005AAA"
+      },
+      "Id": "06A000000000005AAA",
+      "ContentDocumentId": "069000000000003AAA",
+      "LinkedEntityId": "001000000000001AAA"
+    }
+  ]
+}

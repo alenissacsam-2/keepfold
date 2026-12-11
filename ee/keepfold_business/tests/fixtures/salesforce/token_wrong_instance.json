@@ -1,0 +1,6 @@
+{
+  "access_token": "00DFixtureOtherOrgToken",
+  "instance_url": "https://other.my.salesforce.com",
+  "token_type": "Bearer",
+  "scope": "api"
+}

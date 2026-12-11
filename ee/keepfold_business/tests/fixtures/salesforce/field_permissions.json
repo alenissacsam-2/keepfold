@@ -1,0 +1,171 @@
+{
+  "totalSize": 15,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp01"
+      },
+      "Id": "fp01",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.StageName",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp02"
+      },
+      "Id": "fp02",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.CloseDate",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp03"
+      },
+      "Id": "fp03",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.NextStep",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp04"
+      },
+      "Id": "fp04",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.Description",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp05"
+      },
+      "Id": "fp05",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Case",
+      "Field": "Case.Subject",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp06"
+      },
+      "Id": "fp06",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Case",
+      "Field": "Case.Status",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp07"
+      },
+      "Id": "fp07",
+      "ParentId": "0PS000000000001AAA",
+      "SobjectType": "Case",
+      "Field": "Case.Description",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp08"
+      },
+      "Id": "fp08",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.StageName",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp09"
+      },
+      "Id": "fp09",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.CloseDate",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp10"
+      },
+      "Id": "fp10",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.NextStep",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp11"
+      },
+      "Id": "fp11",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Case",
+      "Field": "Case.Subject",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp12"
+      },
+      "Id": "fp12",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Case",
+      "Field": "Case.Status",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp13"
+      },
+      "Id": "fp13",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Case",
+      "Field": "Case.Description",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp14"
+      },
+      "Id": "fp14",
+      "ParentId": "0PS000000000003AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.Description",
+      "PermissionsRead": true
+    },
+    {
+      "attributes": {
+        "type": "FieldPermissions",
+        "url": "/services/data/v62.0/sobjects/FieldPermissions/fp98"
+      },
+      "Id": "fp98",
+      "ParentId": "0PS000000000002AAA",
+      "SobjectType": "Opportunity",
+      "Field": "Opportunity.Description",
+      "PermissionsRead": false
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "totalSize": 2,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "CaseComment",
+        "url": "/services/data/v62.0/sobjects/CaseComment/00a000000000001AAA"
+      },
+      "Id": "00a000000000001AAA",
+      "ParentId": "500000000000001AAA",
+      "CommentBody": "commentoneword: reproduced on staging.",
+      "IsPublished": true,
+      "CreatedDate": "2026-12-04T11:00:00.000+0000",
+      "SystemModstamp": "2026-12-04T11:00:00.000+0000"
+    },
+    {
+      "attributes": {
+        "type": "CaseComment",
+        "url": "/services/data/v62.0/sobjects/CaseComment/00a000000000002AAA"
+      },
+      "Id": "00a000000000002AAA",
+      "ParentId": "500000000000002AAA",
+      "CommentBody": "commenttwoword: waiting on the customer.",
+      "IsPublished": false,
+      "CreatedDate": "2026-12-05T11:00:00.000+0000",
+      "SystemModstamp": "2026-12-05T11:00:00.000+0000"
+    }
+  ]
+}

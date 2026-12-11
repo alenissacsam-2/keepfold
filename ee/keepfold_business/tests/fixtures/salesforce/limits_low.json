@@ -1,0 +1,6 @@
+{
+  "DailyApiRequests": {
+    "Max": 100000,
+    "Remaining": 15000
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "size": 1,
+  "totalSize": 1,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "RestrictionRule"
+      },
+      "Id": "0Nq000000000001AAA",
+      "TargetEntity": "Case",
+      "EnforcementType": "Restrict"
+    }
+  ]
+}

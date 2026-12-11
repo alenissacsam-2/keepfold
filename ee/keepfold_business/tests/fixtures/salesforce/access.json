@@ -1,0 +1,126 @@
+{
+  "totalSize": 12,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/0-0"
+      },
+      "Id": "0-0",
+      "UserId": "005000000000001AAA",
+      "RecordId": "006000000000001AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/1-0"
+      },
+      "Id": "1-0",
+      "UserId": "005000000000001AAA",
+      "RecordId": "006000000000002AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/2-0"
+      },
+      "Id": "2-0",
+      "UserId": "005000000000001AAA",
+      "RecordId": "006000000000003AAA",
+      "HasReadAccess": false
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/3-0"
+      },
+      "Id": "3-0",
+      "UserId": "005000000000001AAA",
+      "RecordId": "500000000000001AAA",
+      "HasReadAccess": false
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/4-0"
+      },
+      "Id": "4-0",
+      "UserId": "005000000000001AAA",
+      "RecordId": "500000000000002AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/5-0"
+      },
+      "Id": "5-0",
+      "UserId": "005000000000002AAA",
+      "RecordId": "006000000000001AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/6-0"
+      },
+      "Id": "6-0",
+      "UserId": "005000000000002AAA",
+      "RecordId": "006000000000002AAA",
+      "HasReadAccess": false
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/7-0"
+      },
+      "Id": "7-0",
+      "UserId": "005000000000002AAA",
+      "RecordId": "006000000000003AAA",
+      "HasReadAccess": false
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/8-0"
+      },
+      "Id": "8-0",
+      "UserId": "005000000000002AAA",
+      "RecordId": "500000000000001AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/9-0"
+      },
+      "Id": "9-0",
+      "UserId": "005000000000002AAA",
+      "RecordId": "500000000000002AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/10-0"
+      },
+      "Id": "10-0",
+      "UserId": "005000000000005AAA",
+      "RecordId": "006000000000003AAA",
+      "HasReadAccess": true
+    },
+    {
+      "attributes": {
+        "type": "UserRecordAccess",
+        "url": "/services/data/v62.0/sobjects/UserRecordAccess/11-0"
+      },
+      "Id": "11-0",
+      "UserId": "005000000000005AAA",
+      "RecordId": "006000000000001AAA",
+      "HasReadAccess": false
+    }
+  ]
+}
