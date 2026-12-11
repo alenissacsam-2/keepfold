@@ -262,7 +262,8 @@ class _Writer(memwrite.Writer):
             return
         if not self.dry:  # a secret in the text: create_note refuses, the item counts as failed
             self.vault.create_note("note", pid, {"title": rec.title, "kind": "note",
-                                                 "tags": [PLAYBOOK_TAG], "summary": summary}, body)
+                                                 "tags": [PLAYBOOK_TAG], "summary": summary}, body,
+                                                 cap=False)
             self.done(rec, sid, sha, [self.log_add("note", pid, ik)["id"]])
             self.ledger.flush()
         self.res.landed += 1

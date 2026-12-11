@@ -9,6 +9,7 @@ restored backup brought in before that device saw the forget.
 from __future__ import annotations
 
 import bisect
+import errno
 import hashlib
 import heapq
 import itertools
@@ -25,7 +26,17 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
 from keepfold import seams, tombstone
-from keepfold.vault import ID_RE, Vault, VaultError, check_day, invalid, is_private, scan_secrets
+from keepfold.vault import (
+    ID_RE,
+    MAX_EVENT_BYTES,
+    Vault,
+    VaultError,
+    check_day,
+    disk_full,
+    invalid,
+    is_private,
+    scan_secrets,
+)
 
 log = logging.getLogger(__name__)
 
@@ -787,21 +798,34 @@ class EventLog:
         path = self._dir() / year / month / f"{event['session']}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         line = (json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+        if len(line) > MAX_EVENT_BYTES:
+            raise invalid(f"The payload is {len(line) // 1024} KB; the limit is "
+                          f"{MAX_EVENT_BYTES // 1024} KB; shorten the gist or split it into "
+                          "several log calls.")
         try:
             before = _stat_key(path.stat())
         except FileNotFoundError:
             before = None
-        with open(path, "ab+") as f:
+        with open(path, "ab+", buffering=0) as f:  # unbuffered: a failed write cannot linger
             size = f.seek(0, os.SEEK_END)
-            if size:
-                f.seek(size - 1)
-                if f.read(1) != b"\n":
-                    # never truncate: the line may be a whole event; a torn one is skipped on read
-                    log.warning("closing an unterminated last line in %s", path)
-                    f.write(b"\n")
-            f.write(line)
-            f.flush()
-            os.fsync(f.fileno())
+            try:
+                if size:
+                    f.seek(size - 1)
+                    if f.read(1) != b"\n":
+                        # the line may be a whole event, so keep it; a torn one is skipped on read
+                        log.warning("closing an unterminated last line in %s", path)
+                        f.write(b"\n")
+                if f.write(line) != len(line):
+                    raise OSError(errno.ENOSPC, "short write")
+                os.fsync(f.fileno())
+            except OSError as e:
+                try:  # drop a half-written line, as the file was before this append
+                    f.truncate(size)
+                except OSError:
+                    log.warning("could not cut a failed append from %s", path)
+                if full := disk_full(e):
+                    raise full from e
+                raise
         self.vault._track(path)
         self._remember(str(path), before, size, line)  # as os.scandir spells it
 

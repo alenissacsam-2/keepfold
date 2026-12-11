@@ -6,6 +6,7 @@ This is the only module that touches vault files (SPEC §4, CLAUDE.md).
 from __future__ import annotations
 
 import copy
+import errno
 import functools
 import io
 import itertools
@@ -184,6 +185,30 @@ class VaultError(Exception):
 
 def invalid(msg: str) -> VaultError:
     return VaultError("invalid_argument", msg)
+
+
+# Size caps (G23). One event line is at most 256 KiB of UTF-8 JSON; one page at most 1 MiB.
+# The page cap guards tool and agent writes; importers of the owner's own exports pass cap=False.
+MAX_EVENT_BYTES = 256 * 1024
+MAX_PAGE_BYTES = 1024 * 1024
+
+
+def disk_full(e: OSError) -> VaultError | None:
+    """A VaultError("disk_full") when `e` is a full-disk failure (ENOSPC; Windows 39 and 112),
+    else None."""
+    if e.errno == errno.ENOSPC or getattr(e, "winerror", None) in (39, 112):
+        return VaultError("disk_full", "The disk holding the notes folder is full. Free some "
+                          "space and try again. Nothing was changed.")
+    return None
+
+
+def check_page_size(text: str, old: str | None = None) -> None:
+    """Refuse a page over MAX_PAGE_BYTES. A page already over the cap may still shrink or stay
+    the same size, so an old big page is never locked out of a small edit."""
+    n = len(text.encode("utf-8"))
+    if n > MAX_PAGE_BYTES and (old is None or n > len(old.encode("utf-8"))):
+        raise invalid(f"The page is {n // 1024} KB; the limit is {MAX_PAGE_BYTES // 1024} KB; "
+                      "split it into several pages.")
 
 
 def vault_dir(path: Path | None) -> Path:
@@ -808,10 +833,14 @@ class Vault:
                 return False
         except PermissionError:
             raise VaultError("vault_locked", atomic.locked_text(path)) from None
+        except OSError as e:
+            if full := disk_full(e):
+                raise full from e
+            raise
         self._track(path)
         return True
 
-    def _mutate(self, path: Path, change: Callable[[str], str]) -> bool:
+    def _mutate(self, path: Path, change: Callable[[str], str], cap: bool = True) -> bool:
         """Lock, read, apply `change`, write; reread and reapply if the file changed meanwhile."""
         seams.check(self.root, "write")  # before the read: `change`'s errors may quote the page
         with self.lock():
@@ -825,6 +854,8 @@ class Vault:
                 new = change(text)
                 if new == text:
                     return False
+                if cap and path.suffix == ".md":
+                    check_page_size(new, text)
                 if self._atomic_write(path, new, expect=st):
                     return True
                 log.info("%s changed during the edit; rereading", path)
@@ -869,7 +900,8 @@ class Vault:
         """Write keepfold_status and keepfold_next; a None next_date removes keepfold_next."""
         self._edit_fields(kind, id, {"keepfold_status": status, "keepfold_next": next_date})
 
-    def append_to_section(self, kind: str, id: str, heading: str, text: str) -> None:
+    def append_to_section(self, kind: str, id: str, heading: str, text: str,
+                          cap: bool = True) -> None:
         scan_secrets(text)
 
         def change(full: str) -> str:
@@ -892,7 +924,7 @@ class Vault:
             lines.insert(at, new)
             return prefix + "".join(lines)
 
-        self._mutate(self.path_for(kind, id), change)
+        self._mutate(self.path_for(kind, id), change, cap)
 
     def check_item(self, kind: str, id: str, section: str, item_text: str,
                    ask: str = "") -> bool:
@@ -931,8 +963,9 @@ class Vault:
         return changed
 
     def create_note(self, kind: str, id: str, fields: dict, body: str,
-                    folder: str | None = None) -> Path:
-        """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind)."""
+                    folder: str | None = None, cap: bool = True) -> Path:
+        """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind). A page
+        over MAX_PAGE_BYTES is refused unless `cap` is False (importers of the owner's data)."""
         seams.check(self.root, "write")  # before the clash checks, which name existing pages
         path = self.path_for(kind, id)
         if folder is not None:
@@ -946,6 +979,8 @@ class Vault:
         if body and not body.endswith("\n"):
             body += "\n"
         text = "---\n" + _dump_fm(data, "\n") + "---\n" + body
+        if cap:
+            check_page_size(text)
         scan_secrets(text)
         with self.lock():
             if path.exists():
@@ -1060,7 +1095,8 @@ class Vault:
             os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))  # pages keep their dates
             self.remove(src)
 
-    def update_text(self, path: Path, change: Callable[[str], str], default: str = "") -> bool:
+    def update_text(self, path: Path, change: Callable[[str], str], default: str = "",
+                    cap: bool = True) -> bool:
         """Read-modify-write a page the owner may edit at the same time (B13): `change` (which
         may run more than once) gets the text, or `default` if the file is missing, and an
         outside edit made meanwhile is reread instead of overwritten. False: nothing changed."""
@@ -1074,10 +1110,12 @@ class Vault:
 
         with self.lock():
             if p.is_file():
-                return self._mutate(p, scanned)
+                return self._mutate(p, scanned, cap)
             new = scanned(default)
             if new == default:
                 return False
+            if cap and p.suffix == ".md":
+                check_page_size(new)
             p.parent.mkdir(parents=True, exist_ok=True)
             self._atomic_write(p, new)
             return True

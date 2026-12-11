@@ -215,6 +215,8 @@ ERROR_NEXT = {
     "unknown_concept": "Use a did_you_mean id, or keepfold_add the concept first.",
     "duplicate_suggested": "Use the suggested id, or repeat the call with force=true.",
     "vault_locked": "Retry in a moment.",
+    "disk_full": "Tell the user the disk is full and ask them to free space; nothing was saved. "
+                 "Retry after they say it is done.",
     "secret_detected": "Remove the key or token from the text and retry.",
     "already_saved": "This chat was saved before; skip it, or repeat with payload.again=true.",
     "already_harvested": "Those chats are logged already; take the next bundle.",

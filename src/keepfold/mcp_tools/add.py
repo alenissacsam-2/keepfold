@@ -25,7 +25,7 @@ from keepfold.mcp_server import (
     _unprivate,
 )
 from keepfold.prime import PLAYBOOK_TAG
-from keepfold.vault import ENUMS, VaultError, invalid, is_private, scan_secrets
+from keepfold.vault import ENUMS, VaultError, check_page_size, invalid, is_private, scan_secrets
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -94,6 +94,8 @@ class AddTools:
         areas = areas if kind == "concept" else None
         if raw_text is not None and kind != "resource":
             raise invalid("raw_text is only for kind resource.")
+        if raw_text is not None:
+            check_page_size(raw_text)  # the raw/ copy is a page too (G23)
         if kind == "note" and fields.get("note_type") == "fleeting":
             # a fleeting note is one inbox.md line, not a file (phase4-wiki.md §2a)
             nid = inbox_add(self.vault, title, "fleeting")
