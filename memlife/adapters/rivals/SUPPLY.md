@@ -1,6 +1,6 @@
 # Supply-chain check for the S05 rival adapters (11 Dec 2026)
 
-Rivals run only in their own venvs under `D:/tmp/rivals/<name>/`, never in Keepfold's
+Rivals run only in their own venvs under `$MEMLIFE_RIVALS/<name>/`, never in Keepfold's
 `pyproject.toml` or `uv.lock`. Checks: PyPI and GitHub metadata, release age, advisories,
 install-time code, transitive count. Not run: a CVE database sweep of the transitive tree
 (no `pip-audit`/OSV pass), so transitive advisories are unchecked.
@@ -20,9 +20,9 @@ install-time code, transitive count. Not run: a CVE database sweep of the transi
 
 ## Install
 
-    uv venv --python 3.12 D:/tmp/rivals/mempalace
-    uv pip install --python D:/tmp/rivals/mempalace/Scripts/python.exe --only-binary :all: "mempalace==3.12.0"
-    uv venv --python 3.12 D:/tmp/rivals/basic-memory
-    uv pip install --python D:/tmp/rivals/basic-memory/Scripts/python.exe "basic-memory==1.0.0"
+    uv venv --python 3.12 $MEMLIFE_RIVALS/mempalace
+    uv pip install --python $MEMLIFE_RIVALS/mempalace/Scripts/python.exe --only-binary :all: "mempalace==3.12.0"
+    uv venv --python 3.12 $MEMLIFE_RIVALS/basic-memory
+    uv pip install --python $MEMLIFE_RIVALS/basic-memory/Scripts/python.exe "basic-memory==1.0.0"
     uv run python -m memlife.adapters.rival_base warm mempalace      # one-time model download
     uv run python -m memlife.adapters.rival_base warm basic-memory

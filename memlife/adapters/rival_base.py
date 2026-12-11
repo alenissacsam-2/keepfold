@@ -1,9 +1,10 @@
 """Shared base for MemLife adapters that drive an open-source rival in its OWN venv (S05).
 
-The rival is never imported here and never enters Keepfold's dependencies. `RivalAdapter` starts
-`<D:/tmp/rivals/<venv>>/Scripts/python.exe rivals/<name>_driver.py` and talks JSON lines over
-stdin/stdout. Every home, config and data dir of the child is a fresh temp dir under
-`D:/tmp/pt` (`MEMLIFE_RIVAL_TMP`); the driver aborts if a resolved path escapes it. The only
+The rival is never imported here and never enters Keepfold's dependencies. `RivalAdapter`
+starts `$MEMLIFE_RIVALS/<venv>/Scripts/python.exe rivals/<name>_driver.py` (`bin/python` off
+Windows) and talks JSON lines over stdin/stdout. Every home, config and data dir of the child
+is a fresh temp dir under the system temp folder (or `MEMLIFE_RIVAL_TMP`); the driver aborts
+if a resolved path escapes it. The only
 network use is `warm()`, the one-time model download.
 
     uv run python -m memlife.adapters.rival_base warm mempalace
@@ -24,8 +25,8 @@ from typing import Any
 
 from .base import Adapter
 
-RIVALS = Path(os.environ.get("MEMLIFE_RIVALS", "D:/tmp/rivals"))
-TMP_BASE = Path(os.environ.get("MEMLIFE_RIVAL_TMP", "D:/tmp/pt"))
+RIVALS = Path(os.environ.get("MEMLIFE_RIVALS") or Path(tempfile.gettempdir()) / "memlife-rivals")
+TMP_BASE = Path(os.environ.get("MEMLIFE_RIVAL_TMP") or tempfile.gettempdir())
 DRIVERS = Path(__file__).resolve().parent / "rivals"
 CALL_TIMEOUT = 600.0  # a hung rival is killed, the call then fails as an error miss
 _SCRUB = ("KEEPFOLD", "MEMPALACE", "BASIC_MEMORY", "MEMPAL_")
