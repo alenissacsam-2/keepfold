@@ -1,6 +1,8 @@
 {
  "errors": [
+  "disk_full",
   "duplicate_suggested",
+  "fetch_failed",
   "format_unreadable",
   "invalid_argument",
   "invalid_id",

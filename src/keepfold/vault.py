@@ -6,6 +6,7 @@ This is the only module that touches vault files (SPEC §4, CLAUDE.md).
 from __future__ import annotations
 
 import copy
+import errno
 import functools
 import io
 import itertools
@@ -184,6 +185,39 @@ class VaultError(Exception):
 
 def invalid(msg: str) -> VaultError:
     return VaultError("invalid_argument", msg)
+
+
+# Size caps (G23). One event line is at most 256 KiB of UTF-8 JSON; one page at most 1 MiB.
+MAX_EVENT_BYTES = 256 * 1024
+MAX_PAGE_BYTES = 1024 * 1024
+CUT_NOTE = "\n\n(cut at 1 MB)\n"
+
+
+def disk_full(e: OSError) -> VaultError | None:
+    """A VaultError("disk_full") when `e` is a full-disk failure (ENOSPC; Windows 39 and 112),
+    else None."""
+    if e.errno == errno.ENOSPC or getattr(e, "winerror", None) in (39, 112):
+        return VaultError("disk_full", "The disk holding the notes folder is full. Free some "
+                          "space and try again. Nothing was changed.")
+    return None
+
+
+def check_page_size(text: str, old: str | None = None) -> None:
+    """Refuse a page over MAX_PAGE_BYTES. A page already over the cap may still shrink or stay
+    the same size, so an old big page is never locked out of a small edit."""
+    n = len(text.encode("utf-8"))
+    if n > MAX_PAGE_BYTES and (old is None or n > len(old.encode("utf-8"))):
+        raise invalid(f"The page is {n // 1024} KB; the limit is {MAX_PAGE_BYTES // 1024} KB; "
+                      "split it into several pages.")
+
+
+def cut_page(text: str) -> str:
+    """`text` cut to fit MAX_PAGE_BYTES with a visible "(cut at 1 MB)" line, for importers."""
+    raw = text.encode("utf-8")
+    if len(raw) <= MAX_PAGE_BYTES:
+        return text
+    room = MAX_PAGE_BYTES - len(CUT_NOTE.encode("utf-8"))
+    return raw[:room].decode("utf-8", "ignore") + CUT_NOTE
 
 
 def vault_dir(path: Path | None) -> Path:
@@ -808,6 +842,10 @@ class Vault:
                 return False
         except PermissionError:
             raise VaultError("vault_locked", atomic.locked_text(path)) from None
+        except OSError as e:
+            if full := disk_full(e):
+                raise full from e
+            raise
         self._track(path)
         return True
 
@@ -825,6 +863,8 @@ class Vault:
                 new = change(text)
                 if new == text:
                     return False
+                if path.suffix == ".md":
+                    check_page_size(new, text)
                 if self._atomic_write(path, new, expect=st):
                     return True
                 log.info("%s changed during the edit; rereading", path)
@@ -931,8 +971,9 @@ class Vault:
         return changed
 
     def create_note(self, kind: str, id: str, fields: dict, body: str,
-                    folder: str | None = None) -> Path:
-        """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind)."""
+                    folder: str | None = None, cut: bool = False) -> Path:
+        """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind). A page
+        over MAX_PAGE_BYTES is refused, or with `cut` (importers) cut with a visible note."""
         seams.check(self.root, "write")  # before the clash checks, which name existing pages
         path = self.path_for(kind, id)
         if folder is not None:
@@ -946,6 +987,9 @@ class Vault:
         if body and not body.endswith("\n"):
             body += "\n"
         text = "---\n" + _dump_fm(data, "\n") + "---\n" + body
+        if cut:
+            text = cut_page(text)
+        check_page_size(text)
         scan_secrets(text)
         with self.lock():
             if path.exists():
@@ -1078,6 +1122,8 @@ class Vault:
             new = scanned(default)
             if new == default:
                 return False
+            if p.suffix == ".md":
+                check_page_size(new)
             p.parent.mkdir(parents=True, exist_ok=True)
             self._atomic_write(p, new)
             return True

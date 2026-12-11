@@ -434,7 +434,7 @@ def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> 
                 f" · sha: {h}\n\n{body}\n")
         if old is None:
             if not dry_run:
-                vault.create_note("resource", nid, fields, page)
+                vault.create_note("resource", nid, fields, page, cut=True)
                 if src.made:
                     src.made(vault, it, nid, hidden, r)
             continue
@@ -628,5 +628,5 @@ def _months(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) ->
             fields["private"] = True
         vault.create_note("resource", nid, fields, f"# {src.label} {month}\n\nSource: "
                           f"{src.label} · Date: {month}-01\n\n## {heading}\n" + "\n".join(add)
-                          + "\n")
+                          + "\n", cut=True)
     r["duplicate"] = r["items"] - r["imported"] - r["updated"]

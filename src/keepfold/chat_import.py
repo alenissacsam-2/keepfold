@@ -75,6 +75,7 @@ from keepfold.vault import (
     _load_fm,
     _newline,
     _split,
+    cut_page,
     is_private,
     truthy,
 )
@@ -1015,7 +1016,7 @@ def _rewrite(vault: Vault, path: Path, page: Page, was: str, private: bool) -> N
                 data["private"] = True
             fm = _dump_fm(data, nl)
         new = topics._topics_line(page.body, m[0] if m else None, "\n")
-        return head + fm + close + new.replace("\n", nl)
+        return cut_page(head + fm + close + new.replace("\n", nl))
     vault.update_text(path, change)
 
 
@@ -1132,7 +1133,8 @@ def _land(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pa
                   "status": "reference", "covers": [], "related": page.related,
                   "date": page.day, **({"private": True} if audience == "local" else {})}
         if not dry_run:
-            vault.create_note("resource", pid, fields, page.body, folder=ctx.folder)
+            vault.create_note("resource", pid, fields, page.body, folder=ctx.folder,
+                              cut=True)
         mark()
         return "saved", rec
     now = _hash(vault.read("resource", pid).body)

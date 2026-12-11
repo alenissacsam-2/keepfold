@@ -196,10 +196,10 @@ def test_one_bad_item_does_not_stop_the_run_and_the_warning_lists_its_position(
         root_plain, monkeypatch):
     real = Vault.create_note
 
-    def pick(self, kind, id, fields, body, folder=None):
+    def pick(self, kind, id, fields, body, folder=None, cut=False):
         if fields.get("title") == "Bad":
             raise VaultError("invalid_argument", "refused")
-        return real(self, kind, id, fields, body, folder)
+        return real(self, kind, id, fields, body, folder, cut)
 
     monkeypatch.setattr(Vault, "create_note", pick)
     recs = [rec("a", kind="page", title="Good one"), rec("b", kind="page", title="Bad"),
