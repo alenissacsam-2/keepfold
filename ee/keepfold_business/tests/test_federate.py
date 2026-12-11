@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import threading
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -117,10 +118,12 @@ class FakeEmbed:
     AXES = {"vehicle": 0, "automobile": 0, "car": 0, "recipe": 1, "kitchen": 1, "pasta": 1}
 
     def __init__(self):
-        self.texts = []
+        self.texts, self.mine, self.owner = [], [], threading.get_ident()
 
     def __call__(self, texts):
         self.texts += texts
+        if threading.get_ident() == self.owner:  # the test's own thread, not a stray one
+            self.mine += texts
         out = np.zeros((len(texts), 4), dtype=np.float32)
         for k, t in enumerate(texts):
             for word in t.lower().split():
@@ -276,15 +279,16 @@ def test_recall_finds_a_page_by_meaning_from_vectors_the_job_built(w, monkeypatc
     monkeypatch.setattr(semantic, "_embedder", fake)
     plant(w.hr, "cars", "Cars", "automobile garage", "about cars")
     assert spaces.save_snapshots(w.root) >= 1  # the SYSTEM job embeds the pages
-    built = len(fake.texts)
+    built, mine = len(fake.texts), len(fake.mine)
     assert built
     with acting(w, "ann") as v:
         out = federate.recall(v, w.ix, "vehicle")
         assert out[0]["id"] == "@hr/cars" and out[0]["match"] == "similar"
     with acting(w, "bob") as v:
         assert all(h["space"] != "hr" for h in federate.recall(v, w.ix, "vehicle"))
-    # the request path embedded the query, never a page (production: FILL_LATER is on)
-    assert all(t.startswith(semantic.QUERY_PREFIX) for t in fake.texts[built:])
+    # the request path embedded the query, never a page (production: FILL_LATER is on). `mine`:
+    # a daemon thread an earlier test left behind also calls the patched embedder, whenever
+    assert fake.mine[mine:] and all(t.startswith(semantic.QUERY_PREFIX) for t in fake.mine[mine:])
 
 
 # ---- read ------------------------------------------------------------------------------------
