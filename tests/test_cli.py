@@ -164,7 +164,8 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     assert r.exit_code == 1 and "FAIL  Vault git" in r.output
     run("init", vault)
     r = run("doctor", "--vault", vault)
-    assert r.output.count("PASS") == 26  # + Hidden process errors, Folds,
+    assert r.output.count("PASS") == 28  # + home permissions, clock skew, Hidden process errors,
+    # Folds,
     # Excluded, the key store, PATH, model, git
     # identity, last commit and
     # index.lock, private browse, the chat archive, old browse files, the two client rows

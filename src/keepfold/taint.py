@@ -207,7 +207,10 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
     if _PINNED.get() is not None:
         raise VaultError("invalid_argument", "Settings cannot change during a pinned run.")
     path = _config_path()
+    fresh = not path.parent.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
+    if fresh and sys.platform != "win32":  # G22: only a new folder; an old one stays as it is
+        os.chmod(path.parent, 0o700)
     with _config_lock():
         try:
             text = path.read_text(encoding="utf-8")

@@ -505,7 +505,8 @@ def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
     `keepfold.diagnostics` reads the failing ones."""
     results = [doctor_mod.check_python(), doctor_mod.check_duplicate_servers(),
                doctor_mod.check_hidden_errors(),
-               doctor_mod.check_exclude(), doctor_mod.check_key_store(),
+               doctor_mod.check_exclude(), doctor_mod.check_home_acl(),
+               doctor_mod.check_key_store(),
                doctor_mod.check_search_model(),
                doctor_mod.check_on_path(), doctor_mod.check_local_model(),
                doctor_mod.check_ai_apps(), *doctor_mod.check_skills()]
@@ -514,7 +515,7 @@ def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
         results += doctor_mod.check_business(root)  # first: a team vault denies the rest
         results += doctor_mod.check_backups(root)
         results += [doctor_mod.check_onedrive(root), doctor_mod.check_vault_acl(root),
-                    doctor_mod.check_git(root),
+                    doctor_mod.check_clock(root), doctor_mod.check_git(root),
                     doctor_mod.check_git_identity(root), *doctor_mod.check_git_state(root),
                     doctor_mod.check_id_clashes(root),
                     doctor_mod.check_sync_copies(root), *doctor_mod.check_damaged_stores(root),
