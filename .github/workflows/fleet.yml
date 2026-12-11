@@ -1,0 +1,132 @@
+name: Fleet packages
+
+# R44: the fleet packages (MSI, apt repo, macOS pkg) installed and removed for real on clean
+# runners. Separate from the per-push workflows: runs only when packaging or installer files change
+# on main, or by hand. No signing, no secrets, no release upload.
+on:
+  push:
+    branches: [main]
+    paths:
+      - packaging/**
+      - installer/**
+      - .github/workflows/fleet.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msi:
+    name: msi (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Install WiX 5.0.2 (dotnet tool, this runner only)
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Build the MSI
+        run: powershell -NoProfile -File packaging\windows\build_msi.ps1
+      - name: Install per machine, quietly
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem dist\Keepfold-*.msi).FullName
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/i', "`"$msi`"", '/qn', '/l*v', 'msi.log'
+          if ($p.ExitCode) { throw "msiexec /i exit $($p.ExitCode)" }
+      - name: The installed keepfold runs
+        shell: pwsh
+        run: |
+          # the MSI adds venv\Scripts to the machine PATH; this shell started before, so use the full path
+          $k = "$env:ProgramFiles\Keepfold\venv\Scripts\keepfold.exe"
+          $want = (uv version --short).Trim() -replace '^(\d+\.\d+\.\d+).*', '$1'
+          $got = (& $k --version | Out-String).Trim()
+          Write-Host "installed: $got"
+          if ($LASTEXITCODE) { throw '--version failed' }
+          if ($got -notmatch [regex]::Escape($want)) { throw "version $got is not $want" }
+          & $k --help | Out-Null
+          if ($LASTEXITCODE) { throw '--help failed' }
+      - name: Uninstall, the install folder must be gone
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem dist\Keepfold-*.msi).FullName
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/x', "`"$msi`"", '/qn', '/l*v', 'msi-uninstall.log'
+          if ($p.ExitCode) { throw "msiexec /x exit $($p.ExitCode)" }
+          if (Test-Path "$env:ProgramFiles\Keepfold") {
+            Get-ChildItem -Recurse "$env:ProgramFiles\Keepfold" | Select-Object -First 20 FullName
+            throw 'install folder still there'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: msi-logs
+          path: |
+            msi.log
+            msi-uninstall.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  apt:
+    name: apt (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: apt (build headers, apt-ftparchive)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -q --no-install-recommends libgirepository-2.0-dev \
+            libcairo2-dev libffi-dev pkg-config apt-utils
+      - name: Build the .deb
+        run: bash packaging/linux/build.sh
+      - name: Build the apt repo, unsigned
+        run: bash packaging/linux/apt/build_repo.sh "dist/keepfold_$(uv version --short)_amd64.deb" dist/apt
+      - name: Install from the repo in clean ubuntu:24.04, then remove
+        run: |
+          docker run --rm -v "$PWD/dist/apt:/repo:ro" -e DEBIAN_FRONTEND=noninteractive ubuntu:24.04 \
+            bash -euc '
+              echo "deb [trusted=yes] file:/repo stable main" > /etc/apt/sources.list.d/keepfold.list
+              apt-get update -qq
+              apt-get install -y -q keepfold
+              keepfold --version
+              apt-get remove -y keepfold
+              ! command -v keepfold'
+
+  # macOS pkg: ad-hoc signed app, unsigned pkg, so no secrets are needed. Same build steps as
+  # release-apps.yml's macos-26 job.
+  pkg:
+    name: pkg (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Build Keepfold.app and the pkg
+        run: |
+          bash packaging/macos/build.sh
+          bash packaging/macos/build_pkg.sh
+      - name: Install the pkg
+        run: sudo installer -pkg dist/Keepfold-*-macos-arm64.pkg -target / -verbose
+      - name: The installed keepfold runs
+        run: |
+          out=$(/Applications/Keepfold.app/Contents/MacOS/keepfold-cli --version)
+          echo "installed: $out"
+          test "${out##* }" = "$(uv version --short)"
+      - name: Remove (JAMF.md step 5, app removal) and check
+        run: |
+          sudo rm -rf /Applications/Keepfold.app
+          sudo pkgutil --forget io.github.alenissacsam-2.keepfold
+          test ! -e /Applications/Keepfold.app

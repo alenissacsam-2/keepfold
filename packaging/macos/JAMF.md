@@ -1,6 +1,6 @@
 # Keepfold on managed Macs (Jamf Pro)
 
-**Untested: written without a Mac. Running it on a Mac VM is the owner's step.** Apple Silicon only (as `build.sh`).
+**Untested: written without a Mac. Running it on a Mac VM is the owner's step.** Apple Silicon only (as `build.sh`). `.github/workflows/fleet.yml` (job `pkg`) builds, installs and removes the pkg on macos-26; until that run is green it stays unproven.
 
 ## 1. Build the package
 
