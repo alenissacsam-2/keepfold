@@ -2114,6 +2114,8 @@ def recall(index: Index, query: str, embed=None, limit: int = 8, hops: int = 1,
 
 
 RANK_K = 4  # `_rank` scores this many x limit pages by cosine first, and doubles on a doubt
+_PRUNE = True  # the keyword-only `_rank` weighs hits best raw score first and stops once none can
+# reach the top; tests set it False to prove the pruned rank returns what the full pass does
 
 _ROWS: tuple = (None, {})  # the last stack's ids list and its id -> row
 
@@ -2215,6 +2217,12 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
                 and _plain(index, i, plain) else _weight(index, i, chats, quiet, now, older)
         return weights[i]
 
+    prune = _PRUNE and not use_cos and explain is None and fuse != "rrf"
+    raw: dict[str, float] = {}  # prune: every hit's unweighted score
+
+    def settle(i: str, sc: float) -> float:  # the full pass's score of a page: 0.0 when it drops
+        return sc * w if i in shown and (keep is None or keep(i)) and (w := weigh(i)) else 0.0
+
     def rc(i: str) -> float:  # a page's cosine, 0 for one with no vector
         return float(best[rowof[i]]) if i in rowof else 0.0
 
@@ -2244,19 +2252,36 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
                   if i in cos or i in unread or cover.get(i, 0.0) >= MIN_KW_COVER}
             ph = {i: v for i, v in raw_ph.items()
                   if i in cos or i in unread or ph_cover.get(i, 0.0) >= MIN_KW_COVER}
-        score = {i: kw.get(i, 0.0) + W_PHON * ph.get(i, 0.0) if i in unread
-                 else w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
-                 for i in set(cos) | set(kw) | set(ph) if i in shown}
-        if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
-            score = dict.fromkeys(score, 0.0)
-            for d in (cos, kw, ph):
-                for r, i in enumerate(sorted(d, key=lambda i: (-d[i], i))):
-                    if i in score:
-                        score[i] += 1 / (RRF_K + r + 1)
-        fused = score
-        # after the floors, so a chat page that is the only match still shows
-        score = {i: sc * w for i, sc in score.items()
-                 if (keep is None or keep(i)) and (w := weigh(i))}
+        if prune:  # a weight is at most `_w_max`: past the k-th best score no later hit can enter
+            raw = {i: w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
+                   for i in kw.keys() | ph.keys()}
+            kk, cap, best_k, score = limit + len(own), _w_max(quiet, now) * (1 + 1e-9), [], {}
+            for i in sorted(raw, key=raw.__getitem__, reverse=True):
+                if len(best_k) >= kk and raw[i] * cap < best_k[0]:
+                    break
+                if (sc := settle(i, raw[i])) > 0:
+                    score[i] = sc
+                    if len(best_k) < kk:
+                        heapq.heappush(best_k, sc)
+                    elif sc > best_k[0]:
+                        heapq.heapreplace(best_k, sc)
+            for i in own & raw.keys() - score.keys():  # the boost below needs their score
+                if (sc := settle(i, raw[i])) > 0:
+                    score[i] = sc
+        else:
+            score = {i: kw.get(i, 0.0) + W_PHON * ph.get(i, 0.0) if i in unread
+                     else w_cos * cos.get(i, 0.0) + w_kw * kw.get(i, 0.0) + w_ph * ph.get(i, 0.0)
+                     for i in set(cos) | set(kw) | set(ph) if i in shown}
+            if fuse == "rrf":  # reciprocal rank fusion of the lists (eval only)
+                score = dict.fromkeys(score, 0.0)
+                for d in (cos, kw, ph):
+                    for r, i in enumerate(sorted(d, key=lambda i: (-d[i], i))):
+                        if i in score:
+                            score[i] += 1 / (RRF_K + r + 1)
+            fused = score
+            # after the floors, so a chat page that is the only match still shows
+            score = {i: sc * w for i, sc in score.items()
+                     if (keep is None or keep(i)) and (w := weigh(i))}
         top = max(score.values(), default=0.0)
         if bound is not None and top <= bound:  # `top` below must be the whole vault's
             k *= 2
@@ -2313,6 +2338,10 @@ def _rank(index: Index, query: str, embed, limit: int, hops: int, fuse: str,
                     ent[n] = (sc, f"{seed} (entity)")
     if explain is not None:
         explain["entity"] = {i: (sc, via.split(" ")[0]) for i, (sc, via) in ent.items()}
+    if prune:  # a linked page the walk dropped: scored as the full pass would
+        for i in (linked.keys() | ent.keys()) - score.keys():
+            if i in raw and (sc := settle(i, raw[i])) > 0:
+                score[i] = sc
     compete = ENTITY_SLOTS == "compete"
     if not compete:
         for i, v in ent.items():

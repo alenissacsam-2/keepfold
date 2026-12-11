@@ -41,14 +41,66 @@ every one of them: 80% of the prime is `semantic._rank`. Its parts, as a share o
 Output is byte for byte the same: tests/test_prime_golden.py (the R72 T5 snapshots),
 tests/test_prime_fastpath.py (fast and full path on a fixture vault).
 
+## Round 2: top-k pruning of the keyword-only rank (R54b)
+
+When no embedder counts for the query (keyword-only `_rank`, no `explain`, not `rrf`), `_rank`
+no longer weighs every keyword hit. A page's weight is at most `semantic._w_max`, so the hits are
+walked best raw score first (keyword + phonetic arm, before weights) and the walk stops once
+`raw x _w_max x (1 + 1e-9)` is below the (limit + own pages)-th best weighted score found. The
+rest cannot enter the top, nor change its order (a tie is never cut: the margin is strict).
+What reads `score` afterwards still sees the full answer:
+
+- `top` (the own-pages boost) is the best weighted score, which the walk always holds;
+- own pages are weighed on demand before the boost;
+- a linked or entity page the walk dropped is weighed on demand, as the cosine mode weighs a
+  linked page outside its candidate set;
+- `kept`, `spare` and the linked seeds come from the top `limit`, which the walk holds.
+
+The full pass stays reachable as `semantic._PRUNE = False` (the test's lever, not an option).
+Proof: `tests/test_rank_prune.py::test_the_pruned_keyword_rank_is_the_full_pass` (slow, about 20 s)
+compares the pruned and the full rank on 2,000 pages (quiet weights, STALE decisions, recent
+journals, chats, links, own pages, a `keep` filter) over 70 queries x limits 1/5/20/50 x hops
+0/1/2: ids, order, scores, match labels and `via` equal in all 840. With the bound cut to 1.0 the
+test fails, so it can see a wrong bound. `test_a_broad_query_weighs_only_the_front_of_the_hits`
+checks the pruning happens. The prime output of the 30 bench queries is equal too (checked
+in each A/B run below).
+
+A/B, same process, full pass and pruned alternating, 3 rounds, medians of the rounds' p50 / p95
+(30 two-word queries, no embedder, name keys filled), box shared with other builders (a quieter
+hour than the table above, so these are not comparable with it):
+
+| pages | full pass p50 / p95 ms | pruned p50 / p95 ms |
+|---|---|---|
+| 10,000 | 50 / 135 | 46 / 130 |
+| 50,000 | 142 / 472 | 126 / 328 |
+| 50,000 (second run) | 163 / 498 | 125 / 345 |
+
+## Why p95 is 3 to 8 times p50
+
+Per-query times at 50k repeat run after run (a query's best of three is within 15% of its
+median), so it is not noise: it is the query. The time follows the number of keyword hits
+(correlation 0.91 over the 30 queries; the p50 query hits about 12,000 pages of 50,000, the worst
+ten hit 15,000 to 39,000 on a Zipf vocabulary, where the two commonest words match most pages).
+The FTS read alone (`index.fts_scores`) is 150 to 330 ms for those, more than the whole p50
+prime:
+
+| query (50k) | keyword hits | prime ms | SQLite execute + fetchall | rowid map + id join + scale |
+|---|---|---|---|---|
+| badeba badevi | 38,904 | 358 | 145 | 79 |
+| barune badeba | 32,801 | 418 | 114 | 73 |
+| bazone bafiba | 19,603 | 221 | 70 | 30 |
+
+What the pruning cannot touch: SQLite computes BM25 for every match, and `ORDER BY rank LIMIT 300`
+costs as much as the full read (157 ms against 145 ms for the 39k-hit query), so a top-N in SQL
+saves nothing. Python's collector adds some: with `gc.disable()` for the run, p50 / p95 went
+147 / 452 to 131 / 385 in one pass, but a three-round interleaved A/B with the rank wrapped in a
+GC pause was inside the box's noise (p50 125 to 112, p95 345 to 475), so it is not built.
+
 ## What is left, and what would cut it
 
-The p95 target of 200 ms at 50k is not reached. What still costs, per broad query: the FTS read
-(about 60 ms), a Python pass over about 12,000 hits to score them (about 60 ms), and
-`prime.core` (about 25 ms). The next cut needs a decision, so it is not built:
-
-- **Top-k pruning of the keyword-only rank.** Weight is at most `_w_max`, so hits could be taken in
-  raw-score order and the rest dropped once none can reach the k-th score. The pass over 12,000
-  hits becomes one over a few hundred. It changes what `score` holds, so a linked page the rank
-  does not score has to be weighed as the cosine mode does, and the result must be proved the same
-  on a large vault. Estimated gain: 60 to 80 ms of the p50 at 50k.
+The p95 target of 200 ms at 50k is not reached (328 to 345 ms here). What still costs, per broad
+query: the SQLite BM25 read of every hit (the floor, in proportion to the hits), the Python
+pass that turns its rows into the scaled score dict (about 70 ms on the worst queries), and
+`prime.core` (about 25 ms). Candidates, none built: a cached or incremental BM25 for the common
+words; a GC pause around the FTS read (needs a quiet box to measure); skipping the scaled dict
+for the keyword-only path (the walk needs only the raw scores in order).
