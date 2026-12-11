@@ -79,7 +79,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import index_store, logwriter, seams, tombstone
+from keepfold import index_store, logwriter, prefetch, seams, tombstone
 from keepfold.vault import CHAT_ARCHIVE, ID_RE, Vault, VaultError, invalid
 
 log = logging.getLogger(__name__)
@@ -134,11 +134,14 @@ def _flow(fn):
     def run(vault, *args, **kw):
         tombstone.PENDING.pop(vault.root, None)
         index_store.IndexStore.open(vault)
+        prefetch.clear(vault.root)  # R56: the brain's kept results go before the first write
         try:
             return fn(vault, *args, **kw)
         except BaseException:
             tombstone.PENDING.pop(vault.root, None)
             raise
+        finally:
+            prefetch.clear(vault.root)  # ... and whatever was computed while it ran
     return run
 
 
@@ -974,6 +977,7 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     except Exception as e:  # noqa: BLE001
         ann_error = e
     foldcache.drop(vault)  # the fold checkpoints hold question text: deleted, rebuilt by a refold
+    prefetch.clear(vault.root)  # the brain's kept prime selections hold page text, as the maps do
     # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
     # them instead of redacting a big log again
     EventLog(vault).settle()

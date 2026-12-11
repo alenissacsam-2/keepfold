@@ -48,6 +48,7 @@ from keepfold import (
     people,
     planner,
     poison,
+    prefetch,
     prime,
     prime_specs,
     profiles,
@@ -678,6 +679,11 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._ctx: contextvars.Context | None = None
         self._lock: threading.Lock | None = None
         self.home_reads = True
+        # R56: the brain's result cache (keepfold.prefetch.Cache); None outside a brain: every
+        # call then computes, as before. `_prime_seen`: the last selection exposed this
+        # session (visits served); `_prime_stored`: its result is in the cache now
+        self.cache = None
+        self._prime_seen = self._prime_stored = False
         if build:  # dry_prime builds its own, read-only index
             threading.Thread(target=self._build_index, name="keepfold-index", daemon=True).start()
         # (tool, key, business mode) -> (first result, whether an event holds the key)
@@ -1768,6 +1774,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         core.home_reads = hooks.home_reads
     elif call_lock is not None:
         core._ctx, core._lock = contextvars.copy_context(), call_lock
+        core.cache = prefetch.CACHE  # R56: the brain's selections, prefetched or kept
     server = sdk.MCPServer("keepfold", version=_version("keepfold"),
                            instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS)
     server.keepfold = core  # serve() closes its open session when the client goes

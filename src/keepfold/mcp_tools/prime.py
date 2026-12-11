@@ -3,6 +3,7 @@ writes as them. A mixin of `keepfold.mcp_server.Keepfold`."""
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -15,6 +16,7 @@ from keepfold import (
     origin,
     people,
     poison,
+    prefetch,
     prime,
     render,
     share,
@@ -53,6 +55,7 @@ from keepfold.prime import (
 from keepfold.prime_hook import OFF_LINE
 from keepfold.vault import VaultError, invalid, scan_secrets
 
+log = logging.getLogger(__name__)
 PRIME_VISITS = 3  # SEARCH3: visit items a prime adds
 SETTLE_IDS = 2  # tests or plans a full prime asks about, at most
 CASCADE_ASKS = 3  # plans resting on a changed premise a full prime asks about, at most
@@ -140,7 +143,7 @@ class PrimeTools:
             self._reset()
         tagged = self._tags(prompt, hooked=related_only)
         # R5a's baseline is format step 0006's (keepfold.migrations), no longer taken here
-        parts, xr, hits = self._prime_select(prompt, related_only)
+        parts, xr, hits = self._prime_picked(prompt, related_only)
         context = "\n\n".join(parts)
         if chat and not related_only:  # G3: a later turn's delta never repeats these
             self._served(chat).update(c for c, _ in delta.claim_lines(self.vault, parts))
@@ -215,11 +218,52 @@ class PrimeTools:
                 f"{', '.join(how[:-1]) + ', or ' if len(how) > 1 else ''}{how[-1]}."
                 + (f" Ask too: {still}" if on else ""))
 
-    def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True
+    def _prime_picked(self, prompt: str, related_only: bool = False, take: bool | None = None
+                      ) -> tuple[list[str], dict, list[dict]]:
+        """`_prime_select`, through the brain's result cache (R56, keepfold.prefetch) when this
+        core has one. A hit skips only the computation: the exposures it made on a miss (a
+        visit or an outside page served exposes the session) are made again, and everything
+        `keepfold_prime` does after the selection runs as always. Nothing here may fail the
+        call: a cache that cannot be read or written is a miss. `take` False (the prefetch):
+        a handoff note is shown, not taken, and then nothing is stored."""
+        cache, self._prime_stored = self.cache, False
+        if cache is None:
+            return self._prime_select(prompt, related_only)
+        try:
+            self._refresh_index()  # first: the marker is read after this core took in what changed
+            k = prefetch.key(self, "keepfold_prime", (prompt, related_only))
+            mark = prefetch.marker(self)
+            got = cache.get(k, mark)
+        except Exception as e:  # noqa: BLE001
+            log.warning("prime cache skipped (%s)", type(e).__name__)
+            return self._prime_select(prompt, related_only, take=take)
+        if got is not None:
+            parts, xr, hits, seen = got
+            if seen:
+                self.sessions.expose()
+            notes = self.index._notes
+            for i in xr["served"]["related"]:  # SEC8, as the miss does
+                self._expose_on(i, notes[i]["kind"], notes[i]["fields"])
+            self._prime_stored = True
+            return parts, xr, hits
+        parts, xr, hits = self._prime_select(prompt, related_only, take=take, refresh=False)
+        if not xr["served"].get("handoff"):  # serving it took the note: a hit must not repeat that
+            try:
+                if prefetch.marker(self) == mark:  # nothing moved while it ran: else a stale entry
+                    cache.put(k, mark, (parts, xr, hits, self._prime_seen))
+                    self._prime_stored = True
+            except Exception as e:  # noqa: BLE001
+                log.warning("prime cache not stored (%s)", type(e).__name__)
+        return parts, xr, hits
+
+    def _prime_select(self, prompt: str, related_only: bool = False, save: bool = True,
+                      take: bool | None = None, refresh: bool = True
                       ) -> tuple[list[str], dict, list[dict]]:
         """keepfold_prime's selection: (its blocks, the X-ray's {served, trimmed} ids by block,
         the recall hits). It writes nothing itself but the index's snapshot; `save` False
-        (dry_prime) also keeps recall and the topic hub from writing the vector cache."""
+        (dry_prime) also keeps recall and the topic hub from writing the vector cache. `take`
+        (default: `save`): serving a handoff note removes it; `refresh` False: the caller just
+        ran `_refresh_index`."""
         from keepfold import semantic, topics  # numpy and the model load on first use
 
         xs, xr = xray.settings(self.vault), {"served": {}, "trimmed": {}}
@@ -228,7 +272,8 @@ class PrimeTools:
         # HANDOFF: notes other apps left lead the prime, once, for the owner only (never a
         # reader); a dry run (save False) leaves them, and its room is kept from the start
         hand, room = ("", 0) if self.role != "owner" else prime.handoff_block(
-            self.vault, self._scopes(), self.sessions.client, self._now(), take=save)
+            self.vault, self._scopes(), self.sessions.client, self._now(),
+                                take=save if take is None else take)
         parts, left = ([], [PRIME_MAX - room]) if related_only else prime.core(
             self.vault, prompt, view, self._now(), self._withheld(), xr, self._allow(),
             self.sessions.client, letter=self.role == "owner",  # LETTERP: never a reader
@@ -237,7 +282,8 @@ class PrimeTools:
             parts.insert(0, hand)
             xr["served"]["handoff"] = [prime.HANDOFF_ID]
         put = prime.putter(parts, left)
-        self._refresh_index()
+        if refresh:
+            self._refresh_index()
         # RR-5: the coverage line goes last, its room kept from the start
         cov = self._coverage()
         room = len(f"## Coverage\n{_wrap('coverage', cov)}\n{COVERAGE_SAYS}") + 2 if cov else 0
@@ -333,8 +379,11 @@ class PrimeTools:
                 prime.more(len(ids) - len(rel), "related"))
         xr["served"]["related"], xr["trimmed"]["related"] = ids[:len(rel)], ids[len(rel):]
         # SEARCH3: the videos and pages visited the prompt is about (public titles only)
-        vis = prime.fit(self._visits(prompt, q, limit=PRIME_VISITS, expose=save), "visits",
-                        PRIME_CAPS["related"] // 2, left[0])
+        seen = self._visits(prompt, q, limit=PRIME_VISITS, expose=False)
+        self._prime_seen = bool(seen)  # a title served is outside text (`_visits`): SEC8
+        if save and seen:
+            self.sessions.expose()
+        vis = prime.fit(seen, "visits", PRIME_CAPS["related"] // 2, left[0])
         if vis:
             put("Visits", "\n".join(vis), "visits", PRIME_CAPS["related"] // 2)
         for i in ids[:len(rel)] if save else []:  # SEC8: an outside page served exposes; no dry run
