@@ -75,7 +75,9 @@ DIRECTORY_SCOPES = (DIR_USERS, DIR_GROUPS, DIR_MEMBERS, DIR_DOMAINS)
 DRIVE_READ = _AUTH + "drive.readonly"
 GMAIL_READ = _AUTH + "gmail.readonly"
 GMAIL_SETTINGS = _AUTH + "gmail.settings.basic"  # not read-only: delegates.list only (plan 2.5)
-ALLOWED_SCOPES = frozenset((*DIRECTORY_SCOPES, DRIVE_READ, GMAIL_READ, GMAIL_SETTINGS))
+MEET_READ = _AUTH + "meetings.space.readonly"
+ALLOWED_SCOPES = frozenset((*DIRECTORY_SCOPES, DRIVE_READ, GMAIL_READ, GMAIL_SETTINGS,
+                           MEET_READ))
 
 TOKEN_LIFE = timedelta(minutes=50)  # the plan's cap; Google's own is an hour
 TOKEN_MARGIN = timedelta(minutes=5)  # never use a token within 5 minutes of its own expiry

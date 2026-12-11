@@ -1,0 +1,8 @@
+{"conferenceRecords/rec-a1": {"transcripts": [{"name": "conferenceRecords/rec-a1/transcripts/t1", "state": "FILE_GENERATED", "startTime": "2026-12-09T09:00:05Z", "endTime": "2026-12-09T10:00:00Z", "docsDestination": {"document": "doc-t-a1", "exportUri": "https://docs.google.com/document/d/doc-t-a1/edit"}}]},
+ "conferenceRecords/rec-a2": {"transcripts": [{"name": "conferenceRecords/rec-a2/transcripts/t1", "state": "STARTED", "startTime": "2026-12-10T09:00:05Z"}]},
+ "conferenceRecords/rec-a3": {"transcripts": [{"name": "conferenceRecords/rec-a3/transcripts/t1", "state": "FILE_GENERATED", "docsDestination": {"document": "doc-t-a3", "exportUri": "https://docs.google.com/document/d/doc-t-a3/edit"}}]},
+ "conferenceRecords/rec-a4": {"transcripts": [{"name": "conferenceRecords/rec-a4/transcripts/t1", "state": "FILE_GENERATED", "docsDestination": {"document": "doc-t-shared", "exportUri": "https://docs.google.com/document/d/doc-t-shared/edit"}}]},
+ "conferenceRecords/rec-d1": {"transcripts": [{"name": "conferenceRecords/rec-d1/transcripts/t1", "state": "FILE_GENERATED", "docsDestination": {"document": "doc-t-d1", "exportUri": "https://docs.google.com/document/d/doc-t-d1/edit"}}]},
+ "conferenceRecords/rec-a5": {"transcripts": [{"name": "conferenceRecords/rec-a5/transcripts/t1", "state": "FILE_GENERATED", "docsDestination": {"document": "doc-pdf", "exportUri": "https://docs.google.com/document/d/doc-pdf/edit"}}]},
+ "conferenceRecords/rec-a6": {"transcripts": [{"name": "conferenceRecords/rec-a6/transcripts/t1", "state": "FILE_GENERATED", "docsDestination": {"document": "doc-trash", "exportUri": "https://docs.google.com/document/d/doc-trash/edit"}}]},
+ "conferenceRecords/rec-old": {"transcripts": []}}

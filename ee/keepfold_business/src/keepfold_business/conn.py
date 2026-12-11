@@ -298,6 +298,7 @@ KIND_MODULES = (  # imported on first need; each module calls `register`
     "conn_teams",
     "conn_outlook",
     "conn_gmail",
+    "conn_zoom", "conn_gmeet",
 )
 
 

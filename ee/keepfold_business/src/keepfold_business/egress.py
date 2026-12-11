@@ -167,6 +167,20 @@ REGISTRY: tuple[Egress, ...] = (
            "a member's name, query or token",
            "only while a gmail connector is enabled and has its service-account key; under "
            "zero_egress only when team.yaml names the connector"),
+    Egress("egress.py", "Zoom (api.zoom.us and the token host zoom.us) for a `zoom` connector",
+           "read-only GET requests, and a POST of the app's client id and secret for a short-lived "
+           "account token: the account's active users and its AI Companion meeting summaries "
+           "(topic, time, host and summary text); never a member's name, query or token",
+           "only while a zoom connector is enabled and has its client secret; under zero_egress "
+           "only when team.yaml names the connector"),
+    Egress("egress.py", "Google (meet.googleapis.com, www.googleapis.com, admin.googleapis.com and "
+           "the token host oauth2.googleapis.com) for a `gmeet` connector",
+           "read-only GET requests, and a POST of a signed service-account JWT for a short-lived "
+           "access token per listed organizer: that organizer's conference records, the transcript "
+           "and Gemini notes Docs they own (their text and sharing), and the Directory's users, "
+           "groups and verified domains; never a member's name, query or token",
+           "only while a gmeet connector is enabled and has its service-account key; under "
+           "zero_egress only when team.yaml names the connector"),
 )
 
 MAX_BYTES = 1_000_000

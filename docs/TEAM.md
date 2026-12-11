@@ -610,6 +610,8 @@ Someone removed at the source loses access in Keepfold within an hour, sooner wh
 | `gmail` | Threads of the listed mailboxes | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `gmail.googleapis.com` |
 | `confluence` | Current pages of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
 | `jira` | Issues of one site | Atlassian service account (JSON) | `api.atlassian.com`, `auth.atlassian.com` |
+| `zoom` | AI Companion meeting summaries of one account | Server-to-Server OAuth app id and secret (JSON) | `zoom.us`, `api.zoom.us` |
+| `gmeet` | Transcripts (and optionally Gemini notes) of the listed organizers' meetings | Service account key | `oauth2.googleapis.com`, `admin.googleapis.com`, `meet.googleapis.com`, `www.googleapis.com` |
 
 ### Setting one up
 
@@ -877,6 +879,50 @@ It mirrors one Jira Cloud site's issues, under the browse rules of each project'
 **Hosts.** `api.atlassian.com` and `auth.atlassian.com` (the token host).
 
 **Limits.** The field names were read from the published API shapes and have not been checked against a live site. Email mapping needs `org_id` and `org_api_key`, as for Confluence.
+
+### The Zoom connector
+
+It mirrors the AI Companion meeting summaries of one Zoom account. Only the meeting's host may read a summary.
+
+**Upstream.** In the Zoom App Marketplace, create a Server-to-Server OAuth app for the account and activate it. Give it these granular scopes, all read-only: `meeting:read:list_summaries:admin`, `meeting:read:summary:admin` and `user:read:list_users:admin`. Zoom's scope page is the authority for the exact names, and the last one was not checked there yet. AI Companion meeting summaries must be turned on for the account. The credential is JSON with the app's client id and secret: `{"client_id": "...", "client_secret": "..."}`.
+
+**Config.** `account_id` (the Zoom account id) is required. `users` (1 to 500 Zoom user ids or emails) is optional: only the meetings those people host are mirrored. The default is every host.
+
+```
+{"account_id": "AAAAAAAAAAAAAAAAAAAAAA"}
+```
+
+**What it mirrors.** One item per meeting summary of the last 365 days (or `max_age_days`): the topic, the start time, the overview, the details and the next steps, as text. Recordings, transcripts, chat, whiteboards, Zoom Docs, webinars and phone are not mirrored. Zoom serves transcript and recording files through a redirect, and the server follows no redirect.
+
+**Who may see an item.** The host of the meeting, and only while the host is an active user of the Zoom account. A host who is unknown, pending, inactive or a Zoom Room grants nobody: the summary is stored and stays invisible. Zoom's setting that shares a summary with participants names nobody through the API, and share links and passcodes are link-based, so none of them grants anything. Account admins grant nothing. This is narrower than Zoom. Zoom does not say that an email is verified, so a host maps to a Keepfold user only when the email's domain is one of the `domains` of an identity provider in `team.yaml`, or when an admin maps the host by hand.
+
+**Removing someone.** A host who leaves the account, or is deactivated, loses the summaries at the next ACL pass. An edited summary is fetched again by the changes pass. Zoom has no deletion feed: a deleted summary is removed by the hourly reconcile, or by the next scopes pass.
+
+**Hosts.** `api.zoom.us` and `zoom.us` (the token host).
+
+**Limits.** The server lists a year of summaries in windows of at most 30 days at each scopes pass, about 13 requests for a quiet account and more for a busy one. A daily Zoom limit pauses the connector until the time Zoom names; a limit with no time pauses it 60 seconds.
+
+### The Google Meet connector
+
+It mirrors the transcripts of the meetings the listed organizers held, and optionally the Gemini notes of those meetings. Meet saves each one as a Google Doc in the organizer's Drive, and the server reads the Doc through a service account with domain-wide delegation.
+
+**Upstream.** In Google Cloud, create a service account and a key for it, as for the Google Drive connector. In the Google Workspace admin console, a super admin authorizes the service account's client id for domain-wide delegation with these scopes: `meetings.space.readonly`, `drive.readonly` and the four Directory scopes the Drive connector lists, all read-only. Delegation can take up to 24 hours to apply. Each listed organizer needs meeting transcripts to be switched on. The credential is the service account's private key in PEM form.
+
+**Config.** `client_email`, `key_id`, `admin` and `organizers` (1 to 500 email addresses of the people who hold the meetings) are required. `customer` is optional, as for Drive. `notes` (true or false, default false) also mirrors Gemini notes. It is off by default because Google may still offer that part of the Meet API only as a preview.
+
+```
+{"client_email": "<name>@<project>.iam.gserviceaccount.com", "key_id": "0123456789abcdef", "admin": "meet-admin@example.com", "organizers": ["host@example.com"]}
+```
+
+**What it mirrors.** One item per Doc: its text under a header with the meeting code and the start and end time. A Doc counts only when it is a Google Doc in the organizer's own Drive, not in the trash, and the organizer is its only owner. A Doc in a shared drive, or one the host owns while the listed organizer only attended, is not mirrored under that organizer. It is mirrored under the host if the host is listed. Recordings, chat and participant lists are not mirrored. An organizer who is not an active Directory user, or whose access Google refuses, is skipped.
+
+**Who may see an item.** The Doc's own Drive permissions, read as its owner so that the list is whole: a named user, a group and a discoverable verified domain. Grants nobody: anyone, anyone with the link, a link-only domain, an outside user and a deleted account. A list that cannot be read whole writes no access list, and the last good one stands until `stale_after_minutes`.
+
+**Removing someone.** The ACL pass reads each Doc again every `acl_every_minutes`. A person removed from a Doc loses it at the next pass, and one removed from a group at the next group refresh. A trashed Doc, or one whose owner changed, is gone at once at the next pass. The changes pass also deletes a trashed or removed Doc and fetches an edited one again.
+
+**Hosts.** `oauth2.googleapis.com`, `admin.googleapis.com`, `meet.googleapis.com` and `www.googleapis.com`.
+
+**Limits.** A meeting whose transcript is still being written is asked again for up to 7 days, and one with no transcript yet for 2 hours. The server remembers finished meetings only until it restarts, so the first turns after a restart spend requests listing them again. The ACL pass costs two requests per Doc per pass. Zoom and Meet fixtures were written from the docs only: neither connector has run against a live account yet.
 
 ### Zero egress and connectors
 
