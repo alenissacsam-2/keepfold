@@ -2363,6 +2363,15 @@ def replay(dry_run: Annotated[bool, typer.Option(
 backup_app = typer.Typer(invoke_without_command=True, help=(
     "Zip the whole vault. After `keepfold backup setup`, every backup is encrypted."))
 app.add_typer(backup_app, name="backup")
+# Annotated with real defaults: the app calls `backup(vault=...)` in-process, where an old-style
+# `= typer.Option(False)` default is an OptionInfo object, which is truthy (8-11 Dec the app's
+# Backup button wrote --no-private zips)
+NoPrivate = Annotated[bool, typer.Option("--no-private", help=(
+    "Leave out private pages, pages under a private subject, their raw sources, "
+    "browse/private, the browse store and .git (its history holds private pages)."))]
+WithChats = Annotated[bool, typer.Option("--with-chats", help=(
+    "Also zip your local Chat history (.keepfold/browse/chat). Off by default; "
+    "refused with --no-private. Restore puts it back only if you say yes."))]
 PassStdin = Annotated[bool, typer.Option("--passphrase-stdin", help=(
     "Read the passphrase from one line of standard input (for scripts); never from an "
     "argument or an environment variable."))]
@@ -2372,16 +2381,10 @@ PassStdin = Annotated[bool, typer.Option("--passphrase-stdin", help=(
 def backup(to: Annotated[Path | None, typer.Option(
                help="Folder for the zip, outside the vault; default ~/.keepfold/backups/<vault "
                     "id>, or backup.folder in config.yaml.")] = None,
-           no_private: bool = typer.Option(False, "--no-private", help=(
-               "Leave out private pages, pages under a private subject, their raw sources, "
-               "browse/private, the browse store and .git (its history holds private pages).")),
-           with_chats: bool = typer.Option(False, "--with-chats", help=(
-               "Also zip your local Chat history (.keepfold/browse/chat). Off by default; "
-               "refused with --no-private. Restore puts it back only if you say yes.")),
+           no_private: NoPrivate = False, with_chats: WithChats = False,
            vault: VaultOpt = None) -> None:
     v = _vault(vault)
-    dest = backup_mod.backup(v.root, to, private=not no_private,
-                              with_chats=with_chats is True)  # the app calls with no options
+    dest = backup_mod.backup(v.root, to, private=not no_private, with_chats=with_chats)
     typer.echo(f"{dest} ({dest.stat().st_size:,} bytes)")
     if to is not None and backup_mod.same_drive(dest, v.root):
         typer.echo("WARN: the backup is on the same drive as the vault; copy it elsewhere.",
@@ -2394,18 +2397,13 @@ def backup_cmd(ctx: typer.Context,
                to: Annotated[Path | None, typer.Option(
                    help="Folder for the backup, outside the vault; default ~/.keepfold/backups/"
                         "<vault id>, or backup.folder in config.yaml.")] = None,
-               no_private: bool = typer.Option(False, "--no-private", help=(
-                   "Leave out private pages, pages under a private subject, their raw sources, "
-                   "browse/private, the browse store and .git (its history holds private "
-                   "pages).")),
-               with_chats: bool = typer.Option(False, "--with-chats", help=(
-                   "Also zip your local Chat history (.keepfold/browse/chat). Off by default; "
-                   "refused with --no-private. Restore puts it back only if you say yes.")),
+               no_private: NoPrivate = False, with_chats: WithChats = False,
                vault: VaultOpt = None) -> None:
     """Zip the whole vault (with .git) to ~/.keepfold/backups/<vault id> or --to DIR: a plain zip,
     or, once `keepfold backup setup` has run, an encrypted keepfold-<time>-<reason>.zip.age that
     age or rage can open too. It carries a safe subset of your settings (no keys, tokens or
-    addresses). Subcommands: setup, import-key, check, verify, rekey, shred."""
+    addresses; none with --no-private).
+    Subcommands: setup, import-key, check, verify, rekey, shred."""
     if ctx.invoked_subcommand is None:
         backup(to, no_private, with_chats, vault)
 

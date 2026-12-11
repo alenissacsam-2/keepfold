@@ -471,7 +471,9 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
             later = [*_git_files(git, skip_dirs, skip_files)] if private else []
             gone += sum(not _add(z, p, root)
                         for p in ([gitignore] if gitignore.is_file() else []) + later)
-        if text := _settings_text(taint.config()):
+        # a --no-private zip is the one meant to be shared: browse.private_domains and
+        # deny_domains name sites the user keeps private, so it carries no settings
+        if private and (text := _settings_text(taint.config())):
             z.writestr(SETTINGS_MEMBER, text)
         if with_chats:
             for p in sorted((root / CHAT_DIR).glob("*.jsonl")):

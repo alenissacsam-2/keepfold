@@ -385,3 +385,30 @@ def test_with_chats_sealed_and_never_with_no_private(root, tmp_path):
 def test_the_app_calls_backup_with_no_options(root):
     cli.backup(vault=root)  # actions.backup: typer's default objects stand in for the flags
     assert backup.last(root) is not None
+
+
+# ---- lead review fixes ----------------------------------------------------------------------
+
+def test_no_private_zip_carries_no_settings(root):
+    """A --no-private zip is the one meant to be shared; the browse section names the sites the
+    user keeps private (private_domains, deny_domains), so it carries no settings file."""
+    cfg = _config(root)
+    cfg["browse"]["private_domains"] = ["private-site.invalid"]
+    taint.write_config(cfg)
+    zp = backup.backup(root, private=False)
+    members = _members(zp)
+    assert backup.SETTINGS_MEMBER not in members
+    assert not any(b"private-site.invalid" in v for v in members.values())
+    assert _settings(backup.backup(root))["browse"]["private_domains"] == ["private-site.invalid"]
+
+
+def test_app_backup_call_is_a_full_backup(root, monkeypatch):
+    """The app calls `cli.backup(vault=root)` in-process (app/actions.py); its option defaults must
+    be real values, not typer OptionInfo objects (truthy: the Backup button wrote --no-private
+    zips, 8-11 Dec)."""
+    seen = {}
+    real = backup.backup
+    monkeypatch.setattr(backup, "backup", lambda *a, **k: seen.update(k) or real(*a, **k))
+    monkeypatch.setattr(cli, "backup_mod", backup)
+    cli.backup(vault=root)
+    assert seen["private"] is True and seen["with_chats"] is False
