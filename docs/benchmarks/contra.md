@@ -118,3 +118,36 @@ A fixed rule must be re-measured on fresh pairs: the test split is spent.
    rules have no such rule; the model tier is the hope. Cross-language pairs never fire (0).
 7. Hard-negative note: no false flag from "used to"/"no longer", "about", ranges, other subject,
    other object, reworded lines or one day written two ways on any form.
+
+## Performance (`tests/test_contra_perf.py`, `-m perf -n 0`; synthetic vaults, rules only)
+
+Box loaded. No-change tick = every page already in the ledger; floor = opening the index and the
+ledger without any pass; 3 rounds of 3 alternating runs (9 samples; p95 is the 9-sample 95th).
+Backlog rows are single runs (one tick of at most 30 s).
+
+| pages | no-change tick median | p95 | floor median | bar |
+|---|---|---|---|---|
+| 10,000 | 0.372 s | 3.434 s (first, cold run) | 0.170 s | none stated at 10k |
+| 50,000 | 2.041 s | 5.238 s | 0.754 s | <= 1 s: MISS |
+
+| pages | backlog tick, real budgets | backlog, rules only, budgets lifted |
+|---|---|---|
+| 10,000 | 12.4 s, 6 pages | 19 pages in 30.4 s = 1,602 s per 1k pages |
+| 50,000 | 30.16 s, 0 pages done | 5 pages in 43.2 s = 8,649 s per 1k pages |
+
+Bars: <= 10 min of backlog at 10k pages (60 ms a page) and <= 60 min at 50k: both missed by
+about 25x. A tick stays inside CAP_S at 10k; at 50k it overran it by 0.16 s with no page done.
+
+Cost centres (cProfile):
+- No-change tick at 50k (3.5 s profiled): `Index.__init__` -> `index_store.sync` 1.09 s (the
+  floor, not the pass); `Ledger.items(PASS)` 0.61 s (all 50k rows fetched as dicts every tick);
+  `idx._private`/`_ok`/`seams.business_mode` for 100k calls 0.6 s (the `elig` set built over
+  every page); the rest is `_tick` own time 0.43 s (sigs dict, `harvest.quiet`, loops).
+  `list(log.iter_events())` and `harvest.quiet` are not the top cost on this vault (few events).
+  Fix: skip the whole tick when one compare says nothing changed (e.g. max mtime_ns and page
+  count against a ledger meta), before `elig`, `rows` and `sigs` are built.
+- Backlog (profile, 10k pages): `nli._search` -> `semantic.recall` -> `_rank` is 21.4 of 23 s,
+  0.71 s per statement: `_rank` runs `weigh` over every page (263,079 weigh calls in 30
+  searches, 8.8k a call), so one search costs O(pages). `graph.ensure` and the index sync cost
+  8-12 s on the first tick. Fix: do not call `semantic.recall` per statement; look the keys up
+  in the index or the graph, or use a bounded FTS query without weighing every page.
