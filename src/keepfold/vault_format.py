@@ -43,6 +43,9 @@ _CACHE: dict[str, tuple[tuple | None, State]] = {}
 _CACHE_LOCK = threading.Lock()
 # vault root (normcased) -> the thread running migrations.ensure on it in this process
 _MIGRATING: dict[str, int] = {}
+# G08: `keepfold app --safe` sets this for the process: every vault lock refuses (read_only)
+SAFE = False
+SAFE_TEXT = "Safe mode: Keepfold is not changing your notes. Restart without --safe to edit."
 UPGRADING = ("Keepfold is upgrading these notes after an update, once; it usually takes under "
              "a minute.")
 
@@ -133,6 +136,12 @@ def _upgrading(root, m) -> bool:
 
 
 def state(root) -> State:
+    """`_state`, but `safe` (read-only) while SAFE is set."""
+    st = _state(root)
+    return State("safe", st.vault_format, SAFE_TEXT, st.stamp, st.pending) if SAFE else st
+
+
+def _state(root) -> State:
     """The vault's format state, cached by the stamp's (mtime_ns, size, file id): one stat per
     call, plus a liveness check while a migration's marker is in the stamp."""
     path = Path(root) / STAMP
@@ -161,7 +170,8 @@ def check_writable(root) -> None:
     if st.status in ("current", "needs_upgrade"):
         return
     from keepfold.vault import VaultError  # here: vault imports this module
-    raise VaultError({"too_new": "vault_too_new", "upgrading": "vault_upgrading"}.get(
+    raise VaultError({"too_new": "vault_too_new", "upgrading": "vault_upgrading",
+                      "safe": "read_only"}.get(
         st.status, "format_unreadable"), st.detail)
 
 

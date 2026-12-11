@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from keepfold import atomic, update
+from keepfold import atomic, update, vault_format
 from keepfold.app import actions, exports, news, status, targets
 from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.Busy` and the rest)
     CAPTURE_MAX,
@@ -72,7 +72,8 @@ MAX_BODY = 64 * 1024
 READ_ONLY = {"too_new": "This notes folder was made by a newer Keepfold. It is read-only here "
                         "until you update.",
              "unreadable": "Keepfold can't read this notes folder's format file, so it won't "
-                           "change your notes. Run keepfold doctor."}
+                           "change your notes. Run keepfold doctor.",
+             "safe": vault_format.SAFE_TEXT}
 PICTURE ="/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
 PICTURE_MAX = 8 * 1024 * 1024  # decoded bytes
 MAX_UPLOAD = 4 * 2**30
@@ -859,6 +860,9 @@ def _handler(app: App):
             except ValueError as e:
                 self._send(400, {"error": str(e)[:500]})
             except Exception as e:  # noqa: BLE001  (the type only: a message could quote a page)
+                if getattr(e, "code", None) == "read_only":  # G08: fixed text, no note text
+                    self._send(423, {"error": str(e)})
+                    return
                 self._send(500, {"error": f"internal error ({type(e).__name__})"})
 
         def _refuse(self):
@@ -1017,7 +1021,7 @@ def start_migrations(app: App) -> dict | None:
             vault_format.write_stamp(app._vault())
         return None
     st = vault_format.state(app.root)
-    if st.status in ("too_new", "unreadable", "upgrading") or (
+    if st.status in ("too_new", "unreadable", "upgrading", "safe") or (
             st.status == "current" and not st.pending and "migrating" not in st.stamp):
         return None
     root = app.root
@@ -1038,11 +1042,16 @@ def _warm(root: Path | None) -> None:
 
 
 def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
-          ) -> tuple[ThreadingHTTPServer, App, str]:
+          safe: bool = False) -> tuple[ThreadingHTTPServer, App, str]:
     """The app's server, app.json and its watch and auto-import threads, not yet serving: the
     caller runs `srv.serve_forever` and then `finish`. `idle`: stop after 30 minutes with no
     request and no job (the browser app; the desktop app runs until Quit). No `port`: PORT if
-    it is free, else any free one."""
+    it is free, else any free one. `safe` (G08, `keepfold app --safe`): the vault refuses every
+    write (vault_format.SAFE), no brain port, and no watcher, import, update, backup or night
+    thread starts; the pages, backup and export still work."""
+    if safe:
+        vault_format.SAFE = True
+        os.environ["KEEPFOLD_NO_BRAIN"] = "1"  # this process (and its children) only
     try:
         srv, app = make_server(root, port or PORT)
     except OSError as e:
@@ -1061,8 +1070,9 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         # the window-level listener; no lock to be had: no brain, hooks use the one that has it
         from keepfold.app import brain
         has = app.root is not None and (app.root / ".keepfold").is_dir()
-        app.brain = brain.Brain(app.token, root=lambda: app.root,
-                                vault=app.root if has else None)
+        if not safe:
+            app.brain = brain.Brain(app.token, root=lambda: app.root,
+                                    vault=app.root if has else None)
     except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
         _log_exc()
     try:
@@ -1079,7 +1089,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         actions.migrate_login(app.root if app.entry() else None)
     except Exception:  # noqa: BLE001  (Start at login stays as it was; the app still opens)
         _log_exc()
-    if app.entry() is not None:
+    if app.entry() is not None and not safe:
         try:  # D7 §2.5 (MIGa): the format migrations are the app's first job (a backup, the
             # steps, the stamp last), only when the vault needs them; a source checkout only
             # stamps, so a dev run never upgrades a real vault
@@ -1185,7 +1195,9 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             except Exception as e:  # noqa: BLE001  (the next check tries again)
                 echo(f"keepfold app: the weekly backup failed: {_log_where(e)}")
 
-    threading.Thread(target=watch, daemon=True).start()
+    threading.Thread(target=watch, daemon=True, name="keepfold-app-watch").start()
+    if safe:  # no import, update, backup, forget or night thread; the idle watch stays
+        return srv, app, url
     threading.Thread(target=auto, daemon=True, name="keepfold-app-auto-import").start()
     threading.Thread(target=chats, daemon=True, name="keepfold-app-chat-import").start()
     threading.Thread(target=updates, daemon=True, name="keepfold-app-updates").start()
@@ -1208,9 +1220,12 @@ def finish(srv: ThreadingHTTPServer, app: App) -> None:
     srv.server_close()
 
 
-def run(root: Path | None, *, open_browser: bool = True, port: int = 0, echo=print) -> None:
+def run(root: Path | None, *, open_browser: bool = True, port: int = 0, echo=print,
+        safe: bool = False) -> None:
     """Serve until Quit, Ctrl+C or 30 minutes with no request and no job."""
-    srv, app, url = start(root, port=port, echo=echo)
+    srv, app, url = start(root, port=port, echo=echo, safe=safe)
+    if safe:
+        echo(vault_format.SAFE_TEXT)
     # the key (?t=) only when the link is the output (--no-open): logs get shared
     echo(f"Keepfold app: {url if not open_browser else url.split('?')[0]}")
     echo("It runs on this computer only. Close it with Quit on the page or Ctrl+C here.")

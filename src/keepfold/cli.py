@@ -4148,17 +4148,20 @@ def app_cmd(vault: VaultOpt = None,
                 "--window", help="Its own window and a tray icon (Windows), as the Start menu's "
                 "Keepfold opens it; runs until Quit in the tray." if sys.platform == "win32" else
                 "Its own window and a tray icon, as the Keepfold app opens it; runs until Quit "
-                "in the tray.")] = False) -> None:
+                "in the tray.")] = False,
+            safe: Annotated[bool, typer.Option(
+                "--safe", help="Read-only: no background work, no brain, no changes to your "
+                "notes. Backup and export still work.")] = False) -> None:
     """Open the Keepfold app in your browser: setup, AI apps, local model, browsing, vault.
     Runs on 127.0.0.1 only and stops after 30 minutes idle."""
     from keepfold.app import server
 
-    if window:
+    if window and not safe:
         from keepfold.app import desktop
         desktop.run(vault or taint._vault_root(), hidden=no_open, port=port, echo=typer.echo)
         return
     server.run(vault or taint._vault_root(), open_browser=not no_open, port=port,
-               echo=typer.echo)
+               echo=typer.echo, safe=safe)
 
 
 # ---- browse brain: browsing, processed on this machine only ----
