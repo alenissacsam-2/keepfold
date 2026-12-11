@@ -526,6 +526,9 @@ def demo_vault(tmp_path, monkeypatch) -> Path:
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
     root = tmp_path / "vault"
+    # no git: nothing here reads the history, and a `git init` per test timed out (60 s, a hung
+    # git on a loaded Windows runner) in CI
+    monkeypatch.setattr(taint, "config", lambda: {"git": {"enabled": False}})
     _init(root)
     monkeypatch.setattr(taint, "config", lambda: {})
     demo.main([str(root)])
