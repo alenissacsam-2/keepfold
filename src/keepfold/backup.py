@@ -36,6 +36,13 @@ store in .keepfold/browse (its visits mix private browsing in), the chat import'
 (.keepfold/chat-import.sqlite: the raw turns of private chats too), and .git, whose history
 holds every private page.
 
+G14: a backup also carries, as one small file (`.keepfold-extra/keepfold-settings.yaml`, sealed with
+the rest), an allow-listed subset of config.yaml (`SETTINGS_KEYS`; `settings()` drops by key name
+anything that looks like a key, token, secret, password or address, and never packs the vault
+path or `backup.recovery`), and, only with `with_chats=True` (`keepfold backup --with-chats`), the
+local chat history under `.keepfold-extra/chats/`. Restore never applies either on its own: the
+`ask` callback of `restore` decides (the CLI prompts); the library default applies nothing.
+
 `restore` unpacks a zip into a new or empty folder only, after checking every member, and gives
 the restored vault a new vault_id (`restored_from` in its stamp names the old one)."""
 
@@ -52,11 +59,12 @@ import stat
 import tempfile
 import time
 import zipfile
+from collections.abc import Callable
 from contextlib import ExitStack, closing, nullcontext
 from datetime import date, datetime
 from pathlib import Path
 
-from keepfold import atomic, quarantine, seal, seams, vault_format
+from keepfold import atomic, quarantine, seal, seams, taint, vault_format
 from keepfold import backupkeys as bk
 from keepfold.seal import SealedReader, SealedWriter, Stanza, X25519Identity, X25519Recipient
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, check_day, sqlite_ro_uri
@@ -72,6 +80,19 @@ CHAT_STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE
 # night ledger (night.ledger.PATH: ids, hashes and counts only, so --no-private keeps it)
 DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db", ".keepfold/vectors.db",
        CHAT_STATE, ".keepfold/night.sqlite")
+EXTRA_DIR = ".keepfold-extra"  # G14: a backup's own extras; restore never unpacks them as files
+SETTINGS_MEMBER = f"{EXTRA_DIR}/keepfold-settings.yaml"
+CHATS_PREFIX = f"{EXTRA_DIR}/chats/"
+CHAT_DIR = ".keepfold/browse/chat"  # chat.DIR (not imported: chat loads the search stack)
+CHAT_FILE = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}\.jsonl")  # chat.ID_RE
+MAX_SETTINGS = 1 << 20
+# config.yaml keys a backup may carry; never `vault`, `backup`, `cloudllm`, `privacy`, `web`...
+SETTINGS_KEYS = ("exclude", "browse", "chat", "mcp", "localllm", "git")
+# inside them, a key whose name holds one of these is dropped (secrets, and any address: the
+# localllm `url`, a cloud model's `base_url`)
+DENY = ("key", "token", "secret", "passw", "credential", "auth", "cookie", "bearer", "url", "uri",
+        "endpoint", "address", "host")
+_SECRETISH = re.compile(r"AGE-SECRET-KEY-|\bsk-[A-Za-z0-9_-]{16,}|\bBearer\s", re.I)
 VECTOR_DBS = (".keepfold/browse/vectors-private.db", ".keepfold/vectors.db")
 log = logging.getLogger(__name__)
 
@@ -286,16 +307,113 @@ def _ring(rec: X25519Recipient, where: Path, ids=None) -> bk.Keyring:
                            identities=ids, recipients=[rec])
 
 
+_DROP = object()
+
+
+def _clean(v, key: str = ""):
+    """`v` without what must not travel: a dict key that holds a DENY word, a string that holds
+    a link or looks like a key (an address, a secret), and what that leaves empty."""
+    if isinstance(v, dict):
+        out = {k: c for k, x in v.items() if isinstance(k, str)
+               and not any(d in k.lower() for d in DENY)
+               and (c := _clean(x, k)) is not _DROP}
+        return out or _DROP
+    if isinstance(v, list):
+        out = [c for x in v if (c := _clean(x)) is not _DROP]
+        return out or _DROP
+    if isinstance(v, str) and ("://" in v or _SECRETISH.search(v)):
+        return _DROP
+    return v
+
+
+def settings(cfg: dict | None = None) -> dict:
+    """The part of config.yaml (`cfg`, default the live one) a backup carries: `SETTINGS_KEYS`
+    only, each through `_clean`. Limit: a secret kept under an innocent key name and shaped like
+    nothing in `_SECRETISH` is not caught; none of these sections holds one today."""
+    cfg = taint.config() if cfg is None else cfg
+    return {k: c for k in SETTINGS_KEYS if k in cfg and (c := _clean(cfg[k])) is not _DROP}
+
+
+def _flat(d: dict, pre: str = "") -> dict[str, object]:
+    """`d` as {dotted.key: leaf}; a list is one leaf."""
+    out: dict[str, object] = {}
+    for k, v in d.items():
+        out.update(_flat(v, f"{pre}{k}.") if isinstance(v, dict) else {f"{pre}{k}": v})
+    return out
+
+
+def settings_diff(new: dict) -> list[tuple[str, object, object]]:
+    """(key, this computer's value or None, the backup's value) for each setting in `new` that
+    would change the live config."""
+    old = _flat(taint.config())
+    return [(k, old.get(k), v) for k, v in _flat(new).items() if old.get(k) != v]
+
+
+def apply_settings(new: dict) -> None:
+    """Write `new` (already allowed by `settings`: filtered again here) into config.yaml through
+    `taint.write_config`: a section merges into this computer's, so what a backup never carries
+    (an address, a key) stays as it is here."""
+    new = settings(new)
+
+    def merge(cfg: dict) -> dict:
+        return {k: ({**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict)
+                    else v) for k, v in new.items()}
+    taint.write_config(merge)
+
+
+def _settings_text(cfg: dict) -> str:
+    import io
+
+    from ruamel.yaml import YAML
+    if not (got := settings(cfg)):
+        return ""
+    buf = io.StringIO()
+    YAML(typ="safe").dump(got, buf)
+    return buf.getvalue()
+
+
+def _read_settings(z: zipfile.ZipFile, warn: list[str] | None) -> dict | None:
+    """The backup's settings, filtered again (a crafted zip must not slip a key in); None when
+    there are none or the file is too big or unreadable (a warning then)."""
+    try:
+        info = z.getinfo(SETTINGS_MEMBER)
+    except KeyError:
+        return None
+    from ruamel.yaml import YAML, YAMLError
+    try:
+        if info.file_size > MAX_SETTINGS:
+            raise ValueError
+        got = YAML(typ="safe").load(z.read(info).decode("utf-8"))
+        if not isinstance(got, dict):
+            raise ValueError
+        return settings(got) or None
+    except (ValueError, YAMLError, OSError, zipfile.BadZipFile, VaultError):
+        msg = "The settings in this backup could not be read, so none were offered."
+        log.warning("%s", msg)
+        if warn is not None:
+            warn.append(msg)
+        return None
+
+
+def _chat_members(infos) -> list[zipfile.ZipInfo]:
+    return [i for i in infos if i.filename.startswith(CHATS_PREFIX) and not i.is_dir()
+            and CHAT_FILE.fullmatch(i.filename[len(CHATS_PREFIX):])]
+
+
 def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
-           reason: str = "manual") -> Path:
+           reason: str = "manual", *, with_chats: bool = False) -> Path:
     """Zip `root` into dest_dir (default `folder(root)`); returns the backup's path: a zip, or,
     once `keepfold backup setup` has run, a sealed `.zip.age` (module docstring). An unstamped
     vault is stamped first (its vault_id names the folder). Refused when dest_dir is inside the
     vault or has less free space than twice the vault's size. `private` False leaves out the
-    private pages and stores (module docstring)."""
+    private pages and stores (module docstring). `with_chats` adds the local chat history
+    (refused with `private=False`: it is private browsing's neighbour and a shared copy must not
+    carry it)."""
     from keepfold import tombstone
     root = Path(root).resolve()
     seams.check(root, "read")
+    if with_chats and not private:
+        raise _refuse("--with-chats cannot go with --no-private: chat history is private data.")
     keep = KEEP[reason]
     v = Vault(root)
     if not (root / vault_format.STAMP).exists():
@@ -353,6 +471,15 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
             later = [*_git_files(git, skip_dirs, skip_files)] if private else []
             gone += sum(not _add(z, p, root)
                         for p in ([gitignore] if gitignore.is_file() else []) + later)
+        if text := _settings_text(taint.config()):
+            z.writestr(SETTINGS_MEMBER, text)
+        if with_chats:
+            for p in sorted((root / CHAT_DIR).glob("*.jsonl")):
+                if CHAT_FILE.fullmatch(p.name):
+                    try:
+                        z.write(p, CHATS_PREFIX + p.name)
+                    except FileNotFoundError:  # deleted since the listing
+                        pass
         if gone:
             log.debug("backup %s: skipped %d file(s) that vanished while zipping", dest.name, gone)
 
@@ -611,7 +738,8 @@ def _open_zip(zp: Path, passphrase: str | None, recovery_key: str | None,
 
 def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
             warn: list[str] | None = None, *, passphrase: str | None = None,
-            recovery_key: str | None = None) -> Path:
+            recovery_key: str | None = None,
+            ask: Callable[[dict], bool] | None = None) -> Path:
     """Unpack backup `zp` into `dest`, a new or empty folder. `zp` is a plain zip or a sealed
     `.zip.age` (the first bytes decide). A sealed file is opened with this device's recovery
     key, else `passphrase` or `recovery_key`; one that cannot be opened, was damaged, truncated
@@ -629,7 +757,11 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
     made): a warning is appended to `warn` and logged. A forget newer than the zip, from
     `ledger_from`, under a key this device lacks does stop it (key_missing). Nothing outside
     `dest` and its .partial folder is written but this device's record of the ledger applied,
-    and the redaction keys a sealed backup brought. Returns `dest`."""
+    and the redaction keys a sealed backup brought. G14: `.keepfold-extra/` is never unpacked as
+    files. `ask`, when given, is called once, before anything is unpacked, with {"settings": the
+    backup's allowed settings or None, "chats": how many chat files it holds}; it returns True to
+    put the chats back into `dest/.keepfold/browse/chat`. Applying the settings is the caller's
+    (`apply_settings`, after the restore). With no `ask`, neither comes back. Returns `dest`."""
     zp, dest = Path(zp).resolve(), Path(dest).resolve()
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
         raise _refuse(f"{dest} is not an empty folder. Restore only into a new or empty folder, "
@@ -657,6 +789,8 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
                 raise _refuse("The redaction keys in this backup are not the size Keepfold "
                               "writes them, so it looks crafted and nothing was restored.")
         old = _zip_stamp(z)
+        chats = _chat_members(infos)
+        take = bool(ask and ask({"settings": _read_settings(z, warn), "chats": len(chats)}))
         total = sum(i.file_size for i in infos)
         parent = next(p for p in dest.parents if p.exists())
         if total > MAX_TOTAL or total >= shutil.disk_usage(parent).free:
@@ -668,7 +802,12 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
             for i in infos:
                 if i.filename == KEYS_MEMBER:
                     continue
-                out = partial / i.filename
+                name = i.filename
+                if name.casefold().startswith(f"{EXTRA_DIR}/"):  # settings: the caller's
+                    if not (take and i in chats):  # chats: only ones named like a chat, if asked
+                        continue
+                    name = f"{CHAT_DIR}/{name[len(CHATS_PREFIX):]}"
+                out = partial / name
                 if not out.resolve().is_relative_to(partial.resolve()):  # CON, AUX on Windows
                     raise _refuse(f"{i.filename[:200]!r} in this zip is not a plain file name.")
                 if i.is_dir():
