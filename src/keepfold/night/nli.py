@@ -348,29 +348,38 @@ def _side(vault, idx, notes_ok, pid, h, ai, ai_lines):
     return None
 
 
+def live(events, today: str) -> list[tuple[dict, dict]]:
+    """(event, payload) of every flag that may still wait, newest first, from the log alone:
+    not voided, no click, less than OPEN_DAYS old. `pending` re-reads their lines; a caller
+    checks this first so a vault with no waiting flag never opens an index."""
+    events = list(events)
+    fresh = (date.fromisoformat(today) - timedelta(days=OPEN_DAYS)).isoformat()
+    voided, done = _voided(events), answered(events)
+    return [(e, p) for e in reversed(events)
+            if e.get("kind") == "log" and e.get("source") == record.SOURCE
+            and isinstance(p := e.get("payload"), dict) and p.get("kind") == KIND
+            and e.get("id") not in voided and p.get("pid") not in done
+            and (e.get("day") or "") > fresh]
+
+
 def pending(vault: Vault, today: str, events=None, idx=None) -> list[dict]:
     """The flags that wait, newest first: live events less than OPEN_DAYS old with no click,
     both lines still on their pages (re-hashed now), neither page private or gone, one side
     still the owner's own and not two me/ lines. Each: `pid`, `id` (the event's), `day`, `by`,
     `a` (the owner's own side) and `b`, each {page, line, text (plain, at most 160 characters),
     title, date, origin, own}. Text is note text: the caller escapes or wraps it."""
+    events = list(events if events is not None else EventLog(vault).iter_events())
+    flags = live(events, today)
+    if not flags:
+        return []  # no flag waits: the index is never opened
     own_idx = idx is None
     if own_idx:
         idx = Index(vault, Catalog.load(vault))
     try:
-        events = list(events if events is not None else EventLog(vault).iter_events())
-        fresh = (date.fromisoformat(today) - timedelta(days=OPEN_DAYS)).isoformat()
-        voided, done = _voided(events), answered(events)
         ai, held = origin.ai_for(vault), _ai_lines(vault, events)
         ok = set(idx._notes)
         out = []
-        for e in reversed(events):
-            p = e.get("payload")
-            if not (e.get("kind") == "log" and e.get("source") == record.SOURCE
-                    and isinstance(p, dict) and p.get("kind") == KIND
-                    and e.get("id") not in voided and p.get("pid") not in done
-                    and (e.get("day") or "") > fresh):
-                continue
+        for e, p in flags:
             try:
                 sides = [_side(vault, idx, ok, x["page"], x["line"], ai, held)
                          for x in (p["a"], p["b"])]
