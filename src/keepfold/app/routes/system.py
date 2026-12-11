@@ -14,7 +14,7 @@ from pathlib import Path
 
 from keepfold import update
 from keepfold.app import actions, news, status, targets
-from keepfold.app.routes._common import _bool, _connect_skipped
+from keepfold.app.routes._common import Busy, _bool, _connect_skipped
 
 
 class SystemRoutes:
@@ -257,6 +257,33 @@ class SystemRoutes:
             raise ValueError("welcome_done can only be true")
         desktop._merge_app(lambda a: {**a, "welcome_done": True})
         return {"welcome_done": True}
+
+    def auto_backup(self) -> bool:
+        """G12: the weekly backup (reason `auto`), on the job path, only when `backup.due`
+        (backups encrypted, newest zip 7+ days old). Skipped while another job runs, and, with a
+        log line, when the vault is busy, the disk full or the backup refused (VaultError); the
+        next check (every 6 hours) tries again. True when it started."""
+        from keepfold import backup as backup_mod
+        from keepfold.secret_rules import log_safe
+        from keepfold.vault import VaultError
+        root = self.root
+        if root is None or self.read_only() or not backup_mod.due(root):
+            return False
+
+        def run(job):
+            try:
+                job.say("weekly backup")
+                return {"path": backup_mod.backup(root, reason="auto").name}
+            except VaultError as e:
+                # busy, vault_locked, disk_full and the free-space refusal: all retried next check
+                self.echo(f"keepfold app: weekly backup skipped: {log_safe(e)}")
+                return {"skipped": e.code}
+
+        try:
+            self.jobs.start("Weekly backup", "vault", run)
+        except Busy:
+            return False
+        return True
 
     def backup(self, body: dict) -> dict:
         from keepfold import backup as backup_mod

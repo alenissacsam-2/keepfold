@@ -496,17 +496,21 @@ def test_forget_left_counts_plain_portable_and_shreddable(root, monkeypatch):
     assert "keepfold backup shred --before" in left
 
 
+def _enc_rows(doctor, root):  # G12's "Last backup" and "Free space" rows have their own tests
+    return [r for r in doctor.check_backups(root) if r[1] not in ("Last backup", "Free space")]
+
+
 def test_doctor_rows(root):
     from keepfold import doctor
-    rows = doctor.check_backups(root)
+    rows = _enc_rows(doctor, root)
     assert [(r[0], r[1]) for r in rows] == [("WARN", "Backup encryption")]
     assert "backups are not encrypted" in rows[0][2]
     _setup(root)
-    rows = doctor.check_backups(root)
+    rows = _enc_rows(doctor, root)
     assert [r[0] for r in rows] == ["PASS", "WARN", "WARN"] and "never" in rows[1][2]
     taint.write_config({"backup": {**taint.config()["backup"],
                                    "checked": date.today().isoformat()}})
-    rows = doctor.check_backups(root)
+    rows = _enc_rows(doctor, root)
     assert [r[0] for r in rows] == ["PASS", "PASS", "WARN"] and "0 days ago" in rows[1][2]
 
 

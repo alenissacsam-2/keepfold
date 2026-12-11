@@ -552,6 +552,17 @@ def _go(section: str, label: str) -> dict:
     return {"go": section, "label": label}
 
 
+def backup_row(root: Path, now: float | None = None) -> dict | None:
+    """G12: a nudge (same text as the doctor's) when no backup is newer than 14 days."""
+    from keepfold import backup
+    age = backup.age_days(root, now)
+    if age is not None and age < 14:
+        return None
+    what, fix = backup.stale(root, now)
+    return {"id": "backup", "label": "Backup", "state": "warn", "value": what, "detail": fix,
+            "action": None}
+
+
 def rows(root: Path | None) -> list[dict]:
     """One row per check: {id, label, state: ok|warn|off, value, detail, action}."""
     v, out = vault(root), []
@@ -570,6 +581,8 @@ def rows(root: Path | None) -> list[dict]:
                     "action": _go("vault", "Change folder") if hot else
                     None if v["ok"] else _go("setup", "Set up")})
     if v["ok"] and (row := archive_row(root)):
+        out.append(row)
+    if v["ok"] and (row := backup_row(root)):
         out.append(row)
     out.append(git_row())
     e = embedding(root if v["ok"] else None)

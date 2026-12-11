@@ -62,7 +62,8 @@ from keepfold.seal import SealedReader, SealedWriter, Stanza, X25519Identity, X2
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, check_day, sqlite_ro_uri
 
 # the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
-KEEP = {"manual": 10, "update": 3, "migrate": 3}  # migrate: keepfold.migrations, before a run
+KEEP = {"manual": 10, "update": 3, "migrate": 3,  # migrate: keepfold.migrations, before a run
+        "auto": 4}  # auto: the app's weekly backup (G12), only once backups are encrypted
 SEALED_DIR = ".keepfold-sealed"  # a sealed zip's own folder: never unpacked into a vault
 KEYS_MEMBER = f"{SEALED_DIR}/redaction-keys"
 MAX_KEYS = 1 << 20  # a restore reads at most this many bytes of redaction keys (32 bytes each)
@@ -143,6 +144,40 @@ def zips(d: Path, reason: str | None = None) -> list[Path]:
 def last(root: Path) -> Path | None:
     """The newest backup zip of `root` in `folder(root)`, any reason."""
     return (zips(folder(root)) or [None])[-1]
+
+
+def encrypted() -> bool:
+    """`keepfold backup setup` has run (`backup.recovery` in config.yaml)."""
+    from keepfold import taint
+    cfg = taint.config().get("backup")
+    return bool(isinstance(cfg, dict) and cfg.get("recovery"))
+
+
+def age_days(root: Path, now: float | None = None) -> int | None:
+    """Whole days since the newest backup zip of `root` (any reason) was written; None when there
+    is none or the backup folder is unusable. `now` (epoch seconds) is for tests."""
+    try:
+        p = last(root)
+        return None if p is None else int(((now or time.time()) - p.stat().st_mtime) // 86400)
+    except (OSError, VaultError):
+        return None
+
+
+def due(root: Path, now: float | None = None) -> bool:
+    """G12: backups are encrypted and the newest zip of any reason is 7+ days old, or none exists.
+    Never true for plain backups: an automatic plain zip would hold private browsing unasked."""
+    if not encrypted():
+        return False
+    age = age_days(root, now)
+    return age is None or age >= 7
+
+
+def stale(root: Path, now: float | None = None) -> tuple[str, str]:
+    """(what, next step) for an old or missing backup: the doctor row and the Status nudge."""
+    age = age_days(root, now)
+    return ("never backed up" if age is None else f"last backup {age} days ago",
+            "Run `keepfold backup`." if encrypted() else
+            "Run `keepfold backup setup` first, then `keepfold backup`.")
 
 
 def _walk(top: Path, skip_dirs, skip_files):

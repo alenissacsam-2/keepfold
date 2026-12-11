@@ -1180,6 +1180,10 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
                 health.step("updates", app.update_quietly, app, quiet=(update.UpdateError,))
             except Exception as e:  # noqa: BLE001  (offline, GitHub busy: the next check tries)
                 echo(f"keepfold app: the update check failed: {_log_where(e)}")
+            try:  # G12: the weekly encrypted backup, on the same 6-hourly pass
+                health.step("auto_backup", app.auto_backup, app)
+            except Exception as e:  # noqa: BLE001  (the next check tries again)
+                echo(f"keepfold app: the weekly backup failed: {_log_where(e)}")
 
     threading.Thread(target=watch, daemon=True).start()
     threading.Thread(target=auto, daemon=True, name="keepfold-app-auto-import").start()
