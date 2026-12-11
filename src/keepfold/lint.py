@@ -99,12 +99,12 @@ def too_specific(body: str, person_titles=()) -> list[str]:
     return out
 
 
-def stale_lesson(n, notes, used: dict, now: dt.datetime) -> str:
+def stale_lesson(n, by_id: dict[str, list], used: dict, now: dt.datetime) -> str:
     """R82 L4: why playbook `n` may be stale, else "". No live `lesson_outcome` in
     STALE_LESSON_DAYS days (none ever, with its file that old: `used` is lesson_health.health),
     and a page its Cue or Evidence links changed after its last use (after its own file date when
     never used), or its Evidence links a page that no longer exists. A private page's name is
-    never given."""
+    never given. `by_id`: every page by id."""
     from keepfold import lesson_health, lessons
     sec = lessons.sections(n.body)
     own = dt.date.fromtimestamp(n.path.stat().st_mtime)
@@ -112,9 +112,6 @@ def stale_lesson(n, notes, used: dict, now: dt.datetime) -> str:
     since = dt.date.fromisoformat(last.last_day) if last and last.last_day else own
     if (now.date() - since).days <= STALE_LESSON_DAYS:
         return ""
-    by_id: dict[str, list] = {}
-    for p in notes:
-        by_id.setdefault(p.id, []).append(p)
     for part, missing in (("Cue", False), ("Evidence", True)):
         for ref in lesson_health.refs(sec.get(part, "")):
             hit = by_id.get(ref)
@@ -145,16 +142,19 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     now = now or dt.datetime.now()
     notes = list(read_notes(vault))
     kinds_of: dict[str, list[str]] = {}
+    by_id: dict[str, list] = {}
     for n in notes:
         kinds_of.setdefault(n.id, []).append(n.kind)
+        by_id.setdefault(n.id, []).append(n)
     merged = {n.id for n in notes if n.kind == "concept" and n.fields.get("merged_into")}
     out: list[dict] = []
 
     def add(kind: str, id: str, detail: str) -> None:
         out.append({"kind": kind, "id": id, "detail": detail})
 
+    private_ids = {n.id for n in notes if is_private(n)}
     for id, kinds in sorted(kinds_of.items()):
-        if len(kinds) > 1 and not _is_private_id(notes, id):
+        if len(kinds) > 1 and id not in private_ids:
             add("id_clash", id, f"used by {', '.join(kinds)}")
 
     from keepfold import sync_copies
@@ -168,8 +168,9 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     for n in notes:
         fm, body = _out_edges(n.fields, n.body)
         edges[(n.kind, n.id)] = (fm, body)
-        for t in (fm | body) & kinds_of.keys() - {n.id}:
-            inbound[t] += 1
+        for t in (fm | body) & kinds_of.keys():
+            if t != n.id:
+                inbound[t] += 1
 
     mention = _mention_re(notes, merged)
     from keepfold import lesson_health
@@ -183,8 +184,9 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
         for t in sorted(fm | body):
             if t not in kinds_of and not t.startswith("raw/"):
                 add("missing_link", n.id, f"links to [[{plain(t, 60)}]], which does not exist")
-        if not ((fm | body) & kinds_of.keys() - {n.id}) and not inbound[n.id] \
-                and n.kind not in NOT_ORPHANS:
+        linked = (fm | body) & kinds_of.keys()  # not `- {n.id}` over the keys: a copy of all
+        linked.discard(n.id)
+        if not linked and not inbound[n.id] and n.kind not in NOT_ORPHANS:
             add("orphan", n.id, "no links in or out")
         imported = n.kind == "resource" and bool(_IMPORTED_RE.search(n.body[:600]))
         if n.kind == "resource" and not imported \
@@ -194,7 +196,7 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
         if n.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags]):
             for why in too_specific(n.body, people):
                 add("too_specific", n.id, why)
-            if why := stale_lesson(n, notes, used, now):
+            if why := stale_lesson(n, by_id, used, now):
                 add("stale_lesson", n.id, why)
         if n.kind == "project" and n.fields.get("status") == "active":
             age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
@@ -229,14 +231,14 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     today = (now - DAY_ROLLOVER).date().isoformat()  # `now` is naive local time
     for r in claims.rows(vault):  # agenda 4: served no more, but never moved automatically
         if r["status"] == "live" and (until := claims.expired(r["text"], today)) \
-                and r["page"] not in withheld and not _is_private_id(notes, r["page"]):
+                and r["page"] not in withheld and r["page"] not in private_ids:
             add("expired_claim", f"me/{r['page']}", f"'{plain(r['text'], 60)}' is past its "
                 f"(until {until}); retire it: keepfold_patch(op='retire', target='^{r['id']}')")
     live = {(r["page"], r["id"]) for r in claims.rows(vault) if r["status"] == "live"}
     for old, new, why, _ in claims.recorded_pairs(EventLog(vault).iter_events())[0].values():
         # only what events already recorded (an update_of or supersedes pair): no model call
         if old in live and new in live and new[0] not in withheld and old[0] not in withheld \
-                and not _is_private_id(notes, new[0]) and not _is_private_id(notes, old[0]):
+                and new[0] not in private_ids and old[0] not in private_ids:
             add("contradiction", f"me/{new[0]}", f"a recorded {why} pair: two live lines on "
                 f"me/{old[0]} and me/{new[0]} may disagree; keep one or keep both")
     for text, since in old_fleeting(vault, now):
@@ -324,8 +326,30 @@ def _mention_re(notes, merged: set[str]):
             titles.setdefault(title.lower(), n.id)
     if not titles:
         return None
-    alt = "|".join(map(re.escape, sorted(titles, key=len, reverse=True)))  # longest first
-    return re.compile(rf"(?<!\w)(?:{alt})(?!\w)", re.IGNORECASE), titles
+    return re.compile(rf"(?<!\w)(?:{_trie_alt(titles)})(?!\w)", re.IGNORECASE), titles
+
+
+def _trie_alt(words) -> str:
+    """One regex alternation matching any of `words`, the longest first, built as a trie: the
+    flat `a|b|c...` form tries every word at every text position (about a title's count of
+    steps per character; 50,000 pages made lint minutes long); a trie tries one letter."""
+    trie: dict = {}
+    for w in words:
+        node = trie
+        for ch in w:
+            node = node.setdefault(ch, {})
+        node[""] = {}  # a word ends here
+
+    def emit(node: dict) -> str:
+        out = ""
+        while len(node) == 1 and "" not in node:  # a run of single letters: no group
+            (ch, node), = node.items()
+            out += re.escape(ch)
+        kids = [re.escape(ch) + emit(sub) for ch, sub in sorted(node.items()) if ch]
+        if "" in node:  # a word ends here and longer ones go on: try them first (greedy ?)
+            return out + "(?:" + "|".join(kids) + ")?" if kids else out
+        return out + (kids[0] if len(kids) == 1 else "(?:" + "|".join(kids) + ")")
+    return emit(trie)
 
 
 def old_fleeting(vault: Vault, now: dt.datetime) -> list[tuple[str, str]]:
@@ -336,10 +360,6 @@ def old_fleeting(vault: Vault, now: dt.datetime) -> list[tuple[str, str]]:
     ms = (_FLEETING_RE.match(ln) for ln in inbox.read_bytes().decode("utf-8").splitlines())
     return [(m[1], m[2]) for m in ms
             if m and (now.date() - dt.date.fromisoformat(m[2])).days > FLEETING_DAYS]
-
-
-def _is_private_id(notes, id: str) -> bool:
-    return any(n.id == id and is_private(n) for n in notes)
 
 
 def worth_a_look(vault: Vault, today: str, events=None, limit: int = 10) -> list[tuple[str, float]]:
