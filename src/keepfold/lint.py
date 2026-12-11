@@ -241,15 +241,12 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
                 and new[0] not in private_ids and old[0] not in private_ids:
             add("contradiction", f"me/{new[0]}", f"a recorded {why} pair: two live lines on "
                 f"me/{old[0]} and me/{new[0]} may disagree; keep one or keep both")
-    evs = list(EventLog(vault).iter_events())
-    if any(e.get("kind") == "log" and (e.get("payload") or {}).get("kind") == "contradiction"
-           for e in evs):  # R61 D9: the night's waiting flags, page ids only (no text)
-        from keepfold.night import nli
-        for f in nli.pending(vault, today, evs):
-            ids = [f["a"]["page"], f["b"]["page"]]
-            if not set(ids) & (withheld | private_ids):
-                add("contradiction", ids[0], f"[[{ids[0]}]] and [[{ids[1]}]] may disagree "
-                    "(the night's check); open both and answer in Review")
+    from keepfold.night import nli
+    for f in nli.pending(vault, today):  # R61 D9: the night's waiting flags, ids only (no text)
+        ids = [f["a"]["page"], f["b"]["page"]]
+        if not set(ids) & (withheld | private_ids):
+            add("contradiction", ids[0], f"[[{ids[0]}]] and [[{ids[1]}]] may disagree "
+                "(the night's check); open both and answer in Review")
     for text, since in old_fleeting(vault, now):
         add("old_fleeting", f"inbox:{page_slug(text)}", f"fleeting since {since}; "
             "process it into a note or drop it")

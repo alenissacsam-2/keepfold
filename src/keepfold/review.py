@@ -1370,12 +1370,11 @@ def contra_cards(vault, events, today: str) -> list[dict]:
     """R61 T3: the night's disagreement flags that wait (night.nli.pending) as Review cards
     {key (the pid), by (Keepfold's words), a, b}, each side {page, title, date, origin (words),
     text}; every text is note text, shown through `plain`. Keepfold never says which side is
-    right. Nothing is read unless a flag event exists (pending opens the index)."""
+    right. Nothing is read unless a flag waits (nli.live, from the log alone)."""
     from keepfold.catalog import Catalog
     from keepfold.index import Index
-    from keepfold.night import nli, record
-    if not any(e.get("kind") == "log" and e.get("source") == record.SOURCE
-               and _payload(e).get("kind") == nli.KIND for e in events):
+    from keepfold.night import nli
+    if not nli.live(events, today):  # no flag waits: no index is opened
         return []
     idx = Index(vault, Catalog.load(vault))
     try:
