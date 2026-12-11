@@ -57,6 +57,20 @@ def user_path() -> str:
         return ""
 
 
+def stop_running(d: Path) -> None:
+    """End every program running from inside `d`. The MCP smoke kills its `keepfold mcp` proxy, but
+    the vault's brain (a background daemon the proxy started, idle exit after 20 minutes) outlives
+    it, and uninstall refuses while a program runs from the install folder ("in use by 2
+    programs") and the daemon keeps files of the temp home open. A real user closes their AI app
+    or ends them in the Close dialog; here nobody is there to."""
+    ps = ("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and "
+          "$_.ExecutablePath.StartsWith($env:KEEPFOLD_DIR, 'OrdinalIgnoreCase') } | "
+          "ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; "
+          "if ($p) { $p.Kill(); [void]$p.WaitForExit(10000) } }")
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], check=True,
+                   env={**os.environ, "KEEPFOLD_DIR": os.path.join(str(d), "")}, timeout=120)
+
+
 def smoke(setup: Path = SETUP, d: Path = INSTALL_DIR) -> None:
     if not setup.is_file():
         raise SystemExit(f"{setup} is missing: run `uv run python installer/build.py` first")
@@ -72,6 +86,7 @@ def smoke(setup: Path = SETUP, d: Path = INSTALL_DIR) -> None:
         for cmd in ([cli, "--version"], [cli, "init", vault],
                     [sys.executable, ROOT / "packaging" / "smoke_mcp.py", cli, vault]):
             subprocess.run([str(c) for c in cmd], env=env, check=True, timeout=300)
+        stop_running(d)
         run_setup(setup_cmd(d / "KeepfoldSetup.exe", d, uninstall=True))
     deadline = time.monotonic() + GONE_WAIT_S
     while d.exists() and time.monotonic() < deadline:

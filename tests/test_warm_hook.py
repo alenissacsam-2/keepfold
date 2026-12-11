@@ -250,6 +250,9 @@ def test_a_late_warm_prime_leaves_the_chat_unmarked(root, up, monkeypatch, capsy
     assert rows(b) == ["late"]
     assert not (root / prime_hook.STATE).exists()
     gate.set()
+    # the real prime now runs beside the freed one and took 281 of these 300 ms on a quiet
+    # box: only the first prompt needs the short budget, the retry must not race it
+    monkeypatch.setattr(brain_client, "BUDGET_MS", brain.BUDGET_MAX_MS)
     again = json.loads(hook(monkeypatch, capsys, payload("And the gearbox?"), root))
     assert again["hookSpecificOutput"]["additionalContext"].startswith(prime_hook.HEAD)
     assert SID in (root / prime_hook.STATE).read_text(encoding="utf-8").split()

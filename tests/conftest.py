@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -54,6 +55,33 @@ def pytest_collection_modifyitems(config, items):
         for item in items:
             if "perf" in item.keywords:
                 item.add_marker(skip)
+
+
+# `server.start`'s loops end with `finish` (they wait on `app.stop`); every other `keepfold-app-*`
+# thread is a job (`Jobs.start`: an import, a backup, a pass over the vault) that runs to its end
+JOB_FREE = ("keepfold-app-watch", "keepfold-app-auto-import", "keepfold-app-chat-import",
+            "keepfold-app-updates", "keepfold-app-warm-home", "keepfold-app-warm-status",
+            "keepfold-app-http")
+
+
+def end_app_jobs(wait_s: float = 5.0) -> None:
+    """Wait for the app's job threads to end. A test that starts one (a chat import through
+    `app.chat_import_auto()`) and returns leaves it reading the vault's events and keys while the
+    next tests of its xdist worker run: it called the next test's patched credential store
+    (test_credstore saw a read before its key file was there)."""
+    end = time.monotonic() + wait_s
+    for t in threading.enumerate():
+        if t.name.startswith("keepfold-app-") and t.name not in JOB_FREE and t.is_alive():
+            t.join(max(0.0, end - time.monotonic()))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    """After the test body, before its fixtures go: the job it started ends in its `home`."""
+    try:
+        return (yield)
+    finally:
+        end_app_jobs()
 
 
 def pytest_addoption(parser):

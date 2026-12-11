@@ -120,3 +120,30 @@ def test_smoke_install_arguments(smoke_install):
     assert smoke_install.setup_cmd(exe, d, uninstall=True) == [
         str(exe), "--uninstall", "--quiet", "--dir", str(d)]
     assert smoke_install.INSTALL_DIR.name == "Keepfold Tést"  # spaces and a non-ASCII letter
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the smoke is Windows only")
+def test_smoke_install_stops_what_still_runs_from_the_install_folder(smoke_install, tmp_path):
+    """The MCP smoke leaves its vault's brain running, and uninstall refuses while a program runs
+    from the install folder: `stop_running` ends it (a copy of ping.exe stands in), and only it."""
+    import os
+    import shutil
+    import time
+
+    d = tmp_path / "Keepfold Tést"
+    d.mkdir()
+    ping = d / "ping.exe"
+    shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "PING.EXE", ping)
+    other = tmp_path / "ping.exe"  # the same program from another folder: must survive
+    shutil.copy(ping, other)
+    inside = subprocess.Popen([str(ping), "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL)
+    outside = subprocess.Popen([str(other), "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL)
+    try:
+        time.sleep(0.5)
+        smoke_install.stop_running(d)
+        assert inside.poll() is not None
+        assert outside.poll() is None
+    finally:
+        for p in (inside, outside):
+            p.kill()
+            p.wait()

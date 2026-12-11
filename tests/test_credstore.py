@@ -252,10 +252,11 @@ class Mem:
 
     def __init__(self, items=None, fail_put=False, drop_put=False):
         self.items, self.fail_put, self.drop_put = dict(items or {}), fail_put, drop_put
-        self.file_at_get = []
+        self.file_at_get, self.owner = [], threading.get_ident()
 
     def get(self, name):
-        self.file_at_get.append(credstore.file_path(name).exists())
+        if threading.get_ident() == self.owner:  # this test's own reads, not a stray thread's
+            self.file_at_get.append(credstore.file_path(name).exists())
         return self.items.get(name)
 
     def put(self, name, data):
