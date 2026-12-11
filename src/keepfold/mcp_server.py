@@ -226,8 +226,9 @@ ERROR_NEXT = {
     "format_unreadable": "Tell the user to run `keepfold doctor`. Reading still works; do not "
                          "retry writes.",
     "vault_upgrading": "Retry in a minute.",
-    "vault_needs_upgrade": "Tell the user to open the Keepfold app, which shows what happened and "
-                           "offers Try again or Restore.",
+    "vault_needs_upgrade": "Tell the user to open the Keepfold app: it tries the upgrade again and "
+                           "says what happened. If it stops again, `keepfold restore --latest "
+                           "migrate` unpacks the backup made before it.",
 }
 # SEC-1: me/ pages that steer study sessions, and the modes where editing them is expected
 WATCHED_PAGES = {"teaching-contract": "contract", "profile": "profile"}
