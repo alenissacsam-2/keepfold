@@ -324,6 +324,18 @@ def _night_edges(request, monkeypatch):
                  monkeypatch, write=False)
 
 
+def _night_nli(request, monkeypatch):
+    r = request.getfixturevalue("root")  # R61: logs a disagreement flag, which no receipt covers
+    for i, w in (("nli-a", "works"), ("nli-b", "does not work")):
+        (r / "notes").mkdir(exist_ok=True)
+        (r / "notes" / f"{i}.md").write_text(
+            f'---\nid: "{i}"\ntitle: "{i}"\n---\nPriya {w} at Acme Corp in Berlin.\n',
+            encoding="utf-8", newline="\n")
+    from keepfold.night import nli
+    return check(r, lambda: nli.run(SimpleNamespace(root=r), time.monotonic() + 60), monkeypatch,
+                 write=False)
+
+
 def _night_brain(request, monkeypatch):
     r = request.getfixturevalue("root")  # R58 T6: keeps the brain's view cache only
     from keepfold import brainmap
@@ -338,17 +350,17 @@ def _night_ann(request, monkeypatch):
 
 
 NIGHT = {"file": _night_file, "extract": _night_extract, "lint": _night_lint,
-         "edges": _night_edges, "brain": _night_brain, "ann": _night_ann}
+         "edges": _night_edges, "brain": _night_brain, "ann": _night_ann, "nli": _night_nli}
 
 
 @pytest.mark.gate("G20")
 @pytest.mark.parametrize("name", sorted(passes._passes))
 def test_g20_night_pass(name, request, monkeypatch):
     r = NIGHT[name](request, monkeypatch)
-    if name in ("lint", "edges", "brain", "ann"):
+    if name in ("lint", "edges", "brain", "ann", "nli"):
         assert r is None  # no receipt: the pass changes no page; lint logs no event, and the
-        # events of edges are bookkeeping (receipts.writes skips them); brain and ann keep
-        # caches under .keepfold only
+        # events of edges and nli are bookkeeping (receipts.writes skips them); brain and ann
+        # keep caches under .keepfold only
         return
     assert r["night"] and not r["toast"] and r["client"] == "Night shift"
 

@@ -1,0 +1,566 @@
+"""R61 T1: the night pass `nli` finds statements on two pages that seem to disagree, where at
+least one side is the owner's own word, and logs each pair as one flag. It never edits a page.
+
+Statements (D3) are sentences of 4-40 words (a Han character counts as a word) and at most 300
+characters, no heading, question, code, quote or table line, holding a name key, a number or a
+date; at most MAX_STMTS a page, the owner's own first. Pairs (D4) never join a page to itself or
+two me/ pages, need one own side (anchor's rules: `you` pages not import-headed, `**Me:**` turns
+of a "My turns only" chat without a pasted web quote, me/ lines not held by an AI tier), and
+skip private, browse, rollup, session and people pages and pages with recall weight 0.
+
+Tier R (rules, no model), the first that holds: `rule:polarity` (the same facts, one says no;
+`review.opposed`, plus the Hindi, Malayalam and Chinese negators), `rule:date` (the same facts,
+disjoint days; a relative date resolves against its own page's date) and `rule:number` (the same
+facts, numbers differing; ranges and "about" widen a value). A line that says something ended
+("used to", "no longer") or has another past tense never clashes with a present one: that is a
+change over time. SHIP names the kinds allowed to flag; T4 trims it from the frozen test split.
+Tier M is a seam: `run(..., model=)` takes `model(pairs) -> list[bool]` over the gated pairs the
+rules left (T2 builds it); with `model=None` the tick is Tier R alone.
+
+Candidates (D5) come from changed pages only: a page whose (mtime_ns, size) or the rule/model
+`ext` differs from its ledger row (pass `nli`, page ids and sigs only, no text), newest first.
+Partners are the page's graph neighbours, its typed-edge links and the keyword (or warm-embedder)
+hits of its statements; a statement pair needs a shared name key, or two shared content words
+with Jaccard 0.2; the best PARTNER_TOP partner statements a statement keep. Caps: MAX_READ
+statements, MAX_NEW flags and MODEL_PAIRS model pairs a Keepfold day, MAX_OPEN open flags,
+MAX_PER_PAGE open flags a page. A page's ledger row is written once all its pairs are done.
+
+A flag (D7) is a `log` event of payload kind `contradiction`, key `night:nli:<sha1(pid)[:16]>`:
+the pid, `ext`, the two (page, linehash) pairs and `by`; no text, no score. `pending` folds the
+events with the pages' current text; `answered` reads the owner's clicks (`change` events with
+`confirm: clicked` and the `night_contra` stamp) and nothing else can answer a flag."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+from collections import Counter
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from typing import NamedTuple
+
+from keepfold import (
+    anchor,
+    claims,
+    dates,
+    edge_history,
+    excerpt,
+    graph,
+    harvest,
+    origin,
+    review,
+    topics,
+)
+from keepfold.catalog import Catalog
+from keepfold.events import EventLog, local_day
+from keepfold.index import Index
+from keepfold.night import record
+from keepfold.night.ledger import Ledger
+from keepfold.vault import Vault
+
+PASS, KIND, PRODUCER = "nli", "contradiction", "night_contra"
+RULES = "r1"  # the rule version: a bump re-checks every page over the following ticks
+ASK_ID = "contra"  # the owner's click: `change.id`; tool `dismiss` (Not a clash), `decide` (Both)
+OPEN_DAYS = 30
+MIN_WORDS, MAX_WORDS, MAX_CHARS, MAX_STMTS = 4, 40, 300, 40
+PARTNER_TOP, SEARCH_LIMIT, JACCARD = 3, 8, 0.2
+MAX_READ, MAX_NEW, MAX_OPEN, MAX_PER_PAGE, MODEL_PAIRS = 400, 5, 20, 2, 2000
+SHIP = frozenset({"rule:polarity", "rule:date", "rule:number"})
+SKIP_KINDS = frozenset(anchor.MACHINE) | {"person", "people"}
+Model = Callable[[list[tuple[str, str]]], list[bool]]
+
+
+# ---- Tier R -------------------------------------------------------------------------------
+
+_INDIC_NEG = frozenset("नहीं नही नहि मत nahi nahin nhi ഇല്ല അല്ല".split())
+_HAN_NEG = re.compile("没有|不|没|未|别")
+_AUX = frozenset({"do", "does", "did"})
+_SPREAD = re.compile(r"(?<=\d)(?=[^\W\d_])|(?<=[^\W\d_])(?=\d)")  # "3年" -> "3 年"
+_NUM = re.compile(r"(?<![\w.])(\d+(?:[.,]\d+)*)(?:\s*(?:-|–|—|to)\s*(\d+(?:[.,]\d+)*))?(?![\w])")
+_APPROX = re.compile(r"\b(?:about|around|approximately|approx|roughly|nearly|almost)\b|[~≈]"
+                     r"|大约|大概|左右|लगभग|करीब|ഏകദേശം", re.I)
+_HAN = re.compile("[\u4e00-\u9fff]")
+
+
+def _core(text: str) -> tuple[frozenset, bool]:
+    """(the content words without negation words, whether the line says no)."""
+    words = review._words(text)
+    neg = (review.negated(text) or any(w in _INDIC_NEG for w in words)
+           or bool(_HAN_NEG.search(text)))
+    rest = _HAN_NEG.sub("", " ".join(w for w in words if w not in _INDIC_NEG))
+    return review._bag(rest) - review._POLE - _AUX, neg
+
+
+def _tense(text: str) -> tuple:
+    return review.ended(text), review._past(text)
+
+
+def _polarity(a: str, b: str) -> bool:
+    if _tense(a) != _tense(b):
+        return False
+    (x, nx), (y, ny) = _core(a), _core(b)
+    return (bool(x) and x == y and nx != ny) or review.opposed(a, b)
+
+
+def _value(s: str) -> float:
+    thousands = re.fullmatch(r"\d{1,3}(?:,\d{3})+", s)
+    return float(s.replace(",", "") if thousands else s.replace(",", "."))
+
+
+def _numbers(text: str) -> tuple[list[tuple[float, float]], str] | None:
+    """(the value range of each number in order, the text without them); None when a number
+    does not parse. A range is its two ends; "about" widens a value by a tenth. Explicit dates
+    are no numbers here (`rule:date` reads them)."""
+    text = _SPREAD.sub(" ", re.sub(dates._DATE, " ", text, flags=re.I))
+    wide, out = bool(_APPROX.search(text)), []
+    try:
+        for m in _NUM.finditer(text):
+            lo = _value(m[1])
+            hi = _value(m[2]) if m[2] else lo
+            lo, hi = min(lo, hi), max(lo, hi)
+            out.append((lo * 0.9, hi * 1.1) if wide else (lo, hi))
+    except ValueError:
+        return None
+    return out, _NUM.sub(" ", text)
+
+
+def _number_clash(a: str, b: str) -> bool:
+    na, nb = _numbers(a), _numbers(b)
+    if na is None or nb is None or not na[0] or len(na[0]) != len(nb[0]) or _tense(a) != _tense(b):
+        return False
+    (x, nx), (y, ny) = _core(na[1]), _core(nb[1])
+    return bool(x) and x == y and nx == ny and any(
+        h1 < l2 or h2 < l1 for (l1, h1), (l2, h2) in zip(na[0], nb[0], strict=True))
+
+
+def _day(text: str, own: date | None, today: date):
+    """(first day, last day, span, relative) the text names, or None. A relative date
+    ("yesterday") resolves against the page's own date and, for an undated page, names nothing."""
+    got = dates._when(text, own or today)
+    if got is None:
+        return None
+    later = dates._when(text, today + timedelta(days=400))
+    rel = later is None or later[:2] != got[:2]
+    return None if rel and own is None else (*got, rel)
+
+
+def _date_clash(a: str, b: str, da: date | None, db: date | None, today: date) -> bool:
+    """Two relative dates on two pages differ only because the pages do: one side must be
+    absolute."""
+    ga, gb = _day(a, da, today), _day(b, db, today)
+    if ga is None or gb is None or (ga[3] and gb[3]):
+        return False
+    if _tense(a) != _tense(b) or not (ga[1] < gb[0] or gb[1] < ga[0]):
+        return False
+    ra, rb = a[:ga[2][0]] + " " + a[ga[2][1]:], b[:gb[2][0]] + " " + b[gb[2][1]:]
+    (x, nx), (y, ny) = _core(ra), _core(rb)
+    return bool(x) and x == y and nx == ny
+
+
+def clash(a: str, b: str, da: date | None = None, db: date | None = None,
+          today: date | None = None) -> str | None:
+    """The `by` tag of the first rule that says statements `a` and `b` disagree, else None.
+    `da`, `db`: the pages' dates, which a relative date resolves against."""
+    if " ".join(a.casefold().split()) == " ".join(b.casefold().split()):
+        return None
+    today = today or date.today()
+    if _polarity(a, b):
+        return "rule:polarity"
+    if _date_clash(a, b, da, db, today):
+        return "rule:date"
+    return "rule:number" if _number_clash(a, b) else None
+
+
+# ---- statements ---------------------------------------------------------------------------
+
+class Stmt(NamedTuple):
+    page: str
+    text: str
+    h: str  # the linehash
+    own: bool
+    me: bool  # a line of a me/ page
+    keys: frozenset
+    toks: frozenset
+
+
+_SENT = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])")
+_BULLET = anchor._BULLET
+
+
+def line_hash(text: str) -> str:
+    return hashlib.sha1(" ".join(excerpt._plain(text).casefold().split()).encode()).hexdigest()[:16]
+
+
+def _size(text: str) -> int:
+    return len(_HAN.findall(text)) + len(review._words(_HAN.sub(" ", text)))
+
+
+def _read(body: str) -> list[tuple[str, list | None]]:
+    """The lines of `body` that may hold a statement, each with its `**Me:**` turn (the list of
+    that turn's lines, as origin.me_turns cuts it) or None: no heading, quote, table, code or
+    fenced line."""
+    out, fence, turn = [], False, None
+    for ln in body.splitlines():
+        s = ln.strip()
+        if s.startswith(("```", "~~~")):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if ln.startswith("**Me:**"):
+            turn = []
+        elif turn is not None and origin._SPEAKER.match(ln):
+            turn = None
+        if not s or s.startswith(("#", ">", "|")) or (
+                ln.startswith(("    ", "\t")) and not _BULLET.match(ln)):
+            continue
+        if turn is not None:
+            turn.append(ln)
+        out.append((ln, turn))
+    return out
+
+
+def _sentences(n: dict, pid: str, ai, ai_lines) -> list[tuple[str, bool]]:
+    """Every sentence of a page as (plain text, the owner's own word); [] for a page never
+    read. `ai`: origin.ai_pages; `ai_lines(id)`: the held lines of a me/ page (anchor's)."""
+    kind, body = n["kind"], n["body"]
+    if kind in SKIP_KINDS:
+        return []
+    tag = origin.page(n, pid, ai)
+    if tag == origin.BROWSE:
+        return []
+    mine = tag == origin.CHAT and _mine(body)
+    held = ai_lines(pid) if kind == "me" else set()
+    own_page = tag == origin.YOU and not (kind == "resource" and anchor._header(body))
+    pasted: dict[int, bool] = {}
+    out = []
+    for ln, turn in _read(body):
+        own = own_page
+        if tag == origin.CHAT:
+            if turn is not None and id(turn) not in pasted:
+                t = "\n".join(turn)
+                pasted[id(turn)] = origin.web_paste(t, sorted(anchor.tokens(t)), anchor.tokens)
+            own = bool(mine and turn is not None and not pasted[id(turn)])
+        text = _BULLET.sub("", ln.strip(), count=1).removeprefix("**Me:**").strip()
+        if kind == "me":
+            m = claims.ID_TAIL.search(ln.rstrip())
+            text = claims.bare(text)
+            own = own and not ((m and m[1] in held) or text[:20] in held)
+        for sent in _SENT.split(excerpt._TAIL.sub("", text)):
+            if sent := excerpt._plain(sent):
+                out.append((sent, own))
+    return out
+
+
+def _mine(body: str) -> bool:
+    from keepfold.chat_import import MINE
+    return bool((tl := origin._TIMELINE.search(body)) and MINE in tl[0])
+
+
+def checkable(text: str) -> frozenset | None:
+    """The name keys of a statement of 4-40 words that is no question and holds a name key,
+    a number or a date; None otherwise."""
+    if (text.endswith(("?", "？")) or len(text) > MAX_CHARS
+            or not MIN_WORDS <= _size(text) <= MAX_WORDS):
+        return None
+    keys = frozenset(graph.keys(text))
+    return keys if keys or re.search(r"\d", text) else None
+
+
+def statements(n: dict, pid: str, ai, ai_lines) -> list[Stmt]:
+    """The page's checkable statements (the module docstring), own first, once each."""
+    from keepfold.semantic import STOPWORDS
+    out, seen = [], set()
+    for text, own in sorted(_sentences(n, pid, ai, ai_lines), key=lambda s: not s[1]):
+        h = line_hash(text)
+        if h in seen or (keys := checkable(text)) is None:
+            continue
+        seen.add(h)
+        out.append(Stmt(pid, text, h, own, n["kind"] == "me", keys,
+                        frozenset(anchor.tokens(text) - STOPWORDS)))
+        if len(out) >= MAX_STMTS:
+            break
+    return out
+
+
+def _gate(s: Stmt, t: Stmt) -> float:
+    """0 when the two statements need not be compared; else how alike their subjects are."""
+    shared = s.toks & t.toks
+    j = len(shared) / (len(s.toks | t.toks) or 1)
+    if s.keys & t.keys:
+        return 1.0 + j
+    return j if len(shared) >= 2 and j >= JACCARD else 0.0
+
+
+def _allowed(s: Stmt, t: Stmt) -> bool:
+    return s.page != t.page and not (s.me and t.me) and (s.own or t.own)
+
+
+def pid_of(s: Stmt, t: Stmt) -> str:
+    pair = sorted(f"{x.page}:{x.h}" for x in (s, t))
+    return hashlib.sha1(("contra" + "|".join(pair)).encode()).hexdigest()[:16]
+
+
+# ---- flags: answers and the pending fold --------------------------------------------------
+
+def _voided(events) -> set:
+    return {e.get("ref") for e in events if e.get("kind") == "void"}
+
+
+def answered(events) -> dict[str, str]:
+    """pid -> "dismiss" (Not a clash) or "keep_both" (Both hold): the owner's clicks only,
+    `change` events that are not voided with `confirm: clicked`, the `night_contra` stamp and
+    the contra id; any other event, MCP's included, never answers."""
+    events = list(events)
+    voided, out = _voided(events), {}
+    for e in events:
+        c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
+        if (isinstance(c, dict) and e.get("id") not in voided and c.get("confirm") == "clicked"
+                and c.get("producer") == PRODUCER and c.get("id") == ASK_ID
+                and c.get("tool") in ("dismiss", "decide") and isinstance(c.get("hash"), str)):
+            out[c["hash"]] = "dismiss" if c["tool"] == "dismiss" else "keep_both"
+    return out
+
+
+def _ai_lines(vault, evs):
+    rows: list = []
+
+    def lines(pid: str) -> set[str]:
+        if not rows:
+            rows.append({})  # read the tiers once, on the first me/ page
+            rows.extend(r for r in claims.tiers(vault, evs, past=True)
+                        if origin.claim(r) == origin.AI)
+        return {x for r in rows[1:] if r["page"] == pid
+                for x in (r["id"], claims.bare(r["text"])[:20])}
+    return lines
+
+
+def _side(vault, idx, notes_ok, pid, h, ai, ai_lines):
+    """(Stmt, page dict) of the page's sentence with linehash `h`, or None when the page is
+    gone, private, never read or the line was edited."""
+    n = idx._notes.get(pid)
+    if n is None or pid in idx._private or n["kind"] in SKIP_KINDS or pid not in notes_ok:
+        return None
+    for text, own in _sentences(n, pid, ai, ai_lines):
+        if line_hash(text) == h:
+            return text, own, n
+    return None
+
+
+def pending(vault: Vault, today: str, events=None, idx=None) -> list[dict]:
+    """The flags that wait, newest first: live events less than OPEN_DAYS old with no click,
+    both lines still on their pages (re-hashed now), neither page private or gone, one side
+    still the owner's own and not two me/ lines. Each: `pid`, `id` (the event's), `day`, `by`,
+    `a` (the owner's own side) and `b`, each {page, line, text (plain, at most 160 characters),
+    title, date, origin, own}. Text is note text: the caller escapes or wraps it."""
+    own_idx = idx is None
+    if own_idx:
+        idx = Index(vault, Catalog.load(vault))
+    try:
+        events = list(events if events is not None else EventLog(vault).iter_events())
+        fresh = (date.fromisoformat(today) - timedelta(days=OPEN_DAYS)).isoformat()
+        voided, done = _voided(events), answered(events)
+        ai, held = origin.ai_for(vault), _ai_lines(vault, events)
+        ok = set(idx._notes)
+        out = []
+        for e in reversed(events):
+            p = e.get("payload")
+            if not (e.get("kind") == "log" and e.get("source") == record.SOURCE
+                    and isinstance(p, dict) and p.get("kind") == KIND
+                    and e.get("id") not in voided and p.get("pid") not in done
+                    and (e.get("day") or "") > fresh):
+                continue
+            try:
+                sides = [_side(vault, idx, ok, x["page"], x["line"], ai, held)
+                         for x in (p["a"], p["b"])]
+            except (KeyError, TypeError):
+                continue
+            if None in sides:
+                continue
+            info = []
+            for x, (text, own, n) in zip((p["a"], p["b"]), sides, strict=True):
+                tag = origin.AI if n["kind"] == "me" and not own else origin.page(n, x["page"], ai)
+                info.append({"page": x["page"], "line": x["line"], "text": excerpt._cut(text),
+                             "title": n.get("title") or x["page"], "own": own, "origin": tag,
+                             "date": topics.page_date(x["page"], n.get("fields") or {},
+                                                      n["body"])})
+            if not (info[0]["own"] or info[1]["own"]) or all(
+                    n["kind"] == "me" for _, _, n in sides):
+                continue
+            if not info[0]["own"]:
+                info.reverse()
+            out.append({"pid": p.get("pid"), "id": e["id"], "day": e.get("day"),
+                        "by": p.get("by"), "a": info[0], "b": info[1]})
+        return out
+    finally:
+        if own_idx:
+            idx.close()
+
+
+# ---- the pass -----------------------------------------------------------------------------
+
+def _links(idx) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for s, d, _ in edge_history.current(idx):
+        out.setdefault(s, set()).add(d)
+        out.setdefault(d, set()).add(s)
+    return out
+
+
+def _search(idx, text: str) -> list[str]:
+    """Keyword hits of `text`, or the warm embedder's when one is loaded: never a model load."""
+    from keepfold import semantic
+    try:
+        hits = semantic.recall(idx, text, semantic.loaded_embedder(), limit=SEARCH_LIMIT, hops=0,
+                               save=False)
+    except Exception:  # noqa: BLE001  (a search that fails only costs candidates)
+        return []
+    return [h["id"] for h in hits]
+
+
+def _ref(n: dict, pid: str) -> date | None:
+    d = topics.page_date(pid, n.get("fields") or {}, n["body"])
+    return date.fromisoformat(d) if d else None
+
+
+def _budget(led: Ledger, day: str, name: str) -> int:
+    """What a Keepfold day has used of the counter `name` (meta `nli_<name>`, reset each day)."""
+    n = int(day.replace("-", ""))
+    if led.meta("nli_day") != n:
+        led.set_meta("nli_day", n)
+        for k in ("read", "model"):
+            led.set_meta(f"nli_{k}", 0)
+    return int(led.meta(f"nli_{name}") or 0)
+
+
+def run(app, until: float, now: datetime | None = None, model: Model | None = None) -> dict:
+    """One night tick (the module docstring) until `until` (a `time.monotonic()` deadline).
+    Counts: `pages` done, `pairs` compared, `flags` logged, `model_pairs` sent to the model,
+    `left` changed pages not done. `model`: T2's seam; its `revision` attribute, if any, joins
+    the ledger `ext`. `now`: for tests."""
+    vault = Vault(app.root)
+    idx, led = Index(vault, Catalog.load(vault)), Ledger(vault)
+    try:
+        return _tick(vault, idx, led, until, now or datetime.now(UTC), model)
+    finally:
+        led.close()
+        idx.close()
+
+
+def _tick(vault, idx, led, until, now, model) -> dict:
+    log = EventLog(vault)
+    evs = list(log.iter_events())
+    today = local_day(now)
+    today_d = date.fromisoformat(today)
+    rev = getattr(model, "revision", "")  # a model's revision joins the ledger ext
+    ext = RULES + (f".{rev}" if rev else "")
+    notes, quiet = idx._notes, harvest.quiet(evs)
+    elig = {i for i in notes if i not in idx._private and notes[i]["kind"] not in SKIP_KINDS
+            and quiet.get(i, 1.0) != 0}
+    sigs = {r[0]: f"{r[1]}:{r[2]}" for r in idx._q("SELECT id, mtime_ns, size FROM pages "
+                                                   "WHERE state = 0")}
+    rows = {r["item"]: r for r in led.items(PASS)}
+    dated = {i: topics.page_date(i, notes[i].get("fields") or {}, notes[i]["body"]) for i in elig
+             if (r := rows.get(i)) is None or r["sig"] != sigs.get(i) or r["ext"] != ext}
+    todo = sorted(dated, key=lambda i: (dated[i], i), reverse=True)  # newest first
+    out = Counter(pages=0, pairs=0, flags=0, model_pairs=0, left=len(todo))
+    if not todo:
+        return dict(out)
+    graph.ensure(idx._store)  # the name keys neighbours reads: a few inline, more on a thread
+    ai, held, links = origin.ai_for(vault), _ai_lines(vault, evs), _links(idx)
+    done = answered(evs)
+    open_flags = pending(vault, today, evs, idx)
+    per_page = Counter(x["page"] for f in open_flags for x in (f["a"], f["b"]))
+    new_today = sum(1 for e in evs if e.get("day") == today and e.get("source") == record.SOURCE
+                    and (e.get("payload") or {}).get("kind") == KIND)
+    read, used = _budget(led, today, "read"), _budget(led, today, "model")
+    cache: dict[str, list[Stmt]] = {}
+
+    def stmts(i: str) -> list[Stmt]:
+        if i not in cache:
+            cache[i] = statements(notes[i], i, ai, held)
+        return cache[i]
+
+    def emit(s: Stmt, t: Stmt, by: str) -> bool:
+        """Log the flag; False when it is not new, answered, or over a per-page cap."""
+        nonlocal new_today
+        pid = pid_of(s, t)
+        key = record.event_key(PASS, [pid])
+        if (pid in done or log.has_key(key) or per_page[s.page] >= MAX_PER_PAGE
+                or per_page[t.page] >= MAX_PER_PAGE):
+            return False
+        a, b = sorted(((s.page, s.h), (t.page, t.h)))
+        log.append(session=record.SESSION, kind="log", source=record.SOURCE, now=now, key=key,
+                   fields={"payload": {"kind": KIND, "pid": pid, "ext": ext,
+                                       "a": {"page": a[0], "line": a[1]},
+                                       "b": {"page": b[0], "line": b[1]}, "by": by}})
+        new_today += 1
+        per_page[s.page] += 1
+        per_page[t.page] += 1
+        out["flags"] += 1
+        return True
+
+    def full() -> bool:
+        return new_today >= MAX_NEW or len(open_flags) + out["flags"] >= MAX_OPEN
+
+    for page in todo:
+        if time.monotonic() >= until or full():
+            break
+        sp = stmts(page)
+        if read and read + len(sp) > MAX_READ:
+            break
+        partners: list[str] = []
+        if sp:
+            seen = {i for i, _ in graph.neighbours(idx, [page]).get(page, ())} | links.get(
+                page, set())
+            for s in sp:
+                seen.update(_search(idx, s.text))
+            partners = sorted(i for i in seen if i in elig and i != page)
+        pairs, stop = {}, False
+        for s in sp:
+            best = []
+            for q in partners:
+                for t in stmts(q):
+                    if _allowed(s, t) and (g := _gate(s, t)):
+                        best.append((g, t.text, t))
+            best.sort(key=lambda x: (-x[0], x[1]))
+            for _, _, t in best[:PARTNER_TOP]:
+                pairs.setdefault(pid_of(s, t), (s, t))
+        later = []
+        for s, t in pairs.values():
+            if time.monotonic() >= until or full():
+                stop = True
+                break
+            out["pairs"] += 1
+            by = clash(s.text, t.text, _ref(notes[s.page], s.page), _ref(notes[t.page], t.page),
+                       today_d)
+            if by in SHIP:
+                emit(s, t, by)
+            elif model is not None:  # no rule, or one SHIP leaves to the model
+                later.append((s, t))
+        if later and not stop and model is not None and used < MODEL_PAIRS:
+            later = later[:MODEL_PAIRS - used]
+            used += len(later)
+            out["model_pairs"] += len(later)
+            try:
+                verdicts = model([(s.text, t.text) for s, t in later])
+            except Exception:  # noqa: BLE001  (Tier R alone for the rest of the tick)
+                model, verdicts = None, []
+                out["model_failed"] += 1
+            for (s, t), v in zip(later, verdicts if len(verdicts) == len(later) else [],
+                                 strict=False):
+                if v and full():
+                    stop = True
+                    break
+                if v:
+                    emit(s, t, "nli")
+        if stop:
+            break
+        read += len(sp)
+        led.set_meta("nli_read", read)
+        led.set_meta("nli_model", used)
+        led.put(PASS, page, "done", sig=sigs.get(page), ext=ext, at=time.time())
+        out["pages"] += 1
+        out["left"] -= 1
+    return dict(out)
