@@ -242,8 +242,8 @@ class PrimeTools:
         cov = self._coverage()
         room = len(f"## Coverage\n{_wrap('coverage', cov)}\n{COVERAGE_SAYS}") + 2 if cov else 0
         left[0] -= room
-        hits = semantic.search(self.index, prompt, PRIME_POOL, 1, quiet=self._quiet(),
-                               save=save)[0]
+        quiet = self._quiet()
+        hits = semantic.search(self.index, prompt, PRIME_POOL, 1, quiet=quiet, save=save)[0]
         hub = topics.prompt_hub(self.index, semantic.embedder_at(self.vault.root), prompt, hits,
                                 save)
         hub = None if hub in xs["mute"] else hub
@@ -298,7 +298,7 @@ class PrimeTools:
         ranked = self._q_hits(q, hits, keep, PRIME_POOL) if keep is not None or q.sort else hits
         # S10b: the user's own statement above an outside page (not a me/ page: its lines are
         # the blocks above); the displayed tags below stay `og`'s
-        ranked = self._anchored(ranked, prompt, keep, evs, me=False)
+        ranked = self._anchored(ranked, prompt, keep, evs, me=False, quiet=quiet)
         ids = list(dict.fromkeys(  # X-ray pins first, then the ranked hits
             [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])]
             + [h["id"] for h in ranked if (n := notes.get(h["id"])) and not topics.is_hub(n)

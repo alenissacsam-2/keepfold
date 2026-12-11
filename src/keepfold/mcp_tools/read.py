@@ -676,8 +676,8 @@ class ReadTools:
                          f"{h['title']} {h['summary'] or ''}")
         return f' · "{got[0]}" {origin.tag(origin.AI if got[1] else og(h["id"]))}' if got else ""
 
-    def _anchored(self, hits: list[dict], topic: str, keep, evs: list[dict],
-                  me: bool = True) -> list[dict]:
+    def _anchored(self, hits: list[dict], topic: str, keep, evs: list[dict], me: bool = True,
+                  quiet: dict[str, float] | None = None) -> list[dict]:
         """S10b: `hits` with the user's own statement directly above each outside hit
         (anchor.serve); the tags a caller shows stay `self._origin`'s."""
         from keepfold import semantic
@@ -685,7 +685,8 @@ class ReadTools:
         og = origin.for_query(self._origin(evs), self.index._notes, semantic._words(topic),
                               anchor.tokens)
         return anchor.serve(self.index, self.vault, hits, topic, evs=evs, og=og, keep=keep,
-                            quiet=self._quiet(), me=me, ai_lines=self._ai_lines_for(evs))
+                            quiet=self._quiet() if quiet is None else quiet, me=me,
+                            ai_lines=self._ai_lines_for(evs))
 
     def _ai_lines_for(self, evs: list[dict]):
         """S10b: `ai_lines(id)` for `anchor.serve`: a me/ page's lines that are no anchor, the AI
