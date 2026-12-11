@@ -283,7 +283,7 @@ def ensure(vault: Vault, *, say: Say = log.info, wait: float = 5.0) -> vault_for
     Touches nothing when it is current, too new, unreadable or another run holds it; a busy
     lock (past `wait` seconds) returns `upgrading`. Never raises for a step's failure."""
     st = vault_format.state(vault.root)
-    if st.status in ("too_new", "unreadable", "upgrading") or (
+    if st.status in ("too_new", "unreadable", "upgrading", "safe") or (
             st.status == "current" and not st.pending and "migrating" not in st.stamp):
         return st
     say(f"Upgrading the notes in {vault.root} to vault format {vault_format.CODE_FORMAT}, once "

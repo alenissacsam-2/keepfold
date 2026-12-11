@@ -563,9 +563,18 @@ def backup_row(root: Path, now: float | None = None) -> dict | None:
             "action": None}
 
 
+def safe_row() -> dict | None:
+    """G08: the one row `keepfold app --safe` adds."""
+    from keepfold import vault_format
+    return {"id": "safe", "label": "Safe mode", "state": "warn", "value": "Safe mode is on",
+            "detail": vault_format.SAFE_TEXT, "action": None} if vault_format.SAFE else None
+
+
 def rows(root: Path | None) -> list[dict]:
     """One row per check: {id, label, state: ok|warn|off, value, detail, action}."""
     v, out = vault(root), []
+    if row := safe_row():
+        out.append(row)
     if not v["path"]:
         out.append({"id": "vault", "label": "Notes folder", "state": "off", "value": "not set",
                     "detail": "Keepfold keeps your notes in a folder you choose.",

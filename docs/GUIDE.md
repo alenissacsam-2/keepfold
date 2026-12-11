@@ -136,7 +136,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | Command | What it does |
 |---|---|
 | `keepfold today` | Prints today's plan |
-| `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows |
+| `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows; `--safe` is read-only (no background work, no changes), for backing up or exporting when the app misbehaves |
 | `keepfold brief` | Your brief, teaching contract and Today |
 | `keepfold dashboard` | Opens the Keepfold app's home, starting the app if needed, and rewrites `index.md` |
 | `keepfold recall "query"` | Searches your notes folder by meaning and keywords, and by sound for Hindi and Malayalam typed in either script ("bharat" finds "भारत"), and finds Chinese words inside a sentence ("疫苗" in "今天带小猫去打疫苗"); `--explain` traces the search: how the question was read (topic, dates, order, services) and each hit's scores (meaning, keywords, sound, fused, recency) |

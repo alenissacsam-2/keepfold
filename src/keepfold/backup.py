@@ -451,7 +451,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
         raise _refuse("--with-chats cannot go with --no-private: chat history is private data.")
     keep = KEEP[reason]
     v = Vault(root)
-    if not (root / vault_format.STAMP).exists():
+    if not (root / vault_format.STAMP).exists() and vault_format.writable(root):  # not in safe mode
         vault_format.write_stamp(v)
     _mirror(v)  # R17b: this device's record of the forgets, for a restore after the vault is lost
     dest_dir = Path(dest_dir).resolve() if dest_dir else folder(root)
