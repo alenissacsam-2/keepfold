@@ -318,6 +318,14 @@ To remove Keepfold completely:
 
 Your vault folder is yours. Keep it, back it up with `keepfold backup`, or delete it.
 
+## Fleet install
+
+For IT teams that push Keepfold to many computers (nothing here is signed or runs on its own; each file says what was tested):
+
+- **Windows:** a per-machine MSI (`packaging/windows/build_msi.ps1`), silent with `msiexec /i Keepfold-<v>.msi /qn`. Intune steps: `packaging/windows/INTUNE.md`.
+- **macOS:** a flat `.pkg` (`packaging/macos/build_pkg.sh`), a sample profile and the Jamf steps: `packaging/macos/JAMF.md`. Untested on a Mac.
+- **Ubuntu and Debian:** an apt repository built from the `.deb` (`packaging/linux/apt/build_repo.sh`), with the `sources.list` line: `packaging/linux/apt/README.md`.
+
 ## 12. Notes for developers
 
 **The editable install.** Section 4 installs with `uv tool install --editable .`, so code changes in the clone apply without reinstalling. After pulling changes that add commands (such as `keepfold taint`) or dependencies, reinstall.

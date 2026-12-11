@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Sample Jamf configuration profile. Keepfold has no managed-preferences domain (its settings
+     are ~/.keepfold/config.yaml, read per user), and it sends no telemetry at all, so there is
+     nothing private to pre-set. This profile only approves Keepfold as a managed login item, so
+     macOS 13+ does not ask users about its "Start at login". It sets no user data and no vault.
+     UNTESTED (no Mac here): the Mac VM run is the owner's step. Before uploading, replace both
+     PayloadUUID values (`uuidgen`) and the organisation. -->
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadIdentifier</key><string>io.github.alenissacsam-2.keepfold.profile</string>
+  <key>PayloadUUID</key><string>REPLACE-WITH-UUID-1</string>
+  <key>PayloadDisplayName</key><string>Keepfold login item</string>
+  <key>PayloadOrganization</key><string>Your organisation</string>
+  <key>PayloadScope</key><string>System</string>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.servicemanagement</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>io.github.alenissacsam-2.keepfold.profile.login</string>
+      <key>PayloadUUID</key><string>REPLACE-WITH-UUID-2</string>
+      <key>PayloadDisplayName</key><string>Keepfold may start at login</string>
+      <key>Rules</key>
+      <array>
+        <dict>
+          <key>RuleType</key><string>BundleIdentifier</string>
+          <key>RuleValue</key><string>io.github.alenissacsam-2.keepfold</string>
+          <key>Comment</key><string>Keepfold app</string>
+        </dict>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>
