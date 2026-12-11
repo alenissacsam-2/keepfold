@@ -85,3 +85,11 @@ def _ann(app, until):
 
 
 register("ann", _ann, "Fast search index")  # R58 T4u: rebuild a stale usearch index (add-on only)
+
+
+def _nli(app, until):
+    from keepfold.night import nli  # heavy imports: only when a tick runs
+    return nli.run(app, until)
+
+
+register("nli", _nli, "Disagreement check")  # R61: flags statements that disagree (lead copy)

@@ -27,8 +27,8 @@ UNDO_FOR = 3600  # seconds: the toast's Undo (PLAN 4.1); the feed's has no limit
 LINES_MAX = 5  # shown lines per receipt; the counts hold the rest
 NOTES = ("added", "patched")  # a change event that wrote (`keyed`, `format`: bookkeeping)
 READS = ("access",)  # log kinds that record a read (keepfold_as_me's audit), never a write
-PROPOSED = ("proposed", "queued", "queue_done", "edges")  # no page written: night proposals,
-# team queue, and the night's typed-link history (R60 G4)
+PROPOSED = ("proposed", "queued", "queue_done", "edges", "contradiction")  # no page written:
+# night proposals, team queue, the night's typed-link history (R60 G4), disagreement flags (R61)
 
 
 def _payload(e: dict) -> dict:
