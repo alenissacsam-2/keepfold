@@ -431,3 +431,16 @@ def test_a_pass_with_nothing_missing_is_not_walked_again(tmp_path, monkeypatch):
     fake = FakeEmbed()
     again = semantic.vectors(idx, fake, 4)
     assert again is not first and walks and fake.texts
+
+
+def test_a_save_writes_its_rows_in_id_order_so_the_file_does_not_follow_the_hash_seed(
+        tmp_path, monkeypatch):
+    """`changed` is a set: its order changes with PYTHONHASHSEED, and the file's row order (and
+    so the last float32 bit of a BLAS cosine, which depends on a row's place) followed it."""
+    ids = [f"page-{k:03d}" for k in range(40)]
+    cache = {i: ('["x.md", 1, 1]', True, np.zeros(1, np.int32), unit(np.random.default_rng(1), 1))
+             for i in ids}
+    seen = []
+    monkeypatch.setattr(vecstore, "put", lambda con, items: seen.append(list(items)))
+    semantic._save(None, cache, set(ids), [])
+    assert seen == [ids]

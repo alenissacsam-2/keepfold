@@ -1323,8 +1323,10 @@ def _save(con, cache: dict, changed: set, gone) -> None:
     is a warning (a later call embeds what is missing)."""
     try:
         vecstore.delete(con, [i for i in gone if i not in cache])  # a changed page: upserted
+        # id order, not the set's (PYTHONHASHSEED): rows land in the mapped file in this order,
+        # and a BLAS cosine moves a float32 bit with its row's place
         vecstore.put(con, {i: (json.dumps(list(cache[i][0])), *cache[i][1:])
-                           for i in changed if i in cache})
+                           for i in sorted(changed) if i in cache})
     except sqlite3.Error as e:
         log.warning("vector cache not saved: %s", e)
 
