@@ -230,9 +230,9 @@ def _note(rel: str, note: _Note, nid: str, names: dict[str, str], project: str,
                             source_id=f"{nid}#o{len(obs) + 1}", title=note.title,
                             kind_hint=_HINT.get(cat.lower(), "other")))
         elif m := _REL.match(ln):
-            rel = "_".join((m.group(1) or "links_to").lower().split())
+            kind = "_".join((m.group(1) or "links_to").lower().split())  # not `rel`: the note path
             tgt = m.group(2).strip()
-            rels.append({"id": names.get(tgt.lower(), tgt), "rel": rel, "_t": tgt})
+            rels.append({"id": names.get(tgt.lower(), tgt), "rel": kind, "_t": tgt})
     page = dict(base, kind="page", text=note.body, title=note.title, tags=tags, source_id=nid,
                 extra=extra, links=[{"id": r["id"], "rel": r["rel"]} for r in rels])
     yield n, page
