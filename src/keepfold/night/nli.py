@@ -66,7 +66,7 @@ OPEN_DAYS = 30
 MIN_WORDS, MAX_WORDS, MAX_CHARS, MAX_STMTS = 4, 40, 300, 40
 PARTNER_TOP, SEARCH_LIMIT, JACCARD = 3, 8, 0.2
 MAX_READ, MAX_NEW, MAX_OPEN, MAX_PER_PAGE, MODEL_PAIRS = 400, 5, 20, 2, 2000
-SHIP = frozenset({"rule:polarity", "rule:date", "rule:number"})
+SHIP = frozenset({"rule:polarity", "rule:date"})  # R61 F1: number computed, not shipped
 SKIP_KINDS = frozenset(anchor.MACHINE) | {"person", "people"}
 Model = Callable[[list[tuple[str, str]]], list[bool]]
 
