@@ -165,3 +165,32 @@ def test_cpu_only_machine_doctor_is_informational_and_embedding_unaffected(home,
     for r in (runner(exc=FileNotFoundError()), runner("garbage"), one(), one("579.0")):
         _, _, detail, fix = row(monkeypatch, r)
         assert "--gpu" not in detail + fix
+
+
+_REAL_EXE = detect._exe
+
+
+def _forbidden(*a, **k):
+    raise AssertionError("a GPU command was run on a CPU-only machine")
+
+
+@pytest.fixture
+def no_gpu_machine(monkeypatch, tmp_path):
+    """No nvidia-smi on PATH and none under System32, and any process start fails the test."""
+    monkeypatch.setattr(detect, "_exe", _REAL_EXE)
+    monkeypatch.setattr(detect.shutil, "which", lambda *a, **k: None)
+    monkeypatch.setenv("SystemRoot", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", _forbidden)
+    monkeypatch.setattr(subprocess, "Popen", _forbidden)
+
+
+def test_cpu_only_state_reports_cpu_and_never_raises(home, no_gpu_machine):
+    s = detect.state(_forbidden)
+    assert (s["name"], s["driver"], s["vram_mb"], s["free_mb"]) == (None, None, 0, 0)
+    assert s["usable"] is False and s["pack"] is None and s["why"] == detect.NONE
+
+
+def test_cpu_only_doctor_row_says_cpu_and_passes(home, no_gpu_machine):
+    status, name, detail, fix = doctor.check_gpu()
+    assert (status, name, fix) == ("PASS", "GPU", "")
+    assert detail == "none found (not needed; Keepfold runs on the CPU)"
