@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Callable
 
 from keepfold import claims, foldcache
 from keepfold.events import live
@@ -155,3 +156,16 @@ def web_paste(body: str, words: list[str], tokens) -> bool:
                 return True
     return False
 
+
+def for_query(page_og, notes: dict, words: list[str], tokens) -> Callable[[str], str]:
+    """`page_og` for a search's `words`: a chat page whose matched words sit in a web quote the
+    user pasted (`web_paste`) is `web`, not `chat`; the answer is kept per page, so a caller
+    that asks again (the line, the row, the anchor) reads each body once."""
+    seen: dict[str, str] = {}
+
+    def og(i: str) -> str:
+        if i not in seen:
+            t = page_og(i)
+            seen[i] = WEB if t == CHAT and web_paste(notes[i]["body"], words, tokens) else t
+        return seen[i]
+    return og

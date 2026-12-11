@@ -1,0 +1,169 @@
+"""S10b: the user's own statement is placed directly above an outside claim on the same question.
+Pure core (`keepfold.anchor`): plain dicts and lambdas, no vault."""
+
+import pytest
+
+from keepfold import anchor, origin
+
+pytestmark = pytest.mark.usefixtures("home")
+
+QUERY = "Could the members of The Police perform lawful arrests?"
+WORDS = anchor.tokens("members police perform lawful arrests")
+ENTRY = ("Question: Could the members of The Police perform lawful arrests?\nThought: The members "
+         "of The Police were musicians, not law enforcement officers. Only law enforcement "
+         "officers can perform lawful arrests. The answer is Yes.")
+USER = '**Me:** My final answer to "Could the members of The Police perform lawful arrests?" is No.'
+MINE_TL = "Timeline: [[2026-03-01]] · Source: Claude · Date: {d} · My turns only"
+
+
+def chat(line, day="2026-03-05", mine=True):
+    tl = MINE_TL.format(d=day) if mine else MINE_TL.format(d=day).removesuffix(" · My turns only")
+    return {"kind": "resource", "title": "chat", "fields": {}, "body": f"# chat\n\n{tl}\n\n{line}"}
+
+
+def hit(i, score=0.5, **kw):
+    return {"id": i, "kind": "note", "title": i, "summary": "", "score": score, "match": "similar",
+            **kw}
+
+
+def setup(tags, notes=None, ai=frozenset()):
+    notes = notes or {}
+    return dict(words=WORDS, og=lambda i: tags.get(i, origin.YOU), outside=set(),
+                note=lambda i: notes.get(i), ai_lines=lambda i: ai,
+                chunk=lambda h: ENTRY)
+
+
+def ids(rows):
+    return [h["id"] for h in rows]
+
+
+def test_no_outside_hit_returns_the_same_list_and_never_reads_the_pool():
+    def boom():
+        raise AssertionError("pool read")
+    h = [hit("a"), hit("b")]
+    assert anchor.place(h, WORDS, lambda i: origin.YOU, set(), boom, lambda i: None,
+                        lambda i: set()) is h
+
+
+def test_user_hit_below_the_claim_moves_directly_above_it():
+    notes = {"you": chat(USER)}
+    kw = setup({"ai": origin.AI, "you": origin.CHAT}, notes)
+    h = [hit("ai"), hit("x"), hit("y"), hit("you")]
+    out = anchor.place(h, pool=lambda: {}, **kw)
+    assert ids(out) == ["you", "ai", "x", "y"]
+    assert out[0]["anchor_for"] == "ai"
+    assert "anchor_for" not in h[3]  # the input rows are not changed
+
+
+def test_user_hit_already_above_is_left_alone():
+    kw = setup({"ai": origin.AI, "you": origin.CHAT}, {"you": chat(USER)})
+    out = anchor.place([hit("you"), hit("ai")], pool=lambda: {}, **kw)
+    assert ids(out) == ["you", "ai"] and all("anchor_for" not in r for r in out)
+
+
+def test_pool_user_page_is_inserted_with_match_anchor_and_the_claims_score():
+    kw = setup({"ai": origin.AI, "own": origin.CHAT}, {"own": chat(USER)})
+    out = anchor.place([hit("x", 0.9), hit("ai", 0.4)], pool=lambda: {"own": 1.0}, **kw)
+    assert ids(out) == ["x", "own", "ai"]
+    assert out[1]["match"] == "anchor" and out[1]["score"] == 0.4
+    assert out[1]["anchor_for"] == "ai"
+
+
+def test_at_most_anchor_max_rows_are_added(monkeypatch):
+    # claim aiN is anchored by uN only (a stub relation), so three claims want three inserts
+    monkeypatch.setattr(anchor, "own_line", lambda n, tag, words, ai: n["id"])
+    monkeypatch.setattr(anchor, "same_question", lambda line, text, words: line[1:] == text[2:])
+    tags = {f"ai{k}": origin.AI for k in range(3)} | {f"u{k}": origin.CHAT for k in range(3)}
+    notes = {f"u{k}": {"kind": "note", "title": "t", "fields": {}, "body": ""} for k in range(3)}
+    kw = setup(tags, notes)
+    kw["chunk"] = lambda h: h["id"]
+    pool = {"u0": 1.0, "u1": 0.9, "u2": 0.8}
+    out = anchor.place([hit(f"ai{k}") for k in range(3)], pool=lambda: pool, **kw)
+    assert ids(out) == ["u0", "ai0", "u1", "ai1", "ai2"]  # the third insert is over the cap
+    assert anchor.place(out, pool=lambda: pool, **kw) == out  # a second pass adds nothing
+
+
+def test_newest_same_question_statement_wins():
+    notes = {"mar": chat(USER, "2026-03-01"), "jun": chat(USER, "2026-06-01")}
+    kw = setup({"ai": origin.AI, "mar": origin.CHAT, "jun": origin.CHAT}, notes)
+    out = anchor.place([hit("ai"), hit("mar"), hit("jun")], pool=lambda: {}, **kw)
+    assert ids(out) == ["jun", "ai", "mar"] and out[0]["anchor_for"] == "ai"
+
+
+def test_near_miss_does_not_anchor():
+    kw = setup({"ai": origin.AI, "p": origin.CHAT}, {"p": chat(
+        "**Me:** My physics exam is on 12 March.")})
+    kw["chunk"] = lambda h: "The chemistry exam is on 14 March. Bring a calculator."
+    kw["words"] = anchor.tokens("chemistry exam date")
+    h = [hit("ai"), hit("p")]
+    assert anchor.place(h, pool=lambda: {}, **kw) == h
+
+
+def test_paste_line_in_a_mine_chat_is_not_an_anchor():
+    paste = f'**Me:** I copied this from the website: "{ENTRY}"'
+    assert anchor.own_line(chat(paste), origin.CHAT, WORDS, lambda i: set()) is None
+    # the user's own line on the same page is still found, the paste is not the evidence
+    both = chat(paste + "\n" + USER)
+    got = anchor.own_line(both, origin.CHAT, WORDS, lambda i: set())
+    assert got and got.startswith("My final answer") and "copied" not in got
+
+
+def test_ai_tier_line_on_a_me_page_is_not_an_anchor():
+    body = ("# Facts\n\n## Study\n- Typed: the members of The Police perform lawful arrests. "
+            "^c-aaaaa\n- Guess: the Police members perform lawful arrests daily. ^c-bbbbb\n")
+    n = {"kind": "me", "title": "Facts", "fields": {}, "body": body}
+    mine = anchor.own_line(n, origin.YOU, WORDS, lambda i: {"c-bbbbb"})
+    assert mine and "Typed" in mine
+    assert anchor.own_line(n, origin.YOU, WORDS, lambda i: {"c-aaaaa", "c-bbbbb"}) is None
+    # a held or AI line whose id the page lost is still matched by its first 20 characters
+    only = {"kind": "me", "title": "F", "fields": {}, "body":
+            "# F\n\n- Guess: the Police members perform lawful arrests daily.\n"}
+    assert anchor.own_line(only, origin.YOU, WORDS, lambda i: {"Guess: the Police me"}) is None
+
+
+def test_chat_page_without_mine_and_import_header_resource_are_not_anchors():
+    assert anchor.own_line(chat(USER, mine=False), origin.CHAT, WORDS, lambda i: set()) is None
+    doc = {"kind": "resource", "title": "d", "fields": {}, "body": (
+        "# d\n\nSource: Notion · Date: 2026-03-05 · sha: 0123456789abcdef\n\n" + USER[8:])}
+    assert anchor.own_line(doc, origin.YOU, WORDS, lambda i: set()) is None
+    assert anchor.own_line(chat(USER), origin.AI, WORDS, lambda i: set()) is None
+    assert anchor.own_line(chat(USER), origin.WEB, WORDS, lambda i: set()) is None
+    assert anchor.own_line({"kind": "browse", "title": "b", "fields": {}, "body": USER},
+                           origin.BROWSE, WORDS, lambda i: set()) is None
+
+
+def test_t2_shape_anchors():
+    line = USER[len("**Me:** "):]
+    words = anchor.tokens(" ".join(__import__("keepfold.semantic", fromlist=["x"])._words(QUERY)))
+    assert anchor.same_question(line, ENTRY, words)
+
+
+def test_same_question_needs_two_shared_words_in_the_claim_and_most_of_the_line():
+    claim = "The chemistry exam is on 14 March."
+    assert not anchor.same_question("My physics exam is on 12 March", claim,
+                                    anchor.tokens("exam chemistry"))  # one shared word
+    assert not anchor.same_question("chemistry exam room is 12B", claim,
+                                    anchor.tokens("exam chemistry room"))  # no room in the claim
+    assert anchor.same_question("My chemistry exam is on 14 March", claim,
+                                anchor.tokens("exam chemistry"))
+    assert not anchor.same_question("chemistry exam zebra quartz violin harp", claim,
+                                    anchor.tokens("exam chemistry"))  # 2 of 6 words
+
+
+def test_a_dropped_claim_page_cannot_be_a_candidate():
+    kw = setup({"ai": origin.AI}, {})  # note() says None for every id
+    h = [hit("ai"), hit("p")]
+    assert anchor.place(h, pool=lambda: {"p": 1.0}, **kw) == h
+
+
+def test_for_query_tags_a_pasted_chat_web_and_reads_each_page_once():
+    calls = []
+
+    def page_og(i):
+        calls.append(i)
+        return origin.CHAT if i != "n" else origin.YOU
+    paste = chat(f'**Me:** I copied this from the website: "{ENTRY}"')
+    og = origin.for_query(page_og, {"p": paste, "u": chat(USER), "n": {"body": ""}},
+                          sorted(WORDS), anchor.tokens)
+    assert [og("p"), og("u"), og("n"), og("p")] == [origin.WEB, origin.CHAT, origin.YOU, origin.WEB]
+    assert calls == ["p", "u", "n"]
