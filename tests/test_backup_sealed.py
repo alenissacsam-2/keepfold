@@ -503,11 +503,11 @@ def test_doctor_rows(root):
     assert "backups are not encrypted" in rows[0][2]
     _setup(root)
     rows = doctor.check_backups(root)
-    assert [r[0] for r in rows] == ["PASS", "WARN"] and "never" in rows[1][2]
+    assert [r[0] for r in rows] == ["PASS", "WARN", "WARN"] and "never" in rows[1][2]
     taint.write_config({"backup": {**taint.config()["backup"],
                                    "checked": date.today().isoformat()}})
     rows = doctor.check_backups(root)
-    assert [r[0] for r in rows] == ["PASS", "PASS"] and "0 days ago" in rows[1][2]
+    assert [r[0] for r in rows] == ["PASS", "PASS", "WARN"] and "0 days ago" in rows[1][2]
 
 
 def test_doctor_sweeps_stale_snapshots(root):

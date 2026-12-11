@@ -2388,6 +2388,58 @@ def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
     typer.echo("The passphrase opens your recovery key.")
 
 
+@backup_app.command("verify")
+@_errors
+def backup_verify(latest: Annotated[str | None, typer.Option(
+                      "--latest", metavar="REASON", help="Test the newest backup of this kind "
+                      "(update, migrate, manual) instead of the newest of all.")] = None,
+                  passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
+    """Restore the newest backup into a temp folder and compare it with the vault: pages, events
+    and a hash of each file. Exit 0 when it matches, 1 when it differs, 2 when there is no backup
+    or it cannot be opened. Edits made after the backup are reported apart, not as failures."""
+    root = _vault(vault).root
+    found = backup_mod.zips(backup_mod.folder(root), latest)
+    if not found:
+        typer.echo(f"No {latest + ' ' if latest else ''}backup of this vault to test. "
+                   "Make one with `keepfold backup`.", err=True)
+        raise typer.Exit(2)
+    pw = rk = None
+    if passphrase_stdin:
+        pw, rk = _backup_secret(True)
+    try:
+        try:
+            res = backup_mod.verify(root, found[-1], passphrase=pw, recovery_key=rk)
+        except VaultError as e:
+            if passphrase_stdin or e.code not in ("sealed_no_key", "sealed_wrong_key"):
+                raise
+            typer.echo("This backup is encrypted. Type its passphrase, or your written recovery "
+                       "key.", err=True)
+            pw, rk = _backup_secret(False)
+            res = backup_mod.verify(root, found[-1], passphrase=pw, recovery_key=rk)
+    except VaultError as e:
+        typer.echo(f"error ({e.code}): the backup {found[-1].name} cannot be tested: {e}",
+                   err=True)
+        raise typer.Exit(2) from None
+    day = datetime.fromtimestamp(res["when"]).strftime("%Y-%m-%d %H:%M")
+    bad = [f"{k}: {r}" for k in ("missing", "extra", "changed") for r in res[k]]
+    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "verified": {
+        "at": datetime.now().date().isoformat(), "ok": not bad}}})
+    if res["newer"]:
+        typer.echo(f"{len(res['newer'])} file(s) changed since the backup (expected): "
+                   + ", ".join(res["newer"][:5]) + (" ..." if len(res["newer"]) > 5 else ""))
+    if not bad:
+        typer.echo(f"Backup of {day} restores: {res['pages']} pages, {res['events']} events "
+                   "match.")
+        return
+    typer.echo(f"Backup of {day} does NOT match the vault ({len(bad)} difference"
+               f"{'s' * (len(bad) != 1)}):")
+    for line in bad[:20]:
+        typer.echo(f"  {line}")
+    if len(bad) > 20:
+        typer.echo(f"  and {len(bad) - 20} more")
+    raise typer.Exit(1)
+
+
 @backup_app.command("rekey")
 @_errors
 def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
