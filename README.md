@@ -548,11 +548,11 @@ The first import reads a whole year of history once. After that the app reads on
 
 ### Long chat histories
 
-Two public benchmarks test whether search finds the right part of a long chat history. Both scripts import each history as chat pages in a throwaway vault, one page per chat session, and score retrieval only: there is no reader and no AI judge, so they measure no answer accuracy. Their data is downloaded into the git-ignored `.bench/` folder and never committed. They are run by hand, not by `readme_numbers.py`. Measured on 4 and 5 Dec 2026 on the laptop above, CPU only, with 0.9.0's search.
+Two public benchmarks test whether search finds the right part of a long chat history. Both scripts import each history as chat pages in a throwaway vault, one page per chat session, and score retrieval only: there is no reader and no AI judge, so they measure no answer accuracy. Their data is downloaded into the git-ignored `.bench/` folder and never committed. They are run by hand, not by `readme_numbers.py`. Measured on 4 and 5 Dec 2026 on the laptop above, CPU only, with 0.9.0's search, except the LongMemEval row, which is the full 500-question run of 11 Dec 2026 at commit bab3ebff. The 150-question sample had shown Fast ahead (0.965 against 0.944), but on the full set the two are level.
 
 | Benchmark | Questions | Keyword only | Fast |
 |---|---|---|---|
-| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 142 with an answer, of a 150-question sample (seed 1) | 0.944 | 0.965 |
+| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 470 with an answer, of all 500 | 0.966 | 0.960 |
 | [LoCoMo](https://github.com/snap-research/locomo): share of a question's evidence sessions in `keepfold_recall`'s top 5 / top 10 | 1,536 (categories 1 to 4) | 0.824 / 0.892 | 0.840 / 0.902 |
 
 - A LoCoMo conversation has 19 to 32 sessions, so a random order already puts 0.185 of the evidence in the top 5 and 0.371 in the top 10.
