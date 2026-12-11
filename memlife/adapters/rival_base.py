@@ -29,7 +29,7 @@ RIVALS = Path(os.environ.get("MEMLIFE_RIVALS") or Path(tempfile.gettempdir()) / 
 TMP_BASE = Path(os.environ.get("MEMLIFE_RIVAL_TMP") or tempfile.gettempdir())
 DRIVERS = Path(__file__).resolve().parent / "rivals"
 CALL_TIMEOUT = 600.0  # a hung rival is killed, the call then fails as an error miss
-_SCRUB = ("KEEPFOLD", "MEMPALACE", "BASIC_MEMORY", "MEMPAL_")
+_SCRUB = ("KEEPFOLD", "MEMPALACE", "BASIC_MEMORY", "MEMPAL_", "MEM0", "GRAPHITI")
 
 
 class RivalError(RuntimeError):
