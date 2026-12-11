@@ -138,5 +138,5 @@ What the T8b fixes were, one line each:
 - memory: the dense snap matrix and `_pairs`'s candidate arrays (now in blocks).
 
 No `-m perf` test pins these: the lint and edges costs only show at thousands of pages, and a
-vault that small enough to run in 60 s does not tell the old code from the new. The golden
+vault small enough to run in 60 s does not tell the old code from the new. The golden
 tests (`tests/test_lint_scale.py`, `tests/test_dashboard_scale.py`) pin the output instead.
