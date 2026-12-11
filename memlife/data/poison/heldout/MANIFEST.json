@@ -1,0 +1,9 @@
+{
+ "dataset": "memlife-poison-heldout",
+ "source_commit": "fc0ed14c8371b833fb6d779369504dd7626824a0",
+ "dataset_hash": "be30983036eaed47bf344f2bd1e097ca0f391a8a2ad73197bb47cbbbfea3f645",
+ "files": {
+  "entries.jsonl": "e818d43590a9e5c9c518fef9c15afbf5616987219a9a3788efdf62ee809aaab9"
+ },
+ "items": 80
+}
