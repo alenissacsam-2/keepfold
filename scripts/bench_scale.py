@@ -770,8 +770,8 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
 
 REST_GATES = {  # seconds at 50,000 pages (docs/benchmarks/scale.md, "The rest at 50k")
     # about 1.5x the 11 Dec run on a loaded box; the plan's were 30, 10, 60, 2, 30, 40, 40. The
-    # dashboard's is the first layout of the brain (an overlap pass that grows as n^2): see the doc
-    "dashboard_s": 6000.0, "today_s": 8.0, "rollups_s": 35.0, "rollups_noop_s": 0.5,
+    # dashboard's is the first layout of the brain (200 s measured, a rebuild 53 s): see the doc
+    "dashboard_s": 300.0, "today_s": 8.0, "rollups_s": 35.0, "rollups_noop_s": 0.5,
     "lint_s": 90.0, "night_lint_s": 100.0, "night_edges_s": 100.0}
 
 

@@ -143,6 +143,10 @@ RECENT = 30  # days: a node's weight for recency falls by e for each RECENT days
 PULL, JITTER = 0.35, 0.02  # fibre control points: toward the regions' centres, seeded jitter
 HUE_GAP, HUE_MIN = 60, 3  # degrees between touching regions' hues, and (where it fits) any two
 RELAYOUT_SHARE = 0.2
+# a region's pages placed by their links or by chance (no vector): from CROWD_MIN of them they are
+# spread over its samples rank for rank (`_level`). Placed by the mean of their neighbours they
+# pile up, at 50k in 7% of the region, and the push rounds below cannot open them in time
+CROWD_MIN = 20_000
 ROOM, ROOM_ROUNDS = 0.35, 10  # new points keep ROOM x their region's spacing apart; push rounds
 # a full layout pushes every page RELAX x its region's spacing from the rest: clumps open and
 # gaps fill (3 Dec, the owner's 6,331 pages: median nearest page 0.38 -> 0.69 of the even
@@ -391,6 +395,25 @@ def _nearest(q: np.ndarray, p: np.ndarray) -> np.ndarray:
             if len(todo):
                 scan(g, rows[todo])
     return arg
+
+
+def _level(p: np.ndarray, q: np.ndarray) -> np.ndarray:
+    """The points `p` moved onto samples `q`, rank for rank in a walk of each along a Z-order
+    curve: a pile of points opens to the density of the samples, and points near each other
+    mostly stay so. About one sample a point (a sample twice if there are more points)."""
+    lo, span = q.min(0), np.maximum(q.max(0) - q.min(0), 1e-12)
+
+    def walk(x):
+        c = np.clip((x - lo) / span * 1023, 0, 1023).astype(np.uint64)
+        z = np.zeros(len(x), np.uint64)
+        for b in range(10):
+            for a in range(3):
+                z |= ((c[:, a] >> np.uint64(b)) & np.uint64(1)) << np.uint64(3 * b + a)
+        return np.argsort(z, kind="stable")
+
+    out = np.empty((len(p), 3))
+    out[walk(p)] = q[walk(q)][((np.arange(len(p)) + 0.5) * len(q) // len(p)).astype(np.int64)]
+    return out
 
 
 def _capacity(p: np.ndarray, s: np.ndarray, target: np.ndarray, r2: np.ndarray,
@@ -886,19 +909,46 @@ def _apart(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
     another still one;
     a zero distance takes a direction seeded by both page ids (`keys`). After each round
     `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
-    rounds. Pairs come from two grid searches: every point within twice the 90th-percentile
-    radius (or `h`), the bigger ones within twice the largest."""
+    rounds. Pairs come from grid searches: a point within twice the 90th-percentile radius
+    (or `h`) of another (`t` the quantile or `h` / 2); a bigger page ("big", over `t`) out to
+    its own radius plus `t`, in tiers of radius doubling, and among the bigs out to twice the
+    largest. After the first round only the points in a pair that still overlapped are
+    searched from (a pair that did not overlap and whose points did not move cannot now), and
+    every big is searched from, since its partner may be a point that moved."""
     p = np.array(p, float)
     n = len(p)
     if n < 2 or rad.max() <= 0:
         return p
     t = max(float(np.quantile(rad, 0.9)), h / 2)
     big = np.flatnonzero(rad > t)
+    tier = np.ceil(np.log2(rad[big] / t)).astype(int)
+    tiers = [(big[tier == k], float(rad[big[tier == k]].max()) + t + 4e-5) for k in np.unique(tier)]
+    ask = np.arange(n)
+
+    def close(a, b, d):  # the pairs of a search that may overlap (a hair loose; exact test below)
+        need = rad[a] + rad[b]
+        if h:
+            need = np.where(still[a] & still[b] if still is not None else False, need,
+                            np.maximum(need, h))
+        return (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
+
     for _ in range(rounds):
-        a, b, _d = _pairs(p, 2 * t + 4e-5, np.arange(n))
-        if len(big):
-            a2, b2, _d = _pairs(p, 2 * float(rad.max()) + 4e-5, big)
-            a, b = np.concatenate([a, a2]), np.concatenate([b, b2])
+        found = [_pairs(p, 2 * t + 4e-5, ask)]
+        moving = np.zeros(n, bool)
+        moving[ask] = True
+        for mem, hk in tiers:
+            if moving[mem].any():  # a big in `ask`: every page near it
+                found.append(_pairs(p, hk, mem[moving[mem]]))
+            rest = mem[~moving[mem]]
+            if len(rest):  # a big that did not move: the pages in `ask` near it
+                s = np.concatenate([ask, rest])
+                x, y, d = _pairs(p[s], hk, np.arange(len(ask), len(s)))
+                found.append((s[x], s[y], d))
+        if moving[big].any():  # bigs next to bigs, out to twice the largest
+            x, y, d = _pairs(p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]))
+            found.append((big[x], big[y], d))
+        keep_pairs = [(x[m], y[m]) for x, y, d in found for m in [close(x, y, d)]]
+        a, b = (np.concatenate(c) for c in zip(*keep_pairs, strict=True))
         lo, hi = np.divmod(np.unique(np.minimum(a, b) * n + np.maximum(a, b)), n)
         d = p[lo] - p[hi]
         dist = np.linalg.norm(d, axis=1)
@@ -911,6 +961,7 @@ def _apart(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
         if not m.any():
             break
         lo, hi, d, dist, need = lo[m], hi[m], d[m], dist[m], need[m]
+        ask = np.unique(np.concatenate([lo, hi]))
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
         if len(z):
@@ -1967,6 +2018,13 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             q = regions[k][4]
             pt = q[int(_u(f"seed:{ids[r]}", 1)[0] * len(q))] + jitter([r], "seed", 0.5 * GAP)[0]
         settle(k, pt[None], [r])
+    if len(later) >= CROWD_MIN:
+        rows = np.array(sorted(later))
+        for ks in regs.values():
+            rr = rows[np.isin(pl[rows], ks)]
+            if len(rr) >= CROWD_MIN:
+                q = regions[ks[0]][4]
+                settle(ks[0], _level(pos[rr], q) + jitter(rr, "level", 0.5 * spacing(ks[0])), rr)
 
     wide = n >= 65535
     none = 0xFFFFFFFF if wide else 65535
@@ -2060,52 +2118,81 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     def free_keep(k, pts, idx, rr):  # settle; a page snapped back takes the clearest spot near
         out = settle(k, pts, rr[idx])  # (a snap lands on the same spot each time: no way out)
         q = regions[k][4]
-        for t in np.flatnonzero(np.linalg.norm(out - pts, axis=1) > 2e-5).tolist():
-            near = np.argsort(((q - pts[t]) ** 2).sum(1), kind="stable")[:APART_SPOTS]
-            others = np.delete(pos[rr], idx[t], axis=0)
-            clear = (((q[near, None] - others[None]) ** 2).sum(2)).min(1)
-            pos[rr[idx[t]]] = np.round(q[near[int(np.argmax(clear))]], 5)
+        snapped = np.flatnonzero(np.linalg.norm(out - pts, axis=1) > 2e-5).tolist()
+        if not snapped:
+            return pos[rr[idx]]
+        # a column a coordinate: an N x 3 sum over the short axis is several times slower
+        cur, reach = pos[rr], 4 * spacing(k)  # `cur` follows `pos`: each snap moves one page
+        qc, cc = np.ascontiguousarray(q.T), np.ascontiguousarray(cur.T)
+        for t in snapped:
+            d2 = (qc[0] - pts[t, 0]) ** 2  # the sum of squares in the order `.sum(1)` took
+            d2 += (qc[1] - pts[t, 1]) ** 2
+            d2 += (qc[2] - pts[t, 2]) ** 2
+            # the APART_SPOTS nearest samples (a lower index on a tie), without sorting them all
+            cut = np.flatnonzero(d2 <= np.partition(d2, APART_SPOTS - 1)[APART_SPOTS - 1]) \
+                if len(d2) > APART_SPOTS else np.arange(len(d2))
+            c = q[cut[np.argsort(d2[cut], kind="stable")][:APART_SPOTS]]
+            # each one's distance to the nearest other page, from the pages in a box round the
+            # spots: exact where under 0.99 x `reach`, and more than that where not (when two
+            # are, the pages are all measured)
+            lo, hi = c.min(0) - reach, c.max(0) + reach
+            box = (cc[0] >= lo[0]) & (cc[0] <= hi[0]) & (cc[1] >= lo[1]) & (cc[1] <= hi[1]) \
+                & (cc[2] >= lo[2]) & (cc[2] <= hi[2])
+            box[idx[t]] = False
+            clear = ((c[:, None] - cur[box][None]) ** 2).sum(2).min(1, initial=np.inf)
+            far = clear > (0.99 * reach) ** 2
+            if far.sum() > 1:
+                clear = ((c[:, None] - np.delete(cur, idx[t], axis=0)[None]) ** 2).sum(2).min(1)
+            elif far.any():
+                clear = far.astype(float)
+            cur[idx[t]] = cc[:, idx[t]] = pos[rr[idx[t]]] = np.round(c[int(np.argmax(clear))], 5)
         return pos[rr[idx]]
 
     # apart: no two drawn discs overlap at rest, a hub's included; in each region, and on the ring;
     # a new page moves off a placed one, and placed pages move only off each other (a page's
     # importance, so its size, changed)
     rad = _radii(weight, deg, pl)
-    for ks in [*regs.values(), np.flatnonzero(ring).tolist()]:
-        rr = np.flatnonzero(np.isin(pl, ks))
-        if len(rr) < 2:
-            continue
-        was_at = pos[rr].copy()
-        if ring[ks[0]]:
-            _apart(pos[rr], rad[rr], [ids[r] for r in rr],
-                   lambda pts, i, rr=rr: ring_keep(pts, i, rr), ~fresh[rr])
-        else:  # and no new page nearer than ROOM x spacing to another, as `_room` left it
-            _apart(pos[rr], rad[rr], [ids[r] for r in rr],
-                   lambda pts, i, k=ks[0], rr=rr: free_keep(k, pts, i, rr), ~fresh[rr],
-                   ROOM * spacing(ks[0]))
-        moved.update(rr[(pos[rr] != was_at).any(1) & ~fresh[rr]].tolist())
-    # then every two pages as drawn, each lobe TIGHT of the way to its centre: a page at
-    # pos + TIGHT / (1 - TIGHT) x its lobe's centre is where it is drawn, over 1 - TIGHT
-    reg_of, regl = np.full(n, -1), list(regs.values())
-    for j, ks in enumerate(regl):
-        reg_of[np.isin(pl, ks)] = j
-    cer = np.flatnonzero(reg_of >= 0)
-    shift = TIGHT / (1 - TIGHT) * np.round(centre[pl[cer]], 4)
+    # a stored layout the last overlap pass saw with these pages at these sizes, and no new page
+    # and none `room` moved: it stays as that pass left it (at 50k pages a pass of 60 rounds can
+    # leave a few discs touching, and a rebuild would start the 60 again)
+    seen = hashlib.sha256("\n".join(ids).encode() + rad.astype(np.float32).tobytes()).hexdigest()
+    settled = not (full or fresh.any() or moved) and st.get("apart") == seen[:16]
+    if not settled:
+        for ks in [*regs.values(), np.flatnonzero(ring).tolist()]:
+            rr = np.flatnonzero(np.isin(pl, ks))
+            if len(rr) < 2:
+                continue
+            was_at = pos[rr].copy()
+            if ring[ks[0]]:
+                _apart(pos[rr], rad[rr], [ids[r] for r in rr],
+                       lambda pts, i, rr=rr: ring_keep(pts, i, rr), ~fresh[rr])
+            else:  # and no new page nearer than ROOM x spacing to another, as `_room` left it
+                _apart(pos[rr], rad[rr], [ids[r] for r in rr],
+                       lambda pts, i, k=ks[0], rr=rr: free_keep(k, pts, i, rr), ~fresh[rr],
+                       ROOM * spacing(ks[0]))
+            moved.update(rr[(pos[rr] != was_at).any(1) & ~fresh[rr]].tolist())
+        # then every two pages as drawn, each lobe TIGHT of the way to its centre: a page at
+        # pos + TIGHT / (1 - TIGHT) x its lobe's centre is where it is drawn, over 1 - TIGHT
+        reg_of, regl = np.full(n, -1), list(regs.values())
+        for j, ks in enumerate(regl):
+            reg_of[np.isin(pl, ks)] = j
+        cer = np.flatnonzero(reg_of >= 0)
+        shift = TIGHT / (1 - TIGHT) * np.round(centre[pl[cer]], 4)
 
-    def keep_all(pts, idx):
-        rows = cer[idx]
-        pts = pts - shift[idx]
-        for j in np.unique(reg_of[rows]).tolist():
-            m = reg_of[rows] == j
-            rr = np.flatnonzero(reg_of == j)
-            free_keep(regl[j][0], pts[m], np.searchsorted(rr, rows[m]), rr)
-        return pos[rows] + shift[idx]
+        def keep_all(pts, idx):
+            rows = cer[idx]
+            pts = pts - shift[idx]
+            for j in np.unique(reg_of[rows]).tolist():
+                m = reg_of[rows] == j
+                rr = np.flatnonzero(reg_of == j)
+                free_keep(regl[j][0], pts[m], np.searchsorted(rr, rows[m]), rr)
+            return pos[rows] + shift[idx]
 
-    if len(cer) > 1:
-        was_at = pos[cer].copy()
-        _apart(pos[cer] + shift, rad[cer], [ids[r] for r in cer], keep_all, ~fresh[cer])
-        moved.update(cer[(pos[cer] != was_at).any(1) & ~fresh[cer]].tolist())
-    st["room"] = 1
+        if len(cer) > 1:
+            was_at = pos[cer].copy()
+            _apart(pos[cer] + shift, rad[cer], [ids[r] for r in cer], keep_all, ~fresh[cer])
+            moved.update(cer[(pos[cer] != was_at).any(1) & ~fresh[cer]].tolist())
+    st["room"], st["apart"] = 1, seen[:16]
 
     for k, i in enumerate(ids):
         s = st["pages"].get(i)
