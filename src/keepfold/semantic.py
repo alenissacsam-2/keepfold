@@ -1950,8 +1950,15 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
 
 
 def _keyword(index: Index, query: str) -> dict[str, float]:
-    """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1."""
-    return _scaled(index, _terms(query))
+    """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1. The last
+    query's scores are kept per index generation: the anchor (anchor.serve) asks again for the
+    query the search just ranked, and a common word's posting list costs ~70 ms at 10k pages.
+    Callers only read the dict."""
+    slot = index.memo("keyword_last", lambda: [None])
+    hit = slot[0]
+    if hit is None or hit[0] != query:
+        hit = slot[0] = (query, _scaled(index, _terms(query)))
+    return hit[1]
 
 
 def _phonetic(index: Index, query: str) -> dict[str, float]:
