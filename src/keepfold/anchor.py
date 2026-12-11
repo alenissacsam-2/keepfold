@@ -18,8 +18,11 @@ ANCHOR_MIN_SHARED = 2  # the user's line holds this many of the query's words
 ANCHOR_OVERLAP = 0.6   # and this share of what it says is what the claim talks about
 ANCHOR_POOL = 20       # keyword candidates read
 ANCHOR_MAX = 2         # rows added to a served list per call
-ANCHOR_SAYS = " (the user's own words on this question)"
+ANCHOR_SAYS = origin.ANCHOR_SAYS
+SNIPPET = 200  # characters of the user's line an added row carries (find shows it)
 
+# pages Keepfold writes itself, whatever their origin tag says: a session log is no statement
+MACHINE = ("browse", "session", "rollup")
 _ME = "**Me:** "
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
@@ -76,7 +79,7 @@ def own_line(note: dict, tag: str, words: set[str],
     """The eligible line of `note` (the user's own, see the module note) with the most of
     `words`, the first on a tie; None when the page is not the user's own or holds no line.
     `ai_lines(id)`: the ineligible claim ids and 20-character line starts of a me/ page."""
-    if note["kind"] == "browse":
+    if note["kind"] in MACHINE:
         return None
     if tag == origin.CHAT:
         lines = _chat_lines(note, words)
@@ -151,6 +154,7 @@ def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: 
             summary = n["fields"].get("summary")
             row = {"id": best, "kind": n["kind"], "title": n["title"],
                    "summary": " ".join(str(summary).split()) if summary else "",
+                   "snippet": " ".join(lines[best].split())[:SNIPPET],  # find shows the words
                    **({"score": claim["score"]} if "score" in claim else {}), "match": "anchor"}
             added += 1
         out.insert(ci, {**row, "anchor_for": cid})

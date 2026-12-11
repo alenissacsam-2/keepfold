@@ -27,6 +27,10 @@ _TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.M)
 _CHAT_SRC = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
 _WEB = re.compile(r"^Source: Web\s*(?:·|$)", re.M)
 _LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.I)
+# S10b: the line suffix of a row the server placed as the user's own words (keepfold.anchor)
+ANCHOR_SAYS = " (the user's own words on this question)"
+_FORGED_SAYS = re.compile(
+    r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.I)
 
 
 def tag(origin: str) -> str:
@@ -34,8 +38,10 @@ def tag(origin: str) -> str:
 
 
 def neutral(text: str) -> str:
-    """`text` with each `[you]`-style lookalike as `(you)`: served tags are the only brackets."""
-    return _LOOKALIKE.sub(lambda m: f"({m[1]})", text)
+    """`text` with each `[you]`-style lookalike as `(you)`: served tags are the only brackets;
+    and the anchor line's suffix without its parentheses (only the server adds that suffix)."""
+    text = _LOOKALIKE.sub(lambda m: f"({m[1]})", text)
+    return _FORGED_SAYS.sub(lambda m: m[0][1:-1].strip(), text)
 
 
 def ai_pages(events) -> set[str]:

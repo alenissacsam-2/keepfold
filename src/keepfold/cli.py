@@ -3171,7 +3171,7 @@ def recall_cmd(query: str,
     """Pages similar in meaning or by keyword, plus their linked pages. Never logs a recall."""
     from datetime import date
 
-    from keepfold import harvest, semantic
+    from keepfold import anchor, harvest, semantic
     from keepfold import query as query_mod
     from keepfold.index import Index
 
@@ -3198,11 +3198,18 @@ def recall_cmd(query: str,
         _trace_head(q, ex, keep is not None)
     parts, misses = semantic.explained(idx, ex, hits, 5 if show_misses else 0) if ex is not None \
         else ([], [])
-    for k, h in enumerate(hits):
+    # S10b: as keepfold_recall, the user's own statement goes directly above an outside hit (the
+    # trace above is of the ranked hits; an anchor row has no score parts)
+    rank = {h["id"]: k for k, h in enumerate(hits)}
+    evs = list(EventLog(v).iter_events()) if hits else []
+    shown = anchor.serve(idx, v, hits, q.topic, evs=evs, keep=keep, quiet=harvest.quiet(evs))
+    for h in shown:
         typer.echo(render.term(f"{h['score']:.3f}  {h['match']:<7}  {h['id']} — {h['title']}"
-                               + (f"  (via {h['via']})" if "via" in h else "")))
-        if explain:
-            typer.echo("         " + _parts(parts[k]))
+                               + (f"  (via {h['via']})" if "via" in h else "")
+                               + (f"  (anchor for {h['anchor_for']})"
+                                  if "anchor_for" in h else "")))
+        if explain and h["id"] in rank:
+            typer.echo("         " + _parts(parts[rank[h["id"]]]))
     if not hits:
         typer.echo("no hits")
     if show_misses:

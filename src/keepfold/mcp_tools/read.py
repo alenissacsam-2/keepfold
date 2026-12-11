@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import (
     access,
+    anchor,
     cascade,
     chats,
     claims,
@@ -500,16 +501,17 @@ class ReadTools:
         outside = session_mod.exposed_pages(evs) if hits else set()
         asks = self._cascade(evs) if hits and not check else {}
         og = self._origin(evs) if hits else None
+        ranked = hits  # S10b: the weak verdict reads the ranked list, not the anchors
         if hits and not check:  # a chat hit whose matched words sit in a pasted web quote is `web`
-            page_og, words = og, semantic._words(q.topic if q else query)
-
-            def og(i: str) -> str:
-                t = page_og(i)
-                return origin.WEB if t == origin.CHAT and origin.web_paste(
-                    self.index._notes[i]["body"], words, lambda x: set(
-                        semantic.WORD_RE.findall(semantic.normalize_for_search(x.lower())))) else t
+            og = origin.for_query(og, self.index._notes, semantic._words(q.topic if q else query),
+                                  anchor.tokens)
+            # S10b: the user's own statement on the question goes directly above an outside hit
+            hits = anchor.serve(self.index, self.vault, hits, q.topic if q else query, evs=evs,
+                                og=og, keep=keep, quiet=self._quiet(), outside=outside,
+                                ai_lines=self._ai_lines)
         lines = "\n".join(f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
                           + origin.tag(og(h["id"]))
+                          + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
                           + (" (from outside text)" if h["id"] in outside else "")
                           + (" (outside the dates asked)" if h.get("outside") else "")
                           + cascade.line(asks.get(h["id"]))
@@ -518,8 +520,8 @@ class ReadTools:
                           for h in hits)
         # R71 (Q2): the shared index scores with every page's statistics, so a client with a
         # withhold set gets the rank order only: a number could probe the pages it may not see
-        keys = ("id", "kind", "match", "via", "outside") if self.index._withheld else \
-            ("id", "kind", "score", "match", "via", "outside")
+        keys = ("id", "kind", "match", "via", "outside", "anchor_for") if self.index._withheld \
+            else ("id", "kind", "score", "match", "via", "outside", "anchor_for")
         out = {"hits": [{**{k: h[k] for k in keys if k in h}, "origin": og(h["id"]),
                          **({"ask": asks[h["id"]][0]} if h["id"] in asks else {})}
                         for h in hits],
@@ -542,12 +544,12 @@ class ReadTools:
         words = q.topic if q else query
         embed = semantic.embedder_at(self.vault.root)
         # a sort or a range listing ("dated") answers by the filter, not by the words
-        listed = bool(q and q.sort) or any(h["match"] == "dated" for h in hits)
-        gap = "" if check or listed else semantic.weak_word(self.index, words, hits, embed)
+        listed = bool(q and q.sort) or any(h["match"] == "dated" for h in ranked)
+        gap = "" if check or listed else semantic.weak_word(self.index, words, ranked, embed)
         weak = bool(gap)
         if embed is not None and semantic.cosine_counts(words, embed):
-            weak = weak or bool(hits) and not notice and all(
-                h["match"] not in ("similar", "dated") for h in hits)
+            weak = weak or bool(ranked) and not notice and all(
+                h["match"] not in ("similar", "dated") for h in ranked)
         if hits and not weak:
             out["next"] = self._next("Call keepfold_read on an id for details (with a hit's at= "
                                      "to read around its passage); cite pages as [[id]].")
@@ -670,6 +672,12 @@ class ReadTools:
         got = excerpt.of(drop(n["body"]) if drop else n["body"],
                          f"{h['title']} {h['summary'] or ''}")
         return f' · "{got[0]}" {origin.tag(origin.AI if got[1] else og(h["id"]))}' if got else ""
+
+    def _ai_lines(self, id: str) -> set[str]:
+        """S10b: a me/ page's lines that are no anchor: the AI app's claims and the held lines
+        (`_unheld`), as claim ids and 20-character line starts; empty for any other page."""
+        drop = self._unheld(id)
+        return anchor.held_lines(self.index._notes[id]["body"], drop) if drop else set()
 
     def _unheld(self, id: str):
         """R5a, R5d: for a me/ page, a body filter that drops the lines every serving path holds
