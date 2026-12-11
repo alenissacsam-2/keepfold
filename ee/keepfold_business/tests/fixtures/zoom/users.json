@@ -1,0 +1,6 @@
+{"next_page_token": "", "page_size": 300, "users": [
+ {"id": "zu-host", "email": "Host.One@Firm.Test", "type": 2, "status": "active"},
+ {"id": "zu-other", "email": "two@firm.test", "type": 2, "status": "active"},
+ {"id": "zu-pending", "email": "pending@firm.test", "type": 1, "status": "pending"},
+ {"id": "zu-gone", "email": "gone@firm.test", "type": 1, "status": "inactive"}
+]}

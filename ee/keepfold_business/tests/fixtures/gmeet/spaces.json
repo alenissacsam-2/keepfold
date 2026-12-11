@@ -1,0 +1,4 @@
+{"spaces/spaceAAA": {"name": "spaces/spaceAAA", "meetingCode": "abc-defg-hij", "meetingUri": "https://meet.google.com/abc-defg-hij"},
+ "spaces/spaceBBB": {"name": "spaces/spaceBBB", "meetingCode": "bbb-bbbb-bbb", "meetingUri": "https://meet.google.com/bbb-bbbb-bbb"},
+ "spaces/spaceDDD": {"name": "spaces/spaceDDD", "meetingCode": "ddd-dddd-ddd", "meetingUri": "https://meet.google.com/ddd-dddd-ddd"},
+ "spaces/spaceEEE": {"name": "spaces/spaceEEE", "meetingCode": "eee-eeee-eee", "meetingUri": "https://meet.google.com/eee-eeee-eee"}}

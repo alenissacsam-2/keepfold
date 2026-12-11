@@ -299,6 +299,7 @@ KIND_MODULES = (  # imported on first need; each module calls `register`
     "conn_outlook",
     "conn_gmail",
     "conn_hubspot",
+    "conn_zoom", "conn_gmeet",
 )
 
 

@@ -1,0 +1,20 @@
+{"doc-t-a1": [
+  {"id": "p1", "type": "user", "emailAddress": "a@firm.test", "role": "owner"},
+  {"id": "p2", "type": "user", "emailAddress": "b@firm.test", "role": "reader"},
+  {"id": "p3", "type": "group", "emailAddress": "eng@firm.test", "role": "reader"},
+  {"id": "p4", "type": "anyone", "role": "reader", "allowFileDiscovery": false},
+  {"id": "p5", "type": "user", "emailAddress": "outsider@gmail.com", "role": "reader"}],
+ "doc-n-a1": [
+  {"id": "p6", "type": "user", "emailAddress": "a@firm.test", "role": "owner"},
+  {"id": "p7", "type": "domain", "domain": "firm.test", "role": "reader", "allowFileDiscovery": true}],
+ "doc-t-a2": [{"id": "p8", "type": "user", "emailAddress": "a@firm.test", "role": "owner"}],
+ "doc-t-a3": [{"id": "p9", "type": "user", "emailAddress": "a@firm.test", "role": "owner"}],
+ "doc-t-shared": [
+  {"id": "p10", "type": "user", "emailAddress": "d@firm.test", "role": "owner"},
+  {"id": "p11", "type": "user", "emailAddress": "a@firm.test", "role": "reader"}],
+ "doc-t-d1": [
+  {"id": "p12", "type": "user", "emailAddress": "d@firm.test", "role": "owner"},
+  {"id": "p13", "type": "anyone", "role": "reader", "allowFileDiscovery": true}],
+ "doc-n-d1": [{"id": "p14", "type": "user", "emailAddress": "d@firm.test", "role": "owner"}],
+ "doc-pdf": [{"id": "p15", "type": "user", "emailAddress": "a@firm.test", "role": "owner"}],
+ "doc-trash": [{"id": "p16", "type": "user", "emailAddress": "a@firm.test", "role": "owner"}]}

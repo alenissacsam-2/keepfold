@@ -1,0 +1,10 @@
+{"conferenceRecords": [
+ {"name": "conferenceRecords/rec-a1", "startTime": "2026-12-09T09:00:00.000Z", "endTime": "2026-12-09T10:00:00.000Z", "expireTime": "2027-01-08T10:00:00Z", "space": "spaces/spaceAAA"},
+ {"name": "conferenceRecords/rec-a2", "startTime": "2026-12-10T09:00:00.000Z", "endTime": "2026-12-10T10:00:00.000Z", "expireTime": "2027-01-09T10:00:00Z", "space": "spaces/spaceBBB"},
+ {"name": "conferenceRecords/rec-a3", "startTime": "2026-12-08T09:00:00.000Z", "endTime": "2026-12-08T10:00:00.000Z", "expireTime": "2027-01-07T10:00:00Z", "space": "spaces/spaceCCC"},
+ {"name": "conferenceRecords/rec-a4", "startTime": "2026-12-07T09:00:00.000Z", "endTime": "2026-12-07T10:00:00.000Z", "expireTime": "2027-01-06T10:00:00Z", "space": "spaces/spaceDDD"},
+ {"name": "conferenceRecords/rec-d1", "startTime": "2026-12-06T09:00:00.000Z", "endTime": "2026-12-06T10:00:00.000Z", "expireTime": "2027-01-05T10:00:00Z", "space": "spaces/spaceEEE"},
+ {"name": "conferenceRecords/rec-a5", "startTime": "2026-12-05T09:00:00.000Z", "endTime": "2026-12-05T10:00:00.000Z", "expireTime": "2027-01-04T10:00:00Z", "space": "spaces/spaceFFF"},
+ {"name": "conferenceRecords/rec-a6", "startTime": "2026-12-04T09:00:00.000Z", "endTime": "2026-12-04T10:00:00.000Z", "expireTime": "2027-01-03T10:00:00Z", "space": "spaces/spaceGGG"},
+ {"name": "conferenceRecords/rec-old", "startTime": "2025-01-01T09:00:00.000Z", "endTime": "2025-01-01T10:00:00.000Z", "expireTime": "2025-01-31T10:00:00Z", "space": "spaces/spaceHHH"}
+]}
