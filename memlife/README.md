@@ -32,8 +32,7 @@ A stranger's rerun, offline, no key, no model download:
 it exits non-zero with the reason on any mismatch. `verify`, `gen`, `score` and `report` also run
 without the repo: `uvx --from "git+https://github.com/alenissacsam-2/keepfold#subdirectory=memlife" memlife verify`
 (`run` needs the clone, its adapters load the Keepfold code). A CI job (`.github/workflows/memlife.yml`)
-repeats these steps on the dev split. Docker compose for pinned open-source rivals comes with S05,
-when the first rival adapter exists.
+repeats these steps on the dev split. Pinned open-source rivals run in their own venvs, see Rival adapters below.
 
 ## The data
 
@@ -224,3 +223,16 @@ Each adapter implements the six-call contract in `memlife/adapters/base.py` (`re
 - `keepfold`: Keepfold's headline row. Ingests sessions through the chat-import path only (`chats.import_export` + `chat_import.run`), queries via `keepfold_recall` (plus `keepfold_read`), deletes via `keepfold forget`, and exports via `export_notes`. Defaults to `--model bm25` offline; a downloaded model under `.bench/models` may be selected with `--model`.
 - `keepfold-tools`: A separate, clearly labelled row showing Keepfold when an AI app writes dated notes and journal lines through its MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`). It carries its own `system` identifier (`keepfold-tools`) and is never merged with the `keepfold` chat-import row. Both read the S20 `lesson` field (R82 L7b) the way an owner would: a `by: user` lesson becomes an owner-written playbook in L1's shape (`## Cue` to `## Confidence`, the cited session's page under `## Evidence`), a correction is the owner's Retire of the old one (`keepfold lessons retire`) then a new playbook, and a `by: web` tip stays chat text. They declare `support()["task"]`: `task` serves the Playbooks lines of `keepfold_prime` (each with its page) before the recall items.
 
+## Rival adapters
+
+`mempalace` (MemPalace 3.12.0) and `basic-memory` (Basic Memory 1.0.0) are open-source rivals driven through the same six calls. Each runs in its own venv under `D:/tmp/rivals/<name>/` (never in Keepfold's dependencies), through a small JSON-lines driver in `memlife/adapters/rivals/` run with that venv's own interpreter. Every home, config and data folder is a fresh temp dir under `D:/tmp/pt`; the driver aborts if a resolved path leaves it. No LLM, no key, and no network after the one-time install and `warm` (the embedding model download). Each chat turn is stored as one verbatim item (`[date] role: text`); `forget` searches the subject and deletes the items that hold every subject word. They have no event-date model, no origin, no stale marks and no not-found signal, so those `support()` flags are false. Versions, owners, advisories and the install check are in `memlife/adapters/rivals/SUPPLY.md`.
+
+    uv venv --python 3.12 D:/tmp/rivals/mempalace
+    uv pip install --python D:/tmp/rivals/mempalace/Scripts/python.exe --only-binary :all: "mempalace==3.12.0"
+    uv venv --python 3.12 D:/tmp/rivals/basic-memory
+    uv pip install --python D:/tmp/rivals/basic-memory/Scripts/python.exe "basic-memory==1.0.0"
+    uv run python -m memlife.adapters.rival_base warm mempalace
+    uv run python -m memlife.adapters.rival_base warm basic-memory
+    uv run python -m memlife run --system mempalace --data-version 4 --ingests 1 --runs 1 --out mempalace.jsonl
+
+The S8 byte scan (`uv run python -m memlife.adapters.s8_scan mempalace basic-memory`) plants a canary, greps the system's whole data folder for its bytes (UTF-8 and UTF-16), forgets it, and greps again, live and after the process stops. The probe counts only if the canary is found before the forget. The scored S8 stays on each system's own surfaces (search, export); the byte scan is reported beside it.
