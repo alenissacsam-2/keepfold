@@ -2946,6 +2946,8 @@ _DOWNLOAD_ERRORS = (  # (words in the error, in lower case; the plain sentence),
 def _download_error(e: BaseException, seen: list[str]) -> str:
     """One plain sentence for a failed model download. fastembed swallows the network error and
     raises a bare ValueError, so `seen` (its logged errors) is read along with the chain."""
+    if isinstance(e, VaultError) and e.code == "model_mismatch":
+        return str(e)  # G11: already a plain sentence
     if isinstance(e, OSError) and (e.errno == 28 or getattr(e, "winerror", None) == 112):
         return _DOWNLOAD_ERRORS[0][1]
     parts, x = [*seen], e
@@ -3051,9 +3053,10 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         if p == semantic.DEFAULT:
             (d / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back once this run finishes
             typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
+            semantic.prefetch(p)  # the pinned revision first (G11)
             embed = (semantic.load_embedder(download=True) if semantic.chosen() == p
                      else semantic.embedder_for(p, download=True))  # --preset fast, meaning chosen
-            (d / doctor_mod.MODEL_READY).write_text("downloaded\n", encoding="utf-8")
+            semantic.seal(p)
         else:
             s = semantic.PRESETS[p]
             typer.echo(f"model {s['model']} ({p}, {s['size']}): licence {s['licence']} "
@@ -3062,8 +3065,9 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
                                                   else ""))
             (d / semantic.marker(p)).unlink(missing_ok=True)
             typer.echo(f"downloading if missing into {d} ...")
+            semantic.prefetch(p)
             embed = semantic.embedder_for(p, download=True)
-            (d / semantic.marker(p)).write_text("downloaded\n", encoding="utf-8")
+            semantic.seal(p)
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
         sentence = _download_error(e, seen)
         try:

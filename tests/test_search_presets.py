@@ -58,6 +58,8 @@ def fake_models(monkeypatch):
     monkeypatch.setattr(semantic, "_text_embedding", lambda download=False, threads=None:
                         Model("fast", download))
     monkeypatch.setattr(semantic, "load_embedder", REAL_LOAD)
+    monkeypatch.setattr(semantic, "prefetch", lambda preset: None)  # G11: no network, no files
+    monkeypatch.setattr(semantic, "verify", lambda preset: None)
     semantic.models_dir().mkdir(parents=True)
     return Model
 
