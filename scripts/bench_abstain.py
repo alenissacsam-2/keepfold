@@ -343,15 +343,16 @@ def append(path: Path, rows: list[dict]) -> None:
         f.flush()
 
 
-def done_keys(path: Path) -> set[tuple[str, str]]:
-    """The (id, mode) pairs in `path`; a half-written last line is ignored."""
-    out: set[tuple[str, str]] = set()
-    if path.is_file():
+def done_keys(out: Path) -> set[tuple[str, str]]:
+    """The (id, mode) pairs written to `out` or to a sibling shard file (lme-1of3.jsonl for
+    lme.jsonl); a half-written last line is ignored."""
+    seen: set[tuple[str, str]] = set()
+    for path in sorted(out.parent.glob(re.split(r"[.-]", out.name)[0] + "*.jsonl")):
         for line in path.read_text("utf-8").splitlines():
             with contextlib.suppress(ValueError, KeyError):
                 r = json.loads(line)
-                out.add((r["id"], r["mode"]))
-    return out
+                seen.add((r["id"], r["mode"]))
+    return seen
 
 
 def lme_items(q: dict, probes: bool) -> list[dict]:
@@ -432,6 +433,9 @@ def main() -> None:
                     help="the read-only cache holding the bge-small and cross-encoder folders")
     ap.add_argument("--limit", type=int, default=0,
                     help="LongMemEval: the first N questions; LoCoMo: N per conversation")
+    ap.add_argument("--shard", default="1/1", metavar="K/N",
+                    help="LongMemEval: the questions whose position is K-1 modulo N, written to "
+                    "lme-KofN.jsonl (a resume reads every lme*.jsonl)")
     ap.add_argument("--no-ce", action="store_true", help="skip tier 2")
     ap.add_argument("--llm", metavar="MODEL", help="tier 3: an Ollama 2B tag (not run by S08 T1)")
     a = ap.parse_args()
@@ -451,7 +455,10 @@ def main() -> None:
         t0 = time.perf_counter()
         if "lme" in runs:
             qs = json.loads(a.lme.read_text("utf-8"))
-            run_lme(qs[:a.limit] if a.limit else qs, models, ce, runner, a.out / "lme.jsonl",
+            k, n = (int(x) for x in a.shard.split("/"))
+            mine = (qs[:a.limit] if a.limit else qs)[k - 1::n]
+            run_lme(mine, models, ce, runner,
+                    a.out / ("lme.jsonl" if n == 1 else f"lme-{k}of{n}.jsonl"),
                     Path(tmp) / "lme", probe_ids(qs))
         if "locomo" in runs:
             run_locomo(json.loads(a.locomo.read_text("utf-8")), models, ce, runner,
