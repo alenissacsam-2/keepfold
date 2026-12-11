@@ -102,7 +102,8 @@ class Tier:
         want = min(len(index), max(CHUNKS_PER_PAGE * k, 64))
         q = np.ascontiguousarray(q, np.float32)
         while True:
-            found = index.search(q, want).keys
+            # HNSW misses nodes even at want == len(index) (~10% of multithreaded builds of 60 rows)
+            found = index.search(q, want, exact=want >= len(index)).keys
             try:
                 ids = list(dict.fromkeys(mx.ids_for(int(r))[0] for r in found))
             except LookupError as e:  # the matrix changed under the index: exact instead
