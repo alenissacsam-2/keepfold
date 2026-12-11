@@ -74,3 +74,15 @@ def test_read_text_retries_a_sharing_violation(tmp_path, monkeypatch):
     fails = atomic.REPLACE_TRIES
     assert atomic.read_text(path) == ""  # held past every try: the ring's reader sees no rows
     assert len(calls) == atomic.REPLACE_TRIES
+
+
+def test_locked_file_error_names_the_file_and_the_usual_holders(tmp_path, monkeypatch):
+    path = tmp_path / "notes.md"
+    monkeypatch.setattr(atomic.os, "replace", lambda s, d: (_ for _ in ()).throw(
+        PermissionError(13, "in use")))
+    monkeypatch.setattr(atomic.time, "sleep", lambda s: None)
+    with pytest.raises(PermissionError) as e:  # still the type callers catch
+        atomic.replace(path, "new")
+    text = str(e.value)
+    assert "notes.md" in text and "antivirus" in text and "OneDrive" in text
+    assert "another Keepfold window" in text and "try again" in text

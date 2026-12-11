@@ -775,3 +775,18 @@ def test_note_parses_share_one_yaml_per_thread_and_read_the_same(monkeypatch):
     assert len(made) == 3
     monkeypatch.setattr(vault_mod, "_yaml", fresh)
     assert [vault_mod._dump_fm(d, "\n") for d in got] == want
+
+
+def test_busy_vault_message_names_the_holder_or_the_lock_file(v):
+    other = Vault(v.root)
+    with v.lock():
+        with pytest.raises(VaultError) as e:
+            with other.lock(timeout=0.2):
+                pass
+        text = str(e.value)
+        assert f"process {os.getpid()}" in text and "started" in text and "try again" in text
+        (v.root / ".keepfold" / "lock").write_text("junk", encoding="utf-8")
+        with pytest.raises(VaultError) as e:
+            with other.lock(timeout=0.2):
+                pass
+        assert ".keepfold" in str(e.value) and "lock" in str(e.value)

@@ -103,3 +103,13 @@ def log_safe(e: BaseException) -> str:
         tb = tb.tb_next
     where = f" ({tb.tb_frame.f_code.co_filename}:{tb.tb_lineno})" if tb else ""
     return _tilde(mask(f"{type(e).__name__}: {str(e)[:500]}{where}"))
+
+
+def log_where(e: BaseException) -> str:
+    """`log_safe` without the message: the type and the file:line that raised it. For background
+    passes, whose messages can quote a note or a page (the G21 gate keeps those out of logs)."""
+    tb = e.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    where = f" ({tb.tb_frame.f_code.co_filename}:{tb.tb_lineno})" if tb else ""
+    return _tilde(f"{type(e).__name__}{where}")

@@ -389,3 +389,13 @@ def test_every_thread_src_starts_is_on_the_allow_list():
     assert found - THREADS.keys() == set(), "a new thread: add it with its reason"
     assert THREADS.keys() - found == set(), "a thread is gone: drop it from the list"
     assert all(why.strip() and "\n" not in why for why in THREADS.values())
+
+
+def test_a_background_failure_logs_type_and_file_line_never_the_message():
+    from keepfold.secret_rules import log_where
+    try:
+        raise RuntimeError(SECRET)
+    except RuntimeError as e:
+        line = log_where(e)
+    assert line.startswith("RuntimeError (") and "test_pass_failures.py:" in line
+    assert SECRET not in line

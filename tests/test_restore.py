@@ -5,6 +5,7 @@ Keepfold is refused, and a non-empty DEST is never written."""
 import json
 import shutil
 import stat
+import time
 import zipfile
 from pathlib import Path
 
@@ -121,3 +122,24 @@ def test_restore_refuses_a_total_too_large_and_a_non_empty_dest(tmp_path, home, 
     assert r.exit_code == 1 and "not an empty folder" in r.output and "Traceback" not in r.output
     with pytest.raises(VaultError, match="cannot be read as a zip"):
         backup.restore(full / "keep.md", tmp_path / "out2")
+
+
+def test_restore_latest_picks_the_newest_of_a_reason(tmp_path, home):
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    first = backup.backup(root, reason="update")
+    time.sleep(1.1)  # the zip name has a second's resolution
+    newest = backup.backup(root, reason="manual")
+    r = CliRunner().invoke(app, ["restore", "--latest", str(tmp_path / "d0"), "--vault", str(root),
+                                 str(tmp_path / "d1")])
+    assert r.exit_code != 0  # a path with --latest is a usage error, not a guess
+    r = CliRunner().invoke(app, ["restore", "--latest", "update", "--vault", str(root)])
+    assert r.exit_code == 0, r.output
+    assert first.name in r.output and newest.name not in r.output and "Restored to" in r.output
+    for d in tmp_path.glob("vault-restored-*"):  # the default folder is named by the minute
+        shutil.rmtree(d)
+    r = CliRunner().invoke(app, ["restore", "--latest", "--vault", str(root)])  # any reason
+    assert r.exit_code == 0, r.output
+    assert newest.name in r.output
+    r = CliRunner().invoke(app, ["restore", "--latest", "migrate", "--vault", str(root)])
+    assert r.exit_code != 0 and "No migrate backup" in r.output

@@ -23,6 +23,7 @@ from keepfold.app.routes._common import (
     _domains,
     skill_url,
 )
+from keepfold.secret_rules import log_where
 
 BUSINESS_CHOICES = ("solo", "server", "joined")  # app.business_choice: the screen's last action
 
@@ -438,7 +439,7 @@ class SetupRoutes:
         try:  # the rules files' pinned core follows the switch at once
             targets.refresh_rules(self.entry())
         except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
-            print(f"keepfold app: rules block refresh failed ({type(e).__name__})",
+            print(f"keepfold app: rules block refresh failed: {log_where(e)}",
                   file=sys.stderr)
         return {"ok": True}
 

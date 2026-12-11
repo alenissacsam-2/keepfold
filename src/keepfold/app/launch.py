@@ -17,10 +17,12 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import webbrowser
 from pathlib import Path
 
-LOG_MAX = 1_000_000  # bytes; a bigger log starts over
+LOG_MAX = 1_000_000  # bytes; a bigger log moves to <name>.1 (one old log is kept)
 APP_EXE = "Keepfold.exe"  # installer/app_exe.py NAME
 
 
@@ -38,13 +40,53 @@ def _tty() -> bool:  # tests replace this
     return sys.stderr is not None and sys.stderr.isatty()
 
 
+class _Log:
+    """The log file as sys.stdout and sys.stderr: each write has secret-looking text masked, and a
+    file past LOG_MAX moves to <name>.1 (replacing the old one) while the app runs. shortcut: a
+    secret split over two writes is not seen; stderr prints whole lines."""
+
+    def __init__(self, path: Path) -> None:
+        self.path, self.lock = path, threading.Lock()
+        self._open()
+
+    def _open(self) -> None:
+        if self.path.is_file() and self.path.stat().st_size > LOG_MAX:
+            os.replace(self.path, self.path.with_name(self.path.name + ".1"))
+        self.f = open(self.path, "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+        self.size = self.f.tell()
+
+    def write(self, s: str) -> int:
+        from keepfold.secret_rules import mask
+        with self.lock:
+            if self.size > LOG_MAX:
+                self.f.close()
+                self._open()
+            self.f.write(mask(s))
+            self.size += len(s)
+        return len(s)
+
+    def flush(self) -> None:
+        with self.lock:
+            self.f.flush()
+
+    def close(self) -> None:
+        self.f.close()
+
+    def isatty(self) -> bool:
+        return False
+
+
+def stamp(s: str) -> str:
+    """`s` led by the local time to the second, for a log line."""
+    return f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {s}"
+
+
 def _log_to(name: str) -> Path:
     log = Path.home() / ".keepfold" / "logs" / name
     # off Windows a dock or app-menu start has streams, but nobody reads them
     if sys.stdout is None or sys.stderr is None or (sys.platform != "win32" and not _tty()):
         log.parent.mkdir(parents=True, exist_ok=True)
-        big = log.is_file() and log.stat().st_size > LOG_MAX
-        sys.stdout = sys.stderr = open(log, "w" if big else "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stderr = _Log(log)
     return log
 
 
@@ -119,7 +161,8 @@ def main() -> None:
         os.environ["PATH"] = here + os.pathsep + os.environ.get("PATH", "")
         from keepfold.app import desktop
         # the log keeps the address, never the key (?t=): the page holds it, the log may be shared
-        desktop.run(taint._vault_root(), hidden=hidden, echo=lambda s: print(_KEY.sub("", s)),
+        desktop.run(taint._vault_root(), hidden=hidden,
+                    echo=lambda s: print(stamp(_KEY.sub("", s))),
                     smoke="--smoke" in sys.argv[1:])  # hidden: release-apps.yml's GUI check
     except Exception:  # noqa: BLE001  (a double-click must never fail silently)
         from keepfold.secret_rules import log_exc  # here: a crash while importing still logs

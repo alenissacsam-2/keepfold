@@ -2461,17 +2461,37 @@ def backup_shred(before: Annotated[str, typer.Option(
 
 @app.command()
 @_errors
-def restore(zip_path: Annotated[Path, typer.Argument(metavar="ZIP", help=(
-                "A backup: a zip, or an encrypted .zip.age."))],
+def restore(zip_path: Annotated[Path | None, typer.Argument(metavar="ZIP", help=(
+                "A backup: a zip, or an encrypted .zip.age. Not with --latest."))] = None,
             dest: Annotated[Path | None, typer.Argument(help=(
                 "A new or empty folder; default <vault>-restored-<time> beside the vault."))]
             = None,
+            latest: Annotated[bool, typer.Option(
+                "--latest", help=("Use this vault's newest backup instead of a path; write "
+                                  "`--latest update` or `--latest migrate` for the newest of "
+                                  "that kind."))] = False,
             passphrase_stdin: PassStdin = False,
             vault: VaultOpt = None) -> None:
     """Unpack a backup into a new or empty folder, never over a vault; the restored vault
     gets its own vault id, and what you forgot in the vault it is restored beside stays
     forgotten. An encrypted backup opens with this computer's recovery key; on another computer
-    it asks for the passphrase or the written recovery key."""
+    it asks for the passphrase or the written recovery key. `--latest [update|migrate]` picks
+    the newest backup of this vault, so rolling back after an update needs no path."""
+    if latest:  # typer has no optional option value: the word after --latest lands in ZIP
+        reason = str(zip_path) if str(zip_path) in ("update", "migrate") else None
+        if zip_path is not None and reason is None:
+            raise VaultError("invalid_argument", "Give either a backup path or --latest, not "
+                             "both. With --latest the restore folder is chosen for you.")
+        found = backup_mod.zips(backup_mod.folder(_vault(vault).root), reason)
+        if not found:
+            raise VaultError("invalid_argument", f"No {reason + ' ' if reason else ''}backup of "
+                             f"this vault was found in {backup_mod.folder(_vault(vault).root)}. "
+                             "Make one with `keepfold backup`, or give the path of a backup.")
+        zip_path = found[-1]
+        when = datetime.fromtimestamp(zip_path.stat().st_mtime)
+        typer.echo(f"Restoring from {zip_path.name} (made {when:%Y-%m-%d %H:%M}).")
+    elif zip_path is None:
+        raise VaultError("invalid_argument", "Give the backup to restore, or use --latest.")
     if dest is None:
         root = _vault(vault).root
         dest = root.parent / f"{root.name}-restored-{datetime.now():%Y%m%d-%H%M}"
