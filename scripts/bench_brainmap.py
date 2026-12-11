@@ -4,7 +4,7 @@ written), vectors go through a fake-model vector store in a temp vault. No priva
 network, no model.
 
     uv run python scripts/bench_brainmap.py --pages 10000 --dump out.json
-    uv run python scripts/bench_brainmap.py --pages 50000 --out D:/Dev/K-Graph/.bench/results/r58t6
+    uv run python scripts/bench_brainmap.py --pages 50000 --out .bench/results/r58t6
 
 Modes (all in one run): `full` (the first build, relayout), `again` (nothing changed, same memo),
 `edit` (one page's vector changed, same memo), `restart` (one more page changed after the memo

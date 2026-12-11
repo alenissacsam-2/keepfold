@@ -43,6 +43,9 @@ ALLOWED = {
     "redteam.py": "P2's made-up chat export in the red team's own temp folder, not a vault file",
     "semantic.py": "the meaning preset's tokenizer_config.json in ~/.keepfold/models (adds the "
                    "model_max_length fastembed needs), not the vault",
+    "ann_usearch.py": "the approximate-search index (.usearch) and its stamp file under "
+                      ".keepfold/vectors: a disposable cache rebuilt from vectors.db, written "
+                      "as a temp file + os.replace, never a Markdown or JSONL file",
     "vecmap.py": "the vector cache's float32 files under .keepfold/vectors, a disposable cache "
                  "written inside vectors.db's transactions like the store itself, never a "
                  "Markdown or JSONL file",
