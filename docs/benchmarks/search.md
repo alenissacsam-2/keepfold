@@ -114,6 +114,30 @@ On this page's benchmark the default search (`chats=false`) did not change on an
 
 LongMemEval's own scoring (`scripts/lme_official.py`, which applies its metric code to the same run) leaves out 81 questions: the 30 with no answer and 51 whose answer is marked only in an assistant turn, which the import leaves out. On the 419 it scores, `keepfold_recall`'s recall_any@10 is 0.962 with keyword only and 0.959 with Fast, and search alone's is 0.964 and 0.921. The run file is `longmemeval-20261209-222621`.
 
+## Embedder cold start (11 Dec 2026)
+
+The first search in a new process waits for Fast's model to load. Before, `semantic` loaded it through `fastembed.TextEmbedding`, and importing fastembed alone took 3.4-3.9 s on the test box (it imports huggingface_hub, httpx, requests, tqdm and rich to fetch models, which a load from the pinned folder does not do). Now the Fast preset loads with `semantic._Light`: onnxruntime and tokenizers on the files `keepfold model download` already hashed (G11). An older download without the pin, a `download=True` call and Best for meaning still use fastembed.
+
+Method (`scripts/bench_cold.py`): each run is a new Python process that imports `keepfold.semantic`, loads Fast with `semantic.embedder_for` and embeds one text. Variants alternate (A, B, C, A, B, C, ...) so load from other programs falls on all of them alike. n = 12 processes per variant, median / p95.
+
+| variant | import `keepfold.semantic` ms | model load ms | first embed ms | total ms | peak working set MB |
+|---|---|---|---|---|---|
+| fastembed (before) | 2420 / 2548 | 4624 / 4889 | 11 / 15 | 7029 / 7327 | 258 / 259 |
+| `_Light` (now) | 2433 / 2558 | 907 / 1004 | 12 / 20 | 3379 / 3524 | 237 / 237 |
+| `_Light`, ENABLE_EXTENDED (not used) | 2421 / 2554 | 718 / 894 | 86 / 131 | 3247 / 3434 | 237 / 237 |
+
+The box was busy (78% CPU over the run, 16 logical cores, other builds and tests running), so these are slow absolute numbers; the ratio is the result. The model load fell 80% (4.6 s to 0.9 s) and peak RAM by 21 MB. One single-process profile of the new path, same busy box: onnxruntime import 350-430 ms, tokenizers 30 ms, tokenizer files and session creation 390-490 ms, first embed 9 ms. What is left is onnxruntime's import and its graph optimisation at session creation, so the 0.47 s of FastEmbed's own number is not reached on this box; re-measure on a quiet one.
+
+The vectors are the same. `bench_cold.py --diff` on 36 texts (a 3,000-character one, over 512 tokens, Chinese and emoji, an empty one, batch 16 and 256): max abs difference 0 against fastembed, bit for bit.
+
+Tried and not kept:
+- **ENABLE_EXTENDED** (`ORT_LEVEL`): the session is ~190 ms sooner but the first embed takes ~75 ms more, so the total is within noise, and the vectors move by up to 4.3e-4 (min cosine 0.9999994).
+- **A saved optimised model** written at seal time: session creation 230-300 ms against 350-400 ms, but a 109 MB second file that onnxruntime says is only valid on the hardware it was made on. Not worth the disk and the risk.
+
+`import keepfold.semantic` is now the larger part of a cold start (2.4 s here, of which numpy is 0.8 s and `keepfold.graph` with `cascade`, `claims` and `events` 1.6 s); a test keeps it from importing onnxruntime, tokenizers or fastembed (`tests/test_embedder_cold.py`).
+
+Rerun: `USERPROFILE=<dir> uv run keepfold model download` (a throwaway home, never the real one), then `uv run python scripts/bench_cold.py --home <dir> --runs 12`.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

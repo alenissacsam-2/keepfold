@@ -1,8 +1,9 @@
 """Semantic recall (SPEC §0 U7): vector cosine + FTS BM25, then graph neighbours.
 
 The embedder is injected as `embed(texts) -> (n, d) array`, so tests use a fake one and never
-download the model. The real one is fastembed `BAAI/bge-small-en-v1.5` in ~/.keepfold/models,
-fetched only by `keepfold model download`. A page is embedded as chunks (`_chunks`: its head,
+download the model. The real one is `BAAI/bge-small-en-v1.5` in ~/.keepfold/models (run by `_Light`,
+without fastembed's import; fastembed for the other presets), fetched only by `keepfold model
+download`. A page is embedded as chunks (`_chunks`: its head,
 then overlapping windows over the rest of the body) and scores by its best chunk. Vectors are a
 disposable per-vault cache, the SQLite store `.keepfold/vectors.db` (`keepfold.vecstore`: a row per
 page with its manifest (path, mtime_ns, size), chunk starts and float16 vectors; a save writes
@@ -555,7 +556,85 @@ def _embedder_for(preset: str, download: bool):
     return _REAL[preset]
 
 
+# R57: the fast preset loads without fastembed, whose import alone (huggingface_hub, httpx,
+# requests, tqdm, rich) took 1.5-4 s of a cold start (docs/benchmarks/search.md "Embedder cold
+# start"); `_Light` runs the pinned files with onnxruntime and tokenizers. False: fastembed.
+LIGHT = True
+# ENABLE_EXTENDED makes the session ~250 ms sooner, but the first embed then takes ~80 ms more
+# (net 0) and the vectors move by up to 4e-4; ENABLE_ALL is fastembed's and keeps them identical
+ORT_LEVEL = "ORT_ENABLE_ALL"
+
+
+def session_options(threads: int | None = None):
+    """onnxruntime SessionOptions for a model session: `ORT_LEVEL`, no CPU arena unless ARENA,
+    `threads` for the intra- and inter-op pools (None: onnxruntime's own)."""
+    import onnxruntime as ort
+
+    so = ort.SessionOptions()
+    so.graph_optimization_level = getattr(ort.GraphOptimizationLevel, ORT_LEVEL)
+    so.enable_cpu_mem_arena = ARENA
+    if threads is not None:
+        so.intra_op_num_threads = so.inter_op_num_threads = threads
+    return so
+
+
+class _Light:
+    """bge-small (`PRESETS['fast']`) as `embed(texts, batch_size) -> rows`, as fastembed's
+    TextEmbedding made them: its tokenizer set-up (truncation, batch-longest padding), the
+    CLS row of the last hidden state, L2-normalised. Reads the files `seal` verified."""
+
+    def __init__(self, folder: Path, threads: int | None = None):
+        import onnxruntime as ort
+        from tokenizers import AddedToken, Tokenizer
+
+        cfg = json.loads((folder / "tokenizer_config.json").read_text("utf-8"))
+        tok = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        side = cfg.get("truncation_side") or (tok.truncation or {}).get("direction", "right")
+        tok.enable_truncation(max_length=cfg["model_max_length"], direction=side)
+        for v in json.loads((folder / "special_tokens_map.json").read_text("utf-8")).values():
+            for t in v if isinstance(v, list) else [v]:
+                tok.add_special_tokens([AddedToken(**t) if isinstance(t, dict) else t])
+        pad = tok.padding or {}
+        pad_token = pad.get("pad_token") or cfg["pad_token"]
+        pad_id = pad.get("pad_id")
+        tok.enable_padding(direction=cfg.get("padding_side") or pad.get("direction", "right"),
+                           pad_id=tok.token_to_id(pad_token) if pad_id is None else pad_id,
+                           pad_type_id=pad.get("pad_type_id", 0), pad_token=pad_token)
+        self.tokenizer = tok
+        self.model = ort.InferenceSession(str(folder / "model_optimized.onnx"),
+                                          providers=["CPUExecutionProvider"],
+                                          sess_options=session_options(threads))
+        self._names = {n.name for n in self.model.get_inputs()}
+
+    def embed(self, documents, batch_size: int = 256, **_):
+        docs = [documents] if isinstance(documents, str) else list(documents)
+        for i in range(0, len(docs), batch_size):
+            enc = self.tokenizer.encode_batch(docs[i:i + batch_size])
+            ids = np.array([e.ids for e in enc], dtype=np.int64)
+            feed = {"input_ids": ids}
+            if "attention_mask" in self._names:
+                feed["attention_mask"] = np.array([e.attention_mask for e in enc], dtype=np.int64)
+            if "token_type_ids" in self._names:
+                feed["token_type_ids"] = np.zeros_like(ids)
+            out = self.model.run(None, feed)[0]
+            out = out[:, 0] if out.ndim == 3 else out
+            yield from out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def _fast_folder() -> Path | None:
+    """The fast preset's pinned snapshot folder when it holds every pinned file (`seal` hashed
+    them); None for an older download without the pin, which fastembed's lookup still finds."""
+    s = PRESETS[DEFAULT]
+    d = models_dir() / _folder(s["hf"]) / "snapshots" / s["revision"]
+    return d if all((d / rel).is_file() for rel in s["sha256"]) else None
+
+
 def _text_embedding(download: bool = False, threads: int | None = None):
+    if LIGHT and not download and (folder := _fast_folder()) is not None:
+        try:
+            return _Light(folder, threads)
+        except Exception as e:  # an odd onnxruntime or file: fastembed is the proven path
+            log.warning("light embedder not used: %s", type(e).__name__)
     from fastembed import TextEmbedding  # slow import: keep it off CLI and server start
 
     return TextEmbedding(MODEL, cache_dir=str(models_dir()), local_files_only=not download,
