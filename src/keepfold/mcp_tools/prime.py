@@ -230,10 +230,13 @@ class PrimeTools:
         if cache is None:
             return self._prime_select(prompt, related_only)
         try:
-            self._refresh_index()  # first: the marker is read after this core took in what changed
+            # the marker is read after this core took in what changed; a hit scans no page files
+            self._refresh_index(scan=False)
             k = prefetch.key(self, "keepfold_prime", (prompt, related_only))
-            mark = prefetch.marker(self)
-            got = cache.get(k, mark)
+            got = cache.get(k, prefetch.marker(self))
+            if got is None:  # a miss scans, as it always did; the entry is made under the marker
+                self._refresh_index()  # read after that scan
+                mark = prefetch.marker(self)
         except Exception as e:  # noqa: BLE001
             log.warning("prime cache skipped (%s)", type(e).__name__)
             return self._prime_select(prompt, related_only, take=take)

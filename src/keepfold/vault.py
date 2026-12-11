@@ -31,7 +31,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from keepfold import atomic, index_ro, seams, vault_format
+from keepfold import atomic, index_ro, prefetch, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 from keepfold.pids import alive as _pid_alive  # session.py and tests use the old name
 from keepfold.secret_rules import SECRET_RES  # noqa: F401  (re-exported)
@@ -84,6 +84,24 @@ _PARSED: dict[Path, tuple[tuple[int, ...], CommentedMap, str]] = {}
 # 5,000 keeps the cache near 55 MB. Read-only walks do not fill it (they read the store).
 _PARSED_MAX = 5_000
 _CHANGES: dict[Path, int] = {}  # vault root -> Vault.changes()
+
+
+def _bump(root: Path) -> None:
+    """R56: tell other processes a page (or an event: they are files outside `.keepfold/` too)
+    was written or removed, for the brain's result cache (keepfold.prefetch.marker reads the
+    file). Where `_CHANGES` is this process's own count, this one is every process's: a fixed
+    8 bytes, so it never grows. A vault with no `.keepfold/` yet has no brain to tell."""
+    try:
+        fd = os.open(root / prefetch.WRITES,
+                     os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+    except OSError:
+        return
+    try:
+        os.write(fd, os.urandom(8))
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 
 
 def _remember(path: Path, hit: tuple) -> None:
@@ -535,6 +553,7 @@ class Vault:
             page = False
         if page:
             _CHANGES[self.root] = _CHANGES.get(self.root, 0) + 1
+            _bump(self.root)
         for callback in on_track:  # the index store marks the file; vault.py imports no index
             try:
                 callback(self.root, Path(path))

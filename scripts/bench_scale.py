@@ -44,6 +44,10 @@
                  (`forget_loop_s`; --no-loop skips it), and the leftover bytes in .keepfold
     failover     kill the brain under a live proxy session: seconds to the next find that answers
                  (keepfold.mcp_proxy)
+    prefetch     R56: `keepfold_prime(related_only=true)` as an MCP tool call in the brain
+                 (build_server with the brain's call lock, the SDK's in-memory client): request in
+                 to result out, p50 / p75 / p95 when keepfold.prefetch had computed it (a hit) and
+                 when it had not (a miss), over --queries prompts; the first prefetch's time too
   --pages 1000000 needs --tmp (or KEEPFOLD_BENCH_TMP) on D:; the generator streams its pages.
 
 To compare with an older checkout: `git archive <rev> src | tar -x -C build/old`, then run
@@ -63,6 +67,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
@@ -1151,9 +1156,97 @@ def _check_big(pages: int, tmp_root: str | None) -> None:
         raise SystemExit("--pages 100000 or more needs --tmp (or KEEPFOLD_BENCH_TMP) on D:")
 
 
+def prefetch_lat(root: Path, n: int) -> dict:
+    """R56, in this process: `keepfold_prime(prompt, related_only=true)` through the brain's
+    server (`build_server(..., call_lock=...)`, so its cache) with the SDK's in-memory client,
+    for `n` prompts, each timed as a miss (cache empty) and as a hit (`prefetch._run` first, as
+    the brain does after the hook's answer). Asserts every timed hit computed no selection and
+    gave the miss's result. No embedder is loaded (as `baseline_run`'s prime), so the search is
+    its keyword arm."""
+    import anyio
+    from mcp import Client
+    from mcp.types import Implementation
+
+    from keepfold import brain_mcp, mcp_server, prefetch
+    from keepfold.mcp_tools.prime import PrimeTools
+    from keepfold.vault import Vault
+
+    settle, prefetch.SETTLE_S = prefetch.SETTLE_S, 0.0
+    computed = []
+    real = PrimeTools._prime_select
+
+    def counted(self, *a, **k):
+        computed.append(1)
+        return real(self, *a, **k)
+    PrimeTools._prime_select = counted
+    prompts = [f"what do I know about {q}?" for q in _queries(n + 1)]
+    server = mcp_server.build_server(Vault(root), "owner", None, call_lock=brain_mcp.CALL_LOCK)
+    out: dict = {}
+
+    def stats(xs):
+        q = statistics.quantiles(xs, n=20)
+        return {"p50_ms": statistics.median(xs), "p75_ms": statistics.quantiles(xs, n=4)[2],
+                "p95_ms": q[18], "n": len(xs)}
+
+    def prefetched(p):
+        assert prefetch._BUSY.acquire(blocking=False)
+        prefetch._run(root, "claude-code", p, True)  # releases _BUSY
+
+    async def main():
+        async with Client(server, client_info=Implementation(name="claude-code",
+                                                              version="1")) as c:
+            async def call(p):
+                t = time.perf_counter()
+                r = await c.call_tool("keepfold_prime", {"prompt": p, "related_only": True})
+                return (time.perf_counter() - t) * 1000, r.structured_content
+
+            await call(prompts[0])  # the core's index ready, modules loaded
+            # start-up work of a new store: not a call's cost, and a thread on the GIL it shares
+            # (the format stamp, catalog sync, embedder, the name keys' fill)
+            late = [server.keepfold.stamping, server.keepfold.warming,
+                    *(t for t in threading.enumerate() if t.name == "keepfold-graph-fill")]
+            for th in late:
+                if th is not None:
+                    await anyio.to_thread.run_sync(th.join, 300)
+            t = time.perf_counter()
+            await anyio.to_thread.run_sync(prefetched, prompts[0])
+            out["first_prefetch_s"] = time.perf_counter() - t  # builds the prefetch core too
+            miss, hit = [], []
+            for p in prompts[1:]:
+                prefetch.CACHE.clear()
+                ms, want = await call(p)
+                miss.append(ms)
+                await anyio.to_thread.run_sync(prefetched, p)  # a fresh entry for the hit
+                before = len(computed)
+                ms, got = await call(p)
+                hit.append(ms)
+                assert len(computed) == before, "a prefetched call must compute nothing"
+                assert got == want, "a hit is the miss's result"
+            out["miss"], out["hit"] = stats(miss), stats(hit)
+
+    try:
+        anyio.run(main)
+    finally:
+        PrimeTools._prime_select, prefetch.SETTLE_S = real, settle
+    return out
+
+
+def bench_prefetch(tmp: Path, pages: int, tmp_root: str | None, n: int = 40) -> None:
+    root = _vault(tmp)
+    _fill(root, pages)
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.vault import Vault
+    Index(Vault(root), Catalog.load(Vault(root)))  # the store a brain starts from
+    r = prefetch_lat(root, n)
+    print(f"prefetch: pages={pages} first_prefetch_s={r['first_prefetch_s']:.2f} "
+          + " ".join(f"{k}_{m}={r[k][m]:.1f}" for k in ("hit", "miss")
+                     for m in ("p50_ms", "p75_ms", "p95_ms")))
+
+
 R71 = {"reopen": bench_reopen, "incremental": bench_incremental, "scan": bench_scan,
        "brain": bench_brain, "clients": bench_clients, "forget": bench_forget,
-       "failover": bench_failover, "rest": bench_rest}
+       "failover": bench_failover, "rest": bench_rest, "prefetch": bench_prefetch}
 
 
 def main() -> None:
@@ -1161,7 +1254,7 @@ def main() -> None:
     ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once",
                                      "baseline", "baseline-build", "baseline-run", "reopen",
                                      "reopen-run", "incremental", "scan", "brain", "clients",
-                                     "failover", "rest", "rest-run",
+                                     "failover", "rest", "rest-run", "prefetch",
                                      "forget", "forget-run", "recall"))
     ap.add_argument("--rich", action="store_true",
                     help="the vault from scripts/gen_vault.py (events, concepts, chats...)")

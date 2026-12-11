@@ -119,7 +119,7 @@ def _setting(root):
     (root / xray.SETTINGS).write_text(json.dumps({"pin": ["zebra"], "mute": []}), encoding="utf-8")
 
 
-@pytest.mark.parametrize("write", [_file, _other_vault, _event, _edit_me, _setting])
+@pytest.mark.parametrize("write", [_other_vault, _event, _edit_me, _setting])
 def test_a_write_between_the_prefetch_and_the_lookup_is_a_miss(zebra, cache, computes, write):
     c = core(zebra, cache)
     prime(c)
@@ -128,6 +128,36 @@ def test_a_write_between_the_prefetch_and_the_lookup_is_a_miss(zebra, cache, com
     write(zebra)
     prime(c)
     assert len(computes) == 2
+
+
+def test_an_outside_editors_page_waits_for_a_scan(zebra, cache, computes):
+    """The shortcut (prefetch.marker): a hit scans no page files, so a page a program outside
+    Keepfold wrote shows at the next call that scans (here a miss, another prompt)."""
+    c = core(zebra, cache)
+    prime(c)
+    _file(zebra)
+    assert "giraffe" not in json.dumps(prime(c)) and len(computes) == 1  # a hit
+    assert "giraffe" in json.dumps(prime(c, "what do I know about zebra giraffe herd"))
+
+
+def test_the_calls_own_writes_leave_the_entry_valid(zebra, cache, computes):
+    """`_call` writes the client's seen mark and the X-ray row before and after the selection;
+    neither is a page, so neither may cost the next call its hit."""
+    c = core(zebra, cache)
+    args = {"prompt": PROMPT, "related_only": True}
+    first = c._call("keepfold_prime", c.keepfold_prime, dict(args))
+    second = c._call("keepfold_prime", c.keepfold_prime, dict(args))
+    third = c._call("keepfold_prime", c.keepfold_prime, dict(args))
+    assert len(computes) == 1 and first == second == third
+
+
+def test_a_page_write_changes_the_write_token(zebra):
+    before = prefetch._written(zebra)
+    _other_vault(zebra)
+    assert len(prefetch._written(zebra)) == 8 and prefetch._written(zebra) != before
+    inside = prefetch._written(zebra)
+    Vault(zebra).write_text(zebra / ".keepfold" / "x.txt", "x")  # not a page
+    assert prefetch._written(zebra) == inside
 
 
 def test_a_write_by_another_process_is_a_miss(zebra, cache, computes):

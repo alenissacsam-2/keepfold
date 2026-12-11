@@ -1132,7 +1132,10 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         return (self.vault.changes(), prof, taint.local_model_only(), self.over_mcp,
                 self.app_clicks, self.sessions.client)
 
-    def _refresh_index(self) -> None:
+    def _refresh_index(self, scan: bool = True) -> None:
+        """Bring this core's view level with the store. `scan` False (a prefetched answer, R56):
+        no stat scan of the page files, though one is due; the next call that scans finds what an
+        outside editor changed."""
         self.index.catalog = self.catalog
         self.index.day = local_day(self._now())
         self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
@@ -1142,7 +1145,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             if getattr(self, "_settled", None) != mark or self._scan_seen != store.scan_gen:
                 self.index.refresh(scan=False)  # own writes, other processes, what the view hides
             self._scan_seen = store.scan_gen
-        elif self._scan_due(store, mark):
+        elif scan and self._scan_due(store, mark):
             self.index.refresh()
             store.scanned = (time.monotonic(), mark[:SCAN_MARK])
         elif getattr(self, "_settled", None) != mark:  # no scan, but what this core's view

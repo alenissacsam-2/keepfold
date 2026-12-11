@@ -33,6 +33,8 @@ from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 
+WRITES = ".keepfold/writes"  # 8 random bytes `Vault._track` replaces at every page write
+
 MAX_ENTRIES = 64
 TTL_S = 600.0
 LOCK_WAIT_S = 0.5  # a prefetch gives up rather than queue behind a tool call longer than this
@@ -121,6 +123,16 @@ def _stat(path: Path) -> tuple:
     return st.st_ino, st.st_size, st.st_mtime_ns
 
 
+def _written(root: Path) -> bytes:
+    """`Vault._bump`'s token: it changes at every page or event write of any process (the CLI,
+    the app, another server), whether or not the store has seen it yet."""
+    try:
+        with open(root / WRITES, "rb") as f:
+            return f.read(8)
+    except OSError:
+        return b""
+
+
 def _vectors(root: Path) -> tuple:
     """The vector stores' files under .keepfold (`vectors*.db`, their -wal, the maps' folder), by
     name with (mtime, size): a save by any process changes one. Stats the listing, so it never
@@ -136,6 +148,8 @@ def _vectors(root: Path) -> tuple:
 def marker(core) -> tuple:
     """What the selection reads, as of now; an entry is valid while it is equal. Call it after
     `core._refresh_index()` (which takes in this process's own writes and a due scan).
+    - the write token (`Vault._bump`): a page or an event written through keepfold.vault by any
+      process, the moment it is written;
     - the index: its store's id and generation, which moves for a page any process added,
       changed or dropped once the store has it (a writer's exit syncs it, `Index.gen` polls it);
     - the event log: its View's token and chained digest (an append, a rewrite, a forget's
@@ -145,17 +159,21 @@ def marker(core) -> tuple:
       block), ~/.keepfold/config.yaml (flags, privacy), the models folder (a download changes
       the preset `semantic.active` picks) and the vector stores' files (a filling store changes
       what a search finds).
-    A page edited by an outside editor shows when the index has scanned it: the miss path has
-    the same bound (`RESCAN_S`)."""
+    - the handoff folder (a note left since is served, not kept from).
+    shortcut: a hit does not scan the page files, which at 10k pages cost 0.1 to 1 s a call
+    (`RESCAN_S`); a page an outside editor (Obsidian, a sync) changed since the entry was made
+    shows at the next call that scans, as on a big vault. Upgrade: a watcher for the vault.
+    The prefetch and a miss scan as they always did."""
     from keepfold import catalog, prime, profiles, semantic, taint
     from keepfold.browse import store
 
     idx, v = core.index, core.vault
     idx.gen  # noqa: B018  (polls the store for other processes' commits)
     s, view = idx._store, core.log.view()
-    return (id(s), s.gen, view.token, view.digest(), prime.stats(v),
+    return (id(s), s.gen, _written(v.root), view.token, view.digest(), prime.stats(v),
             _stat(v.root / profiles.PATH), _stat(v.root / catalog.CATALOG),
-            _stat(v.root / store.PATH), _stat(v.root / f"{store.PATH}-wal"),
+            _stat(v.root / prime.HANDOFF_DIR), _stat(v.root / store.PATH),
+            _stat(v.root / f"{store.PATH}-wal"),
             _stat(taint._config_path()), _stat(semantic.models_dir()), _vectors(v.root))
 
 
