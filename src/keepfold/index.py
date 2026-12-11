@@ -791,12 +791,15 @@ class Index:
         with self._store.lock:
             rows = self._store.db.execute(sql, (match,)).fetchall()
             ids, held = self._ids_of(rows), self._withheld
-        return [(i, x) for r, x in rows if (i := ids.get(r)) is not None and i not in held]
+        get = ids.get
+        if not held:
+            return [(i, x) for r, x in rows if (i := get(r)) is not None]
+        return [(i, x) for r, x in rows if (i := get(r)) is not None and i not in held]
 
     def _ids_of(self, rows: list) -> Mapping[int, str]:
         """The store's rowid map, read again once if a rowid of `rows` is not in it."""
         ids = self._store.rowid_ids()
-        return ids if all(r[0] in ids for r in rows) else self._store.rowid_ids(fresh=True)
+        return ids if ids.keys() >= {r[0] for r in rows} else self._store.rowid_ids(fresh=True)
 
     def fts_best(self, match: str, limit: int) -> list[str]:
         """The best `limit` ids for `match`, by rank then id."""

@@ -1983,7 +1983,9 @@ def _phonetic(index: Index, query: str) -> dict[str, float]:
 def _scaled(index: Index, terms: list[str]) -> dict[str, float]:
     if not terms:
         return {}
-    return _top_one({i: -b for i, b in index.fts_scores(f"({' OR '.join(terms)})")})
+    got = index.fts_scores(f"({' OR '.join(terms)})")
+    top = max((-b for _, b in got), default=0.0)  # _top_one, in one pass
+    return {i: -b / top for i, b in got} if top > 0 else {}
 
 
 def _top_one(s: dict[str, float]) -> dict[str, float]:
