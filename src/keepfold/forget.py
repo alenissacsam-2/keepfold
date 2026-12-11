@@ -986,6 +986,10 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     out = {"index_store": int(store is not None and left == 0),
            "vectors": semantic.prune(vault)}  # zeroes the float32 rows; VACUUM: its own DB lock
     out["vectors"] += _compact_vectors(vault)  # copied without the dead rows, the old file gone
+    try:  # again: a build that read the rows before the prune and landed its files since is gone
+        ann.drop(vault.root)  # (the prune changed the stamp, so a later build deletes its own)
+    except Exception as e:  # noqa: BLE001
+        ann_error = ann_error or e
     out["compacted"] = sum(_compact(p) for p in _stores(vault.root, DBS))
     out["damaged"] = sum(vault.remove(p) for p in quarantine.found(vault.root))
     if ann_error is not None:

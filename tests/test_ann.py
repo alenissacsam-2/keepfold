@@ -190,7 +190,7 @@ def test_a_forget_deletes_the_index_files_and_tells_the_tiers(root):
     note(root, "notes/zz-gone.md", "id: zz-gone\ntitle: Gone\n", "# Gone\n\nbody")
     forget.forget(Vault(root), "zz-gone")
     assert not f.exists() and keep.exists()
-    assert tier.dropped == [root]
+    assert tier.dropped == [root, root]  # before the scrub and again after the prune
 
 
 def test_a_forgotten_page_never_returns_from_a_tier(root, monkeypatch):
@@ -291,6 +291,22 @@ def test_a_forget_finishes_when_a_tier_fails_then_raises(root, monkeypatch):
         forget.forget(Vault(root), "f3")
     assert ran  # the fold checkpoints were still dropped
     assert "f3" not in stored() and not (root / "notes" / "f3.md").exists()  # and the rest ran
+
+
+def test_a_forget_drops_the_index_files_again_after_the_prune(root, monkeypatch):
+    """The prune is what changes the matrix stamp: a build that finished between the first drop
+    and the prune kept a file with the forgotten vector, so the forget drops again after it."""
+    from conftest import FakeEmbed
+
+    for i in range(3):
+        note(root, f"notes/f{i}.md", f"id: f{i}\ntitle: Fox {i}\n", f"# Fox {i}\n\nfox {i}")
+    v = Vault(root)
+    semantic.vectors(Index(v, Catalog.load(v)), FakeEmbed(), 4)
+    calls, prune, drop = [], semantic.prune, ann.drop
+    monkeypatch.setattr(semantic, "prune", lambda vault: calls.append("prune") or prune(vault))
+    monkeypatch.setattr(ann, "drop", lambda r: calls.append("drop") or drop(r))
+    forget.forget(Vault(root), "f1")
+    assert "prune" in calls and "drop" in calls[calls.index("prune"):]
 
 
 def test_without_the_package_the_add_on_is_not_registered(monkeypatch):
