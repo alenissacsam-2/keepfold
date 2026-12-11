@@ -178,3 +178,11 @@ def test_the_llm_feature_reaches_the_row(b, tmp_path):
     out = tmp_path / "o.jsonl"
     b.run_lme(QS[:1], models()[:1], fake_ce, Yes(), out, tmp_path / "t", set())
     assert json.loads(out.read_text("utf-8").splitlines()[0])["llm_yes"] is True
+
+
+def test_tier3_reader_is_ollama_or_an_openai_server_and_never_the_9b(b):
+    assert (b.ollama("qwen-2b").kind, b.ollama("qwen-2b").base) == ("ollama", "http://127.0.0.1:11434")
+    r = b.ollama("qwen-2b", "http://127.0.0.1:1234/")
+    assert (r.kind, r.base, r.model) == ("openai", "http://127.0.0.1:1234", "qwen-2b")
+    with pytest.raises(SystemExit):
+        b.ollama("qwen3.5-9b", "http://127.0.0.1:1234")
