@@ -984,6 +984,29 @@ def uninstall_steps(say) -> bool:
     if link.is_symlink():  # a real file there is not ours to delete
         link.unlink()
         say(f"removed {link}")
+    from keepfold.app import wizard
+
+    unit = wizard._ollama_unit()  # the Linux Ollama service Setup wrote; Ollama itself stays
+    if unit.exists():
+        try:
+            if subprocess.run(["systemctl", "--user", "disable", "--now", unit.name],
+                              capture_output=True, timeout=30).returncode != 0:
+                say("systemctl could not stop the Ollama service; removing its unit file anyway.")
+        except (OSError, subprocess.SubprocessError):
+            say("systemctl is not available; removing the Ollama service's unit file anyway.")
+        try:
+            unit.unlink()
+            say(f"removed {unit}")
+        except OSError as e:
+            say(f"could not remove {unit}: {e}")
+            failed = True
+        else:
+            try:  # best effort: the reload only makes systemd forget the removed unit
+                subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True,
+                               timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                pass
+    say("Ollama and its models stay; remove them from your apps list if you no longer want them.")
     return failed
 
 
