@@ -5,6 +5,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from conftest import note
 from test_night_nli import FAR, flags, page, tick
 
 from keepfold import harvest
@@ -46,6 +47,19 @@ def test_an_edited_page_breaks_the_fingerprint(root):
     time.sleep(0.02)
     page(root, "aa-pay", "I paid 450 rupees for the Kindle book today, in cash.")
     assert tick(root)["pages"] == 1
+
+
+def test_a_renamed_page_breaks_the_fingerprint(root):
+    """A rename keeps the size and the mtime but gives the page a new id: never read, so checked."""
+    note(root, "notes/aa-pay.md", 'title: "A"\n', "I paid 450 rupees for the Kindle book.")
+    note(root, "notes/bb-pay.md", 'title: "B"\n', "I paid 900 rupees for the Kindle book.")
+    tick(root)
+    tick(root)
+    old = root / "notes" / "bb-pay.md"
+    new = root / "notes" / "cc-pay.md"  # same length name, same bytes, same mtime
+    old.rename(new)
+    out = tick(root)
+    assert out["pages"] == 1 and out["left"] == 0
 
 
 def test_a_forgotten_ledger_row_is_checked_again(root):
