@@ -2363,6 +2363,15 @@ def replay(dry_run: Annotated[bool, typer.Option(
 backup_app = typer.Typer(invoke_without_command=True, help=(
     "Zip the whole vault. After `keepfold backup setup`, every backup is encrypted."))
 app.add_typer(backup_app, name="backup")
+# Annotated with real defaults: the app calls `backup(vault=...)` in-process, where an old-style
+# `= typer.Option(False)` default is an OptionInfo object, which is truthy (8-11 Dec the app's
+# Backup button wrote --no-private zips)
+NoPrivate = Annotated[bool, typer.Option("--no-private", help=(
+    "Leave out private pages, pages under a private subject, their raw sources, "
+    "browse/private, the browse store and .git (its history holds private pages)."))]
+WithChats = Annotated[bool, typer.Option("--with-chats", help=(
+    "Also zip your local Chat history (.keepfold/browse/chat). Off by default; "
+    "refused with --no-private. Restore puts it back only if you say yes."))]
 PassStdin = Annotated[bool, typer.Option("--passphrase-stdin", help=(
     "Read the passphrase from one line of standard input (for scripts); never from an "
     "argument or an environment variable."))]
@@ -2372,12 +2381,10 @@ PassStdin = Annotated[bool, typer.Option("--passphrase-stdin", help=(
 def backup(to: Annotated[Path | None, typer.Option(
                help="Folder for the zip, outside the vault; default ~/.keepfold/backups/<vault "
                     "id>, or backup.folder in config.yaml.")] = None,
-           no_private: bool = typer.Option(False, "--no-private", help=(
-               "Leave out private pages, pages under a private subject, their raw sources, "
-               "browse/private, the browse store and .git (its history holds private pages).")),
+           no_private: NoPrivate = False, with_chats: WithChats = False,
            vault: VaultOpt = None) -> None:
     v = _vault(vault)
-    dest = backup_mod.backup(v.root, to, private=not no_private)
+    dest = backup_mod.backup(v.root, to, private=not no_private, with_chats=with_chats)
     typer.echo(f"{dest} ({dest.stat().st_size:,} bytes)")
     if to is not None and backup_mod.same_drive(dest, v.root):
         typer.echo("WARN: the backup is on the same drive as the vault; copy it elsewhere.",
@@ -2390,16 +2397,15 @@ def backup_cmd(ctx: typer.Context,
                to: Annotated[Path | None, typer.Option(
                    help="Folder for the backup, outside the vault; default ~/.keepfold/backups/"
                         "<vault id>, or backup.folder in config.yaml.")] = None,
-               no_private: bool = typer.Option(False, "--no-private", help=(
-                   "Leave out private pages, pages under a private subject, their raw sources, "
-                   "browse/private, the browse store and .git (its history holds private "
-                   "pages).")),
+               no_private: NoPrivate = False, with_chats: WithChats = False,
                vault: VaultOpt = None) -> None:
     """Zip the whole vault (with .git) to ~/.keepfold/backups/<vault id> or --to DIR: a plain zip,
     or, once `keepfold backup setup` has run, an encrypted keepfold-<time>-<reason>.zip.age that
-    age or rage can open too. Subcommands: setup, check, rekey, shred."""
+    age or rage can open too. It carries a safe subset of your settings (no keys, tokens or
+    addresses; none with --no-private).
+    Subcommands: setup, import-key, check, verify, rekey, shred."""
     if ctx.invoked_subcommand is None:
-        backup(to, no_private, vault)
+        backup(to, no_private, with_chats, vault)
 
 
 def _backup_secret(stdin: bool) -> tuple[str | None, str | None]:
@@ -2430,6 +2436,89 @@ def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
                "passphrase, a backup opens on any computer (`keepfold restore FILE`, or "
                "`age -d -i recovery-identity.age FILE`). If you lose the passphrase and the key "
                "and this computer, nobody can open your backups.")
+
+
+def _stdin_is_tty() -> bool:
+    return sys.stdin.isatty()
+
+
+def _parse_recovery_key(line: str):
+    """The recovery key in `line` (the AGE-SECRET-KEY-1... text `backup setup` showed once), or a
+    VaultError that never repeats what was typed."""
+    from keepfold.seal import X25519Identity
+
+    line = line.strip()
+    try:
+        if not line.upper().startswith("AGE-SECRET-KEY-1"):
+            raise VaultError("invalid_argument", "")
+        return X25519Identity.parse(line)
+    except VaultError:
+        raise VaultError("invalid_argument", "That is not a valid recovery key. It is the line "
+                         "that starts AGE-SECRET-KEY-1 which `keepfold backup setup` showed once; "
+                         "check every character and try again.") from None
+
+
+@backup_app.command("import-key")
+@_errors
+def backup_import_key(
+        source: Annotated[str | None, typer.Argument(
+            metavar="[-]", help="Give - to read the key from standard input. Never type the key "
+                                "here: a shell keeps it in its history.")] = None,
+        check: Annotated[Path | None, typer.Option(
+            "--check", metavar="ZIP", help="An encrypted backup (.zip.age): prove the key opens "
+                                           "it before it is stored.")] = None,
+        vault: VaultOpt = None) -> None:
+    """On a new computer, store the written recovery key so backups made here are encrypted and
+    this computer opens the old ones. Type the key at the hidden prompt, or pipe it in (`-`)."""
+    import getpass
+
+    from keepfold import atomic, backupkeys, credstore, seal
+
+    if source not in (None, "-"):
+        raise VaultError("invalid_argument", "Never type the recovery key as an argument: your "
+                         "shell would keep it. Run `keepfold backup import-key` with nothing "
+                         "after it and type the key at the hidden prompt, or pipe it in with `-`.")
+    if source == "-" or not _stdin_is_tty():
+        line = sys.stdin.readline()
+    else:
+        line = getpass.getpass("Recovery key (AGE-SECRET-KEY-1...): ")
+    ident = _parse_recovery_key(line)
+    if check is not None:
+        try:
+            with open(check, "rb") as f:
+                head = f.read(len(seal.INTRO))
+        except OSError as e:
+            raise VaultError("invalid_argument", f"{check} cannot be read: {e.strerror}.") from None
+        if head != seal.INTRO:
+            raise VaultError("invalid_argument", f"{check.name} is not encrypted, so it cannot "
+                             "prove the key. Give an encrypted backup (.zip.age).")
+        with seal.SealedReader(check, [ident]):  # the header MAC: only this key opens it
+            pass
+    secret, pub = ident.secret_string(), str(ident.recipient())
+    stored = credstore.get(backupkeys.CRED_NAME)
+    if stored is not None and stored != secret.encode("ascii"):
+        raise VaultError("backup_key_exists", "A different recovery key is already on this "
+                         "computer. Keepfold never replaces it: backups sealed to it could no "
+                         "longer be opened.")
+    if stored is None:
+        credstore.put(backupkeys.CRED_NAME, secret.encode("ascii"))
+    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "recovery": pub}})
+    root = _tomb_vault(vault)
+    where = backup_mod.base(root.root if root else None)
+    note = ""
+    if not (where / backupkeys.IDENTITY_FILE).exists():
+        sealed = next((st.body[32:] for st in backup_mod._stanzas(check)
+                       if st.type == backupkeys.IDENTITY and len(st.body) > 32),
+                      None) if check is not None else None
+        if sealed:  # a portable backup carries the passphrase-sealed copy of the key in its header
+            where.mkdir(parents=True, exist_ok=True)
+            atomic.replace(where / backupkeys.IDENTITY_FILE, sealed)
+        else:
+            note = (f" Backups here also need recovery-identity.age: copy it from your old backup "
+                    f"folder into {where}, or give --check with one of your old backups.")
+    typer.echo(("This computer already had that recovery key. " if stored else
+                "Recovery key stored on this computer. ")
+               + "Backups made here are encrypted from now on." + note)
 
 
 @backup_app.command("check")
@@ -2576,6 +2665,20 @@ def backup_shred(before: Annotated[str, typer.Option(
                    f"{', '.join(got['plain'])}")
 
 
+def _short(v) -> str:
+    """A setting's value for the restore prompt: short, one line."""
+    t = "(not set)" if v is None else json.dumps(v, ensure_ascii=False)
+    return t if len(t) <= 60 else t[:57] + "..."
+
+
+def _ask_yes(question: str) -> bool | None:
+    """A yes/no at the terminal; None when nobody can answer (stdin closed)."""
+    try:
+        return typer.confirm(question, default=False)
+    except typer.Abort:
+        return None
+
+
 @app.command()
 @_errors
 def restore(zip_path: Annotated[Path | None, typer.Argument(metavar="ZIP", help=(
@@ -2588,12 +2691,29 @@ def restore(zip_path: Annotated[Path | None, typer.Argument(metavar="ZIP", help=
                                   "`--latest update` or `--latest migrate` for the newest of "
                                   "that kind."))] = False,
             passphrase_stdin: PassStdin = False,
+            yes: Annotated[bool, typer.Option("--yes", "-y", help=(
+                "Ask nothing. Settings and chats still stay behind unless you also give "
+                "--apply-settings or --apply-chats."))] = False,
+            apply_settings: Annotated[bool, typer.Option("--apply-settings", help=(
+                "Apply the settings the backup carries without asking (for scripts)."))] = False,
+            no_settings: Annotated[bool, typer.Option("--no-settings", help=(
+                "Do not offer or apply the backup's settings."))] = False,
+            apply_chats: Annotated[bool, typer.Option("--apply-chats", help=(
+                "Put back the Chat history the backup carries (made with --with-chats) without "
+                "asking."))] = False,
+            no_chats: Annotated[bool, typer.Option("--no-chats", help=(
+                "Do not offer or put back the backup's Chat history."))] = False,
             vault: VaultOpt = None) -> None:
     """Unpack a backup into a new or empty folder, never over a vault; the restored vault
     gets its own vault id, and what you forgot in the vault it is restored beside stays
     forgotten. An encrypted backup opens with this computer's recovery key; on another computer
     it asks for the passphrase or the written recovery key. `--latest [update|migrate]` picks
-    the newest backup of this vault, so rolling back after an update needs no path."""
+    the newest backup of this vault, so rolling back after an update needs no path. A backup
+    also carries a safe subset of your settings and, if made with `--with-chats`, your Chat
+    history: restore shows what would change and asks before applying either."""
+    if apply_settings and no_settings or apply_chats and no_chats:
+        raise VaultError("invalid_argument", "--apply-settings and --no-settings (or --apply-chats "
+                         "and --no-chats) say opposite things; give one.")
     if latest:  # typer has no optional option value: the word after --latest lands in ZIP
         reason = str(zip_path) if str(zip_path) in ("update", "migrate") else None
         if zip_path is not None and reason is None:
@@ -2618,9 +2738,38 @@ def restore(zip_path: Annotated[Path | None, typer.Argument(metavar="ZIP", help=
     if passphrase_stdin:
         pw, rk = _backup_secret(True)
 
+    chosen: dict = {}
+
+    def decide(what: str, flag: bool, question: str) -> bool:
+        """The flag, else the question; --yes and a closed stdin both mean no, said once."""
+        if flag:
+            return True
+        ok = None if yes else _ask_yes(question)
+        if ok is None:
+            typer.echo(f"The {what} stay behind; run again with --apply-{what} to put them back.",
+                       err=True)
+        return bool(ok)
+
+    def ask(found: dict) -> bool:
+        chosen.clear()
+        s = found["settings"]
+        if s and not no_settings and (changes := backup_mod.settings_diff(s)):
+            if not apply_settings:
+                typer.echo("This backup carries settings that differ from this computer's:")
+                for k, old, new in changes[:40]:
+                    typer.echo(f"  {k}: {_short(old)} -> {_short(new)}")
+                if len(changes) > 40:
+                    typer.echo(f"  ... {len(changes)} in all")
+            if decide("settings", apply_settings, "Apply these settings?"):
+                chosen["settings"] = s
+        if found["chats"] and not no_chats:
+            return decide("chats", apply_chats, f"This backup carries {found['chats']} saved "
+                          "Chat file(s), private data. Put them into the restored folder?")
+        return False
+
     def run() -> Path:
         return backup_mod.restore(zip_path, dest, ledger_from=beside.root if beside else None,
-                                  warn=warned, passphrase=pw, recovery_key=rk)
+                                  warn=warned, passphrase=pw, recovery_key=rk, ask=ask)
     try:
         out = run()
     except VaultError as e:
@@ -2632,6 +2781,9 @@ def restore(zip_path: Annotated[Path | None, typer.Argument(metavar="ZIP", help=
         out = run()
     for line in warned:
         typer.echo(f"Warning: {line}", err=True)
+    if chosen.get("settings"):
+        backup_mod.apply_settings(chosen["settings"])
+        typer.echo("Settings applied.")
     typer.echo(f"Restored to {out}. To use it, open the Keepfold app, Notes folder, Use this "
                f'folder; or run: keepfold init "{out}" --default')
 
