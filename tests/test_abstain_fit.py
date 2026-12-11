@@ -98,14 +98,24 @@ def test_empty_answerable_questions_use_the_budget(fit):
     assert fired(fit, rows) == (20, 1)
 
 
+def test_without_counting_empty_the_budget_is_the_gates_own(fit):
+    rows = from_scores([-20] * 20 + [-13.5] * 5, [-15, -14, -12] + [3.0] * 497)
+    rows[40]["has_hits"] = False
+    D = fit.Data(rows)
+    rule = fit.fit_rule(D, np.arange(len(D)), ("ce_max",), "threshold", count_empty=False)
+    got = fit.fires(rule, D.X, np.arange(len(D)), D.has_hits)
+    # the 2 the gate adds (15 and 14) and the empty one; all 25 `_abs` rows fire
+    assert int(got[D.abs].sum()) == 25 and int(got[~D.abs].sum()) == 3
+
+
 def test_a_fold_never_sees_its_own_rows(fit, monkeypatch):
     D = fit.Data(make_rows(n_abs=20, n_ans=100))
     seen = []
     real = fit.fit_rule
 
-    def spy(D_, train, feats, variant, fixed=None):
+    def spy(D_, train, feats, variant, fixed=None, count_empty=True):
         seen.append(set(train.tolist()))
-        return real(D_, train, feats, variant, fixed)
+        return real(D_, train, feats, variant, fixed, count_empty)
 
     monkeypatch.setattr(fit, "fit_rule", spy)
     fit.cv(D, ("ce_max",), "threshold", seeds=2)
@@ -191,7 +201,8 @@ def test_a_frozen_gate_scores_other_rows_the_same_way(fit, tmp_path):
 
 def test_the_report_has_the_lists_and_the_caveat(fit):
     rows = make_rows(n_abs=10, n_ans=100)
-    study = {"bm25": fit.run_mode(fit.dev(rows, "bm25"), None, seeds=1, boot=100)}
+    study = {"bm25": {sc: fit.run_mode(fit.dev(rows, "bm25"), None, seeds=1, boot=100,
+                                       count_empty=sc == "total") for sc in fit.SCOPES}}
     md = fit.report(study)
     assert "30 `_abs` questions" in md and "previous" in md and "monday" in md
     assert "| 0+1+2+3 | local 2B model | not run" in md and "pending" in md

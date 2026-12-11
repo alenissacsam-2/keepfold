@@ -43,6 +43,8 @@ TIER0 = ("gap_idf_share", "n_gaps", "gap_is_name", "n_content_words", "top_cover
 TIERS = {"0": TIER0, "0+1": (*TIER0, "d_emb"), "0+1+2": (*TIER0, "d_emb", "ce_max", "ce_drop")}
 FEATURES = TIERS["0+1+2"]
 VARIANTS = ("threshold", "logistic")
+SCOPES = {"total": "budget counts the answerable questions with no hit (as specified)",
+          "gate": "budget counts only what the gate adds (questions with no hit are free)"}
 
 
 # --- data -------------------------------------------------------------------------------------
@@ -178,14 +180,16 @@ def fit_logistic(X: dict, y: np.ndarray, rows: np.ndarray, feats: tuple[str, ...
 
 
 def fit_rule(D: Data, train: np.ndarray, feats: tuple[str, ...], variant: str,
-             fixed: str | None = None) -> dict | None:
+             fixed: str | None = None, count_empty: bool = True) -> dict | None:
     """The gate fitted on the rows `train` only: the best rule of `variant` over `feats`
-    (`fixed`: one named feature, both directions), its cut at the false-absent budget."""
+    (`fixed`: one named feature, both directions), its cut at the false-absent budget. With
+    `count_empty` the answerable questions that have no hit at all (absent with no gate) use up
+    the budget; without, the budget is what the gate itself adds."""
     hit = train[D.has_hits[train]]  # a row with no hit is absent without any rule
     y = D.abs[hit]
     n_ans = int((~D.abs[train]).sum())
     empties = int((~D.abs[train] & ~D.has_hits[train]).sum())
-    allowed = max(0, math.floor(BUDGET * n_ans + 1e-9) - empties)
+    allowed = max(0, math.floor(BUDGET * n_ans + 1e-9) - (empties if count_empty else 0))
     if not y.any() or y.all():
         return None
     if variant == "logistic":
@@ -218,14 +222,15 @@ def folds(strata: np.ndarray, seed: int) -> np.ndarray:
 
 
 def cv(D: Data, feats: tuple[str, ...], variant: str, seeds: int = SEEDS,
-       fixed: str | None = None) -> np.ndarray:
+       fixed: str | None = None, count_empty: bool = True) -> np.ndarray:
     """Per row, the share of the `seeds` repeats whose held-out fold fired it."""
     total = np.zeros(len(D))
     for seed in range(seeds):
         fold = folds(D.abs, seed)
         for k in range(FOLDS):
             test, train = np.flatnonzero(fold == k), np.flatnonzero(fold != k)
-            total[test] += fires(fit_rule(D, train, feats, variant, fixed), D.X, test, D.has_hits)
+            rule = fit_rule(D, train, feats, variant, fixed, count_empty)
+            total[test] += fires(rule, D.X, test, D.has_hits)
     return total / seeds
 
 
@@ -250,6 +255,9 @@ def metrics(P: np.ndarray, D: Data, d: tuple, prior: np.ndarray | None = None) -
         "abs_absent": interval(P[a], d[0]),
         "abs_flagged": interval(flagged[a], d[0]),
         "false_absent": interval(P[n], d[1]),
+        # the part of it a gate adds: questions with no hit at all are absent with no gate
+        "gate_false_absent": interval((P * D.has_hits)[n], d[1]),
+        "empty_answerable": interval((~D.has_hits)[n].astype(float), d[1]),
         "weak_answerable": interval(((1 - P) * D.weak0)[n], d[1]),
         "r_plain": interval(D.gold[n].astype(float), d[1]),
         "r_effective": interval((D.gold * (1 - P))[n], d[1]),
@@ -280,7 +288,22 @@ def probe_metrics(rule: dict | None, probe: Data, boot: int = BOOT, seed: int = 
 
 # --- the study --------------------------------------------------------------------------------
 
-def run_mode(D: Data, P0: Data | None, seeds: int, boot: int, tiers=TIERS) -> dict:
+def feature_auc(D: Data) -> dict:
+    """Per feature, over the rows with a hit and a value: (AUC of its better direction, that
+    direction, `_abs` rows, answerable rows). A gap-only feature (d_emb, ce_drop) has few rows."""
+    out = {}
+    for f in FEATURES:
+        ok = D.has_hits & ~np.isnan(D.X[f])
+        y = D.abs[ok]
+        if y.any() and not y.all():
+            a = auc(D.X[f][ok], y)
+            out[f] = (max(a, 1 - a), "above" if a >= 0.5 else "below", int(y.sum()),
+                      int((~y).sum()))
+    return out
+
+
+def run_mode(D: Data, P0: Data | None, seeds: int, boot: int, tiers=TIERS,
+             count_empty: bool = True) -> dict:
     """Per tier and variant: the CV rows' absent shares and metrics, the rule fitted on all of D
     and its probe metrics; plus today's baseline and the single-feature table."""
     d = draws(int(D.abs.sum()), int((~D.abs).sum()), boot)
@@ -290,6 +313,7 @@ def run_mode(D: Data, P0: Data | None, seeds: int, boot: int, tiers=TIERS) -> di
     res["today"] = metrics(empty, D, d) | {"flagged_now": interval(
         np.maximum(empty, D.weak_now)[D.abs].astype(float), d[0])}
     res["empty"] = {"P": empty, "metrics": metrics(empty, D, d)}
+    res["auc"] = feature_auc(D)
     allrows = np.arange(len(D))
     no_emb = np.isnan(D.X["d_emb"]).all()
     for tier, feats in tiers.items():
@@ -299,8 +323,8 @@ def run_mode(D: Data, P0: Data | None, seeds: int, boot: int, tiers=TIERS) -> di
             feats, tier = tuple(f for f in feats if f != "d_emb"), tier.replace("+1", "")
         entry: dict = {}
         for variant in VARIANTS:
-            P = cv(D, feats, variant, seeds)
-            rule = fit_rule(D, allrows, feats, variant)
+            P = cv(D, feats, variant, seeds, count_empty=count_empty)
+            rule = fit_rule(D, allrows, feats, variant, count_empty=count_empty)
             entry[variant] = {"P": P, "metrics": metrics(P, D, d), "rule": rule,
                               "probes": probe_metrics(rule, P0, boot) if P0 is not None
                               and len(P0) else None}
@@ -312,15 +336,17 @@ def run_mode(D: Data, P0: Data | None, seeds: int, boot: int, tiers=TIERS) -> di
         res["tiers"][tier] = entry
     for f in FEATURES:  # each feature alone, in the widest pool
         if not np.isnan(D.X[f]).all():
-            P = cv(D, TIERS["0+1+2"], "threshold", seeds, fixed=f)
+            P = cv(D, TIERS["0+1+2"], "threshold", seeds, fixed=f, count_empty=count_empty)
             res["single"][f] = metrics(P, D, d)
     return res
 
 
 def freeze(study: dict[str, dict]) -> dict:
-    """The thresholds fitted on every dev row: {mode: {tier: {variant: rule, "choice": name}}}."""
-    return {mode: {t: {**{v: e[v]["rule"] for v in VARIANTS}, "choice": e["choice"]}
-                   for t, e in s["tiers"].items()} for mode, s in study.items()}
+    """The gates fitted on every dev row:
+    {mode: {scope: {tier: {variant: rule, "choice": name}}}}."""
+    return {mode: {scope: {t: {**{v: e[v]["rule"] for v in VARIANTS}, "choice": e["choice"]}
+                           for t, e in res["tiers"].items()} for scope, res in scopes.items()}
+            for mode, scopes in study.items()}
 
 
 def score_frozen(rows: list[dict], rule: dict | None, mode: str) -> dict:
@@ -362,22 +388,22 @@ def describe(rule: dict | None) -> str:
     return f"logistic {terms} {rule['b']:+.2f} > {rule['thr']:.3f}"
 
 
-def table(mode: str, s: dict) -> list[str]:
-    out = [f"### {mode}", "",
+def table(mode: str, scope: str, s: dict) -> list[str]:
+    out = [f"### {mode}, {SCOPES[scope]}", "",
            f"{s['n']} questions ({s['n_abs']} `_abs`). Cross-validated: 5 folds, {SEEDS} repeats. "
            "Each cell is the point value and its 95% bootstrap interval. `_abs` absent and "
            "flagged: share of the `_abs` questions. False-absent and weak: share of the "
            "answerable ones, in percent. Delta R_any@10: effective minus plain, in points.", "",
            "| tier | gate | `_abs` absent | `_abs` flagged | effective R_any@10 | delta R_any@10 "
-           "(pt) | false-absent (%) | weak on answerable (%) | probes absent | probes absent "
-           "or weak |", "|---|---|---|---|---|---|---|---|---|---|"]
+           "(pt) | false-absent (%) | of it, added by the gate (%) | weak on answerable (%) | "
+           "probes absent | probes absent or weak |", "|" + "---|" * 11]
     t = s["today"]
     out.append(f"| today | Empty, weak_word | {f3(t['abs_absent'])} | {f3(t['flagged_now'])} | "
-               f"{f3(t['r_effective'])} | {pt(t['r_delta'])} | {pct(t['false_absent'])} | "
+               f"{f3(t['r_effective'])} | {pt(t['r_delta'])} | {pct(t['false_absent'])} | 0 | "
                "- | - | - |")
     e = s["empty"]["metrics"]
     out.append(f"| 0 | Empty only, weak0 flag | {f3(e['abs_absent'])} | {f3(e['abs_flagged'])} | "
-               f"{f3(e['r_effective'])} | {pt(e['r_delta'])} | {pct(e['false_absent'])} | "
+               f"{f3(e['r_effective'])} | {pt(e['r_delta'])} | {pct(e['false_absent'])} | 0 | "
                f"{pct(e['weak_answerable'])} | - | - |")
     for tier, entry in s["tiers"].items():
         for v in VARIANTS:
@@ -385,11 +411,15 @@ def table(mode: str, s: dict) -> list[str]:
             out.append(
                 f"| {tier} | {v}{' (chosen)' if entry['choice'] == v else ''} | "
                 f"{f3(m['abs_absent'])} | {f3(m['abs_flagged'])} | {f3(m['r_effective'])} | "
-                f"{pt(m['r_delta'])} | {pct(m['false_absent'])} | {pct(m['weak_answerable'])} | "
+                f"{pt(m['r_delta'])} | {pct(m['false_absent'])} | {pct(m['gate_false_absent'])} | "
+                f"{pct(m['weak_answerable'])} | "
                 + (f"{f3(p['absent'])} | {f3(p['flagged'])} |" if p else "- | - |"))
     out.append("| 0+1+2+3 | local 2B model | not run | not run | not run | not run | not run | "
-               "not run | not run | not run |")
-    out += ["", "Paired differences of the `_abs` absent share (a share of the `_abs` questions; "
+               "not run | not run | not run | not run |")
+    out += ["", f"Plain R_any@10 on answerable questions (the gold session is in the top 10): "
+            f"{f3(s['today']['r_plain'])}. Answerable questions with no hit at all (absent with "
+            f"no gate, today): {pct(s['today']['empty_answerable'])} percent.",
+            "", "Paired differences of the `_abs` absent share (a share of the `_abs` questions; "
             "point and 95% interval):", ""]
     prev = None
     for tier, entry in s["tiers"].items():
@@ -435,16 +465,26 @@ def report(study: dict[str, dict]) -> str:
            "(20 off-topic, 20 made-up personal) asked of 60 haystacks, scored with the gate "
            "fitted on all 500; the interval resamples the 40 texts.", "",
            "## Pre-registered frame lists (fixed in the commit of scripts/bench_abstain.py, "
-           "before any measurement)", "",
+           "a6e51cc1, before any measurement)", "",
            "Recall frame (added to CHAT_WORDS for the gap count):", "",
            "`" + " ".join(sorted(ba.RECALL_FRAME)) + "`", "",
            "Calendar words (TIME_WORDS):", "", "`" + " ".join(sorted(ba.TIME_WORDS)) + "`", "",
            "## Results", ""]
-    for mode, s in study.items():
-        out += table(mode, s) + [""]
+    for mode, scopes in study.items():
+        a = next(iter(scopes.values()))["auc"]
+        out += [f"### {mode}: each feature alone, no fitting", "",
+                "AUC of the better direction over the questions with a hit and a value. "
+                "`d_emb` and `ce_drop` exist only when the question has a gap.", "",
+                "| feature | AUC | `_abs` fires when | `_abs` rows | answerable rows |",
+                "|---|---|---|---|---|"]
+        out += [f"| {f} | {v[0]:.3f} | {v[1]} | {v[2]} | {v[3]} |" for f, v in a.items()] + [""]
+        for scope, res in scopes.items():
+            out += table(mode, scope, res) + [""]
     out += ["## Not measured here", "",
            "- Latency (plan §5 item 5, p50 and p95 on a 10k-note vault with and without each "
-           "tier): a separate run. Slot: pending.",
+           "tier): a separate run. Slot: pending. Informal only, not a measurement: one "
+           "cross-encoder call over 3 chunks of 256 tokens took 0.3 to 0.8 s on a busy "
+           "16-thread box with 1 to 4 threads.",
            "- Tier 3 (local 2B model): `bench_abstain.py --llm` exists and was not run.",
            "- Guards (lifecycle absence, MemLife S5) and LoCoMo: LoCoMo is scored once with "
            "`abstain_fit.py --frozen`, after the thresholds are frozen. Slot: pending.", ""]
@@ -462,6 +502,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--seeds", type=int, default=SEEDS)
     ap.add_argument("--boot", type=int, default=BOOT)
     ap.add_argument("--modes", default="bm25,bge-small")
+    ap.add_argument("--scopes", default=",".join(SCOPES))
     a = ap.parse_args(argv)
     if not a.frozen and not a.rows:
         ap.error("--rows is required")
@@ -469,10 +510,12 @@ def main(argv: list[str] | None = None) -> None:
     if a.frozen:
         gates = json.loads(a.frozen.read_text("utf-8"))
         loc = load_rows(a.locomo)
-        for mode, tiers in gates.items():
-            for tier, e in tiers.items():
+        for mode, scopes in gates.items():
+            for scope, tier, e in ((sc, t, e) for sc, tiers in scopes.items()
+                                   for t, e in tiers.items()):
                 m = score_frozen(loc, e[e["choice"]], mode)
-                print(f"{mode} tier {tier} ({e['choice']}): abs absent {f3(m['abs_absent'])}, "
+                print(f"{mode} {scope} tier {tier} ({e['choice']}): "
+                      f"abs absent {f3(m['abs_absent'])}, "
                       f"flagged {f3(m['abs_flagged'])}, false-absent {pct(m['false_absent'])}, "
                       f"delta R_any@10 {pt(m['r_delta'])} (n_abs {m['n_abs']}, "
                       f"n {m['n_answerable']})")
@@ -482,7 +525,8 @@ def main(argv: list[str] | None = None) -> None:
         D = dev(rows, mode)
         if not len(D):
             continue
-        study[mode] = run_mode(D, probes(rows, mode), a.seeds, a.boot)
+        study[mode] = {sc: run_mode(D, probes(rows, mode), a.seeds, a.boot,
+                                    count_empty=sc == "total") for sc in a.scopes.split(",")}
         print(f"{mode}: {len(D)} dev rows", file=sys.stderr)
     if a.freeze:
         a.freeze.write_text(json.dumps(freeze(study), indent=1), encoding="utf-8")
