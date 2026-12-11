@@ -3,6 +3,7 @@ and the `keepfold-app` launcher."""
 
 import importlib.util
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -512,7 +513,8 @@ def test_launcher_logs_without_a_console(monkeypatch):
     log = sys.stdout
     log.close()
     assert seen == {"root": Path("V"), "hidden": True}
-    assert (Path.home() / ".keepfold" / "logs" / "app.log").read_text().startswith("Keepfold app:")
+    assert re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d Keepfold app:",
+                    (Path.home() / ".keepfold" / "logs" / "app.log").read_text())
     assert os.environ["PATH"].startswith(str(Path("C:/inst/bin").resolve()) + os.pathsep)
 
 

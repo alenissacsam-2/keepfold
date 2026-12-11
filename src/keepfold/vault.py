@@ -439,6 +439,23 @@ def _born(pid: int) -> float:
     return _pid_started(pid) or 0
 
 
+def _holder_text(path: Path) -> str:
+    """Why a lock file is held, for a person: the holder its "pid ts host born" token names, else
+    just which file. shortcut: no process name (it needs more than the stdlib, and the token holds
+    none); the pid and start time let Task Manager find it."""
+    where = f"the lock file .keepfold/{path.name}"  # no full path: it reaches AI apps
+    try:
+        pid, ts, host, *rest = path.read_text(encoding="utf-8", errors="replace").split()
+        started = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(rest[0]) or float(ts)
+                                if rest else float(ts)))
+        who = f"process {int(pid)}" + ("" if host == socket.gethostname() else f" on {host}")
+        where = f"{who} (started {started}), which holds {where}"
+    except (OSError, ValueError, IndexError):
+        where = f"another program holds {where}"
+    return (f"Keepfold cannot use the vault yet: {where}. Close the other Keepfold window or "
+            "wait a minute, then try again. A lock left by a crash clears itself after a while.")
+
+
 class Vault:
     KIND_DIRS = {
         "concept": "concepts", "area": "areas", "domain": "domains", "mistake": "mistakes",
@@ -637,7 +654,8 @@ class Vault:
         """Exclusive vault lock: .keepfold/lock (O_EXCL) holding "pid ts host". Reentrant per
         Vault."""
         if not self._tlock.acquire(timeout=timeout):
-            raise VaultError("vault_locked", "The vault is busy; try again in a moment.")
+            raise VaultError("vault_locked", "Keepfold is busy with another task here; wait a "
+                             "few seconds and try again.")
         try:
             if self._depth == 0:
                 self._acquire_file(timeout)
@@ -707,8 +725,7 @@ class Vault:
                 if self._steal_if_stale(path):
                     continue
                 if time.monotonic() >= deadline:
-                    raise VaultError("vault_locked", "Another Keepfold process holds the vault "
-                                     "lock; try again in a moment.") from None
+                    raise VaultError("vault_locked", _holder_text(path)) from None
                 time.sleep(0.05)
                 continue
             with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -790,8 +807,7 @@ class Vault:
             if not atomic.replace(path, text, guard=None if expect is None else unchanged):
                 return False
         except PermissionError:
-            raise VaultError("vault_locked", f"{path.name} is open in another "
-                             "program; try again.") from None
+            raise VaultError("vault_locked", atomic.locked_text(path)) from None
         self._track(path)
         return True
 
@@ -993,8 +1009,7 @@ class Vault:
                     return False
                 except PermissionError:
                     if attempt == REPLACE_TRIES - 1:
-                        raise VaultError("vault_locked", f"{path.name} is open in another "
-                                         "program; try again.") from None
+                        raise VaultError("vault_locked", atomic.locked_text(path)) from None
                     time.sleep(0.05 * 2**attempt)
         return False  # unreachable
 

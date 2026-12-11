@@ -9,6 +9,7 @@ import sys
 
 from keepfold.app import actions, targets
 from keepfold.app.routes._common import NotFound
+from keepfold.secret_rules import log_where
 
 
 class ReviewRoutes:
@@ -150,7 +151,7 @@ class ReviewRoutes:
             try:  # follows the core at once
                 targets.refresh_rules(self.entry())
             except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
-                print(f"keepfold app: rules block refresh failed ({type(e).__name__})",
+                print(f"keepfold app: rules block refresh failed: {log_where(e)}",
                       file=sys.stderr)
         return self.review()
 

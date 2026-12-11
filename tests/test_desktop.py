@@ -1349,3 +1349,20 @@ def test_alert_falls_back_to_stderr_when_the_dialog_fails(monkeypatch, capsys):
     monkeypatch.setattr(launch, "_run_alert", broken)
     launch._alert("Keepfold could not start.")
     assert "Keepfold could not start." in capsys.readouterr().err
+
+
+def test_log_rotates_to_dot_1_masks_secrets_and_stamps_lines(tmp_path, monkeypatch):
+    import re
+    path = tmp_path / "app.log"
+    path.write_text("old crash\n" * 5, encoding="utf-8")
+    monkeypatch.setattr(launch, "LOG_MAX", 20)
+    log = launch._Log(path)  # over the cap at launch: kept as app.log.1, not erased
+    assert path.with_name("app.log.1").read_text(encoding="utf-8").startswith("old crash")
+    log.write("api_key=sk-abcdefghijklmnopqrstuvwxyz0123456789\n")
+    log.write("second line that pushes the file past the cap\n")
+    log.write("third\n")  # past the cap while running: rotates again
+    log.close()
+    assert "third" in path.read_text(encoding="utf-8")
+    old = path.with_name("app.log.1").read_text(encoding="utf-8")
+    assert "second line" in old and "sk-abcdefghij" not in old and "[redacted]" in old
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d hi", launch.stamp("hi"))

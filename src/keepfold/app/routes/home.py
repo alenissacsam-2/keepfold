@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from keepfold.app import status, targets
 from keepfold.app.routes._common import CAPTURE_MAX, URL_ONLY, NotFound
+from keepfold.secret_rules import log_where
 
 
 class HomeRoutes:
@@ -43,7 +44,7 @@ class HomeRoutes:
         try:
             self._home().get(False)
         except Exception as e:  # noqa: BLE001  (the page's own read reports a real problem)
-            print(f"keepfold app: the home warm-up failed ({type(e).__name__})", file=sys.stderr)
+            print(f"keepfold app: the home warm-up failed: {log_where(e)}", file=sys.stderr)
 
     def home(self, query: dict) -> dict:
         """The live home (keepfold.home): the dashboard's data plus feed, next_up and exams.
