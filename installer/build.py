@@ -25,6 +25,7 @@ def data(payload: Path) -> list[str]:
     """PyInstaller's payload and icon options: the payload, Keepfold's icon beside it for the
     window (setup_app.icon_path), and the same icon on KeepfoldSetup.exe itself (Explorer)."""
     return ["--add-data", f"{payload}{os.pathsep}payload", "--add-data", f"{ICON}{os.pathsep}.",
+            "--add-data", f"{ROOT / 'src' / 'keepfold' / 'appdata.py'}{os.pathsep}.",
             "--icon", str(ICON)]
 
 

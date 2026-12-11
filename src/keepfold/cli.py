@@ -1012,12 +1012,34 @@ def uninstall_steps(say) -> bool:
 
 @app.command()
 def uninstall(yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask first.")] = False,
+              remove_app_data: Annotated[bool, typer.Option(
+                  "--remove-app-data", help="Also delete Keepfold's own folders in ~/.keepfold "
+                  "(models, logs, chat copies...), after a confirm. Never your vault.")] = False,
+              yes_backups: Annotated[bool, typer.Option(
+                  "--yes-backups", help="With --remove-app-data: also delete backups/ without "
+                  "the second question.")] = False,
               ) -> None:
     """Take Keepfold out of your AI apps and stop it starting at login. Your vault and
-    ~/.keepfold are kept; the last line says how to remove the program itself."""
-    from keepfold import update
+    ~/.keepfold are kept unless --remove-app-data; the last line says how to remove the program."""
+    from keepfold import appdata, update
 
     link = Path.home() / ".local" / "bin" / "keepfold"
+    home = Path.home() / ".keepfold"
+    vault = appdata.config_vault(home)
+    rows = appdata.folders(home, vault) if remove_app_data else []
+    data_ok = backups_ok = False
+    if remove_app_data:
+        typer.echo("Keepfold's data folders:")
+        for p, n, is_vault in rows:
+            typer.echo(f"  {p.name:<12} {appdata.human(n):>9}" + ("  (your vault: kept)" if is_vault
+                                                              else ""))
+        if not rows:
+            typer.echo("  none")
+        data_ok = bool(rows) and (yes or typer.confirm("Delete these folders (never your vault)?"))
+        b = next((n for p, n, v in rows if p.name == appdata.BACKUPS and not v), None)
+        backups_ok = data_ok and b is not None and (yes_backups or typer.confirm(
+            f"backups/ holds {appdata.human(b)} of your backup zips. Delete them too? "
+            "(--yes does not answer this)", default=False))
     if not yes:
         typer.echo("This will:\n  1. Remove Keepfold from every AI app it is connected to "
                    "(backups beside each file).\n  2. Stop the browsing receiver starting at "
@@ -1027,13 +1049,16 @@ def uninstall(yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask f
             typer.echo("Nothing changed.")
             return
     failed = uninstall_steps(typer.echo)
+    if data_ok:
+        failed |= appdata.remove(home, vault, typer.echo, backups=backups_ok)
     mode = update.mode()
     typer.echo("Move Keepfold to the Trash from Applications." if mode == "app"
                and sys.platform == "darwin"
                else "Remove the app: sudo apt remove keepfold" if mode == "app"
                else "Use Settings > Apps > Keepfold." if mode == "installer"
                else "Remove the program: uv tool uninstall keepfold")
-    typer.echo("Your vault and ~/.keepfold are kept; delete them yourself if you want them gone.")
+    typer.echo("Your vault is kept; delete it yourself if you want it gone." if data_ok else
+               "Your vault and ~/.keepfold are kept; delete them yourself if you want them gone.")
     if failed:
         raise typer.Exit(1)
 

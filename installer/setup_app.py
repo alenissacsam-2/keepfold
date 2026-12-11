@@ -29,6 +29,12 @@ import urllib.request
 from pathlib import Path
 
 import app_exe  # beside this file; PyInstaller bundles it
+
+try:  # keepfold/appdata.py, stdlib only: build.py bundles it beside this file
+    import appdata
+except ImportError:  # from a checkout (tests, `python installer/setup_app.py`)
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "keepfold"))
+    import appdata
 import setup_progress as sp  # the window's pure parts, beside this file too
 
 EXE = "KeepfoldSetup.exe"
@@ -127,6 +133,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--uninstall", action="store_true")
     p.add_argument("--keep-ai-apps", action="store_true",
                    help="Uninstall without removing Keepfold from Claude and other AI apps.")
+    p.add_argument("--remove-app-data", action="store_true",
+                   help="Uninstall also deletes Keepfold's data folders in ~/.keepfold "
+                   "(never the vault, never backups unless --remove-backups).")
+    p.add_argument("--remove-backups", action="store_true",
+                   help="With --remove-app-data: also delete ~/.keepfold/backups.")
     p.add_argument("--update", action="store_true",
                    help="Update the existing install without questions, then open the app.")
     p.add_argument("--wait-pid", type=int, default=None,
@@ -841,6 +852,9 @@ def uninstall(d: Path, opts: argparse.Namespace, say) -> bool:
         drop_login()
         unregister()
     marker.unlink()
+    if opts.remove_app_data:  # last: an install that failed above keeps its data for the retry
+        home = Path.home() / ".keepfold"
+        appdata.remove(home, appdata.config_vault(home), say, backups=opts.remove_backups)
     later = me.parent == d
     if not later:
         try:
@@ -895,6 +909,41 @@ def ask_close(root, title: str, busy: list, verb: str, d: Path) -> bool:
     if ok:
         terminate([pid for pid, _ in busy], d)  # install() and uninstall() check again
     return bool(ok)
+
+
+def ask_app_data(root, title: str, opts: argparse.Namespace) -> None:
+    """Two unticked boxes (data, backups) with the sizes; OK sets opts.remove_app_data /
+    remove_backups. Closing the window leaves both off."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    home = Path.home() / ".keepfold"
+    rows = [(p, n) for p, n, v in appdata.folders(home, appdata.config_vault(home)) if not v]
+    data = sum(n for p, n in rows if p.name != appdata.BACKUPS)
+    bak = sum(n for p, n in rows if p.name == appdata.BACKUPS)
+    if not rows:
+        return
+    dlg = tk.Toplevel(root)
+    dlg.title(title)
+    dlg.transient(root)
+    f = ttk.Frame(dlg, padding=16)
+    f.pack(fill="both", expand=True)
+    a, b = tk.BooleanVar(), tk.BooleanVar()
+    ttk.Checkbutton(f, variable=a, text="Also remove Keepfold's data (models, logs, chat copies): "
+                    + appdata.human(data)).pack(anchor="w")
+    if bak:
+        ttk.Checkbutton(f, variable=b, text="Also remove my backups: " + appdata.human(bak)
+                        + " (they cannot be recovered)").pack(anchor="w", pady=(6, 0))
+    ttk.Label(f, text="Your vault is never removed.").pack(anchor="w", pady=(6, 0))
+
+    def ok():
+        opts.remove_app_data = a.get() or b.get()
+        opts.remove_backups = b.get()
+        dlg.destroy()
+
+    ttk.Button(f, text="OK", command=ok).pack(anchor="e", pady=(12, 0))
+    dlg.grab_set()
+    root.wait_window(dlg)
 
 
 def press_enter(focused, lit) -> None:
@@ -1394,6 +1443,8 @@ def uninstall_window(root, opts: argparse.Namespace, say_file) -> int:
         opts.keep_ai_apps = not messagebox.askyesno(
             t, "Also remove Keepfold from Claude and other AI apps?\n\nYes is best: without "
             "Keepfold installed, they would show a Keepfold error each time they start.")
+    if not opts.remove_app_data:
+        ask_app_data(root, t, opts)
     try:
         if (busy := in_use(opts.dir)) and not ask_close(root, t, busy, "uninstall", opts.dir):
             return 1
