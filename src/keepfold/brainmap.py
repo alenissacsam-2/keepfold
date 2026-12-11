@@ -1451,6 +1451,18 @@ def _memo_knn(root) -> tuple | None:
     return None
 
 
+def _if_current(vault, key, *writes) -> bool:
+    """Run `writes` only while the vector store's stamp is still `key`, checked under the vault
+    lock a forget holds while it deletes vectors and sweeps the caches: a build or a pass that
+    read the vectors before a forget must not write the forgotten page's id back."""
+    with vault.lock():
+        if semantic.stamp(vault.root) != key:
+            return False
+        for w in writes:
+            w()
+    return True
+
+
 _PART: dict = {}  # vault root -> (stamp, rows, the unfinished full search of the last tick)
 
 
@@ -1466,9 +1478,13 @@ def refresh(root, until: float) -> dict:
     key = semantic.stamp(root)
     if key is None:
         return {"pages": 0, "left": 0, "saved": 0}
+    from keepfold import dashboard
+
+    vault = Vault(root)
+    shown = dashboard.open_ids(vault, datetime.now(UTC))  # a build's rows: no private, no hidden
     ids, unit = _heads(root, key)
     norm = np.linalg.norm(unit, axis=1)
-    ok = np.isfinite(norm) & (norm > 0)
+    ok = np.isfinite(norm) & (norm > 0) & np.array([str(i) in shown for i in ids], bool)
     unit[ok] /= norm[ok, None]
     keys, x = [str(i) for i, g in zip(ids, ok.tolist(), strict=True) if g], unit[ok]
     old = _memo_knn(root)
@@ -1482,9 +1498,8 @@ def refresh(root, until: float) -> dict:
         _PART[str(root)] = (sig, part)
         return {"pages": len(keys), "left": 1, "saved": 0}
     _PART.pop(str(root), None)
-    new = memo["knn"]
+    new, wrote = memo["knn"], False
     if new is not old:
-        vault = Vault(root)
         try:
             data = json.loads((root / MEMO).read_text(encoding="utf-8"))
             tag, body = data["key"], data["memo"]
@@ -1492,8 +1507,9 @@ def refresh(root, until: float) -> dict:
                 raise ValueError("changed")
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             tag, body = "", {}
-        _put_memo(vault, tag, {**body, "knn": _knn_json(new)})
-    return {"pages": len(keys), "left": 0, "saved": int(new is not old)}
+        wrote = _if_current(vault, key,
+                            lambda: _put_memo(vault, tag, {**body, "knn": _knn_json(new)}))
+    return {"pages": len(keys), "left": 0, "saved": int(wrote)}
 
 
 def _now() -> str:
@@ -2122,9 +2138,9 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     if inputs is not None:  # the layout as it is now on disk: this build may have written it
         memo["inputs"], memo["out"] = (*inputs[:4], _stamp(root / LAYOUT)), out
         key = _blob_key(memo["inputs"], pages)
-        if memo.get("blob") != key:
-            _write_blob(vault, key, out, st["added"])
-            _write_memo(vault, key, memo)
+        if memo.get("blob") != key and _if_current(
+                vault, inputs[3], lambda: _write_blob(vault, key, out, st["added"]),
+                lambda: _write_memo(vault, key, memo)):
             memo["blob"] = key
     return out
 

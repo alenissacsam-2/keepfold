@@ -222,10 +222,10 @@ def test_the_night_pass_keeps_the_table_current(made, monkeypatch):  # noqa: F81
     root, vecs = made
     _brain(root, memo={})  # a layout is stored: only the table below is searched
     out = brainmap.refresh(root, time.monotonic() + 60)
-    assert out["left"] == 0 and out["pages"] == len(vecs)  # the private page too: not a build's
+    assert out["left"] == 0 and out["pages"] == len(vecs) - 1  # not the private page
     table = brainmap._memo_knn(root)
     ids, unit = semantic.heads(root)
-    assert sorted(table[1]) == sorted(map(str, ids))
+    assert sorted(table[1]) == sorted(str(i) for i in ids if i != "secret")
     x = np.array([unit[list(map(str, ids)).index(i)] for i in table[1]])
     want = _full(x / np.linalg.norm(x, axis=1, keepdims=True), table[0])
     assert np.allclose(table[4], want[1], atol=1e-6)  # (the fixture has equal rows: ties)
@@ -241,7 +241,7 @@ def test_the_night_pass_keeps_the_table_current(made, monkeypatch):  # noqa: F81
 
 def test_a_pass_out_of_time_reports_what_is_left_and_goes_on(made):  # noqa: F811
     root, vecs = made
-    assert brainmap.refresh(root, time.monotonic() - 1) == {"pages": len(vecs), "left": 1,
+    assert brainmap.refresh(root, time.monotonic() - 1) == {"pages": len(vecs) - 1, "left": 1,
                                                             "saved": 0}
     assert brainmap.refresh(root, time.monotonic() + 60)["left"] == 0
 
@@ -268,3 +268,51 @@ def test_the_first_rows_come_from_the_mapped_file_when_it_holds_the_store(made):
         assert called and not np.array_equal(got["p-0-01"], dict(zip(*want, strict=True))["p-0-01"])
     finally:
         brainmap.semantic.heads = real
+
+
+def _forget_after_near(monkeypatch, root, page):
+    """`_near` as it is, then the page's vectors are deleted (a forget's, mid-run)."""
+    from contextlib import closing
+
+    from keepfold import vecstore
+    real = brainmap._near
+
+    def near(*a, **k):
+        got = real(*a, **k)
+        with closing(vecstore.connect(root / semantic.CACHE)) as con:
+            vecstore.delete(con, [page])
+        return got
+    monkeypatch.setattr(brainmap, "_near", near)
+
+
+def test_a_forget_between_the_read_and_the_write_leaves_no_id_in_memo(made, monkeypatch):  # noqa: F811
+    root, _ = made
+    with monkeypatch.context() as m:
+        _forget_after_near(m, root, "p-0-01")
+        assert brainmap.refresh(root, time.monotonic() + 60)["saved"] == 0
+    assert not (root / brainmap.MEMO).exists()
+    assert brainmap.refresh(root, time.monotonic() + 60)["saved"] == 1  # the next run is sound
+    assert "p-0-01" not in (root / brainmap.MEMO).read_text(encoding="utf-8")
+
+
+def test_a_build_does_not_store_a_blob_over_a_forget(made, monkeypatch):  # noqa: F811
+    root, _ = made
+    _forget_after_near(monkeypatch, root, "p-0-01")
+    _brain(root, memo={})
+    assert not (root / brainmap.BLOB).exists() and not (root / brainmap.MEMO).exists()
+
+
+def test_the_night_table_has_a_builds_rows_so_a_restart_patches(made, monkeypatch):  # noqa: F811
+    root, vecs = made
+    _brain(root, memo={})
+    built = json.loads((root / brainmap.MEMO).read_text(encoding="utf-8"))["memo"]["knn"][1]
+    assert "secret" not in built  # a private page has a vector but no row in a build
+    _write_vectors(root, {"p-0-01": _unit(vecs["p-0-01"] + 0.3)})  # the app was closed
+    brainmap.refresh(root, time.monotonic() + 60)
+    assert sorted(brainmap._memo_knn(root)[1]) == sorted(built)
+    patched = []
+    real = brainmap._patch
+    monkeypatch.setattr(brainmap, "_patch", lambda *a: (patched.append(1), real(*a))[1])
+    monkeypatch.setattr(brainmap, "_knn", lambda *a, **k: pytest.fail("a full search"))
+    _brain(root, memo={})
+    assert patched
