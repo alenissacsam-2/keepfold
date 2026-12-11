@@ -43,6 +43,7 @@ class FakeTier:
 def no_tiers(monkeypatch):
     monkeypatch.setattr(ann, "_TIERS", {})
     monkeypatch.setattr(ann, "_WHY", {})
+    monkeypatch.setattr(ann, "_AUTO", False)  # no USearch tier from an installed package
 
 
 def embed(texts):
@@ -189,7 +190,7 @@ def test_a_forget_deletes_the_index_files_and_tells_the_tiers(root):
     note(root, "notes/zz-gone.md", "id: zz-gone\ntitle: Gone\n", "# Gone\n\nbody")
     forget.forget(Vault(root), "zz-gone")
     assert not f.exists() and keep.exists()
-    assert tier.dropped == [root]
+    assert tier.dropped == [root, root]  # before the scrub and again after the prune
 
 
 def test_a_forgotten_page_never_returns_from_a_tier(root, monkeypatch):
@@ -233,3 +234,109 @@ def test_doctor_says_when_a_big_store_runs_exact(idx, monkeypatch):
     assert rows_of(root)[0][2] == ann.MISSING
     tier.is_ready = True
     assert rows_of(root) == []
+
+
+# ---- a failing tier does not stop a forget -----------------------------------------------------
+
+def test_every_drop_runs_then_the_first_error_is_raised(root):
+    d = root / ".keepfold" / "vectors"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"vectors-{ann.APPROX}{ann.SUFFIX}"
+    f.write_bytes(b"page vectors")
+
+    class Boom(FakeTier):
+        def drop(self, root):
+            super().drop(root)
+            raise RuntimeError(self.name)
+
+    a, b, c = Boom(), Boom(), FakeTier()
+    a.name, b.name = "first", "second"
+    ann._TIERS.update(a=a, b=b, c=c)
+    with pytest.raises(RuntimeError, match="first"):
+        ann.drop(root)
+    assert a.dropped == b.dropped == c.dropped == [root] and not f.exists()
+
+
+def test_a_forget_finishes_when_a_tier_fails_then_raises(root, monkeypatch):
+    """Every step of the forget runs (fold caches, store scrub, vector prune), then the tier's
+    error comes out."""
+    import sqlite3
+    from contextlib import closing
+
+    from conftest import FakeEmbed
+
+    from keepfold import foldcache
+
+    for i in range(6):
+        note(root, f"notes/f{i}.md", f"id: f{i}\ntitle: Fox {i}\n", f"# Fox {i}\n\nfox {i}")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    semantic.vectors(idx, FakeEmbed(), 4)
+
+    def stored():
+        (db,) = semantic.stores(root)
+        with closing(sqlite3.connect(db)) as con:
+            return {r[0] for r in con.execute("SELECT id FROM vecs")}
+
+    assert "f3" in stored()
+
+    class Boom(FakeTier):
+        def drop(self, root):
+            raise RuntimeError("tier")
+
+    ann.register(ann.APPROX, Boom())
+    ran = []
+    monkeypatch.setattr(foldcache, "drop", lambda v: ran.append(v))
+    with pytest.raises(RuntimeError, match="tier"):
+        forget.forget(Vault(root), "f3")
+    assert ran  # the fold checkpoints were still dropped
+    assert "f3" not in stored() and not (root / "notes" / "f3.md").exists()  # and the rest ran
+
+
+def test_a_forget_drops_the_index_files_again_after_the_prune(root, monkeypatch):
+    """The prune is what changes the matrix stamp: a build that finished between the first drop
+    and the prune kept a file with the forgotten vector, so the forget drops again after it."""
+    from conftest import FakeEmbed
+
+    for i in range(3):
+        note(root, f"notes/f{i}.md", f"id: f{i}\ntitle: Fox {i}\n", f"# Fox {i}\n\nfox {i}")
+    v = Vault(root)
+    semantic.vectors(Index(v, Catalog.load(v)), FakeEmbed(), 4)
+    calls, prune, drop = [], semantic.prune, ann.drop
+    monkeypatch.setattr(semantic, "prune", lambda vault: calls.append("prune") or prune(vault))
+    monkeypatch.setattr(ann, "drop", lambda r: calls.append("drop") or drop(r))
+    forget.forget(Vault(root), "f1")
+    assert "prune" in calls and "drop" in calls[calls.index("prune"):]
+
+
+def test_without_the_package_the_add_on_is_not_registered(monkeypatch):
+    import importlib.util
+
+    monkeypatch.setattr(ann, "_AUTO", True)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None)
+    assert ann._tier() is None and ann.APPROX not in ann._TIERS
+
+
+def test_model_download_ann_installs_the_pin_then_builds(home, monkeypatch):
+    """`keepfold model download --ann` is the one path that installs usearch (uv pip, pinned,
+    into this Python); faked here. A missing uv is a plain sentence, not a traceback."""
+    import sys
+
+    from typer.testing import CliRunner
+
+    from keepfold import ann_usearch, update
+    from keepfold.cli import app
+
+    ran, built = [], []
+    monkeypatch.setattr(ann_usearch, "available", lambda: False)
+    monkeypatch.setattr(update, "install_dir", lambda: None)
+    monkeypatch.setattr(ann_usearch.shutil, "which", lambda name: "uv")
+    monkeypatch.setattr(ann_usearch.subprocess, "run", lambda cmd, **k: ran.append(cmd))
+    monkeypatch.setattr(ann_usearch, "build_all", lambda root, say=print: built.append(root) or 1)
+    r = CliRunner().invoke(app, ["model", "download", "--ann", "--vault", str(home)])
+    assert r.exit_code == 0, r.output
+    assert ran == [["uv", "pip", "install", "--python", sys.executable, ann_usearch.PIN]]
+    assert built
+    monkeypatch.setattr(ann_usearch.shutil, "which", lambda name: None)
+    r = CliRunner().invoke(app, ["model", "download", "--ann", "--vault", str(home)])
+    assert r.exit_code == 1 and "uv is not on PATH" in r.output

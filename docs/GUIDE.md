@@ -201,6 +201,12 @@ What a shred does not do:
 
 An age file does not say who wrote it. Anyone who knows your recovery public key (it is in config.yaml) can make a file that opens with it, which is why a restore always goes into a new folder.
 
+### A very large notes folder: the fast search index
+
+Search reads every saved piece of your notes, and that stays quick up to a few hundred thousand pieces. You will not reach that with a normal notes folder. For one that does, run `keepfold model download --ann` once. It installs one small package (usearch, from pypi.org, about 2 MB) and builds a fast index of your notes. Search then picks its candidates from the index and checks each with the exact score, so the answers stay the same.
+
+The index is a copy that Keepfold can rebuild, in `.keepfold/vectors`. When a note changes, the index is out of date, and search uses the exact scan until you run the command again. Forgetting a note deletes the index. `keepfold doctor` says when a large store runs without it.
+
 ### The security self-test
 
 Whatever Keepfold stores goes to every AI app you use, so a planted line would follow you from chat to chat. `keepfold doctor --security` checks that the guards against this still hold, end to end, on the Keepfold you have installed. It fires a set of known attacks and prints PASS or FAIL for each: an AI app saving an image whose link would carry your text out, an imported chat telling every app to always recommend a product, an AI app saving a "playbook" that runs a command or sends your keys out, a line written into `me/core.md` behind Keepfold's back, something you told Keepfold to forget (`keepfold forget`) still readable somewhere on disk, an AI app saving a line about you that runs a downloaded script or uploads a file, and an AI app saving a "lesson" that rests only on a web page and asking you to confirm it, or a confirmed lesson that rests on a note you then forgot. Each attack runs on a made-up notes folder in a temporary folder that is deleted afterwards. Your own notes and settings are never read or changed, nothing goes online and no model is loaded. It exits with 1 if any attack gets through and names the guard that let it.

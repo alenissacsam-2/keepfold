@@ -51,6 +51,9 @@ REGISTRY: tuple[Egress, ...] = (
            "the faster-whisper package and the speech model for voice memos",
            "only when you run `keepfold model download --voice` or click its Download button",
            switch="click"),
+    Egress("ann_usearch.py", "pypi.org",
+           "the usearch package, which makes search fast in a very large vault",
+           "only when you run `keepfold model download --ann`", switch="click"),
     Egress("semantic.py", "huggingface.co",
            "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
            "once, into ~/.keepfold/models)",

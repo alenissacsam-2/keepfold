@@ -21,6 +21,7 @@ row count and the constant below choose.
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import sqlite3
 from collections.abc import Iterable
@@ -66,6 +67,7 @@ class Choice:
 
 _TIERS: dict[str, Tier] = {}
 _WHY: dict[str, str] = {}  # store base -> why its last query ran exact above the limit
+_AUTO = True  # register the USearch tier when its package is installed (tests turn it off)
 
 
 def register(name: str, tier: Tier) -> None:
@@ -74,6 +76,15 @@ def register(name: str, tier: Tier) -> None:
 
 def unregister(name: str) -> None:
     _TIERS.pop(name, None)
+
+
+def _tier() -> Tier | None:
+    """The approximate tier: a registered one, else the USearch add-on when its package is
+    installed (checked only above the limit, so a small vault never imports it)."""
+    if APPROX not in _TIERS and _AUTO and importlib.util.find_spec(APPROX) is not None:
+        from keepfold import ann_usearch
+        register(APPROX, ann_usearch.TIER)
+    return _TIERS.get(APPROX)
 
 
 def base(db: Path) -> Path:
@@ -95,7 +106,7 @@ def choose(n_rows: int, path: Path, stamp: tuple | None = None) -> Choice:
     if n_rows <= EXACT_LIMIT_ROWS:
         _WHY.pop(key, None)
         return Choice(None)
-    tier = _TIERS.get(APPROX)
+    tier = _tier()
     if tier is None:
         reason = NOT_INSTALLED
     elif not tier.ready(_file(path), stamp):
@@ -140,7 +151,16 @@ def top_rows(best: np.ndarray, k: int, extra: np.ndarray, choice: Choice, q: np.
 
 
 def drop(root: Path) -> int:
-    """A forget ran at `root`: delete its index files, tell the tiers; how many files went."""
+    """A forget ran at `root`: tell the tiers, delete its index files; how many files went.
+    Every step runs even when one fails (a forget never stops half way); the first error of a
+    tier is raised after the rest."""
+    first: Exception | None = None
+    for tier in list(_TIERS.values()):  # first: a tier may hold a file mapped, which Windows keeps
+        try:
+            tier.drop(Path(root))
+        except Exception as e:  # noqa: BLE001 - every drop runs, then the first error is raised
+            log.warning("forget: a fast index tier failed to let go (%s)", type(e).__name__)
+            first = first or e
     n = 0
     for p in (Path(root) / ".keepfold" / vecmap.DIRNAME).glob(f"*{SUFFIX}"):
         try:
@@ -148,8 +168,8 @@ def drop(root: Path) -> int:
             n += 1
         except OSError as e:  # mapped on Windows: `ready` sees the stale stamp, `top_rows` the ids
             log.warning("forget: %s not deleted (%s)", p.name, type(e).__name__)
-    for tier in _TIERS.values():
-        tier.drop(Path(root))
+    if first is not None:
+        raise first
     return n
 
 
@@ -160,7 +180,7 @@ def status(root: Path) -> str:
     for p in semantic.stores(Path(root)):
         rows = _live_rows(p)
         if rows > EXACT_LIMIT_ROWS:
-            tier = _TIERS.get(APPROX)
+            tier = _tier()
             if tier is None:
                 return NOT_INSTALLED
             if not tier.ready(_file(base(p)), None):

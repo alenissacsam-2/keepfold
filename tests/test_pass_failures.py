@@ -13,7 +13,16 @@ from test_app import call
 from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
 from test_app import vault as vault  # noqa: F401 (fixture)
 
-from keepfold import brainmap, browse_serve, chat_import, edge_history, fact_harvest, flags, rollups
+from keepfold import (
+    ann_usearch,
+    brainmap,
+    browse_serve,
+    chat_import,
+    edge_history,
+    fact_harvest,
+    flags,
+    rollups,
+)
 from keepfold.app import server, status, targets
 from keepfold.night import extract, health, ledger, passes
 from keepfold.night import file as night_file
@@ -32,7 +41,8 @@ CALLEES = {"live_import": (server.App, "auto_import"),
            "rules_refresh": (targets, "refresh_rules"), "updates": (server.App, "update_quietly"),
            "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick"),
            "file": (night_file, "run"), "lint": (night_lint, "run"),
-           "edges": (edge_history, "run"), "brain": (brainmap, "refresh")}
+           "edges": (edge_history, "run"), "brain": (brainmap, "refresh"),
+           "ann": (ann_usearch, "night")}
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
 

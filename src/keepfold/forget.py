@@ -966,7 +966,13 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     from keepfold import ann, foldcache, quarantine, semantic
     from keepfold.events import EventLog
 
-    ann.drop(vault.root)  # approximate-tier index files hold page vectors: deleted
+    # approximate-tier index files hold page vectors: deleted. A tier that fails must not stop the
+    # forget half way: every step below runs, then the first error is raised
+    ann_error = None
+    try:
+        ann.drop(vault.root)
+    except Exception as e:  # noqa: BLE001
+        ann_error = e
     foldcache.drop(vault)  # the fold checkpoints hold question text: deleted, rebuilt by a refold
     # the files the sweep left clean are recorded so, so later reads (the prime hook's too) skip
     # them instead of redacting a big log again
@@ -980,8 +986,14 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     out = {"index_store": int(store is not None and left == 0),
            "vectors": semantic.prune(vault)}  # zeroes the float32 rows; VACUUM: its own DB lock
     out["vectors"] += _compact_vectors(vault)  # copied without the dead rows, the old file gone
+    try:  # again: a build that read the rows before the prune and landed its files since is gone
+        ann.drop(vault.root)  # (the prune changed the stamp, so a later build deletes its own)
+    except Exception as e:  # noqa: BLE001
+        ann_error = ann_error or e
     out["compacted"] = sum(_compact(p) for p in _stores(vault.root, DBS))
     out["damaged"] = sum(vault.remove(p) for p in quarantine.found(vault.root))
+    if ann_error is not None:
+        raise ann_error
     return {**out, "index": store, "index_left": left}
 
 

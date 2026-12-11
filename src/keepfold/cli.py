@@ -2887,6 +2887,9 @@ def _download_setup() -> None:
 def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         "--voice", help="Instead: install faster-whisper and download the local speech model "
                         "for voice memos (about 150 MB).")] = False,
+        ann: Annotated[bool, typer.Option(
+            "--ann", help="Instead: install the usearch package (about 2 MB) for the fast "
+                          "search index of a very large vault, and build the index.")] = False,
         preset: Annotated[str | None, typer.Option(
             "--preset", help="fast or meaning; default: the one chosen with `keepfold model "
                              "use` (fast until then).")] = None) -> None:
@@ -2903,6 +2906,24 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
                        "another network.", err=True)
             raise typer.Exit(1) from None
         typer.echo(f"speech model ready in {semantic.models_dir()}")
+        return
+
+    if ann:
+        from keepfold import ann_usearch
+        try:
+            _download_setup()
+            ann_usearch.install(typer.echo)
+            try:
+                n = ann_usearch.build_all(_vault(vault).root, typer.echo)
+            except VaultError as e:
+                typer.echo(f"no vault indexed: {e}")
+                n = 0
+        except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
+            typer.echo(f"The fast index install stopped ({e}). Try again later or on "
+                       "another network.", err=True)
+            raise typer.Exit(1) from None
+        typer.echo(f"fast index ready ({n} store{'s' if n != 1 else ''} above the exact limit "
+                   "built)")
         return
 
     p = _preset(preset or semantic.chosen())
