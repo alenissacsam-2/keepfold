@@ -129,6 +129,102 @@ def test_a_relative_date_resolves_against_its_own_page():
     assert nli.clash(a, c, date(2026, 3, 5), date(2026, 3, 9), D) is None
 
 
+# R61 F1: the four defects the contra bench found (docs/benchmarks/contra.md), one test each
+
+def test_d1_a_year_beside_a_count_is_no_count():
+    a, b = "Orlo sold 14 kites in 2025.", "Orlo sold 29 kites in 2026."
+    assert nli.clash(a, b, None, None, D) is None  # two years: two periods, not a number clash
+    assert nli.clash("In 2025, Orlo sold 14 kites.", "In 2026, Orlo sold 29 kites.") is None
+    assert nli.clash("Orlo's 2025 total was 14 kites.", "Orlo's 2026 total was 29 kites.") is None
+    assert nli.clash("Orlo sold 14 kites in 2025.", "Orlo sold 29 kites.") is None
+    assert nli.clash("Orlo sold 14 kites in 2025.", "Orlo sold 29 kites in 2025.") == "rule:number"
+    # a lone 4-digit number is a count, even in the year range
+    one, two = "Orlo owns 2000 kites at Acme.", "Orlo owns 2050 kites at Acme."
+    assert nli.clash(one, two, None, None, D) == "rule:number"
+    one, two = "Orlo sold 2000 kites in 2025.", "Orlo sold 2050 kites in 2025."
+    assert nli.clash(one, two, None, None, D) == "rule:number"
+
+
+@pytest.mark.parametrize("a, b", [
+    ("Pelli has 7 kites at home.", "Pelli doesn't have 7 kites at home."),
+    ("Pelli has 7 kites at home.", "Pelli does not have 7 kites at home."),
+    ("Pelli was carrying 7 kites at Acme.", "Pelli wasn't carrying 7 kites at Acme."),
+    ("Those kites were Pelli's at Acme.", "Those kites weren't Pelli's at Acme."),
+    ("Pelli can carry 7 kites at Acme.", "Pelli cannot carry 7 kites at Acme."),
+    ("Pelli will bring 7 kites to Acme.", "Pelli won't bring 7 kites to Acme."),
+    ("Pelli is selling 7 kites at Acme.", "Pelli isn't selling 7 kites at Acme."),
+    ("The kites are at Acme with Pelli.", "The kites aren't at Acme with Pelli."),
+])
+def test_d2_an_auxiliary_agrees_under_negation(a, b):
+    assert nli.clash(a, b, None, None, D) == "rule:polarity"
+    assert nli.clash(b, a, None, None, D) == "rule:polarity"
+
+
+def test_d2_a_different_auxiliary_is_another_claim():
+    assert nli.clash("Pelli is happy with 7 kites at Acme.",
+                     "Pelli was not happy with 7 kites at Acme.", None, None, D) is None
+    assert nli.clash("Pelli can carry 7 kites at Acme.",
+                     "Pelli won't carry 7 kites at Acme.", None, None, D) is None
+    assert nli.clash("Pelli has 7 kites at Acme.", "Pelli had 7 kites at Acme.",
+                     None, None, D) is None
+
+
+@pytest.mark.parametrize("a, b", [
+    ("പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഉണ്ട്.", "പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഇല്ല."),
+    ("പെല്ലി ക്ലബ്ബിൽ 7 പട്ടങ്ങൾ ഇഷ്ടമാണ്.", "പെല്ലി ക്ലബ്ബിൽ 7 പട്ടങ്ങൾ ഇഷ്ടമല്ല."),
+    ("പെല്ലി ആഴ്ചതോറും 7 പട്ടങ്ങൾ വിൽക്കുന്നു.", "പെല്ലി ആഴ്ചതോറും 7 പട്ടങ്ങൾ വിൽക്കുന്നില്ല."),
+    ("പെല്ലി ചന്തയിൽ 7 പട്ടങ്ങൾ കൊണ്ടുപോയി.", "പെല്ലി ചന്തയിൽ 7 പട്ടങ്ങൾ കൊണ്ടുപോയില്ല."),
+    ("പെല്ലി മേളയ്ക്ക് 7 പട്ടങ്ങൾ കൊണ്ടുവരും.", "പെല്ലി മേളയ്ക്ക് 7 പട്ടങ്ങൾ കൊണ്ടുവരില്ല."),
+    ("Pellyude kadayil 7 pattangal und.", "Pellyude kadayil 7 pattangal illa."),
+    ("Clubbil Pelli 7 pattangal ishtamaanu.", "Clubbil Pelli 7 pattangal ishtamalla."),
+    ("Pelli aazhchathorum 7 pattangal vilkkunnu.", "Pelli aazhchathorum 7 pattangal vilkkunnilla."),
+    ("Pelli chanthayil 7 pattangal kondupoyi.", "Pelli chanthayil 7 pattangal kondupoyilla."),
+    ("Pelli melaykku 7 pattangal konduvarum.", "Pelli melaykku 7 pattangal konduvarilla."),
+])
+def test_d3_malayalam_negation_replaces_the_verb(a, b):
+    assert nli.clash(a, b, None, None, D) == "rule:polarity"
+    assert nli.clash(b, a, None, None, D) == "rule:polarity"
+
+
+def test_d3_malayalam_other_objects_or_two_negations_are_no_clash():
+    assert nli.clash("പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഉണ്ട്.", "പെല്ലിയുടെ കടയിൽ 7 ചട്ടികൾ ഇല്ല.",
+                     None, None, D) is None
+    assert nli.clash("Pelli chanthayil 7 pattangal kondupoyilla.",
+                     "Pelli chanthayil 7 pattangal konduvarilla.", None, None, D) is None
+    assert nli.clash("Pelli aazhchathorum 7 pattangal vilkkunnilla.",
+                     "Pelli aazhchathorum 7 pattangal vilkkunnu.", None, None, D) == "rule:polarity"
+
+
+@pytest.mark.parametrize("a, b", [
+    ("凯拉的店里有10个钟。", "凯拉的店里没有10个钟。"),
+    ("图书馆有凯拉捐赠的10个钟。", "图书馆没有凯拉捐赠的10个钟。"),
+    ("凯拉当时在市场上拿10个钟。", "凯拉当时在市场上没拿10个钟。"),
+])
+def test_d4_zh_meiyou_is_the_negated_you(a, b):
+    assert nli.clash(a, b, None, None, D) == "rule:polarity"
+    assert nli.clash(b, a, None, None, D) == "rule:polarity"
+
+
+def test_d4_zh_relative_days_read_against_the_page_date():
+    a, b = "凯拉昨天入职，是20名新员工之一。", "凯拉在2026-03-22入职，是20名新员工之一。"
+    assert nli.clash(a, b, date(2026, 3, 30), None, D) == "rule:date"  # yesterday is Mar 29
+    assert nli.clash(a, b, date(2026, 3, 23), None, D) is None  # yesterday is Mar 22
+    assert nli.clash(a, b, None, None, D) is None  # an undated page's 昨天 names no day
+    a = "凯拉前天入职，是20名新员工之一。"
+    assert nli.clash(a, b, date(2026, 3, 30), None, D) == "rule:date"
+    assert nli.clash(a, b, date(2026, 3, 24), None, D) is None  # the day before: Mar 22
+    a = "凯拉今天入职，是20名新员工之一。"
+    assert nli.clash(a, b, date(2026, 3, 22), None, D) is None
+    assert nli.clash(a, b, date(2026, 3, 25), None, D) == "rule:date"
+
+
+def test_d4_an_iso_date_inside_a_han_run_is_read():
+    assert nli.clash("凯拉的护照在2026-04-03签发。", "凯拉的护照在2026-04-19签发。",
+                     None, None, D) == "rule:date"
+    assert nli.clash("凯拉的护照在2026-04-03签发。", "凯拉的护照在2026年4月3日签发。",
+                     None, None, D) is None
+
+
 def test_statements_need_a_subject_a_size_and_no_question_or_code():
     n = {"kind": "note", "title": "t", "fields": {}, "body": (
         "# Heading with Acme Corp and 3 things\n"

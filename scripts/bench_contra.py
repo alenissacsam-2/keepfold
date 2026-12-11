@@ -65,12 +65,10 @@ TODAY = date(2026, 12, 11)
 FORMS = ["en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh"]
 KINDS = ["rule:polarity", "rule:date", "rule:number"]
 BAR_P, BAR_LB, BAR_HN = 0.90, 0.80, 0.02
-# the cells (kind, form) that meet the bar on dev: filled from `--split dev` before any test run
-GO_DEV: set[tuple[str, str]] = (
-    {("rule:polarity", f) for f in ("en", "hi-deva", "hi-roman", "zh")}
-    | {("rule:date", f) for f in ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman")})
-# dev: no rule:number cell is go (a year beside a count reads as a number clash: "sold 39 in
-# 2025" vs "sold 75 in 2026"), polarity is silent on both Malayalam forms and date on zh is weak
+# the cells (kind, form) that meet the bar on dev, as of the R61 F1 fixes (they decide the fast
+# gate only; the shipped kinds come from `--split fresh`). Before F1: polarity on en, hi-deva,
+# hi-roman, zh and date on en, hi-deva, hi-roman, ml-mlym, ml-roman; no rule:number cell.
+GO_DEV: set[tuple[str, str]] = {(k, f) for k in KINDS for f in FORMS}
 
 
 def split_of(pid: str) -> str:
