@@ -571,3 +571,247 @@ def test_a_relock_on_the_server_refetches_the_public_home_whole(tmp_path, url):
     assert v["count1"] == "4" and v["count2"] == "3"
     assert v["calls"][0] == "GET /api/home" and not any("private" in c or "delta" in c for c in v["calls"])  # the public home, whole
     clean(out)
+
+
+# ---- the header (X4): greeting, clock, wordmark, eyes, chips, buttons ----
+
+def at_hour(h: int) -> str:
+    """A page init that makes `new Date()` (no arguments) the given hour of 12 Dec 2026."""
+    return (f"{{ const R = Date; window.Date = class extends R {{ constructor(...a) {{ if (a.length) super(...a); else super(2026, 11, 12, {h}, 0, 0); }} }}; }}")
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and_a_56_px_lid(tmp_path, url):
+    steps = [until("!!document.querySelector('.dgreet')"), E("greet", "document.querySelector('.dgreet').textContent")]
+    greets = {}
+    for h in (3, 7, 13, 19, 23):
+        out = run(tmp_path, url, steps, init=[STUB, serve() + at_hour(h)])
+        greets[h] = out["by"]["greet"]
+    assert greets == {3: "Late night, Asha", 7: "Good morning, Asha", 13: "Good afternoon, Asha", 19: "Good evening, Asha", 23: "Late night, Asha"}
+    out = run(tmp_path, url, [
+        READY, E("clock", "[document.querySelector('.dclock').innerText, document.querySelector('.dclock').title]"),
+        E("mark", "(() => { const s = document.querySelector('#top svg.dm'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('circle').length, getComputedStyle(s).fontFamily !== '', s.textContent]; })()"),
+        E("eyes", "(() => { const e = document.querySelector('.dash-eyes'); const b = e.querySelector('svg').getBoundingClientRect(); return [e.getAttribute('aria-hidden'), b.width, b.height]; })()"),
+        E("lid", "(() => { const h = document.querySelector('#top'); const c = getComputedStyle(h); return [h.getBoundingClientRect().height, c.borderBottomWidth, c.backgroundColor, getComputedStyle(document.body).backgroundColor]; })()"),
+        E("caps", "[...document.querySelectorAll('#top *')].some((e) => getComputedStyle(e).textTransform === 'uppercase')"),
+        E("btns", "[...document.querySelectorAll('#top .dbtn')].map((b) => [b.getAttribute('aria-label'), b.textContent.trim()])"),
+        E("order", "[...document.querySelectorAll('#top > *')].map((e) => e.className.toString().split(' ')[0] || e.tagName)"),
+        {"op": "viewport", "w": 1200, "h": 800}, wait(200), E("clock1200", "document.querySelector('.dclock').innerText"), E("greet1200", "getComputedStyle(document.querySelector('.dgreet')).display"),
+        {"op": "viewport", "w": 700, "h": 800}, wait(300),
+        E("narrow", "[!!document.querySelector('[role=tablist]'), document.querySelector('#section-select').value, [...document.querySelector('#section-select').options].map((o) => o.textContent), document.querySelector('#top svg.dm').getBoundingClientRect().width]"),
+        E("narrow_btns", "[...document.querySelectorAll('#top .dbtn')].every((b) => b.getAttribute('aria-label') && !b.textContent.trim())"),
+        {"op": "eval", "js": "(() => { const s = document.querySelector('#section-select'); s.value = 'ideas'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()"}, wait(150),
+        E("picked", "[location.hash, [...document.querySelectorAll('[role=tabpanel], .dpanel')].filter((p) => !p.hidden).map((p) => p.id)]"),
+        {"op": "viewport", "w": 320, "h": 700}, wait(300), E("flow", "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth"),
+    ], init=page())
+    v = out["by"]
+    assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
+    assert v["mark"] == ["img", "Keepfold", 188, 280, True, ""]  # 8 letters of 5 x 7 dots, 3 px, drawn as circles: no font
+    assert v["eyes"] == ["true", 32, 24]
+    assert v["lid"][:2] == [56, "1px"] and v["lid"][2] != v["lid"][3]  # a sheet on the kraft ground, with its crease
+    assert v["caps"] is False
+    assert v["btns"] == [["Show private items", ""], ["Search (Ctrl+K)", ""], ["Dark", ""]] or [b[0] for b in v["btns"]][:2] == ["Show private items", "Search (Ctrl+K)"]
+    assert v["clock1200"] == "14:05" and v["greet1200"] == "none"
+    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and v["narrow"][3] == 141  # 2 px dots under 760
+    assert v["narrow_btns"] is True and v["picked"] == ["#ideas", ["view-ideas"]] and v["flow"] is True
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon_only_under_1300(tmp_path, url):
+    inst = {"v": "v1", "private": False, "update": {"version": "1.2.3", "mode": "installer"}}
+    out = run(tmp_path, url, [
+        READY, U("chip", "!!document.querySelector('.chip-act')", 8000),
+        E("chip", "(() => { const c = document.querySelector('.chip-act'); return [c.tagName, c.getAttribute('aria-label'), c.innerText, c.getBoundingClientRect().width > 40]; })()"),
+        E("settings", "document.querySelector('a[aria-label=Settings]').getAttribute('href')"),
+        {"op": "viewport", "w": 1200, "h": 800}, wait(200), E("icon_only", "[document.querySelector('.chip-act').innerText, document.querySelector('.chip-act').getBoundingClientRect().width]"),
+        E("post", "window.__stub['/api/update/apply'] = { ok: true }; 1"), click(".chip-act"), U("toast", "!!document.querySelector('.toast')"),
+        E("toast_text", "document.querySelector('.toast').textContent"), E("calls", "window.__calls.filter((c) => c.includes('update'))"),
+    ], init=[STUB, serve(version=inst)])
+    v = out["by"]
+    assert v["chip"][:3] == ["BUTTON", "Restart to update", "Restart to update"] and v["chip"][3] is True and v["settings"] == "/manage"
+    assert v["icon_only"] == ["", 40]
+    assert "Keepfold is closing to install the update" in v["toast_text"] and v["calls"] == ["POST /api/update/apply"]
+    clean(out)
+    other = {"v": "v1", "private": False, "update": {"version": "1.2.3", "mode": "pip"}}
+    out = run(tmp_path, url, [READY, U("chip", "!!document.querySelector('.chip-act')", 8000), E("a", "[document.querySelector('.chip-act').tagName, document.querySelector('.chip-act').getAttribute('href')]")],
+              init=[STUB, serve(version=other)])
+    assert out["by"]["a"] == ["A", "/manage#status"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_path, url):
+    steps = [READY, *OPEN_PAL, *type_text("doctor"), key("Enter", "Enter", 13), U("toast", "!!document.querySelector('.toast')"), wait(300),
+             E("box", "(() => { const b = document.querySelector('.toast').getBoundingClientRect(); return [b.right, b.bottom, b.width, innerWidth, innerHeight]; })()")]
+    out = run(tmp_path, url, steps, init=page())
+    r, b, w, iw, ih = out["by"]["box"]
+    assert iw - r <= 32 and ih - b <= 40 and w <= 400  # bottom right
+    out = run(tmp_path, url, [{"op": "viewport", "w": 500, "h": 700}, *steps], init=page())
+    r, b, w, iw, ih = out["by"]["box"]
+    assert w >= iw - 24 and ih - b <= 24  # full width at the bottom
+    clean(out)
+
+
+# ---- 6. theme ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_chosen_and_the_stage_stays_dark(tmp_path, url):
+    bg = "getComputedStyle(document.body).backgroundColor"
+    scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
+    stage = ("(() => { const d = document.createElement('div'); d.className = 'stage'; document.body.append(d); const c = getComputedStyle(d).getPropertyValue('--color-data-1').trim(); d.remove(); return c; })()")
+    label = "document.querySelector('#top .dbtn[aria-label=Dark], #top .dbtn[aria-label=Light]').getAttribute('aria-label')"
+    out = run(tmp_path, url, [
+        READY, E("start", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
+        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
+        scheme("light"), U("light", "matchMedia('(prefers-color-scheme: light)').matches"), wait(300),
+        click("#top .dbtn[aria-label=Dark]"), wait(300), E("chosen", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]"),
+        scheme("dark"), U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sticks", bg),
+        # the legacy key is read, never written
+        E("legacy", "localStorage.removeItem('keepfold-theme'); localStorage.setItem('keepfold-app-theme', 'day'); 1"), {"op": "reload"}, READY, wait(200),
+        E("legacy_read", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), {bg}]"),
+        click("#top .dbtn[aria-label=Dark]"), wait(300), E("legacy_write", "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]"),
+    ], init=page())
+    v = out["by"]
+    light_bg, dark_bg = "rgb(221, 214, 201)", "rgb(28, 26, 24)"
+    assert v["start"] == [None, light_bg, "Dark", "#6295d4"]  # follows the system (light); the stage takes the dark data set
+    assert v["sys_dark"] == [None, dark_bg, "Light", "#6295d4"]  # follows the system live
+    assert v["chosen"] == ["dark", "night", None, dark_bg, "Light", "#6295d4"] and v["sticks"] == dark_bg
+    assert v["legacy_read"][0] == "light" and v["legacy_read"][1] is None and v["legacy_read"][2] == light_bg
+    assert v["legacy_write"] == ["dark", "night", "day"]
+    clean(out)
+
+
+# ---- 5. the snapshot ----
+
+def _snap(tmp_path, data: dict, name: str = "snap.html") -> str:
+    f = tmp_path / name
+    f.write_text(dashboard.render_dash_snapshot(data), encoding="utf-8")
+    return f.as_uri()
+
+
+def _now_iso(hours_ago: float = 0.0) -> str:
+    from datetime import datetime, timedelta
+
+    return (datetime.now().astimezone() - timedelta(hours=hours_ago)).isoformat(timespec="seconds")
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls_and_a_working_shell(tmp_path):
+    f = _snap(tmp_path, home_data(as_of=_now_iso(), day=_now_iso()[:10]))
+    out = run(tmp_path, f, [
+        READY, wait(3600),  # a live page would have polled by now
+        E("calls", "window.__calls"), E("resources", "performance.getEntriesByType('resource').map((r) => r.name).filter((n) => !n.startsWith('data:'))"),
+        E("controls", "[...document.querySelectorAll('#top .dbtn, #top .chip-act, #top a')].map((e) => e.getAttribute('aria-label'))"),
+        E("chip", CHIP), E("eyes", EYES), E("tabs", TABS), E("meta", "document.querySelector('meta[http-equiv=Content-Security-Policy]').content.slice(0, 40)"),
+        click("#tab-help"), E("sel", SEL), E("links", "[...document.querySelectorAll('main a')].length"),
+        *OPEN_PAL, *type_text("series", settle=False), key("Enter", "Enter", 13), U("closed", "!document.querySelector('.palette')"), E("reader", "document.body.dataset.reader"),
+        E("styles", "document.querySelectorAll('style').length"),
+    ], init=[STUB])
+    v = out["by"]
+    assert v["calls"] == [] and v["resources"] == []  # zero requests to /api, and none at all: no timers either
+    assert v["controls"] == ["Search (Ctrl+K)", "Dark"]  # no lock, no settings, no update chip
+    assert v["chip"] is None and v["eyes"] == "idle" and v["tabs"][0] == "Home" and v["sel"] == "Help" and v["links"] == 0
+    assert v["meta"].startswith("default-src 'none'; script-src") and v["reader"] == "notes/series" and v["styles"] == 1
+    assert out["errors"] == [] and out["csp"] == []  # no violation: the hash covers the script and the style
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_path):
+    old = _snap(tmp_path, home_data(as_of="2026-12-01T10:00:00+05:30", day="2026-12-01"), "old.html")
+    fresh = _snap(tmp_path, home_data(as_of=_now_iso(11), day=_now_iso(11)[:10]), "fresh.html")
+    out = run(tmp_path, old, [READY, E("chip", CHIP), E("role", "document.querySelector('.chip-state').getAttribute('role')"), E("clock", "document.querySelector('.dclock').title")], init=[STUB])
+    assert out["by"]["chip"] == "A snapshot from 1 Dec. Open Keepfold for the live view." and out["by"]["role"] == "status"
+    assert out["by"]["clock"] == "Built 1 Dec 2026, 10:00"
+    out = run(tmp_path, fresh, [READY, E("chip", CHIP)], init=[STUB])
+    assert out["by"]["chip"] is None
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path):
+    faces = "[...document.fonts].map((f) => f.family.replace(/\"/g, ''))"
+    out = run(tmp_path, _snap(tmp_path, home_data(), "en.html"), [READY, E("faces", faces)], init=[STUB])
+    assert out["by"]["faces"] == ["Anek Latin", "Anek Latin"]
+    hi = home_data(owner={"name": "आशा"}, pages=[{**PAGES[0], "title": "संख्या"}])
+    out = run(tmp_path, _snap(tmp_path, hi, "hi.html"), [READY, U("deva", "[...document.fonts].some((f) => f.family.includes('Devanagari') && f.status === 'loaded')"), E("faces", faces)], init=[STUB])
+    assert out["by"]["faces"] == ["Anek Latin", "Anek Latin", "Anek Devanagari"] and out["errors"] == [] and out["csp"] == []
+    ml = home_data(owner={"name": "ആശ"})
+    out = run(tmp_path, _snap(tmp_path, ml, "ml.html"), [READY, U("mal", "[...document.fonts].some((f) => f.family.includes('Malayalam') && f.status === 'loaded')"), E("faces", faces)], init=[STUB])
+    assert out["by"]["faces"] == ["Anek Latin", "Anek Latin", "Anek Malayalam"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_dash_snapshot_hash_is_enforced(tmp_path):
+    """The control for the test above: one changed byte in the script and the browser refuses it."""
+    f = tmp_path / "tampered.html"
+    f.write_text(dashboard.render_dash_snapshot(home_data()).replace('<script type="module">', '<script type="module">/* x */', 1), encoding="utf-8")
+    out = run(tmp_path, f.as_uri(), [wait(800), E("root", "document.getElementById('root').children.length")], init=[STUB])
+    assert out["by"]["root"] == 0 and any(c.startswith("script-src") for c in out["csp"])
+
+
+# ---- 7. accessibility (the P2-2 harness) ----
+
+READY_A11Y = "!!document.querySelector('#view-home h1')"
+PALETTE_A11Y = "(document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })), !!document.querySelector('.palette'))"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_live_dashboard_passes_the_accessibility_harness(tmp_path, url):
+    report = check_a11y(url, tmp_path, ready_js=READY_A11Y)
+    assert report["problems"] == [], report["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_dashboard_with_the_palette_open_passes_the_accessibility_harness(tmp_path, url):
+    report = check_a11y(url, tmp_path, ready_js=PALETTE_A11Y)
+    assert report["problems"] == [], report["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_loading_and_key_expired_state_passes_the_accessibility_harness(tmp_path, live):
+    report = check_a11y(URL % (live.port, "wrong"), tmp_path, ready_js="!!document.querySelector('.chip-state')")
+    assert report["problems"] == [], report["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_passes_the_accessibility_harness_fresh_and_old(tmp_path):
+    for name, data in (("fresh.html", home_data(as_of=_now_iso(), day=_now_iso()[:10])), ("old.html", home_data(as_of="2026-12-01T10:00:00+05:30", day="2026-12-01"))):
+        report = check_a11y(_snap(tmp_path, data, name), tmp_path, ready_js=READY_A11Y)
+        assert report["problems"] == [], (name, report["problems"])
+
+
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots")
+def test_screenshots(tmp_path, url):
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    states = {
+        "live-ready": (url + "#home", page(), [READY]),
+        "live-loading": (url, [STUB, serve() + "window.__stub['/api/home'] = () => 'fail';"], [until("!!document.querySelector('.chip-state')")]),
+        "stale": (url, page(), [READY, ev("window.__stub['/api/home/version'] = 'fail'; 1"), until(f"({CHIP}) !== null", 9000)]),
+        "key-expired": (url, page(), [READY, ev("window.__stub['/api/home/version'] = { status: 401, json: { error: 'token' } }; 1"), until(f"({CHIP}) !== null", 9000)]),
+        "update": (url, [STUB, serve(version={"v": "v1", "private": False, "update": {"version": "1.2.3", "mode": "installer"}})], [READY, until("!!document.querySelector('.chip-act')", 9000)]),
+        "private": (url, page(), [READY, ev(_lock_stubs() + "1"), click(LOCK), until(f"document.querySelector(\"{LOCK}\").getAttribute('aria-pressed') === 'true'")]),
+        "palette-empty": (url, page(), [READY, *OPEN_PAL]),
+        "palette-results": (url, page(), [READY, *OPEN_PAL, *type_text("limit")]),
+        "palette-nomatch": (url, page(), [READY, *OPEN_PAL, *type_text("zzzz")]),
+        "snapshot-fresh": (_snap(tmp_path, home_data(as_of=_now_iso(), day=_now_iso()[:10]), "sf.html"), [STUB], [READY]),
+        "snapshot-old": (_snap(tmp_path, home_data(as_of="2026-12-01T10:00:00+05:30", day="2026-12-01"), "so.html"), [STUB], [READY]),
+    }
+    for name, (u, init, pre) in states.items():
+        for scheme in ("light", "dark"):
+            for w, h in ((1440, 900), (320, 700)):
+                steps = [*pre, {"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": h}, wait(500),
+                         {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
+                out = run_page(tmp_path, u, steps, init=init)
+                assert out["errors"] == [], (name, out["errors"])
