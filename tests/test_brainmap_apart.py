@@ -132,3 +132,34 @@ def test_pairs_are_the_same_for_any_cell_size_and_sort(cell, stable):
     want = sorted(zip(q[ra].tolist(), rb.tolist(), strict=True))
     assert sorted(zip(a.tolist(), b.tolist(), strict=True)) == want
     assert np.array_equal(d, p[a] - p[b])
+
+
+def _ellipsoid_before(p, c, r):  # the code before R58 T8h, one part at a time
+    q = p - np.asarray(c)
+    rad = np.empty_like(q)
+    rad[:, 0], rad[:, 1], rad[:, 2] = r[0], np.where(q[:, 1] >= 0, r[1], r[2]), r[3]
+    k0 = np.linalg.norm(q / rad, axis=1)
+    k1 = np.linalg.norm(q / rad ** 2, axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(k1 > 1e-9, k0 * (k0 - 1) / k1, -min(r))
+
+
+def test_volume_and_distance_kernels_give_the_floats_they_gave():
+    """R58 T8h: the parts of the brain's field, a capsule and the squared distances of a snap
+    are the numbers of the code before the vectorizing (bit for bit)."""
+    rng = np.random.default_rng(7)
+    p = rng.uniform(-1.2, 1.2, (700, 3))
+    p[:5] = brainmap.HEMI[0]  # a point at a centre: the k1 == 0 branch
+    m = np.array([-1.0, 1.0, 1.0])
+    (hc, hr), (tc, tr), (cc, cr) = brainmap.HEMI, brainmap.TEMPORAL, brainmap.CEREBELLUM
+    want = np.stack([_ellipsoid_before(p, np.multiply(hc, m), hr), _ellipsoid_before(p, hc, hr),
+                     _ellipsoid_before(p, np.multiply(tc, m), tr), _ellipsoid_before(p, tc, tr),
+                     _ellipsoid_before(p, cc, cr)], 1)
+    assert np.array_equal(brainmap._parts(p)[:, :5], want)
+    a, b, r = *brainmap.STEM[:2], brainmap.STEM[2]
+    a, ba = np.asarray(a), np.subtract(b, a)
+    t = np.clip((p - a) @ ba / (ba @ ba), 0, 1)
+    assert np.array_equal(brainmap._capsule(p, *brainmap.STEM),
+                          np.linalg.norm(p - a - t[:, None] * ba, axis=1) - r)
+    c, x = rng.random((40, 3)), rng.random((3, 90))
+    assert np.array_equal(brainmap._near2(c, x), ((c[:, None] - x.T[None]) ** 2).sum(2))

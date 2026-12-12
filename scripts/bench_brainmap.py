@@ -88,6 +88,7 @@ def change(root: Path, page: str, dim: int = DIM) -> None:
 
     with closing(vecstore.connect(root / CACHE)) as con:
         ids, heads = vecstore.heads(con, dim)
+        page = page if page in ids else ids[0]  # (a page may have no vector)
         u = heads[ids.index(page)]
         u = unit(u + np.float32(0.05) * np.roll(u, 7))
         vecstore.put(con, {page: (hashlib.md5(u.tobytes()).hexdigest(), True,
