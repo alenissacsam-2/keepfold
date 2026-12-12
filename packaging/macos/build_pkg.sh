@@ -17,8 +17,19 @@ mkdir -p "$STAGE/root/Applications"
 ditto "$APP" "$STAGE/root/Applications/Keepfold.app"
 SIGN=()
 [ -n "${SIGN_ID:-}" ] && SIGN=(--sign "$SIGN_ID")
-# the component package; the .app is not relocatable, so an update replaces it in place
-pkgbuild --root "$STAGE/root" --identifier io.github.alenissacsam-2.keepfold --version "$VERSION" \
+# the component package. pkgbuild marks a bundle relocatable by default: the installer then
+# "upgrades" any Keepfold.app with the same bundle id it finds on the disk (a copy in Downloads,
+# or the build's own dist/ copy on CI) and never writes /Applications. Not relocatable, an
+# update replaces /Applications/Keepfold.app in place.
+pkgbuild --analyze --root "$STAGE/root" "$STAGE/component.plist"
+i=0  # every bundle --analyze found (one, Keepfold.app, today)
+while plutil -extract "$i" xml1 -o /dev/null "$STAGE/component.plist" 2>/dev/null; do
+  plutil -replace "$i.BundleIsRelocatable" -bool NO "$STAGE/component.plist"
+  i=$((i + 1))
+done
+[ "$i" -gt 0 ] || { echo "pkgbuild --analyze found no bundle in $STAGE/root" >&2; exit 1; }
+pkgbuild --root "$STAGE/root" --component-plist "$STAGE/component.plist" \
+  --identifier io.github.alenissacsam-2.keepfold --version "$VERSION" \
   --install-location / "$STAGE/component.pkg"
 # the product archive (flat pkg MDMs take)
 # ${SIGN[@]+...}: an empty array under set -u is "unbound" in macOS bash 3.2
