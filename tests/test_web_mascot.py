@@ -1,3 +1,4 @@
+# ruff: noqa: E501, F811
 """P2-4: the mascot component (web/src/Mascot.tsx, mascot.css) in the story page `#mascot`. Static
 checks on the built files (no <style> in an SVG, the keyframes sit in the built next.css, the reduced
 rule), then a real headless Chrome or Edge opens the snapshot (hash-only CSP) and the story page under
@@ -12,8 +13,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_dashboard_js import BROWSER, BROWSER_ENV
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
+from test_dashboard_js import BROWSER, BROWSER_ENV
 from test_web_skeleton import _snapshot_parts, live  # noqa: F401  (live is a fixture)
 
 from keepfold import dashboard
