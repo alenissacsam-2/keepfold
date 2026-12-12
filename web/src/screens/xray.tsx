@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Select } from '@base-ui/react/select';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
-import { createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Board, Row as Line, State } from '../Board';
 import Button from '../Button';
 import { post } from '../actions';
@@ -111,24 +111,21 @@ const enter = (go: () => void, ctrl = false) => (e: KeyboardEvent) => {
 
 /* ---- Reads: the scope chips ---- */
 function Chip({ label, pressed, why, onClick }: { label: string; pressed: boolean; why?: string; onClick: () => void }) {
-  const uid = useId();
+  // the reason is the button's description too (aria-description), so it is read without a tooltip
   const btn = (
-    <button type="button" className="chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-describedby={why ? uid : undefined}
+    <button type="button" className="chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-description={why}
       onClick={() => { if (!why) onClick(); }}>{label}</button>
   );
   if (!why) return btn;
   return (
-    <>
-      <Tooltip.Root>
-        <Tooltip.Trigger render={btn} />
-        <Tooltip.Portal>
-          <Tooltip.Positioner className="tip-pos" side="top" sideOffset={6}>
-            <Tooltip.Popup className="tip">{why}</Tooltip.Popup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-      <span id={uid} className="visually-hidden">{why}</span>
-    </>
+    <Tooltip.Root>
+      <Tooltip.Trigger render={btn} />
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="tip-pos" side="top" sideOffset={6}>
+          <Tooltip.Popup className="tip">{why}</Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 

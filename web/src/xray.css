@@ -1,9 +1,8 @@
 /* What AI apps were told (screens/xray.tsx): fields, scope chips, result sheets, folding calls, the two
    compare columns. Static CSS over the tokens in theme.css; the boards and rows are shell.css's. */
 [id^="xray-"] .board-note { font-variant-numeric: tabular-nums; }
-/* a long path or word never widens a row; a hidden description never widens the page (its nowrap text would) */
+/* a long path or word never widens a row */
 [id^="xray-"] .brow-ttl, [id^="xray-"] .brow-sub { overflow-wrap: anywhere; }
-[id^="xray-"] .visually-hidden { overflow: hidden; }
 .xhead { margin: 0; padding: 12px 24px 4px; font-weight: 500; border-top: 1px solid var(--color-crease); }
 .help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
 

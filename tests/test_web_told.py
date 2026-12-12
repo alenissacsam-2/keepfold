@@ -109,7 +109,7 @@ BTNS = "(e) => [...e.querySelectorAll('button')].map((b) => b.textContent)"
 ROWS = """(() => [...document.querySelectorAll('#s-xray .brow')].map((r) => [r.querySelector('.brow-ttl').textContent,
   [...r.querySelectorAll('.brow-acts button')].map((b) => b.textContent)]))()"""
 CHIPS = """(() => [...document.querySelectorAll('#s-xray #xray-app-%d .chip')].map((c) => [c.textContent, c.getAttribute('aria-pressed'), c.getAttribute('aria-disabled'),
-  c.getAttribute('title'), c.getAttribute('aria-describedby') && document.getElementById(c.getAttribute('aria-describedby')).textContent]))()"""
+  c.getAttribute('title'), c.getAttribute('aria-description')]))()"""
 
 
 # ---- the page: boards, rows, chips, help, labels, the scope save, the dry run (test_xray.py's page test) ----
@@ -118,7 +118,7 @@ CHIPS = """(() => [...document.querySelectorAll('#s-xray #xray-app-%d .chip')].m
 @pytest.mark.xdist_group("browser")
 def test_the_xray_page(tmp_path, url):
     """Pinned and muted first, then Compare, then a board per app. Titles are text, never markup. The scope chips are toggle
-    buttons with the locked ones aria-disabled and described; a click on a locked one does nothing, on a free one saves the
+    buttons with the locked ones aria-disabled and described (aria-description); a click on a locked one does nothing, on a free one saves the
     profile and says what the app reads. The dry run keeps its Show off until there is a prompt, shows its rows with Pin and Mute
     that follow a click at once, and posts only the routes it should."""
     pinned_after_mute = {**VIEW, "muted": [PRIVATE, {**ENGINES, "muted": True}]}
@@ -334,7 +334,7 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
     ])
     clean(out)
     assert out["v"][0] == ["Pinned and muted", "Claude Code"]  # one app: no Compare
-    assert out["v"][-2] == [["Dry run: 0 characters. Nothing was sent or logged.", "Nothing would be served."],
+    assert out["v"][-3] == [["Dry run: 0 characters. Nothing was sent or logged.", "Nothing would be served."],
                             ["Matched against what Keepfold gave Claude Code in its last 1 call. The reply was not saved.",
                              "None of what Keepfold gave Claude Code recently matches this reply. The reply may come from the app's own memory or the model itself."]]
     assert out["v"][-1] == "Nothing was served."
@@ -437,7 +437,7 @@ ANIMS = "document.getAnimations().map((a) => a.animationName || a.transitionProp
 @pytest.mark.xdist_group("browser")
 def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
     init = setup(VIEW, fnstub("/api/xray/dryrun", SLOW % json.dumps(DRY)), stub("/api/xray/pin", PINNED_VIEW), stub("/api/xray/trace", TRACED), stub("/api/xray/compare", COMPARED))
-    steps = [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), wait(80), ev(ANIMS), until("!!document.querySelector('#xray-app-0 .xout')"), wait(60), ev(ANIMS),
+    steps = [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), wait(80), ev(ANIMS), until("!!document.querySelector('#xray-app-0 .xout')"), ev(ANIMS),
              ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).transformOrigin")]
     out = page(tmp_path, url, init, steps)
     clean(out)
