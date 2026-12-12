@@ -371,3 +371,37 @@ def test_apart_many_is_each_set_alone(seed, nseg, size, with_still):
         assert len(mine) == len(calls)
         for (gp, gi), (wp, wi) in zip(mine, calls, strict=True):
             assert np.array_equal(gi, wi) and np.array_equal(gp, wp)
+
+
+def test_batches_of_rows_give_the_rows_of_their_parts():
+    """R58 T8i: `_field`, `_assign` and a row norm of several regions' points at once are the
+    concatenation of each region's own (bit for bit): what lets `settle` run on all at once."""
+    rng = np.random.default_rng(11)
+    p = rng.uniform(-1.2, 1.2, (900, 3))
+    cuts = np.r_[0, np.sort(rng.choice(np.arange(1, 900), 12, replace=False)), 900]
+    s, w = rng.random((6, 3)), rng.random(6) * 0.1
+    a_all, g_all = brainmap._assign(p, s, w)
+    parts = [brainmap._assign(p[a:b], s, w) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]
+    assert np.array_equal(a_all, np.concatenate([x for x, _ in parts]))
+    assert np.array_equal(g_all, np.concatenate([g for _, g in parts]))
+    f_all = brainmap._field(p)
+    assert np.array_equal(f_all, np.concatenate(
+        [brainmap._field(p[a:b]) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]))
+    assert np.array_equal(np.linalg.norm(p, axis=1), np.concatenate(
+        [np.linalg.norm(p[a:b], axis=1) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]))
+
+
+def test_a_row_on_the_edge_of_the_margin_is_decided_by_its_own_batch(monkeypatch):
+    """R58 T8i: `_field_in` re-evaluates a part with a row within 1e-9 of -MARGIN / 2 on its own;
+    a part clear of the edge keeps the values of the whole batch."""
+    m = brainmap.MARGIN
+
+    def fake(p):  # in the band by the batch's size (a stand-in for last-bit differences)
+        return -m / 2 + 1e-12 * len(p) + (p[:, 0] > 0.5) * 1.0
+
+    monkeypatch.setattr(brainmap, "_field", fake)
+    p = np.zeros((9, 3))
+    p[4:, 0] = 0.9  # rows 4 to 8 are far from the edge
+    got = brainmap._field_in(p, [0, 4, 9])
+    assert np.array_equal(got[:4], fake(p[:4]))  # decided from its own batch of 4
+    assert np.array_equal(got[4:], fake(p)[4:])  # clear of the edge: the whole batch's value

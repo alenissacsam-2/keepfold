@@ -257,6 +257,18 @@ def _field(p: np.ndarray, d: np.ndarray | None = None) -> np.ndarray:
     return f + FOLD[0] * np.sin(p @ k.T + ph).sum(1) / math.sqrt(3)
 
 
+def _field_in(pts: np.ndarray, cuts) -> np.ndarray:
+    """`_field(pts)` where `pts` is several parts one after another (part i is
+    `pts[cuts[i]:cuts[i + 1]]`) and each part must get what `_field` of it alone gives: a batch
+    and a smaller one may differ in the last bits, so a part with a row within 1e-9 of the edge
+    of the margin (-MARGIN / 2) takes all its values from a call of its own."""
+    fld = _field(pts)
+    sg = np.repeat(np.arange(len(cuts) - 1), np.diff(cuts))
+    for i in np.unique(sg[np.abs(fld + MARGIN / 2) < 1e-9]).tolist():
+        fld[cuts[i]:cuts[i + 1]] = _field(pts[cuts[i]:cuts[i + 1]])
+    return fld
+
+
 def _lower(pts: np.ndarray) -> np.ndarray:
     """`pts` (N x 3) with each height lowered by MARGIN until the point is clear of the brain's
     field (`_field` at least MARGIN): a batch decides the points well clear, and the rest go one
@@ -2222,17 +2234,38 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             grids[k] = _grid(regions[k][4], 16)
         return grids[k]
 
-    def settle(k, pts, rows, crowd=False):
-        """Into lobe k's region: points outside it, near a border or near the surface snap
-        to its nearest interior sample."""
-        _, j, s, wt, q = regions[k]
+    def settle_rows(ks, pts, rows, cuts, crowds):
+        """Into their regions: points outside it, near a border or near the surface snap to its
+        nearest interior sample. Region i is lobe `ks[i]`'s, its points `pts[cuts[i]:cuts[i +
+        1]]`, pages `rows` of them; `crowds[i]` is whether it is a crowd. Every region gets what
+        it would alone (a point's cell, border distance and field come from its row alone)."""
         pts = np.array(pts, float)
-        cell, gap = _assign(pts, s, wt)
-        bad = np.flatnonzero((cell != j) | (gap < GAP / 2) | (_field(pts) > -MARGIN / 2))
+        rows = np.asarray(rows)
+        sg = np.repeat(np.arange(len(ks)), np.diff(cuts))
+        cell, gap = np.empty(len(pts), np.int64), np.empty(len(pts))
+        for body in {regions[k][0] for k in ks}:  # a part's regions share its sites
+            mine = [i for i, k in enumerate(ks) if regions[k][0] == body]
+            sel = np.isin(sg, mine)
+            _, _, s, wt, _ = regions[ks[mine[0]]]
+            cell[sel], gap[sel] = _assign(pts[sel], s, wt)
+        fld = _field_in(pts, cuts)
+        j = np.array([regions[k][1] for k in ks])[sg]
+        bad = np.flatnonzero((cell != j) | (gap < GAP / 2) | (fld > -MARGIN / 2))
         if len(bad):
-            near = (_spots(q, grid(k), pts[bad], 1)[:, 0] if crowd else _nearest(q, pts[bad]))
-            pts[bad] = q[near] + jitter([rows[i] for i in bad], "snap", 0.6 * GAP)
+            sb = sg[bad]
+            at = np.r_[0, np.flatnonzero(sb[1:] != sb[:-1]) + 1, len(bad)]
+            to = np.empty((len(bad), 3))
+            for a, b in zip(at[:-1].tolist(), at[1:].tolist(), strict=True):
+                i = int(sb[a])
+                q = regions[ks[i]][4]
+                x = pts[bad[a:b]]
+                near = _spots(q, grid(ks[i]), x, 1)[:, 0] if crowds[i] else _nearest(q, x)
+                to[a:b] = q[near]
+            pts[bad] = to + jitter(rows[bad], "snap", 0.6 * GAP)
         pos[rows] = np.round(pts, 5)
+
+    def settle(k, pts, rows, crowd=False):
+        settle_rows([k], pts, rows, [0, len(pts)], [crowd])
         return pos[rows]
 
     def spacing(k):  # the region's volume over every page in it, a guest's pages included
@@ -2410,17 +2443,17 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         pos[rr[idx]] = np.round(_lower(pts), 5)
         return pos[rr[idx]]
 
-    def free_keep(k, pts, idx, rr):  # settle; a page snapped back takes the clearest spot near
+    def snap_back(k, pts, idx, rr):  # a page `settle_rows` snapped takes the clearest spot near
         crowd = len(rr) >= CROWD_MIN
-        out = settle(k, pts, rr[idx], crowd)  # (a snap lands on the same spot: no way out)
+        out = pos[rr[idx]]  # (a snap lands on the same spot: no way out)
         q = regions[k][4]
         snapped = np.flatnonzero(_len3(*(out - pts).T) > 2e-5).tolist()
         if not snapped:
-            return pos[rr[idx]]
+            return
         if crowd:  # a crowd: the snapped pages together, not one after another
             pos[rr[idx[snapped]]] = np.round(
                 _clearest(q, grid(k), pos[rr], idx[snapped], pts[snapped]), 5)
-            return pos[rr[idx]]
+            return
         # a column a coordinate: an N x 3 sum over the short axis is several times slower
         cur, reach = pos[rr], 4 * spacing(k)  # `cur` follows `pos`: each snap moves one page
         cc = np.ascontiguousarray(cur.T)
@@ -2447,7 +2480,6 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             elif far.any():
                 clear = far.astype(float)
             cur[idx[t]] = cc[:, idx[t]] = pos[rr[idx[t]]] = np.round(c[int(np.argmax(clear))], 5)
-        return pos[rr[idx]]
 
     # apart: no two drawn discs overlap at rest, a hub's included; in each region, and on the ring;
     # a new page moves off a placed one, and placed pages move only off each other (a page's
@@ -2459,18 +2491,35 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     seen = hashlib.sha256("\n".join(ids).encode() + rad.astype(np.float32).tobytes()).hexdigest()
     settled = not (full or fresh.any() or moved) and st.get("apart") == seen[:16]
     if not settled:
-        for ks in [*regs.values(), np.flatnonzero(ring).tolist()]:
-            rr = np.flatnonzero(np.isin(pl, ks))
-            if len(rr) < 2:
-                continue
+        sets = [(ks, rr) for ks in regs.values() for rr in [np.flatnonzero(np.isin(pl, ks))]
+                if len(rr) >= 2]
+        if sets:  # all the regions in one array: no page ever meets another region's
+            rows = np.concatenate([rr for _, rr in sets])
+            off = np.r_[0, np.cumsum([len(rr) for _, rr in sets])]
+            lobe = [ks[0] for ks, _ in sets]
+            was_at = pos[rows].copy()
+
+            def keep_regions(pts, idx):
+                if not len(idx):
+                    return pts
+                sg = np.searchsorted(off, idx, "right") - 1
+                cut = np.r_[0, np.flatnonzero(sg[1:] != sg[:-1]) + 1, len(idx)]
+                us = sg[cut[:-1]].tolist()
+                settle_rows([lobe[i] for i in us], pts, rows[idx], cut,
+                            [len(sets[i][1]) >= CROWD_MIN for i in us])
+                for a, b, i in zip(cut[:-1].tolist(), cut[1:].tolist(), us, strict=True):
+                    snap_back(lobe[i], pts[a:b], idx[a:b] - off[i], sets[i][1])
+                return pos[rows[idx]]
+
+            # and no new page nearer than ROOM x spacing to another, as `_room` left it
+            _apart_many(pos[rows], off, rad[rows], [ids[r] for r in rows], keep_regions,
+                        ~fresh[rows], ROOM * np.array([spacing(k) for k in lobe]))
+            moved.update(rows[(pos[rows] != was_at).any(1) & ~fresh[rows]].tolist())
+        rr = np.flatnonzero(ring[pl])
+        if len(rr) >= 2:
             was_at = pos[rr].copy()
-            if ring[ks[0]]:
-                _apart(pos[rr], rad[rr], [ids[r] for r in rr],
-                       lambda pts, i, rr=rr: ring_keep(pts, i, rr), ~fresh[rr])
-            else:  # and no new page nearer than ROOM x spacing to another, as `_room` left it
-                _apart(pos[rr], rad[rr], [ids[r] for r in rr],
-                       lambda pts, i, k=ks[0], rr=rr: free_keep(k, pts, i, rr), ~fresh[rr],
-                       ROOM * spacing(ks[0]))
+            _apart(pos[rr], rad[rr], [ids[r] for r in rr],
+                   lambda pts, i, rr=rr: ring_keep(pts, i, rr), ~fresh[rr])
             moved.update(rr[(pos[rr] != was_at).any(1) & ~fresh[rr]].tolist())
         # then every two pages as drawn, each lobe TIGHT of the way to its centre: a page at
         # pos + TIGHT / (1 - TIGHT) x its lobe's centre is where it is drawn, over 1 - TIGHT
@@ -2480,13 +2529,23 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         cer = np.flatnonzero(reg_of >= 0)
         shift = TIGHT / (1 - TIGHT) * np.round(centre[pl[cer]], 4)
 
+        in_reg: dict = {}  # a region's pages, once
+
         def keep_all(pts, idx):
             rows = cer[idx]
             pts = pts - shift[idx]
-            for j in np.unique(reg_of[rows]).tolist():
-                m = reg_of[rows] == j
-                rr = np.flatnonzero(reg_of == j)
-                free_keep(regl[j][0], pts[m], np.searchsorted(rr, rows[m]), rr)
+            reg = reg_of[rows]
+            by = np.argsort(reg, kind="stable")  # the regions one after another, each in order
+            js, cut = np.unique(reg[by], return_index=True)
+            js = js.tolist()
+            for j in js:
+                if j not in in_reg:
+                    in_reg[j] = np.flatnonzero(reg_of == j)
+            settle_rows([regl[j][0] for j in js], pts[by], rows[by], np.r_[cut, len(rows)],
+                        [len(in_reg[j]) >= CROWD_MIN for j in js])
+            for j in js:
+                m = reg == j
+                snap_back(regl[j][0], pts[m], np.searchsorted(in_reg[j], rows[m]), in_reg[j])
             return pos[rows] + shift[idx]
 
         if len(cer) > 1:

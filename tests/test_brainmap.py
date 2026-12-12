@@ -501,7 +501,7 @@ def test_no_two_pages_overlap_after_a_layout_or_adds(made, monkeypatch, px):
         b = _brain(root, auto_relayout=False)
         assert not b["stats"]["relayout"] and _overlaps(b) == 0
     if px > 1:  # at twice the size, hubs crowd this small vault
-        monkeypatch.setattr(brainmap, "_apart", lambda p, *a, **k: p)
+        monkeypatch.setattr(brainmap, "_apart_many", lambda p, *a, **k: p)
         assert _overlaps(_brain(root, relayout=True)) > 0
 
 
