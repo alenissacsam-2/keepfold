@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_scale.py"
-MODES = ("reopen", "incremental", "scan", "brain", "clients", "forget")
+MODES = ("reopen", "incremental", "scan", "brain", "clients", "forget", "prefetch")
 
 
 def _bench():

@@ -372,3 +372,45 @@ fold 12 s (`item` 4.0, `placed` 2.8 twice, `result` 4.7 of FSRS for 2,955 concep
 files 6 s, the brain 6 s. The plan's bar is 30 s: not met (40 s), and the page rows and the walk
 are not in the fold's files. `dashboard_s` in `scripts/bench_scale.py` (300 s) is the first
 build, with the brain's layout (195 s in T8c), which this does not touch: not tightened.
+
+## Prefetched lookup (R56)
+
+Plan target: a prefetched lookup with a p75 under 15 ms. Today the brain answers the hook's
+`prime`, and the AI's first MCP call after it (`keepfold_prime(prompt, related_only=true)`, which
+`prime_hook.NEXT` tells it to make; `NUDGE` the same with `related_only` false) used to compute its
+selection on arrival. Now `keepfold.prefetch` computes that selection after the hook's answer is
+sent and keeps it in a 64-entry, 10-minute cache of the brain; the MCP call then runs everything
+around the selection (chat log, tags, X-ray row, next line) and skips the selection itself. What
+makes an entry valid, and what is deliberately not cached, is in `src/keepfold/prefetch.py`.
+
+`uv run python scripts/bench_scale.py prefetch --pages 10000 --tmp <folder on D:>` (the scale
+vault, its store built, no embedder loaded, so the search is its keyword arm, as `prime` above):
+the tool call as the brain serves it (`build_server(..., call_lock=...)`, the SDK's in-memory
+client, request in to result out), 40 two-word prompts, each timed as a miss (cache empty) and as a
+hit (`prefetch._run` first, as the brain does). The hit is asserted to compute no selection and to
+return the miss's result. Milliseconds:
+
+| pages | hit p50 / p75 / p95 | miss p50 / p75 / p95 |
+|---|---|---|
+| 10,000, run 1 | 9.6 / 10.0 / 12.5 | 37.6 / 52.9 / 70.8 |
+| 10,000, run 2 | 10.5 / 11.3 / 28.6 | 45.5 / 67.3 / 152.1 |
+| 10,000, run 3 | 9.6 / 10.3 / 11.2 | 37.8 / 51.7 / 77.9 |
+| 2,000 (`tests/test_prefetch_perf.py`, `-m perf`) | 9.0 / 11.4 / 25.0 | 58.0 / 61.4 / 115.5 |
+
+12 Dec 2026, Windows 11, Python 3.14, on a loaded box (other builders and a test gate, CPU 59 %
+busy during the runs; the miss column in particular is higher than a quiet run's). The first
+prefetch of a brain's life also builds its prefetch core: 0.1 to 0.5 s here. About 6 ms of a hit
+is the tool call's fixed work around the selection (the index's refresh, the marker, the chat and
+X-ray parts, the next line); the rest is the SDK's framing and the worker-thread hop.
+
+Three things shaped the numbers:
+
+- A hit scans no page files. At 10k pages a call's stat scan (`RESCAN_S`, every 1.5 s) costs 0.1
+  to 1 s, which alone is over the target. Writes through Keepfold (the CLI, the app, another
+  server) are caught by the write token (`.keepfold/writes`, replaced by `Vault._track`); a page
+  an outside editor changed waits for the next call that scans.
+- `semantic.stamp` (the vector store's change stamp) opens the store and parses `config.yaml`
+  on every call; the marker stats the store's files instead.
+- A store that is new keeps a thread filling its name keys (`keepfold-graph-fill`) for a while,
+  and that thread shares the GIL: before the bench waited for it, hit p75 was 100 to 190 ms, with
+  the same code. A vault in use has no such thread running.

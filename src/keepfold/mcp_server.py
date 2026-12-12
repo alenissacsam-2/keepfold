@@ -48,6 +48,7 @@ from keepfold import (
     people,
     planner,
     poison,
+    prefetch,
     prime,
     prime_specs,
     profiles,
@@ -678,6 +679,11 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         self._ctx: contextvars.Context | None = None
         self._lock: threading.Lock | None = None
         self.home_reads = True
+        # R56: the brain's result cache (keepfold.prefetch.Cache); None outside a brain: every
+        # call then computes, as before. `_prime_seen`: the last selection exposed this
+        # session (visits served); `_prime_stored`: its result is in the cache now
+        self.cache = None
+        self._prime_seen = self._prime_stored = False
         if build:  # dry_prime builds its own, read-only index
             threading.Thread(target=self._build_index, name="keepfold-index", daemon=True).start()
         # (tool, key, business mode) -> (first result, whether an event holds the key)
@@ -1126,7 +1132,10 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         return (self.vault.changes(), prof, taint.local_model_only(), self.over_mcp,
                 self.app_clicks, self.sessions.client)
 
-    def _refresh_index(self) -> None:
+    def _refresh_index(self, scan: bool = True) -> None:
+        """Bring this core's view level with the store. `scan` False (a prefetched answer, R56):
+        no stat scan of the page files, though one is due; the next call that scans finds what an
+        outside editor changed."""
         self.index.catalog = self.catalog
         self.index.day = local_day(self._now())
         self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
@@ -1136,7 +1145,7 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             if getattr(self, "_settled", None) != mark or self._scan_seen != store.scan_gen:
                 self.index.refresh(scan=False)  # own writes, other processes, what the view hides
             self._scan_seen = store.scan_gen
-        elif self._scan_due(store, mark):
+        elif scan and self._scan_due(store, mark):
             self.index.refresh()
             store.scanned = (time.monotonic(), mark[:SCAN_MARK])
         elif getattr(self, "_settled", None) != mark:  # no scan, but what this core's view
@@ -1768,6 +1777,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         core.home_reads = hooks.home_reads
     elif call_lock is not None:
         core._ctx, core._lock = contextvars.copy_context(), call_lock
+        core.cache = prefetch.CACHE  # R56: the brain's selections, prefetched or kept
     server = sdk.MCPServer("keepfold", version=_version("keepfold"),
                            instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS)
     server.keepfold = core  # serve() closes its open session when the client goes

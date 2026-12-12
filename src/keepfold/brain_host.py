@@ -42,7 +42,7 @@ import anyio.to_thread
 from anyio.abc import SocketListener
 from anyio.streams.buffered import BufferedByteReceiveStream
 
-from keepfold import atomic
+from keepfold import atomic, prefetch
 from keepfold import brain_proto as proto
 from keepfold.brain_proto import BrainPaths, paths, vault_key  # noqa: F401  (the public names)
 
@@ -346,6 +346,7 @@ def prime_op(root: Callable[[], Path | None], ring: deque,
                                                   limiter=lane[0])
         try:
             await conn.send(got)
+            prefetch.schedule(r, req, got)  # R56: only now the answer is out; off this lane
         finally:  # a hook gone by now still leaves its row
             if row is not None:
                 ring.append(row)
@@ -434,6 +435,7 @@ def compact_op(root: Path) -> OpHandler:
 
         n = int(index_store.let_go(root))
         semantic.release(root)
+        prefetch.clear(root)  # a forget of another process: nothing kept from before it
         return n
 
     async def handler(conn: Conn, req: dict) -> None:
