@@ -1130,70 +1130,105 @@ def _radii(weight: np.ndarray, deg: np.ndarray, pl: np.ndarray) -> np.ndarray:
 def _apart(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
            still: np.ndarray | None = None, h: float = 0.0,
            rounds: int = APART_ROUNDS) -> np.ndarray:
-    """`p` (N x 3) pushed until no two points are closer than the sum of their radii `rad`,
-    and none closer than `h` to a point not `still` (plus 2e-5, so 5-decimal rounding keeps
-    them apart): each of a pair moves its share of the overlap and APART_SLACK more, the other's
-    radius over both (a small page moves off a hub), except that a `still` point moves only off
-    another still one;
-    a zero distance takes a direction seeded by both page ids (`keys`). After each round
-    `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
-    rounds. Pairs come from grid searches: a point within twice the 90th-percentile radius
-    (or `h`) of another (`t` the quantile or `h` / 2); a bigger page ("big", over `t`) out to
-    its own radius plus `t`, in tiers of radius doubling, and among the bigs out to twice the
-    largest. After the first round only the points in a pair that still overlapped are
-    searched from (a pair that did not overlap and whose points did not move cannot now), and
-    every big is searched from, since its partner may be a point that moved."""
+    """`_apart_many` for one set of points."""
+    return _apart_many(p, np.array([0, len(p)]), rad, keys, keep, still, np.array([h]), rounds)
+
+
+def _apart_many(p: np.ndarray, off: np.ndarray, rad: np.ndarray, keys: list[str], keep,
+                still: np.ndarray | None = None, h: np.ndarray | None = None,
+                rounds: int = APART_ROUNDS) -> np.ndarray:
+    """`p` (N x 3), the points of several sets one after another (set j is the rows
+    `off[j]:off[j + 1]`; they never meet), each pushed until no two points are closer than the
+    sum of their radii `rad`, and none closer than its `h[j]` to a point not `still` (plus 2e-5,
+    so 5-decimal rounding keeps them apart): each of a pair moves its share of the overlap and
+    APART_SLACK more, the other's radius over both (a small page moves off a hub), except that
+    a `still` point moves only off another still one; a zero distance takes a direction seeded
+    by both page ids (`keys`). After each round `keep(pts, idx)` returns the pushed points
+    (rows `idx` of `p`, the sets one after another) put back where they may be; at most
+    `rounds` rounds. A set with no pair overlapping stops, and is never searched or pushed
+    again: every set goes as if it ran alone. Pairs come from grid searches: a point within
+    twice the 90th-percentile radius (or `h`) of another (`t` the quantile or `h` / 2); a
+    bigger page ("big", over `t`) out to its own radius plus `t`, in tiers of radius doubling,
+    and among the bigs out to twice the largest. After the first round only the points in a
+    pair that still overlapped are searched from (a pair that did not overlap and whose points
+    did not move cannot now), and every big is searched from, since its partner may be a point
+    that moved."""
     p = np.array(p, float)
-    n = len(p)
-    if n < 2 or rad.max() <= 0:
-        return p
-    t = max(float(np.quantile(rad, 0.9)), h / 2)
-    big = np.flatnonzero(rad > t)
-    tier = np.ceil(np.log2(rad[big] / t)).astype(int)
-    tiers = [(big[tier == k], float(rad[big[tier == k]].max()) + t + 4e-5) for k in np.unique(tier)]
-    ask = np.arange(n)
-
-    def close(a, b, d):  # the pairs of a search that may overlap (a hair loose; exact test below)
-        need = rad[a] + rad[b]
-        if h:
-            need = np.where(still[a] & still[b] if still is not None else False, need,
-                            np.maximum(need, h))
-        return (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
-
+    n, sets = len(p), len(off) - 1
+    h = np.zeros(sets) if h is None else np.asarray(h, float)
+    seg = np.repeat(np.arange(sets), np.diff(off))
+    still_ = np.zeros(n, bool) if still is None else still
+    live = np.zeros(sets, bool)
+    t, r2, hk = np.zeros(sets), np.zeros(sets), {}
+    brow, btier = [], []
+    for j in range(sets):  # per set, the numbers `_apart` took from the set alone
+        lo, hi = int(off[j]), int(off[j + 1])
+        if hi - lo < 2 or rad[lo:hi].max() <= 0:
+            continue
+        live[j], rj = True, rad[lo:hi]
+        t[j] = max(float(np.quantile(rj, 0.9)), h[j] / 2)
+        big = np.flatnonzero(rj > t[j])
+        tier = np.ceil(np.log2(rj[big] / t[j])).astype(int)
+        for k in np.unique(tier):
+            hk[j, k] = float(rj[big[tier == k]].max()) + t[j] + 4e-5
+        brow.append(lo + big)
+        btier.append(tier)
+        r2[j] = 2 * float(rj.max()) + 4e-5
+    brow = np.concatenate(brow) if brow else np.zeros(0, np.int64)
+    btier = np.concatenate(btier) if btier else np.zeros(0, int)
+    main = 2 * t + 4e-5
+    taus = {}
+    for tau in np.unique(btier).tolist():  # a set without the tier has a cell side of its own
+        taus[tau] = main.copy()
+    for (j, tau), v in hk.items():
+        taus[tau][j] = v
+    r2 = np.where(live, r2, main)
+    ask = np.flatnonzero(live[seg])
     for _ in range(rounds):
-        # the pairs go through `unique` below, so their order does not matter: an unstable
-        # hash, and one for the few queries of every tier (cells of the largest tier's reach)
-        found, hashes = [_pairs(p, 2 * t + 4e-5, ask, stable=False)], {}
+        if not len(ask):
+            break
+        act = np.flatnonzero(live[seg])  # a finished set is left out of every hash
+        pa, sa = p[act], seg[act]
+        x, y, d = _pairs_seg(pa, sa, main, main, np.searchsorted(act, ask), False)
+        found = [(act[x], act[y], d)]
         moving = np.zeros(n, bool)
         moving[ask] = True
-        for mem, hk in tiers:
-            if moving[mem].any():  # a big in `ask`: every page near it
-                few = moving[mem].sum() <= 256
-                found.append(_pairs(p, hk, mem[moving[mem]], hashes,
-                                    max(h for _, h in tiers) if few else None, False))
+        bs = brow[live[seg[brow]]]
+        for tau, hw in taus.items():
+            mem = brow[(btier == tau) & live[seg[brow]]]
+            mov = mem[moving[mem]]
+            if len(mov):  # a big in `ask`: every page near it
+                x, y, d = _pairs_seg(pa, sa, hw, hw, np.searchsorted(act, mov), False)
+                found.append((act[x], act[y], d))
             rest = mem[~moving[mem]]
             if len(rest):  # a big that did not move: the pages in `ask` near it
-                s = np.concatenate([ask, rest])
-                x, y, d = _pairs(p[s], hk, np.arange(len(ask), len(s)), stable=False)
+                s = np.sort(np.concatenate([ask, rest]))
+                x, y, d = _pairs_seg(p[s], seg[s], hw, hw, np.searchsorted(s, rest), False)
                 found.append((s[x], s[y], d))
-        if moving[big].any():  # bigs next to bigs, out to twice the largest
-            x, y, d = _pairs(p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]),
-                             stable=False)
-            found.append((big[x], big[y], d))
-        keep_pairs = [(x[m], y[m]) for x, y, d in found for m in [close(x, y, d)]]
+        if moving[bs].any():  # bigs next to bigs, out to twice the largest
+            x, y, d = _pairs_seg(p[bs], seg[bs], r2, r2, np.flatnonzero(moving[bs]), False)
+            found.append((bs[x], bs[y], d))
+        keep_pairs = []
+        for x, y, d in found:  # the pairs that may overlap (a hair loose; exact test below)
+            need = rad[x] + rad[y]
+            if h.any():
+                need = np.where(still_[x] & still_[y], need, np.maximum(need, h[seg[x]]))
+            m = (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
+            keep_pairs.append((x[m], y[m]))
         a, b = (np.concatenate(c) for c in zip(*keep_pairs, strict=True))
         lo, hi = np.divmod(np.unique(np.minimum(a, b) * n + np.maximum(a, b)), n)
         d = p[lo] - p[hi]
         dist = np.linalg.norm(d, axis=1)
         need = rad[lo] + rad[hi]
-        if h:
-            need = np.where(still[lo] & still[hi] if still is not None else False, need,
-                            np.maximum(need, h))
+        if h.any():
+            need = np.where(still_[lo] & still_[hi], need, np.maximum(need, h[seg[lo]]))
         need = need + 2e-5
         m = dist < need
-        if not m.any():
-            break
         lo, hi, d, dist, need = lo[m], hi[m], d[m], dist[m], need[m]
+        live = np.zeros(sets, bool)
+        live[seg[lo]] = True  # a set with no overlap stops, as `_apart` broke off
+        if not len(lo):
+            break
         ask = np.unique(np.concatenate([lo, hi]))
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
