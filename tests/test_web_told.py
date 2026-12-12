@@ -162,7 +162,7 @@ def test_the_xray_page(tmp_path, url):
     assert toasts[-1] == "Saved. mystery-app reads: everything except private."  # the first free chip: a new rule from "Any other app" plus Everything
     assert (show_off, typed_on) == ([True, "Show"], False)
     assert dry == [["Dry run: 420 characters. Nothing was sent or logged."], [["<b>Engines</b>", ["Pin", "Mute"]]]]
-    assert after_pin == [["Unpin", "true"], ["Mute", "false"]]
+    assert after_pin == [["Unpin", None], ["Mute", None]]
     assert posts == [
         ["/api/xray/mute", {"id": "engines", "on": True}],
         # the unmatched app gets its own rule at the end; "Any other app" stays as it was
@@ -283,7 +283,7 @@ TRIG = "#xray-app-0 .xcall:nth-of-type(%d) .xcall-trigger"
 @pytest.mark.xdist_group("browser")
 def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
     """The summary line gives the tool, when, how many characters, how many served and cut for space; the chevron turns when it opens;
-    its rows carry Pin and Mute as toggle buttons. The open call stays open through a Pin (the page redraws), a reload and a visit to
+    its rows carry Pin and Mute buttons whose word says the state (no aria-pressed: the label already flips). The open call stays open through a Pin (the page redraws), a reload and a visit to
     another section; a dry run, a trace and the compare form keep their text and their results the same way."""
     init = setup(VIEW, stub("/api/xray/pin", PINNED_VIEW), stub("/api/xray/dryrun", DRY), stub("/api/xray/trace", TRACED), stub("/api/xray/compare", COMPARED))
     out = page(tmp_path, url, init, [
@@ -309,7 +309,7 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
     assert [c[1:4] for c in shut] == [["false", False, "none"]] * 2 and [c[4] for c in shut] == [[], []]  # closed: no rows drawn
     first = opened[0]
     assert first[1:4] == ["true", True, "matrix(0, 1, -1, 0, 0, 0)"]  # the chevron turned a quarter turn
-    assert first[4] == [["<b>Engines</b>", "Related pages", None, [["Pin", "Pin: <b>Engines</b>", "false"], ["Mute", "Mute: <b>Engines</b>", "false"]]],
+    assert first[4] == [["<b>Engines</b>", "Related pages", None, [["Pin", "Pin: <b>Engines</b>", None], ["Mute", "Mute: <b>Engines</b>", None]]],
                         ["Profile", "Profile", "cut for space", []]]  # a me/ page has no Pin or Mute; a cut item says so
     assert redrawn == [summary, "true", True]  # a Pin redrew the page and the call stayed open
     assert fields == ["car motor", "You use Pipenv.", "motors", 2, 2]  # dry run, trace, compare: text and results

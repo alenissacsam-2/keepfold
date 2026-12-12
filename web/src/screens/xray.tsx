@@ -67,8 +67,9 @@ function Tog({ x, which }: { x: Item; which: 'pin' | 'mute' }) {
   const on = !!(pin ? x.pinned : x.muted);
   const word = pin ? (on ? 'Unpin' : 'Pin') : on ? 'Unmute' : 'Mute';
   const said = pin ? (on ? 'Unpinned.' : 'Pinned. Keepfold now serves it in every first call.') : on ? 'Unmuted.' : 'Muted. Keepfold will not serve it again.';
+  // the word flips (Pin, Unpin), so no aria-pressed: both would announce the state twice
   return (
-    <Button variant="quiet" className="xtog" aria-pressed={on} aria-label={`${word}: ${x.title}`}
+    <Button variant="quiet" className="xtog" aria-label={`${word}: ${x.title}`}
       onClick={() => act(pin ? '/api/xray/pin' : '/api/xray/mute', { ...ref(x), on: !on }, said)}>{word}</Button>
   );
 }
