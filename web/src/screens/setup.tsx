@@ -122,7 +122,7 @@ function ConnectStep({ d, on, todo }: { d: D; on: D[]; todo: D[] }) {
 /* ---- Local model ---- */
 function RadioRow({ o, rec, have }: { o: D; rec: boolean; have: boolean }) {
   return (
-    <Radio.Root value={o.id} id={`m-${o.id}`} className="rrow">
+    <Radio.Root value={o.id} data-id={o.id} className="rrow">
       <span className="rdot"><Radio.Indicator className="rdot-i" /></span>
       <span className="rbody">
         <span className="rline"><span className="rname">{o.label}</span><span className="num">{o.size}</span>{rec && <Tag>Recommended</Tag>}{have && <span className="rdone"><Filled />downloaded</span>}</span>
@@ -196,7 +196,7 @@ function LlmStep({ d }: { d: D }) {
           <span id="runner-l" className="soft">Runner:</span>
           <RadioGroup className="rline-h" aria-labelledby="runner-l" value={runner} onValueChange={(v) => ui.set({ runner: v as string })}>
             {runners.map(([id, label, ok]) => (
-              <label key={id} className="rlab"><Radio.Root value={id} id={`r-${id}`} disabled={!ok} className="rdot"><Radio.Indicator className="rdot-i" /></Radio.Root>{label + (ok ? '' : ' (not found)')}</label>
+              <label key={id} className="rlab"><Radio.Root value={id} data-id={id} disabled={!ok} className="rdot"><Radio.Indicator className="rdot-i" /></Radio.Root>{label + (ok ? '' : ' (not found)')}</label>
             ))}
           </RadioGroup>
         </div>
