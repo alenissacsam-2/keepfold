@@ -46,7 +46,7 @@ function say(text: string, kind?: 'ok' | 'bad') {
   hint.className = 'cap-hint' + (kind ? ' ' + kind : '');
 }
 const update = () => {
-  if (shown === null) say(`${what(input.value)} · Esc closes`);
+  if (shown === null) say(`${what(input.value)}. Esc closes.`);
 };
 async function send(path: string, body: object) {
   const r = await fetch(path, {
