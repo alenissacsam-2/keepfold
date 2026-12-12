@@ -233,7 +233,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .srow[data-has-state] { grid-template-columns: 96px minmax(0, 1fr) auto auto; grid-template-areas: "state head value acts" "state detail detail acts"; }
 .srow-state { grid-area: state; }
 .srow-head { grid-area: head; min-width: 0; }
-.srow-v { grid-area: value; text-align: right; }
+.srow-v { grid-area: value; min-width: 0; max-width: 36ch; text-align: right; overflow-wrap: anywhere; }
 .srow-detail { grid-area: detail; max-width: 60ch; color: var(--color-ink-soft); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .srow-detail p { margin: 0; }
 .srow-acts { grid-area: acts; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -246,7 +246,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .count { font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
 @media (max-width: 719.98px) {
   .srow, .srow[data-has-state] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "state" "head" "value" "detail" "acts"; row-gap: 4px; }
-  .srow-v { text-align: left; }
+  .srow-v { max-width: none; text-align: left; }
   .srow-acts { justify-content: flex-start; margin-top: 8px; }
 }
 .cb {
