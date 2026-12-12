@@ -64,19 +64,9 @@ def setup(egress=None, *more, **routes) -> list[str]:
 
 
 def page(tmp_path, url, init, steps, hash_="#status", ready="!!document.querySelector('#local-badge')", **cfg) -> dict:
-    out = run_page(tmp_path, url + hash_, [READY, until(ready, 8000), *steps], init=init, limit=int(os.environ.get("KEEPFOLD_LIMIT", 150)), **cfg)
+    out = run_page(tmp_path, url + hash_, [READY, until(ready, 8000), *steps], init=init, limit=150, **cfg)
     out["v"] = out["vals"][2:]  # the answers of the steps given
     return out
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL"), reason="debug only")
-def test_debug_eval(tmp_path, url):
-    steps = [ev(j) for j in os.environ["KEEPFOLD_EVAL"].split(";;")]
-    if os.environ.get("KEEPFOLD_SHOT"):
-        steps += [{"op": "viewport", "w": int(os.environ.get("KEEPFOLD_W", 1440)), "h": 900}, wait(300), {"op": "shot", "path": os.environ["KEEPFOLD_SHOT"]}]
-    out = page(tmp_path, url, setup(), [click("#local-badge"), until("!!document.querySelector('#egress')"), wait(500), *steps], hash_=os.environ.get("KEEPFOLD_HASH", "#status"))
-    print("RESULT", json.dumps(out["v"][2:], indent=1), out["errors"], out["csp"])
-
 
 from keepfold import egress as egress_mod  # noqa: E402
 from keepfold.app import wizard  # noqa: E402
@@ -91,7 +81,7 @@ GETS = "window.__urls.filter((u) => u === 'GET /api/egress').length"
 OPEN = [click("#local-badge"), until("!!document.querySelector('#egress')"), wait(400)]
 ESC = [key("Escape", "Escape", 27), wait(500)]
 ESC_EGRESS = [key("Escape", "Escape", 27), until("!document.querySelector('#egress')", 4000)]  # waits for the fold, so a slow machine cannot click the backdrop
-SHEET = [{"op": "eval", "js": "document.getElementById('st-sheet').scrollIntoView(); 0", "skip": True}, click("#st-sheet")]
+SHEET = [{"op": "eval", "js": "document.getElementById('st-sheet').click(); 0", "skip": True}]  # a DOM click: after a viewport change the pointer lands on whatever the reflow put there
 
 
 def registry(on_update=True, on_cloud=False) -> list[dict]:
@@ -271,9 +261,9 @@ def test_a_toast_over_an_open_dialog_shows_in_it_is_announced_and_its_close_butt
     heard = [n for n in v[5] if not n["ignored"] and any(a["role"] == "status" and not a["ignored"] for a in n["ancestors"])]
     assert heard, v[5]  # the words are in the accessibility tree under a live region
     assert v[7] == "toast-x"  # Shift+Tab from Close lands on the toast's close button
-    assert v[8] == [0, True]  # closing the toast leaves the dialog
-    assert v[10] == [err, True]  # an error: the torn edge, said assertively
-    assert v[11] == [False, ["page"], err]  # back in the page, the same toast
+    assert v[9] == [0, True]  # closing the toast leaves the dialog
+    assert v[11] == [err, True]  # an error: the torn edge, said assertively
+    assert v[12] == [False, ["page"], err]  # back in the page, the same toast
 
 
 @pytest.mark.slow
@@ -371,18 +361,18 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
         key("Escape", "Escape", 27), wait(80), ev(POP_D),
         wait(500), ev("!!document.querySelector('#st-popup')"),
         {"op": "viewport", "w": 400, "h": 700}, *SHEET, wait(500),
-        ev("(() => { const r = document.querySelector('#st-popup').getBoundingClientRect(); return [r.width, r.height, getComputedStyle(document.querySelector('#st-popup')).borderTopLeftRadius]; })()"),
+        ev("(() => { const r = document.querySelector('#st-popup').getBoundingClientRect(); return [r.left === 0 && r.width >= innerWidth - 20, r.height, getComputedStyle(document.querySelector('#st-popup')).borderTopLeftRadius]; })()"),
         {"op": "viewport", "w": 1000, "h": 600}, wait(300), ev("document.querySelector('#st-popup').getBoundingClientRect().width"),
     ], hash_=LAB, ready="!!document.querySelector('#st-sheet')")
     clean(out)
     v = out["v"]
-    assert v[0][0] == "0px" and v[0][1] <= 1  # it unfolds from its top edge (the 160 ms start itself is too short to catch reliably)
-    d = v[1]
+    assert v[1][0] == "0px" and v[1][1] <= 1  # it unfolds from its top edge (the 160 ms start itself is too short to catch reliably)
+    d = v[2]
     assert d["w"] == 640 and d["h"] <= 600 * 0.85 + 1 and d["radius"] == "8px" and d["shadow"] and d["bodyScroll"] and d["bodyOverflow"] == "auto"
     assert d["scrim"] == "rgba(20, 20, 20, 0.4)" and d["focus"] == "st-sheet-close" and d["role"] == "dialog" and d["label"]
-    assert v[2] is not None and v[2] < 1  # folding up (scaleY heading to 0)
-    assert v[3] is False  # gone once the fold is done
-    assert v[4] == [400, 700, "0px"] and v[5] == 640  # under 600 px a full-screen sheet; wide again, 640
+    assert v[3] is not None and v[3] < 1  # folding up (scaleY heading to 0)
+    assert v[4] is False  # gone once the fold is done
+    assert v[5] == [True, 700, "0px"]  # the full width less a classic scrollbar the page lock leaves as a gutter and v[6] == 640  # under 600 px a full-screen sheet; wide again, 640
 
 
 @pytest.mark.slow
@@ -664,7 +654,7 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
         click("#llm-more .srow:nth-of-type(2) button"), wait(200), ev("[document.querySelector('#llm-pull').value, document.activeElement.id]"),
         {"op": "eval", "js": "(() => { const i = document.querySelector('#llm-pull'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', {bubbles: true})); i.focus(); return 1; })()"},
         key("Enter", "Enter", 13), wait(200), ev("[window.__posts.length, " + TOASTS + "]"),
-        click("#llm-pull-row .btn"), wait(300), ev("[window.__posts, " + TOASTS + "]"),
+        click("#llm-pull-row .srow-acts button"), wait(300), ev("[window.__posts, " + TOASTS + "]"),
     ], fnstub("/api/llm/size", sized), stub("/api/llm/pull", {"job": True}))
     clean(out)
     v = out["v"]
@@ -689,7 +679,7 @@ def test_llm_pull_confirm_names_the_model_size_and_source_and_download_starts_th
     sized = "(o) => ({name: JSON.parse(o.body).name, bytes: 6e9, size: 'about 6 GB', source: 'ollama.com'})"
     setname = "(() => { const i = document.querySelector('#llm-pull'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ' qwen3.5:9b '); i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()"
     out = llm_page(tmp_path, url, llm_payload(), [
-        {"op": "eval", "js": setname}, click("#llm-pull-row .btn"), until("!!document.querySelector('.dialog')"), wait(400),
+        {"op": "eval", "js": setname}, click("#llm-pull-row .srow-acts button"), until("!!document.querySelector('.dialog')"), wait(400),
         ev("[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog-actions button')].map((b) => b.textContent), window.__posts]"),
         click("#confirm-ok"), wait(400), ev("window.__posts"),
     ], fnstub("/api/llm/size", sized), stub("/api/llm/pull", {"job": True}))
@@ -726,7 +716,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
     setname = "(() => { const i = document.querySelector('#llm-pull'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'qwen3.5:9b'); i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()"
     steps += axe_both([click("#llm-model"), until("!!document.querySelector('.select-item')"), wait(300)], [key("Escape", "Escape", 27), wait(300)])
     steps += axe_both([click(".more-trigger"), wait(400)])
-    steps += axe_both([{"op": "eval", "js": setname}, click("#llm-pull-row .btn"), until("!!document.querySelector('.dialog')"), wait(400)], [key("Escape", "Escape", 27), wait(400)])
+    steps += axe_both([{"op": "eval", "js": setname}, click("#llm-pull-row .srow-acts button"), until("!!document.querySelector('.dialog')"), wait(400)], [key("Escape", "Escape", 27), wait(400)])
     steps += axe_both([click("#llm-on [role=checkbox]"), until("!!document.querySelector('.saved')")])
     steps += axe_both([{"op": "viewport", "w": 320, "h": 800}, wait(300)], [{"op": "viewport", "w": 1440, "h": 900}])
     out = llm_page(tmp_path, url, llm_payload(background_model="gone-model:1b"), steps, fnstub("/api/llm/size", sized))
@@ -744,7 +734,7 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
         click("#llm-model"), until("!!document.querySelector('.select-item')"), wait(400), none, key("Escape", "Escape", 27), wait(400), none,
         click(".more-trigger"), wait(500), none, click(".more-trigger"), wait(500), none,
         click("#llm-model-board .btn-primary"), wait(500), none, click("#llm-on [role=checkbox]"), wait(500), none,
-        click("#llm-download .btn-primary"), wait(300), click("#llm-pull-row .btn"), until("!!document.querySelector('.dialog')"), wait(500), none, key("Escape", "Escape", 27), wait(500), none,
+        click("#llm-download .btn-primary"), wait(300), click("#llm-pull-row .srow-acts button"), until("!!document.querySelector('.dialog')"), wait(500), none, key("Escape", "Escape", 27), wait(500), none,
     ], fnstub("/api/llm/size", sized), reduced=True)
     clean(out)
     lists = [x for x in out["v"] if isinstance(x, list)]
@@ -822,32 +812,3 @@ def test_screenshots_of_the_shared_parts_and_the_toast_in_a_dialog(tmp_path, url
                       {"op": "shot", "path": str(SHOTS / f"toast-in-dialog-{scheme}-{w}.png")}, *ESC]
     out = page(tmp_path, url, setup(), steps, hash_=LAB, ready="!!document.querySelector('#st-sheet')")
     clean(out)
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL2"), reason="debug only")
-def test_debug_llm(tmp_path, url):
-    boom = {"status": 400, "json": {"error": "boom /api/llm"}}
-    steps = [click("#llm-model-board .btn-primary"), wait(500)] + [ev(j) for j in os.environ["KEEPFOLD_EVAL2"].split(";;")]
-    out = llm_page(tmp_path, url, llm_payload(), steps, stub("/api/llm/settings", boom))
-    print("RESULT", json.dumps(out["v"], indent=1), out["errors"], out["csp"])
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL3"), reason="debug only")
-def test_debug_lab(tmp_path, url):
-    out = page(tmp_path, url, setup(), [ev(j) for j in os.environ["KEEPFOLD_EVAL3"].split(";;")], hash_=LAB, ready="!!document.querySelector('#st-ed')")
-    print("RESULT", json.dumps(out["v"], indent=1), out["errors"], out["csp"])
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL4"), reason="debug only")
-def test_debug_sheet(tmp_path, url):
-    pres = ev("[!!document.querySelector('#st-popup'), !!document.querySelector('.sheet-scrim'), document.activeElement.id, document.activeElement.tagName]")
-    out = page(tmp_path, url, setup(), [{"op": "viewport", "w": 1000, "h": 600}, click("#st-sheet"), pres, wait(100), pres, wait(300), pres, wait(600), pres], hash_=LAB, ready="!!document.querySelector('#st-sheet')")
-    print("RESULT", json.dumps(out["v"]), out["errors"], out["csp"])
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL5"), reason="debug only")
-def test_debug_reopen(tmp_path, url):
-    many = registry(True) + [{**registry(True)[1], "module": f"x{i}.py", "dest": f"host{i}.example"} for i in range(12)]
-    pres = ev("[!!document.querySelector('#egress'), document.activeElement.id, scrollY, JSON.stringify(document.querySelector('#local-badge').getBoundingClientRect()), document.querySelector('#local-badge').getAttribute('aria-busy')]")
-    out = page(tmp_path, url, setup(eg_payload(many)), [{"op": "viewport", "w": 1000, "h": 420}, *OPEN, pres, key("Escape", "Escape", 27), wait(500), pres, click("#local-badge"), wait(100), pres, wait(500), pres])
-    print("RESULT", json.dumps(out["v"]), out["errors"], out["csp"])

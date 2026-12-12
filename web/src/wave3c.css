@@ -60,7 +60,7 @@
 .dsheet-toasts { position: absolute; right: 16px; bottom: 8px; left: 16px; z-index: 2; height: 0; }
 .toasts-in { position: absolute; right: 0; bottom: 0; width: min(400px, 100%); margin-left: auto; }
 @media (max-width: 599.98px) {
-  .dsheet, .dsheet[data-wide] { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .dsheet, .dsheet[data-wide] { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
   .dsheet-foot { padding-inline: 16px; }
 }
 @media (forced-colors: active) {
