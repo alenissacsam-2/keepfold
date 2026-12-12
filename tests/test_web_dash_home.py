@@ -492,7 +492,7 @@ def test_the_live_home_adds_an_exam_date_with_the_servers_words_and_the_keyboard
         E("exams", f"[...document.querySelectorAll('{EXAMS} .hrow:not(.settle)')].filter((r) => !r.querySelector('button.btn')).map((r) => r.querySelector('.brow-ttl').textContent)"),
         click("#date-open"), U("form", "!!document.querySelector('#date-what')"),
         E("open", f"[!document.querySelector('#date-open'), {FORM_FOCUS}, [...document.querySelectorAll('form.date-form label')].map((l) => [l.textContent, l.htmlFor, !!document.getElementById(l.htmlFor)])]"),
-        E("fields", "(() => { const w = document.querySelector('#date-what'), d = document.querySelector('#date-when'), k = document.querySelector('#date-kind'); return [w.placeholder, w.maxLength, w.required, d.type, d.min, k.value, [...k.options].map((o) => o.textContent), document.querySelector('form.date-form').noValidate]; })()"),
+        wait(200), E("fields", "(() => { const w = document.querySelector('#date-what'), d = document.querySelector('#date-when'), k = document.querySelector('#date-kind'); return [w.placeholder, w.maxLength, w.required, d.type, d.min, k.value, [...k.options].map((o) => o.textContent), document.querySelector('form.date-form').noValidate]; })()"),
         E("buttons", "[...document.querySelectorAll('form.date-form button')].map((b) => [b.type, b.textContent])"),
         # Esc closes the form and puts the focus back on Add a date; so does Cancel
         key("Escape", "Escape", 27), E("esc", f"[!document.querySelector('form.date-form'), {FORM_FOCUS}]"),
