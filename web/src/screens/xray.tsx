@@ -1,0 +1,427 @@
+import { Collapsible } from '@base-ui/react/collapsible';
+import { Select } from '@base-ui/react/select';
+import { Tooltip } from '@base-ui/react/tooltip';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { createContext, useContext, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Board, Row, State } from '../Board';
+import Button from '../Button';
+import { post } from '../actions';
+import { daysAgo } from '../ago';
+import { toast } from '../feedback';
+import { loadSection } from '../lifecycle';
+import { createStore, useStore } from '../store';
+import '../xray.css';
+
+/* R12 What AI apps were told (INVENTORY R12, S-3): Pinned and muted, Compare two apps, then one board
+   per AI app (its wide-read warning, the Reads: chips, Served most often, a dry run, a trace, and each
+   call as a folding row). Every word of a note or page is text; the server resolves ids to titles and
+   a private page is only "a private page". Pin, Mute and Got it answer with the whole view: it replaces
+   the screen's data until a newer GET arrives (`posted`). The kept state (open calls, dry runs, traces,
+   the compare form) lives here, above the screen, so it survives a redraw and a visit elsewhere. */
+type Item = { id?: string; token?: string; kind: string; title: string; where?: string; pinned?: boolean; muted?: boolean; count?: number };
+type Block = { block: string; items: Item[] };
+type Call = { ts?: string; tool: string; chars: number; served: Block[]; trimmed: Block[] };
+type Wide = { n: number; day: string; end: string };
+type Client = {
+  client: string; name: string; total: number; scopes: string[]; rule: string | null; shared: string[]; often: Item[]; wide?: Wide | null; calls: Call[];
+};
+type Profiles = { profiles: { match: string; scopes: string[] }[]; unknown: string[] };
+type Data = { clients: Client[]; pinned: Item[]; muted: Item[]; profiles: Profiles; profiles_max: number; all_scopes: string[] };
+type Dry = { served: Block[]; trimmed: Block[]; chars: number };
+type Hit = Item & { tool: string; ts?: string; words?: string[] };
+type Traced = { calls: number; hits: Hit[] };
+type Side = Dry & { withheld: string[] };
+type Cmp = { a: Side; b: Side; an: string; bn: string };
+
+const BLOCK: Record<string, string> = {
+  core: 'Core lines', profile: 'Profile', preferences: 'Lines about you', contract: 'Teaching contract', related: 'Related pages',
+  mistakes: 'Open mistakes', hub: 'Topic', topic: 'Topic concepts', claims: 'Lines about you', found: 'Found', recalled: 'Recalled', read: 'Read',
+};
+const PRIVATE = 'a private page';
+const PROFILES = 'Connect, Agent profiles'; // where an app's rule is changed (the old words had an arrow)
+const UNNAMED = '%unnamed'; // a Select item cannot hold "": an app that sends no name
+const scopeName = (s: string) => (s === 'all' ? 'Everything except private' : s);
+
+/* ---- kept state (INVENTORY R12 "Persistent state"): xrayOpen, xrayDry, xrayTrace, xrayCmp ---- */
+const kept = createStore({ v: 0 });
+const touch = () => kept.set({ v: kept.get().v + 1 });
+const xrayOpen = new Set<string>();
+const xrayDry = new Map<string, { prompt: string; r: Dry | null }>();
+const xrayTrace = new Map<string, { text: string; r: Traced | null }>();
+const xrayCmp = { prompt: '', a: null as string | null, b: null as string | null, r: null as Cmp | null };
+const slot = <T,>(m: Map<string, T>, key: string, init: T): T => {
+  if (!m.has(key)) m.set(key, init);
+  return m.get(key)!;
+};
+// a Pin, Mute or Got it answers with the whole view; a newer GET (a reload) replaces it
+const posted = createStore({ base: null as Data | null, view: null as Data | null });
+
+type Ctx = { d: Data; now: (x: Item) => Item; act: (path: string, body: unknown, said: string) => Promise<unknown> };
+const X = createContext<Ctx>(null!);
+const ref = (x: Item) => (x.id ? { id: x.id } : { token: x.token });
+
+/* ---- small pieces ---- */
+function Tog({ x, which }: { x: Item; which: 'pin' | 'mute' }) {
+  const { act } = useContext(X);
+  const pin = which === 'pin';
+  const on = !!(pin ? x.pinned : x.muted);
+  const word = pin ? (on ? 'Unpin' : 'Pin') : on ? 'Unmute' : 'Mute';
+  const said = pin ? (on ? 'Unpinned.' : 'Pinned. Keepfold now serves it in every first call.') : on ? 'Unmuted.' : 'Muted. Keepfold will not serve it again.';
+  // the word flips (Pin, Unpin), so no aria-pressed: both would announce the state twice
+  return (
+    <Button variant="quiet" className="xtog" aria-label={`${word}: ${x.title}`}
+      onClick={() => act(pin ? '/api/xray/pin' : '/api/xray/mute', { ...ref(x), on: !on }, said)}>{word}</Button>
+  );
+}
+
+const Title = ({ x, tag }: { x: Item; tag?: string }) => (
+  <>
+    {x.title === PRIVATE && !x.id ? <em className="soft">{x.title}</em> : x.title}
+    {tag && <span className="xtag">{tag}</span>}
+  </>
+);
+
+function ItemRow({ x, block, cut, tag }: { x: Item; block: string; cut?: boolean; tag?: string }) {
+  const { now } = useContext(X);
+  const y = now(x);
+  return (
+    <Row title={<Title x={y} tag={tag} />} value={BLOCK[block] || block} sub={cut ? 'cut for space' : y.where || undefined}
+      actions={y.id && y.kind !== 'me' ? <><Tog x={y} which="pin" /><Tog x={y} which="mute" /></> : undefined} />
+  );
+}
+
+const Blocks = ({ served, trimmed }: { served: Block[]; trimmed: Block[] }) => (
+  <>
+    {served.flatMap((b) => b.items.map((x, i) => <ItemRow key={`s${b.block}${i}`} x={x} block={b.block} />))}
+    {trimmed.flatMap((b) => b.items.map((x, i) => <ItemRow key={`t${b.block}${i}`} x={x} block={b.block} cut />))}
+  </>
+);
+
+/* a field and its button on one line (stacked under 600 px); the busy line sweeps under the field while
+   the button is aria-busy (CSS :has) */
+function useRun() {
+  const box = useRef<HTMLDivElement>(null);
+  const click = () => box.current?.querySelector<HTMLButtonElement>('.btn')?.click(); // the click marks the button busy
+  return { box, click };
+}
+const enter = (go: () => void, ctrl = false) => (e: KeyboardEvent) => {
+  if (e.key !== 'Enter' || e.nativeEvent.isComposing || (ctrl && !(e.ctrlKey || e.metaKey))) return;
+  e.preventDefault();
+  go();
+};
+
+/* ---- Reads: the scope chips ---- */
+function Chip({ label, pressed, why, onClick }: { label: string; pressed: boolean; why?: string; onClick: () => void }) {
+  // the reason is the button's description too (aria-description), so it is read without a tooltip
+  const btn = (
+    <button type="button" className="chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-description={why}
+      onClick={() => { if (!why) onClick(); }}>{label}</button>
+  );
+  if (!why) return btn;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger render={btn} />
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="tip-pos" side="top" sideOffset={6}>
+          <Tooltip.Popup className="tip">{why}</Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+function Scopes({ g }: { g: Client }) {
+  const { d } = useContext(X);
+  const all = g.scopes.includes('all');
+  const named = !!g.name;
+  const reads = (list: string[]) => (list.includes('all') ? 'everything except private' : d.all_scopes.filter((s) => list.includes(s)).join(', ') || 'nothing');
+  const set = (s: string) => {
+    const data: Profiles = { profiles: d.profiles.profiles.map((p) => ({ ...p, scopes: [...p.scopes] })), unknown: [...d.profiles.unknown] };
+    // the first rule with this match is the one the server matched; none: a new rule for this app at the
+    // end, starting from a copy of "Any other app" (never widened from here)
+    let p = g.rule == null ? undefined : data.profiles.find((x) => x.match === g.rule);
+    if (!p) {
+      if (data.profiles.length >= d.profiles_max) {
+        toast.error(`Keepfold keeps at most ${d.profiles_max} rules. Remove one under ${PROFILES}, then try again.`);
+        return null;
+      }
+      p = { match: g.name.slice(0, 60), scopes: [...data.unknown] };
+      data.profiles.push(p);
+    }
+    const i = p.scopes.indexOf(s);
+    if (i >= 0) p.scopes.splice(i, 1);
+    else p.scopes.push(s);
+    const mine = p;
+    return post('/api/profiles', data).then((r) => r && loadSection('xray').then(() => toast.ok(`Saved. ${g.client} reads: ${reads(mine.scopes)}.`)));
+  };
+  const why = !named ? `This app sends no name, so it gets what “Any other app” gets. Change that under ${PROFILES}.`
+    : g.rule != null ? `Set by the rule for apps named “${g.rule}”${g.shared.length ? `, shared with ${g.shared.join(', ')}` : ''}.`
+      : `No rule names this app, so it gets what “Any other app” gets. Changing a chip adds a rule for “${g.name}”.`;
+  return (
+    <div className="xfield">
+      <div className="xchips" role="group" aria-label={`What ${g.client} reads`}>
+        <span className="lbl">Reads:</span>
+        {d.all_scopes.map((s) => {
+          const locked = !named || (all && s !== 'all');
+          return (
+            <Chip key={s} label={scopeName(s)} pressed={all || g.scopes.includes(s)} onClick={() => void set(s)}
+              why={locked ? (!named ? `Change “Any other app” under ${PROFILES}` : 'Turn off Everything first') : undefined} />
+          );
+        })}
+      </div>
+      <p className="help">{why}</p>
+    </div>
+  );
+}
+
+/* ---- dry run and trace ---- */
+function Dryrun({ g, k }: { g: Client; k: number }) {
+  useStore(kept);
+  const key = `${g.name}|${g.client}`, id = `xray-dry-${k}`;
+  const st = slot(xrayDry, key, { prompt: '', r: null });
+  const { box, click } = useRun();
+  const go = () => post<Dry>('/api/xray/dryrun', { client: g.name, prompt: st.prompt }).then((r) => { if (r) { st.r = r; touch(); } });
+  const r = st.r;
+  return (
+    <>
+      <div className="xfield" ref={box}>
+        <label htmlFor={id}>{`What would ${g.client} get for this prompt?`}</label>
+        <div className="xline">
+          <input id={id} className="xin" type="text" value={st.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
+            onChange={(e) => { st.prompt = e.target.value; touch(); }} onKeyDown={enter(() => st.prompt.trim() && click())} />
+          <Button disabled={!st.prompt.trim()} onClick={go}>Show</Button>
+        </div>
+      </div>
+      {r && (
+        <div className="xout inset unfold">
+          <p className="pad soft" role="status">{`Dry run: ${r.chars} characters. Nothing was sent or logged.`}</p>
+          <Blocks served={r.served} trimmed={r.trimmed} />
+          {!r.served.length && !r.trimmed.length && <p className="pad soft">Nothing would be served.</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Trace({ g, k }: { g: Client; k: number }) {
+  const { now } = useContext(X);
+  useStore(kept);
+  const key = `${g.name}|${g.client}`, id = `xray-trace-${k}`;
+  const st = slot(xrayTrace, key, { text: '', r: null });
+  const { box, click } = useRun();
+  const go = () => post<Traced>('/api/xray/trace', { client: g.name, text: st.text }).then((r) => { if (r) { st.r = r; touch(); } });
+  const retire = (x: Hit) => post('/api/review/retire', { id: x.id!.slice(1) }).then((r) => {
+    if (!r) return;
+    st.r = { ...st.r!, hits: st.r!.hits.filter((y) => y.id !== x.id) };
+    toast.ok('Retired. AI apps no longer get this line.');
+    touch();
+    void loadSection('xray');
+  });
+  const r = st.r;
+  return (
+    <>
+      <div className="xfield" ref={box}>
+        <label htmlFor={id}>{`Paste a reply from ${g.client} that surprised you`}</label>
+        <div className="xline">
+          <textarea id={id} className="xin" rows={4} maxLength={4000} spellCheck={false} value={st.text}
+            onChange={(e) => { st.text = e.target.value; touch(); }} onKeyDown={enter(() => st.text.trim() && click(), true)} />
+          <Button disabled={!st.text.trim()} onClick={go}>Trace</Button>
+        </div>
+      </div>
+      {r && (
+        <div className="xout inset unfold">
+          <p className="pad soft" role="status">{`Matched against what Keepfold gave ${g.client} in its last ${r.calls} call${r.calls === 1 ? '' : 's'}. The reply was not saved.`}</p>
+          {r.hits.length
+            ? r.hits.map((h, i) => {
+              const x = now(h) as Hit;
+              return (
+                <Row key={`${h.id ?? h.token ?? 'p'}${i}`} title={<Title x={x} />}
+                  sub={<><span className="block">{`served by ${h.tool}, ${h.ts ? daysAgo(h.ts, true) : ''}`}</span>{h.words && h.words.length > 0 && <span className="block">{`Shared words: ${h.words.join(', ')}`}</span>}</>}
+                  actions={<>{h.id && h.kind !== 'me' && <Tog x={x} which="mute" />}{h.id && h.kind === 'claim' && <Button variant="quiet" aria-label={`Retire: ${h.title}`} onClick={() => retire(h)}>Retire</Button>}</>} />
+              );
+            })
+            : <p className="pad soft">{`None of what Keepfold gave ${g.client} recently matches this reply. The reply may come from the app's own memory or the model itself.`}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ---- a call: a folding row, open state kept in xrayOpen ---- */
+function CallRow({ c, client }: { c: Call; client: string }) {
+  useStore(kept);
+  const key = `${client}|${c.ts}|${c.tool}`;
+  const n = (bs: Block[]) => bs.reduce((s, b) => s + b.items.length, 0);
+  const when = c.ts ? daysAgo(c.ts, true) : '';
+  return (
+    <Collapsible.Root className="xcall" open={xrayOpen.has(key)} onOpenChange={(o) => { if (o) xrayOpen.add(key); else xrayOpen.delete(key); touch(); }}>
+      <Collapsible.Trigger className="xcall-trigger">
+        <ChevronRight className="xcall-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+        <span className="xcall-tool">{c.tool}<span className="visually-hidden">, </span></span>
+        <span className="xcall-rest">
+          {when && <span>{when}<span className="visually-hidden">, </span></span>}
+          <span>{`${c.chars} characters`}<span className="visually-hidden">, </span></span>
+          <span>{`${n(c.served)} served${c.trimmed.length ? `, ${n(c.trimmed)} cut for space` : ''}`}</span>
+        </span>
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <Blocks served={c.served} trimmed={c.trimmed} />
+        {!c.served.length && !c.trimmed.length && <p className="pad soft">Nothing was served.</p>}
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
+}
+
+function Wide({ g }: { g: Client }) {
+  const { act } = useContext(X);
+  const w = g.wide;
+  if (!w) return null;
+  const s = daysAgo(w.end);
+  const when = /^\d{4}-/.test(s) ? `on ${s}` : s;
+  return (
+    <Row title={<State s="warn" word={`${g.client} read ${w.n} pages in 15 minutes ${when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.`} />}
+      actions={<Button aria-label={`Got it: ${g.client} read ${w.n} pages`}
+        onClick={() => act('/api/xray/ack', { client: g.name, end: w.end }, 'Hidden until it reads that widely again.')}>Got it</Button>} />
+  );
+}
+
+function App({ g, k }: { g: Client; k: number }) {
+  return (
+    <Board id={`xray-app-${k}`} title={g.client} note={`${g.total} call${g.total === 1 ? '' : 's'}`}>
+      <Wide g={g} />
+      <Scopes g={g} />
+      {g.often.length > 0 && (
+        <>
+          <p className="xhead">Served most often</p>
+          {g.often.map((x, i) => (
+            <Row key={`${x.id ?? x.token}${i}`} title={<Title x={x} />} value={`served ${x.count} time${x.count === 1 ? '' : 's'}`} sub={x.where || undefined}
+              actions={x.id && x.kind !== 'me' ? <><Tog x={x} which="pin" /><Tog x={x} which="mute" /></> : undefined} />
+          ))}
+        </>
+      )}
+      <Dryrun g={g} k={k} />
+      <Trace g={g} k={k} />
+      {g.calls.map((c, i) => <CallRow key={`${c.ts}|${c.tool}|${i}`} c={c} client={g.client} />)}
+    </Board>
+  );
+}
+
+/* ---- Compare two apps ---- */
+function Pick({ id, label, value, apps, onChange }: { id: string; label: string; value: string; apps: Client[]; onChange: (name: string) => void }) {
+  const to = (n: string) => n || UNNAMED;
+  return (
+    <div className="xpick">
+      <span className="lbl">{label}</span>
+      <Select.Root value={to(value)} items={apps.map((g) => ({ value: to(g.name), label: g.client }))} onValueChange={(v) => onChange(v === UNNAMED ? '' : (v as string))}>
+        <Select.Trigger id={id} className="select" aria-label={label}>
+          <Select.Value />
+          <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
+            <Select.Popup className="select-popup">
+              <Select.List>
+                {apps.map((g) => (
+                  <Select.Item key={to(g.name)} value={to(g.name)} className="select-item">
+                    <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
+                    <Select.ItemText>{g.client}</Select.ItemText>
+                  </Select.Item>
+                ))}
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    </div>
+  );
+}
+
+function Column({ s, name, other }: { s: Side; name: string; other: Side }) {
+  const theirs = new Set(other.served.flatMap((b) => b.items.map((x) => x.id || x.token)));
+  const none = !s.served.length && !s.trimmed.length && !s.withheld.length;
+  return (
+    <div className="xcol">
+      <h3>{name}</h3>
+      <p className="help">{`${s.chars} characters`}</p>
+      {s.served.flatMap((b) => b.items.map((x, i) => <ItemRow key={`s${b.block}${i}`} x={x} block={b.block} tag={theirs.has(x.id || x.token) ? undefined : `only ${name}`} />))}
+      {s.trimmed.flatMap((b) => b.items.map((x, i) => <ItemRow key={`t${b.block}${i}`} x={x} block={b.block} cut />))}
+      {s.withheld.map((w) => <Row key={w} title={<State s="off" word={`Not given: ${scopeName(w)}`} />} />)}
+      {none && <p className="pad soft">Nothing would be served.</p>}
+    </div>
+  );
+}
+
+function Compare({ apps }: { apps: Client[] }) {
+  useStore(kept);
+  const { box, click } = useRun();
+  const has = (n: string | null) => apps.some((g) => g.name === n);
+  if (!has(xrayCmp.a) || !has(xrayCmp.b)) {
+    xrayCmp.a = apps[0].name;
+    xrayCmp.b = apps[1].name;
+  }
+  const a = xrayCmp.a!, b = xrayCmp.b!;
+  const go = () => post<{ a: Side; b: Side }>('/api/xray/compare', { prompt: xrayCmp.prompt, a, b }).then((r) => {
+    if (!r) return;
+    const name = (n: string) => apps.find((g) => g.name === n)!.client;
+    xrayCmp.r = { ...r, an: name(a), bn: name(b) };
+    touch();
+  });
+  const ok = !!xrayCmp.prompt.trim() && a !== b;
+  const r = xrayCmp.r;
+  return (
+    <Board id="xray-compare" title="Compare two apps">
+      <div className="xfield" ref={box}>
+        <label htmlFor="xray-cmp-prompt">Prompt</label>
+        <input id="xray-cmp-prompt" className="xin" type="text" value={xrayCmp.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
+          onChange={(e) => { xrayCmp.prompt = e.target.value; touch(); }} onKeyDown={enter(() => ok && click())} />
+        <div className="xline xpicks">
+          <Pick id="xray-cmp-a" label="First app" value={a} apps={apps} onChange={(n) => { xrayCmp.a = n; touch(); }} />
+          <Pick id="xray-cmp-b" label="Second app" value={b} apps={apps} onChange={(n) => { xrayCmp.b = n; touch(); }} />
+          <Button disabled={!ok} onClick={go}>Show</Button>
+        </div>
+      </div>
+      {r && (
+        <div className="xcols unfold">
+          <Column s={r.a} name={r.an} other={r.b} />
+          <Column s={r.b} name={r.bn} other={r.a} />
+        </div>
+      )}
+      <p className="pad soft">Dry run: nothing was sent or logged.</p>
+    </Board>
+  );
+}
+
+/* ---- the screen ---- */
+function Xray({ d: got }: { d: Data }) {
+  useStore(kept);
+  const p = useStore(posted);
+  const d = p.view && p.base === got ? p.view : got;
+  const pins = new Set(d.pinned.map((x) => x.id || x.token));
+  const mutes = new Set(d.muted.map((x) => x.id || x.token));
+  const ctx: Ctx = {
+    d,
+    now: (x) => ({ ...x, pinned: pins.has(x.id || x.token), muted: mutes.has(x.id || x.token) }),
+    act: async (path, body, said) => {
+      const r = await post<Data>(path, body);
+      if (r) { posted.set({ base: got, view: r }); toast.ok(said); }
+      return r;
+    },
+  };
+  const flags = (xs: Item[], which: 'pin' | 'mute') => xs.map((x, i) => (
+    <Row key={`${which}${x.id ?? x.token}${i}`} title={<Title x={x} />} value={x.kind === 'claim' ? 'Line about you' : 'Page'} sub={x.where || undefined} actions={<Tog x={x} which={which} />} />
+  ));
+  const none = !d.pinned.length && !d.muted.length;
+  return (
+    <X.Provider value={ctx}>
+      <Board id="xray-pinned" title="Pinned and muted" note={String(d.pinned.length + d.muted.length)}>
+        {none ? <p className="pad soft">Nothing pinned or muted. Pin or mute a page or line from a call below.</p> : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
+      </Board>
+      {d.clients.length >= 2 && <Compare apps={d.clients} />}
+      {d.clients.length
+        ? d.clients.map((g, k) => <App key={`${g.name}|${g.client}`} g={g} k={k} />)
+        : <Board id="xray-none" title="No calls yet"><p className="pad soft">When an AI app asks Keepfold about you, each call shows here.</p></Board>}
+    </X.Provider>
+  );
+}
+
+export const xrayScreen = (d: Data): ReactNode => <Xray d={d} />;
