@@ -1,0 +1,104 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Board } from '../Board';
+import Button from '../Button';
+import { setReview } from '../actions';
+import { act, Group, MoreFold, ReviewCard, skipped, TodayBoard, useCardRoot } from '../cards';
+import { putSection } from '../lifecycle';
+import { ChatCard, makers, todayCards } from '../makers';
+import type { Screen } from '../screens';
+
+/* R4 Needs you (app.js renderReview 2176-2328): the Forgotten receipt, Today's 5 or Done for today,
+   and every other board folded under "More, only if you want (N)". The server's view is the one
+   source: a POST answers with the new view, which replaces the cached answer. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function Needs({ d }: { d: any }) {
+  const root = useRef<HTMLDivElement>(null);
+  useCardRoot(root);
+  useEffect(() => setReview(d.count), [d.count]);
+  const cx = useMemo(() => ({ commit: (r: unknown) => putSection('review', r) }), []);
+  const m = makers(cx);
+  // D4: every board but Today's 5 sits folded; the fold leaves out the cards Today's 5 shows above and counts only what it holds
+  const above = new Set<string>((d.today || []).map((t: any) => `${t.type}:${t.key}`).filter((k: string) => !skipped.has(k)));
+  const rest = (type: string, rows?: any[]) => (rows || []).filter((x) => !above.has(`${type}:${x.key}`));
+  const pending = rest('pending', d.pending), pairs = rest('conflict', d.conflicts), flags = rest('contra', d.contra), rules = rest('rule', d.rules),
+    unsafe = rest('unsafe', d.unsafe), outside = rest('outside', d.outside), stale = rest('goal', d.stale);
+  const folded = (d.more || 0) - ([[d.pending, pending], [d.conflicts, pairs], [d.contra, flags], [d.rules, rules], [d.unsafe, unsafe], [d.outside, outside], [d.stale, stale]] as [any[], any[]][])
+    .reduce((n, [all, left]) => n + (all || []).length - left.length, 0);
+  const live = (list: any[] | undefined, prefix: string, id = 'id') => (list || []).filter((x) => !skipped.has(`${prefix}:${x[id]}`));
+  const crowded = live(d.crowded, 'crowded'), unhealthy = live(d.unhealthy, 'unhealthy'), unused = live(d.unused, 'unused'), promote = live(d.promote, 'promote');
+  const n = (l?: any[]) => String((l || []).length);
+  const lines: string[] = d.receipt_lines || [];
+  const allRules = rules.length > 1 ? (
+    <Button aria-label={`Approve all ${rules.length} repeated corrections`}
+      onClick={(e) => act(cx, e.currentTarget.closest<HTMLElement>('.rcard'), 'keep', '/api/review/rule/approve-all', { keys: rules.map((x) => x.key) }, 'Added to your lines.')}>
+      Approve all
+    </Button>
+  ) : undefined;
+  return (
+    <div ref={root}>
+      {lines.length > 0 && (
+        <Board title="Forgotten" note="receipt" id="forget-receipt">
+          {lines.map((t, i) => <p key={i} className="pad rc-receipt">{t}</p>)}
+        </Board>
+      )}
+      <TodayBoard cards={todayCards(d, m)} guesses={Number(d.guesses) || 0} />
+      <MoreFold n={folded}>
+        <Group title="From your chats" note={n(d.night)} empty="Nothing from your chats yet. Decisions and projects the Night shift finds in your chats wait here the morning after.">
+          {(d.night || []).map((p: any) => <ReviewCard key={p.pid} c={m.night(p)} />)}
+        </Group>
+        <Group title="Waiting for your approval" note={String(pending.length)} empty="Nothing is waiting.">
+          {pending.map((p) => <ReviewCard key={p.key} c={m.pending(p)} />)}
+        </Group>
+        <Group title="Past their end date" note={n(d.expired)} empty="No line is past its end date.">
+          {(d.expired || []).map((x: any) => <ReviewCard key={x.id} c={m.expired(x)} />)}
+        </Group>
+        <Group title="Still true?" note={String(stale.length)} empty="Nothing to check this month.">
+          {stale.map((x) => <ReviewCard key={x.id} c={m.stale(x)} />)}
+        </Group>
+        <Group title="Rarely reach your apps: still worth keeping?" note={String(crowded.length)} empty="No line is crowded out.">
+          {crowded.map((x) => <ReviewCard key={x.id} c={m.crowded(x)} />)}
+        </Group>
+        <Group title="Stopped serving this playbook" note={String(unhealthy.length)} empty="Every playbook is still served.">
+          {unhealthy.map((x) => <ReviewCard key={x.id} c={m.unhealthy(x)} />)}
+        </Group>
+        <Group title="Still how you do this?" note={String(unused.length)} empty="Every playbook reached an AI app lately.">
+          {unused.map((x) => <ReviewCard key={x.id} c={m.unused(x)} />)}
+        </Group>
+        {promote.map((x) => (
+          <Group key={x.id} title="You keep coming back to this. Pin it to Core?" note="1">
+            <ReviewCard c={m.promote(x)} />
+          </Group>
+        ))}
+        <Group title="Unsorted chats" note={n(d.chats)} empty="No chats wait for a topic.">
+          {(d.chats || []).map((c: any) => <ChatCard key={c.pid} c={c} cx={cx} />)}
+        </Group>
+        <Group title="Lines that may conflict" note={String(pairs.length)} empty="No lines seem to conflict.">
+          {pairs.map((c) => <ReviewCard key={c.key} c={m.conflict(c)} />)}
+        </Group>
+        <Group title="Lines that may disagree" note={String(flags.length)} empty="No lines seem to disagree.">
+          {flags.map((c) => <ReviewCard key={c.key} c={m.contra(c)} />)}
+        </Group>
+        <Group title="Corrections you repeat" note={String(rules.length)} action={allRules} empty="No repeated corrections found.">
+          {rules.map((x) => <ReviewCard key={x.key} c={m.rule(x)} />)}
+        </Group>
+        <Group title="Decisions in your commits" note={n(d.decisions)} empty="No decisions found in your commits.">
+          {(d.decisions || []).map((x: any) => <ReviewCard key={x.key} c={m.decision(x)} />)}
+        </Group>
+        <Group title="Lines you asked to forget" note={n(d.forget)} empty="Nothing to forget.">
+          {(d.forget || []).flatMap((x: any) => m.forget(x)).map((c: any) => <ReviewCard key={c.id} c={c} />)}
+        </Group>
+        <Group title="Imported notes you edited" note={n(d.imports)} empty="No edited imports.">
+          {(d.imports || []).map((x: any) => <ReviewCard key={x.key} c={m.imported(x)} />)}
+        </Group>
+        <Group title="Lines that may steer an AI" note={String(unsafe.length)} empty="No line looks like an instruction to an AI.">
+          {unsafe.map((x) => <ReviewCard key={x.key} c={m.unsafe(x)} />)}
+        </Group>
+        <Group title="Changed outside Keepfold" note={String(outside.length)} empty="No line changed outside Keepfold.">
+          {outside.map((x) => <ReviewCard key={x.key} c={m.outside(x)} />)}
+        </Group>
+      </MoreFold>
+    </div>
+  );
+}
+
+export const screen: Screen = (d) => <Needs d={d} />;

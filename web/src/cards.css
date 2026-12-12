@@ -1,0 +1,93 @@
+/* The review card and its boards (S-2, "The review card"): sheets on the ground, an h2 over them,
+   keycaps on the buttons. Static CSS over the tokens; nothing here is injected at run time. */
+.rgroup { margin: 0 0 24px; }
+.rg-band { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 12px; }
+.rg-band h2 { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
+.rg-guess { margin-left: 12px; }
+.rc-empty { margin: 0; color: var(--color-ink-soft); }
+.rc-help { margin: 0 0 12px; max-width: var(--measure); color: var(--color-ink-soft); }
+.rc-receipt { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.keycap {
+  display: inline-block; box-sizing: border-box; min-width: 20px; padding: 0 5px; font: inherit; font-size: var(--text-xs); line-height: 18px;
+  text-align: center; color: inherit; background: transparent; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 4px;
+}
+.rc-help .keycap { color: var(--color-ink); border-color: var(--color-edge); }
+.rc-chip {
+  display: inline-flex; align-items: center; box-sizing: border-box; min-height: 22px; padding: 0 10px; font-size: var(--text-xs); line-height: 1.2;
+  color: var(--color-ink-soft); background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+}
+
+/* ---- the card: a sheet with a roving tab stop ---- */
+.rcard {
+  position: relative; box-sizing: border-box; max-width: calc(var(--measure) + 48px); margin: 0 0 12px; padding: 24px;
+  background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-rest);
+}
+.rcard:focus-visible { box-shadow: var(--shadow-lift); }
+.rcard.leaving { overflow: hidden; }
+.rc-sweep { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(20 20 20 / 0.16) 50%, transparent); }
+.rc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.rc-meta .rc-chip { margin-left: auto; }
+.rc-title { margin: 4px 0 0; font-size: var(--text-md); font-weight: 600; line-height: var(--leading-heading); overflow-wrap: anywhere; }
+.rc-sub { margin: 4px 0 0; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.rc-ico { display: inline-block; margin-right: 6px; vertical-align: -3px; }
+.rc-diff { display: grid; gap: 4px; margin: 12px 0 0; }
+.rc-diff p { display: flex; gap: 8px; margin: 0; padding-left: 12px; overflow-wrap: anywhere; }
+.rc-del { color: var(--color-ink-soft); }
+.rc-del del { text-decoration: line-through; }
+.rc-diff .rc-ins { padding-left: 10px; border-left: 2px solid var(--color-ink); }
+.rc-ins ins { text-decoration: none; }
+.rc-mark { flex: none; width: 1ch; }
+.rc-line { display: block; }
+.rc-rel { overflow-wrap: anywhere; }
+.rc-link { display: inline-flex; min-height: 24px; padding: 0 2px; font-weight: inherit; }
+.rc-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rc-acts .btn { gap: 10px; }
+.btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-disabled="true"]:active { transform: none; }
+.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ---- unsorted chats: radio rows, the inline name field, the folded chat list ---- */
+.rc-picks { display: grid; gap: 16px; margin-top: 12px; }
+.rc-pick-t { margin: 0 0 4px; font-weight: 500; overflow-wrap: anywhere; }
+.rc-radios { display: grid; gap: 2px; }
+.rc-radio { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 40px; padding: 4px 12px; border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; overflow-wrap: anywhere; }
+.rc-radio:hover { background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
+.rc-radio:has([data-checked]) { border-color: var(--color-edge); }
+.radio { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; background: transparent; border: 1.5px solid var(--color-edge); border-radius: 50%; }
+.radio-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); }
+.rc-name { display: grid; grid-template-rows: 1fr; margin-top: 12px; }
+.rc-name > div { display: flex; flex-wrap: wrap; gap: 8px; min-height: 0; padding: 4px; margin: -4px; overflow: hidden; }
+.rc-unfold { animation: rc-unfold var(--duration-unfold) var(--ease-fold); }
+@keyframes rc-unfold { from { grid-template-rows: 0fr; opacity: 0; } }
+.rc-input { flex: 1; min-width: 12ch; box-sizing: border-box; min-height: 40px; padding: 0 12px; font: inherit; color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control); }
+.rc-shown { margin-top: 8px; }
+.rc-chats { margin: 8px 0 0; padding-left: 20px; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+
+/* ---- folds: More, only if you want (N), and Show the N chats ---- */
+.rc-fold { margin: 0 0 24px; }
+.rc-fold-t { gap: 8px; }
+.rc-chev { flex: none; transition: transform var(--duration-icon); }
+[data-panel-open] > .rc-chev { transform: rotate(90deg); }
+.rc-panel { margin-inline: -4px; padding-inline: 4px; overflow: hidden; height: var(--collapsible-panel-height); transition: height var(--duration-unfold) var(--ease-fold); }
+.rc-panel[data-starting-style], .rc-panel[data-ending-style] { height: 0; }
+.rc-panel[hidden]:not([hidden="until-found"]) { display: none; }
+.rc-panel[data-open]:not([data-starting-style]):not([data-ending-style]) { overflow: visible; }
+.rc-panel-in { padding-top: 24px; }
+.rc-shown .rc-panel-in { padding-top: 0; }
+
+/* ---- Done for today ---- */
+.rc-done { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; }
+.rc-done h2 { display: inline-block; margin: 0 12px 4px 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
+.rc-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: -8px 0 24px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-panel, .rc-chev { transition: none; }
+  .rc-unfold { animation: none; }
+}
+@media (forced-colors: active) {
+  .keycap, .rc-chip { border-color: ButtonText; }
+  .rc-ins { border-left-color: CanvasText; }
+  .rc-sweep { display: none; }
+  .radio-dot { forced-color-adjust: none; background: Highlight; }
+}
