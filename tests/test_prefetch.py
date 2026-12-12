@@ -484,6 +484,16 @@ def test_a_cache_that_fails_is_a_miss(zebra, computes):
     assert got == plain
 
 
+def test_an_entry_serving_a_page_this_view_lacks_is_a_miss(zebra, cache, computes):
+    c = core(zebra, cache)
+    first = json.dumps(prime(c), sort_keys=True)
+    ((k, (m, t, (parts, xr, hits, seen))),) = cache._d.items()
+    xr["served"]["related"] = [*xr["served"]["related"], "notes/no-such-page"]
+    cache._d[k] = (m, t, (parts, xr, hits, seen))
+    n = len(computes)
+    assert json.dumps(prime(c), sort_keys=True) == first and len(computes) == n + 1
+
+
 def test_a_marker_that_fails_is_a_miss(zebra, cache, monkeypatch):
     plain = json.dumps(prime(core(zebra)), sort_keys=True)
     monkeypatch.setattr(prefetch, "marker", lambda c: (_ for _ in ()).throw(OSError("no")))

@@ -234,6 +234,9 @@ class PrimeTools:
             self._refresh_index(scan=False)
             k = prefetch.key(self, "keepfold_prime", (prompt, related_only))
             got = cache.get(k, prefetch.marker(self))
+            notes = self.index._notes
+            if got is not None and any(i not in notes for i in got[1]["served"].get("related", ())):
+                got = None  # the entry serves a page this core's view lacks: compute instead
             if got is None:  # a miss scans, as it always did; the entry is made under the marker
                 self._refresh_index()  # read after that scan
                 mark = prefetch.marker(self)
@@ -244,8 +247,7 @@ class PrimeTools:
             parts, xr, hits, seen = got
             if seen:
                 self.sessions.expose()
-            notes = self.index._notes
-            for i in xr["served"]["related"]:  # SEC8, as the miss does
+            for i in xr["served"].get("related", ()):  # SEC8, as the miss does
                 self._expose_on(i, notes[i]["kind"], notes[i]["fields"])
             self._prime_stored = True
             return parts, xr, hits
