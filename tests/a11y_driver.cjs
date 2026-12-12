@@ -1,0 +1,118 @@
+// Driver for tests/a11y_harness.py: one headless browser session, every accessibility pass.
+// usage: node a11y_driver.cjs cfg.json ; prints one JSON line. See a11y_harness.py.
+const { spawn } = require('child_process');
+const fs = require('fs'), path = require('path');
+const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const axeSource = fs.readFileSync(cfg.axe, 'utf8');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + cfg.profile,
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
+  '--disable-background-networking', '--mute-audio', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
+const out = { errors: [], csp: [], passes: {} };
+setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
+  process.stdout.write(JSON.stringify({ fatal: 'watchdog: 120 s' }) + '\n', () => process.exit(3)); }, 120000).unref();
+
+// runs in the page: elements whose text is cut off by overflow:hidden|clip
+const CLIPPED = `(() => {
+  const bad = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) continue;
+    const s = getComputedStyle(el);
+    const hides = (v) => v === 'hidden' || v === 'clip';
+    if (!el.clientWidth && !el.clientHeight) continue;
+    const w = hides(s.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    const h = hides(s.overflowY) && el.scrollHeight > el.clientHeight + 1;
+    if (w || h) bad.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && el.className.baseVal === undefined ? '.' + String(el.className).trim().split(/\\s+/).join('.') : ''));
+  }
+  return bad;
+})()`;
+const HSCROLL = `(() => { const e = document.scrollingElement; return e.scrollWidth <= e.clientWidth + 1 ? null : e.scrollWidth + ' > ' + e.clientWidth; })()`;
+const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;word-spacing:.16em !important}' +
+  'p{margin-bottom:2em !important}';
+
+(async () => {
+  let port = null;
+  for (let i = 0; i < 1200 && !port; i++) {
+    try { port = fs.readFileSync(path.join(cfg.profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim() || null; }
+    catch (e) { /* not written yet */ }
+    if (!port) await sleep(50);
+  }
+  if (!port) throw new Error('the browser wrote no DevToolsActivePort in 60 s');
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r));
+  let id = 0;
+  const waiting = new Map();
+  ws.addEventListener('message', (m) => {
+    const msg = JSON.parse(m.data);
+    if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); return; }
+    const p = msg.params || {};
+    if (msg.method === 'Runtime.exceptionThrown') {
+      const d = p.exceptionDetails;
+      out.errors.push((d.exception && d.exception.description) || d.text);
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
+      out.errors.push('log ' + p.entry.source + ': ' + p.entry.text);
+    }
+  });
+  const send = async (method, params) => {
+    const r = await new Promise((res) => { const i = ++id; waiting.set(i, res); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+    if (r.error) throw new Error(method + ': ' + r.error.message);
+    return r.result;
+  };
+  const ev = async (expression, awaitPromise) => {
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: !!awaitPromise });
+    if (r.exceptionDetails) throw new Error('evaluate: ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text));
+    return r.result.value;
+  };
+  for (const d of ['Runtime', 'Log', 'Page', 'DOM', 'CSS']) await send(d + '.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source:
+    "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));" });
+  const nav = await send('Page.navigate', { url: cfg.url });
+  if (nav.errorText) throw new Error('navigate: ' + nav.errorText);
+  let ready = false;
+  for (let i = 0; i < 200 && !ready; i++) {
+    try { ready = await ev(cfg.ready); } catch (e) { /* page not up yet */ }
+    if (!ready) await sleep(50);
+  }
+  if (!ready) throw new Error('ready_js never became true in 10 s');
+  await sleep(300);
+
+  const axePass = async (name) => {
+    const r = await ev('axe.run(document, {resultTypes: ["violations"]}).then((x) => x.violations.map((v) => ({' +
+      'id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => n.target.join(" ")).slice(0, 5)})))', true);
+    out.passes[name] = { violations: r };
+  };
+  const emulate = (features) => send('Emulation.setEmulatedMedia', { features });
+
+  // axe goes in through Runtime.evaluate, which the page CSP does not block; the CSP list proves it
+  await ev(axeSource);
+  out.axeVersion = await ev('axe.version');
+  await axePass('default');
+  out.cspAfterAxe = await ev('window.__csp');
+  await emulate([{ name: 'forced-colors', value: 'active' }]);
+  await axePass('forced-colors'); await emulate([]);
+  await emulate([{ name: 'prefers-contrast', value: 'more' }]);
+  await axePass('prefers-contrast'); await emulate([]);
+  await emulate([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await axePass('dark'); await emulate([]);
+
+  const reflow = async (name, width, scale) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: scale, mobile: false });
+    await sleep(300);
+    out.passes[name] = { hscroll: await ev(HSCROLL), clipped: await ev(CLIPPED) };
+  };
+  await reflow('reflow-320', 320, 1);
+  await reflow('zoom-200', 640, 2);
+  await send('Emulation.clearDeviceMetricsOverride');
+  await sleep(300);
+
+  // WCAG 1.4.12: an inspector sheet is outside the page CSP, so the app policy stays as it is
+  const frame = (await send('Page.getFrameTree')).frameTree.frame.id;
+  const sheet = (await send('CSS.createStyleSheet', { frameId: frame })).styleSheetId;
+  await send('CSS.setStyleSheetText', { styleSheetId: sheet, text: SPACING });
+  await sleep(300);
+  const applied = await ev("getComputedStyle(document.body).wordSpacing !== 'normal' && getComputedStyle(document.body).lineHeight !== 'normal'");
+  out.passes['text-spacing'] = { applied, hscroll: await ev(HSCROLL), clipped: await ev(CLIPPED) };
+  out.csp = await ev('window.__csp');
+  process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) { /* gone */ } process.exit(0); });
+})().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
