@@ -35,7 +35,8 @@ export function gone(text?: string) {
 export const hooks = { onBusy: () => {} };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function api<R = any>(path: string, body?: unknown): Promise<R> {
+/** `raw`: a GET whose answer is a file (the snapshot download): the blob and the name the app gave it. */
+export async function api<R = any>(path: string, body?: unknown, raw = false): Promise<R> {
   let r: Response;
   try {
     r = await fetch(path, body === undefined
@@ -45,6 +46,7 @@ export async function api<R = any>(path: string, body?: unknown): Promise<R> {
     gone();
     throw new Error('The app is not answering.');
   }
+  if (raw && r.ok) return { blob: await r.blob(), name: /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] ?? null } as R;
   let data: { error?: string } = {};
   try {
     data = await r.json();
@@ -57,10 +59,4 @@ export async function api<R = any>(path: string, body?: unknown): Promise<R> {
   return data as R;
 }
 
-/** A raw GET with the key header (the snapshot download): the blob and the file name the app gave. */
-export async function download(path: string): Promise<{ blob: Blob; name: string | null }> {
-  const r = await fetch(path, { headers: { 'X-Keepfold-Token': T } });
-  if (!r.ok) throw new Error(`The app answered ${r.status}.`);
-  const m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
-  return { blob: await r.blob(), name: m ? m[1] : null };
-}
+export const download = (path: string) => api<{ blob: Blob; name: string | null }>(path, undefined, true);

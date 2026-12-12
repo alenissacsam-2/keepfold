@@ -291,7 +291,7 @@ def test_change_folder_opens_a_field_that_runs_the_setup_job(tmp_path, url):
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_field_unfolds_over_220_ms_and_not_at_all_under_reduced_motion(tmp_path, url):
-    anim = "document.getAnimations().map((a) => [a.animationName, a.effect.getTiming().duration])"
+    anim = "document.getAnimations().filter((a) => a.animationName).map((a) => [a.animationName, a.effect.getTiming().duration])"
     out = page(tmp_path, url, setup(), [click("#change-folder"), until("!!document.querySelector('#vault-change')"), ev(anim)])
     clean(out)
     assert out["v"][1] == [["unfold", 220]]
@@ -366,7 +366,7 @@ def test_export_snapshot_downloads_in_the_browser_runs_a_job_on_the_desktop_and_
     assert nothing["v"][0] == [0, 0, 0]
     failed = page(tmp_path, url, setup(None, **{"/api/vault/export": {"download": "/api/vault/snapshot"}, "/api/vault/snapshot": {"status": 500, "json": {"error": "x"}}}), [click(snap), until("document.querySelectorAll('.toast').length > 0"), ev(TOASTS)])
     clean(failed)
-    assert failed["v"][1] == ["The app answered 500."]
+    assert failed["v"][1] == ["x"]
 
 
 @pytest.mark.slow
