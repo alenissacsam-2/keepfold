@@ -1,0 +1,109 @@
+import { Copy, Crosshair, Focus } from 'lucide-react';
+import type { ReactNode } from 'react';
+import Button from '../../Button';
+import Tip from '../../Tip';
+import { useStore } from '../../store';
+import { brainBus, lens, toggleLens } from '../brainBus';
+import { copyText } from '../copy';
+import { show } from '../route';
+import { openPage } from '../store';
+import { regionColor, STATE_GLYPH, STATE_WORD } from './model';
+import { useCtx } from './ctx';
+
+// An icon-only control: its full name on the button, the same words in the tooltip.
+export function IconAct({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
+  return (
+    <Tip label={label} side="bottom">
+      <button type="button" className="dbtn" aria-label={label} aria-pressed={pressed} onClick={onClick}>
+        {children}
+      </button>
+    </Tip>
+  );
+}
+const ico = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const;
+export const CopyAct = ({ text, label = 'Copy prompt' }: { text: string; label?: string }) => <IconAct label={label} onClick={() => void copyText(text)}><Copy {...ico} /></IconAct>;
+export const ShowAct = ({ id }: { id: string }) => <IconAct label="Show in brain" onClick={() => brainBus.show(id)}><Crosshair {...ico} /></IconAct>;
+export function FocusAct({ id }: { id: string }) {
+  const on = useStore(lens).id === id;
+  return <IconAct label="Focus" pressed={on} onClick={() => toggleLens(id)}><Focus {...ico} /></IconAct>;
+}
+
+/** The actions of a page row: Copy prompt, Show in brain, Focus (the brain ones only for a page the brain has). */
+export function RowActs({ prompt, brainId }: { prompt?: string | null; brainId?: string | null }) {
+  const c = useCtx();
+  const inBrain = !!brainId && c.byId.has(brainId);
+  return (
+    <>
+      {prompt && <CopyAct text={prompt} />}
+      {inBrain && <ShowAct id={brainId} />}
+      {inBrain && c.inBrain(brainId) && <FocusAct id={brainId} />}
+    </>
+  );
+}
+
+/** Pointing at or focusing a row lights its page in the brain. */
+export const hoverProps = (id: string | null | undefined) => id ? {
+  onPointerEnter: () => brainBus.hover(id), onPointerLeave: () => brainBus.hover(null),
+  onFocus: () => brainBus.hover(id), onBlur: () => brainBus.hover(null),
+} : {};
+
+/** A page title that opens the reader (D3 draws it; the id is kept in the store), else plain text. */
+export function PageLink({ id, children, className = 'brow-ttl' }: { id?: string | null; children: ReactNode; className?: string }) {
+  const c = useCtx();
+  return c.openable(id) ? (
+    <button type="button" className={`linkbtn ${className}`} onClick={() => openPage(id!)}>{children}</button>
+  ) : <span className={className}>{children}</span>;
+}
+
+// One board row: a title (opens the reader) over a muted line, a right-hand cell and the actions.
+export function DashRow({ id, title, sub, left, right, prompt, brainId, className }: {
+  id?: string | null; title: ReactNode; sub?: ReactNode; left?: ReactNode; right?: ReactNode; prompt?: string | null; brainId?: string | null; className?: string;
+}) {
+  const c = useCtx();
+  const lit = !!brainId && c.byId.has(brainId);
+  return (
+    <div className={`hrow${className ? ' ' + className : ''}`} {...(lit ? hoverProps(brainId) : {})}>
+      <div className="brow">
+        <div className="brow-t">
+          <div className="brow-line">
+            {left}
+            <PageLink id={id}>{title}</PageLink>
+          </div>
+          {sub && <span className="brow-sub">{sub}</span>}
+        </div>
+        <div className="brow-acts">
+          {right}
+          <RowActs prompt={prompt} brainId={brainId} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const Empty = ({ children }: { children: ReactNode }) => <p className="hempty">{children}</p>;
+export const Foot = ({ children, className }: { children: ReactNode; className?: string }) => <div className={`hfoot${className ? ' ' + className : ''}`}>{children}</div>;
+
+// The topic: the region's data colour as a dot, then its name; the dot is never alone.
+export function RegionChip({ lobe, subject }: { lobe?: string | null; subject?: { id: string; title: string } | null }) {
+  const c = useCtx();
+  const l = (c.home.clusters ?? []).find((x) => x.id === lobe);
+  if (!l && subject) return <span className="chip-region" title={subject.title}><span className="rdot rdot-none" aria-hidden="true" />{subject.title}</span>;
+  if (!l) return <span className="chip-region"><span aria-hidden="true">—</span><span className="visually-hidden">No topic</span></span>;
+  const col = regionColor(c.home, l.id);
+  return (
+    <span className="chip-region" title={l.title}>
+      <span className={col ? 'rdot' : 'rdot rdot-none'} aria-hidden="true" style={col ? { background: col } : undefined} />
+      {l.title}
+    </span>
+  );
+}
+
+export function StateWord({ state }: { state?: string }) {
+  if (!state) return null;
+  return <span className="state"><span aria-hidden="true">{STATE_GLYPH[state] || '▫'}</span>{STATE_WORD[state] || ''}</span>;
+}
+
+// "3 more in Study": the rest of a capped board is in the section that owns it
+export function More({ n, where, section }: { n: number; where: string; section: 'study' | 'ideas' | 'library' | 'timeline' }) {
+  return <Foot><Button variant="quiet" onClick={() => show(section)}>{`${n} more in ${where}`}</Button></Foot>;
+}
