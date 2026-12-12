@@ -775,8 +775,8 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int]) -> dict[in
     search with a 4-clique among the lobes: the pairs at 6 or more have none). Failing that, or
     with slots stored, a greedy pass in DSatur order gives each new lobe the slot of the best
     worst distance to its touching lobes; then lobes under the goal choose again, till none moves,
-    but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the stored slot, the ring order,
-    the least used slot."""
+    but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the stored slot, the ring
+    order, the least used slot."""
     rank = {k: t for t, k in enumerate(order)}
     near = {k: [j for j in order if j != k and adj[k, j]] for k in order}
     slot = dict(stored)
