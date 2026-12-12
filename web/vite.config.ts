@@ -1,13 +1,15 @@
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 // The build is committed (src/keepfold/assets/web) and served by the app under its strict CSP
 // (no unsafe-inline), so: fixed file names (the server cache-busts with ?t=<key>), no inline
-// script or style, no data: assets, no preload polyfill.
+// script or style, no data: assets (fonts are files under fonts/), no preload polyfill.
 export default defineConfig({
   base: './',
   plugins: [
     react(),
+    tailwindcss(),
     {
       // the server swaps {{T}} for the page's key, as it does on /manage
       name: 'keepfold-cache-bust',
@@ -29,7 +31,8 @@ export default defineConfig({
       output: {
         entryFileNames: 'next.js',
         chunkFileNames: 'next-[name].js',
-        assetFileNames: 'next[extname]',
+        // the one stylesheet is next.css; the Anek fonts are content-hashed under fonts/
+        assetFileNames: (info) => (info.names?.some((n) => n.endsWith('.css')) ? 'next.css' : 'fonts/[name]-[hash][extname]'),
       },
     },
   },

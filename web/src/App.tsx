@@ -47,14 +47,14 @@ export default function App() {
       .catch(() => setGone('The app is not answering.'));
   }, []);
   return (
-    <main className="skeleton">
-      <h1>Keepfold</h1>
+    <main className="skeleton mx-auto my-6 max-w-3xl rounded-sheet border border-crease bg-sheet p-4 text-ink shadow-rest">
+      <h1 className="mb-2 text-3xl font-bold font-stretch-expanded">Keepfold</h1>
       {gone ? (
-        <p className="gone" role="alert" id="gone">
+        <p className="gone border border-edge p-2" role="alert" id="gone">
           {gone}
         </p>
       ) : (
-        <p id="land">Next screen: {land ?? '...'}</p>
+        <p id="land" className="text-ink-soft">Next screen: {land ?? '...'}</p>
       )}
     </main>
   );

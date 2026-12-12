@@ -94,6 +94,8 @@ STATIC = {"/": (None, "text/html; charset=utf-8"),
           # the next UI (P2 skeleton): same templating as /manage, its files named next.*
           "/next": (WEB / "index.html", "text/html; charset=utf-8"),
           "/next.js": (WEB / "next.js", _JS), "/next.css": (WEB / "next.css", _CSS),
+          # the built Anek fonts (content-hashed names); only files that exist, no path parameter
+          **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
           "/dashboard.css": (ASSETS.parent / "dashboard.css", _CSS),
           "/favicon.ico": (ASSETS.parent / "keepfold.ico", "image/x-icon"),  # browsers ask unasked
           **{"/" + n: (ASSETS.parent / n, _JS) for n in ("d3.v7.min.js", "brain3d.js",

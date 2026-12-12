@@ -1,0 +1,217 @@
+/* Keepfold 1.0 design tokens. Source: redesign DIRECTION.md (palette, type) and tokens.css.
+   Tailwind v4 reads @theme. Static CSS only: the app CSP has no unsafe-inline, so nothing here is
+   injected at run time. tests/test_web_tokens.py measures the contrast of every pair below. */
+@import "tailwindcss";
+
+/* Anek: one family across Latin, Devanagari and Malayalam (OFL-1.1, Fontsource 5.3.1). Own rules,
+   not the packages' index.css, so only these four files ship; each loads only when a character in
+   its unicode-range shows. Latin carries weight and width; the Indic files weight only. */
+@font-face {
+  font-family: "Anek Latin";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url(../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2) format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Anek Latin";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url(../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-ext-wdth-normal.woff2) format("woff2-variations");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "Anek Devanagari";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url(../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09;
+}
+@font-face {
+  font-family: "Anek Malayalam";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url(../node_modules/@fontsource-variable/anek-malayalam/files/anek-malayalam-malayalam-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0307,U+0323,U+0951-0952,U+0964-0965,U+0D00-0D7F,U+1CDA,U+1CF2,U+200C-200D,U+20B9,U+25CC,U+A830-A832;
+}
+
+@theme static {
+  /* Paper (light, the identity) */
+  --color-ink: #141414;            /* text, rail, primary button fill */
+  --color-ink-soft: #5e584e;       /* secondary text */
+  --color-kraft: #ddd6c9;          /* app ground */
+  --color-sheet: #f3efe6;          /* raised surfaces: reading sheet, dialogs, inputs */
+  --color-edge: #7a7264;           /* control borders (WCAG 1.4.11, 3:1) */
+  --color-crease: #b9b1a1;         /* fold lines only: never text, never a control's only boundary */
+  --color-eye: #f6f2ea;            /* text and icons on ink */
+  --color-vermilion: #e2492b;      /* memory moving: marks on sheet and on ink; never on kraft alone */
+  --color-vermilion-text: #a82e16; /* vermilion as text */
+
+  /* Data colours: brain regions and map clusters, fixed order, never cycled, no red. */
+  --color-data-1: #3d73b6;  /* blue */
+  --color-data-2: #48823b;  /* green */
+  --color-data-3: #945798;  /* plum */
+  --color-data-4: #767700;  /* olive */
+  --color-data-5: #007fa6;  /* sky */
+  --color-data-6: #966800;  /* ochre */
+  --color-data-7: #00887b;  /* teal */
+  --color-data-8: #7163b2;  /* lilac */
+  --color-stage: #1c1a18;   /* the brain stage: inside the box, in both themes */
+
+  --font-sans: "Anek Latin", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
+  --text-xs: 0.78125rem;   /* 12.5 */
+  --text-sm: 0.9375rem;    /* 15, body */
+  --text-md: 1.125rem;     /* 18 */
+  --text-lg: 1.34375rem;   /* 21.5 */
+  --text-xl: 1.625rem;     /* 26 */
+  --text-2xl: 1.9375rem;   /* 31 */
+  --text-3xl: 2.34375rem;  /* 37.5 */
+  --text-4xl: 2.8125rem;   /* 45 */
+
+  --radius-sheet: 4px;
+  --radius-control: 8px;
+  --radius-chip: 9999px;
+
+  /* Depth: paper stacking, two levels */
+  --shadow-rest: 0 1px 0 rgb(20 20 20 / 0.10);
+  --shadow-lift: 0 2px 0 rgb(20 20 20 / 0.10), 0 12px 24px rgb(20 20 20 / 0.08);
+
+  --ease-fold: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-reduced: 120ms;  /* every transition under prefers-reduced-motion */
+  --duration-icon: 160ms;
+  --duration-unfold: 220ms;
+  --duration-save: 300ms;
+}
+
+:root {
+  --rail-folded: 64px;
+  --rail-open: 232px;
+  --measure: 72ch;           /* reading text line length cap */
+  --leading-body: 1.5;
+  --leading-heading: 1.2;
+  --leading-indic: 1.7;      /* Devanagari and Malayalam need room for matras and conjuncts */
+  --focus-ring: var(--color-ink);
+  color-scheme: light;
+}
+
+/* Inside the box (dark). Chosen by the user: data-theme="dark". Until they choose, the system
+   decides: the same values again under prefers-color-scheme, unless they chose light.
+   tests/test_web_tokens.py asserts the two blocks (and .stage's data set) stay identical. */
+:root[data-theme="dark"] {
+  --color-ink: #f6f2ea;
+  --color-ink-soft: #ada69a;
+  --color-kraft: #1c1a18;
+  --color-sheet: #272421;
+  --color-edge: #8c8374;
+  --color-crease: #3a3631;
+  --color-eye: #141414;
+  --color-vermilion: #f0664a;
+  --color-vermilion-text: #f0664a;
+  --color-data-1: #6295d4;
+  --color-data-2: #6da361;
+  --color-data-3: #b47ab7;
+  --color-data-4: #969841;
+  --color-data-5: #32a0c5;
+  --color-data-6: #b58a3a;
+  --color-data-7: #20a89b;
+  --color-data-8: #9186d1;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-ink: #f6f2ea;
+    --color-ink-soft: #ada69a;
+    --color-kraft: #1c1a18;
+    --color-sheet: #272421;
+    --color-edge: #8c8374;
+    --color-crease: #3a3631;
+    --color-eye: #141414;
+    --color-vermilion: #f0664a;
+    --color-vermilion-text: #f0664a;
+    --color-data-1: #6295d4;
+    --color-data-2: #6da361;
+    --color-data-3: #b47ab7;
+    --color-data-4: #969841;
+    --color-data-5: #32a0c5;
+    --color-data-6: #b58a3a;
+    --color-data-7: #20a89b;
+    --color-data-8: #9186d1;
+    color-scheme: dark;
+  }
+}
+
+/* The brain stage is dark in either theme, so it takes the dark data set. */
+.stage {
+  --color-data-1: #6295d4;
+  --color-data-2: #6da361;
+  --color-data-3: #b47ab7;
+  --color-data-4: #969841;
+  --color-data-5: #32a0c5;
+  --color-data-6: #b58a3a;
+  --color-data-7: #20a89b;
+  --color-data-8: #9186d1;
+}
+
+/* More contrast: soft text becomes ink, borders become ink, fold lines take the border's colour.
+   var() keeps it right in both themes. */
+@media (prefers-contrast: more) {
+  :root:root:root {
+    --color-ink-soft: var(--color-ink);
+    --color-edge: var(--color-ink);
+    --color-crease: var(--color-edge);
+  }
+}
+
+/* Forced colours: the user's palette wins. Tokens map to system colours so text, borders and the
+   focus ring stay visible. :root:root:root outranks both theme blocks above. Data colours stay:
+   they only support the names and positions drawn on the brain. */
+@media (forced-colors: active) {
+  :root:root:root {
+    --color-ink: CanvasText;
+    --color-ink-soft: CanvasText;
+    --color-kraft: Canvas;
+    --color-sheet: Canvas;
+    --color-edge: ButtonText;
+    --color-crease: GrayText;
+    --color-eye: Canvas;
+    --color-vermilion: Highlight;
+    --color-vermilion-text: CanvasText;
+    --focus-ring: Highlight;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    margin: 0;
+    background: var(--color-kraft);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    line-height: var(--leading-body);
+  }
+  :lang(hi), :lang(ml) {
+    line-height: var(--leading-indic);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .rail :focus-visible {
+    outline-color: var(--color-eye);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: var(--duration-reduced) !important;
+    transition-duration: var(--duration-reduced) !important;
+  }
+}

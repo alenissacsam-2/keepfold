@@ -70,10 +70,11 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
     }
   });
   const send = (method, params) => new Promise((r) => { const i = ++id; waiting.set(i, r); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
-  const ev = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.result.value;
+  const ev = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.result.value;
   for (const d of ['Runtime', 'Log', 'Page', 'Network']) await send(d + '.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));" });
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await send('Page.navigate', { url: cfg.url });
   // the page is up when #land (the field) or #gone (the banner) has its text
   for (let i = 0; i < 200; i++) {
@@ -91,6 +92,12 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   out.styleEls = await ev("document.querySelectorAll('style').length");
   out.rootKids = await ev("document.getElementById('root').children.length");
   out.bg = await ev("getComputedStyle(document.querySelector('.skeleton')).paddingTop");
+  out.ground = await ev('getComputedStyle(document.body).backgroundColor');
+  out.sheet = await ev("getComputedStyle(document.querySelector('.skeleton')).backgroundColor");
+  out.ink = await ev("getComputedStyle(document.querySelector('.skeleton')).color");
+  out.family = await ev("getComputedStyle(document.querySelector('h1')).fontFamily");
+  out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Anek Latin\"'))");
+  out.faces = await ev("[...document.fonts].map((f) => f.family.replace(/\"/g, '') + '|' + f.status)");
   process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) { /* gone */ } process.exit(0); });
 })().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
 """  # noqa: E501  (JavaScript)
@@ -141,8 +148,16 @@ def _snapshot_parts(html: str) -> tuple[str, str, str]:
 
 # ---- the files and the route (no browser) ----
 
-def test_the_build_is_four_fixed_names_with_no_inline_code():
-    assert sorted(p.name for p in WEB.iterdir()) == ["index.html", "next.css", "next.js"]
+def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
+    assert sorted(p.name for p in WEB.iterdir()) == ["fonts", "index.html", "next.css", "next.js"]
+    fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
+    assert len(fonts) == 4 and all(re.fullmatch(r"anek-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
+    assert [n.split("-normal")[0] for n in fonts] == [
+        "anek-devanagari-devanagari-wght", "anek-latin-latin-ext-wdth", "anek-latin-latin-wdth",
+        "anek-malayalam-malayalam-wght"]  # exactly the subsets and axes DIRECTION.md names
+    css = (WEB / "next.css").read_text(encoding="utf-8")
+    assert sorted(re.findall(r"url\(\./fonts/([^)]+)\)", css)) == fonts
+    assert len(re.findall(r"url\(", css)) == 4  # no other url, no data: font
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == ['<script type="module" crossorigin '
                                                     'src="./next.js?t={{T}}">']
@@ -160,6 +175,14 @@ def test_next_serves_under_the_app_csp_with_the_templating_filled(live):
     assert b"{{" not in raw and f'src="./next.js?t={live.token}"'.encode() in raw
     assert f'href="./next.css?t={live.token}"'.encode() in raw
     assert server.reopen().encode() in raw
+    fonts = sorted((WEB / "fonts").iterdir())
+    assert fonts and {"/fonts/" + p.name for p in fonts} <= set(server.STATIC)
+    for p in fonts:  # a built font: 200, font/woff2, the file's bytes, no key needed
+        st, _, body, r = call(live, "GET", "/fonts/" + p.name, token=False)
+        assert st == 200 and body == p.read_bytes() and r.getheader("Content-Type") == "font/woff2"
+        assert r.getheader("Content-Security-Policy") == server.CSP
+    for bad in ("/fonts/nope.woff2", "/fonts/", "/fonts/../next.js", "/fonts/%2e%2e/next.js"):
+        assert call(live, "GET", bad, token=False)[0] in (400, 404, 401)
     for name, ctype in (("next.js", server._JS), ("next.css", server._CSS)):
         st, _, body, r = call(live, "GET", f"/{name}?t={live.token}", token=False)
         assert st == 200 and body == (WEB / name).read_bytes()
@@ -219,7 +242,12 @@ def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inli
     # the inlined build is the committed one, only `</script` and `<!--` escaped
     built = (WEB / "next.js").read_text(encoding="utf-8")
     assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
-    assert css == (WEB / "next.css").read_text(encoding="utf-8")
+    # the built CSS with each font url swapped for its file as a data: URI, and nothing else changed
+    built_css = (WEB / "next.css").read_text(encoding="utf-8")
+    want = re.sub(r"url\(\./fonts/([^)]+)\)", lambda m: "url(data:font/woff2;base64,"
+                  + base64.b64encode((WEB / "fonts" / m[1]).read_bytes()).decode() + ")", built_css)
+    assert css == want and css != built_css and css.count("url(data:") == 4
+    assert "./fonts/" not in css
     # the data block: no way out of it, no URL a reader of the file would see as one
     blob = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)[1]
     assert "<" not in blob and "http://" not in blob
@@ -241,6 +269,14 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert out["title"] == "Keepfold" and out["rootKids"] == 1
     assert out["bg"] == "16px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0
+    # the tokens applied: kraft ground, one sheet in paper, ink text, Anek first in the stack
+    assert (out["ground"], out["sheet"], out["ink"]) == ("rgb(221, 214, 201)", "rgb(243, 239, 230)",
+                                                          "rgb(20, 20, 20)")
+    assert out["family"].startswith('"Anek Latin"') and out["fontCheck"] is True
+    # Latin is on screen, so only its file came, from this origin; Indic files wait for their script
+    fonts = [u for u in out["urls"] if "/fonts/" in u]
+    assert len(fonts) == 1 and "/fonts/anek-latin-latin-wdth-normal-" in fonts[0], fonts
+    assert "Anek Latin|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
     # the key flow: kept in the tab, off the address bar, sent as the header
     assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/next"
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
@@ -271,6 +307,8 @@ def test_the_snapshot_opens_from_disk_with_no_violation_and_no_request(tmp_path)
     assert out["errors"] == [] and out["csp"] == []
     assert out["land"] == "Next screen: status" and out["rootKids"] == 1
     assert out["bg"] == "16px" and out["styleEls"] == 1
+    assert out["fontCheck"] is True and "Anek Latin|loaded" in out["faces"]  # from the data: URI
+    assert out["ground"] == "rgb(221, 214, 201)" and out["family"].startswith('"Anek Latin"')
     assert all(u.startswith("file:") or u.startswith("data:") for u in out["urls"]), out["urls"]
 
 

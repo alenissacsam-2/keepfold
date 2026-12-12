@@ -1023,6 +1023,21 @@ _NEXT_JS = re.compile(r'<script\b[^>]*\bsrc="\./next\.js[^"]*"[^>]*></script>')
 _NEXT_CSS = re.compile(r'<link\b[^>]*\bhref="\./next\.css[^"]*"[^>]*>')
 
 
+_CSS_URL = re.compile(r"url\(([^)]*)\)")
+
+
+def _inline_fonts(css: str) -> str:
+    """Each `url(./fonts/<file>.woff2)` Vite emits becomes a data: URI (the snapshot has no server
+    to fetch from; its CSP has font-src data:). Any other url() is an error, never a fallback."""
+    def one(m: re.Match) -> str:
+        ref = m.group(1)
+        f = WEB / ref[2:] if ref.startswith("./fonts/") and ".." not in ref else None
+        if f is None or f.suffix != ".woff2" or not f.is_file():
+            raise ValueError(f"the built CSS has a url the snapshot cannot inline: {ref}")
+        return f"url(data:font/woff2;base64,{base64.b64encode(f.read_bytes()).decode()})"
+    return _CSS_URL.sub(one, css)
+
+
 _SCRIPT_CLOSE = re.compile(r"</script", re.IGNORECASE)
 
 
@@ -1039,7 +1054,7 @@ def render_next_html(data: dict) -> str:
     # inside a <script>, `</script` (any case) and `<!--` would end or change the block; both are
     # only ever inside a string, regex or comment in the bundle, where \x3C means the same
     js = _escape_script((WEB / "next.js").read_text(encoding="utf-8"))
-    css = (WEB / "next.css").read_text(encoding="utf-8")
+    css = _inline_fonts((WEB / "next.css").read_text(encoding="utf-8"))
     if "</style" in css:
         raise ValueError("the built CSS holds </style: it cannot be inlined")
     csp = (f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
