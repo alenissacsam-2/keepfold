@@ -498,9 +498,11 @@ def test_an_approved_card_folds_with_a_slip_a_dismissed_one_drops_and_a_skipped_
         stub("/api/review", view(pending=cards, today=today, count=3, more=3)), {"op": "reload"}, READY_CARDS, wait(200),
         rec("/api/review/approve", one), rec("/api/review/dismiss", one),
         N("height", "window.__h0 = document.querySelector('.rcard').offsetHeight"),
-        # a frame loop in the page records the first frame in which the card is shrinking (the fold lasts 220 ms: a poll from here could miss it)
+        # a frame loop in the page records the first frame of the fold (it lasts 220 ms: a poll from here could miss it, and a loaded
+        # machine may draw no frame in between, so the shrink is read from the animation's own keyframes, not from a sampled height)
         {"op": "eval", "js": """(() => { const loop = () => { const c = document.querySelector('.rcard.leaving');
-          if (c && c.offsetHeight < window.__h0 && !window.__fold) window.__fold = [c.classList.contains('leaving'), !!c.querySelector('.rc-sweep'), document.getAnimations().length > 0, c.offsetHeight, !!document.querySelector('.slip'), getComputedStyle(c).overflow];
+          if (c && !window.__fold) window.__fold = [c.classList.contains('leaving'), !!c.querySelector('.rc-sweep'), document.getAnimations().length > 0,
+            c.getAnimations().flatMap((a) => a.effect.getKeyframes()).filter((k) => k.height).map((k) => k.height), !!document.querySelector('.slip'), getComputedStyle(c).overflow];
           requestAnimationFrame(loop); }; loop(); return 0; })()""", "skip": True},
         click("button[aria-label^='Approve: Line 1']"), until("!!window.__fold", 5000), N("fold", "window.__fold"),
         until("document.querySelectorAll('.rcard').length === 2", 5000), wait(100), N("after", "[document.querySelectorAll('.rcard').length, document.getAnimations().filter((a) => !(a.effect.target && a.effect.target.closest('.mascot, [data-eyes]'))).length, document.querySelectorAll('.slip, .rc-sweep').length]"),
@@ -514,7 +516,7 @@ def test_an_approved_card_folds_with_a_slip_a_dismissed_one_drops_and_a_skipped_
     ])
     n = out["n"]
     # [leaving class, crease sweep, animations running, height, slip in the page, overflow]
-    assert n["fold"][:3] == [True, True, True] and n["fold"][3] < n["height"] and n["fold"][5] == "hidden", n["fold"]
+    assert n["fold"][:3] == [True, True, True] and n["fold"][3] == [f"{n['height']}px", "0px"] and n["fold"][5] == "hidden", n["fold"]  # the height collapses to 0
     assert n["fold"][4] is True, n["fold"]  # the slip flies while the card folds
     assert n["after"][0] == 2 and n["after"][2] == 0
     assert n["drop"] == [False, False, 160] and n["after2"] == 1  # dismiss: no crease, no slip
