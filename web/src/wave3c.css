@@ -27,7 +27,7 @@
 }
 
 /* ---- choice chips: round, 32 px, an edge border; chosen is ink with eye text ---- */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .chip {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 32px; padding: 0 14px;
   font: inherit; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); background: transparent;

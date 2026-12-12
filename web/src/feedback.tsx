@@ -96,7 +96,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function ToastHost() {
   const el = useStore(slot).el;
   return (
-    <Toast.Portal key={el ? 'sheet' : 'page'} container={el}>
+    <Toast.Portal key={el ? 'sheet' : 'page'} container={el ?? undefined}>
       {/* aria-live off: the toast is said once, by the live regions below */}
       <Toast.Viewport className={el ? 'toasts toasts-in' : 'toasts'} aria-live="off" onMouseEnter={hold} onFocus={hold} onMouseLeave={release} onBlur={release}>
         <ToastList />

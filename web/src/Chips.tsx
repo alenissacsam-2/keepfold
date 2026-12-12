@@ -5,11 +5,13 @@
                   press does (pick-any adds or removes; Context packs' size chips press one and release the rest).
 
    Props:
-     label    the group's accessible name (a visible heading elsewhere is not enough)
-     options  { value, label, disabled? }[]; `label` may be a node but its text is the chip's name
-     kind "one":   value (the chosen value), onChange(value)
-     kind "many":  value (the pressed values), onToggle(value, nextPressed)
-     id       DOM id of the group */
+     label     the group's accessible name (a visible heading elsewhere is not enough)
+     options   { value, label, disabled? }[]; `label` may be a node but its text is the chip's name
+     kind      "one" or "many"
+     value     one: the chosen value; many: the pressed values
+     onChange  one: (value) when another chip is chosen
+     onToggle  many: (value, nextPressed) when a chip is pressed or released
+     id        DOM id of the group */
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import type { ReactNode } from 'react';

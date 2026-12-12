@@ -168,7 +168,7 @@ function Download({ d }: { d: Data }) {
           </Collapsible.Panel>
         </Collapsible.Root>
       )}
-      <SettingsRow label="Model name"
+      <SettingsRow id="llm-pull-row" label="Model name"
         detail={<>A name from <ExtLink href="https://ollama.com/library" name="ollama.com/library, opens a website">ollama.com/library</ExtLink>, like qwen3.5:2b. Ollama must be running. Cloud models are refused.</>}
         actions={<>
           <input id="llm-pull" className="field-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label="Model name" onChange={(e) => setName(e.target.value)} />
