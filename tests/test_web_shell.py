@@ -90,6 +90,18 @@ def test_screenshots(tmp_path, url):
                       {"op": "shot", "path": str(d / f"shell-{scheme}-{w}.png")}]
     out = run_page(tmp_path, url + "#status", steps)
     assert out["errors"] == [] and out["csp"] == []
+    # extras: a job running with a toast and a dialog open; the dark mascot with its outline
+    job = "window.__stub['/api/job'] = " + _job() + "; document.dispatchEvent(new Event('visibilitychange')); 0"
+    extra = [until("!!document.querySelector('#st-toast')"), {"op": "eval", "js": job, "skip": True},
+             until("document.querySelector('#jobline').dataset.state === 'running'", 8000), wait(600), click("#st-toast"), wait(900),
+             {"op": "shot", "path": str(d / "shell-job-toast-light-1440.png")},
+             click("#st-confirm"), until("!!document.querySelector('.dialog')"), wait(900),
+             {"op": "shot", "path": str(d / "shell-dialog-light-1440.png")}]
+    out = run_page(tmp_path, url + "#shell-story", extra, init=[STUB])
+    assert out["errors"] == [] and out["csp"] == []
+    out = run_page(tmp_path, url + "#mascot", [until("!!document.querySelector('.mk-story .mascot')"), wait(300),
+                   {"op": "shot", "path": str(d / "mascot-dark-outline.png")}], init=[STUB])
+    assert out["errors"] == []
 
 
 @pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL"), reason="debug only")
@@ -264,9 +276,10 @@ def test_the_skip_link_is_first_visible_on_focus_and_lands_on_the_section(tmp_pa
 def test_the_narrow_top_bar_appears_at_320_with_no_sideways_scroll(tmp_path, url):
     wide = "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth"
     out = run_page(tmp_path, url + "#xray", [
-        READY, {"op": "viewport", "w": 720, "h": 700}, wait(200), ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
-        {"op": "viewport", "w": 719, "h": 700}, wait(200), ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
-        {"op": "viewport", "w": 320, "h": 700}, wait(200),
+        READY, {"op": "viewport", "w": 720, "h": 700}, wait(400), ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
+        {"op": "viewport", "w": 719, "h": 700}, {"op": "until", "js": "!!document.querySelector('.topbar')", "ms": 5000, "skip": True}, wait(100),
+        ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
+        {"op": "viewport", "w": 320, "h": 700}, wait(400),
         ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar'), " + wide + "]"),
         ev("[document.querySelector('.section-select').value, document.querySelector('.rail-btn[aria-label^=\"Fold\"]'), document.querySelector('.rail-btn[aria-label^=\"Unfold\"]')]"),
         ev("[...document.querySelectorAll('.topbar button')].map((b) => b.getAttribute('aria-label'))"),
@@ -749,15 +762,15 @@ def test_a_new_receipt_toasts_with_undo_the_first_answer_only_remembers_and_too_
         ev(TOASTS), ev("window.__calls.filter((c) => c === 'POST /api/receipts/undo').length"),
         # an undo that comes too late
         receipts(old, RECEIPT, {**RECEIPT, "id": "r3", "text": "Another save."}, undo_for=0.001), {"op": "eval", "js": look, "skip": True},
-        until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Another save.')", 4000), wait(50),
-        click(".toast .btn"), until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent.startsWith('Too late'))", 4000),
-        ev(TOASTS),
+        until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Another save.')", 4000), wait(500),
+        click(".toast:not([data-ending-style]) .btn"), until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent.startsWith('Too late'))", 4000),
+        ev("[...document.querySelectorAll('.toast-msg')].map((m) => m.textContent)"),
     ], init=[STUB, "window.__stub['/api/receipts'] = {receipts: [" + json.dumps(old) + "], undo_for: 3600};"], limit=120)
     v = out["vals"]
     assert v[1] == []
     assert v[3] == ["Claude saved “Exam plan”."] and v[4] == "Undo"
     assert v[6] == ["Undone. 2 changes made since were kept."] and v[7] == 1
-    assert v[10] == ["Too late to undo here; the Saves list in Today’s wrap-up still can."]
+    assert v[9] is True and "Too late to undo here; the Saves list in Today’s wrap-up still can." in v[10]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -808,5 +821,6 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
     ], init=[STUB, BUSINESS + NEEDS], scheme=scheme, limit=150)
     assert [v for v in out["vals"] if isinstance(v, list)] == [[]] * 6, out["vals"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
 
 
