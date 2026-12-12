@@ -483,7 +483,7 @@ window.__L = (() => {
       r.replaceChildren();
       key_('Enter');
       // up to 20 s: a slow Windows CI runner took over 5 s for /api/home/site (Full suite 48979606518)
-    for (let i = 0; i < 400 && !r.querySelector('h4'); i++) await sleep(50);
+      for (let i = 0; i < 400 && !r.querySelector('h4'); i++) await sleep(50);
       out.outline.panel = r.textContent.includes(li.dataset.id.slice(5));
       out.outline.selected = li.getAttribute('aria-selected');
     }
