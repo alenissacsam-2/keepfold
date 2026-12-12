@@ -1050,18 +1050,18 @@ def _fonts_in(css: str) -> list[str]:
     """The families whose @font-face is in `css`, with how each file is referenced."""
     out = []
     for face in re.findall(r"@font-face\{[^}]*\}", css):
-        out.append(re.search(r"font-family:([^;]+)", face)[1] + ("|data" if "url(data:font/woff2;base64," in face else "|url"))
+        out.append(re.search(r"font-family:([^;]+)", face)[1] + ("|data" if "url(data:font/woff2;base64," in face else "|url"))  # noqa: E501
     return out
 
 
 def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
     html = dashboard.render_dash_snapshot({"pages": [], "note": "</script><b>x</b> http://x"})
     csp, js, css = _dash_parts(html)
-    sha = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"  # noqa: E731
-    assert csp == (f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src data:")
+    sha = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"  # noqa: E731, E501
+    assert csp == (f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src data:")  # noqa: E501
     assert "unsafe" not in csp and "{{" not in html
     shell = html.replace(js, "")
-    assert shell.count("<script") == 2 and shell.count("<style") == 1 and "<link rel=\"stylesheet\"" not in shell
+    assert shell.count("<script") == 2 and shell.count("<style") == 1 and "<link rel=\"stylesheet\"" not in shell  # noqa: E501
     assert re.search(r"<script\b[^>]*\bsrc=", shell) is None
     built = (ASSETS / "web" / "dash.js").read_text(encoding="utf-8")
     assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
@@ -1073,24 +1073,24 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
 def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_dash_snapshot(data))[2])  # noqa: E731
     latin = ["Anek Latin|data", "Anek Latin|data"]
-    assert face({"pages": [{"title": "Plain English"}]}) == latin  # both Latin files always, nothing else
+    assert face({"pages": [{"title": "Plain English"}]}) == latin  # both Latin files always, nothing else  # noqa: E501
     assert face({"pages": [{"title": "संख्या सिद्धांत"}]}) == [*latin, "Anek Devanagari|data"]
     assert face({"pages": [{"title": "ഗണിതം"}]}) == [*latin, "Anek Malayalam|data"]
-    assert face({"pages": [{"title": "संख्या"}, {"title": "ഗണിതം"}]}) == [*latin, "Anek Devanagari|data", "Anek Malayalam|data"]
-    # the character is checked on the JSON text before escaping: U+0900 and U+097F edges count, U+0980 does not
-    assert face({"t": "\u0900"}) == [*latin, "Anek Devanagari|data"] and face({"t": "\u097f"}) == [*latin, "Anek Devanagari|data"]
-    assert face({"t": "\u0980"}) == latin and face({"t": "\u0d00"}) == [*latin, "Anek Malayalam|data"] and face({"t": "\u0d80"}) == latin
+    assert face({"pages": [{"title": "संख्या"}, {"title": "ഗണിതം"}]}) == [*latin, "Anek Devanagari|data", "Anek Malayalam|data"]  # noqa: E501
+    # the character is checked on the JSON text before escaping: U+0900 and U+097F edges count, U+0980 does not  # noqa: E501
+    assert face({"t": "\u0900"}) == [*latin, "Anek Devanagari|data"] and face({"t": "\u097f"}) == [*latin, "Anek Devanagari|data"]  # noqa: E501
+    assert face({"t": "\u0980"}) == latin and face({"t": "\u0d00"}) == [*latin, "Anek Malayalam|data"] and face({"t": "\u0d80"}) == latin  # noqa: E501
     for data in ({"pages": []}, {"pages": [{"title": "संख्या ഗണിതം"}]}):
         css = _dash_parts(dashboard.render_dash_snapshot(data))[2]
-        assert not re.search(r"url\((?!data:)", css) and "./fonts/" not in css  # no url left that is not data:
+        assert not re.search(r"url\((?!data:)", css) and "./fonts/" not in css  # no url left that is not data:  # noqa: E501
     size = len(dashboard.render_dash_snapshot({"pages": []}).encode())
-    assert size < 186_000 * 4 // 3 + 1_000_000  # Latin only: about 186 KB of font as base64 plus the bundle
+    assert size < 186_000 * 4 // 3 + 1_000_000  # Latin only: about 186 KB of font as base64 plus the bundle  # noqa: E501
 
 
 def test_the_next_skeleton_snapshot_follows_the_same_font_rule():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_next_html(data))[2])  # noqa: E731
     assert face({"land": "status"}) == ["Anek Latin|data", "Anek Latin|data"]
-    assert face({"land": "status", "t": "संख्या"}) == ["Anek Latin|data", "Anek Latin|data", "Anek Devanagari|data"]
+    assert face({"land": "status", "t": "संख्या"}) == ["Anek Latin|data", "Anek Latin|data", "Anek Devanagari|data"]  # noqa: E501
 
 
 def test_a_url_the_snapshot_cannot_inline_is_an_error_and_a_dropped_face_leaves_none(monkeypatch):

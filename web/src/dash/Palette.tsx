@@ -41,7 +41,7 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
         const p = x.h.p, lobe = p.cluster ? lobes.get(p.cluster) : undefined;
         return {
           value: 'page:' + p.id, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), run: () => openPage(p.id),
-          right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <span className="pal-chip" aria-label={'Topic: ' + lobe}>{lobe}</span>}</>),
+          right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <span className="pal-chip">{lobe}</span>}</>),
         };
       }),
     });
@@ -96,7 +96,6 @@ export default function Palette({ sections }: { sections: Section[] }) {
         >
           <Dialog.Title className="visually-hidden">Search</Dialog.Title>
           <Command
-            label="Search"
             shouldFilter={false}
             loop={false}
             vimBindings={false}

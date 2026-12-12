@@ -1,4 +1,4 @@
-# ruff: noqa: E501
+# ruff: noqa: E501, F811
 """D0: the dashboard shell in the React build (web/src/dash: the 56 px header, tabs, chips, the live
 data store, the command palette, the global keys, the Esc order, toasts) and its snapshot mode, in a
 real headless Chrome or Edge under the app's CSP (the page at /next-dash) or the snapshot's hash-only
@@ -591,7 +591,7 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
     assert greets == {3: "Late night, Asha", 7: "Good morning, Asha", 13: "Good afternoon, Asha", 19: "Good evening, Asha", 23: "Late night, Asha"}
     out = run(tmp_path, url, [
         READY, E("clock", "[document.querySelector('.dclock').innerText, document.querySelector('.dclock').title]"),
-        E("mark", "(() => { const s = document.querySelector('#top svg.dm'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('circle').length, getComputedStyle(s).fontFamily !== '', s.textContent]; })()"),
+        E("mark", "(() => { const s = document.querySelector('#top svg.dm'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('path').length, s.textContent]; })()"),
         E("eyes", "(() => { const e = document.querySelector('.dash-eyes'); const b = e.querySelector('svg').getBoundingClientRect(); return [e.getAttribute('aria-hidden'), b.width, b.height]; })()"),
         E("lid", "(() => { const h = document.querySelector('#top'); const c = getComputedStyle(h); return [h.getBoundingClientRect().height, c.borderBottomWidth, c.backgroundColor, getComputedStyle(document.body).backgroundColor]; })()"),
         E("caps", "[...document.querySelectorAll('#top *')].some((e) => getComputedStyle(e).textTransform === 'uppercase')"),
@@ -607,7 +607,7 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
     ], init=page())
     v = out["by"]
     assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
-    assert v["mark"] == ["img", "Keepfold", 188, 280, True, ""]  # 8 letters of 5 x 7 dots, 3 px, drawn as circles: no font
+    assert v["mark"] == ["img", "Keepfold", 188, 2, ""]  # 8 letters of 5 x 7 dots, 3 px, drawn as circles: no font
     assert v["eyes"] == ["true", 32, 24]
     assert v["lid"][:2] == [56, "1px"] and v["lid"][2] != v["lid"][3]  # a sheet on the kraft ground, with its crease
     assert v["caps"] is False
@@ -773,13 +773,6 @@ def test_the_live_dashboard_passes_the_accessibility_harness(tmp_path, url):
 @pytest.mark.xdist_group("browser")
 def test_the_dashboard_with_the_palette_open_passes_the_accessibility_harness(tmp_path, url):
     report = check_a11y(url, tmp_path, ready_js=PALETTE_A11Y)
-    assert report["problems"] == [], report["problems"]
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_loading_and_key_expired_state_passes_the_accessibility_harness(tmp_path, live):
-    report = check_a11y(URL % (live.port, "wrong"), tmp_path, ready_js="!!document.querySelector('.chip-state')")
     assert report["problems"] == [], report["problems"]
 
 

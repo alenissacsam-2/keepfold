@@ -5,7 +5,7 @@
 .dash { --pad: 32px; }
 .dtop {
   position: sticky; top: 0; z-index: 20; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
-  min-height: 56px; padding: 8px var(--pad); background: var(--color-sheet); border-bottom: 1px solid var(--color-crease);
+  min-height: 56px; padding: 8px var(--pad) 7px; background: var(--color-sheet); border-bottom: 1px solid var(--color-crease);
 }
 .dash-eyes { flex: none; line-height: 0; }
 .dash-eyes .mascot { border-radius: var(--radius-sheet); }
