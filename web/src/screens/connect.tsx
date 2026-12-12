@@ -101,18 +101,14 @@ const moveDialog = () => confirmDialog({
   run: async () => { if (await post('/api/app/move', {})) toast.ok('Keepfold is reopening from Applications.'); },
 });
 
-function Tag({ t }: { t: Target }) {
-  const was = useRef(''); // a changed state fades in once (not on the first draw)
-  const s = t.stale ? 'warn' : t.connected ? 'ok' : '';
-  const moved = was.current !== '' && was.current !== s;
-  useEffect(() => { was.current = s || 'none'; });
-  if (!s) return null;
-  return <span key={s} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={s} word={s === 'ok' ? 'Connected' : 'Out of date'} /></span>;
-}
-
 function App({ t, d, on, priv, setOn, setPriv }: { t: Target; d: Data; on: boolean; priv: boolean; setOn: (v: boolean) => void; setPriv: (v: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const off = !t.detected && !t.connected;
+  // the tag: Connected (filled glyph) or Out of date (half glyph); a changed state fades in once, never on the first draw
+  const tag = t.stale ? 'warn' : t.connected ? 'ok' : '';
+  const was = useRef('');
+  const moved = was.current !== '' && was.current !== tag;
+  useEffect(() => { was.current = tag || 'none'; });
   const sub = off ? 'Not found on this computer.' : t.stale ? 'Its Keepfold entry is out of date (another folder or program). Apply updates it.'
     : t.connected ? 'Keepfold is connected.' : 'Found on this computer; not connected.';
   const paste = !!t.paste && !off;
@@ -132,7 +128,7 @@ function App({ t, d, on, priv, setOn, setPriv }: { t: Target; d: Data; on: boole
     <div className="cn-t" data-off={off ? '' : undefined} data-id={t.id}>
       <SettingsRow
         label={t.label}
-        value={<Tag t={t} />}
+        value={tag ? <span key={tag} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={tag} word={tag === 'ok' ? 'Connected' : 'Out of date'} /></span> : undefined}
         detail={<><span className="block">{sub + (t.error ? ` ${t.error}` : '')}</span>{paste && <span className="block">{t.paste}</span>}</>}
         check={{ id: `cb-${t.id}`, checked: on, disabled: off, quiet: true, onChange: (v) => setOn(v) }}
         actions={(paste || !!t.undo?.length) ? (
