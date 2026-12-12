@@ -255,7 +255,7 @@ def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
     out = page(tmp_path, url, init, [
         until("!!document.querySelector('#hotkey')"),
         ev("[document.querySelector('#hotkey').textContent, document.querySelector('#hotkey-taken').textContent, document.querySelector('#hotkey-taken').getAttribute('role'), document.querySelector('#hotkey').getAttribute('aria-label')]"),
-        click("#hotkey"), until("document.querySelectorAll('.select-item').length === 4"), ev("[...document.querySelectorAll('.select-item')].map((o) => o.textContent)"),
+        click("#hotkey"), until("document.querySelectorAll('.select-item').length === 4"), wait(400), ev("[...document.querySelectorAll('.select-item')].map((o) => o.textContent)"),
         click(".select-item:nth-child(2)"), until("window.__posts.length === 1"), until("!!document.querySelector('.saved')"), wait(200),
         ev("[document.querySelector('#hotkey').textContent, document.querySelector('#hotkey-taken').textContent, window.__posts, document.querySelector('#hotkey-taken .torn') !== null]"),
     ])
@@ -645,6 +645,7 @@ STATES = {
     "personal-edition": (payload(), {"/api/business": {"edition": "personal"}}),
     "dev-update-command": (payload(update={**UPDATE, "mode": "dev", "ready": {"version": "0.7.0", "mode": "dev", "command": "uv tool upgrade keepfold", "notes_url": "https://example.com/notes"}}), {}),
     "uninstall-app": (payload(update={**UPDATE, "mode": "app"}), {}),
+    "long-unbreakable-values": (payload(rows=[{**ROW_VAULT, "value": "D:\\" + "Notes\\" * 20 + "vault", "detail": "x" * 90}]), {}),
 }
 
 
