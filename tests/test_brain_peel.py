@@ -62,9 +62,15 @@ PROBE = r"""
   click(at(hub));
   out.picked = b.selected;
   await sleep(900);
-  ptr('pointerdown', at(hub));
+  // the click flies the camera to the page (SEL_FLY_MS); a pointerdown stops a flight where it
+  // is, so on a runner that drew no frame since, the page may be off the canvas: wait it out
+  await until(() => !b.busy);
+  const hold = at(hub), rect = box.getBoundingClientRect();
+  ptr('pointerdown', hold);
   await until(() => b.physics.grabbed);  // HOLD_MS, then a GPU pick: late on a loaded runner
   out.grab = b.physics.grabbed;
+  out.grabAt = { at: hold, box: [rect.left, rect.top, rect.width, rect.height], busy: b.busy,
+    renderer: b.renderer, camera: b.camera };  // what the press hit, for a failure's message
   ptr('pointerup', at(hub));
   await until(() => !b.physics.active || !b.physics.grabbed);
   // another lobe's page, double-clicked: it peels and the first goes back
@@ -161,7 +167,7 @@ def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F8
     else:
         assert any(0.01 < v < PEEL - 0.01 for v in pe["seen"])
     # clicks and long presses hit the moved page
-    assert p["picked"] == p["hub"] and p["grab"] == p["hub"]
+    assert p["picked"] == p["hub"] and p["grab"] == p["hub"], p["grabAt"]
     # peeling another lobe puts the first back
     sec = p["second"]
     assert sec["found"]

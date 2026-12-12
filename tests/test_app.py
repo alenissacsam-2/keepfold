@@ -2667,7 +2667,8 @@ def test_update_state_and_status_ask_no_one(app, monkeypatch):
     from keepfold import update
     monkeypatch.setattr(update, "latest", lambda: pytest.fail("a GET went to GitHub"))
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
-    want = {"current": "0.1.0", "mode": "dev", "ready": None, "auto": True}
+    want = {"current": "0.1.0", "mode": "dev", "ready": None, "auto": True,
+            "previous": None}
     assert call(app, "GET", "/api/update")[1] == want
     assert call(app, "GET", "/api/status")[1]["update"] == want
 
@@ -3747,3 +3748,97 @@ def test_update_back_reinstalls_the_kept_copy_and_quits(app, github, monkeypatch
     assert code == 200 and js["launched"] is True and js["backup"] == str(tmp_path / "bk.zip")
     assert github == [(update.previous_dir() / update.EXE, os.getpid(), inst)]
     assert app.stop.wait(5)
+
+
+def test_update_state_carries_the_kept_previous_version(app, monkeypatch, tmp_path):
+    inst = tmp_path / "Keepfold"
+    inst.mkdir()
+    (inst / update.EXE).write_bytes(b"MZ old")
+    monkeypatch.setattr(update, "current", lambda: "0.1.0")
+    update.keep_previous(inst, None)
+    assert call(app, "GET", "/api/update")[1]["previous"] == "0.1.0"
+
+
+# ---- G13: Test the newest backup (POST /api/backup/verify) -----------------------------------
+
+
+def _backed_up(vault):
+    from keepfold import backup
+    zp = backup.backup(vault)
+    os.utime(zp, (zp.stat().st_atime, zp.stat().st_mtime + 5))  # newer than the files
+    return zp
+
+
+def test_backup_verify_with_no_backup_says_so_and_stamps_nothing(app):
+    from keepfold import taint
+    assert call(app, "POST", "/api/backup/verify", {})[0] == 200
+    job = wait_job(app)
+    assert job["name"] == "Testing the newest backup" and job["error"] is None
+    assert job["line"] == "No backup to test yet. Back up notes folder first."
+    assert job["result"]["no_backup"] is True
+    assert "verified" not in (taint.config().get("backup") or {})
+
+
+def test_backup_verify_match_stamps_and_names_edits_since(app, vault):
+    from keepfold import taint
+    _backed_up(vault)
+    call(app, "POST", "/api/backup/verify", {})
+    job = wait_job(app)
+    assert job["error"] is None and job["result"]["ok"] is True
+    assert job["line"] == "The newest backup restores and matches your notes."
+    assert taint.config()["backup"]["verified"]["ok"] is True
+    p = next(vault.glob("concepts/*.md"))
+    p.write_text(p.read_text(encoding="utf-8") + "\nlater\n", encoding="utf-8")
+    os.utime(p, (time.time() + 60, time.time() + 60))  # an edit after the backup: expected
+    call(app, "POST", "/api/backup/verify", {})
+    job = wait_job(app)
+    assert job["error"] is None
+    assert job["line"].startswith("1 file(s) changed since the backup (expected): ")
+    assert job["result"]["text"].startswith("The newest backup restores and matches")
+
+
+def test_backup_verify_difference_fails_with_five_lines_and_a_pointer(app, vault):
+    from keepfold import taint
+    _backed_up(vault)
+    for i, p in enumerate(sorted(vault.glob("concepts/*.md"))[:7]):
+        p.write_text(p.read_text(encoding="utf-8") + f"\nx{i}\n", encoding="utf-8")
+        os.utime(p, (1, 1))  # not an edit after the backup
+    call(app, "POST", "/api/backup/verify", {})
+    job = wait_job(app)
+    lines = job["error"].splitlines()
+    assert lines[-1] == "Run `keepfold backup verify` for the full list."
+    assert 1 < len(lines) <= 6 and all(x.startswith(("changed: ", "missing: ")) for x in lines[:-1])
+    assert taint.config()["backup"]["verified"]["ok"] is False
+
+
+def test_backup_verify_sealed_backup_asks_for_a_terminal_not_a_passphrase(app, vault):
+    from test_backup_sealed import _setup
+
+    from keepfold import backup, credstore, seal, taint
+    from keepfold import backupkeys as bk
+    seal.SCRYPT_LOG2N, old = 10, seal.SCRYPT_LOG2N
+    try:
+        _setup(vault)
+        backup.backup(vault)
+        credstore.delete(bk.CRED_NAME)  # this computer no longer holds the key
+        call(app, "POST", "/api/backup/verify", {})
+        job = wait_job(app)
+    finally:
+        seal.SCRYPT_LOG2N = old
+        credstore.use(None)
+    assert job["error"] is None
+    assert job["result"] == {"ok": False, "needs_passphrase": True,
+                             "command": "keepfold backup verify",
+                             "text": "This backup needs its passphrase. Test it in a terminal:"}
+    assert job["line"] == job["result"]["text"]
+    assert "verified" not in (taint.config().get("backup") or {})
+
+
+def test_vault_payload_carries_the_restore_test_and_verify_runs_read_only(app, vault, monkeypatch):
+    assert call(app, "GET", "/api/vault")[1]["restore_test"][0] == "WARN"
+    _backed_up(vault)
+    monkeypatch.setattr(type(app), "read_only", lambda self: "read only")
+    call(app, "POST", "/api/backup/verify", {})
+    assert wait_job(app)["result"]["ok"] is True
+    assert call(app, "GET", "/api/vault")[1]["restore_test"] == [
+        "PASS", "passed 0 days ago"]
