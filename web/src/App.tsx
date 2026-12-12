@@ -9,7 +9,8 @@ import TopBar from './TopBar';
 import { egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded } from './api';
 import { app } from './state';
-import { Announcer, ConfirmHost, ToastHost } from './feedback';
+import EgressDialog from './EgressDialog';
+import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
 import { useMedia } from './hooks';
 import { poll } from './job';
@@ -55,40 +56,43 @@ export default function App() {
 
   return (
     <Tooltip.Provider>
-      <a
-        className="skip"
-        href="#main"
-        onClick={(e) => {
-          e.preventDefault();
-          const h1 = document.querySelector<HTMLElement>('main h1');
-          h1?.focus();
-          h1?.scrollIntoView({ block: 'start' });
-        }}
-      >
-        Skip to the section
-      </a>
-      <div className="shell" data-rail={rail.open ? 'open' : 'folded'}>
-        <div inert={!!gone} className="rail-slot">
-          {narrow ? <TopBar /> : <Rail open={rail.open} toggle={rail.toggle} />}
+      <ToastProvider>
+        <a
+          className="skip"
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault();
+            const h1 = document.querySelector<HTMLElement>('main h1');
+            h1?.focus();
+            h1?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          Skip to the section
+        </a>
+        <div className="shell" data-rail={rail.open ? 'open' : 'folded'}>
+          <div inert={!!gone} className="rail-slot">
+            {narrow ? <TopBar /> : <Rail open={rail.open} toggle={rail.toggle} />}
+          </div>
+          <div className="col">
+            <Header />
+            <main id="main">
+              {gone && (
+                <p id="gone" className="gone" role="alert">
+                  {gone}
+                </p>
+              )}
+              <div className="page" inert={!!gone}>
+                {current && <Section id={current} />}
+              </div>
+              <Announcer />
+              <JobLine />
+            </main>
+          </div>
         </div>
-        <div className="col">
-          <Header />
-          <main id="main">
-            {gone && (
-              <p id="gone" className="gone" role="alert">
-                {gone}
-              </p>
-            )}
-            <div className="page" inert={!!gone}>
-              {current && <Section id={current} />}
-            </div>
-            <Announcer />
-            <JobLine />
-          </main>
-        </div>
-      </div>
-      <ToastHost />
-      <ConfirmHost />
+        <ToastHost />
+        <ConfirmHost />
+        <EgressDialog />
+      </ToastProvider>
     </Tooltip.Provider>
   );
 }
