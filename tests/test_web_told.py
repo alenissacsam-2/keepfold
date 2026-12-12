@@ -532,7 +532,7 @@ def test_the_xray_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots(
     t = (SRC / "screens" / "xray.tsx").read_text(encoding="utf-8")
     assert "api(" not in t and "post(" in t and "loadSection('xray')" in t  # the one lifecycle and the shared post
     assert "toast(" not in t.replace("toast.ok(", "").replace("toast.error(", "")  # the shell's toast only
-    assert "<Row " not in t and "<SettingsRow" not in t  # Board's own Row (as Line), not a second row
+    assert "import { Board, Row, State } from '../Board'" in t and "<SettingsRow" not in t  # Board's own Row, not a second row component
     assert re.search(r"^import .* from '../Board';$", t, re.M) and "Collapsible" in t and "Select" in t and "Tooltip" in t  # Base UI parts
     css = (SRC / "xray.css").read_text(encoding="utf-8")
     assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S).replace('[id^="xray-"]', "")  # tokens only, no hex
