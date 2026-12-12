@@ -101,7 +101,7 @@ class SystemRoutes:
     def update_state(self) -> dict:
         from keepfold.app import desktop
         return {"current": update.current(), "mode": update.mode(), "ready": self.update_ready,
-                "auto": desktop.update_check()}
+                "auto": desktop.update_check(), "previous": update.previous()}
 
     def update_quietly(self) -> None:
         """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a newer
@@ -294,6 +294,44 @@ class SystemRoutes:
             self.need_private()
         return self.jobs.start("Backing up your notes folder", "vault",
                                lambda job: actions.backup(job, root))
+
+    def backup_verify(self, body: dict) -> dict:
+        """G13: restore the newest backup into a temp folder and compare it with the notes. Never
+        asks for a passphrase (a sealed one is tested in a terminal); read-only, so it also runs
+        while the vault refuses writes. Only a finished test leaves the doctor's stamp."""
+        from keepfold import backup as backup_mod
+        from keepfold.vault import VaultError
+        root = self.need_root()
+
+        def run(job):
+            found = backup_mod.zips(backup_mod.folder(root), None)
+            if not found:
+                job.say(msg := "No backup to test yet. Back up notes folder first.")
+                return {"ok": False, "no_backup": True, "text": msg}
+            try:
+                res = backup_mod.verify(root, found[-1])
+            except VaultError as e:
+                if e.code not in ("sealed_no_key", "sealed_wrong_key"):
+                    raise
+                job.say(msg := "This backup needs its passphrase. Test it in a terminal:")
+                return {"ok": False, "needs_passphrase": True, "command": "keepfold backup verify",
+                        "text": msg}
+            bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
+            backup_mod.record_verified(not bad)
+            if bad:
+                lines = [*bad[:5], "Run `keepfold backup verify` for the full list."]
+                for line in lines:
+                    job.say(line)
+                raise ValueError("\n".join(lines))
+            lines = ["The newest backup restores and matches your notes."]
+            if extra := backup_mod.newer_line(res):
+                lines.append(extra)
+            for line in lines:
+                job.say(line)
+            return {"ok": True, "pages": res["pages"], "events": res["events"],
+                    "text": "\n".join(lines)}
+
+        return self.jobs.start("Testing the newest backup", "vault", run)
 
     def git_settings(self, body: dict) -> dict:
         """Save `git:` (enabled, private_browsing), keeping its other keys, then apply the
