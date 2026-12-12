@@ -17,6 +17,7 @@ import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import { onJobEnd } from '../job';
 import { show } from '../route';
+import { daysAgo } from '../time';
 import { app, biz, EDITIONS } from '../state';
 import { useStore } from '../store';
 import WhatsNew, { type News } from './news';
@@ -38,16 +39,6 @@ type Data = {
 const LOGIN_HINT = 'New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.';
 const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
 const pad2 = (n: number) => String(n).padStart(2, '0');
-
-// app.js daysAgo(ts, hours=true): under a day in hours, then days
-function daysAgo(ts: string): string {
-  const d = new Date(ts);
-  if (isNaN(d.getTime())) return '';
-  const hr = Math.floor((Date.now() - d.getTime()) / 36e5);
-  if (hr < 24) return hr < 1 ? 'less than an hour ago' : `${hr} hour${hr === 1 ? '' : 's'} ago`;
-  const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
-  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
-}
 
 // Start at login's job name says it ended: the toast was app.js finish()'s
 onJobEnd.push((j) => {

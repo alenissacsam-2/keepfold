@@ -66,6 +66,7 @@
   --color-stage: #1c1a18;   /* the brain stage: inside the box, in both themes */
 
   --font-sans: "Anek Latin", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
+  --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace; /* commands, paths and config snippets only (<pre>, <code>): system fonts, nothing bundled */
   --text-xs: 0.78125rem;   /* 12.5 */
   --text-sm: 0.9375rem;    /* 15, body */
   --text-md: 1.125rem;     /* 18 */

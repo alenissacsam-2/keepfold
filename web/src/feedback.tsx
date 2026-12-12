@@ -82,16 +82,26 @@ function ToastList() {
     </Toast.Root>
   ));
 }
+/* The toast has one provider for the page (ToastProvider, in App) and one viewport. A modal sheet (DialogSheet) marks
+   everything outside it aria-hidden and keeps focus inside, which would hide the toast and make its buttons unreachable.
+   So while a sheet is open the one viewport is portalled into the sheet's popup (the slot DialogSheet hands to
+   setToastSlot) instead of the page: same toasts, announced and focusable. One viewport only: Base UI keeps one viewport ref. */
+const slot = createStore({ el: null as HTMLElement | null });
+/** DialogSheet's callback ref for the place in its popup where toasts show (null when the popup goes). */
+export const setToastSlot = (el: HTMLElement | null) => slot.set({ el });
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  return <Toast.Provider toastManager={manager} limit={1}>{children}</Toast.Provider>;
+}
 export function ToastHost() {
+  const el = useStore(slot).el;
   return (
-    <Toast.Provider toastManager={manager} limit={1}>
-      <Toast.Portal>
-        {/* aria-live off: the toast is said once, by the regions below */}
-        <Toast.Viewport className="toasts" aria-live="off" onMouseEnter={hold} onFocus={hold} onMouseLeave={release} onBlur={release}>
-          <ToastList />
-        </Toast.Viewport>
-      </Toast.Portal>
-    </Toast.Provider>
+    <Toast.Portal key={el ? 'sheet' : 'page'} container={el}>
+      {/* aria-live off: the toast is said once, by the live regions below */}
+      <Toast.Viewport className={el ? 'toasts toasts-in' : 'toasts'} aria-live="off" onMouseEnter={hold} onFocus={hold} onMouseLeave={release} onBlur={release}>
+        <ToastList />
+      </Toast.Viewport>
+    </Toast.Portal>
   );
 }
 
@@ -110,12 +120,14 @@ export function announce(msg: string) {
   if (live.get().on) return;
   say(msg);
 }
-export function Announcer() {
+/** The two live regions. `sheet`: the pair inside a sheet's popup (the page's pair is aria-hidden while a modal is open). */
+export function Announcer({ sheet }: { sheet?: boolean }) {
   const t = useStore(ann);
+  const s = sheet ? '-sheet' : '';
   return (
     <>
-      <div id="announce" className="visually-hidden" role="status" aria-live="polite">{t.polite}</div>
-      <div id="alert" className="visually-hidden" role="alert">{t.assertive}</div>
+      <div id={`announce${s}`} className="visually-hidden" role="status" aria-live="polite">{t.polite}</div>
+      <div id={`alert${s}`} className="visually-hidden" role="alert">{t.assertive}</div>
     </>
   );
 }
@@ -249,8 +261,11 @@ function HoldButton({ label, done }: { label: string; done: () => void }) {
   );
 }
 
-export function ConfirmHost() {
+/* One confirm for the page. While a sheet is open the confirm is drawn inside the sheet's popup (DialogSheet passes
+   inSheet), so Base UI sees one dialog nested in the other: two unrelated modals would fight over focus without end. */
+export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
   const spec = useStore(cf).spec;
+  const sheetOpen = useStore(slot).el !== null;
   const gone = useStore(app).gone;
   const last = useRef<ConfirmSpec | null>(null);
   if (spec) last.current = spec; // the text stays while the dialog fades out
@@ -258,6 +273,7 @@ export function ConfirmHost() {
     if (gone) closeConfirm(); // gone() closes any open dialog
   }, [gone]);
   const s = last.current;
+  if (sheetOpen !== !!inSheet) return null; // the one that matches where the page is
   return (
     <AlertDialog.Root open={!!spec} onOpenChange={(o) => !o && closeConfirm()}>
       <AlertDialog.Portal>

@@ -1,6 +1,11 @@
-import { useRef } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
+import { useRef, useState } from 'react';
 import { Board, Row, State } from './Board';
 import Button from './Button';
+import Chips from './Chips';
+import DialogSheet from './DialogSheet';
+import Pre from './Pre';
+import StepBar from './StepBar';
 import { SavedMark, confirmDialog, toast, useSaved } from './feedback';
 import { setRecall } from './eyes';
 import { SCREENS } from './screens';
@@ -31,12 +36,35 @@ function Feedback() {
   );
 }
 
+// wave 3c's shared parts: the step bar, both chip roles, code text and a sheet with a long body (and a way to toast and confirm in it)
+function Parts() {
+  const [done, setDone] = useState(1);
+  const [ed, setEd] = useState('student');
+  const [picks, setPicks] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sheet story" id="parts">
+      <StepBar id="st-bar" name="Story progress" done={done} total={5} label={`${done} of 5 done`} />
+      <Button id="st-step" onClick={() => setDone((d) => Math.min(5, d + 1))}>One more step</Button>
+      <Chips id="st-ed" kind="one" label="Edition" value={ed} onChange={setEd} options={[{ value: 'student', label: 'Studying' }, { value: 'personal', label: 'My own life and work' }, { value: 'business', label: 'My team or company' }]} />
+      <Chips id="st-picks" kind="many" label="Picks" value={picks} onToggle={(v, on) => setPicks((p) => (on ? [...p, v] : p.filter((x) => x !== v)))} options={['Exams', 'Coding', 'Writing'].map((x) => ({ value: x, label: x }))} />
+      <Pre text={'uv tool run keepfold mcp --vault C:\\Users\\x\\Notes <img src=x onerror=alert(1)>'} />
+      <Button id="st-sheet" onClick={() => setOpen(true)}>Open a sheet</Button>
+      <DialogSheet open={open} onClose={() => setOpen(false)} id="st-popup" title="A sheet" wide initialFocus={() => document.getElementById('st-sheet-close')}
+        footer={<Dialog.Close id="st-sheet-close" className="btn btn-secondary">Close</Dialog.Close>}>
+        <div className="pad">{Array.from({ length: 40 }, (_, i) => <p key={i}>{`Line ${i + 1} of a long body.`}</p>)}</div>
+      </DialogSheet>
+    </div>
+  );
+}
+
 // the answer of the stubbed route says `marker`; the screen is keyed by it, so a new answer redraws
 // the whole body (as app.js's put() does) and focus has to find its way back
 function Screen({ id, data }: { id: 'status' | 'chat'; data: { marker?: string } }) {
   return (
     <div key={String(data.marker)}>
       {id === 'status' && <Feedback />}
+      {id === 'status' && <Parts />}
       <Board title={`${id} board`} note="story">
         <Row title="Marker" value={<span id="st-marker">{String(data.marker ?? 'none')}</span>} sub="what the answer said"
           actions={<Button id="st-refresh" onClick={() => loadSection(id)}>Refresh</Button>} />

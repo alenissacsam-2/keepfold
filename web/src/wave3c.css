@@ -1,0 +1,99 @@
+/* Wave 3c's shared parts (S-4): code text, StepBar, choice chips, the dialog sheet, the toast inside a modal, the Local
+   badge and its dialog. Static CSS over the tokens in theme.css. Motion under prefers-reduced-motion is theme.css's:
+   every transition is off; an animation here drops itself (the .sb-in class is not drawn). */
+
+/* ---- code text: --font-code at 14 px, only in <pre> and inline <code> ---- */
+.pre { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 12px; margin: 0 24px 12px; padding: 4px 8px 4px 16px; }
+.pre pre { grid-column: 1; margin: 0; padding: 8px 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pre-copy { grid-column: 2; padding: 4px 0; }
+@media (max-width: 479.98px) {
+  .pre { grid-template-columns: minmax(0, 1fr); }
+  .pre-copy { grid-column: 1; grid-row: 1; justify-self: end; }
+  .pre pre { grid-row: 2; padding-top: 0; }
+}
+
+/* ---- StepBar: a 6 px track cut into segments, ink fills from the left ---- */
+.stepbar { display: flex; flex-direction: column; gap: 6px; }
+.sb-track { display: flex; gap: 2px; height: 6px; }
+.sb-seg { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--color-crease); }
+.sb-fill { position: absolute; inset: 0; background: var(--color-ink); transform: scaleX(0); transform-origin: left; transition: transform var(--duration-unfold) var(--ease-fold); }
+.sb-seg[data-done] .sb-fill { transform: scaleX(1); }
+.sb-text { font-size: var(--text-xs); color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+@keyframes sb-in { from { opacity: 0; } to { opacity: 1; } }
+.sb-in { animation: sb-in var(--duration-icon) ease-out; }
+@media (forced-colors: active) {
+  .sb-seg { background: GrayText; forced-color-adjust: none; }
+  .sb-fill { background: CanvasText; forced-color-adjust: none; }
+}
+
+/* ---- choice chips: round, 32 px, an edge border; chosen is ink with eye text ---- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 32px; padding: 0 14px;
+  font: inherit; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); background: transparent;
+  border: 1px solid var(--color-edge); border-radius: var(--radius-chip); cursor: pointer; transition: transform 100ms;
+}
+.chip:active { transform: scale(0.98); }
+.chip[aria-pressed="true"], .chip[data-checked] { color: var(--color-eye); background: var(--color-ink); border-color: var(--color-ink); }
+.chip[disabled], .chip[data-disabled] { opacity: 0.5; cursor: not-allowed; }
+@media (forced-colors: active) {
+  .chip[aria-pressed="true"], .chip[data-checked] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
+}
+
+/* ---- the dialog sheet (DialogSheet.tsx) ---- */
+.sheet-scrim { z-index: 55; }
+.dsheet {
+  position: fixed; inset: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px));
+  height: fit-content; max-height: 85vh; margin: auto; overflow: hidden; transform-origin: top center;
+  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: 8px; box-shadow: var(--shadow-lift);
+  transition: opacity var(--duration-icon), transform var(--duration-icon) var(--ease-fold);
+}
+.dsheet[data-wide] { width: min(640px, calc(100vw - 32px)); }
+.dsheet[data-starting-style] { opacity: 0; transform: scaleY(0.96); }
+.dsheet[data-ending-style] { opacity: 0; transform: scaleY(0); transition: opacity var(--duration-unfold) var(--ease-fold), transform var(--duration-unfold) var(--ease-fold); }
+.dsheet-title { flex: none; margin: 0; padding: 20px 24px 12px; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
+.dsheet-title:focus { outline: none; }
+.dsheet-mid { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.dsheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dsheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
+/* the toast inside a modal: over the foot of the body, above the pinned row */
+.dsheet-toasts { position: absolute; right: 16px; bottom: 8px; left: 16px; z-index: 2; height: 0; }
+.toasts-in { position: absolute; right: 0; bottom: 0; width: min(400px, 100%); margin-left: auto; }
+@media (max-width: 599.98px) {
+  .dsheet, .dsheet[data-wide] { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .dsheet-foot { padding-inline: 16px; }
+}
+@media (forced-colors: active) {
+  .dsheet { border-color: CanvasText; }
+}
+
+/* ---- the Local badge (R16): a chip; the ochre border and a half glyph mean something automatic is on ---- */
+.local-badge {
+  box-sizing: border-box; min-height: 32px; padding: 4px 12px; font: inherit; font-size: var(--text-xs); color: var(--color-ink); text-align: left; cursor: pointer;
+  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+}
+.local-badge[data-on="true"] { padding: 3px 11px; border: 2px solid var(--color-data-6); }
+.local-badge[data-on="true"] .lb-glyph { color: var(--color-data-6); }
+.local-badge[aria-busy="true"] { cursor: progress; }
+@media (min-width: 480px) { .lb-apps { padding-left: 8px; border-left: 1px solid var(--color-crease); } }
+.stamp { border-radius: 2px; }
+
+/* the egress dialog: the state column holds "Only when you click" on one or two lines, aligned with the label */
+.state svg { flex: none; }
+@media (min-width: 720px) {
+  .dsheet .srow[data-has-state] { grid-template-columns: 148px minmax(0, 1fr); grid-template-areas: "state head" "state detail"; }
+}
+.dsheet .srow-state { align-self: start; }
+
+/* ---- R7 Local model: figures, the picker's group labels, the name field, More sizes ---- */
+.num { font-variant-numeric: tabular-nums; }
+.select-group { padding: 6px 12px 2px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.field-in {
+  box-sizing: border-box; width: 24ch; max-width: 100%; min-height: 40px; padding: 0 12px; font: inherit; color: var(--color-ink);
+  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
+}
+@media (max-width: 599.98px) { .field-in { width: 100%; } }
+.foldlist-in { border-top: 1px solid var(--color-crease); }
+.more-trigger { margin: 4px 16px; }
+.more-trigger[data-panel-open] .foldlist-chev { transform: rotate(90deg); }
+.select .select-value, .select { overflow-wrap: anywhere; text-align: left; }

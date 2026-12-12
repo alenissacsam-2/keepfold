@@ -1,6 +1,7 @@
 import { createStore } from './store';
 
-export type Egress = { rows?: { on?: boolean; loopback?: boolean; module?: string; dest?: string }[]; apps?: number };
+export type EgressRow = { on?: boolean | null; loopback?: boolean; module?: string; dest?: string; what?: string; when?: string; switch?: string; last_run?: string | null };
+export type Egress = { rows?: EgressRow[]; apps?: number };
 
 // Page-wide state: the banner text once the app is gone, the edition (Business shows only for
 // business), the Needs you count, the Local badge's answer.

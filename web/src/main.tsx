@@ -7,6 +7,7 @@ import MdStory from './dash/MdStory';
 import { applyTheme } from './theme';
 import './theme.css';
 import './shell.css';
+import './wave3c.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 
