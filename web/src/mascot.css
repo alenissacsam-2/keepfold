@@ -1,0 +1,63 @@
+/* The mascot's palette is the owner's art, fixed in both themes (a paper box, not a themed surface).
+   Forced colours map it to system colours. No <style> lives inside the SVG: the app CSP blocks it. */
+.mascot {
+  --mk-ink: #141414;
+  --mk-face: #ddd6c9;
+  --mk-flap: #f3efe6;
+  --mk-crease: #b9b1a1;
+  --mk-red: #e2492b;
+  --mk-eye: #f6f2ea;
+  display: block;
+  overflow: visible;
+}
+.mk-fill-ink { fill: var(--mk-ink); }
+.mk-fill-face { fill: var(--mk-face); }
+.mk-fill-flap { fill: var(--mk-flap); }
+.mk-fill-crease { fill: var(--mk-crease); }
+.mk-fill-red { fill: var(--mk-red); }
+.mk-fill-eye { fill: var(--mk-eye); }
+.mk-stroke-ink { stroke: var(--mk-ink); }
+.mk-stroke-red { stroke: var(--mk-red); }
+.mk-stroke-eye { stroke: var(--mk-eye); }
+@media (forced-colors: active) {
+  .mascot {
+    --mk-ink: CanvasText;
+    --mk-face: Canvas;
+    --mk-flap: Canvas;
+    --mk-crease: GrayText;
+    --mk-red: Highlight;
+    --mk-eye: Canvas;
+  }
+  .mk-fill-face, .mk-fill-flap { stroke: CanvasText; stroke-width: 1.5; }
+}
+
+.mk-eye, .mk-eyes, .mk-note, .mk-arcs { transform-box: fill-box; transform-origin: center; }
+.mk-note { opacity: 0; }
+
+@keyframes mascot-blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
+@keyframes mascot-wake-eye { 0% { transform: scaleY(0); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+@keyframes mascot-scan { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes mascot-happy { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+@keyframes mascot-note-drop {
+  0% { opacity: 0; transform: translateY(-34px) rotate(-12deg); }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(100px); }
+}
+
+.mascot[data-blinking='true'] .mk-eye { animation: mascot-blink 220ms ease-in-out; }
+.mascot[data-state='wake'] .mk-eye { animation: mascot-wake-eye 600ms ease-in-out 1 both; }
+.mascot[data-state='recall'] .mk-eyes { animation: mascot-scan 2400ms ease-in-out infinite; }
+.mascot[data-state='saving'] .mk-arcs { animation: mascot-happy 150ms ease-out 1 both; }
+.mascot[data-state='saving'] .mk-note { animation: mascot-note-drop 300ms ease-in 1 both; }
+
+/* Reduced motion: static poses, no keyframes at all (not the global 120 ms rule). */
+@media (prefers-reduced-motion: reduce) {
+  .mascot, .mascot * { animation: none !important; }
+}
+
+/* the #mascot story page */
+.mk-story { padding: 16px; font-size: var(--text-sm); }
+.mk-panel { display: flex; flex-wrap: wrap; gap: 24px; padding: 16px; margin-bottom: 16px; background: #ddd6c9; color: #141414; }
+.mk-panel[data-theme='dark'] { background: #1c1a18; color: #f6f2ea; }
+.mk-cell { display: flex; flex-direction: column; align-items: center; gap: 8px; }
