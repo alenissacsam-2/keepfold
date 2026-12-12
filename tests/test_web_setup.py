@@ -93,6 +93,11 @@ def test_debug_eval(tmp_path, url, base):
 
 
 # ---- probes ----
+def act(js: str) -> dict:
+    """An eval that gives no answer (a click, a typed value)."""
+    return {"op": "eval", "js": js, "skip": True}
+
+
 def uw(js: str, ms: int = 5000) -> dict:
     """An until that gives no answer, so the indices of the answers stay those of the evals."""
     return {"op": "until", "js": js, "ms": ms, "skip": True}
@@ -295,3 +300,181 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
     assert v[1] == [False, []]
     assert v[2] == [["Try again", "btn btn-quiet"]]
     assert v[4] == [["/api/setup/embed", {"preset": "meaning"}], ["/api/setup/embed", {"preset": "fast"}], ["/api/setup/embed", {"preset": "meaning"}]]
+
+
+FILE = "(name, mb) => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(mb * 2 ** 20)], name)); const i = document.querySelector('#imp-file'); i.files = dt.files; i.dispatchEvent(new Event('change', {bubbles: true})); return 1; }"
+XHR_STUB = """window.__xhr = [];
+XMLHttpRequest.prototype.open = function (m, u) { this.__m = m; this.__u = u; this.__h = {}; };
+XMLHttpRequest.prototype.setRequestHeader = function (k, v) { this.__h[k] = v; };
+XMLHttpRequest.prototype.send = function (b) { window.__xhr.push(this); this.__size = b && b.size; };
+0"""
+GUIDE_JOB = """(o) => ({job: {name: 'Checking the file', section: 'setup', running: false, cancellable: false, line: '', seconds: 1, error: null, progress: null,
+  result: window.__last === '/api/import/run' ? {ok: true, lines: ['Added 3 notes.'], counts: {notes: 3}} : window.__prev || {found: true, lines: ['3 notes found'], note: 'Pages stay private.', tier: 'cloud'}}})"""
+
+
+def hist_page(tmp_path, url, p, steps, *more, **routes):
+    q = copy.deepcopy(p)
+    return page(tmp_path, url, sp(q, XHR_STUB, *more, **routes), [uw("!!document.querySelector('#card-chatgpt')"), *steps], ready="!!document.querySelector('#step-history')")
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_steps(tmp_path, url, base):
+    p = variant(base, vault=1, connect=1, embed=1)
+    p["imports"] = {"claude": {"count": 12, "when": "2026-11-30T10:00:00Z"}, "chatgpt": {"count": 0, "when": ""}}
+    cols = "getComputedStyle(document.querySelector('.gcards')).gridTemplateColumns.split(' ').length"
+    start = lambda i: f"document.querySelector('#card-{i} .btn').click(); 0"  # noqa: E731
+    out = hist_page(tmp_path, url, p, [
+        ev("[...document.querySelectorAll('.gcard')].map((c) => c.id.slice(5))"), ev(cols), ev("[...document.querySelectorAll('.gcard')].slice(0, 2).map((c) => [c.querySelector('.gcard-name').textContent, (c.querySelector('.gcard-stat') || {}).textContent])"),
+        ev("[...document.querySelectorAll('.gcard .btn')].slice(0, 3).map((b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-expanded')])"),
+        act(start("notes")), wait(400),
+        ev("[document.querySelector('#guide-panel').previousElementSibling.id, Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().left - document.querySelector('.gcard').getBoundingClientRect().left) < 2 && Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().right - document.querySelector('.gcard:nth-child(3)').getBoundingClientRect().right) < 2, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-notes .btn').getAttribute('aria-expanded'), document.querySelectorAll('#guide-panel').length]"),
+        ev("[...document.querySelectorAll('.gsteps > li')].map((l) => [l.textContent.slice(0, 20), l.getAttribute('aria-current'), l.className, !!l.querySelector('.gstep-b')])"),
+        ev("[document.querySelector('.gstep-b ol').children.length, document.querySelector('.gstep-b a').getAttribute('href'), document.querySelector('.gstep-b a').getAttribute('aria-label'), [...document.querySelectorAll('.gstep-b .help')].map((h) => h.textContent)]"),
+        act(start("chatgpt")), wait(300), ev("[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-chatgpt .btn').textContent, document.querySelector('.gsteps > li.on .gstep-t').textContent]"),  # one panel at a time
+        act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
+        ev("[...document.querySelectorAll('.gsteps > li')].map((l) => [l.className, l.getAttribute('aria-current'), !!l.querySelector('.glyph')])"),
+        ev("[document.querySelector('.drop strong').textContent, document.querySelector('.drop label').textContent, document.querySelector('.drop label input').id, document.querySelector('.drop label input').type, getComputedStyle(document.querySelector('.drop')).borderStyle, document.querySelector('.drop').getBoundingClientRect().height >= 120, document.querySelector('#imp-path').placeholder, document.querySelector('label[for=imp-path]').textContent]"),
+        act("__btn('.gstep-b', 'Check this file').click(); 0"), wait(300), ev("[window.__posts.length, document.querySelector('.toast-msg') && document.querySelector('.toast-msg').textContent]"),
+        act("__set('#imp-path', 'C:\\\\Downloads\\\\chatgpt.zip')"), act("__btn('.gstep-b', 'Check this file').click(); 0"), wait(600),
+        ev("[window.__posts, [...document.querySelectorAll('.gfound p')].map((p) => p.textContent), document.querySelector('.gfound .help') && document.querySelector('.gfound .help').textContent, !!document.querySelector('#imp-tier'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').getAttribute('aria-label'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').textContent]"),
+        ev("[...document.querySelectorAll('.gstep-b .btn')].map((b) => [b.textContent, b.className.replace('btn ', '')])"),
+        click("#imp-tier"), uw("!!document.querySelector('.select-item')"), wait(250), ev("[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"), click(".select-item[data-opt='local']"), wait(250),
+        act("__btn('.gstep-b', 'Import').click(); 0"), wait(700),
+        ev("[window.__posts.slice(1), [...document.querySelectorAll('.gstep-b pre, .gstep-b table td')].map((x) => x.textContent), [...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent)]"),
+        act("__btn('.gstep-b', 'Done').click(); 0"), wait(400), ev("[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-chatgpt .btn').textContent]"),
+    ], fnstub("/api/job", GUIDE_JOB), **{"/api/import/preview": {}, "/api/import/run": {}})
+    clean(out)
+    v = out["v"]
+    assert v[0] == ["claude", "chatgpt", "gemini", "perplexity", "google-activity", "notes", "calendar", "docs", "repos", "highlights", "mail", "selfchat", "location", "photos", "spotify", "voice-memos", "anki", "browser"]  # the 18 sources
+    assert v[1] == 3  # 3 columns at 1440
+    assert v[2][0] == ["Claude (claude.ai)", "imported 12 on 2026-11-30"] and v[2][1][1] == "not yet"
+    assert v[3] == [["Start", "Start: Claude (claude.ai)", "false"], ["Start", "Start: ChatGPT", "false"], ["Start", "Start: Gemini", "false"]]
+    assert v[4][0] == "card-notes"  # the last card of its row of three
+    assert v[4][1] is True and v[4][2] == "Close" and v[4][3] == "true" and v[4][4] == 1  # the panel spans the grid, under the row of its card
+    assert v[5][0][1] == "step" and v[5][0][3] is True and v[5][1][3] is False and v[5][2][3] is False  # aria-current on the current step, only its body shows
+    assert v[6][0] >= 2 and v[6][1].startswith("https://") and v[6][2].startswith("Open ") and v[6][2].endswith("opens a website") and any("Typical wait: " in h for h in v[6][3]) and any(h.startswith("The file to pick: ") for h in v[6][3])
+    assert v[7][0] == 1 and v[7][1] == "Start" and v[7][2] == "Close" and v[7][3] == "1. Get your export"
+    assert [x[:2] for x in v[8]] == [["done", None], ["on", "step"], [None, None]]
+    assert v[8][0][2] is True  # a done step carries the filled glyph
+    assert v[9][:4] == ["Drop the file here", "Choose a file", "imp-file", "file"] and v[9][4] == "dashed" and v[9][5] is True and v[9][6] == "C:\\Users\\you\\Downloads\\export.zip" and v[9][7] == "Or paste its full path (a file or a folder)"
+    assert v[10] == [0, "Paste the path first."]  # an empty path sends nothing
+    assert v[11][0] == [["/api/import/preview", {"source": "chatgpt", "path": "C:\\Downloads\\chatgpt.zip"}]]
+    assert v[11][1] == ["3 notes found"] and v[11][2] == "Pages stay private." and v[11][3] is True and v[11][4] == "ChatGPT: who may read it" and v[11][5] == "Cloud AI apps can read"
+    assert v[12] == [["Import", "btn-primary"], ["Back", "btn-secondary"]]
+    assert v[13] == ["Don't save", "Local AI only", "Cloud AI apps can read"]
+    assert v[14][0] == [["/api/import/run", {"source": "chatgpt", "path": "C:\\Downloads\\chatgpt.zip", "tier": "local"}]]
+    assert "Added 3 notes." in v[14][1] and "notes" in v[14][1] and "Done" in v[14][2]
+    assert v[15] == [0, "Start"]  # Done closes the guide
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_upload_sends_the_file_raw_with_the_key_and_the_bar_moves_in_place(tmp_path, url, base):
+    """test_app_js.py :495: raw octet-stream XHR with the key, the name URL-encoded; #up-bar and #up-text change in place, no redraw; a file over 4 GB is refused in the panel."""
+    p = variant(base, vault=1, connect=1, embed=1)
+    out = hist_page(tmp_path, url, p, [
+        act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
+        act(f"({FILE})('my export.zip', 4)"), wait(300),
+        ev("(() => { const x = window.__xhr[0]; window.__bar = document.querySelector('#up-bar'); return [x.__m, x.__u, x.__h, x.__size, document.querySelector('#up-bar').max, document.querySelector('#up-bar').value, document.querySelector('#up-text').textContent, document.querySelector('.drop strong').textContent, document.querySelector('#imp-file').disabled]; })()"),
+        ev("window.__xhr[0].upload.onprogress({lengthComputable: true, loaded: 2 ** 20}); [window.__bar === document.querySelector('#up-bar'), document.querySelector('#up-bar').value, document.querySelector('#up-text').textContent]"),
+        ev("window.__xhr[0].upload.onprogress({lengthComputable: false, loaded: 3 * 2 ** 20}); document.querySelector('#up-bar').value"),  # an uncomputable event changes nothing
+        act("(() => { const x = window.__xhr[0]; Object.defineProperty(x, 'status', {value: 200}); Object.defineProperty(x, 'responseText', {value: JSON.stringify({upload: 'u1'})}); x.onload(); return 1; })()"), wait(600),
+        ev("[window.__posts, !!document.querySelector('#up-bar'), document.querySelector('.gsteps > li.on .gstep-t').textContent]"),
+    ], fnstub("/api/job", GUIDE_JOB), **{"/api/import/preview": {}})
+    clean(out)
+    v = out["v"]
+    assert v[0][:2] == ["POST", "/api/import/upload"] and v[0][3] == 4 * 2**20
+    assert v[0][2]["Content-Type"] == "application/octet-stream" and v[0][2]["X-Keepfold-Name"] == "my%20export.zip" and v[0][2]["X-Keepfold-Token"]
+    assert v[0][4:] == [4 * 2**20, 0, "0% · 0.0 of 4.0 MB", "Adding my export.zip…", True]
+    assert v[1] == [True, 2**20, "25% · 1.0 of 4.0 MB"] and v[2] == 2**20
+    assert v[3] == [[["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "3. Check and import"]
+    big = hist_page(tmp_path, url, p, [
+        act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
+        act("(() => { const i = document.querySelector('#imp-file'); Object.defineProperty(i, 'files', {value: [{name: 'big.zip', size: 5 * 2 ** 30}]}); i.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()"), wait(300),
+        ev("[window.__xhr.length, document.querySelector('.gpanel .srow-detail') && document.querySelector('.gpanel .srow-detail').textContent]"),
+    ])
+    assert big["v"][-1] == [0, "The file is larger than 4 GB; unzip it and paste the path of the file inside instead."]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_before_any_import(tmp_path, url, base):
+    p = variant(base, vault=1, connect=1, embed=1)
+    need = {"found": True, "need": "embed", "lines": ["Needs the search model."], "tier": None}
+    out = hist_page(tmp_path, url, p, [
+        act("window.__prev = " + json.dumps(need) + "; document.querySelector('#card-notes .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
+        act("__set('#imp-path', 'C:\\\\x')"), act("__btn('.gstep-b', 'Check this file').click(); 0"), wait(600),
+        ev("[...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent)"), act("__btn('.gstep-b', 'Download the search model').click(); 0"), wait(300), ev("window.__posts.slice(-1)"),
+        act("window.__prev = {found: true, need: 'voice', lines: ['Needs the speech model.']}; __btn('.gstep-b', 'Check again').click(); 0"), wait(600), ev("[...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent)"),
+    ], fnstub("/api/job", GUIDE_JOB), **{"/api/import/preview": {}, "/api/setup/embed": {"job": True}, "/api/setup/voice": {"job": True}})
+    clean(out)
+    assert out["v"][0] == ["Download the search model", "Check again", "Back"] and out["v"][1] == [["/api/setup/embed", {}]] and out["v"][2] == ["Install", "Check again", "Back"]
+    bad = {"status": 400, "json": {"error": "That is not an export."}}
+    out = hist_page(tmp_path, url, p, [
+        act("document.querySelector('#card-notes .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
+        act("__set('#imp-path', 'C:\\\\x')"), act("__btn('.gstep-b', 'Check this file').click(); 0"), wait(600),
+        ev("[document.querySelector('.gpanel .srow-label').textContent, document.querySelector('.gpanel .srow-label .torn') !== null, document.querySelector('.gpanel .srow-detail').textContent, [...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent), document.querySelector('.gsteps > li.on .gstep-t').textContent]"),
+    ], **{"/api/import/preview": bad})
+    clean(out)
+    assert out["v"][0] == ["That did not work", True, "That is not an export.", ["Back"], "3. Check and import"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_saved_unticks_start_unticked_and_the_import_sends_them(tmp_path, url, base):
+    """test_app_js.py :1523: browse.skip_profiles starts unticked; Import sends the ticked keys as sources and the unticked as skip; ticking again moves it back."""
+    p = variant(base, vault=1, connect=1, embed=1)
+    p["history"] = {"available": True, "imported": None, "scanned": False, "done": False, "sources": [
+        {"key": "chrome/Default", "browser": "chrome", "profile": "Default", "skip": True},
+        {"key": "comet/Default", "browser": "comet", "profile": "Default", "skip": False, "visits": 1234, "first": "2026-01-01", "last": "2026-12-01", "dropped": 3, "private": 4}]}
+    checked = "[...document.querySelectorAll('#guide-panel [role=checkbox]')].map((c) => [c.closest('.srow').id, c.getAttribute('aria-checked')])"
+    out = hist_page(tmp_path, url, p, [
+        act("document.querySelector('#card-browser .btn').click(); 0"), wait(400), ev(checked),
+        ev("[...document.querySelectorAll('#guide-panel .srow')].map((r) => [r.querySelector('.srow-label').textContent, (r.querySelector('.srow-val') || {}).textContent || null, (r.querySelector('.srow-detail') || {}).textContent])"),
+        act("__btn('#guide-panel', 'Import my past history').click(); 0"), wait(300),
+        click("#h-setup-chrome_Default [role=checkbox]"), wait(200), ev(checked),
+        act("__btn('#guide-panel', 'Import my past history').click(); 0"), wait(300),
+        act("__btn('#guide-panel', 'Scan (counts only)').click(); 0"), wait(300),
+        ev("[window.__posts, document.querySelector('#guide-panel .help').textContent, document.querySelector('#guide-panel .foot .soft').textContent]"),
+    ], **{"/api/browse/import": {"job": True}, "/api/browse/scan": {"job": True}})
+    clean(out)
+    v = out["v"]
+    assert v[0] == [["h-setup-chrome_Default", "false"], ["h-setup-comet_Default", "true"]]
+    assert v[1] == [["Chrome, Default", None, "Not counted yet: Scan reads the counts only."], ["Comet, Default", "1,234 visits", "From 2026-01-01 to 2026-12-01. The privacy filter would leave out 3 and keep 4 private."]]
+    assert v[2] == [["h-setup-chrome_Default", "true"], ["h-setup-comet_Default", "true"]]
+    assert v[3][0] == [["/api/browse/import", {"sources": ["comet/Default"], "skip": ["chrome/Default"], "from": "setup"}],
+                       ["/api/browse/import", {"sources": ["chrome/Default", "comet/Default"], "skip": [], "from": "setup"}], ["/api/browse/scan", {"from": "setup"}]]
+    assert v[3][1] == "Unticked profiles are also left out of the automatic imports." and v[3][2] == "Never imported."
+
+
+WATCH = "[...document.querySelectorAll('#step-history .srow')].filter((r) => r.querySelector('.srow-label').textContent !== 'Watched folders').map((r) => [r.querySelector('.srow-label').textContent, (r.querySelector('.srow-val') || {}).textContent, r.querySelector('.srow-detail').textContent])"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and_paths_are_text(tmp_path, url, base):
+    """test_app_js.py :488 and the R18 watched folders: every source watch.py accepts, each source's last tier on a kind change, Stop watching, untrusted paths as text."""
+    from keepfold import watch
+    kinds = re.search(r"const WATCH_KINDS[^=]*= \{([^}]*)\}", (SRC / "setup" / "history.tsx").read_text(encoding="utf-8"))
+    assert tuple(re.findall(r"(\w+):", kinds.group(1))) == watch.SOURCES
+    evil = "C:\\Papers <img src=x>"
+    p = variant(base, vault=1, connect=1, embed=1)
+    p["watched"] = {"rows": [{"path": evil, "source": "docs", "tier": "cloud", "missing": False, "last": {"at": "2026-12-01T10:02:33", "line": "3 files <b>read</b>"}},
+                             {"path": "D:\\Gone", "source": "notes", "tier": "local", "missing": True, "last": None}], "tiers": {"docs": "cloud", "notes": "local"}}
+    out = hist_page(tmp_path, url, p, [
+        ev(WATCH), ev("document.querySelectorAll('#step-history img, #step-history b').length"),
+        ev("[...document.querySelectorAll('#step-history .srow-acts .btn-quiet')].map((b) => b.getAttribute('aria-label'))"),
+        click("#w-source"), uw("!!document.querySelector('.select-item')"), wait(250), ev("[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"), click(".select-item[data-opt='notes']"), wait(250),
+        ev("[document.querySelector('#w-source').textContent, document.querySelector('#w-tier').textContent, document.querySelector('#w-source').getAttribute('aria-label'), document.querySelector('#w-tier').getAttribute('aria-label')]"),
+        act("__set('#w-path', 'D:\\\\Notes2')"), act("__btn('#step-history', 'Watch').click(); 0"), wait(400), ev("[window.__posts, " + TOASTS + "]"),
+        act("[...document.querySelectorAll('#step-history .srow-acts .btn-quiet')][0].click(); 0"), wait(300), ev("window.__posts.slice(-1)"),
+    ], **{"/api/import/watch/add": {}, "/api/import/watch/remove": {}})
+    clean(out)
+    v = out["v"]
+    assert v[0] == [[evil, "Documents, Cloud AI apps can read", "2026-12-01 10:02: 3 files <b>read</b>"], ["D:\\Gone", "Notes, Local AI only", "Not found; kept, and checked again on the next pass."]] and v[1] == 0
+    assert v[2] == [f"Stop watching: {evil}", "Stop watching: D:\\Gone"]
+    assert v[3] == ["Documents", "Notes", "Code projects", "Calendar", "Zotero"]
+    assert v[4] == ["Notes", "Local AI only", "What the folder holds", "Who may read its pages"]  # the kind's own last choice
+    assert v[5][0] == [["/api/import/watch/add", {"path": "D:\\Notes2", "source": "notes", "tier": "local"}]] and v[5][1] == ["Watching it: the first pass runs within 10 minutes."]
+    assert v[6] == [["/api/import/watch/remove", {"path": evil}]]

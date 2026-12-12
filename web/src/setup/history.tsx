@@ -23,10 +23,10 @@ export function Tick({ id, label, value, detail, checked, onChange }: { id: stri
   const [on, setOn] = useState(checked);
   useEffect(() => setOn(checked), [checked]);
   return (
-    <div className="srow">
+    <div className="srow" id={id}>
       <div className="srow-head">
         <label className="srow-label srow-check">
-          <Checkbox.Root id={id} className="cb" checked={on} aria-labelledby={`${u}-l`} aria-describedby={detail ? `${u}-d` : undefined}
+          <Checkbox.Root className="cb" checked={on} aria-labelledby={`${u}-l`} aria-describedby={detail ? `${u}-d` : undefined}
             onCheckedChange={(n) => { setOn(n); onChange(n); }}>
             <Checkbox.Indicator className="cb-i"><Check size={14} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
           </Checkbox.Root>
