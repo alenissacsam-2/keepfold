@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Quick capture</title>
+<link rel="icon" href="data:,">
+<script type="module" src="/src/capture.ts"></script>
+</head>
+<body class="capture">
+<main class="cap-sheet">
+<svg class="mascot cap-mascot" aria-hidden="true" focusable="false" data-state="idle" data-crop="eyes" width="24" height="18" viewBox="186 145 64 48"><rect class="cap-slip mk-fill-red" x="208" y="122" width="20" height="14"/><rect class="mk-fill-ink" x="186" y="145" width="64" height="48"/><g class="mk-eyes mk-fill-eye"><circle class="mk-eye" cx="203" cy="176" r="5"/><circle class="mk-eye" cx="238" cy="166" r="5"/></g><g class="mk-arcs mk-stroke-eye" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M197 178Q203 170 209 177"/><path d="M232 168Q238 160 244 166"/></g></svg>
+<div class="cap-body">
+<div class="cap-field"><input id="cap" type="text" maxlength="1000" autocomplete="off" placeholder="A thought, a link, or //fact: …" aria-label="Quick capture" aria-describedby="cap-hint"></div>
+<p id="cap-hint" class="cap-hint" aria-live="polite"><svg class="cap-glyph cap-check" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="cap-glyph cap-torn" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M2 1H9L7 4L10 6L7 9L9 12L8 13H2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="cap-msg">Enter adds it to today’s journal · Esc closes</span></p>
+</div>
+</main>
+</body>
+</html>

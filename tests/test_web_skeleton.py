@@ -149,7 +149,8 @@ def _snapshot_parts(html: str) -> tuple[str, str, str]:
 # ---- the files and the route (no browser) ----
 
 def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
-    assert sorted(p.name for p in WEB.iterdir()) == ["fonts", "index.html", "next.css", "next.js"]
+    assert sorted(p.name for p in WEB.iterdir()) == [
+        "capture-next.js", "capture.html", "fonts", "index.html", "next.css", "next.js"]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
     assert len(fonts) == 4 and all(re.fullmatch(r"anek-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
     assert [n.split("-normal")[0] for n in fonts] == [

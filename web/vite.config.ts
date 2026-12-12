@@ -15,7 +15,7 @@ export default defineConfig({
       name: 'keepfold-cache-bust',
       transformIndexHtml: {
         order: 'post',
-        handler: (html: string) => html.replace(/((?:src|href)="\.\/next\.(?:js|css))"/g, '$1?t={{T}}"'),
+        handler: (html: string) => html.replace(/((?:src|href)="\.\/(?:next|capture-next)\.(?:js|css))"/g, '$1?t={{T}}"'),
       },
     },
   ],
@@ -28,8 +28,10 @@ export default defineConfig({
     cssCodeSplit: false,
     sourcemap: false,
     rollupOptions: {
+      // the second entry: Quick capture (vanilla TypeScript, its own page; it shares next.css)
+      input: { next: 'index.html', capture: 'capture.html' },
       output: {
-        entryFileNames: 'next.js',
+        entryFileNames: (chunk) => (chunk.name === 'capture' ? 'capture-next.js' : 'next.js'),
         chunkFileNames: 'next-[name].js',
         // the one stylesheet is next.css; the Anek fonts are content-hashed under fonts/
         assetFileNames: (info) => (info.names?.some((n) => n.endsWith('.css')) ? 'next.css' : 'fonts/[name]-[hash][extname]'),
