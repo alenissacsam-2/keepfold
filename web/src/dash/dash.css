@@ -1,0 +1,104 @@
+/* The dashboard shell (S-6): the 56 px header, the tabs, the chips, the command palette. Static CSS
+   over the tokens in theme.css and the shared parts of shell.css; nothing is injected at run time. */
+
+/* ---- header: the lid of the box, a sheet with a crease under it ---- */
+.dash { --pad: 32px; }
+.dtop {
+  position: sticky; top: 0; z-index: 20; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  min-height: 56px; padding: 8px var(--pad); background: var(--color-sheet); border-bottom: 1px solid var(--color-crease);
+}
+.dash-eyes { flex: none; line-height: 0; }
+.dash-eyes .mascot { border-radius: var(--radius-sheet); }
+.dgreet { color: var(--color-ink-soft); white-space: nowrap; }
+.dspace { flex: 1 1 0; min-width: 0; }
+.dclock { color: var(--color-ink-soft); white-space: nowrap; }
+.dash main { max-width: none; }
+
+/* ---- tabs: a 2 px ink underline that moves at once ---- */
+.dtabs { display: flex; flex-wrap: nowrap; gap: 2px; }
+.dtab {
+  box-sizing: border-box; min-height: 40px; padding: 0 12px; font: inherit; font-weight: 500; color: var(--color-ink-soft);
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; cursor: pointer; white-space: nowrap;
+}
+.dtab:hover { color: var(--color-ink); }
+.dtab[aria-selected="true"] { color: var(--color-ink); border-bottom-color: var(--color-ink); }
+.dsel {
+  flex: 1 1 100%; box-sizing: border-box; min-width: 0; height: 40px; padding: 0 8px; font: inherit; font-weight: 500;
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
+}
+
+/* ---- chips and icon buttons ---- */
+.chip {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; box-sizing: border-box; min-height: 32px; margin: 0; padding: 4px 12px;
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+  font: inherit; font-size: var(--text-xs); text-decoration: none;
+}
+.chip-state svg, .chip-act svg { flex: none; }
+.chip-act { cursor: pointer; min-height: 40px; }
+.dbtn {
+  display: inline-grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; color: var(--color-ink); background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer;
+}
+.dbtn:hover, .chip-act:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
+.dbtn[aria-pressed="true"] { border-color: var(--color-edge); }
+.dbtn:active, .chip-act:active { transform: scale(0.98); }
+
+@media (max-width: 1299.98px) {
+  .dgreet, .dclock-as, .chip-word { display: none; }
+  .chip-act { width: 40px; justify-content: center; padding: 0; }
+}
+@media (max-width: 759.98px) {
+  .dash { --pad: 16px; }
+  .dtop { gap: 4px 8px; }
+  .dspace { flex-basis: 0; }
+  .chip-state { flex: 1 1 100%; border-radius: var(--radius-control); }
+}
+
+/* ---- sections (D1 to D5 fill them) ---- */
+.dpanel { padding-bottom: 32px; }
+.dpanel[hidden] { display: none; }
+.dpanel:focus { outline: none; }
+.dnote { margin: 0; max-width: var(--measure); color: var(--color-ink-soft); }
+.dnote a { color: var(--color-ink); }
+
+/* ---- the command palette: no open or close motion, so no transition and no animation here ---- */
+.pal-scrim { transition: none; }
+.palette {
+  position: fixed; left: 50%; top: 12vh; z-index: 61; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100vw);
+  max-height: min(70vh, 640px); transform: translateX(-50%); overflow: hidden; background: var(--color-sheet); color: var(--color-ink);
+  border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
+}
+.palette [cmdk-root] { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.pal-input {
+  box-sizing: border-box; width: 100%; padding: 14px 16px; font: inherit; color: inherit; background: transparent; border: 0;
+  border-bottom: 1px solid var(--color-crease); border-radius: 0;
+}
+.pal-input:focus-visible { outline-offset: -2px; }
+.pal-list { min-height: 0; overflow-y: auto; padding: 4px 0; }
+.pal-group [cmdk-group-heading] { padding: 8px 16px 4px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.pal-row {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 16px; cursor: pointer;
+}
+.pal-row[data-selected="true"] { background: color-mix(in srgb, var(--color-ink) 9%, transparent); }
+/* the selection is a shape too (a bar), not only a tint */
+.pal-row[data-selected="true"]::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--color-ink); }
+.pal-ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pal-right { display: inline-flex; gap: 8px; align-items: baseline; font-size: var(--text-xs); color: var(--color-ink-soft); white-space: nowrap; }
+.pal-chip { padding: 0 8px; border: 1px solid var(--color-edge); border-radius: var(--radius-chip); }
+.pal-sub { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.pal-empty { margin: 0; padding: 16px; color: var(--color-ink-soft); }
+.pal-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--color-crease); font-size: var(--text-xs); color: var(--color-ink-soft); }
+@media (max-width: 599.98px) {
+  .palette { left: 0; top: 0; width: 100vw; max-height: 100dvh; transform: none; border-radius: 0; }
+  /* the toast takes the full width at the bottom */
+  .toasts { right: 0; bottom: 0; left: 0; width: auto; padding: 8px; }
+}
+
+@media (forced-colors: active) {
+  .dtab[aria-selected="true"] { border-bottom-color: Highlight; }
+  .pal-row[data-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .pal-row[data-selected="true"] .pal-right, .pal-row[data-selected="true"] .pal-sub { color: HighlightText; }
+  .pal-row[data-selected="true"]::before { background: HighlightText; }
+  .dbtn:hover, .chip-act:hover { outline: 1px solid Highlight; background: Canvas; }
+  .dbtn[aria-pressed="true"] { border-color: Highlight; }
+}

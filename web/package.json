@@ -9,11 +9,12 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --mode dash",
     "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "cmdk": "1.1.1",
     "lucide-react": "1.89.0",
     "motion": "15.0.2",
     "react": "19.3.1",
