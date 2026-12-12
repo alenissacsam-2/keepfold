@@ -167,8 +167,8 @@ export function SavedMark({ on }: { on: boolean }) {
 }
 
 /* ---- confirm (R14): one alert dialog for the page. Hold to confirm (600 ms) only where a caller
-   says so: delete chats, uninstall, Forget and Remove actions ---- */
-export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; hold?: boolean };
+   says so: delete chats, uninstall, Forget and Remove actions. cancelFirst: Cancel takes focus first without a hold ---- */
+export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; hold?: boolean; cancelFirst?: boolean };
 const cf = createStore({ spec: null as ConfirmSpec | null });
 export const confirmDialog = (spec: ConfirmSpec) => cf.set({ spec });
 export const closeConfirm = () => cf.set({ spec: null });
@@ -262,7 +262,7 @@ export function ConfirmHost() {
     <AlertDialog.Root open={!!spec} onOpenChange={(o) => !o && closeConfirm()}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="scrim" />
-        <AlertDialog.Popup className="dialog" aria-modal="true" initialFocus={() => document.getElementById(s?.hold ? 'confirm-no' : 'confirm-ok')}>
+        <AlertDialog.Popup className="dialog" aria-modal="true" initialFocus={() => document.getElementById(s?.hold || s?.cancelFirst ? 'confirm-no' : 'confirm-ok')}>
           {s && (
             <>
               <AlertDialog.Title className="dialog-title">{s.title}</AlertDialog.Title>

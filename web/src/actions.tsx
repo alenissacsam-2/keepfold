@@ -1,6 +1,7 @@
 import { api, gone } from './api';
 import { app } from './state';
-import { toast } from './feedback';
+import { confirmDialog, toast } from './feedback';
+import { poll } from './job';
 import { loadSection } from './lifecycle';
 import { route } from './route';
 
@@ -15,6 +16,18 @@ export async function post<R = any>(path: string, body?: unknown): Promise<R | n
     toast.error((e as Error).message);
     return null;
   }
+}
+
+/** Start a job (app.js job()): POST, the `disk` stop asks to continue anyway, then the job line follows it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function job(path: string, body: Record<string, unknown> = {}): Promise<any> {
+  const r = await post<{ disk?: string }>(path, body);
+  if (r?.disk) {
+    confirmDialog({ title: 'Not enough free space', ok: 'Continue anyway', body: <p className="soft">{r.disk}</p>, run: () => job(path, { ...body, override: true }) });
+    return null;
+  }
+  if (r) void poll();
+  return r;
 }
 
 /* ---- Local only (R16): GET /api/egress at boot and after a POST to a switch it names. The
