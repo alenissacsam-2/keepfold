@@ -23,6 +23,7 @@ kbd {
 .hr-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .home-row > * { min-width: 0; }
 .home-pin { grid-column: 1 / -1; }
+.home-pin .btn-quiet { margin-left: -16px; }
 @media (max-width: 1099.98px) {
   .home-next, .home-brain { grid-column: 1 / -1; }
   .home-row.hr-1, .home-row.hr-2, .home-row.hr-3 { grid-template-columns: minmax(0, 1fr); }
@@ -108,7 +109,6 @@ kbd {
 .qc-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .qc-row input { flex: 1 1 14ch; }
 .qc-need { margin: 0; max-width: var(--measure); }
-.qc-need a, .qc-out a { color: var(--color-ink); }
 .qc-out:empty { display: none; }
 .qc-out p { margin: 0 0 8px; max-width: var(--measure); }
 .qc-src { margin: 8px 0 4px; font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-soft); }
@@ -149,7 +149,9 @@ kbd {
 .help h3 { margin: 24px 0 8px; font-size: var(--text-md); font-weight: 700; }
 .prose { max-width: var(--measure); }
 .prose p { margin: 0 0 8px; }
-ul.prose { padding-left: 20px; }
+ul.prose { padding-left: 20px; list-style: disc; }
+.prose a, .qc-need a, .qc-out a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+.help .hempty { padding: 0; border-top: 0; }
 ul.prose li { margin-bottom: 4px; }
 .help-sections { width: 100%; border-collapse: collapse; }
 .help-sections th, .help-sections td { padding: 12px 24px; text-align: left; vertical-align: top; border-top: 1px solid var(--color-crease); }
@@ -167,6 +169,8 @@ ul.prose li { margin-bottom: 4px; }
 .md h4 { font-size: var(--text-md); }
 .md h5, .md h6 { font-size: var(--text-sm); }
 .md ul, .md ol { padding-left: 24px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
 .md blockquote { padding-left: 12px; color: var(--color-ink-soft); border-left: 3px solid var(--color-crease); }
 .md code { padding: 0 4px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 3px; }
 .md pre { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: var(--radius-sheet); }

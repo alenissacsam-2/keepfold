@@ -24,7 +24,7 @@ const WHY: Record<string, (d: string) => string> = {
 // [button, body, aria-label, said], per reason; a null body opens the inline date form
 type Act = [string, Record<string, string> | null, string, string?];
 const ACTS: Record<string, (n: string) => Act[]> = {
-  'no date': (n) => [['Add date', null, `Add a date for ${n}`]],
+  'no date': (n) => [['Add date', null, `Add date for ${n}`]],
   'date passed': (n) => [['Taken', { outcome: 'taken' }, `Mark ${n} taken`, `Saved: ${n} taken.`], ['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`],
     ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`], ['Not sure', { outcome: 'unknown' }, `Mark ${n} as not sure`, `Saved: ${n}, result unknown.`]],
   'result not out': (n) => [['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`], ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`],

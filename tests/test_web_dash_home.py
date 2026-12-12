@@ -137,37 +137,43 @@ def test_screenshots(tmp_path, url):
     pickup = "window.__stub['/api/import/pickup'] = { found: { name: 'claude.ai', day: '2026-12-11', file: 'data-2026-12-11.zip', host: 'claude.ai', path: 'C:/x.zip', source: 'claude' }, remind: false };"
     check = "window.__stub['/api/home/check'] = { items: [{ id: 'notes/limits', title: 'Limits and continuity', summary: 'How a function behaves near a point.' }, { id: 'notes/series', title: 'Series', summary: null }] };"
     start = {"get_started": {"fact": True, "imported": False}, "connected": False, "first_run": True, "first_run_hidden": False}
-    states = {
-        "home": (rich(), "", [until(HOME), wait(300)]),
-        "home-chat": (rich(), chat, [until(HOME), {"op": "eval", "js": "document.querySelector('#qc-q').value = ''; 1"}, click("#qc-q"), *[key(c, "Key" + c.upper(), ord(c.upper())) for c in "limits"],
-                                     key("Enter", "Enter", 13), until("!!document.querySelector('.qc-out .chip')"), wait(300)]),
-        "home-cold": (rich(), check, [until("!!document.querySelector('#cold-open')"), click("#cold-open"), until("!!document.querySelector('.cold-item')"), wait(400)]),
-        "home-cold-revealed": (rich(), check, [until("!!document.querySelector('#cold-open')"), click("#cold-open"), until("!!document.querySelector('.cold-item')"), key("Enter", "Enter", 13), wait(300)]),
-        "home-morning-pickup": (rich(), letter + pickup, [until("!!document.querySelector('#b-pickup')"), wait(400)]),
-        "home-get-started": (rich(**start), "", [until("!!document.querySelector('#b-start')"), wait(300)]),
-        "home-date-form": (rich(), "", [until(HOME), click("#date-open"), until("!!document.querySelector('#date-what')"), wait(300)]),
-        "home-first-run": (rich(next_up=[], exams=[], loops=[], follow_ups=[], first_run=True), "", [until("!!document.querySelector('#first-run')"), wait(300)]),
-        "home-empty": (home_data(first_run=False, edition="student", studies=True, pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": []}}, signals={}, help={}), "", [until(HOME), wait(300)]),
-        "home-personal": (rich(edition="personal", studies=False), "", [until(HOME), wait(300)]),
-        "help": (rich(), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)]),
-        "help-empty": (rich(help={}), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)]),
+    states = {  # name: (home, extra stub JS, steps to reach it, what to scroll to for the shot)
+        "home": (rich(), "", [until(HOME), wait(300)], None),
+        "home-boards": (rich(), "", [until(HOME), wait(300)], "#home-row-a"),
+        "home-chat": (rich(), chat, [until(HOME), click("#qc-q"), *[key(c, "Key" + c.upper(), ord(c.upper())) for c in "limits"],
+                                     key("Enter", "Enter", 13), until("!!document.querySelector('.qc-out .chip')"), wait(300)], "#b-chat"),
+        "home-cold": (rich(), check, [until("!!document.querySelector('#cold-open')"), click("#cold-open"), until("!!document.querySelector('.cold-item')"), wait(400)], "#b-cold"),
+        "home-cold-revealed": (rich(), check, [until("!!document.querySelector('#cold-open')"), click("#cold-open"), until("!!document.querySelector('.cold-item')"), click(".cold-item button"), wait(300)], "#b-cold"),
+        "home-morning-pickup": (rich(), letter + pickup, [until("!!document.querySelector('#b-pickup')"), until("!!document.querySelector('#b-morning')"), wait(400)], None),
+        "home-get-started": (rich(**start), "", [until("!!document.querySelector('#b-start')"), wait(300)], None),
+        "home-date-form": (rich(), "", [until(HOME), click("#date-open"), until("!!document.querySelector('#date-what')"), wait(300)], "#b-exams"),
+        "home-settle-form": (rich(), "", [until(HOME), click("button[aria-label='Add date for Mock round']"), until("!!document.querySelector('form.date-form input')"), wait(300)], "#b-exams"),
+        "home-first-run": (rich(next_up=[], exams=[], loops=[], follow_ups=[], first_run=True), "", [until("!!document.querySelector('#first-run')"), wait(300)], None),
+        "home-empty": (home_data(first_run=False, edition="student", studies=True, pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": []}}, signals={}, help={}), "", [until(HOME), wait(300)], None),
+        "home-empty-boards": (home_data(first_run=False, edition="student", studies=True, pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": []}}, signals={}, help={}), "", [until(HOME), wait(300)], "#home-row-a"),
+        "home-personal": (rich(edition="personal", studies=False), "", [until(HOME), wait(300)], "#home-row-a"),
+        "home-feed-fresh": (rich(), "", [until(HOME), {"op": "eval", "js": "window.__stub['/api/home/version'] = { v: 'v2', private: false, update: null }; window.__stub['/api/home/delta'] = " + json.dumps({"v": "v2", "full": False, "sections": {"feed": {"today": [{"ts": "2026-12-12T11:00:00+05:30", "day": TODAY, "kind": "note", "id": "notes/rust", "title": "Fresh note", "detail": "Saved", "subject": None}, *rich()["feed"]["today"]], "week": []}}}) + "; 1"},
+                                         until("!!document.querySelector('.fresh-dot')", 8000), wait(200)], "#b-feed"),
+        "help": (rich(), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)], None),
+        "help-lower": (rich(), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)], "#b-sections"),
+        "help-empty": (rich(help={}), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)], None),
     }
-    for name, (data, extra, pre) in states.items():
+    scroll = lambda t: f"(() => {{ window.scrollTo(0, 0); const e = {json.dumps(t)} && document.querySelector({json.dumps(t)}); if (e) {{ e.scrollIntoView({{ block: 'start' }}); window.scrollBy(0, -72); }} return 1; }})()"  # noqa: E731
+    for name, (data, extra, pre, target) in states.items():
         steps = list(pre)
         for scheme, feats in SCHEMES.items():
             for w, h in ((1440, 900), (320, 700)):
                 steps += [{"op": "media", "features": [{"name": n, "value": v} for n, v in feats]}, {"op": "viewport", "w": w, "h": h}, wait(400),
-                          {"op": "eval", "js": "window.scrollTo(0, 0); 1"}, {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
+                          {"op": "eval", "js": scroll(target)}, wait(150), {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
         out = run_page(tmp_path, url, steps, init=app(data, extra))
         assert out["errors"] == [], (name, out["errors"])
-    sd = d
-    for name, data in (("snapshot", rich(as_of=_now_iso(), day=_now_iso()[:10])),):
+    for name, target in (("snapshot", None), ("snapshot-boards", "#home-row-a")):
         steps = [until(HOME)]
         for scheme, feats in SCHEMES.items():
             for w, h in ((1440, 900), (320, 700)):
                 steps += [{"op": "media", "features": [{"name": n, "value": v} for n, v in feats]}, {"op": "viewport", "w": w, "h": h}, wait(400),
-                          {"op": "eval", "js": "window.scrollTo(0, 0); 1"}, {"op": "shot", "path": str(sd / f"{name}-{scheme}-{w}.png")}]
-        out = run_page(tmp_path, snap(tmp_path, data, "shot.html"), steps, init=[STUB])
+                          {"op": "eval", "js": scroll(target)}, wait(150), {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
+        out = run_page(tmp_path, snap(tmp_path, rich(as_of=_now_iso(), day=_now_iso()[:10]), "shot.html"), steps, init=[STUB])
         assert out["errors"] == [], (name, out["errors"])
 
 
@@ -525,10 +531,10 @@ def test_settle_rows_post_the_outcome_open_a_date_form_that_esc_closes_and_say_s
         E("sub", f"document.querySelector('{EXAMS} h3').textContent"),
         click("button[aria-label='Mark Old test passed']"), U("saved", f"({TOAST}) === 'Saved: Old test passed.'"),
         # no date: an inline date form, labelled, Esc closes it and the focus goes back to its button
-        click("button[aria-label='Add a date for Mock round']"), U("form", "!!document.querySelector('form.date-form input[type=date]')"),
+        click("button[aria-label='Add date for Mock round']"), U("form", "!!document.querySelector('form.date-form input[type=date]')"),
         E("form", f"(() => {{ const i = document.querySelector('form.date-form input'); return [{FORM_FOCUS}.startsWith('settle-'), document.querySelector('label[for=' + i.id + ']').textContent, i.min, document.querySelector('form.date-form button').getAttribute('aria-label')]; }})()"),
         key("Escape", "Escape", 27), E("esc", "[!document.querySelector('form.date-form'), document.activeElement.getAttribute('aria-label')]"),
-        click("button[aria-label='Add a date for Mock round']"), U("form2", "!!document.querySelector('form.date-form input')"),
+        click("button[aria-label='Add date for Mock round']"), U("form2", "!!document.querySelector('form.date-form input')"),
         click("form.date-form button[type=submit]"), U("pick", f"({TOAST}) === 'Pick a date.'"),
         E("fill", "window.__setv('form.date-form input', '2026-12-20'); document.querySelector('form.date-form').requestSubmit(); 1"), U("said", f"({TOAST}) === 'Saved: Mock round on 20 Dec.'"),
         # a plan past its deadline asks for a new one, not before today
@@ -538,9 +544,9 @@ def test_settle_rows_post_the_outcome_open_a_date_form_that_esc_closes_and_say_s
     ], init=app())
     v = out["by"]
     assert v["rows"] == [["Old test", "date passed, 10 Dec", ["Mark Old test taken", "Mark Old test passed", "Mark Old test failed", "Mark Old test as not sure"]],
-                         ["Mock round", "no date", ["Add a date for Mock round"]], ["Sprint", "plan past its deadline, 1 Dec", ["Mark Sprint done", "Set a new deadline for Sprint"]]]
+                         ["Mock round", "no date", ["Add date for Mock round"]], ["Sprint", "plan past its deadline, 1 Dec", ["Mark Sprint done", "Set a new deadline for Sprint"]]]
     assert v["sub"] == "Needs a date or a result"
-    assert v["form"] == [True, "Date", "", "Save the date for Mock round"] and v["esc"] == [True, "Add a date for Mock round"]
+    assert v["form"] == [True, "Date", "", "Save the date for Mock round"] and v["esc"] == [True, "Add date for Mock round"]
     assert v["plan"] == ["New deadline", TODAY, "Save the deadline for Sprint"]
     assert v["bodies"] == [["settle", {"id": "assess/old", "outcome": "pass"}], ["settle", {"id": "assess/nodate", "date": "2026-12-20"}]]
     clean(out)
@@ -896,9 +902,13 @@ def test_no_html_sink_and_no_fetch_in_the_home_sources_and_every_write_goes_thro
 # ---- 13. the accessibility harness (the P2-2 helper: axe, forced colours, 320 px, 200 % zoom, text spacing) ----
 
 def _serve_home(live, monkeypatch, **over):
-    monkeypatch.setitem(live.get, "/api/home", lambda query: rich(**over))
-    monkeypatch.setitem(live.get, "/api/home/version", lambda query: {"v": "v1", "private": False, "update": None})
-    monkeypatch.setitem(live.get, "/api/home/check", lambda query: CHECK)
+    monkeypatch.setitem(live.get, "/api/home", lambda *_: rich(**over))
+    monkeypatch.setitem(live.get, "/api/home/version", lambda *_: {"v": "v1", "private": False, "update": None})
+    monkeypatch.setitem(live.get, "/api/home/check", lambda *_: CHECK)
+    # the other calls Home makes: a quiet app (a real one answers from the test vault, or refuses)
+    monkeypatch.setitem(live.get, "/api/chat", lambda *_: {"missing": [], "loads": None})
+    monkeypatch.setitem(live.get, "/api/import/pickup", lambda *_: {"found": None, "remind": False})
+    monkeypatch.setitem(live.get, "/api/night/letter", lambda *_: {"morning": False, "lines": []})
     return f"http://127.0.0.1:{live.port}/next-dash?t={live.token}"
 
 
@@ -908,7 +918,7 @@ def _serve_home(live, monkeypatch, **over):
     ("home", "!!document.querySelector('#home .nu')"),
     ("cold", "(document.querySelector('#cold-open')?.click(), !!document.querySelector('.cold-item'))"),
     ("date-form", "(document.querySelector('#date-open')?.click(), !!document.querySelector('#date-what'))"),
-    ("help", "(document.querySelector('#tab-help')?.click(), !document.querySelector('#view-help').hidden)")])
+    ("help", "(location.hash !== '#help' && (location.hash = '#help'), !document.querySelector('#view-help').hidden)")])
 def test_the_live_home_and_help_pass_the_accessibility_harness(tmp_path, live, monkeypatch, state, ready):
     report = check_a11y(_serve_home(live, monkeypatch, help={"commands_md": HELP_MD, "glossary_md": "**Fold** is a saved page."}), tmp_path, ready_js=ready)
     assert report["problems"] == [], report["problems"]
@@ -927,6 +937,6 @@ def test_the_other_home_states_pass_the_accessibility_harness(tmp_path, live, mo
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_snapshot_home_and_help_pass_the_accessibility_harness(tmp_path):
-    for ready in ("!!document.querySelector('#home .nu')", "(document.querySelector('#tab-help')?.click(), !document.querySelector('#view-help').hidden)"):
+    for ready in ("!!document.querySelector('#home .nu')", "(location.hash !== '#help' && (location.hash = '#help'), !document.querySelector('#view-help').hidden)"):
         report = check_a11y(snap(tmp_path), tmp_path, ready_js=ready)
         assert report["problems"] == [], (ready, report["problems"])
