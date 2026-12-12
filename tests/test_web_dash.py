@@ -377,7 +377,7 @@ def test_the_palette_has_no_motion_and_the_scrim_and_popup_hold_no_transition(tm
         E("shadow", "getComputedStyle(document.querySelector('.palette')).boxShadow !== 'none'"),
         E("w", "Math.round(document.querySelector('.palette').getBoundingClientRect().width)"),
         key("Escape", "Escape", 27), U("gone", "!document.querySelector('.palette')"), E("after_close", "document.getAnimations().length"),
-        *OPEN_PAL[:1], U("again", OPEN), {"op": "viewport", "w": 500, "h": 700}, wait(200), E("w500", "[Math.round(document.querySelector('.palette').getBoundingClientRect().width), innerWidth]"),
+        {"op": "viewport", "w": 500, "h": 700}, *OPEN_PAL[:1], U("again", OPEN), wait(200), E("w500", "[Math.round(document.querySelector('.palette').getBoundingClientRect().width), document.documentElement.offsetWidth]"),
     ], init=page(), reduced=True)
     v = out["by"]
     assert v["anims"] == 0 and v["css"] == ["none", "none", "none"]
@@ -645,7 +645,7 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
 @pytest.mark.xdist_group("browser")
 def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_path, url):
     steps = [READY, *OPEN_PAL, *type_text("doctor"), key("Enter", "Enter", 13), U("toast", "!!document.querySelector('.toast')"), wait(300),
-             E("box", "(() => { const b = document.querySelector('.toast').getBoundingClientRect(); return [b.right, b.bottom, b.width, innerWidth, innerHeight]; })()")]
+             E("box", "(() => { const b = document.querySelector('.toast').getBoundingClientRect(); return [b.right, b.bottom, b.width, document.documentElement.clientWidth, innerHeight]; })()")]
     out = run(tmp_path, url, steps, init=page())
     r, b, w, iw, ih = out["by"]["box"]
     assert iw - r <= 32 and ih - b <= 40 and w <= 400  # bottom right

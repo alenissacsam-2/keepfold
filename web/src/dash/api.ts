@@ -26,8 +26,9 @@ export class ApiError extends Error {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function dapi<R = any>(path: string, body?: unknown): Promise<R> {
+// The one fetch of the dashboard (a test counts it): JSON in, JSON out; dstream hands back the
+// response itself, for the quick chat's NDJSON body.
+async function call(path: string, body?: unknown): Promise<Response> {
   const r = await fetch(path, body === undefined
     ? { headers: { 'X-Keepfold-Token': KEY }, cache: 'no-store' }
     : { method: 'POST', headers: { 'X-Keepfold-Token': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -41,5 +42,12 @@ export async function dapi<R = any>(path: string, body?: unknown): Promise<R> {
     // the app's own words when it gives them (409: "Wait: Importing is still running.")
     throw new ApiError(typeof d.error === 'string' && d.error ? d.error : `The app answered ${r.status}.`, r.status);
   }
-  return r.json();
+  return r;
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function dapi<R = any>(path: string, body?: unknown): Promise<R> {
+  return (await call(path, body)).json();
+}
+
+export const dstream = (path: string, body: unknown): Promise<Response> => call(path, body);

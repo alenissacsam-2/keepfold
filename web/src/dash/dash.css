@@ -91,7 +91,8 @@
 .pal-empty { margin: 0; padding: 16px; color: var(--color-ink-soft); }
 .pal-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--color-crease); font-size: var(--text-xs); color: var(--color-ink-soft); }
 @media (max-width: 599.98px) {
-  .palette { left: 0; top: 0; width: 100vw; max-height: 100dvh; transform: none; border-radius: 0; }
+  /* left and right, not 100vw: the viewport unit counts a classic scrollbar, and the sheet ran under it on a page that scrolls */
+  .palette { left: 0; right: 0; top: 0; width: auto; max-height: 100dvh; transform: none; border-radius: 0; }
   /* the toast takes the full width at the bottom */
   .toasts { right: 0; bottom: 0; left: 0; width: auto; padding: 8px; }
 }

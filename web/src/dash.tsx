@@ -6,6 +6,7 @@ import { applyTheme } from './theme';
 import './theme.css';
 import './shell.css';
 import './dash/dash.css';
+import './dash/home.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 
