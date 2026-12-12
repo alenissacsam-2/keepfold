@@ -104,7 +104,3 @@
   .dbtn:hover, .chip-act:hover { outline: 1px solid Highlight; background: Canvas; }
   .dbtn[aria-pressed="true"] { border-color: Highlight; }
 }
-
-/* Navigation and the palette have no motion at all. Under reduced motion theme.css gives every
-   element a 120 ms transition of `all`, which would animate a focus ring: these opt out. */
-.dtop, .dtop *, .dpanel, .dpanel *, .palette, .palette *, .pal-scrim { transition-property: none; }

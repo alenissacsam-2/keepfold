@@ -216,6 +216,7 @@
   *, *::before, *::after {
     animation-duration: var(--duration-reduced) !important;
     animation-iteration-count: 1 !important; /* a loop at 120 ms would flicker */
-    transition-duration: var(--duration-reduced) !important;
+    /* no transitions at all: a duration on every element made instant changes (a focus edge) transition */
+    transition-property: none !important;
   }
 }

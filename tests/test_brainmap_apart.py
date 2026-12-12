@@ -397,9 +397,13 @@ def test_batches_of_rows_give_the_rows_of_their_parts():
     parts = [brainmap._assign(p[a:b], s, w) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]
     assert np.array_equal(a_all, np.concatenate([x for x, _ in parts]))
     assert np.array_equal(g_all, np.concatenate([g for _, g in parts]))
-    f_all = brainmap._field(p)
-    assert np.array_equal(f_all, np.concatenate(
-        [brainmap._field(p[a:b]) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]))
+    # `_field` of a batch and of a part may differ in the last bits (SIMD tails; macOS CI did),
+    # so `settle` reads it through `_field_in`, whose edge decisions are each part's own
+    f_parts = np.concatenate(
+        [brainmap._field(p[a:b]) for a, b in zip(cuts[:-1], cuts[1:], strict=True)])
+    assert np.allclose(brainmap._field(p), f_parts, rtol=0, atol=1e-12)
+    edge = -brainmap.MARGIN / 2
+    assert np.array_equal(brainmap._field_in(p, cuts) > edge, f_parts > edge)
     assert np.array_equal(np.linalg.norm(p, axis=1), np.concatenate(
         [np.linalg.norm(p[a:b], axis=1) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]))
 

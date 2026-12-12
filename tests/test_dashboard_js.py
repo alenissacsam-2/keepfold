@@ -441,7 +441,8 @@ window.__L = (() => {
       node: n && { kind: n.kind, title: n.title, private: n.private } };
     opts.onSelect(n, b.explore(c.pick));
     const r = document.getElementById('reader');
-    for (let i = 0; i < 100 && !r.querySelector('h4'); i++) await sleep(50);
+    // up to 20 s: a slow Windows CI runner took over 5 s for /api/home/site (Full suite 48979606518)
+    for (let i = 0; i < 400 && !r.querySelector('h4'); i++) await sleep(50);
     out.reader = { text: r.textContent, tags: [...r.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()),
       heads: [...r.querySelectorAll('h4')].map((h) => h.textContent) };
     await __T.go('brain');
@@ -481,7 +482,8 @@ window.__L = (() => {
       out.outline.id = li.dataset.id;
       r.replaceChildren();
       key_('Enter');
-      for (let i = 0; i < 100 && !r.querySelector('h4'); i++) await sleep(50);
+      // up to 20 s: a slow Windows CI runner took over 5 s for /api/home/site (Full suite 48979606518)
+      for (let i = 0; i < 400 && !r.querySelector('h4'); i++) await sleep(50);
       out.outline.panel = r.textContent.includes(li.dataset.id.slice(5));
       out.outline.selected = li.getAttribute('aria-selected');
     }

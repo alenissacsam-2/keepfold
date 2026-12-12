@@ -157,7 +157,9 @@ def test_forced_colors_maps_every_themed_token_to_a_system_colour():
 
 def test_reduced_motion_block_is_kept():
     d = _find("*, *::before, *::after", "@media (prefers-reduced-motion: reduce)")
-    assert d["animation-duration"] == d["transition-duration"] == "var(--duration-reduced) !important"
+    assert d["animation-duration"] == "var(--duration-reduced) !important"
+    # transitions are off, not shortened: a duration on every element made instant changes transition
+    assert d["transition-property"] == "none !important" and "transition-duration" not in d
     assert d["animation-iteration-count"] == "1 !important"  # an endless loop at 120 ms would flicker
     assert _find("@theme static")["--duration-reduced"] == "120ms"
 

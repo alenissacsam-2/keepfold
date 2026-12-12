@@ -811,3 +811,19 @@ def test_screenshots(tmp_path, url):
                           {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
         out = run_page(tmp_path, u, steps, init=init)
         assert out["errors"] == [], (name, out["errors"])
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_loading_chip_state_passes_the_accessibility_harness(tmp_path, live, monkeypatch):
+    """/api/home is slow: the header shows the Loading chip and nothing else. (The key-expired chip is the same
+    element with other words; a real 401 would put a network error in the harness's log, so it is not run here.)"""
+    import threading
+
+    release = threading.Event()
+    monkeypatch.setitem(live.get, "/api/home", lambda query: (release.wait(60), {})[1])
+    try:
+        report = check_a11y(URL % (live.port, live.token), tmp_path, ready_js="!!document.querySelector('.chip-state')")
+    finally:
+        release.set()
+    assert report["problems"] == [], report["problems"]
