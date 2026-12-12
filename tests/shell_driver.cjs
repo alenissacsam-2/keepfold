@@ -107,6 +107,23 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'key': await key('keyDown', s); await key('keyUp', s); break;
       case 'keydown': await key('keyDown', s); break;
       case 'keyup': await key('keyUp', s); break;
+      case 'ax': {
+        // the page's accessibility tree: each StaticText holding s.contains, with its ancestors' roles
+        await send('Accessibility.enable');
+        const tree = await send('Accessibility.getFullAXTree');
+        const byId = new Map(tree.nodes.map((n) => [n.nodeId, n]));
+        const role = (n) => n.role && n.role.value;
+        const live = (n) => (n.properties || []).filter((x) => /live/.test(x.name)).map((x) => x.name + '=' + x.value.value);
+        v = [];
+        for (const n of tree.nodes) {
+          const name = n.name && n.name.value;
+          if (role(n) !== 'StaticText' || !name || !name.includes(s.contains)) continue;
+          const anc = [];
+          for (let p = byId.get(n.parentId); p; p = byId.get(p.parentId)) anc.push({ role: role(p), ignored: !!p.ignored, live: live(p) });
+          v.push({ ignored: !!n.ignored, ancestors: anc });
+        }
+        break;
+      }
       case 'shot': {
         const r = await send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(s.path, Buffer.from(r.data, 'base64'));

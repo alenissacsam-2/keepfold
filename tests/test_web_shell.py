@@ -45,7 +45,7 @@ def run_page(tmp_path, url, steps, **cfg) -> dict:
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert "fatal" not in out, out["fatal"]
     # the answers of the eval and until steps, in order (the other steps have none)
-    out["vals"] = [v for step, v in zip(steps, out["results"], strict=True) if step["op"] in ("eval", "until") and not step.get("skip")]
+    out["vals"] = [v for step, v in zip(steps, out["results"], strict=True) if step["op"] in ("eval", "until", "ax") and not step.get("skip")]
     return out
 
 
@@ -141,10 +141,13 @@ window.fetch = (u, o) => {
   window.__calls.push((o && o.method || 'GET') + ' ' + p);
   const s = window.__stub[p];
   if (s === undefined) return real(u, o);
-  const v = typeof s === 'function' ? s(o) : s;
-  if (v === 'fail') return Promise.reject(new TypeError('Failed to fetch'));
-  return Promise.resolve(new Response(JSON.stringify(v.json === undefined ? v : v.json), { status: v.status || 200 }));
-};"""
+  return Promise.resolve(typeof s === 'function' ? s(o) : s).then((v) => {
+    if (v === 'fail') throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify(v.json === undefined ? v : v.json), { status: v.status || 200 });
+  });
+};
+// the story page's two screens ask these routes; a test changes them
+window.__stub['/api/status'] = {marker: 'one'}; window.__stub['/api/chat'] = {marker: 'chat'};"""
 NEEDS = "window.__stub['/api/app/welcome'] = {vault: true, welcome_done: true}; window.__stub['/api/review'] = {count: 3};"
 BUSINESS = "window.__stub['/api/business'] = {edition: 'business'};"
 NAV = "[...document.querySelectorAll('nav[aria-label=Sections] a')].map((a) => a.textContent.trim())"
@@ -315,7 +318,9 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_system_until_ch
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     out = run_page(tmp_path, url + "#status", [
         READY, ev("[document.documentElement.dataset.theme || null, " + bg + "]"),
-        scheme("dark"), SETTLE_DARK, wait(300), ev("[document.documentElement.dataset.theme || null, " + bg + ", document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label')]"),
+        scheme("dark"), SETTLE_DARK,
+        {"op": "until", "js": "document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label') === 'Switch to the day theme'", "ms": 8000, "skip": True},
+        ev("[document.documentElement.dataset.theme || null, " + bg + ", document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label')]"),
         scheme("light"), SETTLE_LIGHT, wait(300), ev(bg),
         click(".rail-btn[aria-label*=theme]"), wait(400),
         ev("[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), " + bg + "]"),
@@ -380,7 +385,7 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
     assert v[7] == ["Saved."] and v[9] is True  # held on hover for 3.6 s, gone soon after it left
     assert v[10] == "Notifications" and v[11] == ["Saved."]  # and held on focus
     assert v[14] == err  # an alert for a screen reader
-    assert v[15] == ["alertdialog", True, "error"]
+    assert v[15] == ["dialog", True, "error"]
     assert v[16] == err  # an error stays 6 s
     assert v[17] == "Undo" and v[18] == ["Undone."]
     assert v[20] is True
@@ -816,10 +821,7 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
               + "; document.dispatchEvent(new Event('visibilitychange'))"),
         until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000),
         click("#st-toast"), wait(500), ev(AXE_RUN),  # a stepped job line and a toast
-        # Base UI hides an error toast from assistive tech until the toast region gets focus (a hidden
-        # role=alert copy announces it) and its buttons stay tabbable: axe's aria-hidden-focus names that
-        # by design, so only that rule is off for this one pass
-        click("#st-error"), wait(500), ev(AXE_RUN.replace("{ resultTypes", "{ rules: { 'aria-hidden-focus': { enabled: false } }, resultTypes")),
+        click("#st-error"), wait(500), ev(AXE_RUN),  # an error toast: every axe rule is on
         click("#st-hold"), until("!!document.querySelector('.dialog')"), wait(600), ev(AXE_RUN),  # an open hold dialog
         key("Escape", "Escape", 27), wait(400), click(".toast-x"), wait(600),
         {"op": "viewport", "w": 320, "h": 700}, wait(400), ev(AXE_RUN),  # the top bar
