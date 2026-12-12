@@ -1,0 +1,70 @@
+/* Quick capture (R17): one sheet in the hotkey window (560 x 120 CSS px). Tokens come from theme.css. */
+body.capture {
+  height: 100vh;
+  overflow: hidden;
+  background: var(--color-sheet);
+}
+.cap-sheet {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+  align-content: start;
+  padding: 22px 24px 12px;
+  border: 1px solid var(--color-edge);
+}
+.cap-mascot { margin-top: 8px; }
+.cap-field {
+  /* the rule under the input: 1 px edge, 2 px ink on focus (the padding gives the pixel back) */
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--color-edge);
+}
+.cap-field:focus-within {
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--color-ink);
+}
+#cap {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-lg);
+  line-height: var(--leading-heading);
+}
+#cap::placeholder { color: var(--color-ink-soft); opacity: 1; }
+#cap:focus, #cap:focus-visible { outline: none; } /* the field's rule is the focus mark */
+.cap-hint {
+  margin: 8px 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+/* the hint keeps one colour in every state: the glyph carries the state, and under reduced motion a colour change would still run a 120 ms transition */
+.cap-glyph { display: none; vertical-align: -2px; margin-inline-end: 6px; }
+.cap-hint.ok .cap-check, .cap-hint.bad .cap-torn { display: inline-block; }
+
+/* The eyes: idle circles, happy arcs while a save shows. */
+.cap-mascot .mk-arcs { display: none; }
+.cap-mascot[data-state='saving'] .mk-arcs { display: inline; }
+.cap-mascot[data-state='saving'] .mk-eyes { display: none; }
+/* The slip sits behind the box face, so it drops in and disappears into it (the save pulse, small). */
+.cap-slip { transform-box: fill-box; transform-origin: center; opacity: 0; }
+@keyframes cap-slip {
+  0% { opacity: 0; transform: translateY(-14px) rotate(-12deg); }
+  25% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(34px) rotate(0); }
+}
+.cap-mascot[data-state='saving'] .cap-slip { animation: cap-slip var(--duration-save) var(--ease-fold) 1 both; }
+/* Reduced motion: mascot.css already drops every animation under .mascot; the slip stays hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .cap-slip { display: none; }
+}
+@media (forced-colors: active) {
+  .cap-field:focus-within { outline: 2px solid Highlight; }
+}

@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => ({
       name: 'keepfold-cache-bust',
       transformIndexHtml: {
         order: 'post',
-        handler: (html: string) => html.replace(/((?:src|href)="\.\/(?:next|dash)\.(?:js|css))"/g, '$1?t={{T}}"'),
+        handler: (html: string) => html.replace(/((?:src|href)="\.\/(?:next|dash|capture-next)\.(?:js|css))"/g, '$1?t={{T}}"'),
       },
     },
   ],
@@ -36,9 +36,10 @@ export default defineConfig(({ mode }) => ({
     cssCodeSplit: false,
     sourcemap: false,
     rollupOptions: {
-      input: DASH(mode) ? fileURLToPath(new URL('./dash.html', import.meta.url)) : undefined,
+      // the app build has a second entry, Quick capture (vanilla TypeScript, its own page; it shares next.css)
+      input: DASH(mode) ? fileURLToPath(new URL('./dash.html', import.meta.url)) : { next: 'index.html', capture: 'capture.html' },
       output: {
-        entryFileNames: DASH(mode) ? 'dash.js' : 'next.js',
+        entryFileNames: DASH(mode) ? 'dash.js' : (chunk) => (chunk.name === 'capture' ? 'capture-next.js' : 'next.js'),
         chunkFileNames: DASH(mode) ? 'dash-[name].js' : 'next-[name].js',
         // the one stylesheet is next.css (dash.css); the Anek fonts are content-hashed under fonts/
         assetFileNames: (info) => (info.names?.some((n) => n.endsWith('.css')) ? (DASH(mode) ? 'dash.css' : 'next.css') : 'fonts/[name]-[hash][extname]'),
