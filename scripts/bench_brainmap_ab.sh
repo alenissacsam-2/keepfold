@@ -5,14 +5,14 @@
 # Run it from the repository root on a quiet machine:
 #
 #     bash scripts/bench_brainmap_ab.sh            # 7 + 7 builds
-#     N=3 WORK=D:/tmp/pt/ab bash scripts/bench_brainmap_ab.sh
+#     N=3 WORK=/tmp/keepfold-ab bash scripts/bench_brainmap_ab.sh
 #
 # The old code is a copy of src/keepfold at OLD_REV under $WORK/old, put first on PYTHONPATH for
 # the old runs (nothing in the repository is touched). Synthetic data only.
 set -euo pipefail
 OLD_REV=${OLD_REV:-e42ab976}
 N=${N:-7}
-WORK=${WORK:-D:/tmp/pt/t8i-ab}
+WORK=${WORK:-${TMPDIR:-/tmp}/keepfold-t8i-ab}
 mkdir -p "$WORK/old" "$WORK/res" "$WORK/tmp"
 git archive "$OLD_REV" src/keepfold | tar -x -C "$WORK/old"
 export OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4

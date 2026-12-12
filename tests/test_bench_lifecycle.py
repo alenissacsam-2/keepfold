@@ -111,6 +111,9 @@ def test_the_team_world_leaks_nothing(tmp_path):
     b = _bench()
     w = next(w for w in b.load(["w8"]))
     rows = b.run_team_world(w, "bm25", None, tmp_path, runs=1)
+    # a spawned child searches sys.path afresh: the team kit's conftest.py must not come first
+    found = importlib.machinery.PathFinder.find_spec("conftest").origin
+    assert Path(found) == Path(__file__).with_name("conftest.py"), found
     assert len(rows) >= 20 and {r["stratum"] for r in rows} == {"permission"}
     assert sum(r["leaks"] for r in rows) == 0
     assert all(not r["pre"] and r["passes"] == r["runs"] for r in rows), [

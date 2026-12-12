@@ -449,7 +449,7 @@ class TeamLive:
 
     def __init__(self, w: dict, root: Path, stack: contextlib.ExitStack):
         if str(TEAM_KIT) not in sys.path:
-            sys.path.insert(0, str(TEAM_KIT))
+            sys.path.append(str(TEAM_KIT))  # last: its conftest never shadows tests/
         import gate_kit
         from keepfold_business import cascade, policy, server, spaces, tokens
         from keepfold_business import root as rootmod
