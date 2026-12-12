@@ -36,7 +36,7 @@ type Data = {
 };
 
 const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
-const SKILL_HOW = 'Skills cannot be installed by file. In Claude Desktop, open Settings → Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.';
+const SKILL_HOW = 'Skills cannot be installed by file. In Claude Desktop, open Settings \u2192 Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.';
 const RESTART_DESKTOP = 'Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.';
 const COPY_FAIL = 'Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.';
 const OPS: Record<string, string> = { add: 'Add', update: 'Update', remove: 'Remove', ran: 'Ran', error: 'Error', none: '' };
@@ -193,7 +193,7 @@ function Apps({ d }: { d: Data }) {
     });
   };
   return (
-    <Board title="AI apps" id="connect-apps" note={<span className="num">{`${found} found · ${on} connected`}</span>}
+    <Board title="AI apps" id="connect-apps" note={<span className="num">{`${found} found \u00b7 ${on} connected`}</span>}
       action={<Button variant="primary" onClick={apply}>Apply…</Button>}>
       {rows.map((t) => (
         <App key={t.id} t={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
