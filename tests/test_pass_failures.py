@@ -371,6 +371,8 @@ THREADS = {
     "the other direction runs on its main thread",
     ("prime_hook.py", "contextvars.copy_context().run"): "the prime hook's work, as the caller, "
     "joined with a time budget",
+    ("prefetch.py", "_run"): "computes the MCP call a hook answer predicts, after the answer is "
+    "sent (R56); one at a time (_BUSY), a failure is logged by type",
     ("semantic.py", "loop"): "unloads an idle model",
     ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
     ("app/server.py", "_warm"): "loads the search model at the app's start",

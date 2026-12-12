@@ -634,6 +634,7 @@ def test_default_hides_browsing_from_claude(vault, browsers):
                 ".keepfold/index.db-wal", ".keepfold/index.db-shm"}  # search index (R71)
     changed -= {p for p in changed if p.startswith(".keepfold/vectors/")}  # its mapped file
     changed.discard(".gitignore")  # C3: the run adds the private-pages ignore line once
+    changed.discard(".keepfold/writes")  # R56: 8 random bytes per page write, no content
     assert changed and all(p.startswith(("browse/private/", ".keepfold/browse/"))
                            for p in changed), changed
     assert rep["visible_to_claude"] is False and rep["signals"] == 0
