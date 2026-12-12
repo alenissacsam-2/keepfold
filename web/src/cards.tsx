@@ -164,10 +164,11 @@ export function useCardRoot(root: RefObject<HTMLElement | null>) {
 }
 
 /* ---- the pieces ---- */
-export const Keycap = ({ k }: { k: string }) => <kbd className="keycap" aria-hidden="true">{k}</kbd>;
 const GUESS_TIP = 'A guess Keepfold made: not confirmed by you';
 export const GuessChip = () => <span className="rc-chip" role="img" title={GUESS_TIP} aria-label={GUESS_TIP}>Guess</span>;
 
+// a button's keycap is drawn by CSS (data-key), so it is not part of the button's text: axe and
+// speech control (WCAG 2.5.3) read the label alone
 // the keys line keeps its words and draws each key as a keycap
 export function KeysHelp() {
   const K = ({ k }: { k: string }) => <kbd className="keycap">{k}</kbd>;
@@ -230,7 +231,7 @@ export function ReviewCard({ c }: { c: CardSpec }) {
           {c.related.map((p, i) => (
             <span key={i}>
               {i > 0 && ', '}
-              <Button variant="quiet" className="rc-link" aria-label={`Open in Obsidian: ${p.title}`} onClick={() => post('/api/open', { what: 'page', path: p.path })}>
+              <Button variant="quiet" className="rc-link" aria-label={`${p.title}, open in Obsidian`} onClick={() => post('/api/open', { what: 'page', path: p.path })}>
                 {p.title}
               </Button>
             </span>
@@ -240,9 +241,8 @@ export function ReviewCard({ c }: { c: CardSpec }) {
       {acts.length > 0 && (
         <div className="rc-acts">
           {acts.map((a) => (
-            <Button key={a.text} variant={a.variant ?? (a.key ? VARIANT[a.key] : 'secondary')} aria-label={a.aria} aria-keyshortcuts={a.key?.toUpperCase()} onClick={() => a.run(ref.current)}>
+            <Button key={a.text} variant={a.variant ?? (a.key ? VARIANT[a.key] : 'secondary')} aria-label={a.aria} aria-keyshortcuts={a.key?.toUpperCase()} data-key={a.key?.toUpperCase()} onClick={() => a.run(ref.current)}>
               {a.text}
-              {a.key && <Keycap k={a.key.toUpperCase()} />}
             </Button>
           ))}
         </div>

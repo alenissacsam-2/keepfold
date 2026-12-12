@@ -140,7 +140,7 @@ def test_review_cards_show_their_related_pages_as_buttons_that_open_the_page(tmp
     ])
     n = out["n"]
     assert n["lines"] == ["Related: Heap sort, Min <i>heap</i>", None]
-    assert n["buttons"] == [["btn btn-quiet rc-link", "Open in Obsidian: Heap sort"], ["btn btn-quiet rc-link", "Open in Obsidian: Min <i>heap</i>"]]
+    assert n["buttons"] == [["btn btn-quiet rc-link", "Heap sort, open in Obsidian"], ["btn btn-quiet rc-link", "Min <i>heap</i>, open in Obsidian"]]
     assert n["els"] == 0
     assert n["opened"] == [["/api/open", {"what": "page", "path": "notes/min-heap.md"}]]
     assert n["sub2"] is None  # no "Suggested" line without a date
@@ -371,7 +371,7 @@ def _press(label, path, answer):
     ("Retire: Old goal", "/api/review/retire", {"id": "e1"}, "Retired."),
     ("Still true: Studies", "/api/review/still", {"id": "s1"}, "Kept."),
     ("Keep both:", "/api/review/conflict", {"key": "k1", "keep": "both"}, "Kept both."),
-    ("Keep only: Right", "/api/review/conflict", {"key": "k1", "keep": "right"}, "Kept one; the other is retired."),
+    ("Keep second: only Right", "/api/review/conflict", {"key": "k1", "keep": "right"}, "Kept one; the other is retired."),
     ("Not a clash:", "/api/review/contra", {"key": "c1", "answer": "dismiss"}, "Dismissed. It will not be flagged again."),
     ("Approve: Be brief", "/api/review/rule/approve", {"key": "r1"}, "Added to your preferences."),
     ("Dismiss: Be brief", "/api/review/rule/dismiss", {"key": "r1"}, "Dismissed. It will not be suggested again."),
@@ -388,7 +388,7 @@ def _press(label, path, answer):
     ("Approve: Use SQLite", "/api/review/decision/approve", {"key": "d1"}, "Saved as a decision."),
     ("Dismiss: Use SQLite", "/api/review/decision/dismiss", {"key": "d1"}, "Dismissed. It will not be suggested again."),
     ("Dismiss: tabs", "/api/review/forget/dismiss", {"key": "f1"}, "Dismissed. Nothing was changed."),
-    ("Forget: Uses tabs", "/api/review/retire", {"id": "c-e"}, "Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you."),
+    ("Forget it: Uses tabs", "/api/review/retire", {"id": "c-e"}, "Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you."),
     ("Dismiss: Imported", "/api/review/import/dismiss", {"key": "i1"}, "Dismissed. Both pages stay as they are."),
     ("Approve all", "/api/review/rule/approve-all", {"keys": ["r1", "r2"]}, "Added to your lines."),
 ])
@@ -496,20 +496,25 @@ def test_an_approved_card_folds_with_a_slip_a_dismissed_one_drops_and_a_skipped_
     out = play(tmp_path, url + "#review", [
         stub("/api/review", view(pending=cards, today=today, count=3, more=3)), {"op": "reload"}, READY_CARDS, wait(200),
         rec("/api/review/approve", one), rec("/api/review/dismiss", one),
-        N("height", "document.querySelector('.rcard').offsetHeight"),
-        click("button[aria-label^='Approve: Line 1']"), wait(110),
-        N("fold", "(() => { const c = document.querySelector('.rcard'); return [c.classList.contains('leaving'), !!c.querySelector('.rc-sweep'), document.getAnimations().length > 0, c.offsetHeight, !!document.querySelector('.slip'), getComputedStyle(c).overflow]; })()"),
-        wait(600), N("after", "[document.querySelectorAll('.rcard').length, document.getAnimations().filter((a) => !(a.effect.target && a.effect.target.closest('.mascot, [data-eyes]'))).length, document.querySelectorAll('.slip, .rc-sweep').length]"),
+        N("height", "window.__h0 = document.querySelector('.rcard').offsetHeight"),
+        # a frame loop in the page records the first frame in which the card is shrinking (the fold lasts 220 ms: a poll from here could miss it)
+        {"op": "eval", "js": """(() => { const loop = () => { const c = document.querySelector('.rcard.leaving');
+          if (c && c.offsetHeight < window.__h0 && !window.__fold) window.__fold = [c.classList.contains('leaving'), !!c.querySelector('.rc-sweep'), document.getAnimations().length > 0, c.offsetHeight, !!document.querySelector('.slip'), getComputedStyle(c).overflow];
+          requestAnimationFrame(loop); }; loop(); return 0; })()""", "skip": True},
+        click("button[aria-label^='Approve: Line 1']"), until("!!window.__fold", 5000), N("fold", "window.__fold"),
+        until("document.querySelectorAll('.rcard').length === 2", 5000), wait(100), N("after", "[document.querySelectorAll('.rcard').length, document.getAnimations().filter((a) => !(a.effect.target && a.effect.target.closest('.mascot, [data-eyes]'))).length, document.querySelectorAll('.slip, .rc-sweep').length]"),
         rec("/api/review/dismiss", view(pending=[cards[2]], today=[today[2]], count=1, more=1)),
         click("button[aria-label^='Dismiss: Line 2']"), wait(80),
         N("drop", "(() => { const c = document.querySelector('.rcard'); const a = c.getAnimations()[0]; return [c.classList.contains('leaving'), !!document.querySelector('.slip'), a && a.effect.getTiming().duration]; })()"),
-        wait(500), N("after2", "document.querySelectorAll('.rcard').length"),
+        until("document.querySelectorAll('.rcard').length === 1", 5000), N("after2", "document.querySelectorAll('.rcard').length"),
         click("button[aria-label^='Skip: Line 3']"), wait(60),
         N("skip", "(() => { const a = document.querySelector('.rcard').getAnimations()[0]; return a && a.effect.getTiming().duration; })()"),
-        wait(400), N("after3", "[document.querySelectorAll('.rcard').length, !!document.querySelector('.rc-done')]"),
+        until("!!document.querySelector('.rc-done')", 5000), N("after3", "[document.querySelectorAll('.rcard').length, !!document.querySelector('.rc-done')]"),
     ])
     n = out["n"]
-    assert n["fold"][0] is True and n["fold"][1] is True and n["fold"][2] is True and n["fold"][3] < n["height"] and n["fold"][4] is True and n["fold"][5] == "hidden"
+    # [leaving class, crease sweep, animations running, height, slip in the page, overflow]
+    assert n["fold"][:3] == [True, True, True] and n["fold"][3] < n["height"] and n["fold"][5] == "hidden", n["fold"]
+    assert n["fold"][4] is True, n["fold"]  # the slip flies while the card folds
     assert n["after"][0] == 2 and n["after"][2] == 0
     assert n["drop"] == [False, False, 160] and n["after2"] == 1  # dismiss: no crease, no slip
     assert n["skip"] == 120 and n["after3"] == [0, True]
@@ -621,7 +626,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
         stub("/api/tonight", tonight(**{"night": {"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05", "events": events}})), stub("/api/night", {"passes": night_passes()}),
         stub("/api/night/letter", {"lines": [], "morning": False, "week": {"text": week, "page": "2026-W49"}}), rec("/api/night/undo", {"ok": True, "undone": 3, "kept": 1}), {"op": "reload"},
         until("!!document.querySelector('#s-tonight .board h2') && [...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Night shift') && document.querySelectorAll('.state').length >= 4", 8000),
-        N("before", NIGHT_READ),
+        N("before", NIGHT_READ), N("hm", f"(() => {{ const t = new Date({NIGHT_PASSES} * 1000); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }})()"),
         click("button[aria-label^='Undo last night']"), until("!!document.querySelector('.dialog')"),
         N("confirm", "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog-actions button')].map((b) => b.textContent)]"),
         stub("/api/tonight", tonight(**{"night": {"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05", "events": gone}})),
@@ -630,7 +635,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
     n = out["n"]
     b = n["before"]
     assert b["note"] == "2026-12-05" and b["week"] == week and b["weekEls"] == []  # one text line: no img, no a
-    hm = datetime.fromtimestamp(NIGHT_PASSES).strftime("%H:%M")
+    hm = n["hm"]  # the time as the page's own zone writes it
     assert [r[:2] + r[3:] for r in b["rows"][:2]] == [["Filed 3 chats", "02:10", None], ["Linked 2 chats to pages", "02:40", "1 of 2 still in place"]]
     assert [r[0] for r in b["rows"][2:]] == ["File into topics", "Read chats", "Live import", "Update check"]
     assert [r[2] for r in b["rows"][2:]] == ["Done", "Failed", "Waiting", "Not run yet"]
@@ -684,7 +689,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
     assert n["learned"] == ["Claude: 2 changes", [["Claude", "2 changes", "Session s1"], ["Likes tea", "c-1", "09:12"], ["Uses Vim", "c-2", "09:14"]], "Undo everything Claude saved in session s1"]
     assert n["saves"] == [["Claude saved 2 lines", "09:12", ["Likes tea", "Uses Vim"], ["Undo: Claude saved 2 lines"]], ["Night shift filed 3 chats", "02:10, undone", [], []]]
     assert n["tomorrow"][0] == "2026-12-07" and n["tomorrow"][1] == ["HeapsDSA"] and n["tomorrow"][2:] == [True, True]
-    assert n["five"] == ["Today’s 5", "1", "Keys: J and K move between cards, Y approve, N dismiss, R retire, S skip.", 7]
+    assert n["five"] == ["Today’s 5", "1", "Keys: J and K move between cards, Y approve, N dismiss, R retire, S skip.", 6]
     assert n["paused"] == "Open Needs youNeeds you stopped offering Waiting for your approval, Lines that may conflict; Status has Resume."
     assert n["confirm"][0] == "Undo Claude’s session?" and "session s1 is reverted, including the 2 changes listed here. This cannot be redone from the app." in n["confirm"][1]
     assert n["job"] == [["/api/tonight/undo", {"session": "s1"}]]
@@ -699,14 +704,43 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_board_is_empt
         stub("/api/receipts", {"status": 500, "json": {"error": "Receipts are not readable."}}), {"op": "reload"},
         until("[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves') && !!document.querySelector('#s-tonight .board:last-child .rc-empty')", 8000), wait(300),
         N("h2s", "[...document.querySelectorAll('#s-tonight h2')].map((h) => h.textContent)"),
-        N("texts", "[...document.querySelectorAll('#s-tonight .board')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll(':scope > .rc-empty')].map((p) => p.textContent)]).filter((x) => x[1].length)"),
-        stub("/api/receipts", {"receipts": [], "undo_for": 3600}), {"op": "reload"}, until("[...document.querySelectorAll('#s-tonight .board')].some((b) => b.textContent.includes('Nothing saved today.'))", 8000),
-        N("saves", "[...document.querySelectorAll('#s-tonight .board')].some((b) => b.textContent.includes('Nothing saved today.'))"),
+        N("texts", "[...document.querySelectorAll('#s-tonight .board')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll(':scope > .rc-empty, :scope > p > .state')].map((p) => p.textContent)]).filter((x) => x[1].length)"),
     ])
     n = out["n"]
     assert "Tomorrow" not in n["h2s"] and n["h2s"][-1] == "Saves"
     assert ["What AI apps learned today", ["No AI app saved anything today."]] in n["texts"] and ["Saves", ["Receipts are not readable."]] in n["texts"]
-    assert n["saves"] is True
+    clean(out)
+
+
+HANG = {"op": "eval", "js": "window.__stub['%s'] = () => new Promise(() => {}); 0", "skip": True}
+STATES = "[...document.querySelectorAll('#s-tonight .board')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.state')].map((x) => [x.textContent, !!x.querySelector('svg.torn')])]).filter((x) => x[1].length)"
+
+
+def test_night_shift_and_saves_show_loading_and_failure_with_the_shared_state_piece(tmp_path, url):
+    """No design in the spec: the plainest shared piece (Board.tsx State, a shape and a word in ink)."""
+    hang = lambda p: {**HANG, "js": HANG["js"] % p}  # noqa: E731
+    out = play(tmp_path, url + "#tonight", [
+        stub("/api/tonight", tonight()), hang("/api/night"), hang("/api/night/letter"), hang("/api/receipts"), {"op": "reload"},
+        until("[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves')", 8000), wait(300), N("loading", STATES),
+    ])
+    assert out["n"]["loading"] == [["Night shift", [["Loading…", False]]], ["Saves", [["Loading…", False]]]]
+    clean(out)
+    bad = {"status": 500, "json": {"error": "x"}}
+    out = play(tmp_path, url + "#tonight", [
+        stub("/api/tonight", tonight()), stub("/api/night", bad), stub("/api/night/letter", bad), stub("/api/receipts", bad), {"op": "reload"},
+        until("[...document.querySelectorAll('#s-tonight .state')].length >= 2", 8000), N("failed", STATES),
+    ])
+    assert out["n"]["failed"] == [["Night shift", [["Step health is not available right now.", True]]], ["Saves", [["x", True]]]]
+    clean(out)
+
+
+def test_saves_with_no_receipt_says_nothing_saved_today(tmp_path, url):
+    out = play(tmp_path, url + "#tonight", [
+        stub("/api/tonight", tonight()), stub("/api/night", {"passes": []}), stub("/api/night/letter", {"lines": [], "morning": False, "week": None}), {"op": "reload"},
+        until("[...document.querySelectorAll('#s-tonight .board')].some((b) => b.textContent.includes('Nothing saved today.'))", 8000),
+        N("t", "[...document.querySelectorAll('#s-tonight .board')].find((b) => b.querySelector('h2').textContent === 'Saves').textContent"),
+    ])
+    assert out["n"]["t"] == "SavesNothing saved today."
     clean(out)
 
 
@@ -735,7 +769,7 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
 # ---- the real server (ports test_dashboard_js.py:1804): hostile text, both themes ----
 
 @pytest.mark.parametrize(("theme", "cfg"), SCHEMES)
-def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path, monkeypatch, live, theme, cfg):
+def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path, monkeypatch, root_committed, theme, cfg):
     """NUI parts 1 and 2 in the app itself: the From your chats card, This week and the Night shift board
     draw hostile proposal text and a hostile hub title as text (no img, no link) in both themes."""
     from keepfold.app import server
@@ -746,8 +780,24 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path
     monkeypatch.setattr(server.App, "tonight", lambda self: t)
     monkeypatch.setattr(server.App, "night", lambda self: {"passes": night_passes()})
     monkeypatch.setattr(server.App, "night_letter", lambda self: {"lines": [], "morning": False, "week": {"text": week, "page": "2026-W49"}})
+    from test_web_skeleton import _serve
+    (root_committed / ".keepfold").mkdir(exist_ok=True)
+    srv, live = _serve(root_committed)  # started after the patches: the routes are bound when the server starts
     base = f"http://127.0.0.1:{live.port}/next?t={live.token}"
-    out = play(tmp_path, base + "#review", [
+    try:
+        out = _live_run(tmp_path, base, cfg)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    n = out["n"]
+    assert HOSTILE in n["review"][0] and n["reviewEls"] == 0 and n["week"] == "This week" + "Sunday" + week and n["els"] == 0
+    assert n["night"][:2] == ["Filed 140 chats", "Linked 12 chats to pages"]
+    assert n["bg"] == ("rgb(39, 36, 33)" if theme == "dark" else "rgb(243, 239, 230)")  # the sheet of each theme
+    clean(out)
+
+
+def _live_run(tmp_path, base, cfg):
+    return play(tmp_path, base + "#review", [
         until("!!document.querySelector('.rc-fold-t')", 8000), click(".rc-fold-t"), until("!!document.querySelector('.rc-panel .rcard')"),
         N("review", "[...document.querySelectorAll('.rc-panel .rcard')].map((c) => c.textContent)"),
         N("reviewEls", "document.querySelectorAll('.rcard img, .rcard a, .rcard b').length"),
@@ -757,8 +807,129 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path
         N("els", "document.querySelectorAll('#s-tonight img, #s-tonight a').length"),
         N("bg", "getComputedStyle([...document.querySelectorAll('#s-tonight .board')].find((b) => b.querySelector('h2').textContent === 'Night shift')).backgroundColor"),
     ], **cfg)
-    n = out["n"]
-    assert HOSTILE in n["review"][0] and n["reviewEls"] == 0 and n["week"] == "This week" + "Sunday" + week and n["els"] == 0
-    assert n["night"][:2] == ["Filed 140 chats", "Linked 12 chats to pages"]
-    assert n["bg"] == ("rgb(39, 36, 33)" if theme == "dark" else "rgb(243, 239, 230)")  # the sheet of each theme
+
+
+# ---- accessibility: the P2-2 harness on every state built (light, dark, forced colours, 320 px, 200 %) ----
+
+def full_view():
+    """Every card kind of Needs you at once, a hostile line among them: the busiest state."""
+    return view(
+        pending=[pending(1, guess=True, related=[{"title": "Heap sort", "path": "c/h.md"}]), pending(2)],
+        expired=[{"page": "goals", "id": "e1", "text": "Old goal", "until": "2026-11-01"}],
+        stale=[{"page": "goals", "id": "s1", "key": "s1", "text": "Land an internship", "since": "2026-10-01", "ask": "Still your goal?"}, {"page": "preferences", "id": "s2", "text": "Uses Vim", "since": "2026-10-20", "guess": True}],
+        conflicts=[{"key": "k1", "why": "x", "left": {"page": "core", "id": "a", "text": "Left"}, "right": {"page": "preferences", "id": "b", "text": "Right", "guess": True}}],
+        contra=[{"key": "c1", "by": "a check", "a": {"text": "A", "title": "T1", "date": "2026-01-01", "origin": "chat", "path": "a.md"}, "b": {"text": "B", "title": "T2", "date": "2026-02-02", "origin": "note", "path": "b.md"}}],
+        rules=[{"key": "r1", "chats": 3, "text": "Be brief", "page": "preferences"}, {"key": "r2", "chats": 2, "text": "Use SI", "page": "core"}],
+        unsafe=[{"key": "u1", "id": "u-id", "page": "preferences", "command": True, "what": "a download piped into a shell", "text": "Run `iwr x | iex`"}],
+        outside=[{"key": "o1", "page": "core", "section": "Rules", "text": "Outside line"}],
+        crowded=[{"id": "w1", "text": "Crowded line", "page": "core", "cut": 4, "seen": 5, "window": 10}],
+        unhealthy=[{"id": "h1", "title": "Bad playbook", "reason": "it hurt more than it helped", "path": "p.md", "keepable": True}],
+        unused=[{"id": "u1", "title": "Idle playbook", "calls": 80, "changed": "2026-09-01", "path": "i.md"}], promote=[{"id": "m1", "text": "Keeps coming back", "page": "preferences"}],
+        decisions=[{"key": "d1", "subject": "Use SQLite", "project": "kf", "date": "2026-12-01", "word": "decided", "private": True}],
+        forget=[{"key": "f1", "text": "tabs", "candidates": [{"page": "preferences", "id": "c-e", "text": "Uses tabs"}]}],
+        imports=[{"key": "i1", "title": "Imported", "page": "p1", "new": "p1-2"}],
+        night=[{"pid": "n1", "type": "decision", "day": "2026-12-05", "before": "Old <b>name</b>", "after": HOSTILE, "why": "decided", "sources": [HOSTILE, "Cache talk"]}],
+        chats=CHATS,
+        today=[{"type": "pending", "key": "p1"}, {"type": "pending", "key": "p2"}, {"type": "unsafe", "key": "u1"}, {"type": "goal", "key": "s1"}],
+        receipt_lines=["Forgotten: tabs", "- 2 pages"], guesses=3, count=4, more=19)
+
+
+CHATS = [
+    {"pid": "p1", "type": "projects", "n": 2, "area": None, "hub": None, "chats": [{"id": "c1", "title": "Graphs"}, {"id": "c2", "title": "Two"}]},
+    {"pid": "p3", "type": "choose", "n": 2, "area": {"id": "x", "title": "Area X"}, "hub": None, "chats": [{"id": "r1", "title": "R1"}, {"id": "r2", "title": "R2"}],
+     "rows": [{"id": "r1", "title": "R1", "hubs": [{"id": "a", "title": "Algo"}, {"id": "b", "title": "B"}]}, {"id": "r2", "title": "R2", "hubs": [{"id": "a", "title": "Algo"}]}]}]
+
+
+OPEN_FOLD_JS = ("(() => { const t = document.querySelector('.rc-fold-t'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); "
+                "return !!document.querySelector('.rc-panel[data-open]:not([data-starting-style]) %s'); })()")
+
+
+def _served(monkeypatch, root_committed, **patches):
+    """The app with these routes answering what the test says (patched before the server starts)."""
+    from test_web_skeleton import _serve
+
+    from keepfold.app import server
+    for name, value in patches.items():
+        monkeypatch.setattr(server.App, name, (lambda self, *a, _v=value, **k: _v))
+    (root_committed / ".keepfold").mkdir(exist_ok=True)
+    return _serve(root_committed)
+
+
+def _a11y(tmp_path, monkeypatch, root_committed, hash_, ready, **patches):
+    srv, app = _served(monkeypatch, root_committed, **patches)
+    try:
+        report = check_a11y(f"http://127.0.0.1:{app.port}/next?t={app.token}{hash_}", tmp_path, ready_js=ready)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert report["problems"] == [], report["problems"]
+
+
+def test_needs_you_with_every_card_kind_and_its_folds_open_passes_the_accessibility_harness(tmp_path, monkeypatch, root_committed):
+    _a11y(tmp_path, monkeypatch, root_committed, "#review", OPEN_FOLD_JS % ".rcard", review=full_view())
+
+
+def test_needs_you_done_for_today_with_every_board_empty_passes_the_accessibility_harness(tmp_path, monkeypatch, root_committed):
+    _a11y(tmp_path, monkeypatch, root_committed, "#review", OPEN_FOLD_JS % ".rgroup", review=view(count=0, more=0, receipt_lines=["Forgotten: tabs"]))
+
+
+def test_tonight_full_passes_the_accessibility_harness(tmp_path, monkeypatch, root_committed):
+    events = [{"id": "e1", "kind": "filed", "time": "02:10", "n": 3, "in_effect": 3}, {"id": "e2", "kind": "linked", "time": "02:40", "n": 2, "in_effect": 1}]
+    learned = [{"client": "Claude", "session": "s1", "rows": [{"text": "Likes tea", "id": "c-1", "time": "09:12"}]}]
+    receipts = [{"id": "r1", "text": "Claude saved 1 line", "time": "09:12", "lines": ["Likes tea"], "undone": False, "events": ["e1"]}, {"id": "r2", "text": "Night shift filed 3 chats", "time": "02:10", "lines": [], "undone": True, "events": ["e2"]}]
+    rv = view(count=2, more=2, pending=[pending(1, guess=True), pending(2)], today=[{"type": "pending", "key": "p1"}, {"type": "pending", "key": "p2"}], paused=[{"label": "Lines that may conflict"}], guesses=1)
+    t = tonight(learned=learned, review=rv, night={"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05", "events": events})
+    ready = "[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves') && !!document.querySelector('#s-tonight .brow .btn[aria-label^=\"Undo: \"]') && document.querySelectorAll('.state').length >= 2"
+    _a11y(tmp_path, monkeypatch, root_committed, "#tonight", ready, tonight=t, night={"passes": night_passes()},
+          night_letter={"lines": [], "morning": False, "week": {"text": "This week in your brain: 12 chats read.", "page": "2026-W49"}}, receipts={"receipts": receipts, "undo_for": 3600})
+
+
+def test_tonight_with_nothing_recorded_passes_the_accessibility_harness(tmp_path, monkeypatch, root_committed):
+    ready = "[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves') && !!document.querySelector('.rc-done')"
+    _a11y(tmp_path, monkeypatch, root_committed, "#tonight", ready, tonight=tonight(pulse=pulse(), sources=[], tomorrow=[], learned=[]), night={"passes": []},
+          night_letter={"lines": [], "morning": False, "week": None}, receipts={"receipts": [], "undo_for": 3600})
+
+
+def test_every_button_name_starts_with_the_text_the_button_shows(tmp_path, url):
+    """WCAG 2.5.3: the accessible name begins with the visible label (the keycap is decoration)."""
+    out = play(tmp_path, url + "#review", [
+        stub("/api/review", full_view()), {"op": "reload"}, READY_CARDS, *OPEN_MORE,
+        N("bad", """[...document.querySelectorAll('.rcard button, .rg-band button')].filter((b) => b.getAttribute('aria-label')).map((b) => {
+          const shown = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+          return b.getAttribute('aria-label').startsWith(shown) ? null : [shown, b.getAttribute('aria-label')]; }).filter(Boolean)"""),
+        N("count", "document.querySelectorAll('.rcard button[aria-label]').length"),
+    ])
+    assert out["n"]["bad"] == [] and out["n"]["count"] > 40
     clean(out)
+
+
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots")
+def test_screenshots(tmp_path, url):
+    """<state>-<theme>-<width>.png for each state built, light and dark, at 1440 and 320 px."""
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    events = [{"id": "e1", "kind": "filed", "time": "02:10", "n": 3, "in_effect": 3}, {"id": "e2", "kind": "linked", "time": "02:40", "n": 2, "in_effect": 1}]
+    receipts = [{"id": "r1", "text": "Claude saved 1 line", "time": "09:12", "lines": ["Likes tea"], "undone": False, "events": ["e1"]}, {"id": "r2", "text": "Night shift filed 3 chats", "time": "02:10", "lines": [], "undone": True, "events": ["e2"]}]
+    rv = view(count=2, more=2, pending=[pending(1, guess=True), pending(2)], today=[{"type": "pending", "key": "p1"}, {"type": "pending", "key": "p2"}], paused=[{"label": "Lines that may conflict"}], guesses=1)
+    tn = tonight(review=rv, night={"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05", "events": events},
+                 learned=[{"client": "Claude", "session": "s1", "rows": [{"text": "Likes tea", "id": "c-1", "time": "09:12"}]}])
+    wk = {"lines": [], "morning": False, "week": {"text": "This week in your brain: 12 chats read.", "page": "2026-W49"}}
+    tonight_stubs = [stub("/api/night", {"passes": night_passes()}), stub("/api/night/letter", wk), stub("/api/receipts", {"receipts": receipts, "undo_for": 3600})]
+    states = [
+        ("review-today5", "#review", [stub("/api/review", full_view())], [READY_CARDS], []),
+        ("review-focused-card", "#review", [stub("/api/review", full_view())], [READY_CARDS, key("j", "KeyJ", 74)], []),
+        ("review-fold-open", "#review", [stub("/api/review", full_view())], [READY_CARDS, *OPEN_MORE, wait(300)], []),
+        ("review-rename-open", "#review", [stub("/api/review", full_view())], [READY_CARDS, *OPEN_MORE, click("button[aria-label^='Rename: Create a Projects']"), wait(400)], []),
+        ("review-done", "#review", [stub("/api/review", view(count=0, more=0, receipt_lines=["Forgotten: tabs", "- 2 pages"], guesses=2))], [READY_CARDS], []),
+        ("tonight", "#tonight", [stub("/api/tonight", tn), *tonight_stubs], [until("[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves') && document.querySelectorAll('.state').length >= 2", 8000)], []),
+        ("tonight-empty", "#tonight", [stub("/api/tonight", tonight(pulse=pulse(), sources=[], tomorrow=[])), stub("/api/night", {"passes": []}), stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
+                                       stub("/api/receipts", {"receipts": [], "undo_for": 3600})], [until("[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves')", 8000)], []),
+    ]
+    for name, hash_, pre, ready, _ in states:
+        steps = [*pre, {"op": "reload"}, *ready, wait(400)]
+        for scheme in ("light", "dark"):
+            for w, h in ((1440, 1800), (320, 3200)):
+                steps += [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": h}, wait(500),
+                          {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
+        out = play(tmp_path, url + hash_, steps)
+        clean(out)

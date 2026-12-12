@@ -101,7 +101,7 @@ function Night({ d }: { d: any }) {
     };
   }, [d.night]);
   const n = d.night || { events: [] };
-  if (!c) return <Board title={n.title || 'Night shift'} note={n.day}><p className="rc-empty pad">Loading…</p></Board>;
+  if (!c) return <Board title={n.title || 'Night shift'} note={n.day}><p className="pad"><State s="off" word="Loading…" /></p></Board>;
   const week = c.letter && c.letter.week;
   const live = n.events.reduce((k: number, e: any) => k + e.in_effect, 0);
   const undo = () => {
@@ -130,7 +130,7 @@ function Night({ d }: { d: any }) {
             <Button aria-label={`Undo last night (${n.day})`} aria-disabled={!live} onClick={undo}>{n.undo || 'Undo last night'}</Button>
           </div>
         )}
-        {c.health && c.health.passes ? c.health.passes.map(passRow) : <p className="rc-empty pad">Step health is not available right now.</p>}
+        {c.health && c.health.passes ? c.health.passes.map(passRow) : <p className="pad"><State s="bad" word="Step health is not available right now." /></p>}
       </Board>
     </>
   );
@@ -174,8 +174,8 @@ function Saves({ dep }: { dep: unknown }) {
     };
   }, [dep]);
   let body: ReactNode;
-  if (s.err) body = <p className="rc-empty pad">{s.err}</p>;
-  else if (!s.rs) body = <p className="rc-empty pad">Loading…</p>;
+  if (s.err) body = <p className="pad"><State s="bad" word={s.err} /></p>;
+  else if (!s.rs) body = <p className="pad"><State s="off" word="Loading…" /></p>;
   else if (!s.rs.length) body = <p className="rc-empty pad">Nothing saved today.</p>;
   else {
     body = s.rs.map((r) => (

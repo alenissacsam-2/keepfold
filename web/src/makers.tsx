@@ -39,8 +39,8 @@ export function makers(cx: Cx) {
   });
   const conflict = (c: X, skip?: string): CardSpec => {
     const both = a('Keep both', `Keep both: ${c.left.text} and ${c.right.text}`, undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'both' }, 'Kept both.'));
-    const left = a('Keep first', `Keep only: ${c.left.text}`, undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'left' }, 'Kept one; the other is retired.'));
-    const right = a('Keep second', `Keep only: ${c.right.text}`, undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'right' }, 'Kept one; the other is retired.'));
+    const left = a('Keep first', `Keep first: only ${c.left.text}`, undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'left' }, 'Kept one; the other is retired.'));
+    const right = a('Keep second', `Keep second: only ${c.right.text}`, undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'right' }, 'Kept one; the other is retired.'));
     // a recorded pair's right line is the newer one: Y takes it; N keeps both (G7's near-duplicates too)
     const pairKeys = c.why === 'opposite' || c.why === 'same' || c.why === 'maybe_opposite';
     return {
@@ -120,7 +120,7 @@ export function makers(cx: Cx) {
     // R10: retiring a //forget card's line sweeps it from every store; the receipt shows above Today's 5
     ...x.candidates.map((c: X): CardSpec => ({
       id: `forgetc:${c.id}`, where: where(c), title: c.text, guess: !!c.guess,
-      acts: [a('Forget it', `Forget: ${c.text}`, 'r', go('retire', '/api/review/retire', { id: c.id }, 'Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'))],
+      acts: [a('Forget it', `Forget it: ${c.text}`, 'r', go('retire', '/api/review/retire', { id: c.id }, 'Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'))],
     })),
   ];
   const imported = (x: X): CardSpec => ({
