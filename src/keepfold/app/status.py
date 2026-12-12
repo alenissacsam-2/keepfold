@@ -109,7 +109,7 @@ def notes(root: Path) -> int:
 def vault(root: Path | None) -> dict:
     if root is None:
         return {"path": None, "ok": False}
-    from keepfold import backup
+    from keepfold import backup, doctor, taint
     from keepfold.vault import VaultError
     ok = (root / ".keepfold").is_dir()
     try:  # D7 §6: the zips live outside the vault, in ~/.keepfold/backups/<vault id>
@@ -122,7 +122,10 @@ def vault(root: Path | None) -> dict:
             "last_index": indexed(root),
             "backups": len(zips),
             "last_backup": when(zips[-1]) if zips else None,
-            "backup_folder": str(where) if where else None}
+            "backup_folder": str(where) if where else None,
+            # G13: the doctor's restore-test row, [PASS|WARN, text], for the Backups row
+            "restore_test": (lambda r: [r[0], r[2]])(
+                doctor.restore_test(taint.config().get("backup")))}
 
 
 def indexed(root: Path) -> str | None:

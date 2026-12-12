@@ -349,6 +349,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/browse/process": self.process, "/api/browse/selftest": self.selftest,
             "/api/browse/scan": self.scan, "/api/browse/import": self.history_import,
             "/api/vault/export": self.export, "/api/vault/backup": self.backup,
+            "/api/backup/verify": self.backup_verify,
             PICTURE: self.brain_picture,
             "/api/home/unlock": self.unlock, "/api/home/lock": self.lock,
             "/api/home/check/answer": self.cold_answer, "/api/home/date": self.home_date,
