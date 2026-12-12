@@ -215,6 +215,9 @@ BUNDLE_URLS = {
     "http://www.w3.org/XML/1998/namespace": "XML namespace, same",
     "https://react.dev/errors/": "the text of React's minified error message, never fetched",
     "https://base-ui.com/production-error": "Base UI's minified error text, never fetched",
+    "https://lmstudio.ai/download": "Local model: the Get LM Studio link, opened by the user",
+    "https://lmstudio.ai/models": "Local model: the Get models link",
+    "https://ollama.com/library": "Local model: the ollama.com/library link",
 }
 
 

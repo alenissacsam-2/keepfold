@@ -1,7 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { useCallback, useEffect, useRef } from 'react';
-import { Announcer, ToastHost } from '../feedback';
+import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { useMedia } from '../hooks';
 import { useStore } from '../store';
 import Header from './Header';
@@ -56,27 +56,29 @@ export default function DashApp() {
 
   return (
     <Tooltip.Provider>
-      <a
-        className="skip"
-        href="#main"
-        onClick={(e) => {
-          e.preventDefault();
-          const h1 = document.querySelector<HTMLElement>(`#view-${cur} h1`);
-          h1?.focus();
-          h1?.scrollIntoView({ block: 'start' });
-        }}
-      >
-        Skip to the section
-      </a>
-      <Tabs.Root value={cur} onValueChange={(v) => show(String(v))} className="dash col">
-        <Header sections={sections} current={cur} />
-        <main id="main">
-          {home && sections.map((s) => <Panel key={s} id={s} current={s === cur} tabs={tabs} />)}
-          <Announcer />
-        </main>
-      </Tabs.Root>
-      <Palette sections={sections} />
-      <ToastHost />
+      <ToastProvider>
+        <a
+          className="skip"
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault();
+            const h1 = document.querySelector<HTMLElement>(`#view-${cur} h1`);
+            h1?.focus();
+            h1?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          Skip to the section
+        </a>
+        <Tabs.Root value={cur} onValueChange={(v) => show(String(v))} className="dash col">
+          <Header sections={sections} current={cur} />
+          <main id="main">
+            {home && sections.map((s) => <Panel key={s} id={s} current={s === cur} tabs={tabs} />)}
+            <Announcer />
+          </main>
+        </Tabs.Root>
+        <Palette sections={sections} />
+        <ToastHost />
+      </ToastProvider>
     </Tooltip.Provider>
   );
 }
