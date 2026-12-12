@@ -10,6 +10,7 @@ import { egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded } from './api';
 import { app } from './state';
 import EgressDialog from './EgressDialog';
+import WelcomeDialog from './setup/welcome';
 import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
 import { useMedia } from './hooks';
@@ -92,6 +93,7 @@ export default function App() {
         <ToastHost />
         <ConfirmHost />
         <EgressDialog />
+        <WelcomeDialog />
       </ToastProvider>
     </Tooltip.Provider>
   );
