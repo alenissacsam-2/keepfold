@@ -117,7 +117,6 @@ FILL = 0.8  # sites stay inside this share of their pool's extent
 FIT = 0.9  # a lobe's layout fills this share of its region's spread
 FILL_OT = 0.7  # then goes this share of the way to filling its region evenly
 RING_Y, RING_R, RING_W = -0.62, 0.75, 0.07  # the unsorted chats' band: height, radius, thickness
-KNN_TILE = 4096  # columns of a nearest-row search at a time
 KNN, NEG, EPOCHS = 6, 5, 100  # in-lobe relaxation: attracting neighbours, repelling samples
 N_NEAR, N_TRACTS, N_BEACONS, N_SIMILAR = 8, 150, 3, 5
 SIMILAR_Q = 0.6  # similar fibres: mutual N_SIMILAR nearest, at least this quantile of their cosines
@@ -484,6 +483,15 @@ def _spots(q: np.ndarray, gq, x: np.ndarray, k: int = APART_SPOTS) -> np.ndarray
     from the cells within 1, then 2, then 4 cell sides of a row while some of the `k` may lie
     farther, and then from all of `q`."""
     out = np.empty((len(x), k), np.int64)
+    if len(q) > k and len(x) * (25 + 0.02 * len(q)) < 1000:  # a few rows: every sample for each
+        qc = np.ascontiguousarray(q.T)  # (the grid below costs 0.4 ms to walk; the sums are
+        for t in range(len(x)):  # `.sum(1)`'s, in its order)
+            d2 = (qc[0] - x[t, 0]) ** 2
+            d2 += (qc[1] - x[t, 1]) ** 2
+            d2 += (qc[2] - x[t, 2]) ** 2
+            cut = np.flatnonzero(d2 <= np.partition(d2, k - 1)[k - 1])
+            out[t] = cut[np.argsort(d2[cut], kind="stable")][:k]
+        return out
     todo = np.arange(len(x))
     for reach in (1, 2, 4, 0):
         if not len(todo):
@@ -894,7 +902,6 @@ def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=
     runs out of time keeps its finished blocks in `part` and returns None; given the same
     `part` again it goes on from there."""
     nrows = len(x) if rows is None else len(rows)
-    tile = max(KNN_TILE, k + 1)
     idx, sim, at = ((part["idx"], part["sim"], part["at"]) if part else
                     (np.zeros((nrows, k), np.int64), np.zeros((nrows, k), np.float32), 0))
     for s in range(at, nrows, block):
@@ -906,27 +913,10 @@ def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=
         m = (x[s:s + block] if rows is None else x[r]) @ x.T
         q = np.arange(len(r))
         m[q, r] = -np.inf
-        bi, bs = idx[s:s + len(r)], sim[s:s + len(r)]
-        for t in range(k):  # the first tile: k argmax passes
-            j = m[:, :tile].argmax(1)
-            bi[q, t], bs[q, t] = j, m[q, j]
+        for t in range(k):
+            j = m.argmax(1)
+            idx[s + q, t], sim[s + q, t] = j, m[q, j]
             m[q, j] = -np.inf
-        for c in range(tile, len(x), tile):
-            # a later tile: only what beats a row's k-th best so far, merged in. Its columns
-            # come after every one seen, so an equal dot product never displaces one
-            a, b = np.nonzero(m[:, c:c + tile] > bs[:, -1:])
-            if not len(a):
-                continue
-            v, tr = m[a, b + c], np.unique(a)
-            ra = np.concatenate([a, np.repeat(tr, k)])
-            ia = np.concatenate([b + c, bi[tr].ravel()])
-            va = np.concatenate([v, bs[tr].ravel()])
-            w = np.lexsort((ia, -va, ra))
-            ra, ia, va = ra[w], ia[w], va[w]
-            first = np.flatnonzero(np.r_[True, ra[1:] != ra[:-1]])
-            rank = np.arange(len(ra)) - np.repeat(first, np.diff(np.r_[first, len(ra)]))
-            keep = rank < k
-            bi[ra[keep], rank[keep]], bs[ra[keep], rank[keep]] = ia[keep], va[keep]
     return idx, sim
 
 
