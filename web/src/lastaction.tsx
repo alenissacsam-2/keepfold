@@ -1,6 +1,7 @@
 import { Board } from './Board';
 import Button from './Button';
 import { job } from './actions';
+import CopyButton from './CopyButton';
 import ExtLink from './ExtLink';
 import SettingsRow from './SettingsRow';
 import { onJobEnd, type Job } from './job';
@@ -27,7 +28,11 @@ export function LastAction({ section }: { section: string }) {
   const r = (o.j.result || {}) as any;
   return (
     <Board title={`Last action: ${o.title}`} note={o.error ? 'failed' : 'finished'}>
-      {o.j.error && <SettingsRow label="Failed" detail={o.j.error} />}
+      {o.j.error && <SettingsRow label="Failed" detail={o.j.error.split('\n').map((t, i) => <span key={i} className="block">{t}</span>)} />}
+      {r.text && !o.j.error && !Array.isArray(r.lines) && <p className="pad">{r.text}</p>}
+      {r.command && (
+        <div className="cmd inset"><code>{r.command}</code><CopyButton text={() => r.command} fail="Copy failed; select the command and copy it." /></div>
+      )}
       {r.cancelled && <SettingsRow label="Cancelled" detail="Stopped before it finished; run it again any time." />}
       {r.admin && (
         <SettingsRow

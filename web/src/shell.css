@@ -305,3 +305,18 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
   .select-item[data-highlighted] { background: Highlight; color: HighlightText; }
   .cb { border-color: CanvasText; }
 }
+
+/* ---- Dashboard and notes folder ---- */
+.path { color: var(--color-ink); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.srow-sub { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
+.field { padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); transform-origin: top; }
+.field label { display: block; margin-bottom: 8px; font-weight: 500; }
+.field .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field input[type="text"] {
+  flex: 1 1 24ch; min-width: 0; box-sizing: border-box; min-height: 40px; padding: 0 12px; font: inherit; color: var(--color-ink);
+  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
+}
+.field .help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
+@keyframes unfold { from { opacity: 0; transform: scaleY(0.6); } to { opacity: 1; transform: none; } }
+.unfold { animation: unfold var(--duration-unfold) var(--ease-fold); }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }

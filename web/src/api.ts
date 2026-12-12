@@ -56,3 +56,11 @@ export async function api<R = any>(path: string, body?: unknown): Promise<R> {
   if (!r.ok) throw new Error(data.error || `The app answered ${r.status}.`);
   return data as R;
 }
+
+/** A raw GET with the key header (the snapshot download): the blob and the file name the app gave. */
+export async function download(path: string): Promise<{ blob: Blob; name: string | null }> {
+  const r = await fetch(path, { headers: { 'X-Keepfold-Token': T } });
+  if (!r.ok) throw new Error(`The app answered ${r.status}.`);
+  const m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+  return { blob: await r.blob(), name: m ? m[1] : null };
+}
