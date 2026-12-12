@@ -8,7 +8,9 @@ import { build } from 'vite';
 const committed = fileURLToPath(new URL('../../src/keepfold/assets/web/', import.meta.url));
 const scratch = fileURLToPath(new URL('../node_modules/.kf-check/', import.meta.url));
 try {
+  // the app, then the dashboard into the same folder (`vite build` then `vite build --mode dash`)
   await build({ logLevel: 'warn', build: { outDir: scratch, emptyOutDir: true } });
+  await build({ logLevel: 'warn', mode: 'dash', build: { outDir: scratch, emptyOutDir: false } });
   // recursive: the fonts/ folder counts; names are relative with / separators
   const names = (d) => readdirSync(d, { recursive: true }).map((n) => n.replaceAll('\\', '/')).filter((n) => statSync(join(d, n)).isFile()).sort();
   const a = names(committed), b = names(scratch);

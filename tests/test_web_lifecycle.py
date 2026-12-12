@@ -8,6 +8,7 @@ test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,12 @@ SLOW = "() => new Promise((r) => setTimeout(() => r({marker: '%s'}), %d))"
 MARKER = "((document.querySelector('#st-marker') || {}).textContent || null)"
 BODY = "(() => { const b = document.querySelector('.body'); return b && [b.getAttribute('aria-busy'), b.dataset.state, getComputedStyle(b).opacity, b.querySelectorAll('.ph').length]; })()"
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/p2shell-shots"))
+
+
+def _sections_with_a_screen() -> set[str]:
+    """The keys of SCREENS in web/src/screens.ts: those sections are drawn by their own screen."""
+    m = re.search(r"SCREENS: Partial<[^=]*= \{(.*?)\};", (Path(__file__).resolve().parents[1] / "web" / "src" / "screens.ts").read_text(encoding="utf-8"), re.S)
+    return set(re.findall(r"^\s*(\w+):", m[1], re.M))
 
 
 def stub_route(path: str, js: str) -> dict:
@@ -93,7 +100,7 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_every_section_without_a_screen_is_one_sheet_linking_to_the_current_app(tmp_path, url):
-    sections = [s for s in _web_sections() if s != "status"]  # W3b: Status has its screen (test_web_status.py); each wave takes its section out
+    sections = [s for s in _web_sections() if s not in _sections_with_a_screen()]
     script = """(async () => { const out = [];
       for (const s of __SECTIONS__) { location.hash = '#' + s; await new Promise((r) => setTimeout(r, 200));
         const sheets = document.querySelectorAll('main .sheet'); const a = document.querySelector('main .sheet a');

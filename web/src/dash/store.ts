@@ -1,0 +1,142 @@
+import { flash } from '../eyes';
+import { toast } from '../feedback';
+import { createStore } from '../store';
+import { ApiError, dapi } from './api';
+import { BLOB, LIVE } from './mode';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type Page = { id: string; title: string; kind: string; cluster?: string | null; summary?: string | null; body?: string; tags?: string[]; props?: Record<string, any>; [k: string]: any };
+export type Home = {
+  v?: unknown; as_of?: string; day?: string; owner?: { name?: string }; edition?: string; studies?: boolean;
+  pages: Page[]; clusters?: { id: string; title: string }[]; help?: { commands_md?: string; glossary_md?: string };
+  [k: string]: any;
+};
+export type Update = { version: string; mode: string };
+type Delta = { v?: unknown; full?: boolean; relock?: boolean; sections?: Record<string, any>; pages?: any; /* a delta: { upsert, removed, order } */ brain?: { blob: any } };
+
+// The live data store: plain TS outside React; components read it with useSyncExternalStore
+// (useStore). `home` is replaced, never mutated, by a delta, and nothing keys a component on it, so
+// a delta re-renders in place: scroll and focus stay where they are.
+export const dash = createStore({
+  home: null as Home | null,
+  stale: null as null | 'down' | 'key', // the header chip: the app is not answering, or refuses this page's key
+  priv: false, // the Private switch (live): private items show
+  switching: false,
+  update: null as Update | null,
+  reader: null as string | null, // the page the reader shows (D1 draws it; D0 only keeps the id)
+});
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const failed = (e: unknown) => dash.set({ stale: e instanceof ApiError && e.key ? 'key' : 'down' });
+export const KEY_TEXT = 'This page’s key expired. Open Keepfold from the tray or Start menu.';
+
+let V: unknown;
+let privGen = 0; // bumped on every lock switch: an answer that raced one is dropped
+let pollTimer = 0;
+let polling = false;
+
+function merge(cur: Home, d: Delta): Home {
+  if (d.full) {
+    const { full: _f, relock: _r, ...rest } = d as any;
+    return rest as Home;
+  }
+  const next: Home = { ...cur, ...d.sections };
+  if (d.pages) {
+    const by = new Map(cur.pages.map((p) => [p.id, p]));
+    for (const p of d.pages.upsert as Page[]) by.set(p.id, p);
+    for (const id of d.pages.removed as string[]) by.delete(id);
+    next.pages = (d.pages.order as string[]).map((id) => by.get(id)).filter((p): p is Page => !!p);
+  }
+  if (d.brain) next.brain = d.brain.blob;
+  return next;
+}
+
+/** The whole home or a delta, applied in place; the eyes wake. */
+export function applyDelta(d: Delta) {
+  const cur = dash.get().home;
+  if (!cur) return;
+  V = d.v;
+  dash.set({ home: merge(cur, d) });
+  flash('wake', 700);
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  if (polling || document.hidden) return; // hidden: no timer; showing the tab polls at once
+  polling = true;
+  let d: Delta | null = null;
+  const gen = privGen;
+  try {
+    const ver = await dapi('/api/home/version');
+    // the switch relocked (10 minutes, a minimise): the public home whole, no private item kept
+    if (dash.get().priv && !ver.private) d = { ...(await dapi('/api/home')), full: true, relock: true };
+    else if (ver.v !== V) d = await dapi('/api/home/delta?since=' + encodeURIComponent(String(V)) + (dash.get().priv ? '&private=1' : ''));
+    dash.set({ update: ver.update || null, stale: null });
+  } catch (e) {
+    failed(e);
+  }
+  polling = false;
+  pollTimer = window.setTimeout(poll, 3000);
+  if (!d || gen !== privGen || dash.get().switching) return; // the switch moved meanwhile: its own load wins
+  if (d.relock && dash.get().priv) {
+    privGen++;
+    dash.set({ priv: false });
+  }
+  if (d.full || d.v !== V) applyDelta(d);
+}
+
+/** Live: GET /api/home until it answers, then poll every 3 s. Snapshot: fill from the blob, nothing else. */
+export async function boot() {
+  if (!LIVE) {
+    const home = JSON.parse(BLOB!.textContent || '{}') as Home;
+    V = home.v;
+    dash.set({ home });
+    return; // no fetch, no polling, no timer
+  }
+  for (;;) {
+    try {
+      const home = await dapi<Home>('/api/home');
+      V = home.v;
+      dash.set({ home, stale: null });
+      break;
+    } catch (e) {
+      failed(e);
+    }
+    await sleep(3000);
+  }
+  document.addEventListener('visibilitychange', () => !document.hidden && void poll());
+  pollTimer = window.setTimeout(poll, 3000);
+}
+
+/** The Private switch: unlock asks Windows Hello (the server); then the whole home again, not a delta. */
+export async function setPrivate(on: boolean) {
+  if (dash.get().switching) return;
+  dash.set({ switching: true });
+  try {
+    const r = await dapi<{ unlocked?: boolean; message?: string }>(on ? '/api/home/unlock' : '/api/home/lock', {});
+    if (on && !r.unlocked) {
+      toast.error(r.message || 'Private items stay hidden.');
+      return;
+    }
+    const d = await dapi<Home & { relock?: boolean }>(on ? '/api/home?private=1' : '/api/home');
+    privGen++;
+    dash.set({ priv: on && !d.relock });
+    applyDelta({ ...d, full: true });
+  } catch (e) {
+    toast.error(e instanceof ApiError && e.key ? KEY_TEXT : 'Keepfold is not answering.');
+  } finally {
+    dash.set({ switching: false });
+  }
+}
+
+/** Restart to update (installer mode): the app applies the prepared update. */
+export async function applyUpdate() {
+  try {
+    await dapi('/api/update/apply', {});
+    toast('Keepfold is closing to install the update. It reopens by itself when it is done.');
+  } catch (e) {
+    toast.error((e as Error).message);
+  }
+}
+
+export const openPage = (id: string | null) => dash.set({ reader: id });

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { chatScreen } from './screens/chat';
 import { llmScreen } from './screens/llm';
 import { statusScreen } from './screens/status';
 import type { SectionId } from './sections';
@@ -8,4 +9,8 @@ import type { SectionId } from './sections';
 // and asks the app for nothing. The one lifecycle for every screen is useSection (lifecycle.ts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Screen = (data: any) => ReactNode;
-export const SCREENS: Partial<Record<SectionId, Screen>> = { status: statusScreen, llm: llmScreen };
+export const SCREENS: Partial<Record<SectionId, Screen>> = {
+  chat: chatScreen,
+  status: statusScreen,
+  llm: llmScreen,
+};

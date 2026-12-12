@@ -149,7 +149,10 @@ def _snapshot_parts(html: str) -> tuple[str, str, str]:
 # ---- the files and the route (no browser) ----
 
 def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
-    assert sorted(p.name for p in WEB.iterdir()) == ["fonts", "index.html", "next.css", "next.js"]
+    assert sorted(p.name for p in WEB.iterdir()) == [
+        "capture-next.js", "capture.html", "dash.css", "dash.html", "dash.js", "fonts",
+        "index.html",
+        "next.css", "next.js"]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
     assert len(fonts) == 4 and all(re.fullmatch(r"anek-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
     assert [n.split("-normal")[0] for n in fonts] == [
@@ -227,10 +230,14 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     assert js.count("createElement(`style`)") == 1
     for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
         assert "<style" not in p.read_text(encoding="utf-8"), p.name
-    # the one fetch is the app's own call (api.ts: the key header, gone() on a refusal)
-    assert len(re.findall(r"\bfetch\(", js)) == 1
-    assert [p.name for p in sorted((ROOT / "web" / "src").glob("*.ts*"))
-            if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts"]
+    # the app's own call is api.ts (the key header, gone() on a refusal); Chat's two raw ones are
+    # the NDJSON answer stream and the file upload (INVENTORY R3: a body that is not JSON, a stream
+    # that is read), both to /api; capture.ts and dash/api.ts fetch from their own bundles
+    assert len(re.findall(r"\bfetch\(", js)) == 3
+    src = ROOT / "web" / "src"
+    named = [p.relative_to(src).as_posix() for p in sorted(src.rglob("*.ts*"))
+             if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))]
+    assert named == ["api.ts", "capture.ts", "chat/state.tsx", "dash/api.ts"]
 
 
 def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
@@ -248,9 +255,11 @@ def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inli
     assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
     # the built CSS with each font url swapped for its file as a data: URI, and nothing else changed
     built_css = (WEB / "next.css").read_text(encoding="utf-8")
+    # (this blob has no Devanagari or Malayalam, so only the two Latin files come: dashboard._SCRIPT_FONTS)  # noqa: E501
+    kept = re.sub(r"@font-face\{[^}]*anek-(?:devanagari|malayalam)[^}]*\}", "", built_css)
     want = re.sub(r"url\(\./fonts/([^)]+)\)", lambda m: "url(data:font/woff2;base64,"
-                  + base64.b64encode((WEB / "fonts" / m[1]).read_bytes()).decode() + ")", built_css)
-    assert css == want and css != built_css and css.count("url(data:") == 4
+                  + base64.b64encode((WEB / "fonts" / m[1]).read_bytes()).decode() + ")", kept)
+    assert css == want and css != built_css and css.count("url(data:") == 2
     assert "./fonts/" not in css
     # the data block: no way out of it, no URL a reader of the file would see as one
     blob = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)[1]

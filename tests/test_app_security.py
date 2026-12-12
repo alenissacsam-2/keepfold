@@ -133,7 +133,7 @@ def test_no_html_sinks_in_any_page_script():
     hits = {}
     for p in scripts:
         found = sorted({m.group(0) for m in SINKS.finditer(p.read_text("utf-8"))})
-        if p.name == "next.js":  # React DOM's own `innerHTML`; the source is scanned instead
+        if p.name in ("next.js", "dash.js"):  # React DOM's own `innerHTML`; the source is scanned instead  # noqa: E501
             found = [f for f in found if f != "innerHTML"]
         if found and p.name not in ALLOWED_SINKS:
             hits[p.relative_to(ASSETS).as_posix()] = found

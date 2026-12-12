@@ -1,0 +1,45 @@
+import { LIVE } from './mode';
+
+// The dashboard's own calls: the app's key as app.js and dashboard.js keep it (from the link once,
+// then this tab's sessionStorage), sent as X-Keepfold-Token. Unlike the app's api.ts this never
+// raises the full-page "gone" banner: the dashboard keeps working read-only when the app is gone, and
+// says so with a header chip plus a toast. A refused key (401, 403) throws an error marked `key`.
+let KEY = '';
+if (LIVE) {
+  KEY = new URLSearchParams(location.search).get('t') || '';
+  try {
+    if (KEY) sessionStorage.setItem('keepfold.key', KEY);
+    else KEY = sessionStorage.getItem('keepfold.key') || '';
+  } catch {
+    /* storage off */
+  }
+  history.replaceState(null, '', location.pathname + location.hash); // the key leaves the address bar
+}
+
+export class ApiError extends Error {
+  key: boolean;
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.key = status === 401 || status === 403;
+    this.status = status;
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function dapi<R = any>(path: string, body?: unknown): Promise<R> {
+  const r = await fetch(path, body === undefined
+    ? { headers: { 'X-Keepfold-Token': KEY }, cache: 'no-store' }
+    : { method: 'POST', headers: { 'X-Keepfold-Token': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) {
+    let d: { error?: unknown } = {};
+    try {
+      d = await r.json();
+    } catch {
+      /* no body */
+    }
+    // the app's own words when it gives them (409: "Wait: Importing is still running.")
+    throw new ApiError(typeof d.error === 'string' && d.error ? d.error : `The app answered ${r.status}.`, r.status);
+  }
+  return r.json();
+}
