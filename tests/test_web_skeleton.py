@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from a11y_harness import check_a11y
 from test_app import _serve, call, fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_dashboard_js import BROWSER, BROWSER_ENV
 
@@ -321,3 +322,25 @@ def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses
     f.write_text(js, encoding="utf-8")
     r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+# ---- accessibility (the P2-2 harness, tests/a11y_harness.py) ----
+
+READY = "!!(document.getElementById('land') || document.getElementById('gone'))"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_next_passes_the_accessibility_harness_under_the_app_csp(tmp_path, live):
+    url = f"http://127.0.0.1:{live.port}/next?t={live.token}"
+    report = check_a11y(url, tmp_path, ready_js=READY)
+    assert report["problems"] == [], report["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_passes_the_accessibility_harness(tmp_path):
+    f = tmp_path / "snap.html"
+    f.write_text(dashboard.render_next_html({"land": "status"}), encoding="utf-8")
+    report = check_a11y(f.as_uri(), tmp_path, ready_js=READY)
+    assert report["problems"] == [], report["problems"]
