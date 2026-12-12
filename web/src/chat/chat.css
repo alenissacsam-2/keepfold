@@ -157,8 +157,8 @@ button.src-pill { cursor: pointer; }
 .sl-thumb { box-sizing: border-box; width: 20px; height: 20px; background: var(--color-ink); border: 2px solid var(--color-sheet); border-radius: 50%; box-shadow: 0 0 0 1px var(--color-ink); }
 .sl-thumb:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-.cb { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; color: var(--color-eye); background: var(--color-sheet); border: 1.5px solid var(--color-edge); border-radius: 4px; cursor: pointer; }
-.cb[data-checked] { background: var(--color-ink); border-color: var(--color-ink); }
+.chat-cb { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0; color: var(--color-eye); background: var(--color-sheet); border: 1.5px solid var(--color-edge); border-radius: 4px; cursor: pointer; }
+.chat-cb[data-checked] { background: var(--color-ink); border-color: var(--color-ink); }
 .test-out { margin-top: 8px; padding: 8px 12px; background: var(--color-kraft); border-radius: var(--radius-sheet); overflow-wrap: anywhere; }
 .test-out h3 { margin: 0 0 4px; font-size: var(--text-sm); font-weight: 700; }
 .test-out p, .test-out ul { margin: 0 0 4px; }
@@ -170,7 +170,7 @@ button.src-pill { cursor: pointer; }
   .chat-item.on .chat-open { border-color: Highlight; border-width: 2px; }
   .pk-row[aria-selected="true"] { border-left-color: Highlight; outline: 1px solid Highlight; }
   .sel-item[data-highlighted] { outline: 2px solid Highlight; }
-  .cb[data-checked] { border-width: 3px; background: Canvas; color: CanvasText; }
+  .chat-cb[data-checked] { border-width: 3px; background: Canvas; color: CanvasText; }
   .sl-thumb { forced-color-adjust: none; background: ButtonText; border-color: Canvas; }
   .sl-track { forced-color-adjust: none; background: GrayText; }
   .sl-ind { forced-color-adjust: none; background: Highlight; }

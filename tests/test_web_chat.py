@@ -778,8 +778,8 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     r.do(*pick_option("#chat-k", "4"))
     r.ev("k", [posts, saved])
     for i in range(1, 5):  # the visible control (Base UI keeps its own input hidden)
-        r.do(click(f".pop fieldset label:nth-of-type({i}) .cb"), wait(300))
-    r.do(click("#chat-keep-label .cb"), wait(300))
+        r.do(click(f".pop fieldset label:nth-of-type({i}) .chat-cb"), wait(300))
+    r.do(click("#chat-keep-label .chat-cb"), wait(300))
     r.ev("boxes", [posts, "[...document.querySelectorAll('.pop [role=checkbox]')].map((c) => c.getAttribute('aria-checked'))"])
     r.ev("legend", "[document.querySelector('.pop fieldset legend').textContent, [...document.querySelectorAll('.pop fieldset label')].map((l) => l.textContent.trim())]")
     r.js("const b = [...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test'); b.click(); b.click()")
@@ -788,7 +788,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     # a failure: an error toast, and no Saved mark
     r.do(wait(1700))  # the last Saved mark has gone
     r.js("window.__r['/api/chat/settings'] = {status: 500, json: {error: 'boom /api/chat/settings'}}")
-    r.do(click("#chat-keep-label .cb"), wait(400))
+    r.do(click("#chat-keep-label .chat-cb"), wait(400))
     r.ev("fail", [TOAST, "document.querySelector('.toast').getAttribute('data-type')", "[...document.querySelectorAll('.pop .saved')].length"])
     r.do(key("Escape", "Escape", 27), wait(300))
     r.ev("esc", "[!!document.querySelector('.pop'), document.getElementById('chat-settings').getAttribute('aria-expanded')]")
