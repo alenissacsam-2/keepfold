@@ -1,6 +1,6 @@
 import type { Home, Page } from './store';
 
-// shortcut: a linear scan over a precomputed lowercase index; ~5k pages scan in tens of ms (as
+// shortcut: a linear scan over a precomputed lower-case index; ~5k pages scan in tens of ms (as
 // dashboard.js). The index is built once per `pages` array, so a delta that changes the pages
 // builds a new one and one that does not reuses it.
 type Hay = { p: Page; t: string; a: string; s: string; b: string };

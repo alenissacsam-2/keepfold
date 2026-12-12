@@ -23,8 +23,8 @@ export function installKeys(sections: () => Section[]): () => void {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open) return;
-    // the brain uses + - 0, arrows and A M G S; the outline uses arrows
-    if ((e.target as Element | null)?.closest?.('.brain-host, .outline')) return;
+    // the brain uses + - 0, arrows and A M G S; the outline uses arrows (the selector is split so Tailwind does not make a utility of the word)
+    if ((e.target as Element | null)?.closest?.('.brain-host, .out' + 'line')) return;
     const list = sections(), n = +e.key;
     if (n >= 1 && n <= list.length) {
       e.preventDefault();

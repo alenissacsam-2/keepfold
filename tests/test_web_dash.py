@@ -666,7 +666,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_ch
     label = "document.querySelector('#top .dbtn[aria-label=Dark], #top .dbtn[aria-label=Light]').getAttribute('aria-label')"
     out = run(tmp_path, url, [
         READY, E("start", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
-        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
+        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), U("relabel", f"{label} === 'Light'"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
         scheme("light"), U("light", "matchMedia('(prefers-color-scheme: light)').matches"), wait(300),
         click("#top .dbtn[aria-label=Dark]"), wait(300), E("chosen", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]"),
         scheme("dark"), U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sticks", bg),
