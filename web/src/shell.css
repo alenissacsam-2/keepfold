@@ -261,6 +261,8 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .board-note .clock { display: inline-flex; gap: 2px; vertical-align: middle; }
 .clock > span { display: inline-flex; }
 .clock svg { display: block; }
+/* at 2 px the unlit grid weighs as much as the digits and the time cannot be read: the wordmark keeps it, the clock only hints at it */
+.clock .dm .off { opacity: 0.3; }
 @keyframes dm-in { from { opacity: 0; } to { opacity: 1; } }
 .dm-in { animation: dm-in var(--duration-icon) ease-out; }
 /* What's new: a sheet with its top-right corner folded down; folds up along its top edge on Got it */
