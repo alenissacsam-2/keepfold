@@ -198,23 +198,23 @@ export async function attachFile(f?: File | null) {
   cs.set({ fileErr: err, reading: err ? null : f.name });
   if (err) return;
   try {
-    const x = await new Promise<XMLHttpRequest>((resolve, reject) => { // the upload route Setup uses, with its checks
-      const r = new XMLHttpRequest();
-      r.open('POST', '/api/import/upload');
-      r.setRequestHeader('X-Keepfold-Token', T);
-      r.setRequestHeader('Content-Type', 'application/octet-stream');
-      r.setRequestHeader('X-Keepfold-Name', encodeURIComponent(f.name));
-      r.onload = () => resolve(r);
-      r.onerror = () => reject(new Error('The app is not answering.'));
-      r.send(f);
-    });
+    let x: Response; // the upload route Setup uses, with its checks (a fetch: Chat shows no upload progress)
+    try {
+      x = await fetch('/api/import/upload', {
+        method: 'POST',
+        headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/octet-stream', 'X-Keepfold-Name': encodeURIComponent(f.name) },
+        body: f,
+      });
+    } catch {
+      throw new Error('The app is not answering.');
+    }
     let data: { upload?: string; error?: string } = {};
     try {
-      data = JSON.parse(x.responseText);
+      data = await x.json();
     } catch {
       /* no body */
     }
-    if (x.status < 200 || x.status > 299) throw new Error(data.error || `The app answered ${x.status}.`);
+    if (!x.ok) throw new Error(data.error || `The app answered ${x.status}.`);
     const got = await api<FileLine>('/api/chat/attach', { upload: data.upload, name: f.name });
     cs.set({ files: [...st().files, got].slice(-3) }); // the server keeps 3: the oldest drops
   } catch (e) {

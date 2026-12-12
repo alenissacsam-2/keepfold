@@ -227,10 +227,11 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     assert js.count("createElement(`style`)") == 1
     for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
         assert "<style" not in p.read_text(encoding="utf-8"), p.name
-    # the one fetch is the app's own call (api.ts: the key header, gone() on a refusal)
-    assert len(re.findall(r"\bfetch\(", js)) == 1
-    assert [p.name for p in sorted((ROOT / "web" / "src").glob("*.ts*"))
-            if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts"]
+    # the app's own call is api.ts (the key header, gone() on a refusal); Chat's two raw ones are the NDJSON
+    # answer stream and the file upload (INVENTORY R3: a body that is not JSON, a stream that is read), both to /api
+    assert len(re.findall(r"\bfetch\(", js)) == 3
+    assert [p.relative_to(ROOT / "web" / "src").as_posix() for p in sorted((ROOT / "web" / "src").rglob("*.ts*"))
+            if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts", "chat/state.tsx"]
 
 
 def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():

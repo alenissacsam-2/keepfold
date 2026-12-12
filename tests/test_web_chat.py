@@ -60,7 +60,8 @@ CHAT_STUB = r"""
   window.fetch = (u, o) => {
     const url = new URL(u, location.href), p = url.pathname, k = p + url.search;
     const post = o && o.method === 'POST';
-    if (!p.startsWith('/api/chat') && window.__r[k] === undefined && window.__r[p] === undefined) return prev(u, o);
+    if (!p.startsWith('/api/chat') && p !== '/api/import/upload' && window.__r[k] === undefined && window.__r[p] === undefined) return prev(u, o);
+    if (p === '/api/import/upload') { window.__xhrs.push({m: o.method, u: p, h: o.headers, size: o.body && o.body.size}); return window.__sleep(400).then(() => new Response(JSON.stringify({upload: 'u1'}), {status: 200})); }
     const body = post && o.body ? JSON.parse(o.body) : undefined;
     window.__log.push({m: post ? 'POST' : 'GET', u: k, b: body});
     if (p === '/api/chat' && post) {
@@ -80,12 +81,6 @@ CHAT_STUB = r"""
       if (v === 'fail') throw new TypeError('Failed to fetch');
       return new Response(JSON.stringify(v.json === undefined ? v : v.json), {status: v.status || 200});
     });
-  };
-  window.XMLHttpRequest = class {
-    constructor() { this.h = {}; }
-    open(m, u) { this.m = m; this.u = u; }
-    setRequestHeader(k, v) { this.h[k] = v; }
-    send(b) { window.__xhrs.push({m: this.m, u: this.u, h: this.h, size: b && b.size}); setTimeout(() => { this.status = 200; this.responseText = JSON.stringify({upload: 'u1'}); this.onload(); }, 400); }
   };
   Object.defineProperty(navigator, 'clipboard', {value: {writeText: (t) => { window.__clip.push(t); return Promise.resolve(); }}, configurable: true});
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
