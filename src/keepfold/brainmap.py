@@ -117,6 +117,7 @@ FILL = 0.8  # sites stay inside this share of their pool's extent
 FIT = 0.9  # a lobe's layout fills this share of its region's spread
 FILL_OT = 0.7  # then goes this share of the way to filling its region evenly
 RING_Y, RING_R, RING_W = -0.62, 0.75, 0.07  # the unsorted chats' band: height, radius, thickness
+KNN_TILE = 4096  # columns of a nearest-row search at a time
 KNN, NEG, EPOCHS = 6, 5, 100  # in-lobe relaxation: attracting neighbours, repelling samples
 N_NEAR, N_TRACTS, N_BEACONS, N_SIMILAR = 8, 150, 3, 5
 SIMILAR_Q = 0.6  # similar fibres: mutual N_SIMILAR nearest, at least this quantile of their cosines
@@ -202,21 +203,28 @@ def _unit(x: np.ndarray) -> np.ndarray:
 
 # ---- the volume ----------------------------------------------------------------------------
 
-def _ellipsoid(p: np.ndarray, c, r) -> np.ndarray:
-    """About the signed distance to an ellipsoid whose lower half has its own height."""
-    q = p - np.asarray(c)
-    rad = np.empty_like(q)
-    rad[:, 0], rad[:, 1], rad[:, 2] = r[0], np.where(q[:, 1] >= 0, r[1], r[2]), r[3]
-    k0 = np.linalg.norm(q / rad, axis=1)
-    k1 = np.linalg.norm(q / rad ** 2, axis=1)
+def _len3(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
+    """The length of the vectors (a, b, c), by columns: `np.linalg.norm(..., axis=1)`'s sums in
+    its order, without a reduce over each row of three."""
+    return np.sqrt(a * a + b * b + c * c)
+
+
+def _ellipsoids(p: np.ndarray, c: np.ndarray, r: np.ndarray) -> np.ndarray:
+    """About the signed distance (M x N) to each of M ellipsoids (centres `c`, M x 3; radii `r`,
+    M x 4) whose lower half has its own height: all at once, a column a coordinate."""
+    q = [p[:, a] - c[:, a, None] for a in range(3)]
+    rad = [r[:, 0, None], np.where(q[1] >= 0, r[:, 1, None], r[:, 2, None]), r[:, 3, None]]
+    k0 = _len3(*(q[a] / rad[a] for a in range(3)))
+    k1 = _len3(*(q[a] / (rad[a] * rad[a]) for a in range(3)))
     with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(k1 > 1e-9, k0 * (k0 - 1) / k1, -min(r))
+        return np.where(k1 > 1e-9, k0 * (k0 - 1) / k1, -r.min(1)[:, None])
 
 
 def _capsule(p: np.ndarray, a, b, r: float) -> np.ndarray:
     a, ba = np.asarray(a), np.subtract(b, a)
     t = np.clip((p - a) @ ba / (ba @ ba), 0, 1)
-    return np.linalg.norm(p - a - t[:, None] * ba, axis=1) - r
+    v = p - a - t[:, None] * ba
+    return _len3(v[:, 0], v[:, 1], v[:, 2]) - r
 
 
 @lru_cache
@@ -231,10 +239,10 @@ def _parts(p: np.ndarray) -> np.ndarray:
     """Distance to each part: hemispheres (left, right), temporal lobes (left, right),
     cerebellum, brainstem."""
     m = np.array([-1.0, 1.0, 1.0])
-    (hc, hr), (tc, tr) = HEMI, TEMPORAL
-    return np.stack([_ellipsoid(p, np.multiply(hc, m), hr), _ellipsoid(p, hc, hr),
-                     _ellipsoid(p, np.multiply(tc, m), tr), _ellipsoid(p, tc, tr),
-                     _ellipsoid(p, *CEREBELLUM), _capsule(p, *STEM)], 1)
+    (hc, hr), (tc, tr), (cc, cr) = HEMI, TEMPORAL, CEREBELLUM
+    e = _ellipsoids(p, np.array([np.multiply(hc, m), hc, np.multiply(tc, m), tc, cc]),
+                    np.array([hr, hr, tr, tr, cr]))
+    return np.concatenate([e, _capsule(p, *STEM)[None]]).T
 
 
 def _field(p: np.ndarray, d: np.ndarray | None = None) -> np.ndarray:
@@ -452,6 +460,15 @@ def _cells(g, y: np.ndarray, reach: int = 1):
             cnt.reshape(-1, len(off)).sum(1))
 
 
+def _near2(c: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """Squared distances from each row of `c` (S x 3) to each column of `x` (3 x M), S x M, the
+    sum of squares in the order `.sum(2)` of the S x M x 3 differences took."""
+    d = (c[:, 0, None] - x[0]) ** 2
+    d += (c[:, 1, None] - x[1]) ** 2
+    d += (c[:, 2, None] - x[2]) ** 2
+    return d
+
+
 def _spots(q: np.ndarray, gq, x: np.ndarray, k: int = APART_SPOTS) -> np.ndarray:
     """The `k` rows of `q` (`gq` its grid) nearest each row of `x`, as indices, nearest first:
     from the cells within 1, then 2, then 4 cell sides of a row while some of the `k` may lie
@@ -527,7 +544,7 @@ def _capacity(p: np.ndarray, s: np.ndarray, target: np.ndarray, r2: np.ndarray,
               wt: np.ndarray | None = None, rounds: int = 60) -> np.ndarray:
     """Power weights until each site's cell holds about its target count of samples."""
     wt, target = np.zeros(len(s)) if wt is None else wt, np.maximum(target, 1)
-    d = ((p[:, None, :] - s[None]) ** 2).sum(2)
+    d = _near2(p, s.T)
     for _ in range(rounds):
         got = np.bincount(np.argmin(d - wt, axis=1), minlength=len(s))
         wt = wt + 0.5 * r2 * np.clip((target - got) / target, -1, 1)
@@ -549,7 +566,7 @@ def _lloyd(q: np.ndarray, x: np.ndarray, share: np.ndarray, r: np.ndarray,
     wt = None
     for _ in range(LLOYD):
         wt = _capacity(sub, x, share * len(sub), r ** 2, wt, 20)
-        cell = np.argmin(((sub[:, None, :] - x[None]) ** 2).sum(2) - wt, axis=1)
+        cell = np.argmin(_near2(sub, x.T) - wt, axis=1)
         cnt = np.bincount(cell, minlength=k)
         cen = np.stack([np.bincount(cell, sub[:, c], k) for c in range(3)], 1)
         x = np.where(cnt[:, None] > 0, x + LLOYD_STEP * (cen / np.maximum(cnt, 1)[:, None] - x), x)
@@ -867,6 +884,7 @@ def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=
     runs out of time keeps its finished blocks in `part` and returns None; given the same
     `part` again it goes on from there."""
     nrows = len(x) if rows is None else len(rows)
+    tile = max(KNN_TILE, k + 1)
     idx, sim, at = ((part["idx"], part["sim"], part["at"]) if part else
                     (np.zeros((nrows, k), np.int64), np.zeros((nrows, k), np.float32), 0))
     for s in range(at, nrows, block):
@@ -878,10 +896,27 @@ def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=
         m = (x[s:s + block] if rows is None else x[r]) @ x.T
         q = np.arange(len(r))
         m[q, r] = -np.inf
-        for t in range(k):
-            j = m.argmax(1)
-            idx[s + q, t], sim[s + q, t] = j, m[q, j]
+        bi, bs = idx[s:s + len(r)], sim[s:s + len(r)]
+        for t in range(k):  # the first tile: k argmax passes
+            j = m[:, :tile].argmax(1)
+            bi[q, t], bs[q, t] = j, m[q, j]
             m[q, j] = -np.inf
+        for c in range(tile, len(x), tile):
+            # a later tile: only what beats a row's k-th best so far, merged in. Its columns
+            # come after every one seen, so an equal dot product never displaces one
+            a, b = np.nonzero(m[:, c:c + tile] > bs[:, -1:])
+            if not len(a):
+                continue
+            v, tr = m[a, b + c], np.unique(a)
+            ra = np.concatenate([a, np.repeat(tr, k)])
+            ia = np.concatenate([b + c, bi[tr].ravel()])
+            va = np.concatenate([v, bs[tr].ravel()])
+            w = np.lexsort((ia, -va, ra))
+            ra, ia, va = ra[w], ia[w], va[w]
+            first = np.flatnonzero(np.r_[True, ra[1:] != ra[:-1]])
+            rank = np.arange(len(ra)) - np.repeat(first, np.diff(np.r_[first, len(ra)]))
+            keep = rank < k
+            bi[ra[keep], rank[keep]], bs[ra[keep], rank[keep]] = ia[keep], va[keep]
     return idx, sim
 
 
@@ -913,34 +948,54 @@ def _top(a: np.ndarray, b: np.ndarray, k: int, block: int = 1024
     return idx, sim
 
 
-def _pairs(p: np.ndarray, h: float, q: np.ndarray):
-    """Pairs (a, b) of distinct points of `p` closer than `h`, a among the indices `q`, and
-    p[a] - p[b]: a grid hash of cells h, each a searched in its 27 cells."""
-    c = np.floor(p / h).astype(np.int64)
+def _hashed(p: np.ndarray, w: float, stable: bool = True):
+    """A hash of the points `p` by cubic cells of side `w`: (key of each point's cell, the points
+    sorted by it, each cell's first index in that order (None where there are too many cells for
+    a lookup: then the sorted keys), the cell counts a side plus 2, the columns of `p`)."""
+    c = np.floor(p / w).astype(np.int64)
     c -= c.min(0) - 1
     dim = c.max(0) + 2
     key = (c[:, 0] * dim[1] + c[:, 1]) * dim[2] + c[:, 2]
-    o = np.argsort(key, kind="stable")
+    o = np.argsort(key, kind="stable" if stable else "quicksort")
     cells = int(dim.prod())
+    first = sk = None
     if cells <= 1 << 22:  # where each cell's first index is a lookup, not a search
         first = np.zeros(cells + 1, np.int64)
         np.cumsum(np.bincount(key, minlength=cells), out=first[1:])
     else:
         sk = key[o]
+    return key, o, first, sk, dim, [np.ascontiguousarray(p[:, i]) for i in range(3)]
+
+
+def _pairs(p: np.ndarray, h: float, q: np.ndarray, cache: dict | None = None,
+           cell: float | None = None, stable: bool = True):
+    """Pairs (a, b) of distinct points of `p` closer than `h`, a among the indices `q`, and
+    p[a] - p[b]: a grid hash of cells h, each a searched in its 27 cells. With `cell` (h or
+    more) the cells are that big (a few queries among many points: one hash serves several `h`),
+    and with `cache` (a dict the caller keeps while `p` stays the same) a hash is made once a
+    cell size. The same pairs either way; their order follows the cells, and a hash that is not
+    `stable` orders a cell's points by chance."""
+    w = h if cell is None else cell
+    g = cache.get(w) if cache is not None else None
+    if g is None:
+        g = _hashed(p, w, stable)
+        if cache is not None:
+            cache[w] = g
+    key, o, first, sk, dim, cols = g
+    look = first is not None
     off = np.array([(x * dim[1] + y) * dim[2] + z
                     for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)])
-    cols = [np.ascontiguousarray(p[:, i]) for i in range(3)]
     out = []
     # in blocks of queries: the candidates of a crowded cell grow as n^2 (GBs at 50k pages)
     for s in range(0, max(len(q), 1), 1024):
         qs = q[s:s + 1024]
         nk = key[qs][:, None] + off
-        if cells <= 1 << 22:
+        if look:
             lo, cnt = first[nk].ravel(), (first[nk + 1] - first[nk]).ravel()
         else:
             lo = np.searchsorted(sk, nk).ravel()
             cnt = np.searchsorted(sk, nk, "right").ravel() - lo
-        a = np.repeat(np.repeat(qs, 27), cnt)
+        a = np.repeat(qs, cnt.reshape(-1, 27).sum(1))
         b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
         d = [x[a] - x[b] for x in cols]  # the squares summed in the order `.sum(1)` took
         m = (a != b) & (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < h * h)
@@ -1049,19 +1104,24 @@ def _apart(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
         return (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
 
     for _ in range(rounds):
-        found = [_pairs(p, 2 * t + 4e-5, ask)]
+        # the pairs go through `unique` below, so their order does not matter: an unstable
+        # hash, and one for the few queries of every tier (cells of the largest tier's reach)
+        found, hashes = [_pairs(p, 2 * t + 4e-5, ask, stable=False)], {}
         moving = np.zeros(n, bool)
         moving[ask] = True
         for mem, hk in tiers:
             if moving[mem].any():  # a big in `ask`: every page near it
-                found.append(_pairs(p, hk, mem[moving[mem]]))
+                few = moving[mem].sum() <= 256
+                found.append(_pairs(p, hk, mem[moving[mem]], hashes,
+                                    max(h for _, h in tiers) if few else None, False))
             rest = mem[~moving[mem]]
             if len(rest):  # a big that did not move: the pages in `ask` near it
                 s = np.concatenate([ask, rest])
-                x, y, d = _pairs(p[s], hk, np.arange(len(ask), len(s)))
+                x, y, d = _pairs(p[s], hk, np.arange(len(ask), len(s)), stable=False)
                 found.append((s[x], s[y], d))
         if moving[big].any():  # bigs next to bigs, out to twice the largest
-            x, y, d = _pairs(p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]))
+            x, y, d = _pairs(p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]),
+                             stable=False)
             found.append((big[x], big[y], d))
         keep_pairs = [(x[m], y[m]) for x, y, d in found for m in [close(x, y, d)]]
         a, b = (np.concatenate(c) for c in zip(*keep_pairs, strict=True))
@@ -1204,17 +1264,23 @@ def _embed(v: np.ndarray, key: str) -> np.ndarray:
     ii = np.repeat(np.arange(n), NEG)
     rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
                                                .digest(), "little"))
+    # a column a coordinate (the sums are the ones `.sum(1)` took, in its order; a length-3
+    # axis sums slowly)
+    y = [np.ascontiguousarray(y[:, c]) for c in range(3)]
     for e in range(EPOCHS):
-        d = y[i] - y[j]
-        g = np.clip((-2 * w / (1 + (d * d).sum(1)))[:, None] * d, -4, 4)
+        d = [c[i] - c[j] for c in y]
+        f = -2 * w / (1 + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]))
         jj = rng.integers(0, n, len(ii))
-        dn = y[ii] - y[jj]
-        d2 = (dn * dn).sum(1)
-        gn = np.clip((2 / ((0.001 + d2) * (1 + d2)))[:, None] * dn, -4, 4) * (ii != jj)[:, None]
-        dy = np.stack([np.bincount(i, g[:, c], n) - np.bincount(j, g[:, c], n)
-                       + np.bincount(ii, gn[:, c], n) for c in range(3)], 1)
-        y = y + (1 - e / EPOCHS) * dy / nb.shape[1]
-    return y
+        dn = [c[ii] - c[jj] for c in y]
+        d2 = dn[0] * dn[0] + dn[1] * dn[1] + dn[2] * dn[2]
+        f2 = 2 / ((0.001 + d2) * (1 + d2))
+        diff = ii != jj
+        for c in range(3):
+            g = np.clip(f * d[c], -4, 4)
+            dy = (np.bincount(i, g, n) - np.bincount(j, g, n)
+                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, n))
+            y[c] = y[c] + (1 - e / EPOCHS) * dy / nb.shape[1]
+    return np.stack(y, 1)
 
 
 def _msqrt(c: np.ndarray, p: float) -> np.ndarray:
@@ -1294,8 +1360,10 @@ def _stable(v: np.ndarray, g: int, key: str) -> np.ndarray | None:
     fewer than 2 groups hold."""
     runs = [_kmeans(v, g, key if s == 0 else f"{key}#{s}") for s in range(GROUP_SEEDS)]
 
+    v64 = v.astype(np.float64)  # the matmul below took this copy on every call
+
     def fit(lab):  # spherical k-means' objective: the length of each group's summed vector
-        return float(np.linalg.norm(np.eye(g)[lab].T @ v, axis=1).sum())
+        return float(np.linalg.norm(np.eye(g)[lab].T @ v64, axis=1).sum())
 
     best = max(range(len(runs)), key=lambda s: (fit(runs[s]), -s))
     ref, n, others = runs[best], len(v), max(len(runs) - 1, 1)
@@ -1366,8 +1434,9 @@ def _bridge_hits(x: np.ndarray, seg: np.ndarray, ends: np.ndarray, d: float):
         for c in range(seg[a], ends[a], 1024):
             for s in range(ends[a], len(x), 8192):
                 m = x[s:s + 8192] @ x[c:min(c + 1024, ends[a])].T
-                j, i = np.nonzero(m >= BRIDGE_MIN - d)
-                hits.append((i + c, j + s, m[j, i]))
+                f = np.flatnonzero(m >= BRIDGE_MIN - d)  # (a 2-D nonzero was 8 times slower)
+                j, i = np.divmod(f, m.shape[1])
+                hits.append((i + c, j + s, m.ravel()[f]))
     return tuple(np.concatenate(h) for h in zip(*hits, strict=True))
 
 
@@ -2251,7 +2320,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         crowd = len(rr) >= CROWD_MIN
         out = settle(k, pts, rr[idx], crowd)  # (a snap lands on the same spot: no way out)
         q = regions[k][4]
-        snapped = np.flatnonzero(np.linalg.norm(out - pts, axis=1) > 2e-5).tolist()
+        snapped = np.flatnonzero(_len3(*(out - pts).T) > 2e-5).tolist()
         if not snapped:
             return pos[rr[idx]]
         if crowd:  # a crowd: the snapped pages together, not one after another
@@ -2260,15 +2329,14 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             return pos[rr[idx]]
         # a column a coordinate: an N x 3 sum over the short axis is several times slower
         cur, reach = pos[rr], 4 * spacing(k)  # `cur` follows `pos`: each snap moves one page
-        qc, cc = np.ascontiguousarray(q.T), np.ascontiguousarray(cur.T)
-        for t in snapped:
-            d2 = (qc[0] - pts[t, 0]) ** 2  # the sum of squares in the order `.sum(1)` took
-            d2 += (qc[1] - pts[t, 1]) ** 2
-            d2 += (qc[2] - pts[t, 2]) ** 2
-            # the APART_SPOTS nearest samples (a lower index on a tie), without sorting them all
-            cut = np.flatnonzero(d2 <= np.partition(d2, APART_SPOTS - 1)[APART_SPOTS - 1]) \
-                if len(d2) > APART_SPOTS else np.arange(len(d2))
-            c = q[cut[np.argsort(d2[cut], kind="stable")][:APART_SPOTS]]
+        cc = np.ascontiguousarray(cur.T)
+        # the APART_SPOTS nearest samples of every snapped page at once (a lower index on a
+        # tie), from the grid of the samples: they do not depend on the pages moved below
+        nn = _spots(q, grid(k), pts[snapped]) if len(q) > APART_SPOTS else None
+        for s, t in enumerate(snapped):
+            # (with fewer samples than spots: all of them, nearest first)
+            c = (q[nn[s]] if nn is not None
+                 else q[np.argsort(((q - pts[t]) ** 2).sum(1), kind="stable")])
             # each one's distance to the nearest other page, from the pages in a box round the
             # spots: exact where under 0.99 x `reach`, and more than that where not (when two
             # are, the pages are all measured)
@@ -2276,10 +2344,12 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             box = (cc[0] >= lo[0]) & (cc[0] <= hi[0]) & (cc[1] >= lo[1]) & (cc[1] <= hi[1]) \
                 & (cc[2] >= lo[2]) & (cc[2] <= hi[2])
             box[idx[t]] = False
-            clear = ((c[:, None] - cur[box][None]) ** 2).sum(2).min(1, initial=np.inf)
+            clear = _near2(c, cc[:, box]).min(1, initial=np.inf)
             far = clear > (0.99 * reach) ** 2
             if far.sum() > 1:
-                clear = ((c[:, None] - np.delete(cur, idx[t], axis=0)[None]) ** 2).sum(2).min(1)
+                clear = _near2(c, cc)
+                clear[:, idx[t]] = np.inf
+                clear = clear.min(1)
             elif far.any():
                 clear = far.astype(float)
             cur[idx[t]] = cc[:, idx[t]] = pos[rr[idx[t]]] = np.round(c[int(np.argmax(clear))], 5)

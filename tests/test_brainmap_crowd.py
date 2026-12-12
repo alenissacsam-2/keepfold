@@ -85,6 +85,7 @@ def test_below_the_crowd_none_of_it_runs(made, monkeypatch):  # noqa: F811
     root, _ = made
     (root / CACHE).unlink()
     want = _brain(root, relayout=True)["nodes"]
+    # (the one-at-a-time search of a snapped page takes its spots from `_spots` too, since T8h,
+    # the same spots a scan of every sample gave; the clearest-spot search of a crowd stays out)
     monkeypatch.setattr(brainmap, "_clearest", lambda *a, **k: 1 / 0)
-    monkeypatch.setattr(brainmap, "_spots", lambda *a, **k: 1 / 0)
     assert _brain(root, relayout=True)["nodes"] == want

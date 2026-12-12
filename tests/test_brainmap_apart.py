@@ -4,6 +4,7 @@ radius) and gives the points the search of every point at twice the largest radi
 import json
 
 import numpy as np
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from test_brainmap import _brain, _note, _write_vectors, made  # noqa: F401
@@ -115,3 +116,19 @@ def test_level_opens_a_pile_onto_the_samples():
     assert len(cells) > 4000 and cells.max() < 10
     assert np.array_equal(out, brainmap._level(p, q))
     assert len(brainmap._level(p[:3], q)) == 3 and len(brainmap._level(p, q[:50])) == len(p)
+
+
+@pytest.mark.parametrize("cell", [None, 1.0, 3.0])
+@pytest.mark.parametrize("stable", [True, False])
+def test_pairs_are_the_same_for_any_cell_size_and_sort(cell, stable):
+    """R58 T8h: `_pairs` with bigger cells (one hash shared by several `h`), a cache, or an
+    unstable sort finds the pairs a brute-force search does, with their differences."""
+    rng = np.random.default_rng(2)
+    p = rng.random((400, 3)) * 5
+    q, h = np.sort(rng.choice(400, 25, replace=False)), 0.9
+    a, b, d = _pairs(p, h, q, {}, None if cell is None else cell * h, stable)
+    dist = np.linalg.norm(p[q][:, None] - p[None], axis=2)
+    ra, rb = np.nonzero((dist < h) & (q[:, None] != np.arange(400)[None]))
+    want = sorted(zip(q[ra].tolist(), rb.tolist(), strict=True))
+    assert sorted(zip(a.tolist(), b.tolist(), strict=True)) == want
+    assert np.array_equal(d, p[a] - p[b])
