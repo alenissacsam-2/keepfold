@@ -133,11 +133,11 @@ function Body({ set }: { set: Settings }) {
       <fieldset className="field">
         <legend className="lbl">Search in</legend>
         {SOURCES.map(([key, label]) => (
-          <Check1 key={key} id={`chat-src-${key}`} label={label} checked={!!set.sources[key]} onChange={(b) => change('src-' + key, { sources: { [key]: b } }, `chat-src-${key}`)} mark={mark('src-' + key)} />
+          <Check1 key={key} id={`chat-src-${key}`} label={label} checked={!!set.sources[key]} onChange={(b) => change('src-' + key, { sources: { [key]: b } }, `chat-src-${key}-label`)} mark={mark('src-' + key)} />
         ))}
       </fieldset>
       <div className="field">
-        <Check1 id="chat-keep" label="Keep chat history" checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep')} mark={mark('keep')} />
+        <Check1 id="chat-keep" label="Keep chat history" checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep-label')} mark={mark('keep')} />
         <p className="help">Off: new chats are forgotten when the app stops; nothing is written.</p>
       </div>
       <div className="field"><Button onClick={deleteAll}>Delete all chats</Button></div>

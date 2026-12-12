@@ -67,6 +67,7 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   for (const d of ['Runtime', 'Log', 'Page', 'DOM', 'CSS']) await send(d + '.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));" });
+  for (const s of cfg.init || []) await send('Page.addScriptToEvaluateOnNewDocument', { source: s });
   const nav = await send('Page.navigate', { url: cfg.url });
   if (nav.errorText) throw new Error('navigate: ' + nav.errorText);
   let ready = false;
@@ -76,6 +77,7 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   }
   if (!ready) throw new Error('ready_js never became true in 10 s');
   await sleep(300);
+  if (cfg.setup) { await ev(cfg.setup, true); await sleep(300); } // the state under test
 
   const axePass = async (name) => {
     const r = await ev('axe.run(document, {resultTypes: ["violations"]}).then((x) => x.violations.map((v) => ({' +

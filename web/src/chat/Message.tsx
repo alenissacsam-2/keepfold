@@ -86,7 +86,7 @@ const withDay = (d?: string) => (dayText(d) ? ` (${dayText(d)})` : '');
 // the server's chat.model_off: no local model wrote this answer, why, and the one way to fix it
 function OffLine({ o }: { o: Off }) {
   return (
-    <p className="soft small">
+    <p className="soft small off">
       <span>{o.say}</span>{' '}
       {o.act === 'on' && <Button variant="quiet" onClick={() => show('llm', true)}>Turn on</Button>}
       {o.act === 'lms' && <Button variant="quiet" onClick={() => runJob('/api/llm/load', { model: o.model })}>Start LM Studio</Button>}
@@ -255,7 +255,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
             {c === 'exact' ? 'Exact: counted or quoted from your pages'
               : c === 'grounded' ? `From ${srcs.length} of your pages`
                 : c === 'thin' ? <><strong>Thin</strong>: check the sources</> : 'Nothing on record'}
-          </span>
+          </span>{' '}
           {(c === 'thin' || c === 'none') && hz?.first && hz.last && <span className="hz">{`Your data covers ${monthYear(hz.first)} to ${monthYear(hz.last)}`}</span>}
         </p>
       )}
