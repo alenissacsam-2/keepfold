@@ -338,8 +338,9 @@ def _sets(seed, nseg, size, with_still):
         n = int(rng.integers(2, size + 1))
         p, rad, _, g = _crowd(n, int(rng.integers(10**6)), float(rng.choice([0, 1, 4, 12])),
                               float(rng.choice([0.15, 0.5, 1.0])))
-        if j == 1:  # already apart: stops in round 1
-            p, rad = np.round(g.random((n, 3)) * 100, 5), rad * 1e-4
+        if j == 1:  # already apart: stops in round 1 (a grid of under 2^53 cells, where the
+            # float cell keys of `_hashed` are exact: 100 apart with radii 1e-4 overflowed int64)
+            p, rad = np.round(g.random((n, 3)) * 10, 5), rad * 1e-2
         if j == 2:  # one spot: the zero-distance directions
             p = np.round(np.full((n, 3), 0.5) + 1e-6 * np.arange(n)[:, None] * (n % 2), 5)
         ps.append(p)
