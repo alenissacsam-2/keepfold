@@ -67,6 +67,7 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   for (const d of ['Runtime', 'Log', 'Page', 'DOM', 'CSS']) await send(d + '.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));" });
+  for (const source of cfg.init || []) await send('Page.addScriptToEvaluateOnNewDocument', { source });
   const nav = await send('Page.navigate', { url: cfg.url });
   if (nav.errorText) throw new Error('navigate: ' + nav.errorText);
   let ready = false;

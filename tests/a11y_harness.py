@@ -15,6 +15,8 @@ CSP: axe goes in through Runtime.evaluate (the page CSP does not govern it) and 
 violation list must stay empty; the spacing sheet is a CDP inspector sheet. Page.setBypassCSP is
 never used, so the app CSP is exactly what the page ran under.
 report["problems"] is the list of readable failures; report["passes"] holds each pass's raw data.
+init: scripts run in every new document before the page does (stub an /api answer to put the
+screen in a state).
 Skips (pytest.skip) without node 22+ or a Chromium browser, like the other browser tests."""
 
 import hashlib
@@ -37,7 +39,8 @@ def axe_sha512() -> str:
     return hashlib.sha512(AXE.read_bytes()).hexdigest()
 
 
-def check_a11y(url: str, tmp_path, *, ready_js: str | None = None) -> dict:
+def check_a11y(url: str, tmp_path, *, ready_js: str | None = None,
+               init: list[str] | None = None) -> dict:
     node = shutil.which("node")
     if node is None or BROWSER is None:
         pytest.skip("needs node and a Chromium browser (Chrome or Edge)")
@@ -48,7 +51,8 @@ def check_a11y(url: str, tmp_path, *, ready_js: str | None = None) -> dict:
     run.mkdir()
     (run / "cfg.json").write_text(json.dumps({
         "browser": BROWSER, "profile": str(run / "profile"), "url": url, "axe": str(AXE),
-        "ready": ready_js or "document.readyState === 'complete'"}), encoding="utf-8")
+        "ready": ready_js or "document.readyState === 'complete'",
+        "init": init or []}), encoding="utf-8")
     r = subprocess.run([node, str(DRIVER), str(run / "cfg.json")], capture_output=True, text=True,
                        encoding="utf-8", env=BROWSER_ENV, timeout=300)
     crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
