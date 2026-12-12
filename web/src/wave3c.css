@@ -97,3 +97,7 @@
 .more-trigger { margin: 4px 16px; }
 .more-trigger[data-panel-open] .foldlist-chev { transform: rotate(90deg); }
 .select .select-value, .select { overflow-wrap: anywhere; text-align: left; }
+
+/* a link inside a sentence flows with it: no 40 px button box */
+.srow-detail .btn-quiet { display: inline; min-height: 0; padding: 0 2px; vertical-align: baseline; }
+.srow-detail .btn-quiet svg { display: inline; vertical-align: -1px; margin-left: 4px; }

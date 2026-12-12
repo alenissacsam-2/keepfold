@@ -578,6 +578,7 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
     out = llm_page(tmp_path, url, p, [
         ev("window.__stub['/api/job'] = {job: null}; 0"),
         click("#llm-model-board .btn-primary"), wait(60), click("#llm-model-board .btn-primary"), ev("document.querySelector('#llm-model-board .btn-primary').getAttribute('aria-busy')"),
+        ev("window.__posts.length"), ev("window.__hold = false; window.__resolve(); 0"),  # the answer is held until both clicks are in
         wait(600), ev("[window.__posts, document.querySelector('#llm-model-board .btn-primary').getAttribute('aria-busy'), document.querySelector('#llm-model-board .btn-primary').disabled, " + TOASTS + "]"),
         ev("window.__posts.length = 0; 0"),
         ev("[...document.querySelectorAll('#llm-model-board .srow-acts button')].find((b) => b.textContent === 'Load').click(); 0"), wait(400),
@@ -585,14 +586,15 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
         click("#llm-on [role=checkbox]"), until("window.__posts.length >= 3"), wait(800), ev("[window.__posts, " + TOASTS + "]"),
         ev("window.__posts.length = 0; 0"),
         click("[aria-label='Save: Model for background work']"), wait(400), ev("[window.__posts, " + TOASTS + "]"),
-    ], fnstub("/api/llm/settings", "(o) => new Promise((r) => setTimeout(() => r({}), 400))"))
+    ], "window.__hold = true; 0", fnstub("/api/llm/settings", "(o) => (window.__hold ? new Promise((r) => { window.__resolve = () => r({}); }) : {})"))
     clean(out)
     v = out["v"]
     assert v[1] == "true"  # busy (aria-busy) while the answer is awaited, never disabled by it
-    assert v[2] == [[["/api/llm/settings", {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"}]], None, False, ["Saved."]]  # the double click sent once
-    assert v[7][0] == [["/api/llm/load", {"model": "qwen/qwen3.5-2b"}], ["/api/llm/test", {}], ["/api/llm/settings", {"enabled": True}]]
-    assert "Local model on." in v[7][1]
-    assert v[9][0] == [["/api/llm/settings", {"background_model": ""}]] and v[9][1][-1] == "Saved."
+    assert v[2] == 1  # the double click sent once, while the answer was held
+    assert v[4] == [[["/api/llm/settings", {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"}]], None, False, ["Saved."]]
+    assert v[9][0] == [["/api/llm/load", {"model": "qwen/qwen3.5-2b"}], ["/api/llm/test", {}], ["/api/llm/settings", {"enabled": True}]]
+    assert "Local model on." in v[9][1]
+    assert v[11][0] == [["/api/llm/settings", {"background_model": ""}]] and v[11][1][-1] == "Saved."
 
 
 @pytest.mark.slow
