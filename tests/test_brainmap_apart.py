@@ -163,3 +163,67 @@ def test_volume_and_distance_kernels_give_the_floats_they_gave():
                           np.linalg.norm(p - a - t[:, None] * ba, axis=1) - r)
     c, x = rng.random((40, 3)), rng.random((3, 90))
     assert np.array_equal(brainmap._near2(c, x), ((c[:, None] - x.T[None]) ** 2).sum(2))
+
+
+# ---- R58 T8i: the pushes of every region in one array --------------------------------------
+
+def _segments(seed, nseg, size, with_dup=True):
+    """Several point sets one after another: (p, seg, off, w, h, q, per-set q), points on
+    different scales, a cell side 1 to 2.5 x the radius, queries in a random order."""
+    rng = np.random.default_rng(seed)
+    parts, sizes = [], []
+    for _ in range(nseg):
+        n = int(rng.integers(1, size + 1))
+        x = rng.random((n, 3)) * rng.choice([0.05, 0.4, 3.0])
+        k = n // 4
+        if with_dup and k:  # some points on the same spot
+            x[:k] = x[k:2 * k]
+        parts.append(x)
+        sizes.append(n)
+    off = np.r_[0, np.cumsum(sizes)]
+    seg = np.repeat(np.arange(nseg), sizes)
+    h = rng.choice([0.004, 0.02, 0.2, 0.6], nseg)
+    w = h * rng.choice([1.0, 1.3, 2.5], nseg)
+    qs = [rng.permutation(n)[: int(rng.integers(0, n + 1))] for n in sizes]
+    return np.concatenate(parts), seg, off, w, h, qs
+
+
+@settings(max_examples=40, deadline=None)
+@given(st.integers(0, 10**6), st.integers(1, 6), st.integers(1, 60), st.booleans())
+def test_pairs_seg_is_the_pairs_of_each_set(seed, nseg, size, stable):
+    """R58 T8i: one `_pairs_seg` over several sets gives each set what `_pairs` gives it (same
+    pairs, same differences, no pair across two sets): in the same order when `stable`."""
+    p, seg, off, w, h, qs = _segments(seed, nseg, size)
+    q = np.concatenate([off[j] + qs[j] for j in range(nseg)]).astype(np.int64)
+    a, b, d = brainmap._pairs_seg(p, seg, w, h, q, stable)
+    assert np.array_equal(seg[a], seg[b]) and np.array_equal(d, p[a] - p[b])
+    for j in range(nseg):
+        s = seg[a] == j
+        pj = p[off[j]:off[j + 1]]
+        wa, wb, wd = _pairs(pj, h[j], qs[j].astype(np.int64), None, w[j], stable)
+        ga, gb, gd = a[s] - off[j], b[s] - off[j], d[s]
+        if stable:  # the same order: `_room` adds the pushes in it
+            assert np.array_equal(ga, wa) and np.array_equal(gb, wb) and np.array_equal(gd, wd)
+        else:
+            assert sorted(zip(ga.tolist(), gb.tolist(), strict=True)) == sorted(
+                zip(wa.tolist(), wb.tolist(), strict=True))
+
+
+def test_pairs_seg_takes_the_search_path_with_too_many_cells():
+    """R58 T8i: with over 2^22 cells (a tiny cell side) the lookup is a search: the same pairs,
+    in the same order."""
+    rng = np.random.default_rng(4)
+    p = np.concatenate([rng.random((40, 3)), rng.random((25, 3))])
+    p[10:20] = p[0:10] + 1e-4  # pairs within 1e-3
+    seg = np.repeat([0, 1], [40, 25])
+    w = h = np.array([1e-3, 2e-3])
+    q = np.arange(65)
+    _, _, first, *_ = brainmap._hashed_seg(p, seg, w)
+    assert first is None
+    a, b, d = brainmap._pairs_seg(p, seg, w, h, q)
+    assert len(a) >= 20
+    for j, (s, e) in enumerate([(0, 40), (40, 65)]):
+        m = seg[a] == j
+        wa, wb, wd = _pairs(p[s:e], h[j], np.arange(e - s))
+        assert np.array_equal(a[m] - s, wa) and np.array_equal(b[m] - s, wb)
+        assert np.array_equal(d[m], wd)

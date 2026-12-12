@@ -1004,6 +1004,62 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray, cache: dict | None = None,
     return tuple(np.concatenate(x) for x in zip(*out, strict=True))
 
 
+def _hashed_seg(p: np.ndarray, seg: np.ndarray, w: np.ndarray, stable: bool = True):
+    """`_hashed` for several point sets at once: `seg` (non-decreasing, so each set is a run of
+    rows) names each point's set and `w` is the cell side a set. A set's cells are a block of
+    keys of its own (its own minimum, counts and base), so a cell never mixes two sets. Returns
+    (key, order, first, sorted keys, each point's cell counts along y and z, columns of `p`)."""
+    cols = np.ascontiguousarray(p.T)
+    c = np.floor(cols / w[seg])  # the same quotient as the scalar divide of `_hashed`
+    starts = np.r_[0, np.flatnonzero(seg[1:] != seg[:-1]) + 1]
+    gid = np.repeat(np.arange(len(starts)), np.diff(np.r_[starts, len(seg)]))
+    c -= (np.minimum.reduceat(c, starts, axis=1) - 1)[:, gid]
+    dim = np.maximum.reduceat(c, starts, axis=1).astype(np.int64) + 2
+    cells = dim.prod(0)
+    base = np.cumsum(cells) - cells
+    d1, d2 = dim[1][gid], dim[2][gid]
+    key = ((c[0] * d1 + c[1]) * d2 + c[2]).astype(np.int64) + base[gid]
+    o = np.argsort(key, kind="stable" if stable else "quicksort")
+    total = int(cells.sum())
+    first = sk = None
+    if total <= 1 << 22:
+        first = np.zeros(total + 1, np.int64)
+        np.cumsum(np.bincount(key, minlength=total), out=first[1:])
+    else:
+        sk = key[o]
+    return key, o, first, sk, d1, d2, cols
+
+
+_NX, _NY = np.repeat([-1, 0, 1], 3), np.tile([-1, 0, 1], 3)
+
+
+def _pairs_seg(p: np.ndarray, seg: np.ndarray, w: np.ndarray, h: np.ndarray, q: np.ndarray,
+               stable: bool = True):
+    """`_pairs` over several point sets at once (`seg` as in `_hashed_seg`; `w` the cell side and
+    `h` the search radius a set, `w >= h`): per set the pairs (a, b) of `_pairs(p of the set, h,
+    its queries, cell=w)`, in `q` order (query by query, each one's 9 ranges in turn), and none
+    across sets. `q` lists the sets' queries one set after another."""
+    if not len(q):
+        return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, 3))
+    key, o, first, sk, d1, d2, cols = _hashed_seg(p, seg, w, stable)
+    out = []
+    for s in range(0, len(q), 1024):
+        qs = q[s:s + 1024]
+        nk = key[qs][:, None] + (_NX * d1[qs][:, None] + _NY) * d2[qs][:, None]
+        if first is not None:
+            lo, cnt = first[nk - 1].ravel(), (first[nk + 2] - first[nk - 1]).ravel()
+        else:
+            lo = np.searchsorted(sk, nk - 1).ravel()
+            cnt = np.searchsorted(sk, nk + 2).ravel() - lo
+        a = np.repeat(qs, cnt.reshape(-1, 9).sum(1))
+        b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
+        d = [x[a] - x[b] for x in cols]
+        hq = h[seg[a]]
+        m = (a != b) & (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < hq * hq)
+        out.append((a[m], b[m], np.stack([x[m] for x in d], 1)))
+    return tuple(np.concatenate(x) for x in zip(*out, strict=True))
+
+
 def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
           rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
           gap: float = 1.0) -> np.ndarray:
