@@ -24,7 +24,7 @@ export function embedded(): { land?: string } | null {
 }
 
 // how this user reopens the app: the server says (the Start menu for an installer install)
-const reopen = () => document.getElementById('root')?.dataset.reopen || 'Run keepfold app again to reopen it.';
+export const reopen = () => document.getElementById('root')?.dataset.reopen || 'Run keepfold app again to reopen it.';
 
 /** The app is gone: the banner shows, the shell goes inert, polling stops, the eyes sleep. */
 export function gone(text?: string) {
