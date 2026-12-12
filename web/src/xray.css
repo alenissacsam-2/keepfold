@@ -1,0 +1,77 @@
+/* What AI apps were told (screens/xray.tsx): fields, scope chips, result sheets, folding calls, the two
+   compare columns. Static CSS over the tokens in theme.css; the boards and rows are shell.css's. */
+[id^="xray-"] .board-note { font-variant-numeric: tabular-nums; }
+.xhead { margin: 0; padding: 12px 24px 4px; font-weight: 500; border-top: 1px solid var(--color-crease); }
+.help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
+
+/* a field with its button on one line (stacked under 600 px); a 2 px line sweeps under it while busy */
+.xfield { position: relative; padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
+.xfield > label, .xpick .lbl { display: block; margin-bottom: 6px; font-weight: 500; }
+.xin {
+  box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 12px; font: inherit; color: var(--color-ink);
+  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
+}
+textarea.xin { display: block; line-height: 1.5; resize: vertical; }
+.xline { display: flex; align-items: flex-start; gap: 8px; }
+.xline > .xin { flex: 1; min-width: 0; }
+.xline > .btn { flex: none; }
+textarea.xin + .btn { align-self: flex-end; }
+.xpicks { flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
+.xpick { display: flex; flex-direction: column; }
+@media (max-width: 599.98px) {
+  .xline { flex-direction: column; align-items: stretch; }
+  textarea.xin + .btn { align-self: stretch; }
+  .xpick .select { width: 100%; }
+}
+.xfield:has(.btn[aria-busy="true"])::after {
+  content: ""; position: absolute; left: 24px; right: 24px; bottom: 6px; height: 2px;
+  background: linear-gradient(var(--color-ink) 0 0) no-repeat 0 0 / 30% 100%; animation: xsweep 1.2s linear infinite alternate;
+}
+@keyframes xsweep { to { background-position: 100% 0; } }
+
+/* Reads: chips are toggle buttons, fully round, 32 px tall */
+.xchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.xchips .lbl { margin: 0; font-weight: 500; }
+.chip {
+  box-sizing: border-box; min-height: 32px; padding: 0 14px; font: inherit; font-weight: 500; color: var(--color-ink);
+  background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-chip); cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-eye); border-color: var(--color-ink); }
+.chip[aria-disabled="true"] { color: var(--color-ink-soft); border-style: dashed; cursor: not-allowed; }
+/* locked and on (Everything is on): still filled, dashed and a little lighter */
+.chip[aria-disabled="true"][aria-pressed="true"] { background: var(--color-ink); color: var(--color-eye); border-color: var(--color-eye); opacity: 0.72; }
+.xtog[aria-pressed="true"] { text-decoration-thickness: 3px; }
+
+/* a result unfolds under its field as an inset sheet (220 ms from its top edge) */
+.xout { margin: 0 24px 16px; }
+.xout .pad { padding: 12px 16px; }
+.xout .brow { padding-inline: 16px; }
+.unfold { transform-origin: top; animation: unfold var(--duration-unfold) var(--ease-fold); }
+@keyframes unfold { from { opacity: 0; transform: scaleY(0.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .unfold { animation: none; }
+  .xfield:has(.btn[aria-busy="true"])::after { animation: none; background-size: 100% 100%; }
+}
+
+/* one call is a folding row: tool name, then when, size and how much was served */
+.xcall { border-top: 1px solid var(--color-crease); }
+.xcall-trigger {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 12px 24px;
+  font: inherit; color: var(--color-ink); background: transparent; border: 0; border-radius: var(--radius-sheet); cursor: pointer; text-align: left;
+}
+.xcall-chev { flex: none; align-self: center; margin-right: -8px; }
+.xcall-trigger[data-panel-open] .xcall-chev { transform: rotate(90deg); }
+.xcall-tool { font-weight: 500; overflow-wrap: anywhere; }
+.xcall-rest { display: inline-flex; flex-wrap: wrap; gap: 0 16px; font-size: var(--text-xs); color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+.xcall .brow { padding-left: 44px; }
+.xcall .pad { padding-left: 44px; }
+
+/* "only <app>" and the compare columns (two from 720 px, stacked below; never told apart by colour) */
+.xtag { display: inline-block; margin-left: 8px; padding: 0 10px; font-size: var(--text-xs); font-weight: 500; border: 1px solid var(--color-edge); border-radius: var(--radius-chip); }
+.xcols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 24px 12px; }
+@media (min-width: 720px) { .xcols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.xcol { box-sizing: border-box; min-width: 0; padding: 12px 16px; background: var(--color-kraft); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+.xcol h3 { margin: 0; font-size: var(--text-md); font-weight: 700; line-height: var(--leading-heading); overflow-wrap: anywhere; }
+.xcol .help { margin-top: 2px; }
+.xcol .brow { padding-inline: 0; }
+.xcol .pad { padding-inline: 0; }
