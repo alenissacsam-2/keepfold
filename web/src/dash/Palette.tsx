@@ -81,7 +81,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim pal-scrim" />
         <Dialog.Popup
-          className="palette"
+          className="palette" aria-modal="true"
           initialFocus={() => {
             input.current?.select();
             return input.current;
