@@ -408,6 +408,16 @@ def keep_previous(install: Path | None, backup: Path | None) -> None:
         (d / STAMP).unlink(missing_ok=True)
 
 
+def previous() -> str | None:
+    """G09: the version `keep_previous` kept, or None when the stamp or the kept exe is missing or
+    unreadable. Not hashed here (`go_back` hashes at click time)."""
+    try:
+        v = json.loads((previous_dir() / STAMP).read_text(encoding="utf-8"))["version"]
+        return v if isinstance(v, str) and (previous_dir() / EXE).is_file() else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def go_back(app_pid: int | None = None) -> dict:
     """Reinstall the copy `keep_previous` kept: start its installer (as `launch` does; the caller
     then quits the app). {"launched", "version", "backup", "note"}; the note says the notes a

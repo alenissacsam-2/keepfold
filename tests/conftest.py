@@ -87,9 +87,26 @@ def pytest_runtest_call(item):
         return (yield)
     finally:
         end_app_jobs()
-        pf = sys.modules.get("keepfold.prefetch")
-        if pf is not None:  # a core the prefetch built on this test's vault must not outlive it
-            pf.clear()
+        _clear_prefetch()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """After the fixtures go, again: a brain's loop sends its answer before it schedules the
+    prefetch (`brain_host.prime_op`), so a test can end before that thread exists. Its fixture's
+    `close()` joins the loop, so by now every prefetch it scheduled is started, and it ends here
+    (on macOS CI one called the next test's patched `semantic.embedder_at`)."""
+    try:
+        return (yield)
+    finally:
+        end_app_jobs()
+        _clear_prefetch()
+
+
+def _clear_prefetch() -> None:
+    pf = sys.modules.get("keepfold.prefetch")
+    if pf is not None:  # a core the prefetch built on this test's vault must not outlive it
+        pf.clear()
 
 
 def pytest_addoption(parser):
