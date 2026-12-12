@@ -154,6 +154,7 @@ def test_screenshots(tmp_path, url):
         "home-personal": (rich(edition="personal", studies=False), "", [until(HOME), wait(300)], "#home-row-a"),
         "home-feed-fresh": (rich(), "", [until(HOME), {"op": "eval", "js": "window.__stub['/api/home/version'] = { v: 'v2', private: false, update: null }; window.__stub['/api/home/delta'] = " + json.dumps({"v": "v2", "full": False, "sections": {"feed": {"today": [{"ts": "2026-12-12T11:00:00+05:30", "day": TODAY, "kind": "note", "id": "notes/rust", "title": "Fresh note", "detail": "Saved", "subject": None}, *rich()["feed"]["today"]], "week": []}}}) + "; 1"},
                                          until("!!document.querySelector('.fresh-dot')", 8000), wait(200)], "#b-feed"),
+        "home-palette": (rich(), "", [until(HOME), {"op": "eval", "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); 1"}, until("!!document.querySelector('.palette')"), wait(300)], None),
         "help": (rich(), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)], None),
         "help-lower": (rich(), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)], "#b-sections"),
         "help-empty": (rich(help={}), "", [until(HOME), click("#tab-help"), until("!!document.querySelector('.help h2')"), wait(300)], None),
@@ -195,7 +196,8 @@ LISTEN = "window.__bus = []; for (const n of ['kf:brain-hover', 'kf:brain-show']
 
 
 def tab_to_help() -> list:
-    return [click("#tab-help"), until("!!document.querySelector('.help h2')")]
+    # the header's tabs shift a few pixels as the clock and the fonts arrive, so a click placed at once can land beside Help
+    return [wait(300), click("#tab-help"), until("!!document.querySelector('.help h2')")]
 
 
 # ---- 1. every control on Home (test_dashboard_js.py :547) ----
@@ -210,6 +212,8 @@ def test_the_live_home_shows_every_board_and_control_and_each_does_what_it_says(
         E("cols", "[...document.querySelectorAll('table.nu th')].map((t) => t.textContent)"),
         E("rows", "[...document.querySelectorAll('table.nu tbody tr')].map((r) => [...r.children].slice(0, 4).map((c) => c.textContent))"),
         E("acts", "[...document.querySelectorAll('table.nu tbody tr')].map((r) => [...r.querySelectorAll('button.dbtn')].map((b) => b.getAttribute('aria-label')))"),
+        E("shapes", "[...document.querySelectorAll('table.nu tbody tr')].map((r) => r.querySelectorAll('.nu-status svg').length).slice(0, 3)"),
+        E("glyphs", "/[\\u25cf\\u25d0\\u21bb\\u25cc\\u25cb\\u25ab]/.test(document.querySelector('table.nu').textContent)"),
         E("foot", "document.querySelector('#next-up .hfoot').textContent"), E("keep", "document.querySelector('.hkeep').textContent"),
         E("band", "[document.querySelector('#cold-open').textContent, document.querySelector('#cold-open').getAttribute('aria-label')]"),
         E("brain", "[document.querySelector('.brain-slot').dataset.slot, document.querySelector('.brain-slot').textContent, document.querySelector('#b-brain .board-note').textContent]"),
@@ -239,8 +243,9 @@ def test_the_live_home_shows_every_board_and_control_and_each_does_what_it_says(
     v = out["by"]
     assert v["heads"] == ["Next up", "Your brain", "Live feed", "Exams and deadlines", "Quick chat", "Open loops", "Back on your mind"], v["heads"]
     assert v["departures"] is None and v["caption"] == "Next up" and v["cols"] == ["Time", "Item", "Topic", "Status", "Actions"]
-    assert v["rows"] == [["In 2 days", "DSA, testAssessment", "Maths", "Due"], ["Now", "Limits and continuityTaught, not yet checked", "Maths", "◐Learning"],
-                         ["Next", "SeriesRefresh", "Maths", "↻Needs refresh"], ["Today", "Ship the parserOpen loop", "Rust", "Open"], ["10 Dec", "SeriesDecision to revisit", "Maths", "Due"]], v["rows"]
+    assert v["rows"] == [["In 2 days", "DSA, testAssessment", "Maths", "Due"], ["Now", "Limits and continuityTaught, not yet checked", "Maths", "Learning"],
+                         ["Next", "SeriesRefresh", "Maths", "Needs refresh"], ["Today", "Ship the parserOpen loop", "Rust", "Open"], ["10 Dec", "SeriesDecision to revisit", "Maths", "Due"]], v["rows"]
+    assert v["shapes"] == [0, 1, 1] and v["glyphs"] is False  # the kit's State: an svg shape and the word (none for a word status), no Unicode glyph
     assert v["acts"][0] == ["Copy prompt", "Show in brain"] and v["acts"][1] == ["Copy prompt", "Show in brain", "Focus"]
     assert v["foot"] == "That is everything due today." and v["keep"] == "Maths: stays sharp for about 9 days"
     assert v["band"] == ["90-second check", "Start a 90-second check of what is due"]
@@ -988,4 +993,24 @@ def test_a_board_that_moves_to_the_other_row_keeps_the_text_in_its_open_forms(tm
     ], init=app())
     v = out["by"]
     assert v["row"] == "home-row-a" and v["after"] == [True, "Physics viva", "2026-12-22", "deadline", "2026-12-29"], v["after"]
+    clean(out)
+
+
+def test_a_topic_chip_takes_the_colour_of_its_lobe_slot_not_its_rank_and_keeps_it_when_the_clusters_reorder(tmp_path, url):
+    first = [("c1", "Maths", 5), ("c2", "Rust", 2), ("c3", "Chem", 0)]
+    flipped = [first[2], first[1], first[0]]
+    cl = lambda order: [{"id": i, "title": t, "kind": "topic", "count": 2} for i, t, _ in order]  # noqa: E731
+    br = lambda order: {"nodes": {"ids": []}, "lobes": [{"id": i, "slot": sl} for i, _, sl in order]}  # noqa: E731
+    pages = [{"id": f"notes/n{k}", "title": f"N{k}", "kind": "note", "cluster": c, "summary": None, "body": "", "tags": [], "props": {}, "links": []} for k, c in enumerate(["c1", "c2", "c3"])]
+    items = [{"id": p["id"], "title": p["title"], "kind": "unchecked", "state": "learning"} for p in pages]  # the topic of an item is its page's cluster
+    d = rich(pages=[*P, *pages], clusters=cl(first), brain=br(first), next_up=[{"subject": None, "items": items}])
+    delta = {"v": "v2", "full": False, "sections": {"clusters": cl(flipped), "brain": br(flipped)}}
+    chips = "[...document.querySelectorAll('table.nu tbody tr')].filter((r) => /N[012]/.test(r.textContent)).map((r) => r.querySelector('.chip-region')).map((c) => [c.textContent, c.querySelector('.rdot').style.background, c.querySelector('.rdot').classList.contains('rdot-none')])"
+    out = run(tmp_path, url, [
+        until(HOME), E("a", chips),
+        E("flip", f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1"),
+        U("b", "window.__calls.some((c) => c.includes('/api/home/delta'))", 8000), wait(400), E("b", chips),
+    ], init=app(d))
+    want = [["Maths", "var(--color-data-5)", False], ["Rust", "var(--color-data-2)", False], ["Chem", "", True]]  # slot 0: the ring, no colour
+    assert out["by"]["a"] == want and out["by"]["b"] == want, out["by"]  # the slot, not the rank; a reorder moves nothing
     clean(out)

@@ -11,10 +11,11 @@ export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 // copied text becomes the user's own message, so it carries ids only, never note titles
 export const loopPrompt = (id: string) => `Let's work on the open loop [[${id}]] from Keepfold.`;
 
+// the kit's State shape for each study state (ink only): filled, half, empty
+export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok', learning: 'warn', needs_refresh: 'warn', unverified: 'off', not_started: 'off' };
 export const STATE_WORD: Record<string, string> = {
   solid: 'Solid', learning: 'Learning', needs_refresh: 'Needs refresh', unverified: 'Unverified', not_started: 'Not started',
 };
-export const STATE_GLYPH: Record<string, string> = { solid: '●', learning: '◐', needs_refresh: '↻', unverified: '◌', not_started: '○' };
 const GROUPS: Record<string, string> = {
   unchecked: 'Taught, not yet checked', asked: 'Asked, not graded', confident_miss: 'Confident miss', track: 'Plan steps',
   warmup: 'Warm-up', refresh: 'Refresh', new: 'Ready to learn',
@@ -99,8 +100,10 @@ export function ticksOf(h: Home): boolean[] | null {
   return st ? [!!st.fact, !!h.connected, !!st.imported] : null;
 }
 
-/** Name of a lobe's data colour (fixed order, never cycled: the ninth lobe on has none). D2 reuses it. */
+/** A lobe's data colour: the slot the brain map stores for it (`brain.lobes[].slot`, 1 to 8, 0 or none: no colour), as
+ *  the same token the Brain tab paints it with, so a topic is one colour on both and a reorder of the clusters moves nothing. */
 export function regionColor(h: Home, lobeId: string | null | undefined): string | null {
-  const i = (h.clusters || []).findIndex((c) => c.id === lobeId);
-  return i >= 0 && i < 8 ? `var(--color-data-${i + 1})` : null;
+  const l = ((h.brain?.lobes ?? []) as { id: string; slot?: number }[]).find((x) => x.id === lobeId);
+  const slot = l?.slot;
+  return typeof slot === 'number' && Number.isInteger(slot) && slot >= 1 && slot <= 8 ? `var(--color-data-${slot})` : null;
 }

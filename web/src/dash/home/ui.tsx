@@ -7,7 +7,8 @@ import { brainBus, lens, toggleLens } from '../brainBus';
 import { copyText } from '../copy';
 import { show } from '../route';
 import { openPage } from '../store';
-import { regionColor, STATE_GLYPH, STATE_WORD } from './model';
+import { State } from '../../Board';
+import { regionColor, STATE_SHAPE, STATE_WORD } from './model';
 import { useCtx } from './ctx';
 
 // An icon-only control: its full name on the button, the same words in the tooltip.
@@ -100,7 +101,7 @@ export function RegionChip({ lobe, subject }: { lobe?: string | null; subject?: 
 
 export function StateWord({ state }: { state?: string }) {
   if (!state) return null;
-  return <span className="state"><span aria-hidden="true">{STATE_GLYPH[state] || '▫'}</span>{STATE_WORD[state] || ''}</span>;
+  return <State s={STATE_SHAPE[state] ?? 'off'} word={STATE_WORD[state] ?? state.replace(/_/g, ' ')} />;
 }
 
 // "3 more in Study": the rest of a capped board is in the section that owns it

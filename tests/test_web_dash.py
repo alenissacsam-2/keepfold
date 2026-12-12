@@ -372,12 +372,12 @@ def test_the_palette_groups_pages_with_kind_region_and_snippet_and_says_when_not
 @pytest.mark.xdist_group("browser")
 def test_the_palette_has_no_motion_and_the_scrim_and_popup_hold_no_transition(tmp_path, url):
     out = run(tmp_path, url, [
-        READY, {"op": "viewport", "w": 1000, "h": 3000}, *OPEN_PAL, E("anims", "document.getAnimations().length"),
+        READY, *OPEN_PAL, E("anims", "document.getAnimations().length"),
         E("css", "[getComputedStyle(document.querySelector('.palette')).transitionProperty, getComputedStyle(document.querySelector('.pal-scrim')).transitionProperty, getComputedStyle(document.querySelector('.palette')).animationName]"),
         E("shadow", "getComputedStyle(document.querySelector('.palette')).boxShadow !== 'none'"),
         E("w", "Math.round(document.querySelector('.palette').getBoundingClientRect().width)"),
         key("Escape", "Escape", 27), U("gone", "!document.querySelector('.palette')"), E("after_close", "document.getAnimations().length"),
-        {"op": "viewport", "w": 500, "h": 3000}, *OPEN_PAL[:1], U("again", OPEN), wait(200), E("w500", "[Math.round(document.querySelector('.palette').getBoundingClientRect().width), innerWidth]"),
+        {"op": "viewport", "w": 500, "h": 700}, *OPEN_PAL[:1], U("again", OPEN), wait(200), E("w500", "[Math.round(document.querySelector('.palette').getBoundingClientRect().width), document.documentElement.offsetWidth]"),
     ], init=page(), reduced=True)
     v = out["by"]
     assert v["anims"] == 0 and v["css"] == ["none", "none", "none"]
@@ -645,11 +645,11 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
 @pytest.mark.xdist_group("browser")
 def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_path, url):
     steps = [READY, *OPEN_PAL, *type_text("doctor"), key("Enter", "Enter", 13), U("toast", "!!document.querySelector('.toast')"), wait(300),
-             E("box", "(() => { const b = document.querySelector('.toast').getBoundingClientRect(); return [b.right, b.bottom, b.width, innerWidth, innerHeight]; })()")]
-    out = run(tmp_path, url, [{"op": "viewport", "w": 1440, "h": 3000}, *steps], init=page())  # tall: Home fits, so no scrollbar
+             E("box", "(() => { const b = document.querySelector('.toast').getBoundingClientRect(); return [b.right, b.bottom, b.width, document.documentElement.clientWidth, innerHeight]; })()")]
+    out = run(tmp_path, url, steps, init=page())
     r, b, w, iw, ih = out["by"]["box"]
     assert iw - r <= 32 and ih - b <= 40 and w <= 400  # bottom right
-    out = run(tmp_path, url, [{"op": "viewport", "w": 500, "h": 3000}, *steps], init=page())
+    out = run(tmp_path, url, [{"op": "viewport", "w": 500, "h": 700}, *steps], init=page())
     r, b, w, iw, ih = out["by"]["box"]
     assert w >= iw - 24 and ih - b <= 24  # full width at the bottom
     clean(out)
