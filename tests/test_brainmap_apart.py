@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from test_brainmap import _brain, _note, _write_vectors, made  # noqa: F401
 
 from keepfold import brainmap
-from keepfold.brainmap import APART_ROUNDS, APART_SLACK, _pairs, _u, _unit
+from keepfold.brainmap import APART_ROUNDS, APART_SLACK, ROOM_ROUNDS, _pairs, _u, _unit
 
 
 def _apart_every_point(p, rad, keys, keep, still=None, h=0.0, rounds=APART_ROUNDS):
@@ -405,3 +405,98 @@ def test_a_row_on_the_edge_of_the_margin_is_decided_by_its_own_batch(monkeypatch
     got = brainmap._field_in(p, [0, 4, 9])
     assert np.array_equal(got[:4], fake(p[:4]))  # decided from its own batch of 4
     assert np.array_equal(got[4:], fake(p)[4:])  # clear of the edge: the whole batch's value
+
+
+# the T8h `_room` (before T8i), verbatim, one set of points at a time
+def _room_t8h(p: np.ndarray, move, h: float, keys: list[str], keep,
+          rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
+          gap: float = 1.0) -> np.ndarray:
+    """`p` (N x 3) with the points `move` pushed until none is within `h` of another: off a
+    fixed point by the whole overlap, off another moving point by half (it moves the other
+    half); a zero distance takes a direction seeded by both page ids (`keys`). After each round
+    `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
+    rounds. With `group` (one label a point, -1 for none), two points of different groups keep
+    `gap` x `h` apart."""
+    p = np.array(p, float)
+    move = np.asarray(move, np.int64)
+    moving = np.zeros(len(p), bool)
+    moving[move] = True
+    ask = move
+    for _ in range(rounds):
+        need = h
+        if group is None:
+            a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
+        else:
+            a, b, d = _pairs(p, max(gap, 1) * h, ask)
+            need = np.where((group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
+                            gap * h, h)
+            m = (d * d).sum(1) < need * need
+            a, b, d, need = a[m], b[m], d[m], need[m]
+        if not len(a):
+            break
+        asked = np.zeros(len(p), bool)
+        asked[ask] = True
+        m = moving[b] & ~asked[b]  # the other half, for a moving point not asked this round
+        a, b, d = np.concatenate([a, b[m]]), np.concatenate([b, a[m]]), np.concatenate([d, -d[m]])
+        if group is not None:
+            need = np.concatenate([need, need[m]])
+        dist = np.linalg.norm(d, axis=1)
+        u = d / np.maximum(dist, 1e-12)[:, None]
+        z = np.flatnonzero(dist < 1e-9)
+        if len(z):
+            u[z] = _unit(np.array([_u(f"room:{keys[i]}", 3) for i in a[z]])
+                         - np.array([_u(f"room:{keys[i]}", 3) for i in b[z]]))
+        dp = np.zeros_like(p)
+        np.add.at(dp, a, ((need - dist) * np.where(moving[b], 0.5, 1.0))[:, None] * u)
+        ask = np.unique(a)
+        p[ask] = keep(p[ask] + dp[ask], ask)
+    return p
+
+
+@settings(max_examples=25, deadline=None)
+@given(st.integers(0, 10**6), st.integers(1, 6), st.integers(1, 120), st.floats(1.0, 1.6))
+def test_room_many_is_each_set_alone(seed, nseg, size, gap):
+    """R58 T8i: the room pass of several sets in one array leaves each set as the T8h `_room` run
+    on it alone leaves it, bit for bit (groups on some, some with nothing to move, copies of a
+    point), and `keep` gets each set the same rows and points in the same rounds."""
+    rng = np.random.default_rng(seed)
+    sizes = rng.integers(1, size + 1, nseg)
+    off = np.r_[0, np.cumsum(sizes)]
+    n = int(off[-1])
+    seg = np.repeat(np.arange(nseg), sizes)
+    p = np.round(rng.random((n, 3)) * rng.choice([0.2, 0.5, 1.0], nseg)[seg][:, None], 5)
+    if n > 3:
+        p[: n // 5] = p[n // 5: 2 * (n // 5)]  # points on the same spot
+    h = rng.choice([0.01, 0.04, 0.1], nseg)
+    grouped = rng.random(nseg) < 0.5
+    label = np.where(grouped[seg], rng.integers(-1, 3, n), -1)
+    moves = [np.flatnonzero(rng.random(s) < rng.choice([0.0, 0.3, 1.0])) for s in sizes]
+    keys = [f"k{i}" for i in range(n)]
+    calls = []
+
+    def keep(pts, idx):
+        calls.append((pts.copy(), idx.copy()))
+        return _keep(pts, idx)
+
+    got = brainmap._room_many(p, off, np.concatenate([off[j] + moves[j] for j in range(nseg)]),
+                              h, keys, keep, 10, label if grouped.any() else None, grouped, gap)
+    for j in range(nseg):
+        lo, hi = off[j], off[j + 1]
+        mine = []
+
+        def keep_j(pts, idx, mine=mine):
+            mine.append((pts.copy(), idx.copy()))
+            return _keep(pts, idx)
+
+        want = _room_t8h(p[lo:hi], moves[j], float(h[j]), keys[lo:hi], keep_j, 10,
+                         label[lo:hi] if grouped[j] else None, gap)
+        assert np.array_equal(got[lo:hi], want)
+        part = [(pts[seg[idx] == j], idx[seg[idx] == j] - lo) for pts, idx in calls]
+        part = [c for c in part if len(c[1])]
+        assert len(part) == len(mine)
+        for (gp, gi), (wp, wi) in zip(part, mine, strict=True):
+            assert np.array_equal(gi, wi) and np.array_equal(gp, wp)
+    one = brainmap._room(p[:off[1]], moves[0], float(h[0]), keys[:off[1]], _keep, 10,
+                         label[:off[1]] if grouped[0] else None, gap)
+    assert np.array_equal(one, _room_t8h(p[:off[1]], moves[0], float(h[0]), keys[:off[1]], _keep,
+                                         10, label[:off[1]] if grouped[0] else None, gap))

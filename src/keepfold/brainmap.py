@@ -1075,35 +1075,56 @@ def _pairs_seg(p: np.ndarray, seg: np.ndarray, w: np.ndarray, h: np.ndarray, q: 
 def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
           rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
           gap: float = 1.0) -> np.ndarray:
-    """`p` (N x 3) with the points `move` pushed until none is within `h` of another: off a
-    fixed point by the whole overlap, off another moving point by half (it moves the other
-    half); a zero distance takes a direction seeded by both page ids (`keys`). After each round
-    `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
-    rounds. With `group` (one label a point, -1 for none), two points of different groups keep
-    `gap` x `h` apart."""
+    """`_room_many` for one set of points."""
+    return _room_many(p, np.array([0, len(p)]), move, np.array([h]), keys, keep, rounds, group,
+                      None if group is None else np.ones(1, bool), gap)
+
+
+def _room_many(p: np.ndarray, off: np.ndarray, move, h: np.ndarray, keys: list[str], keep,
+               rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
+               grouped: np.ndarray | None = None, gap: float = 1.0) -> np.ndarray:
+    """`p` (N x 3), the points of several sets one after another (set j is the rows
+    `off[j]:off[j + 1]`; they never meet), with the points `move` (rows of `p`, set by set, each
+    set's in the order `_room` takes them) pushed until none is within its set's `h[j]` of
+    another: off a fixed point by the whole overlap, off another moving point by half (it moves
+    the other half); a zero distance takes a direction seeded by both page ids (`keys`). After
+    each round `keep(pts, idx)` returns the pushed points put back where they may be; at most
+    `rounds` rounds. In a `grouped` set `group` (one label a point, -1 for none) keeps two
+    points of different groups `gap` x `h` apart. A set with nothing left to push stops: every
+    set goes as if it ran alone, and its pushes are added in the order `_room` adds them."""
     p = np.array(p, float)
+    n, sets = len(p), len(off) - 1
+    h = np.asarray(h, float)
+    seg = np.repeat(np.arange(sets), np.diff(off))
+    gs = np.zeros(sets, bool) if grouped is None else np.asarray(grouped, bool)
+    w = np.where(gs, max(gap, 1) * h, h)  # the search radius, and the cell side
     move = np.asarray(move, np.int64)
-    moving = np.zeros(len(p), bool)
+    moving = np.zeros(n, bool)
     moving[move] = True
     ask = move
+    live = np.zeros(sets, bool)
+    live[seg[ask]] = True
     for _ in range(rounds):
-        need = h
-        if group is None:
-            a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
-        else:
-            a, b, d = _pairs(p, max(gap, 1) * h, ask)
-            need = np.where((group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
-                            gap * h, h)
-            m = (d * d).sum(1) < need * need
+        if not len(ask):
+            break
+        act = np.flatnonzero(live[seg])  # a finished set is left out of the hash
+        a, b, d = _pairs_seg(p[act], seg[act], w, w, np.searchsorted(act, ask))
+        a, b = act[a], act[b]  # a new overlap has a point pushed last round in it
+        need = h[seg[a]]
+        if gs.any():
+            need = np.where(gs[seg[a]] & (group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
+                            gap * h[seg[a]], need)
+            m = ~gs[seg[a]] | ((d * d).sum(1) < need * need)
             a, b, d, need = a[m], b[m], d[m], need[m]
         if not len(a):
             break
-        asked = np.zeros(len(p), bool)
+        live = np.zeros(sets, bool)
+        live[seg[a]] = True
+        asked = np.zeros(n, bool)
         asked[ask] = True
         m = moving[b] & ~asked[b]  # the other half, for a moving point not asked this round
         a, b, d = np.concatenate([a, b[m]]), np.concatenate([b, a[m]]), np.concatenate([d, -d[m]])
-        if group is not None:
-            need = np.concatenate([need, need[m]])
+        need = np.concatenate([need, need[m]])
         dist = np.linalg.norm(d, axis=1)
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
@@ -2268,6 +2289,13 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         settle_rows([k], pts, rows, [0, len(pts)], [crowd])
         return pos[rows]
 
+    def runs(off, idx):  # the sets (by `off`) the rows `idx` fall in, and where each one starts
+        if not len(idx):
+            return [], np.zeros(1, np.int64)
+        sg = np.searchsorted(off, idx, "right") - 1
+        cut = np.r_[0, np.flatnonzero(sg[1:] != sg[:-1]) + 1, len(idx)]
+        return sg[cut[:-1]].tolist(), cut
+
     def spacing(k):  # the region's volume over every page in it, a guest's pages included
         ks = regs[regions[k][:2]]
         a = max(area[h] for h in ks) or len(regions[k][4]) / SAMPLES  # a guest of a gone host
@@ -2415,7 +2443,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
 
     # room: a full layout relaxes every page RELAX x spacing apart; later new pages keep ROOM x
     # spacing apart; once per stored layout, its stacked pages move
-    repair, moved = st.get("room") != 1, set()
+    repair, moved, todo = st.get("room") != 1, set(), []
     for ks in regs.values():
         rr = np.flatnonzero(np.isin(pl, ks))
         if not len(rr):
@@ -2427,10 +2455,25 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             moved.update(rr[mv & ~fresh[rr]].tolist())
         g = np.where(grp[rr] >= 0, pl[rr] * GROUP_MAX + grp[rr], -1)
         if mv.any():
-            _room(pos[rr], np.flatnonzero(mv), (RELAX if full else ROOM) * s, [ids[r] for r in rr],
-                  lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i], len(rr) >= CROWD_MIN),
-                  RELAX_ROUNDS if full else ROOM_ROUNDS,
-                  g if full and (g >= 0).any() else None, GROUP_GAP)
+            todo.append((ks[0], rr, np.flatnonzero(mv), s, g if full and (g >= 0).any() else None))
+    if todo:  # every region in one array
+        all_rr = np.concatenate([rr for _, rr, *_ in todo])
+        at = np.r_[0, np.cumsum([len(rr) for _, rr, *_ in todo])]
+
+        def keep_room(pts, idx):
+            us, cut = runs(at, idx)
+            settle_rows([todo[i][0] for i in us], pts, all_rr[idx], cut,
+                        [len(todo[i][1]) >= CROWD_MIN for i in us])
+            return pos[all_rr[idx]]
+
+        grouped = [g is not None for *_, g in todo]
+        moves = np.concatenate([o + t[2] for o, t in zip(at, todo, strict=False)])
+        _room_many(pos[all_rr], at, moves,
+                   (RELAX if full else ROOM) * np.array([t[3] for t in todo]),
+                   [ids[r] for r in all_rr], keep_room, RELAX_ROUNDS if full else ROOM_ROUNDS,
+                   np.concatenate([g if g is not None else np.full(len(rr), -1)
+                                   for _, rr, _, _, g in todo]) if any(grouped) else None,
+                   np.array(grouped), GROUP_GAP)
 
     def ring_keep(pts, idx, rr):  # back into the ring's band, clear of the cerebellum
         pts = np.array(pts, float)
@@ -2500,11 +2543,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             was_at = pos[rows].copy()
 
             def keep_regions(pts, idx):
-                if not len(idx):
-                    return pts
-                sg = np.searchsorted(off, idx, "right") - 1
-                cut = np.r_[0, np.flatnonzero(sg[1:] != sg[:-1]) + 1, len(idx)]
-                us = sg[cut[:-1]].tolist()
+                us, cut = runs(off, idx)
                 settle_rows([lobe[i] for i in us], pts, rows[idx], cut,
                             [len(sets[i][1]) >= CROWD_MIN for i in us])
                 for a, b, i in zip(cut[:-1].tolist(), cut[1:].tolist(), us, strict=True):
