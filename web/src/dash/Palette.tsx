@@ -11,7 +11,7 @@ import { commandRows, kindWord, search, snippet } from './search';
 import { dash, openPage, type Home } from './store';
 
 // The command palette (X5): cmdk's `Command` (never `Command.Dialog`, whose Radix Dialog injects a
-// <style> through RemoveScroll) inside a Base UI Dialog. cmdk only lists and selects: filtering is
+// style element through RemoveScroll) inside a Base UI Dialog. cmdk only lists and selects: filtering is
 // ours (shouldFilter false), because the Pages group is a page search with its own ranking.
 // No open or close motion: nothing here has a transition or an animation.
 type Row = { value: string; title: string; sub?: string; right: ReactNode; run: () => void };

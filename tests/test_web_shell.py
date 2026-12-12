@@ -685,20 +685,21 @@ def test_route_ids_are_the_twelve_section_ids_app_js_has_in_the_same_order():
 
 def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
     pkg = json.loads((ROOT / "web" / "package.json").read_text(encoding="utf-8"))
-    assert pkg["dependencies"] == {"@base-ui/react": "1.9.0", "lucide-react": "1.89.0", "motion": "15.0.2",
-                                   "react": "19.3.1", "react-dom": "19.3.1"}
+    assert pkg["dependencies"] == {"@base-ui/react": "1.9.0", "cmdk": "1.1.1", "lucide-react": "1.89.0",  # cmdk: D0's palette
+                                   "motion": "15.0.2", "react": "19.3.1", "react-dom": "19.3.1"}
     assert sorted(pkg["devDependencies"]) == [
         "@fontsource-variable/anek-devanagari", "@fontsource-variable/anek-latin",
         "@fontsource-variable/anek-malayalam", "@tailwindcss/vite", "@types/react", "@types/react-dom",
         "@vitejs/plugin-react", "tailwindcss", "typescript", "vite"]
     lock = json.loads((ROOT / "web" / "package-lock.json").read_text(encoding="utf-8"))["packages"]
-    for name, ver in (("@base-ui/react", "1.9.0"), ("lucide-react", "1.89.0"), ("motion", "15.0.2")):
+    for name, ver in (("@base-ui/react", "1.9.0"), ("cmdk", "1.1.1"), ("lucide-react", "1.89.0"), ("motion", "15.0.2")):
         assert lock[f"node_modules/{name}"]["version"] == ver
         assert lock[f"node_modules/{name}"]["integrity"].startswith("sha512-")
     # no new package runs a script when it is installed (npm ci --ignore-scripts stays the rule)
     new = {"@base-ui/react", "@base-ui/utils", "@floating-ui/core", "@floating-ui/dom", "@floating-ui/react-dom",
            "@floating-ui/utils", "framer-motion", "lucide-react", "motion", "motion-dom", "motion-utils", "reselect",
-           "use-sync-external-store", "@babel/runtime"}
+           "use-sync-external-store", "@babel/runtime", "cmdk", "@radix-ui/react-dialog", "react-remove-scroll",
+           "react-style-singleton", "get-nonce", "use-sidecar", "use-callback-ref", "react-remove-scroll-bar"}
     assert not [n for n in new if lock[f"node_modules/{n}"].get("hasInstallScript")]
 
 
