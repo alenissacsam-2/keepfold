@@ -297,3 +297,27 @@ def test_the_committed_build_is_not_stale():
     r = subprocess.run([node, "scripts/check.mjs"], cwd=ROOT / "web", capture_output=True,
                        text=True, encoding="utf-8", timeout=300)
     assert r.returncode == 0, (r.stderr or r.stdout)[-1500:]
+
+
+def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses(
+        tmp_path, monkeypatch):
+    web = tmp_path / "web"
+    shutil.copytree(dashboard.WEB, web)
+    evil = ('const a="</SCRIPT>", b=`</ScRiPt>`, c=/<!--|<\\/script>/u, d="</script>", e="<!--";\n'
+            'export default [a, b, c, d, e];\n')
+    (web / "next.js").write_text(evil, encoding="utf-8")
+    monkeypatch.setattr(dashboard, "WEB", web)
+    html = dashboard.render_next_html({"land": "status"})
+    m = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+    js = m.group(1)
+    assert "</script" not in js.lower() and "<!--" not in js
+    assert js.count("\\x3C/") == 3 and js.count("\\x3C!--") == 2
+    node = shutil.which("node")
+    if node is None:
+        return
+    run = Path("D:/tmp/pt") / "escape"
+    run.mkdir(parents=True, exist_ok=True)
+    f = run / "bundle.mjs"
+    f.write_text(js, encoding="utf-8")
+    r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

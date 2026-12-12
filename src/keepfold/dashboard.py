@@ -1023,15 +1023,22 @@ _NEXT_JS = re.compile(r'<script\b[^>]*\bsrc="\./next\.js[^"]*"[^>]*></script>')
 _NEXT_CSS = re.compile(r'<link\b[^>]*\bhref="\./next\.css[^"]*"[^>]*>')
 
 
+_SCRIPT_CLOSE = re.compile(r"</script", re.IGNORECASE)
+
+
+def _escape_script(js: str) -> str:
+    """`\\x3C` is valid in JS strings, templates and regex literals; `\\!` is not under u/v."""
+    return _SCRIPT_CLOSE.sub(lambda m: "\\x3C" + m.group()[1:], js).replace("<!--", "\\x3C!--")
+
+
 def render_next_html(data: dict) -> str:
     """The next UI as one self-contained page (P2 skeleton): the built script and style inlined
     under a meta CSP that names each by sha256, so no 'unsafe-inline'. `data` is the JSON block
     the page reads in place of calling the app (nothing is fetched; the CSP allows no connect)."""
     page = (WEB / "index.html").read_text(encoding="utf-8")
-    # inside a <script>, `</script` and `<!--` would end or change the block; both are only ever
-    # inside a string, regex or comment in the bundle, where the escaped forms mean the same
-    js = (WEB / "next.js").read_text(encoding="utf-8").replace(
-        "</script", "<\\/script").replace("<!--", "<\\!--")
+    # inside a <script>, `</script` (any case) and `<!--` would end or change the block; both are
+    # only ever inside a string, regex or comment in the bundle, where \x3C means the same
+    js = _escape_script((WEB / "next.js").read_text(encoding="utf-8"))
     css = (WEB / "next.css").read_text(encoding="utf-8")
     if "</style" in css:
         raise ValueError("the built CSS holds </style: it cannot be inlined")
