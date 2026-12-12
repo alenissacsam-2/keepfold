@@ -452,6 +452,11 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
 
 # ---- the job line (INVENTORY R18) ----
 
+# the page's own first look at /api/job (on open) is in flight for a moment: a "look now" sent
+# meanwhile is dropped by design (initial polls do not queue), so tests let it finish first
+FIRST_POLL = {"op": "until", "js": "window.__calls.includes('GET /api/job')", "ms": 8000, "skip": True}
+
+
 def _job(**kw):
     j = {"name": "Indexing your notes", "section": "setup", "running": True, "cancellable": True,
          "line": "note 3", "seconds": 4, "error": None, "result": None, "progress": None}
@@ -473,7 +478,7 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
     def stub(body, then=""):  # an answer for /api/job (no value of its own)
         return {"op": "eval", "js": f"window.__stub['/api/job'] = {body}; {then}; 0", "skip": True}
     out = run_page(tmp_path, url + "#status", [
-        READY, ev(JOBLINE),  # nothing running: a live region that is not visible
+        READY, FIRST_POLL, wait(1000), ev(JOBLINE),  # nothing running: a live region that is not visible
         stub(_job(), look), until("document.querySelector('#jobline').dataset.state === 'running'"), ev(JOBLINE),
         stub(_job(progress={"step": 3, "steps": 5, "label": "checking titles", "done": 42, "total": 100, "pct": 42, "overall": 48, "eta_s": 130})),
         until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000), ev(JOBLINE),
@@ -544,7 +549,7 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
     assert [e for e in out["errors"] if not e.startswith("log network")] == [] and out["csp"] == [] and out["styles"] == 0
     # the app stops answering while a dialog is open: it closes, the default words show
     out = run_page(tmp_path, f"{base}?t={live.token}{LAB}", [
-        until("!!document.querySelector('#st-confirm')"), click("#st-confirm"), until("!!document.querySelector('.dialog')"),
+        until("!!document.querySelector('#st-confirm')"), FIRST_POLL, wait(1000), click("#st-confirm"), until("!!document.querySelector('.dialog')"),
         ev("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"),
         until("!!document.querySelector('#gone')", 3000), wait(600),
         ev("[document.querySelector('.dialog') === null, document.querySelector('#gone').textContent, " + EYES + "]"),
@@ -592,22 +597,22 @@ def test_the_eyes_react_to_real_events_and_a_save_flies_a_slip_to_them(tmp_path,
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animation_runs(tmp_path, url):
-    job = "window.__stub['/api/job'] = " + _job() + "; document.dispatchEvent(new Event('visibilitychange')); 0"
+    job = "window.__stub['/api/job'] = " + _job() + ";"  # the page's first answer: no look can be dropped
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-save')"),
-        {"op": "eval", "js": job, "skip": True}, until("document.querySelector('#jobline').dataset.state === 'running'"),
+        until("document.querySelector('#jobline').dataset.state === 'running'", 8000),
         wait(900),  # the eyes' wake (the page "showed again" to start the job look) is over
         click("#st-save"), wait(250),
         ev("[document.querySelector('.slip'), document.querySelector('#announce').textContent, " + EYES + ", (document.querySelector('.saved') || {}).textContent]"),
         wait(500), ev("document.getAnimations().map((a) => (a.animationName || a.transitionProperty) + ' on ' + (a.effect.target.className.baseVal || a.effect.target.className))"),
         ev("[document.querySelector('#jobline').dataset.state, document.querySelector('#jobline').outerHTML.slice(0, 200)]"),
-        ev("(() => { const a = getComputedStyle(document.querySelector('.job-bar'), '::after'); const b = document.querySelector('.job-bar').getBoundingClientRect(); return [a.animationName, Math.round(parseFloat(a.width) / b.width * 100)]; })()"),
+        ev("(() => { const el = document.querySelector('.job-bar'); if (!el) return ['no bar', document.querySelector('#jobline').outerHTML.slice(0, 300), window.__calls.slice(-8)]; const a = getComputedStyle(el, '::after'); const b = el.getBoundingClientRect(); return [a.animationName, Math.round(parseFloat(a.width) / b.width * 100)]; })()"),
         # the eyes are happy for 1 s, then rest
         until(f"{EYES} === 'idle'", 3000),
         click("#st-confirm"), until("!!document.querySelector('.dialog')"), wait(800), click("#confirm-ok"), wait(900),
         ev("document.getAnimations().length"),
         ev("matchMedia('(prefers-reduced-motion: reduce)').matches"),
-    ], init=[STUB], reduced=True, limit=150)
+    ], init=[STUB, job], reduced=True, limit=150)
     v = out["vals"]
     assert v[2][0] is None and v[2][2] == "saving"  # no slip flies; the eyes switch to happy
     assert v[2][1] == "Saved" and v[2][3] == "Saved"
