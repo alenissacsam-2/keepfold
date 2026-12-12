@@ -255,8 +255,8 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
             {c === 'exact' ? 'Exact: counted or quoted from your pages'
               : c === 'grounded' ? `From ${srcs.length} of your pages`
                 : c === 'thin' ? <><strong>Thin</strong>: check the sources</> : 'Nothing on record'}
-          </span>{' '}
-          {(c === 'thin' || c === 'none') && hz?.first && hz.last && <span className="hz">{`Your data covers ${monthYear(hz.first)} to ${monthYear(hz.last)}`}</span>}
+          </span>
+          {(c === 'thin' || c === 'none') && hz?.first && hz.last && <>{' '}<span className="hz">{`Your data covers ${monthYear(hz.first)} to ${monthYear(hz.last)}`}</span></>}
         </p>
       )}
       {evidence && (m.conflicts || []).map((x, i) => (

@@ -153,14 +153,22 @@ function Body({ set }: { set: Settings }) {
 export function ChatSettings() {
   const { setOpen, settings } = useStore(cs);
   if (!settings) return null;
+  // like the details it replaces, the panel stays open until its button or Esc closes it: a click elsewhere, or
+  // going to another section and back, does not (the open state is remembered)
   return (
-    <Popover.Root open={setOpen} onOpenChange={(o) => cs.set({ setOpen: o })}>
+    <Popover.Root
+      open={setOpen}
+      onOpenChange={(o, d) => {
+        if (!o && (d.reason === 'outside-press' || d.reason === 'focus-out')) return;
+        cs.set({ setOpen: o });
+      }}
+    >
       <Popover.Trigger className="btn btn-secondary" id="chat-settings">
         <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />
         Chat settings
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner className="pop-pos" side="bottom" align="end" sideOffset={8}>
+        <Popover.Positioner className="pop-pos" side="bottom" align="end" sideOffset={8} collisionAvoidance={{ side: 'none', align: 'shift' }}>
           <Popover.Popup className="pop" aria-label="Chat settings">
             <Body set={settings} />
           </Popover.Popup>

@@ -49,7 +49,7 @@ CHAT_STUB = r"""
       {role: 'user', text: 'graphs?'}, {role: 'assistant', text: 'Nodes and edges.', model: 'm'},
       {role: 'user', text: 'and trees?'}, {role: 'assistant', text: 'Graphs without cycles.', model: 'm'}]},
     '/api/chat/passage': {path: 'notes/heap.md', title: 'Heap <i>notes</i>', kind: 'note', heading: 'Basics', text: 'A heap keeps the smallest on top. <img src=x>'},
-    '/api/chat/settings': (b) => ({...settings, ...b, sources: {...settings.sources, ...(b.sources || {})}}),
+    '/api/chat/settings': (b) => { Object.assign(settings, b, b.sources ? {sources: {...settings.sources, ...b.sources}} : {}); return {...settings}; },
     '/api/chat/delete': (b) => ({deleted: b.all ? 2 : 1}),
     '/api/chat/pages': {pages: []},
     '/api/chat/attach': {id: 'f1', name: 'notes.pdf', unit: 'page', count: 12, cut: 0, saved: null},
@@ -191,6 +191,7 @@ def test_chat_source_has_no_html_sinks_and_no_second_markdown():
         assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|\beval\(|new Function|setAttribute\('style'|<style|style=\"", t), f.name
     md = (SRC / "chat" / "Md.tsx").read_text(encoding="utf-8")
     assert "href" not in md and "<a " not in md and "<img" not in md  # never a link or an image
+    assert "from '../dash/md'" in md and "'**'" not in md  # the shared md(), no renderer of its own
 
 
 # ---- the empty chat, a vault-less chat, a missing piece ----
@@ -301,7 +302,7 @@ def test_a_stopped_answer_says_so_and_esc_in_the_picker_does_not_stop_it(tmp_pat
     r.ev("stopped", "[window.__stream.aborted, document.getElementById('chat-send').textContent, document.querySelector('.stopped').textContent.trim(), document.querySelector('.msg.bot .md').textContent, document.activeElement.id, document.getElementById('chat-log').getAttribute('aria-busy'), " + EYES + "]")
     g = r.go(tmp_path, url)
     assert g["picker"] == ["false", False, "Stop", "#pa"]
-    assert g["stopped"] == [True, "Send", "Stopped before the end.", "Part one ", "chat-input", "false", "idle"]
+    assert g["stopped"] == [True, "Send", "Stopped before the end.", "Part one", "chat-input", "false", "idle"]
 
 
 @SLOW
@@ -781,18 +782,19 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     r.ev("temp", [posts, saved])
     r.do(*pick_option("#chat-k", "4"))
     r.ev("k", [posts, saved])
-    for k in ("notes", "chats", "browsing", "private"):
-        r.do(click(f"#chat-src-{k}"), wait(300))
-    r.do(click("#chat-keep"), wait(300))
-    r.ev("boxes", [posts, "[...document.querySelectorAll('.pop [role=checkbox]')].map((c) => [c.id, c.getAttribute('aria-checked')])"])
+    for i in range(1, 5):  # the visible control (Base UI keeps its own input hidden)
+        r.do(click(f".pop fieldset label:nth-of-type({i}) .cb"), wait(300))
+    r.do(click("#chat-keep-label .cb"), wait(300))
+    r.ev("boxes", [posts, "[...document.querySelectorAll('.pop [role=checkbox]')].map((c) => c.getAttribute('aria-checked'))"])
     r.ev("legend", "[document.querySelector('.pop fieldset legend').textContent, [...document.querySelectorAll('.pop fieldset label')].map((l) => l.textContent.trim())]")
     r.js("const b = [...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test'); b.click(); b.click()")
     r.do(wait(400))
     r.ev("test", LOGCALLS % "/api/chat/eval")
     # a failure: an error toast, and no Saved mark
+    r.do(wait(1700))  # the last Saved mark has gone
     r.js("window.__r['/api/chat/settings'] = {status: 500, json: {error: 'boom /api/chat/settings'}}")
-    r.do(click("#chat-keep"), wait(400))
-    r.ev("fail", [TOAST, "document.querySelector('.toast').className", "[...document.querySelectorAll('.pop .saved')].length"])
+    r.do(click("#chat-keep-label .cb"), wait(400))
+    r.ev("fail", [TOAST, "document.querySelector('.toast').getAttribute('data-type')", "[...document.querySelectorAll('.pop .saved')].length"])
     r.do(key("Escape", "Escape", 27), wait(300))
     r.ev("esc", "[!!document.querySelector('.pop'), document.getElementById('chat-settings').getAttribute('aria-expanded')]")
     g = r.go(tmp_path, url, limit=150)
@@ -804,10 +806,10 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     assert g["temp"][0] == [{"length": "short"}, {"temperature": 0.6}] and g["temp"][1] == ["Saved"]
     assert g["k"][0][-1] == {"passages": 4}
     assert g["boxes"][0][3:] == [{"sources": {"notes": False}}, {"sources": {"chats": False}}, {"sources": {"browsing": False}}, {"sources": {"private": False}}, {"history": False}]
-    assert dict(g["boxes"][1]) == {"chat-src-notes": "false", "chat-src-chats": "false", "chat-src-browsing": "false", "chat-src-private": "false", "chat-keep": "false"}
+    assert g["boxes"][1] == ["false"] * 5
     assert g["legend"][0] == "Search in"
     assert g["test"] == [{}]  # a double click posts once
-    assert g["fail"][0] == "boom /api/chat/settings" and "error" in g["fail"][1] and g["fail"][2] == 0
+    assert g["fail"][0] == "boom /api/chat/settings" and g["fail"][1] == "error" and g["fail"][2] == 0
     assert g["esc"] == [False, "false"]
 
 
@@ -852,7 +854,8 @@ def test_at_320_the_list_hides_the_select_shows_and_nothing_scrolls_sideways(tmp
 def test_the_composer_stays_above_the_job_line_and_the_page_has_one_log_region(tmp_path, url):
     r = Run()
     r.ev("shape", "[document.querySelectorAll('[role=log]').length, document.querySelectorAll('main h1').length, getComputedStyle(document.querySelector('.composer')).position, document.getElementById('chat-log').getAttribute('aria-live'), document.getElementById('chat-log').getAttribute('aria-label')]")
-    r.js("document.querySelector('.page').style.minHeight = '2500px'; window.scrollTo(0, 0)")
+    r.do(click(".chat-open"), until("!!document.querySelector('.msg')"))
+    r.js("document.getElementById('chat-log').style.minHeight = '2500px'; window.scrollTo(0, 0)")  # a long conversation: the composer sticks inside its column
     r.ev("sticky", "(() => { const b = document.querySelector('.composer').getBoundingClientRect(); return b.bottom <= innerHeight && b.bottom > innerHeight - 200; })()")
     g = r.go(tmp_path, url)
     assert g["shape"] == [1, 1, "sticky", "polite", "Conversation"] and g["sticky"] is True
@@ -871,7 +874,7 @@ def _a11y(tmp_path, url, setup=None, hash_="#chat"):
 @SLOW
 @GROUP
 def test_a11y_the_empty_chat_and_the_missing_board(tmp_path, url):
-    _a11y(tmp_path, url, "window.__r['/api/chat'] = {...window.__r['/api/chat'], missing: ['embed', 'llm'], llm_error: null, chats: []}; document.querySelector(\".rail a[href='#status']\").click(); new Promise((r) => setTimeout(() => { document.querySelector(\".rail a[href='#chat']\").click(); setTimeout(r, 600); }, 300))")
+    _a11y(tmp_path, url, "window.__r['/api/chat'] = {...window.__r['/api/chat'], missing: ['embed', 'llm'], llm_error: null, chats: []}; location.hash = '#status'; new Promise((r) => setTimeout(() => { location.hash = '#chat'; setTimeout(r, 600); }, 300))")
 
 
 @SLOW
@@ -918,7 +921,7 @@ def test_screenshots(tmp_path, url):
     d.mkdir(parents=True, exist_ok=True)
     states = {
         "empty": "0",
-        "missing": "window.__r['/api/chat'] = {...window.__r['/api/chat'], missing: ['embed', 'llm']}; document.querySelector(\".rail a[href='#status']\").click(); new Promise((r) => setTimeout(() => { document.querySelector(\".rail a[href='#chat']\").click(); setTimeout(r, 600); }, 300))",
+        "missing": "window.__r['/api/chat'] = {...window.__r['/api/chat'], missing: ['embed', 'llm']}; location.hash = '#status'; new Promise((r) => setTimeout(() => { location.hash = '#chat'; setTimeout(r, 600); }, 300))",
         "conversation": "document.querySelector('.chat-open').click(); window.__sleep(500).then(() => document.querySelector('.cite').click()).then(() => window.__sleep(500))",
         "thinking": "window.__type('why is the sky blue?'); document.getElementById('chat-send').click(); window.__sleep(1500)",
         "streaming": "window.__type('q'); document.getElementById('chat-send').click(); window.__sleep(300).then(() => { window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Because the air scatters blue light **more** than red'}); return window.__sleep(300); })",
@@ -928,9 +931,12 @@ def test_screenshots(tmp_path, url):
         "picker": "window.__r['/api/chat/pages'] = " + json.dumps(PICK_PAGES) + "; window.__type('see #He'); window.__sleep(500)",
         "files": "window.__pickFile('notes.pdf', 100); window.__sleep(900)",
         "drop": "document.querySelector('.chat-sheet').dispatchEvent(new DragEvent('dragenter', {dataTransfer: window.__file('n.pdf', 5), bubbles: true, cancelable: true})); window.__sleep(300)",
-        "novault": "window.__r['/api/chat'] = {vault: false}; document.querySelector(\".rail a[href='#status']\").click(); new Promise((r) => setTimeout(() => { document.querySelector(\".rail a[href='#chat']\").click(); setTimeout(r, 600); }, 300))",
+        "novault": "window.__r['/api/chat'] = {vault: false}; location.hash = '#status'; new Promise((r) => setTimeout(() => { location.hash = '#chat'; setTimeout(r, 600); }, 300))",
     }
+    only = os.environ.get("KEEPFOLD_STATES")
     for state, setup in states.items():
+        if only and state not in only.split(","):
+            continue
         for scheme in ("light", "dark"):
             for w, h in ((1440, 900), (320, 700)):
                 steps = [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": h},
