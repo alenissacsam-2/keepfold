@@ -62,16 +62,21 @@ def pytest_collection_modifyitems(config, items):
 JOB_FREE = ("keepfold-app-watch", "keepfold-app-auto-import", "keepfold-app-chat-import",
             "keepfold-app-updates", "keepfold-app-warm-home", "keepfold-app-warm-status",
             "keepfold-app-http")
+# the brain's threads after a prime answer (R56 prefetch, the embedder warm-up): each one ends
+AFTER_ANSWER = ("keepfold-prefetch", "keepfold-brain-warm")
 
 
 def end_app_jobs(wait_s: float = 5.0) -> None:
-    """Wait for the app's job threads to end. A test that starts one (a chat import through
-    `app.chat_import_auto()`) and returns leaves it reading the vault's events and keys while the
-    next tests of its xdist worker run: it called the next test's patched credential store
-    (test_credstore saw a read before its key file was there)."""
+    """Wait for the app's job threads, and the brain's after-answer threads, to end. A test that
+    starts one (a chat import through `app.chat_import_auto()`) and returns leaves it reading the
+    vault's events and keys while the next tests of its xdist worker run: it called the next
+    test's patched credential store (test_credstore saw a read before its key file was there),
+    and a prefetch on another test's vault called the next test's patched `semantic.embedder_at`
+    (test_always_tier on CI)."""
     end = time.monotonic() + wait_s
     for t in threading.enumerate():
-        if t.name.startswith("keepfold-app-") and t.name not in JOB_FREE and t.is_alive():
+        if ((t.name.startswith("keepfold-app-") and t.name not in JOB_FREE
+             or t.name in AFTER_ANSWER) and t.is_alive()):
             t.join(max(0.0, end - time.monotonic()))
 
 

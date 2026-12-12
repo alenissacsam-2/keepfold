@@ -5,6 +5,7 @@ and a loopback fake runner, and must record nothing."""
 
 import json
 import socket
+import sys
 import threading
 import traceback
 from datetime import UTC, datetime
@@ -33,6 +34,9 @@ def _host(addr) -> str:
 def offline(monkeypatch):
     """Every non-loopback connection attempt (host, stack), each one refused."""
     blocked: list = []
+    hub = sys.modules.get("huggingface_hub")
+    if hub is not None:  # a connection it pooled earlier in the worker would need no connect
+        hub.close_session()
 
     def guard(addr):
         if _host(addr) not in LOOPBACK:

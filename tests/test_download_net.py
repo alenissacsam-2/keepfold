@@ -48,6 +48,7 @@ def _download(monkeypatch, err):
             raise err[1]
         raise err
     monkeypatch.setattr(semantic, "load_embedder", fail)
+    monkeypatch.setattr(semantic, "_snapshot", lambda *a: None)  # the pinned fetch (G11) too
     return CliRunner().invoke(cli.app, ["model", "download"])
 
 
