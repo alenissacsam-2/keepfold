@@ -672,7 +672,7 @@ def wg_init(p, *more, welcome=FIRST, **routes):
 
 def wg_page(tmp_path, url, p, steps, *more, welcome=FIRST, hash_="#setup", ready="!!document.querySelector('#wg-next')", **routes):
     cfg = routes.pop("cfg", {})
-    return page(tmp_path, url, wg_init(p, *more, welcome=welcome, **routes), steps, hash_=hash_, ready=ready, **cfg)
+    return page(tmp_path, url, wg_init(p, *more, welcome=welcome, **routes), [wait(500), *steps], hash_=hash_, ready=ready, **cfg)  # the sheet unfolds and takes focus first
 
 
 @pytest.mark.slow
@@ -684,8 +684,8 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
     out = wg_page(tmp_path, url, p, [
         ev(ST), ev("[document.querySelector('#welcome').getAttribute('role'), document.querySelector('#welcome').getAttribute('aria-labelledby') === 'wg-title', document.querySelector('#welcome').getAttribute('aria-describedby'), document.activeElement.id, getComputedStyle(document.querySelector('#wg-title')).fontSize, getComputedStyle(document.querySelector('#wg-title')).fontWeight, document.querySelector('#wg-x').getAttribute('aria-label'), document.querySelector('#wg-x').getBoundingClientRect().width]"),
         ev("[document.querySelector('#wg-bar').getAttribute('aria-valuemax'), document.querySelector('#wg-bar').getAttribute('aria-valuetext'), document.querySelector('#wg-bar').getAttribute('aria-label'), document.querySelectorAll('#wg-bar .sb-seg[data-done]').length]"),
-        click("#wg-skip"), wait(700), ev(ST), ev(posted("/api/app/welcome")),
-        click("#welcome-open"), uw("!!document.querySelector('#welcome')"), wait(400), ev(ST), click("#wg-x"), wait(700), ev(ST), ev(posted("/api/app/welcome")),
+        click("#wg-skip"), uw("!document.querySelector('#welcome')"), ev(ST), ev(posted("/api/app/welcome")),
+        click("#welcome-open"), uw("!!document.querySelector('#welcome')"), wait(500), ev(ST), click("#wg-x"), uw("!document.querySelector('#welcome')"), ev(ST), ev(posted("/api/app/welcome")),
         key("Escape", "Escape", 27), ev("document.activeElement.id"),
     ])
     clean(out)
@@ -706,7 +706,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
     follow = [x for x in p["intent"]["follow"] if x in ["working", "goals", "student"]][:2]
     ask = {"goals": ("One goal, with a date if it has one", "Clear the GATE exam by Feb 2027"), "student": ("What are you studying?", "B.Tech biotech, 3rd year")}
     chips = "[...document.querySelectorAll('#wg-picks button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')])"
-    eds = "[...document.querySelectorAll('#wg-ed [role=radio]')].map((r) => [r.parentElement.textContent, r.getAttribute('aria-checked')])"
+    eds = "[...document.querySelectorAll('#wg-ed [role=radio]')].map((r) => [r.textContent, r.getAttribute('aria-checked')])"
     pick = lambda t: act(f"{WGB(t)}.click(); 0")  # noqa: E731
     out = wg_page(tmp_path, url, p, [
         ev(chips), ev(eds), ev("[...document.querySelectorAll('#welcome label')].map((l) => l.textContent)"), ev("document.querySelector('#wg-embed [role=checkbox]').getAttribute('aria-checked')"),
@@ -714,7 +714,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         pick("Working on something"), pick("I want my AI apps to remember me"), pick("I have goals to reach"), pick("I’m a student"), pick("I want my AI apps to remember me"), wait(300),
         ev("[...document.querySelectorAll('#welcome .wg-ask label')].map((l) => l.textContent)"), ev("follow = " + json.dumps(follow) + "; follow.map((p) => document.querySelector('#wg-a-' + p).getAttribute('placeholder'))"),
         ev("[...document.querySelectorAll('#wg-picks button')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)"), ev(eds), ev("document.querySelector('#wg-ed-help').textContent"),
-        act("[...document.querySelectorAll('#wg-ed [role=radio]')].find((r) => r.parentElement.textContent === 'My own life and work').click(); 0"), wait(200), ev(eds),
+        act("[...document.querySelectorAll('#wg-ed [role=radio]')].find((r) => r.textContent === 'My own life and work').click(); 0"), wait(200), ev(eds),
         act("__set('#wg-a-goals', ' Clear the GATE exam by Feb 2027 ')"), click("#wg-embed [role=checkbox]"), wait(150), NEXT, wait(500),
         ev(posted("/api/setup/intent")), ev(posted("/api/setup/embed")), ev(ST),
         NEXT, wait(300), NEXT, wait(300), ev(ST), ev(posted("/api/setup/embed")), BACK, wait(300), ev(ST),
@@ -779,7 +779,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
         ev("[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-body').textContent.includes('Keepfold found these. Pick the ones you want to know you.'), document.querySelector('#wg-body').textContent.includes('Found on this computer; not connected.'), " + cb + ".getAttribute('aria-checked'), document.querySelector('#wg-next').className, document.querySelector('#wg-connect').className, document.querySelector('#wg-connect').textContent]"),
         click("#wg-cb-x [role=checkbox]"), wait(200), ev("[document.querySelector('#wg-connect').textContent, document.querySelector('#wg-connect').disabled]"),
         click("#wg-cb-x [role=checkbox]"), wait(200), click("#wg-connect"), uw("!!document.querySelector('.dialog')"), wait(300),
-        ev("[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog').closest('#welcome') !== null]"), ev(posted("/api/connect/apply")),
+        ev("[document.querySelector('.dialog-title').textContent, !!document.activeElement.closest('.dialog')]"), ev(posted("/api/connect/apply")),
         act(f"window.__stub['/api/setup'] = {json.dumps(done)}; window.__stub['/api/connect/running'] = {{running: ['x']}}; 0"),
         click("#confirm-ok"), wait(900),
         ev("[document.querySelector('#wg-body').textContent.includes('X is open. It needs to restart to see Keepfold.'), document.querySelector('#wg-job').textContent, document.querySelector('#wg-next').className]"),
@@ -844,6 +844,7 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     Show what X got; both boxes ticked; nothing changes before Finish; Finish sends the boxes as left, and welcome_done once."""
     p = wg_variant(base, vault=1, connect=1, embed=1)
     p["connect"] = [{"id": "x", "label": "X", "detected": True, "connected": True}, {"id": "y", "label": "Cursor", "detected": True, "connected": True}]
+    hash_ = "#welcome"  # an app is connected: it opens by itself only for #welcome
     p["intent"]["picks"] = ["working"]
     call = lambda ts, n: {"ts": ts, "tool": "keepfold_prime", "chars": 10, "trimmed": [], "served": [{"block": "profile", "items": [{"title": "a line"}] * n}]}  # noqa: E731
     one = {"clients": [{"client": "X", "calls": [call(LATER, 2), call("2020-01-01T00:00:00Z", 5)]}]}
@@ -856,12 +857,13 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
         ev("document.querySelector('#announce-sheet').textContent"),
         act(f"window.__stub['/api/xray'] = {json.dumps(two)}; 0"), wait(3500), ev(ST), ev(rows), ev("document.querySelector('#wg-body').textContent.includes('A second app already knows you.')"),
         ev("document.querySelector('#wg-bar').getAttribute('aria-valuenow')"),
-        click("#wg-updates [role=checkbox]"), wait(200), ev(posted("/api/app/autostart").replace("window.__posts", "[window.__posts.length]") if False else "window.__posts.filter((p) => p[0] === '/api/app/autostart' || p[0] === '/api/app/update-check').length"),
+        click("#wg-updates [role=checkbox]"), wait(200), ev("window.__posts.filter((p) => p[0] === '/api/app/autostart' || p[0] === '/api/app/update-check').length"),
         NEXT, wait(900), ev(ST), ev(posted("/api/app/autostart")), ev(posted("/api/app/update-check")), ev(posted("/api/app/welcome")),
-    ])
+        ev(f"(() => {{ const t = new Date('{LATER}'); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }})()"),  # the page's clock, as it says the time
+    ], hash_="#welcome")
     clean(out)
     v = out["v"]
-    hm = __import__("datetime").datetime.fromisoformat(LATER.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
+    hm = v[14]
     assert v[0]["count"] == "Step 4 of 4" and v[0]["next"] == "Finish" and v[0]["done"] is False and v[1] == "Two prompts in X, then one in Cursor."
     assert v[2] == [["What do you know about me?", "X, a new chat", f"X asked Keepfold about you at {hm} and got 2 lines."], ["Remember that I like code reviews short and direct.", "X", None], ["What do you know about how I like code reviewed?", "Cursor, a new chat", None]]
     assert v[3][0] is True and v[3][1:3] == ["true", "true"] and v[3][3][-2:] == ["Keep Keepfold running when you sign in to Windows (it saves chats as you go).", "Check github.com for new Keepfold versions (it sends nothing about you)."] and v[3][4] is True
@@ -872,7 +874,7 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     # Start with Windows turned off before (asked): the box shows that, and Finish sends nothing for it
     q = wg_variant(base, vault=1, connect=1, embed=1)
     q["switches"]["autostart"]["asked"] = True
-    out = wg_page(tmp_path, url, q, [NEXT, wait(200), NEXT, wait(200), NEXT, wait(600), ev("document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked')"), NEXT, wait(900), ev(posted("/api/app/autostart")), ev(posted("/api/app/update-check"))])
+    out = wg_page(tmp_path, url, q, [NEXT, wait(300), NEXT, wait(300), NEXT, wait(800), ev("document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked')"), NEXT, wait(900), ev(posted("/api/app/autostart")), ev(posted("/api/app/update-check"))], hash_="#welcome")
     clean(out)
     assert out["v"] == ["false", [], []]
 
@@ -890,3 +892,251 @@ def test_debug_vault(tmp_path, url, base):
     slow = "(o) => new Promise((r) => setTimeout(() => r({job: true}), 400))"
     out = page(tmp_path, url, sp(p, fnstub("/api/setup/vault", slow)), [ev(os.environ["KEEPFOLD_EVAL3"]), wait(900), ev("JSON.stringify(window.__posts)"), ev("JSON.stringify(window.__urls.slice(-8))")])
     print("RESULT", json.dumps(out["v"]), out["errors"])
+
+
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL4"), reason="debug only")
+def test_debug_wg(tmp_path, url, base):
+    p = wg_variant(base, vault=1)
+    out = wg_page(tmp_path, url, p, [ev(os.environ["KEEPFOLD_EVAL4"]), wait(500), ev(os.environ["KEEPFOLD_EVAL4"])])
+    print("RESULT", json.dumps(out["v"]), out["errors"])
+
+
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL5"), reason="debug only")
+def test_debug_wg2(tmp_path, url, base):
+    p = wg_variant(base, vault=1)
+    S = "[!!document.querySelector('#welcome'), document.querySelectorAll('#welcome').length, !!document.querySelector('#wg-x'), document.activeElement.id, window.__urls.slice(-3)]"
+    out = wg_page(tmp_path, url, p, [click("#wg-skip"), wait(700), ev(S), click("#welcome-open"), wait(150), ev(S), wait(400), ev(S), wait(800), ev(S)])
+    print("RESULT", json.dumps(out["v"]), out["errors"])
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_guide_waits_for_another_dialog_and_opens_when_it_closes(tmp_path, url, base):
+    """test_app_js.py :1327: the guide does not open over another dialog (a confirm); it opens once that one closes."""
+    p = wg_variant(base, vault=1)
+    late = "(o) => new Promise((r) => setTimeout(() => r({welcome_done: false, vault: false}), 1200))"
+    init = [*wg_init(p, SET), fnstub("/api/app/welcome", late)]
+    out = run_page(tmp_path, url + "#shell-story", [READY, until("!!document.querySelector('#st-confirm')", 8000), click("#st-confirm"), until("!!document.querySelector('.dialog')"),
+                                                    wait(2200), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]"),
+                                                    key("Escape", "Escape", 27), wait(1500), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]")], init=init, limit=150)
+    clean(out)
+    assert out["vals"][-2:] == [[False, True], [True, False]]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_it_opens_by_itself_only_on_a_first_run_not_after_welcome_done_not_with_an_app_connected_and_always_for_hash_welcome(tmp_path, url, base):
+    p = wg_variant(base, vault=1)
+    con = wg_variant(base, vault=1, connect=1)
+    cases = [("first run", p, FIRST, "#setup", True), ("welcome_done", p, WELCOME_DONE, "#setup", False), ("an app connected", con, FIRST, "#setup", False),
+             ("hash", con, WELCOME_DONE, "#welcome", True), ("no vault at all", p, {"welcome_done": False, "vault": False}, "#setup", True), ("connect skipped", {**p, "connect_skipped": True}, FIRST, "#setup", False)]
+    for name, data, welcome, hash_, opens in cases:
+        out = page(tmp_path, url, wg_init(data, welcome=welcome), [wait(1800), ev("[!!document.querySelector('#welcome'), document.querySelector('#wg-title') && document.querySelector('#wg-title').textContent]")], hash_=hash_, ready="!!document.querySelector('#step-vault')")
+        clean(out)
+        assert out["v"][0][0] is opens, name
+        if opens:
+            assert out["v"][0][1] == "What brings you to Keepfold?", name
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_job_lines_belong_to_their_step_a_refusal_leaves_no_guide_job_and_a_failed_jobs_message_shows_once(tmp_path, url, base):
+    """test_app_js.py :1327: a refused vault POST leaves no guide job, so an unrelated job never writes into it; a failed job's message shows once (the toast), the lines
+    say only failed, and the picks wait; the guide's own job line is on screen 1 while the picks save, never on screen 2."""
+    p = wg_variant(base)  # no vault yet
+    unrelated = {"job": {"name": "Indexing your notes", "section": "setup", "running": True, "cancellable": False, "line": "note 3", "seconds": 1, "error": None, "result": None, "progress": None}}
+    out = wg_page(tmp_path, url, p, [
+        NEXT, wait(500), act("window.__stub['/api/job'] = " + json.dumps(unrelated) + "; document.dispatchEvent(new Event('visibilitychange')); 0"), wait(1200),
+        ev("[document.querySelector('#wg-job').textContent, document.querySelector('#job-name').textContent]"), ev(posted("/api/setup/intent")),
+    ], **{"/api/setup/vault": {"status": 400, "json": {"error": "boom /api/setup/vault"}}})
+    clean(out)
+    assert out["v"][0] == ["", "Indexing your notes"] and out["v"][1] == []
+    msg = "That folder is inside Windows' temporary folder. Pick another."
+    out = wg_page(tmp_path, url, p, [
+        NEXT, wait(1800),
+        ev("[" + TOASTS + ", document.querySelector('#job-name').textContent, document.querySelector('#job-line').textContent, document.querySelector('#wg-job').textContent, document.querySelector('#wg-job').classList.contains('bad')]"),
+        ev(posted("/api/setup/intent")),
+    ], stub("/api/job", job_ended_("Setting up the vault", error=msg)), **{"/api/setup/vault": {"job": True}})
+    clean(out)
+    toasts, name, line, wgjob, bad = out["v"][0]
+    assert toasts == [msg] and name == "Setting up the vault: failed" and line == "" and wgjob == "Setting up the vault: failed." and bad is True
+    assert out["v"][1] == []  # the picks wait
+    ok = job_ended_("Setting up the vault", result={"ok": True, "vault": "D:\\Notes", "lines": []})
+    out = wg_page(tmp_path, url, p, [
+        NEXT, wait(1200), ev("[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-job').textContent]"),
+        wait(1800), ev("[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-job').textContent]"),
+    ], stub("/api/job", ok), fnstub("/api/setup/intent", "(o) => new Promise((r) => setTimeout(() => r({}), 1800))"), **{"/api/setup/vault": {"job": True}})
+    clean(out)
+    assert out["v"][0] == ["Step 1 of 4", "Setting up the vault: done."] and out["v"][1] == ["Step 2 of 4", ""]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_last_screen_with_no_app_copies_for_a_web_chat_and_claude_desktop_connected_shows_its_steps(tmp_path, url, base):
+    """test_app_js.py :1327 (last part): no AI app connected: the copy for a web chat, which cannot tick; Claude Desktop connected and open: I'll do it says how, and its
+    instructions, skill and tip show (WAVE-B 19)."""
+    p = wg_variant(base, vault=1, embed=1)
+    cn = {"packs": [{"id": "general", "sizes": [{"chars": 1500, "text": "About me: a student.", "hash": "a" * 16, "changed": False}]}]}
+    out = wg_page(tmp_path, url, p, [
+        NEXT, wait(300), NEXT, wait(300), NEXT, wait(800),
+        ev("[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-desc').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .pre .btn')].map((b) => b.textContent)]"),
+    ], **{"/api/connect": cn})
+    clean(out)
+    count, lead, text, buttons = out["v"][0]
+    assert (count, lead) == ("Step 4 of 4", "Two prompts in app A, then one in app B.") and "Paste this at the start of a ChatGPT chat" in text and "This is a static copy and cannot tick." in text and "Copy" in buttons
+    c = wg_variant(base, vault=1, embed=1, connect=1)
+    c["connect"] = [{"id": "claude-desktop", "label": "Claude Desktop", "detected": True, "connected": True}]
+    out = wg_page(tmp_path, url, c, [
+        NEXT, wait(800),
+        ev("[document.querySelector('#wg-body').textContent.includes('Claude Desktop is open. It needs to restart to see Keepfold.'), [...document.querySelectorAll('#wg-body .srow-acts .btn')].map((b) => b.textContent)]"),
+        act("__btn('#wg-body', 'I’ll do it').click(); 0"), wait(300),
+        ev("[document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .btn')].map((b) => [b.textContent, b.getAttribute('href')]), document.querySelector('#wg-body .srow-acts').textContent]"),
+        NEXT, wait(300), NEXT, wait(800), ev("document.querySelector('#wg-desc').textContent"),
+    ], hash_="#welcome", **{"/api/connect/running": {"running": ["claude-desktop"]}})
+    clean(out)
+    claude = c["claude"]
+    assert out["v"][0] == [True, ["Restart Claude Desktop", "I’ll do it"]]
+    text, btns, conn = out["v"][1]
+    assert "Claude Desktop loads Keepfold only when it starts" in text and claude["paste"] in text and "Copy instructions" in [b[0] for b in btns] and ["Download keepfold-skill.zip", claude["skill_url"]] in btns
+    assert "When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt." in text and conn == "Connected"
+    assert out["v"][2] == "Two prompts in Claude Desktop, then one in app B."
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path, url, base):
+    """test_app_js.py :395-459 (the page's inert checks after gone()), for the welcome guide."""
+    p = wg_variant(base, vault=1)
+    out = wg_page(tmp_path, url, p, [
+        act("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"), uw("!!document.querySelector('#gone')", 4000), wait(900),
+        ev("[!!document.querySelector('#welcome'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"),
+        ev(posted("/api/app/welcome")),
+    ])
+    clean(out)
+    assert out["v"][0] == [False, [True, True, True, True], True] and out["v"][1] == []  # the app is not answering: nothing is recorded
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_mascot_is_whole_on_step_one_wide_eyes_only_on_narrow_screens_plays_wake_and_saving_and_is_hidden_from_assistive_tech(tmp_path, url, base):
+    p = wg_variant(base, vault=1)
+    M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), Math.round(m.getBoundingClientRect().height), !!m.closest('.wg-top')]; })()"
+    out = wg_page(tmp_path, url, p, [ev(M), wait(1200), ev(M), NEXT, wait(500), ev(M)])
+    clean(out)
+    v = out["v"]
+    assert v[0][:3] == ["full", "wake", "true"] and v[0][3] in (111, 112) and v[0][4] is False  # 112 px tall, top right of the body, wakes on open
+    assert v[1][1] == "idle" and v[2] is None  # at rest; Next to step 2: no mascot on the wide screen
+    out = wg_page(tmp_path, url, p, [ev(M), NEXT, wait(120), ev(M), wait(1300), ev(M), NEXT, wait(400), ev(M)], cfg={"width": 375})
+    clean(out)
+    v = out["v"]
+    assert v[0][0] == "eyes" and v[0][2] == "true" and v[0][3] == 48 and v[0][4] is True  # the eyes crop in the top row
+    assert v[1][1] == "saving" and v[2][1] == "idle" and v[3][0] == "eyes"  # saving once when step 1 saved the picks; on every step
+    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("getComputedStyle(document.querySelector('#welcome .mk-eye')).animationName"), ev("document.getAnimations().length")], cfg={"reduced": True})
+    clean(out)
+    assert out["v"][0][1] == "wake" and out["v"][1] == "none" and out["v"][2] == 0  # the poses are static
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_under_reduced_motion(tmp_path, url, base):
+    none = ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)")
+    p = wg_variant(base, vault=1)
+    plan = {"rows": [{"change": "add", "label": "X", "file": "C:\\x"}]}
+    done = wg_variant(base, vault=1, connect=1)
+    out = wg_page(tmp_path, url, p, [
+        none, NEXT, wait(400), none, BACK, wait(400), none, click("#wg-skip"), wait(400), none,
+        click("#step-connect .btn-primary"), uw("!!document.querySelector('.dialog')"), wait(300), none,
+        act(f"window.__stub['/api/setup'] = {json.dumps(done)}; 0"), click("#confirm-ok"), wait(1200), none,
+        ev("[document.querySelector('#step-connect').hasAttribute('data-collapsed'), !!document.querySelector('#welcome'), document.querySelector('.wg-slide')]"),
+    ], stub("/api/connect/plan", plan), stub("/api/job", job_ended_("Connecting AI apps", "connect", result={"ok": True, "rows": plan["rows"]})), **{"/api/connect/apply": {"job": True}, "cfg": {"reduced": True}})
+    clean(out)
+    nones = out["v"][:-1]
+    assert len(nones) == 6 and all(x == [] for x in nones), nones
+    assert out["v"][-1] == [True, False, None]  # the fold ran, the guide is closed, no slide left behind
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, url, base):
+    p = wg_variant(base, vault=1)
+    out = wg_page(tmp_path, url, p, [
+        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), wait(500), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
+        BACK, wait(60), ev("document.querySelector('.wg-slide').dataset.dir"),
+    ])
+    clean(out)
+    assert out["v"][0][:2] == ["f", "wg-fwd"] and out["v"][1] == [] and out["v"][2] == "b"  # forward slides from the right; none left running after
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_the_welcome_hash(tmp_path, url, base):
+    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. test_dashboard_js.py :1212 pins the Help link (/manage#welcome)."""
+    p = variant(base, vault=1, connect=1, embed=1)
+    out = page(tmp_path, url, sp(p, XHR_STUB), [wait(500), ev("[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]")],
+                hash_="#import-claude", ready="!!document.querySelector('#step-history')")
+    clean(out)
+    assert out["v"][0] == [False, "true", "1. Get your export", "#setup"]
+    help_ = (ROOT / "tests" / "test_dashboard_js.py").read_text(encoding="utf-8")
+    assert "/manage#welcome" in help_
+
+
+def test_the_new_files_have_no_html_sinks_no_inline_style_and_no_eval():
+    sinks = re.compile(r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|<style|style=\"")
+    for f in [SRC / "screens" / "setup.tsx", *sorted((SRC / "setup").glob("*"))]:
+        assert not sinks.findall(f.read_text(encoding="utf-8")), f
+
+
+# ---- accessibility: the P2-2 harness on every state ----
+GUIDE_OPEN = "(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); %s })()"
+A11Y = {
+    "setup-nothing-done": (lambda b: variant(b), "#setup", "", None),
+    "setup-everything-open": (lambda b: variant(b, vault=1, connect=1), "#setup", GUIDE_OPEN % "document.querySelectorAll('.step-band .btn').forEach((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label')) && b.click()); await w(700); document.querySelector('#card-notes .btn').click(); await w(500);", None),
+    "setup-guide-step-two-and-the-browser-card": (lambda b: variant(b, vault=1, connect=1), "#setup", GUIDE_OPEN % "document.querySelector('.step-band .btn[aria-label^=\"Open: Add\"]').click(); await w(700); document.querySelector('#card-browser .btn').click(); await w(500);", None),
+    "setup-local-model-and-failed-search": (lambda b: llm_step(b), "#setup", GUIDE_OPEN % "document.querySelectorAll('.step-band .btn').forEach((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label')) && b.click()); await w(700); document.querySelector('.more-trigger').click(); await w(500);", None),
+    "setup-moved-folder": (lambda b: {**variant(b), "vault": {**b["vault"], "done": False, "moved": True, "path": "D:\\Gone"}}, "#setup", "", None),
+    "welcome-1": (lambda b: wg_variant(b, vault=1), "#setup", "", FIRST),
+    "welcome-2": (lambda b: wg_variant(b, vault=1), "#setup", GUIDE_OPEN % "const n = document.getElementById('wg-next'); n.click(); await w(600);", FIRST),
+    "welcome-3": (lambda b: wg_variant(b, vault=1), "#setup", GUIDE_OPEN % "for (let i = 0; i < 2; i++) { document.getElementById('wg-next').click(); await w(500); }", FIRST),
+    "welcome-4": (lambda b: wg_variant(b, vault=1), "#setup", GUIDE_OPEN % "for (let i = 0; i < 3; i++) { document.getElementById('wg-next').click(); await w(500); } await w(500);", FIRST),
+    "welcome-1-with-questions-and-a-toast": (lambda b: wg_variant(b), "#setup", GUIDE_OPEN % "const c = [...document.querySelectorAll('#wg-picks button')]; c[4].click(); c[3].click(); await w(300); document.getElementById('wg-next').click(); await w(900);", FIRST),
+}
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("state", list(A11Y))
+def test_every_setup_and_welcome_state_passes_the_accessibility_harness(tmp_path, url, base, state):
+    make, hash_, setup_js, welcome = A11Y[state]
+    p = make(base)
+    routes = {"/api/setup/vault": {"status": 400, "json": {"error": "That folder is inside Windows' temporary folder. Pick another."}}} if "toast" in state else {}
+    init = wg_init(p, welcome=welcome or WELCOME_DONE, **routes)
+    ready = "!!document.querySelector('#wg-next')" if welcome else "!!document.querySelector('#step-vault')"
+    report = check_a11y(url + hash_, tmp_path, ready_js=ready, init=init, setup=setup_js or None)
+    assert report["problems"] == [], report["problems"]
+
+
+# ---- screenshots (set KEEPFOLD_SHOTS to write them; the default folder is D:/tmp/pt/w3cset-shots) ----
+
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots")
+def test_screenshots(tmp_path, url, base):
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    cases = {
+        "setup-start": (variant(base), "#setup", [], WELCOME_DONE),
+        "setup-search-and-connect": (variant(base, vault=1), "#setup", [act("document.querySelector('[aria-label^=\"Open: Search\"]').click(); 0"), wait(700)], WELCOME_DONE),
+        "setup-history-guide": (variant(base, vault=1, connect=1, embed=1), "#setup", [act("document.querySelector('[aria-label^=\"Open: Add\"]').click(); 0"), wait(700), act("document.querySelector('#card-notes .btn').click(); 0"), wait(500)], WELCOME_DONE),
+        "setup-upload": (variant(base, vault=1, connect=1, embed=1), "#setup", [act("document.querySelector('[aria-label^=\"Open: Add\"]').click(); 0"), wait(700), act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(500), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(400)], WELCOME_DONE),
+        "setup-local-model": (llm_step(base), "#setup", [act(OPEN_ALL), wait(800), act("document.querySelector('.more-trigger').click(); 0"), wait(500)], WELCOME_DONE),
+        "setup-done": (variant(base, vault=1, connect=1, embed=1, history=1, llm=1), "#setup", [], WELCOME_DONE),
+        "welcome-1": (wg_variant(base, vault=1), "#setup", [act("[...document.querySelectorAll('#wg-picks button')].slice(3, 5).forEach((b) => b.click()); 0"), wait(500)], FIRST),
+        "welcome-2": (wg_variant(base, vault=1), "#setup", [NEXT, wait(700)], FIRST),
+        "welcome-3": (wg_variant(base, vault=1), "#setup", [NEXT, wait(400), NEXT, wait(700)], FIRST),
+        "welcome-4": (wg_variant(base, vault=1), "#setup", [NEXT, wait(400), NEXT, wait(400), NEXT, wait(900)], FIRST),
+    }
+    for name, (p, hash_, steps, welcome) in cases.items():
+        for scheme in ("light", "dark"):
+            for w, h in ((1440, 900), (375, 760)):
+                tall = h if name.startswith("welcome") else 2400 if w == 1440 else 3600
+                shots = [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": tall}, wait(500), *steps, wait(300), {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
+                out = page(tmp_path, url, wg_init(p, welcome=welcome), shots, hash_=hash_, ready="!!document.querySelector('#wg-next')" if welcome is FIRST else "!!document.querySelector('#step-vault')")
+                clean(out)

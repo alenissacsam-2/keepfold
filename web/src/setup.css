@@ -128,3 +128,6 @@ table.counts { border-collapse: collapse; font-size: var(--text-sm); }
 .wgp-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 8px 24px 4px; }
 .wgp-ok { display: inline-flex; align-items: center; font-size: var(--text-xs); }
 @media (max-width: 599.98px) { .wg-head { padding: 12px 16px 0; } .wg-lead, .wg-sec, .wg-ask-in { padding-inline: 16px; } }
+/* the full mascot is 112 px tall (79 wide, the art's ratio); the eyes crop in the top row is 64 x 48 */
+.wg-mascot .mascot { width: 79px; height: 112px; max-width: none; }
+.wg-top .mascot { flex: none; width: 64px; height: 48px; max-width: none; }
