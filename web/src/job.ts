@@ -1,0 +1,102 @@
+import { api, hooks } from './api';
+import { app } from './state';
+import { toast } from './feedback';
+import { createStore } from './store';
+
+// The job line's logic, ported from app.js (INVENTORY R18): one job at a time, polled every
+// 600 ms while one runs, paused while the tab is hidden, a 15 s look for jobs this page did not
+// start, the line hides 8 s after one ends. What each section does when its own job ends is
+// Phase 3's; here a failed job shows its error once, in a toast.
+type Progress = { step: number; steps: number; label: string; pct: number; overall: number; eta_s?: number | null };
+export type Job = {
+  name: string; section?: string; running: boolean; cancellable?: boolean; line?: string; seconds: number;
+  error?: string | null; result?: { cancelled?: boolean; need?: string; error?: string; ok?: boolean } | null; progress?: Progress | null;
+};
+export type JobView = { j: Job; word: string; kind: 'running' | 'ok' | 'bad' | 'ended' };
+export const jobs = createStore({ view: null as JobView | null });
+
+export function jobWord(j: Job): string {
+  const r = j.result || {};
+  return j.error ? 'failed' : r.cancelled ? 'cancelled' : r.need === 'embed' ? 'stopped: needs the search model'
+    : r.need === 'voice' ? 'stopped: needs the speech model' : r.error === 'no_answer' ? 'no answer'
+    : r.error ? 'stopped: needs setup' : r.ok === false ? 'failed' : 'done';
+}
+export function stepText(p: Progress): string {
+  const s = p.eta_s;
+  const left = s == null ? '' : s < 60 ? ' · less than a minute left'
+    : s < 3600 ? ` · about ${Math.round(s / 60)} min left` : ` · about ${Math.round(s / 3600)} h left`;
+  return `Step ${p.step} of ${p.steps} · ${p.label} · ${p.pct}%${left}`;
+}
+const jobFailed = (j: Job) => {
+  const r = j.result || {};
+  return !!j.error || (r.ok === false && !r.cancelled && !r.need);
+};
+
+let polling = false, pollAgain = false, hideTimer = 0;
+const dead = () => !!app.get().gone;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// resolves once the page shows (now if it does): hidden (the tray, minimised), nothing polls
+const shown = () => new Promise<void>((r) => {
+  if (!document.hidden) return r();
+  const on = () => {
+    if (!document.hidden) {
+      document.removeEventListener('visibilitychange', on);
+      r();
+    }
+  };
+  document.addEventListener('visibilitychange', on);
+});
+
+const idle = () => jobs.set({ view: null });
+function showJob(j: Job) {
+  clearTimeout(hideTimer);
+  const word = jobWord(j);
+  jobs.set({ view: { j, word, kind: j.running ? 'running' : word === 'done' ? 'ok' : word === 'failed' ? 'bad' : 'ended' } });
+}
+/** Listeners for a job that ended: a section reloads or reads its result (Phase 3). */
+export const onJobEnd: ((j: Job) => void)[] = [];
+function finish(j: Job) {
+  if (jobFailed(j)) toast.error(j.error || `${j.name}: failed.`); // shown once here; the line says only "failed"
+  onJobEnd.forEach((f) => f(j));
+  hideTimer = window.setTimeout(idle, 8000);
+}
+
+// initial: only a job still running (on open, the periodic look, a busy refusal); a job this page
+// started while a look is under way is followed once that look ends, never dropped
+export async function poll(initial = false): Promise<void> {
+  if (polling) {
+    if (!initial) pollAgain = true;
+    return;
+  }
+  polling = true;
+  try {
+    for (;;) {
+      if (pollAgain) {
+        pollAgain = false;
+        initial = false;
+      }
+      const v = await api<{ job?: Job | null }>('/api/job');
+      const j = v.job;
+      if (!j || (initial && !j.running)) break; // on open: only a job still running
+      initial = false;
+      showJob(j);
+      if (!j.running) {
+        finish(j);
+        break;
+      }
+      await sleep(600);
+      await shown();
+    }
+  } catch {
+    /* the app stopped: gone() said so */
+  } finally {
+    polling = false;
+    if (pollAgain && !dead()) {
+      pollAgain = false;
+      void poll();
+    }
+  }
+}
+hooks.onBusy = () => void poll(true);
+
+export const cancelJob = () => api('/api/job/cancel', {}).catch((e: Error) => toast.error(e.message));

@@ -1,61 +1,94 @@
-import { useEffect, useState } from 'react';
+import { Tooltip } from '@base-ui/react/tooltip';
+import { useEffect } from 'react';
+import Header from './Header';
+import JobLine from './JobLine';
+import Rail, { useRail } from './Rail';
+import Section from './Section';
+import './ShellStory';
+import TopBar from './TopBar';
+import { egress, receiptsTick, reviewCount, setEdition } from './actions';
+import { api, embedded } from './api';
+import { app } from './state';
+import { Announcer, ConfirmHost, ToastHost } from './feedback';
+import { flash } from './eyes';
+import { useMedia } from './hooks';
+import { poll } from './job';
+import { boot, route } from './route';
+import { useStore } from './store';
 
-const KEY = 'keepfold.key';
 
-// The key arrives once as ?t= (the opened link), stays in this tab's sessionStorage, and the
-// address bar is cleaned; every call sends it as X-Keepfold-Token (as /manage's app.js does).
-function readKey(): string {
-  let key = new URLSearchParams(location.search).get('t') ?? '';
-  try {
-    if (key) sessionStorage.setItem(KEY, key);
-    else key = sessionStorage.getItem(KEY) ?? '';
-  } catch {
-    /* storage blocked: reopen the printed link after a reload */
-  }
-  history.replaceState(null, '', location.pathname + location.hash);
-  return key;
-}
-const T = readKey();
-
-type Status = { land?: string };
-
-// The snapshot has no server: its data is a JSON block in the page, and nothing is fetched.
-function embedded(): Status | null {
-  const el = document.getElementById('data');
-  return el ? (JSON.parse(el.textContent ?? '{}') as Status) : null;
-}
-
+// The shell: the ink rail (a top bar under 720 px), the header row, the section, the job line, the
+// toasts, the confirm dialog and the gone banner. A section with no screen yet is one sheet that links to the current app.
 export default function App() {
-  const [land, setLand] = useState<string | null>(null);
-  const [gone, setGone] = useState('');
+  const { current } = useStore(route);
+  const gone = useStore(app).gone;
+  const narrow = useMedia('(max-width: 719.98px)');
+  const rail = useRail();
+
   useEffect(() => {
-    const snap = embedded();
-    if (snap) {
-      setLand(snap.land ?? '');
-      return;
-    }
-    const reopen = document.getElementById('root')?.dataset.reopen || 'Run keepfold app again to reopen it.';
-    fetch('/api/status', { headers: { 'X-Keepfold-Token': T } })
-      .then((r) => {
-        if (r.status === 401) {
-          setGone('This page lost its key. ' + reopen);
-          return null;
-        }
-        return r.ok ? (r.json() as Promise<Status>) : null;
-      })
-      .then((s) => s && setLand(s.land ?? ''))
-      .catch(() => setGone('The app is not answering.'));
+    const off = boot();
+    if (embedded()) return off; // the snapshot has no server: nothing is asked
+    void api<{ edition?: string }>('/api/business').then((b) => setEdition(b.edition), () => {});
+    void reviewCount();
+    void egress();
+    void poll(true);
+    receiptsTick();
+    // the app starts the automatic history import by itself: the job line shows it within 15 s
+    const look = () => {
+      if (!app.get().gone && !document.hidden) {
+        void poll(true);
+        receiptsTick();
+      }
+    };
+    const t = setInterval(look, 15000);
+    const vis = () => {
+      if (!document.hidden) flash('wake', 700); // the eyes wake when the page shows again
+      look();
+    };
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      off();
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', vis);
+    };
   }, []);
+
   return (
-    <main className="skeleton mx-auto my-6 max-w-3xl rounded-sheet border border-crease bg-sheet p-4 text-ink shadow-rest">
-      <h1 className="mb-2 text-3xl font-bold font-stretch-expanded">Keepfold</h1>
-      {gone ? (
-        <p className="gone border border-edge p-2" role="alert" id="gone">
-          {gone}
-        </p>
-      ) : (
-        <p id="land" className="text-ink-soft">Next screen: {land ?? '...'}</p>
-      )}
-    </main>
+    <Tooltip.Provider>
+      <a
+        className="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          const h1 = document.querySelector<HTMLElement>('main h1');
+          h1?.focus();
+          h1?.scrollIntoView({ block: 'start' });
+        }}
+      >
+        Skip to the section
+      </a>
+      <div className="shell" data-rail={rail.open ? 'open' : 'folded'}>
+        <div inert={!!gone} className="rail-slot">
+          {narrow ? <TopBar /> : <Rail open={rail.open} toggle={rail.toggle} />}
+        </div>
+        <div className="col">
+          <Header />
+          <main id="main">
+            {gone && (
+              <p id="gone" className="gone" role="alert">
+                {gone}
+              </p>
+            )}
+            <div className="page" inert={!!gone}>
+              {current && <Section id={current} />}
+            </div>
+            <Announcer />
+            <JobLine />
+          </main>
+        </div>
+      </div>
+      <ToastHost />
+      <ConfirmHost />
+    </Tooltip.Provider>
   );
 }

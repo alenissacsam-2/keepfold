@@ -90,6 +90,9 @@
 }
 
 :root {
+  /* The rail is the box's ink face in both themes: these two are not swapped by dark. */
+  --color-rail: #141414;
+  --color-rail-text: #f6f2ea;
   --rail-folded: 64px;
   --rail-open: 232px;
   --measure: 72ch;           /* reading text line length cap */
