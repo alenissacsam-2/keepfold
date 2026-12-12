@@ -146,7 +146,7 @@ function Download({ d }: { d: Data }) {
   const [more, setMore] = useState(moreOpen);
   const rec = d.recommend, hw = d.hardware;
   const fill = (o: Size) => { setName(o.ollama); document.getElementById('llm-pull')?.focus(); };
-  const use = (o: Size, primary = false) => <Button variant={primary ? 'primary' : 'secondary'} onClick={() => fill(o)}>{`Use ${o.ollama} (`}<Num>{o.size}</Num>{')'}</Button>;
+  const use = (o: Size, primary = false) => <Button variant={primary ? 'primary' : 'secondary'} onClick={() => fill(o)}><span>{`Use ${o.ollama} (`}<Num>{o.size}</Num>{')'}</span></Button>;
   const larger = (d.sizes ?? []).filter((o) => rec && o.id !== rec.id);
   const pull = async () => {
     const v = name.trim();
