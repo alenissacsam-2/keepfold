@@ -1,0 +1,25 @@
+import { useRef } from 'react';
+import Button from './Button';
+import { confirmDialog, savePulse, toast } from './feedback';
+import { setRecall } from './eyes';
+
+// Shown at #shell-story (no route, no key needed): one button for each piece of feedback, so the
+// tests (and a person) can drive them. Phase 3's screens call the same functions.
+export default function ShellStory() {
+  const target = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="sheet story">
+      <Button id="st-toast" onClick={() => toast('Saved.')}>Show a message</Button>
+      <Button id="st-toast2" onClick={() => toast.ok('Copied to the clipboard.')}>Show a second message</Button>
+      <Button id="st-error" onClick={() => toast.error('The notes folder is not writable. Pick another folder in Setup.')}>Show an error</Button>
+      <Button id="st-action" onClick={() => toast('Moved 3 notes.', { action: ['Undo', () => toast('Undone.')] })}>Show a message with Undo</Button>
+      <Button id="st-save" onClick={() => savePulse(target.current)}>
+        <span ref={target as never}>Save</span>
+      </Button>
+      <Button id="st-confirm" onClick={() => confirmDialog({ title: 'Apply these changes?', ok: 'Apply', run: () => toast('Applied.'), body: <p>Keepfold will change these files.</p> })}>Ask to confirm</Button>
+      <Button id="st-hold" onClick={() => confirmDialog({ title: 'Forget this chat?', ok: 'Forget', hold: true, run: () => toast('Forgotten.'), body: <p>The chat is removed from your notes.</p> })}>Ask to confirm and hold</Button>
+      <Button id="st-recall" onClick={() => setRecall(true)}>Start a recall</Button>
+      <Button id="st-recall-off" onClick={() => setRecall(false)}>End the recall</Button>
+    </div>
+  );
+}

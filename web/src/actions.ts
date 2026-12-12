@@ -1,0 +1,61 @@
+import { api, gone } from './api';
+import { app } from './state';
+import { toast } from './feedback';
+import { route } from './route';
+
+// POST helper (app.js's post): an error shows as a toast and the answer is null
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function post<R = any>(path: string, body?: unknown): Promise<R | null> {
+  try {
+    const r = await api<R>(path, body ?? {});
+    if (EGRESS_POSTS.includes(path)) void egress(); // a switch the header badge names
+    return r;
+  } catch (e) {
+    toast.error((e as Error).message);
+    return null;
+  }
+}
+
+/* ---- Local only (R16): GET /api/egress at boot and after a POST to a switch it names. The
+   badge hides when the route fails or has no rows (an app without it). The dialog is Phase 3's. ---- */
+const EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud'];
+export const egress = () => api('/api/egress').then((d) => { app.set({ egress: d }); return d; }, () => { app.set({ egress: null }); return null; });
+
+/* ---- the Needs you count for the rail, only once a vault exists (without one /api/review is 400) ---- */
+export function reviewCount() {
+  return api<{ vault?: boolean }>('/api/app/welcome').then((w) => {
+    if (w.vault && route.get().current !== 'review') return api<{ count?: number }>('/api/review').then((d) => setReview(d.count), () => {});
+    return undefined;
+  }).catch(() => {});
+}
+export const setReview = (n?: number) => app.set({ review: Number(n) > 0 ? Number(n) : 0 });
+export const setEdition = (e?: string) => app.set({ edition: ['student', 'personal', 'business'].includes(e ?? '') ? (e as string) : 'student' });
+
+/* ---- Memory receipts (X3): a new receipt that holds a change toasts with Undo for the server's
+   undo_for (an hour); the first answer after the page opens is only remembered ---- */
+type Receipt = { id: string; text: string; toast?: boolean; undone?: boolean; events: unknown };
+const seen = new Set<string>();
+let ready = false;
+const isoAgo = (s: number) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
+function undoReceipt(r: Receipt) {
+  void post<{ kept?: number }>('/api/receipts/undo', { events: r.events }).then((d) => {
+    if (d) toast.ok(d.kept ? `Undone. ${d.kept} change${d.kept === 1 ? '' : 's'} made since ${d.kept === 1 ? 'was' : 'were'} kept.` : 'Undone.');
+  });
+}
+export function receiptsTick() {
+  api<{ receipts?: Receipt[]; undo_for?: number }>('/api/receipts?since=' + encodeURIComponent(isoAgo(3600))).then((d) => {
+    if (!d || !Array.isArray(d.receipts)) return; // no vault yet
+    const fresh = d.receipts.filter((r) => !seen.has(r.id));
+    for (const r of d.receipts) seen.add(r.id);
+    const first = !ready;
+    ready = true;
+    const r = fresh.find((x) => x.toast && !x.undone);
+    if (first || !r) return; // the page just opened: only what is saved from now on
+    const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
+    toast(r.text, { long: true, action: ['Undo', () => (Date.now() < until ? undoReceipt(r)
+      : toast('Too late to undo here; the Saves list in Today’s wrap-up still can.'))] });
+  }, () => {});
+}
+
+/** Quit: after the confirm (Stop Keepfold?), POST /api/quit, then the gone banner. */
+export const quit = () => post('/api/quit', {}).then((r) => r && gone('The Keepfold app has stopped. You can close this tab.'));

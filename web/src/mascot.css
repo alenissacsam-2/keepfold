@@ -61,3 +61,17 @@
 .mk-panel { display: flex; flex-wrap: wrap; gap: 24px; padding: 16px; margin-bottom: 16px; background: #ddd6c9; color: #141414; }
 .mk-panel[data-theme='dark'] { background: #1c1a18; color: #f6f2ea; }
 .mk-cell { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+/* The ink body nearly vanishes on the dark ground (#1c1a18): under the dark theme (the explicit
+   block, the system-dark block, a data-theme="dark" panel) and on the brain stage, the full-body mascot
+   gets a 1.5 px crease outline on its ink paths (body and legs). The eyes-only crop on the ink rail needs
+   none, and the legs' shadow (an ellipse) stays outline-free. */
+[data-theme="dark"] .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path),
+.stage .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path) {
+  stroke: #b9b1a1; stroke-width: 1.5px; vector-effect: non-scaling-stroke;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path) {
+    stroke: #b9b1a1; stroke-width: 1.5px; vector-effect: non-scaling-stroke;
+  }
+}

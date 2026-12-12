@@ -1,6 +1,7 @@
 """P2 walking skeleton: the built React page (web/, committed in src/keepfold/assets/web) under the
 app's real CSP. `/next` serves with the app header and the same {{T}}/{{REOPEN}}/{{READONLY}}
-templating as /manage; the page keeps the key as app.js does and renders one /api/status field;
+templating as /manage; the page keeps the key as app.js does and opens on the section /api/status
+names (the shell itself is tested in test_web_shell.py);
 the snapshot function inlines the build under a hash-only meta CSP; the committed build is not
 stale; the bundle holds no eval. The page tests run in a real headless Chrome or Edge (a small
 CDP driver in node) and are skipped without node 22+ or a Chromium browser."""
@@ -77,14 +78,12 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
     "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));" });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await send('Page.navigate', { url: cfg.url });
-  // the page is up when #land (the field) or #gone (the banner) has its text
-  for (let i = 0; i < 200; i++) {
-    const t = await ev("(document.getElementById('land') || document.getElementById('gone') || {}).textContent || ''");
-    if (t && !t.endsWith('...')) break;
-    await sleep(50);
-  }
-  await sleep(300);  // a late report or error still lands
-  out.land = await ev("(document.getElementById('land') || {}).textContent || null");
+  // the page is up when a section shows (its h1); the section is the hash (Status's land, then the banner if the key is wrong)
+  for (let i = 0; i < 200 && !(await ev("!!document.querySelector('main h1')")); i++) await sleep(50);
+  // the status answer (a snapshot has none), then a moment for a late report or error
+  for (let i = 0; i < 200 && !(await ev("!!document.getElementById('data') || performance.getEntriesByType('resource').some((e) => e.name.includes('/api/status'))")); i++) await sleep(50);
+  await sleep(400);
+  out.land = await ev("location.hash.slice(1) || null");
   out.gone = await ev("(document.getElementById('gone') || {}).textContent || null");
   out.title = await ev('document.title');
   out.csp = await ev('window.__csp');
@@ -92,10 +91,10 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   out.stored = await ev("sessionStorage.getItem('keepfold.key')");
   out.styleEls = await ev("document.querySelectorAll('style').length");
   out.rootKids = await ev("document.getElementById('root').children.length");
-  out.bg = await ev("getComputedStyle(document.querySelector('.skeleton')).paddingTop");
+  out.bg = await ev("getComputedStyle(document.querySelector('.sheet')).paddingTop");
   out.ground = await ev('getComputedStyle(document.body).backgroundColor');
-  out.sheet = await ev("getComputedStyle(document.querySelector('.skeleton')).backgroundColor");
-  out.ink = await ev("getComputedStyle(document.querySelector('.skeleton')).color");
+  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet')).backgroundColor");
+  out.ink = await ev("getComputedStyle(document.querySelector('h1')).color");
   out.family = await ev("getComputedStyle(document.querySelector('h1')).fontFamily");
   out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Anek Latin\"'))");
   out.faces = await ev("[...document.fonts].map((f) => f.family.replace(/\"/g, '') + '|' + f.status)");
@@ -212,6 +211,7 @@ BUNDLE_URLS = {
     "http://www.w3.org/1999/xlink": "XLink namespace, same",
     "http://www.w3.org/XML/1998/namespace": "XML namespace, same",
     "https://react.dev/errors/": "the text of React's minified error message, never fetched",
+    "https://base-ui.com/production-error": "the text of Base UI's minified error message, never fetched",
 }
 
 
@@ -225,9 +225,12 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     # React can hoist a <style precedence> element; this page renders none (the one `style`
     # element it creates is that path), so a style the CSP would block cannot appear here
     assert js.count("createElement(`style`)") == 1
-    assert "<style" not in (ROOT / "web" / "src" / "App.tsx").read_text(encoding="utf-8")
-    # the one fetch is the app's own status call
-    assert re.findall(r"fetch\(([^,)]*)", js) == [r"`/api/status`"]
+    for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
+        assert "<style" not in p.read_text(encoding="utf-8"), p.name
+    # the one fetch is the app's own call (api.ts: the key header, gone() on a refusal); no other file fetches
+    assert len(re.findall(r"\bfetch\(", js)) == 1
+    assert [p.name for p in sorted((ROOT / "web" / "src").glob("*.ts*"))
+            if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts"]
 
 
 def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
@@ -266,11 +269,11 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
     assert sent["content-security-policy"] == server.CSP
     expected = call(live, "GET", "/api/status")[1]["land"]
-    assert out["land"] == f"Next screen: {expected}" and out["gone"] is None
-    assert out["title"] == "Keepfold" and out["rootKids"] == 1
-    assert out["bg"] == "16px"  # the built CSS applied: next.css was loaded and allowed
+    assert out["land"] == expected and out["gone"] is None  # opened on the section /api/status names
+    assert out["title"] == "Keepfold" and out["rootKids"] >= 1
+    assert out["bg"] == "24px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0
-    # the tokens applied: kraft ground, one sheet in paper, ink text, Anek first in the stack
+    # the tokens applied: kraft ground, a sheet in paper, ink text, Anek first in the stack
     assert (out["ground"], out["sheet"], out["ink"]) == ("rgb(221, 214, 201)", "rgb(243, 239, 230)",
                                                           "rgb(20, 20, 20)")
     assert out["family"].startswith('"Anek Latin"') and out["fontCheck"] is True
@@ -279,10 +282,11 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert len(fonts) == 1 and "/fonts/anek-latin-latin-wdth-normal-" in fonts[0], fonts
     assert "Anek Latin|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
     # the key flow: kept in the tab, off the address bar, sent as the header
-    assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/next"
+    assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/next#{expected}"
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
     assert len(api) == 1
-    assert {k.lower(): v for k, v in api[0].items()}["x-keepfold-token"] == live.token
+    assert out["headers"] and all({k.lower(): v for k, v in h.items()}["x-keepfold-token"] == live.token
+                                  for h in out["headers"].values())  # every call carries the key
     # nothing was asked of any origin but this one
     assert all(u.startswith(f"http://127.0.0.1:{live.port}/") or u.startswith("data:")
                for u in out["urls"]), out["urls"]
@@ -293,10 +297,9 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
 @pytest.mark.xdist_group("browser")
 def test_a_wrong_key_shows_the_lost_its_key_banner(tmp_path, live):
     out = _page(tmp_path, f"http://127.0.0.1:{live.port}/next?t=wrong")
-    assert out["land"] is None
     assert out["gone"] == "This page lost its key. " + server.reopen()
     assert out["csp"] == []  # the 401 is an answer, not a CSP report
-    assert out["href"] == f"http://127.0.0.1:{live.port}/next"  # the bad key is off the bar too
+    assert out["href"] == f"http://127.0.0.1:{live.port}/next#status"  # the bad key is off the bar too
 
 
 @pytest.mark.slow
@@ -306,8 +309,8 @@ def test_the_snapshot_opens_from_disk_with_no_violation_and_no_request(tmp_path)
     f.write_text(dashboard.render_next_html({"land": "status"}), encoding="utf-8")
     out = _page(tmp_path, f.as_uri())
     assert out["errors"] == [] and out["csp"] == []
-    assert out["land"] == "Next screen: status" and out["rootKids"] == 1
-    assert out["bg"] == "16px" and out["styleEls"] == 1
+    assert out["land"] == "status" and out["rootKids"] >= 1
+    assert out["bg"] == "24px" and out["styleEls"] == 1
     assert out["fontCheck"] is True and "Anek Latin|loaded" in out["faces"]  # from the data: URI
     assert out["ground"] == "rgb(221, 214, 201)" and out["family"].startswith('"Anek Latin"')
     assert all(u.startswith("file:") or u.startswith("data:") for u in out["urls"]), out["urls"]
@@ -322,7 +325,7 @@ def test_the_snapshot_hash_is_enforced(tmp_path):
     f.write_text(html.replace('<script type="module">', '<script type="module">/* x */', 1),
                  encoding="utf-8")
     out = _page(tmp_path, f.as_uri())
-    assert out["land"] is None and any(v.startswith("script-src") for v in out["csp"])
+    assert out["land"] is None and any(v.startswith("script-src") for v in out["csp"])  # no section: the script never ran
 
 
 # ---- the committed build is the one the source makes ----
@@ -364,7 +367,7 @@ def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses
 
 # ---- accessibility (the P2-2 harness, tests/a11y_harness.py) ----
 
-READY = "!!(document.getElementById('land') || document.getElementById('gone'))"
+READY = "!!document.querySelector('main h1')"
 
 
 @pytest.mark.slow
