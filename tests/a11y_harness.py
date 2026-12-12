@@ -15,6 +15,8 @@ CSP: axe goes in through Runtime.evaluate (the page CSP does not govern it) and 
 violation list must stay empty; the spacing sheet is a CDP inspector sheet. Page.setBypassCSP is
 never used, so the app CSP is exactly what the page ran under.
 report["problems"] is the list of readable failures; report["passes"] holds each pass's raw data.
+init: scripts run in every new document before the page does (stub an /api answer to put the
+screen in a state).
 Skips (pytest.skip) without node 22+ or a Chromium browser, like the other browser tests."""
 
 import hashlib

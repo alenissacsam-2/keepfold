@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
 import { Board } from './Board';
 import Button from './Button';
+import { embedded } from './api';
 import { route } from './route';
 import { SCREENS } from './screens';
 import { useSection } from './lifecycle';
@@ -33,7 +34,7 @@ export default function Section({ id }: { id: SectionId }) {
   const spot = useRef<Spot | null>(null);
   const seq = useStore(route).focusSeq;
   const seen = useRef(seq);
-  const screen = SCREENS[id];
+  const screen = embedded() ? undefined : SCREENS[id]; // the snapshot has no server: a screen would ask for one
   const { entry, reload } = useSection(id, !!screen);
   // a click on the rail moves focus to the h1 and the section to the top (INVENTORY 2.0)
   useLayoutEffect(() => {

@@ -1,0 +1,30 @@
+import { Check } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import Button from './Button';
+import { announce, toast } from './feedback';
+
+/** Copy: the label turns to a check and "Copied" for 1.5 s (announced). A failure runs `fail` (a
+    function, e.g. to show the text selected) or toasts it as an error. */
+export default function CopyButton({ text, label = 'Copy', variant = 'secondary', fail = 'Copy failed.' }: {
+  text: () => string | Promise<string>; label?: string; variant?: 'primary' | 'secondary' | 'quiet'; fail?: string | (() => void);
+}) {
+  const [done, setDone] = useState(false);
+  const t = useRef(0);
+  useEffect(() => () => clearTimeout(t.current), []);
+  return (
+    <Button
+      variant={variant}
+      onClick={() => Promise.resolve().then(text).then((s) => navigator.clipboard.writeText(s)).then(
+        () => {
+          announce('Copied');
+          setDone(true);
+          clearTimeout(t.current);
+          t.current = window.setTimeout(() => setDone(false), 1500);
+        },
+        () => (typeof fail === 'function' ? fail() : toast.error(fail)),
+      )}
+    >
+      {done ? <><Check size={16} strokeWidth={1.75} aria-hidden="true" />Copied</> : label}
+    </Button>
+  );
+}

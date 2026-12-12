@@ -21,6 +21,10 @@ const put = (id: SectionId, e: Partial<Entry>) => {
   bus.set({ v: bus.get().v + 1 });
 };
 
+/** A screen's own POST answered with the section's new view (Needs you): it replaces the cached answer. */
+export const putSection = (id: SectionId, data: unknown) => put(id, { data, has: true, error: '' });
+export const peekSection = (id: SectionId) => cache.get(id)?.data;
+
 /** Ask for the section again (Try again, a refresh, after a job). `fresh`: Status asks every probe again. */
 export function loadSection(id: SectionId, fresh = false): Promise<void> {
   const n = (seq.get(id) ?? 0) + 1;

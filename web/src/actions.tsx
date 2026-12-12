@@ -1,6 +1,8 @@
 import { api, gone } from './api';
 import { app } from './state';
-import { toast } from './feedback';
+import { confirmDialog, toast } from './feedback';
+import { poll } from './job';
+import { loadSection } from './lifecycle';
 import { route } from './route';
 
 // POST helper (app.js's post): an error shows as a toast and the answer is null
@@ -14,6 +16,18 @@ export async function post<R = any>(path: string, body?: unknown): Promise<R | n
     toast.error((e as Error).message);
     return null;
   }
+}
+
+/** Start a job (app.js job()): POST, the `disk` stop asks to continue anyway, then the job line follows it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function job(path: string, body: Record<string, unknown> = {}): Promise<any> {
+  const r = await post<{ disk?: string }>(path, body);
+  if (r?.disk) {
+    confirmDialog({ title: 'Not enough free space', ok: 'Continue anyway', body: <p className="soft">{r.disk}</p>, run: () => job(path, { ...body, override: true }) });
+    return null;
+  }
+  if (r) void poll();
+  return r;
 }
 
 /* ---- Local only (R16): GET /api/egress at boot and after a POST to a switch it names. The
@@ -33,13 +47,14 @@ export const setEdition = (e?: string) => app.set({ edition: ['student', 'person
 
 /* ---- Memory receipts (X3): a new receipt that holds a change toasts with Undo for the server's
    undo_for (an hour); the first answer after the page opens is only remembered ---- */
-type Receipt = { id: string; text: string; toast?: boolean; undone?: boolean; events: unknown };
+export type Receipt = { id: string; text: string; toast?: boolean; undone?: boolean; events: unknown };
 const seen = new Set<string>();
 let ready = false;
 const isoAgo = (s: number) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
-function undoReceipt(r: Receipt) {
-  void post<{ kept?: number }>('/api/receipts/undo', { events: r.events }).then((d) => {
+export function undoReceipt(r: Receipt) {
+  return post<{ kept?: number }>('/api/receipts/undo', { events: r.events }).then((d) => {
     if (d) toast.ok(d.kept ? `Undone. ${d.kept} change${d.kept === 1 ? '' : 's'} made since ${d.kept === 1 ? 'was' : 'were'} kept.` : 'Undone.');
+    if (d && route.get().current === 'tonight') void loadSection('tonight'); // app.js: Saves redraws after an undo
   });
 }
 export function receiptsTick() {
