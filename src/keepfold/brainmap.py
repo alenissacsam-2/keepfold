@@ -1369,43 +1369,67 @@ def _affinity(cent, hasc, links: np.ndarray, pl: np.ndarray, clusters: list[dict
 
 
 def _embed(v: np.ndarray, key: str) -> np.ndarray:
-    """A lobe's pages in 3-D: PCA of their vectors, then EPOCHS rounds of relaxation in which
+    """`_embed_many` for one lobe."""
+    return _embed_many([v], [key])[0]
+
+
+def _embed_many(vs: list[np.ndarray], keys: list[str]) -> list[np.ndarray]:
+    """Each lobe's pages in 3-D: PCA of their vectors, then EPOCHS rounds of relaxation in which
     each page is pulled toward its KNN nearest by cosine (weighted by it) and pushed from NEG
-    seeded random pages (UMAP-style)."""
-    n = len(v)
-    if n < 4:
-        return np.eye(3)[:n]
-    x = v - v.mean(0)
-    if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
-        val, vec = np.linalg.eigh(x @ x.T)
-        y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
-    else:
-        y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
-    y = (y - y.mean(0)) / (y.std() or 1) * 3
-    nb, sim = _knn(v, KNN)
-    i, j = np.repeat(np.arange(n), nb.shape[1]), nb.ravel()
-    w = np.maximum(sim.ravel(), 0)
-    w = w / (w.max() or 1)
-    ii = np.repeat(np.arange(n), NEG)
-    rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
-                                               .digest(), "little"))
+    seeded random pages (UMAP-style). The lobes' relaxations run in one array: a lobe's pages
+    and links are a block of it, its random pages come from a generator of its own seeded by
+    its `key`, so each gets what it would alone."""
+    out: list = [None] * len(vs)
+    todo = []
+    for t, (v, key) in enumerate(zip(vs, keys, strict=True)):
+        n = len(v)
+        if n < 4:
+            out[t] = np.eye(3)[:n]
+            continue
+        x = v - v.mean(0)
+        if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
+            val, vec = np.linalg.eigh(x @ x.T)
+            y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
+        else:
+            y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
+        y = (y - y.mean(0)) / (y.std() or 1) * 3
+        nb, sim = _knn(v, KNN)
+        w = np.maximum(sim.ravel(), 0)
+        w = w / (w.max() or 1)
+        rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
+                                                   .digest(), "little"))
+        todo.append((t, n, y, np.repeat(np.arange(n), nb.shape[1]), nb.ravel(), w,
+                     np.repeat(np.arange(n), NEG), rng, nb.shape[1]))
+    if not todo:
+        return out
+    size = np.array([e[1] for e in todo])
+    at = np.cumsum(size) - size
+    total = int(size.sum())
+    i = np.concatenate([e[3] + o for e, o in zip(todo, at, strict=True)])
+    j = np.concatenate([e[4] + o for e, o in zip(todo, at, strict=True)])
+    w = np.concatenate([e[5] for e in todo])
+    ii = np.concatenate([e[6] + o for e, o in zip(todo, at, strict=True)])
+    per = np.repeat([float(e[8]) for e in todo], size)  # a lobe's KNN, each of its pages
     # a column a coordinate (the sums are the ones `.sum(1)` took, in its order; a length-3
     # axis sums slowly)
-    y = [np.ascontiguousarray(y[:, c]) for c in range(3)]
+    y = [np.ascontiguousarray(np.concatenate([e[2][:, c] for e in todo])) for c in range(3)]
     for e in range(EPOCHS):
         d = [c[i] - c[j] for c in y]
         f = -2 * w / (1 + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]))
-        jj = rng.integers(0, n, len(ii))
+        jj = np.concatenate([e_[7].integers(0, e_[1], len(e_[6])) + o
+                             for e_, o in zip(todo, at, strict=True)])
         dn = [c[ii] - c[jj] for c in y]
         d2 = dn[0] * dn[0] + dn[1] * dn[1] + dn[2] * dn[2]
         f2 = 2 / ((0.001 + d2) * (1 + d2))
         diff = ii != jj
         for c in range(3):
             g = np.clip(f * d[c], -4, 4)
-            dy = (np.bincount(i, g, n) - np.bincount(j, g, n)
-                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, n))
-            y[c] = y[c] + (1 - e / EPOCHS) * dy / nb.shape[1]
-    return np.stack(y, 1)
+            dy = (np.bincount(i, g, total) - np.bincount(j, g, total)
+                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, total))
+            y[c] = y[c] + (1 - e / EPOCHS) * dy / per
+    for (t, n, *_), o in zip(todo, at, strict=True):
+        out[t] = np.stack([c[o:o + n] for c in y], 1)
+    return out
 
 
 def _msqrt(c: np.ndarray, p: float) -> np.ndarray:
@@ -2317,6 +2341,16 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
                                                    key=lambda t: (-sims[t], t))[:N_BEACONS]]
         return beaconed[r]
 
+    fresh_lobes = []  # (a lobe's own pages are placed by its own turn below, and no other's)
+    for k in range(nl):
+        emb = [r for r in np.flatnonzero((pl == k) & np.isnan(pos[:, 0])).tolist() if has[r]]
+        if (not ring[k] and emb and "host" not in lobes[lid[k]]
+                and not ((pl == k) & has & ~np.isnan(pos[:, 0])).any()):
+            fresh_lobes.append((k, emb))
+    maps = dict(zip((k for k, _ in fresh_lobes),  # the maps of every fresh lobe, in one array
+                    _embed_many([vec[emb] for _, emb in fresh_lobes],
+                                [lid[k] for k, _ in fresh_lobes]), strict=True))
+
     later = []
     for k in range(nl):
         rows = np.flatnonzero((pl == k) & np.isnan(pos[:, 0])).tolist()
@@ -2343,7 +2377,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         own_placed = ((pl == k) & has & ~np.isnan(pos[:, 0])).any()
         if emb and "host" not in lobes[lid[k]] and not own_placed:
             q = regions[k][4]  # a fresh region: the lobe's map, filling it
-            settle(k, _fill(_fit(_embed(vec[emb], lid[k]), q), q, lid[k]), emb)
+            settle(k, _fill(_fit(maps[k], q), q, lid[k]), emb)
             continue
         if not emb:
             continue

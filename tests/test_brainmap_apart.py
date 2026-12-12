@@ -1,6 +1,7 @@
 """R58 T8c: brainmap._apart searches only from the points still overlapping (and in tiers by
 radius) and gives the points the search of every point at twice the largest radius gave."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -10,7 +11,18 @@ from hypothesis import strategies as st
 from test_brainmap import _brain, _note, _write_vectors, made  # noqa: F401
 
 from keepfold import brainmap
-from keepfold.brainmap import APART_ROUNDS, APART_SLACK, ROOM_ROUNDS, _pairs, _u, _unit
+from keepfold.brainmap import (
+    APART_ROUNDS,
+    APART_SLACK,
+    EPOCHS,
+    KNN,
+    NEG,
+    ROOM_ROUNDS,
+    _knn,
+    _pairs,
+    _u,
+    _unit,
+)
 
 
 def _apart_every_point(p, rad, keys, keep, still=None, h=0.0, rounds=APART_ROUNDS):
@@ -500,3 +512,65 @@ def test_room_many_is_each_set_alone(seed, nseg, size, gap):
                          label[:off[1]] if grouped[0] else None, gap)
     assert np.array_equal(one, _room_t8h(p[:off[1]], moves[0], float(h[0]), keys[:off[1]], _keep,
                                          10, label[:off[1]] if grouped[0] else None, gap))
+
+
+# the T8h `_embed` (before T8i), verbatim, one lobe at a time
+def _embed_t8h(v: np.ndarray, key: str) -> np.ndarray:
+    """A lobe's pages in 3-D: PCA of their vectors, then EPOCHS rounds of relaxation in which
+    each page is pulled toward its KNN nearest by cosine (weighted by it) and pushed from NEG
+    seeded random pages (UMAP-style)."""
+    n = len(v)
+    if n < 4:
+        return np.eye(3)[:n]
+    x = v - v.mean(0)
+    if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
+        val, vec = np.linalg.eigh(x @ x.T)
+        y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
+    else:
+        y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
+    y = (y - y.mean(0)) / (y.std() or 1) * 3
+    nb, sim = _knn(v, KNN)
+    i, j = np.repeat(np.arange(n), nb.shape[1]), nb.ravel()
+    w = np.maximum(sim.ravel(), 0)
+    w = w / (w.max() or 1)
+    ii = np.repeat(np.arange(n), NEG)
+    rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
+                                               .digest(), "little"))
+    # a column a coordinate (the sums are the ones `.sum(1)` took, in its order; a length-3
+    # axis sums slowly)
+    y = [np.ascontiguousarray(y[:, c]) for c in range(3)]
+    for e in range(EPOCHS):
+        d = [c[i] - c[j] for c in y]
+        f = -2 * w / (1 + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]))
+        jj = rng.integers(0, n, len(ii))
+        dn = [c[ii] - c[jj] for c in y]
+        d2 = dn[0] * dn[0] + dn[1] * dn[1] + dn[2] * dn[2]
+        f2 = 2 / ((0.001 + d2) * (1 + d2))
+        diff = ii != jj
+        for c in range(3):
+            g = np.clip(f * d[c], -4, 4)
+            dy = (np.bincount(i, g, n) - np.bincount(j, g, n)
+                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, n))
+            y[c] = y[c] + (1 - e / EPOCHS) * dy / nb.shape[1]
+    return np.stack(y, 1)
+
+
+@settings(max_examples=15, deadline=None)
+@given(st.integers(0, 10**6),
+       st.lists(st.sampled_from([1, 3, 4, 5, 30, 60]), min_size=1, max_size=5),
+       st.sampled_from([np.float32, np.float64]))
+def test_embed_many_is_each_lobe_alone(seed, sizes, dtype):
+    """R58 T8i: the relaxation of several lobes in one array gives each lobe the 3-D map the T8h
+    `_embed` gave it alone, bit for bit (lobes of under 4 pages, the Gram-matrix PCA and the
+    covariance one, both float widths)."""
+    rng = np.random.default_rng(seed)
+    vs = []
+    for n in sizes:
+        v = rng.normal(size=(n, 24)) + rng.normal(size=24)
+        vs.append((v / np.linalg.norm(v, axis=1, keepdims=True)).astype(dtype))
+    keys = [f"lobe-{seed}-{t}" for t in range(len(sizes))]
+    got = brainmap._embed_many(vs, keys)
+    for v, key, g in zip(vs, keys, got, strict=True):
+        want = _embed_t8h(v, key)
+        assert g.dtype == want.dtype and np.array_equal(g, want)
+        assert np.array_equal(brainmap._embed(v, key), want)
