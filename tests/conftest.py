@@ -87,6 +87,9 @@ def pytest_runtest_call(item):
         return (yield)
     finally:
         end_app_jobs()
+        pf = sys.modules.get("keepfold.prefetch")
+        if pf is not None:  # a core the prefetch built on this test's vault must not outlive it
+            pf.clear()
 
 
 def pytest_addoption(parser):
