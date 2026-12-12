@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Board } from '../../Board';
 import Button from '../../Button';
-import { announce, toast } from '../../feedback';
+import { announceLater, toast } from '../../feedback';
 import { dapi } from '../api';
 import { pollNow } from '../store';
 import { DashRow } from './ui';
@@ -80,7 +80,7 @@ export function GetStarted({ ticks, onHide }: { ticks: boolean[]; onHide: () => 
 export function useTickAnnounce(ticks: boolean[] | null) {
   const was = useRef<boolean[] | null>(null);
   useEffect(() => {
-    if (ticks && was.current) ticks.forEach((t, i) => { if (t && !was.current![i]) announce(`Step ${i + 1} of 3 done: ${GS_STEPS[i]}.`); });
+    if (ticks && was.current) ticks.forEach((t, i) => { if (t && !was.current![i]) announceLater(`Step ${i + 1} of 3 done: ${GS_STEPS[i]}.`); });
     was.current = ticks;
   }, [ticks?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 }

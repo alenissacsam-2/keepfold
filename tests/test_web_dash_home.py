@@ -184,6 +184,12 @@ TOAST = "(document.querySelector('.toast-msg') || {}).textContent || ''"
 # set a field the way a person does (React reads the input event), then say it changed
 SETV = "const setv = (sel, v, evt = 'input') => { const e = document.querySelector(sel); Object.getOwnPropertyDescriptor(e.constructor.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event(evt, { bubbles: true })); };"
 SPACE = key(" ", "Space", 32)
+
+
+def at_width(w: int, h: int = 800) -> list:
+    """Resize, then wait for the header to take its layout for that width. The page hears the media query change on the next frame
+    (the header swaps its tabs for a select), so a click placed before then lands on the old layout."""
+    return [{"op": "viewport", "w": w, "h": h}, until("!!document.querySelector('#section-select')" if w < 760 else "document.querySelectorAll('.dtab').length > 0", 8000)]
 ALL = "[...document.querySelectorAll('#view-home .brow-t .brow-ttl, #view-home .nu-ttl')].map((t) => t.textContent)"
 LISTEN = "window.__bus = []; for (const n of ['kf:brain-hover', 'kf:brain-show']) document.addEventListener(n, (e) => window.__bus.push([n.slice(9), e.detail])); 1"
 
@@ -484,7 +490,7 @@ FORM_FOCUS = "document.activeElement.id"
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("narrow", [None, 375])
 def test_the_live_home_adds_an_exam_date_with_the_servers_words_and_the_keyboard(tmp_path, url, narrow):
-    view = [{"op": "viewport", "w": narrow, "h": 800}] if narrow else []
+    view = at_width(narrow) if narrow else []
     shown = "(b) => b.offsetParent !== null && b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().left >= 0 && b.getBoundingClientRect().right <= innerWidth"
     out = run(tmp_path, url, [
         until(HOME), *view, E("setv", SETV + " window.__setv = setv; 1"),
@@ -492,7 +498,7 @@ def test_the_live_home_adds_an_exam_date_with_the_servers_words_and_the_keyboard
         E("exams", f"[...document.querySelectorAll('{EXAMS} .hrow:not(.settle)')].filter((r) => !r.querySelector('button.btn')).map((r) => r.querySelector('.brow-ttl').textContent)"),
         click("#date-open"), U("form", "!!document.querySelector('#date-what')"),
         E("open", f"[!document.querySelector('#date-open'), {FORM_FOCUS}, [...document.querySelectorAll('form.date-form label')].map((l) => [l.textContent, l.htmlFor, !!document.getElementById(l.htmlFor)])]"),
-        wait(200), E("fields", "(() => { const w = document.querySelector('#date-what'), d = document.querySelector('#date-when'), k = document.querySelector('#date-kind'); return [w.placeholder, w.maxLength, w.required, d.type, d.min, k.value, [...k.options].map((o) => o.textContent), document.querySelector('form.date-form').noValidate]; })()"),
+        E("fields", "(() => { const w = document.querySelector('#date-what'), d = document.querySelector('#date-when'), k = document.querySelector('#date-kind'); return [w.placeholder, w.maxLength, w.required, d.type, d.min, k.value, [...k.options].map((o) => o.textContent), document.querySelector('form.date-form').noValidate]; })()"),
         E("buttons", "[...document.querySelectorAll('form.date-form button')].map((b) => [b.type, b.textContent])"),
         # Esc closes the form and puts the focus back on Add a date; so does Cancel
         key("Escape", "Escape", 27), E("esc", f"[!document.querySelector('form.date-form'), {FORM_FOCUS}]"),
@@ -669,7 +675,7 @@ def builder(**over) -> dict:
 @pytest.mark.parametrize("width", [1280, 375])
 def test_a_builders_home_puts_build_first_and_pins(tmp_path, url, width):
     out = run(tmp_path, url, [
-        {"op": "viewport", "w": width, "h": 800}, until(HOME), E("heads", HEADS), E("rowb", "[...document.querySelectorAll('#home-row-b h2')].map((h) => h.textContent)"),
+        until(HOME), *at_width(width), E("heads", HEADS), E("rowb", "[...document.querySelectorAll('#home-row-b h2')].map((h) => h.textContent)"),
         E("pin", "[document.querySelector('.home-pin button').textContent, document.querySelector('#home').lastElementChild === document.querySelector('.home-pin')]"),
         E("over", "document.documentElement.scrollWidth > innerWidth"),
         click(".home-pin button"), U("pinned", "document.querySelector('.home-pin button').textContent === 'Unpin layout'"),
@@ -738,7 +744,7 @@ def test_a_new_vault_gets_started_in_three_steps(tmp_path, url, width):
     ticks = lambda **k: json.dumps({"v": "v2", "full": False, "sections": k})  # noqa: E731
     flip = lambda d, v: f"window.__stub['/api/home/version'] = {{ v: '{v}', private: false, update: null }}; window.__stub['/api/home/delta'] = {d}; 1"  # noqa: E731
     out = run(tmp_path, url, [
-        {"op": "viewport", "w": width, "h": 800}, until("!!document.querySelector('#b-start')"), E("setv", SETV + " window.__setv = setv; 1"),
+        until("!!document.querySelector('#b-start')"), *at_width(width), E("setv", SETV + " window.__setv = setv; 1"),
         E("first", "document.querySelector('#b-start') === document.querySelector('#departures').firstElementChild"),
         E("board", "[document.querySelector('#b-start h2').textContent, document.querySelector('#b-start .board-note').textContent, !!document.querySelector('#first-run')]"),
         E("steps", "[...document.querySelectorAll('#b-start .step')].map((l) => [l.querySelector('.step-mark').textContent, l.querySelector('.step-ttl').textContent, l.querySelector('.step-ttl').className])"),
@@ -940,3 +946,46 @@ def test_the_snapshot_home_and_help_pass_the_accessibility_harness(tmp_path):
     for ready in ("!!document.querySelector('#home .nu')", "(location.hash !== '#help' && (location.hash = '#help'), !document.querySelector('#view-help').hidden)"):
         report = check_a11y(snap(tmp_path), tmp_path, ready_js=ready)
         assert report["problems"] == [], (ready, report["problems"])
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_step_that_turns_done_while_the_saved_toast_shows_is_said_after_the_toast_not_dropped(tmp_path, url):
+    delta = json.dumps({"v": "v2", "full": False, "sections": {"get_started": {"fact": True, "imported": False}}})
+    extra = ("window.__stub['/api/home/fact'] = () => { window.__facted = true; return { saved: ['x'] }; };"
+             "window.__stub['/api/home/version'] = () => ({ v: window.__facted ? 'v2' : 'v1', private: false, update: null });"
+             f"window.__stub['/api/home/delta'] = {delta};")
+    watch = ("window.__said = []; new MutationObserver(() => { const t = document.querySelector('#announce').textContent; if (t) window.__said.push([Math.round(performance.now()), t]); })"
+             ".observe(document.querySelector('#announce'), { childList: true, characterData: true, subtree: true }); 1")
+    out = run(tmp_path, url, [
+        until("!!document.querySelector('#b-start')"), E("setv", SETV + " window.__setv = setv; 1"), E("watch", watch),
+        E("fill", "window.__setv('#gs-fact', 'I work nights'); document.querySelector('form.gs-form').requestSubmit(); 1"),
+        U("saved", f"({TOAST}) === 'Saved to your profile.'"), U("note", "document.querySelector('#b-start .board-note').textContent === '1 of 3 done'", 8000),
+        E("during", f"[({TOAST}) !== '', window.__said.map((x) => x[1])]"),
+        U("later", "window.__said.some((x) => x[1].startsWith('Step 1 of 3 done'))", 9000), E("said", "window.__said.map((x) => x[1])"),
+        U("gone", "!document.querySelector('.toast-msg')", 9000),
+    ], init=app(rich(**START), extra))
+    v = out["by"]
+    assert v["during"][0] is True and not any(t.startswith("Step 1") for t in v["during"][1]), v["during"]  # the tick came with the toast still up
+    assert v["said"][-1] == f"Step 1 of 3 done: {GS[0]}." and "Saved to your profile." in v["said"]
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_board_that_moves_to_the_other_row_keeps_the_text_in_its_open_forms(tmp_path, url):
+    # Exams sits between the feed and the chat while study leads; when build and research outscore it, it moves to the row below
+    delta = json.dumps({"v": "v2", "full": False, "sections": {"signals": {"study": 1, "build": 5, "research": 2}}})
+    out = run(tmp_path, url, [
+        until(HOME), E("setv", SETV + " window.__setv = setv; 1"), E("row", "document.querySelector('#b-exams').parentElement.id"),
+        click("#date-open"), U("form", "!!document.querySelector('#date-what')"),
+        E("type", "window.__setv('#date-what', 'Physics viva'); window.__setv('#date-when', '2026-12-22'); window.__setv('#date-kind', 'deadline', 'change'); window.__old = document.querySelector('#b-exams'); 1"),
+        click("button[aria-label='Add date for Mock round']"), U("sform", "!!document.querySelector('form.date-form input[id^=settle-]')"),
+        E("type2", "window.__setv('form.date-form input[id^=settle-]', '2026-12-29'); 1"),
+        E("flip", f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {delta}; 1"),
+        U("moved", "document.querySelector('#b-exams') && document.querySelector('#b-exams').parentElement.id === 'home-row-b'", 9000),
+        E("after", "[document.querySelector('#b-exams') !== window.__old, document.querySelector('#date-what').value, document.querySelector('#date-when').value, document.querySelector('#date-kind').value, document.querySelector('form.date-form input[id^=settle-]').value]"),
+    ], init=app())
+    v = out["by"]
+    assert v["row"] == "home-row-a" and v["after"] == [True, "Physics viva", "2026-12-22", "deadline", "2026-12-29"], v["after"]
+    clean(out)
