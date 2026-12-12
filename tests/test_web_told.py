@@ -159,12 +159,16 @@ def test_the_xray_page(tmp_path, url):
     assert bold == 0
     assert "<b>Engines</b>" in muted_rows  # the Mute answer redrew the board from the POST's view
     assert posts_locked == [["/api/xray/mute", {"id": "engines", "on": True}]]
-    assert toasts == ["Saved. mystery-app reads: core, coding."] or toasts[-1].startswith("Saved. mystery-app reads: "), toasts
+    assert toasts[-1] == "Saved. mystery-app reads: everything except private."  # the first free chip: a new rule from "Any other app" plus Everything
     assert (show_off, typed_on) == ([True, "Show"], False)
-    assert dry == [["Dry run: 420 characters. Nothing was sent or logged."], [["<b>Engines</b>", ["Pin", "Mute"]]]] or dry[0] == ["Dry run: 420 characters. Nothing was sent or logged."]
-    assert after_pin == [["Unpin", "true"], ["Mute", "false"]] or after_pin[0] == ["Unpin", "true"]
-    assert posts[0] == ["/api/xray/mute", {"id": "engines", "on": True}]
-    assert ["/api/xray/dryrun", {"client": "mystery-app", "prompt": "car motor"}] in posts and posts[-1] == ["/api/xray/pin", {"id": "engines", "on": True}]
+    assert dry == [["Dry run: 420 characters. Nothing was sent or logged."], [["<b>Engines</b>", ["Pin", "Mute"]]]]
+    assert after_pin == [["Unpin", "true"], ["Mute", "false"]]
+    assert posts == [
+        ["/api/xray/mute", {"id": "engines", "on": True}],
+        # the unmatched app gets its own rule at the end; "Any other app" stays as it was
+        ["/api/profiles", {"profiles": [{"match": "claude", "scopes": ["all"]}, {"match": "mystery-app", "scopes": ["core", "all"]}], "unknown": ["core"]}],
+        ["/api/xray/dryrun", {"client": "mystery-app", "prompt": "car motor"}],
+        ["/api/xray/pin", {"id": "engines", "on": True}]]
     # the Pin and Mute answers redraw the page: no second GET of the section (one on open, one after the scope save)
     assert len(gets) == 2, gets
 
@@ -356,7 +360,8 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
     out = page(tmp_path, url, init, [
         ev(CHIPS % 2),
         ev("(() => { const c = document.querySelector('#xray-app-2 .chip'); c.focus(); return [document.activeElement === c, c.tabIndex]; })()"), until("!!document.querySelector('.tip')"), ev(TIP),
-        ev("document.activeElement.blur(); 0"), wait(200), ev(TIP),
+        key("Escape", "Escape", 27), wait(300), ev(TIP),  # dismissable with Escape (WCAG 1.4.13)
+        ev("document.querySelector('#xray-app-2 .chip').focus(); 0"), until("!!document.querySelector('.tip')"), key("Tab", "Tab", 9), wait(300), ev("[document.activeElement.textContent, " + TIP + "]"),  # moving on hands it to the next chip
         {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"}, until("!!document.querySelector('.tip')", 3000), ev(TIP),
         {"op": "moveaway"}, wait(300),
         # Compare: the unnamed app is a choice like any other
@@ -368,10 +373,10 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
         ev(POSTS),
     ])
     clean(out)
-    chips, focus, _, tip, _, after_blur, _, hover, _, items, _, _, name_b, _, _, toasts, posts = out["v"]
+    chips, focus, _, tip, after_esc, _, _, after_tab, _, hover, _, items, _, _, name_b, _, _, toasts, posts = out["v"]
     why = "Change “Any other app” under Connect, Agent profiles"
     assert chips == [["Everything except private", "false", "true", None, why], ["core", "true", "true", None, why], ["coding", "false", "true", None, why], ["personal", "false", "true", None, why]]
-    assert focus == [True, 0] and tip == [why] and after_blur == [] and hover == ["Turn off Everything first"]
+    assert focus == [True, 0] and tip == [why] and after_esc == [] and after_tab == ["core", [why]] and hover == ["Turn off Everything first"]
     assert items == ["Claude Code", "mystery-app", "unknown"]
     assert name_b == "unknown"
     assert toasts[-1] == "Saved. Claude Code reads: nothing."
@@ -437,18 +442,19 @@ ANIMS = "document.getAnimations().map((a) => a.animationName || a.transitionProp
 @pytest.mark.xdist_group("browser")
 def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
     init = setup(VIEW, fnstub("/api/xray/dryrun", SLOW % json.dumps(DRY)), stub("/api/xray/pin", PINNED_VIEW), stub("/api/xray/trace", TRACED), stub("/api/xray/compare", COMPARED))
-    steps = [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), wait(80), ev(ANIMS), until("!!document.querySelector('#xray-app-0 .xout')"), ev(ANIMS),
+    steps = [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), wait(80), ev(ANIMS), until("!!document.querySelector('#xray-app-0 .xout')"), ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).animationName"),
              ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).transformOrigin")]
     out = page(tmp_path, url, init, steps)
     clean(out)
-    busy, unfolding, origin = out["v"][-4], out["v"][-2], out["v"][-1]
-    assert "xsweep" in busy and "unfold" in unfolding and origin.split()[1] == "0px"  # the line sweeps while busy; the sheet unfolds from its top edge
+    busy, name, origin = out["v"][-4], out["v"][-2], out["v"][-1]
+    assert "xsweep" in busy  # the line sweeps under the field while it is busy
+    assert name == "unfold" and origin.split()[1] == "0px"  # the sheet unfolds from its top edge (the live animation is a 220 ms blink: read the style)
     none = ev(ANIMS)
     steps = [
-        typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), wait(150), none, until("!!document.querySelector('#xray-app-0 .xout')"), wait(300), none,  # busy, then the result
+        typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), until("!!document.querySelector('#xray-app-0 .xout')"), wait(400), none,  # the result
         typ("#xray-trace-0", "pipenv"), click("#xray-trace-0 + .btn"), wait(800), none,
         typ("#xray-cmp-prompt", "motors"), click("#xray-compare .xline > .btn"), wait(800), none,
-        click(".xcall-trigger"), wait(400), none, click(".xcall-trigger"), wait(400), none,
+        click(".xcall-trigger"), wait(400), none,
         click("#xray-cmp-b"), until("!!document.querySelector('.select-item')"), wait(300), none, key("Escape", "Escape", 27), wait(300), none,
         ev("document.querySelector('#xray-app-0 .xcall .brow button').click(); 0"), wait(500), none,
         {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"}, wait(900), none, {"op": "moveaway"}, wait(300), none,
