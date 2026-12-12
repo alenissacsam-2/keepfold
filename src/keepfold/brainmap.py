@@ -258,6 +258,16 @@ def _field(p: np.ndarray, d: np.ndarray | None = None) -> np.ndarray:
     return f + FOLD[0] * np.sin(p @ k.T + ph).sum(1) / math.sqrt(3)
 
 
+def _lower(pts: np.ndarray) -> np.ndarray:
+    """`pts` (N x 3) with each height lowered by MARGIN until the point is clear of the brain's
+    field (`_field` at least MARGIN): a batch decides the points well clear, and the rest go one
+    at a time (a batch and a single point may differ in the last bits)."""
+    for t in np.flatnonzero(_field(pts) < MARGIN + 1e-9):
+        while _field(pts[t:t + 1])[0] < MARGIN:
+            pts[t, 1] -= MARGIN
+    return pts
+
+
 def inside(p) -> np.ndarray:
     """Whether each point (N x 3) is inside the brain volume."""
     return _field(np.atleast_2d(np.asarray(p, float))) < 0
@@ -952,10 +962,11 @@ def _hashed(p: np.ndarray, w: float, stable: bool = True):
     """A hash of the points `p` by cubic cells of side `w`: (key of each point's cell, the points
     sorted by it, each cell's first index in that order (None where there are too many cells for
     a lookup: then the sorted keys), the cell counts a side plus 2, the columns of `p`)."""
-    c = np.floor(p / w).astype(np.int64)
-    c -= c.min(0) - 1
-    dim = c.max(0) + 2
-    key = (c[:, 0] * dim[1] + c[:, 1]) * dim[2] + c[:, 2]
+    cols = np.ascontiguousarray(p.T)  # by rows of coordinates, and in float (whole numbers
+    c = np.floor(cols / w)  # below 2^53 are exact: the same keys as int64 sums, in a third
+    c -= c.min(1)[:, None] - 1  # of the time)
+    dim = c.max(1).astype(np.int64) + 2
+    key = ((c[0] * dim[1] + c[1]) * dim[2] + c[2]).astype(np.int64)
     o = np.argsort(key, kind="stable" if stable else "quicksort")
     cells = int(dim.prod())
     first = sk = None
@@ -964,7 +975,7 @@ def _hashed(p: np.ndarray, w: float, stable: bool = True):
         np.cumsum(np.bincount(key, minlength=cells), out=first[1:])
     else:
         sk = key[o]
-    return key, o, first, sk, dim, [np.ascontiguousarray(p[:, i]) for i in range(3)]
+    return key, o, first, sk, dim, cols
 
 
 def _pairs(p: np.ndarray, h: float, q: np.ndarray, cache: dict | None = None,
@@ -983,19 +994,19 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray, cache: dict | None = None,
             cache[w] = g
     key, o, first, sk, dim, cols = g
     look = first is not None
-    off = np.array([(x * dim[1] + y) * dim[2] + z
-                    for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)])
+    # a cell and its two neighbours along z are consecutive keys: nine ranges, not 27
+    off = np.array([(x * dim[1] + y) * dim[2] for x in (-1, 0, 1) for y in (-1, 0, 1)])
     out = []
     # in blocks of queries: the candidates of a crowded cell grow as n^2 (GBs at 50k pages)
     for s in range(0, max(len(q), 1), 1024):
         qs = q[s:s + 1024]
         nk = key[qs][:, None] + off
         if look:
-            lo, cnt = first[nk].ravel(), (first[nk + 1] - first[nk]).ravel()
+            lo, cnt = first[nk - 1].ravel(), (first[nk + 2] - first[nk - 1]).ravel()
         else:
-            lo = np.searchsorted(sk, nk).ravel()
-            cnt = np.searchsorted(sk, nk, "right").ravel() - lo
-        a = np.repeat(qs, cnt.reshape(-1, 27).sum(1))
+            lo = np.searchsorted(sk, nk - 1).ravel()
+            cnt = np.searchsorted(sk, nk + 2).ravel() - lo
+        a = np.repeat(qs, cnt.reshape(-1, 9).sum(1))
         b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
         d = [x[a] - x[b] for x in cols]  # the squares summed in the order `.sum(1)` took
         m = (a != b) & (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < h * h)
@@ -2153,11 +2164,16 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
              and clusters[k]["kind"] in ("topic", "domain")]
             or [k for k in range(nl) if not ring[k] and hasc[k]])
 
+    beaconed: dict = {}  # (a ring page's beacons are asked for twice)
+
     def beacons(r):
         if not has[r] or not cand:
             return []
-        sims = cent[cand] @ vec[r]
-        return [cand[t] for t in sorted(range(len(cand)), key=lambda t: (-sims[t], t))[:N_BEACONS]]
+        if r not in beaconed:
+            sims = cent[cand] @ vec[r]
+            beaconed[r] = [cand[t] for t in sorted(range(len(cand)),
+                                                   key=lambda t: (-sims[t], t))[:N_BEACONS]]
+        return beaconed[r]
 
     later = []
     for k in range(nl):
@@ -2165,6 +2181,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         if not rows:
             continue
         if ring[k]:
+            pts = []
             for r in rows:
                 u = _u(f"ring:{ids[r]}", 4)
                 bl = beacons(r)
@@ -2176,9 +2193,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
                 a += (u[0] - 0.5) * 0.3
                 rho, phi = RING_W * math.sqrt(u[1]), 2 * math.pi * u[2]  # in the band's section
                 rr, y = RING_R + rho * math.cos(phi), RING_Y + rho * math.sin(phi)
-                while _field(np.array([[rr * math.sin(a), y, rr * math.cos(a)]]))[0] < MARGIN:
-                    y -= MARGIN  # clear of the cerebellum
-                pos[r] = np.round((rr * math.sin(a), y, rr * math.cos(a)), 5)
+                pts.append((rr * math.sin(a), y, rr * math.cos(a)))
+            pos[rows] = np.round(_lower(np.array(pts)), 5)  # clear of the cerebellum
             continue
         emb = [r for r in rows if has[r]]
         later += [r for r in rows if not has[r]]
@@ -2310,10 +2326,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         pts[:, 0] *= (RING_R + sec[:, 0]) / rho
         pts[:, 2] *= (RING_R + sec[:, 0]) / rho
         pts[:, 1] = RING_Y + sec[:, 1]
-        for t in range(len(pts)):
-            while _field(pts[t:t + 1])[0] < MARGIN:
-                pts[t, 1] -= MARGIN
-        pos[rr[idx]] = np.round(pts, 5)
+        pos[rr[idx]] = np.round(_lower(pts), 5)
         return pos[rr[idx]]
 
     def free_keep(k, pts, idx, rr):  # settle; a page snapped back takes the clearest spot near
