@@ -8,6 +8,7 @@ test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -93,7 +94,9 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_every_section_without_a_screen_is_one_sheet_linking_to_the_current_app(tmp_path, url):
-    sections = _web_sections()
+    # the sections a screen has taken over (an entry in screens.ts) no longer show the placeholder
+    screens = re.search(r"export const SCREENS[^=]*= \{([^}]*)\}", (Path(__file__).resolve().parents[1] / "web" / "src" / "screens.ts").read_text(encoding="utf-8"))[1]
+    sections = [s for s in _web_sections() if s not in re.findall(r"\w+", screens)]
     script = """(async () => { const out = [];
       for (const s of __SECTIONS__) { location.hash = '#' + s; await new Promise((r) => setTimeout(r, 200));
         const sheets = document.querySelectorAll('main .sheet'); const a = document.querySelector('main .sheet a');
