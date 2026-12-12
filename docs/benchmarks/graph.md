@@ -64,6 +64,28 @@ The prime numbers move more between two identical runs than between off and on. 
 
 `docs/benchmarks/ranks/fake.jsonl` and `bm25.jsonl` are regenerated with `uv run python scripts/bench_search.py --models fake --modes weighted --paths --dump docs/benchmarks/ranks/fake.jsonl` (and `bm25`). Three runs of each are byte-identical. Two causes of the old drift: a threaded BLAS (now pinned to 1 thread inside the script for `--dump`) and the name graph and chunk vectors filling on their threads while the first queries ranked (the bench now fills both inline).
 
+## Control run and the four ablations, data v2, bm25, 5 runs, 1 ingest (12 Dec 2026)
+
+Each run changes one constant through `scripts/r60_ablate.py --tag <tag> --set <name>=<value>` (same memlife arguments as above). The runs come from one commit on the same day, while builders loaded the box; accuracy does not depend on load. Report: `.bench/results/r60/g3/report-ablate-v2/report.md` (`uv run python -m memlife.report <the six files> --data memlife/data/v2/dev --out ...`).
+
+| run | what changed | S2 | S17 | S18 |
+|---|---|---|---|---|
+| off (control) | `semantic._entities` returns none: no bridges | 20.8 | 10.0 | 69.8 |
+| caseless | `graph.CASELESS_WORDS` True | 22.5 | 15.8 | 81.2 |
+| w1 | `semantic.ENTITY_W` 1.0 (default 0.5) | 22.5 | 15.8 | 80.2 |
+| dfcap | `graph.DF_CAP` 20 (default 50) | 20.8 | 14.2 | 83.3 |
+| reserved | `semantic.ENTITY_SLOTS` "reserved" (default "compete") | 20.8 | 11.7 | 78.1 |
+
+Every other stratum is equal across the five runs. S10 reads 83.3 in all of them against 74.0 in the older graph run above; that is a change to S10 between the two days that has nothing to do with the graph, and it moves every run alike.
+
+- **The control rules out drift.** At the same commit with no bridges, S2, S17 and S18 fall back to the 9 Dec base numbers exactly. The graph gain above is the graph's.
+- **caseless** equals the older graph run on every stratum except S10, so on this data it changes nothing. It stays off.
+- **w1:** S18 is 1.0 below caseless (interval -3.1 to 0.0). No gain; `ENTITY_W` stays 0.5.
+- **reserved** is worse: against caseless, S17 -4.2 (-8.3 to 0.0) and S18 -3.1 (-7.3 to 0.0). `ENTITY_SLOTS` stays "compete".
+- **dfcap** trades: against the older graph run, S18 +2.1 (0.0 to +5.2) but S2 -1.7 (-4.2 to 0.0) and S17 -1.7 (-5.0 to +1.7). Every interval touches 0, so it does not win. `DF_CAP` stays 50.
+
+No ablation wins, so the 5-run promotion gate does not run. The defaults stand.
+
 ## Owed
 
-See the G3 report's list. In short: S18 on v3, the four ablations, the control run, `bench_scale` 50k with names and reopen, the section 3 latency rows on a quiet box, `lme_official.py`, and the 5-run promotion gate if an ablation wins.
+S18 on v3, `bench_scale` 50k with names and reopen, the section 3 latency rows on a quiet box, and `lme_official.py`.

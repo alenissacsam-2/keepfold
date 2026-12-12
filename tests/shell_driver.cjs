@@ -70,6 +70,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     { name: 'prefers-reduced-motion', value: cfg.reduced ? 'reduce' : 'no-preference' }]);
   const view = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await view(cfg.width || 1440, cfg.height || 900);
+  let pressed = [5, 5];  // where the last 'down' pressed
   const centre = async (sel) => {
     const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null;
       e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
@@ -102,8 +103,9 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'click': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); break; }
       case 'move': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 }); break; }
       case 'moveaway': await mouse('mouseMoved', 5, 5, { button: 'none', clickCount: 0 }); break;
-      case 'down': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); break; }
-      case 'up': { const [x, y] = s.sel ? await centre(s.sel) : [5, 5]; await mouse('mouseReleased', x, y); break; }
+      case 'down': { const [x, y] = await centre(s.sel); pressed = [x, y]; await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); break; }
+      // no sel: let go where the press was (a hold that fired may have closed its dialog already)
+      case 'up': { const [x, y] = s.sel ? await centre(s.sel) : pressed; await mouse('mouseReleased', x, y); break; }
       case 'key': await key('keyDown', s); await key('keyUp', s); break;
       case 'keydown': await key('keyDown', s); break;
       case 'keyup': await key('keyUp', s); break;

@@ -423,7 +423,7 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
         {"op": "down", "sel": "#confirm-ok"}, wait(100), ev("getComputedStyle(document.querySelector('#confirm-ok')).getPropertyValue('--hold') || document.querySelector('#confirm-ok').style.getPropertyValue('--hold')"),
         {"op": "up", "sel": "#confirm-ok"}, wait(800), ev("[!!document.querySelector('.dialog'), " + GOT + ", document.querySelector('#confirm-ok').style.getPropertyValue('--hold')]"),
         # held 600 ms: it fires, the dialog closes first
-        {"op": "down", "sel": "#confirm-ok"}, wait(800), {"op": "up", "sel": "#confirm-ok"}, wait(500),
+        {"op": "down", "sel": "#confirm-ok"}, wait(800), {"op": "up"}, wait(500),  # it fired at 600 ms, so the button may be gone
         ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
         # held with the keyboard: Tab to the action, hold Enter (the last message is closed first)
         click(".toast-x"), wait(600),

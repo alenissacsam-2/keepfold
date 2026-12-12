@@ -1,7 +1,8 @@
 /* Keepfold 1.0 design tokens. Source: redesign DIRECTION.md (palette, type) and tokens.css.
    Tailwind v4 reads @theme. Static CSS only: the app CSP has no unsafe-inline, so nothing here is
    injected at run time. tests/test_web_tokens.py measures the contrast of every pair below. */
-@import "tailwindcss";
+/* source(none): no file scan. The app uses its own class names, and a scan turned words in code or comments ("outline", "lowercase") into live utilities that changed styles (D0, 12 Dec). */
+@import "tailwindcss" source(none);
 
 /* Anek: one family across Latin, Devanagari and Malayalam (OFL-1.1, Fontsource 5.3.1). Own rules,
    not the packages' index.css, so only these four files ship; each loads only when a character in
