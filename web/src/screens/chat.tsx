@@ -1,0 +1,142 @@
+import { Trash2 } from 'lucide-react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { Board, Row } from '../Board';
+import Button from '../Button';
+import { Bot, Failed, Missing, User } from '../chat/Message';
+import { Composer } from '../chat/Composer';
+import { ChatSettings } from '../chat/Settings';
+import {
+  attachFile, cs, daysAgo, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData,
+} from '../chat/state';
+import '../chat/chat.css';
+import { show } from '../route';
+import type { Screen } from '../screens';
+import { useStore } from '../store';
+
+// Chat (INVENTORY R3): the chat list, one reading sheet, the composer, Chat settings. The state and
+// the stream live in chat/state.tsx (an answer goes on while another section shows); this draws it.
+const EXAMPLES = ['What did I decide about the payments retry?', 'Which papers did I read on contrastive learning?', 'What did I read about binary search?', 'Which sites did I visit yesterday?'];
+// answered from Keepfold's own data, with no search model and no local model (chat.site_list, chat_study)
+const DATA_EXAMPLES = ['Which sites did I visit yesterday?', 'What should I study today?', 'What is due for review?', 'Where am I weak?'];
+
+const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+
+function Chat({ d }: { d: ChatData }) {
+  const s = useStore(cs);
+  const [drop, setDrop] = useState(false);
+  const was = useRef(false);
+  useLayoutEffect(() => syncData(d), [d]); // before the first paint: no frame with an empty list
+  useEffect(() => {
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
+  }, []);
+  // the box takes the cursor after a chat opens or an example is picked; the welcome guide's question is sent once
+  useEffect(() => {
+    if (!s.focus) return;
+    cs.set({ focus: false });
+    document.getElementById('chat-input')?.focus();
+  }, [s.focus]);
+  useEffect(() => {
+    if (!s.ask || s.busy) return;
+    if (!d.vault) return cs.set({ ask: '' });
+    cs.set({ ask: '', draft: s.ask });
+    void send();
+  }, [s.ask, s.busy, d.vault]);
+  // follow a streaming answer (and its end), only while the reader is at the bottom
+  useLayoutEffect(() => {
+    if (s.busy || was.current) followEnd();
+    was.current = !!s.busy;
+  }, [s.tail, s.msgs.length, s.busy]);
+
+  if (!d.vault) {
+    return (
+      <Board title="Chat">
+        <Row title="No notes folder yet" sub="Set one up first." actions={<Button onClick={() => show('setup', true)}>Open Setup</Button>} />
+      </Board>
+    );
+  }
+  const missing = d.missing || [];
+  const chats = s.chats;
+  const all = s.tail && !s.tail.fail ? [...s.msgs, s.tail.m] : s.msgs;
+  const memAt = s.remembers > 0 ? Math.min(s.remembers, all.length) - 1 : -1;
+  const esc = (e: KeyboardEvent) => {
+    // Esc stops a streaming answer, like Stop; a popup or the "#" list that took the key leaves it alone
+    if (e.key === 'Escape' && cs.get().busy && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) {
+      e.preventDefault();
+      stop();
+    }
+  };
+  const over = (e: DragEvent) => {
+    e.preventDefault(); // a file dropped here is attached
+    if (hasFiles(e)) setDrop(true);
+  };
+  return (
+    <div className="chat" onKeyDown={esc}>
+      <div className="chat-side" id="chat-side">
+        <Button variant="primary" className="chat-new" onClick={() => openChat(null)}>New chat</Button>
+        {chats.length ? (
+          <ul className="chat-list" aria-label="Past chats">
+            {chats.map((c) => (
+              <li key={c.id} className={'chat-item' + (c.id === s.id ? ' on' : '')}>
+                <button type="button" className="chat-open" aria-current={c.id === s.id ? 'true' : undefined} onClick={() => openChat(c.id)}>
+                  <span className="t">{c.title}</span>
+                  <span className="d">{daysAgo(c.updated)}</span>
+                </button>
+                <Button variant="quiet" className="chat-del" aria-label={`Delete chat: ${c.title}`} onClick={() => deleteChat(c)}>
+                  <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="soft small">No chats yet. Ask something to start one.</p>}
+      </div>
+      <div className="chat-main">
+        <div className="chat-bar">
+          <select className="chat-pick" id="chat-pick" aria-label="Chat" value={s.id ?? ''} onChange={(e) => openChat(e.target.value || null)}>
+            <option value="">New chat</option>
+            {chats.map((c) => <option key={c.id} value={c.id}>{`${c.title}, ${daysAgo(c.updated)}`}</option>)}
+          </select>
+          <ChatSettings />
+        </div>
+        {missing.length > 0 && <Missing keys={missing} why={d.llm_error ? `The local model is not used: ${d.llm_error}` : null} />}
+        <div
+          className="chat-sheet"
+          data-drop={drop}
+          onDragEnter={over}
+          onDragOver={over}
+          onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDrop(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDrop(false);
+            void attachFile(e.dataTransfer?.files[0]);
+          }}
+        >
+          <div id="chat-log" className="chat-log" role="log" aria-live="polite" aria-label="Conversation" aria-busy={!!s.busy}>
+            {all.map((m, i) => (
+              <Fragment key={i}>
+                {m.role === 'user' ? <User m={m} /> : <Bot m={m} live={!!s.tail && !s.tail.fail && i === all.length - 1 && !m.done} />}
+                {i === memAt && <div className="chat-mem">The model remembers from here</div>}
+              </Fragment>
+            ))}
+            {s.tail?.fail && <Failed fail={s.tail.fail} />}
+            {!all.length && !s.tail && (
+              <div className="chat-empty">
+                <p>Ask about anything you&apos;ve saved or browsed.</p>
+                {missing.length > 0 && <p>Until then, Chat can still answer questions like these from what Keepfold already has:</p>}
+                <div className="examples">
+                  {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
+                    <Button key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          {drop && <p className="drop-line">Drop to attach</p>}
+        </div>
+        <Composer d={d} />
+      </div>
+    </div>
+  );
+}
+
+export const chatScreen: Screen = (d) => <Chat d={d} />;
