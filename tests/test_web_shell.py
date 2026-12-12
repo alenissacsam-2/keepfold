@@ -169,18 +169,19 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_dot_and_a_
         READY, until("[...document.querySelectorAll('.rail a')].some((a) => a.textContent.includes('Business'))"), ev(NAV),
         until("!!document.querySelector('.rail-need')"),
         ev("(() => { const a = [...document.querySelectorAll('.rail a')].find((a) => a.getAttribute('href') === '#review'); "
-           "return [a.getAttribute('aria-label'), a.querySelector('.rail-dot') && getComputedStyle(a.querySelector('.rail-dot')).width, a.textContent.trim()]; })()"),
+           "return [a.querySelector('.rail-dot') && getComputedStyle(a.querySelector('.rail-dot')).width, a.textContent.trim(), a.querySelector('.rail-need').textContent]; })()"),
         click(".rail-btn[aria-label^='Fold']"), wait(100),
         ev("(() => { const a = [...document.querySelectorAll('.rail a')].find((a) => a.getAttribute('href') === '#review'); "
-           "return [a.getAttribute('aria-label'), !!a.querySelector('.rail-dot-corner'), a.textContent.trim(), a.getBoundingClientRect().width]; })()"),
+           "return [!!a.querySelector('.rail-dot-corner'), a.textContent.trim(), a.getBoundingClientRect().width, a.hasAttribute('aria-label')]; })()"),
         ev("[...document.querySelectorAll('.rail [role=group] > p')].map((p) => p.className)"),
         ev(SELECT_GROUPS),
     ], init=[STUB, BUSINESS + NEEDS])
     r = out["results"]
     assert "Business" in r[2] and r[2][:2] == ["Home", "Today’s wrap-up"]
-    assert r[4] == ["Needs you, 3 waiting", "8px", "Needs you3"]  # an 8 px dot and the number beside the label
-    # folded: icon only, the dot on the icon's corner, the full name stays
-    assert r[7][0] == "Needs you, 3 waiting" and r[7][1] is True and r[7][2] == "Needs you" and r[7][3] == 40
+    # an 8 px dot and the number beside the label; the name is "Needs you, 3 waiting" from the content
+    assert r[4] == ["8px", "Needs you, 3 waiting3", "3"]
+    # folded: icon only, the dot on the icon's corner, the same name
+    assert r[7] == [True, "Needs you, 3 waiting", 40, False]
     assert r[8] == ["visually-hidden"] * 3  # the group headings still label their groups
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -709,3 +710,88 @@ def test_npm_typecheck_passes(script):
     r = subprocess.run([npm, "run", script], cwd=ROOT / "web", capture_output=True, text=True, encoding="utf-8", timeout=300,
                        env={**BROWSER_ENV, "TMP": os.environ.get("TMP", ""), "TEMP": os.environ.get("TEMP", "")})
     assert r.returncode == 0, (r.stdout + r.stderr)[-1500:]
+
+
+# ---- receipts (X3), the busy button, and axe over the states the harness does not reach ----
+
+RECEIPT = {"id": "r2", "text": "Claude saved “Exam plan”.", "toast": True, "undone": False, "events": ["e2"]}
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_new_receipt_toasts_with_undo_the_first_answer_only_remembers_and_too_late_says_so(tmp_path, url):
+    look = "document.dispatchEvent(new Event('visibilitychange')); 0"
+
+    def receipts(*items, undo_for=3600):
+        body = json.dumps({"receipts": list(items), "undo_for": undo_for})
+        return {"op": "eval", "js": f"window.__stub['/api/receipts'] = {body}; 0", "skip": True}
+
+    old = {**RECEIPT, "id": "r1", "text": "Old save."}
+    out = run_page(tmp_path, url + "#status", [
+        READY, wait(800), ev(TOASTS),  # the page just opened: the first answer is only remembered
+        receipts(old, RECEIPT), {"op": "eval", "js": look, "skip": True}, until("document.querySelectorAll('.toast').length === 1", 4000),
+        ev(TOASTS), ev("document.querySelector('.toast .btn').textContent"),
+        {"op": "eval", "js": "window.__stub['/api/receipts/undo'] = {kept: 2}; 0", "skip": True},
+        click(".toast .btn"), until("document.querySelector('.toast-msg') && document.querySelector('.toast-msg').textContent.startsWith('Undone')", 4000),
+        ev(TOASTS), ev("window.__calls.filter((c) => c === 'POST /api/receipts/undo').length"),
+        # an undo that comes too late
+        receipts(old, RECEIPT, {**RECEIPT, "id": "r3", "text": "Another save."}, undo_for=0.001), {"op": "eval", "js": look, "skip": True},
+        until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Another save.')", 4000), wait(50),
+        click(".toast .btn"), until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent.startsWith('Too late'))", 4000),
+        ev(TOASTS),
+    ], init=[STUB, "window.__stub['/api/receipts'] = {receipts: [" + json.dumps(old) + "], undo_for: 3600};"], limit=120)
+    v = out["vals"]
+    assert v[1] == []
+    assert v[3] == ["Claude saved “Exam plan”."] and v[4] == "Undo"
+    assert v[6] == ["Undone. 2 changes made since were kept."] and v[7] == 1
+    assert v[10] == ["Too late to undo here; the Saves list in Today’s wrap-up still can."]
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_busy_button_marks_itself_ignores_a_second_click_and_is_never_disabled(tmp_path, url):
+    out = run_page(tmp_path, url + LAB, [
+        until("!!document.querySelector('#st-busy')"),
+        click("#st-busy"), click("#st-busy"), wait(150),
+        ev("[document.querySelector('#st-busy').getAttribute('aria-busy'), document.querySelector('#st-busy').disabled, document.body.dataset.busy, document.querySelector('#st-busy').textContent]"),
+        until("!document.querySelector('#st-busy').hasAttribute('aria-busy')", 4000), click("#st-busy"), wait(100), ev("document.body.dataset.busy"),
+    ], init=[STUB])
+    v = out["vals"]
+    assert v[1] == ["true", False, "1", "Do something slow"]  # the label stays; one call, never disabled
+    assert v[3] == "2"  # once it settled, a click works again
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+def _axe_script() -> str:
+    from a11y_harness import AXE
+    return AXE.read_text(encoding="utf-8")
+
+
+AXE_RUN = """axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.filter((v) => ['serious', 'critical'].includes(v.impact))
+  .map((v) => v.id + ' (' + v.impact + '): ' + v.nodes.map((n) => n.target.join(' ')).join(' | ')))"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_an_open_dialog(tmp_path, url, scheme):
+    state = lambda js: {"op": "eval", "js": js + "; 0", "skip": True}  # noqa: E731
+    out = run_page(tmp_path, url + LAB, [
+        until("!!document.querySelector('#st-toast')"), state(_axe_script()),
+        ev(AXE_RUN),  # the rail open, Needs you counted, Business shown
+        click(".rail-btn[aria-label='Fold the rail']"), wait(200), ev(AXE_RUN),  # folded: icon only, dot on the icon
+        state("window.__stub['/api/job'] = " + _job(progress={"step": 3, "steps": 5, "label": "checking titles", "done": 42, "total": 100, "pct": 42, "overall": 48, "eta_s": 130})
+              + "; document.dispatchEvent(new Event('visibilitychange'))"),
+        until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000),
+        click("#st-toast"), wait(500), ev(AXE_RUN),  # a stepped job line and a toast
+        # Base UI hides an error toast from assistive tech until the toast region gets focus (a hidden
+        # role=alert copy announces it) and its buttons stay tabbable: axe's aria-hidden-focus names that
+        # by design, so only that rule is off for this one pass
+        click("#st-error"), wait(500), ev(AXE_RUN.replace("{ resultTypes", "{ rules: { 'aria-hidden-focus': { enabled: false } }, resultTypes")),
+        click("#st-hold"), until("!!document.querySelector('.dialog')"), wait(600), ev(AXE_RUN),  # an open hold dialog
+        key("Escape", "Escape", 27), wait(400), click(".toast-x"), wait(600),
+        {"op": "viewport", "w": 320, "h": 700}, wait(400), ev(AXE_RUN),  # the top bar
+    ], init=[STUB, BUSINESS + NEEDS], scheme=scheme, limit=150)
+    assert [v for v in out["vals"] if isinstance(v, list)] == [[]] * 6, out["vals"]
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0

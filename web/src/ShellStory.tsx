@@ -18,6 +18,7 @@ export default function ShellStory() {
       </Button>
       <Button id="st-confirm" onClick={() => confirmDialog({ title: 'Apply these changes?', ok: 'Apply', run: () => toast('Applied.'), body: <p>Keepfold will change these files.</p> })}>Ask to confirm</Button>
       <Button id="st-hold" onClick={() => confirmDialog({ title: 'Forget this chat?', ok: 'Forget', hold: true, run: () => toast('Forgotten.'), body: <p>The chat is removed from your notes.</p> })}>Ask to confirm and hold</Button>
+      <Button id="st-busy" onClick={() => { document.body.dataset.busy = String(Number(document.body.dataset.busy ?? 0) + 1); return new Promise((r) => setTimeout(r, 700)); }}>Do something slow</Button>
       <Button id="st-recall" onClick={() => setRecall(true)}>Start a recall</Button>
       <Button id="st-recall-off" onClick={() => setRecall(false)}>End the recall</Button>
     </div>

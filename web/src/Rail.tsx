@@ -42,7 +42,7 @@ export function useRail() {
   };
 }
 
-export const needsName = (n: number) => `Needs you, ${n} waiting`;
+const needsName = (n: number) => `Needs you, ${n} waiting`;
 
 function Eyes({ size }: { size: number }) {
   return (
@@ -71,7 +71,6 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
       className="rail-item"
       href={id === 'home' ? '/' : '#' + id}
       aria-current={current ? 'page' : undefined}
-      aria-label={needs ? needsName(review) : undefined}
       onClick={id === 'home' ? undefined : (e) => {
         e.preventDefault();
         show(id, true);
@@ -83,6 +82,8 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
         {needs && folded && <span className="rail-dot rail-dot-corner" aria-hidden="true" />}
       </span>
       <span className={folded ? 'visually-hidden' : 'rail-label'}>{meta.title}</span>
+      {/* the name is always "Needs you, N waiting": the label plus this, so it holds the visible words */}
+      {needs && <span className="visually-hidden">, {review} waiting</span>}
       {needs && !folded && (
         <span className="rail-need" aria-hidden="true">
           <span className="rail-dot" />
