@@ -801,10 +801,13 @@ def test_screenshots(tmp_path, url):
         "snapshot-fresh": (_snap(tmp_path, home_data(as_of=_now_iso(), day=_now_iso()[:10]), "sf.html"), [STUB], [READY]),
         "snapshot-old": (_snap(tmp_path, home_data(as_of="2026-12-01T10:00:00+05:30", day="2026-12-01"), "so.html"), [STUB], [READY]),
     }
+    schemes = {"light": [("prefers-color-scheme", "light"), ("forced-colors", "none")], "dark": [("prefers-color-scheme", "dark"), ("forced-colors", "none")],
+               "forced": [("prefers-color-scheme", "light"), ("forced-colors", "active")]}
     for name, (u, init, pre) in states.items():
-        for scheme in ("light", "dark"):
+        steps = list(pre)
+        for scheme, feats in schemes.items():
             for w, h in ((1440, 900), (320, 700)):
-                steps = [*pre, {"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": h}, wait(500),
-                         {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
-                out = run_page(tmp_path, u, steps, init=init)
-                assert out["errors"] == [], (name, out["errors"])
+                steps += [{"op": "media", "features": [{"name": n, "value": v} for n, v in feats]}, {"op": "viewport", "w": w, "h": h}, wait(500),
+                          {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
+        out = run_page(tmp_path, u, steps, init=init)
+        assert out["errors"] == [], (name, out["errors"])

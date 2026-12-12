@@ -34,6 +34,8 @@
   font: inherit; font-size: var(--text-xs); text-decoration: none;
 }
 .chip-state svg, .chip-act svg { flex: none; }
+/* a state message may take a second line inside the 56 px lid rather than push the buttons to a second row */
+.chip-state { flex: 0 1 26ch; min-width: 0; line-height: 1.25; }
 .chip-act { cursor: pointer; min-height: 40px; }
 .dbtn {
   display: inline-grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; color: var(--color-ink); background: transparent;
