@@ -830,25 +830,27 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
         k = dsatur(left)
         left.remove(k)
         slot[k] = best(k)
+    # a stored lobe at the floor once the new lobes are in stays as it is, whatever moves around it
+    held = {k for k in stored if score(k, slot[k]) >= SLOT_FLOOR}
     for _ in range(SLOT_ROUNDS):  # the lobes under the goal choose again, till none moves
         moved = False
         for k in order:
             cur = score(k, slot[k])
-            if cur < SLOT_GOAL and (k not in stored or cur < SLOT_FLOOR):
+            if cur < SLOT_GOAL and k not in held:
                 s = best(k)
                 if score(k, s) > cur:
                     slot[k], moved = s, True
         if not moved:
             break
-    return _improve(near, order, stored, slot, rank) if improve else slot
+    return _improve(near, order, held, slot) if improve else slot
 
 
-def _improve(near, order, stored, slot, rank) -> dict[int, int]:
+def _improve(near, order, held, slot) -> dict[int, int]:
     """Hill climbing on the whole map's (worst touching distance, minus the pairs under
     SLOT_FLOOR, minus those under SLOT_GOAL, sum of distances), compared as a tuple: a lobe takes
     another slot, or two lobes swap slots, only for a strict gain, so the worst pair never gets
-    worse. A stored lobe scoring SLOT_FLOOR or more never moves. At most SLOT_BUDGET moves tried,
-    in a fixed order: no randomness."""
+    worse. A lobe in `held` (stored, at SLOT_FLOOR or more) never moves. At most SLOT_BUDGET
+    moves tried, in a fixed order: no randomness."""
     a = np.array([k for k in order for j in near[k] if k < j])
     b = np.array([j for k in order for j in near[k] if k < j])
     if not len(a):
@@ -862,9 +864,8 @@ def _improve(near, order, stored, slot, rank) -> dict[int, int]:
         d = _D[sl[ea], sl[eb]]
         return d.min(), -(d < SLOT_FLOOR).sum(), -(d < SLOT_GOAL).sum(), d.sum()
 
-    def free(t):  # may this lobe move
-        return order[t] not in stored or _D[sl[ea[mine[t]]], sl[eb[mine[t]]]].min(initial=np.inf) \
-            < SLOT_FLOOR
+    def free(t):
+        return order[t] not in held
 
     cur, tries, gain = value(), 0, True
     while gain and tries < SLOT_BUDGET:

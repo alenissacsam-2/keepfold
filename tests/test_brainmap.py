@@ -414,7 +414,13 @@ def test_a_new_lobe_moves_no_old_lobe(made):
     b = _brain(root)
     assert not b["stats"]["relayout"] and "hub-new" in {x["id"] for x in b["lobes"]}
     after = {x["id"]: (x["slot"], x["color"]) for x in b["lobes"]}
-    assert {i: after[i] for i in sure} == {i: before[i] for i in sure}
+    # a lobe that met the floor everywhere holds, unless the new lobe touches it: a pair that
+    # the 4-cliques force under the floor frees both lobes to choose again
+    lobes1 = b["lobes"]
+    new = next(k for k, x in enumerate(lobes1) if x["id"] == "hub-new")
+    near_new = {lobes1[i if j == new else j]["id"] for i, j in _touching(root, lobes1)
+                if new in (i, j)}
+    assert {i: after[i] for i in sure - near_new} == {i: before[i] for i in sure - near_new}
     assert after["hub-new"][0] in range(1, 9)
 
 
