@@ -238,6 +238,82 @@ nothing of the crowd path runs below CROWD_MIN. The 50k layout differs from T8c'
 deterministic (the same vault gave the same HTML, 69e1c59a..., in five runs). REVISION stays 2:
 a stored layout is read back as it is, and only the first layout of a crowd differs.
 
+### The brain's first layout at 50k (R58 T8h)
+
+`brainmap.build(relayout=True)` on `scripts/bench_brainmap.py`'s synthetic vault (`make`, 50,000
+pages, 60 lobes, the 8 % unsorted chats), in a fresh process, wall seconds, the old code (T8g,
+254dae66) and the new one run one after the other (A B A B); 12 Dec 2026, on a box another
+builder's ~60-minute test gate shared (CPU 60 to 100 % busy the whole time, so these are not the
+48 s of a quiet box; read the ratio):
+
+| BLAS threads | old runs | new runs | old median | new median |
+|---|---|---|---|---|
+| 16 (the bench's default) | 154.7, 97.1, 128.4, 96.5 | 83.6, 82.5, 93.0, 69.4 | 112.8 | 83.1 |
+| 4 (the cap `taint.cap_blas` sets in every Keepfold process) | 113.6, 105.7, 91.7 | 75.6, 70.0, 65.4 | 105.7 | 70.0 |
+| 1, nearest-page and bridge tables read from a file (the part that is not BLAS) | 77.8, 75.7 | 54.0, 52.5 | 76.8 | 53.3 |
+
+So about 0.65 to 0.7 of the old time. The plan's 30 s is **not** shown on this box. The 48 s T8g
+measured would be about 31 to 34 s at that ratio; a quiet-box run is what would say.
+
+Output: the same, byte for byte. The digests of the blob (without its mesh), the stored layout,
+the nearest-page table and the fibres, of the first build, the one-page edit and the restart
+(`bench_brainmap.py --dump`), old and new, sha256 of the digest parts of the dump file:
+
+| pages | old = new |
+|---|---|
+| 3,000 | 4a6ea0b01bd2... |
+| 10,000 | 71dde644627e... |
+| 20,000 | 1422409df276... |
+
+At 50k the 8 runs at 16 threads, old and new, all gave blob 79133ad9f379..., layout
+77f59b371f4d..., near a7896003ffa0..., fibres dbdb06e7c23d...; the 6 at 4 threads all gave blob
+cf28bf7afbb5..., layout 68858ce8009c..., near 0f5b3791865d..., fibres 68b27daf5de5... (the thread
+count changes the last bits of the dot products, so each count has its own digest; old and new
+agree at each, and a count gives the same digest every run). Nothing
+reaches the crowd path in this vault (the biggest region has 5,147 pages), and no stored layout
+or rule changed, so REVISION stays 2.
+
+What changed, all in `brainmap.py` (the bit-for-bit kernels are pinned by
+`tests/test_brainmap_apart.py::test_volume_and_distance_kernels_give_the_floats_they_gave` and the
+`_pairs` tests):
+
+- `_pairs`: the cell hash made of float keys over three rows of coordinates (whole numbers below
+  2^53 are exact, so the keys are the int64 ones) in a third of the time, and a cell with its two
+  neighbours along z read as one range (nine lookups a query, not 27): the same pairs in the same
+  order, 1.3 times faster on 478 calls recorded from the 50k run. `_apart` takes pairs it sorts
+  afterwards from an unstable hash, and one hash for the few queries of every tier.
+- The brain's field (`_parts`, `_capsule`) at all of a point's parts at once, `_near2` for the
+  squared distances of the snap loops, a column a coordinate in `_embed`'s relaxation: the sums
+  in the order they were taken before.
+- The ring's pages (8 % of the vault) are lowered clear of the cerebellum in one batch (`_lower`;
+  a point within 1e-9 of the limit is still decided on its own), 4,000 single-point field
+  evaluations at 50k; a ring page's beacons are asked for once, not twice.
+- `_spots`: a few rows (a snapped page or two a round, where the grid costs 0.4 ms to walk) scan
+  every sample; the grid walk is for many rows.
+- The snapped pages of a round take their spots from `_spots` together instead of one scan each
+  (exact against the sort of all samples).
+- `_bridge_hits` finds the pairs of a block with `flatnonzero` and `divmod` (the 2-D `nonzero` was
+  7 times slower on an 8,192 x 1,024 block); `_stable`'s fit casts the vectors to float64 once.
+
+Tried and dropped (measured, not kept): a nearest-page search that merges only what beats a row's
+k-th best, tile by tile (the compare and nonzero pass costs as much as the k argmax passes it
+replaces: 0.13 s a block either way, and a tile of columns gives different last bits from the
+whole block's matmul); skipping the rounds of `room` and `apart` once a state repeats (none does:
+the pushed pages keep moving); threads over the lobes and regions (a segfault at 3k pages whose cause
+was not found, and on this box a slowdown from the GIL); `_pairs` reading the points in the
+hash's order (slower: more calls on small arrays); a brute-force search for few queries (1 s at
+most, not kept).
+
+What is left (cProfile, one BLAS thread, tables read from a file, 53 s): the overlap pushes
+(`_apart` 25 s, of which `_pairs` 12.6 and the snap and settle step 11.6 with the field 4.8 and the
+cell assignment 3.0, and `room` 7.5), `_embed` 6.5 (the relaxation loop 3.3, `eigh` 1.5), the sites 3.4,
+the groups 2.5. Most of it is the cost of a numpy call on arrays of hundreds (7 million calls, 7 microseconds
+each), not of the arithmetic, so a further cut needs the rounds of all regions run in one
+array. With the BLAS threads at the machine's count the box's load decides: `eigh` of a 384 x 384
+matrix took 0.36 s on this box and 0.028 s with one thread, so `_embed` was 33 of 114 s and the
+nearest-page search another 33; the product's cap of 4 threads avoids most of it, and the bench
+(which does not go through `taint.cap_blas`) does not.
+
 ### The page walk at 50k (R58 T8d)
 
 The read-only walk (`vault.read_notes`) read the store with one SQL point query and one `stat`

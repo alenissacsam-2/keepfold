@@ -54,6 +54,17 @@ def test_spots_are_the_nearest_samples():
     assert np.array_equal(got, want)
 
 
+def test_spots_of_a_few_rows_are_the_nearest_samples_too():
+    """R58 T8h: a few rows scan every sample (no grid walk); samples on one spot tie by index."""
+    rng = np.random.default_rng(5)
+    for m, s in ((500, 1), (2000, 6), (30, 3), (25, 2)):
+        q = np.round(rng.random((m, 3)), 1)  # many equal samples
+        x = rng.random((s, 3)) * 1.2
+        got = brainmap._spots(q, brainmap._grid(q, 16), x)
+        want = np.array([np.argsort(((q - r) ** 2).sum(1), kind="stable")[:24] for r in x])
+        assert np.array_equal(got, want)
+
+
 def test_clearest_takes_a_near_sample_far_from_the_pages_and_each_one_once():
     rng = np.random.default_rng(3)
     q = rng.random((4000, 3))
@@ -85,6 +96,7 @@ def test_below_the_crowd_none_of_it_runs(made, monkeypatch):  # noqa: F811
     root, _ = made
     (root / CACHE).unlink()
     want = _brain(root, relayout=True)["nodes"]
+    # (the one-at-a-time search of a snapped page takes its spots from `_spots` too, since T8h,
+    # the same spots a scan of every sample gave; the clearest-spot search of a crowd stays out)
     monkeypatch.setattr(brainmap, "_clearest", lambda *a, **k: 1 / 0)
-    monkeypatch.setattr(brainmap, "_spots", lambda *a, **k: 1 / 0)
     assert _brain(root, relayout=True)["nodes"] == want
