@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { chatScreen } from './screens/chat';
 import type { SectionId } from './sections';
 
 // A section's screen: given the answer of GET /api/<s>, what to draw. Wave 3 adds one entry per
@@ -6,4 +7,6 @@ import type { SectionId } from './sections';
 // and asks the app for nothing. The one lifecycle for every screen is useSection (lifecycle.ts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Screen = (data: any) => ReactNode;
-export const SCREENS: Partial<Record<SectionId, Screen>> = {};
+export const SCREENS: Partial<Record<SectionId, Screen>> = {
+  chat: chatScreen,
+};

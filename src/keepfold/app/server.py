@@ -97,6 +97,9 @@ STATIC = {"/": (None, "text/html; charset=utf-8"),
           # the next dashboard (D0): its own document and its own two files, same templating
           "/next-dash": (WEB / "dash.html", "text/html; charset=utf-8"),
           "/dash.js": (WEB / "dash.js", _JS), "/dash.css": (WEB / "dash.css", _CSS),
+          # the next Quick capture box (R17): vanilla TypeScript, its own page, next.css's tokens
+          "/capture-next": (WEB / "capture.html", "text/html; charset=utf-8"),
+          "/capture-next.js": (WEB / "capture-next.js", _JS),
           # the built Anek fonts (content-hashed names); only files that exist, no path parameter
           **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
           "/dashboard.css": (ASSETS.parent / "dashboard.css", _CSS),
@@ -700,7 +703,7 @@ def _handler(app: App):
                         b"<body>", b"<body>" + app.banner(), 1)
                 else:
                     data = path.read_bytes()
-                if url.path in ("/manage", "/capture", "/next", "/next-dash"):
+                if url.path in ("/manage", "/capture", "/next", "/next-dash", "/capture-next"):
                     data = data.replace(b"{{T}}", key.encode()) \
                         .replace(b"{{REOPEN}}", reopen().encode())
                 if url.path in ("/manage", "/next", "/next-dash"):
