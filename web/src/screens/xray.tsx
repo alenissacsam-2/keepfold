@@ -38,7 +38,7 @@ const BLOCK: Record<string, string> = {
   mistakes: 'Open mistakes', hub: 'Topic', topic: 'Topic concepts', claims: 'Lines about you', found: 'Found', recalled: 'Recalled', read: 'Read',
 };
 const PRIVATE = 'a private page';
-const PROFILES = 'Connect, Agent profiles'; // where an app's rule is changed (today's "Connect → Agent profiles")
+const PROFILES = 'Connect, Agent profiles'; // where an app's rule is changed (the old words had an arrow)
 const UNNAMED = '%unnamed'; // a Select item cannot hold "": an app that sends no name
 const scopeName = (s: string) => (s === 'all' ? 'Everything except private' : s);
 
@@ -259,7 +259,7 @@ function CallRow({ c, client }: { c: Call; client: string }) {
     <Collapsible.Root className="xcall" open={xrayOpen.has(key)} onOpenChange={(o) => { if (o) xrayOpen.add(key); else xrayOpen.delete(key); touch(); }}>
       <Collapsible.Trigger className="xcall-trigger">
         <ChevronRight className="xcall-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-        <span className="xcall-tool">{c.tool}</span>
+        <span className="xcall-tool">{c.tool}<span className="visually-hidden">, </span></span>
         <span className="xcall-rest">
           {when && <span>{when}<span className="visually-hidden">, </span></span>}
           <span>{`${c.chars} characters`}<span className="visually-hidden">, </span></span>
