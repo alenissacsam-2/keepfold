@@ -219,3 +219,85 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .brow-sub { display: block; color: var(--color-ink-soft); font-size: var(--text-xs); }
 .brow-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .state { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- the settings row (SettingsRow.tsx): state, label and detail, value, actions ---- */
+:root { --color-flap: color-mix(in srgb, var(--color-sheet) 86%, var(--color-ink)); }
+.soft { color: var(--color-ink-soft); }
+.strong { font-weight: 700; }
+.block { display: block; }
+.mono, code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.srow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "head value acts" "detail detail acts";
+  align-items: center; column-gap: 16px; row-gap: 2px; box-sizing: border-box; min-height: 48px; padding: 12px 24px; border-top: 1px solid var(--color-crease);
+}
+.srow[data-has-state] { grid-template-columns: 96px minmax(0, 1fr) auto auto; grid-template-areas: "state head value acts" "state detail detail acts"; }
+.srow-state { grid-area: state; }
+.srow-head { grid-area: head; min-width: 0; }
+.srow-v { grid-area: value; text-align: right; }
+.srow-detail { grid-area: detail; max-width: 60ch; color: var(--color-ink-soft); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.srow-detail p { margin: 0; }
+.srow-acts { grid-area: acts; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.srow-label { font-weight: 500; overflow-wrap: anywhere; }
+.srow-val { font-variant-numeric: tabular-nums; }
+.srow-big { font-size: var(--text-lg); font-weight: 500; }
+.srow-time { border-radius: 2px; }
+.srow-check { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+.srow-check .saved { margin-left: 0; }
+.count { font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
+@media (max-width: 719.98px) {
+  .srow, .srow[data-has-state] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "state" "head" "value" "detail" "acts"; row-gap: 4px; }
+  .srow-v { text-align: left; }
+  .srow-acts { justify-content: flex-start; margin-top: 8px; }
+}
+.cb {
+  display: inline-grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0;
+  background: transparent; color: var(--color-ink); border: 2px solid var(--color-ink); border-radius: 4px; cursor: pointer;
+}
+.cb[data-disabled] { opacity: 0.5; cursor: not-allowed; }
+.cb-i { display: grid; place-items: center; }
+.cb-i[hidden] { display: none; }
+
+/* ---- Status ---- */
+.board-note .clock { display: inline-flex; gap: 2px; vertical-align: middle; }
+.clock > span { display: inline-flex; }
+.clock svg { display: block; }
+@keyframes dm-in { from { opacity: 0; } to { opacity: 1; } }
+.dm-in { animation: dm-in var(--duration-icon) ease-out; }
+/* What's new: a sheet with its top-right corner folded down; folds up along its top edge on Got it */
+.news { position: relative; transform-origin: top; }
+.news::before {
+  content: ""; position: absolute; top: -1px; right: -1px; width: 24px; height: 24px; pointer-events: none;
+  background: linear-gradient(225deg, var(--color-kraft) 50%, var(--color-flap) 50%); border-bottom-left-radius: 2px;
+  filter: drop-shadow(-1px 1px 0 rgb(20 20 20 / 0.15));
+}
+.news .board-band { padding-right: 40px; }
+.news h2 { font-size: var(--text-xl); }
+.news h2:focus { outline: none; }
+.news h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.news ul, .news ol { margin: 0; padding-left: 20px; max-width: var(--measure); }
+.news-v { margin: 0 0 4px; font-size: var(--text-md); }
+.inset { box-sizing: border-box; background: var(--color-kraft); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: inset 0 1px 0 rgb(20 20 20 / 0.10); }
+.cmd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 24px 12px; padding: 8px 8px 8px 16px; font-size: var(--text-sm); }
+.cmd code { min-width: 0; overflow-wrap: anywhere; }
+textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16px; font-size: var(--text-sm); line-height: 1.5; resize: vertical; }
+.out { margin: 0 24px 16px; padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.taken { display: flex; align-items: center; gap: 6px; }
+.hk { display: inline-flex; align-items: center; }
+.select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; min-height: 40px; min-width: 12ch; padding: 0 12px;
+  font: inherit; font-weight: 500; color: var(--color-ink); background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-control); cursor: pointer;
+}
+.select-pos { z-index: 70; }
+.select-popup { box-sizing: border-box; min-width: var(--anchor-width); padding: 4px; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift); }
+.select-item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 8px; border-radius: 2px; cursor: pointer; }
+.select-item[data-highlighted] { background: color-mix(in srgb, var(--color-ink) 10%, var(--color-sheet)); }
+.select-check { display: inline-grid; width: 14px; place-items: center; }
+.select-item > :not(.select-check) { grid-column: 2; }
+.foldlist-trigger { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 24px; font: inherit; font-size: var(--text-lg); font-weight: 700; color: var(--color-ink); background: transparent; border: 0; border-radius: var(--radius-sheet); cursor: pointer; text-align: left; }
+.foldlist-trigger[data-panel-open] .foldlist-chev { transform: rotate(90deg); }
+.foldlist ul { margin: 0; padding-left: 44px; }
+@media (forced-colors: active) {
+  .news::before { forced-color-adjust: none; background: linear-gradient(225deg, Canvas 50%, CanvasText 50%); filter: none; }
+  .select-item[data-highlighted] { background: Highlight; color: HighlightText; }
+  .cb { border-color: CanvasText; }
+}
