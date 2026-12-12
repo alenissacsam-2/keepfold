@@ -996,6 +996,19 @@ def _unrestamp(data: bytes) -> bytes:
     return b"".join(lines)
 
 
+def record_verified(ok: bool) -> None:
+    """G13: stamp when a backup was last restored and compared (the doctor's restore test)."""
+    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "verified": {
+        "at": datetime.now().date().isoformat(), "ok": ok}}})
+
+
+def newer_line(res: dict) -> str | None:
+    """The `verify` line for edits made after the backup (expected), None when there are none."""
+    n = res["newer"]
+    return (f"{len(n)} file(s) changed since the backup (expected): " + ", ".join(n[:5])
+            + (" ..." if len(n) > 5 else "")) if n else None
+
+
 def verify(root: Path, zp: Path, *, passphrase: str | None = None,
            recovery_key: str | None = None) -> dict:
     """Restore backup `zp` into a fresh temp folder and compare it with the live vault `root`:

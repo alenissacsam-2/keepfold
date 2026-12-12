@@ -757,3 +757,17 @@ def test_go_back_with_no_previous_copy_or_a_damaged_one_is_a_clear_error(tmp_pat
     (update.previous_dir() / update.EXE).write_bytes(b"tampered")
     with pytest.raises(update.UpdateError, match="damaged"):
         update.go_back(1)
+
+
+def test_previous_names_the_kept_version_or_none(tmp_path, monkeypatch):
+    assert update.previous() is None  # nothing kept
+    monkeypatch.setattr(update, "current", lambda: "0.1.0")
+    update.keep_previous(_install(tmp_path, b"MZ old"), None)
+    assert update.previous() == "0.1.0"
+    (update.previous_dir() / update.EXE).write_bytes(b"tampered")
+    assert update.previous() == "0.1.0"  # not hashed here
+    (update.previous_dir() / update.EXE).unlink()
+    assert update.previous() is None  # exe missing
+    update.keep_previous(_install(tmp_path, b"MZ old"), None)
+    (update.previous_dir() / update.STAMP).write_text("{garbage", encoding="utf-8")
+    assert update.previous() is None

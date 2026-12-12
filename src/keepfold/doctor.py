@@ -395,17 +395,17 @@ def _encryption_rows(cfg) -> list[tuple[str, str, str, str]]:
         days = (date.today() - date.fromisoformat(str(cfg.get("checked")))).days
     except ValueError:
         return [*rows, ("WARN", name, "never checked: nothing has shown the passphrase still "
-                        "opens your backups", "Run `keepfold backup check`."), _restore_test(cfg)]
+                        "opens your backups", "Run `keepfold backup check`."), restore_test(cfg)]
     rows.append(("PASS", name, f"last checked {days} days ago", ""))
-    return [*rows, _restore_test(cfg)]
+    return [*rows, restore_test(cfg)]
 
 
-def _restore_test(cfg: dict) -> tuple[str, str, str, str]:
+def restore_test(cfg: dict) -> tuple[str, str, str, str]:
     """G13: when `keepfold backup verify` last restored a backup and compared it with the vault."""
     from datetime import date
 
     name, fix = "Last restore test", "Run `keepfold backup verify`."
-    v = cfg.get("verified")
+    v = cfg.get("verified") if isinstance(cfg, dict) else None
     try:
         days = (date.today() - date.fromisoformat(str(v["at"]))).days
     except (TypeError, KeyError, ValueError):
