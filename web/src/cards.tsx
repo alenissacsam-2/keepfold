@@ -303,7 +303,7 @@ export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guess
   }
   return (
     <>
-      <Group id="today5" title="Today’s 5" note={<><span>{cards.length}</span>{gs && <span className="rg-guess">{gs}</span>}</>}>
+      <Group id="today5" title="Today’s 5" note={<><span>{cards.length}</span>{gs && <><span className="visually-hidden">, </span><span className="rg-guess">{gs}</span></>}</>}>
         <KeysHelp />
         {cards.map((c) => <ReviewCard key={c.id} c={c} />)}
       </Group>
