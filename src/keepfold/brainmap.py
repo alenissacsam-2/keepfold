@@ -767,7 +767,8 @@ def _hex(light: float, chroma: float, hue: float) -> str:
 _D = np.array(SLOT_DE, float)
 
 
-def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int]) -> dict[int, int]:
+def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
+           improve: bool = True) -> dict[int, int]:
     """A slot (0-7) for each lobe of `order` (the angle order, the first-pass preference: lobe
     number t starts its ring order at slot SLOT_RING[t % 8]), so that touching lobes are as far
     apart as SLOT_DE allows. With nothing `stored` (the lobe's slot in the layout), a DSatur search
@@ -776,7 +777,8 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int]) -> dict[in
     with slots stored, a greedy pass in DSatur order gives each new lobe the slot of the best
     worst distance to its touching lobes; then lobes under the goal choose again, till none moves,
     but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the stored slot, the ring
-    order, the least used slot."""
+    order, the least used slot. Last (unless `improve` is off) `_improve` moves single lobes and
+    swaps pairs while the whole map gets strictly better."""
     rank = {k: t for t, k in enumerate(order)}
     near = {k: [j for j in order if j != k and adj[k, j]] for k in order}
     slot = dict(stored)
@@ -838,7 +840,57 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int]) -> dict[in
                     slot[k], moved = s, True
         if not moved:
             break
-    return slot
+    return _improve(near, order, stored, slot, rank) if improve else slot
+
+
+def _improve(near, order, stored, slot, rank) -> dict[int, int]:
+    """Hill climbing on the whole map's (worst touching distance, minus the pairs under
+    SLOT_FLOOR, minus those under SLOT_GOAL, sum of distances), compared as a tuple: a lobe takes
+    another slot, or two lobes swap slots, only for a strict gain, so the worst pair never gets
+    worse. A stored lobe scoring SLOT_FLOOR or more never moves. At most SLOT_BUDGET moves tried,
+    in a fixed order: no randomness."""
+    a = np.array([k for k in order for j in near[k] if k < j])
+    b = np.array([j for k in order for j in near[k] if k < j])
+    if not len(a):
+        return slot
+    at = {k: t for t, k in enumerate(order)}
+    sl = np.array([slot[k] for k in order])
+    ea, eb = (np.array([at[x] for x in e]) for e in (a, b))
+    mine = [np.flatnonzero((ea == t) | (eb == t)) for t in range(len(order))]
+
+    def value():
+        d = _D[sl[ea], sl[eb]]
+        return d.min(), -(d < SLOT_FLOOR).sum(), -(d < SLOT_GOAL).sum(), d.sum()
+
+    def free(t):  # may this lobe move
+        return order[t] not in stored or _D[sl[ea[mine[t]]], sl[eb[mine[t]]]].min(initial=np.inf) \
+            < SLOT_FLOOR
+
+    cur, tries, gain = value(), 0, True
+    while gain and tries < SLOT_BUDGET:
+        gain = False
+        for t in range(len(order)):
+            if not mine[t].size or not free(t):
+                continue
+            was, win = sl[t], None
+            for i in range(1, 8):  # the ring order from the slot after its own
+                s = SLOT_RING[(SLOT_RING.index(was) + i) % 8]
+                sl[t], tries = s, tries + 1
+                if (v := value()) > cur:
+                    cur, win = v, s
+            sl[t] = was if win is None else win
+            gain |= win is not None
+        for t in range(len(order)):
+            for u in range(t + 1, len(order)):
+                if sl[t] == sl[u] or tries >= SLOT_BUDGET or not (mine[t].size or mine[u].size) \
+                        or not (free(t) and free(u)):
+                    continue
+                sl[t], sl[u], tries = sl[u], sl[t], tries + 1
+                if (v := value()) > cur:
+                    cur, gain = v, True
+                else:
+                    sl[t], sl[u] = sl[u], sl[t]
+    return {k: int(sl[t]) for t, k in enumerate(order)}
 
 
 # ---- vectors, affinity, in-lobe layout -----------------------------------------------------
@@ -2201,6 +2253,12 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         was_born = _born_days((st if st is not None else json.loads(old_text or "{}")).get("born"))
     except (ValueError, AttributeError):
         was_born = {}
+    # a lobe's colour slot outlives a relayout and a parameter change too, by lobe id
+    try:
+        was_slot = {i: e["slot"] for i, e in (st if st is not None else json.loads(
+            old_text or "{}")).get("lobes", {}).items() if type(e.get("slot")) is int}
+    except (ValueError, AttributeError, TypeError):
+        was_slot = {}
     plid = [lid[k] for k in pl.tolist()]  # each page's lobe id
     hasl = has.tolist()
     changed = n if st is None else sum(
@@ -2224,6 +2282,10 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         else:
             host = lid[max(owners, key=lambda h: (aff[k, h], -h))] if owners else sited[0]
             lobes[lid[k]] = {"body": lobes[host]["body"], "host": host}
+    if full:  # stored for `_slots`, which holds each while it scores SLOT_FLOOR or more
+        for i, v in was_slot.items():
+            if i in lobes:
+                lobes[i]["slot"] = v
     ring_k = ring  # the lobe's kind; where it sits is the stored body
     ring = np.array([lobes[i]["body"] == "ring" for i in lid], bool)
     # groups inside each big lobe, by meaning; a page with no vector joins its most linked

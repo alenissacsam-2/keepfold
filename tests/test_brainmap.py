@@ -792,3 +792,73 @@ def test_slots_with_a_4_clique_still_colour_every_lobe_and_spread_the_worst():
     slot = brainmap._slots(adj, list(range(5)), {})
     assert len(set(slot.values())) == 5
     assert brainmap._slots(adj, [], {}) == {}
+
+
+def test_slots_survive_a_full_relayout_and_a_params_change(made, monkeypatch):
+    root, _ = made
+    first = {x["id"]: x["slot"] for x in _brain(root)["lobes"]}
+    assert any(first.values())
+    seen = []
+    real = brainmap._slots
+
+    def spy(adj, order, stored, *a, **k):
+        seen.append(dict(stored))
+        return real(adj, order, stored, *a, **k)
+    monkeypatch.setattr(brainmap, "_slots", spy)
+    # a full relayout: the slots are read from the old layout by lobe id and handed to `_slots`
+    assert _brain(root, relayout=True)["stats"]["relayout"] is True
+    assert len(seen[-1]) == sum(1 for v in first.values() if v)
+    assert {x["id"]: x["slot"] for x in _brain(root)["lobes"]} == first
+    # a layout from other parameters is read as none, and laid out again: the same
+    path = root / brainmap.LAYOUT
+    st = json.loads(path.read_text(encoding="utf-8"))
+    st["params_hash"] = "0" * 16
+    path.write_text(json.dumps(st, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    seen.clear()
+    b = _brain(root)
+    assert b["stats"]["relayout"] is True and len(seen[-1]) > 0
+    assert {x["id"]: x["slot"] for x in b["lobes"]} == first
+    assert json.loads(path.read_text(encoding="utf-8"))["params_hash"] == brainmap.PARAMS_HASH
+
+
+def test_the_fixture_colouring_is_the_best_the_worst_pair_allows(made):
+    """The worst touching pair is as far apart as any colouring of this map can make it (3.9; no
+    one reaches 4.4), and with it fewest pairs under 6. Colourings with 5 pairs under 6 exist
+    (worked out by search) but put two touching lobes at 2.5 or less."""
+    root, _ = made
+    lobes = _brain(root)["lobes"]
+    scores = [_score(lobes, i, j) for i, j in _touching(root, lobes)]
+    assert min(scores) >= 3.9 and sum(x < brainmap.SLOT_FLOOR for x in scores) <= 9
+
+
+def _value(adj, slot):
+    d = [SLOT_D[slot[i], slot[j]] for i in slot for j in slot if i < j and adj[i, j]]
+    return min(d, default=np.inf), sum(x < brainmap.SLOT_FLOOR for x in d)
+
+
+@st_.composite
+def any_touch_graphs(draw):
+    """Up to 60 points, each joined to its 3 nearest: dense enough for 4-cliques."""
+    n = draw(st_.integers(1, 60))
+    pts = np.array(draw(st_.lists(st_.tuples(st_.floats(0, 1), st_.floats(0, 1)),
+                                  min_size=n, max_size=n, unique=True)))
+    adj = np.zeros((n, n), bool)
+    d = ((pts[:, None] - pts[None]) ** 2).sum(-1) + np.eye(n) * 9
+    for i in range(n):
+        for j in np.argsort(d[i], kind="stable")[:4].tolist():
+            adj[i, j] = adj[j, i] = True
+    return adj, draw(st_.permutations(range(n)))
+
+
+@given(any_touch_graphs())
+@settings(max_examples=60, deadline=None)
+def test_the_improvement_pass_never_lowers_the_worst_pair(g):
+    adj, order = g
+    greedy = brainmap._slots(adj, list(order), {}, improve=False)
+    better = brainmap._slots(adj, list(order), {})
+    (m0, c0), (m1, c1) = _value(adj, greedy), _value(adj, better)
+    assert m1 >= m0  # the worst pair never gets worse
+    assert m1 > m0 or c1 <= c0  # at the same worst pair, no more pairs under the floor
+    # a stored colouring at the floor is kept as it is
+    assert _min_score(adj, better) < 6 or brainmap._slots(adj, list(order), better) == better
+
