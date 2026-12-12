@@ -182,7 +182,7 @@ export function ConfirmHost() {
     <AlertDialog.Root open={!!spec} onOpenChange={(o) => !o && closeConfirm()}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="scrim" />
-        <AlertDialog.Popup className="dialog" initialFocus={() => document.getElementById(s?.hold ? 'confirm-no' : 'confirm-ok')}>
+        <AlertDialog.Popup className="dialog" aria-modal="true" initialFocus={() => document.getElementById(s?.hold ? 'confirm-no' : 'confirm-ok')}>
           {s && (
             <>
               <AlertDialog.Title className="dialog-title">{s.title}</AlertDialog.Title>

@@ -211,7 +211,7 @@ BUNDLE_URLS = {
     "http://www.w3.org/1999/xlink": "XLink namespace, same",
     "http://www.w3.org/XML/1998/namespace": "XML namespace, same",
     "https://react.dev/errors/": "the text of React's minified error message, never fetched",
-    "https://base-ui.com/production-error": "the text of Base UI's minified error message, never fetched",
+    "https://base-ui.com/production-error": "Base UI's minified error text, never fetched",
 }
 
 
@@ -227,7 +227,7 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     assert js.count("createElement(`style`)") == 1
     for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
         assert "<style" not in p.read_text(encoding="utf-8"), p.name
-    # the one fetch is the app's own call (api.ts: the key header, gone() on a refusal); no other file fetches
+    # the one fetch is the app's own call (api.ts: the key header, gone() on a refusal)
     assert len(re.findall(r"\bfetch\(", js)) == 1
     assert [p.name for p in sorted((ROOT / "web" / "src").glob("*.ts*"))
             if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts"]
@@ -269,7 +269,7 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
     assert sent["content-security-policy"] == server.CSP
     expected = call(live, "GET", "/api/status")[1]["land"]
-    assert out["land"] == expected and out["gone"] is None  # opened on the section /api/status names
+    assert out["land"] == expected and out["gone"] is None  # the section /api/status names
     assert out["title"] == "Keepfold" and out["rootKids"] >= 1
     assert out["bg"] == "24px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0
@@ -285,8 +285,9 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/next#{expected}"
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
     assert len(api) == 1
-    assert out["headers"] and all({k.lower(): v for k, v in h.items()}["x-keepfold-token"] == live.token
-                                  for h in out["headers"].values())  # every call carries the key
+    heads = [{k.lower(): v for k, v in h.items()} for h in out["headers"].values()]
+    keys = [h["x-keepfold-token"] for h in heads]
+    assert keys and set(keys) == {live.token}  # every call carries the key
     # nothing was asked of any origin but this one
     assert all(u.startswith(f"http://127.0.0.1:{live.port}/") or u.startswith("data:")
                for u in out["urls"]), out["urls"]
@@ -299,7 +300,7 @@ def test_a_wrong_key_shows_the_lost_its_key_banner(tmp_path, live):
     out = _page(tmp_path, f"http://127.0.0.1:{live.port}/next?t=wrong")
     assert out["gone"] == "This page lost its key. " + server.reopen()
     assert out["csp"] == []  # the 401 is an answer, not a CSP report
-    assert out["href"] == f"http://127.0.0.1:{live.port}/next#status"  # the bad key is off the bar too
+    assert out["href"] == f"http://127.0.0.1:{live.port}/next#status"  # the bad key is off the bar
 
 
 @pytest.mark.slow
@@ -325,7 +326,8 @@ def test_the_snapshot_hash_is_enforced(tmp_path):
     f.write_text(html.replace('<script type="module">', '<script type="module">/* x */', 1),
                  encoding="utf-8")
     out = _page(tmp_path, f.as_uri())
-    assert out["land"] is None and any(v.startswith("script-src") for v in out["csp"])  # no section: the script never ran
+    assert out["land"] is None  # no section: the script never ran
+    assert any(v.startswith("script-src") for v in out["csp"])
 
 
 # ---- the committed build is the one the source makes ----
