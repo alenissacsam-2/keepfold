@@ -93,7 +93,7 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_every_section_without_a_screen_is_one_sheet_linking_to_the_current_app(tmp_path, url):
-    sections = [s for s in _web_sections() if s != "status"]  # W3b: Status has its screen (test_web_status.py); each wave takes its section out
+    sections = [s for s in _web_sections() if s not in ("status", "xray")]  # W3b: Status and What AI apps were told have their screens (test_web_status.py, test_web_told.py); each wave takes its section out
     script = """(async () => { const out = [];
       for (const s of __SECTIONS__) { location.hash = '#' + s; await new Promise((r) => setTimeout(r, 200));
         const sheets = document.querySelectorAll('main .sheet'); const a = document.querySelector('main .sheet a');
