@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { chatScreen } from './screens/chat';
+import { connectScreen } from './screens/connect';
 import { llmScreen } from './screens/llm';
 import { statusScreen } from './screens/status';
 import type { SectionId } from './sections';
@@ -11,6 +12,7 @@ import type { SectionId } from './sections';
 export type Screen = (data: any) => ReactNode;
 export const SCREENS: Partial<Record<SectionId, Screen>> = {
   chat: chatScreen,
+  connect: connectScreen,
   status: statusScreen,
   llm: llmScreen,
 };
