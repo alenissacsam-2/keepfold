@@ -135,6 +135,23 @@ def test_a_toast_held_near_its_end_keeps_at_least_one_second_after_it_is_let_go(
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_a_second_hold_keeps_the_time_the_toast_really_has_left(tmp_path, url):
+    # "Saved." lasts 2.65 s. Held 3 s from 0.3 s, let go (about 2.35 s left), held again 0.3 s later:
+    # about 2 s are still left, so the second release must not cut the toast to 1 s (a stale end time)
+    out = run_page(tmp_path, url + LAB, [
+        until("!!document.querySelector('#st-toast')"), FIRST_POLL,
+        click("#st-toast"), wait(300), {"op": "move", "sel": ".toast"}, wait(3000), {"op": "moveaway"},
+        wait(300), {"op": "move", "sel": ".toast"}, wait(500),
+        ev("window.__t = performance.now(); 0"), {"op": "moveaway"}, until("!document.querySelector('.toast')", 6000),
+        ev("performance.now() - window.__t"),
+    ], init=[STUB], limit=150)
+    v = out["vals"]
+    assert v[-1] >= 1600, v[-1]  # about 2 s; a cut to 1.05 s fails
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_an_error_toast_reaches_an_assertive_live_region_and_an_ordinary_one_a_polite_one(tmp_path, url):
     err = "The notes folder is not writable"
     out = run_page(tmp_path, url + LAB, [

@@ -13,6 +13,7 @@ import { createStore, useStore } from './store';
 const manager = Toast.createToastManager();
 let current: string | undefined;
 let endsAt = 0; // when the current toast would go (for the 1 s a held toast keeps on release)
+let heldAt = 0; // when the hold began (0: not held); Base UI's timer is paused meanwhile
 const live = createStore({ on: false }); // a visible toast is being read already
 type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void] };
 
@@ -22,6 +23,7 @@ export function toast(msg: string, o: ToastOpts = {}) {
   // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
   const timeout = o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length);
   endsAt = Date.now() + timeout;
+  if (heldAt) heldAt = Date.now(); // a toast added under the pointer starts paused
   const id: string = manager.add({
     title: msg,
     type: o.kind ?? 'info',
@@ -48,10 +50,21 @@ toast.ok = (msg: string) => toast(msg, { kind: 'ok' });
 // toastHold, Math.max(1000, toastEnd - Date.now()). Base UI pauses and resumes its timer itself;
 // when less than 1 s is left at the moment of the hold, the timer is set to 1 s (+50 ms for the
 // pause that follows).
+// The time held is added back on release, so a second hold sees the true time left (a stale endsAt
+// would cut a toast with seconds left down to 1 s).
+// shortcut: hover and focus share one hold, so letting go of one while the other still holds counts
+// the rest as running; upgrade to a hover+focus count if that ever cuts a toast short.
 function hold() {
-  if (!current || endsAt - Date.now() >= 1000) return;
-  endsAt = Date.now() + 1050;
+  if (!current || heldAt) return;
+  heldAt = Date.now();
+  if (endsAt - heldAt >= 1000) return;
+  endsAt = heldAt + 1050;
   manager.update(current, { timeout: 1050 });
+}
+function release() {
+  if (!heldAt) return;
+  endsAt += Date.now() - heldAt;
+  heldAt = 0;
 }
 
 function ToastList() {
@@ -74,7 +87,7 @@ export function ToastHost() {
     <Toast.Provider toastManager={manager} limit={1}>
       <Toast.Portal>
         {/* aria-live off: the toast is said once, by the regions below */}
-        <Toast.Viewport className="toasts" aria-live="off" onMouseEnter={hold} onFocus={hold}>
+        <Toast.Viewport className="toasts" aria-live="off" onMouseEnter={hold} onFocus={hold} onMouseLeave={release} onBlur={release}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
