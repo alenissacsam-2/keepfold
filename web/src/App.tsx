@@ -4,7 +4,7 @@ import Header from './Header';
 import JobLine from './JobLine';
 import Rail, { useRail } from './Rail';
 import Section from './Section';
-import ShellStory from './ShellStory';
+import './ShellStory';
 import TopBar from './TopBar';
 import { egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded } from './api';
@@ -16,10 +16,9 @@ import { poll } from './job';
 import { boot, route } from './route';
 import { useStore } from './store';
 
-const LAB = location.hash === '#shell-story';
 
 // The shell: the ink rail (a top bar under 720 px), the header row, the section, the job line, the
-// toasts, the confirm dialog and the gone banner. Sections are placeholders until wave 3.
+// toasts, the confirm dialog and the gone banner. A section with no screen yet is one sheet that links to the current app.
 export default function App() {
   const { current } = useStore(route);
   const gone = useStore(app).gone;
@@ -81,7 +80,7 @@ export default function App() {
               </p>
             )}
             <div className="page" inert={!!gone}>
-              {current && <Section id={current}>{LAB ? <ShellStory /> : undefined}</Section>}
+              {current && <Section id={current} />}
             </div>
             <Announcer />
             <JobLine />

@@ -12,18 +12,25 @@ import { createStore, useStore } from './store';
 /* ---- toast: one at a time, bottom right above the job line (X2) ---- */
 const manager = Toast.createToastManager();
 let current: string | undefined;
+let endsAt = 0; // when the current toast would go (for the 1 s a held toast keeps on release)
+let heldAt = 0; // when the hold began (0: not held); Base UI's timer is paused meanwhile
 const live = createStore({ on: false }); // a visible toast is being read already
 type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void] };
 
 /** kind: 'error' (role alert, 6 s) or 'ok'; long: 6 s; action: a button after the text. */
 export function toast(msg: string, o: ToastOpts = {}) {
   if (current) manager.close(current); // one message at a time
+  // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
+  const timeout = o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length);
+  endsAt = Date.now() + timeout;
+  if (heldAt) heldAt = Date.now(); // a toast added under the pointer starts paused
   const id: string = manager.add({
     title: msg,
     type: o.kind ?? 'info',
-    // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
-    timeout: o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length),
-    priority: o.kind === 'error' ? 'high' : 'low',
+    // never `high`: Base UI would hide such a toast from assistive tech until its region has focus,
+    // with focusable buttons inside. Our own live regions (below) say every toast, an error assertively.
+    priority: 'low',
+    timeout,
     actionProps: o.action ? { children: o.action[0], onClick: () => { manager.close(id); o.action?.[1](); } } : undefined,
     onClose: () => {
       if (current === id) {
@@ -34,9 +41,31 @@ export function toast(msg: string, o: ToastOpts = {}) {
   });
   current = id;
   live.set({ on: true });
+  say(msg, o.kind === 'error');
 }
 toast.error = (msg: string) => toast(msg, { kind: 'error' });
 toast.ok = (msg: string) => toast(msg, { kind: 'ok' });
+
+// A toast being held (pointer over it, focus in it) keeps at least 1 s once let go: app.js's
+// toastHold, Math.max(1000, toastEnd - Date.now()). Base UI pauses and resumes its timer itself;
+// when less than 1 s is left at the moment of the hold, the timer is set to 1 s (+50 ms for the
+// pause that follows).
+// The time held is added back on release, so a second hold sees the true time left (a stale endsAt
+// would cut a toast with seconds left down to 1 s).
+// shortcut: hover and focus share one hold, so letting go of one while the other still holds counts
+// the rest as running; upgrade to a hover+focus count if that ever cuts a toast short.
+function hold() {
+  if (!current || heldAt) return;
+  heldAt = Date.now();
+  if (endsAt - heldAt >= 1000) return;
+  endsAt = heldAt + 1050;
+  manager.update(current, { timeout: 1050 });
+}
+function release() {
+  if (!heldAt) return;
+  endsAt += Date.now() - heldAt;
+  heldAt = 0;
+}
 
 function ToastList() {
   const { toasts } = Toast.useToastManager();
@@ -57,7 +86,8 @@ export function ToastHost() {
   return (
     <Toast.Provider toastManager={manager} limit={1}>
       <Toast.Portal>
-        <Toast.Viewport className="toasts">
+        {/* aria-live off: the toast is said once, by the regions below */}
+        <Toast.Viewport className="toasts" aria-live="off" onMouseEnter={hold} onFocus={hold} onMouseLeave={release} onBlur={release}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
@@ -65,20 +95,28 @@ export function ToastHost() {
   );
 }
 
-/* ---- announce: a short confirmation (Saved, Copied) through a visually hidden live region ---- */
-const ann = createStore({ text: '' });
-export function announce(msg: string) {
-  if (live.get().on) return; // a visible toast is being read already
-  ann.set({ text: msg });
+/* ---- live regions: Saved, Copied and every toast are said through two visually hidden regions
+   (polite, and assertive for an error), so a screen reader hears each once ---- */
+const ann = createStore({ polite: '', assertive: '' });
+function say(msg: string, assertive = false) {
+  const k = assertive ? 'assertive' : 'polite';
+  ann.set({ [k]: msg });
   setTimeout(() => {
-    if (ann.get().text === msg) ann.set({ text: '' });
+    if (ann.get()[k] === msg) ann.set({ [k]: '' });
   }, 1500);
 }
+/** A short confirmation (Saved, Copied), skipped while a visible toast is being said already. */
+export function announce(msg: string) {
+  if (live.get().on) return;
+  say(msg);
+}
 export function Announcer() {
+  const t = useStore(ann);
   return (
-    <div id="announce" className="visually-hidden" role="status" aria-live="polite">
-      {useStore(ann).text}
-    </div>
+    <>
+      <div id="announce" className="visually-hidden" role="status" aria-live="polite">{t.polite}</div>
+      <div id="alert" className="visually-hidden" role="alert">{t.assertive}</div>
+    </>
   );
 }
 
@@ -139,6 +177,7 @@ export const HOLD_MS = 600;
 function HoldButton({ label, done }: { label: string; done: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const run = useRef({ raf: 0, fire: 0, t0: 0 });
+  const touched = useRef(false); // a pointer or key went down on this button: its click is not a bare activation
   const stop = () => {
     const r = run.current;
     cancelAnimationFrame(r.raf);
@@ -170,6 +209,7 @@ function HoldButton({ label, done }: { label: string; done: () => void }) {
       className="btn btn-primary hold"
       aria-describedby="hold-hint"
       onPointerDown={(e) => {
+        touched.current = true;
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
         start();
@@ -178,12 +218,30 @@ function HoldButton({ label, done }: { label: string; done: () => void }) {
       onPointerCancel={stop}
       onKeyDown={(e) => {
         if (!key(e)) return;
+        touched.current = true;
         e.preventDefault();
         if (!e.repeat) start();
       }}
-      onKeyUp={(e) => key(e) && stop()}
-      onBlur={stop}
-      onClick={(e) => e.preventDefault()} // only a completed hold acts
+      onKeyUp={(e) => {
+        if (!key(e)) return;
+        e.preventDefault(); // Space would click on release
+        stop();
+      }}
+      onBlur={() => {
+        stop();
+        touched.current = false;
+      }}
+      onClick={(e) => {
+        e.preventDefault();
+        // a bare activation (a screen reader or a switch sends a click with no pointer or key before
+        // it, detail 0): the dialog is already the confirmation, so it acts at once. Pointer and
+        // keyboard keep the 600 ms hold.
+        if (e.detail === 0 && !touched.current) {
+          stop();
+          done();
+        }
+        touched.current = false;
+      }}
     >
       <span className="hold-fill" aria-hidden="true" />
       <span className="hold-label">{label}</span>

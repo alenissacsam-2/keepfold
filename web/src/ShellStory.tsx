@@ -1,11 +1,15 @@
 import { useRef } from 'react';
+import { Board, Row, State } from './Board';
 import Button from './Button';
 import { SavedMark, confirmDialog, toast, useSaved } from './feedback';
 import { setRecall } from './eyes';
+import { SCREENS } from './screens';
+import { loadSection } from './lifecycle';
 
-// Shown at #shell-story (no route, no key needed): one button for each piece of feedback, so the
-// tests (and a person) can drive them. Phase 3's screens call the same functions.
-export default function ShellStory() {
+// Shown at #shell-story (no route is chosen): the buttons for each kind of feedback, and test
+// screens for Status and Chat that use the one section lifecycle, so the tests (and a person) can
+// drive it. Phase 3's screens call the same functions.
+function Feedback() {
   const target = useRef<HTMLSpanElement>(null);
   const [on, saved] = useSaved();
   return (
@@ -26,3 +30,27 @@ export default function ShellStory() {
     </div>
   );
 }
+
+// the answer of the stubbed route says `marker`; the screen is keyed by it, so a new answer redraws
+// the whole body (as app.js's put() does) and focus has to find its way back
+function Screen({ id, data }: { id: 'status' | 'chat'; data: { marker?: string } }) {
+  return (
+    <div key={String(data.marker)}>
+      {id === 'status' && <Feedback />}
+      <Board title={`${id} board`} note="story">
+        <Row title="Marker" value={<span id="st-marker">{String(data.marker ?? 'none')}</span>} sub="what the answer said"
+          actions={<Button id="st-refresh" onClick={() => loadSection(id)}>Refresh</Button>} />
+        <Row title="State" value={<State s="ok" />} />
+        <Row title="State" value={<State s="warn" />} />
+        <Row title="State" value={<State s="off" />} />
+        <Row title="State" value={<State s="bad" />} />
+      </Board>
+    </div>
+  );
+}
+
+if (location.hash === '#shell-story') {
+  SCREENS.status = (d) => <Screen id="status" data={d} />;
+  SCREENS.chat = (d) => <Screen id="chat" data={d} />;
+}
+
