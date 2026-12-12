@@ -21,7 +21,8 @@ SIGN=()
 pkgbuild --root "$STAGE/root" --identifier io.github.alenissacsam-2.keepfold --version "$VERSION" \
   --install-location / "$STAGE/component.pkg"
 # the product archive (flat pkg MDMs take)
-productbuild --package "$STAGE/component.pkg" "${SIGN[@]}" "dist/$NAME.pkg"
+# ${SIGN[@]+...}: an empty array under set -u is "unbound" in macOS bash 3.2
+productbuild --package "$STAGE/component.pkg" ${SIGN[@]+"${SIGN[@]}"} "dist/$NAME.pkg"
 (cd dist && shasum -a 256 "$NAME.pkg" > "$NAME.pkg.sha256")
 pkgutil --check-signature "dist/$NAME.pkg" || true
 ls -l "dist/$NAME.pkg"

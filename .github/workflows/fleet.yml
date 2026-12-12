@@ -98,6 +98,8 @@ jobs:
               apt-get install -y -q keepfold
               keepfold --version
               apt-get remove -y keepfold
+              hash -r  # bash cached /usr/bin/keepfold at --version; command -v would print it
+              test ! -e /usr/bin/keepfold
               ! command -v keepfold'
 
   # macOS pkg: ad-hoc signed app, unsigned pkg, so no secrets are needed. Same build steps as
