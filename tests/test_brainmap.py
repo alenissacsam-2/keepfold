@@ -3,6 +3,7 @@ cache only."""
 
 import base64
 import hashlib
+import itertools
 import json
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
@@ -10,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st_
 from typer.testing import CliRunner
 
 from keepfold import brainmap, dashboard, vecstore
@@ -94,14 +97,14 @@ def test_contract_arrays_and_mesh(made):
     b = d["brain"]
     assert set(b) == {"version", "legend", "nodes", "lobes", "mesh", "fibres", "tracts", "near",
                       "beacons", "stats", "groups"}
-    assert b["version"] == 3 and b["legend"].startswith("each colour = a topic")
+    assert b["version"] == 3 and b["legend"].startswith("a colour separates the topics that touch")
     assert "bright fibres = your links; faint fibres = similar meaning" in b["legend"]
     ids = b["nodes"]["ids"]
     n, nl = len(ids), len(b["lobes"])
     assert ids == [p["id"] for p in d["pages"]] and "secret" not in ids  # private: absent
     assert [x["id"] for x in b["lobes"]] == [c["id"] for c in d["clusters"]]
     assert set(b["lobes"][0]) == {"id", "title", "kind", "count", "anchor", "normal", "centre",
-                                  "color", "archive", "area"}
+                                  "color", "slot", "archive", "area"}
     xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
     assert len(xyz) == n
     lobe = _arr(b["nodes"]["lobe"], "<u2")
@@ -319,37 +322,100 @@ def test_links_draw_tracts_between_lobes(made):
     assert t["p"][0] == b["lobes"][t["a"]]["anchor"] and t["p"][3] == b["lobes"][t["b"]]["anchor"]
 
 
-def _hue(color: str) -> float:
-    """The OKLCH hue of an sRGB hex colour."""
-    rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)]) / 255
-    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    lms = np.cbrt(np.array([[0.4122214708, 0.5363325363, 0.0514459929],
-                            [0.2119034982, 0.6806995451, 0.1073969566],
-                            [0.0883024619, 0.2817188376, 0.6299787005]]) @ lin)
-    a = np.array([1.9779984951, -2.4285922050, 0.4505937099]) @ lms
-    b = np.array([0.0259040371, 0.7827717662, -0.8086757660]) @ lms
-    return float(np.degrees(np.arctan2(b, a)) % 360)
-
-
-def test_lobe_colours_are_distinct_and_touching_regions_differ(made):
-    root, _ = made
-    lobes = _brain(root)["lobes"]
-    colors = [x["color"] for x in lobes]
-    assert all(len(c) == 7 and c[0] == "#" and int(c[1:], 16) >= 0 for c in colors)
-    assert len(set(colors)) == len(colors)
+def _touching(root: Path, lobes: list[dict]) -> list[tuple[int, int]]:
+    """The touching pairs of tinted lobes, from the stored layout's regions."""
     st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))
     _, lab = brainmap._regions(st["lobes"], [x["id"] for x in lobes])
     adj = brainmap._adjacent(lab, len(lobes))
-    tinted = [k for k, x in enumerate(lobes) if not x["archive"]
-              and x["kind"] in ("topic", "domain", "group")]
-    pairs = [(i, j) for i in tinted for j in tinted if i < j and adj[i, j]]
+    tinted = [k for k, x in enumerate(lobes) if x["slot"]]
+    return [(i, j) for i in tinted for j in tinted if i < j and adj[i, j]]
+
+
+def _score(lobes, i, j) -> float:
+    return brainmap.SLOT_DE[lobes[i]["slot"] - 1][lobes[j]["slot"] - 1]
+
+
+def test_lobe_colours_come_from_the_8_slots_and_touching_regions_differ(made, capsys):
+    root, _ = made
+    lobes = _brain(root)["lobes"]
+    assert all(len(x["color"]) == 7 and x["color"][0] == "#" for x in lobes)
+    tinted = [x for x in lobes if not x["archive"] and x["kind"] in ("topic", "domain", "group")]
+    assert tinted and all(1 <= x["slot"] <= 8 and x["color"] == brainmap.DARK[x["slot"] - 1]
+                          for x in tinted)  # the dark hex of its slot: the engine needs no change
+    pairs = _touching(root, lobes)
     assert len(pairs) >= len(tinted)  # the check is not vacuous
-    for i, j in pairs:  # 25 degrees apart, less what 8-bit rounding moves a hue
-        d = abs(_hue(colors[i]) - _hue(colors[j])) % 360
-        assert min(d, 360 - d) >= brainmap.HUE_GAP - 2, (lobes[i]["id"], lobes[j]["id"])
+    scores = [_score(lobes, i, j) for i, j in pairs]
+    # no colouring of a 4-clique reaches 6 (the pairs at 6 or more have none): only those may fall
+    # short, and each lobe still meets its neighbours at the floor or the clique forces it not to
+    adj = {frozenset(p) for p in pairs}
+    forced = {frozenset(q) for c in itertools.combinations(sorted({k for p in pairs for k in p}), 4)
+              if all(frozenset(q) in adj for q in itertools.combinations(c, 2))
+              for q in itertools.combinations(c, 2)}
+    short = [(i, j) for (i, j), x in zip(pairs, scores, strict=True) if x < brainmap.SLOT_FLOOR]
+    print(f"{len(pairs)} touching pairs, {sum(x < 8 for x in scores)} under 8, {len(short)} "
+          f"under 6, {len(forced)} pairs in a 4-clique")
+    assert all(frozenset(p) in forced for p in short), [(lobes[i]["id"], lobes[j]["id"])
+                                                         for i, j in short]
     chats = next(x for x in lobes if x["id"] == "chats")
     r, g, bb = (int(chats["color"][i:i + 2], 16) for i in (1, 3, 5))
-    assert r == g == bb  # the archive is grey
+    assert r == g == bb and chats["slot"] == 0  # the archive is grey, with no slot
+    st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))["lobes"]
+    assert {i: e.get("slot", 0) for i, e in st.items() if e["body"] != "ring"} == {
+        x["id"]: x["slot"] for x in tinted}  # the layout keeps the slots, a ring lobe has none
+
+
+def test_slots_are_the_same_on_a_rerun_and_kept_in_the_layout(made):
+    root, _ = made
+    first = [(x["id"], x["slot"], x["color"]) for x in _brain(root)["lobes"]]
+    text = (root / brainmap.LAYOUT).read_text(encoding="utf-8")
+    assert [(x["id"], x["slot"], x["color"]) for x in _brain(root)["lobes"]] == first
+    assert (root / brainmap.LAYOUT).read_text(encoding="utf-8") == text
+    # a layout from before the slots: coloured once, then kept (the stored slots win)
+    st = json.loads(text)
+    for e in st["lobes"].values():
+        e.pop("slot", None)
+    (root / brainmap.LAYOUT).write_text(json.dumps(st, sort_keys=True, separators=(",", ":")),
+                                        encoding="utf-8")
+    assert [(x["id"], x["slot"], x["color"]) for x in _brain(root)["lobes"]] == first
+    kept = (root / brainmap.LAYOUT).read_text(encoding="utf-8")
+    assert '"slot"' in kept
+    assert [(x["id"], x["slot"], x["color"]) for x in _brain(root)["lobes"]] == first
+    assert (root / brainmap.LAYOUT).read_text(encoding="utf-8") == kept
+    # a stored slot is the lobe's own while it scores at the floor against its neighbours' slots
+    lobes = _brain(root)["lobes"]
+    pairs = _touching(root, lobes)
+    k = next(i for i, x in enumerate(lobes) if x["id"] == "hub-0")
+    nb = [j if i == k else i for i, j in pairs if k in (i, j)]
+    st = json.loads(kept)
+    for want in (s for s in range(1, 9) if s != lobes[k]["slot"]):
+        st["lobes"]["hub-0"]["slot"] = want
+        (root / brainmap.LAYOUT).write_text(json.dumps(st, sort_keys=True, separators=(",", ":")),
+                                            encoding="utf-8")
+        got = next(x for x in _brain(root)["lobes"] if x["id"] == "hub-0")["slot"]
+        held = min(SLOT_D[want - 1][lobes[j]["slot"] - 1] for j in nb) >= brainmap.SLOT_FLOOR
+        assert got == want or not held, (want, got)
+
+
+def test_a_new_lobe_moves_no_old_lobe(made):
+    root, vecs = made
+    lobes0 = _brain(root)["lobes"]
+    before = {x["id"]: (x["slot"], x["color"]) for x in lobes0}
+    pairs0 = _touching(root, lobes0)
+    # a lobe under the floor (a 4-clique forces some) may choose again; the others hold
+    sure = {lobes0[k]["id"] for k in range(len(lobes0)) if lobes0[k]["slot"] and all(
+        _score(lobes0, i, j) >= brainmap.SLOT_FLOOR for i, j in pairs0 if k in (i, j))}
+    rng = np.random.default_rng(5)
+    _note(root, "notes", "hub-new", {"kind": "note", "title": '"Hub new"', "tags": "[topic]"})
+    vecs["hub-new"] = _unit(vecs["hub-3"] + 0.5 * _unit(rng.normal(size=DIM)))
+    for i in range(6):
+        _note(root, "notes", f"p-new-{i}", {"kind": "note", "related": '["[[hub-new]]"]'})
+        vecs[f"p-new-{i}"] = _unit(vecs["hub-new"] + 0.3 * _unit(rng.normal(size=DIM)))
+    _write_vectors(root, vecs)
+    b = _brain(root)
+    assert not b["stats"]["relayout"] and "hub-new" in {x["id"] for x in b["lobes"]}
+    after = {x["id"]: (x["slot"], x["color"]) for x in b["lobes"]}
+    assert {i: after[i] for i in sure} == {i: before[i] for i in sure}
+    assert after["hub-new"][0] in range(1, 9)
 
 
 def test_fibres_are_the_links_mutual_nearest_and_bridges(made):
@@ -638,10 +704,91 @@ def test_born_is_stamped_once_in_the_layout_and_never_in_a_note(made):
     assert not b["stats"]["relayout"] and _born(b)["reborn"] == "2025-03-10"
 
 
-def test_a_lobe_colour_ends_even_when_every_darker_shade_is_taken():
+def test_a_neutral_grey_ends_even_when_every_darker_shade_is_taken():  # `_shade`: ring, archive
     # The old loop made a clashing lobe a shade darker until it was unique. A grey lobe darkens
     # to black, which never becomes unique, so with that many grey lobes the build never ended.
     taken = [brainmap._hex(light / 100, 0, 0) for light in range(-110, 80)]
     assert brainmap._shade(0.70, 0, 0, taken) in taken  # it ends; a repeat beats a hang
     assert brainmap._shade(0.70, 0, 0, []) == brainmap._hex(0.70, 0, 0)  # no clash: unchanged
     assert brainmap._shade(0.70, 0, 0, [brainmap._hex(0.70, 0, 0)]) == brainmap._hex(0.67, 0, 0)
+
+
+# ---- the slots: properties over random planar-ish touch graphs ------------------------------
+
+SLOT_D = np.array(brainmap.SLOT_DE, float)
+
+
+def test_slot_table_and_palettes():
+    assert SLOT_D.shape == (8, 8) and (SLOT_D == SLOT_D.T).all() and not np.diag(SLOT_D).any()
+    assert len(brainmap.LIGHT) == len(brainmap.DARK) == 8
+    for hexes in (brainmap.LIGHT, brainmap.DARK):
+        assert len(set(hexes)) == 8 and all(len(h) == 7 and int(h[1:], 16) >= 0 for h in hexes)
+    assert int((np.triu(SLOT_D, 1) >= 8).sum()) == 16  # the 16 pairs the spec counts
+
+
+def _min_score(adj, slot) -> float:
+    return min((SLOT_D[slot[i], slot[j]] for i in slot for j in slot
+                if i < j and adj[i, j]), default=np.inf)
+
+
+@st_.composite
+def touch_graphs(draw, goal=None):
+    """Up to 60 points on a plane, each joined to its 3 nearest where their planted slots are
+    `goal` apart (so a colouring at `goal` exists, and the graph has no 4-clique); the order is
+    a random permutation, as an angle order is."""
+    n = draw(st_.integers(1, 60))
+    goal = goal or draw(st_.sampled_from([6, 8]))
+    pts = np.array(draw(st_.lists(st_.tuples(st_.floats(0, 1), st_.floats(0, 1)),
+                                  min_size=n, max_size=n, unique=True)))
+    planted = draw(st_.lists(st_.integers(0, 7), min_size=n, max_size=n))
+    adj = np.zeros((n, n), bool)
+    d = ((pts[:, None] - pts[None]) ** 2).sum(-1) + np.eye(n) * 9
+    for i in range(n):
+        for j in np.argsort(d[i], kind="stable")[:3].tolist():
+            if SLOT_D[planted[i], planted[j]] >= goal:
+                adj[i, j] = adj[j, i] = True
+    return adj, draw(st_.permutations(range(n))), goal
+
+
+@given(touch_graphs())
+@settings(max_examples=60, deadline=None)
+def test_slots_hold_the_floor_when_one_colouring_does(g):
+    adj, order, goal = g
+    slot = brainmap._slots(adj, list(order), {})
+    assert set(slot) == set(order) and all(0 <= s < 8 for s in slot.values())
+    assert _min_score(adj, slot) >= goal
+
+
+@given(touch_graphs(goal=6), st_.data())
+@settings(max_examples=60, deadline=None)
+def test_a_new_lobe_moves_no_old_slot_when_it_can_reach_the_floor(g, data):
+    adj, order, _ = g
+    n = len(order)
+    old = brainmap._slots(adj, list(order), {})
+    near = data.draw(st_.sets(st_.integers(0, n - 1), max_size=3))
+    big = np.zeros((n + 1, n + 1), bool)
+    big[:n, :n] = adj
+    for j in near:
+        big[n, j] = big[j, n] = True
+    at = data.draw(st_.integers(0, n))
+    new = brainmap._slots(big, [*order[:at], n, *order[at:]], old)
+    if any(all(SLOT_D[s, old[j]] >= 6 for j in near) for s in range(8)):
+        assert {k: new[k] for k in old} == old
+        assert _min_score(big, new) >= 6
+    assert set(new) == {*old, n}
+
+
+@given(touch_graphs(goal=6))
+@settings(max_examples=40, deadline=None)
+def test_slots_are_deterministic_and_a_stored_colouring_holds(g):
+    adj, order, _ = g
+    slot = brainmap._slots(adj, list(order), {})
+    assert brainmap._slots(adj, list(order), {}) == slot
+    assert brainmap._slots(adj, list(order), dict(slot)) == slot  # kept while at the floor
+
+
+def test_slots_with_a_4_clique_still_colour_every_lobe_and_spread_the_worst():
+    adj = ~np.eye(5, dtype=bool)  # K5: no colouring reaches 6; the pass takes the best it finds
+    slot = brainmap._slots(adj, list(range(5)), {})
+    assert len(set(slot.values())) == 5
+    assert brainmap._slots(adj, [], {}) == {}

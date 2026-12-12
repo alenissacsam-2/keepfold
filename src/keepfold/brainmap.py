@@ -7,8 +7,9 @@ meshed once. Lobes (the dashboard clusters) get 3-D sites by classical MDS of 1 
 round regions by a centroidal capacity-constrained power diagram over seeded samples of the
 volume (volume ~ count^0.65), with an empty gap at region borders. Pages sit in their region
 by a PCA + kNN relaxation of their vectors in 3-D, partly transported to fill it (a hub shows
-by its size, not its place); unsorted chats form a thick band under the brain. Each lobe's
-hue differs by HUE_GAP from every region it touches.
+by its size, not its place); unsorted chats form a thick band under the brain. Each lobe takes
+one of 8 validated colour slots (`_slots`), chosen so touching regions are as far apart as the
+fixed SLOT_DE table allows; the names identify the topics, the colours only separate neighbours.
 A big lobe splits into groups by meaning when they are stable over seeds, named by their titles'
 words and kept a little apart in a full layout. Fibres are the wikilinks, the closest mutual
 neighbours by meaning (CSLS) and a few bridges (each pair of lobes' closest pages), at most
@@ -90,11 +91,12 @@ log = logging.getLogger(__name__)
 VERSION = 3
 REVISION = 2  # of the layout code: a bump relays every vault out once
 LAYOUT = ".keepfold/brain-layout.json"
-LEGEND = ("each colour = a topic from your topic tree, unlike every topic it touches; "
+LEGEND = ("a colour separates the topics that touch, and the names tell them apart (eight "
+          "colours serve every topic, so two far apart may share one); "
           "position = similar meaning (nearby points are related, distances "
           "are approximate); volume grows slower than the page count; counts are exact in "
           "text; bright fibres = your links; faint fibres = similar meaning; warm white "
-          "fibres = bridges, the closest pages of two topics; shades in a topic = its groups.")
+          "fibres = bridges, the closest pages of two topics.")
 
 # the volume: ellipsoids as (centre, radii x, y above the centre, y below it, z)
 HEMI = ((0.24, 0.0, 0.0), (0.44, 0.55, 0.40, 0.86))  # the right one; the left is its mirror
@@ -141,7 +143,18 @@ GROUP_MIN, GROUP_MAX, GROUP_ROUNDS, GROUP_GAP = 60, 8, 30, 1.3
 GROUP_SEEDS, GROUP_JACCARD, GROUP_AGREE = 10, 0.75, 0.8
 RECENT = 30  # days: a node's weight for recency falls by e for each RECENT days older
 PULL, JITTER = 0.35, 0.02  # fibre control points: toward the regions' centres, seeded jitter
-HUE_GAP, HUE_MIN = 60, 3  # degrees between touching regions' hues, and (where it fits) any two
+# the 8 lobe colour slots, validated 12 Dec: paper (light) and stage (dark, what a blob's `color`
+# carries) hexes; SLOT_DE[a][b] = the worst case over both sets and normal, deutan, protan and
+# tritan vision of the OKLab x100 distance (diagonal 0). A touching pair aims at SLOT_GOAL and keeps
+# SLOT_FLOOR where it can; SLOT_RING is the tie-break order of the slots (1 2 3 4 5 6 8 7)
+LIGHT = ("#3d73b6", "#48823b", "#945798", "#767700", "#007fa6", "#966800", "#00887b", "#7163b2")
+DARK = ("#6295d4", "#6da361", "#b47ab7", "#969841", "#32a0c5", "#b58a3a", "#20a89b", "#9186d1")
+SLOT_DE = ((0, 17.6, 5.4, 20.9, 2.5, 21.3, 9.4, 0.7), (17.6, 0, 12.2, 3.3, 14.8, 4.4, 7.9, 16.9),
+           (5.4, 12.2, 0, 15.8, 2.7, 16.7, 3.9, 4.0), (20.9, 3.3, 15.8, 0, 18.0, 0.6, 11.4, 20.4),
+           (2.5, 14.8, 2.7, 18.0, 0, 18.6, 6.9, 1.8), (21.3, 4.4, 16.7, 0.6, 18.6, 0, 12.4, 21.3),
+           (9.4, 7.9, 3.9, 11.4, 6.9, 12.4, 0, 8.7), (0.7, 16.9, 4.0, 20.4, 1.8, 21.3, 8.7, 0))
+SLOT_GOAL, SLOT_FLOOR, SLOT_RING, SLOT_BUDGET = 8, 6, (0, 1, 2, 3, 4, 5, 7, 6), 20000
+SLOT_ROUNDS = 8  # the most rounds of the lobes under the goal choosing again
 RELAYOUT_SHARE = 0.2
 # a region's pages placed by their links or by chance (no vector): from CROWD_MIN of them they are
 # spread over its samples rank for rank (`_level`). Placed by the mean of their neighbours they
@@ -751,99 +764,81 @@ def _hex(light: float, chroma: float, hue: float) -> str:
     return "#" + "".join(f"{round(float(x) * 255):02x}" for x in s)
 
 
-def _hd(a, b) -> np.ndarray:
-    d = np.abs(np.asarray(a, float) - b) % 360
-    return np.minimum(d, 360 - d)
+_D = np.array(SLOT_DE, float)
 
 
-_HD = _hd(np.arange(360)[:, None], np.arange(360))  # whole-degree hue distances, row by hue
-
-
-def _hues(want: np.ndarray, adj: np.ndarray, order: list[int]) -> dict[int, int]:
-    """Whole-degree hues, HUE_GAP apart where lobes touch. First a colouring of the touching
-    graph with 360 / HUE_GAP evenly spaced hues (the first lobe of `order` at its `want`): DSatur
-    with backtracking (most distinct hues among touching lobes first, then most touching
-    lobes, then `order`; the hues nearest a lobe's `want` tried first). Should that fail within
-    its budget, a greedy pass in the same order takes the hue that falls least short, and
-    lobes still short pick again. Then every lobe moves toward `want` as far as its gaps
-    allow, HUE_MIN from all other lobes where it can. (Greedy in size order, as v3 did, left
-    35 touching pairs under 60 degrees on the real vault; this leaves none.)"""
-    cand, m = np.arange(360), 360 // HUE_GAP
-    slot = (round(want[order[0]]) + HUE_GAP * np.arange(m)) % 360 if order else cand
+def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int]) -> dict[int, int]:
+    """A slot (0-7) for each lobe of `order` (the angle order, the first-pass preference: lobe
+    number t starts its ring order at slot SLOT_RING[t % 8]), so that touching lobes are as far
+    apart as SLOT_DE allows. With nothing `stored` (the lobe's slot in the layout), a DSatur search
+    with backtracking looks for every touching pair at SLOT_GOAL or more, then at SLOT_FLOOR (no
+    search with a 4-clique among the lobes: the pairs at 6 or more have none). Failing that, or
+    with slots stored, a greedy pass in DSatur order gives each new lobe the slot of the best
+    worst distance to its touching lobes; then lobes under the goal choose again, till none moves,
+    but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the stored slot, the ring order,
+    the least used slot."""
     rank = {k: t for t, k in enumerate(order)}
-    deg = {k: int(adj[k, order].sum()) for k in order}
-    hue: dict[int, int] = {}
+    near = {k: [j for j in order if j != k and adj[k, j]] for k in order}
+    slot = dict(stored)
+
+    def score(k, s):
+        return min((_D[s, slot[j]] for j in near[k] if j in slot), default=np.inf)
+
+    def best(k):
+        used = Counter(slot.values())
+        ring = [SLOT_RING[(rank[k] + i) % 8] for i in range(8)]
+        return max(ring, key=lambda s: (score(k, s), s == stored.get(k), -ring.index(s), -used[s]))
+
+    def dsatur(left):  # most distinct slots among touching lobes, then most touching, then `order`
+        return max(left, key=lambda k: (len({slot[j] for j in near[k] if j in slot}),
+                                        len(near[k]), -rank[k]))
+
     steps = [0]
-    # seen[k, h]: lobes j in `hue` with adj[k, j] and hue h, kept as `hue` changes, so a step
-    # reads a lobe's touching hues in one row (rescanning `hue` made 160 lobes take minutes)
-    seen, sat = np.zeros((len(adj), 360), np.int32), np.zeros(len(adj), np.int64)
-    near = [np.flatnonzero(adj[:, k]) for k in range(len(adj))]
 
-    def put(k, h):
-        hue[k] = h
-        seen[near[k], h] += 1
-        sat[near[k]] += seen[near[k], h] == 1
-
-    def drop(k):
-        h = hue.pop(k)
-        seen[near[k], h] -= 1
-        sat[near[k]] -= seen[near[k], h] == 0
-
-    # most distinct touching hues, then most touching lobes, then `order`: digits base b
-    b = len(adj) + 1
-    tie = np.zeros(len(adj), np.int64)
-    tie[order] = [deg[k] * b + b - 1 - rank[k] for k in order]
-
-    def nxt(left):
-        return left[int(np.argmax(sat[left] * (b * b) + tie[left]))]
-
-    def search(left):  # shortcut: recursion depth = lobe count, fine below ~900 lobes
+    def search(left, goal):  # shortcut: recursion depth = lobe count, fine below ~900 lobes
         if not left:
             return True
-        k = nxt(left)
-        used = set(np.flatnonzero(seen[k]).tolist())
-        for _, h in sorted((o, h) for o, h in zip(_hd(slot, want[k]).tolist(), slot.tolist(),
-                                                 strict=True) if h not in used):
+        k = dsatur(left)
+        rest = [j for j in left if j != k]
+        for i in range(8):
+            s = SLOT_RING[(rank[k] + i) % 8]
+            if score(k, s) < goal:
+                continue
             steps[0] += 1
-            if steps[0] > 20000:
+            if steps[0] > SLOT_BUDGET:
                 return False
-            put(k, h)
-            if search([j for j in left if j != k]):
+            slot[k] = s
+            # forward check: a touching lobe still to place needs a slot left
+            if all(any(score(j, t) >= goal for t in range(8)) for j in near[k] if j in rest) \
+                    and search(rest, goal):
                 return True
-            drop(k)
+            del slot[k]
         return False
 
-    def pick(k, apart=False):
-        # whole degrees, so these sums are exact in any order; each other hue once for `every`
-        every = _HD[sorted({h for j, h in hue.items() if j != k})].min(0, initial=np.inf)
-        short = np.maximum(HUE_GAP - _HD[[h for j, h in hue.items() if adj[k, j] and j != k]],
-                           0).sum(0)
-        off = _hd(cand, want[k])
-        ok = short == 0
-        if ok.any():
-            if apart and (ok & (every >= HUE_MIN)).any():
-                ok &= every >= HUE_MIN
-            return int(cand[ok][np.argmin(off[ok])])
-        return int(cand[np.lexsort((off, short))[0]])
-
-    if not search(list(order)):
-        hue.clear()
-        seen[:], sat[:] = 0, 0
-        left = list(order)
-        while left:
-            k = nxt(left)
-            left.remove(k)
-            put(k, pick(k))
-        for _ in range(20):
-            js = list(hue)
-            close = _HD[[hue[j] for j in js]] < HUE_GAP  # whole degrees, as _hd gives them
-            bad = [k for k in order if (adj[k, js] & close[:, hue[k]]).any()]
-            for k in bad:
-                hue[k] = pick(k)
-    for _ in range(2):
+    left = [k for k in order if k not in slot]
+    clique = any(adj[np.ix_(c, c)].any() for a in order for b in near[a] if a < b
+                 if len(c := [j for j in near[a] if j in near[b]]) > 1)
+    if not stored and not clique:
+        for goal in (SLOT_GOAL, SLOT_FLOOR):
+            steps[0] = 0
+            if search(left, goal):
+                return slot
+    slot = dict(stored)
+    while left:
+        k = dsatur(left)
+        left.remove(k)
+        slot[k] = best(k)
+    for _ in range(SLOT_ROUNDS):  # the lobes under the goal choose again, till none moves
+        moved = False
         for k in order:
-            hue[k] = pick(k, True)
-    return hue
+            cur = score(k, slot[k])
+            if cur < SLOT_GOAL and (k not in stored or cur < SLOT_FLOOR):
+                s = best(k)
+                if score(k, s) > cur:
+                    slot[k], moved = s, True
+        if not moved:
+            break
+    return slot
 
 
 # ---- vectors, affinity, in-lobe layout -----------------------------------------------------
@@ -2026,7 +2021,8 @@ def _sited(lobes: dict, memo: dict | None = None):
     lobe id (sorted), each pool's cell of every mesh vertex, which lobes touch, and a dict that
     `_geometry` fills with each lobe's own region and centre. `memo` keeps it while the stored
     lobes stay the same (a lobe's page count reorders the lobes)."""
-    key = json.dumps(lobes, sort_keys=True)
+    key = json.dumps({i: {f: v for f, v in e.items() if f != "slot"} for i, e in lobes.items()},
+                     sort_keys=True)  # a slot is a colour: the sites do not depend on it
     hit = memo.get("sited") if memo is not None else None
     if hit is None or hit[0] != key:
         ids = sorted(lobes)
@@ -2087,7 +2083,8 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
     pos, nrm, idx = _mesh_b64()
     mesh = [{"name": "brain", "pos": pos, "nrm": nrm, "idx": idx, "lobe": _b64(vl, "<u2")}]
 
-    # colours: hue from the site's direction around the vertical axis, apart where regions touch
+    # colours: a slot per tinted lobe, far apart where regions touch; the site's direction round
+    # the vertical axis is the first-pass preference
     perm = [at[i] for i in lid]  # touching is pairwise: the stored lobes' matrix, in lid order
     adj = touch[np.ix_(perm, perm)] if nl else np.zeros((0, 0), bool)
     for k in range(nl):  # a guest touches its host and the host's neighbours
@@ -2106,17 +2103,17 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
         site, c = np.array(lobes[e.get("host", lid[k])]["site"]), mid[e["body"]]
         angle[k] = (math.degrees(math.atan2(site[2] - c[2], site[0] - c[0]))
                     + (1e-3 if "host" in e else 0)) % 360
-    # spread over the whole wheel in the same circular order, the biggest lobe at its angle
     order = sorted(tinted, key=lambda k: (angle[k], k))
-    want = np.zeros(nl)
-    for t, k in enumerate(order):
-        want[k] = (angle[tinted[0]] + 360 * (t - order.index(tinted[0])) / len(order)) % 360
-    hue = _hues(want, adj, tinted)
+    stored = {k: s - 1 for k in tinted if type(s := lobes[lid[k]].get("slot")) is int and 0 < s < 9}
+    slot = _slots(adj, order, stored)
     color: list[str] = []
     for k in range(nl):
-        light, chroma = ((0.74, 0.07 if kind[k] == "group" else 0.19) if k in hue
-                         else (0.55 if ring[k] else 0.70, 0))
-        color.append(_shade(light, chroma, hue.get(k, 0), color))
+        if k in slot:
+            lobes[lid[k]]["slot"] = slot[k] + 1  # the layout keeps it: a lobe's colour holds
+            color.append(DARK[slot[k]])
+        else:
+            lobes[lid[k]].pop("slot", None)
+            color.append(_shade(0.55 if ring[k] else 0.70, 0, 0, color))
     return regions, centre, anchor, normal, area, mesh, color, _samples()[2]
 
 
@@ -2254,7 +2251,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     gkey = json.dumps([lobes, lid, kind], sort_keys=True)
     hit = memo.get("geometry") if memo is not None else None
     if hit is None or hit[0] != gkey:
-        hit = (gkey, _geometry(lobes, lid, kind, memo))
+        hit = (None, _geometry(lobes, lid, kind, memo))
+        hit = (json.dumps([lobes, lid, kind], sort_keys=True), hit[1])  # now with the slots
         if memo is not None:
             memo["geometry"] = hit
     regions, centre, anchor, normal, area, mesh, color, vol = hit[1]
@@ -2695,7 +2693,8 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         "groups": groups,
         "lobes": [{"id": c["id"], "title": c["title"], "kind": c["kind"], "count": c["count"],
                    "anchor": _r(anchor[k]), "normal": _r(normal[k]), "centre": _r(centre[k]),
-                   "color": color[k], "archive": bool(ring_k[k]),
+                   "color": color[k], "slot": lobes[lid[k]].get("slot", 0),
+                   "archive": bool(ring_k[k]),
                    "area": round(float(area[k]), 4)} for k, c in enumerate(clusters)],
         "mesh": mesh,
         "fibres": fibres,
