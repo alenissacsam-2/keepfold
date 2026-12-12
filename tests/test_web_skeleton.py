@@ -228,10 +228,10 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     assert js.count("createElement(`style`)") == 1
     for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
         assert "<style" not in p.read_text(encoding="utf-8"), p.name
-    # the one fetch is the app's own call (api.ts: the key header, gone() on a refusal)
+    # the fetches are the app's own call (api.ts: the key header, gone() on a refusal) and Quick capture's (capture.ts)
     assert len(re.findall(r"\bfetch\(", js)) == 1
     assert [p.name for p in sorted((ROOT / "web" / "src").glob("*.ts*"))
-            if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts"]
+            if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))] == ["api.ts", "capture.ts"]
 
 
 def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():

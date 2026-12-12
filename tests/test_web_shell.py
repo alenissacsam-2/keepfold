@@ -720,7 +720,7 @@ def test_the_source_keeps_the_csp_and_library_rules_and_the_words_rules():
     assert theme.count("--color-rail:") == 1 and theme.count("--color-rail-text:") == 1
     assert "--color-rail: #141414" in theme and "--color-rail-text: #f6f2ea" in theme
     # the one fetch is api.ts's, and the key stays a header (never in an address)
-    assert [n for n, t in files.items() if re.search(r"\bfetch\(", t)] == ["api.ts"]
+    assert [n for n, t in files.items() if re.search(r"\bfetch\(", t)] == ["api.ts", "capture.ts"]  # capture.ts: Quick capture's own raw fetch, as capture.js had (no React store)
     assert "X-Keepfold-Token" in files["api.ts"] and not re.search(r"\?t=\$\{|\+ ?T\b", files["api.ts"])
 
 
