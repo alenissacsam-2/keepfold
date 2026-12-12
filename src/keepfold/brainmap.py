@@ -257,6 +257,18 @@ def _field(p: np.ndarray, d: np.ndarray | None = None) -> np.ndarray:
     return f + FOLD[0] * np.sin(p @ k.T + ph).sum(1) / math.sqrt(3)
 
 
+def _field_in(pts: np.ndarray, cuts) -> np.ndarray:
+    """`_field(pts)` where `pts` is several parts one after another (part i is
+    `pts[cuts[i]:cuts[i + 1]]`) and each part must get what `_field` of it alone gives: a batch
+    and a smaller one may differ in the last bits, so a part with a row within 1e-9 of the edge
+    of the margin (-MARGIN / 2) takes all its values from a call of its own."""
+    fld = _field(pts)
+    sg = np.repeat(np.arange(len(cuts) - 1), np.diff(cuts))
+    for i in np.unique(sg[np.abs(fld + MARGIN / 2) < 1e-9]).tolist():
+        fld[cuts[i]:cuts[i + 1]] = _field(pts[cuts[i]:cuts[i + 1]])
+    return fld
+
+
 def _lower(pts: np.ndarray) -> np.ndarray:
     """`pts` (N x 3) with each height lowered by MARGIN until the point is clear of the brain's
     field (`_field` at least MARGIN): a batch decides the points well clear, and the rest go one
@@ -1004,38 +1016,115 @@ def _pairs(p: np.ndarray, h: float, q: np.ndarray, cache: dict | None = None,
     return tuple(np.concatenate(x) for x in zip(*out, strict=True))
 
 
+def _hashed_seg(p: np.ndarray, seg: np.ndarray, w: np.ndarray, stable: bool = True):
+    """`_hashed` for several point sets at once: `seg` (non-decreasing, so each set is a run of
+    rows) names each point's set and `w` is the cell side a set. A set's cells are a block of
+    keys of its own (its own minimum, counts and base), so a cell never mixes two sets. Returns
+    (key, order, first, sorted keys, each point's cell counts along y and z, columns of `p`)."""
+    cols = np.ascontiguousarray(p.T)
+    c = np.floor(cols / w[seg])  # the same quotient as the scalar divide of `_hashed`
+    starts = np.r_[0, np.flatnonzero(seg[1:] != seg[:-1]) + 1]
+    gid = np.repeat(np.arange(len(starts)), np.diff(np.r_[starts, len(seg)]))
+    c -= (np.minimum.reduceat(c, starts, axis=1) - 1)[:, gid]
+    dim = np.maximum.reduceat(c, starts, axis=1).astype(np.int64) + 2
+    cells = dim.prod(0)
+    base = np.cumsum(cells) - cells
+    d1, d2 = dim[1][gid], dim[2][gid]
+    key = ((c[0] * d1 + c[1]) * d2 + c[2]).astype(np.int64) + base[gid]
+    o = np.argsort(key, kind="stable" if stable else "quicksort")
+    total = int(cells.sum())
+    first = sk = None
+    if total <= 1 << 22:
+        first = np.zeros(total + 1, np.int64)
+        np.cumsum(np.bincount(key, minlength=total), out=first[1:])
+    else:
+        sk = key[o]
+    return key, o, first, sk, d1, d2, cols
+
+
+_NX, _NY = np.repeat([-1, 0, 1], 3), np.tile([-1, 0, 1], 3)
+
+
+def _pairs_seg(p: np.ndarray, seg: np.ndarray, w: np.ndarray, h: np.ndarray, q: np.ndarray,
+               stable: bool = True):
+    """`_pairs` over several point sets at once (`seg` as in `_hashed_seg`; `w` the cell side and
+    `h` the search radius a set, `w >= h`): per set the pairs (a, b) of `_pairs(p of the set, h,
+    its queries, cell=w)`, in `q` order (query by query, each one's 9 ranges in turn), and none
+    across sets. `q` lists the sets' queries one set after another."""
+    if not len(q):
+        return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, 3))
+    key, o, first, sk, d1, d2, cols = _hashed_seg(p, seg, w, stable)
+    out = []
+    for s in range(0, len(q), 1024):
+        qs = q[s:s + 1024]
+        nk = key[qs][:, None] + (_NX * d1[qs][:, None] + _NY) * d2[qs][:, None]
+        if first is not None:
+            lo, cnt = first[nk - 1].ravel(), (first[nk + 2] - first[nk - 1]).ravel()
+        else:
+            lo = np.searchsorted(sk, nk - 1).ravel()
+            cnt = np.searchsorted(sk, nk + 2).ravel() - lo
+        a = np.repeat(qs, cnt.reshape(-1, 9).sum(1))
+        b = o[np.repeat(lo - np.cumsum(cnt) + cnt, cnt) + np.arange(cnt.sum())]
+        d = [x[a] - x[b] for x in cols]
+        hq = h[seg[a]]
+        m = (a != b) & (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < hq * hq)
+        out.append((a[m], b[m], np.stack([x[m] for x in d], 1)))
+    return tuple(np.concatenate(x) for x in zip(*out, strict=True))
+
+
 def _room(p: np.ndarray, move, h: float, keys: list[str], keep,
           rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
           gap: float = 1.0) -> np.ndarray:
-    """`p` (N x 3) with the points `move` pushed until none is within `h` of another: off a
-    fixed point by the whole overlap, off another moving point by half (it moves the other
-    half); a zero distance takes a direction seeded by both page ids (`keys`). After each round
-    `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
-    rounds. With `group` (one label a point, -1 for none), two points of different groups keep
-    `gap` x `h` apart."""
+    """`_room_many` for one set of points."""
+    return _room_many(p, np.array([0, len(p)]), move, np.array([h]), keys, keep, rounds, group,
+                      None if group is None else np.ones(1, bool), gap)
+
+
+def _room_many(p: np.ndarray, off: np.ndarray, move, h: np.ndarray, keys: list[str], keep,
+               rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
+               grouped: np.ndarray | None = None, gap: float = 1.0) -> np.ndarray:
+    """`p` (N x 3), the points of several sets one after another (set j is the rows
+    `off[j]:off[j + 1]`; they never meet), with the points `move` (rows of `p`, set by set, each
+    set's in the order `_room` takes them) pushed until none is within its set's `h[j]` of
+    another: off a fixed point by the whole overlap, off another moving point by half (it moves
+    the other half); a zero distance takes a direction seeded by both page ids (`keys`). After
+    each round `keep(pts, idx)` returns the pushed points put back where they may be; at most
+    `rounds` rounds. In a `grouped` set `group` (one label a point, -1 for none) keeps two
+    points of different groups `gap` x `h` apart. A set with nothing left to push stops: every
+    set goes as if it ran alone, and its pushes are added in the order `_room` adds them."""
     p = np.array(p, float)
+    n, sets = len(p), len(off) - 1
+    h = np.asarray(h, float)
+    seg = np.repeat(np.arange(sets), np.diff(off))
+    gs = np.zeros(sets, bool) if grouped is None else np.asarray(grouped, bool)
+    w = np.where(gs, max(gap, 1) * h, h)  # the search radius, and the cell side
     move = np.asarray(move, np.int64)
-    moving = np.zeros(len(p), bool)
+    moving = np.zeros(n, bool)
     moving[move] = True
     ask = move
+    live = np.zeros(sets, bool)
+    live[seg[ask]] = True
     for _ in range(rounds):
-        need = h
-        if group is None:
-            a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
-        else:
-            a, b, d = _pairs(p, max(gap, 1) * h, ask)
-            need = np.where((group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
-                            gap * h, h)
-            m = (d * d).sum(1) < need * need
+        if not len(ask):
+            break
+        act = np.flatnonzero(live[seg])  # a finished set is left out of the hash
+        a, b, d = _pairs_seg(p[act], seg[act], w, w, np.searchsorted(act, ask))
+        a, b = act[a], act[b]  # a new overlap has a point pushed last round in it
+        need = h[seg[a]]
+        if gs.any():
+            need = np.where(gs[seg[a]] & (group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
+                            gap * h[seg[a]], need)
+            m = ~gs[seg[a]] | ((d * d).sum(1) < need * need)
             a, b, d, need = a[m], b[m], d[m], need[m]
         if not len(a):
             break
-        asked = np.zeros(len(p), bool)
+        live = np.zeros(sets, bool)
+        live[seg[a]] = True
+        asked = np.zeros(n, bool)
         asked[ask] = True
         m = moving[b] & ~asked[b]  # the other half, for a moving point not asked this round
         a, b, d = np.concatenate([a, b[m]]), np.concatenate([b, a[m]]), np.concatenate([d, -d[m]])
-        if group is not None:
-            need = np.concatenate([need, need[m]])
+        need = np.concatenate([need, need[m]])
         dist = np.linalg.norm(d, axis=1)
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
@@ -1074,70 +1163,105 @@ def _radii(weight: np.ndarray, deg: np.ndarray, pl: np.ndarray) -> np.ndarray:
 def _apart(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
            still: np.ndarray | None = None, h: float = 0.0,
            rounds: int = APART_ROUNDS) -> np.ndarray:
-    """`p` (N x 3) pushed until no two points are closer than the sum of their radii `rad`,
-    and none closer than `h` to a point not `still` (plus 2e-5, so 5-decimal rounding keeps
-    them apart): each of a pair moves its share of the overlap and APART_SLACK more, the other's
-    radius over both (a small page moves off a hub), except that a `still` point moves only off
-    another still one;
-    a zero distance takes a direction seeded by both page ids (`keys`). After each round
-    `keep(pts, idx)` returns the pushed points put back where they may be; at most `rounds`
-    rounds. Pairs come from grid searches: a point within twice the 90th-percentile radius
-    (or `h`) of another (`t` the quantile or `h` / 2); a bigger page ("big", over `t`) out to
-    its own radius plus `t`, in tiers of radius doubling, and among the bigs out to twice the
-    largest. After the first round only the points in a pair that still overlapped are
-    searched from (a pair that did not overlap and whose points did not move cannot now), and
-    every big is searched from, since its partner may be a point that moved."""
+    """`_apart_many` for one set of points."""
+    return _apart_many(p, np.array([0, len(p)]), rad, keys, keep, still, np.array([h]), rounds)
+
+
+def _apart_many(p: np.ndarray, off: np.ndarray, rad: np.ndarray, keys: list[str], keep,
+                still: np.ndarray | None = None, h: np.ndarray | None = None,
+                rounds: int = APART_ROUNDS) -> np.ndarray:
+    """`p` (N x 3), the points of several sets one after another (set j is the rows
+    `off[j]:off[j + 1]`; they never meet), each pushed until no two points are closer than the
+    sum of their radii `rad`, and none closer than its `h[j]` to a point not `still` (plus 2e-5,
+    so 5-decimal rounding keeps them apart): each of a pair moves its share of the overlap and
+    APART_SLACK more, the other's radius over both (a small page moves off a hub), except that
+    a `still` point moves only off another still one; a zero distance takes a direction seeded
+    by both page ids (`keys`). After each round `keep(pts, idx)` returns the pushed points
+    (rows `idx` of `p`, the sets one after another) put back where they may be; at most
+    `rounds` rounds. A set with no pair overlapping stops, and is never searched or pushed
+    again: every set goes as if it ran alone. Pairs come from grid searches: a point within
+    twice the 90th-percentile radius (or `h`) of another (`t` the quantile or `h` / 2); a
+    bigger page ("big", over `t`) out to its own radius plus `t`, in tiers of radius doubling,
+    and among the bigs out to twice the largest. After the first round only the points in a
+    pair that still overlapped are searched from (a pair that did not overlap and whose points
+    did not move cannot now), and every big is searched from, since its partner may be a point
+    that moved."""
     p = np.array(p, float)
-    n = len(p)
-    if n < 2 or rad.max() <= 0:
-        return p
-    t = max(float(np.quantile(rad, 0.9)), h / 2)
-    big = np.flatnonzero(rad > t)
-    tier = np.ceil(np.log2(rad[big] / t)).astype(int)
-    tiers = [(big[tier == k], float(rad[big[tier == k]].max()) + t + 4e-5) for k in np.unique(tier)]
-    ask = np.arange(n)
-
-    def close(a, b, d):  # the pairs of a search that may overlap (a hair loose; exact test below)
-        need = rad[a] + rad[b]
-        if h:
-            need = np.where(still[a] & still[b] if still is not None else False, need,
-                            np.maximum(need, h))
-        return (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
-
+    n, sets = len(p), len(off) - 1
+    h = np.zeros(sets) if h is None else np.asarray(h, float)
+    seg = np.repeat(np.arange(sets), np.diff(off))
+    still_ = np.zeros(n, bool) if still is None else still
+    live = np.zeros(sets, bool)
+    t, r2, hk = np.zeros(sets), np.zeros(sets), {}
+    brow, btier = [], []
+    for j in range(sets):  # per set, the numbers `_apart` took from the set alone
+        lo, hi = int(off[j]), int(off[j + 1])
+        if hi - lo < 2 or rad[lo:hi].max() <= 0:
+            continue
+        live[j], rj = True, rad[lo:hi]
+        t[j] = max(float(np.quantile(rj, 0.9)), h[j] / 2)
+        big = np.flatnonzero(rj > t[j])
+        tier = np.ceil(np.log2(rj[big] / t[j])).astype(int)
+        for k in np.unique(tier):
+            hk[j, k] = float(rj[big[tier == k]].max()) + t[j] + 4e-5
+        brow.append(lo + big)
+        btier.append(tier)
+        r2[j] = 2 * float(rj.max()) + 4e-5
+    brow = np.concatenate(brow) if brow else np.zeros(0, np.int64)
+    btier = np.concatenate(btier) if btier else np.zeros(0, int)
+    main = 2 * t + 4e-5
+    taus = {}
+    for tau in np.unique(btier).tolist():  # a set without the tier has a cell side of its own
+        taus[tau] = main.copy()
+    for (j, tau), v in hk.items():
+        taus[tau][j] = v
+    r2 = np.where(live, r2, main)
+    ask = np.flatnonzero(live[seg])
     for _ in range(rounds):
-        # the pairs go through `unique` below, so their order does not matter: an unstable
-        # hash, and one for the few queries of every tier (cells of the largest tier's reach)
-        found, hashes = [_pairs(p, 2 * t + 4e-5, ask, stable=False)], {}
+        if not len(ask):
+            break
+        act = np.flatnonzero(live[seg])  # a finished set is left out of every hash
+        pa, sa = p[act], seg[act]
+        x, y, d = _pairs_seg(pa, sa, main, main, np.searchsorted(act, ask), False)
+        found = [(act[x], act[y], d)]
         moving = np.zeros(n, bool)
         moving[ask] = True
-        for mem, hk in tiers:
-            if moving[mem].any():  # a big in `ask`: every page near it
-                few = moving[mem].sum() <= 256
-                found.append(_pairs(p, hk, mem[moving[mem]], hashes,
-                                    max(h for _, h in tiers) if few else None, False))
+        bs = brow[live[seg[brow]]]
+        for tau, hw in taus.items():
+            mem = brow[(btier == tau) & live[seg[brow]]]
+            mov = mem[moving[mem]]
+            if len(mov):  # a big in `ask`: every page near it
+                x, y, d = _pairs_seg(pa, sa, hw, hw, np.searchsorted(act, mov), False)
+                found.append((act[x], act[y], d))
             rest = mem[~moving[mem]]
             if len(rest):  # a big that did not move: the pages in `ask` near it
-                s = np.concatenate([ask, rest])
-                x, y, d = _pairs(p[s], hk, np.arange(len(ask), len(s)), stable=False)
+                s = np.sort(np.concatenate([ask, rest]))
+                x, y, d = _pairs_seg(p[s], seg[s], hw, hw, np.searchsorted(s, rest), False)
                 found.append((s[x], s[y], d))
-        if moving[big].any():  # bigs next to bigs, out to twice the largest
-            x, y, d = _pairs(p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]),
-                             stable=False)
-            found.append((big[x], big[y], d))
-        keep_pairs = [(x[m], y[m]) for x, y, d in found for m in [close(x, y, d)]]
+        if moving[bs].any():  # bigs next to bigs, out to twice the largest
+            x, y, d = _pairs_seg(p[bs], seg[bs], r2, r2, np.flatnonzero(moving[bs]), False)
+            found.append((bs[x], bs[y], d))
+        keep_pairs = []
+        for x, y, d in found:  # the pairs that may overlap (a hair loose; exact test below)
+            need = rad[x] + rad[y]
+            if h.any():
+                need = np.where(still_[x] & still_[y], need, np.maximum(need, h[seg[x]]))
+            m = (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
+            keep_pairs.append((x[m], y[m]))
         a, b = (np.concatenate(c) for c in zip(*keep_pairs, strict=True))
         lo, hi = np.divmod(np.unique(np.minimum(a, b) * n + np.maximum(a, b)), n)
         d = p[lo] - p[hi]
         dist = np.linalg.norm(d, axis=1)
         need = rad[lo] + rad[hi]
-        if h:
-            need = np.where(still[lo] & still[hi] if still is not None else False, need,
-                            np.maximum(need, h))
+        if h.any():
+            need = np.where(still_[lo] & still_[hi], need, np.maximum(need, h[seg[lo]]))
         need = need + 2e-5
         m = dist < need
-        if not m.any():
-            break
         lo, hi, d, dist, need = lo[m], hi[m], d[m], dist[m], need[m]
+        live = np.zeros(sets, bool)
+        live[seg[lo]] = True  # a set with no overlap stops, as `_apart` broke off
+        if not len(lo):
+            break
         ask = np.unique(np.concatenate([lo, hi]))
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
@@ -1245,43 +1369,67 @@ def _affinity(cent, hasc, links: np.ndarray, pl: np.ndarray, clusters: list[dict
 
 
 def _embed(v: np.ndarray, key: str) -> np.ndarray:
-    """A lobe's pages in 3-D: PCA of their vectors, then EPOCHS rounds of relaxation in which
+    """`_embed_many` for one lobe."""
+    return _embed_many([v], [key])[0]
+
+
+def _embed_many(vs: list[np.ndarray], keys: list[str]) -> list[np.ndarray]:
+    """Each lobe's pages in 3-D: PCA of their vectors, then EPOCHS rounds of relaxation in which
     each page is pulled toward its KNN nearest by cosine (weighted by it) and pushed from NEG
-    seeded random pages (UMAP-style)."""
-    n = len(v)
-    if n < 4:
-        return np.eye(3)[:n]
-    x = v - v.mean(0)
-    if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
-        val, vec = np.linalg.eigh(x @ x.T)
-        y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
-    else:
-        y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
-    y = (y - y.mean(0)) / (y.std() or 1) * 3
-    nb, sim = _knn(v, KNN)
-    i, j = np.repeat(np.arange(n), nb.shape[1]), nb.ravel()
-    w = np.maximum(sim.ravel(), 0)
-    w = w / (w.max() or 1)
-    ii = np.repeat(np.arange(n), NEG)
-    rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
-                                               .digest(), "little"))
+    seeded random pages (UMAP-style). The lobes' relaxations run in one array: a lobe's pages
+    and links are a block of it, its random pages come from a generator of its own seeded by
+    its `key`, so each gets what it would alone."""
+    out: list = [None] * len(vs)
+    todo = []
+    for t, (v, key) in enumerate(zip(vs, keys, strict=True)):
+        n = len(v)
+        if n < 4:
+            out[t] = np.eye(3)[:n]
+            continue
+        x = v - v.mean(0)
+        if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
+            val, vec = np.linalg.eigh(x @ x.T)
+            y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
+        else:
+            y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
+        y = (y - y.mean(0)) / (y.std() or 1) * 3
+        nb, sim = _knn(v, KNN)
+        w = np.maximum(sim.ravel(), 0)
+        w = w / (w.max() or 1)
+        rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
+                                                   .digest(), "little"))
+        todo.append((t, n, y, np.repeat(np.arange(n), nb.shape[1]), nb.ravel(), w,
+                     np.repeat(np.arange(n), NEG), rng, nb.shape[1]))
+    if not todo:
+        return out
+    size = np.array([e[1] for e in todo])
+    at = np.cumsum(size) - size
+    total = int(size.sum())
+    i = np.concatenate([e[3] + o for e, o in zip(todo, at, strict=True)])
+    j = np.concatenate([e[4] + o for e, o in zip(todo, at, strict=True)])
+    w = np.concatenate([e[5] for e in todo])
+    ii = np.concatenate([e[6] + o for e, o in zip(todo, at, strict=True)])
+    per = np.repeat([float(e[8]) for e in todo], size)  # a lobe's KNN, each of its pages
     # a column a coordinate (the sums are the ones `.sum(1)` took, in its order; a length-3
     # axis sums slowly)
-    y = [np.ascontiguousarray(y[:, c]) for c in range(3)]
+    y = [np.ascontiguousarray(np.concatenate([e[2][:, c] for e in todo])) for c in range(3)]
     for e in range(EPOCHS):
         d = [c[i] - c[j] for c in y]
         f = -2 * w / (1 + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]))
-        jj = rng.integers(0, n, len(ii))
+        jj = np.concatenate([e_[7].integers(0, e_[1], len(e_[6])) + o
+                             for e_, o in zip(todo, at, strict=True)])
         dn = [c[ii] - c[jj] for c in y]
         d2 = dn[0] * dn[0] + dn[1] * dn[1] + dn[2] * dn[2]
         f2 = 2 / ((0.001 + d2) * (1 + d2))
         diff = ii != jj
         for c in range(3):
             g = np.clip(f * d[c], -4, 4)
-            dy = (np.bincount(i, g, n) - np.bincount(j, g, n)
-                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, n))
-            y[c] = y[c] + (1 - e / EPOCHS) * dy / nb.shape[1]
-    return np.stack(y, 1)
+            dy = (np.bincount(i, g, total) - np.bincount(j, g, total)
+                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, total))
+            y[c] = y[c] + (1 - e / EPOCHS) * dy / per
+    for (t, n, *_), o in zip(todo, at, strict=True):
+        out[t] = np.stack([c[o:o + n] for c in y], 1)
+    return out
 
 
 def _msqrt(c: np.ndarray, p: float) -> np.ndarray:
@@ -2131,18 +2279,46 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             grids[k] = _grid(regions[k][4], 16)
         return grids[k]
 
-    def settle(k, pts, rows, crowd=False):
-        """Into lobe k's region: points outside it, near a border or near the surface snap
-        to its nearest interior sample."""
-        _, j, s, wt, q = regions[k]
+    def settle_rows(ks, pts, rows, cuts, crowds):
+        """Into their regions: points outside it, near a border or near the surface snap to its
+        nearest interior sample. Region i is lobe `ks[i]`'s, its points `pts[cuts[i]:cuts[i +
+        1]]`, pages `rows` of them; `crowds[i]` is whether it is a crowd. Every region gets what
+        it would alone (a point's cell, border distance and field come from its row alone)."""
         pts = np.array(pts, float)
-        cell, gap = _assign(pts, s, wt)
-        bad = np.flatnonzero((cell != j) | (gap < GAP / 2) | (_field(pts) > -MARGIN / 2))
+        rows = np.asarray(rows)
+        sg = np.repeat(np.arange(len(ks)), np.diff(cuts))
+        cell, gap = np.empty(len(pts), np.int64), np.empty(len(pts))
+        for body in {regions[k][0] for k in ks}:  # a part's regions share its sites
+            mine = [i for i, k in enumerate(ks) if regions[k][0] == body]
+            sel = np.isin(sg, mine)
+            _, _, s, wt, _ = regions[ks[mine[0]]]
+            cell[sel], gap[sel] = _assign(pts[sel], s, wt)
+        fld = _field_in(pts, cuts)
+        j = np.array([regions[k][1] for k in ks])[sg]
+        bad = np.flatnonzero((cell != j) | (gap < GAP / 2) | (fld > -MARGIN / 2))
         if len(bad):
-            near = (_spots(q, grid(k), pts[bad], 1)[:, 0] if crowd else _nearest(q, pts[bad]))
-            pts[bad] = q[near] + jitter([rows[i] for i in bad], "snap", 0.6 * GAP)
+            sb = sg[bad]
+            at = np.r_[0, np.flatnonzero(sb[1:] != sb[:-1]) + 1, len(bad)]
+            to = np.empty((len(bad), 3))
+            for a, b in zip(at[:-1].tolist(), at[1:].tolist(), strict=True):
+                i = int(sb[a])
+                q = regions[ks[i]][4]
+                x = pts[bad[a:b]]
+                near = _spots(q, grid(ks[i]), x, 1)[:, 0] if crowds[i] else _nearest(q, x)
+                to[a:b] = q[near]
+            pts[bad] = to + jitter(rows[bad], "snap", 0.6 * GAP)
         pos[rows] = np.round(pts, 5)
+
+    def settle(k, pts, rows, crowd=False):
+        settle_rows([k], pts, rows, [0, len(pts)], [crowd])
         return pos[rows]
+
+    def runs(off, idx):  # the sets (by `off`) the rows `idx` fall in, and where each one starts
+        if not len(idx):
+            return [], np.zeros(1, np.int64)
+        sg = np.searchsorted(off, idx, "right") - 1
+        cut = np.r_[0, np.flatnonzero(sg[1:] != sg[:-1]) + 1, len(idx)]
+        return sg[cut[:-1]].tolist(), cut
 
     def spacing(k):  # the region's volume over every page in it, a guest's pages included
         ks = regs[regions[k][:2]]
@@ -2164,6 +2340,16 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             beaconed[r] = [cand[t] for t in sorted(range(len(cand)),
                                                    key=lambda t: (-sims[t], t))[:N_BEACONS]]
         return beaconed[r]
+
+    fresh_lobes = []  # (a lobe's own pages are placed by its own turn below, and no other's)
+    for k in range(nl):
+        emb = [r for r in np.flatnonzero((pl == k) & np.isnan(pos[:, 0])).tolist() if has[r]]
+        if (not ring[k] and emb and "host" not in lobes[lid[k]]
+                and not ((pl == k) & has & ~np.isnan(pos[:, 0])).any()):
+            fresh_lobes.append((k, emb))
+    maps = dict(zip((k for k, _ in fresh_lobes),  # the maps of every fresh lobe, in one array
+                    _embed_many([vec[emb] for _, emb in fresh_lobes],
+                                [lid[k] for k, _ in fresh_lobes]), strict=True))
 
     later = []
     for k in range(nl):
@@ -2191,7 +2377,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         own_placed = ((pl == k) & has & ~np.isnan(pos[:, 0])).any()
         if emb and "host" not in lobes[lid[k]] and not own_placed:
             q = regions[k][4]  # a fresh region: the lobe's map, filling it
-            settle(k, _fill(_fit(_embed(vec[emb], lid[k]), q), q, lid[k]), emb)
+            settle(k, _fill(_fit(maps[k], q), q, lid[k]), emb)
             continue
         if not emb:
             continue
@@ -2291,7 +2477,7 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
 
     # room: a full layout relaxes every page RELAX x spacing apart; later new pages keep ROOM x
     # spacing apart; once per stored layout, its stacked pages move
-    repair, moved = st.get("room") != 1, set()
+    repair, moved, todo = st.get("room") != 1, set(), []
     for ks in regs.values():
         rr = np.flatnonzero(np.isin(pl, ks))
         if not len(rr):
@@ -2303,10 +2489,25 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             moved.update(rr[mv & ~fresh[rr]].tolist())
         g = np.where(grp[rr] >= 0, pl[rr] * GROUP_MAX + grp[rr], -1)
         if mv.any():
-            _room(pos[rr], np.flatnonzero(mv), (RELAX if full else ROOM) * s, [ids[r] for r in rr],
-                  lambda pts, i, k=ks[0], rr=rr: settle(k, pts, rr[i], len(rr) >= CROWD_MIN),
-                  RELAX_ROUNDS if full else ROOM_ROUNDS,
-                  g if full and (g >= 0).any() else None, GROUP_GAP)
+            todo.append((ks[0], rr, np.flatnonzero(mv), s, g if full and (g >= 0).any() else None))
+    if todo:  # every region in one array
+        all_rr = np.concatenate([rr for _, rr, *_ in todo])
+        at = np.r_[0, np.cumsum([len(rr) for _, rr, *_ in todo])]
+
+        def keep_room(pts, idx):
+            us, cut = runs(at, idx)
+            settle_rows([todo[i][0] for i in us], pts, all_rr[idx], cut,
+                        [len(todo[i][1]) >= CROWD_MIN for i in us])
+            return pos[all_rr[idx]]
+
+        grouped = [g is not None for *_, g in todo]
+        moves = np.concatenate([o + t[2] for o, t in zip(at, todo, strict=False)])
+        _room_many(pos[all_rr], at, moves,
+                   (RELAX if full else ROOM) * np.array([t[3] for t in todo]),
+                   [ids[r] for r in all_rr], keep_room, RELAX_ROUNDS if full else ROOM_ROUNDS,
+                   np.concatenate([g if g is not None else np.full(len(rr), -1)
+                                   for _, rr, _, _, g in todo]) if any(grouped) else None,
+                   np.array(grouped), GROUP_GAP)
 
     def ring_keep(pts, idx, rr):  # back into the ring's band, clear of the cerebellum
         pts = np.array(pts, float)
@@ -2319,17 +2520,17 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         pos[rr[idx]] = np.round(_lower(pts), 5)
         return pos[rr[idx]]
 
-    def free_keep(k, pts, idx, rr):  # settle; a page snapped back takes the clearest spot near
+    def snap_back(k, pts, idx, rr):  # a page `settle_rows` snapped takes the clearest spot near
         crowd = len(rr) >= CROWD_MIN
-        out = settle(k, pts, rr[idx], crowd)  # (a snap lands on the same spot: no way out)
+        out = pos[rr[idx]]  # (a snap lands on the same spot: no way out)
         q = regions[k][4]
         snapped = np.flatnonzero(_len3(*(out - pts).T) > 2e-5).tolist()
         if not snapped:
-            return pos[rr[idx]]
+            return
         if crowd:  # a crowd: the snapped pages together, not one after another
             pos[rr[idx[snapped]]] = np.round(
                 _clearest(q, grid(k), pos[rr], idx[snapped], pts[snapped]), 5)
-            return pos[rr[idx]]
+            return
         # a column a coordinate: an N x 3 sum over the short axis is several times slower
         cur, reach = pos[rr], 4 * spacing(k)  # `cur` follows `pos`: each snap moves one page
         cc = np.ascontiguousarray(cur.T)
@@ -2356,7 +2557,6 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
             elif far.any():
                 clear = far.astype(float)
             cur[idx[t]] = cc[:, idx[t]] = pos[rr[idx[t]]] = np.round(c[int(np.argmax(clear))], 5)
-        return pos[rr[idx]]
 
     # apart: no two drawn discs overlap at rest, a hub's included; in each region, and on the ring;
     # a new page moves off a placed one, and placed pages move only off each other (a page's
@@ -2368,18 +2568,31 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
     seen = hashlib.sha256("\n".join(ids).encode() + rad.astype(np.float32).tobytes()).hexdigest()
     settled = not (full or fresh.any() or moved) and st.get("apart") == seen[:16]
     if not settled:
-        for ks in [*regs.values(), np.flatnonzero(ring).tolist()]:
-            rr = np.flatnonzero(np.isin(pl, ks))
-            if len(rr) < 2:
-                continue
+        sets = [(ks, rr) for ks in regs.values() for rr in [np.flatnonzero(np.isin(pl, ks))]
+                if len(rr) >= 2]
+        if sets:  # all the regions in one array: no page ever meets another region's
+            rows = np.concatenate([rr for _, rr in sets])
+            off = np.r_[0, np.cumsum([len(rr) for _, rr in sets])]
+            lobe = [ks[0] for ks, _ in sets]
+            was_at = pos[rows].copy()
+
+            def keep_regions(pts, idx):
+                us, cut = runs(off, idx)
+                settle_rows([lobe[i] for i in us], pts, rows[idx], cut,
+                            [len(sets[i][1]) >= CROWD_MIN for i in us])
+                for a, b, i in zip(cut[:-1].tolist(), cut[1:].tolist(), us, strict=True):
+                    snap_back(lobe[i], pts[a:b], idx[a:b] - off[i], sets[i][1])
+                return pos[rows[idx]]
+
+            # and no new page nearer than ROOM x spacing to another, as `_room` left it
+            _apart_many(pos[rows], off, rad[rows], [ids[r] for r in rows], keep_regions,
+                        ~fresh[rows], ROOM * np.array([spacing(k) for k in lobe]))
+            moved.update(rows[(pos[rows] != was_at).any(1) & ~fresh[rows]].tolist())
+        rr = np.flatnonzero(ring[pl])
+        if len(rr) >= 2:
             was_at = pos[rr].copy()
-            if ring[ks[0]]:
-                _apart(pos[rr], rad[rr], [ids[r] for r in rr],
-                       lambda pts, i, rr=rr: ring_keep(pts, i, rr), ~fresh[rr])
-            else:  # and no new page nearer than ROOM x spacing to another, as `_room` left it
-                _apart(pos[rr], rad[rr], [ids[r] for r in rr],
-                       lambda pts, i, k=ks[0], rr=rr: free_keep(k, pts, i, rr), ~fresh[rr],
-                       ROOM * spacing(ks[0]))
+            _apart(pos[rr], rad[rr], [ids[r] for r in rr],
+                   lambda pts, i, rr=rr: ring_keep(pts, i, rr), ~fresh[rr])
             moved.update(rr[(pos[rr] != was_at).any(1) & ~fresh[rr]].tolist())
         # then every two pages as drawn, each lobe TIGHT of the way to its centre: a page at
         # pos + TIGHT / (1 - TIGHT) x its lobe's centre is where it is drawn, over 1 - TIGHT
@@ -2389,13 +2602,23 @@ def build(vault, pages: list[dict], clusters: list[dict], relayout: bool = False
         cer = np.flatnonzero(reg_of >= 0)
         shift = TIGHT / (1 - TIGHT) * np.round(centre[pl[cer]], 4)
 
+        in_reg: dict = {}  # a region's pages, once
+
         def keep_all(pts, idx):
             rows = cer[idx]
             pts = pts - shift[idx]
-            for j in np.unique(reg_of[rows]).tolist():
-                m = reg_of[rows] == j
-                rr = np.flatnonzero(reg_of == j)
-                free_keep(regl[j][0], pts[m], np.searchsorted(rr, rows[m]), rr)
+            reg = reg_of[rows]
+            by = np.argsort(reg, kind="stable")  # the regions one after another, each in order
+            js, cut = np.unique(reg[by], return_index=True)
+            js = js.tolist()
+            for j in js:
+                if j not in in_reg:
+                    in_reg[j] = np.flatnonzero(reg_of == j)
+            settle_rows([regl[j][0] for j in js], pts[by], rows[by], np.r_[cut, len(rows)],
+                        [len(in_reg[j]) >= CROWD_MIN for j in js])
+            for j in js:
+                m = reg == j
+                snap_back(regl[j][0], pts[m], np.searchsorted(in_reg[j], rows[m]), in_reg[j])
             return pos[rows] + shift[idx]
 
         if len(cer) > 1:

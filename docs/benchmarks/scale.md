@@ -314,6 +314,74 @@ matrix took 0.36 s on this box and 0.028 s with one thread, so `_embed` was 33 o
 nearest-page search another 33; the product's cap of 4 threads avoids most of it, and the bench
 (which does not go through `taint.cap_blas`) does not.
 
+### The brain's first layout, the overlap pushes of all regions in one array (R58 T8i)
+
+T8h's profile said most of the layout's time was the number of numpy calls (7 million on arrays
+of hundreds), not the arithmetic: every region ran its own `_apart` and `_room`. T8i runs them in
+one array. Design: `docs/design/v12/T8I-APART-DESIGN.md` (local history). The output is the same,
+byte for byte; REVISION stays 2.
+
+What changed, all in `brainmap.py`:
+
+- `_hashed_seg` and `_pairs_seg`: the grid hash and the pair search of several regions at once.
+  A region's cells are a block of keys of its own (its own minimum, counts and base), so a cell
+  never mixes two regions and no pair crosses two; a search radius and a cell side a region.
+  Inside a block of queries the pairs come query by query, each query's nine ranges in turn, by
+  cell key and then by index: the order `_room` adds its pushes in (pinned by a test that compares
+  the order, not only the set).
+- `_apart_many` (`_apart` is one region of it): each round searches, pushes and keeps every
+  region still overlapping in one go. A region with no overlapping pair stops, as the old `break`,
+  and leaves the hashes. The few-queries cell cache of the tier searches is gone (it changed only
+  speed).
+- `_room_many` (`_room` is one region of it): the same for the room pass; the pair order per row
+  is today's, so the pushes add up in the same order.
+- `settle_rows` and `snap_back` in `build` (`free_keep`, split): the cell assignment, the field
+  and the snap of every region's moved rows in one call; the snapped pages' search for the
+  clearest spot stays per region and per page. The pass over every page as drawn uses the same
+  call. `_field_in` decides a row within 1e-9 of the edge of the margin from its region's own
+  batch (a batch may differ from a smaller one in the last bits), so the result holds on any BLAS.
+- The ring keeps its own `_apart` call.
+- `_embed_many` (`_embed` is one lobe of it): the PCA and the nearest-neighbour search stay per
+  lobe, the relaxation loop of every fresh lobe runs in one array (a lobe's pages and links are a
+  block of it, its random pages come from its own generator, `np.bincount` sums a bin in entry
+  order, so a lobe's sums are its own). The lobes that take the fresh-region branch are decided
+  before the placement loop (only a lobe's own pages decide it). About 0.6 to 1 s of the 20k build.
+
+Output, the same byte for byte: the digests of the blob (without its mesh), the stored layout,
+the nearest-page table and the fibres of the first build, the one-page edit and the restart
+(`bench_brainmap.py --dump`), old (e42ab976) and new equal in all 12 parts at each size, at 4 BLAS
+threads (the first build's, first 12 characters):
+
+| pages | blob | layout | near | fibres |
+|---|---|---|---|---|
+| 3,000 | a4dc4a7c766f | 47d6cdee5fa1 | fc0700e6ed41 | 60743818b497 |
+| 10,000 | 50eab668a829 | 19819b367ab8 | c2290069641c | e686e1973b6e |
+| 20,000 | c1bebaa1dabc | fbac78a91a95 | e68d7c37d2d3 | a893a3f7f516 |
+
+The test-suite fixture vault (relayout, then a late page; with and without vectors; with and
+without `CROWD_MIN` lowered to 20, so the crowd path runs) gave the same positions and stored
+layout too. New tests (`tests/test_brainmap_apart.py`): `_pairs_seg` against `_pairs` per region
+(same order, same differences, none across regions, the search path over 2^22 cells);
+`_apart_many`, `_room_many` and `_embed_many` against a verbatim copy of the T8h `_apart`, `_room`
+and `_embed` run on each region (lobe) alone, bit for bit, with the rows and points each `keep`
+call gets; a field, a cell
+assignment and a row norm of a batch against the parts; the guard band.
+
+Time (this PC, loaded and noisy: other jobs ran at times; not the bar), first build, 4 BLAS
+threads, alternating old and new:
+
+| pages | old | new |
+|---|---|---|
+| 3,000 | 4.59, 4.44 s | 3.59, 3.53 s |
+| 10,000 | 11.53, 11.05 s | 8.42, 8.34 s |
+| 20,000 | 18.28, 18.04 s | 15.31, 15.46 s |
+
+The one-page edit and the restart did not change (1.6 s and 3.3 s at 20k): they run few regions.
+At 20k the regions are small (about 330 pages) and the gain is about 15 %; the call count falls
+with the regions times the rounds, so the 50k gain should be larger. **The 50k numbers come
+from the quiet box**: `scripts/bench_brainmap_ab.sh` (7 old and 7 new builds, alternating, 4 BLAS
+threads, the digests of all 14 compared).
+
 ### The page walk at 50k (R58 T8d)
 
 The read-only walk (`vault.read_notes`) read the store with one SQL point query and one `stat`
