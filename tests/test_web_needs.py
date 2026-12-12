@@ -363,7 +363,7 @@ def test_the_other_card_boards_make_their_cards_with_today_s_words_and_calls(tmp
 
 def _press(label, path, answer):
     """Press one card button and read the calls and toasts that follow."""
-    return [rec(path, answer), click(f"button[aria-label^='{label}']"), until("window.__posts.length > 0", 5000), wait(700), N("p", POSTS), N("t", TOASTS)]
+    return [rec(path, answer), click(f"button[aria-label^='{label}']"), until("window.__posts.length > 0", 5000), until("document.querySelectorAll('.rcard').length === 0", 5000), N("p", POSTS), N("t", TOASTS)]
 
 
 @pytest.mark.parametrize(("label", "path", "body", "said"), [

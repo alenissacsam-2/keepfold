@@ -413,7 +413,7 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
         wait(200), ev("!!document.activeElement.closest('.dialog')"),
         key("Escape", "Escape", 27), wait(400), ev("document.querySelector('.dialog') === null"), ev(TOASTS),
         # OK closes the dialog, then runs the action
-        click("#st-confirm"), until("!!document.querySelector('.dialog')"), click("#confirm-ok"), wait(500),
+        click("#st-confirm"), until("!!document.querySelector('#confirm-ok')"), click("#confirm-ok"), wait(500),
         ev("document.querySelector('.dialog') === null"), ev(TOASTS),
         # hold to confirm: Cancel takes focus first; a quick click does nothing
         click("#st-hold"), until("!!document.querySelector('.dialog')"), FOCUSED, ev(DIALOG),
@@ -614,7 +614,7 @@ def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animati
         ev("(() => { const el = document.querySelector('.job-bar'); if (!el) return ['no bar', document.querySelector('#jobline').outerHTML.slice(0, 300), window.__calls.slice(-8)]; const a = getComputedStyle(el, '::after'); const b = el.getBoundingClientRect(); return [a.animationName, Math.round(parseFloat(a.width) / b.width * 100)]; })()"),
         # the eyes are happy for 1 s, then rest
         until(f"{EYES} === 'idle'", 3000),
-        click("#st-confirm"), until("!!document.querySelector('.dialog')"), wait(800), click("#confirm-ok"), wait(900),
+        click("#st-confirm"), until("!!document.querySelector('#confirm-ok')"), wait(800), click("#confirm-ok"), wait(900),
         ev("document.getAnimations().length"),
         ev("matchMedia('(prefers-reduced-motion: reduce)').matches"),
     ], init=[STUB, job], reduced=True, limit=150)
