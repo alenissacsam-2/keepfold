@@ -1,8 +1,8 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Toast } from '@base-ui/react/toast';
 import { animate } from 'motion';
-import { X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Check, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { app } from './state';
 import Button from './Button';
 import { flash } from './eyes';
@@ -104,6 +104,28 @@ export function savePulse(el?: Element | null) {
     slip.remove();
     flash('saving', 1000);
   });
+}
+
+/* The saved mark: a check and "Saved" beside a control for 1.5 s (a setting saved on change), plus the
+   pulse above. `const [on, saved] = useSaved()`, `<SavedMark on={on} />` beside the control, `saved(el)`. */
+export function useSaved(): [boolean, (el?: Element | null) => void] {
+  const [on, set] = useState(false);
+  const t = useRef(0);
+  useEffect(() => () => clearTimeout(t.current), []);
+  return [on, (el) => {
+    savePulse(el);
+    set(true);
+    clearTimeout(t.current);
+    t.current = window.setTimeout(() => set(false), 1500);
+  }];
+}
+export function SavedMark({ on }: { on: boolean }) {
+  return on ? (
+    <span className="saved" aria-hidden="true">
+      <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+      Saved
+    </span>
+  ) : null;
 }
 
 /* ---- confirm (R14): one alert dialog for the page. Hold to confirm (600 ms) only where a caller

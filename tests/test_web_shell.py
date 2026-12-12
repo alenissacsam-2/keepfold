@@ -285,21 +285,31 @@ def test_the_narrow_top_bar_appears_at_320_with_no_sideways_scroll(tmp_path, url
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
+def _settle(dark: bool) -> dict:
+    js = ("matchMedia('(prefers-color-scheme: dark)').matches === " + ("true" if dark else "false")
+          + " && document.querySelector('.rail-btn[aria-label*=theme]') !== null")
+    return {"op": "until", "js": js, "ms": 5000, "skip": True}
+
+
+SETTLE_DARK, SETTLE_LIGHT = _settle(True), _settle(False)
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_system_until_chosen(tmp_path, url):
+    # (a media change reaches the page a moment later on a loaded machine: each wait is an until)
     bg = "getComputedStyle(document.body).backgroundColor"
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     out = run_page(tmp_path, url + "#status", [
         READY, ev("[document.documentElement.dataset.theme || null, " + bg + "]"),
-        scheme("dark"), wait(400), ev("[document.documentElement.dataset.theme || null, " + bg + ", document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label')]"),
-        scheme("light"), wait(400), ev(bg),
+        scheme("dark"), SETTLE_DARK, wait(300), ev("[document.documentElement.dataset.theme || null, " + bg + ", document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label')]"),
+        scheme("light"), SETTLE_LIGHT, wait(300), ev(bg),
         click(".rail-btn[aria-label*=theme]"), wait(400),
         ev("[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), " + bg + "]"),
-        scheme("dark"), wait(400), ev(bg),  # chosen: the system no longer decides
+        scheme("dark"), SETTLE_DARK, wait(300), ev(bg),  # chosen: the system no longer decides
         # the legacy key is read, never written
         {"op": "eval", "js": "localStorage.removeItem('keepfold-theme'); localStorage.setItem('keepfold-app-theme', 'night')"},
-        {"op": "reload"}, READY, scheme("light"), wait(400),
+        {"op": "reload"}, READY, scheme("light"), SETTLE_LIGHT,
         ev("[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), " + bg + "]"),
         click(".rail-btn[aria-label*=theme]"), wait(400),
         ev("[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme')]"),
@@ -557,12 +567,12 @@ def test_the_eyes_react_to_real_events_and_a_save_flies_a_slip_to_them(tmp_path,
         ev("document.dispatchEvent(new Event('visibilitychange')); 0"), until(f"{EYES} === 'wake'", 2000),
         until(f"{EYES} === 'idle'", 3000),
         click("#st-save"), until("!!document.querySelector('.slip')", 1500), until(f"{EYES} === 'saving'", 3000),
-        ev("[document.querySelector('#announce').textContent, !!document.querySelector('.slip')]"),
-        until(f"{EYES} === 'idle'", 4000), ev("document.querySelector('.slip') === null"),
+        ev("[document.querySelector('#announce').textContent, !!document.querySelector('.slip'), (document.querySelector('.saved') || {}).textContent]"),
+        until(f"{EYES} === 'idle'", 4000), until("document.querySelector('.saved') === null", 3000), ev("document.querySelector('.slip') === null"),
     ], init=[STUB], limit=150)
     v = out["vals"]
-    assert v[1] == "idle" and v[11] is True
-    assert v[9][0] == "Saved"
+    assert v[1] == "idle" and v[12] is True  # the slip is gone again, and the saved mark after 1.5 s
+    assert v[9][0] == "Saved" and v[9][2] == "Saved"  # announced, and a check and the word beside the control
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -573,9 +583,11 @@ def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animati
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-save')"),
         {"op": "eval", "js": job, "skip": True}, until("document.querySelector('#jobline').dataset.state === 'running'"),
+        wait(900),  # the eyes' wake (the page "showed again" to start the job look) is over
         click("#st-save"), wait(250),
-        ev("[document.querySelector('.slip'), document.querySelector('#announce').textContent, " + EYES + "]"),
+        ev("[document.querySelector('.slip'), document.querySelector('#announce').textContent, " + EYES + ", (document.querySelector('.saved') || {}).textContent]"),
         wait(500), ev("document.getAnimations().map((a) => (a.animationName || a.transitionProperty) + ' on ' + (a.effect.target.className.baseVal || a.effect.target.className))"),
+        ev("[document.querySelector('#jobline').dataset.state, document.querySelector('#jobline').outerHTML.slice(0, 200)]"),
         ev("(() => { const a = getComputedStyle(document.querySelector('.job-bar'), '::after'); const b = document.querySelector('.job-bar').getBoundingClientRect(); return [a.animationName, Math.round(parseFloat(a.width) / b.width * 100)]; })()"),
         # the eyes are happy for 1 s, then rest
         until(f"{EYES} === 'idle'", 3000),
@@ -584,10 +596,11 @@ def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animati
         ev("matchMedia('(prefers-reduced-motion: reduce)').matches"),
     ], init=[STUB], reduced=True, limit=150)
     v = out["vals"]
-    assert v[3][0] is None and v[3][2] == "saving"  # no slip flies; the eyes switch to happy
-    assert v[4] == [], v[4]  # document.getAnimations() is empty after a save
-    assert v[5] == ["none", 30]  # the job-line sweep is a static 30 % bar
-    assert v[8] == 0 and v[9] is True
+    assert v[2][0] is None and v[2][2] == "saving"  # no slip flies; the eyes switch to happy
+    assert v[2][1] == "Saved" and v[2][3] == "Saved"
+    assert v[3] == [], v[3]  # document.getAnimations() is empty after a save
+    assert v[4][0] == "running" and v[5] == ["none", 30]  # the job-line sweep is a static 30 % bar
+    assert v[8] == 0 and v[9] is True  # still none after a confirm dialog opened and closed
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -795,3 +808,5 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
     ], init=[STUB, BUSINESS + NEEDS], scheme=scheme, limit=150)
     assert [v for v in out["vals"] if isinstance(v, list)] == [[]] * 6, out["vals"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+

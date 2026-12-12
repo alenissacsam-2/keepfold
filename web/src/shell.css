@@ -114,6 +114,8 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .hold-label { position: relative; }
 .hold-hint { margin-right: auto; font-size: var(--text-xs); color: var(--color-ink-soft); }
 
+.saved { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+
 /* ---- the job line (R18) ---- */
 .jobline {
   position: sticky; bottom: 0; z-index: 5; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
