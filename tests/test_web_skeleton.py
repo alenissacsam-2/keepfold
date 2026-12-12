@@ -150,7 +150,8 @@ def _snapshot_parts(html: str) -> tuple[str, str, str]:
 
 def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     assert sorted(p.name for p in WEB.iterdir()) == [
-        "capture-next.js", "capture.html", "dash.css", "dash.html", "dash.js", "fonts", "index.html",
+        "capture-next.js", "capture.html", "dash.css", "dash.html", "dash.js", "fonts",
+        "index.html",
         "next.css", "next.js"]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
     assert len(fonts) == 4 and all(re.fullmatch(r"anek-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
@@ -236,7 +237,7 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     src = ROOT / "web" / "src"
     named = [p.relative_to(src).as_posix() for p in sorted(src.rglob("*.ts*"))
              if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))]
-    assert named == ["api.ts", "capture.ts", "chat/state.tsx", "dash/api.ts"]  # dash/api.ts ships in dash.js
+    assert named == ["api.ts", "capture.ts", "chat/state.tsx", "dash/api.ts"]
 
 
 def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
