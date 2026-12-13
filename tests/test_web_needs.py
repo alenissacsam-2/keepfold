@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from a11y_harness import check_a11y  # noqa: F401  (the accessibility tests are still to write)
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_app_js import HOSTILE, _review_view, _tonight
+from web_data import HOSTILE, _review_view, _tonight
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,

@@ -477,7 +477,7 @@ def test_the_shared_parts_document_their_props_at_the_top_of_their_files():
 def test_the_new_words_are_not_old_words():
     """test_app_js.py's :3624 for the new sources: no old product word (vault, lobe, claim...) reaches the learner. The one new line,
     "Choose a model first.", is the reason the disabled buttons name; it is on the allow list on purpose."""
-    from test_app_js import OLD_PLACES, OLD_WORDS
+    from web_data import OLD_PLACES, OLD_WORDS
 
     allow = {"Choose a model first."}
     texts = []

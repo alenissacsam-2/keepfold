@@ -1831,7 +1831,7 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path
     """NUI parts 1 and 2 in a real browser: the app page's From your chats card, This week and
     the Night shift board draw hostile proposal text and a hostile hub title as text (no img,
     no link) in both themes."""
-    from test_app_js import _review_view, _tonight
+    from web_data import _review_view, _tonight
 
     from keepfold.app import server
     night = [{"pid": "p1", "type": "decision", "day": "2026-12-05", "before": None,
