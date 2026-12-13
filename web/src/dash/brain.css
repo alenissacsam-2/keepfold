@@ -161,7 +161,7 @@
 /* Look: a popover under its button */
 .look-pos { z-index: 30; }
 .look {
-  box-sizing: border-box; width: min(360px, calc(100vw - 16px)); max-height: min(70vh, 640px); overflow: auto; padding: 12px 16px 16px;
+  box-sizing: border-box; width: min(360px, calc(100vw - 48px)); max-height: min(70vh, 640px); overflow: auto; padding: 12px 16px 16px;
   color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
 }
 .look-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 500; }

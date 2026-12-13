@@ -43,7 +43,9 @@ const cache = new WeakMap<Home, Model>();
 export function modelOf(h: Home): Model {
   let m = cache.get(h);
   if (m) return m;
-  const blob = h.brain && h.brain.nodes && Array.isArray(h.brain.nodes.ids) ? (h.brain as Brain3) : null;
+  const b = h.brain;
+  // a blob the engine can draw: the ids, the positions and the lobes (an old one has none of them)
+  const blob = b && b.nodes && Array.isArray(b.nodes.ids) && typeof b.nodes.xyz === 'string' && Array.isArray(b.lobes) ? (b as Brain3) : null;
   m = {
     home: h, day: h.day || String(h.as_of ?? '').slice(0, 10), blob,
     pages: new Map((h.pages ?? []).map((p) => [p.id, p])),

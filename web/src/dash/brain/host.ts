@@ -379,8 +379,11 @@ export function choose(id: string) {
   if (p) say(`Selected ${p.title}, ${p.kind}.`);
 }
 export function chooseSite(id: string) {
-  const n = brain?.node(id);
-  if (n && brain.explore(id)) { /* onSelect sets the pick */ }
+  const n = brain?.node(id), info = n && brain.explore(id); // the engine returns what it lit; the page draws the inspector
+  if (n && info) {
+    bs.set({ pick: { id, site: true, info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
+    say(`Selected ${n.title}, ${siteWords(n).join(', ')}.`);
+  }
 }
 /** The 2D map frames a topic (the outline's click) when this counts up. */
 export const mapFrame = createStore({ lobe: null as string | null, n: 0 });
@@ -401,6 +404,7 @@ export async function showInBrain(id: string) {
     resetFilters();
     brain.flyTo(id);
   }
+  choose(id); // the same flight, lighting its neighbourhood, and the inspector
 }
 export function setView(v: View) {
   const next = v === '3d' && bs.get().failed ? '2d' : v;

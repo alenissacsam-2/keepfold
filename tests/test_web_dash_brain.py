@@ -407,9 +407,9 @@ def test_the_rail_finds_filters_kinds_and_states_and_websites_are_never_filtered
         E("clear", A(" setv('#bq', ''); await sleep(400); return document.querySelector('#bq-note').textContent;")),
         # the kind chips narrow the brain, a website never goes; "only weak" is the weak states
         E("n0", f"{CTL}.lobes && [...document.querySelectorAll('#bkinds button')].length"),
-        E("before", "(() => { const c = " + CTL + "; return window.__concept = " + json.dumps([p["id"] for p in pg]) + ".filter((id) => c.shows(id)).length; })()"),
+        E("site0", "" + CTL + ".drawn('site:odd.example').a"), E("before", "(() => { const c = " + CTL + "; return window.__concept = " + json.dumps([p["id"] for p in pg]) + ".filter((id) => c.shows(id)).length; })()"),
         B("Concepts", "#bkinds"), wait(300),
-        E("no_concepts", "[document.querySelector('#bkinds button').getAttribute('aria-pressed'), " + json.dumps([p["id"] for p in pg]) + ".filter((id) => " + CTL + ".shows(id)).length, " + CTL + ".shows('site:odd.example')]"),
+        E("no_concepts", "[document.querySelector('#bkinds button').getAttribute('aria-pressed'), " + json.dumps([p["id"] for p in pg]) + ".filter((id) => " + CTL + ".shows(id)).length, " + CTL + ".drawn('site:odd.example').a]"),
         B("Concepts", "#bkinds"), wait(200),
         E("weak", "(() => { for (const n of ['Solid', 'Unverified', 'Not started']) [...document.querySelectorAll('#bstates button')].find((b) => b.textContent.trim() === n).click(); return 1; })()"), wait(300),
         E("weak_set", "[...document.querySelectorAll('#bstates button')].map((b) => b.getAttribute('aria-pressed')).join()"),
@@ -418,7 +418,7 @@ def test_the_rail_finds_filters_kinds_and_states_and_websites_are_never_filtered
     assert v["rail"][:3] == ["ASIDE", "true", "Find in the brain"] and v["rail"][3] == ["Concepts", "Notes", "Projects", "Decisions", "Chats", "YouTube", "People", "Other"]
     assert [x.split()[0] if x != "Needs refresh" else x for x in v["rail"][4]] == ["Solid", "Learning", "Needs refresh", "Unverified", "Not"] and v["all"] is True
     assert v["early"] == "" and v["note"].endswith("lit") and v["note"] == v["live"] and v["none"] == "No pages match." and v["clear"] == ""
-    assert v["no_concepts"][0] == "false" and v["no_concepts"][1] == 0 and v["no_concepts"][2] is True and v["before"] > 0
+    assert v["no_concepts"][0] == "false" and v["no_concepts"][1] == 0 and v["no_concepts"][2] == v["site0"] > 0 and v["before"] > 0
     assert v["weak_set"] == "false,true,true,false,false"
     clean(out)
 
@@ -644,7 +644,7 @@ def test_the_inspector_shows_a_page_as_text_asks_without_sending_and_esc_closes_
         READY, U("b", BRAIN), tab("brain"), wait(1200),
         {"op": "eval", "js": "document.querySelector('#bq').focus(); 1"},
         E("find", A(f"setv('#bq', {json.dumps('limits')}); await sleep(400); return 1;")),
-        E("pick", A(f"document.querySelector('#tab-brain').focus(); const c = {CTL}; c.flyTo({json.dumps(p0['id'])}); await until(() => document.querySelector('#inspector')); await sleep(300); return 1;")),
+        E("pick", A(f"document.dispatchEvent(new CustomEvent('kf:brain-show', {{ detail: {json.dumps(p0['id'])} }})); await until(() => document.querySelector('#inspector')); await sleep(300); return 1;")),
         E("insp", "(() => { const p = document.querySelector('#inspector'); return { head: p.querySelector('h2').textContent, tags: [...new Set([...p.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()))], buttons: [...p.querySelectorAll('button')].map((b) => b.textContent.trim() || b.getAttribute('aria-label')), dts: [...p.querySelectorAll('dt')].map((d) => d.textContent), h3: [...p.querySelectorAll('h3')].map((h) => h.textContent), linked: p.querySelectorAll('.insp-list button').length, meta: p.querySelector('.insp-meta').textContent, sw: !!p.querySelector('.insp-meta .ti-sw'), svg: p.querySelectorAll('.insp-meta .state svg').length, region: p.getAttribute('aria-labelledby'), live: document.getElementById('brain-live').textContent }; })()"),
         E("lives", LIVE_TXT),
         # Ask about it: the quick chat gets the question as its text and focus, and nothing is sent
@@ -674,8 +674,9 @@ MAP_PROBE = r"""(async () => {
   const ev = (type, x, y) => wrap.dispatchEvent(new PointerEvent(type, { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
   // hover finds a page by a scan, then a click picks it
   let hit = null;
-  for (let y = 20; y < r.height - 20 && !hit; y += 7) for (let x = 20; x < r.width - 20 && !hit; x += 7) {
+  for (let y = 20; y < r.height - 20 && !hit; y += 9) for (let x = 20; x < r.width - 20 && !hit; x += 9) {
     wrap.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 2, isPrimary: true }));
+    await sleep(3);  // React draws the hover card a moment after the event
     if (document.querySelector('.brain-tip')) hit = [x, y];
   }
   await sleep(50);
@@ -726,8 +727,8 @@ def test_the_2d_map_draws_the_brain_from_above_with_names_zoom_pan_hover_and_pic
 @pytest.mark.xdist_group("browser")
 def test_an_empty_vault_says_how_to_fill_the_map_and_the_list(tmp_path, url, demo):
     data = {k: v for k, v in demo.items() if k not in ("brain",)}
-    data.update(pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": []}}, signals={})
-    out = run(tmp_path, url, [READY, wait(600), tab("brain"), wait(600), E("map", "document.querySelector('#view-brain').textContent.includes('No topics or pages on the map yet. Run /keepfold learn in Claude to start one.')"),
+    data.update(pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": [], "xyz": "", "lobe": "", "weight": ""}, "lobes": []}, signals={})
+    out = run(tmp_path, url, [READY, wait(600), tab("brain"), wait(600), {"op": "eval", "js": "document.querySelector('[data-view=\"2d\"]').click(); 1"}, wait(400), E("map", "document.querySelector('#view-brain').textContent.includes('No topics or pages on the map yet. Run /keepfold learn in Claude to start one.')"),
                               click("[data-view='list']"), wait(300), E("list", "document.querySelector('.brain-list .hempty').textContent"), E("rows", "document.querySelectorAll('.brain-list tbody tr').length"),
                               E("outline", "document.querySelector('#view-brain .outline-box .hempty').textContent")], init=app(data))
     v = out["by"]
@@ -742,7 +743,7 @@ def test_an_empty_vault_says_how_to_fill_the_map_and_the_list(tmp_path, url, dem
 def test_the_list_sorts_with_aria_sort_shows_200_more_and_a_row_flies_to_its_page(tmp_path, url, demo):
     data = json.loads(json.dumps(demo))
     p0 = data["pages"][0]
-    data["pages"] += [{**p0, "id": f"extra/{i:03d}", "title": f"Extra page {i:03d}", "links": [], "path": f"extra/{i:03d}.md"} for i in range(412)]
+    data["pages"] += [{**p0, "id": f"extra/{i:03d}", "kind": "note", "title": f"Extra page {i:03d}", "links": [], "path": f"extra/{i:03d}.md"} for i in range(412)]
     n = len(data["pages"])
     out = run(tmp_path, url, [
         READY, U("b", BRAIN), tab("brain"), wait(1000), click("[data-view='list']"), U("t", "!!document.querySelector('.brain-list tbody tr')"), wait(300),
@@ -834,12 +835,12 @@ def test_vermilion_is_on_the_growth_plates_only_and_a_topic_is_one_colour_on_hom
 
 ENGINE_PROBE = r"""(async () => {
   SLEEPS
-  const eng = window.KeepfoldBrain, brain = BLOB, pages = PAGES, out = {};
+  const eng = window.KeepfoldBrain, brain = @@BLOB@@, pages = @@PAGES@@, out = {};
   const mk = (colors) => {
     const d = document.createElement('div');
     d.style.width = '400px'; d.style.height = '300px'; d.style.position = 'fixed'; d.style.left = '-2000px';
     document.body.append(d);
-    const c = eng.mount(d, { brain, pages, today: DAY, colors });
+    const c = eng.mount(d, { brain, pages, today: @@DAY@@, colors });
     return { c, d, rects: () => [...d.querySelectorAll('svg rect')].map((r) => [r.getAttribute('fill'), r.getAttribute('stroke')]), circles: () => [...d.querySelectorAll('svg circle')].map((r) => r.getAttribute('stroke')) };
   };
   const plain = mk(undefined), named = mk({ stage: '#1c1a18', grow: '#e2492b' }), node = mk({ node: '#f6f2ea' }), both = mk({ stage: '#1c1a18' });
@@ -858,7 +859,7 @@ ENGINE_PROBE = r"""(async () => {
 @pytest.mark.xdist_group("browser")
 def test_the_engine_honours_stage_and_grow_and_is_unchanged_without_them(tmp_path, url, demo):
     pages = [{"id": p["id"], "title": p["title"], "kind": p["kind"], "cluster": p["cluster"], "links": p["links"], "group": "other", "state": None, "private": False} for p in demo["pages"]]
-    probe = ENGINE_PROBE.replace("BLOB", json.dumps(demo["brain"])).replace("PAGES", json.dumps(pages)).replace("DAY", json.dumps(demo["day"]))
+    probe = ENGINE_PROBE.replace("@@BLOB@@", json.dumps(demo["brain"])).replace("@@PAGES@@", json.dumps(pages)).replace("@@DAY@@", json.dumps(demo["day"]))
     out = run(tmp_path, url, [READY, U("b", BRAIN), E("probe", probe)], init=app(demo))
     p = out["by"]["probe"]
     assert p["plain"]["fills"] == ["#050505"] and p["plain"]["strokes"] == [None]  # no stage and no grow: the engine's own colours, no ring
@@ -923,6 +924,19 @@ def test_play_is_not_offered_under_reduced_motion(tmp_path, url, demo):
     assert out["by"]["btns"] == ["1 year", "All"]
 
 
+# ---- guardrail 3: the render loop is the engine's; React draws nothing while the brain moves ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_brain_moves_without_react_drawing_anything_outside_the_host(tmp_path, url, demo):
+    out = run(tmp_path, url, [
+        READY, U("b", BRAIN), tab("brain"), wait(1200), B("Spin"), U("spin", f"{CTL}.spin === true"), wait(300),
+        E("watch", A(f"const root = document.querySelector('#view-brain'), host = document.querySelector('.brain-host'); const out = []; const mo = new MutationObserver((rs) => {{ for (const r of rs) if (!host.contains(r.target)) out.push([r.type, r.target.nodeName, r.attributeName]); }}); mo.observe(root, {{ childList: true, subtree: true, attributes: true, characterData: true }}); const cam0 = JSON.stringify({CTL}.camera); await sleep(2500); mo.disconnect(); return [out, JSON.stringify({CTL}.camera) !== cam0, {CTL}.renderer];")),
+    ], init=app(demo))
+    changes, moved, _ = out["by"]["watch"]
+    assert moved and changes == [], changes  # the camera turned for 2.5 s and nothing outside the engine's box changed
+
+
 # ---- 16. the keyboard: Tab reaches every control with a focus ring; digits stay out of the brain (test_dashboard_js.py :587) ----
 
 @pytest.mark.slow
@@ -932,14 +946,16 @@ def test_tab_reaches_every_brain_control_with_a_focus_ring_and_digits_stay_in_th
     steps = [READY, U("b", BRAIN), tab("brain"), wait(1200), {"op": "eval", "js": "document.querySelector('#h-brain').focus(); 1"}]
     for i in range(34):
         steps += [key("Tab", "Tab", 9), E(f"w{i}", walk)]
-    steps += [focus_box(), key("2", "Digit2", 50), E("digit_brain", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
+    steps += [{"op": "eval", "js": "[...document.querySelectorAll('#brain-tools button')].find((b) => b.textContent.trim() === '3D brain').focus(); 1"}, *[key("ArrowRight", "ArrowRight", 39) for _ in range(4)], E("roving", "document.activeElement.textContent.trim()"),
+              focus_box(), key("2", "Digit2", 50), E("digit_brain", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
               {"op": "eval", "js": "document.querySelector('#outline li').focus(); 1"}, key("2", "Digit2", 50), E("digit_outline", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
               click("[data-view='2d']"), wait(300), {"op": "eval", "js": "document.querySelector('.brain-map').focus(); 1"}, key("2", "Digit2", 50), E("digit_map", "document.querySelector('[role=tab][aria-selected=true]').textContent")]
     out = run(tmp_path, url, steps, init=app(demo))
     seen = [out["by"][f"w{i}"] for i in range(34)]
     names = [s[1] for s in seen]
-    assert "3D brain" in names and "Mastery" in names and "Look" in names and "Filters" in names and any(s[1] == "" or "Find" in s[1] or s[0] == "INPUT" for s in seen)
-    assert [s for s in seen if not s[2] or not s[3]] == []  # a focus ring on every stop
+    assert "3D brain" in names and "Spread topics" in names and "Legend" in names and "Filters" in names and any(s[1] == "" or "Find" in s[1] or s[0] == "INPUT" for s in seen)
+    assert [s for s in seen if s[0] != "BODY" and (not s[2] or not s[3])] == []  # a focus ring on every stop (the end of the page is the browser's)
+    assert out["by"]["roving"] == "Mastery"  # the toolbar is one Tab stop; arrows move inside it
     assert out["by"]["digit_brain"] == out["by"]["digit_outline"] == out["by"]["digit_map"] == "Brain"
     clean(out)
 

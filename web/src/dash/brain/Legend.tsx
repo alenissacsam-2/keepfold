@@ -57,7 +57,7 @@ export default function Legend() {
         <ChevronRight className="lg-chev" size={14} strokeWidth={1.75} aria-hidden="true" />Legend
       </button>
       <div id="legend" hidden={!open}>
-        {b.legend && three && <p className="honest">{b.legend}</p>}
+        {b.legend && three && <p className="honest">{b.legend.charAt(0).toUpperCase() + b.legend.slice(1)}</p>}
         {three && mode === 'mastery' ? (
           <>
             <ul className="lg-states">
