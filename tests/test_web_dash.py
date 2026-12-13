@@ -290,7 +290,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         E("focus", "document.activeElement.className"), E("role", "[document.querySelector('.palette').getAttribute('role'), document.querySelector('.palette').getAttribute('aria-modal')]"),
         E("input", "(() => { const i = document.querySelector('.pal-input'); return [i.getAttribute('role'), !!i.getAttribute('aria-controls'), i.getAttribute('aria-label')]; })()"),
         # an empty query shows the sections only, each with its digit key as text
-        E("empty_heads", HEADINGS), E("empty_items", ITEMS), E("no_anim", "document.getAnimations().filter((a) => !a.effect.target.closest('.drail')).length"),
+        E("empty_heads", HEADINGS), E("empty_items", ITEMS), E("no_anim", "document.getAnimations().filter((a) => !a.effect.target.closest('.drail') && (!a.timeline || a.timeline.constructor === DocumentTimeline)).length"),
         key("Tab", "Tab", 9), E("tab1", "document.activeElement.className"),
         {"op": "key", "key": "Tab", "code": "Tab", "vk": 9, "mod": 8}, E("tab2", "document.activeElement.className"),  # Shift+Tab
         # arrows clamp: no wrap at either end

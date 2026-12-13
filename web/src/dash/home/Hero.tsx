@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import Mascot from '../../Mascot';
+import Logo from '../../Logo';
 import { greeting } from '../Header';
 
 // The one signature: the Home hero's mascot travels into the top bar's logo slot as the page scrolls (scroll.css, over the first 160 px).
@@ -32,7 +32,7 @@ export default function Hero({ name, day }: { name: string; day: string }) {
   }, []);
   return (
     <div className="home-hero">
-      <div className="hero-m" ref={box} aria-hidden="true"><Mascot state="wake" size={96} /></div>
+      <div className="hero-m" ref={box} aria-hidden="true"><Logo size={96} /></div>
       <div className="hero-t">
         <p className="hero-g">{greeting(name)}</p>
         {longDay(day) && <p className="hero-d tabular">{longDay(day)}</p>}
