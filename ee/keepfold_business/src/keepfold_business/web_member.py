@@ -31,7 +31,6 @@ from starlette.responses import (
 )
 from starlette.routing import Route
 
-import keepfold
 from keepfold import receipts, seams
 from keepfold.render import plain as render_plain
 from keepfold.vault import Vault, VaultError
@@ -40,7 +39,7 @@ from keepfold_business.policy import Caller, Denied
 from keepfold_business.store import Store
 
 TEAM = web_auth.ASSETS / "team"
-APP_CSS = Path(keepfold.__file__).parent / "assets" / "app" / "app.css"
+APP_CSS = web_auth.ASSETS / "app.css"  # was the core app's; the Business pages keep their own copy
 SIGN_IN = ('<!doctype html><meta charset="utf-8"><title>Keepfold</title>'
            '<meta http-equiv="refresh" content="0;url=/login"><p><a href="/login">Sign in</a></p>')
 MESSAGES = {400: "Check what you entered and try again.", 403: "Forbidden.", 404: "Not found.",

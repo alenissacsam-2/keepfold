@@ -1,4 +1,4 @@
-/* The team pages: only what the core app's stylesheet (app.css, "Night Platform") lacks. It is read
+/* The team pages: only what the core app's stylesheet (app.css, "Night Platform", now this package's own) lacks. It is read
    after app.css, uses its tokens and adds no colour; danger reuses --refresh. */
 
 /* the sign-in page (login.html): a bare <main> under <body>, styled like the app's fields */
