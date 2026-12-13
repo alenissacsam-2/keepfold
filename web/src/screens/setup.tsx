@@ -19,7 +19,7 @@ import { loadSection } from '../lifecycle';
 import { route } from '../route';
 import { useStore } from '../store';
 import { ClaudeSteps, Field, Filled, LARGER, NavLink, RESTART_DESKTOP, RSTATE, RUNNER, TextInput, cap, gb, planThenApply, shape } from '../setup/common';
-import { heard, same, useCalls } from '../setup/calls';
+import { heard, heardWhen, isToday, same, useCalls } from '../setup/calls';
 import { HistoryBody } from '../setup/history';
 import { reload, setOpened, skip, ui, vaultJob } from '../setup/state';
 import { openWelcome } from '../setup/welcome';
@@ -286,7 +286,7 @@ function FirstCall({ d, on }: { d: D; on: D[] }) {
           <p>Connect one AI app, then ask it something, and its first call lands here live. <Button variant="quiet" onClick={go}>Go to Connect AI apps</Button></p>
         ) : last ? (
           <>
-            <NewTodayDot on="paper">{heard(last)}</NewTodayDot>
+            {isToday(last.ts) ? <NewTodayDot on="paper">{heard(last)}</NewTodayDot> : <p className="fc-line"><Filled />{heardWhen(last)}</p>}
             <NavLink to="xray" variant="quiet">{`Show what ${last.client} got`}</NavLink>
           </>
         ) : (

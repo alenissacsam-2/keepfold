@@ -533,10 +533,10 @@ def test_llm_not_available_is_one_board_with_todays_sentence_and_nothing_else(tm
 @pytest.mark.xdist_group("browser")
 def test_llm_shows_the_runner_the_model_and_the_download_boards_with_todays_words(tmp_path, url):
     p = llm_payload(model="qwen3.5:4b", loaded=["qwen/qwen3.5-2b"], server_port=1234, lms="C:\\Users\\x\\.lmstudio\\bin\\lms.exe", enabled=True)
-    out = llm_page(tmp_path, url, p, [ev(BOARDS), ev(SROWS % "#llm-runner"), ev("document.querySelector('#llm-model').textContent"), ev(SROWS % "#llm-model-board")])
+    out = llm_page(tmp_path, url, p, [ev(BOARDS), ev(SROWS % "#llm-runner"), ev("document.querySelector('#llm-model .lm-on .lm-name').textContent"), ev(SROWS % "#llm-model-board")])
     clean(out)
     boards, runner, trigger, model = out["v"]
-    assert [b[0] for b in boards] == ["Runner", "Model", "Download an Ollama model"] and boards[1][1] == "chosen: qwen3.5:4b"
+    assert [b[0] for b in boards] == ["Model settings", "Runner", "Download an Ollama model"] and boards[0][1] == "chosen: qwen3.5:4b"
     assert [(r["label"], r["state"], r["value"]) for r in runner] == [("Ollama", "Ready", "2 models"), ("LM Studio", "Ready", "found"), ("LM Studio server", "Ready", "on, port 1234"), ("Loaded now", "Ready", "qwen/qwen3.5-2b")]
     assert runner[1]["detail"] == "C:\\Users\\x\\.lmstudio\\bin\\lms.exe" and runner[1]["buttons"] == []
     assert trigger == "qwen3.5:4b"
@@ -559,24 +559,22 @@ def test_llm_runner_off_states_and_the_get_lm_studio_link_that_says_it_opens_a_w
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_llm_picker_groups_models_by_runner_and_nothing_chosen_disables_the_buttons_with_a_reason(tmp_path, url):
+def test_llm_models_are_radio_cards_grouped_by_runner_and_nothing_chosen_disables_the_buttons_with_a_reason(tmp_path, url):
     p = llm_payload(model=None, background_model=None)
-    btns = "[...document.querySelectorAll('#llm-model-board .srow:has(#llm-model) .srow-acts .btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
+    btns = "[...document.querySelectorAll('#llm-model-board .srow:has(#llm-need) .srow-acts .btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
+    chosen = "[...document.querySelectorAll('#llm-model .lm-on .lm-acts .btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
     need = "[(document.querySelector('#llm-need') || {}).textContent, (document.querySelector('#llm-need') || {}).id]"
     out = llm_page(tmp_path, url, p, [
-        ev(btns), ev(need), ev("document.querySelector('#llm-model').textContent"), ev("document.querySelector('#llm-model').getAttribute('aria-label')"),
-        click("#llm-model"), until("!!document.querySelector('.select-item')"), wait(250),
-        ev("[...document.querySelectorAll('.select-popup [role=group]')].map((g) => [document.getElementById(g.getAttribute('aria-labelledby')).textContent, [...g.querySelectorAll('[role=option]')].map((o) => o.textContent)])"),
-        ev("[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"),
-        click(".select-item[data-opt='1']"), wait(300), ev(btns), ev(need), ev("document.querySelector('#llm-model').textContent"),
+        ev(btns), ev(need), ev("document.querySelector('#llm-model').getAttribute('aria-label')"), ev("document.querySelectorAll('#llm-model .lm-on').length"),
+        ev("[...document.querySelectorAll('#llm-model [role=radio]')].map((r) => [r.querySelector('.lm-name').textContent, r.closest('.lm-card').dataset.runner, r.getAttribute('aria-checked')])"),
+        click("#llm-model [data-opt='1']"), wait(300), ev(btns), ev(chosen), ev(need), ev("document.querySelector('#llm-model .lm-on .lm-name').textContent"),
     ])
     clean(out)
     v = out["v"]
     assert v[0] == [["Save choice", True, "llm-need"], ["Load", True, "llm-need"], ["Test", True, "llm-need"]]  # disabled as today, the reason tied to each
-    assert v[1] == ["Choose a model first.", "llm-need"] and v[2] == "Choose a model" and v[3] == "Model"
-    assert v[5] == [["Ollama", ["qwen3.5:4b", "qwen3.5:2b"]], ["LM Studio", ["Qwen 3.5 2B, 2B, 2.0 GB"]]]  # one group per runner, named; the model line has no middle dot
-    assert v[6][0] == "Choose a model" and len(v[6]) == 4
-    assert v[7] == [["Save choice", False, None], ["Load", True, None], ["Test", False, None]] and v[8] == [None, None] and v[9] == "qwen3.5:2b"  # Ollama model: Load stays off
+    assert v[1] == ["Choose a model first.", "llm-need"] and v[2] == "Model" and v[3] == 0
+    assert v[4] == [["qwen3.5:4b", "ollama", "false"], ["qwen3.5:2b", "ollama", "false"], ["qwen/qwen3.5-2b", "lmstudio", "false"]]  # one card per installed model, the runner on each
+    assert v[5] == [] and v[6] == [["Save choice", False, None], ["Load", True, None], ["Test", False, None]] and v[7] == [None, None] and v[8] == "qwen3.5:2b"  # Ollama model: Load stays off; the buttons moved onto the chosen card
 
 
 @pytest.mark.slow
@@ -586,12 +584,12 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
     p = llm_payload(model="qwen/qwen3.5-2b", runner="lmstudio", enabled=False)
     out = llm_page(tmp_path, url, p, [
         ev("window.__stub['/api/job'] = {job: null}; 0"),
-        click("#llm-model-board .btn-primary"), wait(60), click("#llm-model-board .btn-primary"), ev("document.querySelector('#llm-model-board .btn-primary').getAttribute('aria-busy')"),
+        click("#llm-model .lm-on .btn-primary"), wait(60), click("#llm-model .lm-on .btn-primary"), ev("document.querySelector('#llm-model .lm-on .btn-primary').getAttribute('aria-busy')"),
         ev("window.__posts.length"), ev("window.__hold = false; window.__resolve(); 0"),  # the answer is held until both clicks are in
-        wait(600), ev("[window.__posts, document.querySelector('#llm-model-board .btn-primary').getAttribute('aria-busy'), document.querySelector('#llm-model-board .btn-primary').disabled, " + TOASTS + "]"),
+        wait(600), ev("[window.__posts, document.querySelector('#llm-model .lm-on .btn-primary').getAttribute('aria-busy'), document.querySelector('#llm-model .lm-on .btn-primary').disabled, " + TOASTS + "]"),
         ev("window.__posts.length = 0; 0"),
-        ev("[...document.querySelectorAll('#llm-model-board .srow-acts button')].find((b) => b.textContent === 'Load').click(); 0"), wait(400),
-        ev("[...document.querySelectorAll('#llm-model-board .srow-acts button')].find((b) => b.textContent === 'Test').click(); 0"), wait(400),
+        ev("[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Load').click(); 0"), wait(400),
+        ev("[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Test').click(); 0"), wait(400),
         click("#llm-on [role=checkbox]"), until("window.__posts.length >= 3"), wait(800), ev("[window.__posts, " + TOASTS + "]"),
         ev("window.__posts.length = 0; 0"),
         click("[aria-label='Save: Model for background work']"), wait(400), ev("[window.__posts, " + TOASTS + "]"),
@@ -611,7 +609,7 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
 def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url):
     boom = {"status": 400, "json": {"error": "boom /api/llm"}}
     out = llm_page(tmp_path, url, llm_payload(model="qwen3.5:4b"), [
-        click("#llm-model-board .btn-primary"), wait(400), ev(TOASTS), ev("!!document.querySelector('.toast-torn')"),
+        click("#llm-model .lm-on .btn-primary"), wait(400), ev(TOASTS), ev("!!document.querySelector('.toast-torn')"),
         click("#llm-on [role=checkbox]"), wait(400), ev("[" + TOASTS + ", document.querySelector('#llm-on [role=checkbox]').getAttribute('aria-checked'), !!document.querySelector('#llm-on .saved')]"),
     ], stub("/api/llm/settings", boom))
     clean(out)
@@ -637,7 +635,7 @@ def test_llm_error_note_is_a_row_with_the_torn_edge_and_model_names_are_text_onl
     p = llm_payload(error="a cloud model is set", ollama=[evil, "qwen3.5:2b"], loaded=[evil], model=evil)
     out = llm_page(tmp_path, url, p, [
         ev(SROWS % "#llm-model-board"), ev("!!document.querySelector('#llm-model-board .srow .torn')"), ev("document.querySelectorAll('#s-llm img').length"),
-        ev("document.querySelector('#llm-model').textContent"), ev("document.querySelector('#llm-runner').textContent.includes('" + evil + "')"),
+        ev("document.querySelector('#llm-model .lm-on .lm-name').textContent"), ev("document.querySelector('#llm-runner').textContent.includes('" + evil + "')"),
     ])
     clean(out)
     assert out["v"][0][0]["label"] == "Not used: a cloud model is set" and out["v"][1] is True
@@ -646,11 +644,11 @@ def test_llm_error_note_is_a_row_with_the_torn_edge_and_model_names_are_text_onl
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_llm_no_models_yet_says_so_and_the_picker_says_no_models_yet(tmp_path, url):
+def test_llm_no_models_yet_says_so_and_draws_no_card(tmp_path, url):
     out = llm_page(tmp_path, url, llm_payload(ollama=[], models=[], model=None), [
-        ev("document.querySelector('#llm-model-board .srow-label').textContent"), ev("document.querySelector('#llm-model').textContent")])
+        ev("document.querySelector('#llm-model-board .srow-label').textContent"), ev("document.querySelectorAll('#llm-model, .lm-card').length")])
     clean(out)
-    assert out["v"] == ["No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.", "No models yet"]
+    assert out["v"] == ["No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.", 0]
 
 
 @pytest.mark.slow
@@ -725,7 +723,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
     steps = [{"op": "eval", "js": AXE.read_text(encoding="utf-8"), "skip": True}]
     sized = "(o) => ({name: 'qwen3.5:9b', bytes: 6e9, size: 'about 6 GB', source: 'ollama.com'})"
     setname = "(() => { const i = document.querySelector('#llm-pull'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'qwen3.5:9b'); i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()"
-    steps += axe_both([click("#llm-model"), until("!!document.querySelector('.select-item')"), wait(300)], [key("Escape", "Escape", 27), wait(300)])
+    steps += axe_both([click("#llm-model .lm-card:nth-child(2) [role=radio]"), wait(300)], [click("#llm-model .lm-card:nth-child(1) [role=radio]"), wait(300)])
     steps += axe_both([click(".more-trigger"), wait(400)])
     steps += axe_both([{"op": "eval", "js": setname}, click("#llm-pull-row .srow-acts button"), until("!!document.querySelector('.dialog')"), wait(400)], [key("Escape", "Escape", 27), wait(400)])
     steps += axe_both([click("#llm-on [role=checkbox]"), until("!!document.querySelector('.saved')")])
@@ -742,9 +740,9 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
     none = ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)")
     sized = "(o) => ({name: 'qwen3.5:9b', bytes: 6e9, size: 'about 6 GB', source: 'ollama.com'})"
     out = llm_page(tmp_path, url, llm_payload(), [
-        click("#llm-model"), until("!!document.querySelector('.select-item')"), wait(400), none, key("Escape", "Escape", 27), wait(400), none,
+        click("#llm-model .lm-card:nth-child(2) [role=radio]"), wait(400), none, click("#llm-model .lm-card:nth-child(1) [role=radio]"), wait(400), none,
         click(".more-trigger"), wait(500), none, click(".more-trigger"), wait(500), none,
-        click("#llm-model-board .btn-primary"), wait(500), none, click("#llm-on [role=checkbox]"), wait(500), none,
+        click("#llm-model .lm-on .btn-primary"), wait(500), none, click("#llm-on [role=checkbox]"), wait(500), none,
         click("#llm-download .btn-primary"), wait(300), click("#llm-pull-row .srow-acts button"), until("!!document.querySelector('.dialog')"), wait(500), none, key("Escape", "Escape", 27), wait(500), none,
     ], fnstub("/api/llm/size", sized), reduced=True)
     clean(out)

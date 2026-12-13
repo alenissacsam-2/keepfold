@@ -17,7 +17,7 @@ from test_web_browse import CHROME, COMET, HISTORY, view
 from test_web_browse import page as bpage
 from test_web_browse import setup as bsetup
 from test_web_connect import connect_payload, cpage, tgt
-from test_web_egress import LLM_STATES, clean
+from test_web_egress import clean
 from test_web_egress import page as epage
 from test_web_egress import setup as esetup
 from test_web_setup import base, setup_init, variant  # noqa: F401  (base is a fixture)
@@ -249,8 +249,11 @@ def test_screenshots_setup(tmp_path, url, base):
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_screenshots_llm(tmp_path, url):
-    init = esetup(None, stub("/api/llm", LLM_STATES["full"]), stub("/api/llm/settings", {}))
-    shoot("llm", lambda steps, dpr: clean(epage(tmp_path, url, init, steps, hash_="#llm", ready="!!document.querySelector('#llm-runner, #s-llm .board')", dpr=dpr)), tall=3000)
+    line = "pulling 6a0746a1ec1a:  47% ▕██████            ▏ 1.4 GB/3.0 GB  7.2 MB/s    3m50s"
+    job = {"name": "Downloading qwen3.5:4b", "section": "llm", "running": True, "cancellable": True, "line": line, "seconds": 20, "error": None, "result": None, "progress": None}
+    p = llm_payload(model="qwen3.5:2b", enabled=True, ollama=["qwen3.5:2b"], models=[], ollama_state="running")
+    init = esetup(None, stub("/api/llm", p), stub("/api/llm/settings", {}), stub("/api/job", {"job": job}))
+    shoot("llm", lambda steps, dpr: clean(epage(tmp_path, url, init, [until("!!document.querySelector('.lm-pull')", 8000), *steps], hash_="#llm", ready="!!document.querySelector('#llm-model')", dpr=dpr)), tall=3000)
 
 
 @SHOT
@@ -266,3 +269,137 @@ def test_debug_connect_overflow(tmp_path, url):
     steps = [{"op": "viewport", "w": int(os.environ.get("KEEPFOLD_W", 390)), "h": 844}, wait(500), *[ev(j) for j in os.environ["KEEPFOLD_EVAL"].split(";;")]]
     out = cpage(tmp_path, url, connect_payload(targets=APPS), [until("!document.querySelector('#connect-ledger .cn-sk')"), *steps], stub("/api/xray", LEDGER))
     print("RESULT", json.dumps(out["v"][1:], indent=1))
+
+
+# ---- the welcome guide as the mockup ----
+
+from test_web_egress import llm_payload  # noqa: E402
+from test_web_setup import NEXT, wg_page, wg_variant  # noqa: E402
+
+
+def apps3(v):
+    v = copy.deepcopy(v)
+    v["connect"] = [{"id": i, "label": n, "detected": True, "connected": False} for i, n in (("claude-desktop", "Claude Desktop"), ("cursor", "Cursor"), ("hermes", "Hermes"))]
+    return v
+
+
+GUIDE2 = """(() => { const q = (s) => document.querySelector(s); return {
+  card: q('#wg-body .wg-found h3').textContent, note: q('#wg-body .wg-found .board-note').textContent, rows: [...document.querySelectorAll('#wg-body .wg-found .srow-label')].map((l) => l.textContent),
+  details: [...document.querySelectorAll('#wg-body .wg-found .srow-detail')].map((l) => l.textContent), later: q('.wg-later').textContent, connect: q('#wg-connect').textContent,
+  inFoot: !!q('.dsheet-foot #wg-connect'), restart: (q('.wg-restart') || {}).textContent || null, title: q('#wg-title').textContent, mascotInTitle: !!q('#wg-title .mascot'),
+  titleSize: getComputedStyle(q('#wg-title')).fontSize, bar: q('#wg-bar').getAttribute('role'), skip: q('#wg-skip').textContent }; })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_follows_the_ticks(tmp_path, url, base):
+    p = apps3(wg_variant(base, vault=1))
+    out = wg_page(tmp_path, url, p, [NEXT, wait(500), ev(GUIDE2), click("#wg-cb-hermes [role=checkbox]"), wait(200), ev("document.querySelector('#wg-connect').textContent")], cfg={"width": 1100})
+    clean(out)
+    v = out["v"][-2]
+    assert v["card"] == "Found on this laptop" and v["note"] == "3 apps" and v["rows"] == ["Claude Desktop", "Cursor", "Hermes"]
+    assert v["details"] == ["Found on this computer; not connected."] * 3
+    assert v["later"] == "Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect."
+    assert v["connect"] == "Connect 3 apps" and v["inFoot"] is False and v["restart"] is None  # under the card on a wide screen
+    assert v["title"] == "Connect your AI apps" and v["mascotInTitle"] is True and v["titleSize"] == "34px" and v["bar"] == "progressbar" and v["skip"] == "Skip for now"
+    assert out["v"][-1] == "Connect 2 apps"  # the count is live
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_on_a_phone_the_restart_note_and_connect_are_pinned_in_the_foot(tmp_path, url, base):
+    p = apps3(wg_variant(base, vault=1))
+    out = wg_page(tmp_path, url, p, [NEXT, wait(500), ev(GUIDE2), click("#wg-cb-hermes [role=checkbox]"), wait(200), ev("[document.querySelector('#wg-connect').textContent, Math.round(document.querySelector('#wg-connect').getBoundingClientRect().width), Math.round(document.querySelector('.dsheet-foot').getBoundingClientRect().width)]")], cfg={"width": 375})
+    clean(out)
+    v = out["v"][-2]
+    assert v["inFoot"] is True and v["restart"] == "Each app restarts once so it can see Keepfold." and v["connect"] == "Connect 3 apps"
+    assert out["v"][-1][0] == "Connect 2 apps" and out["v"][-1][1] >= out["v"][-1][2] - 40  # full width
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-40), 1), ("2099-01-01T10:02:00Z", 0)])
+def test_the_guides_last_step_shows_the_call_landing_with_the_dot_only_when_it_was_today(tmp_path, url, base, ts, dot):
+    p = wg_variant(base, vault=1, connect=1)
+    out = wg_page(tmp_path, url, p, [NEXT, wait(400), NEXT, wait(400), NEXT, wait(400), until("!!document.querySelector('.wgp-ok')", 9000), ev("[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]")],
+                  hash_="#welcome", **{"/api/xray": xray(("X", [call(ts, 2)]))})
+    clean(out)
+    n, glyph, text = out["v"][-1]
+    assert n == dot and glyph == (0 if dot else 1) and text.startswith("X asked Keepfold about you at ") and text.endswith("and got 2 lines.")
+
+
+# ---- Setup's first call: ink unless it was today ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_an_older_first_call_is_drawn_in_ink_with_its_day(tmp_path, url, base):
+    out = spage(tmp_path, url, setup_init(two_apps(base, True), stub("/api/xray", xray(("Claude Desktop", [call(stamp(days=3), 5)])))), [until("!!document.querySelector('#first-call .fc-line')", 9000), ev("[document.querySelectorAll('#first-call .nt-dot').length, document.querySelector('#first-call .fc-line').textContent]")])
+    clean(out)
+    assert out["v"][-1][0] == 0 and out["v"][-1][1].startswith("Claude Desktop last asked Keepfold on ") and out["v"][-1][1].endswith("and got 5 lines.")
+
+
+# ---- Local model: the cards ----
+
+LLM_CARDS = """(() => { const g = document.querySelector('#llm-model'); return {
+  role: g.getAttribute('role'), name: g.getAttribute('aria-label'),
+  cards: [...g.querySelectorAll('.lm-card')].map((c) => ({ name: c.querySelector('.lm-name').textContent, size: (c.querySelector('.callno') || {}).textContent || null, checked: c.querySelector('[role=radio]').getAttribute('aria-checked'),
+    state: c.querySelector('.lm-state').textContent, acts: [...c.querySelectorAll('.lm-acts button')].map((b) => [b.textContent, b.disabled]) })),
+  foot: document.querySelector('#llm-foot').textContent, runnersOpen: document.querySelector('#llm-runners-trigger').getAttribute('aria-expanded'), downloadLast: [...document.querySelectorAll('#s-llm .board')].pop().id }; })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_each_installed_model_is_a_radio_card_with_its_size_state_and_the_chosen_ones_actions(tmp_path, url):
+    p = llm_payload(model="qwen3.5:4b", enabled=True, ollama=["qwen3.5:4b", "qwen3.5:2b"])
+    out = epage(tmp_path, url, esetup(None, stub("/api/llm", p), stub("/api/llm/settings", {}), stub("/api/llm/test", {"job": True})), [ev(LLM_CARDS), click("#llm-model .lm-card:nth-child(2) [role=radio]"), wait(300), ev(LLM_CARDS + ".cards.map((c) => [c.checked, c.acts.length])"), click("#llm-model .lm-card:nth-child(2) .btn-primary"), wait(400), ev("window.__posts")], hash_="#llm", ready="!!document.querySelector('#llm-model')")
+    clean(out)
+    v = out["v"]
+    assert v[0]["role"] == "radiogroup" and v[0]["name"] == "Model"
+    four, two, lms = v[0]["cards"]
+    assert four["name"] == "qwen3.5:4b" and four["size"] == "about 3 GB" and four["checked"] == "true" and four["state"] == "Downloaded in OllamaIn use" and [a[0] for a in four["acts"]] == ["Save choice", "Load", "Test"] and four["acts"][1][1] is True
+    assert two["size"] == "about 2 GB" and two["checked"] == "false" and two["acts"] == []
+    assert lms["name"] == "qwen/qwen3.5-2b" and lms["size"] == "about 2 GB" and lms["state"] == "Downloaded in LM Studio"
+    assert v[0]["foot"] == "Models run in Ollama, which is running." and v[0]["runnersOpen"] == "false" and v[0]["downloadLast"] == "llm-download"
+    assert v[1] == [["false", 0], ["true", 3], ["false", 0]]  # the actions move to the chosen card
+    assert v[2] == [["/api/llm/settings", {"model": "qwen3.5:2b", "runner": "ollama"}]]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_pull_in_progress_shows_in_its_card_as_a_bar_with_its_words_and_cancel(tmp_path, url):
+    line = "pulling 6a0746a1ec1a:  47% ▕██████            ▏ 1.4 GB/3.0 GB  7.2 MB/s    3m50s"
+    job = {"name": "Downloading qwen3.5:9b", "section": "llm", "running": True, "cancellable": True, "line": line, "seconds": 20, "error": None, "result": None, "progress": None}
+    out = epage(tmp_path, url, esetup(None, stub("/api/llm", llm_payload()), stub("/api/job", {"job": job})), [until("!!document.querySelector('.lm-pull')", 8000), ev("[document.querySelector('.lm-pull [role=progressbar]').getAttribute('aria-label'), document.querySelector('.lm-pull-t').textContent, document.querySelector('.lm-pull .btn').getAttribute('aria-label'), document.querySelector('.lm-pull').closest('.lm-card').querySelector('.lm-name').textContent, document.querySelector('.lm-pull [role=progressbar]').getAttribute('aria-valuenow')]")], hash_="#llm", ready="!!document.querySelector('#llm-model')")
+    clean(out)
+    assert out["v"][-1] == ["Downloading qwen3.5:9b", "1.4 of 3.0 GB, about 4 min leftCancel", "Cancel the download of qwen3.5:9b", "qwen3.5:9b", "47"]
+
+
+def guide_shots(tmp_path, url, p, shoot_steps, hash_="#setup", **routes):
+    """Walk the welcome guide to its last step, shooting the steps named: phone 390 at 3x (light, dark, tall) then desktop 1440 (light, dark)."""
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    for dpr, w, h in ((3, 390, 844), (1, 1440, 900)):
+        steps = [wait(1300)]
+        for st in range(1, 5):
+            if st > 1:
+                steps += [NEXT, wait(900)]
+            if st not in shoot_steps:
+                continue
+            for scheme in ("light", "dark"):
+                steps += [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": h}, wait(600), {"op": "shot", "path": str(SHOTS / f"guide{st}-{scheme}-{w}.png")}]
+            if w == 390:
+                steps += [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": "light"}]}, {"op": "viewport", "w": w, "h": 1700}, wait(600), {"op": "shot", "path": str(SHOTS / f"guide{st}-light-{w}-full.png")}, {"op": "viewport", "w": w, "h": h}]
+        clean(wg_page(tmp_path, url, p, steps, cfg={"dpr": dpr}, hash_=hash_, **routes))
+
+
+@SHOT
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screenshots_guide_steps_one_to_three(tmp_path, url, base):
+    guide_shots(tmp_path, url, apps3(wg_variant(base, vault=1)), {1, 2, 3})
+
+
+@SHOT
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screenshots_guide_last_step_with_the_call_landed(tmp_path, url, base):
+    guide_shots(tmp_path, url, wg_variant(base, vault=1, connect=1), {4}, hash_="#welcome", **{"/api/xray": xray(("X", [call(stamp(seconds=-40), 3)]))})

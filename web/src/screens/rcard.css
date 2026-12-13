@@ -30,3 +30,6 @@
   .board.rc .srow[data-has-state] { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "state head" ". value" ". detail" ". acts"; column-gap: 12px; row-gap: 2px; }
   .board.rc .srow[data-has-state] .srow-acts { margin-top: 6px; }
 }
+
+/* a card inside a sheet or under an h2 carries an h3: same look as the h2 */
+.board.rc .board-band h3 { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); text-wrap: balance; }

@@ -5,12 +5,13 @@ import type { ReactNode } from 'react';
 import IndexCard from '../IndexCard';
 import './rcard.css';
 
-export function RCard({ title, note, action, id, className, children }: { title: string; note?: ReactNode; action?: ReactNode; id?: string; className?: string; children?: ReactNode }) {
+export function RCard({ title, note, action, id, className, level = 2, children }: { level?: 2 | 3; title: string; note?: ReactNode; action?: ReactNode; id?: string; className?: string; children?: ReactNode }) {
+  const H = `h${level}` as 'h2';
   return (
     <IndexCard as="section" id={id} aria-labelledby={id ? `${id}-h` : undefined} className={`board rc${className ? ' ' + className : ''}`}
       head={(
         <div className="board-band">
-          <h2 id={id ? `${id}-h` : undefined}>{title}</h2>
+          <H id={id ? `${id}-h` : undefined}>{title}</H>
           {note != null && <span className="board-note">{note}</span>}
           {action}
         </div>

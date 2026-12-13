@@ -50,3 +50,7 @@ export const linesText = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
 export const dayMonth = (ts: string | number | Date) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 export const heard = (c: Call) => `${c.client} asked Keepfold at ${hm(c.ts)} and got ${linesText(c.lines)}.`;
 export const say = (c: Call) => announce(heard(c));
+
+export const isToday = (ts: string) => new Date(ts).toDateString() === new Date().toDateString();
+/** A call in one line: today's says the time, an older one the day. */
+export const heardWhen = (c: Call) => (isToday(c.ts) ? heard(c) : `${c.client} last asked Keepfold on ${dayMonth(c.ts)} and got ${linesText(c.lines)}.`);
