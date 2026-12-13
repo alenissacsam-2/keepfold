@@ -17,7 +17,7 @@ pytestmark = pytest.mark.usefixtures("home")
 HERE = Path(__file__).resolve().parent
 NOW = datetime(2026, 12, 11, 6, 0, tzinfo=UTC)
 NOON = datetime(2026, 10, 1, 12, 0, tzinfo=UTC).timestamp()  # the same local day in every zone
-HTML_SHA256 = "13be2ec6132b48dfec1c248c57953bcc3bb63f3589114f23631393e3b3e14281"
+HTML_SHA256 = "35a672d6077b97fbf04c939aaecf00e780d5d598b103a7d3f1cfa21489850bbb"
 
 
 def test_dashboard_html_unchanged(tmp_path):

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReduced } from '../../hooks';
 import { useStore } from '../../store';
 import { useLayer } from '../layers';
+import { route } from '../route';
 import { dash } from '../store';
 import { bs, growthMonths, setGrowth } from './host';
 import { modelOf } from './model';
@@ -15,6 +16,7 @@ const monthName = (k: string) => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7
 
 export default function Growth() {
   const { mode } = useStore(bs);
+  const onBrain = useStore(route).current === 'brain';
   const { home } = useStore(dash);
   const reduced = useReduced();
   const data = useMemo(() => (home ? growthMonths(modelOf(home)) : { months: [] as string[], counts: {} as Record<string, number> }), [home]);
@@ -27,8 +29,8 @@ export default function Growth() {
   const month = span[k] ?? null;
   const peak = Math.max(1, ...span.map((m) => data.counts[m] || 0));
   const stop = useCallback(() => { setPlaying(false); cancelAnimationFrame(raf.current); }, []);
-  useLayer(playing, stop);
-  useEffect(() => { if (mode !== 'growth' || reduced) stop(); }, [mode, reduced, stop]);
+  useLayer(playing && onBrain, stop);
+  useEffect(() => { if (mode !== 'growth' || reduced || !onBrain) stop(); }, [mode, reduced, onBrain, stop]);
   useEffect(() => stop, [stop]);
   const choose = (m: string | null) => { setAt(m); setGrowth(m); };
   const start = () => {

@@ -6,6 +6,7 @@ import Button from '../../Button';
 import { useStore } from '../../store';
 import { ApiError, dapi } from '../api';
 import { useLayer } from '../layers';
+import { route } from '../route';
 import { LIVE } from '../mode';
 import { kindWord } from '../search';
 import { dash } from '../store';
@@ -58,6 +59,7 @@ function SitePanel({ id, site, priv }: { id: string; site: string; priv: boolean
 
 export default function Inspector() {
   const { pick } = useStore(bs);
+  const onBrain = useStore(route).current === 'brain'; // the tab stays mounted while hidden: its Esc must not
   const { home, priv } = useStore(dash);
   const close = useCallback(() => {
     const b = bs.get();
@@ -68,7 +70,7 @@ export default function Inspector() {
     if (b.view === '3d' && stage && !stage.contains(document.activeElement) && c && c.selected != null) c.back();
     stage?.focus();
   }, []);
-  useLayer(!!pick, close);
+  useLayer(!!pick && onBrain, close);
   if (!pick || !home) return null;
   const m = modelOf(home), p = m.pages.get(pick.id);
   const n = pick.node;

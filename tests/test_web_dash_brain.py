@@ -824,8 +824,9 @@ def test_vermilion_is_on_the_growth_plates_only_and_a_topic_is_one_colour_on_hom
         E("lobes", f"{json.dumps([(lo['id'], lo.get('slot')) for lo in demo['brain']['lobes'] if lo['count'] > 0 and not lo.get('archive')])}"),
     ], init=app(demo))
     v = out["by"]
-    assert v["idle"] == [] or all(h[0] == "rect" for h in v["idle"]), v["idle"]
-    assert v["map"] == v["list"] == [] and v["plates"] == [["#e2492b", "1.2"]] * 3
+    assert len(v["idle"]) == 3 and all(h[0] == "rect" and h[2] == "stroke" for h in v["idle"]), v["idle"]  # the three growth plates, nothing else
+    # the engine's box stays in the page (hidden) in the 2D map and the List: its three growth plates are the only vermilion there too
+    assert v["map"] == v["list"] == v["idle"] and v["plates"] == [["#e2492b", "1.2"]] * 3
     want = {f"var(--color-data-{s})" for _, s in v["lobes"] if s}
     assert set(v["slots"]) <= want and set(v["legend_slots"]) <= want and v["slots"]
     clean(out)
@@ -931,10 +932,10 @@ def test_play_is_not_offered_under_reduced_motion(tmp_path, url, demo):
 def test_the_brain_moves_without_react_drawing_anything_outside_the_host(tmp_path, url, demo):
     out = run(tmp_path, url, [
         READY, U("b", BRAIN), tab("brain"), wait(1200), B("Spin"), U("spin", f"{CTL}.spin === true"), wait(300),
-        E("watch", A(f"const root = document.querySelector('#view-brain'), host = document.querySelector('.brain-host'); const out = []; const mo = new MutationObserver((rs) => {{ for (const r of rs) if (!host.contains(r.target)) out.push([r.type, r.target.nodeName, r.attributeName]); }}); mo.observe(root, {{ childList: true, subtree: true, attributes: true, characterData: true }}); const cam0 = JSON.stringify({CTL}.camera); await sleep(2500); mo.disconnect(); return [out, JSON.stringify({CTL}.camera) !== cam0, {CTL}.renderer];")),
+        E("watch", A(f"await sleep(2500); const root = document.querySelector('#view-brain'), host = document.querySelector('.brain-host'); const out = [], first = new Map(); const mo = new MutationObserver((rs) => {{ for (const r of rs) {{ if (host.contains(r.target)) continue; if (r.type === 'attributes') {{ const k = r.target, m = first.get(k) || first.set(k, {{}}).get(k); if (!(r.attributeName in m)) m[r.attributeName] = r.oldValue; }} out.push([r.type, r.target, r.attributeName]); }} }}); mo.observe(root, {{ childList: true, subtree: true, attributes: true, characterData: true, attributeOldValue: true }}); const cam0 = JSON.stringify({CTL}.camera); await sleep(2500); mo.disconnect(); const real = out.filter(([t, n, a]) => !(t === 'attributes' && n.getAttribute(a) === first.get(n)[a])).map(([t, n, a]) => [t, n.nodeName, a, n.id || '']); return [real, JSON.stringify({CTL}.camera) !== cam0, {CTL}.renderer];")),
     ], init=app(demo))
     changes, moved, _ = out["by"]["watch"]
-    assert moved and changes == [], changes  # the camera turned for 2.5 s and nothing outside the engine's box changed
+    assert moved and changes == [], changes  # the camera turned for 2.5 s and nothing outside the engine's box changed (React's same-value attribute sets do not count)
 
 
 # ---- 16. the keyboard: Tab reaches every control with a focus ring; digits stay out of the brain (test_dashboard_js.py :587) ----
