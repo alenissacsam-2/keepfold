@@ -71,6 +71,15 @@ FULL = {**VIEW, "pinned": [{**LINE, "pinned": True}], "clients": [CLAUDE, MYSTER
 READY_X = "!!document.querySelector('#xray-pinned')"
 
 
+@pytest.fixture(autouse=True)
+def _three_hours_ago_at_the_test():
+    """The app counts a call's age against the clock at the test, not at import: in a suite that runs for over an hour, an import-time
+    stamp would read "4 hours ago". Restamp the three-hour-old calls and hits in place, so every dict that holds them sees it."""
+    ts = (datetime.now(UTC) - timedelta(hours=3)).strftime(TS)
+    for d in (CALL, EMPTY_CALL, *TRACED["hits"]):
+        d["ts"] = ts
+
+
 def setup(view=None, *more, **routes) -> list[str]:
     """Init scripts for the What AI apps were told page: the stubbed answers, then the recorder."""
     init = [STUB, stub("/api/xray", view if view is not None else VIEW), stub("/api/job", {"job": None})]

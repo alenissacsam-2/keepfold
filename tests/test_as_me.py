@@ -32,7 +32,9 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
 
     def counted(self, *a, **k):
         # the server's own threads (keepfold-start-work's sweep) may still read on a loaded box
-        if not threading.current_thread().name.startswith("keepfold-"):
+        # and a thread an earlier test left behind reads its own vault: count this vault only
+        mine = self.vault.root.resolve() == root.resolve()
+        if mine and not threading.current_thread().name.startswith("keepfold-"):
             calls.append(1)
         return real(self, *a, **k)
 

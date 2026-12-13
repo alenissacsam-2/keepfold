@@ -782,7 +782,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     r.ev("k", [posts, saved])
     for i in range(1, 5):  # the visible control (Base UI keeps its own input hidden)
         r.do(click(f".pop fieldset label:nth-of-type({i}) .chat-cb"), until(f"({posts}).length === {3 + i}"))
-    r.do(click("#chat-keep-label .chat-cb"), until(f"({posts}).length === 8"))
+    r.do(click("#chat-keep-label .chat-cb"), until(f"({posts}).length === 8 && [...document.querySelectorAll('.pop [role=checkbox]')].every((c) => c.getAttribute('aria-checked') === 'false')"))  # the box is controlled: it flips when the answer lands, not when the post leaves
     r.ev("boxes", [posts, "[...document.querySelectorAll('.pop [role=checkbox]')].map((c) => c.getAttribute('aria-checked'))"])
     r.ev("legend", "[document.querySelector('.pop fieldset legend').textContent, [...document.querySelectorAll('.pop fieldset label')].map((l) => l.textContent.trim())]")
     r.js("const b = [...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test'); b.click(); b.click()")

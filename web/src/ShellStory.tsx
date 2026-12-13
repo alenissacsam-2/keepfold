@@ -52,7 +52,7 @@ function Parts() {
       <Button id="st-sheet" onClick={() => setOpen(true)}>Open a sheet</Button>
       <DialogSheet open={open} onClose={() => setOpen(false)} id="st-popup" title="A sheet" wide initialFocus={() => document.getElementById('st-sheet-close')}
         footer={<Dialog.Close id="st-sheet-close" className="btn btn-secondary">Close</Dialog.Close>}>
-        <div className="pad">{Array.from({ length: 40 }, (_, i) => <p key={i}>{`Line ${i + 1} of a long body.`}</p>)}</div>
+        <div className="pad"><Button id="st-sheet-in">A control in the body</Button>{Array.from({ length: 40 }, (_, i) => <p key={i}>{`Line ${i + 1} of a long body.`}</p>)}</div>
       </DialogSheet>
     </div>
   );
