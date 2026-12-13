@@ -147,9 +147,7 @@ window.fetch = (u, o) => {
   });
 };
 // the story page's two screens ask these routes; a test changes them
-window.__stub['/api/status'] = {marker: 'one'}; window.__stub['/api/chat'] = {marker: 'chat'};
-// the welcome guide opens by itself on a first run; a page under test is not that run
-window.__stub['/api/app/welcome'] = {vault: true, welcome_done: true};"""
+window.__stub['/api/status'] = {marker: 'one'}; window.__stub['/api/chat'] = {marker: 'chat'};"""
 NEEDS = "window.__stub['/api/app/welcome'] = {vault: true, welcome_done: true}; window.__stub['/api/review'] = {count: 3};"
 BUSINESS = "window.__stub['/api/business'] = {edition: 'business'};"
 NAV = "[...document.querySelectorAll('nav[aria-label=Sections] a')].map((a) => a.textContent.trim())"

@@ -125,9 +125,19 @@ def _page(tmp_path, url: str) -> dict:
     return out
 
 
+def welcome_seen(request) -> None:
+    """A fresh test home answers welcome_done false and the welcome guide would open over every page
+    under test. Seed what the guide's Done or Skip writes (`app.welcome_done`), unless the test
+    carries @pytest.mark.first_run (the guide's own tests, which also stub the route)."""
+    if request.node.get_closest_marker("first_run") is None:
+        from keepfold.app import desktop
+        desktop._merge_app(lambda a: {**a, "welcome_done": True})
+
+
 @pytest.fixture
-def live(root_committed):
+def live(root_committed, request):
     (root_committed / ".keepfold").mkdir(exist_ok=True)
+    welcome_seen(request)
     srv, app = _serve(root_committed)
     yield app
     srv.shutdown()
