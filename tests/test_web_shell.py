@@ -559,9 +559,11 @@ def test_the_stepped_job_fill_moves_by_scalex_of_its_fraction(tmp_path, url):
     def step(overall):
         return {"op": "eval", "js": "window.__stub['/api/job'] = " + _job(progress={"step": 1, "steps": 2, "label": "reading", "done": overall, "total": 100, "pct": overall, "overall": overall}) + "; 0", "skip": True}
     out = run_page(tmp_path, url + "#status", [
+        # a look that the first poll was still answering is only noted (pollAgain), so ask again until the line has the stepped job; the fill is
+        # then read only once its bar exists (a read of a line that is still idle threw on a loaded runner)
         READY, FIRST_POLL, step(48), {"op": "eval", "js": look, "skip": True},
-        until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000), ev(fill),
-        step(100), until("document.querySelector('#jobline').style.getPropertyValue('--f') === '1'", 3000), ev(fill),
+        until("(" + look + ", document.querySelector('#jobline').hasAttribute('data-determinate') && !!document.querySelector('#jobline .job-bar'))", 10000), ev(fill),
+        step(100), until("document.querySelector('#jobline').style.getPropertyValue('--f') === '1' && !!document.querySelector('#jobline .job-bar')", 10000), ev(fill),
     ], init=[STUB], limit=150)
     v = out["vals"]
     assert v[2] == ["matrix(0.48, 0, 0, 1, 0, 0)", 0.48, 1, 0, "0.48"]

@@ -684,6 +684,10 @@ def test_every_browsing_state_passes_the_accessibility_harness(tmp_path, url, st
 
 
 AXE_RUN = "axe.run(document, {resultTypes: ['violations']}).then((x) => x.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(';')))"
+# axe reads the colours on screen: after the scheme flips, the 100 to 160 ms colour transitions of buttons and chips (and an open list's own
+# animation) must have ended, or it reads a colour half way between the two schemes. Two frames first, so the flip's transitions have started
+SETTLED_FRAMES = ev("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))") | {"skip": True}
+SETTLED = wt("document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))")
 DARK = {"op": "media", "features": [{"name": "prefers-color-scheme", "value": "dark"}, {"name": "prefers-reduced-motion", "value": "no-preference"}]}
 LIGHT = {"op": "media", "features": [{"name": "prefers-color-scheme", "value": "light"}, {"name": "prefers-reduced-motion", "value": "no-preference"}]}
 
@@ -703,12 +707,12 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         for scheme, mode in (("light", LIGHT), ("dark", DARK)):
             if scheme == "light":
                 steps += open_steps
-            steps += [mode, wait(150), ev(AXE_RUN)]
+            steps += [mode, wait(150), SETTLED_FRAMES, SETTLED, ev(AXE_RUN)]
         steps += [LIGHT] + close_steps
     out = page(tmp_path, url, init, steps)
     clean(out)
     found = [v for v in out["v"] if isinstance(v, list)]
-    assert len(found) == 8 and all(v == [] for v in found), found
+    assert len(found) == 8 and not any(found), [v for v in found if v]
 
 
 # ---- motion: under reduced motion nothing animates after any action ----

@@ -681,9 +681,12 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     r.do(wait(300))
     r.ev("whole", "[window.__clip.slice(-1)[0], document.activeElement.id, document.getElementById('chat-send').textContent]")
     g = r.go(tmp_path, url, limit=150)
-    assert g["streaming"][0] == "Stop" and g["streaming"][1][0] >= g["streaming"][1][1] - 2 and g["streaming"][2] is False
+    # "at the end" is the page's own: within 48 px (state.tsx atEnd). 100 to 250 ms after the token the document grows 4 px (measured: scrollHeight
+    # 2156 to 2160, no element's height changed, no draw of the log; probably the job line's padding): the page follows on a draw, not on a
+    # layout shift, so an exact end holds only until then. Following or not is a gap of ~2000 px here (the page is 3000 px tall)
+    assert g["streaming"][0] == "Stop" and g["streaming"][1][0] >= g["streaming"][1][1] - 48 and g["streaming"][2] is False
     assert g["scrolledUp"] == [400, True, "New text"]
-    assert g["jumped"][0][0] >= g["jumped"][0][1] - 2 and g["jumped"][1] is False
+    assert g["jumped"][0][0] >= g["jumped"][0][1] - 48 and g["jumped"][1] is False
     assert g["stopped"] == ["Send", True, "chat-input"]
     assert g["copied"][0] == "Hello more" and g["copied"][1] == "Copied"
     assert g["whole"][0] == "A heap is a tree." and g["whole"][2] == "Send"

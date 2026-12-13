@@ -400,9 +400,11 @@ def test_the_rail_finds_filters_kinds_and_states_and_websites_are_never_filtered
         READY, U("b", BRAIN), tab("brain"), wait(1000),
         E("rail", "[document.querySelector('#rail').tagName, document.querySelector('#rail-toggle').getAttribute('aria-expanded'), document.querySelector('label[for=bq]').textContent, [...document.querySelectorAll('#bkinds button')].map((b) => b.textContent.trim()), [...document.querySelectorAll('#bstates button')].map((b) => b.textContent.trim())]"),
         E("all", "[...document.querySelectorAll('#bkinds button, #bstates button')].every((b) => b.getAttribute('aria-pressed') === 'true')"),
-        # Find: a 160 ms debounce, then the note
-        E("typed", A(" setv('#bq', " + json.dumps(word) + "); return document.querySelector('#bq-note').textContent;")), wait(120), E("early", "document.querySelector('#bq-note').textContent"),
-        U("note", "/lit$/.test(document.querySelector('#bq-note').textContent)"), E("note", "document.querySelector('#bq-note').textContent"), E("live", LIVE_TXT),
+        # Find: a 160 ms debounce, then the note. The page's own timers read "early": the 100 ms one was set after the debounce's 160 ms one and
+        # always fires first, where a test-side wait(120) came after the debounce on a loaded runner (a CDP round trip can take over 160 ms)
+        E("early", A(" setv('#bq', " + json.dumps(word) + "); await sleep(100); return document.querySelector('#bq-note').textContent;")),
+        # say() clears the live region and fills it 30 ms after the note, so the wait is for both
+        U("note", "/lit$/.test(document.querySelector('#bq-note').textContent) && !!document.getElementById('brain-live').textContent"), E("note", "document.querySelector('#bq-note').textContent"), E("live", LIVE_TXT),
         E("none", A(" setv('#bq', 'zzzzqqqq'); await sleep(400); return document.querySelector('#bq-note').textContent;")),
         E("clear", A(" setv('#bq', ''); await sleep(400); return document.querySelector('#bq-note').textContent;")),
         # the kind chips narrow the brain, a website never goes; "only weak" is the weak states

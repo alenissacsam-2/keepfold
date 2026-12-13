@@ -267,7 +267,8 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
                    "[...c.querySelectorAll('.rc-del, .rc-ins')].map((p) => [p.className, p.textContent])])"),
         N("tags", "[...document.querySelectorAll('.rcard')].map((c) => [...c.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()).filter((t) => !['div', 'span', 'button', 'p', 'svg', 'path', 'kbd', 'del', 'ins', 'circle', 'line', 'polyline', 'rect'].includes(t)))"),
         N("style", "(() => { const d = document.querySelector('.rc-del del'), i = document.querySelector('.rc-ins'); return [getComputedStyle(d).textDecorationLine, getComputedStyle(i).borderLeftWidth, getComputedStyle(i).borderLeftStyle]; })()"),
-        click("button[aria-label^='Create: ']"), wait(700), N("posted", POSTS),
+        click("button[aria-label^='Create: ']"), until("window.__posts.length === 1", 5000),
+        N("posted", POSTS), until("(() => { const g = document.querySelector('.rc-panel .rgroup'); return !!g && !!g.querySelector('.rc-empty') && g.querySelector('.board-note').textContent === '0'; })()", 5000),  # the answer's board is drawn (a loaded runner takes over 700 ms)
         N("after", "(() => { const g = document.querySelector('.rc-panel .rgroup'); return [g.querySelector('.board-note').textContent, g.querySelector('.rc-empty').textContent]; })()"),
         N("toast", TOASTS),
     ])
@@ -438,11 +439,11 @@ def test_keys_move_between_cards_act_on_the_focused_one_skip_it_and_focus_return
         # Y approves the focused card (the third): its answer draws, focus stays at index 2 (now the fourth line)
         key("y", "KeyY", 89), until("!document.querySelector('[data-key=\"pending:p3\"]')", 5000), wait(200), N("y_posts", POSTS), N("y_focus", FOCUSED_KEY), N("y_tabs", TABS), N("y_toast", TOASTS),
         # S skips the focused card with no call: it leaves, focus stays at its index
-        key("s", "KeyS", 83), wait(500), N("s_posts", POSTS), N("s_focus", FOCUSED_KEY), N("s_cards", "[...document.querySelectorAll('.rcard')].map((c) => c.getAttribute('data-key'))"),
+        key("s", "KeyS", 83), until("!document.querySelector('[data-key=\"pending:p4\"]')", 5000), N("s_posts", POSTS), N("s_focus", FOCUSED_KEY), N("s_cards", "[...document.querySelectorAll('.rcard')].map((c) => c.getAttribute('data-key'))"),
         # N dismisses the focused card
-        rec("/api/review/dismiss", last), key("k", "KeyK", 75), key("n", "KeyN", 78), wait(900), N("n_posts", "window.__posts.slice(-1)"),
+        rec("/api/review/dismiss", last), key("k", "KeyK", 75), key("n", "KeyN", 78), until("!document.querySelector('[data-key=\"pending:p1\"]')", 5000), N("n_posts", "window.__posts.slice(-1)"),
         # a skipped card stays out until the page loads again
-        click(".rail a[href='#status']"), wait(300), click(".rail a[href='#review']"), wait(500), N("again", "[...document.querySelectorAll('.rcard')].map((c) => c.getAttribute('data-key'))"),
+        click(".rail a[href='#status']"), wait(300), click(".rail a[href='#review']"), until("document.querySelectorAll('.rcard').length === 3", 5000), N("again", "[...document.querySelectorAll('.rcard')].map((c) => c.getAttribute('data-key'))"),
         {"op": "reload"}, READY_CARDS, wait(300), N("reloaded", "document.querySelectorAll('.rcard').length"),
     ])
     n = out["n"]
