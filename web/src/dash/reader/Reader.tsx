@@ -1,5 +1,5 @@
 import { Crosshair, Gem, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { State } from '../../Board';
 import Button from '../../Button';
 import Tip from '../../Tip';
@@ -25,6 +25,13 @@ import { backlinks, blobInfo, filePrompt, groupCounts, nextText, obsidianUrl, pr
 // the note), every other field is a text child. The only href is the Obsidian one, built from the vault's name and path.
 const ico = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const;
 const open = (id: string) => readerBus.open(id);
+
+// The sheet heading already says the title: drop the body's first block when it is an H1 (md() draws it as h4.md-h1) with the same text.
+const textOf = (n: ReactNode): string => (Array.isArray(n) ? n.map(textOf).join('') : isValidElement<{ children?: ReactNode }>(n) ? textOf(n.props.children) : typeof n === 'string' || typeof n === 'number' ? String(n) : '');
+function dropTitleH1(nodes: ReactNode[], title: string): ReactNode[] {
+  const h = nodes[0];
+  return isValidElement<{ className?: string }>(h) && h.props.className === 'md-h1' && textOf(h).trim().toLowerCase() === title.trim().toLowerCase() ? nodes.slice(1) : nodes;
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <><h3>{title}</h3>{children}</>;
@@ -155,7 +162,7 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
           ))}</tbody></table>
         </Section>
       )}
-      <div className="md rd-md" id="rd-md">{md(String(p.body ?? ''), opts)}</div>
+      <div className="md rd-md" id="rd-md">{dropTitleH1(md(String(p.body ?? ''), opts), String(p.title))}</div>
       {links.length > 0 && <Section title="Links"><div className="rd-chips">{links.map((id) => <Chip key={id} m={m} id={id} />)}</div></Section>}
       <Section title="Backlinks">
         {!back.length ? <p className="muted">No backlinks: no other page links here yet.</p> : (

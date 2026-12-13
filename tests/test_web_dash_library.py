@@ -786,3 +786,62 @@ def test_screenshots(tmp_path, url, demo):
     assert out["errors"] == []
     for scheme in ("dark", "forced"):
         shots(tmp_path, url, demo, "topic-inspector", to3d + [wait(500), click("#outline li.lobe > .ti"), until("!!document.querySelector('#inspector')"), wait(500)], BRAIN_APP, schemes=(scheme,))
+
+
+H1S = [page("n/same", "Series", body="# series \n\nBody text.\n\n# Series\n\nlater"), page("n/diff", "Sequences", body="# Series\n\nBody text."),
+       page("n/second", "Maths", body="Intro first.\n\n# Maths\n\nlater"), page("n/hostile", "<b>x</b>", body="# <b>x</b>\n\n" + HOSTILE)]
+RBODY = "[...document.querySelectorAll('#rd-md h4.md-h1')].map((h) => h.textContent)"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_dl3_the_reader_drops_a_leading_h1_equal_to_the_title_only(tmp_path, url):
+    def read(i):
+        return [*LIBTAB, E("t", "[...document.querySelectorAll('#ltable tbody tr')].map((r) => r.querySelector('.lib-ttl .linkbtn').textContent)"),
+                E("o", f"(() => {{ [...document.querySelectorAll('#ltable .linkbtn')].find((b) => b.textContent === {json.dumps(i)}).click(); return 1; }})()"),
+                U("r", RDR), E("h1s", RBODY), E("body", "document.querySelector('#rd-md').textContent"), E("pwn", "[window.__pwn, document.querySelectorAll('#reader img').length]")]
+    res = {}
+    for t in ("Series", "Sequences", "Maths", "<b>x</b>"):
+        out = run(tmp_path, url, read(t), init=app(lib_home(H1S)))
+        res[t] = out["by"]
+        clean(out)
+    assert res["Series"]["h1s"] == ["Series"] and "Body text." in res["Series"]["body"]  # the leading one went, the later equal one stays
+    assert res["Sequences"]["h1s"] == ["Series"]  # a different H1 stays
+    assert res["Maths"]["h1s"] == ["Maths"]  # only the first block
+    assert res["<b>x</b>"]["h1s"] == [] and "<img" in res["<b>x</b>"]["body"] and res["<b>x</b>"]["pwn"] == [None, 0]  # still text
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_dl4_the_library_table_stacks_under_600_px_and_keeps_its_columns_from_600_up(tmp_path, url):
+    longsum = "A long summary that must wrap and never be cut at the sheet edge. " * 4
+    home = lib_home([page("n/long", "A note with a long summary", summary=longsum, date="2026-12-05", updated="2026-12-06", source="Obsidian"), *P])
+    probe = ("(() => { const tr = document.querySelector('#ltable tbody tr'), r = (e) => e.getBoundingClientRect(), t = r(tr.querySelector('.lib-ttl .linkbtn')), s = r(tr.querySelector('.lib-sum')),"
+             " m = [...tr.querySelectorAll('td')].filter((c) => getComputedStyle(c).display !== 'none' && c.matches(':nth-child(1), :nth-child(3), :nth-child(4)')), d = r(m[0]);"
+             " const sum = tr.querySelector('.lib-sum'); const cs = getComputedStyle(sum);"
+             " return { sw: document.documentElement.scrollWidth, iw: innerWidth, tblSw: document.querySelector('#ltable').scrollWidth <= document.querySelector('#ltable').clientWidth,"
+             " order: t.top < s.top && s.bottom <= d.top + 1, sameLine: m.every((c) => Math.abs(r(c).top - d.top) < 8), meta: m.map((c) => getComputedStyle(c, '::after').content), cells: m.length,"
+             " sum: [cs.display, cs.overflow, sum.scrollHeight <= sum.clientHeight + 1, Math.round(r(sum).right) <= innerWidth], cut: Math.round(r(tr).right) <= innerWidth,"
+             " theadHidden: r(document.querySelector('#ltable thead')).width <= 1, ths: document.querySelectorAll('#ltable thead th').length, hidden56: [...tr.querySelectorAll('td')].slice(4).every((c) => getComputedStyle(c).display === 'none'),"
+             " link: tr.querySelectorAll('a, .linkbtn').length, name: tr.querySelector('.lib-ttl .linkbtn').textContent, meta_text: m.map((c) => c.textContent.trim()) }; })()")
+    wide = ("(() => { const t = document.querySelector('#ltable table'), ths = [...t.querySelectorAll('thead th')].map((h) => Math.round(h.getBoundingClientRect().top)), tr = t.querySelector('tbody tr');"
+            " return [getComputedStyle(t).display, getComputedStyle(tr).display, ths.every((x) => x === ths[0]), [...t.querySelectorAll('thead th')].map((h) => h.textContent), t.querySelectorAll('thead button').length, tr.children.length]; })()")
+    out = run(tmp_path, url, [
+        *LIBTAB, {"op": "viewport", "w": 320, "h": 700}, wait(150), E("n320", probe),
+        {"op": "viewport", "w": 599, "h": 700}, wait(150), E("n599", probe),
+        {"op": "viewport", "w": 600, "h": 700}, wait(150), E("w600", wide),
+        {"op": "viewport", "w": 1440, "h": 900}, wait(150), E("w1440", wide),
+        {"op": "viewport", "w": 320, "h": 700}, wait(150), click("#ltable tbody tr:nth-child(2) .linkbtn"), U("o", RDR), E("sw_reader", "document.documentElement.scrollWidth <= innerWidth"),
+    ], init=app(home))
+    v = out["by"]
+    for k in ("n320", "n599"):
+        r = v[k]
+        assert r["sw"] <= r["iw"] and r["tblSw"] and r["cut"], r  # no sideways scroll, in the page or the table
+        assert r["order"] and r["sameLine"] and r["cells"] == 3 and r["hidden56"], r
+        assert r["meta"][0] == '","' and r["meta"][1] == '","' and r["meta_text"][0] == "5 Dec 2026" and r["meta_text"][1] == "Note" and "·" not in "".join(r["meta_text"]), r
+        assert r["sum"][0] == "block" and r["sum"][1] == "visible" and r["sum"][2] is True and r["sum"][3] is True, r  # wraps in full, never cut
+        assert r["theadHidden"] and r["ths"] == 6 and r["link"] == 1 and r["name"] == "A note with a long summary"  # headers kept for readers; one link per row
+    assert v["sw_reader"] is True
+    for k in ("w600", "w1440"):
+        assert v[k][:3] == ["table", "table-row", True] and v[k][3] == ["Date", "Title", "Kind", "Topic", "Source", "Updated"] and v[k][4] == 3 and v[k][5] == 6, v[k]
+    clean(out)
