@@ -15,12 +15,14 @@ const live = (e: Element | null): e is HTMLElement => e instanceof HTMLElement &
 
 /** Put focus where the reader began, else on the h1 of the section; only when focus would otherwise be lost. */
 function restore(to: HTMLElement | null) {
-  setTimeout(() => {
+  const f = () => {
     const a = document.activeElement;
     if (a && a !== document.body && a.isConnected && !inside(a)) return; // the user already went elsewhere
     const h1 = document.querySelector<HTMLElement>(`#view-${route.get().current} h1`);
     (live(to) ? to : h1)?.focus({ preventScroll: live(to) });
-  }, 0);
+  };
+  // after React has drawn the close (the inspector it hid is back); a microtask when that is done, else the next task
+  queueMicrotask(() => (live(to) || !to ? f() : setTimeout(f, 0)));
 }
 
 export const readerBus = {
