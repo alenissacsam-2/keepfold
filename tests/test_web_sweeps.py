@@ -6,22 +6,27 @@ Chat and Setup have theirs). G7 is test_app_js.py::test_no_old_words_in_visible_
 test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
+import re
 
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_about import ABOUT, BIZ, chip
 from test_web_about import page as about_page
 from test_web_about import setup as about_setup
-from test_web_browse import run, typ
+from test_web_browse import FULL as BROWSE_FULL
+from test_web_browse import OPEN1, PAGER, pages, run, typ
 from test_web_connect import DEFAULTS, PLAN, connect_payload, cpage
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    STUB,
     click,
     ev,
     live,
+    run_page,
     url,
 )
-from test_web_status import fnstub
-from test_web_told import CLAUDE, MYSTERY, VIEW
+from test_web_status import FULL as STATUS_FULL
+from test_web_status import REC, fnstub, stub
+from test_web_told import CLAUDE, VIEW
 from test_web_told import page as told_page
 from test_web_told import setup as told_setup
 
@@ -167,3 +172,60 @@ def test_every_write_control_sends_once_shows_busy_and_is_never_disabled(tmp_pat
         out = told_page(tmp_path, url, told_setup(VIEW) + [fnstub(p, held(a)) for p, a in slow.items()], steps)
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0, (out["errors"], out["csp"])
     check(controls, out["v"])
+
+
+# ---- G7: no old product word in any section's rendered text ----
+
+# test_app_js.py's A28 (D-9) lists, copied so this file stands without it: the old names of places and things
+OLD_WORDS = re.compile(r"\bvaults?\b|\blobes?\b|\bclaims?\b|\bharvest\w*|\bleech\w*|X-ray", re.IGNORECASE)
+OLD_PLACES = re.compile(r"\bTonight\b|\bReview\b")  # case matters: "review" is also a plain verb
+# a job name the page matches on, Obsidian's own word for a folder of notes, the playbook pack for code review, and the Status test's
+# own row label "Review" (a fixture word, not a place)
+ALLOWED = {"Setting up the vault", "An Obsidian vault, a Notion export or a folder of .md and .txt notes.", "Review"}
+PATH = re.compile(r"[A-Za-z]:\\|/")  # a folder path is the user's own naming (here the test's temp folder is called "vault"), not a word of the app
+SECTION_IDS = ["tonight", "setup", "chat", "status", "review", "xray", "connect", "llm", "browse", "vault", "about", "business"]
+
+# Walks the sections by their hash. Each one's text is its sheet's lines and its attributes (aria-label, title, placeholder, alt) and the
+# lines of any dialog open on it; the rail and the header are read once. Ids, hashes and routes are not text and are not read.
+WALK = """(async (ids) => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const attrs = (root) => [...root.querySelectorAll('[aria-label],[title],[placeholder],[alt]')].flatMap((e) => ['aria-label', 'title', 'placeholder', 'alt'].map((a) => e.getAttribute(a)).filter(Boolean));
+  const lines = (e) => e.innerText.split('\\n');
+  const out = {};
+  for (const id of ids) {
+    location.hash = '#' + id;
+    for (let i = 0; i < 160; i++) {
+      const s = document.getElementById('s-' + id);
+      if (s && (s.querySelector('.body[data-state=ready]:not([aria-busy=true])') || /Not available/.test(s.textContent))) break;
+      await sleep(50);
+    }
+    await sleep(400); // a settle: a section that reads again redraws once
+    const s = document.getElementById('s-' + id);
+    out[id] = [...lines(s), ...attrs(s), ...[...document.querySelectorAll('.dialog')].flatMap((d) => [...lines(d), ...attrs(d)])];
+  }
+  const chrome = [...document.querySelectorAll('.rail, header')];
+  out._chrome = chrome.flatMap((e) => [...lines(e), ...attrs(e)]);
+  return out;
+})(%s)"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_no_section_shows_an_old_product_word_in_its_rendered_text(tmp_path, url, scheme):
+    """G7 (test_app_js.py::test_no_old_words_in_visible_text): the rendered text of every section, walked through the rail, in both themes,
+    holds none of OLD_WORDS (vault, lobe, claim, harvest, leech, X-ray) or OLD_PLACES (Tonight, Review), and never says "Windows only".
+    Connect, About you, Business, What AI apps were told, Browsing and Status are read with full answers; the other sections answer from
+    the real app. Replaces the reach of the Local-only and Local model scan (which stays) to every screen."""
+    init = [STUB, stub("/api/status", STATUS_FULL), stub("/api/job", {"job": None}), stub("/api/connect", connect_payload()), *DEFAULTS,
+            stub("/api/about", ABOUT), stub("/api/business", {**BIZ, "join": True}), stub("/api/xray", VIEW), stub("/api/browse", BROWSE_FULL),
+            PAGER, pages(o0=OPEN1), stub("/api/egress", {"rows": [], "apps": 0}), REC]
+    out = run_page(tmp_path, url + "#status", [{"op": "until", "js": "!!document.querySelector('main h1')", "ms": 5000},
+                                                 ev(WALK % json.dumps(SECTION_IDS))], init=init, scheme=scheme, limit=240)
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0, (out["errors"], out["csp"])
+    texts = out["vals"][1]
+    assert all(texts[i] for i in SECTION_IDS)  # every section drew something
+    left = sorted({(sec, t.strip()[:100]) for sec, ts in texts.items() for t in ts
+                   if t.strip() not in ALLOWED and not PATH.match(t.strip()) and (OLD_WORDS.search(t) or OLD_PLACES.search(t))})
+    assert left == []
+    assert [(sec, t) for sec, ts in texts.items() for t in ts if re.search(r"windows[- ]only", t, re.I)] == []

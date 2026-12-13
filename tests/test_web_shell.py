@@ -550,6 +550,27 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_the_stepped_job_fill_moves_by_scalex_of_its_fraction(tmp_path, url):
+    """G11 (test_motion.py::test_a_progress_fill_moves_with_scalex; the press and toast-slide tests are dropped, the design owns motion now): a
+    stepped job's bar is scaleX(--f), read as the computed matrix: the fraction on its x scale, nothing on y, no move."""
+    look = "document.dispatchEvent(new Event('visibilitychange'))"
+    fill = "(() => { const l = document.querySelector('#jobline'); const m = new DOMMatrix(getComputedStyle(l.querySelector('.job-bar'), '::after').transform); return [getComputedStyle(l.querySelector('.job-bar'), '::after').transform, m.a, m.d, m.e, l.style.getPropertyValue('--f')]; })()"
+
+    def step(overall):
+        return {"op": "eval", "js": "window.__stub['/api/job'] = " + _job(progress={"step": 1, "steps": 2, "label": "reading", "done": overall, "total": 100, "pct": overall, "overall": overall}) + "; 0", "skip": True}
+    out = run_page(tmp_path, url + "#status", [
+        READY, FIRST_POLL, step(48), {"op": "eval", "js": look, "skip": True},
+        until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000), ev(fill),
+        step(100), until("document.querySelector('#jobline').style.getPropertyValue('--f') === '1'", 3000), ev(fill),
+    ], init=[STUB], limit=150)
+    v = out["vals"]
+    assert v[2] == ["matrix(0.48, 0, 0, 1, 0, 0)", 0.48, 1, 0, "0.48"]
+    assert v[4][1:4] == [1, 1, 0] and v[4][4] == "1"
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, url):
     """G9 (test_app_js.py::test_a_command_that_failed_shows_as_failed): a result {ok: false, cancelled: true} reads "<job>: cancelled": the
     line is ended, not failed, and no error toast says otherwise."""
