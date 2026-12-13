@@ -5,13 +5,18 @@ import '../../src/keepfold/assets/brain3d.js'; // the engine: it sets window.Kee
 import DashApp from './dash/App';
 import { applyTheme } from './theme';
 import './theme.css';
+import './dash/tokens.css';
 import './shell.css';
 import './dash/dash.css';
+import './dash/frame.css';
+import './dash/paper.css';
 import './dash/home.css';
 import './dash/you.css';
 import './dash/ideas.css';
 import './dash/brain.css';
 import './dash/library.css';
+import './dash/glass.css';
+import './dash/catalogue.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 

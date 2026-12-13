@@ -17,6 +17,7 @@ import QuickChat from './QuickChat';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import { homeGroups, homeOrder, nextUpItems, pinFrom, plural, ticksOf, type Group } from './model';
 import { DashRow } from './ui';
+import { NewTodayDot } from '../paper';
 
 // Which of the departure cards are up, newest first (a card that arrives goes on top).
 function useNewestFirst(on: Record<string, boolean>): string[] {
@@ -89,6 +90,7 @@ function HomeBody() {
     (document.getElementById('cold-open') ?? document.getElementById('h-home'))?.focus();
   }, []);
   const cards = useNewestFirst({ morning: !!letter, pickup: !!pickup, cold });
+  const newToday = Array.isArray(h.today_ids) ? h.today_ids.length : 0;
   const firstRun = !started && (c.studies ? h.first_run : !h.imported) && !items.length;
 
   // the group boards, in their order, then which row each goes in (as Home always was)
@@ -109,6 +111,7 @@ function HomeBody() {
 
   return (
     <div className="home" id="home">
+      {newToday > 0 && <div className="home-new"><NewTodayDot>{`${plural(newToday, 'page')} saved today`}</NewTodayDot></div>}
       {departures.length > 0 && <div className="home-dep" id="departures">{departures}</div>}
       <div className="home-next">{firstRun ? <FirstRun /> : <NextUp items={items} coldOpen={cold} onCold={() => setCold(true)} />}</div>
       <div className="home-brain"><BrainBoard /></div>

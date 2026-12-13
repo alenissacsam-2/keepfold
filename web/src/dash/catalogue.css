@@ -1,0 +1,150 @@
+/* The card-catalogue look on the dashboard's pages (R4). Layered after the page sheets, under .dash, so the shared Board and its rows become
+   index cards on the greige field: paper, a crease rule under a 34 px heading line, dotted rules between rows, a rod-hole notch at the bottom
+   edge. Static CSS over the tokens in theme.css. Colours: ink, greige, paper, crease; vermilion only as the 7 px new-today dot. */
+
+/* ---- the board is an index card ---- */
+.dash .board { --dc-px: 24px; position: relative; margin-bottom: 24px; }
+.dash .board::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px; z-index: 1; width: 12px; height: 12px; translate: -50% 0; pointer-events: none;
+  border-radius: 50%; background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0);
+}
+.dash .board-band { box-sizing: border-box; min-height: 34px; gap: 4px 16px; padding: 4px var(--dc-px); border-bottom: 1px solid var(--color-crease); }
+.dash .board-band h2, .dash .board-band h3 { font-size: 16px; font-weight: 720; font-stretch: var(--w-wide); line-height: 1.25; }
+.dash .board-note { text-align: right; font-size: 14px; font-weight: 560; font-stretch: var(--w-wide); font-variant-numeric: tabular-nums; }
+.dash .board-band + :is(.brow, .hempty, .hfoot, .krow, .mm, .me-view, .hg-wrap, .tl-grp, .id-grp, .step, .qc, .cold, .date-form, .nu, .feed-subj, .months, .steps) { border-top: 0; }
+.dash .board-band + .nu :is(th, td) { border-top: 0; }
+.dash .board-band + .nu tbody tr:first-child td { border-top: 0; }
+/* rows are split by dotted crease rules, like a slip */
+.dash :is(.brow, .hempty, .hfoot, .krow, .step, .months li, .mm-list > li, .feed-subj, .id-grp, .tl-grp, .me-view, .cold-item, .nu th, .nu td, .hg-key, .rd-props th, .rd-props td) {
+  border-top-style: dotted;
+}
+.dash .brow-ttl, .dash .nu-ttl { font-weight: 580; }
+.dash .brow-sub { font-size: 13px; }
+/* the old row-weight utility text keeps its quiet colour; dates are plain quiet labels */
+.dash .sub-bit, .dash .ftime, .dash .kind { color: var(--color-ink-soft); }
+.dash .ftime { font-weight: 560; font-stretch: var(--w-wide); }
+
+/* ---- a topic: a swatch the shape of a card, then its name; never the colour alone ---- */
+.dash .chip-region { padding: 0; font-size: 14px; font-weight: 560; font-stretch: var(--w-cond); border: 0; border-radius: 0; }
+.dash .rdot { width: 11px; height: 8px; border-radius: 1.5px; }
+.dash .rdot-none { border: 1.5px solid var(--color-ink-soft); }
+.dash .nu-topic { min-width: 14ch; }
+
+/* ---- Next up is today's slip: the flap colour, a torn top edge, dotted rows, no border ---- */
+.dash .home-next { filter: drop-shadow(0 1px 0 light-dark(rgb(20 20 20 / 0.08), rgb(0 0 0 / 0.5))) drop-shadow(0 6px 8px light-dark(rgb(20 20 20 / 0.10), rgb(0 0 0 / 0.45))); }
+.dash .home-next > .board { margin: 0; padding-top: 14px; background: var(--color-slip); border: 0; border-radius: 0 0 4px 4px; box-shadow: none; clip-path: var(--dc-torn); }
+.dash .home-next > .board::after { display: none; }
+.dash .home-next .board-band { border-bottom: 0; }
+.dash .home-next .board-band h2 { font-size: 18px; }
+.dash .home-next .nu thead th { border-top-style: solid; }
+@media (forced-colors: active) {
+  .dash .home-next { filter: none; }
+  .dash .home-next > .board { border: 1px solid CanvasText; clip-path: none; }
+  .dash .board::after { display: none; }
+}
+
+/* what moved today: one line on the field, above the slip */
+.dash .home-new { grid-column: 1 / -1; margin: -8px 0 -8px; }
+.dash .home-new .dc-new { margin: 0; }
+.dash .nu-item { min-width: 18ch; }
+
+/* ---- the surface ladder: one card per object, rows inside split by hairlines, group gaps at least twice the gaps inside, a heading's top space twice its bottom ---- */
+.dash { --measure: 65ch; }
+.dash .you-h, .dash .id-h, .dash .st-h { margin: 40px 0 12px; font-size: 20px; font-weight: 720; font-stretch: var(--w-wide); line-height: 1.2; }
+.dash .ideas-grid + .id-h { margin-top: 40px; }
+.dash .help h2 { margin: 40px 0 12px; font-size: 20px; font-weight: 720; font-stretch: var(--w-wide); }
+.dash .help h3 { margin: 32px 0 12px; }
+.dash .dpanel > h1 + .dnote, .dash .tl-lead, .dash .you-lead { margin-bottom: 24px; }
+/* a stat is a cell in one card, never a card of its own */
+.dash .st-tiles, .dash .st-stats { gap: 0; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.dash .st-tile, .dash .st-stat { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.dash .st-tile + .st-tile, .dash .st-stat + .st-stat { border-left: 1px dotted var(--color-crease); }
+.dash .st-stats { display: grid; width: max-content; max-width: 100%; grid-template-columns: repeat(2, minmax(8rem, auto)); }
+.dash .st-stat.board { background: transparent; border: 0; box-shadow: none; margin: 0 !important; }
+.dash .st-stat.board::after { display: none; }
+.dash .st-tile:hover { background: color-mix(in srgb, var(--color-ink) 5%, transparent); }
+.dash .st-n { font-stretch: var(--w-wide); font-weight: 760; }
+@media (max-width: 899.98px) { .dash .st-tile:nth-child(odd) { border-left: 0; } .dash .st-tile:nth-child(n+3) { border-top: 1px dotted var(--color-crease); } }
+.dash .st-assess .brow { border-top: 0; }
+.dash .st-assess .st-body { max-width: 65ch; }
+.dash .done-card::after { display: none; }
+
+/* ---- Help: the commands and the names are one card each ---- */
+.dash .help .md { position: relative; box-sizing: border-box; max-width: 100%; padding: 8px 24px 20px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.dash .help .md::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none; border-radius: 50%; background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0); }
+.dash .md :is(p, li, blockquote) { max-width: 65ch; }
+.dash .help .prose { max-width: 65ch; }
+.dash .md th, .dash .md td { border-bottom-style: dotted; }
+.dash .help-sections th, .dash .help-sections td { border-top-style: dotted; }
+.dash kbd { border-radius: 3px; border-color: var(--color-crease); font-weight: 560; }
+
+/* ---- chips are label holders: a paper rectangle with a fine edge; the pressed one is ink ---- */
+.dash main .chip { border-radius: 3px; background: var(--color-sheet); border-color: var(--color-edge); font-weight: 560; }
+.dash main .chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-eye); border-color: var(--color-ink); }
+.dash main .lib-topic.chip { padding: 0; background: none; border: 0; font-stretch: var(--w-cond); font-size: 14px; }
+.dash .ti-sw { width: 11px; height: 8px; border-radius: 1.5px; }
+
+/* ---- Library: catalogue tabs, a card table, the ranked key ---- */
+.dash .lib-presets { gap: 4px; align-items: flex-end; padding-bottom: 0; border-bottom: 1px solid var(--color-crease); }
+.dash .lib-presets .chip {
+  min-height: 34px; padding: 0 14px; border: 1px solid var(--color-crease); border-bottom: 0; border-radius: 5px 5px 0 0; background: var(--color-greige-2);
+  font-stretch: var(--w-cond); font-size: 15px; color: var(--color-ink); margin-bottom: -1px;
+}
+.dash .lib-presets .chip[aria-pressed="true"] { background: var(--color-sheet); color: var(--color-ink); border-color: var(--color-ink); box-shadow: 0 -2px 0 var(--color-ink) inset; }
+.dash .lib-presets .chip[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--color-sheet); }
+.dash .lib-presets .chip { position: relative; }
+.dash .lib-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: 0; color: var(--color-ink-soft); font-size: 14px; }
+.dash .lib-key b { font-weight: 560; color: var(--color-ink); }
+.dash .lib-key .state { color: var(--color-ink); font-weight: 560; }
+.dash .lib-table { position: relative; overflow: visible; box-shadow: var(--shadow-card); }
+.dash .lib-table > table { display: table; }
+.dash .lib-table::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none; border-radius: 50%; background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0); }
+.dash .lib-table thead th { height: 34px; padding-block: 0; vertical-align: middle; }
+.dash .lib-table th, .dash .lib-table td { border-top-style: dotted; }
+.dash .lib-table thead th { border-top: 0; border-bottom: 1px solid var(--color-crease); }
+.dash .lib-date { font-stretch: var(--w-wide); font-weight: 560; color: var(--color-ink-soft); font-size: 14px; }
+.dash .lib-ttl .linkbtn { font-weight: 580; }
+.dash .lib-empty { position: relative; }
+
+/* ---- the Brain: toolbar on the field, a stage in the box, cards for the legend, the rail and the inspector ---- */
+.dash .brain-tools { padding: 0; background: none; border: 0; border-radius: 0; }
+.dash .tb-btn { border-radius: 3px; min-height: 34px; font-weight: 560; }
+.dash .brain-slot-tab, .dash .brain-map { border-radius: var(--radius-card); border-color: var(--color-crease); }
+.dash .brain-legend #legend, .dash .brain-rail, .dash .brain-insp, .dash .brain-list { position: relative; box-shadow: var(--shadow-card); }
+.dash .brain-insp { position: absolute; }
+@media (max-width: 1099.98px) { .dash .brain-insp { position: relative; } }
+.dash .brain-legend #legend::after, .dash .brain-rail::after, .dash .brain-insp::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none; border-radius: 50%;
+  background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0);
+}
+.dash .insp-head { box-sizing: border-box; min-height: 34px; align-items: center; margin: -12px -16px 12px; padding: 0 16px; border-bottom: 1px solid var(--color-crease); }
+.dash .insp-head h2 { font-size: 16px; font-weight: 720; font-stretch: var(--w-wide); }
+.dash .brain-list caption { font-size: 16px; font-weight: 720; font-stretch: var(--w-wide); padding: 6px 16px; border-bottom: 1px solid var(--color-crease); }
+.dash .brain-list :is(th, td), .dash .look-group { border-top-style: dotted; }
+.dash .lg-states { gap: 4px 20px; }
+.dash .rail-h, .dash .brain-under .brain-save-note { font-weight: 560; }
+@media (forced-colors: active) {
+  .dash .brain-legend #legend::after, .dash .brain-rail::after, .dash .brain-insp::after, .dash .lib-table::after, .dash .help .md::after { display: none; }
+}
+
+/* ---- Timeline: five week cards on one fixed scale; each page that moved is one line in its day's stack ---- */
+.dash .tl-weeks { margin-bottom: 40px; }
+.dash .tl-wh { margin: 0 0 4px; font-size: 20px; font-weight: 720; font-stretch: var(--w-wide); line-height: 1.2; }
+.dash .tl-wkey { margin: 0 0 12px; font-size: 14px; }
+.dash .tl-week { margin-bottom: 16px; padding: 16px 22px 12px; }
+.dash .tl-wgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 12px; }
+.dash .tl-wcell { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 0; font: inherit; color: var(--color-ink-soft); text-align: center; background: none; border: 0; border-radius: 3px; }
+.dash button.tl-wcell { cursor: pointer; }
+.dash button.tl-wcell:hover .tl-wstack i { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
+.dash .tl-wstack { display: flex; flex-direction: column-reverse; justify-content: flex-start; align-items: stretch; gap: 1px; height: 84px; padding-bottom: 6px; border-bottom: 1px solid var(--color-crease); }
+.dash .tl-wstack i { display: block; flex: none; height: 5px; border: 1px solid var(--color-ink-soft); border-radius: 1px; }
+.dash .tl-wstack b { display: block; flex: none; align-self: center; width: 5px; height: 5px; margin-bottom: 1px; border-radius: 50%; background: var(--color-crease); }
+.dash .tl-wcell[data-today] .tl-wstack i { background: var(--color-ink); border-color: var(--color-ink); }
+.dash .tl-wd { margin-top: 6px; font-size: 12px; font-weight: 560; font-stretch: var(--w-cond); line-height: 1.2; }
+.dash .tl-wn { font-size: 15px; font-weight: 560; font-stretch: var(--w-wide); line-height: 1.2; color: var(--color-ink); }
+.dash .tl-wcell[data-today] .tl-wn { font-weight: 800; }
+.dash .tl-wfoot { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-weight: 560; font-stretch: var(--w-wide); }
+.dash .tl-wfoot > :last-child { color: var(--color-ink-soft); }
+.dash button.tl-wcell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 559.98px) { .dash .tl-wgrid { gap: 0 6px; } .dash .tl-week { padding-inline: 16px; } }
+@media (forced-colors: active) { .dash .tl-wstack i { forced-color-adjust: none; border-color: CanvasText; } .dash .tl-wcell[data-today] .tl-wstack i { background: CanvasText; } }

@@ -1,0 +1,54 @@
+/* Glass, on the dashboard's floating layers only: the reader, the command palette, the confirm dialog, toasts and the phone More sheet.
+   Ported from R2's glass.css with its two fixes. The material is vellum: translucent paper (84 % light, 86 % dark), blur(24px)
+   saturate(1.2), a 1.5 px top rim, a 3 px frost on the scrim. Never on cards, the rail or the bars: those are paper and ink. The
+   values are the --glass-* tokens in theme.css; this file only puts them on the layers.
+   Rules: at most three backdrop layers at once. An open scrim covers what lies under it, so those layers lose their blur AND go solid
+   (fix 1: a layer that no longer blurs must not stay translucent, or the text behind shows through). Only opacity and transform ever
+   animate on a glass layer (fix 2: a filter on an ancestor would break every backdrop-filter under it). Reduced transparency, more
+   contrast and forced colours fall back to the solid sheet. Soft text on glass is --glass-soft (ink-soft pulled 40 % toward ink). */
+:root { --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); }
+
+.palette, .reader, .dialog, .toast, .dmore, .look {
+  --color-ink-soft: var(--glass-soft);
+  background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-color: transparent; box-shadow: var(--glass-hi), var(--shadow-float);
+}
+/* the edge is an uneven specular bevel, not a uniform 1 px ring: a ::before ring (the border box minus the padding box, by mask-composite
+   exclude) with a 135 degree gradient, bright at the top left and the bottom right, faint along the other two edges */
+.palette::before, .dialog::before, .toast::before, .dmore::before, .look::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(135deg, var(--bevel-a) 0%, var(--bevel-b) 28%, var(--bevel-b) 72%, var(--bevel-a) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* the reader scrolls on its own, so a pseudo ring would scroll with it: its one visible edge, the left, takes the same gradient as a border image */
+.reader { border-left: 1px solid transparent; border-image: linear-gradient(180deg, var(--bevel-a), var(--bevel-b) 30%, var(--bevel-b) 70%, var(--bevel-a)) 1; }
+@media (max-width: 1099.98px) { .reader { border-left: 0; border-image: none; } }
+/* the docked reader (Library) sits beside the table and covers nothing: it keeps the paper and the plain edge */
+.reader.rd-docked { background-color: var(--color-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; border-image: none; border-left: 1px solid var(--color-crease); box-shadow: none; }
+.scrim { background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
+
+/* the layer budget: an open scrim covers the toast and the reader under it, a confirm covers the palette and the sheet it opened over */
+:root:has(.scrim) :is(.toast, .reader),
+:root:has(.dialog) :is(.palette, .dmore, .pal-scrim, .dmore-scrim) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root:has(.scrim) :is(.toast, .reader),
+:root:has(.dialog) :is(.palette, .dmore) { background-color: var(--color-sheet); }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:root:root { --glass-bg: color-mix(in srgb, var(--color-sheet) 96%, transparent); }
+  .palette, .dialog, .toast, .dmore, .look { border-color: var(--color-edge); }
+  .palette::before, .dialog::before, .toast::before, .dmore::before, .look::before { display: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: none; }
+  .palette, .dialog, .toast, .dmore, .look { border-color: var(--color-edge); }
+  .reader { border-image: none; border-left-color: var(--color-edge); }
+  .palette::before, .dialog::before, .toast::before, .dmore::before, .look::before { display: none; }
+}
+@media (forced-colors: active) {
+  :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: none; }
+  .palette, .reader, .dialog, .toast, .dmore, .look { border: 1px solid CanvasText; border-image: none; box-shadow: none; }
+  .palette::before, .dialog::before, .toast::before, .dmore::before, .look::before { display: none; }
+}
+.look { position: relative; }

@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import Button from '../../Button';
 import { useStore } from '../../store';
 import { brainBus } from '../brainBus';
-import { dateOf, fmtFull, modelOf } from '../brain/model';
-import { fmtDay, regionColor } from '../home/model';
+import { State } from '../../Board';
+import { STATES, dateOf, fmtFull, modelOf, stateOf, stateWord } from '../brain/model';
+import { STATE_SHAPE, fmtDay, regionColor } from '../home/model';
 import { readerBus, rd } from '../reader/bus';
 import { search, kindWord } from '../search';
 import { dash, type Page } from '../store';
@@ -86,6 +87,23 @@ function Filters({ total, shown, cut }: { total: number; shown: number; cut: boo
   );
 }
 
+// The ranked key: the five learning states, each a glyph and a word with the count of concept pages in what is listed; a state with none is left out.
+function Key({ rows }: { rows: Page[] }) {
+  const { home } = useStore(dash);
+  const m = home ? modelOf(home) : null;
+  if (!m) return null;
+  const n: Record<string, number> = {};
+  for (const p of rows) { const s = stateOf(m, p.id); if (s && s in STATE_SHAPE) n[s] = (n[s] ?? 0) + 1; }
+  const on = STATES.filter((s) => n[s]);
+  if (!on.length) return null;
+  return (
+    <p className="lib-key tabular" id="lkey">
+      <span>Key</span>
+      {on.map((s) => <span key={s} className="lib-key-i"><State s={STATE_SHAPE[s]} word={stateWord(s)} /> <b>{n[s]}</b></span>)}
+    </p>
+  );
+}
+
 export default function Library() {
   const { home } = useStore(dash);
   const l = useStore(lib);
@@ -103,6 +121,7 @@ export default function Library() {
   return (
     <div className={`library${open ? ' lib-docked' : ''}`}>
       <Filters total={all} shown={rows.length} cut={cut} />
+      <Key rows={rows} />
       {empty ? (
         <p className="lib-empty">{all ? 'No pages match. Clear the search, preset, topic or tag to see more.' : 'No pages yet. Import your chats or notes, or save something from a Claude chat.'}</p>
       ) : (

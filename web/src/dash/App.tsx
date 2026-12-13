@@ -6,6 +6,8 @@ import { useMedia } from '../hooks';
 import { useStore } from '../store';
 import Header from './Header';
 import Palette from './Palette';
+import Rail from './Rail';
+import TabBar from './TabBar';
 import { installKeys } from './keys';
 import { LIVE } from './mode';
 import { show, useRoute, useSections } from './route';
@@ -44,13 +46,27 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
   );
 }
 
+// Before the first data: shapes laid out like Home (the rail's drawers, a title, a slip, a card), never a lone spinner. Decoration only.
+const SkelRail = () => <div className="drail-col" aria-hidden="true"><div className="drail">{Array.from({ length: 8 }, (_, i) => <span key={i} className="dskel-drawer" />)}</div></div>;
+function Skeleton() {
+  return (
+      <div className="dskel" aria-hidden="true">
+        <span className="dskel-h" />
+        <div className="dskel-grid">
+          <div className="dskel-slip">{Array.from({ length: 4 }, (_, i) => <span key={i} className="dskel-row" />)}</div>
+          <div className="dskel-card"><span className="dskel-row" /><span className="dskel-block" /></div>
+        </div>
+      </div>
+  );
+}
+
 export default function DashApp() {
   const { home } = useStore(dash);
   const sections = useSections();
   const cur = useRoute(sections);
   const list = useRef(sections);
   list.current = sections;
-  const narrow = useMedia('(max-width: 759.98px)');
+  const narrow = useMedia('(max-width: 899.98px)');
   const tabs = !!home && !narrow;
   useEffect(() => {
     void boot();
@@ -71,12 +87,18 @@ export default function DashApp() {
         >
           Skip to the section
         </a>
-        <Tabs.Root value={cur} onValueChange={(v) => show(String(v))} className="dash col">
-          <Header sections={sections} current={cur} />
-          <main id="main">
-            {home && sections.map((s) => <Panel key={s} id={s} current={s === cur} tabs={tabs} />)}
-            <Announcer />
-          </main>
+        <Tabs.Root value={cur} onValueChange={(v) => show(String(v))} orientation="vertical" className="dash col">
+          <Header />
+          <div className="dbody">
+            {!home && !narrow && <SkelRail />}
+            {tabs && <Rail sections={sections} />}
+            <main id="main" aria-busy={!home}>
+              {!home && <Skeleton />}
+              {home && sections.map((s) => <Panel key={s} id={s} current={s === cur} tabs={tabs} />)}
+              <Announcer />
+            </main>
+          </div>
+          {home && narrow && <TabBar sections={sections} current={cur} />}
           <Reader />
         </Tabs.Root>
         <Palette sections={sections} />
