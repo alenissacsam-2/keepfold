@@ -1153,7 +1153,7 @@ def mark(size: int):
             continue
         draw.polygon([p(q) for q in poly], fill=colour)
     draw.line([p(q) for q in _HAIR], fill=CREASE, width=max(1, round(6.3 * unit)), joint="curve")
-    r = (9 if tiny else 6.5 if size <= 32 else 5) * unit
+    r = max((9 if tiny else 6.5 if size <= 32 else 5) * unit, k)  # an eye is 2 px across at least
     for cx, cy in (((204, 178), (237, 169)) if tiny else ((203, 176), (238, 166))):
         c = p((cx, cy))
         draw.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=EYE)

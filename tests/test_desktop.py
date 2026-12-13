@@ -1277,6 +1277,29 @@ def test_the_mark_is_the_box_at_every_size_and_the_ico_is_drawn_from_it():
     assert desktop._icon_image().tobytes() == desktop.mark(64).tobytes()
 
 
+def test_the_mark_follows_the_size_rules():
+    """Legs from 48 px, none at 16 to 32; the crease is gone at 16; the eyes stay 2 px across."""
+    def has(img, f):
+        return any(f(c) for _, c in img.getcolors(img.size[0] ** 2) if c[3] > 200)
+
+    def crease(c):
+        return abs(c[0] - 0xb9) < 6 and abs(c[1] - 0xb1) < 6 and abs(c[2] - 0xa1) < 6
+
+    def eye(c):
+        return min(c[:3]) > 235
+    for size in (16, 24, 32):
+        img = desktop.mark(size)
+        box = img.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
+        assert box[2] - box[0] >= 0.8 * size, size  # no legs: the box fills the width
+        assert has(img, eye), size
+    assert not has(desktop.mark(16), crease) and has(desktop.mark(24), crease)
+    box = desktop.mark(48).getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
+    assert box[3] - box[1] >= 46 and box[2] - box[0] <= 0.78 * 48  # legs: tall and narrow
+    big = desktop.mark(256)
+    assert big.getpixel((176, 136))[:3] == (0x14, 0x14, 0x14)  # the ink face
+    assert big.getpixel((49, 96))[:3] == (0xdd, 0xd6, 0xc9)  # the greige face
+
+
 def test_start_with_windows_runs_keepfold_exe_when_installed(win32, tmp_path, monkeypatch):
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "Keepfold.exe").write_bytes(b"MZ")
