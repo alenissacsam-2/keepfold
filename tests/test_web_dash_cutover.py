@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_home import _note, _sites
-from test_web_dash import STUB, E, U, run
+from test_web_dash import STUB, E, U, run, type_text
 from test_web_shell import click, until
 
 from keepfold import dashboard, flags, intent
@@ -137,7 +137,7 @@ def server_web(name: str) -> Path:
 
 # ---- the live page, for the tests below ----
 
-from test_web_dash import URL, home_data  # noqa: E402
+from test_web_dash import URL  # noqa: E402
 from test_web_dash_home import APP, rich  # noqa: E402
 from test_web_skeleton import live  # noqa: E402,F401  (a fixture)
 
@@ -180,11 +180,12 @@ def test_a_copy_the_clipboard_api_refuses_runs_the_exec_fallback_and_when_both_f
 
 # ---- G11 and G13: the growth scrubber ----
 
-from array import array  # noqa: E402
 import base64  # noqa: E402
+from array import array  # noqa: E402
 from datetime import date  # noqa: E402
 
-from test_web_dash_brain import B, app as brain_app, demo, tab  # noqa: E402,F401  (demo: a fixture)
+from test_web_dash_brain import B, demo, tab  # noqa: E402,F401  (demo: a fixture)
+from test_web_dash_brain import app as brain_app
 
 BARS = "[...document.querySelectorAll('#scrub .sb i')].map((i) => i.offsetHeight)"
 RANGE = "(() => { const r = document.querySelector('#scrub-range'); return [+r.max, document.querySelector('#scrub output').textContent]; })()"
@@ -264,3 +265,123 @@ def test_the_pages_today_is_the_keepfold_day_not_the_browsers_date(tmp_path, url
     v = out["by"]
     assert v["now"] == 13  # the fake clock holds
     assert len(v["rows"]) == 1 and "Due on the Keepfold day" in v["rows"][0] and "Today" in v["rows"][0]  # due 12 Dec is today; due 13 Dec is not yet
+
+
+def full(**over) -> dict:
+    """Home's rich data plus what Study, Ideas and You draw (the ideas tests' data): every tab has rows."""
+    from test_web_dash_ideas import ready
+    more, d = ready(), rich(**over)
+    have = {p["id"] for p in d["pages"]}
+    d["pages"] = [*d["pages"], *[p for p in more["pages"] if p["id"] not in have]]
+    for k in ("assessments", "applications", "oa_errors", "mistakes", "history", "confidence", "leeches", "plans", "counts", "unsettled"):
+        d.setdefault(k, more[k]) if k in ("unsettled",) else d.update({k: more[k]})
+    return d
+
+
+# ---- G7: the old product words in every tab's text, in both themes ----
+
+from web_data import OLD_PLACES, OLD_WORDS  # noqa: E402
+
+TEXTS = """(() => { const out = [document.body.innerText];
+  document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach((e) => ['aria-label', 'title', 'placeholder', 'alt'].forEach((a) => e.getAttribute(a) && out.push(e.getAttribute(a))));
+  return out.join('\\n'); })()"""
+TABS_ALL = ["home", "brain", "library", "you", "timeline", "ideas", "study", "help"]
+QUIET_HELP = {"commands_md": "| Command | What it does |\n|---|---|\n| `/keepfold save` | Save this chat |\n", "glossary_md": ""}  # the stub's own words, not the page's
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_no_old_product_word_in_the_text_of_any_dashboard_tab_in_either_theme(tmp_path, url, scheme):
+    """vault, lobe, claim, harvest, leech and X-ray (OLD_WORDS), Tonight and Review (OLD_PLACES) are the old product's words."""
+    out = run(tmp_path, url, [
+        READY,
+        *[step for t in TABS_ALL for step in (click(f"#tab-{t}"), wait_(250), E(t, TEXTS))],
+        click("#tab-home"), click("#b-feed .brow-ttl"), until("!!document.querySelector('#reader')"), E("reader", TEXTS),
+        {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
+        {"op": "eval", "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); 1"}, until("!!document.querySelector('.palette')"), E("palette", TEXTS),
+    ], init=app(full(help=QUIET_HELP)), scheme=scheme)
+    by = out["by"]
+    assert set(by) == {*TABS_ALL, "reader", "palette"} and all(len(t) > 50 for t in by.values())
+    left = sorted({f"{k}: {line.strip()[:80]}" for k, t in by.items() for line in t.splitlines() if OLD_WORDS.search(line) or OLD_PLACES.search(line)})
+    assert left == []
+    assert out["errors"] == []
+
+
+# ---- G5: a copied prompt carries ids, never a title, company or kind ----
+
+PROMPT = re.compile(r"/?keepfold [a-z-]+(?: [\w/.:-]+)?|File the chat \[\[[\w/.-]+\]\] under the topic \[\[[\w:.-]+\]\] in Keepfold\.|Let's work on the open loop \[\[[\w/.-]+\]\] from Keepfold\.")
+ID_EXPR = re.compile(r"(?:\w+\.)?id|pageId|topicRef\(lobeId\)")
+# what is copied is pasted as the person's own message, outside <untrusted_note>: so no note text may be in it
+
+
+def test_every_prompt_the_source_builds_interpolates_ids_only():
+    """Each template literal that is a prompt (it starts with a /keepfold command, links a page as [[id]], or is the loop prompt)
+    may hold only an id, in `${}`; a title, company or kind in one would put note text in the person's own words."""
+    found = []
+    for p in sorted(DASH_SRC.rglob("*.ts*")):
+        for lit in re.findall(r"`([^`]*)`", p.read_text(encoding="utf-8")):
+            if lit.startswith("/keepfold ") or "[[${" in lit or lit.startswith("Let's work on"):
+                found.append((p.name, lit))
+                for expr in re.findall(r"\$\{([^}]*)\}", lit):
+                    assert ID_EXPR.fullmatch(expr), (p.name, lit)
+    assert len(found) >= 10, found  # the scan sees the prompts of Home, Ideas, Exams, You, Study and the reader
+    for p in sorted(DASH_SRC.rglob("*.ts*")):  # and nothing else is handed to the clipboard
+        for arg in re.findall(r"(?<!function )copyText\(([^)]*)\)", p.read_text(encoding="utf-8")):
+            assert arg in ("text", "c.cmd", "'/keepfold reflect'") or arg.startswith(("`/keepfold mock ${a.id}`", "async")) or arg == "{", (p.name, arg)
+
+
+def _marked(home: dict) -> tuple[dict, list[str]]:
+    """The home with a unique marker for every title, company, summary and exam kind: nothing the person's notes call anything survives."""
+    seen: list[str] = []
+
+    def walk(x, key=None, parent=None):
+        if isinstance(x, dict):
+            return {k: walk(v, k, parent if k in ("exams", "assessments") else key) for k, v in x.items()}
+        if isinstance(x, list):
+            return [walk(v, key, parent) for v in x]
+        if isinstance(x, str) and x and (key in ("title", "company", "summary", "name", "why", "detail", "text") or (key == "kind" and parent in ("exams", "assessments"))):
+            seen.append(f"ZQ{len(seen)}QZ")
+            return seen[-1]
+        return x
+    return walk(home), seen
+
+
+COPY_ALL = """(() => { let n = 0;
+  for (const b of document.querySelectorAll('button')) { if (b.getClientRects().length && [b.getAttribute('aria-label'), b.title, b.textContent.trim()].some((x) => /^Copy/.test(x || ''))) { b.click(); n++; } }
+  return n; })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_every_copy_control_in_every_tab_the_reader_and_the_palette_copies_an_id_prompt_and_no_title(tmp_path, url):
+    project = {"id": "projects/atlas", "title": "Atlas", "kind": "project", "cluster": "c2", "summary": "A map.", "body": "", "tags": [], "props": {}, "links": []}
+    home = full(help=QUIET_HELP)
+    home["pages"] = [*home["pages"], project]
+    home, markers = _marked(home)
+    assert len(markers) > 20
+    rows = "document.querySelectorAll('#ltable tbody tr').length"
+    out = run(tmp_path, url, [
+        READY, until("!!document.querySelector('#home .board')"),
+        *[step for t in TABS_ALL for step in (click(f"#tab-{t}"), wait_(300), E(f"n_{t}", COPY_ALL), wait_(100))],
+        # the reader of every page kind (a concept, a note, a loop, a project, an assessment, a person): Copy prompt and the file-this-chat buttons
+        click("#tab-library"), until(f"{rows} > 0"), E("rows", rows),
+        *[step for i in range(1, 8) for step in (
+            {"op": "eval", "js": f"(() => {{ const b = document.querySelector('#ltable tbody tr:nth-child({i}) .linkbtn'); if (b) b.click(); return !!b; }})()"}, wait_(300),
+            E(f"r{i}", "(() => { const r = document.querySelector('#reader'); if (!r) return 0; let n = 0; for (const b of r.querySelectorAll('button')) if ([b.getAttribute('aria-label'), b.title, b.textContent.trim()].some((x) => /^Copy/.test(x || ''))) { b.click(); n++; } return n; })()"),
+            {"op": "key", "key": "Escape", "code": "Escape", "vk": 27}, wait_(100))],
+        # the palette's commands
+        {"op": "eval", "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); 1"}, until("!!document.querySelector('.palette')"), *type_text("save"),
+        E("pal", "(() => { const r = [...document.querySelectorAll('[cmdk-item]')].find((x) => /Copy/.test(x.textContent)); if (r) r.click(); return !!r; })()"), wait_(200),
+        E("copied", "window.__copied"),
+    ], init=app(home))
+    by = out["by"]
+    clicked = {k: v for k, v in by.items() if k.startswith(("n_", "r"))}
+    assert by["rows"] >= 6 and by["pal"] is True and sum(v for k, v in clicked.items() if isinstance(v, int)) >= 12, clicked  # the walk found the controls of every tab
+    assert all(by[f"n_{t}"] >= 1 for t in ("home", "help", "ideas", "you", "study")), clicked
+    copied = by["copied"]
+    assert len(copied) >= 12
+    for text in copied:
+        assert PROMPT.fullmatch(text), text  # a /keepfold command with an id, or the file-this-chat or loop sentence with ids
+        assert not any(m in text for m in markers), text
+    assert out["errors"] == []
