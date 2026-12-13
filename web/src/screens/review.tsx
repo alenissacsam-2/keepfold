@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Board } from '../Board';
 import Button from '../Button';
 import { setReview } from '../actions';
@@ -6,6 +6,22 @@ import { act, Group, MoreFold, ReviewCard, skipped, TodayBoard, useCardRoot } fr
 import { putSection } from '../lifecycle';
 import { ChatCard, makers, todayCards } from '../makers';
 import type { Screen } from '../screens';
+
+/** The Forgotten receipt: the server's lines as text; a leading "- " becomes a list item and the "Forgotten:" the heading already says is dropped. */
+function Receipt({ lines }: { lines: string[] }) {
+  const out: ReactNode[] = [];
+  let items: string[] = [];
+  const flush = () => { if (items.length) out.push(<ul key={`u${out.length}`} className="rc-receipt-list">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>); items = []; };
+  lines.forEach((raw) => {
+    const t = raw.trim();
+    if (/^[-*]\s+/.test(t)) { items.push(t.replace(/^[-*]\s+/, '')); return; }
+    flush();
+    const p = t.replace(/^Forgotten:\s*/i, '');
+    if (p) out.push(<p key={`p${out.length}`} className="rc-receipt">{p}</p>);
+  });
+  flush();
+  return <div className="rc-receipt-body">{out}</div>;
+}
 
 /* R4 Needs you (app.js renderReview 2176-2328): the Forgotten receipt, Today's 5 or Done for today,
    and every other board folded under "More, only if you want (N)". The server's view is the one
@@ -38,7 +54,7 @@ function Needs({ d }: { d: any }) {
     <div ref={root}>
       {lines.length > 0 && (
         <Board title="Forgotten" note="receipt" id="forget-receipt">
-          {lines.map((t, i) => <p key={i} className="pad rc-receipt">{t}</p>)}
+          <Receipt lines={lines} />
         </Board>
       )}
       <TodayBoard cards={todayCards(d, m)} guesses={Number(d.guesses) || 0} />

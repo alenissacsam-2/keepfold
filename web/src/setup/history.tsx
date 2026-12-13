@@ -126,7 +126,8 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
     body = (
       <>
         <ol className="how">{g.steps.map((t: string, i: number) => <li key={i}>{t}</li>)}</ol>
-        <p className="help">{g.link && <><ExtLink href={g.link} name={`Open ${host}, opens a website`}>{`Open ${host}`}</ExtLink>{' '}</>}{`Typical wait: ${g.wait}.`}</p>
+        {g.link && <p className="help"><ExtLink href={g.link} name={`Open ${host}, opens a website`}>{`Open ${host}`}</ExtLink></p>}
+        <p className="help">{`Typical wait: ${g.wait}.`}</p>
         <p className="help">{`The file to pick: ${g.pick}.`}</p>
         <div className="inline"><Button variant="primary" onClick={() => setGuide({ step: 2 })}>I have the file</Button></div>
       </>
@@ -169,7 +170,7 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
       <ol className="gsteps">
         {GSTEPS.map((t, i) => (
           <li key={t} className={i + 1 === s ? 'on' : i + 1 < s ? 'done' : undefined} aria-current={i + 1 === s ? 'step' : undefined}>
-            <span className="gstep-t">{i + 1 < s && <Filled />}{`${i + 1}. ${t}`}</span>
+            <h3 className="gstep-t">{i + 1 < s && <Filled />}{t}</h3>
             {i + 1 === s && <div className="gstep-b">{body}</div>}
           </li>
         ))}
@@ -212,8 +213,8 @@ function Watched({ wd }: { wd: D }) {
 
 export function HistoryBody({ d }: { d: D }) {
   const guide = useStore(ui).guide;
-  const wide = useMedia('(min-width: 1100px)'), mid = useMedia('(min-width: 720px)');
-  const cols = wide ? 3 : mid ? 2 : 1;
+  const wide = useMedia('(min-width: 1100px)');
+  const cols = wide ? 2 : 1;
   const hi = d.history;
   const open = guide ? CARDS.indexOf(guide.source) : -1;
   // the open card's panel spans the grid under that card's row: after the last card of the row
@@ -223,15 +224,16 @@ export function HistoryBody({ d }: { d: D }) {
     if (!d.guides[id]?.name && id !== 'browser') return; // an answer without this source's guide (an empty one) draws no card for it
     const imp = d.imports[id], isOpen = open === i;
     const [name, blurb] = d.guides[id] ? [d.guides[id].name, CARD[id] as string] : (CARD[id] as string[]);
-    const stat = imp ? (imp.count ? `imported ${imp.count.toLocaleString()} on ${imp.when.slice(0, 10)}` : 'not yet')
-      : id === 'browser' || id === 'google-activity' ? (hi.imported ? `browsing last imported ${hi.imported.slice(0, 10)}` : 'not yet') : '';
+    const stat = imp ? (imp.count ? `imported ${imp.count.toLocaleString()} on ${imp.when.slice(0, 10)}` : 'Not yet')
+      : id === 'browser' || id === 'google-activity' ? (hi.imported ? `browsing last imported ${hi.imported.slice(0, 10)}` : 'Not yet') : '';
     items.push(
       <div className="gcard" key={id} id={`card-${id}`} data-open={isOpen ? '' : undefined}>
-        <div className="gcard-top"><strong className="gcard-name">{name}</strong>
-          <Button aria-expanded={isOpen} aria-label={`${isOpen ? 'Close' : 'Start'}: ${name}`}
-            onClick={() => { ui.set({ guide: isOpen ? null : { source: id, step: 1 } }); setOpened('history', true); }}>{isOpen ? 'Close' : 'Start'}</Button></div>
-        {stat && <span className="gcard-stat soft num">{stat}</span>}
-        <span className="gcard-blurb soft">{blurb}</span>
+        <div className="gcard-main">
+          <div className="gcard-top"><strong className="gcard-name">{name}</strong>{stat && <span className="tag gcard-stat num">{stat}</span>}</div>
+          <span className="gcard-blurb soft">{blurb}</span>
+        </div>
+        <Button aria-expanded={isOpen} aria-label={`${isOpen ? 'Close' : 'Start'}: ${name}`}
+          onClick={() => { ui.set({ guide: isOpen ? null : { source: id, step: 1 } }); setOpened('history', true); }}>{isOpen ? 'Close' : 'Start'}</Button>
       </div>,
     );
     if (i === after) {

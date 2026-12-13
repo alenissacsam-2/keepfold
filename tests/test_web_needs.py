@@ -120,7 +120,7 @@ def test_a_command_line_card_says_an_ai_app_wrote_it_in_both_themes(tmp_path, ur
     assert [c[5] for c in n["cards"]] == [["Keep it out", "Keep it", "Skip"]] * 2
     assert n["icons"] == [1, 0] and n["tags"] == [0, 0]  # the icon only on the command card
     # Y is the ink button, R the quiet one, S the quiet Skip; each carries its key for assistive technology
-    assert n["keys"][0] == [["R", "btn-quiet"], ["Y", "btn-primary"], ["S", "btn-quiet"]]
+    assert n["keys"][0] == [["R", "btn-primary"], ["Y", "btn-secondary"], ["S", "btn-quiet"]]  # N4: the safe choice (Keep it out, R) is the primary
     clean(out)
 
 
@@ -248,7 +248,7 @@ def test_guess_chip_on_inferred_lines_and_the_header_counts_them(tmp_path, url):
     n = out["n"]
     assert n["cards"] == [["<b>Uses Vim</b>", chip], ["Studies CS", []], ["Likes tea", chip], ["Never tabs", chip],
                           ["//forget: tabs", []], ["Uses tabs", chip]]
-    assert n["note"] == "1, 4 guesses" and n["round"][0] == "9999px"
+    assert n["note"] == "1 waiting, 4 are guesses"  # N2: words, no bare count and n["round"][0] == "9999px"
     clean(out)
 
 
@@ -295,7 +295,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
     out = play(tmp_path, url + "#review", [
         stub("/api/review", v), {"op": "reload"}, READY_CARDS,
         N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('sheet')]; })()"),
-        N("receipt", "(() => { const b = document.querySelector('#forget-receipt'); return [b.querySelector('h2').textContent, b.querySelector('.board-note').textContent, [...b.querySelectorAll('.rc-receipt')].map((p) => p.textContent)]; })()"),
+        N("receipt", "(() => { const b = document.querySelector('#forget-receipt'); return [b.querySelector('h2').textContent, b.querySelector('.board-note').textContent, [...b.querySelectorAll('.rc-receipt, .rc-receipt-list li')].map((p) => p.textContent), b.querySelectorAll('ul').length, Math.round(b.getBoundingClientRect().width)]; })()"),
         N("trigger", "(() => { const t = document.querySelector('.rc-fold-t'); return [t.textContent, t.getAttribute('aria-expanded'), document.querySelectorAll('.rcard').length]; })()"),
         click(".rc-fold-t"), until("!!document.querySelector('.rc-panel[data-open]:not([data-starting-style]) .rgroup')"),
         N("empties", "[...document.querySelectorAll('.rc-panel .rgroup')].map((g) => [g.querySelector('h2').textContent, g.querySelector('.board-note').textContent, g.querySelector('.rc-empty').textContent])"),
@@ -306,7 +306,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
     ])
     n = out["n"]
     assert n["done"] == ["Done for today", "Nothing else needs you. Keepfold saves and tidies the rest itself.", True, "true", 48, True]
-    assert n["receipt"] == ["Forgotten", "receipt", ["Forgotten: tabs", "- 2 pages"]]
+    assert n["receipt"][:4] == ["Forgotten", "receipt", ["tabs", "2 pages"], 1]  # N1: no raw "- " and no repeated "Forgotten:"; the list is a ul
     assert n["trigger"] == ["More, only if you want (0)", "false", 0]
     assert [e[0] for e in n["empties"]] == [
         "From your chats", "Waiting for your approval", "Past their end date", "Still true?", "Rarely reach your apps: still worth keeping?", "Stopped serving this playbook",
@@ -694,7 +694,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
     assert n["learned"] == ["Claude: 2 changes", [["Claude", "2 changes", "Session s1"], ["Likes tea", "c-1", "09:12"], ["Uses Vim", "c-2", "09:14"]], "Undo everything Claude saved in session s1"]
     assert n["saves"] == [["Claude saved 2 lines", "09:12", ["Likes tea", "Uses Vim"], ["Undo: Claude saved 2 lines"]], ["Night shift filed 3 chats", "02:10, undone", [], []]]
     assert n["tomorrow"][0] == "2026-12-07" and n["tomorrow"][1] == ["HeapsDSA"] and n["tomorrow"][2:] == [True, True]
-    assert n["five"] == ["Today’s 5", "1", "Keys: J and K move between cards, Y approve, N dismiss, R retire, S skip.", 6]
+    assert n["five"] == ["Today’s 5", "1 waiting", "Keys: J and K move between cards, Y approve, N dismiss, R retire, S skip.", 6]
     assert n["paused"] == "Open Needs youNeeds you stopped offering Waiting for your approval, Lines that may conflict; Status has Resume."
     assert n["confirm"][0] == "Undo Claude’s session?" and "session s1 is reverted, including the 2 changes listed here. This cannot be redone from the app." in n["confirm"][1]
     assert n["job"] == [["/api/tonight/undo", {"session": "s1"}]]

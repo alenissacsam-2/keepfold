@@ -1,7 +1,7 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { State } from '../Board';
 import Button from '../Button';
@@ -238,7 +238,7 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
   return (
     <section className="board step" id={`step-${id}`} aria-labelledby={`step-${id}-h`} data-collapsed={collapsed ? '' : undefined} data-current={cur ? '' : undefined} data-done={done ? '' : undefined}>
       <div className="board-band step-band">
-        <span className="step-mark" aria-hidden="true">{done ? <svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><circle cx="14" cy="14" r="7.5" fill="currentColor" /></svg> : num}</span>
+        <span className="step-mark" aria-hidden="true">{done ? <Check size={16} strokeWidth={2.5} aria-hidden="true" /> : num}</span>
         <div className="step-t">
           <div className="step-h"><h2 id={`step-${id}-h`}>{title}</h2>{optional && <Tag>Optional</Tag>}</div>
           <p className="step-d">{desc || STEP_DESC[id]}</p>

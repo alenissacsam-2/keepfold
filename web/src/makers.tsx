@@ -71,8 +71,9 @@ export function makers(cx: Cx) {
     id: `unsafe:${x.key}`, skip, kind: 'Lines that may steer an AI', title: x.text, guess: !!x.guess, command: !!x.command, related: rel(x),
     sub: x.command ? `An AI app wrote this line in me/${x.page}, and it holds a command to run: ${x.what}. AI apps don't get it until you keep it.`
       : `This line in me/${x.page} ${x.invisible ? 'holds invisible characters' : 'looks like an instruction to an AI'}: ${x.what}. Keep it out, or Keep it.`,
-    acts: [a('Keep it out', `Keep it out: ${x.text}`, 'r', go('retire', '/api/review/retire', { id: x.id }, 'Kept out: the line moved to Past.')),
-      a('Keep it', `Keep it: ${x.text}`, 'y', go('keep', '/api/review/unsafe/keep', { key: x.key }, 'Kept. AI apps get the line again.'))],
+    // the safe choice is the primary (keys stay R and Y)
+    acts: [{ ...a('Keep it out', `Keep it out: ${x.text}`, 'r', go('retire', '/api/review/retire', { id: x.id }, 'Kept out: the line moved to Past.')), variant: 'primary' },
+      { ...a('Keep it', `Keep it: ${x.text}`, 'y', go('keep', '/api/review/unsafe/keep', { key: x.key }, 'Kept. AI apps get the line again.')), variant: 'secondary' }],
   });
   // R5a: a line on me/core, me/setup or the teaching contract Keepfold did not write
   const outside = (x: X, skip?: string): CardSpec => ({

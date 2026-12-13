@@ -286,6 +286,7 @@ export function MoreFold({ n, children }: { n: number; children: ReactNode }) {
 /** Today's 5 or Done for today (todayBoard, app.js 2154): the view's `today` keys as cards, skips left out. */
 export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guesses: number; extra?: ReactNode }) {
   const gs = guesses > 0 ? `${guesses} guess${guesses === 1 ? '' : 'es'}` : null;
+  const waiting = guesses > 0 ? `, ${guesses} ${guesses === 1 ? 'is a guess' : 'are guesses'}` : '';
   if (!cards.length) {
     return (
       <>
@@ -303,7 +304,7 @@ export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guess
   }
   return (
     <>
-      <Group id="today5" title="Today’s 5" note={<><span>{cards.length}</span>{gs && <><span className="visually-hidden">, </span><span className="rg-guess">{gs}</span></>}</>}>
+      <Group id="today5" title="Today’s 5" note={`${cards.length} waiting${waiting}`}>
         <KeysHelp />
         {cards.map((c) => <ReviewCard key={c.id} c={c} />)}
       </Group>

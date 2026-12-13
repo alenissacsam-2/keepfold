@@ -24,9 +24,9 @@ export function jobWord(j: Job): string {
 }
 export function stepText(p: Progress): string {
   const s = p.eta_s;
-  const left = s == null ? '' : s < 60 ? ' · less than a minute left'
-    : s < 3600 ? ` · about ${Math.round(s / 60)} min left` : ` · about ${Math.round(s / 3600)} h left`;
-  return `Step ${p.step} of ${p.steps} · ${p.label} · ${p.pct}%${left}`;
+  const left = s == null ? '' : s < 60 ? ', less than a minute left'
+    : s < 3600 ? `, about ${Math.round(s / 60)} min left` : `, about ${Math.round(s / 3600)} h left`;
+  return `Step ${p.step} of ${p.steps}, ${p.label}, ${p.pct}%${left}`;
 }
 // a backup test that could not run (sealed, none yet) stopped; it did not fail: no error toast
 export const jobFailed = (j: Job) => {

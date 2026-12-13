@@ -6,7 +6,7 @@
 .abt-foot { padding: 12px 24px 16px; }
 .abt-save { transition: background-color 160ms, color 160ms, border-color 160ms, transform 100ms; }
 .abt-goal { font-size: var(--text-sm); overflow-wrap: anywhere; }
-.abt-in { width: 60ch; }
+.abt-in { width: 100%; max-width: none; }
 .abt-pb b { font-weight: 600; }
 .biz-fields { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 16px; animation: biz-unfold 220ms var(--ease-fold); }
 .biz-fields label { display: block; margin-bottom: 4px; font-weight: 500; }

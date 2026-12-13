@@ -191,7 +191,7 @@ function Apps({ d }: { d: Data }) {
     });
   };
   return (
-    <Board title="AI apps" id="connect-apps" note={<span className="num">{`${found} found \u00b7 ${on} connected`}</span>}
+    <Board title="AI apps" id="connect-apps" note={<span className="num">{`${found} found, ${on} connected`}</span>}
       action={<Button variant="primary" onClick={apply}>Apply…</Button>}>
       {rows.map((t) => (
         <App key={t.id} t={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}

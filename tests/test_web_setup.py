@@ -313,7 +313,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
         ev("[...document.querySelectorAll('.gcard')].map((c) => c.id.slice(5))"), ev(cols), ev("[...document.querySelectorAll('.gcard')].slice(0, 2).map((c) => [c.querySelector('.gcard-name').textContent, (c.querySelector('.gcard-stat') || {}).textContent])"),
         ev("[...document.querySelectorAll('.gcard .btn')].slice(0, 3).map((b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-expanded')])"),
         act(start("notes")), wait(400),
-        ev("[document.querySelector('#guide-panel').previousElementSibling.id, Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().left - document.querySelector('.gcard').getBoundingClientRect().left) < 2 && Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().right - document.querySelector('.gcard:nth-child(3)').getBoundingClientRect().right) < 2, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-notes .btn').getAttribute('aria-expanded'), document.querySelectorAll('#guide-panel').length]"),
+        ev("[document.querySelector('#guide-panel').previousElementSibling.id, Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().left - document.querySelector('.gcard').getBoundingClientRect().left) < 2 && Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().right - document.querySelector('.gcard:nth-child(2)').getBoundingClientRect().right) < 2, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-notes .btn').getAttribute('aria-expanded'), document.querySelectorAll('#guide-panel').length]"),
         ev("[...document.querySelectorAll('.gsteps > li')].map((l) => [l.textContent.slice(0, 20), l.getAttribute('aria-current'), l.className, !!l.querySelector('.gstep-b')])"),
         ev("[document.querySelector('.gstep-b ol').children.length, document.querySelector('.gstep-b a').getAttribute('href'), document.querySelector('.gstep-b a').getAttribute('aria-label'), [...document.querySelectorAll('.gstep-b .help')].map((h) => h.textContent)]"),
         act(start("chatgpt")), wait(300), ev("[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-chatgpt .btn').textContent, document.querySelector('.gsteps > li.on .gstep-t').textContent]"),  # one panel at a time
@@ -332,14 +332,14 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
     clean(out)
     v = out["v"]
     assert v[0] == ["claude", "chatgpt", "gemini", "perplexity", "google-activity", "notes", "calendar", "docs", "repos", "highlights", "mail", "selfchat", "location", "photos", "spotify", "voice-memos", "anki", "browser"]  # the 18 sources
-    assert v[1] == 3  # 3 columns at 1440
-    assert v[2][0] == ["Claude (claude.ai)", "imported 12 on 2026-11-30"] and v[2][1][1] == "not yet"
+    assert v[1] == 2  # S1: two columns of rows at 1440
+    assert v[2][0] == ["Claude (claude.ai)", "imported 12 on 2026-11-30"] and v[2][1][1] == "Not yet"  # S5: a chip
     assert v[3] == [["Start", "Start: Claude (claude.ai)", "false"], ["Start", "Start: ChatGPT", "false"], ["Start", "Start: Gemini", "false"]]
-    assert v[4][0] == "card-notes"  # the last card of its row of three
+    assert v[4][0] == "card-notes"  # the last card of its row of two
     assert v[4][1] is True and v[4][2] == "Close" and v[4][3] == "true" and v[4][4] == 1  # the panel spans the grid, under the row of its card
     assert v[5][0][1] == "step" and v[5][0][3] is True and v[5][1][3] is False and v[5][2][3] is False  # aria-current on the current step, only its body shows
     assert v[6][0] >= 2 and v[6][1].startswith("https://") and v[6][2].startswith("Open ") and v[6][2].endswith("opens a website") and any("Typical wait: " in h for h in v[6][3]) and any(h.startswith("The file to pick: ") for h in v[6][3])
-    assert v[7][0] == 1 and v[7][1] == "Start" and v[7][2] == "Close" and v[7][3] == "1. Get your export"
+    assert v[7][0] == 1 and v[7][1] == "Start" and v[7][2] == "Close" and v[7][3] == "Get your export"  # S3: plain headings, the inner list is the only numbered one
     assert [x[:2] for x in v[8]] == [["done", None], ["on", "step"], ["", None]]
     assert v[8][0][2] is True  # a done step carries the filled glyph
     assert v[9][:4] == ["Drop the file here", "Choose a file", "imp-file", "file"] and v[9][4] == "dashed" and v[9][5] is True and v[9][6] == "C:\\Users\\you\\Downloads\\export.zip" and v[9][7] == "Or paste its full path (a file or a folder)"
@@ -373,7 +373,7 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
     assert up["m"] == "POST" and up["size"] == 4 * 2**20
     assert up["h"]["Content-Type"] == "application/octet-stream" and up["h"]["X-Keepfold-Name"] == "my%20export.zip" and up["h"]["X-Keepfold-Token"]
     assert v[0][1:] == ["Adding my export.zip…", True, "progressbar", "0", "Adding my export.zip…", False]  # the words and an empty step bar, no percent
-    assert v[1] == [[["/api/import/upload", {"file": "my export.zip", "size": 4 * 2**20}], ["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "3. Check and import"]
+    assert v[1] == [[["/api/import/upload", {"file": "my export.zip", "size": 4 * 2**20}], ["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "Check and import"]
     big = hist_page(tmp_path, url, p, [
         act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
         act("(() => { const i = document.querySelector('#imp-file'); Object.defineProperty(i, 'files', {value: [{name: 'big.zip', size: 5 * 2 ** 30}]}); i.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()"), wait(300),
@@ -402,7 +402,7 @@ def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_befor
         ev("[document.querySelector('.gpanel .srow-label').textContent, document.querySelector('.gpanel .srow-label .torn') !== null, document.querySelector('.gpanel .srow-detail').textContent, [...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent), document.querySelector('.gsteps > li.on .gstep-t').textContent]"),
     ], **{"/api/import/preview": bad})
     clean(out)
-    assert out["v"][0] == ["That did not work", True, "That is not an export.", ["Back"], "3. Check and import"]
+    assert out["v"][0] == ["That did not work", True, "That is not an export.", ["Back"], "Check and import"]
 
 
 @pytest.mark.slow
@@ -623,7 +623,7 @@ def test_a_stepped_job_reads_its_step_and_the_search_model_job_makes_setup_read_
         ev("window.__urls.filter((u) => u === 'GET /api/setup').length"), wait(9500), ev("window.__urls.filter((u) => u === 'GET /api/setup').length"),
     ])
     clean(out)
-    assert out["v"][0] == ["Step 3 of 5 · checking titles · 42% · about 2 min left", True, "0.48"]
+    assert out["v"][0] == ["Step 3 of 5, checking titles, 42%, about 2 min left", True, "0.48"]
     assert out["v"][2] - out["v"][1] in (2, 3)  # about every 4 s, not every 600 ms poll
 
 
@@ -1029,7 +1029,7 @@ def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_t
     out = page(tmp_path, url, sp(p), [wait(500), ev("[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]")],
                 hash_="#import-claude", ready="!!document.querySelector('#step-history')")
     clean(out)
-    assert out["v"][0] == [False, "true", "1. Get your export", "#setup"]
+    assert out["v"][0] == [False, "true", "Get your export", "#setup"]
     help_ = (ROOT / "tests" / "test_dashboard_js.py").read_text(encoding="utf-8")
     assert "/manage#welcome" in help_
 

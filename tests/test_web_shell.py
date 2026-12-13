@@ -517,7 +517,7 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
     assert (v[1]["role"], v[1]["live"]) == ("status", "polite")
     assert v[3]["state"] == "running" and v[3]["name"] == "Indexing your notes" and v[3]["line"] == "note 3"
     assert v[3]["time"] == "4 s" and v[3]["cancel"] is True and v[3]["bar"] is True and v[3]["det"] is False and v[3]["w"] > 300
-    assert v[5]["line"] == "Step 3 of 5 · checking titles · 42% · about 2 min left"
+    assert v[5]["line"] == "Step 3 of 5, checking titles, 42%, about 2 min left"
     assert v[5]["det"] is True and v[5]["f"] == "0.48"
     assert v[7]["state"] == "ok" and v[7]["name"] == "Indexing your notes: done" and v[7]["time"] == "9 s"
     assert v[7]["cancel"] is False and v[7]["bar"] is False and v[8] == []

@@ -3,10 +3,14 @@
 .rgroup { margin: 0 0 24px; }
 .rg-band { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 12px; }
 .rg-band h2 { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
-.rg-guess { margin-left: 12px; }
 .rc-empty { margin: 0; color: var(--color-ink-soft); }
 .rc-help { margin: 0 0 12px; max-width: var(--measure); color: var(--color-ink-soft); }
-.rc-receipt { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* one measure for the whole column: the receipt board lines up with the cards under it */
+#forget-receipt { max-width: calc(var(--measure) + 48px); }
+.rc-receipt-body { padding: 12px 24px 16px; }
+.rc-receipt { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rc-receipt-list { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+.rc-receipt-list li { margin: 0 0 2px; }
 
 .keycap {
   display: inline-block; box-sizing: border-box; min-width: 20px; padding: 0 5px; font: inherit; font-size: var(--text-xs); line-height: 18px;

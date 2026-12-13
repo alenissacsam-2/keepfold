@@ -116,7 +116,7 @@ def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row
     apps, note, tab, foot, band, primaries = out["v"]
     assert [a["id"] for a in apps] == ["claude-desktop", "claude-code", "lmstudio", "zed", "cursor"]  # found or connected first, the rest in their order
     by = {a["id"]: a for a in apps}
-    assert note == "4 found · 2 connected" and "tabular-nums" in tab  # today's text, in tabular figures
+    assert note == "4 found, 2 connected" and "tabular-nums" in tab  # today's text, in tabular figures
     assert band == [["Apply…", True]] and primaries == 1  # Apply… is the board's one primary
     assert all(a["input"] == f"cb-{a['id']}" for a in apps)
     d = by["claude-desktop"]  # stale: the half glyph and "Out of date", never "Connected" beside it
@@ -187,7 +187,7 @@ def test_apply_posts_the_plan_with_every_box_confirms_the_exact_files_then_runs_
     assert v[6] == 2  # the page, then again once the job ended
     assert any("Claude Desktop loads Keepfold only when it starts" in t for t in v[7])  # Claude Desktop changed: the restart toast
     assert v[8].startswith("Last action: Connecting AI apps") and "Next: restart Claude Desktop" in v[8] and "Update" in v[8] and "LM Studio" in v[8] and v[9] == "finished"
-    assert v[10] == ["Connected", True, "4 found · 2 connected"]
+    assert v[10] == ["Connected", True, "4 found, 2 connected"]
 
 
 @pytest.mark.slow
