@@ -174,7 +174,7 @@ def test_unsorted_chat_cards_show_titles_as_text_post_the_answers_and_keep_a_car
         N("checked", "[...document.querySelectorAll('[role=radio][aria-checked=true]')].length"),
         click("button[aria-label^='Save:']"), until(POSTS + ".length === 1"),
         # the answer redraws the card (folds it, then the server's view puts it back): wait until it stands there with nothing moving
-        until("(() => { const c = document.querySelector('[data-key=\\"chats:p3\\"]'); return !!c && c.getBoundingClientRect().height > 40 && !c.getAnimations({subtree: true}).some((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime)); })()", 6000), wait(300),
+        until("(() => { const c = document.querySelector('[data-key=\"chats:p3\"]'); return !!c && c.getBoundingClientRect().height > 40 && !c.getAnimations({subtree: true}).some((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime)); })()", 6000), wait(300),
         N("card3", "!!document.querySelector('[data-key=\"chats:p3\"]') && document.querySelector('[data-key=\"chats:p3\"]').getBoundingClientRect().height > 40"),
         click("button[aria-label^='Rename: Create a Projects']"), until("!!document.querySelector('.rc-input')"),
         N("field", "[document.activeElement.className, document.activeElement.getAttribute('aria-label'), document.activeElement.value]"),
