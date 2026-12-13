@@ -21,8 +21,8 @@ export default function Rail({ sections }: { sections: Section[] }) {
       <Tabs.List className="drail" aria-label="Sections" activateOnFocus>
         {sections.map((s) => (
           <Tabs.Tab key={s} value={s} id={`tab-${s}`} aria-controls={`view-${s}`} className="dtab dc-drawer">
-            <span className="dc-holder" data-n={n[s] || undefined}>
-              <span className="dc-holder-label">{TITLES[s]}</span>
+            <span className="dc-line" data-n={n[s] || undefined}>
+              <span className="dc-holder"><span className="dc-holder-label">{TITLES[s]}</span></span>
             </span>
             <span className="dc-pull" aria-hidden="true" />
           </Tabs.Tab>

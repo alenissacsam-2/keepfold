@@ -157,7 +157,11 @@
 .dash .dsearch:hover { border-color: var(--color-ink); }
 .dash .dsearch:active { transform: scale(0.98); }
 @media (max-width: 899.98px) { .dash .dsearch { display: none; } }
-.dash .dc-holder[data-n]::after { content: attr(data-n); font-size: 12px; font-weight: 560; font-stretch: var(--w-wide); font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
+/* the rail's count sits after the framed label, on its baseline (generated content: the tab's name stays its title) */
+.dash .dc-line { display: inline-flex; align-items: baseline; gap: 7px; max-width: calc(100% - 16px); }
+.dash .dc-line > .dc-holder { min-width: 0; max-width: none; }
+.dash .dc-line[data-n]::after { content: attr(data-n); font-size: 12px; font-weight: 560; font-stretch: var(--w-wide); font-variant-numeric: tabular-nums; color: var(--color-rail-text-2); }
+.dash .dc-drawer[aria-selected="true"] .dc-line[data-n]::after { color: var(--color-ink-soft); }
 
 /* ---- empty states: the mascot sets the mood, one sentence names the next action ---- */
 .dash .hempty-m { display: flex; align-items: center; gap: 16px; }
