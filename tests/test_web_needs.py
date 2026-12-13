@@ -731,7 +731,7 @@ def test_night_shift_and_saves_show_loading_and_failure_with_the_shared_state_pi
     bad = {"status": 500, "json": {"error": "x"}}
     out = play(tmp_path, url + "#tonight", [
         stub("/api/tonight", tonight()), stub("/api/night", bad), stub("/api/night/letter", bad), stub("/api/receipts", bad), {"op": "reload"},
-        until("[...document.querySelectorAll('#s-tonight .state')].length >= 2", 8000), N("failed", STATES),
+        until("[...document.querySelectorAll('#s-tonight .state')].length >= 2 && ![...document.querySelectorAll('#s-tonight .state')].some((x) => x.textContent.startsWith('Loading'))", 8000), N("failed", STATES),  # the loading states count too: wait until they have turned into the failures
     ])
     assert out["n"]["failed"] == [["Night shift", [["Step health is not available right now.", True]]], ["Saves", [["x", True]]]]
     clean(out)
@@ -762,7 +762,8 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
     out = play(tmp_path, url + "#review", [
         stub("/api/review", v), {"op": "reload"}, READY_CARDS, wait(300),
         N("badge", "(() => { const a = document.querySelector('.rail a[href=\"#review\"]'); return [a.textContent.trim(), !!a.querySelector('.rail-dot')]; })()"),
-        rec("/api/review/approve", view(pending=[pending(2)], today=[{"type": "pending", "key": "p2"}], count=1, more=1)), click("button[aria-label^='Approve: Line 1']"), wait(900),
+        rec("/api/review/approve", view(pending=[pending(2)], today=[{"type": "pending", "key": "p2"}], count=1, more=1)), click("button[aria-label^='Approve: Line 1']"),
+        until("document.querySelector('.rail a[href=\"#review\"]').textContent.trim() === 'Needs you, 1 waiting1'", 6000),  # the answer redraws the screen, then the badge
         N("after", "document.querySelector('.rail a[href=\"#review\"]').textContent.trim()"),
     ])
     assert out["n"]["badge"] == ["Needs you, 2 waiting2", True] and out["n"]["after"] == "Needs you, 1 waiting1"

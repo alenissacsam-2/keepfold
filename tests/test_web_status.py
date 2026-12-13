@@ -8,6 +8,7 @@ and helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -455,7 +456,7 @@ def test_copy_details_writes_the_clipboard_and_a_blocked_copy_shows_the_text_sel
     links, copied, back, shown = out["v"][0], out["v"][2], out["v"][3], out["v"][6]
     assert links == [["Report on GitHub", "https://github.com/example/keepfold/issues/new", "_blank", "noopener noreferrer"]]
     assert copied == ["Copied", "Copied", ["keepfold report: all fine"]] and back == "Copy details"
-    assert shown == [True, "keepfold report: all fine", "Problem report details", True, 0, len("keepfold report: all fine"), len("keepfold report: all fine"), "Select the text and press Ctrl+C."]
+    assert shown == [True, "keepfold report: all fine", "Problem report details", True, 0, len("keepfold report: all fine"), len("keepfold report: all fine"), "Select the text and press " + ("Cmd+C" if sys.platform == "darwin" else "Ctrl+C") + "."]  # the app names the platform's own copy key
 
 
 @pytest.mark.slow
