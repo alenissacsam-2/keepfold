@@ -1,20 +1,8 @@
-/* Paper, ported from R2 (paper.css) for the dashboard bundle, classes renamed dc-*: index card, slip, date, new-today line. Static CSS over
+/* Paper, ported from R2 (paper.css) for the dashboard bundle, classes renamed dc-*: the slip's torn edge and the new-today line (the index card, slip and date are not used here, so not shipped). Static CSS over
    the tokens in theme.css. No stamp, no rotation, no ink texture, no glass: paper is flat. Vermilion is only the 7 px new-today dot. */
 :root {
-  /* the slip's torn top edge: an uneven zigzag, 90 points across, seeded so every render matches */
-  --dc-torn: polygon(0.0% 0.5px,1.1% 4.6px,2.2% 1.0px,3.3% 3.6px,4.4% 1.8px,5.6% 4.5px,6.7% 1.3px,7.8% 4.7px,8.9% 1.2px,10.0% 4.2px,11.1% 0.8px,12.2% 5.3px,13.3% 0.7px,14.4% 4.5px,15.6% 1.4px,16.7% 5.6px,17.8% 1.1px,18.9% 3.7px,20.0% 0.8px,21.1% 5.3px,22.2% 1.4px,23.3% 4.9px,24.4% 1.2px,25.6% 4.1px,26.7% 1.0px,27.8% 5.5px,28.9% 0.5px,30.0% 4.0px,31.1% 1.4px,32.2% 5.3px,33.3% 0.5px,34.4% 4.5px,35.6% 1.8px,36.7% 4.8px,37.8% 0.6px,38.9% 5.0px,40.0% 1.9px,41.1% 4.3px,42.2% 1.9px,43.3% 3.5px,44.4% 1.6px,45.6% 5.5px,46.7% 1.9px,47.8% 4.2px,48.9% 0.8px,50.0% 5.5px,51.1% 1.9px,52.2% 5.3px,53.3% 2.0px,54.4% 5.5px,55.6% 1.1px,56.7% 4.1px,57.8% 1.4px,58.9% 3.6px,60.0% 1.9px,61.1% 5.6px,62.2% 1.0px,63.3% 5.7px,64.4% 0.5px,65.6% 5.2px,66.7% 1.9px,67.8% 4.9px,68.9% 1.5px,70.0% 4.8px,71.1% 1.8px,72.2% 4.6px,73.3% 1.9px,74.4% 6.0px,75.6% 1.1px,76.7% 5.5px,77.8% 1.3px,78.9% 4.1px,80.0% 0.6px,81.1% 3.6px,82.2% 1.7px,83.3% 3.8px,84.4% 1.0px,85.6% 4.9px,86.7% 1.1px,87.8% 4.7px,88.9% 0.7px,90.0% 4.4px,91.1% 0.8px,92.2% 4.9px,93.3% 1.3px,94.4% 5.8px,95.6% 0.6px,96.7% 5.9px,97.8% 2.0px,98.9% 5.4px,100.0% 1.3px,100% 100%,0 100%);
-}
-
-/* ---- the call number: a topic code, condensed and tabular ---- */
-.dc-callno {
-  font-stretch: var(--w-cond); font-weight: 560; font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.01em;
-  color: var(--color-ink-soft); white-space: nowrap;
-}
-
-/* ---- the date: a plain quiet label ---- */
-.dc-date {
-  font-size: 14px; font-weight: 560; font-stretch: var(--w-wide); line-height: 1.2; font-variant-numeric: tabular-nums;
-  color: var(--color-ink-soft); white-space: nowrap; border-radius: 2px;
+  /* the slip's torn top edge: an uneven zigzag, 45 points across, seeded so every render matches */
+  --dc-torn: polygon(0.0% 0.5px,2.2% 1.0px,4.4% 1.8px,6.7% 1.3px,8.9% 1.2px,11.1% 0.8px,13.3% 0.7px,15.6% 1.4px,17.8% 1.1px,20.0% 0.8px,22.2% 1.4px,24.4% 1.2px,26.7% 1.0px,28.9% 0.5px,31.1% 1.4px,33.3% 0.5px,35.6% 1.8px,37.8% 0.6px,40.0% 1.9px,42.2% 1.9px,44.4% 1.6px,46.7% 1.9px,48.9% 0.8px,51.1% 1.9px,53.3% 2.0px,55.6% 1.1px,57.8% 1.4px,60.0% 1.9px,62.2% 1.0px,64.4% 0.5px,66.7% 1.9px,68.9% 1.5px,71.1% 1.8px,73.3% 1.9px,75.6% 1.1px,77.8% 1.3px,80.0% 0.6px,82.2% 1.7px,84.4% 1.0px,86.7% 1.1px,88.9% 0.7px,91.1% 0.8px,93.3% 1.3px,95.6% 0.6px,97.8% 2.0px,100.0% 1.3px,100% 100%,0 100%);
 }
 
 /* ---- what moved today: one line led by a 7 px dot ---- */
@@ -22,44 +10,3 @@
 .dc-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-vermilion-ink); }
 .dc-new[data-on="paper"] .dc-dot { background: var(--color-vermilion); }
 @media (forced-colors: active) { .dc-dot { forced-color-adjust: none; background: Highlight; } }
-
-/* ---- the index card ---- */
-.dc-card {
-  --dc-px: 22px;
-  position: relative; box-sizing: border-box; padding: 20px var(--dc-px) 22px;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-/* the heading line: 34 px tall, the crease rule under it, full width of the card */
-.dc-card-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; box-sizing: border-box; min-height: 34px;
-  margin: -20px calc(-1 * var(--dc-px)) 14px; padding: 0 var(--dc-px); border-bottom: 1px solid var(--color-crease);
-}
-.dc-card-head-t { min-width: 0; flex: 1; }
-.dc-card-head .dc-callno { flex: none; }
-/* the rod-hole: a half circle cut out of the bottom edge, in the field colour */
-.dc-card-notch::after {
-  content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none;
-  border-radius: 50%; background: var(--notch-bg, var(--color-kraft)); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0);
-}
-@media (forced-colors: active) { .dc-card-notch::after { display: none; } }
-
-/* ---- the slip ---- */
-.dc-slip {
-  filter: drop-shadow(0 1px 0 light-dark(rgb(20 20 20 / 0.08), rgb(0 0 0 / 0.5))) drop-shadow(0 6px 8px light-dark(rgb(20 20 20 / 0.10), rgb(0 0 0 / 0.45)));
-}
-.dc-slip-paper { box-sizing: border-box; padding: 22px 22px 6px; background: var(--color-slip); border-radius: 0 0 4px 4px; clip-path: var(--dc-torn); }
-.dc-slip-title { margin: 0 0 4px; font-size: 18px; font-weight: 720; font-stretch: var(--w-wide); line-height: var(--leading-heading); }
-.dc-slip-rows { margin: 0; padding: 0; list-style: none; }
-.dc-slip-rows li {
-  display: flex; align-items: center; gap: 14px; padding: 12px 0 11px;
-  background: radial-gradient(circle, var(--color-crease) 1px, transparent 1.4px) 0 0 / 6px 2px repeat-x;
-}
-.dc-slip-t { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.dc-slip-ti { font-size: 16px; font-weight: 580; line-height: 1.3; overflow-wrap: anywhere; }
-.dc-slip-d { flex: none; }
-@media (forced-colors: active) {
-  .dc-slip { filter: none; }
-  .dc-slip-paper { border: 1px solid CanvasText; clip-path: none; }
-  .dc-slip-rows li { background: none; border-top: 1px dotted GrayText; }
-}

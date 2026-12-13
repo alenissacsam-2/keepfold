@@ -4,7 +4,7 @@
 
 /* ---- the board is an index card ---- */
 .dash .board { --dc-px: 24px; position: relative; margin-bottom: 24px; }
-.dash .board::after {
+.dash :is(.board, .help .md, .brain-rail, .brain-insp, :where(.brain-legend #legend))::after {
   content: ""; position: absolute; left: 50%; bottom: -7px; z-index: 1; width: 12px; height: 12px; translate: -50% 0; pointer-events: none;
   border-radius: 50%; background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0);
 }
@@ -71,7 +71,6 @@
 
 /* ---- Help: the commands and the names are one card each ---- */
 .dash .help .md { position: relative; box-sizing: border-box; max-width: 100%; padding: 8px 24px 20px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.dash .help .md::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none; border-radius: 50%; background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0); }
 .dash .md :is(p, li, blockquote) { max-width: 65ch; }
 .dash .help .prose { max-width: 65ch; }
 .dash .md th, .dash .md td { border-bottom-style: dotted; }
@@ -116,10 +115,6 @@
 .dash .brain-legend #legend, .dash .brain-rail, .dash .brain-insp, .dash .brain-list { position: relative; box-shadow: var(--shadow-card); }
 .dash .brain-insp { position: absolute; }
 @media (max-width: 1099.98px) { .dash .brain-insp { position: relative; } }
-.dash .brain-legend #legend::after, .dash .brain-rail::after, .dash .brain-insp::after {
-  content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none; border-radius: 50%;
-  background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0);
-}
 .dash .insp-head { box-sizing: border-box; min-height: 34px; align-items: center; margin: -12px -16px 12px; padding: 0 16px; border-bottom: 1px solid var(--color-crease); }
 .dash .insp-head h2 { font-size: 16px; font-weight: 720; font-stretch: var(--w-wide); }
 .dash .brain-list caption { font-size: 16px; font-weight: 720; font-stretch: var(--w-wide); padding: 6px 16px; border-bottom: 1px solid var(--color-crease); }

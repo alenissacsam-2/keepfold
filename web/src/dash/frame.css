@@ -78,7 +78,6 @@
 .dc-holder::before { left: 4px; }
 .dc-holder::after { right: 4px; }
 .dc-holder-label { min-width: 0; overflow-wrap: anywhere; }
-.dc-holder-n { flex: none; font-stretch: var(--w-wide); font-weight: 560; font-size: 12px; color: var(--color-ink-soft); }
 .dc-pull { flex: none; width: 28px; height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--color-rail-text) 30%, transparent); }
 .drail .dc-drawer:hover:not([aria-selected="true"]) { background: color-mix(in srgb, var(--color-rail-text) 13%, var(--color-rail)); }
 .dc-drawer:active { translate: 6px 0; }
