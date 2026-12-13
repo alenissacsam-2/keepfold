@@ -1071,8 +1071,8 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
 def render_dash_snapshot(data: dict) -> str:
     """The next dashboard (D0) as one self-contained snapshot page, under the same hash-only CSP
     (`default-src 'none'; script-src 'sha256-...'; style-src 'sha256-...'; img-src data:; font-src
-    data:`). `data` is the home blob. Fonts: both Latin Mona Sans files always; Devanagari only when the
-    blob holds a character of U+0900-097F, Malayalam only for U+0D00-0D7F."""
+    data:`). `data` is the home blob. Fonts: both Latin Mona Sans files always; Devanagari only when
+    the blob holds a character of U+0900-097F, Malayalam only for U+0D00-0D7F."""
     return _render_snapshot("dash.html", "dash", data)
 
 
