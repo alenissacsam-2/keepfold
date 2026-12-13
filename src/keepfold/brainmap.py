@@ -771,14 +771,14 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
            improve: bool = True) -> dict[int, int]:
     """A slot (0-7) for each lobe of `order` (the angle order, the first-pass preference: lobe
     number t starts its ring order at slot SLOT_RING[t % 8]), so that touching lobes are as far
-    apart as SLOT_DE allows. With nothing `stored` (the lobe's slot in the layout), a DSatur search
-    with backtracking looks for every touching pair at SLOT_GOAL or more, then at SLOT_FLOOR (no
-    search with a 4-clique among the lobes: the pairs at 6 or more have none). Failing that, or
-    with slots stored, a greedy pass in DSatur order gives each new lobe the slot of the best
-    worst distance to its touching lobes; then lobes under the goal choose again, till none moves,
-    but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the stored slot, the ring
-    order, the least used slot. Last (unless `improve` is off) `_improve` moves single lobes and
-    swaps pairs while the whole map gets strictly better."""
+    apart as SLOT_DE allows. With nothing `stored` (the lobe's slot in the layout), a search
+    with backtracking (fewest slots left first) looks for every touching pair at SLOT_GOAL or more,
+    then at SLOT_FLOOR (no search with a 4-clique among the lobes: the pairs at 6 or more have
+    none). Failing that, or with slots stored, a greedy pass in DSatur order gives each new lobe
+    the slot of the best worst distance to its touching lobes; then lobes under the goal choose
+    again, till none moves, but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the
+    stored slot, the ring order, the least used slot. Last (unless `improve` is off) `_improve`
+    moves single lobes and swaps pairs while the whole map gets strictly better."""
     rank = {k: t for t, k in enumerate(order)}
     near = {k: [j for j in order if j != k and adj[k, j]] for k in order}
     slot = dict(stored)
@@ -797,23 +797,43 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
 
     steps = [0]
 
-    def search(left, goal):  # shortcut: recursion depth = lobe count, fine below ~900 lobes
+    def narrow(k, s, comp, dom, saved):  # arc consistency over the lobes left; False: one has none
+        saved.setdefault(k, dom[k])
+        dom[k] = 1 << s
+        queue = [k]
+        while queue:
+            u = queue.pop()
+            sup = 0
+            for t in range(8):
+                if dom[u] >> t & 1:
+                    sup |= comp[t]
+            for v in near[u]:
+                if v not in slot and (new := dom[v] & sup) != dom[v]:
+                    saved.setdefault(v, dom[v])
+                    dom[v] = new
+                    if not new:
+                        return False
+                    queue.append(v)
+        return True
+
+    # shortcut: depth = lobe count (fine below ~900); a goal colouring needing over SLOT_BUDGET
+    # steps is missed and the floor holds; `dom` = bit mask of the slots a lobe may still take
+    def search(left, comp, dom):
         if not left:
             return True
-        k = dsatur(left)
+        k = min(left, key=lambda k: (dom[k].bit_count(), -len(near[k]), rank[k]))  # fewest first
         rest = [j for j in left if j != k]
         for i in range(8):
             s = SLOT_RING[(rank[k] + i) % 8]
-            if score(k, s) < goal:
+            if not dom[k] >> s & 1:
                 continue
             steps[0] += 1
             if steps[0] > SLOT_BUDGET:
                 return False
-            slot[k] = s
-            # forward check: a touching lobe still to place needs a slot left
-            if all(any(score(j, t) >= goal for t in range(8)) for j in near[k] if j in rest) \
-                    and search(rest, goal):
+            slot[k], saved = s, {}
+            if narrow(k, s, comp, dom, saved) and search(rest, comp, dom):
                 return True
+            dom.update(saved)
             del slot[k]
         return False
 
@@ -823,7 +843,9 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
     if not stored and not clique:
         for goal in (SLOT_GOAL, SLOT_FLOOR):
             steps[0] = 0
-            if search(left, goal):
+            slot.clear()  # a search that ran out of budget leaves lobes placed
+            comp = [sum(1 << t for t in range(8) if _D[u, t] >= goal) for u in range(8)]
+            if search(left, comp, dict.fromkeys(order, 255)):
                 return slot
     slot = dict(stored)
     while left:

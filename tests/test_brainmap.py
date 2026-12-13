@@ -765,6 +765,28 @@ def test_slots_hold_the_floor_when_one_colouring_does(g):
     assert _min_score(adj, slot) >= goal
 
 
+# saved Hypothesis counterexamples: 45 lobes, 10-11 of them touching, a goal-8 colouring exists;
+# the DSatur search spent the whole SLOT_BUDGET at the goal and fell back to 6.9
+_PLANTED = (
+    [(7, 22), (7, 25), (7, 29), (11, 14), (11, 22), (11, 28), (11, 29), (11, 35), (11, 39),
+     (14, 35), (22, 26), (25, 26), (26, 28), (26, 39)],
+    [(6, 7), (6, 30), (7, 22), (7, 29), (11, 14), (11, 22), (11, 28), (11, 29), (11, 35),
+     (11, 39), (14, 35), (22, 26), (22, 30), (26, 28), (26, 39), (29, 30)],
+)
+_PLANTED_ORDER = [28, 21, 42, 18, 22, 19, 31, 39, 3, 30, 5, 40, 14, 8, 38, 9, 26, 11, 2, 34, 33,
+                  16, 25, 35, 36, 43, 27, 6, 23, 1, 29, 15, 24, 4, 0, 41, 32, 10, 37, 17, 44, 7,
+                  13, 20, 12]
+
+
+@pytest.mark.parametrize("edges", _PLANTED)
+def test_slots_find_a_planted_goal_colouring_within_budget(edges):
+    adj = np.zeros((45, 45), bool)
+    for i, j in edges:
+        adj[i, j] = adj[j, i] = True
+    slot = brainmap._slots(adj, list(_PLANTED_ORDER), {})
+    assert _min_score(adj, slot) >= 8
+
+
 @given(touch_graphs(goal=6), st_.data())
 @settings(max_examples=60, deadline=None)
 def test_a_new_lobe_moves_no_old_slot_when_it_can_reach_the_floor(g, data):
