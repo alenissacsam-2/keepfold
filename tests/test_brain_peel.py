@@ -130,6 +130,7 @@ def _jumps(seen, target):  # every sample at rest or at the target: no frame in 
     return all(abs(v) < 1e-6 or abs(v - target) < 1e-6 for v in seen)
 
 
+@pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
 def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F811
     out = _run(tmp_path, demo_page, probe=PROBE, reduced=reduced)

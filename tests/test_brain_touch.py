@@ -91,6 +91,7 @@ LEAN = 0.03 * 1.02  # the lean cap, plus the springs' overshoot (1.5 % at dampin
 REST = {"active": 0, "grabbed": None, "held": 0, "far": 0, "stray": 0}
 
 
+@pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
 def test_touch_physics_leans_drags_and_returns_to_rest(tmp_path, demo_page, reduced):  # noqa: F811
     out = _run(tmp_path, demo_page, probe=PROBE, reduced=reduced)

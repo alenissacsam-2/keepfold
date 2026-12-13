@@ -13,8 +13,11 @@ const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', 
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
   '--disable-background-networking', '--mute-audio', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 const out = { errors: [], csp: [], styles: 0, results: [] };
-setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
-  process.stdout.write(JSON.stringify({ fatal: 'watchdog: ' + (cfg.limit || 120) + ' s' }) + '\n', () => process.exit(3)); }, (cfg.limit || 120) * 1000).unref();
+// `where` is the step running and `lastCall` the CDP call sent last: a watchdog that names them tells a page that never loaded from a
+// step that never settled, and a browser that is gone from one that hangs
+let where = 'start', lastCall = 'nothing';
+setTimeout(() => { const alive = proc.exitCode === null && !proc.signalCode; try { proc.kill(); } catch (e) { /* gone */ }
+  process.stdout.write(JSON.stringify({ fatal: 'watchdog: ' + (cfg.limit || 120) + ' s (at ' + where + ', last call ' + lastCall + ', browser ' + (alive ? 'running' : 'gone') + ')' }) + '\n', () => process.exit(3)); }, (cfg.limit || 120) * 1000).unref();
 
 const BUILTIN = `
 window.__csp = []; window.__styles = 0;
@@ -51,6 +54,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     for (const w of once.splice(0)) if (!w(msg)) once.push(w);
   });
   const send = async (method, params) => {
+    lastCall = method;
     const r = await new Promise((res) => { const i = ++id; waiting.set(i, res); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
     if (r.error) throw new Error(method + ': ' + r.error.message);
     return r.result;
@@ -113,8 +117,10 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     await send('Page.navigate', { url });
     await loaded;
   }
+  where = 'load';
   await load(cfg.url);
-  for (const s of cfg.steps) {
+  for (const [n, s] of cfg.steps.entries()) {
+    where = 'step ' + n + ' ' + s.op;
     let v = null;
     switch (s.op) {
       case 'eval': v = await ev(s.js); break;

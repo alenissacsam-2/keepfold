@@ -217,7 +217,7 @@ def test_gone_closes_the_dialog_and_the_shell_is_inert(tmp_path, url):
     """test_app_js.py :395-459 (the page's inert checks after gone()), for the egress dialog."""
     out = page(tmp_path, url, setup(), [
         *OPEN, ev("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"),
-        until("!!document.querySelector('#gone')", 4000), wait(700),
+        until("!!document.querySelector('#gone')", 4000), until("!document.querySelector('#egress')", 5000),  # gone() closes the dialog, which then folds away
         ev("[!!document.querySelector('#egress'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"),
     ])
     clean(out)

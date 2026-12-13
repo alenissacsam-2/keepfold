@@ -47,14 +47,32 @@ FIXTURES = Path(__file__).parent / "fixtures"
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short — ✓\n"
 
 
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     """Timing benchmarks need the machine to themselves: under `-n` the other workers load every
-    core and the bounds fail, so they skip there and run serially with `-m perf`."""
+    core and the bounds fail, so they skip there and run serially with `-m perf`.
+
+    `--dist loadgroup` must put every `xdist_group("browser")` test on one worker. xdist 3.8 does it
+    by writing `item._nodeid`, which pytest 9.2 no longer reads (`nodeid` comes from `item._id`), so
+    the group was spread over every worker and four WebGL Chromes loaded the runner at once: the
+    brain tests ran past their 120 s watchdog one after the other (CI run 49104426738, Windows).
+    Here the suffix xdist meant to add is written where pytest 9.2 reads it."""
     if os.environ.get("PYTEST_XDIST_WORKER"):
         skip = pytest.mark.skip(reason="timing benchmark: run alone with uv run pytest -m perf")
         for item in items:
             if "perf" in item.keywords:
                 item.add_marker(skip)
+    try:
+        from _pytest.nodeid import NodeId
+    except ImportError:  # an older pytest: xdist's own suffix works
+        return
+    if getattr(config.option, "loadgroup", False):
+        for item in items:
+            marks = item.iter_markers("xdist_group")
+            names = {str(m.args[0] if m.args else m.kwargs.get("name", "default")) for m in marks}
+            suffix = "@" + "_".join(sorted(names))
+            if names and not item.nodeid.endswith(suffix):
+                item._id = NodeId.parse(item.nodeid + suffix)
 
 
 # `server.start`'s loops end with `finish` (they wait on `app.stop`); every other `keepfold-app-*`

@@ -24,6 +24,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -1012,20 +1013,26 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
 @pytest.mark.xdist_group("browser")
 def test_the_mascot_is_whole_on_step_one_wide_eyes_only_on_narrow_screens_plays_wake_and_saving_and_is_hidden_from_assistive_tech(tmp_path, url, base):
     p = wg_variant(base, vault=1)
+    # the wake pose lasts 700 ms from the open: a read after the 500 ms wait, on a loaded runner, comes after it. The poses the mascot
+    # showed are recorded as they change, so "wakes on open" is read from what happened, not from when the test looked
+    seen = """(() => { window.__poses = []; const note = () => { const m = document.querySelector('#welcome .mascot'), s = m && m.dataset.state;
+      if (s && window.__poses[window.__poses.length - 1] !== s) window.__poses.push(s); };
+      new MutationObserver(note).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] }); })();"""
     M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), parseFloat(getComputedStyle(m).height), !!m.closest('.wg-top')]; })()"
-    out = wg_page(tmp_path, url, p, [ev(M), wait(1200), ev(M), NEXT, wait(500), ev(M)])
+    out = wg_page(tmp_path, url, p, [ev(M), wait(1200), ev(M), NEXT, wait(500), ev(M), ev("window.__poses")], seen)
     clean(out)
     v = out["v"]
-    assert v[0][:3] == ["full", "wake", "true"] and v[0][3] == 112 and v[0][4] is False  # 112 px tall, top right of the body, wakes on open
+    assert v[0][:3] in (["full", "wake", "true"], ["full", "idle", "true"]) and v[0][3] == 112 and v[0][4] is False  # 112 px tall, top right of the body
+    assert v[3][:2] == ["wake", "idle"]  # wakes on open, then rests
     assert v[1][1] == "idle" and v[2] is None  # at rest; Next to step 2: no mascot on the wide screen
     out = wg_page(tmp_path, url, p, [ev(M), NEXT, wait(120), ev(M), wait(1300), ev(M), NEXT, wait(400), ev(M)], cfg={"width": 375})
     clean(out)
     v = out["v"]
     assert v[0][0] == "eyes" and v[0][2] == "true" and v[0][3] == 48 and v[0][4] is True  # the eyes crop in the top row
     assert v[1][1] == "saving" and v[2][1] == "idle" and v[3][0] == "eyes"  # saving once when step 1 saved the picks; on every step
-    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("getComputedStyle(document.querySelector('#welcome .mk-eye')).animationName"), ev("document.getAnimations().length")], cfg={"reduced": True})
+    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("getComputedStyle(document.querySelector('#welcome .mk-eye')).animationName"), ev("document.getAnimations().length"), ev("window.__poses")], seen, cfg={"reduced": True})
     clean(out)
-    assert out["v"][0][1] == "wake" and out["v"][1] == "none" and out["v"][2] == 0  # the poses are static
+    assert out["v"][0][1] in ("wake", "idle") and out["v"][1] == "none" and out["v"][2] == 0 and out["v"][3][0] == "wake"  # the poses are static
 
 
 @pytest.mark.slow
@@ -1052,7 +1059,7 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
 def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, url, base):
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), wait(500), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
+        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), until_skip("document.getAnimations().length === 0", 5000), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
         BACK, wait(60), ev("document.querySelector('.wg-slide').dataset.dir"),
     ])
     clean(out)
