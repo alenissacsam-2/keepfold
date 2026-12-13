@@ -1,17 +1,14 @@
 """The app's Tonight tab (Gemini round 3 "Nightly Closeout"): GET /api/tonight's boards on a
 synthetic vault (the pulse's hours across the 04:00 rollover, what AI apps saved today without
 private pages or app clicks, tomorrow's due concepts), the session Undo, the evening landing
-rule, and the page's rendering with Review's Today's 5 answered by Y."""
+rule. The page is test_web_needs."""
 
-import shutil
 import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from conftest import git, run
-from test_app_js import _run
-from test_review_today import KEYS_JS
 from ulid import ULID
 
 from keepfold import tonight
@@ -181,86 +178,6 @@ def test_the_app_opens_on_tonight_in_the_evening(root, hh, mm, night):
 def test_no_vault_opens_home_at_night(tmp_path):
     app = server.App(None)
     assert "#tonight" not in server.start_url(app, datetime(2026, 11, 20, 22))
-
-
-# the Review keys test (test_review_today.KEYS_JS), on the Tonight section instead
-OPEN_REVIEW = """    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
-    await tick();
-    out.today = todayCards().map"""  # noqa: E501  (JavaScript)
-OPEN_TONIGHT = """    nav.querySelectorAll('button').find((b) => b.dataset.s === 'tonight').fire('click');
-    await tick();
-    const t = $('tonight');
-    out.boards = t.querySelectorAll('h2').map((x) => x.textContent);
-    out.cells = t.querySelectorAll('.pcell').map((c) => [c.getAttribute('role'), c.getAttribute('aria-label'), c.className]).filter((x, i) => i < 2 || x[2].includes('now'));
-    out.text = t.textContent;
-    out.undo = t.querySelectorAll('button').filter((b) => b.textContent === 'Undo').map((b) => b.getAttribute('aria-label'));
-    t.querySelectorAll('button').find((b) => b.textContent === 'Undo').fire('click');
-    await tick();
-    out.undoAsk = [$('confirm-title').textContent, $('confirm-ok').textContent, $('confirm-body').textContent,
-      fetched.some((f) => f.path === '/api/tonight/undo')];
-    $('confirm-ok').onclick();
-    await tick();
-    out.undone = fetched.filter((f) => f.path === '/api/tonight/undo').map((f) => f.body);
-    out.today = todayCards().map"""  # noqa: E501  (JavaScript)
-PAGE_JS = KEYS_JS.replace(OPEN_REVIEW, OPEN_TONIGHT).replace(
-    "const todayCards = () => $('review').childNodes[0]",
-    "const todayCards = () => $('tonight').childNodes[1]")
-assert OPEN_REVIEW in KEYS_JS and "$('tonight').childNodes[1]" in PAGE_JS
-
-
-@pytest.mark.parametrize("studies", [True, False])
-def test_the_tonight_section_and_y_on_a_card(tmp_path, studies):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    pend = {"key": "k1", "page": "teaching-contract", "section": "Rules", "text": "Quiz me",
-            "since": "2026-11-20", "single": False}
-    pair = {"key": "p1", "why": "update",
-            "left": {"page": "preferences", "id": "c-bbbbb", "text": "Uses Vim"},
-            "right": {"page": "preferences", "id": "c-ccccc", "text": "Uses Helix"}}
-    review = {"pending": [pend], "expired": [], "stale": [], "conflicts": [pair], "rules": [],
-              "decisions": [], "forget": [], "count": 2, "today_left": 5, "paused": [],
-              "today": [{"type": "pending", "key": "k1"}, {"type": "conflict", "key": "p1"}]}
-    after = {**review, "pending": [], "count": 1, "today_left": 4, "today": review["today"][1:]}
-    pulse = [{"from": f"{(4 + i) % 24:02d}:00", "to": f"{(5 + i) % 24:02d}:00",
-              "n": 6 if i == 10 else 0, "level": 3 if i == 10 else 0} for i in range(24)]
-    view = {"day": "2026-11-20", "hour": 10, "pulse": pulse,
-            "counts": {"added": 1, "changed": 2, "chat_turns": 3, "recorded": 1},
-            "sources": [{"source": "Claude Code", "n": 6}],
-            "learned": [{"session": "s_1", "client": "Claude Code", "rows": [
-                {"text": "<b>Likes tea</b>", "id": "me/profile", "time": "20:18"}]}],
-            "tomorrow": [{"id": "two-pointers", "title": "Two Pointers", "subject": "DSA"}],
-            "tomorrow_day": "2026-11-21", "studies": studies, "review": review}
-    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
-              "update": {"current": "0.1.0", "mode": "installer"}}
-    out = _run(node, tmp_path, "tonight", PAGE_JS, {
-        "routes": {"/api/tonight": view, "/api/review": review, "/api/status": status,
-                   "/api/tonight/undo": {"job": "Undo", "seq": 1},
-                   "/api/job": {"job": None, "seq": 1},
-                   "/api/review/conflict": {**after, "conflicts": [], "today": []}},
-        "after": after, "stream": []})
-    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    # no Tomorrow board for someone who does not study
-    assert out["boards"] == ["Today", "Today’s 5", "Night shift", "What AI apps learned today",
-                             "Saves",
-                             *(["Tomorrow"] if studies else [])]
-    assert out["cells"] == [["img", "04:00–05:00: 0 events", "pcell l0"],
-                            ["img", "05:00–06:00: 0 events", "pcell l0"],
-                            ["img", "14:00–15:00: 6 events", "pcell l3 now"]]
-    assert ("1 page added · 2 pages changed · 3 chat turns · 1 thing recorded by AI apps"
-            in out["text"])
-    assert "Claude Code: 6" in out["text"] and "<b>Likes tea</b>" in out["text"]  # as text
-    assert studies == ("A 2-minute cold check tomorrow: ask any AI app /keepfold review."
-                       in out["text"])
-    assert out["undo"] == ["Undo everything Claude Code saved in session s_1"]
-    title, ok, ask, posted = out["undoAsk"]  # asked first: nothing posted before the OK
-    assert (title, ok, posted) == ("Undo Claude Code’s session?", "Undo", False)
-    assert "Claude Code" in ask and "1 change" in ask and "cannot be redone" in ask
-    assert out["undone"] == [{"session": "s_1"}]
-    assert out["today"] == [["Quiz me", "group", "0"], ["Uses Vim", "group", "-1"]]
-    # Y on the focused card answers it through Review's endpoint, as on the Review page
-    assert out["posted"][1:] == [["/api/review/approve", {"key": "k1"}]]  # after the Undo
-    assert out["refocus"] == "Uses Vim"
 
 
 def test_the_apps_own_check_is_not_an_ai_app():

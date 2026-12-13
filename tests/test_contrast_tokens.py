@@ -1,4 +1,5 @@
-"""WCAG contrast of the colour tokens in app.css and dashboard.css, both themes, no browser.
+"""WCAG contrast of the colour tokens in dashboard.css (the app's: test_web_tokens), both themes,
+no browser.
 
 Text, 4.5:1 (1.4.3), all on --panel except --band-ink on --band:
   --ink, --ink-2, --ink-3, --lit, --learning, --band-ink.
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ASSETS = Path(__file__).parent.parent / "src" / "keepfold" / "assets"
-FILES = [ASSETS / "app" / "app.css", ASSETS / "dashboard.css"]
+FILES = [ASSETS / "dashboard.css"]
 BLOCK = {"night": r':root, :root\[data-theme="night"\] \{(.*?)\n\}',
          "day": r':root\[data-theme="day"\] \{(.*?)\n\}'}
 HEX = r"(--[\w-]+):\s*(#[0-9a-fA-F]{6})"

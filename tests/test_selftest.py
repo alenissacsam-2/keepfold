@@ -40,9 +40,9 @@ class Fake:
 
 
 def test_selftest_reports_missing_data_file(home, monkeypatch):
-    tree = Fake("keepfold", [Fake("assets", [Fake("app.js")])])
+    tree = Fake("keepfold", [Fake("assets", [Fake("data.js")])])
     monkeypatch.setattr(selftest, "files", lambda package: tree)
     r = runner.invoke(app, ["selftest"])
     assert r.exit_code == 1
-    assert "selftest failed: data file keepfold/assets/app.js" in r.output
+    assert "selftest failed: data file keepfold/assets/data.js" in r.output
     assert "selftest ok" not in r.output

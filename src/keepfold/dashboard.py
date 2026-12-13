@@ -1088,11 +1088,6 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
     return page.replace("{{T}}", "").replace("{{REOPEN}}", "").replace("{{READONLY}}", "")
 
 
-def render_next_html(data: dict) -> str:
-    """The next UI as one self-contained page (P2 skeleton), under a hash-only CSP."""
-    return _render_snapshot("index.html", "next", data)
-
-
 def render_dash_snapshot(data: dict) -> str:
     """The next dashboard (D0) as one self-contained snapshot page, under the same hash-only CSP
     (`default-src 'none'; script-src 'sha256-...'; style-src 'sha256-...'; img-src data:; font-src

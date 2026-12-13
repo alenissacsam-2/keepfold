@@ -20,7 +20,7 @@ from keepfold.app import server
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "src"
-UP = "http://127.0.0.1:%d/capture-next?t=%s"
+UP = "http://127.0.0.1:%d/capture?t=%s"
 SAID = "Added to today’s journal 14:05"
 JOURNAL = "Enter adds it to today’s journal. Esc closes."
 
@@ -88,8 +88,8 @@ def go(tmp_path, url, steps, **cfg) -> dict:
 
 # ---- the files and the route (no browser) ----
 
-def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_the_script(live):
-    st, _, raw, r = call(live, "GET", f"/capture-next?t={live.token}", token=False)
+def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_the_script(live, monkeypatch):
+    st, _, raw, r = call(live, "GET", f"/capture?t={live.token}", token=False)
     assert st == 200 and r.getheader("Content-Security-Policy") == server.CSP and b"{{" not in raw
     assert f'src="./capture-next.js?t={live.token}"'.encode() in raw
     assert f'href="./next.css?t={live.token}"'.encode() in raw  # the app's own tokens CSS
@@ -100,11 +100,12 @@ def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_th
     assert f'<span id="cap-msg">{JOURNAL}</span>' in html
     assert re.findall(r"<script\b[^>]*>", html) == [f'<script type="module" crossorigin src="./capture-next.js?t={live.token}">']
     assert "<style" not in html and 'style="' not in html
-    assert live.token.encode() not in call(live, "GET", "/capture-next", token=False)[2]  # no key without the key
+    monkeypatch.setattr(type(live), "banner", lambda self: b'<p class="readonly">R</p>')  # /capture never gets {{READONLY}}
+    assert b'class="readonly"' not in call(live, "GET", f"/capture?t={live.token}", token=False)[2]
+    assert live.token.encode() not in call(live, "GET", "/capture", token=False)[2]  # no key without the key
     for name in ("capture-next.js", "next.css"):
         st, _, body, r = call(live, "GET", f"/{name}?t={live.token}", token=False)
         assert st == 200 and body == (server.WEB / name).read_bytes() and r.getheader("Content-Security-Policy") == server.CSP
-    assert call(live, "GET", "/capture", token=False)[0] == 200  # the old box is untouched
 
 
 def test_the_source_writes_text_only_and_imports_no_react():
@@ -136,7 +137,7 @@ def test_the_hint_names_what_enter_does_and_the_theme_is_the_apps(tmp_path, url,
     assert [by[f"k{i}"] for i in range(6)] == [
         JOURNAL, "Enter saves this link. Esc closes.", "Enter saves it about you (//fact). Esc closes.",
         "Enter saves it as your preference (//pref). Esc closes.", "Enter forgets it about you (//forget). Esc closes.", JOURNAL]
-    assert by["addr"] == ["/capture-next", ""]
+    assert by["addr"] == ["/capture", ""]
     assert by["bg"] == ("rgb(243, 239, 230)" if theme == "day" else "rgb(39, 36, 33)")  # --color-sheet
     assert by["meta"] == ["en", "Quick capture", 1, "Quick capture"]
 
@@ -290,8 +291,7 @@ PAINT = """new Promise((done) => { const n = performance.getEntriesByType('navig
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_first_paint_comes_inside_one_frame_of_load(tmp_path, url):
-    # A headless browser's very first frame comes late whatever the page is (the old /capture page
-    # too), so the numbers are of five warm loads of the page, each read from its own paint entries.
+    # A headless browser's very first frame comes late whatever the page is, so the numbers are of five warm loads of the page, each read from its own paint entries.
     steps = [wait(1000)]
     for i in range(5):
         steps += [{"op": "goto", "url": f"{url}&n={i}"}, until("performance.getEntriesByType('paint').length >= 2", 5000), ("p", ev(PAINT))]

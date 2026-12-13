@@ -81,31 +81,27 @@ UPLOAD = "/api/import/upload"  # the one raw (not JSON) POST: an export file, st
 UPLOAD_EXT = (".zip", ".json", ".html", ".md", ".txt", ".ics", ".mbox",
               ".pdf", ".docx",  # these two: a document, or a file attached in Chat (C1)
               ".apkg", ".colpkg")  # Anki exports (R22)
-ASSETS = Path(__file__).resolve().parents[1] / "assets" / "app"
-WEB = ASSETS.parent / "web"  # the built React UI (web/ at the repo root; the build is committed)
+# the built React UI (web/ at the repo root; the build is committed)
+WEB = Path(__file__).resolve().parents[1] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
+_HTML = "text/html; charset=utf-8"
 # path -> (its file, type); "/" is the live home, filled by dashboard.render_live
-STATIC = {"/": (None, "text/html; charset=utf-8"),
-          "/manage": (ASSETS / "index.html", "text/html; charset=utf-8"),
-          "/app.css": (ASSETS / "app.css", _CSS), "/app.js": (ASSETS / "app.js", _JS),
-          # quick capture's box (the desktop app's hotkey): its own small page
-          "/capture": (ASSETS / "capture.html", "text/html; charset=utf-8"),
-          "/capture.js": (ASSETS / "capture.js", _JS),
-          # the next UI (P2 skeleton): same templating as /manage, its files named next.*
-          "/next": (WEB / "index.html", "text/html; charset=utf-8"),
+# shortcut: built files keep the next.* names, rename with the dashboard cut-over
+STATIC = {"/": (None, _HTML),
+          "/manage": (WEB / "index.html", _HTML),
           "/next.js": (WEB / "next.js", _JS), "/next.css": (WEB / "next.css", _CSS),
-          # the next dashboard (D0): its own document and its own two files, same templating
-          "/next-dash": (WEB / "dash.html", "text/html; charset=utf-8"),
+          # the dashboard (D0): its own document and its own two files, same templating
+          "/next-dash": (WEB / "dash.html", _HTML),
           "/dash.js": (WEB / "dash.js", _JS), "/dash.css": (WEB / "dash.css", _CSS),
-          # the next Quick capture box (R17): vanilla TypeScript, its own page, next.css's tokens
-          "/capture-next": (WEB / "capture.html", "text/html; charset=utf-8"),
+          # quick capture's box (the desktop app's hotkey): its own page and script
+          "/capture": (WEB / "capture.html", _HTML),
           "/capture-next.js": (WEB / "capture-next.js", _JS),
           # the built Anek fonts (content-hashed names); only files that exist, no path parameter
           **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
-          "/dashboard.css": (ASSETS.parent / "dashboard.css", _CSS),
-          "/favicon.ico": (ASSETS.parent / "keepfold.ico", "image/x-icon"),  # browsers ask unasked
-          **{"/" + n: (ASSETS.parent / n, _JS) for n in ("d3.v7.min.js", "brain3d.js",
-                                                        "dashboard.js")}}
+          "/dashboard.css": (WEB.parent / "dashboard.css", _CSS),
+          "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon"),  # browsers ask unasked
+          **{"/" + n: (WEB.parent / n, _JS) for n in ("d3.v7.min.js", "brain3d.js",
+                                                         "dashboard.js")}}
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
 QUERY_GETS = {"/api/chat/get", "/api/chat/passage", "/api/home",  # GETs that read the query
               "/api/home/delta", "/api/home/site", "/api/status", "/api/browse/private-chats",
@@ -703,10 +699,10 @@ def _handler(app: App):
                         b"<body>", b"<body>" + app.banner(), 1)
                 else:
                     data = path.read_bytes()
-                if url.path in ("/manage", "/capture", "/next", "/next-dash", "/capture-next"):
+                if url.path in ("/manage", "/capture", "/next-dash"):
                     data = data.replace(b"{{T}}", key.encode()) \
                         .replace(b"{{REOPEN}}", reopen().encode())
-                if url.path in ("/manage", "/next", "/next-dash"):
+                if url.path in ("/manage", "/next-dash"):
                     data = data.replace(b"{{READONLY}}", app.banner(), 1)
                 self._send(200, data, ctype)
             elif url.path == "/api/vault/snapshot":  # Export snapshot in the browser: a download

@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""C1 (S-12): the cut-over sweeps that cross sections, in a real headless Chrome or Edge under the app's CSP, on today's /next routes.
+"""C1 (S-12): the cut-over sweeps that cross sections, in a real headless Chrome or Edge under the app's CSP, on today's /manage routes.
 G2 is the once-only sweep of test_app_js.py::test_every_control_sends_once_shows_busy_and_says_what_happened for the screens that sweep
 did not reach in the new build: Connect, About you, Business and What AI apps were told (Status, Browsing, Local model, Notes folder,
 Chat and Setup have theirs). G7 is test_app_js.py::test_no_old_words_in_visible_text over every section. Same driver and helpers as

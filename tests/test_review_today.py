@@ -3,11 +3,9 @@ then lines 2+ chats proposed; at most 5 a day, answered cards counted), a single
 leaving the view after 14 days (inbox.md keeps it), Approve all on repeated corrections only,
 and the page's keys (J/K focus, Y, N, S; never while typing)."""
 
-import shutil
 
 import pytest
 from conftest import run
-from test_app_js import HARNESS, _run
 from test_review import RULE, ago, app, today  # noqa: F401  (app is a fixture)
 from test_review_conflicts import chat, corrections_vault, prefs
 
@@ -97,76 +95,3 @@ def test_approve_all_only_on_repeated_corrections(root, app):  # noqa: F811
     # RR-25: a standing rule goes to me/core, any other correction to me/preferences
     assert all(x["text"] in (root / "me" / f"{x['page']}.md").read_text("utf-8")
                for x in rules)
-
-
-KEYS_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
-const out = { errors };
-const press = (key, target) => (winL.keydown || []).forEach((fn) => fn({ key, target: target || document.activeElement || body, preventDefault() {} }));
-const todayCards = () => $('review').childNodes[0].querySelectorAll('.rcard');
-(async () => {
-  try {
-    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
-    await tick();
-    nav.querySelectorAll('button').find((b) => b.dataset.s === 'review').fire('click');
-    await tick();
-    out.today = todayCards().map((c) => [c.getAttribute('aria-label'), c.getAttribute('role'), c.getAttribute('tabindex')]);
-    out.shortcuts = todayCards()[0].querySelectorAll('button').map((b) => [b.textContent, b.getAttribute('aria-keyshortcuts')]);
-    out.allRules = $('review').querySelectorAll('button').filter((b) => b.textContent === 'Approve all').length;
-    press('j'); out.f1 = document.activeElement.getAttribute('aria-label');
-    press('j'); out.f2 = document.activeElement.getAttribute('aria-label');
-    press('k'); out.f3 = [document.activeElement.getAttribute('aria-label'), document.activeElement.getAttribute('tabindex')];
-    const typing = new Element('input');
-    press('y', typing);  // typing in a field: nothing happens
-    await tick();
-    out.typed = fetched.filter((f) => f.method === 'POST').length;
-    DATA.routes['/api/review/approve'] = DATA.after;
-    press('y');
-    await tick();
-    out.posted = fetched.filter((f) => f.method === 'POST').map((f) => [f.path, f.body]);
-    out.refocus = document.activeElement.getAttribute('aria-label');
-    press('n');
-    await tick();
-    out.posted2 = fetched.filter((f) => f.method === 'POST').map((f) => [f.path, f.body]).slice(1);
-    press('s');
-    await tick();
-    out.afterSkip = todayCards().map((c) => c.getAttribute('aria-label'));
-  } catch (e) { errors.push(String(e && e.stack || e)); }
-  out.sinks = sinks;
-  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
-})();
-"""  # noqa: E501  (JavaScript)
-
-
-def test_the_keys_and_todays_five_on_the_page(tmp_path):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    pend = {"key": "k1", "page": "teaching-contract", "section": "Rules", "text": "Quiz me",
-            "since": "2026-11-20", "single": False}
-    pair = {"key": "p1", "why": "update",
-            "left": {"page": "preferences", "id": "c-bbbbb", "text": "Uses Vim"},
-            "right": {"page": "preferences", "id": "c-ccccc", "text": "Uses Helix"}}
-    # r1 is in Today's 5, so two are left for Approve all
-    rules = [{"key": f"r{n}", "text": f"Stop {n}", "chats": 2} for n in (1, 2, 3)]
-    view = {"pending": [pend], "expired": [], "stale": [], "conflicts": [pair], "rules": rules,
-            "decisions": [], "forget": [], "count": 4, "today_left": 5,
-            "today": [{"type": "pending", "key": "k1"}, {"type": "conflict", "key": "p1"},
-                      {"type": "rule", "key": "r1"}]}
-    after = {**view, "pending": [], "count": 3, "today_left": 4, "today": view["today"][1:]}
-    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
-              "update": {"current": "0.1.0", "mode": "installer"}}
-    out = _run(node, tmp_path, "keys", KEYS_JS, {
-        "routes": {"/api/review": view, "/api/status": status,
-                   "/api/review/conflict": {**after, "conflicts": [], "today": after["today"][1:]}},
-        "after": after, "stream": []})
-    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    assert out["today"] == [["Quiz me", "group", "0"], ["Uses Vim", "group", "-1"],
-                            ["You told 2 chats: Stop 1", "group", "-1"]]
-    assert out["shortcuts"] == [["Approve", "Y"], ["Dismiss", "N"]]
-    assert out["allRules"] == 1
-    assert (out["f1"], out["f2"], out["f3"]) == ("Quiz me", "Uses Vim", ["Quiz me", "0"])
-    assert out["typed"] == 0
-    assert out["posted"] == [["/api/review/approve", {"key": "k1"}]]
-    assert out["refocus"] == "Uses Vim"  # the next card takes the answered one's place
-    assert out["posted2"] == [["/api/review/conflict", {"key": "p1", "keep": "both"}]]
-    assert out["afterSkip"] == []  # S: the last Today card is skipped for this page

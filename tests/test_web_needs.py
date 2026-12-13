@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 from a11y_harness import check_a11y  # noqa: F401  (the accessibility tests are still to write)
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from web_data import HOSTILE, _review_view, _tonight
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,
@@ -25,6 +24,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
+from web_data import HOSTILE, _review_view, _tonight
 
 pytestmark = [pytest.mark.usefixtures("home", "fakes"), pytest.mark.slow, pytest.mark.xdist_group("browser")]
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/w3card-shots"))
@@ -812,7 +812,7 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path
     from test_web_skeleton import _serve
     (root_committed / ".keepfold").mkdir(exist_ok=True)
     srv, live = _serve(root_committed)  # started after the patches: the routes are bound when the server starts
-    base = f"http://127.0.0.1:{live.port}/next?t={live.token}"
+    base = f"http://127.0.0.1:{live.port}/manage?t={live.token}"
     try:
         out = _live_run(tmp_path, base, cfg)
     finally:
@@ -887,7 +887,7 @@ def _served(monkeypatch, root_committed, **patches):
 def _a11y(tmp_path, monkeypatch, root_committed, hash_, ready, **patches):
     srv, app = _served(monkeypatch, root_committed, **patches)
     try:
-        report = check_a11y(f"http://127.0.0.1:{app.port}/next?t={app.token}{hash_}", tmp_path, ready_js=ready)
+        report = check_a11y(f"http://127.0.0.1:{app.port}/manage?t={app.token}{hash_}", tmp_path, ready_js=ready)
     finally:
         srv.shutdown()
         srv.server_close()

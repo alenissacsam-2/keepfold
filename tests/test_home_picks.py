@@ -137,9 +137,6 @@ def test_a_hostile_goal_is_kept_as_text_only(fresh):
     quote = 'Pass "Operating Systems" <b>first</b> & fast'
     out = app.about_goal({"op": "add", "text": quote})
     assert [g["text"] for g in out["goals"]] == [quote]  # the page sets it with textContent
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    body = js[js.index("function renderAbout"):js.index("const RENDER =")]
-    assert "innerHTML" not in body and "insertAdjacentHTML" not in body
 
 
 def test_the_gallery_is_ticked_by_the_picks_and_copies_as_the_users_page(tmp_path, monkeypatch):

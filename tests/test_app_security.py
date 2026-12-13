@@ -129,7 +129,7 @@ def test_the_next_ui_source_has_no_html_sink():
 
 def test_no_html_sinks_in_any_page_script():
     scripts = sorted(ASSETS.rglob("*.js"))
-    assert {p.name for p in scripts} >= {"app.js", "capture.js", "dashboard.js", "brain3d.js"}
+    assert {p.name for p in scripts} >= {"next.js", "capture-next.js", "dashboard.js", "brain3d.js"}
     hits = {}
     for p in scripts:
         found = sorted({m.group(0) for m in SINKS.finditer(p.read_text("utf-8"))})

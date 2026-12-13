@@ -1,13 +1,11 @@
-"""P2 walking skeleton: the built React page (web/, committed in src/keepfold/assets/web) under the
-app's real CSP. `/next` serves with the app header and the same {{T}}/{{REOPEN}}/{{READONLY}}
-templating as /manage; the page keeps the key as app.js does and opens on the section /api/status
-names (the shell itself is tested in test_web_shell.py);
-the snapshot function inlines the build under a hash-only meta CSP; the committed build is not
-stale; the bundle holds no eval. The page tests run in a real headless Chrome or Edge (a small
+"""The built React page (web/, committed in src/keepfold/assets/web) under the app's real CSP.
+`/manage` serves it with the app header and the {{T}}/{{REOPEN}}/{{READONLY}} templating; the page
+keeps the key and opens on the section /api/status names (the shell itself is tested in
+test_web_shell.py); the old pages and their routes are gone; the dashboard snapshot's inlining is
+tested here against the build's own escapes; the committed build is not stale; the bundle holds no
+eval. The page tests run in a real headless Chrome or Edge (a small
 CDP driver in node) and are skipped without node 22+ or a Chromium browser."""
 
-import base64
-import hashlib
 import json
 import re
 import shutil
@@ -145,18 +143,6 @@ def live(root_committed, request):
     srv.server_close()
 
 
-def _sha(text: str) -> str:
-    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
-
-
-def _snapshot_parts(html: str) -> tuple[str, str, str]:
-    """(the meta CSP, the inlined module script, the inlined style)."""
-    csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', html)[1]
-    js = re.search(r'<script type="module">(.*?)</script>', html, re.S)[1]
-    css = re.search(r"<style>(.*?)</style>", html, re.S)[1]
-    return csp, js, css
-
-
 # ---- the files and the route (no browser) ----
 
 def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
@@ -181,8 +167,8 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     assert "{{READONLY}}" in html and 'data-reopen="{{REOPEN}}"' in html
 
 
-def test_next_serves_under_the_app_csp_with_the_templating_filled(live):
-    st, _, raw, r = call(live, "GET", f"/next?t={live.token}", token=False)
+def test_manage_serves_the_build_under_the_app_csp_with_the_templating_filled(live):
+    st, _, raw, r = call(live, "GET", f"/manage?t={live.token}", token=False)
     assert st == 200 and r.getheader("Content-Security-Policy") == server.CSP
     assert r.getheader("Content-Type") == "text/html; charset=utf-8"
     assert r.getheader("Cache-Control") == "no-store"
@@ -203,18 +189,20 @@ def test_next_serves_under_the_app_csp_with_the_templating_filled(live):
         assert r.getheader("Content-Type") == ctype
         assert r.getheader("Content-Security-Policy") == server.CSP
     # without the key in the link, none goes into the page
-    raw = call(live, "GET", "/next", token=False)[2]
+    raw = call(live, "GET", "/manage", token=False)[2]
     assert live.token.encode() not in raw and b'next.js?t="' in raw and b"{{" not in raw
-    raw = call(live, "GET", "/next?t=wrong", token=False)[2]
+    raw = call(live, "GET", "/manage?t=wrong", token=False)[2]
     assert live.token.encode() not in raw
-    # the old pages are untouched, and the API still needs the key
-    assert call(live, "GET", f"/manage?t={live.token}", token=False)[0] == 200
+    # the retired pages and scripts are not routes any more; the API still needs the key
+    for gone in ("/app.js", "/app.css", "/capture.js", "/next", "/capture-next"):
+        assert gone not in server.STATIC
+        assert call(live, "GET", f"{gone}?t={live.token}", token=False)[0] in (401, 404), gone
     assert call(live, "GET", "/api/status", token=False)[0] == 401
 
 
-def test_next_shows_the_read_only_banner_like_manage(live, monkeypatch):
+def test_manage_shows_the_read_only_banner(live, monkeypatch):
     monkeypatch.setattr(type(live), "banner", lambda self: b'<p class="readonly">R</p>')
-    raw = call(live, "GET", f"/next?t={live.token}", token=False)[2]
+    raw = call(live, "GET", f"/manage?t={live.token}", token=False)[2]
     assert b'<p class="readonly">R</p>' in raw and b"{{READONLY}}" not in raw
 
 
@@ -255,39 +243,12 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     assert named == ["api.ts", "capture.ts", "chat/state.tsx", "dash/api.ts"]
 
 
-def test_the_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
-    html = dashboard.render_next_html({"land": "status", "note": "</script><b>x</b> http://x"})
-    csp, js, css = _snapshot_parts(html)
-    assert csp == (f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
-                   "img-src data:; font-src data:")
-    assert "unsafe" not in csp
-    shell = html.replace(js, "")  # the build itself holds `<script` strings (React makes one)
-    assert shell.count("<script") == 2 and shell.count("<style") == 1  # the build and the data
-    assert "{{" not in html and "<link" not in shell.replace('<link rel="icon" href="data:,">', "")
-    assert re.search(r"<script\b[^>]*\bsrc=", shell) is None
-    # the inlined build is the committed one, only `</script` and `<!--` escaped
-    built = (WEB / "next.js").read_text(encoding="utf-8")
-    assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
-    # the built CSS with each font url swapped for its file as a data: URI, and nothing else changed
-    built_css = (WEB / "next.css").read_text(encoding="utf-8")
-    # (this blob has no Devanagari or Malayalam, so only the two Latin files come: dashboard._SCRIPT_FONTS)  # noqa: E501
-    kept = re.sub(r"@font-face\{[^}]*anek-(?:devanagari|malayalam)[^}]*\}", "", built_css)
-    want = re.sub(r"url\(\./fonts/([^)]+)\)", lambda m: "url(data:font/woff2;base64,"
-                  + base64.b64encode((WEB / "fonts" / m[1]).read_bytes()).decode() + ")", kept)
-    assert css == want and css != built_css and css.count("url(data:") == 2
-    assert "./fonts/" not in css
-    # the data block: no way out of it, no URL a reader of the file would see as one
-    blob = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)[1]
-    assert "<" not in blob and "http://" not in blob
-    assert json.loads(blob) == {"land": "status", "note": "</script><b>x</b> http://x"}
-
-
 # ---- the page in a real browser ----
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path, live):
-    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/next?t={live.token}")
+    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}")
     assert out["errors"] == [] and out["csp"] == []
     assert out["main"]["status"] == 200
     sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
@@ -306,7 +267,7 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert len(fonts) == 1 and "/fonts/anek-latin-latin-wdth-normal-" in fonts[0], fonts
     assert "Anek Latin|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
     # the key flow: kept in the tab, off the address bar, sent as the header
-    assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/next#{expected}"
+    assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/manage#{expected}"
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
     assert len(api) == 1
     heads = [{k.lower(): v for k, v in h.items()} for h in out["headers"].values()]
@@ -321,37 +282,11 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_a_wrong_key_shows_the_lost_its_key_banner(tmp_path, live):
-    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/next?t=wrong")
+    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/manage?t=wrong")
     assert out["gone"] == "This page lost its key. " + server.reopen()
     assert out["csp"] == []  # the 401 is an answer, not a CSP report
-    assert out["href"] == f"http://127.0.0.1:{live.port}/next#status"  # the bad key is off the bar
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_snapshot_opens_from_disk_with_no_violation_and_no_request(tmp_path):
-    f = tmp_path / "snap.html"
-    f.write_text(dashboard.render_next_html({"land": "status"}), encoding="utf-8")
-    out = _page(tmp_path, f.as_uri())
-    assert out["errors"] == [] and out["csp"] == []
-    assert out["land"] == "status" and out["rootKids"] >= 1
-    assert out["bg"] == "24px" and out["styleEls"] == 1
-    assert out["fontCheck"] is True and "Anek Latin|loaded" in out["faces"]  # from the data: URI
-    assert out["ground"] == "rgb(221, 214, 201)" and out["family"].startswith('"Anek Latin"')
-    assert all(u.startswith("file:") or u.startswith("data:") for u in out["urls"]), out["urls"]
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_snapshot_hash_is_enforced(tmp_path):
-    """The control for the test above: one changed byte in the script and the browser refuses it."""
-    html = dashboard.render_next_html({"land": "status"})
-    f = tmp_path / "tampered.html"
-    f.write_text(html.replace('<script type="module">', '<script type="module">/* x */', 1),
-                 encoding="utf-8")
-    out = _page(tmp_path, f.as_uri())
-    assert out["land"] is None  # no section: the script never ran
-    assert any(v.startswith("script-src") for v in out["csp"])
+    # the bad key is off the bar
+    assert out["href"] == f"http://127.0.0.1:{live.port}/manage#status"
 
 
 # ---- the committed build is the one the source makes ----
@@ -369,13 +304,14 @@ def test_the_committed_build_is_not_stale():
 
 def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses(
         tmp_path, monkeypatch):
+    """The snapshot's inlining (dashboard._escape_script), on the dashboard's own build."""
     web = tmp_path / "web"
     shutil.copytree(dashboard.WEB, web)
     evil = ('const a="</SCRIPT>", b=`</ScRiPt>`, c=/<!--|<\\/script>/u, d="</script>", e="<!--";\n'
             'export default [a, b, c, d, e];\n')
-    (web / "next.js").write_text(evil, encoding="utf-8")
+    (web / "dash.js").write_text(evil, encoding="utf-8")
     monkeypatch.setattr(dashboard, "WEB", web)
-    html = dashboard.render_next_html({"land": "status"})
+    html = dashboard.render_dash_snapshot({"pages": []})
     m = re.search(r'<script type="module">(.*?)</script>', html, re.S)
     js = m.group(1)
     assert "</script" not in js.lower() and "<!--" not in js
@@ -398,16 +334,8 @@ READY = "!!document.querySelector('main h1')"
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_next_passes_the_accessibility_harness_under_the_app_csp(tmp_path, live):
-    url = f"http://127.0.0.1:{live.port}/next?t={live.token}"
+def test_manage_passes_the_accessibility_harness_under_the_app_csp(tmp_path, live):
+    url = f"http://127.0.0.1:{live.port}/manage?t={live.token}"
     report = check_a11y(url, tmp_path, ready_js=READY)
     assert report["problems"] == [], report["problems"]
 
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_snapshot_passes_the_accessibility_harness(tmp_path):
-    f = tmp_path / "snap.html"
-    f.write_text(dashboard.render_next_html({"land": "status"}), encoding="utf-8")
-    report = check_a11y(f.as_uri(), tmp_path, ready_js=READY)
-    assert report["problems"] == [], report["problems"]

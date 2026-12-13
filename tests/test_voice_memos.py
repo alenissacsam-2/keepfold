@@ -162,8 +162,6 @@ def test_detect_and_card_wiring(tmp_path, root_plain):
     assert importers.SOURCES["voice-memos"] == "voice-memos"
     assert "voice-memos" in importers.GUIDES and "voice-memos" in server.IMPORTS
     assert {"voice-memos"} <= set(actions.TIERED) & set(actions.OWN_CHECK) & set(actions.KIND)
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "'voice-memos'" in js and "/api/setup/voice" in js and "p.need === 'voice'" in js
     (root_plain / "resources").mkdir(exist_ok=True)
     (root_plain / "resources" / "voice-2024-01-01-x.md").write_text("x")
     assert status.imports(root_plain)["voice-memos"]["count"] == 1

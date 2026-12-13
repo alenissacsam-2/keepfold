@@ -1,15 +1,13 @@
 """Report a problem: the issue forms, the redaction helper, the text Status's Copy details and
-`keepfold doctor --report` share (no paths, user name or notes), its GET route and the Status
-board's two buttons (app.js under node)."""
+`keepfold doctor --report` share (no paths, user name or notes) and its GET route. Status's
+buttons are test_web_status."""
 
-import json
 import re
 import shutil
 from pathlib import Path
 
 import pytest
 import yaml
-from test_app_js import HARNESS, _run, _sweep_routes
 from typer.testing import CliRunner
 
 from keepfold import localllm, update
@@ -159,66 +157,3 @@ def test_route_is_a_read_only_get_and_equals_doctor_report(fake_home):
     assert free(r.output) == free(text)
     assert a.status()["issue_url"] == (
         f"https://github.com/{update.REPO}/issues/new?template=bug_report.yml")
-
-
-# ---- the Status board (app.js) -----------------------------------------------------------
-
-BOARD = HARNESS[:HARNESS.index("const out = {};")] + r"""
-const out = { errors };
-(async () => {
-  try {
-    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
-    await tick();
-    nav.querySelectorAll('button').find((b) => b.dataset.s === 'status').fire('click');
-    await tick();
-    const b = $('status').querySelectorAll('.board').find((x) => x.querySelector('h2') && x.querySelector('h2').textContent === 'Something not working?');
-    out.board = !!b;
-    out.help = b.querySelector('.sub').textContent;
-    const copy = b.querySelectorAll('button').find((x) => x.textContent.includes('Copy details'));
-    out.copyLabel = copy.textContent;
-    const gets = () => fetched.filter((f) => f.path === '/api/status/report').map((f) => f.method || 'GET');
-    out.getsBefore = gets();  // fetched with the board, before any click
-    copy.fire('click');
-    await tick();
-    out.copied = clipboard.slice();
-    out.gets = gets();
-    // a blocked copy: the kept text, read-only and selected, with how to copy it by hand
-    Element.prototype.select = function () { this.selected = true; };
-    DATA.fail = true;
-    copy.fire('click');
-    await tick();
-    const area = b.querySelector('textarea');
-    out.blocked = area && [area.value, area.readonly === true || area.getAttribute('readonly') !== null,
-      area.selected === true, document.activeElement === area, b.querySelector('.report-text').querySelector('p').textContent];
-    out.blockedToast = $('toast-msg').textContent;
-    out.getsAfter = gets().length;
-    const a = b.querySelectorAll('a').find((x) => x.textContent === 'Report on GitHub');
-    out.href = a.getAttribute('href');
-    out.attrs = [a.getAttribute('target'), a.getAttribute('rel')];
-  } catch (e) { errors.push(String(e && e.stack || e)); }
-  out.sinks = sinks;
-  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
-})();
-"""  # noqa: E501  (JavaScript)
-
-
-def test_status_board_copies_the_servers_text_and_links_the_issue_form(root_committed, tmp_path,
-                                                                       monkeypatch):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    routes = _sweep_routes(root_committed, monkeypatch)
-    routes["/api/status/report"] = {"text": "Keepfold 9.9.9 (uv)\nStatus:\n- Notes folder: Ready"}
-    out = _run(node, tmp_path, "report", BOARD, {"routes": routes, "stream": []})
-    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    assert out["board"] and out["copyLabel"] == "Copy details"
-    assert out["help"] == ("Copy details, then paste them into the form. Nothing is sent "
-                           "until you submit it on GitHub.")
-    text = routes["/api/status/report"]["text"]
-    assert out["getsBefore"] == ["GET"]  # the click only writes the clipboard
-    assert out["copied"] == [text] and out["gets"] == ["GET"]
-    assert out["blocked"] == [text, True, True, True, "Select the text and press Ctrl+C."]
-    assert "terminal" not in out["blockedToast"] and out["getsAfter"] == 1
-    assert out["href"] == f"https://github.com/{update.REPO}/issues/new?template=bug_report.yml"
-    assert out["attrs"] == ["_blank", "noopener noreferrer"]
-    assert json.dumps(routes["/api/status"]["issue_url"]) == json.dumps(out["href"])

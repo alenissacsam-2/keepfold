@@ -163,14 +163,6 @@ def test_the_first_runs_answer_is_stored_once_and_is_config_only(study):
     assert flags.edition() == "business" and intent.load(Vault(study)) == ["working"]
 
 
-def test_the_wizard_asks_the_question_and_sends_the_pick():
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "'What will you use Keepfold for?'" in js
-    for label in ("Studying", "My own life and work", "My team or company"):
-        assert f"'{label}'" in js
-    assert "edition: ed" in js and "/api/about/edition" in js
-
-
 # ---- the Business screen ----------------------------------------------------------------------
 
 @pytest.fixture
@@ -218,8 +210,6 @@ def test_without_the_package_nothing_starts_and_the_page_says_how(biz):
     assert call(biz, "POST", "/api/business/server", {})[0] == 400
     assert call(biz, "POST", "/api/business/join", {"url": "https://h", "code": "abcd"})[0] == 400
     assert biz.ran == []
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "Keepfold never installs it by itself" in js
 
 
 FP = ":".join(["ab", "cd", "ef", "01", "23", "45", "67", "89"] * 4)
@@ -289,12 +279,6 @@ def test_the_job_drops_any_line_that_echoes_the_code(biz, monkeypatch):
         "ok": True, "lines": ["Joined", "oops " + BODY["code"]]})
     call(biz, "POST", "/api/business/join", BODY)
     assert _wait(biz).result["lines"] == ["Joined"]
-
-
-def test_the_join_form_has_the_fingerprint_field_and_sends_it():
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "Server fingerprint (from your admin’s Settings page)" in js
-    assert "{ url: BIZ.url, code: BIZ.code, fingerprint: BIZ.fingerprint }" in js
 
 
 def test_running_the_server_inits_the_team_folder_then_serves_in_its_own_process(biz):

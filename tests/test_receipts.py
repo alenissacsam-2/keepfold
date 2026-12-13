@@ -20,7 +20,6 @@ Housekeeping (no receipt needed): `.keepfold/`, `events/`, a session's record (`
 import json
 import os
 import re
-import shutil
 import time
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -31,7 +30,6 @@ import anyio
 import pytest
 from conftest import FIXTURES
 from mcp import Client
-from test_app_js import HARNESS, _run, _sweep_routes
 from test_night_file import chats as chats  # noqa: F401 (fixture: test_topics' tree, 3 chats)
 from test_night_file import run as file_run
 from test_safety_net import chat
@@ -443,61 +441,3 @@ def test_the_poll_does_not_refold_an_unchanged_log(root, monkeypatch):
     assert app.receipts({"since": [since]})["receipts"] == first and len(folds) == 1
     app.receipts_undo({"events": first[0]["events"]})  # a new event: the next poll folds again
     assert app.receipts({"since": [since]})["receipts"][0]["undone"] and len(folds) == 2
-
-
-# ---- the app page ---------------------------------------------------------------------------
-
-PAGE = HARNESS[:HARNESS.index("const out = {};")] + r"""
-const out = { errors };
-const R = DATA.receipt;
-(async () => {
-  try {
-    DATA.routes['/api/receipts'] = { receipts: [R], undo_for: 3600 };
-    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
-    await tick();
-    out.atOpen = $('toast-msg').textContent;  // saved before the page opened: no toast
-    const fresh = { ...R, id: 'R2', text: 'Cursor saved 1 page.', events: ['01KB0000000000000000000009'] };
-    DATA.routes['/api/receipts'] = { receipts: [fresh, R], undo_for: 3600 };
-    for (const fn of [...(docL.visibilitychange || [])]) fn();
-    await tick();
-    out.toast = $('toast-msg').textContent;
-    DATA.routes['/api/receipts/undo'] = { ok: true, undone: 2, kept: 1 };
-    body.querySelectorAll('button').find((b) => b.textContent === 'Undo').fire('click');  // the toast's
-    await tick();
-    out.undone = $('toast-msg').textContent;
-    nav.querySelectorAll('button').find((b) => b.dataset.s === 'tonight').fire('click');
-    await tick();
-    const row = $('tonight').querySelectorAll('.brow').find((r) => r.querySelector('.ttl').textContent === R.text);
-    out.row = [row.querySelector('.val').textContent, row.querySelector('.sub').textContent];
-    row.querySelectorAll('button').find((b) => b.textContent === 'Undo').fire('click');
-    await tick();
-    out.posted = fetched.filter((f) => f.method === 'POST').map((f) => [f.path, f.body]);
-  } catch (e) { errors.push(String(e && e.stack || e)); }
-  out.sinks = sinks;
-  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
-})();
-"""  # noqa: E501  (JavaScript)
-
-
-def test_the_page_toasts_a_new_receipt_and_tonight_lists_them_with_undo(root_committed,
-                                                                        tmp_path, monkeypatch):
-    """A receipt saved after the page opened gets the toast with Undo; Tonight's Saves board
-    lists the day's receipts, a hostile line as plain text, each with Undo posting its events."""
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    routes = _sweep_routes(root_committed, monkeypatch)
-    routes["/api/tonight"] = server.App(root_committed).tonight()
-    hostile = '<img src=x onerror=alert(1)>Likes tea'
-    receipt = {"id": "R1", "client": "Claude Code", "time": "10:00", "ts": "2026-12-03T04:30:00Z",
-               "night": False, "toast": True, "undone": False, "pages": ["me/profile.md"],
-               "text": "Claude Code saved 2 lines to your profile.", "lines": [hostile, "Kochi"],
-               "events": ["01KB0000000000000000000001", "01KB0000000000000000000002"]}
-    out = _run(node, tmp_path, "receipts", PAGE, {"routes": routes, "stream": [],
-                                                  "receipt": receipt})
-    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    assert out["atOpen"] == "" and out["toast"] == "Cursor saved 1 page."
-    assert out["undone"] == "Undone. 1 change made since was kept."
-    assert out["row"] == ["10:00", f"{hostile} · Kochi"]
-    assert out["posted"] == [["/api/receipts/undo", {"events": ["01KB0000000000000000000009"]}],
-                             ["/api/receipts/undo", {"events": receipt["events"]}]]

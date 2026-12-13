@@ -3,7 +3,6 @@ and counts, no text, bounded, trimmed ids), the app's view (private pages never 
 the owner's Pin and Mute (prime and context obey them; only the app sets them)."""
 
 import json
-import shutil
 import time
 from datetime import UTC, datetime
 
@@ -12,7 +11,6 @@ import pytest
 from conftest import FakeEmbed, note
 from mcp import Client
 from test_app import _serve, call
-from test_app_js import HARNESS, _run
 
 from keepfold import prime, semantic, xray
 from keepfold.mcp_server import Keepfold, build_server, dry_prime
@@ -185,118 +183,6 @@ def test_endpoints_are_gated_and_pin_round_trips(vault):
     finally:
         srv.shutdown()
         srv.server_close()
-
-
-XRAY_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
-const out = { errors };
-(async () => {
-  try {
-    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
-    await tick();
-    nav.querySelectorAll('button').find((b) => b.dataset.s === 'xray').fire('click');
-    await tick();
-    out.boards = $('xray').querySelectorAll('h2').map((x) => x.textContent);
-    out.rows = $('xray').querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent,
-      r.querySelectorAll('button').map((b) => b.textContent)]);
-    const boards = () => $('xray').querySelectorAll('.board').slice(1)
-      .filter((b) => !b.className.split(' ').includes('xray-compare'));  // R27b: its own test
-    out.chips = boards().map((b) => b.querySelectorAll('.chip').map((c) => [c.textContent,
-      c.getAttribute('aria-pressed'), c.getAttribute('aria-disabled'), c.getAttribute('title')]));
-    out.help = boards().map((b) => b.querySelectorAll('.help').map((x) => x.textContent));
-    out.labels = $('xray').querySelectorAll('label').map((x) => x.textContent);
-    $('xray').querySelectorAll('button').find((b) => b.textContent === 'Mute').fire('click');
-    await tick();
-    boards()[0].querySelectorAll('.chip').find((c) => c.textContent === 'coding').fire('click');  // locked
-    await tick();
-    boards()[1].querySelectorAll('.chip').find((c) => c.textContent === 'coding').fire('click');
-    await tick();
-    out.toast = $('toast-msg').textContent;
-    const input = boards()[1].querySelector('input');
-    const show = () => boards()[1].querySelectorAll('button').find((b) => b.textContent === 'Show');
-    out.emptyDisabled = show().disabled;
-    input.value = 'car motor';
-    input.fire('input');
-    out.typedDisabled = show().disabled;
-    show().fire('click');
-    await tick();
-    const dry = () => [boards()[1].querySelectorAll('p').filter((p) => p.className !== 'help').map((p) => p.textContent),
-      boards()[1].querySelectorAll('.brow').map((r) => [r.querySelector('.ttl').textContent,
-        r.querySelectorAll('button').map((b) => b.textContent)])];
-    out.dry = dry();
-    boards()[1].querySelectorAll('button').find((b) => b.textContent === 'Pin').fire('click');
-    await tick();
-    out.dryAfterPin = dry();
-    out.posted = fetched.filter((f) => f.method === 'POST').map((f) => [f.path, f.body]);
-  } catch (e) { errors.push(String(e && e.stack || e)); }
-  out.sinks = sinks;
-  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
-})();
-"""  # noqa: E501  (JavaScript)
-
-
-def test_the_xray_page(tmp_path):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    item = {"id": "engines", "kind": "page", "title": "<b>Engines</b>", "pinned": False,
-            "muted": False}
-    private = {"kind": "page", "title": "a private page", "token": "t1", "pinned": False,
-               "muted": True}
-    call_ = {"ts": "2026-11-20T10:00:00Z", "tool": "keepfold_prime", "chars": 900,
-             "served": [{"block": "related", "items": [item]}],
-             "trimmed": [{"block": "profile", "items": [
-                 {"id": "me/profile", "kind": "me", "title": "Profile"}]}]}
-    profiles = {"profiles": [{"match": "claude", "scopes": ["all"]}], "unknown": ["core"]}
-    view = {"pinned": [], "muted": [private], "profiles": profiles, "profiles_max": 30,
-            "all_scopes": ["all", "core", "coding"],
-            "clients": [{"client": "Claude Code", "name": "claude-code", "total": 1,
-                         "scopes": ["all"], "rule": "claude", "shared": ["Claude Desktop"],
-                         "often": [{**item, "count": 3}], "calls": [call_]},
-                        {"client": "mystery-app", "name": "mystery-app", "total": 1,
-                         "scopes": ["core"], "rule": None, "shared": [], "often": [],
-                         "calls": []}]}
-    pinned = {**view, "pinned": [{**item, "pinned": True}]}
-    dry = {"served": [{"block": "related", "items": [item]}], "trimmed": [], "chars": 420}
-    status = {"first_run": False, "rows": [], "vault": "V", "land": "status",
-              "update": {"current": "0.1.0", "mode": "installer"}}
-    out = _run(node, tmp_path, "xray", XRAY_JS, {
-        "routes": {"/api/xray": view, "/api/xray/mute": view, "/api/xray/pin": pinned,
-                   "/api/xray/dryrun": dry, "/api/profiles": {"profiles": profiles},
-                   "/api/status": status, "/api/review": {"count": 0}}, "stream": []})
-    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    assert out["boards"] == ["Pinned and muted", "Compare two apps", "Claude Code", "mystery-app"]
-    assert out["rows"] == [["a private page", ["Unmute"]],
-                           ["<b>Engines</b>", ["Pin", "Mute"]],  # served most often
-                           ["<b>Engines</b>", ["Pin", "Mute"]],  # text, never markup
-                           ["Profile", []]]
-    locked = "Turn off Everything first"
-    assert out["chips"] == [
-        [["Everything except private", "true", None, None], ["core", "true", "true", locked],
-         ["coding", "true", "true", locked]],
-        [["Everything except private", "false", None, None], ["core", "true", None, None],
-         ["coding", "false", None, None]]]
-    assert out["help"] == [
-        ["Set by the rule for apps named “claude”, shared with Claude Desktop."],
-        ["No rule names this app, so it gets what “Any other app” gets. Changing a chip adds "
-         "a rule for “mystery-app”."]]
-    assert out["labels"] == ["Prompt", "First app", "Second app",
-                             "What would Claude Code get for this prompt?",
-                             "Paste a reply from Claude Code that surprised you",
-                             "What would mystery-app get for this prompt?",
-                             "Paste a reply from mystery-app that surprised you"]
-    assert out["toast"] == "Saved. mystery-app reads: core, coding."
-    assert (out["emptyDisabled"], out["typedDisabled"]) == (True, False)
-    heading = "Dry run · 420 characters · nothing was sent or logged"
-    assert out["dry"] == [[heading], [["<b>Engines</b>", ["Pin", "Mute"]]]]
-    assert out["dryAfterPin"] == [[heading], [["<b>Engines</b>", ["Unpin", "Mute"]]]]
-    assert out["posted"] == [
-        ["/api/xray/mute", {"id": "engines", "on": True}],
-        # the unmatched app gets its own rule at the end; "Any other app" stays as it was
-        ["/api/profiles", {"profiles": [{"match": "claude", "scopes": ["all"]},
-                                        {"match": "mystery-app", "scopes": ["core", "coding"]}],
-                           "unknown": ["core"]}],
-        ["/api/xray/dryrun", {"client": "mystery-app", "prompt": "car motor"}],
-        ["/api/xray/pin", {"id": "engines", "on": True}]]
 
 
 # ---- P2 Agent Aperture: the scope bar, served most often, the dry run ----------------------

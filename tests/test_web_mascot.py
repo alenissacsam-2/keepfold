@@ -15,9 +15,8 @@ from pathlib import Path
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_dashboard_js import BROWSER, BROWSER_ENV
-from test_web_skeleton import _snapshot_parts, live  # noqa: F401  (live is a fixture)
+from test_web_skeleton import live  # noqa: F401  (live is a fixture)
 
-from keepfold import dashboard
 from keepfold.app import server
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -110,12 +109,6 @@ def _story(tmp_path, url: str, reduced: bool = False, wait: int = 300) -> dict:
     return out
 
 
-def _snap(tmp_path, hash_: str) -> str:
-    f = tmp_path / "snap.html"
-    f.write_text(dashboard.render_next_html({"land": "status"}), encoding="utf-8")
-    return f.as_uri() + hash_
-
-
 # ---- the built files (no browser) ----
 
 def test_no_style_element_in_the_mascot_source_or_the_built_svg_strings():
@@ -124,9 +117,6 @@ def test_no_style_element_in_the_mascot_source_or_the_built_svg_strings():
     js = (WEB / "next.js").read_text(encoding="utf-8")
     assert js.count("createElement(`style`)") == 1  # React's own hoist path, as test_web_skeleton pins
     assert not re.search(r"<style[^>]*>[^<]*(mk-|mascot)", js)
-    html = dashboard.render_next_html({"land": "status"})
-    _, _, css = _snapshot_parts(html)
-    assert "@keyframes mascot-blink" in css  # the one inlined, hashed style holds the keyframes
 
 
 def test_the_built_css_holds_the_keyframes_and_the_reduced_motion_rule():
@@ -146,9 +136,9 @@ def test_the_built_css_holds_the_keyframes_and_the_reduced_motion_rule():
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path):
-    out = _story(tmp_path, _snap(tmp_path, "#mascot"))
-    assert out["errors"] == [] and out["csp"] == [] and out["styleEls"] == 1  # the snapshot's one hashed style
+def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path, live):
+    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot")
+    assert out["errors"] == [] and out["csp"] == [] and out["styleEls"] == 0  # next.css is a file
     cells = out["cells"]
     assert len(cells) == 5 * 2 * 2  # states x crops x themes
     for s in STATES:
@@ -172,7 +162,7 @@ def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path):
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_reduced_motion_leaves_no_animation_and_no_blink(tmp_path, live):
-    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/next?t={live.token}#mascot-fast",
+    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
                  reduced=True, wait=1500)  # the blink wait is 150-250 ms here: it would fire ~6 times
     assert out["reduced"] is True and out["errors"] == [] and out["csp"] == []
     assert out["blinks"] == 0 and out["animations"] == 0
@@ -183,7 +173,7 @@ def test_reduced_motion_leaves_no_animation_and_no_blink(tmp_path, live):
 @pytest.mark.xdist_group("browser")
 def test_normal_motion_blinks_and_animates_under_the_app_csp(tmp_path, live):
     """The control for the test above: the same page without the preference does move."""
-    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/next?t={live.token}#mascot-fast",
+    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
                  reduced=False, wait=1500)
     assert out["reduced"] is False and out["errors"] == [] and out["csp"] == []
     assert out["blinks"] >= 4  # 4 idle mascots, each blinking at least once in 1.5 s

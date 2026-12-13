@@ -91,7 +91,7 @@ def days_init(tz: str, h: int) -> str:
 })();""" % (json.dumps(tz), h)  # noqa: UP031
 
 
-UP = "http://127.0.0.1:%d/next?t=%s"
+UP = "http://127.0.0.1:%d/manage?t=%s"
 READY = until("!!document.querySelector('main h1')")
 
 
@@ -135,9 +135,9 @@ def test_debug_eval(tmp_path, url):
 
 # ---- accessibility: the P2-2 harness on every section route and on the snapshot ----
 
-def _app_js_sections() -> list[str]:
-    m = re.search(r"const SECTIONS = \[([^\]]*)\]", (ASSETS / "app" / "app.js").read_text(encoding="utf-8"))
-    return re.findall(r"'([a-z]+)'", m[1])
+# the twelve sections, in the rail's and the boot's order
+SECTION_IDS = ["tonight", "setup", "chat", "status", "review", "xray", "connect", "llm", "browse", "vault",
+               "about", "business"]
 
 
 def _web_sections() -> list[str]:
@@ -147,7 +147,7 @@ def _web_sections() -> list[str]:
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("section", _app_js_sections())
+@pytest.mark.parametrize("section", SECTION_IDS)
 def test_every_section_route_passes_the_accessibility_harness(tmp_path, url, section):
     report = check_a11y(f"{url}#{section}", tmp_path, ready_js="!!document.querySelector('main h1')")
     assert report["problems"] == [], report["problems"]
@@ -233,7 +233,7 @@ def test_a_click_pushes_back_returns_boot_order_holds_and_an_unknown_name_is_sta
         ev(CUR), ev("history.length"),
         {"op": "eval", "js": "history.back(); new Promise((r) => setTimeout(() => r([location.hash, document.querySelector('main h1').textContent]), 200))"},
         # the same tab, a reload with no hash: the last section it used
-        {"op": "goto", "url": url.split("?")[0].replace("/next", "/next") + "?t=" + url.split("t=")[1]}, until("!!document.querySelector('main h1')"),
+        {"op": "goto", "url": url.split("?")[0] + "?t=" + url.split("t=")[1]}, until("!!document.querySelector('main h1')"),
         ev(H1),
         # an unknown name falls back to Status, a replace (no new step)
         {"op": "eval", "js": "location.hash = '#nowhere'; new Promise((r) => setTimeout(() => r([location.hash, document.querySelector('main h1').textContent]), 200))"},
@@ -599,7 +599,7 @@ INERT = "['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.query
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_the_eyes_sleep(tmp_path, live):
-    base = f"http://127.0.0.1:{live.port}/next"
+    base = f"http://127.0.0.1:{live.port}/manage"
     # a wrong key: the banner says so, with how to reopen
     out = run_page(tmp_path, base + "?t=wrong#status", [
         READY, until("!!document.querySelector('#gone')"),
@@ -729,18 +729,13 @@ def test_the_full_body_mascot_gets_a_crease_outline_in_dark_and_on_the_stage_nev
 
 # ---- the files (no browser) ----
 
-def test_route_ids_are_the_twelve_section_ids_app_js_has_in_the_same_order():
-    assert _web_sections() == _app_js_sections()
-    assert len(_web_sections()) == 12
-    # every id has a title and a lede in sections.ts (the words are index.html's)
+def test_route_ids_are_the_twelve_section_ids_in_the_same_order():
+    assert _web_sections() == SECTION_IDS
+    # every id has a title and a lede in sections.ts
     src = (SRC / "sections.ts").read_text(encoding="utf-8")
     for s in _web_sections():
         assert re.search(rf"\b{s}: \{{ title: '", src), s
-    html = (ASSETS / "app" / "index.html").read_text(encoding="utf-8")
-    titles = re.findall(r"\n\s+\w+: \{ title: '([^']+)'", src)
-    assert len(titles) == 12
-    for title in titles:
-        assert f"<h1 tabindex=\"-1\">{title}</h1>" in html, title
+    assert len(re.findall(r"\n\s+\w+: \{ title: '([^']+)'", src)) == 12
 
 
 def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():

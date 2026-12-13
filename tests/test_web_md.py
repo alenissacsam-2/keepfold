@@ -132,7 +132,7 @@ def _run(tmp_path, live, script: str, vars=None, *, pre: str | None = None, watc
     (run / "driver.cjs").write_text(DRIVER, encoding="utf-8")
     (run / "cfg.json").write_text(json.dumps({
         "browser": BROWSER, "profile": str(run / "profile"), "watchdog": watchdog,
-        "url": f"http://127.0.0.1:{live.port}/next?t={live.token}#md",
+        "url": f"http://127.0.0.1:{live.port}/manage?t={live.token}#md",
         "script": script, "pre": pre, "vars": vars}), encoding="utf-8")
     r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
                        text=True, encoding="utf-8", env=BROWSER_ENV, timeout=watchdog + 60)

@@ -231,9 +231,7 @@ def test_every_config_write_follows_a_shown_plan():
         ("app/routes/setup.py", "SetupRoutes.connect_undo", "undo_last")}
     assert _callers({"apply_all", "refresh_rules", "migrate_old_entries", "_rule_write",
                      "_hook_write", "undo_last"}) == entry
-    # the page asks plan_all and shows the plan before it applies
-    js = (SRC / "assets" / "app" / "app.js").read_text("utf-8")
-    assert "confirmChanges(p.rows, () => job('/api/connect/apply'" in js
+    # the page asks plan_all and shows the plan before it applies: test_web_connect
 
 
 def test_refresh_changes_only_the_block(home, monkeypatch):

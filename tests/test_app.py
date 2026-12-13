@@ -149,25 +149,23 @@ def test_no_token_401_and_the_page_takes_it_from_the_url(app):
     # the key in sessionStorage); every API call still needs the key
     status_, _, raw, _ = call(app, "GET", "/manage", token=False)
     assert status_ == 200 and app.token.encode() not in raw
-    assert call(app, "GET", "/app.js", token=False)[0] == 200
     status_, _, raw, r = call(app, "GET", f"/manage?t={app.token}", token=False)
-    assert status_ == 200 and f"/app.js?t={app.token}".encode() in raw
+    assert status_ == 200 and f"./next.js?t={app.token}".encode() in raw
     assert b"<script>" not in raw and b"{{T}}" not in raw  # no inline script
     csp = r.getheader("Content-Security-Policy")
     assert "default-src 'self'" in csp and "unsafe" not in csp
     assert r.getheader("Referrer-Policy") == "no-referrer"
-    assert call(app, "GET", f"/app.js?t={app.token}", token=False)[0] == 200
-    assert call(app, "GET", f"/app.css?t={app.token}", token=False)[0] == 200
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "innerHTML" not in js and "insertAdjacentHTML" not in js
+    # the build's files load without the key (the key reaches the page, not its assets)
+    assert call(app, "GET", f"/next.js?t={app.token}", token=False)[0] == 200
+    assert call(app, "GET", f"/next.css?t={app.token}", token=False)[0] == 200
     # FX4: the browser asks for /favicon.ico without the key: the app's icon, not a 401
     st, _, body, r = call(app, "GET", "/favicon.ico", token=False)
-    assert st == 200 and body == (server.ASSETS.parent / "keepfold.ico").read_bytes()
+    assert st == 200 and body == (server.WEB.parent / "keepfold.ico").read_bytes()
     assert r.getheader("Content-Type") == "image/x-icon"
     assert call(app, "GET", "/favicon.png", token=False)[0] == 401  # only that path
 
 
-def test_home_is_the_live_dashboard_and_manage_the_old_page(app):
+def test_home_is_the_live_dashboard(app):
     """`/` is the dashboard filled live from /api/home: no inline script or style and no data
     in the page; its files load without the key; every API call still needs it."""
     status_, _, raw, r = call(app, "GET", f"/?t={app.token}", token=False)
@@ -176,7 +174,7 @@ def test_home_is_the_live_dashboard_and_manage_the_old_page(app):
     for name in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js"):
         assert f"/{name}?t={app.token}".encode() in raw
         st, _, body, rr = call(app, "GET", f"/{name}", token=False)
-        assert st == 200 and body == (server.ASSETS.parent / name).read_bytes()
+        assert st == 200 and body == (server.WEB.parent / name).read_bytes()
         assert rr.getheader("Content-Security-Policy") == server.CSP
     csp = r.getheader("Content-Security-Policy")
     assert "default-src 'self'" in csp and "unsafe" not in csp
@@ -186,7 +184,6 @@ def test_home_is_the_live_dashboard_and_manage_the_old_page(app):
     assert call(app, "GET", "/api/home", token=False)[0] == 401
     assert call(app, "GET", "/api/home/version", token="wrong")[0] == 401
     assert call(app, "GET", "/api/home/version")[0] == 200
-    assert b'<a href="/">Home</a>' in call(app, "GET", "/manage", token=False)[2]
     assert call(app, "POST", "/", {})[0] == 405
 
 
@@ -2063,8 +2060,6 @@ def test_cloud_settings_off_by_default_https_and_no_key_field(app, home, vault, 
 def test_setup_order_connects_apps_before_the_local_model(app):
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert s["order"] == ["vault", "connect", "embed", "history", "llm"]
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "d.order" in js  # the page follows the server's order
 
 
 def test_import_preview_writes_nothing(app, home):
@@ -2340,8 +2335,7 @@ def test_html_my_activity_uploads_for_google_activity_and_gemini(app, vault):
         job = wait_job(app)
         assert job["error"] is None, job
     assert "English" in takeout.READ_HINT and "export again" not in takeout.READ_HINT
-    js = (Path(__file__).parents[1] / "src/keepfold/assets/app/app.js").read_text("utf-8")
-    assert ".html" in js[js.index("id: 'imp-file'"):][:120]
+    # the file input takes .html: test_web_setup (G4)
 
 
 def test_chat_preview_and_import_copy(app, home):
@@ -2365,8 +2359,7 @@ def test_google_activity_preview_says_the_search_model_is_needed(app, monkeypatc
                                               "path": str(EXPORTS / "takeout_MyActivity.json")})
     r = wait_job(app)["result"]
     assert r["need"] == "embed" and r["ok"] is False and r["found"] >= 1
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "stopped: needs the search model" in js  # the job bar never says done for it
+    # the job line never says done for it: test_web_shell
 
 
 def test_voice_memos_ask_to_install_then_count_without_transcribing(app, vault, tmp_path,
@@ -2438,8 +2431,7 @@ def test_cloud_on_needs_provider_model_and_variable(app, home):
     assert "cloudllm" not in taint.config()
     assert call(app, "POST", "/api/browse/cloud", {"cloud_processing": False})[0] == 200
     assert call(app, "POST", "/api/browse/cloud", full)[0] == 200
-    js = (server.ASSETS / "app.js").read_text(encoding="utf-8")
-    assert "'e.g. gpt-4o-mini'" in js and "'e.g. OPENAI_API_KEY'" in js
+    # the fields' placeholders: test_web_browse (G4)
 
 
 @pytest.mark.parametrize("systemd", [True, False])
@@ -3361,7 +3353,7 @@ def test_installer_wording(app, monkeypatch):
     assert b"Run keepfold app again to reopen it." in raw and b"{{REOPEN}}" not in raw
     monkeypatch.setattr(update, "mode", lambda: "installer")
     _, _, raw, _ = call(app, "GET", f"/manage?t={app.token}", token=False)
-    assert raw.count(b"Open Keepfold from the Start menu to reopen it.") == 2
+    assert raw.count(b"Open Keepfold from the Start menu to reopen it.") == 1
     assert b"Start menu" in call(app, "GET", "/manage?t=wrong", token=False)[2]
     for check in (doctor.check_search_model, doctor.check_ai_apps):
         assert "Start menu" in check()[3] and "keepfold app" not in check()[3]

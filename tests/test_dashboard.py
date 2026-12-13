@@ -1024,7 +1024,7 @@ def test_no_changes_on_a_vault_without_history(root):
     assert dashboard.build_data(Vault(root), now=NOW)["you"]["changes"] == []
 
 
-@pytest.mark.parametrize("name", ["dashboard.css", "app/app.css"])
+@pytest.mark.parametrize("name", ["dashboard.css"])
 def test_day_theme_blocks_match_and_hold_no_airport_yellow(name):
     # LM: the system light mode and the Day button give the same tokens; no saturated yellow slab
     css = (ASSETS / name).read_text(encoding="utf-8")
@@ -1085,12 +1085,6 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
         assert not re.search(r"url\((?!data:)", css) and "./fonts/" not in css  # no url left that is not data:  # noqa: E501
     size = len(dashboard.render_dash_snapshot({"pages": []}).encode())
     assert size < 186_000 * 4 // 3 + 1_000_000  # Latin only: about 186 KB of font as base64 plus the bundle  # noqa: E501
-
-
-def test_the_next_skeleton_snapshot_follows_the_same_font_rule():
-    face = lambda data: _fonts_in(_dash_parts(dashboard.render_next_html(data))[2])  # noqa: E731
-    assert face({"land": "status"}) == ["Anek Latin|data", "Anek Latin|data"]
-    assert face({"land": "status", "t": "संख्या"}) == ["Anek Latin|data", "Anek Latin|data", "Anek Devanagari|data"]  # noqa: E501
 
 
 def test_a_url_the_snapshot_cannot_inline_is_an_error_and_a_dropped_face_leaves_none(monkeypatch):

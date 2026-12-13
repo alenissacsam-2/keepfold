@@ -1,5 +1,6 @@
-"""Data the browser page tests share (moved out of the retired test_app_js.py): a hostile note line, the
-review and tonight views the screens read, and the old words the learner must never see. Data only."""
+"""Data the browser page tests share (moved out of the retired test_app_js.py): a hostile note
+line, the review and tonight views the screens read, and the old words the learner must never see.
+Data only."""
 
 import re
 

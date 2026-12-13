@@ -246,4 +246,4 @@ def test_the_capture_page_takes_the_key_and_keeps_the_csp(app):
     assert r.getheader("Content-Security-Policy") == server.CSP
     code, _, raw, _ = call(app, "GET", "/capture", token=False)
     assert code == 200 and app.token.encode() not in raw  # no key without the key
-    assert call(app, "GET", "/capture.js", token=False)[0] == 200
+    assert call(app, "GET", f"/capture-next.js?t={app.token}", token=False)[0] == 200

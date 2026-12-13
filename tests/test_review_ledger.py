@@ -3,11 +3,9 @@ answers from change events; one whose rejects exceed its accepts over 20+ decide
 paused (its cards are not offered), Status names it with a Resume, and Resume (a change
 event, the only thing stored) brings the cards back and starts the count again."""
 
-import shutil
 
 import pytest
 from conftest import events
-from test_app_js import HARNESS, _run
 from test_review import app, changes, wait_line  # noqa: F401  (app is a fixture)
 from test_review_conflicts import corrections_vault
 from ulid import ULID
@@ -105,38 +103,3 @@ def test_clicks_stamp_their_producer(root, app):  # noqa: F811
     assert (c["producer"], c["card"]) == ("chats", "pending")
     led = review.ledger(events(root))
     assert led["chats"] == {"accept": 0, "reject": 1, "paused": False}
-
-
-RESUME_JS = HARNESS[:HARNESS.index("const out = {};")] + r"""
-const out = { errors };
-(async () => {
-  try {
-    vm.runInThisContext(fs.readFileSync(appPath, 'utf8'), { filename: appPath });
-    await tick();
-    const b = $('status').querySelectorAll('button').find((x) => x.textContent === 'Resume');
-    out.label = b.getAttribute('aria-label');
-    b.fire('click');
-    await tick();
-    out.posted = fetched.filter((f) => f.method === 'POST').map((f) => [f.path, f.body]);
-  } catch (e) { errors.push(String(e && e.stack || e)); }
-  out.sinks = sinks;
-  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // a pipe write is async on POSIX: exit once flushed
-})();
-"""  # noqa: E501  (JavaScript)
-
-
-def test_the_status_resume_button(tmp_path):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    row = {"id": "review-chats", "label": "Review", "state": "warn",
-           "value": "Lines chats suggest paused", "detail": "You dismissed 15 of the last 20",
-           "resume": "chats"}
-    status = {"first_run": False, "rows": [row], "vault": "V", "land": "status",
-              "update": {"current": "0.1.0", "mode": "installer"}}
-    out = _run(node, tmp_path, "resume", RESUME_JS, {
-        "routes": {"/api/status": status, "/api/review/resume": {"paused": []}}, "stream": []})
-    assert out["errors"] == [] and out["sinks"] == [], out["errors"]
-    assert out["label"] == "Resume: Lines chats suggest paused"
-    assert out["posted"] == [["/api/review/resume", {"producer": "chats"}]]
-
