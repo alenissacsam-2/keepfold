@@ -85,23 +85,20 @@ UPLOAD_EXT = (".zip", ".json", ".html", ".md", ".txt", ".ics", ".mbox",
 WEB = Path(__file__).resolve().parents[1] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
-# path -> (its file, type); "/" is the live home, filled by dashboard.render_live
+# path -> (its file, type); "/" is the dashboard (the live home) and "/manage" the app, both
+# filled by the same templating (`{{T}}`, `{{REOPEN}}`, `{{READONLY}}`)
 # shortcut: built files keep the next.* names, rename with the dashboard cut-over
-STATIC = {"/": (None, _HTML),
+STATIC = {"/": (WEB / "dash.html", _HTML),
           "/manage": (WEB / "index.html", _HTML),
           "/next.js": (WEB / "next.js", _JS), "/next.css": (WEB / "next.css", _CSS),
-          # the dashboard (D0): its own document and its own two files, same templating
-          "/next-dash": (WEB / "dash.html", _HTML),
+          # the dashboard's own two files
           "/dash.js": (WEB / "dash.js", _JS), "/dash.css": (WEB / "dash.css", _CSS),
           # quick capture's box (the desktop app's hotkey): its own page and script
           "/capture": (WEB / "capture.html", _HTML),
           "/capture-next.js": (WEB / "capture-next.js", _JS),
           # the built Anek fonts (content-hashed names); only files that exist, no path parameter
           **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
-          "/dashboard.css": (WEB.parent / "dashboard.css", _CSS),
-          "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon"),  # browsers ask unasked
-          **{"/" + n: (WEB.parent / n, _JS) for n in ("d3.v7.min.js", "brain3d.js",
-                                                         "dashboard.js")}}
+          "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon")}  # browsers ask unasked
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
 QUERY_GETS = {"/api/chat/get", "/api/chat/passage", "/api/home",  # GETs that read the query
               "/api/home/delta", "/api/home/site", "/api/status", "/api/browse/private-chats",
@@ -508,7 +505,8 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         from datetime import UTC, datetime
 
         from keepfold import dashboard
-        return dashboard.snapshot(self._vault(), now=datetime.now(UTC)).encode()
+        return dashboard.snapshot(self._vault(), now=datetime.now(UTC),
+                                  cache=self._home()).encode()
 
     def export(self, body: dict) -> dict:
         """Export snapshot. The desktop app asks where to save it (a save dialog) and writes it
@@ -688,21 +686,17 @@ def _handler(app: App):
                 # the key goes only into a page opened with it
                 ok = bool(qt) and hmac.compare_digest(qt.encode(), app.token.encode())
                 key = app.token if ok else ""
-                if path is None:
+                if url.path == "/":
                     try:
                         app.need_root()
                     except ValueError:  # first run: no vault yet, so Setup
                         self._redirect("/manage" + (f"?t={key}" if key else "") + "#setup")
                         return
-                    from keepfold import dashboard
-                    data = dashboard.render_live(key).encode().replace(
-                        b"<body>", b"<body>" + app.banner(), 1)
-                else:
-                    data = path.read_bytes()
-                if url.path in ("/manage", "/capture", "/next-dash"):
+                data = path.read_bytes()
+                if url.path in ("/", "/manage", "/capture"):
                     data = data.replace(b"{{T}}", key.encode()) \
                         .replace(b"{{REOPEN}}", reopen().encode())
-                if url.path in ("/manage", "/next-dash"):
+                if url.path in ("/", "/manage"):
                     data = data.replace(b"{{READONLY}}", app.banner(), 1)
                 self._send(200, data, ctype)
             elif url.path == "/api/vault/snapshot":  # Export snapshot in the browser: a download

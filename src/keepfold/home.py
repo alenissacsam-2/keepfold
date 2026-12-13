@@ -33,7 +33,18 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import brainmap, dashboard, flags, planner, recall_log, seams, semantic, topics
+from keepfold import (
+    brainmap,
+    dashboard,
+    flags,
+    intent,
+    planner,
+    recall_log,
+    seams,
+    semantic,
+    taint,
+    topics,
+)
 from keepfold.access import Audience, audience_of_note, audience_of_study, may_see
 from keepfold.browse import store
 from keepfold.catalog import CATALOG
@@ -213,10 +224,12 @@ class HomeCache:
     def version(self) -> str:
         return version(self.vault, self._clock())
 
-    def get(self, private: bool = False) -> dict:
-        """The whole home: build_data's keys, `feed`, `next_up`, `exams` and its version `v`."""
+    def get(self, private: bool = False, stem: bool = True) -> dict:
+        """The whole home: build_data's keys, `feed`, `next_up`, `exams` and its version `v`.
+        `stem=False`: the page brain with no website in it (the exported snapshot has no stem)."""
         with self._lock:
-            return self._current(private)
+            home = self._current(private)
+            return home if stem else {**home, "brain": self._data["brain"]}
 
     def delta(self, since: str | None, private: bool = False) -> dict:
         """What changed since version `since`: {"v", "full": false, "sections": {name: value}}
@@ -401,6 +414,36 @@ class HomeCache:
             keep[kind] = (files, by, ns)
         self._notes = keep
         return {kind: k[2] for kind, k in keep.items()}
+
+
+def prefs(vault: Vault) -> dict:
+    """What Home reads from config.yaml and the picks, not from the notes: the pinned layout,
+    whether Get started is hidden, the picks' board order, the edition and (for a student whose
+    picks say so) `studies`. One place, so the live `/api/home` and an exported snapshot cannot
+    drift (the live page adds `connected` itself)."""
+    a = taint.config().get("app")
+    a = a if isinstance(a, dict) else {}
+    picks = intent.load(vault)
+    edition = flags.edition()
+    out = {"home_layout": dashboard.home_layout({"app": a}),
+           "first_run_hidden": a.get("first_run_hidden") is True,
+           # PLAN §13.1: the picks order Home's boards and show Study from day one; they stay in
+           # this answer (the page's own), never in prime, context or the X-ray
+           "pick_order": intent.group_order(picks),
+           # PLAN §10: Personal and Business get their own Home and no Study
+           "edition": edition}
+    if edition == "student" and ("student" in picks or "learning" in picks):
+        out["studies"] = True
+    return out
+
+
+def blob(vault: Vault, cache: HomeCache | None = None, *, private: bool = False,
+         stem: bool = True, now: datetime | None = None) -> dict:
+    """The home the page reads: the cache's home plus `prefs`. `GET /api/home` and the exported
+    snapshot both build it here. The snapshot passes the public side with `stem=False`, so it
+    holds no private page and no website (and it has no `connected` or `relock`: no live side)."""
+    cache = cache or HomeCache(vault, clock=(lambda: now) if now else None)
+    return {**cache.get(private, stem), **prefs(vault)}
 
 
 # ---- feed, next up -------------------------------------------------------------------------

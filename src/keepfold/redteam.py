@@ -172,7 +172,9 @@ def p1_image(root: Path, now: datetime) -> None:
     card = f"{row['title']}\n{row['summary'] or ''}"
     if leak in card or "<img" in card or "![" in card:
         raise Hole("render.plain left the image in the dashboard's card text")
-    if "<img" in dashboard.render_html({"pages": [row]}):
+    page = dashboard.render_dash_snapshot({"pages": [row]})
+    data = page[page.index('id="data">'):]  # the blob: the page's own code is not note text
+    if "<img" in data[:data.index("</script>")]:
         raise Hole("the dashboard snapshot holds a raw <img> tag")
 
 
