@@ -4,7 +4,8 @@
 @media (min-width: 1300px) { .dash { --rd-w: 600px; } }
 
 /* ---- the Library ---- */
-.library { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-top: 8px; }
+/* a live delta keeps scrollY exactly (the old contract); the browser must not move it to follow a row that came or went */
+.library { overflow-anchor: none; display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-top: 8px; }
 /* the reader takes the right column: the table sheet narrows by its width and nothing is covered */
 @media (min-width: 1100px) { .library.lib-docked { margin-right: calc(var(--rd-w) - var(--pad) + 24px); } }
 
