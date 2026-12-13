@@ -1,5 +1,5 @@
-import { Copy, Crosshair, Focus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Check, Copy, Crosshair, Focus } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Button from '../../Button';
 import Tip from '../../Tip';
 import { useStore } from '../../store';
@@ -22,7 +22,17 @@ export function IconAct({ label, onClick, pressed, children }: { label: string; 
   );
 }
 const ico = { size: 20, strokeWidth: 1.75, 'aria-hidden': true } as const;
-export const CopyAct = ({ text, label = 'Copy prompt' }: { text: string; label?: string }) => <IconAct label={label} onClick={() => void copyText(text)}><Copy {...ico} /></IconAct>;
+// The icon crossfades to a check for 1.5 s (opacity only; the theme turns transitions off under reduced motion).
+export function CopyAct({ text, label = 'Copy prompt' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  const t = useRef(0);
+  useEffect(() => () => clearTimeout(t.current), []);
+  return (
+    <IconAct label={label} onClick={() => { void copyText(text); setDone(true); clearTimeout(t.current); t.current = window.setTimeout(() => setDone(false), 1500); }}>
+      <span className="xfade" data-done={done || undefined}><Copy {...ico} className="xf-a" /><Check {...ico} className="xf-b" /></span>
+    </IconAct>
+  );
+}
 export const ShowAct = ({ id }: { id: string }) => <IconAct label="Show in brain" onClick={() => brainBus.show(id)}><Crosshair {...ico} /></IconAct>;
 export function FocusAct({ id }: { id: string }) {
   const on = useStore(lens).id === id;

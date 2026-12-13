@@ -16,7 +16,7 @@ export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok',
 export const STATE_WORD: Record<string, string> = {
   solid: 'Solid', learning: 'Learning', needs_refresh: 'Needs refresh', unverified: 'Unverified', not_started: 'Not started',
 };
-const GROUPS: Record<string, string> = {
+export const GROUPS: Record<string, string> = {
   unchecked: 'Taught, not yet checked', asked: 'Asked, not graded', confident_miss: 'Confident miss', track: 'Plan steps',
   warmup: 'Warm-up', refresh: 'Refresh', new: 'Ready to learn',
 };

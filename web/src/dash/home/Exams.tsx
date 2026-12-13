@@ -35,10 +35,10 @@ const ACTS: Record<string, (n: string) => Act[]> = {
 
 // The open forms and what is typed in them live here, not in the board: a board that moves to the other row when the
 // order of Home's groups changes is a new component, and its forms must not lose their text.
-const drafts = createStore({ dateOpen: false, what: '', when: '', kind: 'exam', settling: null as string | null, settleDate: {} as Record<string, string> });
+export const drafts = createStore({ dateOpen: false, what: '', when: '', kind: 'exam', settling: null as string | null, settleDate: {} as Record<string, string> });
 
 // An open inline form is a layer on the shell's escape stack: Esc closes it and gives the focus back.
-function SettleForm({ u, opener, done }: { u: any; opener: HTMLElement | null; done: () => void }) {
+function SettleForm({ u, opener, done, scope }: { u: any; opener: HTMLElement | null; done: () => void; scope: string }) {
   const c = useCtx();
   const plan = u.kind === 'track';
   const when = useStore(drafts).settleDate[u.id] ?? '';
@@ -48,7 +48,7 @@ function SettleForm({ u, opener, done }: { u: any; opener: HTMLElement | null; d
   useLayer(true, close);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
-  const id = 'settle-' + String(u.id).replace(/[^\w-]/g, '_');
+  const id = 'settle-' + scope + String(u.id).replace(/[^\w-]/g, '_');
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -76,11 +76,12 @@ function SettleForm({ u, opener, done }: { u: any; opener: HTMLElement | null; d
   );
 }
 
-function SettleRow({ u, openKey, setOpen }: { u: any; openKey: string | null; setOpen: (k: string | null) => void }) {
+// scope: a second place that lists the same rows (Study) keeps its own open form and its own ids
+export function SettleRow({ u, openKey, setOpen, scope = '' }: { u: any; openKey: string | null; setOpen: (k: string | null) => void; scope?: string }) {
   const live = useCtx().live; // the snapshot cannot write: it lists
   const [busy, setBusy] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
-  const key = String(u.id);
+  const key = scope + String(u.id);
   const acts = live ? (ACTS[u.why] || (() => []))(u.title) : [];
   async function run(body: Record<string, string>, said: string) {
     if (busy) return;
@@ -98,7 +99,7 @@ function SettleRow({ u, openKey, setOpen }: { u: any; openKey: string | null; se
           <Button key={text} variant="quiet" aria-label={label} aria-disabled={busy || undefined}
             onClick={(e) => { if (body) return run(body, said!); openerRef.current = e.currentTarget; setOpen(key); }}>{text}</Button>
         ))} />
-      {live && openKey === key && <SettleForm u={u} opener={openerRef.current} done={() => drafts.set({ settling: null, settleDate: { ...drafts.get().settleDate, [u.id]: '' } })} />}
+      {live && openKey === key && <SettleForm scope={scope} u={u} opener={openerRef.current} done={() => drafts.set({ settling: null, settleDate: { ...drafts.get().settleDate, [u.id]: '' } })} />}
     </>
   );
 }

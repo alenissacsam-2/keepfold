@@ -98,6 +98,7 @@
 }
 
 @media (forced-colors: active) {
+  .dtab { border-bottom-color: Canvas; }
   .dtab[aria-selected="true"] { border-bottom-color: Highlight; }
   .pal-row[data-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   .pal-row[data-selected="true"] .pal-right, .pal-row[data-selected="true"] .pal-sub { color: HighlightText; }

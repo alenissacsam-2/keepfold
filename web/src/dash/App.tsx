@@ -15,6 +15,8 @@ import { boot, dash, openPage } from './store';
 import Brain from './brain/Brain';
 import Help from './home/Help';
 import Home from './home/Home';
+import Ideas from './ideas/Ideas';
+import Study from './study/Study';
 import Timeline from './timeline/Timeline';
 import You from './you/You';
 
@@ -30,8 +32,8 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       tabIndex={tabs ? -1 : undefined}
       hidden={!current}
     >
-      <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : TITLES[id]}</h1>
-      {id === 'home' ? <Home /> : id === 'brain' ? <Brain /> : id === 'help' ? <Help /> : id === 'you' ? <You /> : id === 'timeline' ? <Timeline /> : (
+      <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? 'Ideas and loops' : TITLES[id]}</h1>
+      {id === 'home' ? <Home /> : id === 'brain' ? <Brain /> : id === 'help' ? <Help /> : id === 'you' ? <You /> : id === 'timeline' ? <Timeline /> : id === 'ideas' ? <Ideas /> : id === 'study' ? <Study /> : (
         <p className="dnote">
           Not moved yet.
           {LIVE && <> <a href="/">Open it in the current dashboard</a></>}
