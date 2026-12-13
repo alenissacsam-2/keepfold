@@ -366,23 +366,23 @@ BOXES = "[...document.querySelectorAll('#connect-profiles [role=checkbox]')].map
 @pytest.mark.xdist_group("browser")
 def test_the_copy_button_turns_to_a_check_and_copied_and_returns_after_1500_ms(tmp_path, url):
     """G5 (test_motion.py::test_app_copy_button_draws_a_check_says_copied_and_returns_after_1500_ms): a click writes the text, shows the check and
-    the word Copied (announced), and the label comes back when the 1500 ms timer fires. The clock is faked: the page keeps the 1500 ms timer
-    and the test fires it, so nothing waits 1.5 s."""
-    clock = "window.__timers = []; const st = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => { if (ms === 1500) { window.__timers.push([f, ms]); return -1; } return st(f, ms, ...a); }; 0"
+    the word Copied (announced), and the label comes back when the 1500 ms timer fires. The clock is faked: the page keeps every 1-6 s timer
+    and the test fires them in order of their delay until the label returns, and the delay of the one that did must be 1500."""
+    clock = "window.__timers = []; const st = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => { if (ms >= 1000 && ms <= 6000) { window.__timers.push([f, ms]); return -1; } return st(f, ms, ...a); }; 0"
     btn = "#connect-apps .cn-t[data-id=claude-desktop] .srow-acts .btn"
     face = f"(() => {{ const b = document.querySelector('{btn}'); return [b.textContent, !!b.querySelector('svg:not(.btn-busy)'), (document.getElementById('announce') || {{}}).textContent || '']; }})()"
     out = cpage(tmp_path, url, connect_payload(), [
         ev(face), click(btn), until("document.querySelector('" + btn + "').textContent === 'Copied'", 3000) | {"skip": True},
         ev(face), ev("window.__copied"), ev("window.__timers.map((t) => t[1])"),
         wait(200), ev(face),  # still Copied: only the timer returns it
-        ev("(() => { window.__timers.forEach((t) => t[0]()); return 0; })()"), until("document.querySelector('" + btn + "').textContent === 'Copy instructions'", 3000) | {"skip": True},
+        ev("(async () => { const b = document.querySelector('" + btn + "'); for (const [f, ms] of window.__timers.slice().sort((x, y) => x[1] - y[1])) { f(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); if (b.textContent === 'Copy instructions') return ms; } return null; })()"),
         ev(face),
     ], clock)
     clean(out)
-    before, during, copied, timers, still, _, after = out["v"]
+    before, during, copied, timers, still, reverted_by, after = out["v"]
     assert before[:2] == ["Copy instructions", False]
-    assert during == ["Copied", True, "Copied"] and copied == [connect_payload()["instructions"]] and set(timers) == {1500}
-    assert still[0] == "Copied"
+    assert during == ["Copied", True, "Copied"] and copied == [connect_payload()["instructions"]] and 1500 in timers
+    assert still[0] == "Copied" and reverted_by == 1500  # the timer that gave the label back is the 1500 ms one
     assert after[:2] == ["Copy instructions", False]
 
 
