@@ -14,7 +14,7 @@ import Pre from '../Pre';
 import SettingsRow from '../SettingsRow';
 import StepBar, { StepText } from '../StepBar';
 import { job, post, setEdition } from '../actions';
-import { api, embedded } from '../api';
+import { T, api, embedded } from '../api';
 import { announce, confirmDialog } from '../feedback';
 import { reduced, useMedia } from '../hooks';
 import { jobs, onJobEnd, type Job } from '../job';
@@ -397,6 +397,14 @@ const TITLES = ['What brings you to Keepfold?', 'Connect your AI apps', 'Bring i
 const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Nothing is sent anywhere.',
   'Keepfold found these. Pick the ones you want to know you.', 'This gives Keepfold your past. It can wait.'];
 
+/** A GET that never raises the app-gone banner: the answer counts only as a 200 JSON object, else it throws and the caller stays quiet. */
+async function probe<R>(path: string): Promise<R> {
+  const r = await fetch(path, { headers: { 'X-Keepfold-Token': T } });
+  const j = r.status === 200 ? await r.json() : null;
+  if (!j || typeof j !== 'object') throw new Error('no usable answer');
+  return j as R;
+}
+
 export default function WelcomeDialog() {
   const s = useStore(wg), gone = useStore(app).gone;
   const narrow = useMedia('(max-width: 599.98px)');
@@ -413,10 +421,11 @@ export default function WelcomeDialog() {
         if (!S().open && !S().done) void openWelcome(1, dd);
       }, 250);
     };
-    api<{ welcome_done?: boolean; vault?: boolean }>('/api/app/welcome').then((w) => {
+    // only an explicit welcome_done === false from a 200 JSON reply opens it; an error, a 404 (an older app), a missing or non-boolean field stays closed and silent
+    probe<{ welcome_done?: boolean; vault?: boolean }>('/api/app/welcome').then((w) => {
       if (typeof w.welcome_done !== 'boolean' || w.welcome_done || S().open) { wg.set({ done: w.welcome_done === true }); return null; }
       if (!w.vault) return auto();
-      return api('/api/setup').then((sd: D) => { if (!S().open && sd.vault && !(sd.connect_skipped || wgConnected(sd))) auto(sd); });
+      return probe('/api/setup').then((sd: D) => { if (!S().open && sd.vault && !(sd.connect_skipped || wgConnected(sd))) auto(sd); });
     }).catch(() => {});
   }, []);
   useEffect(() => { // gone() closes the guide; nothing is recorded, the app is not answering

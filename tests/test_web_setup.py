@@ -1099,3 +1099,17 @@ def test_screenshots(tmp_path, url, base):
                 shots = [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": tall}, wait(500), *steps, wait(300), {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
                 out = page(tmp_path, url, wg_init(p, welcome=welcome), shots, hash_=hash_, ready="!!document.querySelector('#wg-next')" if welcome is FIRST else "!!document.querySelector('#step-vault')")
                 clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_it_opens_only_on_an_explicit_welcome_done_false_from_a_200_reply_anything_else_stays_closed_and_silent(tmp_path, url, base):
+    """An older app has no /api/app/welcome (404); a stub server may answer an error, nothing usable, or fail: no guide, no banner. Only welcome_done === false opens it."""
+    p = wg_variant(base, vault=1)
+    cases = [("404", {"status": 404, "json": {"error": "no such route"}}, False), ("500", {"status": 500, "json": {"error": "boom"}}, False), ("no field", {"vault": True}, False),
+             ("not a boolean", {"welcome_done": "no", "vault": True}, False), ("null", {"welcome_done": None, "vault": True}, False), ("network failure", "fail", False),
+             ("explicit false", {"welcome_done": False, "vault": True}, True)]
+    for name, welcome, opens in cases:
+        out = page(tmp_path, url, wg_init(p, welcome=welcome), [wait(1800), ev("[!!document.querySelector('#welcome'), document.body.textContent.includes('has stopped')]")], hash_="#setup", ready="!!document.querySelector('#step-vault')")
+        clean(out)
+        assert out["v"][0] == [opens, False], name  # the guide only when asked for by the app; never the app-has-stopped banner
