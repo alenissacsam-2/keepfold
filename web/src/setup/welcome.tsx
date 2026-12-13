@@ -394,7 +394,7 @@ function StepTry({ d }: { d: D }) {
 }
 
 const TITLES = ['What brings you to Keepfold?', 'Connect your AI apps', 'Bring in what you already have', 'Try it: three prompts'];
-const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Nothing is sent anywhere.',
+const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.',
   'Keepfold found these. Pick the ones you want to know you.', 'This gives Keepfold your past. It can wait.'];
 
 /** A GET that never raises the app-gone banner: the answer counts only as an object, else it throws and the caller stays quiet (a non-200 throws in api()). */
@@ -464,6 +464,7 @@ export default function WelcomeDialog() {
         <div className="wg-slide" key={step} data-dir={s.dir > 0 ? 'f' : 'b'}>
           {step === 1 && !narrow && <div className="wg-mascot"><Mascot state={mascot} size={79} /></div>}
           <Dialog.Description render={<p />} id="wg-desc" className="wg-lead">{lead}</Dialog.Description>
+          {step === 1 && <p className="wg-lead"><Button variant="quiet" id="wg-told" onClick={() => wgGo('xray')}>See every line an app was told</Button></p>}
           {!d ? <Loading /> : step === 1 ? <StepYou d={d} /> : step === 2 ? <StepConnect d={d} /> : step === 3 ? <StepHistory d={d} /> : <StepTry d={d} />}
         </div>
       </div>

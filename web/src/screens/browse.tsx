@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Board, State } from '../Board';
+import { State } from '../Board';
 import Button from '../Button';
 import HistoryRows, { importTicked, type History } from '../HistoryRows';
 import Pre from '../Pre';
@@ -9,8 +9,12 @@ import { api, reopen } from '../api';
 import { job, post } from '../actions';
 import { SavedMark, announceLater, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
+import { RCard } from './rcard';
 import { loadSection } from '../lifecycle';
 import { daysAgo } from '../ago';
+import { jobs } from '../job';
+import { useStore } from '../store';
+import { IMPORTS, lastImport, lifeOf } from '../setup/life';
 import { Pick } from './llm';
 import '../browse.css';
 
@@ -64,7 +68,7 @@ function Privacy({ s }: { s: Settings }) {
     </Field>
   );
   return (
-    <Board title="Privacy" id="b-privacy" action={<Button variant="primary" aria-label="Save: Privacy" onClick={save}>Save</Button>}>
+    <RCard title="Privacy" id="b-privacy" action={<Button variant="primary" aria-label="Save: Privacy" onClick={save}>Save</Button>}>
       <SettingsRow id="b-vis" label="Cloud AI apps can read"
         detail="Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app."
         check={{ checked: vis, onChange: setVis, quiet: true }} />
@@ -83,7 +87,7 @@ function Privacy({ s }: { s: Settings }) {
         {list('allow', 'b-allow', 'Only record', 'When not empty, every other site is dropped.')}
         {list('private', 'b-private', 'Private only', 'Kept, but only on your private pages.')}
       </div>
-    </Board>
+    </RCard>
   );
 }
 
@@ -178,10 +182,10 @@ function Kept({ refresh }: { refresh: unknown }) {
     );
   }
   return (
-    <Board title="Chats kept private" id="b-chats" note="newest first">
+    <RCard title="Chats kept private" id="b-chats" note="newest first">
       <p className="pad soft">Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.</p>
       {body}
-    </Board>
+    </RCard>
   );
 }
 
@@ -212,7 +216,7 @@ function CloudModel({ c }: { c: Cloud }) {
   );
   return (
     <>
-      <Board title="Cloud model" id="b-cloud" note={c.cloud_processing ? 'on' : 'off'} action={<Button variant="primary" aria-label="Save: Cloud model" onClick={save}>Save</Button>}>
+      <RCard title="Cloud model" id="b-cloud" note={c.cloud_processing ? 'on' : 'off'} action={<Button variant="primary" aria-label="Save: Cloud model" onClick={save}>Save</Button>}>
         <SettingsRow id="c-on" label="Let a cloud model sort and summarise"
           detail="Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise."
           check={{ checked: on, onChange: setOn, quiet: true }} />
@@ -231,13 +235,13 @@ function CloudModel({ c }: { c: Cloud }) {
             <Pre text={x.text} />
           </div>
         ))}
-      </Board>
-      <Board title="Recent cloud runs" id="b-runs" note="counts only">
+      </RCard>
+      <RCard title="Recent cloud runs" id="b-runs" note="counts only">
         {c.runs.length ? (
           <Table labelled cols={[{ key: 'ts', label: 'When' }, { key: 'provider', label: 'Provider' }, { key: 'model', label: 'Model' }, { key: 'items', label: 'Requests', num: true }, { key: 'chars', label: 'Characters', num: true }, { key: 'skipped', label: 'Skipped for a secret', num: true }]}
             rows={c.runs.map((r) => ({ ts: (r.ts || '').replace('T', ' ').replace('Z', ' UTC'), provider: r.provider ?? '', model: r.model ?? '', items: r.items ?? 0, chars: r.chars ?? 0, skipped: r.skipped ?? 0 }))} />
         ) : <p className="pad soft">No cloud runs yet.</p>}
-      </Board>
+      </RCard>
     </>
   );
 }
@@ -287,7 +291,7 @@ function PastHistory({ d }: { d: Data }) {
   const at = hist?.imported ? new Date(hist.imported) : null, ok = at !== null && !isNaN(at.getTime());
   const has = !!hist && hist.available && hist.sources.length > 0;
   return (
-    <Board title="Past history" id="b-history" note={hist?.imported ? `last import ${hist.imported}` : 'never imported'}>
+    <RCard title="Past history" id="b-history" note={hist?.imported ? `last import ${hist.imported}` : 'never imported'}>
       {has && (
         <>
           <SettingsRow label="Last import" value={ok ? daysAgo(hist!.imported!, true) : 'never'} time={ok ? at!.toLocaleString() : undefined}
@@ -298,30 +302,60 @@ function PastHistory({ d }: { d: Data }) {
         </>
       )}
       <HistoryRows hist={hist} from="browse" />
-    </Board>
+    </RCard>
   );
 }
 
+/* ---- Import status: the lifecycle chip and its one sentence for the import that runs, or the last one this visit; else the last import's
+   date; else the first-use invitation. The fix is one tap: Try again, or the search model. ---- */
+function ImportStatus({ d }: { d: Data }) {
+  const v = useStore(jobs).view;
+  const last = useStore(lastImport).j;
+  const j = v && v.j.running && IMPORTS.includes(v.j.name) ? v.j : last;
+  const hist = d.history, has = !!hist && hist.available && hist.sources.length > 0;
+  const again = () => (j?.name === 'Processing browsing' ? job('/api/browse/process', {}) : hist ? importTicked(hist, 'browse') : undefined);
+  let row: ReactNode;
+  if (j) {
+    const l = lifeOf(j);
+    const word = l.kind === 'queued' ? 'off' : l.kind === 'forming' || l.kind === 'delayed' ? 'warn' : l.kind === 'failed' ? 'bad' : 'ok';
+    row = (
+      <SettingsRow id="b-life" state={<State s={word} word={l.word} />} label={l.title} detail={l.sentence}
+        actions={l.fix === 'embed' ? <Button variant="primary" onClick={() => job('/api/setup/embed', {})}>Download the search model</Button>
+          : l.fix === 'retry' ? <Button variant="primary" onClick={again}>Try again</Button> : undefined} />
+    );
+  } else if (d.history?.imported) {
+    row = <SettingsRow id="b-life" state={<State s="ok" word="Done" />} label="Last import" value={<span className="num">{d.history.imported}</span>} detail="New visits come in on their own while Keepfold runs." />;
+  } else {
+    row = (
+      <SettingsRow id="b-life" state={<State s="off" word="Not yet" />} label="Nothing imported yet"
+        detail={has ? 'Import my past history and its progress shows here, from queued to searchable.' : 'Once a browser is found on this computer, import its history and its progress shows here.'}
+        actions={has ? <Button variant="primary" onClick={() => importTicked(hist!, 'browse')}>Import my past history</Button> : undefined} />
+    );
+  }
+  return <RCard title="Import status" id="b-status">{row}</RCard>;
+}
+
 function Browse({ d }: { d: Data }) {
-  if (d.available === false) return <Board title="Browsing"><p className="pad soft">Not available in this version yet.</p></Board>;
+  if (d.available === false) return <RCard title="Browsing"><p className="pad soft">Not available in this version yet.</p></RCard>;
   const s = d.settings ?? {};
   const login = d.login ?? {};
   const on = login.exists === true;
   return (
     <>
+      <ImportStatus d={d} />
       {s.available !== false && <Privacy key={JSON.stringify(s)} s={s} />}
       <Kept refresh={d} />
       {d.cloud && <CloudModel key={JSON.stringify(d.cloud)} c={d.cloud} />}
       <PastHistory d={d} />
-      <Board title="Receiver" id="b-receiver">
+      <RCard title="Receiver" id="b-receiver">
         {login.supported && (
           <SettingsRow id="b-login" state={<State s={on ? 'ok' : 'off'} word={on ? 'On' : 'Off'} />} label="Start at login"
             detail="The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:"
             actions={<Button onClick={() => job('/api/browse/login', { on: !on })}>{on ? 'Remove' : 'Add'}</Button>} />
         )}
         {login.command && <Pre text={login.command} />}
-      </Board>
-      <Board title="Actions" id="b-actions" note={`processed ${d.last_processed || 'never'}`}>
+      </RCard>
+      <RCard title="Actions" id="b-actions" note={`processed ${d.last_processed || 'never'}`}>
         <SettingsRow label="Process now" detail="Turns new browser history into your private day pages."
           actions={<Button onClick={() => job('/api/browse/process', {})}>Process now</Button>} />
         <SettingsRow label="Self-test" detail="Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched."
@@ -331,7 +365,7 @@ function Browse({ d }: { d: Data }) {
             const r = await post<{ obsidian?: boolean }>('/api/open', { what: 'private' });
             if (r && r.obsidian === false) toast('Obsidian is not installed, so it opened with this computer’s own app.', { long: true });
           }}>Open private folder in Obsidian</Button>} />
-      </Board>
+      </RCard>
       <LastAction section="browse" />
     </>
   );

@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Board, State } from '../Board';
+import { State } from '../Board';
 import Button from '../Button';
 import ExtLink from '../ExtLink';
 import SettingsRow from '../SettingsRow';
@@ -10,6 +10,7 @@ import Torn from '../Torn';
 import { job, post } from '../actions';
 import { confirmDialog, toast } from '../feedback';
 import { LastAction } from '../lastaction';
+import { RCard } from './rcard';
 import { loadSection } from '../lifecycle';
 
 /* R7 Local model (INVENTORY R7, S-4): Runner, Model, Download an Ollama model. Rows are SettingsRow; the two pickers are
@@ -68,7 +69,7 @@ const reload = () => loadSection('llm');
 function Runner({ d }: { d: Data }) {
   const ollama = d.ollama ?? null;
   return (
-    <Board title="Runner" id="llm-runner">
+    <RCard title="Runner" id="llm-runner">
       <SettingsRow state={<State s={ollama === null ? 'off' : 'ok'} />} label="Ollama"
         value={ollama === null ? RSTATE[d.ollama_state ?? ''] ?? d.ollama_state : `${ollama.length} models`}
         detail="Recommended. Keepfold uses it whenever it answers on this computer; set it up under Setup, Local model." />
@@ -77,7 +78,7 @@ function Runner({ d }: { d: Data }) {
         actions={d.lms ? undefined : <ExtLink href="https://lmstudio.ai/download" name="Get LM Studio, opens a website">Get LM Studio</ExtLink>} />
       <SettingsRow state={<State s={d.server_port ? 'ok' : 'off'} />} label="LM Studio server" value={d.server_port ? `on, port ${d.server_port}` : 'off'} detail="Starts by itself when a model loads." />
       <SettingsRow state={<State s={d.loaded?.length ? 'ok' : 'off'} />} label="Loaded now" value={d.loaded?.length ? d.loaded.join(', ') : 'nothing'} detail="LM Studio unloads a model after 10 idle minutes." />
-    </Board>
+    </RCard>
   );
 }
 
@@ -101,7 +102,7 @@ function Model({ d }: { d: Data }) {
   const bgOpts: Opt[] = [{ value: '', label: 'Same as the model above' }, ...names.map((n) => ({ value: n, label: n }))];
   if (d.background_model && !names.includes(d.background_model)) bgOpts.push({ value: d.background_model, label: `${d.background_model} (not found now)`, soft: true });
   return (
-    <Board title="Model" id="llm-model-board" note={d.model ? `chosen: ${d.model}` : 'none chosen'}>
+    <RCard title="Model" id="llm-model-board" note={d.model ? `chosen: ${d.model}` : 'none chosen'}>
       {d.error && <SettingsRow label={<span className="taken"><Torn />{`Not used: ${d.error}`}</span>} />}
       {choices.length === 0 && <SettingsRow label="No models installed yet. Download an Ollama model below, or set one up under Setup, Local model." />}
       <SettingsRow label="Model (installed in Ollama or LM Studio)"
@@ -135,7 +136,7 @@ function Model({ d }: { d: Data }) {
           <Pick id="llm-bg" name="Model for background work" value={bg} onChange={setBg} groups={[{ items: bgOpts }]} />
           <Button aria-label="Save: Model for background work" onClick={async () => saved(await post('/api/llm/settings', { background_model: bg }))}>Save</Button>
         </>} />
-    </Board>
+    </RCard>
   );
 }
 
@@ -155,7 +156,7 @@ function Download({ d }: { d: Data }) {
     if (r) confirmDialog({ title: `Download ${r.name}?`, ok: 'Download', body: <p className="soft">{`${r.size}, from ${r.source}.`}</p>, run: () => job('/api/llm/pull', { name: r.name }) });
   };
   return (
-    <Board title="Download an Ollama model" id="llm-download">
+    <RCard title="Download an Ollama model" id="llm-download">
       {hw && rec && <SettingsRow label="This computer" value={`${hw.label}: ${rec.label} suits it`} actions={use(rec, true)} />}
       {larger.length > 0 && (
         <Collapsible.Root className="foldlist-in" open={more} onOpenChange={(o) => { moreOpen = o; setMore(o); }}>
@@ -174,14 +175,14 @@ function Download({ d }: { d: Data }) {
           <input id="llm-pull" className="field-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label="Model name" onChange={(e) => setName(e.target.value)} />
           <Button onClick={pull}>Download</Button>
         </>} />
-    </Board>
+    </RCard>
   );
 }
 let moreOpen = false; // More sizes stays as it was left across a redraw (app.js more.llm)
 
 function Llm({ d }: { d: Data }) {
   if (!d.available) {
-    return <Board title="Local model"><p className="pad soft">Not available in this version yet.</p></Board>;
+    return <RCard title="Local model"><p className="pad soft">Not available in this version yet.</p></RCard>;
   }
   return (
     <>

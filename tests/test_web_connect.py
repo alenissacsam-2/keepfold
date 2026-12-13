@@ -153,7 +153,7 @@ def test_what_this_changes_lists_the_files_and_the_snippet_or_the_commands_and_a
     out = cpage(tmp_path, url, connect_payload(vault=False, packs=None, profiles=None, scopes=None), [ev("document.querySelector('#connect-apps .cn-foot').textContent"), ev("[...document.querySelectorAll('main .board h2')].map((h) => h.textContent)")])
     clean(out)
     assert out["v"][0] == "Set up a notes folder first (Setup); each entry points at it."
-    assert out["v"][1] == ["AI apps", "What cloud AI apps see", "Claude Desktop skill"]
+    assert out["v"][1] == ["Borrowed this week", "AI apps", "Paste this into your agent", "What cloud AI apps see", "Claude Desktop skill"]
 
 
 # ---- Apply: plan, a confirm that lists the exact files, then the job ----
@@ -531,7 +531,7 @@ def test_the_page_against_the_real_server(tmp_path, url, live):
                    init=[STUB, "delete window.__stub['/api/status']; 0"], limit=150)
     clean(out)
     boards, rows, boxes = out["vals"][-3:]
-    assert boards[:3] == ["AI apps", "What cloud AI apps see", "Claude Desktop skill"] and rows > 0 and boxes == rows
+    assert boards[:5] == ["Borrowed this week", "AI apps", "Paste this into your agent", "What cloud AI apps see", "Claude Desktop skill"] and rows > 0 and boxes == rows
 
 
 def test_the_connect_source_has_no_html_sinks_no_style_strings_one_way_to_ask_the_app_and_the_id_switch_only_here():

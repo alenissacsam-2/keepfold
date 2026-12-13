@@ -44,3 +44,35 @@
 @media (forced-colors: active) {
   .cn-dot { forced-color-adjust: none; background: CanvasText; }
 }
+
+/* Borrowed this week: the circulation ledger, a real table. App and state at the left, the date at the middle, the card count at the right. */
+.cn-lw { padding: 0 24px 4px; }
+.cn-ledger { width: 100%; border-collapse: collapse; }
+.cn-ledger thead th { padding: 12px 8px 8px 0; font-size: var(--text-sm); font-weight: 560; font-stretch: var(--w-cond); text-align: left; color: var(--color-ink-soft); border-bottom: 1.5px solid var(--color-edge); }
+.cn-ledger th.n, .cn-ledger td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.cn-ledger tbody th, .cn-ledger tbody td { padding: 12px 8px 12px 0; vertical-align: middle; border-bottom: 1px solid var(--color-crease); }
+.cn-ledger tbody th { text-align: left; font-weight: inherit; }
+.cn-ledger td.n { padding-right: 0; font-size: var(--text-lg); font-weight: 700; }
+.cn-ln { display: block; font-size: var(--text-md); font-weight: 650; }
+.cn-st { display: block; font-size: var(--text-sm); color: var(--color-ink-soft); }
+.cn-ledger .cn-go { text-align: right; padding-right: 0; }
+.cn-ledger tfoot th { padding: 14px 8px 8px 0; text-align: left; font-weight: 430; color: var(--color-ink-soft); }
+.cn-ledger tfoot td { padding: 14px 0 8px; font-size: var(--text-lg); font-weight: 700; }
+/* a number or a date still on its way: a bar the size of the final cell, one slow sweep, still under reduced motion */
+.cn-sk { display: inline-block; width: 7ch; height: 14px; vertical-align: middle; border-radius: 2px; background: linear-gradient(90deg, var(--color-crease) 30%, var(--color-sheet) 50%, var(--color-crease) 70%) 100% 0 / 300% 100%; animation: cn-sweep 1.6s linear infinite; }
+.cn-sk-n { width: 3ch; }
+@keyframes cn-sweep { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .cn-sk { animation: none; } }
+
+/* Paste this into your agent */
+.cn-paste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 24px 12px; padding: 12px 16px; }
+.cn-paste pre { width: 100%; max-height: 9.5em; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
+.cn-watch { padding: 0 24px; }
+.cn-watch p { margin: 0 0 8px; }
+.cn-watch .new-today { margin: 4px 0 8px; }
+@media (max-width: 599.98px) { .cn-lw, .cn-paste { margin-inline: 0; padding-inline: 16px; } .cn-paste { margin: 0 16px 12px; } .cn-lw { padding-inline: 16px; } .cn-watch { padding-inline: 16px; } }
+@media (forced-colors: active) { .cn-sk { forced-color-adjust: none; background: GrayText; animation: none; } }
+/* a hidden caption's long line must not widen the card: it is absolute inside a positioned card, and clip-path does not clip scrolling */
+.cn-ledger caption { overflow: hidden; }
+.cn-watch .new-today { align-items: flex-start; }
+.cn-watch .nt-dot, .first-call .nt-dot { margin-top: 0.6em; }

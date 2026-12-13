@@ -6,17 +6,20 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { State } from '../Board';
 import Button from '../Button';
 import ExtLink from '../ExtLink';
+import IndexCard from '../IndexCard';
+import NewTodayDot from '../NewTodayDot';
 import Pre from '../Pre';
 import SettingsRow from '../SettingsRow';
 import StepBar from '../StepBar';
 import { job, post } from '../actions';
-import { announce, confirmDialog, toast } from '../feedback';
+import { announce, confirmDialog, savePulse, toast } from '../feedback';
 import { jobs } from '../job';
 import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import { route } from '../route';
 import { useStore } from '../store';
 import { ClaudeSteps, Field, Filled, LARGER, NavLink, RESTART_DESKTOP, RSTATE, RUNNER, TextInput, cap, gb, planThenApply, shape } from '../setup/common';
+import { heard, same, useCalls } from '../setup/calls';
 import { HistoryBody } from '../setup/history';
 import { reload, setOpened, skip, ui, vaultJob } from '../setup/state';
 import { openWelcome } from '../setup/welcome';
@@ -236,7 +239,8 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
   const collapsed = !cur && !st.opened.has(id); // one step at a time: the current one, plus any the user opened
   const was = id === 'connect' && !!d.connect_skipped;
   return (
-    <section className="board step" id={`step-${id}`} aria-labelledby={`step-${id}-h`} data-collapsed={collapsed ? '' : undefined} data-current={cur ? '' : undefined} data-done={done ? '' : undefined}>
+    <IndexCard as="section" className="board step rc" id={`step-${id}`} aria-labelledby={`step-${id}-h`} data-collapsed={collapsed ? '' : undefined} data-current={cur ? '' : undefined} data-done={done ? '' : undefined}
+      head={(
       <div className="board-band step-band">
         <span className="step-mark" aria-hidden="true">{done ? <Check size={16} strokeWidth={2.5} aria-hidden="true" /> : num}</span>
         <div className="step-t">
@@ -252,8 +256,47 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
           <Button variant="quiet" aria-label={`Hide: ${title}`} onClick={() => setOpened(id, false)}>Hide</Button>
         ) : null}
       </div>
+      )}>
       <div className="step-fold" inert={collapsed}><div className="step-in">{children}</div></div>
-    </section>
+    </IndexCard>
+  );
+}
+
+/* ---- The first call: do one real thing and watch it land. Not a checklist. With no AI app connected it says what to do next; with one it
+   waits for that app's first call (the X-ray's, read every few seconds) and, the moment it lands, says so once with the save pulse. ---- */
+function FirstCall({ d, on }: { d: D; on: D[] }) {
+  const seen = useCalls(on.length > 0);
+  const t0 = useRef(Date.now());
+  const ref = useRef<HTMLDivElement>(null);
+  const last = (seen ?? []).filter((x) => on.some((t) => same(x.client, t))).flatMap((x) => x.calls).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0];
+  const fresh = !!last && new Date(last.ts).getTime() >= t0.current;
+  const lastTs = last?.ts;
+  useEffect(() => {
+    if (!last || !fresh) return;
+    savePulse(ref.current);
+    announce(heard(last)); // after the pulse, whose own "Saved" would otherwise be what is read
+  }, [lastTs, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const names = on.map((t) => t.label).join(', ');
+  const go = () => { setOpened('connect', true); document.getElementById('step-connect')?.scrollIntoView({ block: 'start' }); };
+  return (
+    <IndexCard as="section" className="board rc first-call" id="first-call" aria-labelledby="first-call-h" ref={ref}
+      head={<div className="board-band"><h2 id="first-call-h">Your first call</h2></div>}>
+      <div className="fc-body" role="status">
+        {!on.length ? (
+          <p>Connect one AI app, then ask it something, and its first call lands here live. <Button variant="quiet" onClick={go}>Go to Connect AI apps</Button></p>
+        ) : last ? (
+          <>
+            <NewTodayDot on="paper">{heard(last)}</NewTodayDot>
+            <NavLink to="xray" variant="quiet">{`Show what ${last.client} got`}</NavLink>
+          </>
+        ) : (
+          <>
+            <p>{`Waiting for ${names} to call Keepfold. Restart it so it loads Keepfold, then ask:`}</p>
+            {d.first_prompts[0] && <Pre text={d.first_prompts[0]} fail="Copy failed; select the prompt and copy it." />}
+          </>
+        )}
+      </div>
+    </IndexCard>
   );
 }
 
@@ -287,10 +330,14 @@ function Setup({ d }: { d: D }) {
   };
   return (
     <>
+      <p className="setup-egress">
+        Only the lines an AI app you connect asks for, and anything you switch on yourself, leave this computer. <NavLink to="xray" variant="quiet">What AI apps were told</NavLink> lists each one.
+      </p>
       <div className="setup-top">
         <StepBar done={n} total={total} label={`${n} of ${total} done`} name="Setup progress" />
         <Button variant="quiet" id="welcome-open" onClick={() => openWelcome(1)}>Show the welcome guide</Button>
       </div>
+      <FirstCall d={d} on={on} />
       {ids.map((id, i) => (
         <StepBoard key={id} id={id} num={i + 1} done={!!done[id]} skipped={skipped(id)} first={first} d={d}
           desc={id === 'embed' ? `Find notes by meaning. A download of ${d.embed.size}, once.` : undefined}>{bodies[id]}</StepBoard>
