@@ -403,7 +403,7 @@ def test_the_rail_finds_filters_kinds_and_states_and_websites_are_never_filtered
         # Find: a 160 ms debounce, then the note. The page's own timers read "early": the 100 ms one was set after the debounce's 160 ms one and
         # always fires first, where a test-side wait(120) came after the debounce on a loaded runner (a CDP round trip can take over 160 ms)
         E("early", A(" setv('#bq', " + json.dumps(word) + "); await sleep(100); return document.querySelector('#bq-note').textContent;")),
-        U("note", "/lit$/.test(document.querySelector('#bq-note').textContent)"), E("note", "document.querySelector('#bq-note').textContent"), E("live", LIVE_TXT),
+        U("note", "/lit$/.test(document.querySelector('#bq-note').textContent) && !!document.getElementById('brain-live').textContent"),  # say() clears the live region, then fills it 30 ms later E("note", "document.querySelector('#bq-note').textContent"), E("live", LIVE_TXT),
         E("none", A(" setv('#bq', 'zzzzqqqq'); await sleep(400); return document.querySelector('#bq-note').textContent;")),
         E("clear", A(" setv('#bq', ''); await sleep(400); return document.querySelector('#bq-note').textContent;")),
         # the kind chips narrow the brain, a website never goes; "only weak" is the weak states
