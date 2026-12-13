@@ -240,7 +240,7 @@ def test_the_chart_has_8_bars_a_summary_a_numbers_table_and_data_slot_1_in_light
     light = {"op": "media", "features": [{"name": "prefers-color-scheme", "value": "light"}]}
     fill = "getComputedStyle(document.querySelector('.wk-bar')).fill"
     out = run(tmp_path, url, [
-        {"op": "viewport", "w": 1300, "h": 900}, light, *STUDY, wait(200),
+        {"op": "viewport", "w": 1300, "h": 900}, light, *STUDY, until("document.querySelectorAll('.wk-lab').length === 8"), wait(200),
         E("svg", "(() => { const s = document.querySelector('.wk svg'); return [s.getAttribute('role'), s.getAttribute('aria-label'), document.querySelectorAll('.wk-bar').length, document.querySelectorAll('.wk-lab').length, [...document.querySelectorAll('.wk-top')].map((t) => t.textContent), document.querySelectorAll('.wk-bar[tabindex], .wk svg [tabindex]').length, document.querySelectorAll('.wk line').length]; })()"),
         E("h2", "[...document.querySelectorAll('#view-study h2')].map((h) => h.textContent).includes('Answers per week (graded, last 8 weeks)')"),
         E("closed", "document.querySelector('.wk-nums').open"),
