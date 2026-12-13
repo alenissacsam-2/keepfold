@@ -315,7 +315,7 @@ def test_a_temporary_folder_shows_the_warning_row_whose_change_folder_opens_the_
 def test_a_changed_folder_that_leaves_apps_on_the_old_one_toasts_with_an_action_and_keeps_a_row_until_connect_applies(tmp_path, url):
     """Old :3179: the toast says so with Open Connect AI apps; a lasting row (the board's primary) stays until Connect's Apply succeeds."""
     msg = "Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them."
-    out = page(tmp_path, url, setup(vault(), fnstub("/api/job", SET_DONE % "true"), **{"/api/setup/vault": {"job": True}, "/api/connect": {}}), [
+    out = page(tmp_path, url, setup(vault(), fnstub("/api/job", SET_DONE % "true"), **{"/api/setup/vault": {"job": True}, "/api/connect": NO_APPS}), [
         click("#change-folder"), until("!!document.querySelector('#vault-change')"), ev(TYPE + "('D:\\\\New')"), click("#vault-change .btn-primary"),
         until("!!document.querySelector('#row-reconnect')", 5000),
         ev("[document.querySelector('.toast .toast-msg').textContent, [...document.querySelectorAll('.toast button')].map((b) => b.textContent).filter(Boolean)]"),
@@ -330,6 +330,10 @@ def test_a_changed_folder_that_leaves_apps_on_the_old_one_toasts_with_an_action_
     toast, row = out["v"][3], out["v"][4]
     assert toast == [f"Keepfold now uses D:\\Notes\\MyVault. {msg}", ["Open Connect AI apps"]]
     assert row["state"] == "Check" and row["detail"] == "Open Connect AI apps and click Apply to move them." and row["buttons"] == ["Open Connect AI apps"] and row["primary"] == ["Open Connect AI apps"]
+
+
+# The Connect screen is real since W3c: the toast's button opens it, so it needs the server's shape
+NO_APPS = {"targets": [], "vault": True, "instructions": "", "skill_zip": "", "skill_zip_found": False, "skill_url": "", "hide_ids": False}
 
 
 def fnstub_step(path: str, js: str) -> dict:
