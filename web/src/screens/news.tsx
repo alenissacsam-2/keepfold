@@ -1,6 +1,7 @@
 import { animate } from 'motion';
 import { useRef } from 'react';
 import Button from '../Button';
+import { Card } from './card';
 import { reduced } from '../hooks';
 
 export type News = { version: string; items: string[]; do?: string[] };
@@ -18,13 +19,10 @@ export default function WhatsNew({ entries, pending, onGotIt, gone }: {
     gone();
   };
   return (
-    <section className="board news" id="whats-new" ref={box} aria-labelledby="whats-new-h">
-      <div className="board-band">
-        <h2 id="whats-new-h" tabIndex={-1}>{`What’s new in Keepfold ${entries[0].version}`}</h2>
-        {pending
-          ? <Button variant="primary" onClick={async () => { if (await onGotIt()) await fold(); }}>Got it</Button>
-          : <Button variant="secondary" onClick={fold}>Close</Button>}
-      </div>
+    <Card id="whats-new" className="news" boxRef={box} headRef title={`What’s new in Keepfold ${entries[0].version}`}
+      action={pending
+        ? <Button variant="primary" onClick={async () => { if (await onGotIt()) await fold(); }}>Got it</Button>
+        : <Button variant="secondary" onClick={fold}>Close</Button>}>
       {entries.map((e) => (
         <div className="pad" key={e.version}>
           {entries.length > 1 && <h3 className="news-v">{`Keepfold ${e.version}`}</h3>}
@@ -37,6 +35,6 @@ export default function WhatsNew({ entries, pending, onGotIt, gone }: {
           )}
         </div>
       ))}
-    </section>
+    </Card>
   );
 }

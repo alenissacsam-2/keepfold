@@ -1,4 +1,4 @@
-import { Board } from './Board';
+import { Card } from './screens/card';
 import Button from './Button';
 import { job } from './actions';
 import CopyButton from './CopyButton';
@@ -25,7 +25,7 @@ export function LastAction({ section }: { section: string }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const r = (o.j.result || {}) as any;
   return (
-    <Board title={`Last action: ${o.title}`} note={o.error ? 'failed' : jobWord(o.j).startsWith('stopped') ? 'stopped' : 'finished'}>
+    <Card title={`Last action: ${o.title}`} note={o.error ? 'failed' : jobWord(o.j).startsWith('stopped') ? 'stopped' : 'finished'}>
       {o.j.error && <SettingsRow label="Failed" detail={o.j.error.split('\n').map((t, i) => <span key={i} className="block">{t}</span>)} />}
       {r.text && !o.j.error && !Array.isArray(r.lines) && <p className="pad">{r.text}</p>}
       {r.command && (
@@ -46,6 +46,6 @@ export function LastAction({ section }: { section: string }) {
         <SettingsRow label="Search model needed" detail={r.lines?.[0]} actions={<Button variant="primary" onClick={() => job('/api/setup/embed', {})}>Download the search model</Button>} />
       )}
       {r.need !== 'embed' && Array.isArray(r.lines) && r.lines.length > 0 && <pre className="out inset">{r.lines.join('\n')}</pre>}
-    </Board>
+    </Card>
   );
 }

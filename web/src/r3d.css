@@ -1,0 +1,127 @@
+/* R3d: Status, What AI apps were told, the notes folder, About you, Business, Updates and What's new (screens/card.tsx).
+   Static CSS over the tokens in theme.css; no new colour, radius or shadow. A card is an IndexCard (paper.css); its rows are
+   split by inset hairlines, never by a card in a card. The gap between cards (32 px) is more than twice the gap inside one (12 px).
+   Under reduced motion theme.css turns every transition off; the animations here drop themselves. */
+
+/* ---- the card ---- */
+.board.r3-card { --icard-px: 24px; margin: 0 0 32px; padding: 0 0 22px; }
+.r3-card > .board-band { min-height: 52px; box-sizing: border-box; padding: 8px 24px; border-bottom: 1px solid var(--color-crease); }
+.r3-card > .board-band .board-note { text-align: right; font-variant-numeric: tabular-nums; }
+.r3-card > .board-band .btn { margin-left: auto; }
+.r3-card > .board-band .board-note + .btn { margin-left: 0; }
+.r3-card > :last-child { margin-bottom: 0; }
+
+/* rows and fields: an inset hairline above each (a background, so it stops 24 px from the edge); none under the heading line */
+.r3-card :is(.srow, .brow, .xfield, .xhead, .xcall, .field, .r3-empty, .r3-spaces-box, .r3-spaces li) {
+  border-top: 0; background: linear-gradient(var(--color-crease), var(--color-crease)) center top / calc(100% - 48px) 1px no-repeat;
+}
+.r3-card > .board-band + :is(.srow, .brow, .xfield, .xhead, .xcall, .field, .r3-empty) { background: none; }
+.r3-card .srow-label { font-size: var(--text-md); font-weight: 650; line-height: var(--leading-heading); }
+.r3-card .srow-detail { color: var(--color-ink-2); }
+.r3-card .srow-val, .r3-card .brow-val, .count { font-variant-numeric: tabular-nums; }
+.r3-card .abt-goal { font-size: var(--text-md); font-weight: 500; }
+
+/* a row with a state is a ledger line: the name and its state on top, the sentence and the time under, the fix under that */
+.r3-card .srow[data-has-state] {
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head state" "detail value" "acts acts"; align-items: start; row-gap: 4px;
+}
+.r3-card .srow[data-has-state] .srow-state { justify-self: end; font-weight: 650; }
+.r3-card .srow[data-has-state] .srow-v { max-width: 24ch; text-align: right; color: var(--color-ink-soft); font-size: var(--text-sm); }
+.r3-card .srow[data-has-state] .srow-acts { justify-content: flex-start; margin-top: 8px; }
+.r3-card .srow[data-has-state] .srow-detail { max-width: 60ch; }
+@media (max-width: 719.98px) {
+  .r3-card .srow-acts .btn-primary { flex: 1 1 100%; }
+  .r3-card .srow-acts .btn { flex: 0 1 auto; }
+}
+
+/* the one problem line at the top of Status */
+.r3-problem { margin: 0 0 24px; max-width: var(--measure); font-size: var(--text-md); line-height: var(--leading-body); color: var(--color-ink-2); }
+.r3-problem b { font-weight: 700; color: var(--color-ink); }
+
+/* ---- the lifecycle chip: a shape and a word in ink ---- */
+.life-chip {
+  display: inline-flex; align-items: center; box-sizing: border-box; min-height: 28px; padding: 0 12px; font-size: var(--text-xs); font-weight: 600;
+  white-space: nowrap; color: var(--color-ink); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+}
+.life-chip[data-life="queued"] { border-style: dashed; }
+.life-chip[data-life="failed"] { border-width: 2px; }
+.r3-card .srow[data-has-state] .srow-state .life-chip { font-weight: 600; }
+
+/* ---- empty lines: the sentence ends in its next action ---- */
+.r3-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 14px 24px; color: var(--color-ink-2); }
+.r3-empty p { margin: 0; max-width: 60ch; }
+.r3-empty[data-kind="cleared"] { color: var(--color-ink-soft); }
+.r3-empty .btn { min-height: 40px; }
+
+/* ---- the first answer: two cards shaped like the final layout, with one slow sweep over the bars ---- */
+.sheet.ph { gap: 0; padding: 0 0 22px; margin-bottom: 32px; box-shadow: var(--shadow-card); }
+.ph-head { display: flex; align-items: center; box-sizing: border-box; height: 52px; padding: 0 24px; border-bottom: 1px solid var(--color-crease); }
+.ph-row { display: grid; gap: 8px; padding: 14px 24px 12px; background: linear-gradient(var(--color-crease), var(--color-crease)) center top / calc(100% - 48px) 1px no-repeat; }
+.ph-head + .ph-row { background: none; }
+.ph .ph-bar { position: relative; overflow: hidden; height: 14px; }
+.ph .ph-bar::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-sheet) 70%, transparent), transparent); animation: ph-sweep 1.6s ease-in-out infinite;
+}
+.ph .ph-long { width: 80%; }
+@keyframes ph-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .ph .ph-bar::after { animation: none; } }
+
+/* ---- What's new: the card with its folded corner; its Got it is the one primary ---- */
+.news.r3-card > .board-band { padding-right: 40px; }
+.news.r3-card ul, .news.r3-card ol { margin: 0; }
+.news.r3-card .pad { padding: 16px 24px 0; }
+.news.r3-card .pad + .pad { padding-top: 12px; }
+
+/* ---- X-ray tabs: two choices, one is on; the pill is ink with eye text, as Chips ---- */
+.r3-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.r3-tab {
+  box-sizing: border-box; min-height: 40px; padding: 0 18px; font: inherit; font-weight: 560; color: var(--color-ink); cursor: pointer;
+  background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-chip); transition: transform 100ms;
+}
+.r3-tab:active { transform: scale(0.97); }
+.r3-tab[aria-selected="true"] { background: var(--color-ink); color: var(--color-eye); border-color: var(--color-ink); }
+@media (forced-colors: active) { .r3-tab[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
+
+/* ---- Test recall ---- */
+.r3-recall-form { display: grid; gap: 12px; padding: 16px 24px 20px; }
+.r3-recall-form label { display: block; margin-bottom: 6px; font-weight: 560; }
+.r3-recall-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.r3-hits { margin: 0; padding: 0; list-style: none; counter-reset: hit; }
+.r3-hits li {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 12px 24px; counter-increment: hit;
+  background: linear-gradient(var(--color-crease), var(--color-crease)) center top / calc(100% - 48px) 1px no-repeat;
+}
+.r3-hits li::before { content: counter(hit); grid-row: 1 / span 2; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--color-ink-soft); }
+.r3-hits li:first-child { background: none; }
+.r3-hit-t { font-size: var(--text-md); font-weight: 650; line-height: var(--leading-heading); overflow-wrap: anywhere; }
+.r3-hit-score { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+.r3-hit-why { grid-column: 2 / span 2; color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.r3-recall-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 12px 24px; color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+.r3-recall-head .btn { margin-left: auto; }
+.r3-without { margin: 0; padding: 14px 24px; max-width: 60ch; color: var(--color-ink-2); }
+
+/* ---- Business: the spaces ---- */
+.r3-spaces { margin: 0; padding: 0; list-style: none; }
+.r3-spaces li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 12px 24px; }
+.r3-spaces .sp-name { font-size: var(--text-md); font-weight: 650; overflow-wrap: anywhere; }
+.r3-spaces .sp-count { grid-column: 1; color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+.r3-spaces .sp-badge { grid-column: 2; grid-row: 1 / span 2; }
+.life-badge, .sp-badge {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px; font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
+  border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+}
+
+.r3-spaces-box { padding-top: 4px; }
+.r3-spaces-h { margin: 0; padding: 12px 24px 0; font-size: var(--text-md); font-weight: 700; line-height: var(--leading-heading); }
+.r3-spaces-box .r3-empty { background: none; padding-top: 6px; }
+.r3-spaces li:first-child { background: none; }
+
+/* ---- an error that stops a screen: what happened, what did not change, one-tap recovery; ink, never vermilion ---- */
+.r3-banner { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; margin: 0 0 32px; }
+.r3-banner-glyph { padding-top: 6px; color: var(--color-ink); }
+.r3-banner h2 { margin: 0 0 4px; font-size: var(--text-xl); font-weight: 700; line-height: var(--leading-heading); }
+.r3-banner p { margin: 0; max-width: 60ch; font-size: var(--text-md); color: var(--color-ink-2); }
+.r3-banner p b { font-weight: 650; color: var(--color-ink); overflow-wrap: anywhere; }
+.r3-banner-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 719.98px) { .r3-banner-acts .btn { flex: 1 1 100%; } }

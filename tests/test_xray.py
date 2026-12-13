@@ -490,3 +490,42 @@ def test_dry_run_endpoint(vault):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_test_recall_endpoint_ranks_with_scores_and_writes_nothing(vault, home, monkeypatch):
+    from keepfold import index
+    _withheld_pages(vault)
+    monkeypatch.setattr(index, "SNAPSHOT_MIN", 0)  # any refresh would save the snapshot
+    srv, app = _serve(vault)
+    try:
+        body = {"client": "claude-ai", "query": "car motor"}
+        assert call(app, "POST", "/api/xray/recall", body, token=False)[0] == 401
+        for bad in ({"client": 7, "query": "x"}, {"client": "cursor", "query": 7},
+                    {"client": "cursor", "query": " "}, {"client": "cursor", "query": "a" * 501},
+                    {"query": "x"}):
+            assert call(app, "POST", "/api/xray/recall", bad)[0] == 400, bad
+
+        def files():
+            return {p: p.read_bytes() for d in (vault, home) for p in d.rglob("*")
+                    if p.is_file() and ".keepfold/lock" not in p.as_posix()}
+
+        call(app, "POST", "/api/xray/recall", body)  # builds the shared index once
+        before = files()
+        status, js, *_ = call(app, "POST", "/api/xray/recall", body)
+        assert status == 200 and set(js) == {"hits", "ms", "keyword_only"} and js["ms"] >= 0
+        assert js["hits"] and all(isinstance(h["score"], float) and h["why"].endswith(".")
+                                  for h in js["hits"])
+        assert [h["score"] for h in js["hits"]] == sorted((h["score"] for h in js["hits"]),
+                                                          reverse=True)
+        assert "Engines" in [h["title"] for h in js["hits"]]
+        dumped = json.dumps(js)
+        for text in ("Secret motor", "secret-motor", "browse-private"):
+            assert text not in dumped  # a private page never shows
+        coding = json.dumps(call(app, "POST", "/api/xray/recall",
+                                 {"client": "cursor", "query": "car motor"})[1])
+        assert "Race day steps" in dumped and "Race day steps" not in coding  # its rule limits it
+        assert files() == before  # no eval row, no recall log, no event, no cache
+        assert not (vault / xray.RING).exists()
+    finally:
+        srv.shutdown()
+        srv.server_close()

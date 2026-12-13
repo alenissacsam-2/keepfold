@@ -14,12 +14,15 @@ const focusKey = (e: Element) => (e.id ? '#' + e.id : e.getAttribute('name') ? `
   : e.getAttribute('aria-label') || e.textContent || '');
 type Spot = { tag: string; key: string; n: number };
 
+// the first answer: two cards shaped like the final layout (a heading line, three rows of a name and a sentence), r3d.css
 const Loading = () => (
   <>
     {[0, 1].map((i) => (
       <div key={i} className="sheet ph" aria-hidden="true">
-        <span className="ph-bar" />
-        <span className="ph-bar ph-short" />
+        <span className="ph-head"><span className="ph-bar ph-short" /></span>
+        {[0, 1, 2].map((r) => (
+          <span key={r} className="ph-row"><span className="ph-bar ph-short" /><span className="ph-bar ph-long" /></span>
+        ))}
       </div>
     ))}
   </>
