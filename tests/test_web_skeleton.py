@@ -91,9 +91,10 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   out.stored = await ev("sessionStorage.getItem('keepfold.key')");
   out.styleEls = await ev("document.querySelectorAll('style').length");
   out.rootKids = await ev("document.getElementById('root').children.length");
-  out.bg = await ev("getComputedStyle(document.querySelector('.sheet')).paddingTop");
+  // the placeholder sheet, or a built screen's board band: the landing route may be either
+  out.bg = await ev("getComputedStyle(document.querySelector('.sheet, .board-band')).paddingLeft");
   out.ground = await ev('getComputedStyle(document.body).backgroundColor');
-  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet')).backgroundColor");
+  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet, .board')).backgroundColor");
   out.ink = await ev("getComputedStyle(document.querySelector('h1')).color");
   out.family = await ev("getComputedStyle(document.querySelector('h1')).fontFamily");
   out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Anek Latin\"'))");

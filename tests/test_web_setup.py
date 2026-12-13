@@ -373,11 +373,11 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
     assert up["m"] == "POST" and up["size"] == 4 * 2**20
     assert up["h"]["Content-Type"] == "application/octet-stream" and up["h"]["X-Keepfold-Name"] == "my%20export.zip" and up["h"]["X-Keepfold-Token"]
     assert v[0][1:] == ["Adding my export.zip…", True, "progressbar", "0", "Adding my export.zip…", False]  # the words and an empty step bar, no percent
-    assert v[1] == [[["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "3. Check and import"]
+    assert v[1] == [[["/api/import/upload", {"file": "my export.zip", "size": 4 * 2**20}], ["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "3. Check and import"]
     big = hist_page(tmp_path, url, p, [
         act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
         act("(() => { const i = document.querySelector('#imp-file'); Object.defineProperty(i, 'files', {value: [{name: 'big.zip', size: 5 * 2 ** 30}]}); i.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()"), wait(300),
-        ev("[window.__calls.filter((c) => c.includes('/api/import/upload')).length, document.querySelector('.gpanel .srow-detail') && document.querySelector('.gpanel .srow-detail').textContent]"),
+        ev("[window.__urls.filter((c) => c.includes('/api/import/upload')).length, document.querySelector('.gpanel .srow-detail') && document.querySelector('.gpanel .srow-detail').textContent]"),
     ])
     assert big["v"][-1] == [0, "The file is larger than 4 GB; unzip it and paste the path of the file inside instead."]
 
@@ -413,15 +413,15 @@ def test_saved_unticks_start_unticked_and_the_import_sends_them(tmp_path, url, b
     p["history"] = {"available": True, "imported": None, "scanned": False, "done": False, "sources": [
         {"key": "chrome/Default", "browser": "chrome", "profile": "Default", "skip": True},
         {"key": "comet/Default", "browser": "comet", "profile": "Default", "skip": False, "visits": 1234, "first": "2026-01-01", "last": "2026-12-01", "dropped": 3, "private": 4}]}
-    checked = "[...document.querySelectorAll('#guide-panel [role=checkbox]')].map((c) => [c.closest('.srow').id, c.getAttribute('aria-checked')])"
+    checked = "[...document.querySelectorAll('#guide-panel [role=checkbox]')].map((c) => [c.closest('label').id, c.getAttribute('aria-checked')])"
     out = hist_page(tmp_path, url, p, [
         act("document.querySelector('#card-browser .btn').click(); 0"), wait(400), ev(checked),
-        ev("[...document.querySelectorAll('#guide-panel .srow')].map((r) => [r.querySelector('.srow-label').textContent, (r.querySelector('.srow-val') || {}).textContent || null, (r.querySelector('.srow-detail') || {}).textContent])"),
+        ev("[...document.querySelectorAll('#guide-panel .brow')].map((r) => [r.querySelector('.hrow-label').textContent, (r.querySelector('.brow-val') || {}).textContent || null, (r.querySelector('.hrow-sub') || {}).textContent])"),
         act("__btn('#guide-panel', 'Import my past history').click(); 0"), wait(300),
         click("#h-setup-chrome_Default [role=checkbox]"), wait(200), ev(checked),
         act("__btn('#guide-panel', 'Import my past history').click(); 0"), wait(300),
         act("__btn('#guide-panel', 'Scan (counts only)').click(); 0"), wait(300),
-        ev("[window.__posts, document.querySelector('#guide-panel .help').textContent, document.querySelector('#guide-panel .foot .soft').textContent]"),
+        ev("[window.__posts, document.querySelector('#guide-panel .hrow-help').textContent, document.querySelector('#guide-panel .hrow-foot .hrow-sub').textContent]"),
     ], **{"/api/browse/import": {"job": True}, "/api/browse/scan": {"job": True}})
     clean(out)
     v = out["v"]
