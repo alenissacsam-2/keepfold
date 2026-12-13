@@ -138,4 +138,5 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)
 markers = ["slow: takes over ~10 s (deselect with -m 'not slow')",
-           "perf: a timing benchmark; skipped under -n, run alone with -m perf"]
+           "perf: a timing benchmark; skipped under -n, run alone with -m perf",
+           "first_run: the web tests' live app keeps its first-run state (the welcome guide opens by itself)"]

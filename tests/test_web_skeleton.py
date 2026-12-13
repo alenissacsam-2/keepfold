@@ -91,9 +91,10 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   out.stored = await ev("sessionStorage.getItem('keepfold.key')");
   out.styleEls = await ev("document.querySelectorAll('style').length");
   out.rootKids = await ev("document.getElementById('root').children.length");
-  out.bg = await ev("getComputedStyle(document.querySelector('.sheet')).paddingTop");
+  // the placeholder sheet, or a built screen's board band: the landing route may be either
+  out.bg = await ev("getComputedStyle(document.querySelector('.sheet, .board-band')).paddingLeft");
   out.ground = await ev('getComputedStyle(document.body).backgroundColor');
-  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet')).backgroundColor");
+  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet, .board')).backgroundColor");
   out.ink = await ev("getComputedStyle(document.querySelector('h1')).color");
   out.family = await ev("getComputedStyle(document.querySelector('h1')).fontFamily");
   out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Anek Latin\"'))");
@@ -125,9 +126,19 @@ def _page(tmp_path, url: str) -> dict:
     return out
 
 
+def welcome_seen(request) -> None:
+    """A fresh test home answers welcome_done false and the welcome guide would open over every page
+    under test. Seed what the guide's Done or Skip writes (`app.welcome_done`), unless the test
+    carries @pytest.mark.first_run (the guide's own tests, which also stub the route)."""
+    if request.node.get_closest_marker("first_run") is None:
+        from keepfold.app import desktop
+        desktop._merge_app(lambda a: {**a, "welcome_done": True})
+
+
 @pytest.fixture
-def live(root_committed):
+def live(root_committed, request):
     (root_committed / ".keepfold").mkdir(exist_ok=True)
+    welcome_seen(request)
     srv, app = _serve(root_committed)
     yield app
     srv.shutdown()
@@ -218,6 +229,7 @@ BUNDLE_URLS = {
     "https://lmstudio.ai/download": "Local model: the Get LM Studio link, opened by the user",
     "https://lmstudio.ai/models": "Local model: the Get models link",
     "https://ollama.com/library": "Local model: the ollama.com/library link",
+    "https://claude.ai/download": "Setup: the Get Claude Desktop link, opened by the user",
 }
 
 

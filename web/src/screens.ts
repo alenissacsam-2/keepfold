@@ -3,6 +3,7 @@ import { chatScreen } from './screens/chat';
 import { connectScreen } from './screens/connect';
 import { llmScreen } from './screens/llm';
 import { aboutScreen } from './screens/about';
+import { setupScreen } from './screens/setup';
 import { browseScreen } from './screens/browse';
 import { businessScreen } from './screens/business';
 import { statusScreen } from './screens/status';
@@ -27,6 +28,7 @@ export const SCREENS: Partial<Record<SectionId, Screen>> = {
   vault: vaultScreen,
   xray: xrayScreen,
   llm: llmScreen,
+  setup: setupScreen,
   browse: browseScreen,
   about: aboutScreen,
   business: businessScreen,

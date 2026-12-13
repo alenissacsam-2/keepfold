@@ -35,15 +35,17 @@ export function gone(text?: string) {
 export const hooks = { onBusy: () => {} };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-/** `raw`: a GET whose answer is a file (the snapshot download): the blob and the name the app gave it. */
-export async function api<R = any>(path: string, body?: unknown, raw = false): Promise<R> {
+/** `raw`: a GET whose answer is a file (the snapshot download): the blob and the name the app gave it. `quiet`: a failure only throws; it never shows the app-has-stopped banner (a probe that may fail). */
+export async function api<R = any>(path: string, body?: unknown, raw = false, quiet = false): Promise<R> {
   let r: Response;
   try {
     r = await fetch(path, body === undefined
       ? { headers: { 'X-Keepfold-Token': T } }
-      : { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      : body instanceof Blob // a File goes as its own bytes, named in a header (the import upload)
+        ? { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/octet-stream', 'X-Keepfold-Name': encodeURIComponent((body as File).name || '') }, body }
+        : { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch {
-    gone();
+    if (!quiet) gone();
     throw new Error('The app is not answering.');
   }
   if (raw && r.ok) return { blob: await r.blob(), name: /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] ?? null } as R;
@@ -53,8 +55,8 @@ export async function api<R = any>(path: string, body?: unknown, raw = false): P
   } catch {
     /* no body */
   }
-  if (r.status === 401) gone('This page lost its key. ' + reopen());
-  if (r.status === 409) hooks.onBusy();
+  if (r.status === 401 && !quiet) gone('This page lost its key. ' + reopen());
+  if (r.status === 409 && !quiet) hooks.onBusy();
   if (!r.ok) throw new Error(data.error || `The app answered ${r.status}.`);
   return data as R;
 }

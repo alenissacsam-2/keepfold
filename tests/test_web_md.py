@@ -26,6 +26,7 @@ from test_app import (
     fakes,  # noqa: F401  (a fixture: nothing real runs)
 )
 from test_dashboard_js import BROWSER, BROWSER_ENV, ROOT
+from test_web_skeleton import welcome_seen
 
 pytestmark = [pytest.mark.usefixtures("home", "fakes"), pytest.mark.slow,
               pytest.mark.xdist_group("browser")]
@@ -93,8 +94,9 @@ PAGES = {"a": "Alpha", "b-c": "B C", "x y": "Spaced"}
 
 
 @pytest.fixture
-def live(root_committed):
+def live(root_committed, request):
     (root_committed / ".keepfold").mkdir(exist_ok=True)
+    welcome_seen(request)
     srv, app = _serve(root_committed)
     yield app
     srv.shutdown()
