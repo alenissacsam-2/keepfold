@@ -57,9 +57,9 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
   min-height: 40px; padding: 0 16px; font: inherit; font-weight: 500; cursor: pointer;
-  border: 1px solid transparent; border-radius: var(--radius-control); transition: transform 100ms;
+  border: 1px solid transparent; border-radius: var(--radius-control); transition: transform 160ms var(--ease-fold);
 }
-.btn:active { transform: scale(0.98); }
+.btn:active { transform: scale(0.97); transition-duration: 80ms; }
 .btn-primary { background: var(--color-ink); color: var(--color-eye); }
 .btn-secondary { background: transparent; color: var(--color-ink); border-color: var(--color-edge); }
 .btn-quiet { background: transparent; color: var(--color-ink); text-decoration: underline; }

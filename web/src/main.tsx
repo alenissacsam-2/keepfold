@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import MascotStory from './MascotStory';
 import MdStory from './dash/MdStory';
+import './input';
 import { applyTheme } from './theme';
 import './theme.css';
 import './shell.css';

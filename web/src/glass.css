@@ -8,7 +8,7 @@
    back to the solid sheet. Soft text on glass is --glass-soft (ink-soft pulled 40 % toward ink) so it holds 4.5:1 on any backdrop. */
 :root { --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); }
 
-.dsheet, .dialog, .toast, .msheet {
+.dsheet, .dialog, .toast, .msheet, .apal {
   --color-ink-soft: var(--glass-soft);
   background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border-color: transparent; box-shadow: var(--glass-hi), var(--shadow-float);
@@ -16,7 +16,7 @@
 /* the edge: an uneven specular bevel, not a uniform ring. A ::before ring in a 135 degree gradient (oklab), bright at the top left
    and the bottom right where light would catch, faint along the other two edges, cut out of the middle with mask-composite: exclude. */
 :root { --bevel-hi: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.32)); --bevel-lo: light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.05)); }
-.dsheet::before, .dialog::before, .toast::before, .msheet::before {
+.dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before {
   content: ""; position: absolute; inset: 0; z-index: 1; padding: 1.5px; border-radius: inherit; pointer-events: none;
   background: linear-gradient(in oklab 135deg, var(--bevel-hi), var(--bevel-lo) 32%, var(--bevel-lo) 68%, var(--bevel-hi));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
@@ -28,11 +28,11 @@
    the tint goes solid, or the text behind would show through a layer that no longer blurs it. A toast inside a sheet lies on glass
    already: it stays paper too. */
 :root:has(.scrim) .toast,
-:root:has(.dialog) :is(.dsheet, .msheet, .sheet-scrim, .msheet-scrim) {
+:root:has(.dialog) :is(.dsheet, .msheet, .apal, .sheet-scrim, .msheet-scrim, .apal-scrim) {
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 :root:has(.scrim) .toast,
-:root:has(.dialog) :is(.dsheet, .msheet) { background-color: var(--color-sheet); }
+:root:has(.dialog) :is(.dsheet, .msheet, .apal) { background-color: var(--color-sheet); }
 
 /* no backdrop-filter in this browser: a near-solid tint */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -40,11 +40,11 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: none; }
-  .dsheet, .dialog, .toast, .msheet { border-color: var(--color-edge); }
-  .dsheet::before, .dialog::before, .toast::before, .msheet::before { display: none; }
+  .dsheet, .dialog, .toast, .msheet, .apal { border-color: var(--color-edge); }
+  .dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before { display: none; }
 }
 @media (forced-colors: active) {
   :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: none; }
-  .dsheet, .dialog, .toast, .msheet { border: 1px solid CanvasText; box-shadow: none; }
-  .dsheet::before, .dialog::before, .toast::before, .msheet::before { display: none; }
+  .dsheet, .dialog, .toast, .msheet, .apal { border: 1px solid CanvasText; box-shadow: none; }
+  .dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before { display: none; }
 }

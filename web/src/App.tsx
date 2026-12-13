@@ -9,7 +9,8 @@ import './ShellStory';
 import TopBar from './TopBar';
 import { egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded } from './api';
-import { app } from './state';
+import { app, setSpaces } from './state';
+import AppPalette from './AppPalette';
 import EgressDialog from './EgressDialog';
 import WelcomeDialog from './setup/welcome';
 import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
@@ -31,7 +32,7 @@ export default function App() {
   useEffect(() => {
     const off = boot();
     if (embedded()) return off; // the snapshot has no server: nothing is asked
-    void api<{ edition?: string }>('/api/business').then((b) => setEdition(b.edition), () => {});
+    void api<{ edition?: string; spaces?: unknown }>('/api/business').then((b) => { setEdition(b.edition); setSpaces(b.spaces); }, () => {});
     void reviewCount();
     void egress();
     void poll(true);
@@ -56,8 +57,9 @@ export default function App() {
     };
   }, []);
 
+  // tooltips warm up: the first opens after 500 ms, its neighbours then open at once for 300 ms
   return (
-    <Tooltip.Provider>
+    <Tooltip.Provider delay={500} timeout={300}>
       <ToastProvider>
         <a
           className="skip"
@@ -94,6 +96,7 @@ export default function App() {
         <ToastHost />
         <ConfirmHost />
         <EgressDialog />
+        <AppPalette />
         <WelcomeDialog />
       </ToastProvider>
     </Tooltip.Provider>

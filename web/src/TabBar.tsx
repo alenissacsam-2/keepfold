@@ -3,9 +3,9 @@
    sections (their names here are the short ones; the More sheet holds every section under its full name); the capture slot
    opens Quick capture in the Keepfold app window; More opens the sheet. */
 import { Ellipsis } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import MoreSheet, { moreUi } from './MoreSheet';
-import { post } from './actions';
-import { toast } from './feedback';
+import { capture } from './palette';
 import { app } from './state';
 import { route, show } from './route';
 import { META, type SectionId } from './sections';
@@ -37,17 +37,14 @@ function Tab({ id, label }: { id: SectionId; label: string }) {
   );
 }
 
-// the desktop app owns the quick capture box (the hotkey's window); a browser tab has none, so say so
-async function capture() {
-  const r = await post<{ shown?: boolean }>('/api/window/capture');
-  if (r && !r.shown) toast('Quick capture opens in the Keepfold app window.');
-}
-
 export default function TabBar() {
   const more = useStore(moreUi).open;
+  const cur = useStore(route).current;
+  // the shared indicator sits over the current tab (none when the section is one only More lists); tabbar.css slides it on a pointer
+  const at = cur === 'tonight' ? 0 : cur === 'chat' ? 1 : cur === 'review' ? 3 : -1;
   return (
     <>
-      <nav className="tabbar" aria-label="Sections">
+      <nav className="tabbar" aria-label="Sections" data-i={at} style={{ '--i': at } as CSSProperties}>
         <Tab id="tonight" label="Today" />
         <Tab id="chat" label="Chat" />
         <button type="button" className="tab tab-capture" onClick={capture}>

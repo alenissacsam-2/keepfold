@@ -30,6 +30,11 @@
 /* an IndexCard (IndexCard.tsx): paper, the crease rule under the kind line, the rod-hole at the bottom. Only its size and place are here. */
 .rcard { --icard-px: 24px; max-width: calc(var(--measure) + 48px); margin: 0 0 16px; padding-bottom: 26px; }
 .rcard:focus-visible { box-shadow: var(--shadow-float); }
+/* the paper lift: a card under the pointer rises one step (shadow, 1 px up); no tilt, no glow */
+@media (hover: hover) {
+  .rcard { transition: box-shadow 160ms var(--ease-fold), transform 160ms var(--ease-fold); }
+  .rcard:hover { transform: translateY(-1px); box-shadow: var(--shadow-float); }
+}
 .rcard.leaving { overflow: hidden; }
 .rc-sweep { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(20 20 20 / 0.16) 50%, transparent); }
 .rc-meta { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--text-xs); color: var(--color-ink-soft); }

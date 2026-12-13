@@ -323,7 +323,7 @@ def test_the_narrow_top_bar_appears_at_320_with_no_sideways_scroll(tmp_path, url
     assert v[2] == [False, True]  # 899: the top bar
     assert v[3] == [False, True, True]  # 320: top bar, no sideways scroll
     assert v[4] == ["What AI apps were told", None, None, None]  # the bar names the screen; no tab is current for it; fold is gone
-    assert v[5] == 0  # theme and Quit live in the More sheet, not in the bar
+    assert v[5] == 1  # theme and Quit live in the More sheet; the bar holds only the palette button
     assert v[6] == ["true 34"]
     assert v[7] == ["Today", "Chat", "Capture", "Review", "More"]
     assert v[8] == ["#chat", "Chat", "Chat", True]
@@ -1000,3 +1000,76 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
     assert v[8] == ["dark", "night", False] and v[9] == ["System:false", "Light:false", "Dark:true"]
     assert v[10] == [None, None, False]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+# ---- R2 round 2: the acting palette, the space slot, the shared indicators, the warm-up tooltip, the condensing bar ----
+
+CTRL_K = {"op": "key", "key": "k", "code": "KeyK", "vk": 75, "mod": 2}
+TYPE = "(() => { const i = document.querySelector('.apal-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, %s); i.dispatchEvent(new Event('input', {bubbles: true})); return i.value; })()"
+ROWS_P = "[...document.querySelectorAll('.apal [cmdk-group]')].map((g) => [g.querySelector('[cmdk-group-heading]').textContent, [...g.querySelectorAll('[cmdk-item]')].map((r) => r.textContent)])"
+SPACES = "window.__stub['/api/business'] = {edition: 'business', spaces: [{id: 'a', name: 'Team notes', access: 'Everyone', count: 120}, {id: 'b', name: 'Legal', access: 'Admins', count: 8}]};"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_recents(tmp_path, url):
+    out = run_page(tmp_path, url + "#status", [
+        READY, CTRL_K, until("!!document.querySelector('.apal')"), ev(ROWS_P),
+        ev(TYPE % json.dumps("review")), wait(200), ev(ROWS_P),
+        key("Enter", "Enter", 13), until("document.querySelector('main h1').textContent === 'Needs you'"), until("!document.querySelector('.apal')", 4000),
+        CTRL_K, until("!!document.querySelector('.apal')"), ev(ROWS_P),
+        ev("[document.documentElement.dataset.input, getComputedStyle(document.querySelector('.apal')).transitionDuration]"),
+        key("Escape", "Escape", 27), until("!document.querySelector('.apal')", 4000),
+        ev("document.querySelector('.apal-scrim')"),
+    ], init=[STUB, NEEDS])
+    v = out["vals"]
+    groups = [g[0] for g in v[2]]
+    assert groups == ["Capture", "Review", "Test", "Open", "Export", "Go to"], groups  # grouped by verb, no Recent yet, no Switch space
+    assert ["Add a note"] in [g[1] for g in v[2]] and ["Start review", "Open today\u2019s wrap-up"] in [g[1] for g in v[2]]
+    assert [g[0] for g in v[4]] == ["Review", "Go to", "Ask"] and v[4][-1][1] == ["Ask Chat: review"]  # filtered; the Ask row on any text
+    assert [g[0] for g in v[8]][0] == "Recent" and v[8][0][1][0] in ("Start review", "Go to Needs you", "Needs you")  # what ran is first next time
+    assert v[9][0] == "key" and v[9][1] == "0s"  # opened by a key: no motion at all
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_space_slot_shows_only_for_a_business_with_more_than_one_space_and_the_palette_switches(tmp_path, url):
+    one = run_page(tmp_path, url + "#status", [READY, wait(400), ev("!!document.querySelector('.space-slot')")], init=[STUB, BUSINESS])
+    assert one["vals"][1] is False  # a business with no spaces list: hidden
+    plain = run_page(tmp_path, url + "#status", [READY, wait(400), ev("!!document.querySelector('.space-slot')")], init=[STUB, SPACES.replace("business", "student")])
+    assert plain["vals"][1] is False  # not a business: hidden
+    out = run_page(tmp_path, url + "#status", [
+        READY, until("!!document.querySelector('.space-slot')"), ev("document.querySelector('.space-trigger').textContent"),
+        CTRL_K, until("!!document.querySelector('.apal')"), ev(TYPE % json.dumps("legal")), wait(200),
+        key("Enter", "Enter", 13), until("!document.querySelector('.apal')", 4000), wait(200),
+        ev("[document.querySelector('.space-trigger').textContent, localStorage.getItem('keepfold-space')]"),
+    ], init=[STUB, SPACES])
+    v = out["vals"]
+    assert v[2] == "Team notes" and v[6] == ["Legal", "b"]
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_rail_indicator_follows_the_current_section_and_the_bar_wording_is_the_leads(tmp_path, url):
+    where = "(() => { const i = document.querySelector('.rail-ind').getBoundingClientRect(), c = document.querySelector('.rail [aria-current=page]').getBoundingClientRect(); return [Math.round(i.top - c.top), Math.round(i.height - c.height), getComputedStyle(document.querySelector('.rail-ind')).opacity]; })()"
+    out = run_page(tmp_path, url + "#status", [
+        READY, wait(400), ev(where), click(".rail a[href='#chat']"), wait(500), ev(where),
+        {"op": "viewport", "w": 390, "h": 844}, until("!!document.querySelector('.tabbar')"), click(".tab[href='#chat']"), wait(400),
+        ev("[document.querySelector('.tabbar').dataset.i, document.querySelector('.tabbar').style.getPropertyValue('--i')]"),
+        click(".tab[href='#review']"), wait(400), ev("document.querySelector('.tabbar').dataset.i"),
+        click(".tab-capture"), until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Quick capture opens in the Keepfold window.')"),
+    ], init=[STUB, NEEDS])
+    v = out["vals"]
+    assert v[1] == [0, 0, "1"] and v[2] == [0, 0, "1"]  # the plate sits on the current drawer, and moves with it
+    assert v[4] == ["1", "1"] and v[5] == "3"
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+def test_the_top_bar_condenses_by_scroll_only_where_supported_and_motion_is_allowed():
+    css = (SRC / "tabbar.css").read_text(encoding="utf-8")
+    assert re.search(r"@supports \(animation-timeline: scroll\(\)\) \{\s*@media \(prefers-reduced-motion: no-preference\) \{\s*\.topbar \{ animation: topbar-condense linear both; animation-timeline: scroll\(root\); animation-range: 0 80px;", css)
+    assert "min-height: 64px" in css and "min-height: 48px" in css and 'id="logo-slot"' in (SRC / "TopBar.tsx").read_text(encoding="utf-8")
+    top = (SRC / "TopBar.tsx").read_text(encoding="utf-8")
+    assert "Web access on" in top and "Working on 1 task" in top and "A task failed. Open it" in top and "Network on" not in top

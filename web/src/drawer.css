@@ -51,10 +51,22 @@
 .rail .pull { width: 28px; height: 4px; background: color-mix(in srgb, var(--color-rail-text) 30%, transparent); }
 .rail .drawer:hover:not([aria-current="page"]) { background: color-mix(in srgb, var(--color-rail-text) 13%, var(--color-rail)); }
 .rail .drawer:active { translate: 6px 0; }
-.rail .drawer[aria-current="page"] {
-  --holder-line: var(--color-ink); translate: 6px 0; background: light-dark(var(--color-greige-2), #3a352f);
-  box-shadow: var(--shadow-drawer), 0 6px 12px -6px rgb(0 0 0 / 0.6);
+.rail .drawer[aria-current="page"] { --holder-line: var(--color-ink); translate: 6px 0; background: transparent; box-shadow: none; }
+.rail .drawer, .rail-item { z-index: 1; }
+/* the shared indicator: the pulled-out plate, placed by Rail.tsx from the current item's box. Instant until first paint (no data-ready),
+   200 ms ease-out when a pointer moved it, none when a key did. */
+.rail-ind {
+  position: absolute; z-index: 0; left: var(--x, 0); top: var(--y, 0); width: var(--w, 0); height: var(--h, 0); opacity: 0; pointer-events: none;
+  border-radius: var(--radius-drawer); background: light-dark(var(--color-greige-2), #3a352f); box-shadow: var(--shadow-drawer), 0 6px 12px -6px rgb(0 0 0 / 0.6);
 }
+.rail-ind[data-ready] { transition: left 200ms var(--ease-fold), top 200ms var(--ease-fold), width 200ms var(--ease-fold), height 200ms var(--ease-fold); }
+html[data-input="key"] .rail-ind[data-ready] { transition: none; }
+.rail[data-folded="true"] .rail-ind { border-radius: var(--radius-control); }
+.space-slot { flex: none; }
+.space-trigger { width: 100%; justify-content: space-between; color: var(--color-rail-text); border-color: color-mix(in srgb, var(--color-rail-text) 40%, transparent); }
+.space-item { gap: 8px; }
+.space-badge { margin-left: auto; padding: 0 8px; border: 1px solid var(--color-edge); border-radius: var(--radius-chip); font-size: var(--text-xs); }
+.space-count { color: var(--color-ink-soft); font-size: var(--text-xs); }
 .rail .drawer[aria-current="page"] .pull { background: color-mix(in srgb, var(--color-ink) 70%, transparent); }
 
 /* folded: a 40 px plate with the section's icon; the pulled one is greige */
@@ -66,7 +78,7 @@
 }
 .rail-item:hover { background: color-mix(in srgb, var(--color-rail-text) 13%, var(--color-rail)); color: var(--color-rail-text); }
 .rail-item:active { translate: 4px 0; }
-.rail-item[aria-current="page"] { color: var(--color-ink); background: light-dark(var(--color-greige-2), #3a352f); translate: 4px 0; box-shadow: var(--shadow-drawer); }
+.rail-item[aria-current="page"] { color: var(--color-ink); background: transparent; translate: 4px 0; box-shadow: none; }
 .rail-ico { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; }
 /* a count on a folded item: a plain 7 px dot in the frame's text colour, never vermilion */
 .rail-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-rail-text); }
@@ -79,14 +91,15 @@
 .rail-btn {
   position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 40px; min-height: 40px; padding: 0;
   border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; cursor: pointer;
-  color: color-mix(in srgb, var(--color-rail-text) 72%, transparent); transition: background-color 100ms, color 100ms, transform 100ms;
+  color: color-mix(in srgb, var(--color-rail-text) 72%, transparent); transition: background-color 100ms, color 100ms, transform 160ms var(--ease-fold);
 }
 .rail-btn:hover { background: color-mix(in srgb, var(--color-rail-text) 13%, var(--color-rail)); color: var(--color-rail-text); }
-.rail-btn:active { transform: scale(0.98); }
+.rail-btn:active { transform: scale(0.97); transition-duration: 80ms; }
 .rail :focus-visible, .topbar :focus-visible, .tabbar :focus-visible { outline-color: var(--color-rail-text); }
 .swap { position: relative; display: block; width: 20px; height: 20px; }
-.swap svg { position: absolute; inset: 0; transition: opacity var(--duration-icon), filter var(--duration-icon); }
-.swap[data-day="true"] .i-sun, .swap[data-day="false"] .i-moon { opacity: 0; filter: blur(3px); }
+.swap svg { position: absolute; inset: 0; transition: opacity 180ms var(--ease-fold), filter 180ms var(--ease-fold), transform 180ms var(--ease-fold); }
+/* the icon crossfade with blur: out is opacity 0, blur 4 px, scale .8; in is the reverse (180 ms) */
+.swap[data-day="true"] .i-sun, .swap[data-day="false"] .i-moon { opacity: 0; filter: blur(4px); transform: scale(0.8); }
 
 /* ---- forced colours: system colours, a visible border for each drawer, the pulled one marked twice ---- */
 @media (forced-colors: active) {
@@ -94,6 +107,7 @@
   .drawer, .rail-item { background: Canvas; color: CanvasText; border: 1px solid ButtonText; box-shadow: none; }
   .holder { background: Canvas; color: CanvasText; border-color: CanvasText; }
   .pull { forced-color-adjust: none; background: CanvasText; }
+  .rail-ind { display: none; }
   .rail .drawer[aria-current="page"], .rail-item[aria-current="page"] { border: 2px solid Highlight; }
   .rail .drawer:hover, .rail-item:hover, .rail-btn:hover { background: Canvas; outline: 1px solid Highlight; }
   .rail-dot { forced-color-adjust: none; background: Highlight; }
