@@ -40,7 +40,8 @@ export default function MindMirror({ chains }: { chains: Chain[] }) {
   if (!chains.length) {
     return <Board id="b-mind" title="Lines and decisions you replaced"><Empty>Nothing has changed yet. When you revise a line about you or replace a decision, both versions show here.</Empty></Board>;
   }
-  const toggle = <Button aria-pressed={list} onClick={() => setList(!list)}>{list ? 'Show as a timeline' : 'Show as a list'}</Button>;
+  // no aria-pressed: the words already flip, as on Pin and Mute (701d937d)
+  const toggle = <Button onClick={() => setList(!list)}>{list ? 'Show as a timeline' : 'Show as a list'}</Button>;
   return (
     <Board id="b-mind" title="Lines and decisions you replaced" note={plural(chains.length, 'change')} action={toggle}>
       <div ref={body}>{list ? <MmList shown={shown} /> : <MmLanes shown={shown} />}</div>

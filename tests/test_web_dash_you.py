@@ -160,7 +160,7 @@ def test_the_mind_mirror_draws_a_timeline_wide_and_a_list_narrow_with_one_tab_st
     ], init=app())
     v = out["by"]
     assert v["heads"][:1] == ["Waiting for your yes"] and "How your mind changed" in v["heads"] and "Your pages" in v["heads"] and "Patterns" in v["heads"]
-    assert v["wide"] == [8, 16, False, "Show as a list", "false", "10 changes"]
+    assert v["wide"] == [8, 16, False, "Show as a list", None, "10 changes"]
     assert v["stops"] == 1  # one Tab stop in the whole chart
     assert v["label"] == "Replaced on 4 Nov 2026: Old line 0" and v["live"] == "Current since 4 Nov 2026: New line 0"
     assert v["show"] == ["Show all 10"]
@@ -170,7 +170,7 @@ def test_the_mind_mirror_draws_a_timeline_wide_and_a_list_narrow_with_one_tab_st
     assert v["tipgone"] is True and v["reader"] == "profile"
     assert v["kept"][:2] == [True, True] and int(v["kept"][2]) > 0
     assert v["all"] == [10, 0, True]
-    assert v["list"][:4] == [True, "Show as a timeline", "true", 10] and "Old line 0" in v["list"][4] and "1 Jun 2026 to 4 Nov 2026" in v["list"][4] and "4 Nov 2026 to now" in v["list"][4]
+    assert v["list"][:4] == [True, "Show as a timeline", None, 10] and "Old line 0" in v["list"][4] and "1 Jun 2026 to 4 Nov 2026" in v["list"][4] and "4 Nov 2026 to now" in v["list"][4]
     assert v["back"] == [True, 20]
     clean(out)
 
@@ -187,7 +187,7 @@ def test_the_mind_mirror_is_a_list_under_560_px_and_a_retired_line_says_so(tmp_p
         E("noscroll", "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
     ], init=app(home), width=480, height=800)  # loaded narrow: the list is the default only at load
     v = out["by"]
-    assert v["narrow"][:3] == [False, "Show as a timeline", "true"] and v["narrow"][3] == "Profile page" and "4 Nov 2026 to 1 Dec 2026, retired" in v["narrow"][4]
+    assert v["narrow"][:3] == [False, "Show as a timeline", None] and v["narrow"][3] == "Profile page" and "4 Nov 2026 to 1 Dec 2026, retired" in v["narrow"][4]
     assert v["retired"] == "Retired on 1 Dec 2026: New line 0" and v["noscroll"] is True
     clean(out)
 
