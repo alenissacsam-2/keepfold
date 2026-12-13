@@ -39,7 +39,7 @@ const f0 = window.fetch;
 window.fetch = (u, o) => {
   const p = new URL(u, location.href);
   window.__urls.push((o && o.method || 'GET') + ' ' + p.pathname + p.search);
-  if (o && o.method === 'POST') { window.__posts.push([p.pathname, typeof o.body === 'string' || o.body == null ? JSON.parse(o.body || 'null') : {file: o.body.name, size: o.body.size}]); window.__last = p.pathname; }
+  if (o && o.method === 'POST') { window.__posts.push([p.pathname, JSON.parse(o.body || 'null')]); window.__last = p.pathname; }
   return f0(u, o);
 };
 window.__copied = [];

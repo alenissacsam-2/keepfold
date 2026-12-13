@@ -14,7 +14,7 @@ import Pre from '../Pre';
 import SettingsRow from '../SettingsRow';
 import StepBar, { StepText } from '../StepBar';
 import { job, post, setEdition } from '../actions';
-import { T, api, embedded } from '../api';
+import { api, embedded } from '../api';
 import { announce, confirmDialog } from '../feedback';
 import { reduced, useMedia } from '../hooks';
 import { jobs, onJobEnd, type Job } from '../job';
@@ -397,12 +397,11 @@ const TITLES = ['What brings you to Keepfold?', 'Connect your AI apps', 'Bring i
 const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Nothing is sent anywhere.',
   'Keepfold found these. Pick the ones you want to know you.', 'This gives Keepfold your past. It can wait.'];
 
-/** A GET that never raises the app-gone banner: the answer counts only as a 200 JSON object, else it throws and the caller stays quiet. */
+/** A GET that never raises the app-gone banner: the answer counts only as an object, else it throws and the caller stays quiet (a non-200 throws in api()). */
 async function probe<R>(path: string): Promise<R> {
-  const r = await fetch(path, { headers: { 'X-Keepfold-Token': T } });
-  const j = r.status === 200 ? await r.json() : null;
+  const j = await api<R>(path, undefined, false, true);
   if (!j || typeof j !== 'object') throw new Error('no usable answer');
-  return j as R;
+  return j;
 }
 
 export default function WelcomeDialog() {
