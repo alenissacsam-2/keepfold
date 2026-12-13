@@ -248,7 +248,7 @@ def test_guess_chip_on_inferred_lines_and_the_header_counts_them(tmp_path, url):
     n = out["n"]
     assert n["cards"] == [["<b>Uses Vim</b>", chip], ["Studies CS", []], ["Likes tea", chip], ["Never tabs", chip],
                           ["//forget: tabs", []], ["Uses tabs", chip]]
-    assert n["note"] == "1 waiting, 4 are guesses"  # N2: words, no bare count and n["round"][0] == "9999px"
+    assert n["note"] == "1 waiting, 4 are guesses" and n["round"][0] == "9999px"  # N2: words, no bare count
     clean(out)
 
 
