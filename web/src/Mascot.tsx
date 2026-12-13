@@ -4,8 +4,8 @@ import './mascot.css';
 export type MascotState = 'idle' | 'wake' | 'saving' | 'recall' | 'sleep';
 type Props = {
   state: MascotState;
-  crop?: 'full' | 'eyes';
-  /** width in px: the full crop keeps the art's ratio, the eyes crop is 4:3 (64 x 48 at 64) */
+  crop?: 'full' | 'eyes' | 'bar';
+  /** width in px: the full crop keeps the art's ratio, the eyes crop is 4:3 (64 x 48 at 64), the bar crop is the legless box (140:162) */
   size?: number;
   /** the idle blink waits a random time in this range (ms); the test shortens it */
   blinkMs?: [number, number];
@@ -191,13 +191,27 @@ function Box({ state }: { state: MascotState }) {
   );
 }
 
+// the legless box for an ink bar (the phone's top bar): the owner's faces, a crease hairline round the ink face so it reads on ink,
+// and the eyes of the state drawn over the face
+const BarBox = () => (
+  <>
+    <path className="mk-fill-ink" d="M131 125L161 92L178 103L215 94L205 110L256 128L182 147Z" />
+    <path className="mk-fill-face" d="M161 92L230 74Q235 74 238 79Q240 85 233 88L179 103Q170 104 161 92Z" />
+    <path className="mk-fill-face" d="M189 111L205 107L256 128L224 133Z" />
+    <Faces />
+    <path className="mk-fill-red" d="M175 125L204 118V131L182 147Z" />
+    <path className="mk-fill-flap" d="M131 125L159 118L193 133L182 147Z" />
+    <path className="mk-hair" fill="none" strokeWidth="6.3" strokeLinejoin="round" strokeLinecap="round" d="M182 147L256 128V206L182 226" />
+  </>
+);
+
 export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 64 : 96, blinkMs = [6000, 9000] }: Props) {
   const reduced = useReducedMotion();
   const [blink, setBlink] = useState(false);
   const [lo, hi] = blinkMs;
   useEffect(() => {
     setBlink(false);
-    if (state !== 'idle' || reduced || crop !== 'eyes') return; // the full box idles in CSS (it sleeps and peeks)
+    if (state !== 'idle' || reduced || crop === 'full') return; // the full box idles in CSS (it sleeps and peeks)
     let t = 0;
     const wait = () => {
       t = window.setTimeout(() => {
@@ -212,7 +226,7 @@ export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 
     return () => clearTimeout(t);
   }, [state, reduced, crop, lo, hi]);
 
-  const eyes = crop === 'eyes';
+  const eyes = crop === 'eyes', bar = crop === 'bar';
   return (
     <svg
       className="mascot"
@@ -222,10 +236,15 @@ export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 
       data-crop={crop}
       data-blinking={blink}
       width={size}
-      height={eyes ? (size * 3) / 4 : (size * 268) / 190}
-      viewBox={eyes ? '186 145 64 48' : '100 0 190 268'}
+      height={eyes ? (size * 3) / 4 : bar ? (size * 162) / 140 : (size * 268) / 190}
+      viewBox={eyes ? '186 145 64 48' : bar ? '124 68 140 162' : '100 0 190 268'}
     >
-      {eyes ? (
+      {bar ? (
+        <>
+          <BarBox />
+          <g data-pose={state}>{eyesPose(state)}</g>
+        </>
+      ) : eyes ? (
         // the box's ink face, so the eyes read on any ground; only the eyes and arcs of the pose
         <>
           <rect className="mk-fill-ink" x="186" y="145" width="64" height="48" />

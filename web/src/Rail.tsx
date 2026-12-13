@@ -1,6 +1,6 @@
-import { m } from 'motion/react';
 import { Moon, PanelLeftClose, PanelLeftOpen, Power, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import DrawerFront from './DrawerFront';
 import Mascot from './Mascot';
 import Tip from './Tip';
 import { quit } from './actions';
@@ -47,15 +47,9 @@ const needsName = (n: number) => `Needs you, ${n} waiting`;
 function Eyes({ size }: { size: number }) {
   return (
     <div className="rail-eyes" data-eyes="">
-      <Mascot state={useEyes()} crop="eyes" size={size} />
+      <Mascot state={useEyes()} crop="bar" size={size} />
     </div>
   );
-}
-
-function Tab() {
-  const still = useReduced();
-  // the current item's sheet tab slides between items (220 ms, --ease-fold); reduced motion: no slide
-  return still ? <span className="rail-tab" /> : <m.span layoutId="rail-tab" className="rail-tab" transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} />;
 }
 
 function Item({ id, folded }: { id: NavId; folded: boolean }) {
@@ -65,33 +59,29 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
   const Icon = meta.icon;
   const current = id === cur;
   const needs = id === 'review' && review > 0;
-  const link = (
-    <a
-      className="rail-item"
-      href={id === 'home' ? '/' : '#' + id}
-      aria-current={current ? 'page' : undefined}
-      onClick={id === 'home' ? undefined : (e) => {
-        e.preventDefault();
-        show(id, true);
-      }}
-    >
-      {current && <Tab />}
-      <span className="rail-ico">
-        <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-        {needs && folded && <span className="rail-dot rail-dot-corner" aria-hidden="true" />}
-      </span>
-      <span className={folded ? 'visually-hidden' : 'rail-label'}>{meta.title}</span>
-      {/* the name is always "Needs you, N waiting": the label plus this, so it holds the visible words */}
-      {needs && <span className="visually-hidden">, {review} waiting</span>}
-      {needs && !folded && (
-        <span className="rail-need" aria-hidden="true">
-          <span className="rail-dot" />
-          {review}
+  const go = {
+    href: id === 'home' ? '/' : '#' + id,
+    onClick: id === 'home' ? undefined : (e: React.MouseEvent) => {
+      e.preventDefault();
+      show(id, true);
+    },
+  };
+  // open: a drawer front (the label in its holder, the count a plain number); the name is always "Needs you, N waiting"
+  // (the label plus the hidden words), so it holds the visible words
+  if (!folded) return <DrawerFront size="rail" label={meta.title} srText={needs ? `, ${review} waiting` : undefined} count={needs ? review : undefined} current={current} {...go} />;
+  // folded: a plate with the section's icon; the pulled one is greige
+  return (
+    <Tip label={needs ? needsName(review) : meta.title}>
+      <a className="rail-item" aria-current={current ? 'page' : undefined} {...go}>
+        <span className="rail-ico">
+          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+          {needs && <span className="rail-dot rail-dot-corner" aria-hidden="true" />}
         </span>
-      )}
-    </a>
+        <span className="visually-hidden">{meta.title}</span>
+        {needs && <span className="visually-hidden">, {review} waiting</span>}
+      </a>
+    </Tip>
   );
-  return folded ? <Tip label={needs ? needsName(review) : meta.title}>{link}</Tip> : link;
 }
 
 // Business shows only for the business edition: it fades and grows in and out over 160 ms (S-5 R9); under reduced motion it just appears
@@ -139,9 +129,9 @@ export const askQuit = () => confirmDialog({
   title: 'Stop Keepfold?', ok: 'Quit', run: quit,
   body: <p>Running jobs are cancelled; your notes folder is not affected.</p>,
 });
-export function QuitButton() {
+export function QuitButton({ before }: { before?: () => void } = {}) {
   return (
-    <IconButton label="Quit" onClick={askQuit}>
+    <IconButton label="Quit" onClick={() => { before?.(); askQuit(); }}>
       <Power size={20} strokeWidth={1.75} aria-hidden="true" />
     </IconButton>
   );
@@ -152,7 +142,7 @@ export default function Rail({ open, toggle }: { open: boolean; toggle: () => vo
   const Fold = open ? PanelLeftClose : PanelLeftOpen;
   return (
     <nav className="rail" aria-label="Sections" data-folded={folded}>
-      <Eyes size={64} />
+      <Eyes size={40} />
       {GROUPS.map((g) => (
         <div key={g.id} role="group" aria-labelledby={`rail-${g.id}`} className="rail-group">
           <p id={`rail-${g.id}`} className={folded ? 'visually-hidden' : 'rail-head'}>{g.title}</p>

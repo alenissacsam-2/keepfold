@@ -4,6 +4,7 @@ import Header from './Header';
 import JobLine from './JobLine';
 import Rail, { useRail } from './Rail';
 import Section from './Section';
+import TabBar from './TabBar';
 import './ShellStory';
 import TopBar from './TopBar';
 import { egress, receiptsTick, reviewCount, setEdition } from './actions';
@@ -19,12 +20,12 @@ import { boot, route } from './route';
 import { useStore } from './store';
 
 
-// The shell: the ink rail (a top bar under 720 px), the header row, the section, the job line, the
+// The shell: the ink rail of drawer fronts (an ink top bar and a tab bar under 900 px), the header row, the section, the job line, the
 // toasts, the confirm dialog and the gone banner. A section with no screen yet is one sheet that links to the current app.
 export default function App() {
   const { current } = useStore(route);
   const gone = useStore(app).gone;
-  const narrow = useMedia('(max-width: 719.98px)');
+  const narrow = useMedia('(max-width: 899.98px)');
   const rail = useRail();
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function App() {
         </a>
         <div className="shell" data-rail={rail.open ? 'open' : 'folded'}>
           <div inert={!!gone} className="rail-slot">
-            {narrow ? <TopBar /> : <Rail open={rail.open} toggle={rail.toggle} />}
+            {narrow ? <><TopBar /><TabBar /></> : <Rail open={rail.open} toggle={rail.toggle} />}
           </div>
           <div className="col">
             <Header />

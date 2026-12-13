@@ -1,4 +1,4 @@
-/* The app shell (S-1): ink rail, header row, section frame, job line, toast, confirm dialog.
+/* The app shell (S-1): header row, section frame, job line, toast, confirm dialog.
    Static CSS over the tokens in theme.css. Nothing here is injected at run time. */
 :root {
   --job-h: 0px;
@@ -23,8 +23,9 @@
 .rail-slot { min-width: 0; }
 .col { --pad: 32px; display: flex; flex-direction: column; min-width: 0; min-height: 100dvh; }
 @media (max-width: 1099.98px) { .col { --pad: 24px; } }
-@media (max-width: 719.98px) {
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+/* under 900 px the rail is an ink top bar and a bottom tab bar (tabbar.css, which also lifts the job line and the toasts); the tab bar is fixed, so the page leaves room for it */
+@media (max-width: 899.98px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; padding-bottom: var(--tabbar-h, 0px); }
   .col { --pad: 16px; min-height: 0; }
 }
 .top, main { box-sizing: border-box; width: 100%; max-width: calc(1120px + 2 * var(--pad)); padding-inline: var(--pad); }
@@ -38,57 +39,8 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .sheet { padding: 24px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .sheet p { margin: 0; max-width: var(--measure); }
 .story { display: flex; flex-wrap: wrap; gap: 12px; }
-
-/* ---- the ink rail: the box's face, the same in both themes ---- */
-.rail {
-  position: sticky; top: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;
-  height: 100dvh; padding: 0 12px 12px; overflow-x: hidden; overflow-y: auto;
-  background: var(--color-rail); color: var(--color-rail-text);
-}
-:root[data-theme="dark"] .rail { border-right: 1px solid var(--color-crease); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rail { border-right: 1px solid var(--color-crease); } }
-/* the eyes sit in their 64 x 48 box, 16 px from the top; open, the left eye starts on the items' 24 px line
-   (rail padding 12 + the eye 12 in its box); folded, the box is the rail's whole width */
-.rail-eyes { flex: none; margin: 16px 0 0; line-height: 0; }
-.rail[data-folded="true"] .rail-eyes { margin-left: -12px; }
-.rail-group { display: flex; flex-direction: column; gap: 2px; }
-.rail-head { margin: 0 0 4px; padding: 0 12px; font-size: var(--text-xs); color: color-mix(in srgb, var(--color-rail-text) 60%, transparent); }
-.rail-item, .rail-btn {
-  position: relative; isolation: isolate; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
-  min-height: 40px; padding: 6px 12px; border: 1px solid transparent; border-radius: var(--radius-control);
-  color: color-mix(in srgb, var(--color-rail-text) 72%, transparent); font-size: var(--text-sm); font-weight: 500;
-  line-height: 1.3; text-decoration: none; background: transparent; cursor: pointer;
-  transition: background-color 100ms, color 100ms, transform 100ms;
-}
-.rail-item:hover, .rail-btn:hover { background: #262421; color: var(--color-rail-text); }
-.rail-item:active, .rail-btn:active { transform: scale(0.98); }
-.rail[data-folded="true"] .rail-item { justify-content: center; padding-inline: 9px; }
-.rail-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rail-ico { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; }
-/* the current item is a sheet tab: its right edge is square, so it reads as a flap folded into the page */
-.rail-item[aria-current="page"] { color: var(--color-ink); background: transparent; }
-.rail-tab { position: absolute; inset: 0 -12px 0 0; z-index: -1; background: var(--color-sheet); border-radius: var(--radius-control) 0 0 var(--radius-control); }
-.rail-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-vermilion); }
-.rail-dot-corner { position: absolute; top: -3px; right: -4px; }
-.rail-need { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-variant-numeric: tabular-nums; }
-.rail-foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
-.rail[data-folded="true"] .rail-foot { flex-direction: column; }
-.rail-btn { justify-content: center; width: 40px; padding: 0; }
-.rail :focus-visible, .topbar :focus-visible { outline-color: var(--color-rail-text); }
-.swap { position: relative; display: block; width: 20px; height: 20px; }
-.swap svg { position: absolute; inset: 0; transition: opacity var(--duration-icon), filter var(--duration-icon); }
-.swap[data-day="true"] .i-sun, .swap[data-day="false"] .i-moon { opacity: 0; filter: blur(3px); }
-
-/* ---- under 720 px the rail is a top bar ---- */
-.topbar {
-  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; padding-right: 8px;
-  background: var(--color-rail); color: var(--color-rail-text); color-scheme: dark;
-}
-.topbar .rail-eyes { margin: 0; }
-.section-select {
-  flex: 1; min-width: 0; height: 40px; padding: 0 8px; font: inherit; font-weight: 500;
-  color: var(--color-rail-text); background: #262421; border: 1px solid #8c8374; border-radius: var(--radius-control);
-}
+.story-paper { align-items: flex-start; }
+.story-paper > * { flex: 1 1 260px; }
 
 /* ---- header row: the Local badge ---- */
 .local-badge {
@@ -147,7 +99,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .toasts { position: fixed; right: 24px; bottom: calc(24px + var(--job-h)); z-index: 50; width: min(400px, calc(100vw - 32px)); }
 .toast {
   position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 20px;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card);
+  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-drawer);
   box-shadow: var(--shadow-float); transition: opacity var(--duration-icon) ease, transform var(--duration-unfold) var(--ease-fold);
 }
 .toast[data-starting-style], .toast[data-ending-style] { opacity: 0; transform: translateY(8px); }
@@ -162,7 +114,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .dialog {
   position: fixed; left: 50%; top: 50%; z-index: 61; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   padding: 24px; overflow-y: auto; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
-  border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
+  border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
   transition: opacity var(--duration-icon), transform var(--duration-unfold) var(--ease-fold);
 }
 .dialog[data-starting-style], .dialog[data-ending-style] { opacity: 0; transform: translate(-50%, -48%); }
@@ -182,15 +134,8 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 
 /* ---- forced colours: system colours, a visible border for the current item, nothing by background alone ---- */
 @media (forced-colors: active) {
-  :root:root:root { --color-rail: Canvas; --color-rail-text: CanvasText; }
-  .rail { border-right: 1px solid CanvasText; }
-  .topbar { border-bottom: 1px solid CanvasText; }
-  .rail-item[aria-current="page"] { border: 2px solid Highlight; }
-  .rail-tab { display: none; }
-  .rail-item:hover, .rail-btn:hover { background: Canvas; outline: 1px solid Highlight; }
   .btn-primary { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
-  .section-select { background: Canvas; color: CanvasText; border-color: CanvasText; }
-  .rail-dot, .slip { forced-color-adjust: none; background: Highlight; }
+  .slip { forced-color-adjust: none; background: Highlight; }
   .gone::before, .toast-torn, .job-bar::after { forced-color-adjust: none; background: CanvasText; }
   .hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; }
 }
