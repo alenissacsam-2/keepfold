@@ -8,6 +8,7 @@ import { copyText } from '../copy';
 import { show } from '../route';
 import { readerBus } from '../reader/bus';
 import { State } from '../../Board';
+import Mascot, { type MascotState } from '../../Mascot';
 import { regionColor, STATE_SHAPE, STATE_WORD } from './model';
 import { useCtx } from './ctx';
 
@@ -91,7 +92,23 @@ export function DashRow({ id, title, sub, left, right, prompt, brainId, classNam
   );
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => <p className="hempty">{children}</p>;
+// An empty list says what it is for and its next action in one sentence, and the mascot sets the mood: wake for first use, recall for no
+// results, sleep for cleared.
+export const Empty = ({ children, mood = 'wake' }: { children: ReactNode; mood?: MascotState }) => (
+  <p className="hempty hempty-m"><span className="hmood" aria-hidden="true"><Mascot state={mood} size={40} /></span><span>{children}</span></p>
+);
+
+// An item's lifecycle, as glyph and word with one plain sentence, only for an item whose data carries a status (never guessed).
+const LIFE: Record<string, [Parameters<typeof State>[0]['s'], string, string]> = {
+  queued: ['off', 'Queued', 'Waiting its turn.'], searchable: ['warn', 'Searchable now', 'You can find it already; Keepfold is still linking it.'],
+  forming: ['warn', 'Forming', 'Keepfold is joining it to what you know.'], done: ['ok', 'Done', 'Saved and linked.'],
+  delayed: ['warn', 'Delayed', 'It is taking longer than usual.'], failed: ['bad', 'Failed', 'It did not save. Run it again.'],
+};
+export function LifecycleChip({ status }: { status?: string | null }) {
+  const l = status ? LIFE[status] : null;
+  if (!l) return null;
+  return <span className="life"><State s={l[0]} word={l[1]} /><span className="life-s">{l[2]}</span></span>;
+}
 export const Foot = ({ children, className }: { children: ReactNode; className?: string }) => <div className={`hfoot${className ? ' ' + className : ''}`}>{children}</div>;
 
 // The topic: the region's data colour as a dot, then its name; the dot is never alone.

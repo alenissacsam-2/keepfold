@@ -1,0 +1,60 @@
+/* Scroll-driven motion (COMPONENT-PICKS, R4): pure CSS, no script, CSP-safe. Every rule sits behind @supports (animation-timeline: view())
+   and prefers-reduced-motion: no-preference, so without support, or with reduced motion, the page is simply static. Each does a job:
+   orientation (the top bar condenses; the reader shows how far you have read) or continuity (a card enters, never chrome or headings). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* the top bar condenses over the first 80 px of scroll: the lockup steps down and a hairline fades in. The bar keeps its 56 px (a shorter bar would
+       move the page under the reader's scroll position), so nothing reflows. */
+    .dtop-brand { transform-origin: 0 50%; animation: dtop-brand linear both; animation-timeline: scroll(root); animation-range: 0 80px; }
+    @keyframes dtop-brand { to { scale: 0.88; } }
+    .dtop { animation: dtop-line linear both; animation-timeline: scroll(root); animation-range: 0 80px; }
+    @keyframes dtop-line { to { box-shadow: 0 1px 0 var(--color-rail-line); } }
+
+    /* a card enters: an 8 px rise over the first 30 % of its way in; cards only. No fade: a card below the fold would hold partial opacity, and
+       the contrast check (axe) reads a blended colour; the rise alone keeps every text at full contrast */
+    .dash :is(.home, .library) > :is(.board, .lib-table),
+    .dash .tl-week, .dash .home-row > .board {
+      animation: dcard-in linear both; animation-timeline: view(); animation-range: entry 0% 30%;
+    }
+    @keyframes dcard-in { from { translate: 0 8px; } }
+
+    /* the reader's reading-progress hairline: a 2 px ink line pinned to its top edge fills with how far the text has scrolled */
+    .reader::before {
+      content: ""; display: block; position: sticky; top: 0; z-index: 2; height: 2px; margin: -16px -24px -2px; background: var(--color-ink);
+      transform-origin: 0 50%; animation: rd-progress linear both; animation-timeline: scroll(nearest);
+    }
+    @keyframes rd-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (max-width: 1099.98px) { .reader::before { margin-inline: calc(-1 * var(--pad)); } }
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* the signature: the hero mascot shrinks and travels into the top bar's logo slot over the first 160 px, and is gone once it arrives (the live eyes stay) */
+    .dash .hero-m { animation: hero-travel linear both; animation-timeline: scroll(root); animation-range: 0 160px; }
+    @keyframes hero-travel {
+      0% { translate: 0 0; scale: 1; opacity: 1; }
+      92% { opacity: 1; }
+      100% { translate: var(--tx, 0) var(--ty, 0); scale: 0.34; opacity: 0; }
+    }
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* the Timeline's rail fills as the weeks pass: scroll position is time */
+    .dash .tl-weeks::after { animation: tl-rail linear both; animation-timeline: view(); animation-range: entry 30% exit 70%; }
+    @keyframes tl-rail { to { transform: scaleY(1); } }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* the heat grid's columns fade in from the left when the grid first shows (about 300 ms in all); the Timeline panel is hidden until its tab opens */
+  .dash .hg :is(th.hg-d, td.hg-c) { animation: hg-in 120ms var(--ease-fold) both; animation-delay: calc(var(--c, 0) * 5ms); }
+  @keyframes hg-in { from { opacity: 0; } }
+  /* a feed row that arrives live slides in (Magic UI Animated List idea, https://magicui.design/docs/components/animated-list; ours is a keyframe on the new row only) */
+  .dash .hrow-new { overflow: hidden; animation: dlist-in 280ms var(--ease-fold) both; }
+  @keyframes dlist-in { from { opacity: 0; translate: 0 -8px; max-height: 0; } to { max-height: 240px; } }
+  /* a number that changed rolls in once (Num.tsx) */
+  .dash .num-rolled { display: inline-block; animation: num-roll 240ms var(--ease-fold) both; }
+  @keyframes num-roll { from { opacity: 0; translate: 0 40%; } }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Board } from '../../Board';
 import { useChartTip } from '../chartTip';
 import { KIND_WORD } from '../home/Boards';
@@ -19,6 +19,12 @@ const SRC: [string, (p: Page) => boolean][] = [
   ['YouTube', (p) => p.source === 'YouTube' || p.source === 'NotebookLM'], ['notes', (p) => p.kind === 'note'], ['journal', (p) => p.kind === 'journal'],
 ];
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+// the weekly view: five Monday-to-Sunday cards on one fixed scale (one line is LINES-capped pages for every week, so weeks compare at a glance)
+const WEEKS = 5, LINES = 12, WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (day: string, n: number) => ymd(new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5));
+const monday = (day: string) => addDays(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
+const span = (a: string, b: string) => (a.slice(5, 7) === b.slice(5, 7) ? `${+a.slice(8, 10)} to ${dayWord(b).slice(0, -5)}` : `${dayWord(a).slice(0, -5)} to ${dayWord(b).slice(0, -5)}`);
 
 function Dot({ n }: { n: number }) {
   return <span className={`dot dot-${bin(n)}`} aria-hidden="true" />;
@@ -81,6 +87,13 @@ function Body() {
   };
 
   const shown = picked && byDay.get(picked.day);
+  const start = monday(last);
+  const weeks = Array.from({ length: WEEKS }, (_, i) => {
+    const from = addDays(start, -7 * i);
+    return { from, days: Array.from({ length: 7 }, (_, d) => { const day = addDays(from, d); return { day, n: byDay.get(day)?.length ?? 0 }; }) };
+  });
+  const top = Math.max(1, ...weeks.flatMap((w) => w.days.map((d) => d.n)));
+  const per = Math.ceil(top / LINES); // pages per line, the same for every week
   const groups = new Map<string, Page[]>();
   for (const p of shown ?? []) {
     const k = String(p.source || KIND_WORD[p.kind] || p.kind);
@@ -91,13 +104,46 @@ function Body() {
   return (
     <>
       <p className="muted tl-lead">{`Pages by the day they were written, newest month first${months.length === 48 ? ' (the last 48 months)' : ''}. Every month uses the same scale.`}</p>
+      <section className="tl-weeks" id="b-weeks" aria-labelledby="b-weeks-h">
+        <h2 className="tl-wh" id="b-weeks-h">Last five weeks</h2>
+        <p className="muted tl-wkey tabular">{per > 1 ? `One line is ${plural(per, 'page')}, the same in every week.` : 'One line is one page, the same in every week.'}</p>
+        {weeks.map((w, wi) => {
+          const total = w.days.reduce((a, d) => a + d.n, 0);
+          const mk = w.from.slice(0, 7), month = wi === 0 || weeks[wi - 1].from.slice(0, 7) !== mk;
+          return (
+            <Fragment key={w.from}>
+              {month && <h3 className="tl-month">{`${MON[+mk.slice(5, 7) - 1]} ${mk.slice(0, 4)}`}</h3>}
+            <section className="board tl-week" aria-label={span(w.from, addDays(w.from, 6))}>
+              <div className="tl-wgrid" role="group" aria-label="Pages per day">
+                {w.days.map((d, i) => {
+                  const lines = Math.ceil(d.n / per), future = d.day > c.today;
+                  const inner = (
+                    <>
+                      <span className="tl-wstack" aria-hidden="true">{d.n ? Array.from({ length: lines }, (_, k) => <i key={k} />) : future ? null : <b />}</span>
+                      <span className="tl-wd">{WD[i]}</span>{' '}
+                      <span className="tl-wn tabular">{+d.day.slice(8, 10)}</span>
+                    </>
+                  );
+                  return d.n ? (
+                    <button key={d.day} type="button" className="tl-wcell" data-wday={d.day} data-today={d.day === c.today ? '' : undefined} aria-label={`${WD[i]} ${+d.day.slice(8, 10)}, ${label(d.day, d.n)}`} onClick={() => pick(d.day)}>{inner}</button>
+                  ) : (
+                    <span key={d.day} className="tl-wcell" data-today={d.day === c.today ? '' : undefined} role="img" aria-label={`${WD[i]} ${+d.day.slice(8, 10)}, ${label(d.day, 0)}`}>{inner}</span>
+                  );
+                })}
+              </div>
+              <div className="tl-wfoot"><span className="tabular">{span(w.from, addDays(w.from, 6))}</span><span className="tabular">{plural(total, 'page')}</span></div>
+            </section>
+            </Fragment>
+          );
+        })}
+      </section>
       <Board id="b-activity" title="Activity" note={`${plural(byDay.size, 'day')} with dated pages`}>
         <div className="hg-wrap">
           <table className="hg" role="grid" aria-label="Pages per day, one row per month" ref={grid}>
             <thead>
               <tr>
                 <th scope="col"><span className="visually-hidden">Month</span></th>
-                {DAYS.map((d) => <th key={d} scope="col" className="hg-d tabular">{d}</th>)}
+                {DAYS.map((d) => <th key={d} scope="col" className="hg-d tabular" style={{ '--c': d } as CSSProperties}>{d}</th>)}
                 <th scope="col" className="hg-total">Total</th>
               </tr>
             </thead>
@@ -110,7 +156,7 @@ function Body() {
                   total += n;
                   return (
                     <td
-                      key={d} role="gridcell" className="hg-c" data-day={day} tabIndex={day === stop ? 0 : -1} aria-label={text}
+                      key={d} role="gridcell" className="hg-c" style={{ '--c': d } as CSSProperties} data-day={day} tabIndex={day === stop ? 0 : -1} aria-label={text}
                       aria-selected={picked?.day === day ? true : undefined}
                       onFocus={(e) => { setActive(day); tip.show(e.currentTarget, text); }} onBlur={tip.hide}
                       onPointerEnter={(e) => tip.show(e.currentTarget, text)} onPointerLeave={tip.hide}

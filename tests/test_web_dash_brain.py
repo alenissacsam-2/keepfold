@@ -115,7 +115,7 @@ def A(js: str) -> str:
 TIME = "const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const until = async (f, n = 200) => { for (let i = 0; i < n && !f(); i++) await sleep(50); };"
 NAMES = "[...document.querySelectorAll('#brain-tools button')].map((b) => b.textContent.trim())"
 # the animation frames the browser has run since a change has settled (a transition or animation still running is one)
-ANIMS = "document.getAnimations().length"
+ANIMS = "document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline).length"
 LIVE_TXT = "document.getElementById('brain-live').textContent"
 
 

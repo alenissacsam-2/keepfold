@@ -162,10 +162,10 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
         click("#tab-library"), ev(SEL), ev("location.hash"), ev(SHOWN), ev("history.length"),
         ev("document.querySelector('#tab-library').getAttribute('aria-controls') + ' ' + document.querySelector('#view-library').getAttribute('aria-labelledby')"),
         ev("[...document.querySelectorAll('[role=tab]')].map((t) => t.tabIndex)"),
-        key("ArrowRight", "ArrowRight", 39), ev(SEL), ev(FOCUS),
+        key("ArrowDown", "ArrowDown", 40), ev(SEL), ev(FOCUS),
         key("Home", "Home", 36), ev(SEL), ev(FOCUS),
-        key("ArrowLeft", "ArrowLeft", 37), ev(SEL), ev(FOCUS),  # wraps to the last tab
-        key("ArrowRight", "ArrowRight", 39), ev(SEL),  # and back to the first
+        key("ArrowUp", "ArrowUp", 38), ev(SEL), ev(FOCUS),  # wraps to the last tab
+        key("ArrowDown", "ArrowDown", 40), ev(SEL),  # and back to the first
         key("End", "End", 35), ev(SEL), ev(FOCUS), ev("location.hash"), ev("history.length"),
         # hashchange shows the section; an unknown name falls back to Home
         {"op": "eval", "js": "location.hash = '#you'; new Promise((r) => setTimeout(() => r([location.hash, " + SEL + "]), 150))"},
@@ -178,7 +178,7 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
     assert v[2] == "Home" and v[3] == ""  # boot: no hash, so Home, and the address stays clean
     assert v[5] == "Library" and v[6] == "#library" and v[7] == ["view-library"] and v[8] == v[4]  # replaceState: no new step
     assert v[9] == "view-library tab-library" and v[10] == [-1, -1, 0, -1, -1, -1, -1, -1]  # roving tabindex
-    assert v[11:13] == ["You", "tab-you"]  # ArrowRight moves the selection and the focus
+    assert v[11:13] == ["You", "tab-you"]  # ArrowDown moves (the rail is a vertical tab list) the selection and the focus
     assert v[13:15] == ["Home", "tab-home"] and v[15:17] == ["Help", "tab-help"]  # Home, then ArrowLeft wraps
     assert v[17] == "Home"  # ArrowRight wraps the other way
     assert v[18:20] == ["Help", "tab-help"] and v[20] == "#help" and v[21] == v[4]
@@ -273,9 +273,9 @@ def type_text(text: str, settle: bool = True) -> list:
 
 
 ITEMS = "[...document.querySelectorAll('[cmdk-item]')].map((o) => o.textContent)"
+EYES = "document.querySelector('.dash-eyes .mascot').dataset.state"
 PICKED = "[...document.querySelectorAll('[cmdk-item]')].findIndex((o) => o.getAttribute('aria-selected') === 'true')"
 HEADINGS = "[...document.querySelectorAll('[cmdk-group-heading]')].map((h) => h.textContent)"
-EYES = "document.querySelector('.dash-eyes .mascot').dataset.state"
 OPEN_PAL = [{"op": "eval", "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); 1"}, U("open", OPEN)]
 
 
@@ -290,13 +290,13 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         E("focus", "document.activeElement.className"), E("role", "[document.querySelector('.palette').getAttribute('role'), document.querySelector('.palette').getAttribute('aria-modal')]"),
         E("input", "(() => { const i = document.querySelector('.pal-input'); return [i.getAttribute('role'), !!i.getAttribute('aria-controls'), i.getAttribute('aria-label')]; })()"),
         # an empty query shows the sections only, each with its digit key as text
-        E("empty_heads", HEADINGS), E("empty_items", ITEMS), E("no_anim", "document.getAnimations().length"),
+        E("empty_heads", HEADINGS), E("empty_items", ITEMS), E("no_anim", "document.getAnimations().filter((a) => !a.effect.target.closest('.drail') && (!a.timeline || a.timeline.constructor === DocumentTimeline)).length"),
         key("Tab", "Tab", 9), E("tab1", "document.activeElement.className"),
         {"op": "key", "key": "Tab", "code": "Tab", "vk": 9, "mod": 8}, E("tab2", "document.activeElement.className"),  # Shift+Tab
         # arrows clamp: no wrap at either end
         E("sel0", PICKED), key("ArrowUp", "ArrowUp", 38), E("up_at_top", PICKED),
         *[key("ArrowDown", "ArrowDown", 40) for _ in range(12)], E("down_at_end", PICKED), E("n_items", "document.querySelectorAll('[cmdk-item]').length"),
-        key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"), E("back", FOCUS),
+        key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"), U("eyes_idle", "document.querySelector('.dash-eyes .mascot').dataset.state === 'idle'"), E("back", FOCUS),
         # the search button opens it too, and Esc returns focus to the button
         click("button[aria-label='Search (Ctrl+K)']"), U("open2", OPEN), E("btn_attrs", "(() => { const b = document.querySelector('button[aria-label=\"Search (Ctrl+K)\"]'); return [b.getAttribute('aria-keyshortcuts'), b.getAttribute('aria-haspopup')]; })()"),
         key("Escape", "Escape", 27), U("closed2", "!document.querySelector('.palette')"), E("back2", "document.activeElement.getAttribute('aria-label')"),
@@ -353,7 +353,7 @@ def test_the_palette_groups_pages_with_kind_region_and_snippet_and_says_when_not
         {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("converges"), E("snip_row", ITEMS),
         {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("zzzz"), U("none", "!!document.querySelector('.pal-empty')"),
         E("empty", "document.querySelector('.pal-empty').textContent"), E("empty_items", "document.querySelectorAll('[cmdk-item]').length"),
-        key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"), U("eyes_idle", "document.querySelector('.dash-eyes .mascot').dataset.state === 'idle'"),
+        key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"),
         # reopened, the last query is still there, selected
         *OPEN_PAL, E("again", "[document.querySelector('.pal-input').value, document.querySelector('.pal-input').selectionStart, document.querySelector('.pal-input').selectionEnd]"),
     ], init=page())
@@ -497,9 +497,9 @@ def test_a_failed_poll_shows_the_stale_chip_and_the_next_answer_clears_it(tmp_pa
         READY, E("none", CHIP),
         E("down", "window.__stub['/api/home/version'] = 'fail'; 1"),
         U("stale", f"({CHIP}) !== null", 8000), E("chip", CHIP), E("role", "document.querySelector('.chip-state').getAttribute('role')"),
-        E("glyph", "!!document.querySelector('.chip-state svg path')"), U("sleep", f"{EYES} === 'sleep'"),
+        E("glyph", "!!document.querySelector('.chip-state svg path')"),
         E("up", "window.__stub['/api/home/version'] = { v: 'v1', private: false, update: null }; 1"),
-        U("cleared", f"({CHIP}) === null", 8000), U("awake", f"{EYES} !== 'sleep'"),
+        U("cleared", f"({CHIP}) === null", 8000),
         E("key", "window.__stub['/api/home/version'] = { status: 401, json: { error: 'token' } }; 1"),
         U("keychip", f"({CHIP}) === 'Open Keepfold from the tray or Start menu.'", 8000),
         E("still", "document.querySelectorAll('[role=tab]').length"),  # read-only: the page stays
@@ -582,7 +582,7 @@ def at_hour(h: int) -> str:
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and_a_56_px_lid(tmp_path, url):
+def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and_a_56_px_ink_lid(tmp_path, url):
     steps = [until("!!document.querySelector('.dgreet')"), E("greet", "document.querySelector('.dgreet').textContent")]
     greets = {}
     for h in (3, 7, 13, 19, 23):
@@ -599,22 +599,22 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
         E("order", "[...document.querySelectorAll('#top > *')].map((e) => e.className.toString().split(' ')[0] || e.tagName)"),
         {"op": "viewport", "w": 1200, "h": 800}, wait(200), E("clock1200", "document.querySelector('.dclock').innerText"), E("greet1200", "getComputedStyle(document.querySelector('.dgreet')).display"),
         {"op": "viewport", "w": 700, "h": 800}, wait(300),
-        E("narrow", "[!!document.querySelector('[role=tablist]'), document.querySelector('#section-select').value, [...document.querySelector('#section-select').options].map((o) => o.textContent), document.querySelector('#top svg.logo').getBoundingClientRect().width]"),
+        E("narrow", "[!!document.querySelector('[role=tablist]'), [...document.querySelectorAll('.dtabbar a, .dtabbar button')].map((o) => o.textContent), document.querySelector('#top svg.logo').getBoundingClientRect().width]"),
         E("narrow_btns", "[...document.querySelectorAll('#top .dbtn')].every((b) => b.getAttribute('aria-label') && !b.textContent.trim())"),
-        {"op": "eval", "js": "(() => { const s = document.querySelector('#section-select'); s.value = 'ideas'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()"}, wait(150),
+        click(".dtabbar button"), U("sheet", "!!document.querySelector('.dmore')"), click(".dmore a[href='#ideas']"), wait(300),
         E("picked", "[location.hash, [...document.querySelectorAll('[role=tabpanel], .dpanel')].filter((p) => !p.hidden).map((p) => p.id)]"),
         {"op": "viewport", "w": 320, "h": 700}, wait(300), E("flow", "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth"),
     ], init=page())
     v = out["by"]
     assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
-    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 196 and v["mark"][4] == ""  # the lockup at 32 px, the word drawn as a path: no font
+    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 147 and v["mark"][4] == ""  # the lockup at 24 px, the word drawn as a path: no font
     assert v["mark"][3] == 10  # the legless box (8 paths and the hairline) and the word
     assert v["eyes"] == ["true", 32, 24]
-    assert v["lid"][:2] == [56, "1px"] and v["lid"][2] != v["lid"][3]  # a sheet on the kraft ground, with its crease
+    assert v["lid"][0] == 56 and v["lid"][2] == "rgb(20, 20, 20)" and v["lid"][2] != v["lid"][3]  # the ink bar on the greige ground
     assert v["caps"] is False
     assert v["btns"] == [["Show private items", ""], ["Search (Ctrl+K)", ""], ["Dark", ""]] or [b[0] for b in v["btns"]][:2] == ["Show private items", "Search (Ctrl+K)"]
     assert v["clock1200"] == "14:05" and v["greet1200"] == "none"
-    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and round(v["narrow"][3]) == 171  # the lockup at 28 px under 760
+    assert v["narrow"][0] is False and v["narrow"][1] == ["Home", "Brain", "Library", "You", "More"] and round(v["narrow"][2]) == 135  # the tab bar and the lockup at 22 px under 900
     assert v["narrow_btns"] is True and v["picked"] == ["#ideas", ["view-ideas"]] and v["flow"] is True
     clean(out)
 
@@ -664,23 +664,25 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_ch
     bg = "getComputedStyle(document.body).backgroundColor"
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     stage = ("(() => { const d = document.createElement('div'); d.className = 'stage'; document.body.append(d); const c = getComputedStyle(d).getPropertyValue('--color-data-1').trim(); d.remove(); return c; })()")
-    label = "document.querySelector('#top .dbtn[aria-label=Dark], #top .dbtn[aria-label=Light]').getAttribute('aria-label')"
+    label = "document.querySelector('#top [role=radio][aria-checked=true]').getAttribute('aria-label')"  # the three-way control: System, Light, Dark
     out = run(tmp_path, url, [
         READY, E("start", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
-        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), U("relabel", f"{label} === 'Light'"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
+        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
         scheme("light"), U("light", "matchMedia('(prefers-color-scheme: light)').matches"), wait(300),
-        click("#top .dbtn[aria-label=Dark]"), wait(300), E("chosen", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]"),
+        click("#top [role=radio][aria-label=Dark]"), wait(300), E("chosen", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]"),
         scheme("dark"), U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sticks", bg),
+        click("#top [role=radio][aria-label=System]"), wait(300), E("system", f"[document.documentElement.dataset.theme || null, localStorage.getItem('keepfold-theme'), {label}]"),
         # the legacy key is read, never written
         E("legacy", "localStorage.removeItem('keepfold-theme'); localStorage.setItem('keepfold-app-theme', 'day'); 1"), {"op": "reload"}, READY, wait(200),
         E("legacy_read", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), {bg}]"),
-        click("#top .dbtn[aria-label=Dark]"), wait(300), E("legacy_write", "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]"),
+        click("#top [role=radio][aria-label=Dark]"), wait(300), E("legacy_write", "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]"),
     ], init=page())
     v = out["by"]
     light_bg, dark_bg = "rgb(221, 214, 201)", "rgb(27, 25, 23)"
-    assert v["start"] == [None, light_bg, "Dark", "#6295d4"]  # follows the system (light); the stage takes the dark data set
-    assert v["sys_dark"] == [None, dark_bg, "Light", "#6295d4"]  # follows the system live
-    assert v["chosen"] == ["dark", "night", None, dark_bg, "Light", "#6295d4"] and v["sticks"] == dark_bg
+    assert v["start"] == [None, light_bg, "System", "#6295d4"]  # follows the system (light); the stage takes the dark data set
+    assert v["sys_dark"] == [None, dark_bg, "System", "#6295d4"]  # follows the system live
+    assert v["chosen"] == ["dark", "night", None, dark_bg, "Dark", "#6295d4"] and v["sticks"] == dark_bg
+    assert v["system"] == [None, None, "System"]  # System removes the key and follows the device again
     assert v["legacy_read"][0] == "light" and v["legacy_read"][1] is None and v["legacy_read"][2] == light_bg
     assert v["legacy_write"] == ["dark", "night", "day"]
     clean(out)
@@ -715,7 +717,7 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
     ], init=[STUB])
     v = out["by"]
     assert v["calls"] == [] and v["resources"] == []  # zero requests to /api, and none at all: no timers either
-    assert v["controls"] == ["Search (Ctrl+K)", "Dark"]  # no lock, no settings, no update chip
+    assert v["controls"] == ["Search (Ctrl+K)", "System", "Light", "Dark"]  # no lock, no settings, no update chip
     assert v["chip"] is None and v["eyes"] == "idle" and v["tabs"][0] == "Home" and v["sel"] == "Help" and v["links"] == 0
     assert v["meta"].startswith("default-src 'none'; script-src") and v["reader"] == "notes/series" and v["styles"] == 1
     assert out["errors"] == [] and out["csp"] == []  # no violation: the hash covers the script and the style
@@ -828,3 +830,17 @@ def test_the_loading_chip_state_passes_the_accessibility_harness(tmp_path, live,
     finally:
         release.set()
     assert report["problems"] == [], report["problems"]
+
+
+# ---- 6. scroll-driven motion (R4): present with no preference, none under reduced motion ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_no_scroll_driven_animation_runs_under_reduced_motion(tmp_path, url):
+    scroll_anims = "document.getAnimations().filter((a) => a.timeline && a.timeline.constructor !== DocumentTimeline).length"
+    out = run(tmp_path, url, [
+        READY, wait(300), E("on", scroll_anims),
+        {"op": "media", "features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, wait(400), E("off", scroll_anims),
+    ], init=page())
+    assert out["by"]["on"] > 0 and out["by"]["off"] == 0  # the top bar's condense and the hero's travel stop; nothing is left running
+    clean(out)

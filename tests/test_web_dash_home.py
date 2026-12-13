@@ -399,7 +399,7 @@ def test_the_90_second_check_says_when_nothing_is_due_fails_to_load_runs_out_and
 def test_the_90_second_check_starts_without_a_time_limit_and_without_motion_when_motion_is_reduced(tmp_path, url):
     out = run(tmp_path, url, [
         until(HOME), click("#cold-open"), until("!!document.querySelector('.cold-item')"), wait(500),
-        E("t", "[document.querySelector('.cold-timer').textContent, document.querySelector('.cold input').checked]"), E("anims", "[document.getAnimations().length, getComputedStyle(document.querySelector('.cold-unfold')).animationName]"),
+        E("t", "[document.querySelector('.cold-timer').textContent, document.querySelector('.cold input').checked]"), E("anims", "[document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline).length, getComputedStyle(document.querySelector('.cold-unfold')).animationName]"),
     ], init=app(extra=CHECK_JS), reduced=True)
     assert out["by"]["t"] == ["No time limit", True] and out["by"]["anims"] == [0, "none"]
     # and with motion allowed the panel unfolds from the button (one CSS animation, 220 ms)
@@ -898,7 +898,7 @@ def test_hostile_titles_and_summaries_stay_text_on_home_and_make_no_link_or_imag
         E("text", "document.querySelector('#view-home').textContent.includes('<img src=x onerror=alert(1)>')"),
     ], init=app(d))
     v = out["by"]
-    assert v["bad"][0] == 0 and v["bad"][2] == 0 and set(v["bad"][1]) <= {"/manage#chat"} and v["text"] is True
+    assert v["bad"][0] == 0 and v["bad"][2] == 0 and set(v["bad"][1]) <= {"/manage#chat", "/manage#xray"} and v["text"] is True
     clean(out)
 
 

@@ -274,7 +274,7 @@ def test_both_empty_states_in_todays_words(tmp_path, url):
     out = run(tmp_path, url, [
         *LIBTAB, E("hit", A("setv('#lq', 'no page has this'); await sleep(350); return [document.querySelector('.lib-empty').textContent, document.querySelector('#lcount').textContent, !!document.querySelector('#ltable'), !!document.querySelector('#lmore')]; ")),
     ], init=app())
-    assert out["by"]["hit"] == ["No pages match. Clear the search, preset, topic or tag to see more.", "0 of 10 pages", False, False]
+    assert out["by"]["hit"] == ["No pages match. Clear the search, preset, topic or tag to see more.Clear all filters", "0 of 10 pages", False, False]
     clean(out)
     out = run(tmp_path, url, [*LIBTAB, E("none", "[document.querySelector('.lib-empty').textContent, document.querySelector('#lcount').textContent, document.querySelector('#llobe').disabled]")], init=app(lib_home([], clusters=[])))
     assert out["by"]["none"] == ["No pages yet. Import your chats or notes, or save something from a Claude chat.", "0 of 0 pages", True]
@@ -330,7 +330,7 @@ def test_the_reader_opens_from_the_palette_next_up_the_feed_and_a_library_row_an
         ESC, U("l_closed", "!" + RDR), E("l_back", "document.activeElement.classList.contains('linkbtn') && !!document.activeElement.closest('#ltable')"),
         # the opener is gone: focus goes to the h1 of the tab (a title in a table that left the page)
         click("#ltable tbody tr:nth-child(1) .linkbtn"), U("g_open", RDR), tab("home"), E("g_still", RDR), ESC, U("g_closed", "!" + RDR), U("g_h1", "document.activeElement.tagName === 'H1' && document.activeElement.closest('#view-home') !== null"),
-        E("anims", "document.getAnimations().length"),
+        E("anims", "document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline).length"),  # scroll-driven CSS (a card rise, a progress hairline) is not motion on its own
     ], init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP])
     v = out["by"]
     assert v["none"] == [False, None]

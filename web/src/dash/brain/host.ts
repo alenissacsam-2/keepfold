@@ -21,7 +21,7 @@ export const engine = (): any => (window as any).KeepfoldBrain;
 // What the engine draws with (S-8): the stage, the eye on it and the states by lightness. The topics'
 // own colours come from the blob (D2e), each on one of the eight data slots.
 export const COLORS = {
-  stage: '#1c1a18', node: '#f6f2ea', label: '#f6f2ea', grow: '#e2492b', grey: '#5e584e',
+  stage: '#1b1917', node: '#f6f2ea', label: '#f6f2ea', grow: '#e2492b', grey: '#5e584e',
   state: { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676' },
 };
 
