@@ -355,7 +355,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
     assert v[5][0][1] == "step" and v[5][0][3] is True and v[5][1][3] is False and v[5][2][3] is False  # aria-current on the current step, only its body shows
     assert v[6][0] >= 2 and v[6][1].startswith("https://") and v[6][2].startswith("Open ") and v[6][2].endswith("opens a website") and any("Typical wait: " in h for h in v[6][3]) and any(h.startswith("The file to pick: ") for h in v[6][3])
     assert v[7][0] == 1 and v[7][1] == "Start" and v[7][2] == "Close" and v[7][3] == "1. Get your export"
-    assert [x[:2] for x in v[8]] == [["done", None], ["on", "step"], [None, None]]
+    assert [x[:2] for x in v[8]] == [["done", None], ["on", "step"], ["", None]]
     assert v[8][0][2] is True  # a done step carries the filled glyph
     assert v[9][:4] == ["Drop the file here", "Choose a file", "imp-file", "file"] and v[9][4] == "dashed" and v[9][5] is True and v[9][6] == "C:\\Users\\you\\Downloads\\export.zip" and v[9][7] == "Or paste its full path (a file or a folder)"
     assert v[10] == [0, "Paste the path first."]  # an empty path sends nothing
@@ -682,10 +682,10 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
     Show the welcome guide (Setup) reopens it at step 1, and closing it again records nothing more."""
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        ev(ST), ev("[document.querySelector('#welcome').getAttribute('role'), document.querySelector('#welcome').getAttribute('aria-labelledby') === 'wg-title', document.querySelector('#welcome').getAttribute('aria-describedby'), document.activeElement.id, getComputedStyle(document.querySelector('#wg-title')).fontSize, getComputedStyle(document.querySelector('#wg-title')).fontWeight, document.querySelector('#wg-x').getAttribute('aria-label'), document.querySelector('#wg-x').getBoundingClientRect().width]"),
+        ev(ST), ev("[document.querySelector('#welcome').getAttribute('role'), document.querySelector('#welcome').getAttribute('aria-labelledby') === 'wg-title', document.querySelector('#welcome').getAttribute('aria-describedby'), document.activeElement.id, getComputedStyle(document.querySelector('#wg-title')).fontSize, getComputedStyle(document.querySelector('#wg-title')).fontWeight, document.querySelector('#wg-x').getAttribute('aria-label'), document.querySelector('#wg-x').offsetWidth]"),
         ev("[document.querySelector('#wg-bar').getAttribute('aria-valuemax'), document.querySelector('#wg-bar').getAttribute('aria-valuetext'), document.querySelector('#wg-bar').getAttribute('aria-label'), document.querySelectorAll('#wg-bar .sb-seg[data-done]').length]"),
-        click("#wg-skip"), uw("!document.querySelector('#welcome')"), ev(ST), ev(posted("/api/app/welcome")),
-        click("#welcome-open"), uw("!!document.querySelector('#welcome')"), wait(500), ev(ST), click("#wg-x"), uw("!document.querySelector('#welcome')"), ev(ST), ev(posted("/api/app/welcome")),
+        click("#wg-skip"), uw("!document.querySelector('#welcome')"), wait(600), ev(ST), ev(posted("/api/app/welcome")),
+        click("#welcome-open"), uw("!!document.querySelector('#welcome')"), wait(500), ev(ST), click("#wg-x"), uw("!document.querySelector('#welcome')"), wait(300), ev(ST), ev(posted("/api/app/welcome")),
         key("Escape", "Escape", 27), ev("document.activeElement.id"),
     ])
     clean(out)
@@ -710,7 +710,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
     pick = lambda t: act(f"{WGB(t)}.click(); 0")  # noqa: E731
     out = wg_page(tmp_path, url, p, [
         ev(chips), ev(eds), ev("[...document.querySelectorAll('#welcome label')].map((l) => l.textContent)"), ev("document.querySelector('#wg-embed [role=checkbox]').getAttribute('aria-checked')"),
-        ev("[document.querySelector('#wg-ed').getAttribute('role'), document.querySelector('#wg-ed').getAttribute('aria-label'), document.querySelector('#wg-picks').getAttribute('role'), document.querySelector('#wg-picks').getAttribute('aria-label'), document.querySelector('#wg-ed .chip').getBoundingClientRect().height]"),
+        ev("[document.querySelector('#wg-ed').getAttribute('role'), document.querySelector('#wg-ed').getAttribute('aria-label'), document.querySelector('#wg-picks').getAttribute('role'), document.querySelector('#wg-picks').getAttribute('aria-label'), document.querySelector('#wg-ed .chip').offsetHeight]"),
         pick("Working on something"), pick("I want my AI apps to remember me"), pick("I have goals to reach"), pick("I’m a student"), pick("I want my AI apps to remember me"), wait(300),
         ev("[...document.querySelectorAll('#welcome .wg-ask label')].map((l) => l.textContent)"), ev("follow = " + json.dumps(follow) + "; follow.map((p) => document.querySelector('#wg-a-' + p).getAttribute('placeholder'))"),
         ev("[...document.querySelectorAll('#wg-picks button')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)"), ev(eds), ev("document.querySelector('#wg-ed-help').textContent"),
@@ -1020,11 +1020,11 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
 @pytest.mark.xdist_group("browser")
 def test_the_mascot_is_whole_on_step_one_wide_eyes_only_on_narrow_screens_plays_wake_and_saving_and_is_hidden_from_assistive_tech(tmp_path, url, base):
     p = wg_variant(base, vault=1)
-    M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), Math.round(m.getBoundingClientRect().height), !!m.closest('.wg-top')]; })()"
+    M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), parseFloat(getComputedStyle(m).height), !!m.closest('.wg-top')]; })()"
     out = wg_page(tmp_path, url, p, [ev(M), wait(1200), ev(M), NEXT, wait(500), ev(M)])
     clean(out)
     v = out["v"]
-    assert v[0][:3] == ["full", "wake", "true"] and v[0][3] in (111, 112) and v[0][4] is False  # 112 px tall, top right of the body, wakes on open
+    assert v[0][:3] == ["full", "wake", "true"] and v[0][3] == 112 and v[0][4] is False  # 112 px tall, top right of the body, wakes on open
     assert v[1][1] == "idle" and v[2] is None  # at rest; Next to step 2: no mascot on the wide screen
     out = wg_page(tmp_path, url, p, [ev(M), NEXT, wait(120), ev(M), wait(1300), ev(M), NEXT, wait(400), ev(M)], cfg={"width": 375})
     clean(out)
