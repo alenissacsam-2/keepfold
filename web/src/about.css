@@ -1,0 +1,23 @@
+/* About you and Business (screens/about.tsx, screens/business.tsx, R9 and R10): the help lines, the goal field and the join fields.
+   Static CSS over the tokens in theme.css; boards and settings rows are shell.css's. Under reduced motion theme.css turns every
+   transition off, and the one animation here drops itself. */
+.abt-help { margin: 0; padding: 12px 24px 0; max-width: 60ch; font-size: var(--text-sm); color: var(--color-ink-soft); }
+.abt-chips { padding: 12px 24px 0; }
+.abt-foot { padding: 12px 24px 16px; }
+.abt-save { transition: background-color 160ms, color 160ms, border-color 160ms, transform 100ms; }
+.abt-goal { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.abt-in { width: 60ch; }
+.abt-pb b { font-weight: 600; }
+.biz-fields { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 16px; animation: biz-unfold 220ms var(--ease-fold); }
+.biz-fields label { display: block; margin-bottom: 4px; font-weight: 500; }
+.biz-fields .field-in { width: 100%; max-width: 60ch; }
+.biz-fields .biz-fp { font-family: var(--font-code); }
+@keyframes biz-unfold { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .biz-fields { animation: none; } }
+/* the rail's Business item: grows and fades in or out over 160 ms; Rail.tsx skips the out state under reduced motion */
+.rail-biz { display: grid; grid-template-rows: 1fr; animation: biz-in 160ms var(--ease-fold); }
+.rail-biz > * { min-height: 0; }
+.rail-biz[data-out] { grid-template-rows: 0fr; opacity: 0; animation: biz-out 160ms var(--ease-fold); }
+@keyframes biz-in { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes biz-out { from { grid-template-rows: 1fr; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rail-biz, .rail-biz[data-out] { animation: none; } }

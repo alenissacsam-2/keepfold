@@ -1,6 +1,6 @@
 import { m } from 'motion/react';
 import { Moon, PanelLeftClose, PanelLeftOpen, Power, Sun } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Mascot from './Mascot';
 import Tip from './Tip';
 import { quit } from './actions';
@@ -60,8 +60,7 @@ function Tab() {
 
 function Item({ id, folded }: { id: NavId; folded: boolean }) {
   const cur = useStore(route).current;
-  const { edition, review } = useStore(app);
-  if (id === 'business' && edition !== 'business') return null;
+  const { review } = useStore(app);
   const meta = id === 'home' ? HOME : META[id];
   const Icon = meta.icon;
   const current = id === cur;
@@ -93,6 +92,25 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
     </a>
   );
   return folded ? <Tip label={needs ? needsName(review) : meta.title}>{link}</Tip> : link;
+}
+
+// Business shows only for the business edition: it fades and grows in and out over 160 ms (S-5 R9); under reduced motion it just appears
+function BusinessSlot({ folded }: { folded: boolean }) {
+  const on = useStore(app).edition === 'business';
+  const still = useReduced();
+  const [out, setOut] = useState(false); // fading out: kept mounted for the 160 ms
+  const was = useRef(on);
+  useEffect(() => {
+    const left = was.current && !on;
+    was.current = on;
+    if (!left || still) return undefined;
+    setOut(true);
+    const t = window.setTimeout(() => setOut(false), 160);
+    return () => window.clearTimeout(t);
+  }, [on, still]);
+  // no AnimatePresence: the CSP forbids the style element it makes
+  if (!on && !(out && !still)) return null;
+  return <div className="rail-biz" data-out={on ? undefined : ''}><Item id="business" folded={folded} /></div>;
 }
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
@@ -138,7 +156,7 @@ export default function Rail({ open, toggle }: { open: boolean; toggle: () => vo
       {GROUPS.map((g) => (
         <div key={g.id} role="group" aria-labelledby={`rail-${g.id}`} className="rail-group">
           <p id={`rail-${g.id}`} className={folded ? 'visually-hidden' : 'rail-head'}>{g.title}</p>
-          {g.items.map((id) => <Item key={id} id={id} folded={folded} />)}
+          {g.items.map((id) => (id === 'business' ? <BusinessSlot key={id} folded={folded} /> : <Item key={id} id={id} folded={folded} />))}
         </div>
       ))}
       <div className="rail-foot">
