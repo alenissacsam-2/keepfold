@@ -3,6 +3,7 @@ import { ChevronRight, TerminalSquare } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import Button from './Button';
+import IndexCard from './IndexCard';
 import Mascot from './Mascot';
 import { post } from './actions';
 import { savePulse, toast } from './feedback';
@@ -192,14 +193,21 @@ export function ReviewCard({ c }: { c: CardSpec }) {
   const label = c.label ?? c.title;
   const acts: Act[] = c.skip ? [...c.acts, { text: 'Skip', aria: `Skip: ${label}`, key: 's', run: (el) => skip(el, c.skip as string) }] : c.acts;
   return (
-    <div ref={ref} className="rcard" role="group" aria-label={label} tabIndex={-1} data-key={c.id}>
-      {(c.kind || c.where || c.guess) && (
+    <IndexCard
+      ref={ref}
+      className="rcard"
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      data-key={c.id}
+      head={(c.kind || c.where || c.guess) ? (
         <div className="rc-meta">
           {c.kind && <span className="rc-kind">{c.kind}</span>}
           {c.where && <span className="rc-where">{c.where}</span>}
           {c.guess && <GuessChip />}
         </div>
-      )}
+      ) : undefined}
+    >
       <p className="rc-title">{c.title}</p>
       {c.sub != null && c.sub !== '' && (
         <p className="rc-sub">
@@ -247,7 +255,7 @@ export function ReviewCard({ c }: { c: CardSpec }) {
           ))}
         </div>
       )}
-    </div>
+    </IndexCard>
   );
 }
 
@@ -290,14 +298,14 @@ export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guess
   if (!cards.length) {
     return (
       <>
-        <section className="sheet rc-done" aria-labelledby="today5-h">
+        <IndexCard as="section" className="rc-done" aria-labelledby="today5-h">
           <Mascot state="idle" size={48} />
           <div>
             <h2 id="today5-h">Done for today</h2>
             {gs && <span className="board-note">{gs}</span>}
             <p>Nothing else needs you. Keepfold saves and tidies the rest itself.</p>
           </div>
-        </section>
+        </IndexCard>
         {extra}
       </>
     );

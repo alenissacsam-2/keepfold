@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { State } from './Board';
+import DateLabel from './DateLabel';
 import DialogSheet from './DialogSheet';
 import SettingsRow from './SettingsRow';
-import Stamp from './Stamp';
 import { Dialog } from '@base-ui/react/dialog';
 import { egress } from './actions';
 import { app, type EgressRow } from './state';
@@ -30,14 +30,14 @@ export async function openEgress() {
 const upper1 = (s: unknown) => String(s ?? '').charAt(0).toUpperCase() + String(s ?? '').slice(1);
 
 function Dest({ r }: { r: EgressRow }) {
-  const auto = !r.loopback && r.switch !== 'click'; // a config switch: on or off, and stamped
+  const auto = !r.loopback && r.switch !== 'click'; // a config switch: on or off, with a plain date
   const state = r.loopback ? null : auto ? (r.on ? <State s="ok" word="On" /> : <State s="off" />) : <State s="warn" word="Only when you click" />;
   return (
     <SettingsRow
       id={r.module ? `egress-${r.module.replace(/\W+/g, '-')}` : undefined}
       state={state ?? <span />}
       label={r.dest}
-      detail={<>{`${upper1(r.what)}. ${upper1(r.when)}.`}{auto && <>{' Last run: '}{r.last_run ? <Stamp ts={r.last_run} /> : 'never'}{'.'}</>}</>}
+      detail={<>{`${upper1(r.what)}. ${upper1(r.when)}.`}{auto && <>{' Last run: '}{r.last_run ? <DateLabel ts={r.last_run} /> : 'never'}{'.'}</>}</>}
     />
   );
 }

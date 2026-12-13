@@ -3,8 +3,13 @@ import { useRef, useState } from 'react';
 import { Board, Row, State } from './Board';
 import Button from './Button';
 import Chips from './Chips';
+import DateLabel from './DateLabel';
 import DialogSheet from './DialogSheet';
+import DrawerFront from './DrawerFront';
+import IndexCard from './IndexCard';
+import NewTodayDot from './NewTodayDot';
 import Pre from './Pre';
+import Slip from './Slip';
 import StepBar from './StepBar';
 import { SavedMark, confirmDialog, toast, useSaved } from './feedback';
 import { setRecall } from './eyes';
@@ -36,6 +41,22 @@ function Feedback() {
   );
 }
 
+// the paper primitives (R2): an index card, a slip, a date label, the new-today line and a drawer front
+function Paper() {
+  const day = (d: string) => <DateLabel ts={`2026-12-${d}T09:00:00`} words={`${Number(d)} Dec`} />;
+  return (
+    <div className="story story-paper" id="paper">
+      <IndexCard id="st-icard" head="Graph algorithms" callNo="QA76.9 .G7"><p>Shortest paths, and when each algorithm applies.</p></IndexCard>
+      <Slip id="st-slip" title="Due today" rows={[
+        { id: 'a', title: 'Graph algorithms', callNo: 'QA76.9 .G7', date: day('12') },
+        { id: 'b', title: 'Organic chemistry: SN1 vs SN2', callNo: 'QD281 .S5', date: day('13') },
+      ]} />
+      <NewTodayDot>4 cards from Claude arrived today</NewTodayDot>
+      <DrawerFront as="div" label="Needs you" count={2} />
+    </div>
+  );
+}
+
 // wave 3c's shared parts: the step bar, both chip roles, code text and a sheet with a long body (and a way to toast and confirm in it)
 function Parts() {
   const [done, setDone] = useState(1);
@@ -52,7 +73,7 @@ function Parts() {
       <Button id="st-sheet" onClick={() => setOpen(true)}>Open a sheet</Button>
       <DialogSheet open={open} onClose={() => setOpen(false)} id="st-popup" title="A sheet" wide initialFocus={() => document.getElementById('st-sheet-close')}
         footer={<Dialog.Close id="st-sheet-close" className="btn btn-secondary">Close</Dialog.Close>}>
-        <div className="pad"><Button id="st-sheet-in">A control in the body</Button>{Array.from({ length: 40 }, (_, i) => <p key={i}>{`Line ${i + 1} of a long body.`}</p>)}</div>
+        <div className="pad"><Button id="st-sheet-in">A control in the body</Button> <Button id="st-sheet-toast" onClick={() => toast('Saved.')}>Show a message here</Button>{Array.from({ length: 40 }, (_, i) => <p key={i}>{`Line ${i + 1} of a long body.`}</p>)}</div>
       </DialogSheet>
     </div>
   );
@@ -64,6 +85,7 @@ function Screen({ id, data }: { id: 'status' | 'chat'; data: { marker?: string }
   return (
     <div key={String(data.marker)}>
       {id === 'status' && <Feedback />}
+      {id === 'status' && <Paper />}
       {id === 'status' && <Parts />}
       <Board title={`${id} board`} note="story">
         <Row title="Marker" value={<span id="st-marker">{String(data.marker ?? 'none')}</span>} sub="what the answer said"
