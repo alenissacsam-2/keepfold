@@ -113,7 +113,7 @@ export default function Header({ sections, current }: { sections: Section[]; cur
       <div className="dash-eyes" data-eyes="" aria-hidden="true">
         <Mascot state={LIVE && stale ? 'sleep' : eyes} crop="eyes" size={32} />
       </div>
-      <Logo variant="lockup" size={narrow ? 28 : 36} />
+      <Logo variant="lockup" size={narrow ? 28 : 32} />
       {home && <span className="dgreet">{greeting(home.owner?.name ?? '')}</span>}
       {home && !narrow && (
         <Tabs.List className="dtabs" aria-label="Sections" activateOnFocus>

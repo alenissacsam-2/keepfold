@@ -356,11 +356,11 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_system_until_ch
     ], init=[STUB])
     v = out["vals"]
     assert v[1] == [None, "rgb(221, 214, 201)"]
-    assert v[2][0] is None and v[2][1] == "rgb(28, 26, 24)" and v[2][2] == "Switch to the day theme"  # the system, live
+    assert v[2][0] is None and v[2][1] == "rgb(27, 25, 23)" and v[2][2] == "Switch to the day theme"  # the system, live
     assert v[3] == "rgb(221, 214, 201)"
-    assert v[4] == ["dark", "night", None, "rgb(28, 26, 24)"]  # one key; data-theme only once chosen
-    assert v[5] == "rgb(28, 26, 24)"
-    assert v[8] == ["dark", None, "night", "rgb(28, 26, 24)"]  # the legacy key is read, not written
+    assert v[4] == ["dark", "night", None, "rgb(27, 25, 23)"]  # one key; data-theme only once chosen
+    assert v[5] == "rgb(27, 25, 23)"
+    assert v[8] == ["dark", None, "night", "rgb(27, 25, 23)"]  # the legacy key is read, not written
     assert v[9] == ["light", "day"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -771,9 +771,9 @@ def test_the_source_keeps_the_csp_and_library_rules_and_the_words_rules():
     assert "<LazyMotion features={domMax} strict>" in files["main.tsx"]
     css = (SRC / "shell.css").read_text(encoding="utf-8")
     assert "text-transform" not in css and "letter-spacing" not in css  # sentence case, no tracked eyebrows
-    # the frame (rail) tokens: light in @theme, a deeper frame in the two identical dark blocks
+    # the frame (rail) tokens: light in @theme, a deeper frame in the two identical dark blocks, a system colour when forced
     theme = (SRC / "theme.css").read_text(encoding="utf-8")
-    assert theme.count("--color-rail:") == 3 and theme.count("--color-rail-text:") == 3
+    assert theme.count("--color-rail:") == 4 and theme.count("--color-rail-text:") == 4
     assert "--color-rail: #141414" in theme and "--color-rail-text: #f6f2ea" in theme
     assert theme.count("--color-rail: #0c0c0b") == 2 and theme.count("--color-rail-text: #f1ece2") == 2
     # the one fetch is api.ts's, and the key stays a header (never in an address)

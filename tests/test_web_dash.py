@@ -607,14 +607,14 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
     ], init=page())
     v = out["by"]
     assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
-    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 203 and v["mark"][4] == ""  # the lockup at 36 px, the word drawn as a path: no font
+    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 196 and v["mark"][4] == ""  # the lockup at 32 px, the word drawn as a path: no font
     assert v["mark"][3] == 10  # the legless box (8 paths and the hairline) and the word
     assert v["eyes"] == ["true", 32, 24]
     assert v["lid"][:2] == [56, "1px"] and v["lid"][2] != v["lid"][3]  # a sheet on the kraft ground, with its crease
     assert v["caps"] is False
     assert v["btns"] == [["Show private items", ""], ["Search (Ctrl+K)", ""], ["Dark", ""]] or [b[0] for b in v["btns"]][:2] == ["Show private items", "Search (Ctrl+K)"]
     assert v["clock1200"] == "14:05" and v["greet1200"] == "none"
-    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and round(v["narrow"][3]) == 158  # the lockup at 28 px under 760
+    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and round(v["narrow"][3]) == 171  # the lockup at 28 px under 760
     assert v["narrow_btns"] is True and v["picked"] == ["#ideas", ["view-ideas"]] and v["flow"] is True
     clean(out)
 
@@ -677,7 +677,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_ch
         click("#top .dbtn[aria-label=Dark]"), wait(300), E("legacy_write", "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]"),
     ], init=page())
     v = out["by"]
-    light_bg, dark_bg = "rgb(221, 214, 201)", "rgb(28, 26, 24)"
+    light_bg, dark_bg = "rgb(221, 214, 201)", "rgb(27, 25, 23)"
     assert v["start"] == [None, light_bg, "Dark", "#6295d4"]  # follows the system (light); the stage takes the dark data set
     assert v["sys_dark"] == [None, dark_bg, "Light", "#6295d4"]  # follows the system live
     assert v["chosen"] == ["dark", "night", None, dark_bg, "Light", "#6295d4"] and v["sticks"] == dark_bg

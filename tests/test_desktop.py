@@ -1256,22 +1256,18 @@ def test_desktop_json_is_written_whole(home):
             if p.name.endswith(".tmp")] == []
 
 
-def test_the_mark_is_crisp_when_small_and_the_ico_is_drawn_from_it():
-    """The logo: a dark rounded square with an amber dot-matrix K. Up to 32 px each lit cell is
-    whole pixels of exactly AMBER on GROUND; the committed keepfold.ico is `mark` at every size
-    (scripts/make_icon.py), and the tray icon is the same mark."""
+def test_the_mark_is_the_box_at_every_size_and_the_ico_is_drawn_from_it():
+    """The logo: the mascot's box on a clear ground (greige face, ink face with two paper eyes, the vermilion
+    flap). The committed keepfold.ico is `mark` at every size (scripts/make_icon.py), and the tray icon is
+    the same mark."""
     from PIL import Image
 
-    amber, ground = (255, 176, 0, 255), (11, 11, 10, 255)
-    lit = sum(line.count("#") for line in desktop.LETTER_K)
-    for size, pitch in ((16, 1), (24, 2), (32, 2)):
+    for size in (16, 24, 32, 48, 256):
         img = desktop.mark(size)
-        colours = dict((c, n) for n, c in img.getcolors(size * size))
-        assert set(colours) <= {amber, ground, (0, 0, 0, 0)} and img.getpixel((0, 0))[3] == 0
-        assert colours[amber] == lit * pitch ** 2
-    big = desktop.mark(256)
-    assert big.size == (256, 256) and big.getpixel((0, 0))[3] == 0
-    assert big.getpixel((128, 128)) == ground  # the C's open middle
+        assert img.size == (size, size) and img.getpixel((0, 0))[3] < 40  # a clear corner
+        colours = {c[:3] for n, c in img.getcolors(size * size) if c[3] == 255}
+        assert any(max(c) < 40 for c in colours) and any(min(c) > 225 for c in colours), size  # ink face, eyes
+        assert any(c[0] > 180 and c[1] < 130 and c[2] < 100 for c in colours), size  # the vermilion flap
     ico = Image.open(desktop.ICON)
     for size in (16, 24, 32, 48, 64, 128, 256):
         got = ico.ico.getimage((size, size)).convert("RGBA")
