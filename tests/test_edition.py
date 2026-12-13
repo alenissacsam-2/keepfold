@@ -331,7 +331,7 @@ def _person_vault(tmp_path) -> Path:
      ["Open loops", "People", "Journal"])])
 def test_the_personal_home_shows_its_boards_and_no_study(tmp_path, monkeypatch, edition,
                                                          row_a, row_b):
-    from test_dashboard_js import _run
+    from browser_harness import _run
     _quiet(monkeypatch)
     root = _person_vault(tmp_path)
     flags.set_edition(edition)

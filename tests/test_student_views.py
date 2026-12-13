@@ -8,9 +8,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from browser_harness import _run  # at import: it reads the real browser environment
 from conftest import FakeEmbed, git
 from test_app import _serve, call
-from test_dashboard_js import _run  # at import: it reads the real browser environment
 from test_home import _note
 
 from keepfold import dashboard, doctor, planner, render, semantic

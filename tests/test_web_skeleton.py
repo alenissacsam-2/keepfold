@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 from a11y_harness import check_a11y
+from browser_harness import BROWSER, BROWSER_ENV
 from test_app import _serve, call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_dashboard_js import BROWSER, BROWSER_ENV
 
 from keepfold import dashboard
 from keepfold.app import server

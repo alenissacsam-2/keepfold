@@ -6,10 +6,10 @@ reduced-motion block), test_web_sweeps (the progress fill, the copy button) and 
 import re
 
 import pytest
-from test_dashboard_js import (
+from browser_harness import (
     _run as browser_run,  # imported at collection: it reads the real environment
 )
-from test_dashboard_js import demo_page, demo_vault  # noqa: F401  (fixtures)
+from browser_harness import demo_page, demo_vault  # noqa: F401  (fixtures)
 
 from keepfold import dashboard
 

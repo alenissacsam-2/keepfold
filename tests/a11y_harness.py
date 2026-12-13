@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_dashboard_js import BROWSER, BROWSER_ENV
+from browser_harness import BROWSER, BROWSER_ENV
 
 HERE = Path(__file__).resolve().parent
 AXE = HERE / "vendor" / "axe-core" / "axe.min.js"

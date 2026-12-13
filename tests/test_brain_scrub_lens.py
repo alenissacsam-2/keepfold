@@ -11,7 +11,7 @@ from array import array
 from datetime import UTC, date, datetime
 
 import pytest
-from test_dashboard_js import _run, demo_vault  # noqa: F401  (demo_vault: a fixture)
+from browser_harness import _run, demo_vault  # noqa: F401  (demo_vault: a fixture)
 
 from keepfold import dashboard
 from keepfold.vault import Vault

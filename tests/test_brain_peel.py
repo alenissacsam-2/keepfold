@@ -6,7 +6,7 @@ most 24 comets, once. Reduced motion: lobes jump to place and a click brightens 
 sending comets. At rest the render loop idles. Skipped without node or a Chromium browser."""
 
 import pytest
-from test_dashboard_js import _run, demo_page, demo_vault  # noqa: F401  (fixtures)
+from browser_harness import _run, demo_page, demo_vault  # noqa: F401  (fixtures)
 
 PROBE = r"""
 (async () => {

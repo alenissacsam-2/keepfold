@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from browser_harness import _run
 from test_app import _serve, call
-from test_dashboard_js import _run
 from test_home import FIXTURES, _note
 
 from keepfold import dashboard, localllm, taint

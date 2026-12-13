@@ -6,9 +6,9 @@ Made-up vaults only."""
 import json
 
 import pytest
+from browser_harness import _run
 from conftest import tiers
 from test_app import _serve, call
-from test_dashboard_js import _run
 from test_home_layout import _new_vault, _quiet, _row
 
 from keepfold import cli, dashboard, intent, logwriter

@@ -21,11 +21,11 @@ import sys
 import time
 
 import pytest
+from browser_harness import BROWSER, BROWSER_ENV, ROOT
 from test_app import (
     _serve,  # noqa: F401
     fakes,  # noqa: F401  (a fixture: nothing real runs)
 )
-from test_dashboard_js import BROWSER, BROWSER_ENV, ROOT
 from test_web_skeleton import welcome_seen
 
 pytestmark = [pytest.mark.usefixtures("home", "fakes"), pytest.mark.slow,

@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 from a11y_harness import check_a11y
+from browser_harness import _init
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_dashboard_js import _init
 from test_web_dash import STUB, E, U, _snap, clean, run, serve, url  # noqa: F401  (a fixture)
 from test_web_shell import click, key, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
