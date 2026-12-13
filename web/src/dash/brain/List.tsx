@@ -59,7 +59,7 @@ export default function List() {
             return (
               <tr key={p.id}>
                 <td><button type="button" className="linkbtn" onClick={() => void showInBrain(p.id)}>{p.title}</button></td>
-                <td>{lobe ? <span className="insp-topic"><i className="ti-sw" aria-hidden="true" style={{ background: regionColor(m.home, p.cluster) ?? 'transparent' }} />{lobe.title}</span> : ''}</td>
+                <td>{lobe ? <span className="insp-topic"><i className="ti-sw" aria-hidden="true" style={{ background: regionColor(m.home, p.cluster) ?? 'var(--color-ink-soft)' }} />{lobe.title}</span> : ''}</td>
                 <td>{kindWord(p.kind)}</td>
                 <td>{st ? <State s={STATE_SHAPE[st] ?? 'off'} word={stateWord(st)} /> : ''}</td>
                 <td className="tabular">{(m.deg.get(p.id) || 0).toLocaleString('en')}</td>

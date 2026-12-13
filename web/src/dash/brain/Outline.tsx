@@ -26,7 +26,7 @@ export default function Outline() {
       const ls = lobes.filter((l) => regionOf(l) === r);
       if (!ls.length) continue;
       out.push({ key: `region:${r}`, level: 1, cls: 'region', label: word, aria: '', n: ls.reduce((a, l) => a + l.count, 0), kids: ls.map((l) => ({
-        key: l.id, level: 2, cls: 'lobe', label: l.title, aria: `${l.title}, ${plural(l.count, 'page')}`, n: l.count, swatch: regionColor(m.home, l.id),
+        key: l.id, level: 2, cls: 'lobe', label: l.title, aria: `${l.title}, ${plural(l.count, 'page')}`, n: l.count, swatch: regionColor(m.home, l.id) ?? 'var(--color-ink-soft)',
         kids: (built.current.has(l.id) ? topPagesOf(m, l.id, 20) : []).map((p) => ({ key: p.id, level: 3, cls: 'page', label: p.title, aria: '', n: 0, kids: [] })),
       })) });
     }

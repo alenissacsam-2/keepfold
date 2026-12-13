@@ -41,7 +41,7 @@ export default function Legend() {
       <ul className="lg-topics">
         {topics.slice(0, SHOWN).map((l) => (
           <li key={l.id}>
-            <i className="ti-sw" aria-hidden="true" style={{ background: regionColor(m.home, l.id) ?? 'transparent' }} />
+            <i className="ti-sw" aria-hidden="true" style={{ background: regionColor(m.home, l.id) ?? 'var(--color-ink-soft)' }} />
             <span className="nm">{l.title}</span>
             <span className="n tabular">{l.count.toLocaleString('en')}</span>
           </li>

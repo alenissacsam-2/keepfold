@@ -75,7 +75,7 @@ export default function Inspector() {
   const m = modelOf(home), p = m.pages.get(pick.id);
   const n = pick.node;
   const title = p ? p.title : String(n?.title ?? pick.id);
-  const lobe = p ? m.clusters.get(p.cluster ?? '') : null, sw = p ? regionColor(home, p.cluster) : null;
+  const lobe = p ? m.clusters.get(p.cluster ?? '') : null, sw = p ? regionColor(home, p.cluster) ?? 'var(--color-ink-soft)' : null; // no slot: the map's ink-soft dot
   const st = p && p.kind === 'concept' ? stateOf(m, p.id) : null;
   const born = p ? monthOf(birthOf(m, p.id)) : '';
   const near = p ? nearList(m, p.id, pick.info) : [];

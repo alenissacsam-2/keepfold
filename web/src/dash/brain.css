@@ -194,3 +194,4 @@
 @media (prefers-reduced-motion: reduce) {
   .lg-chev { transition: none; }
 }
+.brain-list .linkbtn { overflow-wrap: normal; } /* page names wrap at spaces; the list scrolls sideways at 320 */
