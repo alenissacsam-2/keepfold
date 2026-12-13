@@ -12,6 +12,7 @@ export type MdPage = { title: string };
 export type MdOptions = {
   resolve?: (id: string) => MdPage | null;  // a [[id]] that gives a page is a button; null is plain text
   onOpen?: (id: string) => void;
+  self?: string;  // the page being drawn: a link to itself is plain text, not a button that does nothing
 };
 
 // a small tree first (a list item takes more text from later lines), React elements at the end
@@ -31,6 +32,7 @@ function inline(text: string, into: N[], opts: MdOptions): N[] {
     else if (m[3]) {
       const id = m[3].trim(), page = opts.resolve?.(id) ?? null;
       if (!page) into.push(node('span', 'wl-missing', (m[4] || id).trim()));
+      else if (id === opts.self) into.push(node('span', undefined, (m[4] || page.title).trim()));
       else into.push({ t: 'button', c: 'wl', k: [(m[4] || page.title).trim()], wl: id });
     } else if (m[5] != null) inline(m[5], into, opts);
     else if (m[6] || m[7]) {
@@ -141,4 +143,9 @@ function toReact(n: N, key: number, opts: MdOptions): ReactNode {
 // Markdown to React nodes. Never HTML: every string is a text child.
 export function md(src: string, opts: MdOptions = {}): ReactNode[] {
   return block(src, 0, opts).map((n, i) => toReact(n, i, opts));
+}
+
+// One line of Markdown as inline nodes only (a property value, a backlink's line): the same inline() as md().
+export function mdInline(src: string, opts: MdOptions = {}): ReactNode[] {
+  return inline(src, [], opts).map((n, i) => toReact(n, i, opts));
 }

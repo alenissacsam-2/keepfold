@@ -657,7 +657,7 @@ def test_the_inspector_shows_a_page_as_text_asks_without_sending_and_esc_closes_
     v = out["by"]
     i = v["insp"]
     assert i["head"] == hostile and "img" not in i["tags"] and "script" not in i["tags"]
-    assert i["buttons"][0] == "Close" and "Ask about it" in i["buttons"] and "Open" not in i["buttons"]  # Open waits for the reader
+    assert i["buttons"][0] == "Close" and "Ask about it" in i["buttons"] and "Open" in i["buttons"] and "Show in Library" in i["buttons"]
     assert i["dts"][:1] == ["Changed"] and "Linked pages" in i["h3"] and 1 <= i["linked"] <= 4 and i["sw"] is True and i["region"] == "insp-h"
     assert v["ask"][0] == f"What do my notes say about {hostile}?" and v["ask"][1] == "qc-q" and v["ask"][2] == []
     assert v["focus"] is True
@@ -752,10 +752,10 @@ def test_the_list_sorts_with_aria_sort_shows_200_more_and_a_row_flies_to_its_pag
         E("first", "[...document.querySelectorAll('.brain-list tbody tr')].slice(0, 3).map((r) => r.children[4].textContent)"),
         click(".brain-more button"), wait(300), E("rows1", "document.querySelectorAll('.brain-list tbody tr').length"),
         click(".brain-more button"), wait(300), E("rows2", "[document.querySelectorAll('.brain-list tbody tr').length, !!document.querySelector('.brain-more')]"),
-        click(".brain-list th:nth-child(1) button"), wait(200), E("by_page", "[document.querySelector('th[aria-sort]').textContent, document.querySelector('th[aria-sort]').getAttribute('aria-sort'), document.querySelectorAll('th[aria-sort]').length, document.querySelectorAll('.brain-list tbody tr').length]"),
+        click(".brain-list th:nth-child(1) button"), wait(200), E("by_page", "[document.querySelector('.brain-list th[aria-sort]').textContent, document.querySelector('.brain-list th[aria-sort]').getAttribute('aria-sort'), document.querySelectorAll('.brain-list th[aria-sort]').length, document.querySelectorAll('.brain-list tbody tr').length]"),
         E("titles", "[...document.querySelectorAll('.brain-list tbody tr')].slice(0, 3).map((r) => r.children[0].textContent.toLowerCase())"),
-        click(".brain-list th:nth-child(1) button"), wait(200), E("desc", "document.querySelector('th[aria-sort]').getAttribute('aria-sort')"),
-        click(".brain-list th:nth-child(2) button"), wait(200), E("by_topic", "[document.querySelector('th[aria-sort]').textContent, document.querySelector('th[aria-sort]').getAttribute('aria-sort')]"),
+        click(".brain-list th:nth-child(1) button"), wait(200), E("desc", "document.querySelector('.brain-list th[aria-sort]').getAttribute('aria-sort')"),
+        click(".brain-list th:nth-child(2) button"), wait(200), E("by_topic", "[document.querySelector('.brain-list th[aria-sort]').textContent, document.querySelector('.brain-list th[aria-sort]').getAttribute('aria-sort')]"),
         E("topic_cells", "[...document.querySelectorAll('.brain-list tbody tr')].slice(0, 40).map((r) => r.children[1].textContent)"),
         E("swatch_alone", "[...document.querySelectorAll('.brain-list tbody td:nth-child(2)')].every((c) => !c.querySelector('.ti-sw') || c.textContent.trim().length > 0)"),
         click(".brain-list th:nth-child(1) button"), wait(100),

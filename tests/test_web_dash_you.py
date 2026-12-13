@@ -148,7 +148,7 @@ def test_the_mind_mirror_draws_a_timeline_wide_and_a_list_narrow_with_one_tab_st
         ARROW["End"], E("end", "document.activeElement.classList.contains('mm-live')"),
         E("stops2", "[...document.querySelectorAll('#view-you .mm-bar')].filter((b) => b.tabIndex === 0).length"),
         key("Escape", "Escape", 27), E("tipgone", "!document.querySelector('.ctip')"),
-        ENTER, E("reader", READER),
+        ENTER, E("reader", READER), key("Escape", "Escape", 27), until("!document.querySelector('#reader')"),  # the reader opens over the page: close it before the clicks
         # the redraw keeps the focused bar
         focus("#view-you .mm-bar"), {"op": "eval", "js": "window.__b = document.activeElement; 1"},
         {"op": "viewport", "w": 1000, "h": 900}, wait(300), E("kept", "[document.activeElement === window.__b, document.body.contains(window.__b), document.querySelector('.mm').dataset.w]"),

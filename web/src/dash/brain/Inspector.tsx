@@ -6,12 +6,14 @@ import Button from '../../Button';
 import { useStore } from '../../store';
 import { ApiError, dapi } from '../api';
 import { useLayer } from '../layers';
+import { filterLibraryLobe, libraryFind } from '../library/lib';
+import { rd, readerBus } from '../reader/bus';
 import { route } from '../route';
 import { LIVE } from '../mode';
 import { kindWord } from '../search';
 import { dash } from '../store';
-import { askAbout, bs, birthOf, choose, chooseSite, clearPick, ctl, nearList } from './host';
-import { fmtFull, modelOf, stateOf, stateWord } from './model';
+import { askAbout, bs, birthOf, choose, chooseSite, clearPick, ctl, focusLobe, nearList } from './host';
+import { fmtFull, modelOf, stateOf, stateWord, topPagesOf } from './model';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The inspector: a sheet over the stage's right edge at 1440 and under the stage below 1100, for a picked page or
@@ -57,8 +59,29 @@ function SitePanel({ id, site, priv }: { id: string; site: string; priv: boolean
   );
 }
 
+// A topic: its swatch and name, its pages in the Library, the topics it is most tied to, and its best-linked pages.
+function TopicPanel({ id }: { id: string }) {
+  const { home } = useStore(dash);
+  if (!home) return null;
+  const m = modelOf(home), lobes = m.blob?.lobes ?? [], k = lobes.findIndex((x) => x.id === id), l = lobes[k] ?? m.clusters.get(id);
+  if (!l) return null;
+  const ties = (m.blob?.tracts ?? []).filter((t) => k >= 0 && (t.a === k || t.b === k)).map((t) => ({ l: lobes[t.a === k ? t.b : t.a], n: t.n }))
+    .filter((t) => t.l).sort((a, b) => b.n - a.n).slice(0, 5);
+  const top = topPagesOf(m, id, 20);
+  return (
+    <>
+      <p className="insp-meta tabular">{plural(l.count, 'page')}</p>
+      <div className="insp-acts"><Button variant="secondary" onClick={() => filterLibraryLobe(id)}>Show in Library</Button></div>
+      {ties.length > 0 && <><h3>Strongest connections</h3><div className="insp-chips">{ties.map((t) => <button key={t.l.id} type="button" className="chip" aria-label={`${t.l.title}, ${plural(t.n, 'link')}`} onClick={() => focusLobe(t.l.id)}>{t.l.title}</button>)}</div></>}
+      <h3>{`Pages (top ${top.length} by links)`}</h3>
+      <ul className="insp-list">{top.map((p) => <li key={p.id}><button type="button" className="linkbtn" onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{p.title}</button></li>)}</ul>
+    </>
+  );
+}
+
 export default function Inspector() {
-  const { pick } = useStore(bs);
+  const { pick, lobePick } = useStore(bs);
+  const { id: readerId, via } = useStore(rd);
   const onBrain = useStore(route).current === 'brain'; // the tab stays mounted while hidden: its Esc must not
   const { home, priv } = useStore(dash);
   const close = useCallback(() => {
@@ -70,8 +93,21 @@ export default function Inspector() {
     if (b.view === '3d' && stage && !stage.contains(document.activeElement) && c && c.selected != null) c.back();
     stage?.focus();
   }, []);
-  useLayer(!!pick && onBrain, close);
-  if (!pick || !home) return null;
+  useLayer(!!(pick || lobePick) && onBrain, close);
+  if (!home || (!pick && !lobePick)) return null;
+  const hidden = readerId != null && via === 'inspector'; // the reader opened from here is the one right-hand sheet
+  if (!pick) {
+    const t = modelOf(home).clusters.get(lobePick!);
+    return (
+      <aside className="brain-insp" id="inspector" aria-labelledby="insp-h" hidden={hidden}>
+        <div className="insp-head">
+          <h2 id="insp-h"><i className="ti-sw" aria-hidden="true" style={{ background: regionColor(home, lobePick) ?? 'var(--color-ink-soft)' }} />{t?.title ?? lobePick}</h2>
+          <button type="button" className="dbtn" aria-label="Close" onClick={close}><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+        </div>
+        <TopicPanel id={lobePick!} />
+      </aside>
+    );
+  }
   const m = modelOf(home), p = m.pages.get(pick.id);
   const n = pick.node;
   const title = p ? p.title : String(n?.title ?? pick.id);
@@ -80,7 +116,7 @@ export default function Inspector() {
   const born = p ? monthOf(birthOf(m, p.id)) : '';
   const near = p ? nearList(m, p.id, pick.info) : [];
   return (
-    <aside className="brain-insp" id="inspector" aria-labelledby="insp-h">
+    <aside className="brain-insp" id="inspector" aria-labelledby="insp-h" hidden={hidden}>
       <div className="insp-head">
         <h2 id="insp-h">{title}</h2>
         <button type="button" className="dbtn" aria-label="Close" onClick={close}><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
@@ -100,6 +136,8 @@ export default function Inspector() {
           <h3>Linked pages</h3>
           {near.length ? <ul className="insp-list">{near.map((id) => <li key={id}><button type="button" className="linkbtn" onClick={() => choose(id)}>{m.pages.get(id)?.title ?? id}</button></li>)}</ul> : <p className="insp-empty">No links.</p>}
           <div className="insp-acts">
+            <Button variant="secondary" onClick={(e) => readerBus.open(p.id, e.currentTarget, 'inspector')}>Open</Button>
+            <Button variant="secondary" onClick={() => libraryFind(p.title)}>Show in Library</Button>
             {LIVE && <Button variant="secondary" onClick={() => void askAbout(p.title)}>Ask about it</Button>}
           </div>
         </>

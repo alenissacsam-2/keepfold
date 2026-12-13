@@ -6,7 +6,7 @@ import { DAY, floorMonth, linear, monthTicks, monthsBetween, tickStep, utcDay } 
 import { MON, fmtDay, plural } from '../home/model';
 import { Empty, Foot, PageLink, RegionChip } from '../home/ui';
 import { useCtx } from '../home/ctx';
-import { openPage } from '../store';
+import { readerBus } from '../reader/bus';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The Mind Mirror (R27a): each line about you or decision and what replaced it, one lane per chain on a
@@ -119,7 +119,7 @@ function MmLanes({ shown }: { shown: Chain[] }) {
     const to: Record<string, [number, number]> = {
       ArrowLeft: [li, vi - 1], ArrowRight: [li, vi + 1], ArrowUp: [li - 1, vi], ArrowDown: [li + 1, vi], Home: [li, 0], End: [li, last],
     };
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tip.hide(); openPage(shown[li].versions[vi].page); return; }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tip.hide(); readerBus.open(shown[li].versions[vi].page); return; }
     if (!to[e.key]) return;
     e.preventDefault();
     go(...to[e.key]);
@@ -161,7 +161,7 @@ function MmLanes({ shown }: { shown: Chain[] }) {
                     key={k} type="button" className={`mm-bar mm-${v.status}`} ref={(el) => { if (el) bars.current.set(k, el); else bars.current.delete(k); }}
                     tabIndex={k === cur ? 0 : -1} aria-label={say(v)} data-first={li === SHOWN && vi === 0 ? '' : undefined}
                     style={{ left: (live ? a : (a + z) / 2) - w / 2, width: w }}
-                    onClick={() => { tip.hide(); openPage(v.page); }}
+                    onClick={() => { tip.hide(); readerBus.open(v.page); }}
                     onFocus={(e) => { setActive(k); tip.show(e.currentTarget, parts); }} onBlur={tip.hide}
                     onPointerEnter={(e) => tip.show(e.currentTarget, parts)} onPointerLeave={tip.hide}
                     onKeyDown={(e) => onKey(e, li, vi)}

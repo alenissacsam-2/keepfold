@@ -6,7 +6,7 @@ import { keymap } from '../keys';
 import { LIVE } from '../mode';
 import { md } from '../md';
 import { useSections } from '../route';
-import { openPage } from '../store';
+import { readerBus } from '../reader/bus';
 import { TITLES } from '../sections';
 import { useHome } from './ctx';
 
@@ -51,7 +51,7 @@ export default function Help() {
   if (!home) return null;
   const h = home.help || {};
   const byId = new Map(home.pages.map((p) => [p.id, p]));
-  const opts = { resolve: (id: string) => byId.get(id) ?? null, onOpen: openPage };
+  const opts = { resolve: (id: string) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) };
   const src = h.commands_md || '', cut = src.indexOf('\n---'); // the lines above are for Claude
   return (
     <div className="help">

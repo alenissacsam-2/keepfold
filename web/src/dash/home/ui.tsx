@@ -6,7 +6,7 @@ import { useStore } from '../../store';
 import { brainBus, lens, toggleLens } from '../brainBus';
 import { copyText } from '../copy';
 import { show } from '../route';
-import { openPage } from '../store';
+import { readerBus } from '../reader/bus';
 import { State } from '../../Board';
 import { regionColor, STATE_SHAPE, STATE_WORD } from './model';
 import { useCtx } from './ctx';
@@ -58,11 +58,11 @@ export const hoverProps = (id: string | null | undefined) => id ? {
   onFocus: () => brainBus.hover(id), onBlur: () => brainBus.hover(null),
 } : {};
 
-/** A page title that opens the reader (D3 draws it; the id is kept in the store), else plain text. */
+/** A page title that opens the reader, else plain text. */
 export function PageLink({ id, children, className = 'brow-ttl' }: { id?: string | null; children: ReactNode; className?: string }) {
   const c = useCtx();
   return c.openable(id) ? (
-    <button type="button" className={`linkbtn ${className}`} onClick={() => openPage(id!)}>{children}</button>
+    <button type="button" className={`linkbtn ${className}`} onClick={(e) => readerBus.open(id!, e.currentTarget)}>{children}</button>
   ) : <span className={className}>{children}</span>;
 }
 

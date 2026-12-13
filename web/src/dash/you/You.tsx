@@ -7,7 +7,7 @@ import { md } from '../md';
 import { fmtDay, plural } from '../home/model';
 import { CtxProvider, useCtx, useHome } from '../home/ctx';
 import { DashRow, Empty, Foot, IconAct, PageLink } from '../home/ui';
-import { openPage } from '../store';
+import { readerBus } from '../reader/bus';
 import MindMirror from './MindMirror';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,7 +101,7 @@ function Pages() {
       </Board>
       <Board id="b-profile" title="Profile" note={cur?.title}>
         {cur ? (
-          <div className="md me-view">{md(String(cur.body ?? ''), { resolve: (id) => byId.get(id) ?? null, onOpen: openPage })}</div>
+          <div className="md me-view">{md(String(cur.body ?? ''), { resolve: (id) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
         ) : <Empty>No profile yet. Tell any Claude chat about yourself.</Empty>}
       </Board>
     </div>

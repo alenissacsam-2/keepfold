@@ -10,7 +10,7 @@ import { SettleRow, drafts } from '../home/Exams';
 import { CtxProvider, useCtx, useHome } from '../home/ctx';
 import { GROUPS, STATE_SHAPE, STATE_WORD, fmtDay, plural } from '../home/model';
 import { DashRow, Empty, PageLink, StateWord } from '../home/ui';
-import { openPage } from '../store';
+import { readerBus } from '../reader/bus';
 import Weeks, { type Week } from './Weeks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -56,7 +56,7 @@ function Plan() {
   return (
     <div id="st-plan">
       {leeches.length > 0 && (
-        <p className="st-leech">{first && openable(first) ? <button type="button" className="linkbtn" onClick={() => openPage(first)}>{text}</button> : text}</p>
+        <p className="st-leech">{first && openable(first) ? <button type="button" className="linkbtn" onClick={(e) => readerBus.open(first, e.currentTarget)}>{text}</button> : text}</p>
       )}
       {home.first_run ? <FirstRun id="st-first-run" /> : home.plan_cleared ? (
         <div className="board done-card">Done for today <span aria-hidden="true">✓</span></div>

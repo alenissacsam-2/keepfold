@@ -1,0 +1,245 @@
+import { Crosshair, Gem, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { State } from '../../Board';
+import Button from '../../Button';
+import Tip from '../../Tip';
+import { toast } from '../../feedback';
+import { useStore } from '../../store';
+import { dapi } from '../api';
+import { brainBus } from '../brainBus';
+import { modelOf, stateWord, type Model } from '../brain/model';
+import { fmtDay, plural, regionColor, STATE_SHAPE, STATE_WORD } from '../home/model';
+import { setTag } from '../library/lib';
+import { useLayer } from '../layers';
+import { md, mdInline, type MdOptions } from '../md';
+import { LIVE } from '../mode';
+import { route } from '../route';
+import { kindWord } from '../search';
+import { dash, type Home, type Page } from '../store';
+import { readerBus, rd } from './bus';
+import CopyBtn from './CopyBtn';
+import { backlinks, blobInfo, filePrompt, groupCounts, nextText, obsidianUrl, promptFor, VERDICT } from './model';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// The reader (S-9, X6): one `aside` for every tab. Note text is text: the body goes through md() (no images, no hrefs from
+// the note), every other field is a text child. The only href is the Obsidian one, built from the vault's name and path.
+const ico = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const;
+const open = (id: string) => readerBus.open(id);
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <><h3>{title}</h3>{children}</>;
+}
+const titleOf = (m: Model, id: string) => (m.pages.get(id) ?? m.gn.get(id) ?? { title: id }).title as string;
+function Chip({ m, id }: { m: Model; id: string }) {
+  return m.pages.has(id) || m.gn.has(id)
+    ? <button type="button" className="chip" onClick={() => open(id)}>{titleOf(m, id)}</button>
+    : <span className="chip wl-missing">{id}</span>;
+}
+
+function Concept({ home, m, n }: { home: Home; m: Model; n: any }) {
+  const d = home.details?.[n.id] ?? {};
+  if (n.kind !== 'concept') {
+    const dom = m.gn.get(n.domain), c = groupCounts(home, n), total = Object.values(c).reduce((a, b) => a + b, 0);
+    return (
+      <div className="rd-concept">
+        {n.kind === 'area' && dom && <p className="muted">{dom.title}</p>}
+        <p>{total ? <><span>{`${Math.round(100 * c.solid / total)}% solid`}</span> <span>{plural(total, 'topic')}</span></> : 'No topics yet'}</p>
+        {total > 0 && <Section title="Topics by state"><ul>{Object.entries(c).filter(([, k]) => k).map(([s, k]) => <li key={s}><State s={STATE_SHAPE[s] ?? 'off'} word={STATE_WORD[s]} /> <span className="muted tabular">{k}</span></li>)}</ul></Section>}
+      </div>
+    );
+  }
+  const dom = m.gn.get(n.domain), area = m.gn.get(n.area);
+  const mist = new Map(((home.mistakes ?? []) as any[]).map((x) => [x.id, x]));
+  const ev = (d.evidence ?? []) as any[], mistakes = (d.mistakes ?? []) as string[], problems = (d.problems ?? []) as any[];
+  return (
+    <div className="rd-concept" id="rd-concept">
+      <p className="rd-state"><State s={STATE_SHAPE[n.state] ?? 'off'} word={stateWord(n.state)} /></p>
+      {(dom || area) && <p className="muted">{[dom?.title, area?.title].filter(Boolean).join(' › ')}</p>}
+      <p>{nextText(n.next_due, m.day)}</p>
+      {d.leech && <p>{String(d.leech)}</p>}
+      {d.answer_secs != null && <p className="muted">{`Usually answers in about ${d.answer_secs} s`}</p>}
+      {mistakes.length > 0 && (
+        <Section title="Open mistakes">
+          <ul>{mistakes.map((id) => { const x = mist.get(id); return <li key={id}><span aria-hidden="true">⚑</span> {x ? x.title : id}{x && <span className="muted tabular">{` (${x.count}×)`}</span>}</li>; })}</ul>
+        </Section>
+      )}
+      {ev.length > 0 && (
+        <Section title="Evidence trail">
+          <ul className="rd-ev">{ev.map((e, i) => {
+            const v = VERDICT[e.verdict];
+            return (
+              <li key={i}>
+                <span>{fmtDay(e.day)}</span>
+                {v ? <span><span aria-hidden="true">{v[0]}</span><span className="visually-hidden">{v[1]}</span></span> : e.verdict ? <span>{String(e.verdict)}</span> : null}
+                {e.item_type && <span>{String(e.item_type)}</span>}
+                {e.source && <span>{String(e.source)}</span>}
+              </li>
+            );
+          })}</ul>
+        </Section>
+      )}
+      {([['Requires', d.requires], ['Required by', d.required_by]] as [string, string[] | undefined][]).map(([t, ids]) => ids?.length ? (
+        <Section key={t} title={t}><div className="rd-chips">{ids.map((id) => <Chip key={id} m={m} id={id} />)}</div></Section>
+      ) : null)}
+      {problems.length > 0 && (
+        <Section title="Problems"><ul>{problems.map((p, i) => <li key={i}>{String(p.title)}{p.status && <span className="muted">{` ${p.status}`}</span>}</li>)}</ul></Section>
+      )}
+      {!ev.length && <p className="muted">No evidence yet. Try /keepfold learn on it.</p>}
+    </div>
+  );
+}
+
+// What the Night shift did with this chat (GET /api/page/from): each item as text with its own Undo.
+type Row = { event: string; day: string; kind: string; in_effect: boolean; hubs?: string[]; add?: string[] };
+function FromChat({ id, m }: { id: string; m: Model }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const gen = useRef(0);
+  const draw = async () => {
+    const g = ++gen.current;
+    try {
+      const r = await dapi<{ rows?: Row[] }>('/api/page/from?id=' + encodeURIComponent(id));
+      if (g === gen.current) setRows(r.rows ?? []);
+    } catch { /* the box stays as it was */ }
+  };
+  useEffect(() => { setRows(null); setErr({}); void draw(); return () => { gen.current++; }; }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (rows === null) return null;
+  return (
+    <section className="rd-from" id="rd-from" aria-labelledby="rd-from-h">
+      <h3 id="rd-from-h">From this chat</h3>
+      {!rows.length ? <p className="muted">Nothing yet. When the Night shift files or links this chat, it shows here with Undo.</p> : (
+        <ul>{rows.map((r) => {
+          const what = r.kind === 'filed' ? `Filed under ${(r.hubs ?? []).map((h) => titleOf(m, h)).join(', ')}`
+            : r.kind === 'linked' ? `Linked: ${(r.add ?? []).map((h) => titleOf(m, h)).join(', ')}` : r.kind;
+          return (
+            <li key={r.event}>
+              <span>{what}</span>
+              <span className="muted">{`Night shift, ${fmtDay(r.day)}`}</span>
+              {!r.in_effect && <span className="muted">Undone or changed since</span>}
+              {r.in_effect && (
+                <Button aria-label={`Undo: ${what}`} onClick={async () => {
+                  try {
+                    await dapi('/api/night/undo', { event: r.event, page: id });
+                  } catch (e) { setErr((x) => ({ ...x, [r.event]: (e as Error).message })); return; }
+                  toast('Undone.');
+                  await draw();
+                }}>Undo</Button>
+              )}
+              {err[r.event] && <span className="muted">{err[r.event]}</span>}
+            </li>
+          );
+        })}</ul>
+      )}
+    </section>
+  );
+}
+
+function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) {
+  const opts: MdOptions = useMemo(() => ({ resolve: (id) => m.pages.get(id) ?? null, onOpen: open, self: p.id }), [m, p.id]);
+  const back = useMemo(() => backlinks(home, p.id), [home, p.id]);
+  const info = useMemo(() => blobInfo(m, p.id), [m, p.id]);
+  const props = Object.entries((p.props ?? {}) as Record<string, any>);
+  const links = (p.links ?? []) as string[], tags = (p.tags ?? []) as string[];
+  const beacons = info.beacons.filter((l) => m.clusters.has(l));
+  return (
+    <>
+      {n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area') && <Concept home={home} m={m} n={n} />}
+      {p.summary && <p className="rd-sum">{String(p.summary)}</p>}
+      {tags.length > 0 && (
+        <div className="rd-chips" id="rd-tags">{tags.map((t) => <button key={t} type="button" className="chip" aria-label={`Show pages tagged ${t} in the Library`} onClick={() => setTag(t)}>{'#' + t}</button>)}</div>
+      )}
+      {props.length > 0 && (
+        <Section title="Properties">
+          <table className="rd-props"><tbody>{props.map(([k, v]) => (
+            <tr key={k}><th scope="row">{k}</th><td>{([] as any[]).concat(v).map((x, i) => <span key={i}>{i > 0 && ', '}{mdInline(String(x), opts)}</span>)}</td></tr>
+          ))}</tbody></table>
+        </Section>
+      )}
+      <div className="md rd-md" id="rd-md">{md(String(p.body ?? ''), opts)}</div>
+      {links.length > 0 && <Section title="Links"><div className="rd-chips">{links.map((id) => <Chip key={id} m={m} id={id} />)}</div></Section>}
+      <Section title="Backlinks">
+        {!back.length ? <p className="muted">No backlinks: no other page links here yet.</p> : (
+          <ul className="rd-back">{back.map(({ p: from, line }) => (
+            <li key={from.id}>
+              <button type="button" className="chip" onClick={() => open(from.id)}>{from.title}</button>
+              {line && <span className="muted">{mdInline(line, opts)}</span>}
+            </li>
+          ))}</ul>
+        )}
+      </Section>
+      {info.similar.length > 0 && (
+        <Section title="Similar meaning"><ul id="rd-similar">{info.similar.map((id) => <li key={id}><button type="button" className="linkbtn" onClick={() => open(id)}>{titleOf(m, id)}</button></li>)}</ul></Section>
+      )}
+      {beacons.length > 0 && (
+        <section className="rd-file" id="rd-file" aria-labelledby="rd-file-h">
+          <h3 id="rd-file-h">File this chat under…</h3>
+          <div className="rd-acts">{beacons.map((l) => { const t = m.clusters.get(l)!.title; return <CopyBtn key={l} text={filePrompt(p.id, l)} title={`Copy: file this chat under ${t}`}>{t}</CopyBtn>; })}</div>
+        </section>
+      )}
+      {LIVE && p.id.startsWith('chat-') && <FromChat id={p.id} m={m} />}
+    </>
+  );
+}
+
+export default function Reader() {
+  const { id } = useStore(rd);
+  const { home } = useStore(dash);
+  const cur = useStore(route).current;
+  const el = useRef<HTMLElement>(null), h2 = useRef<HTMLHeadingElement>(null);
+  const [top, setTop] = useState(56);
+  const m = home ? modelOf(home) : null;
+  const p = id && m ? m.pages.get(id) : undefined, n = id && m ? m.gn.get(id) : undefined;
+  const there = !!(p || n);
+  useLayer(id != null, readerBus.close);
+  useEffect(() => {
+    if (id != null) document.body.dataset.reader = id;
+    else delete document.body.dataset.reader;
+    return () => { delete document.body.dataset.reader; };
+  }, [id]);
+  // the page left the store: removed, or private and the server relocked
+  useEffect(() => { if (id != null && home && !there) readerBus.gone(); }, [id, home, there]);
+  // a newly opened page: the top of its text, and focus on its heading (a live refresh of the same page keeps both)
+  useLayoutEffect(() => {
+    if (id == null || !there) return;
+    el.current?.scrollTo({ top: 0 });
+    h2.current?.focus({ preventScroll: true });
+  }, [id, there]);
+  // under the sticky header, whatever height it wraps to
+  useEffect(() => {
+    const bar = document.querySelector('.dtop');
+    if (!bar || id == null) return;
+    const f = () => setTop(Math.round(bar.getBoundingClientRect().height));
+    f();
+    const ro = new ResizeObserver(f);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [id]);
+  if (id == null || !home || !m || !there) return null;
+  const lobe = p ? m.clusters.get(p.cluster ?? '') : null, d = p ? String(p.date || p.updated || '') : '';
+  const vault = String(home.vault_name ?? '');
+  const sw = p ? regionColor(home, p.cluster) : null;
+  return (
+    <aside ref={el} id="reader" className={`reader${cur === 'library' ? ' rd-docked' : ''}`} aria-label="Reader" style={{ top }}>
+      <div className="rd-head">
+        <h2 ref={h2} tabIndex={-1} id="rd-h">{String(p ? p.title : n.title)}</h2>
+        <Tip label="Close the reader (Esc)" side="bottom">
+          <button type="button" className="dbtn" aria-label="Close the reader (Esc)" onClick={readerBus.close}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+        </Tip>
+      </div>
+      <div className="rd-meta">
+        <span>{kindWord(String(p ? p.kind : n.kind))}</span>
+        {p && lobe && <span className="chip-region"><span className={sw ? 'rdot' : 'rdot rdot-none'} aria-hidden="true" style={sw ? { background: sw } : undefined} />{lobe.title}</span>}
+        {d && <span className="tabular">{`${fmtDay(d)} ${d.slice(0, 4)}`}</span>}
+        {p?.source && <span>{String(p.source)}</span>}
+      </div>
+      {p && (
+        <div className="rd-acts">
+          {typeof p.path === 'string' && vault && <a className="btn btn-secondary rd-btn" id="rd-obsidian" href={obsidianUrl(vault, p.path)}><Gem {...ico} />Open in Obsidian</a>}
+          <button type="button" className="btn btn-secondary rd-btn" onClick={() => brainBus.show(p.id)}><Crosshair {...ico} />Show in brain</button>
+          <CopyBtn text={promptFor(p)}>Copy prompt</CopyBtn>
+        </div>
+      )}
+      {p ? <PageView home={home} m={m} p={p} n={n} /> : <Concept home={home} m={m} n={n} />}
+    </aside>
+  );
+}

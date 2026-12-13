@@ -11,6 +11,7 @@ import './dash/home.css';
 import './dash/you.css';
 import './dash/ideas.css';
 import './dash/brain.css';
+import './dash/library.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 

@@ -8,13 +8,14 @@ import { closePalette, palette } from './layers';
 import { show } from './route';
 import { TITLES, type Section } from './sections';
 import { commandRows, kindWord, search, snippet } from './search';
-import { dash, openPage, type Home } from './store';
+import { readerBus } from './reader/bus';
+import { dash, type Home } from './store';
 
 // The command palette (X5): cmdk's `Command` (never `Command.Dialog`, whose Radix Dialog injects a
 // style element through RemoveScroll) inside a Base UI Dialog. cmdk only lists and selects: filtering is
 // ours (shouldFilter false), because the Pages group is a page search with its own ranking.
 // No open or close motion: nothing here has a transition or an animation.
-type Row = { value: string; title: string; sub?: string; right: ReactNode; run: () => void };
+type Row = { value: string; title: string; sub?: string; right: ReactNode; run: () => void; page?: true };
 type Group = { heading: string; rows: Row[] };
 
 function build(home: Home, q: string, sections: Section[]): Group[] {
@@ -40,7 +41,7 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
       rows: hits.map((x) => {
         const p = x.h.p, lobe = p.cluster ? lobes.get(p.cluster) : undefined;
         return {
-          value: 'page:' + p.id, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), run: () => openPage(p.id),
+          value: 'page:' + p.id, page: true, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), run: () => readerBus.open(p.id, palette.get().from),
           right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <span className="pal-chip">{lobe}</span>}</>),
         };
       }),
@@ -56,6 +57,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
   const [q, setQ] = useState(saved); // the debounced query the results follow
   const [sel, setSel] = useState(0);
   const timer = useRef(0);
+  const toReader = useRef(false); // a page was chosen: the reader takes focus, so the palette gives none back
   const input = useRef<HTMLInputElement>(null);
 
   const groups = useMemo(() => (home ? build(home, q.trim(), sections) : []), [home, q, sections]);
@@ -72,6 +74,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
   const go = (r: Row | undefined) => {
     if (!r) return;
     palette.set({ q: text });
+    toReader.current = !!r.page;
     closePalette();
     r.run();
   };
@@ -86,7 +89,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
             input.current?.select();
             return input.current;
           }}
-          finalFocus={() => (from?.isConnected ? from : true)}
+          finalFocus={() => { const skip = toReader.current; toReader.current = false; return skip ? false : from?.isConnected ? from : true; }}
           onKeyDown={(e) => {
             if (e.key === 'Tab') {
               e.preventDefault(); // a modal search: Tab stays on the search box, the arrows move
