@@ -109,11 +109,9 @@ def test_post_without_origin_and_cross_site_fetch_metadata_is_refused(app):
 SINKS = re.compile(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\s*\.\s*write(?:ln)?"
                    r"|new\s+Function|setTimeout\s*\(\s*['\"`]|createContextualFragment"
                    r"|srcdoc)\b|(?<![\w./-])eval\s*\(|\.html\s*\(")
-ALLOWED_SINKS = {
-    # d3's `selection.html()` sets innerHTML. No page script of ours calls `.html(` (the scan
-    # below covers every other file), so the vendored library never gets a string to write.
-    "d3.v7.min.js": "vendored d3 v7; selection.html is never called by Keepfold's scripts",
-}
+# no script holds a sink any more: the old page's vendored d3 (whose `selection.html()` sets
+# innerHTML) went with the old dashboard. An entry here needs a file and the reason it is safe.
+ALLOWED_SINKS: dict[str, str] = {}
 
 
 def test_the_next_ui_source_has_no_html_sink():
@@ -129,7 +127,7 @@ def test_the_next_ui_source_has_no_html_sink():
 
 def test_no_html_sinks_in_any_page_script():
     scripts = sorted(ASSETS.rglob("*.js"))
-    assert {p.name for p in scripts} >= {"next.js", "capture-next.js", "dashboard.js", "brain3d.js"}
+    assert {p.name for p in scripts} >= {"next.js", "capture-next.js", "dash.js", "brain3d.js"}
     hits = {}
     for p in scripts:
         found = sorted({m.group(0) for m in SINKS.finditer(p.read_text("utf-8"))})

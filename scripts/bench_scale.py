@@ -811,7 +811,7 @@ def rest_run(root: Path) -> dict:
     out: dict = {}
 
     def dash():
-        dashboard.render_html(dashboard.build(vault, now=now))
+        dashboard.render_dash_snapshot(dashboard.build(vault, now=now))
     out["dashboard_s"] = _med(dash)
 
     def today():

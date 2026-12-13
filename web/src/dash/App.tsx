@@ -1,13 +1,12 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ComponentType } from 'react';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { useMedia } from '../hooks';
 import { useStore } from '../store';
 import Header from './Header';
 import Palette from './Palette';
 import { installKeys } from './keys';
-import { LIVE } from './mode';
 import { show, useRoute, useSections } from './route';
 import { TITLES, type Section } from './sections';
 import { boot, dash } from './store';
@@ -21,9 +20,15 @@ import Study from './study/Study';
 import Timeline from './timeline/Timeline';
 import You from './you/You';
 
+// One screen per section: a full record over the section ids, so a tab with no screen is a type error.
+const SCREEN: Record<Section, ComponentType> = {
+  home: Home, brain: Brain, library: Library, you: You, timeline: Timeline, ideas: Ideas, study: Study, help: Help,
+};
+
 // One panel per section, kept in the DOM (hidden unless current) so a section's own state is never
-// thrown away by a tab change. A section that is built fills its panel; the rest show their title and say so.
+// thrown away by a tab change.
 function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boolean }) {
+  const Screen = SCREEN[id];
   return (
     <section
       id={`view-${id}`}
@@ -34,12 +39,7 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       hidden={!current}
     >
       <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? 'Ideas and loops' : TITLES[id]}</h1>
-      {id === 'home' ? <Home /> : id === 'brain' ? <Brain /> : id === 'help' ? <Help /> : id === 'library' ? <Library /> : id === 'you' ? <You /> : id === 'timeline' ? <Timeline /> : id === 'ideas' ? <Ideas /> : id === 'study' ? <Study /> : (
-        <p className="dnote">
-          Not moved yet.
-          {LIVE && <> <a href="/">Open it in the current dashboard</a></>}
-        </p>
-      )}
+      <Screen />
     </section>
   );
 }

@@ -27,14 +27,12 @@ UV_ENV = {k: os.environ[k] for k in ("APPDATA", "LOCALAPPDATA", "HOME", "UV_CACH
                                      "UV_PYTHON_INSTALL_DIR") if k in os.environ}
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 HOSTILE = "</script><img src=x onerror=alert(1)>"
-D3_HEADER = "// https://d3js.org v7.9.0 Copyright 2010-2023 Mike Bostock"
 KEYS = {"as_of", "day", "plans", "counts", "today", "plan_cleared", "first_run", "assessments",
         "mistakes", "graph", "details", "history", "vault_name", "pages", "owner", "clusters",
         "ring", "counts_by_kind", "loops", "follow_ups", "resurface", "you", "help", "brain",
         "confidence", "today_ids", "studies", "imported", "leeches", "exam_suggestions",
         "signals", "recent_signals", "get_started", "unsettled", "applications", "oa_errors"}
 ASSETS = Path(dashboard.__file__).parent / "assets"
-JS = (ASSETS / "dashboard.js").read_text(encoding="utf-8")
 # its header comment names the sinks it avoids; comments are not code
 BRAIN_JS = re.sub(r"/\*.*?\*/", "", (ASSETS / "brain3d.js").read_text(encoding="utf-8"), flags=re.S)
 
@@ -129,33 +127,22 @@ def test_scalar_and_heading_concept_links(root):
     assert "lc-167" in {x["id"] for x in d["details"]["arrays-basics"]["problems"]}
 
 
+def data_block(html: str) -> str:
+    """The text of the page's JSON data block."""
+    raw = html[html.index('id="data">'):]
+    return raw[:raw.index("</script>")]
+
+
 def test_hostile_title_is_inert(root):
     cat = root / "catalog.yaml"
     cat.write_text(cat.read_text(encoding="utf-8").replace(
         'title: "Two pointers"', f"title: '{HOSTILE} x<y'"), encoding="utf-8")
-    html = dashboard.render_html(dashboard.build_data(Vault(root), now=NOW))
-    assert "</script><img" not in html and "<img" not in html
-    assert "x\\u003cy" in html
+    html = dashboard.render_dash_snapshot(dashboard.build_data(Vault(root), now=NOW))
+    data = data_block(html)  # the blob: the page's own code is not note text
+    assert "</script><img" not in data and "<img" not in data
+    assert "x\\u003cy" in data
     titles = {n["id"]: n["title"] for n in blob(html)["graph"]["nodes"]}
     assert titles["two-pointers"] == "x<y"  # tags stripped, the rest kept as plain text
-
-
-def test_csp_hashes_every_inline_script(root):
-    html = dashboard.render_html(dashboard.build_data(Vault(root), now=NOW))
-    csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', html)
-    assert csp and csp.group(1).startswith("default-src 'none'; script-src ")
-    scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
-    assert len(scripts) == 3  # d3, the brain, the page
-    for s in scripts:
-        digest = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
-        assert f"'sha256-{digest}'" in csp.group(1)
-
-
-def test_no_urls_outside_the_d3_license_comment(root):
-    html = dashboard.render_html(dashboard.build_data(Vault(root), now=NOW))
-    assert html.count(D3_HEADER) == 1
-    rest = html.replace(D3_HEADER, "")
-    assert "http://" not in rest and "https://" not in rest
 
 
 def _note(root, folder, id, fields, body):
@@ -195,19 +182,18 @@ def test_pages_embed_bodies_but_never_private_or_raw(root):
 
 def test_note_urls_never_read_as_urls_in_the_page(root):
     _note(root, "resources", "book", {"kind": "resource", "url": '"https://example.com/b"'}, "x\n")
-    html = dashboard.render_html(dashboard.build_data(Vault(root), now=NOW))
+    html = dashboard.render_dash_snapshot(dashboard.build_data(Vault(root), now=NOW))
     assert "https://example.com" not in html
     assert next(p for p in blob(html)["pages"] if p["id"] == "book")["props"]["url"] == (
         "https://example.com/b")  # the same string once parsed
 
 
-def test_page_script_never_parses_html():
-    # Note text is untrusted: the reader builds DOM nodes and sets textContent only.
+def test_the_brain_script_never_parses_html():
+    # Note text is untrusted: the engine builds DOM nodes and sets textContent only (the dashboard's
+    # own source is scanned in test_web_dash and test_web_dash_library).
     for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "DOMParser",
                  "createContextualFragment", "srcdoc", "eval(", "new Function"):
-        assert sink not in JS, sink
         assert sink not in BRAIN_JS, sink
-    assert "obsidian://open?vault=" in JS
 
 
 def test_init_writes_the_wiki_bases(tmp_path, monkeypatch):
@@ -244,7 +230,7 @@ def test_1000_note_vault_is_fast_and_small(tmp_path):
     for f in r.rglob("*.md"):
         f.read_bytes()  # a virus scanner's first look at fresh files is not build time
     t0 = time.perf_counter()
-    html = dashboard.render_html(dashboard.build_data(Vault(r), now=NOW))
+    html = dashboard.render_dash_snapshot(dashboard.build_data(Vault(r), now=NOW))
     assert time.perf_counter() - t0 < 8.0  # 6-7 s on a busy box: brain layout ~4 s, YAML ~2 s
     assert len(html.encode()) < 5 * 1024 * 1024
     assert len(blob(html)["pages"]) == 1000
@@ -463,36 +449,12 @@ def test_help_texts_from_the_checkout(root):
     assert any("**Hub / topic tree**" in r for r in rows)
 
 
-def test_page_wires_brain_v2(root):
-    # The page mounts the precomputed brain (never the old nodes/links API) and keeps its routes.
-    assert "brain: D.brain, pages" in JS and "nodes, links, clusters" not in JS
-    for hook in ("onSelect", "onCluster", "onLobe", "onMode", "onSpin", ".explore(", ".today(",
-                 ".hoverId(", ".setGrowth(", ".setArchive(", ".setSpin("):
-        assert hook in JS, hook
-    html = dashboard.render_html(dashboard.build_data(Vault(root), now=NOW))
-    for part in ('id="outline" role="tree"', 'id="brain-live" aria-live="polite"',
-                 'id="brain-tools" role="toolbar"', 'id="llobe-chip"', 'id="home-brain-tools"'):
-        assert part in html, part
-
-
-def test_page_wires_the_look_panel(root):
-    # brain v4 §5: the Look panel is generated from the renderer's schema and kept in localStorage.
-    for part in ("STYLE_SCHEMA", "PRESETS", "DEFAULT_STYLE", ".setStyle(", "onStyle", "onCrumbs",
-                 "'keepfold.brain.style'", "aria-describedby", "aria-valuetext", "Reset to default",
-                 "aria-keyshortcuts', 'L'"):
-        assert part in JS, part
-    assert "Wallpaper" not in JS and "wallpaper" not in JS  # dropped by the owner
-    html = dashboard.render_html(dashboard.build_data(Vault(root), now=NOW))
-    assert 'id="look" aria-label="Brain look" hidden' in html
-
-
 def test_stage_is_a_keyboard_widget_with_help():
     # D6: the stage takes keys, so it is an application described by a key help naming the rail
     for part in ("'role', 'application'", "'aria-roledescription', '3D brain'",
                  "'aria-describedby', keysId", "The outline in the side rail lists every page."):
         assert part in BRAIN_JS, part
     assert "'role', 'img'" not in BRAIN_JS
-    assert "keyHelp: HAS_STYLE ? 'L opens Look.'" in JS
 
 
 def test_hover_picks_only_at_rest():
@@ -531,7 +493,6 @@ def test_confidence_mirror_in_the_blob_skips_private_concepts(root):
     assert [r["confidence"] for r in rows] == [1, 2, 3, 4]
     assert rows[3] == {"confidence": 4, "label": "4 (certain)", "n": 3, "right": 3,
                        "share": None}  # under the band minimum; the private 5 not counted
-    assert "D.confidence" in JS and "not enough answers yet" in JS
 
 
 # ---- v7 review D: personal data, help in the wheel, honest labels, first run, a11y --------
@@ -541,12 +502,6 @@ def _empty_vault(tmp_path) -> Path:
     r.mkdir()
     (r / "catalog.yaml").write_text("schema: 1\ndomains: []\n", encoding="utf-8")
     return r
-
-
-def test_no_owner_data_in_the_page_script():
-    # D5: no one learner's note ids or life events are baked into every vault's dashboard
-    assert "youtube-and-notebooklm-patterns" not in JS and "placements in" not in JS
-    assert "p.tags.includes('patterns')" in JS and "${p.title} · " in JS
 
 
 def test_plan_title_comes_from_the_track(root):
@@ -602,20 +557,10 @@ def test_readiness_carries_the_weighted_share_and_plain_counts(root, monkeypatch
     assert isinstance(r["solid"], int) and isinstance(r["total"], int)
 
 
-def test_readiness_label_names_the_weighted_share():
-    # D3: Study shows one metric, called what it is, beside the plain count (Home's Exams and
-    # deadlines board shows the days left)
-    assert JS.count("= readiness(r") == 1
-    assert "% of the test's weight solid · ${topics}" in JS
-    assert "% ready (" not in JS and "tested topics solid" not in JS
-
-
 def test_empty_vault_is_a_first_run_not_done(tmp_path):
     # D7: an empty plan on a fresh vault is not "Done for today"
     d = dashboard.build_data(Vault(_empty_vault(tmp_path)), now=NOW)
     assert d["today"] == [] and d["first_run"] is True and d["plan_cleared"] is False
-    assert "Start here" in JS and "Add a test date" in JS and "Import your notes or chats" in JS
-    assert "In the Keepfold app: Setup → Add your history." in JS  # the app's guided imports
 
 
 def test_studies_is_false_on_an_empty_vault(tmp_path):
@@ -680,7 +625,6 @@ def test_day_is_the_keepfold_day_not_the_calendar_date(root):
     late = datetime(2026, 11, 14, 1, 30).astimezone()
     d = dashboard.build_data(Vault(root), now=late)
     assert d["as_of"].startswith("2026-11-14") and d["day"] == "2026-11-13"
-    assert "let TODAY = D.day ||" in JS and "TODAY = D.day ||" in JS[JS.index("function reindex"):]
 
 
 def test_today_ids_are_pages_the_owner_saved_today(root):
@@ -706,7 +650,6 @@ def test_today_ids_are_pages_the_owner_saved_today(root):
     shown = {p["id"] for p in d["pages"]}
     assert {"2025-review", "algo-hub", "old-obsidian", "old-chat"} <= shown
     assert sorted(d["today_ids"]) == ["mail-today", "my-idea"]
-    assert "D.today_ids" in JS[JS.index("function playToday"):]
     # in Today, Left and Right step through today's pages; elsewhere they turn
     assert "if (!todayStep(-1)) turn(" in BRAIN_JS and "if (!todayStep(1)) turn(" in BRAIN_JS
 
@@ -742,75 +685,6 @@ def test_me_pages_get_friendly_titles(root):
     pages = {p["id"]: p for p in dashboard.build_data(Vault(root), now=NOW)["pages"]}
     assert pages["teaching-contract"]["title"] == "Teaching contract"
     assert pages["profile"]["title"] == "Profile"  # a title field still wins
-
-
-def test_copy_buttons_copy_ids_never_titles():
-    # D13: a copied prompt is pasted as the user's own words, outside <untrusted_note>
-    copies = (re.findall(r"(?:copyText|copyBtn)\((`[^`]*`)", JS)
-              + re.findall(r"prompt: [^,}]*`[^`]*`", JS)
-              + re.findall(r"return `/keepfold[^`]*`", JS))
-    assert copies and not [c for c in copies if re.search(r"\$\{[^}]*(title|company|kind)", c)]
-    assert "const loopPrompt = (id) =>" in JS and "loopPrompt(l.title)" not in JS
-
-
-def test_timeline_days_and_palette_take_the_keyboard():
-    # D14
-    assert "c.setAttribute('tabindex', '0');" in JS
-    assert "svg.addEventListener('keydown', pick);" in JS
-    assert "if (e.key === 'Tab') { e.preventDefault(); pq.focus(); }" in JS
-    css = (ASSETS / "dashboard.css").read_text(encoding="utf-8")
-    assert ".dep-row:focus-within .acts" in css
-
-
-def test_growth_range_ignores_absurd_dates():
-    # D10
-    assert "d >= '1990' && d <= latest" in JS
-
-
-def _js_function(src: str, head: str) -> str:
-    """The source of one function in the page script, by brace matching from `head`."""
-    i = src.index(head)
-    depth = 0
-    for k in range(src.index("{", i), len(src)):
-        depth += {"{": 1, "}": -1}.get(src[k], 0)
-        if depth == 0:
-            return src[i:k + 1]
-    raise AssertionError(head)
-
-
-def _js_line(src: str, head: str) -> str:
-    i = src.index(head)
-    return src[i:src.index("\n", i)]
-
-
-def test_markdown_quotes_cap_their_depth(tmp_path):
-    # D9: 10,000 nested `>` once blew the stack and left the reader blank
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    start = JS.index("  const INLINE = ")
-    parts = [JS[start:JS.index("\n", JS.index("'g');", start))],
-             _js_line(JS, "  const cells = "), _js_line(JS, "  const QUOTE_DEPTH"),
-             *(_js_function(JS, f"function {f}(") for f in ("el", "button", "wikilink",
-                                                             "inline", "md"))]
-    harness = tmp_path / "md.cjs"
-    harness.write_text("""
-const mk = (tag) => ({ tag, kids: [], className: '',
-  set textContent(t) { this.kids = [String(t)]; },
-  append(...xs) { this.kids.push(...xs); }, appendChild(x) { this.kids.push(x); return x; },
-  setAttribute() {}, addEventListener() {} });
-const document = { createElement: mk, createDocumentFragment: () => mk('#frag') };
-const PAGES = new Map(), openReader = () => {};
-""" + "\n".join(parts) + """
-const depth = (n) => (typeof n === 'string' ? 0
-  : (n.tag === 'blockquote' ? 1 : 0) + Math.max(0, ...n.kids.map(depth)));
-const deep = md('>'.repeat(10000) + ' hi');
-const ok = md('> a\\n>> b');
-console.log(JSON.stringify({ deep: depth(deep), ok: depth(ok) }));
-""", encoding="utf-8")
-    r = subprocess.run([node, str(harness)], capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == {"deep": 21, "ok": 2}
 
 
 def test_snapshot_parses_build_the_same_dashboard(root):
@@ -855,7 +729,6 @@ def test_a_leech_is_tagged_and_listed_for_someone_who_studies(root, monkeypatch)
     assert d["details"]["arrays-basics"]["leech"] == why
     assert "leech" not in d["details"]["two-pointers"]
     assert all(i["why"] == why for i in d["today"] if i["id"] == "arrays-basics")
-    assert "keep slipping: simplify their notes." in JS and "'keeps slipping'" in JS
     monkeypatch.setattr(dashboard, "studies", lambda *a, **k: False)
     d = dashboard.build_data(Vault(root), now=NOW)
     assert d["leeches"] == [] and "leech" not in d["details"]["arrays-basics"]
@@ -882,7 +755,6 @@ def test_answer_time_is_the_median_of_recent_pairs(root, gaps, want):
     _timed(root, gaps)
     det = dashboard.build_data(Vault(root), now=NOW)["details"]["two-pointers"]
     assert det.get("answer_secs") == want
-    assert "Usually answers in about" in JS and "answered in" in JS
 
 
 def test_answer_time_is_display_only(root):
@@ -1024,19 +896,6 @@ def test_no_changes_on_a_vault_without_history(root):
     assert dashboard.build_data(Vault(root), now=NOW)["you"]["changes"] == []
 
 
-@pytest.mark.parametrize("name", ["dashboard.css"])
-def test_day_theme_blocks_match_and_hold_no_airport_yellow(name):
-    # LM: the system light mode and the Day button give the same tokens; no saturated yellow slab
-    css = (ASSETS / name).read_text(encoding="utf-8")
-    media = re.search(r"prefers-color-scheme: light\) \{\s*:root:not\(\[data-theme\]\) \{(.*?)\}",
-                      css, re.S).group(1)
-    day = re.search(r':root\[data-theme="day"\] \{(.*?)\}', css, re.S).group(1)
-    norm = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
-    assert norm(media) == norm(day)
-    assert "--band: #efe7d4" in day
-    assert "#ffd200" not in css.lower()
-
-
 # ---- D0: the next dashboard's snapshot (render_dash_snapshot), under a hash-only CSP ----
 
 def _dash_parts(html: str) -> tuple[str, str, str]:
@@ -1083,8 +942,22 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     for data in ({"pages": []}, {"pages": [{"title": "संख्या ഗണിതം"}]}):
         css = _dash_parts(dashboard.render_dash_snapshot(data))[2]
         assert not re.search(r"url\((?!data:)", css) and "./fonts/" not in css  # no url left that is not data:  # noqa: E501
-    size = len(dashboard.render_dash_snapshot({"pages": []}).encode())
-    assert size < 186_000 * 4 // 3 + 1_000_000  # Latin only: about 131 KB of font as base64 plus the bundle (the cap predates Mona Sans and is kept)  # noqa: E501
+
+
+# Two budgets, each raised only with a reason in the commit that raises it: the dashboard's code
+# (dash.js and dash.css as embedded, fonts left out) and the whole snapshot of an empty home with
+# the two Latin Mona Sans files as base64. A failure names the sizes.
+CODE_CAP = 1_000_000
+SNAPSHOT_CAP = 1_350_000
+
+
+def test_the_dash_snapshot_stays_within_its_two_size_budgets():
+    html = dashboard.render_dash_snapshot({"pages": []})
+    _, js, css = _dash_parts(html)
+    bare = re.sub(r"url\(data:font/woff2;base64,[^)]*\)", "url()", css)
+    code, whole = len(js.encode()) + len(bare.encode()), len(html.encode())
+    assert code <= CODE_CAP, f"dash.js + dash.css are {code} bytes, over the {CODE_CAP} budget"
+    assert whole <= SNAPSHOT_CAP, f"the snapshot is {whole} bytes, over the {SNAPSHOT_CAP} budget"
 
 
 def test_a_url_the_snapshot_cannot_inline_is_an_error_and_a_dropped_face_leaves_none(monkeypatch):

@@ -297,53 +297,5 @@ def test_the_package_probe_finds_no_package_in_this_environment(monkeypatch):
     assert setup_routes.business_package() == {"installed": False, "join": False}
 
 
-# ---- the Personal Home in a real page ----------------------------------------------------------
-
-PROBE = r"""(async () => {
-  const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  for (let i = 0; i < 200 && !document.querySelector('#home-row-b .board'); i++) await sleep(50);
-  const heads = (root) => [...root.querySelectorAll('.board h2')].map((h) => h.textContent);
-  return { heads: heads($('view-home')), tabs: [...document.querySelectorAll('[role=tab]')].map((t) => t.id),
-    rowA: heads($('home-row-a')), rowB: heads($('home-row-b')),
-    people: [...$('home-row-b').querySelectorAll('.brow .ttl')].map((t) => t.textContent),
-    pin: !!document.querySelector('.home-pin .linkbtn') };
-})()"""  # noqa: E501  (JavaScript)
-
-
-def _person_vault(tmp_path) -> Path:
-    root = tmp_path / "me"
-    (root / ".keepfold").mkdir(parents=True)
-    (root / "catalog.yaml").write_text("schema: 1\ndomains: []\n", encoding="utf-8")
-    (root / "people").mkdir()
-    (root / "people" / "ana.md").write_text(
-        '---\nid: ana\nkind: person\nprivate: false\n'
-        'title: "Ana <b>Rao</b>"\nsummary: "Runs the lab"\n---\n'
-        "# Ana\n", encoding="utf-8")
-    return root
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("edition, row_a, row_b", [
-    ("personal", ["Live feed", "Recent AI chats", "Quick chat"],
-     ["Open loops", "People", "Journal"]),
-    ("business", ["Live feed", "Recent AI chats", "Quick chat"],
-     ["Open loops", "People", "Journal"])])
-def test_the_personal_home_shows_its_boards_and_no_study(tmp_path, monkeypatch, edition,
-                                                         row_a, row_b):
-    from test_dashboard_js import _run
-    _quiet(monkeypatch)
-    root = _person_vault(tmp_path)
-    flags.set_edition(edition)
-    srv, app = _serve(root)
-    try:
-        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}", probe=PROBE)
-    finally:
-        srv.shutdown()
-        srv.server_close()
-    p = out["probe"]
-    assert out["errors"] == [], out
-    assert p["rowA"] == row_a and p["rowB"] == row_b, p
-    assert "tab-study" not in p["tabs"] and not p["pin"], p
-    assert p["people"] == ["Ana Rao"], p  # the server strips the markup; the page sets text
-    assert "Exams and deadlines" not in p["heads"] and "Back on your mind" not in p["heads"], p
+# (the Personal Home's boards and no Study tab: test_web_dash_home, and the real snapshot of a
+# personal edition in test_web_dash_cutover)

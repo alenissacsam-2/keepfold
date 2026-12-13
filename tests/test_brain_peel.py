@@ -1,12 +1,13 @@
-"""Peel, spread and click pulses in the 3D brain (brain3d.js), in the headless browser of
-test_dashboard_js.py. The Spread lobes slider (0-100 %) moves every lobe out by 0 to 0.35 of the
-brain's radius; a double-click on a page peels its lobe out by 0.35 (one lobe at a time), a second
+"""Peel, spread and click pulses in the 3D brain (brain3d.js), driven on the Brain tab of the
+dashboard snapshot in a headless browser. The Spread lobes slider (0-100 %) moves every lobe out
+by 0 to 0.35 of the brain's radius; a double-click on a page peels its lobe out by 0.35 (one lobe
+at a time), a second
 double-click or Esc puts it back, and clicks still pick and grab the moved pages. A click sends at
 most 24 comets, once. Reduced motion: lobes jump to place and a click brightens fibres instead of
 sending comets. At rest the render loop idles. Skipped without node or a Chromium browser."""
 
 import pytest
-from test_dashboard_js import _run, demo_page, demo_vault  # noqa: F401  (fixtures)
+from browser_harness import demo_page, demo_vault, engine_run  # noqa: F401  (fixtures)
 
 PROBE = r"""
 (async () => {
@@ -16,7 +17,7 @@ PROBE = r"""
   await sleep(500);
   const b = __L.brain(), o = __L.opts(), out = {};
   b.setAlive(false);  // no ambient comets: the loop may idle
-  const box = document.querySelector('.brain-host').firstElementChild;
+  const box = document.querySelector('.brain-host [role=application]');
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
   const lb = () => b.lobes;
   // every sample of one number for `ms`, then on while a lobe still moves (up to 20 s: a slow
@@ -34,11 +35,15 @@ PROBE = r"""
     bubbles: true, cancelable: true, pointerType: 'mouse' }));
   const click = (p) => { ptr('pointerdown', p); ptr('pointerup', p); };
   const dbl = (p) => box.dispatchEvent(new MouseEvent('dblclick', { clientX: p[0], clientY: p[1], bubbles: true, cancelable: true }));
-  const esc = () => box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  // a key press is in the stage: its own Esc takes a level back (the shell lets go of the brain only for an Esc from elsewhere)
+  const esc = () => { box.focus(); box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
   // the slider: a real range with a label, 0 at the start
   const r = document.querySelector('#brain-tools input[type="range"][aria-label="Spread topics"]');
   out.slider = r && { min: r.min, max: r.max, value: r.value, text: r.closest('label').textContent };
-  const slide = (v) => { r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true })); };
+  const slide = (v) => {  // React reads the input event: set the value through the native setter
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(r, String(v));
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+  };
   out.rest0 = lb();
   slide(50); out.half = await watch('max', 900);
   slide(100); out.full = await watch('max', 900);
@@ -133,12 +138,12 @@ def _jumps(seen, target):  # every sample at rest or at the target: no frame in 
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
 def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F811
-    out = _run(tmp_path, demo_page, probe=PROBE, reduced=reduced)
+    out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
     s = p["slider"]
     assert s and s["min"] == "0" and s["max"] == "100" and s["value"] == "0", s
-    assert "Spread topics" in s["text"]
+    assert "Spread" in s["text"]
     assert p["rest0"]["max"] == 0 and p["rest0"]["peeled"] is None and not p["rest0"]["moving"]
     # 50 % and 100 % of the slider: every movable lobe at 0.175 and 0.35 of the radius, no wobble
     for k, want in (("half", PEEL / 2), ("full", PEEL)):

@@ -2,7 +2,7 @@
 """W3c-setup: R5 Setup and R15 the welcome guide in the React build, in a real headless Chrome or Edge under the app's CSP.
 Ports INVENTORY R5 and R15's old tests (test_app_js.py :495 boot and upload progress, :669 installs, :814 numbered steps,
 :902 the search model card, :1523 browser unticks, :488 the watch form, :2427 texts, :1826 the sweep, :1375 stepped job,
-:1106 and :1327 the welcome guide; test_dashboard_js.py :1212 is the Help link, unchanged). Same driver and helpers as
+:1106 and :1327 the welcome guide; Help.tsx is the Help link, unchanged). Same driver and helpers as
 test_web_shell.py; the answers of /api/setup are the server's own, changed per test."""
 
 import copy
@@ -1069,13 +1069,13 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_the_welcome_hash(tmp_path, url, base):
-    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. test_dashboard_js.py :1212 pins the Help link (/manage#welcome)."""
+    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. Help.tsx (web/src/dash/home) holds the Help link (/manage#welcome)."""
     p = variant(base, vault=1, connect=1, embed=1)
     out = page(tmp_path, url, sp(p), [wait(500), ev("[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]")],
                 hash_="#import-claude", ready="!!document.querySelector('#step-history')")
     clean(out)
     assert out["v"][0] == [False, "true", "Get your export", "#setup"]
-    help_ = (ROOT / "tests" / "test_dashboard_js.py").read_text(encoding="utf-8")
+    help_ = (ROOT / "web" / "src" / "dash" / "home" / "Help.tsx").read_text(encoding="utf-8")
     assert "/manage#welcome" in help_
 
 

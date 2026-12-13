@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """D2: the dashboard's Brain tab in the React build (web/src/dash/brain): the 3D brain moved between Home's slot and the
 tab's stage (one engine instance), the toolbar, the Growth row, Today, Look, Save picture, the Filters rail with its
-outline tree, the inspector, the 2D map and the List, live (the page at /next-dash, under the app's CSP) and as a snapshot
+outline tree, the inspector, the 2D map and the List, live (the page at /, under the app's CSP) and as a snapshot
 (a file under the hash-only CSP), in a real headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old
 dashboard's Brain tests (INVENTORY R20, X6b, X7, X8: test_dashboard_js.py :547 :587 :600 :620 :700 :704 :724 :750 :1241
 :1540, test_motion.py :88 :199 :210). Skipped without node 22+ or a Chromium browser. The data is a real build of the demo
@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 from a11y_harness import check_a11y
+from browser_harness import _init
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_dashboard_js import _init
 from test_web_dash import STUB, E, U, _snap, clean, run, serve, url  # noqa: F401  (a fixture)
 from test_web_shell import click, key, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)

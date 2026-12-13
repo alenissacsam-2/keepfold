@@ -1,7 +1,7 @@
 import type { Home, Page } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// What Home draws, as plain functions over the home data (dashboard.js 100-125, 1796-1848, 2462-2478).
+// What Home draws, as plain functions over the home data (the old dashboard script's lines 100-125, 1796-1848, 2462-2478).
 
 export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s);

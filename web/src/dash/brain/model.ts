@@ -2,7 +2,7 @@ import { fmtDay, plural, STATE_WORD } from '../home/model';
 import type { Home, Page } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// What the Brain tab reads from the home data, as plain functions (dashboard.js 283-320, 2565-2590,
+// What the Brain tab reads from the home data, as plain functions (the old dashboard script's lines 283-320, 2565-2590,
 // 2640-2650). The home data is replaced, never mutated, so a model is made once per `home`.
 
 export const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
@@ -93,7 +93,7 @@ export function ringWords(h: Home): string {
   return `Unsorted chats: ${r.waiting + r.no_topic}. Waiting for you: ${r.waiting}. No topic yet: ${r.no_topic}. Coding sessions are kept apart: ${r.coding}.`;
 }
 
-/** The legend's lines for a mode and a stem (dashboard.js renderLegend). */
+/** The legend's lines for a mode and a stem (the old dashboard script's renderLegend). */
 export const MODE_LINES: Record<string, string> = {
   activity: 'A halo marks a page saved or changed in the last 7 days.',
   mastery: 'Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.',

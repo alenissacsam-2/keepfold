@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """D5: the dashboard's Ideas (R24) and Study (R25) tabs in the React build (web/src/dash/ideas, web/src/dash/study),
-live (the page at /next-dash, under the app's CSP) and as a snapshot (a file under the hash-only CSP), in a real
+live (the page at /, under the app's CSP) and as a snapshot (a file under the hash-only CSP), in a real
 headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old dashboard's tests (test_dashboard_js.py
 :547 :750 :955 :1341). Skipped without node 22+ or a Chromium browser. The app's answers are stubbed in the page
 (window.__stub), so nothing real runs."""
@@ -359,7 +359,7 @@ def test_hostile_text_in_titles_steps_domains_and_loops_renders_as_text(tmp_path
 def _serve(live, monkeypatch, home):
     monkeypatch.setitem(live.get, "/api/home", lambda *_: home)
     monkeypatch.setitem(live.get, "/api/home/version", lambda *_: {"v": "v1", "private": False, "update": None})
-    return f"http://127.0.0.1:{live.port}/next-dash?t={live.token}"
+    return f"http://127.0.0.1:{live.port}/?t={live.token}"
 
 
 def _ready(name, sel):

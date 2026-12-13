@@ -1,7 +1,7 @@
 """The growth moment's rules in brain3d.js (`KeepfoldBrain.GROWTH`), run under node: which pages
 count as new against the viewer's `seenAt`, a storage that fails, hidden pages never counted,
 the label text. The moment itself and Today are driven in a real browser by
-test_dashboard_js.py. Skipped without node."""
+test_web_dash_brain.py. Skipped without node."""
 
 import json
 import shutil

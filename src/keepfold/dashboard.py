@@ -1,9 +1,10 @@
-"""The dashboard: the app's live home (`render_live`) and the offline snapshot.
+"""The dashboard's data and its offline snapshot.
 
-The snapshot (Export snapshot) is one self-contained page: the data blob, d3 v7 and the page
-script are inlined, and the CSP allows only those scripts by hash. Note text reaches the page as
-plain strings (links, images and tags stripped) and the page script inserts it with
-`textContent`.
+`build_data` folds the vault into the blob the app's home (keepfold.home) and the snapshot read.
+The snapshot (Export snapshot) is one self-contained page, the built dashboard (`dash.html`,
+`dash.js`, `dash.css`, the Latin fonts) with the home blob inlined, and the CSP allows only that
+script and that style by hash. Note text reaches the page as plain strings (links, images and
+tags stripped) and the page renders it as text.
 """
 
 from __future__ import annotations
@@ -52,7 +53,6 @@ EVIDENCE_SHOWN, WEEKS, MISTAKE_DAYS = 10, 8, 30
 # 3 gaps, leaving out gaps over 15 minutes (the person left)
 ANSWER_LAST, ANSWER_MIN, ANSWER_CUT = 10, 3, 15 * 60
 ITEM_TYPE = {"problem_status": "problem", "self_report": "self report"}
-_SLOT = re.compile(r"\{\{(\w+)\}\}")
 BODY_MAX = 20 * 1024
 TRUNCATED = "\n\n*… truncated here; open the note in Obsidian for the rest.*\n"
 SHOWN_PROPS = 30  # list items and characters below are capped too, to keep the blob small
@@ -155,7 +155,7 @@ def studies(vault: Vault, events: list[dict], notes: dict | None = None) -> bool
     return any(e.get("kind") == "grade" and e.get("id") not in voided for e in events)
 
 
-# UX-E: Home's boards by the signal they serve (dashboard.js homeGroups)
+# UX-E: Home's boards by the signal they serve (web/src/dash/home/model.ts, HOME_GROUPS)
 HOME_GROUPS = ("study", "build", "research")
 RECENT_DAYS = 30  # a page or event this recent counts twice
 BUILD_KINDS = ("project", "decision", "loop")  # the "Projects, decisions and loops" lobe
@@ -998,26 +998,6 @@ def _sha(script: str) -> str:
     return "'sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() + "'"
 
 
-def render_html(data: dict) -> str:
-    """One self-contained page: the template with the CSS, data blob and scripts inlined."""
-    read = lambda name: (ASSETS / name).read_text(encoding="utf-8")  # noqa: E731
-    lic = read("LICENSE-d3.txt").strip()
-    # The XML namespace strings are not fetched; `\/` keeps them from reading as URLs.
-    d3 = f"/*! d3 v7.9.0 | ISC License\n{lic}\n*/\n" + read("d3.v7.min.js").replace(
-        '"http://www.w3.org', '"http:\\/\\/www.w3.org')
-    brain, app = read("brain3d.js"), read("dashboard.js")
-    csp = (f"default-src 'none'; script-src {_sha(d3)} {_sha(brain)} {_sha(app)}; "
-           "style-src 'unsafe-inline'; img-src data:")
-    # `:\/\/` is the same JSON string; note URLs then never read as fetchable URLs in the page
-    blob = (json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-            .replace("<", "\\u003c").replace("://", ":\\/\\/"))
-    slots = {"CSPMETA": f'<meta http-equiv="Content-Security-Policy" content="{csp}">',
-             "STYLE": f"<style>{read('dashboard.css')}</style>",
-             "SCRIPTS": f'<script type="application/json" id="data">{blob}</script>\n'
-                        f"<script>{d3}</script>\n<script>{brain}</script>\n<script>{app}</script>"}
-    return _SLOT.sub(lambda m: slots[m.group(1)], read("dashboard.html.tmpl"))
-
-
 WEB = ASSETS / "web"  # the built React UI (web/ at the repo root; the build is committed)
 _CSS_URL = re.compile(r"url\(([^)]*)\)")
 _FACE = re.compile(r"@font-face\{[^}]*\}")
@@ -1091,23 +1071,9 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
 def render_dash_snapshot(data: dict) -> str:
     """The next dashboard (D0) as one self-contained snapshot page, under the same hash-only CSP
     (`default-src 'none'; script-src 'sha256-...'; style-src 'sha256-...'; img-src data:; font-src
-    data:`). `data` is the home blob. Fonts: both Latin Anek files always; Devanagari only when the
+    data:`). `data` is the home blob. Fonts: both Latin Mona Sans files always; Devanagari only when the
     blob holds a character of U+0900-097F, Malayalam only for U+0D00-0D7F."""
     return _render_snapshot("dash.html", "dash", data)
-
-
-LIVE_FILES = ("d3.v7.min.js", "brain3d.js", "dashboard.js")
-
-
-def render_live(key: str) -> str:
-    """The app's live home: the same template with the CSS and scripts served by the app (its
-    CSP header holds); no data blob, dashboard.js fetches /api/home. `key` busts the cache as
-    on the app's other pages ('' when the page was opened without it)."""
-    q = f"?t={key}"
-    slots = {"CSPMETA": "", "STYLE": f'<link rel="stylesheet" href="/dashboard.css{q}">',
-             "SCRIPTS": "\n".join(f'<script src="/{n}{q}" defer></script>' for n in LIVE_FILES)}
-    return _SLOT.sub(lambda m: slots[m.group(1)],
-                     (ASSETS / "dashboard.html.tmpl").read_text(encoding="utf-8"))
 
 
 @contextmanager
@@ -1139,10 +1105,13 @@ def build(vault: Vault, *, now: datetime, relayout: bool = False) -> dict:
         return build_data(vault, now=now, relayout=relayout)
 
 
-def snapshot(vault: Vault, *, now: datetime) -> str:
+def snapshot(vault: Vault, *, now: datetime, cache=None) -> str:
     """The self-contained page Export snapshot saves where the owner chooses (never in the
-    vault): non-private items only, CSP default-src 'none'. A pinned Home layout is baked in."""
-    return render_html({**build(vault, now=now), "home_layout": home_layout()})
+    vault): the public side of Home's blob (`home.blob`: no private page, no website, the
+    pinned layout, edition and picks baked in) in the dashboard's build, CSP default-src 'none'.
+    `cache`: the app's HomeCache, so the export does not build the home again."""
+    from keepfold import home
+    return render_dash_snapshot(home.blob(vault, cache, stem=False, now=now))
 
 
 def retire_old(vault: Vault) -> Path | None:

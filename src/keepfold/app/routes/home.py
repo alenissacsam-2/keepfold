@@ -11,6 +11,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
+from keepfold import home as home_mod
 from keepfold.app import status, targets
 from keepfold.app.routes._common import CAPTURE_MAX, URL_ONLY, NotFound
 from keepfold.secret_rules import log_where
@@ -53,34 +54,26 @@ class HomeRoutes:
         all view caches. A page
         that must relock gets the public home with `relock`."""
         private = self._private(query)
-        home = self._home().get(private is True)
-        home = {**home, **self._home_prefs(home)}
+        home = home_mod.blob(self._vault(), self._home(), private=private is True)
+        home = {**home, **self._connected(home)}
         return home if private is not None else {**home, "relock": True}
 
     # ---- UX-E: Home's pinned layout and its Get started board (config.yaml `app:`) ----
     def _home_prefs(self, home: dict) -> dict:
-        """`home_layout` and `first_run_hidden` from config.yaml; while Get started shows,
+        """`home.prefs` (the keys the snapshot holds too) and, while Get started shows,
         `connected`: an AI app is connected, as Setup's Connect step reads it."""
-        from keepfold import dashboard, flags, intent
-        from keepfold.app import desktop
         from keepfold.vault import Vault
+        out = home_mod.prefs(Vault(self.need_root()))
+        return {**out, **self._connected({**home, **out})}
+
+    def _connected(self, home: dict) -> dict:
+        from keepfold.app import desktop
         a = desktop._app_cfg()
-        picks = intent.load(Vault(self.need_root()))
-        edition = flags.edition()
-        out = {"home_layout": dashboard.home_layout({"app": a}),
-               "first_run_hidden": a.get("first_run_hidden") is True,
-               # PLAN §13.1: the picks order Home's boards and show Study from day one; they
-               # stay in this answer (the page's own), never in prime, context or the X-ray
-               "pick_order": intent.group_order(picks),
-               # PLAN §10: Personal and Business get their own Home and no Study
-               "edition": edition}
-        if edition == "student" and ("student" in picks or "learning" in picks):
-            out["studies"] = True
-        if home.get("get_started") and not out["first_run_hidden"]:
+        if home.get("get_started") and a.get("first_run_hidden") is not True:
             entry = self.entry()
-            out["connected"] = any(t["connected"] for t in status.kept(
-                ("targets", json.dumps(entry, sort_keys=True)), lambda: targets.describe(entry)))
-        return out
+            return {"connected": any(t["connected"] for t in status.kept(
+                ("targets", json.dumps(entry, sort_keys=True)), lambda: targets.describe(entry)))}
+        return {}
 
     def home_layout(self, body: dict) -> dict:
         """Pin layout (`order`: Home's groups in order, null to unpin) and Get started's Hide

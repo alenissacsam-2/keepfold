@@ -3,7 +3,7 @@ import { decode, modelOf, STATES, type Model } from '../brain/model';
 import type { Home, Page } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// What the reader reads from the home data, as plain functions (dashboard.js 283-320, 416-430, 480-540).
+// What the reader reads from the home data, as plain functions (the old dashboard script's lines 283-320, 416-430, 480-540).
 
 /** The prompt a page's Copy button gives: ids only, never a title. */
 export function promptFor(p: Page): string {
@@ -90,7 +90,7 @@ const lobeOf = (b: NonNullable<Model['blob']>, i: number) => {
   return t[i];
 };
 
-/** Counts of concepts by state under one domain or area (dashboard.js groupCounts). */
+/** Counts of concepts by state under one domain or area (the old dashboard script's groupCounts). */
 export function groupCounts(home: Home, n: { id: string; kind: string }): Record<string, number> {
   const key = n.kind === 'domain' ? 'domain' : 'area', c: Record<string, number> = Object.fromEntries(STATES.map((s) => [s, 0]));
   for (const x of (home.graph?.nodes ?? []) as any[]) if (x.kind === 'concept' && x[key] === n.id && x.state in c) c[x.state]++;

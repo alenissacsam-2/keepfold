@@ -1,20 +1,22 @@
-"""Touch physics in the 3D brain (brain3d.js), in the headless browser of test_dashboard_js.py:
-a hovered or chosen page's partners lean toward it within 0.03; a long press grabs a page, the
-drag moves it at most 0.12 from its rest spot and its partners follow; release, Esc and the end of
+"""Touch physics in the 3D brain (brain3d.js), on the Brain tab of the dashboard snapshot in a
+headless browser: a hovered or chosen page's partners lean toward it within 0.03; a long press
+grabs a page, the drag moves it at most 0.12 from its rest spot and its partners follow; release,
+Esc and the end of
 a hover bring every page exactly back to rest and the render loop idles. A plain drag still turns
 the camera. Reduced motion: no lean and no follow, and a released page snaps back. Skipped
 without node or a Chromium browser."""
 
 import pytest
-from test_dashboard_js import _run, demo_page, demo_vault  # noqa: F401  (fixtures)
+from browser_harness import demo_page, demo_vault, engine_run  # noqa: F401  (fixtures)
 
 PROBE = r"""
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await __L.ready();
+  await __T.go('brain');
   const b = __L.brain(), o = __L.opts(), out = {};
   b.setAlive(false);  // no ambient comets: the loop may idle
-  const box = document.querySelector('.brain-host').firstElementChild;
+  const box = document.querySelector('.brain-host [role=application]');
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
   const ph = () => b.physics, cam = () => JSON.stringify(b.camera);
   const atRest = () => { const p = ph(); return !p.active && !p.far && !p.held; };
@@ -58,6 +60,7 @@ PROBE = r"""
   await sleep(450);
   out.grab2 = ph().grabbed;
   await drag();
+  box.focus();  // a key press is in the stage
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   out.esc = { grabbed: ph().grabbed, selected: b.selected };
   await sleep(1500);
@@ -94,7 +97,7 @@ REST = {"active": 0, "grabbed": None, "held": 0, "far": 0, "stray": 0}
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
 def test_touch_physics_leans_drags_and_returns_to_rest(tmp_path, demo_page, reduced):  # noqa: F811
-    out = _run(tmp_path, demo_page, probe=PROBE, reduced=reduced)
+    out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
     for k in ("hover", "unhover", "selected", "grab", "dragged", "up", "released", "escRest",

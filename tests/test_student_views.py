@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from conftest import FakeEmbed, git
 from test_app import _serve, call
-from test_dashboard_js import _run  # at import: it reads the real browser environment
 from test_home import _note
 
 from keepfold import dashboard, doctor, planner, render, semantic
@@ -325,107 +324,5 @@ def test_the_repo_skill_matches_its_own_built_copies(tmp_path, home):
     assert doctor.skill_copies() == {"Claude Code": True}
 
 
-# ---- the board in a real browser: rows, reasons and a click ----
-
-SETTLE_PROBE = r"""
-(async () => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const $ = (id) => document.getElementById(id);
-  const out = {};
-  const head = () => [...document.querySelectorAll('h3.feed-subj')].find((h) => h.textContent === 'Needs a date or a result');
-  for (let i = 0; i < 200 && !head(); i++) await sleep(50);
-  const board = head().closest('.board');
-  out.board = board.querySelector('h2').textContent;
-  out.first = board.querySelector('.board-body').firstElementChild === head();
-  // a live update builds the board again: always look in the page
-  const rows = () => [...document.querySelectorAll('.brow.settle')];
-  out.rows = rows().map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.sub').textContent,
-    [...r.querySelectorAll('.acts button')].map((b) => [b.textContent, b.getAttribute('aria-label')])]);
-  out.more = [...board.querySelectorAll('.foot .linkbtn')].map((b) => b.textContent);
-  out.imgs = board.querySelectorAll('img').length;
-  // Add date opens the inline date form; Esc closes it
-  const btn = (title, text) => rows().find((r) => r.querySelector('.ttl').textContent === title)
-    && [...rows().find((r) => r.querySelector('.ttl').textContent === title).querySelectorAll('.acts button')].find((b) => b.textContent === text);
-  btn('Nodate test', 'Add date').click();
-  const form = board.querySelector('.brow.settle form.date-form');
-  out.form = !!form && form.querySelector('input').type === 'date' && document.activeElement === form.querySelector('input');
-  form.querySelector('input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  out.escClosed = !board.querySelector('form.date-form');
-  // Passed: the toast, and the row leaves with the next load
-  btn('Past test', 'Passed').click();
-  const t = $('toast');
-  for (let i = 0; i < 200 && (t.hidden || !t.textContent.startsWith('Saved')); i++) await sleep(50);
-  out.toast = t.textContent;
-  for (let i = 0; i < 200 && rows().some((r) => r.querySelector('.ttl').textContent === 'Past test'); i++) await sleep(50);
-  out.left = rows().map((r) => r.querySelector('.ttl').textContent);
-  out.overflow = document.documentElement.scrollWidth > innerWidth;
-  return out;
-})()
-"""  # noqa: E501  (JavaScript)
-
-STATIC_PROBE = r"""
-(async () => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const rows = () => [...document.querySelectorAll('.brow.settle')];
-  for (let i = 0; i < 100 && !rows().length; i++) await sleep(50);
-  return { rows: rows().map((r) => [r.querySelector('.ttl').textContent, r.querySelector('.sub').textContent,
-    r.querySelectorAll('.acts button').length]) };
-})()
-"""  # noqa: E501  (JavaScript)
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_home_board_lists_and_settles_unsettled_rows(tmp_path, monkeypatch):
-    from test_home import FIXTURES as HOME_FIXTURES
-
-    from keepfold import localllm
-    from keepfold.app import server
-
-    def no_runner(*a, **k):
-        raise OSError("no runner in tests")
-
-    monkeypatch.setattr(localllm, "_request", no_runner)
-    monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
-    monkeypatch.setattr(server, "_open", lambda url: None)
-    root = tmp_path / "vault"
-    shutil.copytree(HOME_FIXTURES / "vault_mini", root)
-    (root / "assessments" / "acme-oa-2026.md").unlink()
-    (root / ".keepfold").mkdir()
-    _tests(root)
-    _note(root, "tracks", "old-sprint", {"title": "Old sprint", "deadline": _day(-2)})
-    _note(root, "assessments", "evil", {"title": "<img src=x onerror=alert(1)>",
-                                        "outcome": "pending"})
-    page = tmp_path / "snap.html"
-    page.write_text(dashboard.snapshot(Vault(root), now=datetime.now(UTC)), encoding="utf-8")
-    (tmp_path / "snap").mkdir()
-    snap = _run(tmp_path / "snap", page, probe=STATIC_PROBE)
-    assert snap["errors"] == []
-    assert [r[2] for r in snap["probe"]["rows"]] == [0] * 4  # the snapshot shows no buttons
-    srv, app = _serve(root)
-    try:
-        (tmp_path / "live").mkdir()
-        out = _run(tmp_path / "live", None, url=f"http://127.0.0.1:{app.port}/?t={app.token}",
-                   probe=SETTLE_PROBE)
-    finally:
-        srv.shutdown()
-        srv.server_close()
-    assert out["errors"] == []
-    p = out["probe"]
-    assert p["board"] == "Exams and deadlines" and p["first"]
-    mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-    fmt = lambda s: f"{int(s[8:])} {mon[int(s[5:7]) - 1]}"  # noqa: E731
-    assert p["rows"] == [  # oldest first; the hostile title is stripped, so its id shows
-        ["Old test", f"result not out, taken {fmt(_day(-20))}", [
-            ["Passed", "Mark Old test passed"], ["Failed", "Mark Old test failed"],
-            ["No result", "Mark Old test as no result"]]],
-        ["Past test", f"date passed, {fmt(_day(-3))}", [
-            ["Taken", "Mark Past test taken"], ["Passed", "Mark Past test passed"],
-            ["Failed", "Mark Past test failed"], ["Not sure", "Mark Past test as not sure"]]],
-        ["evil", "no date", [["Add date", "Add a date for evil"]]],
-        ["Nodate test", "no date", [["Add date", "Add a date for Nodate test"]]]]
-    assert p["more"][0] == "+ 1 more on Study"  # the plan past its deadline is the 5th
-    assert p["imgs"] == 0 and p["form"] and p["escClosed"]
-    assert p["toast"] == "Saved: Past test passed."
-    assert "Past test" not in p["left"] and "Old sprint" in p["left"]  # it moved up
-    assert not p["overflow"]
+# (the Exams and deadlines board's rows, reasons and settle clicks are test_web_dash_home's and
+# test_web_dash_ideas's; the real snapshot's rows, with no buttons, test_web_dash_cutover's)

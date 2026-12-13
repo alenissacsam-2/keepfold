@@ -1,10 +1,10 @@
-"""A28 (D-9): plain words in the text a learner reads that is not React: the dashboard's page and
-scripts, and the Python strings of the Status rows and the setup helper (the new build's own screens
-are scanned in test_web_sweeps and test_web_egress). Moved out of the retired test_app_js.py."""
+"""A28 (D-9): plain words in the text a learner reads that is not React: the brain engine's strings
+and the Python strings of the Status rows and the setup helper (the new build's own screens are
+scanned in test_web_sweeps and test_web_egress, the dashboard's rendered tabs in
+test_web_dash_cutover). Moved out of the retired test_app_js.py."""
 
 import ast
 import re
-from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -22,26 +22,6 @@ JS_TOKEN = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.
                       r"""|//[^\n]*|/\*.*?\*/""", re.DOTALL)
 
 
-class _Visible(HTMLParser):
-    """The text nodes of a page and its aria-label, title, placeholder and alt attributes."""
-
-    def __init__(self):
-        super().__init__()
-        self.texts, self.skip = [], 0
-
-    def handle_starttag(self, tag, attrs):
-        self.skip += tag in ("script", "style")
-        self.texts += [v for k, v in attrs
-                       if k in ("aria-label", "title", "placeholder", "alt") and v]
-
-    def handle_endtag(self, tag):
-        self.skip -= tag in ("script", "style")
-
-    def handle_data(self, data):
-        if not self.skip and data.strip():
-            self.texts.append(data)
-
-
 def _js_texts(path):
     """The string literals of a script that are words, not identifiers, routes or class names."""
     out = []
@@ -57,13 +37,9 @@ def _js_texts(path):
     return out
 
 
-def test_no_old_words_in_the_dashboard_and_the_servers_strings():
+def test_no_old_words_in_the_brain_engine_and_the_servers_strings():
     texts = []
-    v = _Visible()
-    v.feed((ASSETS / "dashboard.html.tmpl").read_text(encoding="utf-8"))
-    texts += v.texts
-    for p in (ASSETS / "dashboard.js", ASSETS / "brain3d.js"):
-        texts += _js_texts(p)
+    texts += _js_texts(ASSETS / "brain3d.js")
     # Status rows and the setup helper's lines are the server's words in the same pages
     for p in (status.__file__, wizard.__file__):
         tree = ast.parse(Path(p).read_text(encoding="utf-8"))

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// One key with Home (dashboard.js): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
+// One key with Home (the dashboard): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
 // this page's own key before and is only read. data-theme on <html> is set only once the user chose
 // (light or dark); until then prefers-color-scheme decides, live (theme.css).
 const KEY = 'keepfold-theme';

@@ -108,7 +108,8 @@ a 1.67 GB peak working set and 1387 s.
 ### The brain's layout at 50k (R58 T8c)
 
 The dashboard build, first (no stored layout) and second (layout stored, nothing changed), on
-the rich synthetic vault, `prof.py`-style runs of `dashboard.build` and `render_html` in a fresh
+the rich synthetic vault, `prof.py`-style runs of `dashboard.build` and `render_html` (the old
+page's renderer; runs from 13 Dec 2026 time `render_dash_snapshot`, so re-baseline) in a fresh
 process; 11 Dec 2026, a box other builders shared (CPU 70-100 % busy while these ran). Wall
 seconds, with the process's CPU seconds in brackets:
 

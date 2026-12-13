@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { md } from './md';
 
 // Strict DOM to text: tag, every attribute (sorted), children; adjacent text merged, empty text gone.
-// The tests run the old dashboard.js md() and this port through this one function and compare.
+// The tests render their cases through this one function.
 function norm(n: Node, inner = false): string {
   if (n.nodeType === Node.TEXT_NODE) return JSON.stringify(n.textContent);
   if (n.nodeType !== Node.ELEMENT_NODE && n.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '?' + n.nodeType;

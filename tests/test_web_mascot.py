@@ -13,8 +13,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from browser_harness import BROWSER, BROWSER_ENV
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_dashboard_js import BROWSER, BROWSER_ENV
 from test_web_skeleton import live  # noqa: F401  (live is a fixture)
 
 from keepfold.app import server
