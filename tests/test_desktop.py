@@ -1277,6 +1277,12 @@ def test_the_mark_is_the_box_at_every_size_and_the_ico_is_drawn_from_it():
     assert desktop._icon_image().tobytes() == desktop.mark(64).tobytes()
 
 
+def _lum(rgb):
+    v = [x / 255 for x in rgb]
+    v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+
 def test_the_mark_follows_the_size_rules():
     """Legs from 48 px, none at 16 to 32; the crease is gone at 16; the eyes stay 2 px across."""
     def has(img, f):

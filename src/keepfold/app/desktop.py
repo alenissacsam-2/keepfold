@@ -1104,6 +1104,7 @@ class Desktop:
 # with legs). A shape is (colour, flat x y list); the lid's rounded end is a short polygon.
 GREIGE, INK, CREASE, FLAP = "#ddd6c9", "#141414", "#b9b1a1", "#f3efe6"
 VERMILION, EYE = "#e2492b", "#f6f2ea"
+LEG = "#7d766a"  # one tone, 3:1 or more on both #f3f3f3 and #202020 (one .ico serves both themes)
 
 
 def _pts(flat: str) -> tuple[tuple[int, int], ...]:
@@ -1147,9 +1148,10 @@ def mark(size: int):
 
     if legs:
         for leg in _LEGS:
-            draw.polygon([p(q) for q in leg], fill=INK, outline=CREASE, width=round(1.5 * k))
+            draw.polygon([p(q) for q in leg], fill=LEG)
     for i, (colour, poly) in enumerate(_BOX):
-        if tiny and i in (1, 4, 5):
+        # no lifted lid at 32 px and under (Logo.tsx keeps it to 17: crisper on the web)
+        if (size <= 32 and i == 1) or (tiny and i in (4, 5)):
             continue
         draw.polygon([p(q) for q in poly], fill=colour)
     draw.line([p(q) for q in _HAIR], fill=CREASE, width=max(1, round(6.3 * unit)), joint="curve")
