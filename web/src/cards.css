@@ -9,7 +9,7 @@
 #forget-receipt { max-width: calc(var(--measure) + 48px); }
 .rc-receipt-body { padding: 12px 24px 16px; }
 .rc-receipt { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.rc-receipt-list { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+.rc-receipt-list { margin: 0; padding-left: 20px; list-style: disc; overflow-wrap: anywhere; }
 .rc-receipt-list li { margin: 0 0 2px; }
 
 .keycap {
