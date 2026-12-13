@@ -29,8 +29,8 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
 )
 from test_web_status import REC, fnstub, stub
 
-from keepfold import localllm, semantic
-from keepfold.app import server, status, wizard
+from keepfold import semantic
+from keepfold.app import status, wizard
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,16 +80,6 @@ def page(tmp_path, url, init, steps, hash_="#setup", ready="!!document.querySele
     out = run_page(tmp_path, url + hash_, [READY, until(ready, 8000), *steps], init=init, limit=int(os.environ.get("KEEPFOLD_LIMIT", 150)), **cfg)
     out["v"] = out["vals"][2:]  # the answers of the steps given
     return out
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL"), reason="debug only")
-def test_debug_eval(tmp_path, url, base):
-    steps = [ev(j) for j in os.environ["KEEPFOLD_EVAL"].split(";;")]
-    if os.environ.get("KEEPFOLD_SHOT"):
-        steps += [{"op": "viewport", "w": int(os.environ.get("KEEPFOLD_W", 1440)), "h": int(os.environ.get("KEEPFOLD_H", 900))}, wait(500), {"op": "shot", "path": os.environ["KEEPFOLD_SHOT"]}]
-    p = variant(base, vault=1)
-    out = page(tmp_path, url, setup_init(p, welcome=json.loads(os.environ.get("KEEPFOLD_WELCOME", json.dumps(WELCOME_DONE)))), steps, hash_=os.environ.get("KEEPFOLD_HASH", "#setup"))
-    print("RESULT", json.dumps(out["v"], indent=1), out["errors"], out["csp"])
 
 
 # ---- probes ----
@@ -337,7 +327,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
         ev("[document.querySelector('.drop strong').textContent, document.querySelector('.drop label').textContent, document.querySelector('.drop label input').id, document.querySelector('.drop label input').type, getComputedStyle(document.querySelector('.drop')).borderStyle, document.querySelector('.drop').getBoundingClientRect().height >= 120, document.querySelector('#imp-path').placeholder, document.querySelector('label[for=imp-path]').textContent]"),
         act("__btn('.gstep-b', 'Check this file').click(); 0"), wait(300), ev("[window.__posts.length, document.querySelector('.toast-msg') && document.querySelector('.toast-msg').textContent]"),
         act("__set('#imp-path', 'C:\\\\Downloads\\\\chatgpt.zip')"), act("__btn('.gstep-b', 'Check this file').click(); 0"), wait(600),
-        ev("[window.__posts, [...document.querySelectorAll('.gfound p')].map((p) => p.textContent), document.querySelector('.gfound .help') && document.querySelector('.gfound .help').textContent, !!document.querySelector('#imp-tier'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').getAttribute('aria-label'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').textContent]"),
+        ev("[window.__posts, [...document.querySelectorAll('.gfound p:not(.help)')].map((p) => p.textContent), document.querySelector('.gfound .help') && document.querySelector('.gfound .help').textContent, !!document.querySelector('#imp-tier'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').getAttribute('aria-label'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').textContent]"),
         ev("[...document.querySelectorAll('.gstep-b .btn')].map((b) => [b.textContent, b.className.replace('btn ', '')])"),
         click("#imp-tier"), uw("!!document.querySelector('.select-item')"), wait(250), ev("[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"), click(".select-item[data-opt='local']"), wait(250),
         act("__btn('.gstep-b', 'Import').click(); 0"), wait(700),
@@ -844,7 +834,6 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     Show what X got; both boxes ticked; nothing changes before Finish; Finish sends the boxes as left, and welcome_done once."""
     p = wg_variant(base, vault=1, connect=1, embed=1)
     p["connect"] = [{"id": "x", "label": "X", "detected": True, "connected": True}, {"id": "y", "label": "Cursor", "detected": True, "connected": True}]
-    hash_ = "#welcome"  # an app is connected: it opens by itself only for #welcome
     p["intent"]["picks"] = ["working"]
     call = lambda ts, n: {"ts": ts, "tool": "keepfold_prime", "chars": 10, "trimmed": [], "served": [{"block": "profile", "items": [{"title": "a line"}] * n}]}  # noqa: E731
     one = {"clients": [{"client": "X", "calls": [call(LATER, 2), call("2020-01-01T00:00:00Z", 5)]}]}
@@ -877,36 +866,6 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     out = wg_page(tmp_path, url, q, [NEXT, wait(300), NEXT, wait(300), NEXT, wait(800), ev("document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked')"), NEXT, wait(900), ev(posted("/api/app/autostart")), ev(posted("/api/app/update-check"))], hash_="#welcome")
     clean(out)
     assert out["v"] == ["false", [], []]
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL2"), reason="debug only")
-def test_debug_llm(tmp_path, url, base):
-    p = llm_step(base)
-    out = page(tmp_path, url, sp(p), [act(OPEN_ALL), wait(700), ev(RO("#step-llm")), ev("[...document.querySelectorAll('#step-llm [role=radio]')].length"), click("#step-llm .more-trigger"), wait(400), ev(os.environ["KEEPFOLD_EVAL2"]), wait(600), ev(os.environ["KEEPFOLD_EVAL2"])])
-    print("RESULT", json.dumps(out["v"][-3:]), out["errors"])
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL3"), reason="debug only")
-def test_debug_vault(tmp_path, url, base):
-    p = variant(base)
-    slow = "(o) => new Promise((r) => setTimeout(() => r({job: true}), 400))"
-    out = page(tmp_path, url, sp(p, fnstub("/api/setup/vault", slow)), [ev(os.environ["KEEPFOLD_EVAL3"]), wait(900), ev("JSON.stringify(window.__posts)"), ev("JSON.stringify(window.__urls.slice(-8))")])
-    print("RESULT", json.dumps(out["v"]), out["errors"])
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL4"), reason="debug only")
-def test_debug_wg(tmp_path, url, base):
-    p = wg_variant(base, vault=1)
-    out = wg_page(tmp_path, url, p, [ev(os.environ["KEEPFOLD_EVAL4"]), wait(500), ev(os.environ["KEEPFOLD_EVAL4"])])
-    print("RESULT", json.dumps(out["v"]), out["errors"])
-
-
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL5"), reason="debug only")
-def test_debug_wg2(tmp_path, url, base):
-    p = wg_variant(base, vault=1)
-    S = "[!!document.querySelector('#welcome'), document.querySelectorAll('#welcome').length, !!document.querySelector('#wg-x'), document.activeElement.id, window.__urls.slice(-3)]"
-    out = wg_page(tmp_path, url, p, [click("#wg-skip"), wait(700), ev(S), click("#welcome-open"), wait(150), ev(S), wait(400), ev(S), wait(800), ev(S)])
-    print("RESULT", json.dumps(out["v"]), out["errors"])
 
 
 @pytest.mark.slow
