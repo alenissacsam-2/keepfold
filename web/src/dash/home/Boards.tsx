@@ -43,7 +43,7 @@ export function BackBoard() {
   return <BoardList id="b-back" title="Back on your mind" rows={rows} cap={3} more={{ where: 'Ideas', section: 'ideas' }}
     empty="Nothing coming back today. Old ideas and decisions return here when they are due another look." />;
 }
-const KIND_WORD: Record<string, string> = { concept: 'Concept', domain: 'Domain', area: 'Area', project: 'Project', resource: 'Resource', note: 'Note', decision: 'Decision',
+export const KIND_WORD: Record<string, string> = { concept: 'Concept', domain: 'Domain', area: 'Area', project: 'Project', resource: 'Resource', note: 'Note', decision: 'Decision',
   journal: 'Journal', me: 'About me', mistake: 'Mistake', problem: 'Problem', assessment: 'Assessment', application: 'Application', track: 'Track', session: 'Session', loop: 'Loop', person: 'Person' };
 
 // Personal and Business: People, Recent AI chats, Journal, built from the pages and the week's feed
