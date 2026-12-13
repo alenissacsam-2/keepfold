@@ -13,11 +13,15 @@
      text    false: draw no words under the bar (the caller shows `label` itself, e.g. with <StepText>); default true
 
    StepText { label }: the cross-fading words alone, 12.5 px ink-soft, tabular. */
+import { useRef } from 'react';
 import { useReduced } from './hooks';
 
 export function StepText({ label, current }: { label: string; current?: boolean }) {
   const still = useReduced();
-  return <span key={label} className={'sb-text' + (still ? '' : ' sb-in')} aria-current={current ? 'step' : undefined}>{label}</span>;
+  const was = useRef(label); // the first words show at once; only a change fades in
+  const changed = was.current !== label;
+  was.current = label;
+  return <span key={label} className={'sb-text' + (changed && !still ? ' sb-in' : '')} aria-current={current ? 'step' : undefined}>{label}</span>;
 }
 
 export default function StepBar({ done, total, label, name, id, text = true }: {
