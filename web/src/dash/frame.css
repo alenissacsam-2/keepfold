@@ -181,3 +181,4 @@
 .dskel-h, .dskel-row, .dskel-block { animation: dskel 1.6s ease-in-out infinite alternate; }
 @keyframes dskel { from { opacity: 0.45; } to { opacity: 0.85; } }
 @media (prefers-reduced-motion: reduce) { .dskel-h, .dskel-row, .dskel-block { animation: none; } }
+@media (max-width: 559.98px) { .dclock { display: none; } }

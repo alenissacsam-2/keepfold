@@ -162,10 +162,10 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
         click("#tab-library"), ev(SEL), ev("location.hash"), ev(SHOWN), ev("history.length"),
         ev("document.querySelector('#tab-library').getAttribute('aria-controls') + ' ' + document.querySelector('#view-library').getAttribute('aria-labelledby')"),
         ev("[...document.querySelectorAll('[role=tab]')].map((t) => t.tabIndex)"),
-        key("ArrowRight", "ArrowRight", 39), ev(SEL), ev(FOCUS),
+        key("ArrowDown", "ArrowDown", 40), ev(SEL), ev(FOCUS),
         key("Home", "Home", 36), ev(SEL), ev(FOCUS),
-        key("ArrowLeft", "ArrowLeft", 37), ev(SEL), ev(FOCUS),  # wraps to the last tab
-        key("ArrowRight", "ArrowRight", 39), ev(SEL),  # and back to the first
+        key("ArrowUp", "ArrowUp", 38), ev(SEL), ev(FOCUS),  # wraps to the last tab
+        key("ArrowDown", "ArrowDown", 40), ev(SEL),  # and back to the first
         key("End", "End", 35), ev(SEL), ev(FOCUS), ev("location.hash"), ev("history.length"),
         # hashchange shows the section; an unknown name falls back to Home
         {"op": "eval", "js": "location.hash = '#you'; new Promise((r) => setTimeout(() => r([location.hash, " + SEL + "]), 150))"},
@@ -178,7 +178,7 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
     assert v[2] == "Home" and v[3] == ""  # boot: no hash, so Home, and the address stays clean
     assert v[5] == "Library" and v[6] == "#library" and v[7] == ["view-library"] and v[8] == v[4]  # replaceState: no new step
     assert v[9] == "view-library tab-library" and v[10] == [-1, -1, 0, -1, -1, -1, -1, -1]  # roving tabindex
-    assert v[11:13] == ["You", "tab-you"]  # ArrowRight moves the selection and the focus
+    assert v[11:13] == ["You", "tab-you"]  # ArrowDown moves (the rail is a vertical tab list) the selection and the focus
     assert v[13:15] == ["Home", "tab-home"] and v[15:17] == ["Help", "tab-help"]  # Home, then ArrowLeft wraps
     assert v[17] == "Home"  # ArrowRight wraps the other way
     assert v[18:20] == ["Help", "tab-help"] and v[20] == "#help" and v[21] == v[4]
@@ -290,7 +290,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         E("focus", "document.activeElement.className"), E("role", "[document.querySelector('.palette').getAttribute('role'), document.querySelector('.palette').getAttribute('aria-modal')]"),
         E("input", "(() => { const i = document.querySelector('.pal-input'); return [i.getAttribute('role'), !!i.getAttribute('aria-controls'), i.getAttribute('aria-label')]; })()"),
         # an empty query shows the sections only, each with its digit key as text
-        E("empty_heads", HEADINGS), E("empty_items", ITEMS), E("no_anim", "document.getAnimations().length"),
+        E("empty_heads", HEADINGS), E("empty_items", ITEMS), E("no_anim", "document.getAnimations().filter((a) => !a.effect.target.closest('.drail')).length"),
         key("Tab", "Tab", 9), E("tab1", "document.activeElement.className"),
         {"op": "key", "key": "Tab", "code": "Tab", "vk": 9, "mod": 8}, E("tab2", "document.activeElement.className"),  # Shift+Tab
         # arrows clamp: no wrap at either end
