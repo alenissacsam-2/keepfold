@@ -59,6 +59,14 @@ export default function QuickChat() {
     }, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the Brain's inspector (Ask about it) fills the box and focuses it, and sends nothing
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const on = (e: Event) => { setQ(String((e as CustomEvent).detail ?? '')); input.current?.focus(); };
+    document.addEventListener('kf:quick-chat-fill', on);
+    return () => document.removeEventListener('kf:quick-chat-fill', on);
+  }, []);
+
   async function ask() {
     const text = q.trim();
     if (!text || busy.current) return;
@@ -121,7 +129,7 @@ export default function QuickChat() {
       <div className="qc">
         <label className="qc-label" htmlFor="qc-q">Ask your notes</label>
         <div className="qc-row">
-          <input id="qc-q" type="text" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)}
+          <input id="qc-q" ref={input} type="text" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(); } }} />
           <Button variant="primary" onClick={ask}>Ask</Button>
         </div>

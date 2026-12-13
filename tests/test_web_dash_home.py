@@ -229,7 +229,9 @@ def test_the_live_home_shows_every_board_and_control_and_each_does_what_it_says(
         {"op": "move", "sel": "table.nu tbody tr:nth-child(2)"}, E("hov1", "window.__bus.slice()"),
         {"op": "moveaway"}, E("hov2", "window.__bus.slice(1)"),
         E("focus", "document.querySelector('table.nu tbody tr:nth-child(3) .nu-ttl').focus(); window.__bus.slice(2)"),
-        click("table.nu tbody tr:nth-child(2) button[aria-label='Show in brain']"), E("show", "window.__bus.slice(-1)"),
+        click("table.nu tbody tr:nth-child(2) button[aria-label='Show in brain']"), E("show", "window.__bus.filter((e) => e[0] === 'show')"),
+        # Show in brain opens the Brain tab; the rest of the check goes on from Home
+        E("shown", "document.querySelector('[role=tab][aria-selected=true]').id"), click("#tab-home"), until(HOME),
         # Focus: a toggle that Esc lets go
         click("table.nu tbody tr:nth-child(2) button[aria-label='Focus']"), E("f1", "document.querySelector('table.nu tbody tr:nth-child(2) button[aria-label=Focus]').getAttribute('aria-pressed')"),
         key("Escape", "Escape", 27), E("f2", "document.querySelector('table.nu tbody tr:nth-child(2) button[aria-label=Focus]').getAttribute('aria-pressed')"),
@@ -249,12 +251,13 @@ def test_the_live_home_shows_every_board_and_control_and_each_does_what_it_says(
     assert v["acts"][0] == ["Copy prompt", "Show in brain"] and v["acts"][1] == ["Copy prompt", "Show in brain", "Focus"]
     assert v["foot"] == "That is everything due today." and v["keep"] == "Maths: stays sharp for about 9 days"
     assert v["band"] == ["90-second check", "Start a 90-second check of what is due"]
-    assert v["brain"] == ["home", "The brain map arrives with the Brain tab.", "7 pages in 2 topics"]
+    assert v["brain"] == ["home", "The 3D brain could not start on this computer. Reload", "7 pages in 2 topics"]
     assert v["chat"] == ["Ask your notes", "text", True] and v["pin"] == "Pin layout"
     assert v["rowa"] == ["Live feed", "Exams and deadlines", "Quick chat"] and v["rowb"] == ["Open loops", "Back on your mind"]
     assert v["c1"] == ["/keepfold mock assess/dsa"] and v["c2"] == ["Let's work on the open loop [[loops/ship]] from Keepfold."]
     assert v["hov1"] == [["hover", "notes/limits"]] and v["hov2"] == [["hover", None]]
     assert v["focus"] == [["hover", "notes/series"]] and v["show"] == [["show", "notes/limits"]]
+    assert v["shown"] == "tab-brain", v["shown"]
     assert v["f1"] == "true" and v["f2"] == "false" and v["reader"] == "notes/limits"
     assert v["range"] == [["today", True], ["week", False]] and v["feed0"] == ["Series", "Rust ownership"] and v["feed1"] == ["Limits and continuity"] and v["feed1h"] == ["Maths"]
     clean(out)
@@ -646,9 +649,10 @@ def test_help_renders_the_commands_table_with_a_copy_button_and_a_cell_keeps_its
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_keyboard_list_in_help_is_the_one_keymap_the_shell_keeps(tmp_path, url):
-    keys = (ROOT / "web" / "src" / "dash" / "keys.ts").read_text(encoding="utf-8")
-    want = re.findall(r"\{ k: ('[^']*'|`[^`]*`), t: ('(?:[^'\\]|\\.)*'|\"[^\"]*\") \}", keys)
-    assert len(want) == 10
+    # the four global lines here, and the Brain section (D2) in brain/keys.ts: the one list
+    keys = (ROOT / "web" / "src" / "dash" / "keys.ts").read_text(encoding="utf-8") + (ROOT / "web" / "src" / "dash" / "brain" / "keys.ts").read_text(encoding="utf-8")
+    want = re.findall(r"\{ k: ('[^']*'|`[^`]*`), t: ('(?:[^'\\]|\\.)*'|\"[^\"]*\")(?:, aria: '[^']*')? \}", keys)
+    assert len(want) == 11
     out = run(tmp_path, url, [until(HOME), *tab_to_help(), E("keys", "[...document.querySelectorAll('.help h3 + ul li')].map((li) => [li.querySelector('kbd').textContent, li.textContent])"), E("n", "document.querySelectorAll('[role=tab]').length")], init=app())
     v = out["by"]
     assert len(v["keys"]) == len(want) and v["n"] == 8
