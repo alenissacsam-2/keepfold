@@ -20,7 +20,7 @@ import Timeline from './timeline/Timeline';
 import You from './you/You';
 
 // One panel per section, kept in the DOM (hidden unless current) so a section's own state is never
-// thrown away by a tab change. D1 to D4 and D3 (Library) fill them; the rest show their title and say so.
+// thrown away by a tab change. A section that is built fills its panel; the rest show their title and say so.
 function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boolean }) {
   return (
     <section

@@ -24,7 +24,7 @@
 .lib-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .lib-count { flex: 1 1 100%; margin: 0; color: var(--color-ink-soft); }
 
-.lib-table { min-width: 0; overflow-x: auto; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+.lib-table { position: relative; min-width: 0; overflow-x: auto; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
 .lib-table table { width: 100%; border-collapse: collapse; }
 .lib-table th, .lib-table td { padding: 8px 16px; text-align: left; vertical-align: top; border-top: 1px solid var(--color-crease); }
 .lib-table thead th { border-top: 0; font-weight: 500; color: var(--color-ink-soft); white-space: nowrap; }

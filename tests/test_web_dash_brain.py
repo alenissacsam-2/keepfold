@@ -657,7 +657,7 @@ def test_the_inspector_shows_a_page_as_text_asks_without_sending_and_esc_closes_
     v = out["by"]
     i = v["insp"]
     assert i["head"] == hostile and "img" not in i["tags"] and "script" not in i["tags"]
-    assert i["buttons"][0] == "Close" and "Ask about it" in i["buttons"] and "Open" not in i["buttons"]  # Open waits for the reader
+    assert i["buttons"][0] == "Close" and "Ask about it" in i["buttons"] and "Open" in i["buttons"] and "Show in Library" in i["buttons"]
     assert i["dts"][:1] == ["Changed"] and "Linked pages" in i["h3"] and 1 <= i["linked"] <= 4 and i["sw"] is True and i["region"] == "insp-h"
     assert v["ask"][0] == f"What do my notes say about {hostile}?" and v["ask"][1] == "qc-q" and v["ask"][2] == []
     assert v["focus"] is True

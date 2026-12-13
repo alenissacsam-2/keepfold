@@ -16,7 +16,6 @@ from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_dash import OPEN_PAL, PAGES, STUB, E, U, _snap, clean, run, serve, type_text, url  # noqa: F401  (a fixture)
 from test_web_dash_brain import APP as BRAIN_APP
 from test_web_dash_brain import BRAIN, TIME, demo  # noqa: F401  (a fixture)
-from test_web_dash_brain import snap as brain_snap
 from test_web_dash_home import APP as HOME_APP
 from test_web_dash_home import CHAT_EVENTS, STREAM
 from test_web_dash_home import rich as rich_home
@@ -562,3 +561,228 @@ def test_file_this_chat_under_and_similar_meaning_live_in_the_reader_from_the_bl
     assert v["head"] == "File this chat under…" and v["file"] == [["Maths", "Copy: file this chat under Maths"]]
     assert v["similar"] == ["Rust ownership", "Series"] and v["copied"] == ["File the chat [[chat-cache]] under the topic [[c1]] in Keepfold."] and v["none"] == [False, False]
     clean(out)
+
+
+# ---- 10. a relock or a removal closes an open page at once ----
+
+SECRET = "secret diary text"
+PRIV = page("private/diary", "Private diary", date="2026-12-12", updated="2026-12-12", body=SECRET, private=True)
+RELOCK = f"""
+window.__priv = {json.dumps(lib_home([PRIV, *P]))}; window.__pub = {json.dumps(lib_home())};
+window.__stub['/api/home'] = (url) => (url.search.includes('private=1') ? window.__priv : window.__pub);
+window.__stub['/api/home/unlock'] = {{ unlocked: true }};
+"""
+SAID = "document.querySelector('#announce').textContent"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_relock_closes_an_open_private_page_and_says_so_and_none_of_its_text_stays(tmp_path, url):
+    out = run(tmp_path, url, [
+        *LIBTAB, E("before", TITLES + ".length"),
+        click("button[aria-label='Show private items']"), U("unlocked", TITLES + ".length === 11"), E("first", TITLES + "[0]"),
+        click("#ltable tbody tr:nth-child(1) .linkbtn"), U("open", RDR), E("text", "document.querySelector('#reader').textContent.includes(" + json.dumps(SECRET) + ")"), E("body", READER),
+        # the server relocked (the 10 minutes ran out): the poll fetches the public home whole
+        E("flip", "window.__stub['/api/home/version'] = { v: 'v1', private: false, update: null }; 1"),
+        U("closed", "!" + RDR, 9000), U("said", SAID + " === 'That page is no longer shown.'", 3000), E("body2", READER),
+        E("gone", f"!document.body.innerText.includes({json.dumps(SECRET)}) && !document.body.innerText.includes('Private diary')"),
+        U("h1", "document.activeElement.tagName === 'H1'"), E("rows", TITLES + ".length"), E("lock", "document.querySelector('[aria-label=\"Show private items\"]').getAttribute('aria-pressed')"),
+    ], init=app(lib_home(), RELOCK))
+    v = out["by"]
+    assert v["before"] == 10 and v["first"] == "Private diary" and v["text"] is True and v["body"] == "private/diary"
+    assert v["closed"] is True and v["said"] is True and v["body2"] is None and v["gone"] is True and v["rows"] == 10 and v["lock"] == "false"
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_page_removed_by_a_live_delta_closes_the_reader_the_same_way(tmp_path, url):
+    keep = [p["id"] for p in P if p["id"] != "notes/series"]
+    delta = f"window.__stub['/api/home/delta'] = {{ v: 'v2', pages: {{ upsert: [], removed: ['notes/series'], order: {json.dumps(keep)} }} }};"
+    out = run(tmp_path, url, [
+        *LIBTAB, click("#ltable tbody tr:nth-child(1) .linkbtn"), U("open", RDR), E("title", RH2 + ".textContent"),
+        E("flip", "window.__stub['/api/home/version'] = { v: 'v2', private: false, update: null }; 1"),
+        U("closed", "!" + RDR, 9000), U("said", SAID + " === 'That page is no longer shown.'", 3000), E("body", READER), U("rows", TITLES + ".length === 9"),
+    ], init=app(lib_home(), delta))
+    v = out["by"]
+    assert v["title"] == "Series" and v["closed"] is True and v["said"] is True and v["body"] is None and v["rows"] is True
+    clean(out)
+
+
+# ---- 11. a live delta keeps the reader's scroll and the table's focused row ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_live_delta_redraws_the_open_page_in_place_and_keeps_scroll_and_the_focused_row(tmp_path, url):
+    changed = {**P[0], "summary": "A new summary after the delta."}
+    order = [p["id"] for p in P]
+    delta = f"window.__stub['/api/home/delta'] = {{ v: 'v2', pages: {{ upsert: [{json.dumps(changed)}], removed: [], order: {json.dumps(order)} }} }};"
+    out = run(tmp_path, url, [
+        *LIBTAB, click("#ltable tbody tr:nth-child(3) .linkbtn"), U("open", RDR),
+        E("scroll", "(() => { const r = document.querySelector('#reader'); r.scrollTop = 300; return r.scrollTop; })()"),
+        E("focus", "(() => { const b = document.querySelector('#ltable tbody tr:nth-child(5) .linkbtn'); b.focus(); window.__btn = b; window.__h2 = document.querySelector('#reader h2'); return b.textContent; })()"),
+        E("flip", "window.__stub['/api/home/version'] = { v: 'v2', private: false, update: null }; 1"),
+        U("summary", "document.querySelector('.rd-sum').textContent === 'A new summary after the delta.'", 9000), wait(200),
+        E("after", "[document.querySelector('#reader').scrollTop, document.activeElement === window.__btn, document.querySelector('#reader h2') === window.__h2, document.querySelector('#ltable tbody tr:nth-child(5) .linkbtn') === window.__btn, " + RDR + "]"),
+        E("sum_row", "document.querySelector('#ltable tbody tr:nth-child(3) .lib-sum').textContent"),
+    ], init=app(lib_home(), delta))
+    v = out["by"]
+    assert v["scroll"] == 300 and v["after"] == [300, True, True, True, True] and v["sum_row"] == "A new summary after the delta."
+    clean(out)
+
+
+# ---- 12. untrusted text: nothing a note says becomes an element or a link ----
+
+EVIL = page("evil/note", HOSTILE, summary=HOSTILE, props={"note": HOSTILE, "tags": ["a", HOSTILE]}, tags=[HOSTILE], date="2026-12-12", updated="2026-12-12",
+            body=f"before ![x](y) after [a](javascript:window.__pwn=2) end {HOSTILE} <b>bold</b> <script>window.__pwn=3</script>\n\n[b](https://evil.example/p) and ![](data:image/svg+xml;base64,AAAA) done\n\n> {HOSTILE}\n\n| h |\n|---|\n| {HOSTILE} |\n",
+            links=["evil/note"])
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_hostile_titles_summaries_properties_tags_and_body_stay_text_with_no_element_and_no_href(tmp_path, url):
+    bad = "img, iframe, object, embed, script, svg[onload], [onerror], [onclick], a[href^=javascript], a[href^=data]"
+    out = run(tmp_path, url, [
+        *LIBTAB, E("pwn0", "typeof window.__pwn"), E("title_cell", "document.querySelector('#ltable tbody tr:nth-child(1) .lib-ttl').innerText"),
+        E("table_bad", f"document.querySelectorAll('#ltable {bad.replace(', ', ', #ltable ')}').length"),
+        click("#ltable tbody tr:nth-child(1) .linkbtn"), U("open", RDR),
+        E("h2", RH2 + ".textContent"), E("sum", "document.querySelector('.rd-sum').textContent"), E("prop", "document.querySelector('.rd-props td').textContent"),
+        E("tag", "document.querySelector('#rd-tags button').textContent"), E("body", "document.querySelector('#rd-md').textContent.replace(/\\s+/g, ' ').trim()"),
+        E("reader_bad", f"document.querySelectorAll('#reader {bad.replace(', ', ', #reader ')}').length"),
+        E("hrefs", "[...document.querySelectorAll('#reader a, #ltable a')].map((a) => a.getAttribute('href'))"),
+        E("wl", "document.querySelectorAll('#rd-md .wl').length"), E("quote", "document.querySelector('#rd-md blockquote').textContent"), E("cell", "document.querySelector('#rd-md td').textContent"),
+        E("self_link_chip", "[...document.querySelectorAll('#reader h3')].filter((h) => h.textContent === 'Links').length"),
+        E("pwn", "typeof window.__pwn"), E("all_bad", f"document.querySelectorAll('main {bad.replace(', ', ', main ')}').length"),
+    ], init=app(lib_home([EVIL, *P])))
+    v = out["by"]
+    assert v["pwn0"] == "undefined" and v["pwn"] == "undefined" and v["title_cell"].startswith(HOSTILE) and v["table_bad"] == 0
+    assert v["h2"] == HOSTILE and v["sum"] == HOSTILE and v["prop"] == HOSTILE
+    assert v["tag"] == "#" + HOSTILE
+    assert v["body"].startswith(f"before after a end {HOSTILE} <b>bold</b> <script>window.__pwn=3</script>"), v["body"]  # the image is gone, the link keeps its label
+    assert "x](y)" not in v["body"] and "evil.example" not in v["body"] and "data:image" not in v["body"] and "b and done" in v["body"]
+    assert v["reader_bad"] == 0 and v["all_bad"] == 0 and v["wl"] == 0
+    assert v["hrefs"] == ["obsidian://open?vault=My%20Vault&file=evil%2Fnote.md"], v["hrefs"]
+    assert v["quote"] == HOSTILE and v["cell"] == HOSTILE
+    clean(out)
+
+
+# ---- 14. the snapshot: the Library and the reader work from the blob alone, under the hash CSP ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_library_and_reader_make_no_request_and_keep_obsidian_and_drop_from_this_chat(tmp_path):
+    f = snap(tmp_path, lib_home(CHATS))
+    out = run(tmp_path, f, [
+        READY, tab("library"), until("!!document.querySelector('#ltable')"), E("n", COUNT),
+        E("typed", A("setv('#lq', 'series'); await sleep(350); const r = " + TITLES + "; setv('#lq', ''); await sleep(350); return r; ")),
+        click("#lpresets [data-k=chat]"), E("chats", TITLES), click("#ltable tbody tr:nth-child(1) .linkbtn"), U("open", RDR), wait(800),
+        E("rd", "[" + RH2 + ".textContent, !!document.querySelector('#rd-from'), !!document.querySelector('#rd-obsidian'), document.querySelector('#rd-obsidian').getAttribute('href')]"),
+        click("#reader .dbtn"), click("#lpresets [data-k=all]"), E("clear", A("setv('#lq', ''); await sleep(350); return 1; ")), click("#ltable tbody tr:nth-child(3) .linkbtn"), U("open2", RDR), click("#rd-tags button"),
+        E("tag", COUNT),
+        E("calls", "window.__calls"), E("resources", "performance.getEntriesByType('resource').map((r) => r.name).filter((n) => !n.startsWith('data:'))"),
+        E("meta", "document.querySelector('meta[http-equiv=Content-Security-Policy]').content.slice(0, 40)"),
+    ], init=[STUB])
+    v = out["by"]
+    assert v["n"] == "12 of 12 pages" and v["typed"] == ["Series", "Limits and continuity"] and v["chats"] == ["Cache design chat", "An empty chat"]
+    assert v["rd"][:3] == ["Cache design chat", False, True] and v["rd"][3] == "obsidian://open?vault=My%20Vault&file=chat-cache.md"
+    assert v["tag"] == "1 of 12 pages" and v["calls"] == [] and v["resources"] == []
+    assert v["meta"].startswith("default-src 'none'; script-src")
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 1
+
+
+# ---- 13. the P2-2 helper: axe, forced colours, contrast, dark, reflow at 320 and 200 % on the Library with the reader open ----
+
+OPEN_ROW = "document.querySelector('#ltable tbody tr:nth-child({n}) .linkbtn').click(); await sleep(500);"
+A11Y_STATES = {
+    "library": ("lib", "await sleep(300);"),
+    "empty": ("empty", "await sleep(300);"),
+    "reader-note": ("lib", OPEN_ROW.format(n=1)),
+    "reader-concept": ("lib", OPEN_ROW.format(n=3)),
+    "reader-chat": ("chats", "document.querySelector('#lpresets [data-k=chat]').click(); await sleep(300);" + OPEN_ROW.format(n=1) + "await sleep(400);"),
+    "chips": ("lib", OPEN_ROW.format(n=3) + "document.querySelector('#rd-tags button').click(); await sleep(300); document.querySelector('#llobe').focus();"),
+    "hostile": ("evil", OPEN_ROW.format(n=1)),
+}
+
+
+def a11y_home(kind: str) -> list:
+    if kind == "empty":
+        return app(lib_home([], clusters=[]))
+    if kind == "chats":
+        return app(lib_home(CHATS), FROM)
+    if kind == "evil":
+        return app(lib_home([EVIL, *P]))
+    return app()
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("state", list(A11Y_STATES))
+def test_the_library_and_the_reader_pass_the_accessibility_helper(tmp_path, url, state):
+    kind, js = A11Y_STATES[state]
+    setup = "(async () => { " + TIME + " document.querySelector('#tab-library').click(); await sleep(500); " + js + " })()"
+    rep = check_a11y(url, tmp_path, ready_js="!!document.querySelector('#view-home h1')", init=a11y_home(kind), setup=setup)
+    assert rep["problems"] == [], rep["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_library_and_reader_pass_the_accessibility_helper(tmp_path):
+    setup = "(async () => { " + TIME + " document.querySelector('#tab-library').click(); await sleep(500); " + OPEN_ROW.format(n=3) + " })()"
+    rep = check_a11y(snap(tmp_path, lib_home(CHATS)), tmp_path, ready_js="!!document.querySelector('#view-home h1')", setup=setup)
+    assert rep["problems"] == [], rep["problems"]
+
+
+# ---- the screenshots (KEEPFOLD_SHOTS=<folder>; default D:/tmp/pt/d3lib-shots) ----
+
+SCHEMES = {"light": [("prefers-color-scheme", "light"), ("forced-colors", "none")], "dark": [("prefers-color-scheme", "dark"), ("forced-colors", "none")],
+           "forced": [("prefers-color-scheme", "light"), ("forced-colors", "active")]}
+
+
+def shots(tmp_path, url, home, name, pre, extra="", schemes=("light", "dark", "forced"), sizes=((1440, 900), (320, 700))):
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    steps = list(pre)
+    for scheme in schemes:
+        for w, h in sizes:
+            steps += [{"op": "media", "features": [{"name": n, "value": v} for n, v in SCHEMES[scheme]]}, {"op": "viewport", "w": w, "h": h}, wait(500),
+                      {"op": "eval", "js": "window.scrollTo(0, 0); 1"}, wait(150), {"op": "shot", "path": str(SHOTS / f"{name}-{scheme}-{w}.png")}]
+    out = run(tmp_path, url, steps, init=app(home, extra))
+    assert out["errors"] == [], (name, out["errors"])
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots")
+def test_screenshots(tmp_path, url, demo):
+    many = [page(f"p/{i:03d}", f"Page {i:03d}", cluster=["c1", "c2"][i % 2], date=f"2026-01-{1 + i % 28:02d}", updated=f"2026-02-{1 + i % 28:02d}", summary="A short summary of the page.") for i in range(230)]
+    long_evil = page("evil/long", HOSTILE + " " + "A very long hostile title that keeps going and going " * 3, summary=HOSTILE + " " + "A long summary. " * 12, tags=[HOSTILE, "calculus"],
+                     props={"note": HOSTILE, "aliases": ["one", "two"], "very-long-property-name-without-spaces": "x" * 120}, date="2026-12-12", updated="2026-12-12",
+                     body=f"before ![x](y) after [a](javascript:window.__pwn=2) {HOSTILE}\n\n" + ("A long paragraph of the hostile note that keeps going. " * 25 + "\n\n") * 6 + f"> {HOSTILE}\n\n| a | b |\n|---|---|\n| {HOSTILE} | " + "w" * 90 + " |\n")
+    lib = [READY, tab("library"), until("!!document.querySelector('#ltable')"), wait(300)]
+    row = lambda n: click(f"#ltable tbody tr:nth-child({n}) .linkbtn")  # noqa: E731
+    states = [
+        ("library", lib_home(), "", lib),
+        ("search", lib_home(), "", lib + [E("s", A("setv('#lq', 'series'); await sleep(350); return 1; "))]),
+        ("no-match", lib_home(), "", lib + [E("s", A("setv('#lq', 'no page has this'); await sleep(350); return 1; "))]),
+        ("no-pages", lib_home([], clusters=[]), "", lib[:2] + [until("!!document.querySelector('.lib-empty')")]),
+        ("chips", lib_home(), "", lib + [row(3), U("o", RDR), click("#rd-tags button"), click("#reader .dbtn"), click("#ltable tbody tr .lib-topic"), wait(300)]),
+        ("foot", lib_home(many), "", lib),
+        ("reader-note", lib_home(), "", lib + [row(1), U("o", RDR), wait(300)]),
+        ("reader-concept", lib_home(), "", lib + [row(3), U("o", RDR), wait(300)]),
+        ("reader-chat", lib_home(CHATS), FROM, lib + [click("#lpresets [data-k=chat]"), row(1), U("o", RDR), U("b", "!!document.querySelector('#rd-from li')"), wait(300)]),
+        ("reader-hostile", lib_home([long_evil, *P]), "", lib + [row(1), U("o", RDR), wait(300)]),
+        ("reader-over-home", lib_home(), "", [READY, E("o", "document.querySelector('#tab-home').focus(); 1"), *OPEN_PAL, *type_text("series", settle=False), key("Enter", "Enter", 13), U("o2", RDR), wait(300)]),
+        ("private", lib_home(), RELOCK, lib + [click("button[aria-label='Show private items']"), U("u", TITLES + ".length === 11"), row(1), U("o", RDR), wait(300)]),
+        ("relocked", lib_home(), RELOCK, lib + [click("button[aria-label='Show private items']"), U("u", TITLES + ".length === 11"), row(1), U("o", RDR),
+                                                E("f", "window.__stub['/api/home/version'] = { v: 'v1', private: false, update: null }; 1"), U("c", "!" + RDR, 9000), wait(2500)]),
+    ]
+    for name, data, extra, pre in states:
+        shots(tmp_path, url, data, name, pre, extra)
+    # the brain tab: the reader over it, and the topic inspector
+    to3d = [READY, U("b", BRAIN), tab("brain"), wait(1200)]
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    out = run(tmp_path, url, to3d + [wait(500), click("#outline li.lobe > .ti"), until("!!document.querySelector('#inspector')"), wait(500), {"op": "shot", "path": str(SHOTS / "topic-inspector-light-1440.png")},
+                                     click("#inspector ul button"), U("o", RDR), wait(500), {"op": "shot", "path": str(SHOTS / "reader-over-brain-light-1440.png")}],
+              init=[STUB, serve(demo) + BRAIN_APP])
+    assert out["errors"] == []
+    for scheme in ("dark", "forced"):
+        shots(tmp_path, url, demo, "topic-inspector", to3d + [wait(500), click("#outline li.lobe > .ti"), until("!!document.querySelector('#inspector')"), wait(500)], BRAIN_APP, schemes=(scheme,))
