@@ -827,7 +827,7 @@ def test_vermilion_is_on_the_growth_plates_only_and_a_topic_is_one_colour_on_hom
     assert len(v["idle"]) == 3 and all(h[0] == "rect" and h[2] == "stroke" for h in v["idle"]), v["idle"]  # the three growth plates, nothing else
     # the engine's box stays in the page (hidden) in the 2D map and the List: its three growth plates are the only vermilion there too
     assert v["map"] == v["list"] == v["idle"] and v["plates"] == [["#e2492b", "1.2"]] * 3
-    want = {f"var(--color-data-{s})" for _, s in v["lobes"] if s}
+    want = {f"var(--color-data-{s})" if s else "var(--color-ink-soft)" for _, s in v["lobes"]}  # an unfiled topic (no slot) wears the map's ink-soft dot (51f725bb)
     assert set(v["slots"]) <= want and set(v["legend_slots"]) <= want and v["slots"]
     clean(out)
 

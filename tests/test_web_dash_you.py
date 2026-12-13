@@ -236,6 +236,7 @@ def test_about_you_marks_the_page_beside_the_list_and_profile_shows_its_body_thr
         # a row lights its page in the brain and has Show in brain (the old :547 and :750)
         {"op": "move", "sel": "#b-about .hrow"}, E("hover", "window.__bus"),
         click("#b-about button[aria-label='Show in brain']"), E("bus", "window.__bus.filter((b) => b[0] === 'show')"),
+        *YOU_TAB,  # Show in brain now opens the Brain tab (D2); come back to You
         click("#b-about .brow-ttl"), E("reader", READER),
         # patterns
         E("pat", "[document.querySelector('#b-patterns .brow-ttl').textContent, document.querySelector('#b-patterns .brow-sub').textContent]"),
@@ -280,6 +281,7 @@ def test_the_heat_grid_is_a_grid_with_one_tab_stop_arrows_and_a_day_list_that_ta
         # a row in the day list opens the reader; Show in brain tells the brain
         {"op": "eval", "js": BUS}, click(".tl-day .brow-ttl"), E("reader", READER),
         click(".tl-day button[aria-label='Show in brain']"), E("bus", "window.__bus.filter((b) => b[0] === 'show').length"),
+        *TL_TAB,  # Show in brain now opens the Brain tab (D2); come back to Timeline
         # a focus ring on a cell (the old :587)
         focus("td[data-day='2026-12-09']"), ARROW["ArrowRight"], E("ring", "[getComputedStyle(document.activeElement).outlineStyle, getComputedStyle(document.activeElement).outlineWidth]"),
     ], init=app())

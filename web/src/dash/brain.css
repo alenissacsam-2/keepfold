@@ -79,7 +79,7 @@
 .lg-chip { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; background: var(--color-stage); border-radius: 4px; }
 .lg-chip i { display: block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid transparent; box-sizing: border-box; }
 .lg-chip i.ring { background: transparent; }
-.dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.lg-cats .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
 .brain-save { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .brain-save-note { font-size: var(--text-xs); color: var(--color-ink-soft); }
 
@@ -189,7 +189,7 @@
   .sb.on i { background: Highlight; forced-color-adjust: none; }
   .map-ring { stroke: CanvasText; }
   .brain-map-names text { fill: CanvasText; stroke: Canvas; }
-  .ti-sw, .dot, .lg-chip, .lg-chip i { forced-color-adjust: none; }
+  .ti-sw, .lg-cats .dot, .lg-chip, .lg-chip i { forced-color-adjust: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lg-chev { transition: none; }
