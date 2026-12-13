@@ -54,7 +54,10 @@ ICON = Path(__file__).resolve().parent.parent / "assets" / "keepfold.ico"  # scr
 # window whose icon fails to load is never made (trial build 2's blank, hung GUI smoke test)
 ICON_PNG = ICON.with_suffix(".png")
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
-AMBER, GROUND = "#ffb000", "#0b0b0a"  # app.css's night --lit and --ground
+AMBER, ICON_GROUND = "#ffb000", "#0b0b0a"  # the tray icon's amber dots on its dark square
+# the ground behind a window until the page paints: kraft (light) or the dark box (theme.css
+# --color-kraft in each theme)
+LIGHT_GROUND, DARK_GROUND = "#ddd6c9", "#1c1a18"
 # app.notify in config.yaml: on by default, but OPT_IN ones only when explicitly true
 NOTIFY = ("reviews", "exams", "jobs", "updates", "letter")
 OPT_IN = ("letter",)  # D-6: the morning letter's notification is silent unless turned on
@@ -1113,7 +1116,8 @@ def mark(size: int):
     draw = ImageDraw.Draw(img)
     m = round(size * 0.06) * k
     side = n - 2 * m
-    draw.rounded_rectangle((m, m, n - m - 1, n - m - 1), radius=round(side * 0.22), fill=GROUND)
+    draw.rounded_rectangle((m, m, n - m - 1, n - m - 1), radius=round(side * 0.22),
+                           fill=ICON_GROUND)
     rows, cols = len(LETTER_K), len(LETTER_K[0])
     if k == 1:  # whole pixels
         pitch = max(1, round(side * 0.6 / rows))
@@ -1188,6 +1192,23 @@ def _webview():
     return webview
 
 
+def window_ground() -> str:
+    """The colour both windows paint before the page does: the dark box when the OS is in its dark
+    theme (Windows: HKCU AppsUseLightTheme is 0), else kraft. The page's own choice of theme (the
+    toggle, kept in localStorage) cannot be known before it loads, so a user who overrides the OS
+    sees this colour for a frame."""
+    if sys.platform == "win32":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows"
+                                r"\CurrentVersion\Themes\Personalize") as k:
+                if winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0:
+                    return DARK_GROUND
+        except OSError:  # no such value (an old Windows): light
+            pass
+    return LIGHT_GROUND
+
+
 def _geometry(webview) -> dict:
     """The remembered size, and place while it is still on a screen (a monitor may be gone)."""
     w = load_state().get("window")
@@ -1245,7 +1266,7 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     echo("Closing the window keeps Keepfold in the tray; Quit there stops it.")
     try:
         d.win = webview.create_window("Keepfold", url, hidden=hidden, min_size=MIN_SIZE,
-                                      background_color=GROUND, **_geometry(webview))
+                                      background_color=window_ground(), **_geometry(webview))
         ev = d.win.events
         ev.closing += d.closing
         ev.minimized += d.minimized
@@ -1255,7 +1276,7 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
         d.box = webview.create_window(
             "Quick capture", f"{parts.scheme}://{parts.netloc}/capture?t={app.token}",
             hidden=True, frameless=True, on_top=True, resizable=False, width=BOX[0],
-            height=BOX[1], background_color=GROUND)
+            height=BOX[1], background_color=window_ground())
         d.box.events.closing += d.box_closing
         d.sleep_later(d.box)  # hidden until the first press: no awake renderer meanwhile
         try:

@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """P2-3 return round 1: the one section lifecycle (S-1 line 47: placeholder sheets, a dimmed refresh,
 the Not available board with Try again, a stale reply dropped, focus kept across a redraw), Board and
-Row, the placeholder body for a section with no screen, the 1 s a held toast keeps, every toast said
+Row, a screen for every section, the 1 s a held toast keeps, every toast said
 through a live region (read from the accessibility tree), the bare activation of a hold-to-confirm
 button, and the job line's pause while the page is not shown. Same driver and helpers as
 test_web_shell.py; skipped without node 22+ or a Chromium browser."""
@@ -43,7 +43,7 @@ SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/p2shell-shots"))
 
 def _sections_with_a_screen() -> set[str]:
     """The keys of SCREENS in web/src/screens.ts: those sections are drawn by their own screen."""
-    m = re.search(r"SCREENS: Partial<[^=]*= \{(.*?)\};", (Path(__file__).resolve().parents[1] / "web" / "src" / "screens.ts").read_text(encoding="utf-8"), re.S)
+    m = re.search(r"SCREENS: Record<[^=]*= \{(.*?)\};", (Path(__file__).resolve().parents[1] / "web" / "src" / "screens.ts").read_text(encoding="utf-8"), re.S)
     return set(re.findall(r"^\s*(\w+):", m[1], re.M))
 
 
@@ -97,21 +97,25 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
+def test_every_section_has_its_own_screen():
+    """SCREENS is a full record over the section ids (a section without a screen is a type error); the
+    keys here are the rail's twelve sections."""
+    assert _sections_with_a_screen() == set(_web_sections()) and len(_web_sections()) == 12
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_every_section_without_a_screen_is_one_sheet_linking_to_the_current_app(tmp_path, url):
-    sections = [s for s in _web_sections() if s not in _sections_with_a_screen()]
+def test_every_rail_section_opens_its_own_screen(tmp_path, url):
+    """Walk the rail: each section's frame holds its own heading and a body (a board, a sheet of
+    placeholders or the Not available board), never a link to another app."""
     script = """(async () => { const out = [];
-      for (const s of __SECTIONS__) { location.hash = '#' + s; await new Promise((r) => setTimeout(r, 200));
-        const sheets = document.querySelectorAll('main .sheet'); const a = document.querySelector('main .sheet a');
-        out.push([s, sheets.length, sheets[0].querySelector('p').textContent, a && a.textContent, a && a.getAttribute('href'), document.body.textContent.includes('wave 3')]); }
-      return out; })()""".replace("__SECTIONS__", json.dumps(sections))
+      for (const s of __SECTIONS__) { location.hash = '#' + s; await new Promise((r) => setTimeout(r, 300));
+        const f = document.querySelector('main #s-' + s);
+        out.push([s, !!f, f && f.querySelector('h1').textContent.length > 0, f && f.querySelector('.body') !== null,
+                  document.body.textContent.includes('not in the new design') || document.body.textContent.includes('current app')]); }
+      return out; })()""".replace("__SECTIONS__", json.dumps(_web_sections()))
     out = run_page(tmp_path, url + "#status", [READY, ev(script)], init=[STUB])
-    rows = out["vals"][1]
-    assert [r[0] for r in rows] == sections
-    for s, n, text, link, href, wave in rows:
-        assert n == 1 and text == "This section is not in the new design yet." and link == "Open it in the current app", s
-        assert href == f"/manage#{s}" and wave is False, s
+    assert out["vals"][1] == [[s, True, True, True, False] for s in _web_sections()]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

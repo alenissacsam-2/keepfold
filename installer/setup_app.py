@@ -988,7 +988,7 @@ def press_enter(focused, lit) -> None:
         lit()
 
 
-# night colours from src/keepfold/assets/app/app.css; rule is its amber .16 over the ground
+# night colours of the retired app stylesheet; rule is its amber .16 over the ground
 NIGHT = {"ground": "#0b0b0a", "panel": "#141412", "band": "#1b1a17", "ink": "#efe7d6",
          "ink2": "#b9ab90", "ink3": "#958870", "lit": "#ffb000", "rule": "#322509",
          "refresh": "#d0607f", "ok": "#1D9E75"}

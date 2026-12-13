@@ -1366,3 +1366,34 @@ def test_log_rotates_to_dot_1_masks_secrets_and_stamps_lines(tmp_path, monkeypat
     old = path.with_name("app.log.1").read_text(encoding="utf-8")
     assert "second line" in old and "sk-abcdefghij" not in old and "[redacted]" in old
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d hi", launch.stamp("hi"))
+
+
+@pytest.mark.parametrize(("light", "want"), [(0, "#1c1a18"), (1, "#ddd6c9"), (None, "#ddd6c9")])
+def test_the_windows_paint_the_ground_of_the_os_theme(monkeypatch, light, want):
+    """Both windows start on kraft or the dark box, by the OS theme (Windows: AppsUseLightTheme);
+    elsewhere kraft. The tray icon keeps its own dark square."""
+    reg = types.ModuleType("winreg")
+    reg.HKEY_CURRENT_USER = 1
+
+    class Key:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def open_key(*a):
+        return Key()
+
+    def query(k, name):
+        if light is None:
+            raise OSError("no such value")
+        assert name == "AppsUseLightTheme"
+        return (light, 4)
+    reg.OpenKey, reg.QueryValueEx = open_key, query
+    monkeypatch.setitem(sys.modules, "winreg", reg)
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert desktop.window_ground() == want
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert desktop.window_ground() == desktop.LIGHT_GROUND
+    assert desktop.ICON_GROUND == "#0b0b0a" and desktop.window_ground() != desktop.ICON_GROUND

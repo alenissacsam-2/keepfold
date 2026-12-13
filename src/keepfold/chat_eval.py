@@ -398,7 +398,7 @@ def _ask(vault: Vault, q: dict, runner) -> dict:
         ev[e["t"]].append(e)
     start = ev["start"][0] if ev["start"] else {}
     answer = ""
-    for e in got:  # as app.js: tok appends, text replaces (a retry clears with text "")
+    for e in got:  # as the chat does: tok appends, text replaces (a retry clears with text "")
         if e["t"] in ("tok", "text"):
             answer = (answer if e["t"] == "tok" else "") + e["s"]
     src = ev["src"][0] if ev["src"] else {}

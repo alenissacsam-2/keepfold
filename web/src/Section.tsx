@@ -26,16 +26,17 @@ const Loading = () => (
 );
 
 // One frame for every section: the h1 (tabindex -1, the focus target), the lede, and a body. The
-// body is the section's screen (screens.ts) under the one lifecycle (lifecycle.ts), or, until the
-// screen moves here, one sheet that links to the current app.
+// body is the section's screen (screens.ts) under the one lifecycle (lifecycle.ts); a page with no
+// server (embedded) draws no body, as a screen would ask the app for one.
 export default function Section({ id }: { id: SectionId }) {
   const ref = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const spot = useRef<Spot | null>(null);
   const seq = useStore(route).focusSeq;
   const seen = useRef(seq);
-  const screen = embedded() ? undefined : SCREENS[id]; // the snapshot has no server: a screen would ask for one
-  const { entry, reload } = useSection(id, !!screen);
+  const screen = SCREENS[id];
+  const snap = !!embedded();
+  const { entry, reload } = useSection(id, !snap);
   // a click on the rail moves focus to the h1 and the section to the top (INVENTORY 2.0)
   useLayoutEffect(() => {
     if (seq === seen.current) return;
@@ -57,13 +58,8 @@ export default function Section({ id }: { id: SectionId }) {
   };
   const m = META[id];
   let body;
-  if (!screen) {
-    body = (
-      <div className="sheet">
-        <p>This section is not in the new design yet.</p>
-        <p><a className="link" href={`/manage#${id}`}>Open it in the current app</a></p>
-      </div>
-    );
+  if (snap) {
+    body = null;
   } else if (entry.error) {
     body = (
       <Board title="Not available" action={<Button onClick={reload}>Try again</Button>}>

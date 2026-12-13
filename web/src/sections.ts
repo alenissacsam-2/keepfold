@@ -4,8 +4,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-// The ids are app.js's SECTIONS, in its order (tests/test_web_shell.py parses both). Titles and
-// ledes are index.html's words.
+// The twelve section ids, in the rail's and the boot's order (tests/test_web_shell.py pins them). Titles and
+// ledes are the words of the page.
 export const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about', 'business'] as const;
 export type SectionId = (typeof SECTIONS)[number];
 export const isSection = (s: string): s is SectionId => (SECTIONS as readonly string[]).includes(s);
