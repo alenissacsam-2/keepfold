@@ -1072,7 +1072,7 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
 
 def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_dash_snapshot(data))[2])  # noqa: E731
-    latin = ["Anek Latin|data", "Anek Latin|data"]
+    latin = ["Mona Sans|data", "Mona Sans|data"]
     assert face({"pages": [{"title": "Plain English"}]}) == latin  # both Latin files always, nothing else  # noqa: E501
     assert face({"pages": [{"title": "संख्या सिद्धांत"}]}) == [*latin, "Anek Devanagari|data"]
     assert face({"pages": [{"title": "ഗണിതം"}]}) == [*latin, "Anek Malayalam|data"]
@@ -1084,7 +1084,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
         css = _dash_parts(dashboard.render_dash_snapshot(data))[2]
         assert not re.search(r"url\((?!data:)", css) and "./fonts/" not in css  # no url left that is not data:  # noqa: E501
     size = len(dashboard.render_dash_snapshot({"pages": []}).encode())
-    assert size < 186_000 * 4 // 3 + 1_000_000  # Latin only: about 186 KB of font as base64 plus the bundle  # noqa: E501
+    assert size < 186_000 * 4 // 3 + 1_000_000  # Latin only: about 131 KB of font as base64 plus the bundle (the cap predates Mona Sans and is kept)  # noqa: E501
 
 
 def test_a_url_the_snapshot_cannot_inline_is_an_error_and_a_dropped_face_leaves_none(monkeypatch):

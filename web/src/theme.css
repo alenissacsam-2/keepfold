@@ -1,28 +1,31 @@
-/* Keepfold 1.0 design tokens. Source: redesign DIRECTION.md (palette, type) and tokens.css.
-   Tailwind v4 reads @theme. Static CSS only: the app CSP has no unsafe-inline, so nothing here is
-   injected at run time. tests/test_web_tokens.py measures the contrast of every pair below. */
+/* Keepfold design tokens: the card catalogue (redesign world/tokens.css). Three faces of the mascot's
+   box: ink frame, greige field, paper cards. Tailwind v4 reads @theme. Static CSS only: the app CSP has
+   no unsafe-inline, so nothing here is injected at run time. tests/test_web_tokens.py measures the
+   contrast of every pair below. Colour names: kraft is the field, sheet is the paper card, crease is
+   the rule, rail is the frame, ink is the text. */
 /* source(none): no file scan. The app uses its own class names, and a scan turned words in code or comments ("outline", "lowercase") into live utilities that changed styles (D0, 12 Dec). */
 @import "tailwindcss" source(none);
 
-/* Anek: one family across Latin, Devanagari and Malayalam (OFL-1.1, Fontsource 5.3.1). Own rules,
-   not the packages' index.css, so only these four files ship; each loads only when a character in
-   its unicode-range shows. Latin carries weight and width; the Indic files weight only. */
+/* Mona Sans (OFL-1.1, Fontsource 5.3.1) is the one Latin face: weight 200-900 and width 75-125 in one
+   file per subset, each loaded only when a character in its unicode-range shows. Anek Devanagari and
+   Anek Malayalam stay for Hindi and Malayalam (weight only); Mona Sans has no such glyphs, so the stack
+   falls through to them. Own rules, not the packages' index.css, so only these four files ship. */
 @font-face {
-  font-family: "Anek Latin";
+  font-family: "Mona Sans";
   font-style: normal;
   font-display: swap;
-  font-weight: 100 800;
+  font-weight: 200 900;
   font-stretch: 75% 125%;
-  src: url(../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2) format("woff2-variations");
+  src: url(../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-standard-normal.woff2) format("woff2-variations");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
-  font-family: "Anek Latin";
+  font-family: "Mona Sans";
   font-style: normal;
   font-display: swap;
-  font-weight: 100 800;
+  font-weight: 200 900;
   font-stretch: 75% 125%;
-  src: url(../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-ext-wdth-normal.woff2) format("woff2-variations");
+  src: url(../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-ext-standard-normal.woff2) format("woff2-variations");
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
@@ -43,16 +46,23 @@
 }
 
 @theme static {
-  /* Paper (light, the identity) */
-  --color-ink: #141414;            /* text, rail, primary button fill */
-  --color-ink-soft: #5e584e;       /* secondary text */
-  --color-kraft: #ddd6c9;          /* app ground */
-  --color-sheet: #f3efe6;          /* raised surfaces: reading sheet, dialogs, inputs */
+  /* Light: the mascot's three faces */
+  --color-ink: #141414;            /* text, primary button fill */
+  --color-ink-2: #3a3732;          /* strong secondary text */
+  --color-ink-soft: #5f594f;       /* meta text (world text-3: 4.8:1 on the field, 6.2:1 on paper); no small text on greige-2 (4.1:1) */
+  --color-kraft: #ddd6c9;          /* the field: page ground (the box's greige left face) */
+  --color-greige-2: #cfc7b8;       /* drawer fronts, pressed */
+  --color-sheet: #f6f2ea;          /* paper: index cards, dialogs, inputs */
+  --color-slip: #f3efe6;           /* slips and sheets (the flap colour) */
   --color-edge: #7a7264;           /* control borders (WCAG 1.4.11, 3:1) */
-  --color-crease: #b9b1a1;         /* fold lines only: never text, never a control's only boundary */
-  --color-eye: #f6f2ea;            /* text and icons on ink */
-  --color-vermilion: #e2492b;      /* memory moving: marks on sheet and on ink; never on kraft alone */
-  --color-vermilion-text: #a82e16; /* vermilion as text */
+  --color-crease: #b9b1a1;         /* hairlines and card rules: never text, never a control's only boundary */
+  --color-eye: #f6f2ea;            /* text and icons on an ink fill */
+  --color-vermilion: #e2492b;      /* memory moving: the new-today dot and the mascot flap only */
+  --color-vermilion-ink: #b4321a;  /* vermilion for small text on paper */
+  --color-rail: #141414;           /* the frame: rail, top bar, tab bar (the box's ink face) */
+  --color-rail-line: #2a2826;
+  --color-rail-text: #f6f2ea;      /* text on the frame */
+  --color-rail-text-2: #b9b1a1;
 
   /* Data colours: brain regions and map clusters, fixed order, never cycled, no red. */
   --color-data-1: #3d73b6;  /* blue */
@@ -63,9 +73,10 @@
   --color-data-6: #966800;  /* ochre */
   --color-data-7: #00887b;  /* teal */
   --color-data-8: #7163b2;  /* lilac */
-  --color-stage: #1c1a18;   /* the brain stage: inside the box, in both themes */
+  --color-stage: #1b1917;   /* the brain stage: inside the box, in both themes */
 
-  --font-sans: "Anek Latin", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
+  /* One face. Hierarchy comes from scale and width (--w-*); Hindi and Malayalam fall through to Anek. */
+  --font-sans: "Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
   --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace; /* commands, paths and config snippets only (<pre>, <code>): system fonts, nothing bundled */
   --text-xs: 0.78125rem;   /* 12.5 */
   --text-sm: 0.9375rem;    /* 15, body */
@@ -73,28 +84,43 @@
   --text-lg: 1.34375rem;   /* 21.5 */
   --text-xl: 1.625rem;     /* 26 */
   --text-2xl: 1.9375rem;   /* 31 */
-  --text-3xl: 2.34375rem;  /* 37.5 */
-  --text-4xl: 2.8125rem;   /* 45 */
 
-  --radius-sheet: 4px;
-  --radius-control: 8px;
+  /* Radii by hierarchy, never one radius for everything */
+  --radius-card: 5px;      /* index cards, panels: barely rounded, like card stock */
+  --radius-control: 8px;   /* buttons, inputs */
+  --radius-drawer: 12px;   /* drawer fronts */
+  --radius-sheet: 24px;    /* floating glass sheets */
   --radius-chip: 9999px;
 
-  /* Depth: paper stacking, two levels */
-  --shadow-rest: 0 1px 0 rgb(20 20 20 / 0.10);
-  --shadow-lift: 0 2px 0 rgb(20 20 20 / 0.10), 0 12px 24px rgb(20 20 20 / 0.08);
+  /* Depth: cards sit in a drawer, sheets float */
+  --shadow-card: 0 1px 0 rgb(20 20 20 / 0.06), 0 2px 6px -2px rgb(20 20 20 / 0.12);
+  --shadow-drawer: inset 0 -2px 0 rgb(20 20 20 / 0.10), 0 1px 0 rgb(255 255 255 / 0.55);
+  --shadow-float: 0 24px 60px -24px rgb(20 20 20 / 0.45), 0 2px 8px rgb(20 20 20 / 0.10);
 
-  --ease-fold: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
   --duration-reduced: 120ms;  /* every transition under prefers-reduced-motion */
   --duration-icon: 160ms;
+  --duration-press: 180ms;
   --duration-unfold: 220ms;
   --duration-save: 300ms;
+  --duration-drawer: 320ms;
+  --duration-sheet: 420ms;
 }
 
 :root {
-  /* The rail is the box's ink face in both themes: these two are not swapped by dark. */
-  --color-rail: #141414;
-  --color-rail-text: #f6f2ea;
+  /* Glass: floating layers only (sheets, palette, toasts), never cards or the frame. Vellum, from the glass trial. */
+  --glass-bg: rgb(243 239 230 / 0.84);
+  --glass-edge: rgb(255 255 255 / 0.55);
+  --glass-hi: inset 0 1.5px 0 rgb(255 255 255 / 0.72), inset 0 -1px 0 rgb(20 20 20 / 0.06);
+  --glass-blur: blur(24px) saturate(1.2);
+  --glass-scrim: rgb(27 25 23 / 0.26);
+  --glass-scrim-blur: blur(3px);
+  /* font-stretch by role: drawer tabs and call numbers, reading, dates and numbers, the greeting */
+  --w-cond: 75%;
+  --w-text: 100%;
+  --w-wide: 112%;
+  --w-display: 125%;
   --rail-folded: 64px;
   --rail-open: 232px;
   --measure: 72ch;           /* reading text line length cap */
@@ -105,19 +131,27 @@
   color-scheme: light;
 }
 
-/* Inside the box (dark). Chosen by the user: data-theme="dark". Until they choose, the system
-   decides: the same values again under prefers-color-scheme, unless they chose light.
-   tests/test_web_tokens.py asserts the two blocks (and .stage's data set) stay identical. */
+/* Night, the inside of the box. Chosen by the user: data-theme="dark". Until they choose, the system
+   decides: the same values again under prefers-color-scheme, unless they chose light. The frame goes
+   deeper than the field so it still reads. tests/test_web_tokens.py asserts the two blocks (and
+   .stage's data set) stay identical. */
 :root[data-theme="dark"] {
-  --color-ink: #f6f2ea;
-  --color-ink-soft: #ada69a;
-  --color-kraft: #1c1a18;
-  --color-sheet: #272421;
+  --color-ink: #f1ece2;
+  --color-ink-2: #cfc7b8;
+  --color-ink-soft: #a39b8d;
+  --color-kraft: #1b1917;
+  --color-greige-2: #262320;
+  --color-sheet: #2a2723;
+  --color-slip: #24211e;
   --color-edge: #8c8374;
-  --color-crease: #3a3631;
+  --color-crease: #3d3833;
   --color-eye: #141414;
-  --color-vermilion: #f0664a;
-  --color-vermilion-text: #f0664a;
+  --color-vermilion: #f0603f;
+  --color-vermilion-ink: #ff8466;
+  --color-rail: #0c0c0b;
+  --color-rail-line: #26231f;
+  --color-rail-text: #f1ece2;
+  --color-rail-text-2: #8f887c;
   --color-data-1: #6295d4;
   --color-data-2: #6da361;
   --color-data-3: #b47ab7;
@@ -126,19 +160,31 @@
   --color-data-6: #b58a3a;
   --color-data-7: #20a89b;
   --color-data-8: #9186d1;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+  --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
+  --glass-bg: rgb(36 33 30 / 0.86);
+  --glass-edge: rgb(255 255 255 / 0.10);
+  --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-ink: #f6f2ea;
-    --color-ink-soft: #ada69a;
-    --color-kraft: #1c1a18;
-    --color-sheet: #272421;
+    --color-ink: #f1ece2;
+    --color-ink-2: #cfc7b8;
+    --color-ink-soft: #a39b8d;
+    --color-kraft: #1b1917;
+    --color-greige-2: #262320;
+    --color-sheet: #2a2723;
+    --color-slip: #24211e;
     --color-edge: #8c8374;
-    --color-crease: #3a3631;
+    --color-crease: #3d3833;
     --color-eye: #141414;
-    --color-vermilion: #f0664a;
-    --color-vermilion-text: #f0664a;
+    --color-vermilion: #f0603f;
+    --color-vermilion-ink: #ff8466;
+    --color-rail: #0c0c0b;
+    --color-rail-line: #26231f;
+    --color-rail-text: #f1ece2;
+    --color-rail-text-2: #8f887c;
     --color-data-1: #6295d4;
     --color-data-2: #6da361;
     --color-data-3: #b47ab7;
@@ -147,6 +193,11 @@
     --color-data-6: #b58a3a;
     --color-data-7: #20a89b;
     --color-data-8: #9186d1;
+    --shadow-card: 0 1px 0 rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+    --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
+    --glass-bg: rgb(36 33 30 / 0.86);
+    --glass-edge: rgb(255 255 255 / 0.10);
+    --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
     color-scheme: dark;
   }
 }
@@ -167,6 +218,7 @@
    var() keeps it right in both themes. */
 @media (prefers-contrast: more) {
   :root:root:root {
+    --color-ink-2: var(--color-ink);
     --color-ink-soft: var(--color-ink);
     --color-edge: var(--color-ink);
     --color-crease: var(--color-edge);
@@ -179,14 +231,21 @@
 @media (forced-colors: active) {
   :root:root:root {
     --color-ink: CanvasText;
+    --color-ink-2: CanvasText;
     --color-ink-soft: CanvasText;
     --color-kraft: Canvas;
+    --color-greige-2: Canvas;
     --color-sheet: Canvas;
+    --color-slip: Canvas;
     --color-edge: ButtonText;
     --color-crease: GrayText;
     --color-eye: Canvas;
     --color-vermilion: Highlight;
-    --color-vermilion-text: CanvasText;
+    --color-vermilion-ink: CanvasText;
+    --color-rail: Canvas;
+    --color-rail-line: ButtonText;
+    --color-rail-text: CanvasText;
+    --color-rail-text-2: CanvasText;
     --focus-ring: Highlight;
   }
 }
@@ -194,6 +253,10 @@
 @layer base {
   html {
     font-family: var(--font-sans);
+    font-stretch: var(--w-text);
+    font-weight: 430;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
   }
   body {
     margin: 0;
@@ -210,7 +273,7 @@
     outline-offset: 2px;
   }
   .rail :focus-visible {
-    outline-color: var(--color-eye);
+    outline-color: var(--color-rail-text);
   }
 }
 

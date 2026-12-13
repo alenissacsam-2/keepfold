@@ -138,7 +138,7 @@ def test_the_hint_names_what_enter_does_and_the_theme_is_the_apps(tmp_path, url,
         JOURNAL, "Enter saves this link. Esc closes.", "Enter saves it about you (//fact). Esc closes.",
         "Enter saves it as your preference (//pref). Esc closes.", "Enter forgets it about you (//forget). Esc closes.", JOURNAL]
     assert by["addr"] == ["/capture", ""]
-    assert by["bg"] == ("rgb(243, 239, 230)" if theme == "day" else "rgb(39, 36, 33)")  # --color-sheet
+    assert by["bg"] == ("rgb(246, 242, 234)" if theme == "day" else "rgb(42, 39, 35)")  # --color-sheet
     assert by["meta"] == ["en", "Quick capture", 1, "Quick capture"]
 
 

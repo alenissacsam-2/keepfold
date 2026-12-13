@@ -58,7 +58,7 @@ a.btn-quiet { text-decoration: underline; }
 .gpanel-slot { grid-column: 1 / -1; min-width: 0; padding: 8px 16px 12px; background: var(--color-sheet); }
 .gpanel { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold); }
 @starting-style { .gpanel { grid-template-rows: 0fr; } }
-.gpanel-in { min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--color-kraft); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+.gpanel-in { min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--color-kraft); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
 .gpanel:not(:has(.gsteps)) .gpanel-in { padding: 0; }
 .gsteps { margin: 0; padding: 16px; list-style: none; }
 .gsteps > li { margin-bottom: 8px; }
@@ -66,7 +66,7 @@ a.btn-quiet { text-decoration: underline; }
 .gsteps > li.on > .gstep-t { color: var(--color-ink); font-weight: 600; }
 .gstep-b { margin: 8px 0 8px 4px; }
 .gfound p { margin: 0 0 4px; }
-.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 120px; margin-bottom: 12px; padding: 12px; text-align: center; border: 2px dashed var(--color-crease); border-radius: var(--radius-sheet); }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 120px; margin-bottom: 12px; padding: 12px; text-align: center; border: 2px dashed var(--color-crease); border-radius: var(--radius-card); }
 .drop[data-over] { border-style: solid; border-color: var(--color-ink); background: var(--color-sheet); }
 .drop-pick:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .drop-pick[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }

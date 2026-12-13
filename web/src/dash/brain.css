@@ -14,7 +14,7 @@
 .brain-crumbs button { min-height: 24px; font-size: 14px; }
 .brain-tip {
   position: absolute; z-index: 3; box-sizing: border-box; max-width: 280px; padding: 6px 10px; font-size: 13px; line-height: 1.35; pointer-events: none;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
 }
 .brain-tip b { display: block; font-weight: 500; overflow-wrap: anywhere; }
 .brain-tip .k { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--color-ink-soft); }
@@ -23,7 +23,7 @@
 .brain-tab { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .brain-tools {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; box-sizing: border-box; padding: 8px 12px;
-  background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet);
+  background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card);
 }
 .tb-group { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; }
 .today-step { display: inline-flex; align-items: center; gap: 2px; }
@@ -42,7 +42,7 @@
 @media (max-width: 1099.98px) { .tb-spread { margin-left: 0; } }
 
 /* the Growth row */
-.scrub { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+.scrub { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
 .scrub-bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; overflow: hidden; }
 .sb { display: flex; flex: 1 1 0; min-width: 3px; max-width: 24px; align-items: flex-end; height: 100%; cursor: pointer; }
 .sb i { display: block; width: 100%; background: var(--color-crease); }
@@ -67,7 +67,7 @@
 /* under the stage */
 .brain-under { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .brain-legend { flex: 1 1 320px; min-width: 0; }
-.brain-legend #legend { margin-top: 8px; padding: 12px 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+.brain-legend #legend { margin-top: 8px; padding: 12px 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
 .brain-legend #legend p { margin: 0 0 8px; max-width: var(--measure); }
 .lg-chev { transition: transform var(--duration-icon); }
 #legend-toggle[aria-expanded="true"] .lg-chev { transform: rotate(90deg); }
@@ -84,7 +84,7 @@
 .brain-save-note { font-size: var(--text-xs); color: var(--color-ink-soft); }
 
 /* the rail */
-.brain-rail { box-sizing: border-box; padding: 12px 16px 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); min-width: 0; }
+.brain-rail { box-sizing: border-box; padding: 12px 16px 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); min-width: 0; }
 .rail-label { display: block; margin: 12px 0 4px; font-weight: 500; }
 .rail-find { display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control); }
 .rail-find input { flex: 1; min-width: 0; height: 38px; padding: 0; font: inherit; color: var(--color-ink); background: transparent; border: 0; }
@@ -129,7 +129,7 @@
 .brain-map:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* the List */
-.brain-list { min-width: 0; overflow-x: auto; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+.brain-list { min-width: 0; overflow-x: auto; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
 .brain-list table { width: 100%; border-collapse: collapse; }
 .brain-list caption { padding: 12px 16px; text-align: left; font-size: var(--text-lg); font-weight: 500; }
 .brain-list th, .brain-list td { padding: 8px 16px; text-align: left; vertical-align: top; border-top: 1px solid var(--color-crease); }
@@ -140,7 +140,7 @@
 /* the inspector: a sheet over the stage's right edge; under the stage below 1100 */
 .brain-insp {
   position: absolute; z-index: 4; top: 12px; right: 12px; box-sizing: border-box; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 12px 16px 16px;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
 }
 @media (max-width: 1099.98px) { .brain-insp { position: static; width: auto; margin-top: 12px; max-height: 60vh; } }
 .insp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -162,7 +162,7 @@
 .look-pos { z-index: 30; }
 .look {
   box-sizing: border-box; width: min(360px, calc(100vw - 48px)); max-height: min(70vh, 640px); overflow: auto; padding: 12px 16px 16px;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
 }
 .look-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 500; }
 .look-group { margin: 12px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--color-crease); }

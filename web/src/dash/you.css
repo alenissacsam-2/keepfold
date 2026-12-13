@@ -48,17 +48,17 @@
 .mm-chain .brow-sub { margin-top: 0; }
 
 /* the chart tooltip, built from elements */
-.ctip { position: fixed; z-index: 50; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); padding: 8px 12px; font-size: var(--text-xs); color: var(--color-eye); background: var(--color-ink); border-radius: var(--radius-sheet); transform: translateX(-50%); pointer-events: none; overflow-wrap: anywhere; }
+.ctip { position: fixed; z-index: 50; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); padding: 8px 12px; font-size: var(--text-xs); color: var(--color-eye); background: var(--color-ink); border-radius: var(--radius-card); transform: translateX(-50%); pointer-events: none; overflow-wrap: anywhere; }
 .ctip .k { opacity: 0.85; }
 
 /* your pages: a list against its detail, a crease between */
 .you-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; margin-bottom: 24px; }
 .you-pair > .board { margin-bottom: 0; }
-.you-pair > .board:first-child { border-right: 0; border-radius: var(--radius-sheet) 0 0 var(--radius-sheet); }
-.you-pair > .board:last-child { border-radius: 0 var(--radius-sheet) var(--radius-sheet) 0; }
+.you-pair > .board:first-child { border-right: 0; border-radius: var(--radius-card) 0 0 var(--radius-card); }
+.you-pair > .board:last-child { border-radius: 0 var(--radius-card) var(--radius-card) 0; }
 @media (max-width: 1099.98px) {
   .you-pair { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .you-pair > .board:first-child, .you-pair > .board:last-child { border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); }
+  .you-pair > .board:first-child, .you-pair > .board:last-child { border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
 }
 .me-view { padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
 
@@ -71,7 +71,7 @@
 .hg-d, .hg-c, .hg-off { width: 24px; min-width: 24px; }
 .hg tbody tr { height: 26px; }
 .hg-total { width: 48px; padding-left: 8px !important; text-align: right !important; font-size: var(--text-xs); }
-.hg-c { cursor: pointer; border-radius: var(--radius-sheet); }
+.hg-c { cursor: pointer; border-radius: var(--radius-card); }
 .hg-c[aria-selected="true"] { outline: 2px solid var(--color-ink); outline-offset: -3px; }
 .hg-c:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .dot { display: inline-block; vertical-align: middle; border-radius: 50%; }

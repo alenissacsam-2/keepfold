@@ -35,7 +35,7 @@ h1 { margin: 16px 0 8px; font-size: var(--text-2xl); font-weight: 700; font-stre
 h1:focus { outline: none; }
 h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .lede { margin: 0 0 24px; max-width: var(--measure); font-size: var(--text-md); color: var(--color-ink-soft); }
-.sheet { padding: 24px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-rest); }
+.sheet { padding: 24px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .sheet p { margin: 0; max-width: var(--measure); }
 .story { display: flex; flex-wrap: wrap; gap: 12px; }
 
@@ -91,8 +91,6 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 }
 
 /* ---- header row: the Local badge ---- */
-.dm .off { fill: var(--color-crease); }
-.dm .on { fill: var(--color-ink); }
 .local-badge {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; padding: 4px 12px;
   background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip); font-size: var(--text-xs);
@@ -140,7 +138,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 /* ---- gone banner (X1) ---- */
 .gone {
   position: relative; margin: 16px 0 0; padding: 12px 16px 12px 24px; background: var(--color-sheet);
-  border: 1px solid var(--color-edge); border-radius: var(--radius-sheet); box-shadow: var(--shadow-rest);
+  border: 1px solid var(--color-edge); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
 .gone::before, .toast-torn { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 8px; background: var(--color-ink); clip-path: var(--torn); }
 .readonly { margin: 0; padding: 8px 16px; background: var(--color-sheet); border-bottom: 1px solid var(--color-edge); }
@@ -149,8 +147,8 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .toasts { position: fixed; right: 24px; bottom: calc(24px + var(--job-h)); z-index: 50; width: min(400px, calc(100vw - 32px)); }
 .toast {
   position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 20px;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet);
-  box-shadow: var(--shadow-lift); transition: opacity var(--duration-icon) ease, transform var(--duration-unfold) var(--ease-fold);
+  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float); transition: opacity var(--duration-icon) ease, transform var(--duration-unfold) var(--ease-fold);
 }
 .toast[data-starting-style], .toast[data-ending-style] { opacity: 0; transform: translateY(8px); }
 .toast[data-limited] { display: none; }
@@ -164,7 +162,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .dialog {
   position: fixed; left: 50%; top: 50%; z-index: 61; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   padding: 24px; overflow-y: auto; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
-  border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
+  border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
   transition: opacity var(--duration-icon), transform var(--duration-unfold) var(--ease-fold);
 }
 .dialog[data-starting-style], .dialog[data-ending-style] { opacity: 0; transform: translate(-50%, -48%); }
@@ -174,7 +172,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 
 /* ---- tooltip and the save slip ---- */
 .tip-pos { z-index: 70; }
-.tip { padding: 4px 8px; font-size: var(--text-xs); background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift); }
+.tip { padding: 4px 8px; font-size: var(--text-xs); background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float); }
 .slip { position: fixed; z-index: 70; width: 8px; height: 12px; background: var(--color-vermilion); pointer-events: none; }
 
 /* Base UI's scrollbar-hiding rules, as static CSS (LIBRARY-AUDIT): CSPProvider disableStyleElements
@@ -195,8 +193,6 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
   .rail-dot, .slip { forced-color-adjust: none; background: Highlight; }
   .gone::before, .toast-torn, .job-bar::after { forced-color-adjust: none; background: CanvasText; }
   .hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; }
-  .dm .on { fill: CanvasText; }
-  .dm .off { fill: GrayText; }
 }
 
 /* ---- the section body: loading sheets, a refresh, the not-available board, the board and its rows ---- */
@@ -207,7 +203,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .link { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
 .sheet p + p { margin-top: 12px; }
 .pad { padding: 16px 24px; margin: 0; }
-.board { margin-bottom: 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-rest); }
+.board { margin-bottom: 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .board-band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 24px; }
 .board-band h2 { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
 .board-note { flex: 1; color: var(--color-ink-soft); }
@@ -221,7 +217,6 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .state { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---- the settings row (SettingsRow.tsx): state, label and detail, value, actions ---- */
-:root { --color-flap: color-mix(in srgb, var(--color-sheet) 86%, var(--color-ink)); }
 .soft { color: var(--color-ink-soft); }
 .strong { font-weight: 700; }
 .block { display: block; }
@@ -259,18 +254,11 @@ code, pre { font-size: 14px; }
 .cb-i[hidden] { display: none; }
 
 /* ---- Status ---- */
-.board-note .clock { display: inline-flex; gap: 2px; vertical-align: middle; }
-.clock > span { display: inline-flex; }
-.clock svg { display: block; }
-/* at 2 px the unlit grid weighs as much as the digits and the time cannot be read: the wordmark keeps it, the clock only hints at it */
-.clock .dm .off { opacity: 0.3; }
-@keyframes dm-in { from { opacity: 0; } to { opacity: 1; } }
-.dm-in { animation: dm-in var(--duration-icon) ease-out; }
 /* What's new: a sheet with its top-right corner folded down; folds up along its top edge on Got it */
 .news { position: relative; transform-origin: top; }
 .news::before {
   content: ""; position: absolute; top: -1px; right: -1px; width: 24px; height: 24px; pointer-events: none;
-  background: linear-gradient(225deg, var(--color-kraft) 50%, var(--color-flap) 50%); border-bottom-left-radius: 2px;
+  background: linear-gradient(225deg, var(--color-kraft) 50%, var(--color-slip) 50%); border-bottom-left-radius: 2px;
   filter: drop-shadow(-1px 1px 0 rgb(20 20 20 / 0.15));
 }
 .news .board-band { padding-right: 40px; }
@@ -283,7 +271,7 @@ code, pre { font-size: 14px; }
 .news .board-band .btn { margin-left: auto; }
 .news .strong { margin: 12px 0 4px; }
 .news-v { margin: 0 0 4px; font-size: var(--text-md); }
-.inset { box-sizing: border-box; background: var(--color-kraft); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: inset 0 1px 0 rgb(20 20 20 / 0.10); }
+.inset { box-sizing: border-box; background: var(--color-kraft); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: inset 0 1px 0 rgb(20 20 20 / 0.10); }
 .cmd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 24px 12px; padding: 8px 8px 8px 16px; font-size: var(--text-sm); }
 .cmd code { min-width: 0; overflow-wrap: anywhere; }
 textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16px; font-size: var(--text-sm); line-height: 1.5; resize: vertical; }
@@ -295,12 +283,12 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
   font: inherit; font-weight: 500; color: var(--color-ink); background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-control); cursor: pointer;
 }
 .select-pos { z-index: 70; }
-.select-popup { box-sizing: border-box; min-width: var(--anchor-width); padding: 4px; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift); }
+.select-popup { box-sizing: border-box; min-width: var(--anchor-width); padding: 4px; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float); }
 .select-item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 8px; border-radius: 2px; cursor: pointer; }
 .select-item[data-highlighted] { background: color-mix(in srgb, var(--color-ink) 10%, var(--color-sheet)); }
 .select-check { display: inline-grid; width: 14px; place-items: center; }
 .select-item > :not(.select-check) { grid-column: 2; }
-.foldlist-trigger { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 24px; font: inherit; font-size: var(--text-lg); font-weight: 700; color: var(--color-ink); background: transparent; border: 0; border-radius: var(--radius-sheet); cursor: pointer; text-align: left; }
+.foldlist-trigger { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 24px; font: inherit; font-size: var(--text-lg); font-weight: 700; color: var(--color-ink); background: transparent; border: 0; border-radius: var(--radius-card); cursor: pointer; text-align: left; }
 .foldlist-trigger[data-panel-open] .foldlist-chev { transform: rotate(90deg); }
 .foldlist ul { margin: 0; padding-left: 44px; }
 @media (forced-colors: active) {
