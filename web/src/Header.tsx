@@ -1,4 +1,4 @@
-import DotMatrix from './DotMatrix';
+import Logo from './Logo';
 import { egressUi, openEgress } from './EgressDialog';
 import { app } from './state';
 import { useStore } from './store';
@@ -28,7 +28,7 @@ function LocalBadge() {
 export default function Header() {
   return (
     <header className="top" inert={!!useStore(app).gone}>
-      <DotMatrix text="KEEPFOLD" size={3} label="Keepfold" />
+      <Logo variant="lockup" size={36} />
       <LocalBadge />
     </header>
   );

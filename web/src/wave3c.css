@@ -45,7 +45,7 @@
 .dsheet {
   position: fixed; inset: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px));
   height: fit-content; max-height: 85vh; margin: auto; overflow: hidden; transform-origin: top center;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: 8px; box-shadow: var(--shadow-lift);
+  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: 8px; box-shadow: var(--shadow-float);
   transition: opacity var(--duration-icon), transform var(--duration-icon) var(--ease-fold);
 }
 .dsheet[data-wide] { width: min(640px, calc(100vw - 32px)); }

@@ -75,20 +75,19 @@ def ratio(a: str, b: str) -> float:
 # (theme, token, on, the minimum, the ratio DIRECTION.md states or None): 4.5 text, 3 non-text
 TEXT, MARK = 4.5, 3.0
 PAIRS = [
-    ("light", "ink", "kraft", TEXT, None), ("light", "ink", "sheet", TEXT, None),
+    ("light", "ink", "kraft", TEXT, 12.75), ("light", "ink", "sheet", TEXT, 16.5),
     ("light", "eye", "ink", TEXT, 16.5),
-    ("light", "ink-soft", "sheet", TEXT, 6.14), ("light", "ink-soft", "kraft", TEXT, 4.88),
-    ("light", "edge", "sheet", MARK, 4.14), ("light", "edge", "kraft", MARK, 3.29),
-    ("light", "vermilion", "sheet", MARK, 3.50), ("light", "vermilion", "ink", MARK, 4.58),
-    ("light", "vermilion-text", "sheet", TEXT, 5.97),
-    ("light", "vermilion-text", "kraft", TEXT, 4.74),
-    # the dark sentence: text 15.5 / 13.8, soft 7.2 / 6.4, edge 4.6 / 4.1, vermilion 5.5 / 4.9
-    ("dark", "ink", "kraft", TEXT, 15.54), ("dark", "ink", "sheet", TEXT, 13.82),
-    ("dark", "ink-soft", "kraft", TEXT, 7.19), ("dark", "ink-soft", "sheet", TEXT, 6.39),
-    ("dark", "edge", "kraft", MARK, 4.64), ("dark", "edge", "sheet", MARK, 4.13),
-    ("dark", "vermilion", "kraft", TEXT, 5.54), ("dark", "vermilion", "sheet", TEXT, 4.93),
-    ("dark", "vermilion-text", "kraft", TEXT, 5.54), ("dark", "vermilion-text", "sheet", TEXT, 4.93),
-    ("dark", "eye", "ink", TEXT, 16.5),
+    ("light", "ink-soft", "sheet", TEXT, 6.21), ("light", "ink-soft", "kraft", TEXT, 4.8),
+    ("light", "edge", "sheet", MARK, 4.26), ("light", "edge", "kraft", MARK, 3.29),
+    ("light", "vermilion", "sheet", MARK, 3.60), ("light", "vermilion", "ink", MARK, 4.58),
+    ("light", "vermilion-ink", "sheet", TEXT, 5.51), ("light", "vermilion-ink", "slip", TEXT, 5.36),
+    ("light", "rail-text", "rail", TEXT, 16.5),
+    ("dark", "ink", "kraft", TEXT, 14.89), ("dark", "ink", "sheet", TEXT, 12.62),
+    ("dark", "ink-soft", "kraft", TEXT, 6.37), ("dark", "ink-soft", "sheet", TEXT, 5.4),
+    ("dark", "edge", "kraft", MARK, 4.69), ("dark", "edge", "sheet", MARK, 3.97),
+    ("dark", "vermilion", "kraft", TEXT, 5.38), ("dark", "vermilion", "sheet", TEXT, 4.56),
+    ("dark", "vermilion-ink", "kraft", TEXT, 7.3), ("dark", "vermilion-ink", "sheet", TEXT, 6.19),
+    ("dark", "eye", "ink", TEXT, 15.65), ("dark", "rail-text", "rail", TEXT, 16.62),
 ]
 # data colours are marks: on the paper (sheet, kraft) in light, on the ground and the sheet in dark
 PAIRS += [("light", d, on, MARK, None) for d in DATA for on in ("sheet", "kraft")]
@@ -110,7 +109,7 @@ def test_the_stage_is_dark_and_takes_the_dark_data_set():
     for d in DATA:  # the brain's marks on the stage ground, in either theme
         assert ratio(stage[d], LIGHT["stage"]) >= MARK
         assert ratio(stage[d], DARK["stage"]) >= MARK
-    assert LIGHT["stage"] == DARK["stage"] == "#1c1a18"
+    assert LIGHT["stage"] == DARK["stage"] == "#1b1917"
 
 
 def test_crease_is_a_fold_line_so_it_is_not_text_contrast_and_never_a_text_colour():
@@ -136,8 +135,8 @@ def test_the_two_dark_blocks_hold_identical_values():
 def test_more_contrast_raises_soft_text_and_borders_in_both_themes():
     d = _find(":root:root:root", "@media (prefers-contrast: more)")
     # var() keeps it theme-proof: soft text is the theme's ink, the border is ink, a crease is the border
-    assert d == {"--color-ink-soft": "var(--color-ink)", "--color-edge": "var(--color-ink)",
-                 "--color-crease": "var(--color-edge)"}
+    assert d == {"--color-ink-2": "var(--color-ink)", "--color-ink-soft": "var(--color-ink)",
+                 "--color-edge": "var(--color-ink)", "--color-crease": "var(--color-edge)"}
     for theme in (LIGHT, DARK):
         assert ratio(theme["ink"], theme["sheet"]) >= TEXT and ratio(theme["ink"], theme["kraft"]) >= TEXT
 
@@ -164,25 +163,25 @@ def test_reduced_motion_block_is_kept():
     assert _find("@theme static")["--duration-reduced"] == "120ms"
 
 
-def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swap():
+def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swap():  # Mona Sans (two Latin subsets) and the two Indic Anek files
     faces = [d for a, s, d in _blocks(THEME.read_text(encoding="utf-8")) if s == "@font-face"]
     got = {(d["font-family"].strip('"'), re.search(r"files/([\w-]+)\.woff2", d["src"])[1]): d
            for d in faces}
-    assert set(got) == {("Anek Latin", "anek-latin-latin-wdth-normal"),
-                        ("Anek Latin", "anek-latin-latin-ext-wdth-normal"),
+    assert set(got) == {("Mona Sans", "mona-sans-latin-standard-normal"),
+                        ("Mona Sans", "mona-sans-latin-ext-standard-normal"),
                         ("Anek Devanagari", "anek-devanagari-devanagari-wght-normal"),
                         ("Anek Malayalam", "anek-malayalam-malayalam-wght-normal")}
     for (family, name), d in got.items():
         assert d["font-display"] == "swap" and d["unicode-range"].startswith("U+")
-        assert ("font-stretch" in d) == (family == "Anek Latin")  # the width axis is Latin only
+        assert ("font-stretch" in d) == (family == "Mona Sans")  # the width axis is Mona Sans only
         # the unicode-range is the package's own, when the package is installed
-        pkg = (ROOT / "web" / "node_modules" / "@fontsource-variable" / "-".join(name.split("-")[:2])
-               / ("wdth.css" if family == "Anek Latin" else "wght.css"))
+        pkg = (ROOT / "web" / "node_modules" / "@fontsource-variable" / ("mona-sans" if family == "Mona Sans" else "-".join(name.split("-")[:2]))
+               / ("standard.css" if family == "Mona Sans" else "wght.css"))
         if pkg.is_file():
             m = re.search(r"/\* " + re.escape(name) + r" \*/.*?unicode-range: ([^;]*);",
                           pkg.read_text(encoding="utf-8"), re.S)
             assert m and m[1] == d["unicode-range"], name
     sans = _find("@theme static")["--font-sans"]
-    assert sans == '"Anek Latin", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif'
+    assert sans == '"Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif'
     css = re.sub(r"/\*.*?\*/", "", THEME.read_text(encoding="utf-8"), flags=re.S)
     assert "index.css" not in css and "http" not in css  # no package index, no CDN

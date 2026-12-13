@@ -356,11 +356,11 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_system_until_ch
     ], init=[STUB])
     v = out["vals"]
     assert v[1] == [None, "rgb(221, 214, 201)"]
-    assert v[2][0] is None and v[2][1] == "rgb(28, 26, 24)" and v[2][2] == "Switch to the day theme"  # the system, live
+    assert v[2][0] is None and v[2][1] == "rgb(27, 25, 23)" and v[2][2] == "Switch to the day theme"  # the system, live
     assert v[3] == "rgb(221, 214, 201)"
-    assert v[4] == ["dark", "night", None, "rgb(28, 26, 24)"]  # one key; data-theme only once chosen
-    assert v[5] == "rgb(28, 26, 24)"
-    assert v[8] == ["dark", None, "night", "rgb(28, 26, 24)"]  # the legacy key is read, not written
+    assert v[4] == ["dark", "night", None, "rgb(27, 25, 23)"]  # one key; data-theme only once chosen
+    assert v[5] == "rgb(27, 25, 23)"
+    assert v[8] == ["dark", None, "night", "rgb(27, 25, 23)"]  # the legacy key is read, not written
     assert v[9] == ["light", "day"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -745,8 +745,8 @@ def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
     assert pkg["dependencies"] == {"@base-ui/react": "1.9.0", "cmdk": "1.1.1", "lucide-react": "1.89.0",  # cmdk: D0's palette
                                    "motion": "15.0.2", "react": "19.3.1", "react-dom": "19.3.1"}
     assert sorted(pkg["devDependencies"]) == [
-        "@fontsource-variable/anek-devanagari", "@fontsource-variable/anek-latin",
-        "@fontsource-variable/anek-malayalam", "@tailwindcss/vite", "@types/react", "@types/react-dom",
+        "@fontsource-variable/anek-devanagari", "@fontsource-variable/anek-malayalam",
+        "@fontsource-variable/mona-sans", "@tailwindcss/vite", "@types/react", "@types/react-dom",
         "@vitejs/plugin-react", "tailwindcss", "typescript", "vite"]
     lock = json.loads((ROOT / "web" / "package-lock.json").read_text(encoding="utf-8"))["packages"]
     for name, ver in (("@base-ui/react", "1.9.0"), ("cmdk", "1.1.1"), ("lucide-react", "1.89.0"), ("motion", "15.0.2")):
@@ -773,10 +773,11 @@ def test_the_source_keeps_the_csp_and_library_rules_and_the_words_rules():
     assert "<LazyMotion features={domMax} strict>" in files["main.tsx"]
     css = (SRC / "shell.css").read_text(encoding="utf-8")
     assert "text-transform" not in css and "letter-spacing" not in css  # sentence case, no tracked eyebrows
-    # the rail tokens are not swapped by dark: they live in :root only
+    # the frame (rail) tokens: light in @theme, a deeper frame in the two identical dark blocks, a system colour when forced
     theme = (SRC / "theme.css").read_text(encoding="utf-8")
-    assert theme.count("--color-rail:") == 1 and theme.count("--color-rail-text:") == 1
+    assert theme.count("--color-rail:") == 4 and theme.count("--color-rail-text:") == 4
     assert "--color-rail: #141414" in theme and "--color-rail-text: #f6f2ea" in theme
+    assert theme.count("--color-rail: #0c0c0b") == 2 and theme.count("--color-rail-text: #f1ece2") == 2
     # the one fetch is api.ts's, and the key stays a header (never in an address)
     assert [n for n, t in files.items() if re.search(r"\bfetch\(", t)] == ["api.ts", "capture.ts"]  # capture.ts: Quick capture's own raw fetch, as capture.js had (no React store)
     assert "X-Keepfold-Token" in files["api.ts"] and not re.search(r"\?t=\$\{|\+ ?T\b", files["api.ts"])
@@ -789,7 +790,7 @@ def test_the_built_css_has_the_scrollbar_rules_the_dark_outline_and_the_rail_tok
     outline = re.findall(r"([^{}]*)\{stroke:#b9b1a1;stroke-width:1\.5px;vector-effect:non-scaling-stroke\}", css)
     assert len(outline) == 2 and "[data-theme=dark] .mascot[data-crop=full]" in outline[0] and ".stage .mascot" in outline[0]
     assert "prefers-color-scheme:dark" in css[:css.index(outline[1])][-80:] and ":root:not([data-theme=light])" in outline[1]
-    assert "--color-rail:#141414" in css and "--color-rail-text:#f6f2ea" in css
+    assert "--color-rail:#141414" in css and "--color-rail-text:#f6f2ea" in css and "--color-rail:#0c0c0b" in css
     # no outline anywhere else: light and the eyes-only crop carry none
     assert css.count("vector-effect:non-scaling-stroke") == 2
 

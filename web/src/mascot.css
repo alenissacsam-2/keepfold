@@ -1,6 +1,7 @@
-/* The mascot's palette is the owner's art, fixed in both themes (a paper box, not a themed surface).
-   Forced colours map it to system colours. No <style> lives inside the SVG: the app CSP blocks it. */
-.mascot {
+/* The mascot's palette is the owner's art (docs/images/brand/mascot/keepfold.svg), fixed in both themes
+   (a paper box, not a themed surface). Forced colours map it to system colours. No <style> lives inside
+   the SVG: the app CSP blocks it. The Logo reads the same variables. */
+.mascot, .logo {
   --mk-ink: #141414;
   --mk-face: #ddd6c9;
   --mk-flap: #f3efe6;
@@ -20,7 +21,7 @@
 .mk-stroke-red { stroke: var(--mk-red); }
 .mk-stroke-eye { stroke: var(--mk-eye); }
 @media (forced-colors: active) {
-  .mascot {
+  .mascot, .logo {
     --mk-ink: CanvasText;
     --mk-face: Canvas;
     --mk-flap: Canvas;
@@ -31,38 +32,141 @@
   .mk-fill-face, .mk-fill-flap { stroke: CanvasText; stroke-width: 1.5; }
 }
 
-.mk-eye, .mk-eyes, .mk-note, .mk-arcs { transform-box: fill-box; transform-origin: center; }
-.mk-note { opacity: 0; }
-
+/* ---- the eyes-only crop (rail, top bar, capture): the box's ink face with its two eyes. A blink is the
+   one JS-timed event; wake, recall and saving run as CSS. ---- */
+.mk-eye, .mk-eyes, .mk-arcs { transform-box: fill-box; transform-origin: center; }
 @keyframes mascot-blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
 @keyframes mascot-wake-eye { 0% { transform: scaleY(0); } 60% { transform: scale(1.25); } 100% { transform: none; } }
 @keyframes mascot-scan { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
 @keyframes mascot-happy { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-@keyframes mascot-note-drop {
-  0% { opacity: 0; transform: translateY(-34px) rotate(-12deg); }
-  20% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(100px); }
-}
-
 .mascot[data-blinking='true'] .mk-eye { animation: mascot-blink 220ms ease-in-out; }
 .mascot[data-state='wake'] .mk-eye { animation: mascot-wake-eye 600ms ease-in-out 1 both; }
 .mascot[data-state='recall'] .mk-eyes { animation: mascot-scan 2400ms ease-in-out infinite; }
 .mascot[data-state='saving'] .mk-arcs { animation: mascot-happy 150ms ease-out 1 both; }
-.mascot[data-state='saving'] .mk-note { animation: mascot-note-drop 300ms ease-in 1 both; }
 
-/* Reduced motion: static poses, no keyframes at all (not the global 120 ms rule). */
+/* ---- the full box: the owner's five states, ported from keepfold.svg (selectors scoped to .mascot,
+   keyframes prefixed mk-). idle sleeps and peeks, wake opens, saving drops a note and hops, recall lifts
+   a card out, sleep closes. ---- */
+.mascot .top, .mascot .shut, .mascot .fl-back, .mascot .fl-front { transform-box: view-box; transform-origin: 193px 128px; }
+.mascot .body { transform-box: view-box; transform-origin: 195px 226px; }
+.mascot .rig { transform-box: view-box; transform-origin: 195px 257px; }
+.mascot .shadow { transform-box: view-box; transform-origin: 194px 258px; }
+.mascot .lid { transform-box: view-box; transform-origin: 170px 100px; }
+.mascot .eye, .mascot .peek, .mascot .note, .mascot .node, .mascot .ring, .mascot .happy,
+.mascot .z1, .mascot .z2, .mascot .p1, .mascot .p2, .mascot .p3, .mascot .p4, .mascot .p5 { transform-box: fill-box; transform-origin: center; }
+.mascot .leg-l, .mascot .leg-m, .mascot .leg-r { transform-box: fill-box; transform-origin: 50% 0; }
+@keyframes mk-w-top{0%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:translateY(-8px)}}
+@keyframes mk-w-shut{0%,12%{opacity:1}18%,100%{opacity:0}}
+@keyframes mk-w-eye{0%,12%{transform:scaleY(0)}22%{transform:scale(1.25)}32%,100%{transform:none}}
+@keyframes mk-w-flap{0%,22%{opacity:0;transform:scaleY(.2)}30%{opacity:1}55%{transform:scaleY(1.12)}72%{transform:scaleY(.96)}85%,100%{opacity:1;transform:none}}
+@keyframes mk-w-lid{0%,30%{transform:rotate(25deg)}55%{transform:rotate(-14deg)}75%{transform:rotate(4deg)}100%{transform:none}}
+@keyframes mk-w-body{0%,70%,100%{transform:none}14%{transform:scale(1.03,.95)}30%{transform:scale(.97,1.05)}50%{transform:scale(1.02,.98)}}
+@keyframes mk-w-rig{0%,14%{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}30%{transform:translateY(-6px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}46%,100%{transform:none}}
+@keyframes mk-w-shadow{0%,14%,46%,100%{transform:none}30%{transform:scaleX(.88)}}
+.mascot[data-state='wake'] .top{animation:mk-w-top 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .top{animation:mk-w-top 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='wake'] .shut{animation:mk-w-shut 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .shut{animation:mk-w-shut 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='wake'] .eye{animation:mk-w-eye 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .eye{animation:mk-w-eye 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='wake'] .fl-back,.mascot[data-state='wake'] .fl-front{animation:mk-w-flap 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .fl-back,.mascot[data-state='sleep'] .fl-front{animation:mk-w-flap 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='wake'] .lid{animation:mk-w-lid 1s infinite 0s ease-in-out}
+.mascot[data-state='wake'] .body{animation:mk-w-body 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .body{animation:mk-w-body 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='wake'] .rig{animation:mk-w-rig 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .rig{animation:mk-w-rig 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='wake'] .shadow{animation:mk-w-shadow 1s infinite 0s ease-in-out}
+.mascot[data-state='sleep'] .shadow{animation:mk-w-shadow 1s infinite 0s ease-in-out reverse}
+.mascot[data-state='sleep'] .lid{animation:mk-z-lid 1s infinite 0s ease-in-out}
+@keyframes mk-z-lid{0%{transform:none}20%,34%{transform:rotate(-24deg)}62%,100%{transform:rotate(25deg)}}
+.mascot[data-state='wake'] *,.mascot[data-state='sleep'] *{animation-iteration-count:1!important;animation-fill-mode:both!important}
+.mascot[data-state='saving'] .body{animation:mk-s-body 4s infinite 0s ease-in-out}
+@keyframes mk-s-body{0%,30%,44%,80%,100%{transform:none}8%{transform:scale(1.03,.95)}18%{transform:scale(.98,1.04)}50%{transform:scale(1.07,.9)}56%{transform:scale(.96,1.06)}62%{transform:none}66%{transform:scale(1.06,.93)}73%{transform:scale(.99,1.02)}}
+.mascot[data-state='saving'] .rig{animation:mk-s-hop 4s infinite 0s}
+@keyframes mk-s-hop{0%,52%{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}59%{transform:translateY(-18px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}65%,100%{transform:none}}
+.mascot[data-state='saving'] .shadow{animation:mk-s-shadow 4s infinite 0s ease-in-out}
+@keyframes mk-s-shadow{0%,30%,44%,74%,100%{transform:none}8%,50%{transform:scaleX(1.07)}18%{transform:scaleX(.95)}59%{transform:scale(.7)}66%{transform:scaleX(1.12)}}
+.mascot[data-state='saving'] .leg-l{animation:mk-s-tuck-l 4s infinite 0s ease-in-out}
+.mascot[data-state='saving'] .leg-r{animation:mk-s-tuck-r 4s infinite 0s ease-in-out}
+.mascot[data-state='saving'] .leg-m{animation:mk-s-tuck-m 4s infinite 0s ease-in-out}
+@keyframes mk-s-tuck-l{0%,52%,65%,100%{transform:none}59%{transform:rotate(-12deg)}}
+@keyframes mk-s-tuck-r{0%,52%,65%,100%{transform:none}59%{transform:rotate(12deg)}}
+@keyframes mk-s-tuck-m{0%,52%,65%,100%{transform:none}59%{transform:scaleY(.8)}}
+.mascot[data-state='saving'] .lid{animation:mk-s-lid 4s infinite 0s cubic-bezier(.3,.7,.2,1)}
+@keyframes mk-s-lid{0%,72%,100%{transform:rotate(0)}8%{transform:rotate(5deg)}20%,44%{transform:rotate(-26deg)}54%{transform:rotate(8deg)}60%{transform:rotate(-7deg)}66%{transform:rotate(3deg)}}
+.mascot[data-state='saving'] .eyes{animation:mk-s-look 4s infinite 0s ease-in-out}
+@keyframes mk-s-look{0%,10%,50%,100%{transform:translate(0,0)}18%,42%{transform:translate(-2px,-6px)}}
+.mascot[data-state='saving'] .eye{animation:mk-s-eye 4s infinite 0s}
+@keyframes mk-s-eye{0%,47%,57%,64%,87%,100%{transform:scaleY(1)}50%,54%{transform:scaleY(.15)}65%,85%{transform:scaleY(0)}}
+.mascot[data-state='saving'] .happy{opacity:0;animation:mk-s-happy 4s infinite 0s}
+@keyframes mk-s-happy{0%,64%,86%,100%{opacity:0;transform:none}65%{opacity:1}70%{opacity:1;transform:translateY(-2px)}85%{opacity:1}}
+.mascot[data-state='saving'] .note{opacity:0;animation:mk-s-drop 4s infinite 0s}
+@keyframes mk-s-drop{0%,12%{transform:translate(0,-34px) rotate(-12deg);opacity:0;animation-timing-function:ease-out}16%{transform:translate(-4px,-26px) rotate(-12deg);opacity:1}28%{transform:translate(7px,14px) rotate(10deg)}38%{transform:translate(-3px,58px) rotate(-6deg);animation-timing-function:ease-in}47%{transform:translate(0,108px) rotate(2deg);opacity:1}48%,100%{transform:translate(0,108px);opacity:0}}
+.mascot[data-state='saving'] .p1{opacity:0;animation:mk-s-p1 4s infinite 0s ease-out}
+@keyframes mk-s-p1{0%,53%{transform:translate(0,0) scale(.3);opacity:0}57%{opacity:1}81%,100%{transform:translate(-28px,-26px) scale(1);opacity:0}}
+.mascot[data-state='saving'] .p2{opacity:0;animation:mk-s-p2 4s infinite 0s ease-out}
+@keyframes mk-s-p2{0%,54%{transform:translate(0,0) scale(.3);opacity:0}58%{opacity:1}82%,100%{transform:translate(-10px,-42px) scale(1);opacity:0}}
+.mascot[data-state='saving'] .p3{opacity:0;animation:mk-s-p3 4s infinite 0s ease-out}
+@keyframes mk-s-p3{0%,55%{transform:translate(0,0) scale(.3);opacity:0}59%{opacity:1}83%,100%{transform:translate(9px,-48px) scale(1);opacity:0}}
+.mascot[data-state='saving'] .p4{opacity:0;animation:mk-s-p4 4s infinite 0s ease-out}
+@keyframes mk-s-p4{0%,56%{transform:translate(0,0) scale(.3);opacity:0}60%{opacity:1}84%,100%{transform:translate(27px,-32px) scale(1);opacity:0}}
+.mascot[data-state='saving'] .p5{opacity:0;animation:mk-s-p5 4s infinite 0s ease-out}
+@keyframes mk-s-p5{0%,57%{transform:translate(0,0) scale(.3);opacity:0}61%{opacity:1}85%,100%{transform:translate(1px,-24px) scale(1);opacity:0}}
+.mascot[data-state='recall'] .body{animation:mk-r-body 4s infinite 0s ease-in-out}
+@keyframes mk-r-body{0%,46%,92%,100%{transform:none}24%{transform:translateY(-3px) rotate(-1.8deg)}60%,84%{transform:rotate(-3.5deg)}}
+.mascot[data-state='recall'] .rig{animation:mk-r-hop 4s infinite 0s}
+@keyframes mk-r-hop{0%,64%{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}69%{transform:translateY(-8px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}74%,100%{transform:none}}
+.mascot[data-state='recall'] .shadow{animation:mk-r-shadow 4s infinite 0s ease-in-out}
+@keyframes mk-r-shadow{0%,46%,78%,100%{transform:none}24%{transform:scaleX(.95)}69%{transform:scaleX(.84)}}
+.mascot[data-state='recall'] .lid{animation:mk-r-ear 4s infinite 0s ease-in-out}
+@keyframes mk-r-ear{0%,100%{transform:none}60%,90%{transform:rotate(-6deg)}8%,16%{transform:rotate(-15deg)}12%{transform:rotate(-8deg)}24%{transform:rotate(-9deg)}50%{transform:rotate(-12deg)}70%{transform:rotate(-18deg)}}
+.mascot[data-state='recall'] .eyes{animation:mk-r-scan 4s infinite 0s ease-in-out}
+@keyframes mk-r-scan{0%,100%{transform:none}6%,35%,92%{transform:translate(-3px,0)}15%,25%{transform:translate(3px,0)}55%,84%{transform:translate(-4px,-5px)}}
+.mascot[data-state='recall'] .eye{animation:mk-r-eye 4s infinite 0s}
+@keyframes mk-r-eye{0%,38%,44%,64%,76%,100%{transform:scale(1)}41%{transform:scale(1,.1)}68%{transform:scale(1.4)}}
+.mascot[data-state='recall'] .arc1,.mascot[data-state='recall'] .arc2{transform-box:view-box;transform-origin:238px 80px;opacity:0;animation:mk-r-arc 4s infinite 0s ease-out}
+.mascot[data-state='recall'] .arc2{animation-delay:.25s}
+@keyframes mk-r-arc{0%{transform:scale(.7);opacity:0}8%{opacity:1}30%,100%{transform:scale(1.25);opacity:0}}
+.mascot[data-state='recall'] .note{animation:mk-r-peek 4s infinite 0s ease-in-out}
+@keyframes mk-r-peek{0%,44%,90%,100%{transform:translateY(112px)}56%{transform:translateY(30px)}62%,78%{transform:translateY(40px)}70%{transform:translateY(35px)}}
+.mascot[data-state='recall'] .link{stroke-dasharray:40;animation:mk-r-link 4s infinite 0s ease-out}
+@keyframes mk-r-link{0%,58%{stroke-dashoffset:40;opacity:1}66%,80%{stroke-dashoffset:0;opacity:1}88%,100%{stroke-dashoffset:0;opacity:0}}
+.mascot[data-state='recall'] .node{animation:mk-r-node 4s infinite 0s}
+@keyframes mk-r-node{0%,62%,88%,100%{transform:scale(0)}68%{transform:scale(1.25)}72%,82%{transform:scale(1)}}
+.mascot[data-state='recall'] .ring{opacity:0;animation:mk-r-ring 4s infinite 0s ease-out}
+@keyframes mk-r-ring{0%,67%{transform:scale(1);opacity:0}69%{opacity:.9}86%,100%{transform:scale(2.6);opacity:0}}
+.mascot[data-state='recall'] .leg-r{animation:mk-r-tap 4s infinite 0s ease-in-out}
+@keyframes mk-r-tap{0%,28%,38%,46%,100%{transform:rotate(0)}32%,42%{transform:rotate(-9deg)}}
+.mascot[data-state='idle'] .body{animation:mk-i-breathe 8s infinite 0s ease-in-out}
+@keyframes mk-i-breathe{0%,37.5%,75%,100%{transform:none}18.75%,56.25%{transform:scale(1.012,1.03) rotate(-.6deg)}87.5%{transform:scale(1.008,1.02) rotate(-.4deg)}}
+.mascot[data-state='idle'] .shadow{animation:mk-i-shadow 8s infinite 0s ease-in-out}
+@keyframes mk-i-shadow{0%,37.5%,75%,100%{transform:none}18.75%,56.25%{transform:scaleX(.94)}87.5%{transform:scaleX(.96)}}
+.mascot[data-state='idle'] .rshut{animation:mk-i-shut 8s infinite 0s}
+@keyframes mk-i-shut{0%,24%,45%,100%{opacity:1}25%,44%{opacity:0}}
+.mascot[data-state='idle'] .peek{transform:scaleY(0);animation:mk-i-peek 8s infinite 0s ease-in-out}
+@keyframes mk-i-peek{0%,24%,45%,100%{transform:scaleY(0)}28%{transform:scaleY(1)}32%,35%{transform:translate(-3px,1px)}38%,40%{transform:translate(2px,-1px)}43%{transform:scaleY(1)}}
+.mascot[data-state='idle'] .rig{animation:mk-i-snug 8s infinite 0s ease-in-out}
+@keyframes mk-i-snug{0%,45%,57%,100%{transform:none}48%{transform:rotate(-2deg)}51%{transform:rotate(1.6deg)}54%{transform:rotate(-.8deg)}}
+.mascot[data-state='idle'] .z1{opacity:0;animation:mk-i-z 8s infinite 0s ease-out}
+.mascot[data-state='idle'] .z2{opacity:0;animation:mk-i-z 8s infinite .7s ease-out}
+@keyframes mk-i-z{0%{transform:translate(0,0) scale(.5);opacity:0}6%{opacity:.55}21%,100%{transform:translate(12px,-30px) scale(1);opacity:0}}
+
+/* Reduced motion: static poses, no keyframes at all (not the global 120 ms rule). The end pose of wake is
+   the open box with eyes; the end pose of sleep is the closed box with shut eyes. */
 @media (prefers-reduced-motion: reduce) {
   .mascot, .mascot * { animation: none !important; }
+  .mascot[data-state='wake'] .top, .mascot[data-state='wake'] .shut,
+  .mascot[data-state='sleep'] .fl-back, .mascot[data-state='sleep'] .fl-front, .mascot[data-state='sleep'] .eyes { opacity: 0; }
 }
 
 /* the #mascot story page */
 .mk-story { padding: 16px; font-size: var(--text-sm); }
 .mk-panel { display: flex; flex-wrap: wrap; gap: 24px; padding: 16px; margin-bottom: 16px; background: #ddd6c9; color: #141414; }
-.mk-panel[data-theme='dark'] { background: #1c1a18; color: #f6f2ea; }
+.mk-panel[data-theme='dark'] { background: #1b1917; color: #f6f2ea; }
 .mk-cell { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
-/* The ink body nearly vanishes on the dark ground (#1c1a18): under the dark theme (the explicit
+/* The ink body nearly vanishes on the dark ground (#1b1917): under the dark theme (the explicit
    block, the system-dark block, a data-theme="dark" panel) and on the brain stage, the full-body mascot
    gets a 1.5 px crease outline on its ink paths (body and legs). The eyes-only crop on the ink rail needs
    none, and the legs' shadow (an ellipse) stays outline-free. */
@@ -73,5 +177,23 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path) {
     stroke: #b9b1a1; stroke-width: 1.5px; vector-effect: non-scaling-stroke;
+  }
+}
+
+/* ---- the Logo (Logo.tsx): the word takes the ground's text colour; on ink, and on paper in the dark
+   theme, the ink face gets a crease hairline (and the legs an outline) so it reads on a dark ground ---- */
+.logo { --lg-hair: none; }
+.logo[data-on='ink'] { --lg-hair: var(--mk-crease); }
+.lg-hair { stroke: var(--lg-hair); }
+.logo[data-on='ink'] .lg-legs, [data-theme="dark"] .logo[data-on='paper'] .lg-legs {
+  stroke: var(--mk-crease); stroke-width: 6.3; stroke-linejoin: round; paint-order: stroke;
+}
+.lg-word { fill: var(--color-ink); }
+.logo[data-on='ink'] .lg-word { fill: var(--color-rail-text); }
+[data-theme="dark"] .logo[data-on='paper'] { --lg-hair: var(--mk-crease); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .logo[data-on='paper'] { --lg-hair: var(--mk-crease); }
+  :root:not([data-theme="light"]) .logo[data-on='paper'] .lg-legs {
+    stroke: var(--mk-crease); stroke-width: 6.3; stroke-linejoin: round; paint-order: stroke;
   }
 }

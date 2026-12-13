@@ -8,7 +8,7 @@
   min-height: 56px; padding: 8px var(--pad) 7px; background: var(--color-sheet); border-bottom: 1px solid var(--color-crease);
 }
 .dash-eyes { flex: none; line-height: 0; }
-.dash-eyes .mascot { border-radius: var(--radius-sheet); }
+.dash-eyes .mascot { border-radius: var(--radius-card); }
 .dgreet { color: var(--color-ink-soft); white-space: nowrap; }
 .dspace { flex: 1 1 0; min-width: 0; }
 .dclock { color: var(--color-ink-soft); white-space: nowrap; }
@@ -68,7 +68,7 @@
 .palette {
   position: fixed; left: 50%; top: 12vh; z-index: 61; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100vw);
   max-height: min(70vh, 640px); transform: translateX(-50%); overflow: hidden; background: var(--color-sheet); color: var(--color-ink);
-  border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-lift);
+  border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
 }
 .palette [cmdk-root] { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .pal-input {

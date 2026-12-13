@@ -74,7 +74,7 @@ setTimeout(() => { try { proc.kill(); } catch (e) {}
     w: s.getAttribute('width'), h: s.getAttribute('height'),
     poses: [...s.querySelectorAll('[data-pose]')].map((g) => g.dataset.pose),
     eyes: s.querySelectorAll('.mk-eye').length, arcs: s.querySelectorAll('.mk-arcs path').length,
-    note: s.querySelectorAll('.mk-note').length, recallArcs: s.querySelectorAll('.mk-recall-arcs').length,
+    note: s.querySelectorAll('.note').length, big: s.querySelectorAll('.eye').length, peek: s.querySelectorAll('.peek').length, recallArcs: s.querySelectorAll('.mk-recall-arcs').length,
     legs: s.querySelectorAll('ellipse').length, styles: s.querySelectorAll('style').length }))`);
   out.blinks = await ev('window.__blinks');
   out.animations = await ev(`document.getAnimations().filter((a) => a.effect && a.effect.target &&
@@ -121,8 +121,10 @@ def test_no_style_element_in_the_mascot_source_or_the_built_svg_strings():
 
 def test_the_built_css_holds_the_keyframes_and_the_reduced_motion_rule():
     css = (WEB / "next.css").read_text(encoding="utf-8")
-    for name in ("blink", "wake-eye", "scan", "happy", "note-drop"):
+    for name in ("blink", "wake-eye", "scan", "happy"):  # the eyes-only crop
         assert f"@keyframes mascot-{name}" in css, name
+    for name in ("w-top", "s-drop", "r-peek", "i-peek", "z-lid"):  # the owner's full box, ported from keepfold.svg
+        assert f"@keyframes mk-{name}" in css, name
     # reduced motion: the mascot's own selectors get animation none (not the global 120 ms rule)
     m = re.search(r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.mascot[^{]*\{([^}]*)\}", css)
     assert m and "animation:none!important" in m[1].replace(" ", "")
@@ -151,11 +153,14 @@ def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path, live
                     assert (c["vb"], c["w"], c["h"]) == ("186 145 64 48", "64", "48") and c["legs"] == 0
                 else:
                     assert c["vb"] == "100 0 190 268" and c["legs"] == 1
-                # what each pose shows: eyes open, shut or happy arcs, the slip, the recall arcs
-                assert c["eyes"] == (2 if s in ("idle", "wake", "recall") else 0)
-                assert c["arcs"] == (2 if s in ("saving", "sleep") else 0)
-                assert c["note"] == (1 if s == "saving" and crop == "full" else 0)
-                assert c["recallArcs"] == (1 if s == "recall" and crop == "full" else 0)
+                # what each pose shows: the eyes crop has eyes, or shut or happy arcs (mk-eye, mk-arcs); the full
+                # box is the owner's art: open eyes (not idle, which sleeps and peeks), the slip, the recall arcs
+                full = crop == "full"
+                assert c["eyes"] == (2 if s in ("idle", "wake", "recall") and not full else 0)
+                assert c["arcs"] == (2 if s in ("saving", "sleep") and not full else 0)
+                assert c["big"] == (2 if s != "idle" and full else 0) and c["peek"] == (1 if s == "idle" and full else 0)
+                assert c["note"] == (1 if s in ("saving", "recall") and full else 0)
+                assert c["recallArcs"] == (1 if s == "recall" and full else 0)
     assert out["inkFill"] == "rgb(20, 20, 20)"
 
 
@@ -176,6 +181,6 @@ def test_normal_motion_blinks_and_animates_under_the_app_csp(tmp_path, live):
     out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
                  reduced=False, wait=1500)
     assert out["reduced"] is False and out["errors"] == [] and out["csp"] == []
-    assert out["blinks"] >= 4  # 4 idle mascots, each blinking at least once in 1.5 s
+    assert out["blinks"] >= 2  # 2 idle eyes-crop mascots (the full box idles in CSS), each blinking at least once in 1.5 s
     assert out["animations"] >= 1  # the recall scan runs for as long as the state is recall
     assert out["styleEls"] == 0  # the app serves next.css as a file: no inline style

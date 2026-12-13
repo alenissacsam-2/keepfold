@@ -95,7 +95,7 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   out.sheet = await ev("getComputedStyle(document.querySelector('.sheet, .board')).backgroundColor");
   out.ink = await ev("getComputedStyle(document.querySelector('h1')).color");
   out.family = await ev("getComputedStyle(document.querySelector('h1')).fontFamily");
-  out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Anek Latin\"'))");
+  out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Mona Sans\"'))");
   out.faces = await ev("[...document.fonts].map((f) => f.family.replace(/\"/g, '') + '|' + f.status)");
   process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) { /* gone */ } process.exit(0); });
 })().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
@@ -151,10 +151,11 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
         "index.html",
         "next.css", "next.js"]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
-    assert len(fonts) == 4 and all(re.fullmatch(r"anek-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
+    assert len(fonts) == 4
+    assert all(re.fullmatch(r"(anek|mona)-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
     assert [n.split("-normal")[0] for n in fonts] == [
-        "anek-devanagari-devanagari-wght", "anek-latin-latin-ext-wdth", "anek-latin-latin-wdth",
-        "anek-malayalam-malayalam-wght"]  # exactly the subsets and axes DIRECTION.md names
+        "anek-devanagari-devanagari-wght", "anek-malayalam-malayalam-wght",
+        "mona-sans-latin-ext-standard", "mona-sans-latin-standard"]
     css = (WEB / "next.css").read_text(encoding="utf-8")
     assert sorted(re.findall(r"url\(\./fonts/([^)]+)\)", css)) == fonts
     assert len(re.findall(r"url\(", css)) == 4  # no other url, no data: font
@@ -258,14 +259,14 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert out["title"] == "Keepfold" and out["rootKids"] >= 1
     assert out["bg"] == "24px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0
-    # the tokens applied: kraft ground, a sheet in paper, ink text, Anek first in the stack
-    assert (out["ground"], out["sheet"], out["ink"]) == ("rgb(221, 214, 201)", "rgb(243, 239, 230)",
+    # the tokens applied: field ground, a sheet in paper, ink text, Mona Sans first in the stack
+    assert (out["ground"], out["sheet"], out["ink"]) == ("rgb(221, 214, 201)", "rgb(246, 242, 234)",
                                                           "rgb(20, 20, 20)")
-    assert out["family"].startswith('"Anek Latin"') and out["fontCheck"] is True
+    assert out["family"].startswith('"Mona Sans"') and out["fontCheck"] is True
     # Latin is on screen, so only its file came, from this origin; Indic files wait for their script
     fonts = [u for u in out["urls"] if "/fonts/" in u]
-    assert len(fonts) == 1 and "/fonts/anek-latin-latin-wdth-normal-" in fonts[0], fonts
-    assert "Anek Latin|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
+    assert len(fonts) == 1 and "/fonts/mona-sans-latin-standard-normal-" in fonts[0], fonts
+    assert "Mona Sans|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
     # the key flow: kept in the tab, off the address bar, sent as the header
     assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/manage#{expected}"
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
