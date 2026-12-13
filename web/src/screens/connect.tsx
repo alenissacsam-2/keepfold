@@ -411,8 +411,7 @@ function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
         </p>
       ) : (
         <div className="cn-lw">
-          <table className="cn-ledger">
-            <caption className="visually-hidden">What each AI app borrowed from Keepfold this week</caption>
+          <table className="cn-ledger" aria-label="What each AI app borrowed from Keepfold this week">
             <thead><tr><th scope="col">App</th><th scope="col">Last borrowed</th><th scope="col" className="n">Cards</th></tr></thead>
             <tbody>
               {rows.map(({ t, s }) => {

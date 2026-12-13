@@ -22,4 +22,11 @@
 .sk-l { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
 .sk-lead { display: flex; flex-direction: column; gap: 8px; max-width: 62ch; margin: 0 0 16px; }
 /* a note that does not fit beside the heading drops under it, kept whole */
-.board.rc .board-note { flex: 0 1 auto; margin-left: auto; white-space: nowrap; }
+.board.rc .board-note { flex: 0 1 auto; margin-left: auto; }
+#connect-ledger .board-note { white-space: nowrap; }
+
+/* a row with a state on a phone: the state and the name share a line; the value and the sentence hang under the name */
+@media (max-width: 719.98px) {
+  .board.rc .srow[data-has-state] { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "state head" ". value" ". detail" ". acts"; column-gap: 12px; row-gap: 2px; }
+  .board.rc .srow[data-has-state] .srow-acts { margin-top: 6px; }
+}

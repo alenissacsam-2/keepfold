@@ -263,6 +263,6 @@ def test_screenshots_browse(tmp_path, url):
 
 @pytest.mark.skipif(not os.environ.get("KEEPFOLD_EVAL"), reason="debug only")
 def test_debug_connect_overflow(tmp_path, url):
-    steps = [{"op": "viewport", "w": 390, "h": 844}, wait(500), *[ev(j) for j in os.environ["KEEPFOLD_EVAL"].split(";;")]]
+    steps = [{"op": "viewport", "w": int(os.environ.get("KEEPFOLD_W", 390)), "h": 844}, wait(500), *[ev(j) for j in os.environ["KEEPFOLD_EVAL"].split(";;")]]
     out = cpage(tmp_path, url, connect_payload(targets=APPS), [until("!document.querySelector('#connect-ledger .cn-sk')"), *steps], stub("/api/xray", LEDGER))
     print("RESULT", json.dumps(out["v"][1:], indent=1))

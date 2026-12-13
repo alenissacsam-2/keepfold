@@ -72,7 +72,5 @@
 .cn-watch .new-today { margin: 4px 0 8px; }
 @media (max-width: 599.98px) { .cn-lw, .cn-paste { margin-inline: 0; padding-inline: 16px; } .cn-paste { margin: 0 16px 12px; } .cn-lw { padding-inline: 16px; } .cn-watch { padding-inline: 16px; } }
 @media (forced-colors: active) { .cn-sk { forced-color-adjust: none; background: GrayText; animation: none; } }
-/* a hidden caption's long line must not widen the card: it is absolute inside a positioned card, and clip-path does not clip scrolling */
-.cn-ledger caption { overflow: hidden; }
 .cn-watch .new-today { align-items: flex-start; }
 .cn-watch .nt-dot, .first-call .nt-dot { margin-top: 0.6em; }
