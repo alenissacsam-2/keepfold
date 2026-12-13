@@ -1,0 +1,553 @@
+import { announceLater, toast } from '../../feedback';
+import { createStore } from '../../store';
+import { dapi } from '../api';
+import { clearLens, lens } from '../brainBus';
+import { fmtDay, fmtMonth, isDay, plural } from '../home/model';
+import { LIVE } from '../mode';
+import { route, show } from '../route';
+import { search } from '../search';
+import { dash, type Home } from '../store';
+import { enginePages, KGROUPS, kindGroup, modelOf, siteWords, STATES, topPagesOf, type Model } from './model';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// The brain engine's host. One `div.brain-host` is made once, outside React; the engine
+// (window.KeepfoldBrain, src/keepfold/assets/brain3d.js) mounts into it, runs its own render loop,
+// and React never renders inside it. `placeBrain(slot)` moves the host between Home's slot and the
+// Brain tab's; the engine is not mounted again (a mount again only for a new blob). What React shows
+// of the engine's state is the `bs` store, written by the engine's callbacks.
+type Ctl = any;
+export const engine = (): any => (window as any).KeepfoldBrain;
+
+// What the engine draws with (S-8): the stage, the eye on it and the states by lightness. The topics'
+// own colours come from the blob (D2e), each on one of the eight data slots.
+export const COLORS = {
+  stage: '#1c1a18', node: '#f6f2ea', label: '#f6f2ea', grow: '#e2492b', grey: '#5e584e',
+  state: { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676' },
+};
+
+export type Info = { linked: string[]; similar: string[]; hiddenLinks: number; beacons: string[] };
+export type Pick = { id: string; site: boolean; info: Info; node?: any };
+export type View = '3d' | '2d' | 'list';
+
+export const bs = createStore({
+  failed: false, // no 3D: no blob, no engine, or the mount threw
+  mounted: 0, // counts the mounts, so a part reads the controller again
+  mode: 'activity', spin: false, alive: false, today: null as { n: number; at: number } | null,
+  hasStem: false, atStem: false, style: {} as Record<string, any>, lobe: null as string | null,
+  tip: null as { x: number; y: number; id: string } | null,
+  pick: null as Pick | null, crumbs: [] as string[],
+  archive: true, spread: 0, growth: null as string | null,
+  view: '3d' as View, where: null as null | 'home' | 'brain',
+  live: '',
+});
+// the Find box's text and the filter chips (filters apply to all three views; websites are never filtered)
+export const bf = createStore({ kinds: new Set<string>(KGROUPS.map(([k]) => k)), states: new Set<string>(STATES), q: '', hits: null as Set<string> | null });
+
+let brain: Ctl | null = null;
+let host: HTMLElement | null = null;
+const slots: { home: HTMLElement | null; brain: HTMLElement | null } = { home: null, brain: null };
+export const ctl = (): Ctl | null => brain;
+export const hostEl = (): HTMLElement | null => host;
+const home = (): Home | null => dash.get().home;
+const model = (): Model | null => { const h = home(); return h ? modelOf(h) : null; };
+const frames = (n: number) => new Promise<void>((r) => { const f = (k: number) => (k ? requestAnimationFrame(() => f(k - 1)) : r()); f(n); });
+
+/** Say a line: in the Brain tab through its own live region, elsewhere through the page's (a hidden region says nothing). */
+export function say(msg: string) {
+  if (route.get().current === 'brain') {
+    bs.set({ live: '' });
+    setTimeout(() => bs.set({ live: msg }), 30);
+  } else announceLater(msg);
+}
+
+/* ---- Look: only the keys that differ from the default are kept ---- */
+const STYLE_KEY = 'keepfold.brain.style';
+const schema = (): any[] => (Array.isArray(engine()?.STYLE_SCHEMA) && Array.isArray(engine()?.PRESETS) ? engine().STYLE_SCHEMA : []);
+export const hasStyle = () => schema().length > 0;
+const same = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : a === b);
+function savedStyle() {
+  const out = Object.assign({}, engine().DEFAULT_STYLE);
+  try {
+    const s = JSON.parse(localStorage.getItem(STYLE_KEY) || 'null');
+    if (s && typeof s === 'object' && !Array.isArray(s)) for (const f of schema()) if (f.key in s) out[f.key] = s[f.key];
+  } catch { /* storage blocked or bad JSON: the default */ }
+  return out;
+}
+function saveStyle(s: Record<string, any>) {
+  const diff: Record<string, any> = {};
+  for (const f of schema()) if (f.key in s && !same(s[f.key], engine().DEFAULT_STYLE[f.key])) diff[f.key] = s[f.key];
+  try {
+    if (Object.keys(diff).length) localStorage.setItem(STYLE_KEY, JSON.stringify(diff));
+    else localStorage.removeItem(STYLE_KEY);
+  } catch { /* not kept */ }
+}
+export function setStyle(partial: Record<string, any>) {
+  if (!brain) return;
+  brain.setStyle(partial);
+  bs.set({ style: brain.style });
+}
+
+/* ---- mounting ---- */
+type Keep = { camera?: any; mode?: string; style?: any } | undefined;
+let growClicked = new Set<string>();
+const GROWTH = () => engine()?.GROWTH;
+const SEEN_KEY = 'keepfold.brain.seenAt';
+const store = () => { try { return window.localStorage; } catch { return null; } };
+
+function syncFromBrain() {
+  if (!brain) return;
+  bs.set({ hasStem: !!brain.hasStem, atStem: !!brain.atStem, spin: !!brain.spin, alive: !!brain.alive, mode: brain.mode, lobe: brain.focused ?? null });
+}
+
+function mount(keep?: Keep): Ctl | null {
+  const h = home(), m = h && modelOf(h), eng = engine();
+  if (!h || !m || !m.blob || !eng || typeof eng.mount !== 'function' || !host) return null;
+  const t0 = performance.now();
+  try {
+    brain = eng.mount(host, {
+      brain: m.blob, pages: enginePages(m), today: m.day, camera: keep?.camera, mode: keep?.mode, colors: COLORS,
+      style: hasStyle() ? keep?.style || savedStyle() : undefined, keyHelp: hasStyle() ? 'L opens Look.' : '',
+      onHover(n: any, pos: any) {
+        if (!n || !pos) { if (bs.get().tip) bs.set({ tip: null }); return; }
+        bs.set({ tip: { x: pos.x, y: pos.y, id: n.id } });
+      },
+      onSelect(n: any, info: any) {
+        if (!n) { if (bs.get().pick) bs.set({ pick: null }); return; }
+        growClicked.add(n.id); // a chosen page stops its faint growth glow
+        if (info) {
+          bs.set({ pick: { id: n.id, site: n.kind === 'site', info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
+          const p = modelOf(home()!).pages.get(n.id);
+          if (p) {
+            const lobe = modelOf(home()!).clusters.get(p.cluster ?? '');
+            say(`Selected ${p.title}, ${p.kind}${lobe ? ' in ' + lobe.title : ''}: ${plural(info.linked.length + (info.hiddenLinks || 0), 'link')}, ${(info.similar || []).length} similar.`);
+          } else say(`Selected ${n.title}, ${siteWords(n).join(', ')}.`);
+        }
+      },
+      onToday(st: any) { bs.set({ today: st ? { n: st.n, at: st.at } : null }); if (st) say(st.at >= 0 ? `${st.at + 1} of ${st.n}` : `${st.n} today`); },
+      onLens() { clearLens(); }, // Esc in the brain, or Today, ended the lens
+      onCluster(c: any) { bs.set({ lobe: c ? c.id : null }); },
+      onLobe(c: any) { if (c) say(`${c.title}: ${plural(c.count, 'page')}.`); },
+      onMode(mode: string) { bs.set({ mode }); },
+      onSpin(on: boolean) { bs.set({ spin: !!on }); },
+      onAlive(on: boolean) { bs.set({ alive: !!on }); },
+      onStyle(s: any) { saveStyle(s); bs.set({ style: s }); },
+      onCrumbs(c: any[]) {
+        syncFromBrain();
+        const words = (c || []).map((x) => (typeof x === 'string' ? x : x && (x.label || x.title))).filter(Boolean);
+        bs.set({ crumbs: words });
+        if (words.length) say(words.join(' › '));
+      },
+    });
+  } catch (err) {
+    if (window.console) console.warn('brain: could not mount, showing the 2D map', err);
+    host.remove();
+    host = null;
+    brain = null;
+    bs.set({ failed: true, view: bs.get().view === '3d' ? '2d' : bs.get().view });
+    return null;
+  }
+  (host as any).kfBrain = brain; // for the tests: the controller of the one engine
+  document.body.dataset.brainMs = String(Math.round(performance.now() - t0));
+  document.body.dataset.brainRenderer = brain.renderer;
+  syncFromBrain();
+  bs.set({ style: brain.style || {}, mounted: bs.get().mounted + 1, tip: null, pick: null, today: null });
+  applyFilter();
+  faintToday();
+  return brain;
+}
+
+/** The engine, mounted on first use into the one host. Null when there is no 3D here. */
+function ensure(first: HTMLElement, keep?: Keep): Ctl | null {
+  if (brain) return brain;
+  if (bs.get().failed) return null;
+  const m = model();
+  if (!m || !m.blob || !engine()) {
+    bs.set({ failed: true, view: bs.get().view === '3d' ? '2d' : bs.get().view });
+    return null;
+  }
+  if (!host) {
+    host = document.createElement('div');
+    host.className = 'brain-host';
+    // brain3d.js owns the other keys on the stage; L is the page's
+    host.addEventListener('keydown', (e) => {
+      if (hasStyle() && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'l' || e.key === 'L')) {
+        e.preventDefault();
+        openLook(true);
+      }
+    });
+  }
+  if (host.parentNode !== first) first.append(host);
+  return mount(keep);
+}
+
+/** Put the brain in a slot (Home's or the Brain tab's). */
+export function placeBrain(slot: HTMLElement, where: 'home' | 'brain') {
+  slots[where] = slot;
+  const h = home();
+  if (!h) return;
+  if (!ensure(slot)) return;
+  if (host!.parentNode !== slot) slot.append(host!);
+  bs.set({ where });
+  brain.setArchive(where === 'brain' && bs.get().archive); // the unsorted-chat ring stays off on Home
+  brain.resize();
+  if (where === 'home') growCheck();
+}
+export const slotGone = (where: 'home' | 'brain', el: HTMLElement) => {
+  if (slots[where] === el) slots[where] = null;
+  if (host && host.parentNode === el) host.remove(); // the slot is going: the next one to ask takes the host
+};
+
+/* ---- the growth moment (Home) and today's faint glow ---- */
+let seenMem: string | null = null;
+let growWait = false;
+let faintTimer = 0;
+function growCheck(): any {
+  const m = model(), G = GROWTH();
+  if (!brain || !G || !m || !m.blob || !host) return null;
+  if (route.get().current !== 'home' || host.parentNode !== slots.home) return null; // the Home brain only
+  if (document.hidden) { growWait = true; return null; } // played when the window shows again
+  growWait = false;
+  const added = m.blob.nodes.added || {}, kept = G.read(store(), SEEN_KEY);
+  const seen = kept && (!seenMem || kept > seenMem) ? kept : seenMem;
+  const p = G.pending(added, seen, (id: string) => brain.shows(id), new Date().toISOString());
+  if (p.newest && p.newest !== seen) { seenMem = p.newest; G.write(store(), SEEN_KEY, p.newest); }
+  const got = p.ids.length ? brain.grow(p.ids) : null;
+  if (got) say(`The brain grew: ${got.labels.join(', ')}.`);
+  return got;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && growWait) growCheck(); });
+function faintToday() {
+  const m = model(), G = GROWTH();
+  if (!brain || !G || !m || !m.blob) return;
+  const mid = new Date();
+  mid.setHours(0, 0, 0, 0);
+  brain.faint(G.since(m.blob.nodes.added, mid.getTime(), growClicked));
+  clearTimeout(faintTimer);
+  faintTimer = window.setTimeout(faintToday, Math.max(1000, mid.getTime() + 864e5 - Date.now() + 1000));
+}
+
+/* ---- a new blob: the brain is mounted again where it was (at most once every 2 s, never under a pointer or a flight) ---- */
+let remountIds: string[] | null = null, remountAt = 0, remountTimer = 0, popTimer = 0;
+function remountBrain(added?: string[]) {
+  remountIds = (remountIds || []).concat(added || []);
+  clearTimeout(remountTimer);
+  if (!brain) { remountIds = null; return; } // not mounted yet: it mounts the new blob
+  const wait = brain.busy ? 250 : remountAt + 2000 - Date.now();
+  if (wait > 0) { remountTimer = window.setTimeout(() => remountBrain(), wait); return; }
+  remountAt = Date.now();
+  const ids = remountIds, old = brain;
+  remountIds = null;
+  const keep = { camera: old.camera, mode: old.mode, style: old.style, selected: old.selected, spin: old.spin, growth: old.growth,
+    focused: old.focused, atStem: old.atStem, today: old.todayIds, lensCam: old.lensCam };
+  bs.set({ tip: null });
+  old.destroy();
+  brain = null;
+  const where = host && host.parentNode === slots.brain ? 'brain' : 'home';
+  if (!mount(keep)) return;
+  brain.setArchive(where === 'brain' && bs.get().archive);
+  if (keep.growth) brain.setGrowth(keep.growth);
+  if (keep.focused) brain.refocus(keep.focused);
+  if (keep.selected) brain.reselect(keep.selected);
+  if (keep.spin) brain.setSpin(true);
+  if (bs.get().spread && brain.setLobeSpread) brain.setLobeSpread(bs.get().spread / 100); // the slider keeps its place
+  if (keep.atStem) brain.atStem = true;
+  if (keep.today) brain.today(keep.today, keep.selected, true);
+  const l = lens.get().id;
+  if (l) { if (model()?.ids.has(l)) applyLens(l, true, keep.lensCam); else clearLens(); }
+  syncFromBrain();
+  applyFind();
+  // new pages: the growth moment on Home; elsewhere (or nothing new to this viewer) they pop for 3 s
+  if (!growCheck() && ids && ids.length) {
+    brain.highlight(ids);
+    clearTimeout(popTimer);
+    popTimer = window.setTimeout(() => { if (brain) applyFind(); }, 3000);
+  }
+}
+let lastBlob: unknown = undefined;
+dash.sub(() => {
+  const h = dash.get().home;
+  const blob = h ? h.brain : undefined;
+  if (lastBlob === undefined) { lastBlob = blob; return; }
+  if (blob === lastBlob) return;
+  const was = new Set<string>((lastBlob as any)?.nodes?.ids ?? []);
+  lastBlob = blob;
+  const now: string[] = (blob as any)?.nodes?.ids ?? [];
+  if (h) { const l = lens.get().id; if (l && !modelOf(h).ids.has(l)) clearLens(); }
+  remountBrain(now.filter((id) => !was.has(id)));
+});
+
+/* ---- filters, the Find box, modes ---- */
+export function applyFilter() {
+  if (!brain) return;
+  const { kinds, states } = bf.get();
+  const all = kinds.size === KGROUPS.length && states.size === STATES.length;
+  brain.setFilter(all ? null : (n: any) => n.kind === 'site' || (kinds.has(n.group) && (n.kind !== 'concept' || states.has(n.state))));
+}
+export function toggleKind(k: string) {
+  const s = new Set(bf.get().kinds);
+  if (s.has(k)) s.delete(k); else s.add(k);
+  bf.set({ kinds: s });
+  applyFilter();
+}
+export function toggleState(k: string) {
+  const s = new Set(bf.get().states);
+  if (s.has(k)) s.delete(k); else s.add(k);
+  bf.set({ states: s });
+  applyFilter();
+}
+export function resetFilters() {
+  bf.set({ kinds: new Set(KGROUPS.map(([k]) => k)), states: new Set(STATES) });
+  applyFilter();
+}
+/** The Find box's matches lit in the brain (an empty box: none); its message. */
+export function applyFind(): string {
+  const h = home(), q = bf.get().q.trim();
+  if (!q || !h) { brain?.highlight(null); bf.set({ hits: null }); return ''; }
+  const hits = search(h, q).map((x) => x.h.p.id);
+  brain?.highlight(hits);
+  bf.set({ hits: new Set(hits) });
+  return hits.length ? `${plural(hits.length, 'page')} lit` : 'No pages match.';
+}
+export function setFind(q: string): string {
+  bf.set({ q });
+  return applyFind();
+}
+export const setMode = (m: string) => { brain?.setMode(m); };
+export const setSpin = (on: boolean) => { brain?.setSpin(on); };
+export const setAlive = (on: boolean) => { brain?.setAlive(on); };
+export function setArchive(on: boolean) { bs.set({ archive: on }); brain?.setArchive(on); }
+export function setSpread(v: number) {
+  bs.set({ spread: v });
+  brain?.setLobeSpread?.(v / 100);
+}
+export function toggleStem() {
+  if (!brain) return;
+  const on = brain.stem();
+  say(on ? 'Showing the websites in the brain stem.' : 'Back to the whole brain.');
+  syncFromBrain();
+}
+export function todayStep(d: number) { brain?.todayStep(d); }
+/** Today: all of the day's work, or leave it. */
+export function toggleToday() {
+  const m = model();
+  if (!brain || !m) return;
+  if (brain.todayIds) { brain.overview(); say('Left Today.'); return; }
+  // the feed's today (taught, tested, asked, added, chats) and every page the owner saved today, newest first;
+  // already privacy-filtered. A chat the import brought in today counts only when the chat is from today (or undated)
+  const h = m.home, day = m.day;
+  const mine = new Set<string>((h.today_ids as string[]) || []);
+  const d = (p: any) => String(p.date || p.updated || '');
+  const saved = h.pages.filter((p) => mine.has(p.id)).sort((a, b) => (d(b) > d(a) ? 1 : d(b) < d(a) ? -1 : 0)).map((p) => p.id);
+  const fresh = (i: any) => i.kind !== 'chat' || !m.pages.has(i.id) || !m.pages.get(i.id)!.date || m.pages.get(i.id)!.date === day;
+  const ids = [...new Set<string>([...(((h.feed && h.feed.today) || []) as any[]).filter(fresh).map((i) => i.id), ...saved])].filter((id) => m.ids.has(id));
+  brain.today(ids);
+  say(ids.length ? `Showing ${plural(ids.length, 'page')} from today.` : 'Nothing from today yet.');
+}
+export function setGrowth(month: string | null) {
+  bs.set({ growth: month });
+  brain?.setGrowth(month);
+}
+
+/* ---- picking ---- */
+/** The linked buttons of the inspector: the 3 nearest, and one from another topic. */
+export function nearList(m: Model, id: string, info: Info): string[] {
+  const own = m.pages.get(id)?.cluster;
+  const all = [...new Set([...info.linked, ...info.similar])].filter((x) => m.pages.has(x) && x !== id);
+  const near = all.slice(0, 3), other = all.slice(3).find((x) => m.pages.get(x)?.cluster !== own);
+  return other ? [...near, other] : near;
+}
+const localInfo = (m: Model, id: string): Info => {
+  const p = m.pages.get(id), links = ((p?.links ?? []) as string[]).filter((x) => m.pages.has(x) && x !== id);
+  return { linked: links.slice(0, 12), similar: [], hiddenLinks: Math.max(0, links.length - 12), beacons: [] };
+};
+export function setPick(id: string, info?: Info) {
+  const m = model();
+  if (!m) return;
+  bs.set({ pick: { id, site: false, info: info ?? localInfo(m, id) } });
+}
+export function clearPick() { if (bs.get().pick) bs.set({ pick: null }); }
+/** Choose a page: in the 3D brain it flies there and lights its neighbourhood; in the 2D map it rings the page and its links. */
+export function choose(id: string) {
+  const m = model();
+  if (!m) return;
+  if (bs.get().view === '3d' && brain) {
+    const info = brain.explore(id);
+    if (info) { setPick(id, info); say(`Selected ${m.pages.get(id)?.title ?? id}.`); return; }
+  }
+  setPick(id);
+  const p = m.pages.get(id);
+  if (p) say(`Selected ${p.title}, ${p.kind}.`);
+}
+export function chooseSite(id: string) {
+  const n = brain?.node(id);
+  if (n && brain.explore(id)) { /* onSelect sets the pick */ }
+}
+/** The 2D map frames a topic (the outline's click) when this counts up. */
+export const mapFrame = createStore({ lobe: null as string | null, n: 0 });
+export const focusLobe = (id: string | null) => {
+  brain?.focusCluster(id);
+  bs.set({ lobe: id });
+  mapFrame.set({ lobe: id, n: mapFrame.get().n + 1 });
+};
+
+/** Pick a page and fly to it in the 3D view (the List's page button, "Show in brain"). */
+export async function showInBrain(id: string) {
+  show('brain');
+  setView(bs.get().failed ? '2d' : '3d');
+  await frames(2); // the section shows first
+  if (bs.get().failed || !slots.brain) { choose(id); return; }
+  placeBrain(slots.brain, 'brain');
+  if (!brain.flyTo(id)) { // filtered out: show everything, then fly
+    resetFilters();
+    brain.flyTo(id);
+  }
+}
+export function setView(v: View) {
+  const next = v === '3d' && bs.get().failed ? '2d' : v;
+  if (next !== bs.get().view) bs.set({ view: next });
+  if (next !== '3d' && look.get().open) closeLook();
+}
+
+/* ---- the Focus Lens: a Home row's page and the pages linked with it stay lit, the rest dims ---- */
+const LENS_CAP = 40, LENS_FEW = 5;
+let lensAdj: Map<string, Set<string>> | null = null, lensAdjFor: Model | null = null;
+function lensNear(id: string): Set<string> | never[] {
+  const m = model();
+  if (!m) return [];
+  if (!lensAdj || lensAdjFor !== m) {
+    lensAdj = new Map();
+    lensAdjFor = m;
+    const add = (a: string, b: string) => { if (!lensAdj!.has(a)) lensAdj!.set(a, new Set()); lensAdj!.get(a)!.add(b); };
+    for (const p of m.home.pages) {
+      if (!m.ids.has(p.id)) continue;
+      for (const t of (p.links ?? []) as string[]) if (t !== p.id && m.ids.has(t)) { add(p.id, t); add(t, p.id); }
+    }
+  }
+  return lensAdj.get(id) || [];
+}
+export const lensCount = createStore({ n: 0 });
+function applyLens(id: string, quiet: boolean, cam?: any): boolean {
+  const ids = engine().LENS.set(id, lensNear, LENS_CAP, LENS_FEW), got = brain.lens(ids, quiet, cam);
+  if (!got) { clearLens(); return false; }
+  lensCount.set({ n: Math.max(0, got - 1) });
+  return true;
+}
+let lensOn: string | null = null;
+lens.sub(() => {
+  const id = lens.get().id;
+  if (id === lensOn) return;
+  lensOn = id;
+  if (!brain) return;
+  if (!id) { brain.endLens(); return; }
+  if (!model()?.ids.has(id)) { clearLens(); return; }
+  if (!applyLens(id, false)) return;
+  slots.home?.scrollIntoView?.({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  say(`Focus: ${model()?.pages.get(id)?.title ?? id}, ${plural(lensCount.get().n, 'linked page')}.`);
+});
+
+/* ---- Home's rows talk to the brain through brainBus ---- */
+document.addEventListener('kf:brain-hover', (e) => { brain?.hoverId((e as CustomEvent).detail ?? null); });
+document.addEventListener('kf:brain-show', (e) => { void showInBrain(String((e as CustomEvent).detail)); });
+
+/* ---- Look (a popover on the Brain tab; L in the brain opens it) ---- */
+export const look = createStore({ open: false, from: null as HTMLElement | null });
+export function openLook(fromBrain = false) {
+  if (!hasStyle() || !brain) return;
+  const a = document.activeElement;
+  look.set({ open: true, from: a instanceof HTMLElement ? a : null });
+  if (fromBrain) bs.set({ tip: null });
+}
+export const closeLook = () => look.set({ open: false });
+// Look belongs to the 3D view of the Brain tab: leaving either lets it go
+route.sub(() => { if (route.get().current !== 'brain' && look.get().open) closeLook(); });
+
+/* ---- the Growth scrubber's months: a bar per month of new pages ---- */
+let growthFor: Model | null = null, growthData: { months: string[]; counts: Record<string, number> } | null = null;
+export function growthMonths(m: Model): { months: string[]; counts: Record<string, number> } {
+  if (growthData && growthFor === m) return growthData;
+  const G = GROWTH(), months: string[] = [], counts: Record<string, number> = {};
+  // a typo like 0001-01-01 or 9999-12-31 must not make the slider thousands of months long
+  const latest = String(+m.day.slice(0, 4) + 1) + m.day.slice(4);
+  const born = new Map<string, string>(), days: string[] = G && m.blob ? G.days(m.blob.nodes) : [];
+  if (m.blob) m.blob.nodes.ids.forEach((id, i) => born.set(id, days[i]));
+  const dates = m.home.pages.map((p) => (G ? G.birth(p, born.get(p.id)) : p.date)).filter((d: unknown): d is string => isDay(d) && d >= '1990' && d <= latest).sort();
+  if (dates.length) {
+    let y = +dates[0].slice(0, 4), mo = +dates[0].slice(5, 7);
+    const end = dates[dates.length - 1].slice(0, 7);
+    for (;;) {
+      const k = `${y}-${String(mo).padStart(2, '0')}`;
+      months.push(k);
+      if (k >= end) break;
+      if (++mo > 12) { mo = 1; y++; }
+    }
+  }
+  for (const d of dates) counts[d.slice(0, 7)] = (counts[d.slice(0, 7)] || 0) + 1;
+  growthFor = m;
+  return (growthData = { months, counts });
+}
+let birthFor: Model | null = null, birthMap: Map<string, string> | null = null;
+/** The day the brain counts a page as born (its stamp in the layout, else its date, else when it changed). */
+export function birthOf(m: Model, id: string): string {
+  const G = GROWTH(), p = m.pages.get(id);
+  if (!G || !p || !m.blob) return String(p?.date || p?.updated || '');
+  if (birthFor !== m || !birthMap) {
+    const days: string[] = G.days(m.blob.nodes);
+    birthMap = new Map(m.blob.nodes.ids.map((x, i) => [x, days[i]]));
+    birthFor = m;
+  }
+  return String(G.birth(p, birthMap.get(id)) || '');
+}
+/** Ask about a page: Home's quick chat gets the question as its text and focus, and nothing is sent. */
+export async function askAbout(title: string) {
+  show('home');
+  await frames(2);
+  document.dispatchEvent(new CustomEvent('kf:quick-chat-fill', { detail: `What do my notes say about ${title}?` }));
+}
+export { fmtMonth };
+
+/* ---- Save picture: the brain's shape and light as a 1200 x 675 PNG, safe to post anywhere. Its only text is
+   the caption, built from two counts and the day, never from a page field. ---- */
+const PIC_W = 1200, PIC_H = 675;
+function brainPicture(day: string): HTMLCanvasElement | null {
+  const p = brain && brain.picture && brain.picture(PIC_W, PIC_H);
+  if (!p) return null;
+  const g = p.canvas.getContext('2d'), n = (k: number, w: string) => `${k.toLocaleString('en')} ${w}${k === 1 ? '' : 's'}`;
+  g.font = '18px system-ui, "Segoe UI", sans-serif';
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  g.fillStyle = 'rgba(246, 242, 234, 0.85)';
+  g.fillText(`${n(p.pages, 'page')} in ${n(p.areas, 'area')}, kept on this computer`, 24, PIC_H - 24);
+  g.textAlign = 'right';
+  g.fillStyle = '#ada69a';
+  g.fillText(`${fmtDay(day)} ${day.slice(0, 4)}`, PIC_W - 24, PIC_H - 24);
+  return p.canvas;
+}
+function downloadBlob(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+export async function savePicture() {
+  const day = (model()?.day || '').slice(0, 10), name = `keepfold-brain-${day}.png`;
+  try {
+    const c = brainPicture(day);
+    const blob = c && await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('That picture could not be made.');
+    if (!LIVE) { downloadBlob(blob, name); toast('Picture saved'); return; }
+    const url = await new Promise<string>((ok, no) => {
+      const fr = new FileReader();
+      fr.onload = () => ok(String(fr.result));
+      fr.onerror = () => no(new Error('That picture could not be made.'));
+      fr.readAsDataURL(blob);
+    });
+    const r = await dapi('/api/brain/picture', { png: url.slice(url.indexOf(',') + 1), day });
+    if (r.download) downloadBlob(blob, name);
+    if (r.download || r.saved) toast('Picture saved');
+  } catch (e) { toast.error((e as Error).message); }
+}
+
+export { topPagesOf, kindGroup };

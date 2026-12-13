@@ -1985,7 +1985,7 @@ void main() {
       const st = Object.assign({}, DEFAULTS.state, c.state);
       colors = Object.assign({}, DEFAULTS, c, { state: st });
       for (const k of ['node', 'link', 'label']) colors[k] = lightOr(colors[k], DEFAULTS[k]);
-      colors.stage = V3 ? V3C.stage : DEFAULTS.stage;  // the stage stays dark in both themes
+      colors.stage = c.stage || (V3 ? V3C.stage : DEFAULTS.stage);  // the stage stays dark in both themes; a page may name its own dark
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
@@ -1993,6 +1993,11 @@ void main() {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
         pl.fill = null;
+      }
+      // `grow` (a page's option) rings the growth plates; without it they have no ring, as before
+      for (const pl of growPl) {
+        if (c.grow) { pl.r.setAttribute('stroke', c.grow); pl.r.setAttribute('stroke-width', '1.2'); }
+        else { pl.r.removeAttribute('stroke'); pl.r.removeAttribute('stroke-width'); }
       }
       selRing.setAttribute('stroke', colors.node);
       for (const r of beaconRings) r.setAttribute('stroke', colors.node);

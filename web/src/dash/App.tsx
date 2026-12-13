@@ -12,6 +12,7 @@ import { LIVE } from './mode';
 import { show, useRoute, useSections } from './route';
 import { TITLES, type Section } from './sections';
 import { boot, dash, openPage } from './store';
+import Brain from './brain/Brain';
 import Help from './home/Help';
 import Home from './home/Home';
 
@@ -28,7 +29,7 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       hidden={!current}
     >
       <h1 id={`h-${id}`} tabIndex={-1}>{TITLES[id]}</h1>
-      {id === 'home' ? <Home /> : id === 'help' ? <Help /> : (
+      {id === 'home' ? <Home /> : id === 'brain' ? <Brain /> : id === 'help' ? <Help /> : (
         <p className="dnote">
           Not moved yet.
           {LIVE && <> <a href="/">Open it in the current dashboard</a></>}

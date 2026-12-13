@@ -4,7 +4,9 @@ import Button from '../../Button';
 import { toast } from '../../feedback';
 import { dapi } from '../api';
 import { useStore } from '../../store';
-import { clearLens } from '../brainBus';
+import { clearLens, lens } from '../brainBus';
+import BrainSlot from '../brain/Slot';
+import { lensCount, setView } from '../brain/host';
 import { route, show } from '../route';
 import { BackBoard, ChatsBoard, FeedBoard, JournalBoard, LoopsBoard, PeopleBoard } from './Boards';
 import ColdCheck from './Cold';
@@ -41,14 +43,29 @@ function FirstRun() {
   );
 }
 
-// The brain board: D2 fills the slot (placeBrain); until then it says so.
+// The Focus Lens's note: which page is lit with its links, and a way to let go.
+function LensBar() {
+  const { id } = useStore(lens);
+  const { n } = useStore(lensCount);
+  const c = useCtx();
+  if (!id) return null;
+  return (
+    <p className="lens-bar" id="lens-bar">
+      <span className="lens-note">Focus: <b>{c.byId.get(id)?.title ?? id}</b>{`, ${plural(n, 'linked page')}`}</span>
+      <Button variant="quiet" onClick={() => clearLens()}>Clear</Button>
+    </p>
+  );
+}
+
+// The brain board: the slot is the one engine host's place on Home (BrainSlot); the Brain tab has the other.
 function BrainBoard() {
   const { home } = useCtx();
   const lobes = (home.clusters || []).filter((c) => ((c as { count?: number }).count ?? 0) > 0).length;
   return (
     <Board id="b-brain" title="Your brain" note={`${home.pages.length.toLocaleString('en')} pages in ${plural(lobes, 'topic')}`}
-      action={<Button onClick={() => show('brain')}>Explore</Button>}>
-      <div className="brain-slot" data-slot="home">The brain map arrives with the Brain tab.</div>
+      action={<Button onClick={() => { show('brain'); setView('3d'); }}>Explore</Button>}>
+      <BrainSlot where="home" />
+      <LensBar />
     </Board>
   );
 }
