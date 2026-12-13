@@ -280,6 +280,7 @@ def test_the_heat_grid_is_a_grid_with_one_tab_stop_arrows_and_a_day_list_that_ta
         click("td[data-day='2026-12-11']"), E("click", "[document.querySelector('#tl-day-h').textContent, document.querySelectorAll('.tl-day .hrow').length]"),
         # a row in the day list opens the reader; Show in brain tells the brain
         {"op": "eval", "js": BUS}, click(".tl-day .brow-ttl"), E("reader", READER),
+        key("Escape", "Escape", 27), until("!document.querySelector('#reader')"),  # the reader covers the day list
         click(".tl-day button[aria-label='Show in brain']"), E("bus", "window.__bus.filter((b) => b[0] === 'show').length"),
         *TL_TAB,  # Show in brain now opens the Brain tab (D2); come back to Timeline
         # a focus ring on a cell (the old :587)
