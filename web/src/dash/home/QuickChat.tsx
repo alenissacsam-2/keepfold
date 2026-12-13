@@ -3,7 +3,7 @@ import { Board } from '../../Board';
 import Button from '../../Button';
 import { dapi, dstream } from '../api';
 import { md } from '../md';
-import { openPage } from '../store';
+import { readerBus } from '../reader/bus';
 import { useCtx } from './ctx';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -105,7 +105,7 @@ export default function QuickChat() {
     if (out.k === 'answer') {
       return (
         <>
-          <div className="md">{md(out.text, { resolve, onOpen: openPage })}</div>
+          <div className="md">{md(out.text, { resolve, onOpen: (id: string) => readerBus.open(id) })}</div>
           {out.src.length > 0 && (
             <>
               <h3 className="qc-src">Sources</h3>
@@ -113,7 +113,7 @@ export default function QuickChat() {
                 {out.src.map((s) => {
                   const p = pages.current.find((x) => x.path === s.path), label = `${s.n} ${s.title || s.path}`;
                   return p
-                    ? <button key={s.n} type="button" className="chip chip-btn" aria-label={`Open source ${s.n}: ${p.title}`} onClick={() => openPage(p.id)}>{label}</button>
+                    ? <button key={s.n} type="button" className="chip chip-btn" aria-label={`Open source ${s.n}: ${p.title}`} onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{label}</button>
                     : <span key={s.n} className="chip">{label}</span>;
                 })}
               </div>

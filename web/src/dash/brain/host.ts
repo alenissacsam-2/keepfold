@@ -36,6 +36,7 @@ export const bs = createStore({
   hasStem: false, atStem: false, style: {} as Record<string, any>, lobe: null as string | null,
   tip: null as { x: number; y: number; id: string } | null,
   pick: null as Pick | null, crumbs: [] as string[],
+  lobePick: null as string | null, // a topic picked (outline, or its name on the stage): the topic inspector
   archive: true, spread: 0, growth: null as string | null,
   view: '3d' as View, where: null as null | 'home' | 'brain',
   live: '',
@@ -115,7 +116,7 @@ function mount(keep?: Keep): Ctl | null {
         if (!n) { if (bs.get().pick) bs.set({ pick: null }); return; }
         growClicked.add(n.id); // a chosen page stops its faint growth glow
         if (info) {
-          bs.set({ pick: { id: n.id, site: n.kind === 'site', info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
+          bs.set({ lobePick: null, pick: { id: n.id, site: n.kind === 'site', info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
           const p = modelOf(home()!).pages.get(n.id);
           if (p) {
             const lobe = modelOf(home()!).clusters.get(p.cluster ?? '');
@@ -126,7 +127,7 @@ function mount(keep?: Keep): Ctl | null {
       onToday(st: any) { bs.set({ today: st ? { n: st.n, at: st.at } : null }); if (st) say(st.at >= 0 ? `${st.at + 1} of ${st.n}` : `${st.n} today`); },
       onLens() { clearLens(); }, // Esc in the brain, or Today, ended the lens
       onCluster(c: any) { bs.set({ lobe: c ? c.id : null }); },
-      onLobe(c: any) { if (c) say(`${c.title}: ${plural(c.count, 'page')}.`); },
+      onLobe(c: any) { if (c) { bs.set({ lobePick: c.id, pick: null }); say(`${c.title}: ${plural(c.count, 'page')}.`); } },
       onMode(mode: string) { bs.set({ mode }); },
       onSpin(on: boolean) { bs.set({ spin: !!on }); },
       onAlive(on: boolean) { bs.set({ alive: !!on }); },
@@ -150,7 +151,7 @@ function mount(keep?: Keep): Ctl | null {
   document.body.dataset.brainMs = String(Math.round(performance.now() - t0));
   document.body.dataset.brainRenderer = brain.renderer;
   syncFromBrain();
-  bs.set({ style: brain.style || {}, mounted: bs.get().mounted + 1, tip: null, pick: null, today: null });
+  bs.set({ style: brain.style || {}, mounted: bs.get().mounted + 1, tip: null, pick: null, lobePick: null, today: null });
   applyFilter();
   faintToday();
   return brain;
@@ -363,9 +364,9 @@ const localInfo = (m: Model, id: string): Info => {
 export function setPick(id: string, info?: Info) {
   const m = model();
   if (!m) return;
-  bs.set({ pick: { id, site: false, info: info ?? localInfo(m, id) } });
+  bs.set({ lobePick: null, pick: { id, site: false, info: info ?? localInfo(m, id) } });
 }
-export function clearPick() { if (bs.get().pick) bs.set({ pick: null }); }
+export function clearPick() { if (bs.get().pick || bs.get().lobePick) bs.set({ pick: null, lobePick: null }); }
 /** Choose a page: in the 3D brain it flies there and lights its neighbourhood; in the 2D map it rings the page and its links. */
 export function choose(id: string) {
   const m = model();
@@ -381,7 +382,7 @@ export function choose(id: string) {
 export function chooseSite(id: string) {
   const n = brain?.node(id), info = n && brain.explore(id); // the engine returns what it lit; the page draws the inspector
   if (n && info) {
-    bs.set({ pick: { id, site: true, info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
+    bs.set({ lobePick: null, pick: { id, site: true, info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
     say(`Selected ${n.title}, ${siteWords(n).join(', ')}.`);
   }
 }
@@ -389,7 +390,7 @@ export function chooseSite(id: string) {
 export const mapFrame = createStore({ lobe: null as string | null, n: 0 });
 export const focusLobe = (id: string | null) => {
   brain?.focusCluster(id);
-  bs.set({ lobe: id });
+  bs.set({ lobe: id, lobePick: id, pick: id ? null : bs.get().pick });
   mapFrame.set({ lobe: id, n: mapFrame.get().n + 1 });
 };
 

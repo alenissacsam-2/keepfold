@@ -10,6 +10,7 @@ import './dash/dash.css';
 import './dash/home.css';
 import './dash/you.css';
 import './dash/brain.css';
+import './dash/library.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 

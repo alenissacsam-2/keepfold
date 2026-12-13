@@ -23,7 +23,6 @@ export const dash = createStore({
   priv: false, // the Private switch (live): private items show
   switching: false,
   update: null as Update | null,
-  reader: null as string | null, // the page the reader shows (D1 draws it; D0 only keeps the id)
 });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -140,5 +139,3 @@ export async function applyUpdate() {
     toast.error((e as Error).message);
   }
 }
-
-export const openPage = (id: string | null) => dash.set({ reader: id });
