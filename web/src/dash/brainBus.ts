@@ -9,6 +9,8 @@ export const brainBus = {
   hover(id: string | null): void { tell('kf:brain-hover', id); },
   /** "Show in brain": the page to fly to. */
   show(id: string): void { tell('kf:brain-show', id); },
+  /** A Study state tile: the Brain tab, the 2D map, only that state's chips on. */
+  showState(state: string): void { tell('kf:brain-state', state); },
 };
 
 // The Focus button of a row: one page at a time. D2 draws the lens; here only which page is chosen.

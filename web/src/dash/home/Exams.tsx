@@ -35,7 +35,7 @@ const ACTS: Record<string, (n: string) => Act[]> = {
 
 // The open forms and what is typed in them live here, not in the board: a board that moves to the other row when the
 // order of Home's groups changes is a new component, and its forms must not lose their text.
-const drafts = createStore({ dateOpen: false, what: '', when: '', kind: 'exam', settling: null as string | null, settleDate: {} as Record<string, string> });
+export const drafts = createStore({ dateOpen: false, what: '', when: '', kind: 'exam', settling: null as string | null, settleDate: {} as Record<string, string> });
 
 // An open inline form is a layer on the shell's escape stack: Esc closes it and gives the focus back.
 function SettleForm({ u, opener, done }: { u: any; opener: HTMLElement | null; done: () => void }) {
@@ -76,7 +76,7 @@ function SettleForm({ u, opener, done }: { u: any; opener: HTMLElement | null; d
   );
 }
 
-function SettleRow({ u, openKey, setOpen }: { u: any; openKey: string | null; setOpen: (k: string | null) => void }) {
+export function SettleRow({ u, openKey, setOpen }: { u: any; openKey: string | null; setOpen: (k: string | null) => void }) {
   const live = useCtx().live; // the snapshot cannot write: it lists
   const [busy, setBusy] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);

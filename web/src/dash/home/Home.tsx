@@ -27,7 +27,7 @@ function useNewestFirst(on: Record<string, boolean>): string[] {
 
 // Nothing planned and nothing ever checked: three first steps instead of "Done for today"; for someone
 // who does not study, steps that fit everyone (shown until something is imported).
-function FirstRun() {
+export function FirstRun() {
   const studies = useCtx().studies;
   const steps: [string, string, string | null][] = studies ? [
     ['Add a test date', 'Tell any Claude chat about a test and its date, or add one in assessments/.', null],

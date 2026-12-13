@@ -452,6 +452,12 @@ lens.sub(() => {
 /* ---- Home's rows talk to the brain through brainBus ---- */
 document.addEventListener('kf:brain-hover', (e) => { brain?.hoverId((e as CustomEvent).detail ?? null); });
 document.addEventListener('kf:brain-show', (e) => { void showInBrain(String((e as CustomEvent).detail)); });
+document.addEventListener('kf:brain-state', (e) => {
+  show('brain');
+  setView('2d');
+  bf.set({ states: new Set([String((e as CustomEvent).detail)]) });
+  applyFilter();
+});
 
 /* ---- Look (a popover on the Brain tab; L in the brain opens it) ---- */
 export const look = createStore({ open: false, from: null as HTMLElement | null });
