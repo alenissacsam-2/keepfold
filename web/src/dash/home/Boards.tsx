@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Board } from '../../Board';
-import { DashRow, Empty, More } from './ui';
+import { DashRow, Empty, LifecycleChip, More } from './ui';
 import { useCtx } from './ctx';
 import { feedItems, feedKey, fmtDay, fmtMonth, hhmm, isDay, loopPrompt } from './model';
 
@@ -93,7 +93,7 @@ export function FeedBoard() {
     }
     const time = [range === 'today' ? '' : fmtDay(i.day), i.timed === false ? '' : hhmm(i.ts)].filter(Boolean).join(' ');
     out.push(
-      <DashRow key={feedKey(i) + n} id={i.id} title={i.title} sub={i.detail}
+      <DashRow key={feedKey(i) + n} className={fresh.has(feedKey(i)) ? 'hrow-new' : undefined} id={i.id} title={i.title} sub={<>{i.detail}<LifecycleChip status={i.status} /></>}
         left={<>
           {fresh.has(feedKey(i)) && <><span className="fresh-dot" aria-hidden="true" /><span className="visually-hidden">New</span></>}
           {time && <span className="ftime tabular">{time}</span>}
@@ -112,7 +112,7 @@ export function FeedBoard() {
   );
   return (
     <Board id="b-feed" title="Live feed" action={group}>
-      {items.length ? out : <Empty>{`${range === 'today' ? 'Nothing yet today' : 'Nothing earlier this week'}. What you save, study and ask shows up here.`}</Empty>}
+      {items.length ? out : <Empty mood="sleep">{`${range === 'today' ? 'Nothing yet today' : 'Nothing earlier this week'}. What you save, study and ask shows up here.`}</Empty>}
     </Board>
   );
 }

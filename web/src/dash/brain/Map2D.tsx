@@ -3,7 +3,7 @@ import { useStore } from '../../store';
 import { kindWord } from '../search';
 import { dash } from '../store';
 import { bf, bs, choose, mapFrame, setPick } from './host';
-import { decode, kindGroup, modelOf, stateOf, stateWord, type Model } from './model';
+import { borderOf, decode, kindGroup, modelOf, shapeOf, stateOf, stateWord, type Model } from './model';
 
 // The 2D map: the same positions as the 3D brain, seen from above (page x and z from the blob, the brain's
 // front at the top). Canvas for the points, an SVG overlay for the topic names and the rings. Wheel or pinch
@@ -35,12 +35,27 @@ function build(m: Model): { pts: Pt[]; box: [number, number, number, number]; ce
   return { pts, box: pts.length ? [x0, y0, x1, y1] : [0, 0, 1, 1], centres };
 }
 
+// A path for one point: the kind's shape (circle, square, hexagon, diamond, triangle) around (x, y).
+function trace(ctx: CanvasRenderingContext2D, shape: string, x: number, y: number, r: number) {
+  ctx.beginPath();
+  if (shape === 'circle') { ctx.arc(x, y, r, 0, Math.PI * 2); return; }
+  const n = shape === 'square' ? 4 : shape === 'hexagon' ? 6 : shape === 'diamond' ? 4 : 3;
+  const turn = shape === 'square' ? Math.PI / 4 : shape === 'hexagon' ? 0 : shape === 'diamond' ? 0 : -Math.PI / 2;
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i * 2 * Math.PI) / n;
+    const px = x + r * 1.15 * Math.cos(a), py = y + r * 1.15 * Math.sin(a);
+    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+
 export default function Map2D() {
   const { home } = useStore(dash);
   const { pick } = useStore(bs);
   const f = useStore(bf);
   const frame = useStore(mapFrame);
-  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
+  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), pcv = useRef<HTMLCanvasElement>(null);
+  const seen = useRef<Set<string> | null>(null);
   const [size, setSize] = useState<[number, number]>([0, 0]);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
@@ -123,12 +138,79 @@ export default function Map2D() {
       const on = linked.size ? linked.has(p.id) : hits ? hits.has(p.id) : true;
       ctx.globalAlpha = dim && !on ? 0.18 : p.a;
       ctx.fillStyle = col[p.slot];
-      ctx.beginPath();
-      ctx.arc(x, y, p.r * z, 0, Math.PI * 2);
+      const page = m?.pages.get(p.id), r = p.r * z;
+      trace(ctx, page ? shapeOf(page) : 'circle', x, y, r);
       ctx.fill();
+      const bd = page ? borderOf(page, m?.day ?? '') : null;
+      if (bd) {
+        ctx.strokeStyle = cs.getPropertyValue('--color-ink').trim() || '#141414';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash(bd === 'superseded' ? [3, 2] : bd === 'expiring' ? [1, 2] : []);
+        trace(ctx, page ? shapeOf(page) : 'circle', x, y, r + 2.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    // the focused corridor: the picked page and each page it links to are joined by a plain ink line, the rest stay dimmed (no motion)
+    if (pick && !pick.site && linked.size > 1) {
+      const at = new Map(g.pts.map((q) => [q.id, q]));
+      const from = at.get(pick.id);
+      if (from) {
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = cs.getPropertyValue('--color-ink').trim() || '#141414';
+        ctx.lineWidth = 1.5;
+        for (const id of linked) {
+          const q = at.get(id);
+          if (!q || id === pick.id || !visible(id)) continue;
+          ctx.beginPath();
+          ctx.moveTo(sx(from.x), sy(from.y));
+          ctx.lineTo(sx(q.x), sy(q.y));
+          ctx.stroke();
+        }
+      }
     }
     ctx.globalAlpha = 1;
-  }, [g, W, H, view, sx, sy, visible, linked, hits, theme]);
+  }, [g, W, H, view, sx, sy, visible, linked, hits, theme, pick]);
+
+  // memory moving: when a page arrives (a save or an import landing), one vermilion pulse runs along its links to its neighbours, once.
+  // A Magic UI Animated Beam idea (https://magicui.design/docs/components/animated-beam) drawn on canvas; none under reduced motion.
+  useEffect(() => {
+    const ids = new Set((home?.pages ?? []).map((p) => p.id)), prev = seen.current;
+    seen.current = ids;
+    const c = pcv.current;
+    if (!prev || !c || !g || !m || !W || !H || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fresh = [...ids].filter((id) => !prev.has(id));
+    if (!fresh.length || fresh.length > 8) return;
+    const at = new Map(g.pts.map((q) => [q.id, q]));
+    const beams: [number, number, number, number][] = [];
+    for (const id of fresh) {
+      const a = at.get(id);
+      for (const l of (m.pages.get(id)?.links ?? []) as string[]) { const b = at.get(l); if (a && b) beams.push([sx(a.x), sy(a.y), sx(b.x), sy(b.y)]); }
+    }
+    if (!beams.length) return;
+    const dpr = Math.min(DPR, window.devicePixelRatio || 1);
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    const ctx = c.getContext('2d')!, col = getComputedStyle(document.documentElement).getPropertyValue('--color-vermilion').trim() || '#e2492b';
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 700), e = 1 - (1 - k) ** 3; // ease-out
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (const [x0, y0, x1, y1] of beams) {
+        const tail = Math.max(0, e - 0.35);
+        ctx.globalAlpha = 1 - k;
+        ctx.beginPath();
+        ctx.moveTo(x0 + (x1 - x0) * tail, y0 + (y1 - y0) * tail);
+        ctx.lineTo(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e);
+        ctx.stroke();
+      }
+      if (k < 1) raf = requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [home?.pages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // zoom and pan
   const zoomAt = useCallback((px: number, py: number, to: number) => setView((v) => {
@@ -235,6 +317,7 @@ export default function Map2D() {
         onPointerCancel={(e) => { pts.current.delete(e.pointerId); pinch.current = 0; drag.current = null; }}
         onPointerLeave={() => setHover(null)}>
         <canvas ref={cv} style={{ width: W, height: H }} aria-hidden="true" />
+        <canvas ref={pcv} className="brain-pulse" style={{ width: W, height: H }} aria-hidden="true" />
         <svg className="brain-map-names" width={W} height={H} aria-hidden="true" focusable="false">
           {names.map((n) => <text key={n.id} x={n.x} y={n.y} textAnchor="middle" dominantBaseline="central">{n.t}</text>)}
           {pp && <circle className="map-ring" cx={sx(pp.x)} cy={sy(pp.y)} r={pp.r * Math.sqrt(view.k) + 5} />}

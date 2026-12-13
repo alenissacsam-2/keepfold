@@ -123,6 +123,7 @@ def test_ideas_has_group_headings_since_and_due_lines_ids_only_prompts_and_hover
         click("#bi-loops .hrow button[aria-label='Copy prompt']"), until("window.__copied.length > 0"), E("copied", "window.__copied"),
         {"op": "move", "sel": "#bi-loops .hrow"}, E("hover", "window.__bus"),
         click("#bi-loops .brow-ttl"), E("reader", READER),
+        key("Escape", "Escape", 27), until("!document.querySelector('#reader')"),  # the reader covers the loops board's buttons
         click("#bi-loops .hrow button[aria-label='Show in brain']"), E("bus", "window.__bus.filter((b) => b[0] === 'show')"),
         {"op": "viewport", "w": 900, "h": 900}, wait(300),
         E("stack", "(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r('#bi-follow').top >= r('#bi-loops').bottom - 2 && r('#bi-back').top >= r('#bi-follow').bottom - 2; })()"),

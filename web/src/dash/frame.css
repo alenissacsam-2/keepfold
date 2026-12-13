@@ -138,10 +138,10 @@
 .dmore :focus-visible { outline-color: var(--focus-ring); }
 
 /* ---- the page title: scale and width carry the hierarchy ---- */
-.dpanel > h1 {
+.dpanel .dhead > h1 {
   margin: 24px 0 8px; font-size: 2.125rem; font-weight: 800; font-stretch: var(--w-display); line-height: 1.1; letter-spacing: -0.01em;
 }
-@media (max-width: 899.98px) { .dpanel > h1 { margin-top: 20px; font-size: var(--text-xl); } }
+@media (max-width: 899.98px) { .dpanel .dhead > h1 { margin-top: 20px; font-size: var(--text-xl); } }
 
 @media (forced-colors: active) {
   .dtop { border-bottom: 1px solid CanvasText; }
@@ -181,3 +181,7 @@
 @keyframes dskel { from { opacity: 0.45; } to { opacity: 0.85; } }
 @media (prefers-reduced-motion: reduce) { .dskel-h, .dskel-row, .dskel-block { animation: none; } }
 @media (max-width: 559.98px) { .dclock { display: none; } }
+
+/* the live mascot (the box's face with its eyes: wake, saving, recall, sleep) sits left of the wordmark; it is decoration, the lockup is the name */
+.dash-eyes { flex: none; line-height: 0; margin-right: 10px; }
+.dash-eyes .mascot { border-radius: var(--radius-card); }

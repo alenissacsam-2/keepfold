@@ -274,7 +274,7 @@ def test_both_empty_states_in_todays_words(tmp_path, url):
     out = run(tmp_path, url, [
         *LIBTAB, E("hit", A("setv('#lq', 'no page has this'); await sleep(350); return [document.querySelector('.lib-empty').textContent, document.querySelector('#lcount').textContent, !!document.querySelector('#ltable'), !!document.querySelector('#lmore')]; ")),
     ], init=app())
-    assert out["by"]["hit"] == ["No pages match. Clear the search, preset, topic or tag to see more.", "0 of 10 pages", False, False]
+    assert out["by"]["hit"] == ["No pages match. Clear the search, preset, topic or tag to see more.Clear all filters", "0 of 10 pages", False, False]
     clean(out)
     out = run(tmp_path, url, [*LIBTAB, E("none", "[document.querySelector('.lib-empty').textContent, document.querySelector('#lcount').textContent, document.querySelector('#llobe').disabled]")], init=app(lib_home([], clusters=[])))
     assert out["by"]["none"] == ["No pages yet. Import your chats or notes, or save something from a Claude chat.", "0 of 0 pages", True]

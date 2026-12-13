@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Board } from '../../Board';
 import { useChartTip } from '../chartTip';
 import { KIND_WORD } from '../home/Boards';
@@ -107,10 +107,13 @@ function Body() {
       <section className="tl-weeks" id="b-weeks" aria-labelledby="b-weeks-h">
         <h2 className="tl-wh" id="b-weeks-h">Last five weeks</h2>
         <p className="muted tl-wkey tabular">{per > 1 ? `One line is ${plural(per, 'page')}, the same in every week.` : 'One line is one page, the same in every week.'}</p>
-        {weeks.map((w) => {
+        {weeks.map((w, wi) => {
           const total = w.days.reduce((a, d) => a + d.n, 0);
+          const mk = w.from.slice(0, 7), month = wi === 0 || weeks[wi - 1].from.slice(0, 7) !== mk;
           return (
-            <section key={w.from} className="board tl-week" aria-label={span(w.from, addDays(w.from, 6))}>
+            <Fragment key={w.from}>
+              {month && <h3 className="tl-month">{`${MON[+mk.slice(5, 7) - 1]} ${mk.slice(0, 4)}`}</h3>}
+            <section className="board tl-week" aria-label={span(w.from, addDays(w.from, 6))}>
               <div className="tl-wgrid" role="group" aria-label="Pages per day">
                 {w.days.map((d, i) => {
                   const lines = Math.ceil(d.n / per), future = d.day > c.today;
@@ -130,6 +133,7 @@ function Body() {
               </div>
               <div className="tl-wfoot"><span className="tabular">{span(w.from, addDays(w.from, 6))}</span><span className="tabular">{plural(total, 'page')}</span></div>
             </section>
+            </Fragment>
           );
         })}
       </section>
@@ -139,7 +143,7 @@ function Body() {
             <thead>
               <tr>
                 <th scope="col"><span className="visually-hidden">Month</span></th>
-                {DAYS.map((d) => <th key={d} scope="col" className="hg-d tabular">{d}</th>)}
+                {DAYS.map((d) => <th key={d} scope="col" className="hg-d tabular" style={{ '--c': d } as CSSProperties}>{d}</th>)}
                 <th scope="col" className="hg-total">Total</th>
               </tr>
             </thead>
@@ -152,7 +156,7 @@ function Body() {
                   total += n;
                   return (
                     <td
-                      key={d} role="gridcell" className="hg-c" data-day={day} tabIndex={day === stop ? 0 : -1} aria-label={text}
+                      key={d} role="gridcell" className="hg-c" style={{ '--c': d } as CSSProperties} data-day={day} tabIndex={day === stop ? 0 : -1} aria-label={text}
                       aria-selected={picked?.day === day ? true : undefined}
                       onFocus={(e) => { setActive(day); tip.show(e.currentTarget, text); }} onBlur={tip.hide}
                       onPointerEnter={(e) => tip.show(e.currentTarget, text)} onPointerLeave={tip.hide}

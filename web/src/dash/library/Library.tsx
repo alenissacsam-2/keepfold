@@ -2,11 +2,12 @@ import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { useEffect, useMemo, useRef } from 'react';
 import Button from '../../Button';
+import Mascot from '../../Mascot';
 import { useStore } from '../../store';
 import { brainBus } from '../brainBus';
 import { State } from '../../Board';
 import { STATES, dateOf, fmtFull, modelOf, stateOf, stateWord } from '../brain/model';
-import { STATE_SHAPE, fmtDay, regionColor } from '../home/model';
+import { MON as MONTHS, STATE_SHAPE, fmtDay, regionColor } from '../home/model';
 import { readerBus, rd } from '../reader/bus';
 import { search, kindWord } from '../search';
 import { dash, type Page } from '../store';
@@ -16,6 +17,8 @@ const SORTS: [Sort, string, string, 'ascending' | 'descending'][] = [
   ['date', 'Date', 'Newest date first', 'descending'], ['updated', 'Updated', 'Recently updated first', 'descending'], ['title', 'Title', 'Title A to Z', 'ascending'],
 ];
 const n = (v: number) => v.toLocaleString('en');
+// the index's group of a row: the first letter of the title when sorted by title, else the month of the date; the row that starts a group carries data-g
+const gkey = (p: Page, sort: Sort) => (sort === 'title' ? (String(p.title).trim()[0] ?? '#').toUpperCase() : (sort === 'updated' ? String(p.updated ?? '') : dateOf(p)).slice(0, 7) || '-');
 const key = (s: Sort) => (s === 'updated' ? (p: Page) => String(p.updated ?? '') : s === 'date' ? dateOf : null);
 
 function sorted(rows: Page[], s: Sort): Page[] {
@@ -104,6 +107,21 @@ function Key({ rows }: { rows: Page[] }) {
   );
 }
 
+// A jump index on the right edge: one button per group, scrolling to the row that starts it. Plain buttons, no scroll watching.
+function GroupIndex({ rows, sort }: { rows: Page[]; sort: Sort }) {
+  const keys: string[] = [];
+  for (const p of rows) { const g = gkey(p, sort); if (keys[keys.length - 1] !== g) keys.push(g); }
+  if (keys.length < 4) return null;
+  const word = (g: string) => (sort === 'title' ? g : /^\d{4}-\d\d$/.test(g) ? `${MONTHS[+g.slice(5) - 1]} ${g.slice(2, 4)}` : g);
+  return (
+    <nav className="lib-index" aria-label={sort === 'title' ? 'Jump to a letter' : 'Jump to a month'}>
+      {keys.slice(0, 48).map((g) => (
+        <button key={g} type="button" onClick={() => document.querySelector(`#ltable tr[data-g="${CSS.escape(g)}"]`)?.scrollIntoView({ block: 'start', behavior: 'instant' })}>{word(g)}</button>
+      ))}
+    </nav>
+  );
+}
+
 export default function Library() {
   const { home } = useStore(dash);
   const l = useStore(lib);
@@ -123,9 +141,14 @@ export default function Library() {
       <Filters total={all} shown={rows.length} cut={cut} />
       <Key rows={rows} />
       {empty ? (
-        <p className="lib-empty">{all ? 'No pages match. Clear the search, preset, topic or tag to see more.' : 'No pages yet. Import your chats or notes, or save something from a Claude chat.'}</p>
+        <div className="lib-empty">
+          <span className="hmood" aria-hidden="true"><Mascot state={all ? 'recall' : 'wake'} size={40} /></span>
+          <p>{all ? 'No pages match. Clear the search, preset, topic or tag to see more.' : 'No pages yet. Import your chats or notes, or save something from a Claude chat.'}</p>
+          {all > 0 && <Button onClick={() => lib.set({ box: '', q: '', preset: 'all', lobe: '', tag: '', shown: STEP })}>Clear all filters</Button>}
+        </div>
       ) : (
         <>
+          <GroupIndex rows={rows.slice(0, l.shown)} sort={l.sort} />
           <div className="lib-table" id="ltable">
             <table>
               <caption className="visually-hidden">Pages</caption>
@@ -142,10 +165,10 @@ export default function Library() {
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, l.shown).map((p) => {
-                  const d = dateOf(p);
+                {rows.slice(0, l.shown).map((p, i, a) => {
+                  const d = dateOf(p), g = gkey(p, l.sort), start = i === 0 || gkey(a[i - 1], l.sort) !== g;
                   return (
-                    <tr key={p.id} onPointerEnter={() => brainBus.hover(p.id)} onPointerLeave={() => brainBus.hover(null)}
+                    <tr key={p.id} data-g={start ? g : undefined} onPointerEnter={() => brainBus.hover(p.id)} onPointerLeave={() => brainBus.hover(null)}
                       onFocus={() => brainBus.hover(p.id)} onBlur={() => brainBus.hover(null)}>
                       <td className="lib-date tabular">{d ? fmtFull(d) : ''}</td>
                       <td className="lib-ttl">

@@ -898,7 +898,7 @@ def test_hostile_titles_and_summaries_stay_text_on_home_and_make_no_link_or_imag
         E("text", "document.querySelector('#view-home').textContent.includes('<img src=x onerror=alert(1)>')"),
     ], init=app(d))
     v = out["by"]
-    assert v["bad"][0] == 0 and v["bad"][2] == 0 and set(v["bad"][1]) <= {"/manage#chat"} and v["text"] is True
+    assert v["bad"][0] == 0 and v["bad"][2] == 0 and set(v["bad"][1]) <= {"/manage#chat", "/manage#xray"} and v["text"] is True
     clean(out)
 
 

@@ -5,7 +5,7 @@ import { STATE_SHAPE, plural, regionColor } from '../home/model';
 import { useStore } from '../../store';
 import { dash } from '../store';
 import { bs, ctl } from './host';
-import { MODE_LINES, modelOf, ringWords, STATES, stateWord } from './model';
+import { MODE_LINES, SHAPES, modelOf, ringWords, STATES, stateWord } from './model';
 
 // Under the stage: the legend. Activity (and the 2D map and the List): one row per topic with its swatch, its name and its
 // page count; Mastery: the five states, each a glyph, a word and a swatch; Growth: today's growth text. A swatch only
@@ -74,6 +74,16 @@ export default function Legend() {
           <>
             {rows}
             {three ? <p>{MODE_LINES.activity}</p> : <><p>Bigger means more linked. Brighter means changed lately.</p><p>Use the outline or the list to reach each page by keyboard.</p></>}
+          </>
+        )}
+        {!three && (
+          <>
+            <ul className="lg-vocab" aria-label="Shapes and borders on the map">
+              {SHAPES.map(([k, shape]) => <li key={k}><i className={`lg-shape lg-${shape}`} aria-hidden="true" />{`${shape[0].toUpperCase()}${shape.slice(1)}: ${k === 'chat' ? 'a saved chat' : k === 'decision' ? 'a decision' : k === 'project' ? 'a project' : k === 'note' ? 'a note' : 'a concept'}`}</li>)}
+              <li><i className="lg-ring lg-solid" aria-hidden="true" />Solid ring: touched in the last 7 days</li>
+              <li><i className="lg-ring lg-dashed" aria-hidden="true" />Dashed ring: replaced by a newer page</li>
+              <li><i className="lg-ring lg-dotted" aria-hidden="true" />Dotted ring: a review date within 14 days, or past</li>
+            </ul>
           </>
         )}
         {three && ctl()?.legendNote && <p>{ctl().legendNote}</p>}

@@ -195,7 +195,7 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         E("names", NAMES), E("spread", "(() => { const r = document.querySelector('#spread'); return [r.min, r.max, r.step, r.value, r.getAttribute('aria-label'), r.getAttribute('aria-valuetext')]; })()"),
         E("pressed0", "Object.fromEntries([...document.querySelectorAll('#brain-tools [aria-pressed]')].map((b) => [b.textContent.trim(), b.getAttribute('aria-pressed')]))"),
         E("titles", "[...document.querySelectorAll('[data-mode]')].map((b) => [b.title, b.getAttribute('aria-keyshortcuts')])"),
-        E("one_row", "(() => { const b = [...document.querySelectorAll('#brain-tools > :not(.tb-spread)')].map((e) => e.getBoundingClientRect().top); return Math.max(...b) - Math.min(...b) < 20; })()"),
+        E("one_row", "(() => { const b = [...document.querySelectorAll('#brain-tools > *')].map((e) => e.getBoundingClientRect().top); return Math.max(...b) - Math.min(...b) < 20; })()"),
         E("stem", "[...document.querySelectorAll('#brain-tools button')].some((b) => b.textContent.trim() === 'Websites')"),
         E("spin0", f"{CTL}.spin"),
         # the modes, the keys A M G (from the box), the legend following the mode

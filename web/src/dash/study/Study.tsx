@@ -1,5 +1,6 @@
 import { Copy } from 'lucide-react';
 import type { ReactNode } from 'react';
+import Num from '../Num';
 import { Board, Row, State } from '../../Board';
 import Button from '../../Button';
 import { copyText } from '../copy';
@@ -39,7 +40,7 @@ function Tiles({ counts }: { counts: Record<string, number> }) {
       {STATES.map((s) => (
         <button key={s} type="button" className="st-tile" data-state={s} onClick={() => brainBus.showState(s)}>
           <State s={STATE_SHAPE[s]} word={STATE_WORD[s]} />
-          <span className="st-n tabular">{counts[s] || 0}</span>
+          <Num className="st-n tabular" value={counts[s] || 0} />
           <span className="visually-hidden">concepts, show on the 2D map</span>
         </button>
       ))}
@@ -151,7 +152,7 @@ function Mistakes() {
   const open = ((useCtx().home.mistakes || []) as any[]).filter((m) => m.status === 'open').slice(0, 5);
   return (
     <div>
-      {!open.length && <Empty>No open mistakes. A wrong answer in a graded check shows up here until it is fixed.</Empty>}
+      {!open.length && <Empty mood="sleep">No open mistakes. A wrong answer in a graded check shows up here until it is fixed.</Empty>}
       {open.length > 0 && (
         <section className="board">
           {open.map((m) => (

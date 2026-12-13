@@ -1,4 +1,5 @@
 import { Tabs } from '@base-ui/react/tabs';
+import { Search } from 'lucide-react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect, useRef } from 'react';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
@@ -10,6 +11,7 @@ import Rail from './Rail';
 import TabBar from './TabBar';
 import { installKeys } from './keys';
 import { LIVE } from './mode';
+import { openPalette } from './layers';
 import { show, useRoute, useSections } from './route';
 import { TITLES, type Section } from './sections';
 import { boot, dash } from './store';
@@ -35,7 +37,10 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       tabIndex={tabs ? -1 : undefined}
       hidden={!current}
     >
-      <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? 'Ideas and loops' : TITLES[id]}</h1>
+      <div className="dhead">
+        <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? 'Ideas and loops' : TITLES[id]}</h1>
+        {id !== 'help' && <button type="button" className="dsearch" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={openPalette}><Search size={18} strokeWidth={1.75} aria-hidden="true" />Search the catalogue</button>}
+      </div>
       {id === 'home' ? <Home /> : id === 'brain' ? <Brain /> : id === 'help' ? <Help /> : id === 'library' ? <Library /> : id === 'you' ? <You /> : id === 'timeline' ? <Timeline /> : id === 'ideas' ? <Ideas /> : id === 'study' ? <Study /> : (
         <p className="dnote">
           Not moved yet.

@@ -1,6 +1,8 @@
 import { Download, Lock, LockOpen, Search, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import Logo from '../Logo';
+import Mascot from '../Mascot';
+import { useEyes } from '../eyes';
 import Tip from '../Tip';
 import { useMedia } from '../hooks';
 import { useStore } from '../store';
@@ -96,12 +98,16 @@ function StateChip() {
 export default function Header() {
   const { home } = useStore(dash);
   const narrow = useMedia('(max-width: 899.98px)');
+  const eyes = useEyes();
   const asOf = home?.as_of ?? '';
   const hm = asOf.slice(11, 16);
   const day = home ? fmtDay(home.day || asOf.slice(0, 10)) : '';
   return (
     <header className="dtop" id="top" data-pages={home ? home.pages.length : undefined}>
       <div className="dtop-brand">
+        <div className="dash-eyes" data-eyes="" aria-hidden="true">
+          <Mascot state={eyes} crop="eyes" size={32} />
+        </div>
         <Logo variant="lockup" size={narrow ? 22 : 24} on="ink" />
       </div>
       {home && <span className="dgreet">{greeting(home.owner?.name ?? '')}</span>}
